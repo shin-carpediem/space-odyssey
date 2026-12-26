@@ -85,16 +85,17 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		a = clampf(1 - (eye.distance_to(near.position) - near.R) / (near.R * .3), 0, 1)
 		a = a * a * (3 - 2 * a)
 		col = near.body.atmo
-	var kind: String = near.body.type if near and near.landable and alt < 80 and not sealed else ""
-	air.emitting = AIR.has(kind)
-	if air.emitting:
-		var c: Array = AIR[kind]; var wind := up.cross(Vector3(.3, .8, .52)).normalized()
-		air.position = eye + up * 5 - wind * c[2] * 2; air.color = c[0]; air.gravity = up * c[1]; air.direction = wind
-		air.initial_velocity_min = c[2] * .5; air.initial_velocity_max = c[2] * 1.4; air.scale_amount_min = c[3]; air.scale_amount_max = c[3] * 2.6
 	var sdir := (light - eye).normalized()
 	sun.look_at_from_position(Vector3.ZERO, -sdir, Vector3.UP if absf(sdir.y) < .95 else Vector3.RIGHT)
 	var e := up.dot(sdir)
 	var day := smoothstep(-.2, .25, e)
+	var kind: String = near.body.type if near and near.landable and alt < 80 and not sealed else ""
+	air.emitting = AIR.has(kind)
+	if air.emitting:
+		var c: Array = AIR[kind] if kind != "terra" or day > .3 else [Color(.75, 1, .35, 1), .04, .35, .09]   # 草原の夜は蛍
+		var wind := up.cross(Vector3(.3, .8, .52)).normalized()
+		air.position = eye + up * 5 - wind * c[2] * 2; air.color = c[0]; air.gravity = up * c[1]; air.direction = wind
+		air.initial_velocity_min = c[2] * .5; air.initial_velocity_max = c[2] * 1.4; air.scale_amount_min = c[3]; air.scale_amount_max = c[3] * 2.6
 	# 夜側では惑星自身が太陽を遮る
 	var block := 1.0
 	if near and near.landable and alt < near.R * .5:
