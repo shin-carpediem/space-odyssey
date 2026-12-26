@@ -331,6 +331,10 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var dir := face_dir(k.x, a0 + rng.randf() * step, b0 + rng.randf() * step)
 			var yaw := rng.randf() * TAU
 			var s := rng.randf_range(.6, 1.5)
+			if kind == "tree":   # 低木と、森の主のような大木を混ぜる
+				var t := (s - .6) / .9
+				if t < .3: s = lerpf(.22, .45, t / .3)
+				elif t > .9: s = lerpf(1.6, 2.4, (t - .9) / .1)
 			if in_city(dir):
 				continue
 			var h := natural_height(dir)

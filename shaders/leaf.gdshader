@@ -5,11 +5,11 @@ global uniform float game_time;
 #include "noise.gdshaderinc"
 uniform vec4 col:source_color; uniform int mode=0; // 0広葉 1針葉 2草
 uniform float wind=1.0;
-varying float tone; varying float top; varying float dry; varying float gust;
+varying float tone; varying float top; varying float dry; varying float gust; varying float ny;
 void vertex(){
 	vec3 o=MODEL_MATRIX[3].xyz; tone=hash13(floor(MODEL_MATRIX[0].xyz*400.0)); top=VERTEX.y;
 	float k=mode==2?VERTEX.y*VERTEX.y*0.35:max(VERTEX.y-1.0,0.0)*0.014+UV.x*0.03;
-	dry=vnoise(o*0.035); gust=0.6+0.8*vnoise(vec3(o.xz*0.02+game_time*0.25,o.y*0.02)); // 風は波になって草原を渡る
+	ny=NORMAL.y; dry=vnoise(o*0.035); gust=0.6+0.8*vnoise(vec3(o.xz*0.02+game_time*0.25,o.y*0.02)); // 風は波になって草原を渡る
 	float ph=game_time*1.7+tone*6.0+VERTEX.x*0.7;
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+(mode==2?gust*2.0:0.0))*k*wind*gust; VERTEX.z+=cos(ph*0.8)*k*wind*gust;
 }
@@ -27,6 +27,7 @@ void fragment(){
 			float s=fract((x-abs(y)*0.7)*26.0); al=max(step(abs(y),len)*step(0.42,s)*step(0.02,x),step(abs(y),0.018)); shade=0.65+0.6*abs(y)/len+0.3*x;
 		}
 		ALPHA=al; ALPHA_SCISSOR_THRESHOLD=0.5; c*=shade;
+		c*=mix(0.5,1.15,smoothstep(-0.5,0.7,ny)); c=mix(c,c*vec3(1.3,1.08,0.5),smoothstep(0.55,0.85,dry)*0.55); c=mix(c,c*vec3(0.7,0.85,0.75),smoothstep(0.45,0.15,dry)*0.5); // 樹冠の下は暗く、木立ごとに色が違う
 	}
 	if(!FRONT_FACING) NORMAL=-NORMAL;
 	ALBEDO=c; ROUGHNESS=0.75; SPECULAR=0.25; BACKLIGHT=c*0.7;
