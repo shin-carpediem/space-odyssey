@@ -103,6 +103,10 @@ static func kinds(p: Planet) -> Array:
 	var all := KINDS.keys(); var h := hash(p.body.name); var huge := all.size() - HUGE - 1
 	return range(2).map(func(i): return all[(h + i) % HUGE]) + range(2).map(func(i): return all[HUGE + (h + i) % huge])
 
+# 地球の巨体は土地に合わせる: 雪の極地には氷山、乾いた帯には岩山
+static func zone_kind(k: String, lat: float) -> String:
+	return "氷山塊" if lat > .86 else ("岩山獣" if lat > .25 and lat < .5 else k)
+
 func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	if planet != p: clear(); planet = p
 	var f := Foe.new(k, at, face)
@@ -124,6 +128,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var dir := (up + side * randf_range(38, 65) / p.R).normalized()
 		if p.height(dir) > p.sea + 1 and not p.in_city(dir, City.RADIUS + 30) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 150):
 			var ks := kinds(p); var k: String = ks[randi() % ks.size()]
+			if p.body.map and KINDS[k][4] > 4: k = zone_kind(k, absf(dir.y))
 			spawn(p, k, dir * (p.R + p.height(dir)), -side)
 			if KINDS[k][4] < 4 and randf() < pack * (2.5 if night else 1.0):   # ときどき群れで来る。まとめて薙ぎ払える
 				for i in 5:
