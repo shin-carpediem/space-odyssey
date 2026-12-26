@@ -29,6 +29,7 @@ void fragment(){
 	float rocky=smoothstep(0.12,0.26,slope+(mid-0.5)*0.2+(fine-0.5)*0.12);
 	float strata=mix(texture(tex,vec2(h*0.045+(mid-0.5)*0.14,0.3)).r,fine,0.35); // 地層の帯。うねらせすぎると木目に見える
 	col=mix(col,lin(c_rock)*mix(1.0,0.45+1.1*strata,0.8),rocky);
+	col=mix(col,col*mix(vec3(0.62,0.66,0.74),vec3(1.25,1.1,0.9),smoothstep(0.3,0.7,big+(patch_n-0.5)*0.6)),rocky*0.75); // 岩肌の色むら: 冷たい陰の色から、日に焼けた色まで
 	col=mix(col,col*(sea>-1e8?vec3(0.62,0.72,0.5):vec3(0.72)),smoothstep(0.5,0.68,patch_n)*(1.0-rocky)*0.7); // 植生や湿りのむら
 	if(sea>-1e8&&lava<0.5){ // 草地の色むら: 枯れ色の帯と、濃い緑の茂み
 		float veg=(1.0-rocky)*smoothstep(0.75,0.5,t);
