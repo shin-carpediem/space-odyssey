@@ -11,6 +11,7 @@ var _star_mat := Shape.shader("stars")
 const AIR := {"terra": [Color(.9, .95, .6, .75), -.15, 1.6, .05], "exotic": [Color(.6, .95, 1, .9), .25, .7, .06], "ice": [Color(1, 1, 1, .9), -1.6, 2.5, .06], "desert": [Color(.85, .7, .45, .6), -.1, 8.0, .04], "lava": [Color(1, .5, .12, 1), 1.8, 1.2, .05]}
 var air := CPUParticles3D.new()
 static var weather := true   # 雨を降らせるか (テストでは切る)
+var _bolt := 0.0             # 稲光の残り
 var rain := 0.0              # 雨の強さ 0〜1。場所と時刻でゆっくり移ろう
 
 func _ready() -> void:
@@ -124,6 +125,10 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	if rain > .01:   # 雨雲の下: 日が陰り、遠くが白く煙る
 		sun.light_energy *= 1 - .65 * rain; dens *= 1 + 10 * rain; haze = haze.lerp(Color(.5, .55, .6) * day, .7 * rain); haze.a = 1
 		env.fog_light_color = haze; env.fog_density = dens; env.ambient_light_energy *= 1 - .25 * rain
+		if rain > .7 and randf() < .004:   # 遠くに雷が落ち、一瞬あたりが白む
+			var le := eye - near.position; var side := up.cross(Vector3(.3, .8, .52)).normalized().rotated(up, randf() * TAU) * randf_range(150, 500)
+			Fx.bolt(near, le + side + up * 320, (le + side).normalized() * (near.R + near.ground((le + side).normalized())), 5, Color(.8, .85, 1), .5, 5); _bolt = 1.0
+	_bolt = maxf(0, _bolt - .08); env.ambient_light_energy += _bolt * 1.5
 	if sealed:  # 閉じた部屋には外の光も霧も入れない
 		sun.light_energy = 0
 		env.fog_density = 0; dens = 0; env.volumetric_fog_density = 0
