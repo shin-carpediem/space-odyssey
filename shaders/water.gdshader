@@ -14,7 +14,11 @@ void fragment(){
 	vec3 g=vec3(wave(lp+e.xyy,t),wave(lp+e.yxy,t),wave(lp+e.yyx,t))-w0;
 	vec3 up=normalize(lp); g-=up*dot(g,up);
 	NORMAL=normalize(NORMAL-(VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*g,0.0)).xyz/e.x*0.45*near);
-	float z=texture(depth_tex,SCREEN_UV).r; vec4 b=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.0-1.0,z,1.0);
+	float z=texture(depth_tex,SCREEN_UV).r; float ndc=z;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ndc=z*2.0-1.0;
+#endif
+	vec4 b=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.0-1.0,ndc,1.0);
 	float thick=max(-b.z/b.w+VERTEX.z,0.0); if(z<=0.0) thick=1e4;
 	float f=pow(1.0-abs(dot(NORMAL,VIEW)),4.0);
 	float deep=1.0-exp(-thick*0.16);
@@ -27,4 +31,5 @@ void fragment(){
 	float k=fbm(lp*0.03+t*0.05), k2=fbm(lp*0.35+k*3.0);
 	EMISSION=lava*mix(vec3(0.10,0.01,0.0),vec3(3.5,0.8,0.1),smoothstep(0.45,0.62,k*0.55+k2*0.45));
 	FOG=haze(d);
+	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }

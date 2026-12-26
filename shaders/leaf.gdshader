@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "screen.gdshaderinc"
 global uniform float game_time;
 #include "noise.gdshaderinc"
 uniform vec4 col:source_color; uniform int mode=0; // 0広葉 1針葉 2草
@@ -12,7 +13,7 @@ void vertex(){
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3))*k*wind; VERTEX.z+=cos(ph*0.8)*k*wind;
 }
 void fragment(){
-	vec3 c=col.rgb*(0.72+0.5*tone);
+	vec3 c=dec(col.rgb)*(0.72+0.5*tone);
 	if(mode==2){ c*=mix(0.35,1.35,clamp(top*1.4,0.0,1.0)); }
 	else{
 		float al=0.0; float shade=1.0;
@@ -28,4 +29,5 @@ void fragment(){
 	}
 	if(!FRONT_FACING) NORMAL=-NORMAL;
 	ALBEDO=c; ROUGHNESS=0.75; SPECULAR=0.25; BACKLIGHT=c*0.7;
+	ALBEDO=enc(ALBEDO); BACKLIGHT=enc(BACKLIGHT);
 }

@@ -1,5 +1,7 @@
 class_name Heavens extends Node3D
 # 空・太陽・星・霧。カメラの位置から昼夜と大気の濃さを決める。
+# ブラウザ用の描画方式は光を画面の色のまま足し合わせるので、強さを換算する(shaders/screen.gdshaderinc と対)
+static var WEB := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var _sky := Shape.shader("sky")
@@ -20,6 +22,7 @@ func _ready() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = true
 	env.glow_intensity = .5; env.glow_bloom = .04; env.glow_hdr_threshold = 1.1
+	if WEB: env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.ssao_enabled = true
 	env.ssao_radius = 1.6; env.ssao_intensity = 2.2
 	env.fog_enabled = true
@@ -91,6 +94,9 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		sun.light_energy = 0
 		env.fog_density = 0; dens = 0
 		env.ambient_light_color = Color(1, .95, .9); env.ambient_light_energy = .35
+	if WEB:
+		sun.light_energy *= .55
+		env.ambient_light_energy = pow(env.ambient_light_energy, .4545) * .88
 	RenderingServer.global_shader_parameter_set("haze_col", Shape.v3(haze))
 	RenderingServer.global_shader_parameter_set("haze_density", dens)
 	RenderingServer.global_shader_parameter_set("atmo_amount", a)

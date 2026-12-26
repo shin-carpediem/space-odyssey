@@ -1,0 +1,41 @@
+name: Web版を公開
+on:
+  push: {branches: [main]}
+  workflow_dispatch:
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: pages, cancel-in-progress: true}
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: {name: github-pages, url: "${{ steps.deploy.outputs.page_url }}"}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        id: godot
+        with: {path: ~/godot, key: godot-4.8-stable-web}
+      - name: Godot と書き出し用テンプレートを取得
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot/releases/download/4.8-stable
+          curl -fsSL --retry 3 -o godot.zip $base/Godot_v4.8-stable_linux.x86_64.zip
+          curl -fsSL --retry 3 -o templates.tpz $base/Godot_v4.8-stable_export_templates.tpz
+          sha512sum -c - <<'SUMS'
+          3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  godot.zip
+          1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307  templates.tpz
+          SUMS
+          unzip -jq godot.zip -d ~/godot && mv ~/godot/Godot_v4.8-stable_linux.x86_64 ~/godot/godot
+          unzip -jq templates.tpz templates/web_release.zip templates/web_debug.zip templates/version.txt -d ~/godot
+      - name: 書き出し
+        run: |
+          t=~/.local/share/godot/export_templates/4.8.stable; mkdir -p "$t" build/web
+          cp ~/godot/web_*.zip ~/godot/version.txt "$t"
+          ~/godot/godot --headless --path . --import
+          ~/godot/godot --headless --path . --export-release Web 2>&1 | tee export.log
+          ! grep -E "SCRIPT ERROR|Parse Error" export.log
+          test "$(stat -c %s build/web/index.pck)" -gt 20000000
+      - uses: actions/upload-pages-artifact@v5
+        with: {path: build/web}
+      - uses: actions/deploy-pages@v5
+        id: deploy

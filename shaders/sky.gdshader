@@ -1,4 +1,5 @@
 shader_type sky;
+#include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 uniform vec3 neb_a; uniform vec3 neb_b; uniform float seed;
 uniform float atmo; uniform vec3 atmo_col; uniform vec3 up=vec3(0,1,0); uniform vec3 sun=vec3(1,0,0);
@@ -17,4 +18,5 @@ void sky(){
 	air+=vec3(1.0,0.38,0.12)*dusk*hz*pow(max(dot(d,sun),0.0),3.0)*0.9;
 	air+=vec3(1.0,0.9,0.7)*pow(max(dot(d,sun),0.0),60.0)*day*0.35;
 	COLOR=c*(1.0-atmo*day)+air*atmo;
+	COLOR=enc(COLOR);
 }

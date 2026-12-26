@@ -1,3 +1,4 @@
+#include "screen.gdshaderinc"
 global uniform vec3 haze_col;
 global uniform float haze_density;
 global uniform float atmo_amount;
@@ -5,5 +6,5 @@ global uniform float atmo_amount;
 vec4 haze(float dist){
 	float a=1.0-exp(-dist*haze_density);
 	if(dist>12000.0) a=min(a,0.6*atmo_amount);
-	return vec4(haze_col,a);
+	return vec4(enc(haze_col),a);
 }

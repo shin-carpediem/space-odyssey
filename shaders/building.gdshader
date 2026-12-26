@@ -6,13 +6,14 @@ uniform vec4 base:source_color; uniform vec4 lit:source_color; uniform float lit
 varying vec3 p; varying vec3 n; varying float id; varying vec3 ray;
 void vertex(){ p=VERTEX; n=NORMAL; id=float(INSTANCE_ID); ray=VERTEX-(inverse(MODEL_MATRIX)*vec4(CAMERA_POSITION_WORLD,1.0)).xyz; }
 void fragment(){
+	vec3 wall_c=dec(base.rgb); vec3 lit_c=dec(lit.rgb);
 	vec3 fn=normalize(cross(dFdx(p),dFdy(p))); if(dot(fn,n)<0.0) fn=-fn; float side=step(abs(fn.y),0.5);
 	vec3 rt=normalize(vec3(fn.z+1e-5,0.0,-fn.x)); vec2 q=vec2(dot(p,rt),p.y); vec2 e=q/cell; vec2 f=fract(e); vec2 ij=floor(e);
 	float dist=length(VERTEX); float mid=smoothstep(350.0,50.0,dist); float near=smoothstep(60.0,8.0,dist);
 	float day=clamp(length(haze_col)*1.3,0.0,1.0);
 	// 壁: 暖色はレンガ、それ以外はコンクリートパネル
-	float g=fbm(p*0.35), ff=vnoise(p*14.0); vec3 wall=base.rgb*mix(0.7,1.15,g); float h=0.0; float ro=0.85;
-	if(base.r>base.b*1.35){ vec2 b=q/vec2(0.44,0.15); b.x+=0.5*mod(floor(b.y),2.0); vec2 bf=0.5-abs(fract(b)-0.5);
+	float g=fbm(p*0.35), ff=vnoise(p*14.0); vec3 wall=wall_c*mix(0.7,1.15,g); float h=0.0; float ro=0.85;
+	if(wall_c.r>wall_c.b*1.35){ vec2 b=q/vec2(0.44,0.15); b.x+=0.5*mod(floor(b.y),2.0); vec2 bf=0.5-abs(fract(b)-0.5);
 		float m=max(smoothstep(0.05,0.02,bf.x),smoothstep(0.14,0.06,bf.y))*near;
 		wall*=mix(1.0,0.7+0.6*hash13(vec3(floor(b),2.0)),near); wall=mix(wall,vec3(0.42,0.39,0.35),m*0.6); h-=m*0.008;
 	}else{ wall*=mix(1.0,0.88+0.24*ff,near); h+=ff*0.004*near; }
@@ -39,15 +40,16 @@ void fragment(){
 	inn*=1.0-0.5*hit.z/room.z;
 	float blind=step(0.55,hash13(vec3(ij,id+21.0)))*(1.0-ground)*step(1.0-hash13(vec3(ij,id+22.0))*0.8,in_f.y);
 	inn=mix(inn,vec3(0.62,0.58,0.5)*(0.8+0.2*sin(q.y*70.0)),blind);
-	inn=mix(inn*vec3(0.10,0.12,0.15),inn*lit.rgb,on);
-	vec3 far_c=mix(vec3(0.03,0.045,0.06),lit.rgb*0.4,on); inn=mix(far_c,inn,mid);
+	inn=mix(inn*vec3(0.10,0.12,0.15),inn*lit_c,on);
+	vec3 far_c=mix(vec3(0.03,0.045,0.06),lit_c*0.4,on); inn=mix(far_c,inn,mid);
 	float fr=pow(1.0-max(dot(NORMAL,VIEW),0.0),4.0);
 	vec3 sky=haze_col*(0.25+0.75*fr)*0.6;
 	float glass=w*(1.0-frame);
-	vec3 fc=mix(base.rgb*0.35+0.05,vec3(0.10,0.06,0.04),door);
+	vec3 fc=mix(wall_c*0.35+0.05,vec3(0.10,0.06,0.04),door);
 	ALBEDO=mix(mix(wall,fc,frame),mix(inn*0.35,vec3(0.12,0.07,0.04),door*step(in_f.y,0.7)),glass);
 	EMISSION=glass*(inn*on*energy*mix(1.3,0.45,day)+sky*0.55)*(1.0-door*step(in_f.y,0.7));
 	ROUGHNESS=mix(ro,0.08,glass); METALLIC=metal*(1.0-glass)*0.5; SPECULAR=mix(0.35,0.7,glass);
 	h-=w*0.09*mid; h+=frame*0.05*mid;
 	NORMAL=bump(NORMAL,VERTEX,h*mid);
+	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }

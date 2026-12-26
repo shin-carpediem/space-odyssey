@@ -44,7 +44,7 @@ func _ready() -> void:
 	progress.restore()
 	music.on = progress.music_on
 	hull = progress.max_hull()
-	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+	if not Heavens.WEB: get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 	get_viewport().size_changed.connect(_fit_scale)
 	_fit_scale()
 	hud = Hud.new()

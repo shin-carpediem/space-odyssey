@@ -64,4 +64,5 @@ void fragment(){
 		ALBEDO=mix(ALBEDO,vec3(0.055,0.045,0.04)*(0.4+grain*1.2),s*0.88); EMISSION*=1.0-s;
 	}
 	FOG=haze(dist);
+	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }

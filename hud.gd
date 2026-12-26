@@ -24,6 +24,7 @@ const GOLD := Color(1, .76, .35)
 
 func _ready() -> void:
 	font.font_names = ["Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP", "sans-serif"]
+	font.fallbacks = [load("res://fonts/NotoSansJP.woff2")]   # ブラウザからはOSのフォントが使えない
 	var th := Theme.new()
 	th.default_font = font; th.default_font_size = 17
 	warp.material = ShaderMaterial.new()
@@ -66,7 +67,7 @@ func _ready() -> void:
 	var q := Button.new()
 	q.text = "セーブして終了"
 	q.pressed.connect(func(): g.progress.save(); get_tree().quit())
-	panel.add_child(q)
+	if not OS.has_feature("web"): panel.add_child(q)   # ブラウザではタブを閉じればよい
 
 func say(t: String, sec: float) -> void:
 	msgs.append([t, sec])
@@ -121,6 +122,9 @@ func bar(p: Vector2, w: float, k: float, col: Color, label: String) -> void:
 
 func _draw_hud() -> void:
 	var sz := c.size
+	if OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_open:   # ブラウザはクリックするまで音もマウスも使わせてくれない
+		c.draw_rect(Rect2(0, sz.y / 2 - 50, sz.x, 84), Color(.02, .02, .08, .7))
+		text(c, Vector2(sz.x / 2, sz.y / 2), "画面をクリックして操作を始める", 28, Color.WHITE, true)
 	if ending:
 		var y := sz.y / 2 - 150
 		for l in [["星 海 オ デ ッ セ イ", 46], ["", 20], ["光の輪の向こうで、あなたは彼らの歌を聴いた。", 22], ["古代の旅人たちは滅びてなどいなかった。", 22], ["次の銀河で、ずっとあなたを待っていたのだ。", 22], ["", 20], ["訪れた星系  %d    刻印  %d" % [g.progress.visited.size(), g.progress.relics.size()], 18], ["[Enter] 旅を続ける", 18]]:
@@ -148,7 +152,7 @@ func _draw_hud() -> void:
 				var cp: Vector3 = p.position + ct.center * (p.R + ct.h + 60)
 				if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 1500): marker(cp, "%s  %s" % [ct.title, dist_str(me.distance_to(cp))], Color(1, .85, .95), 7, ct == best)
 		elif not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない
-			marker(p.position, "%s  %s  %s%s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R), "  ✕崩壊" if p.shattered else ("  ◆遺構反応" if relic else "")], GOLD if relic and not p.shattered else Color(CY, .75), 6, false)
+			marker(p.position, "%s  %s  %s%s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R), "  ×崩壊" if p.shattered else ("  ◆遺構反応" if relic else "")], GOLD if relic and not p.shattered else Color(CY, .75), 6, false)
 	if g.near and g.near.landable and g.alt < 500 and not inside:
 		for id in g.near.crystals:
 			var n: Node3D = g.near.crystals[id]
@@ -174,7 +178,7 @@ func _draw_hud() -> void:
 	if not pit: bar(Vector2(40, b), 240, g.hull / g.progress.max_hull(), Color(.4, .9, .6) if g.hull > g.progress.max_hull() * .35 else Color(1, .35, .25), "船体・スーツ  %d / %d" % [ceil(g.hull), g.progress.max_hull()])
 	if g.mode == Game.Mode.WALK: bar(Vector2(40, b - 42), 240, g.walker.jet, GOLD, "ジェットパック")
 	text(c, Vector2(40, 50), "◆ クリスタル %d" % g.progress.crystals, 20, Color(.45, .95, 1))
-	text(c, Vector2(40, 78), "◈ 刻印 %d / %d" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 16, GOLD)
+	text(c, Vector2(40, 78), "◆ 刻印 %d / %d" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 16, GOLD)
 	text(c, Vector2(40, 104), g.progress.here().name + "    世界図鑑 %d / %d" % [g.progress.worlds.size(), Themes.INFO.size()] + "    生物図鑑 %d / %d" % [g.progress.book.size(), Species.total()], 15, Color(1, 1, 1, .7))
 	if riding or not walking and not pit:
 		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed(), 20)

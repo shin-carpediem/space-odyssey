@@ -14,4 +14,5 @@ void fragment(){
 	float shade=along<0.0?smoothstep(body-0.015,body+0.015,off):1.0;
 	ALBEDO=col*(0.03+shade)*(0.6+s*0.6); ALPHA=a*0.85;
 	FOG=haze(length(VERTEX));
+	ALBEDO=enc(ALBEDO);
 }

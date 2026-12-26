@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
 // 0漆喰 1木材 2瓦 3石積み 4金属パネル 5布・毛 6樹皮 7岩 8磨いた金属 9なめらか 10屋内の壁
@@ -9,9 +10,10 @@ varying vec3 p; varying vec3 n;
 void vertex(){ p=VERTEX; n=NORMAL; }
 float seam(float x,float w){ return smoothstep(w,w*0.35,0.5-abs(fract(x)-0.5)); }
 void fragment(){
+	vec3 base_c=dec(base.rgb);
 	vec3 a=abs(n); vec2 q=a.y>max(a.x,a.z)?p.xz:(a.x>a.z?p.zy:p.xy);
 	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist); float mid=smoothstep(260.0,30.0,dist);
-	vec3 c=base.rgb; float ro=rough; float h=0.0; float me=metal;
+	vec3 c=base_c; float ro=rough; float h=0.0; float me=metal;
 	float g=fbm(p*0.9);
 	if(kind==0||kind==10){
 		float f=vnoise(p*11.0), ff=vnoise(p*55.0);
@@ -53,6 +55,7 @@ void fragment(){
 	}else if(kind==8){
 		float sc=vnoise(vec3(q.x*4.0,q.y*120.0,2.0)); ro=clamp(rough+(g-0.45)*0.35+(sc-0.5)*0.1*near,0.05,1.0); c*=mix(0.8,1.1,g);
 	}else{ c*=mix(0.93,1.05,g); }
-	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base.rgb*emit;
+	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit;
 	if(h!=0.0) NORMAL=bump(NORMAL,VERTEX,h);
+	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }

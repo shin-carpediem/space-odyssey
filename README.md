@@ -2,11 +2,20 @@
 
 Godot 4 製の3Dオープンワールド宇宙探査ゲーム。地球から宇宙へ、そして15の文明が息づく星々へ、ロード画面なしで行き来できます。
 
-## 起動
+## 遊ぶ
+
+**ブラウザ版: https://shin-carpediem.github.io/space-odyssey/**
+
+パソコンの Chrome などで開き、画面をクリックすると始まります(キーボードとマウスが必要。初回は約40MBを読み込みます)。セーブはそのブラウザの中に残ります。`main` にプッシュすると自動で更新されます。
+
+### 手元で動かす
+
+画質はこちらのほうが上です。
 
 [Godot 4.8](https://godotengine.org/) を入れて(`brew install --cask godot`)、`起動.command` をダブルクリックするか、
 
 ```sh
+godot --headless --path . --import   # 初回と更新後
 godot --path .
 ```
 
@@ -36,11 +45,13 @@ godot --path .
 
 壊したものはセーブに残ります。元に戻すには復活の魔法を使います。
 
-## 音楽
+## 音楽とフォント
 
 場所に応じて25曲が切り替わります (N でオン / オフ)。宇宙ではホルストやドヴォルザーク、地球の街ではスウィングジャズ、蒸気機関の街ではラグタイム、生き物に乗ればウィリアム・テル。著作権の消滅した名曲の自前編曲と、オリジナル曲です。
 
 譜面と演奏は `music/make.py` にあり、音源は [MuseScore_General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) (MIT License, © Frank Wen, Michael Cowgill, S. Christian Collins) を使っています。
+
+日本語フォントは [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) (SIL Open Font License、`fonts/OFL.txt`) です。
 
 ## 操作
 

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled,blend_add,depth_draw_never,fog_disabled;
+#include "screen.gdshaderinc"
 global uniform float game_time;
 #include "noise.gdshaderinc"
 varying vec3 p;
@@ -10,4 +11,5 @@ void fragment(){
 	float n=fbm(vec3(cos(sp)*3.0,sin(sp)*3.0,r*14.0));
 	float a=smoothstep(0.2,0.26,r)*pow(max(1.0-r,0.0),1.3);
 	ALBEDO=mix(vec3(1.0,0.35,0.08),vec3(1.0,0.9,0.75),smoothstep(0.6,0.2,r))*a*pow(n,1.6)*14.0*(1.0+0.6*sin(an));
+	ALBEDO=enc_add(ALBEDO);
 }

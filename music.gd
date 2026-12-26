@@ -31,7 +31,7 @@ func tick(want: String, dt: float, now := false) -> bool:
 		t.tween_property(old, "volume_db", -50.0, .5 if now else 2.0)
 		t.tween_callback(old.queue_free)
 	if not streams.has(want):
-		streams[want] = AudioStreamOggVorbis.load_from_file(path(want))
+		streams[want] = load(path(want))
 		streams[want].loop = true
 	player = AudioStreamPlayer.new()
 	player.stream = streams[want]; player.set_meta("n", want)
