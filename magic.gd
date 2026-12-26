@@ -108,6 +108,7 @@ func cast() -> void:
 	_last = current; _chain_t = 5.0
 	if current.col != Color.WHITE: _tint = current.col; imbue = 12.0   # 放った技の力が、しばらく刃に宿る
 	power = (ULTRA if crit else POWER) * (1 + .15 * chain)
+	if g.heavens.rain > .5 and current.col in [Arcana.THUNDER, Arcana.AZURE]: power *= 1.3; g.hud.say("雨が、雷と水の技に力を与える", 2)
 	if echo > 0: for i in 2: Fx.script(g.world, [[.35 * (i + 1), func(): if g.on_foot() or g.mode == Game.Mode.FLY: out.call()]])
 	if not crit or awake > 0: out.call(); return   # 解放中は映像なしで撃ち続けられる
 	var awe := func(): out.call(); g.hud.flash = 1.0; g.shake = maxf(g.shake, 3.0); g.hud.say("会心! 桁外れの威力", 3)   # 画面が白く飛び、大きく揺れる

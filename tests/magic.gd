@@ -269,6 +269,8 @@ func foes() -> void:
 	big = await foe("岩巨像", 15); big.poise = -1e9; m._hits = 0; m._swing = 0; m.strike(); var d1: float = 1e6 - big.hp
 	m.imbue = 0; big.hp = 1e6; m._hits = 0; m._swing = 0; m.strike(); near_eq(d1 / (1e6 - big.hp), 1.5, .01, "宿っている間、光の刃は 1.5 倍強い")
 	g.monsters.clear(); await secs(2.5)
+	m.chain = 0; m._chain_t = 0; g.heavens.rain = 1.0; await cast("三重万鈞轟雷"); near_eq(m.power, Magic.POWER * 1.3, .01, "雨の中では、雷の技が強くなる"); g.heavens.rain = 0
+	g.monsters.clear(); await secs(3); m._chain_t = 0; await frames(2)
 	title = "解放"
 	big = await foe("巨人", 150); m.awake = 20; var h1: float = big.hp; await tap(KEY_R); await secs(1.6)
 	check(m.awake == 0 and h1 - big.hp >= 1500 and said("奥義"), "解放中にもう一度押すと奥義。見渡すかぎりの敵を斬る %s" % (h1 - big.hp))
