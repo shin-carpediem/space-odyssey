@@ -1,6 +1,5 @@
 class_name Interiors
 # 建物の内部。世界観ごとの色(ST)と家具(item)を、部屋の壁沿いと中央に並べる。
-# 座標は部屋ローカル: 床 y=0、入口は +z 側、エレベーターは -z 側。
 # [床, 壁, 天井, 木部/枠, 差し色, 照明色, 丸部屋, 窓, 壁沿いの家具, 中央(民家), 中央(大広間), 台詞]
 const ST := {
 	"earth": [Color(.5, .36, .24), Color(.88, .86, .8), Color(.95, .95, .93), Color(.4, .27, .17), Color(.2, .4, .7), Color(1, .9, .75), false, true, ["bed", "shelf", "sofa", "screen", "plant", "desk"], "table", "fountain", ["いらっしゃい。靴はそのままでいいよ。", "ニュース見た?また新しい星が見つかったって。"]],
@@ -108,7 +107,7 @@ static func palette(theme: String, h: float) -> Dictionary:
 static func furniture(n: String, theme: String, r: RandomNumberGenerator) -> Array:
 	return _item(n, palette(theme, 3.6), r)[0].map(func(p): return [p[0], Transform3D(Basis.from_scale(Vector3.ONE * 1.5)) * p[1], p[2]])
 
-static func build(theme: String, big: bool, tall: bool, view: bool, sd: int, loot: bool) -> Dictionary:
+static func build(theme: String, big: bool, tall: bool, view: bool, sd: int, loot: bool) -> Room:
 	var s: Array = ST[theme]
 	var r := RandomNumberGenerator.new()
 	r.seed = sd
@@ -124,11 +123,12 @@ static func build(theme: String, big: bool, tall: bool, view: bool, sd: int, loo
 	var fin: Array = FINISH.get(theme, [0, 10])
 	var fl := t.mat(s[0], 0, 0, .7, fin[0]); var wa := t.mat(s[1], 0, 0, .85, fin[1]); var ce := t.mat(s[2], 0, 0, .85, 10)
 	Themes.two_sided(wa)
-	var parts := []; var solids := []; var slots := []
+	var room := Room.new()
+	var parts := []; var slots := []
 	var put := func(it: Array, x: float, z: float, yaw: float) -> void:
 		var pl := Transform3D(Basis(Vector3.UP, yaw), Vector3(x, 0, z))
 		for p in it[0]: parts.append([p[0], pl * p[1], p[2]])
-		if it[1] > 0: solids.append([x, z, it[1]])
+		if it[1] > 0: room.solids.append(Room.Obstacle.new(x, z, it[1]))
 	if rnd:
 		parts.append_array([t.C(w / 2 + .2, w / 2 + .2, .2, 0, -.2, 0, fl, 40), t.C(w / 2 + .2, w / 2 + .2, .2, 0, h, 0, ce, 40)])
 		if not view:
@@ -188,49 +188,30 @@ static func build(theme: String, big: bool, tall: bool, view: bool, sd: int, loo
 		var lx := 0.0 if not big else (-5.0 if i % 2 else 5.0)
 		var lz := 0.0 if not big else (-7.0 if i < 2 else 7.0)
 		if not view: parts.append_array([t.C(.03, .03, .5, lx, h - .5, lz, m.tr), t.S(.24, .4, lx, h - .85, lz, m.li)])
-	var root := Node3D.new()
 	var mi := MeshInstance3D.new()
-	mi.mesh = Planet.merge(parts); root.add_child(mi)
+	mi.mesh = Shape.merge(parts); room.add_child(mi)
 	for i in 4 if big else 1:
 		var o := OmniLight3D.new()
 		o.position = Vector3(0 if not big else (-5 if i % 2 else 5), h - 1.1, 0 if not big else (-7 if i < 2 else 7))
 		o.light_color = emit; o.omni_range = 20 if big else 13; o.light_energy = 2.4 if not view else .8
 		o.shadow_enabled = i == 0 and not view
-		root.add_child(o)
-	var out := {"root": root, "w": w, "d": d, "h": h, "round": rnd, "solids": solids, "people": [], "door": door, "lift": lift if tall or view else null, "chest": chest, "chest_node": null, "view": view, "lines": s[11]}
+		room.add_child(o)
+	room.w = w; room.d = d; room.h = h; room.is_round = rnd; room.view = view; room.lines = s[11]
+	room.door = door; room.lift = lift; room.has_lift = tall or view
 	if chest != null:
 		var cn := MeshInstance3D.new()
-		cn.mesh = Planet.merge([t.B(.9, .45, .6, 0, 0, 0, m.tr), t.C(.3, .3, .9, 0, 0, 0, m.tr, 14, Vector3(0, 0, PI / 2)), t.B(.95, .06, .65, 0, .42, 0, m.au), t.B(.16, .2, .06, 0, .32, .32, m.au), t.B(.08, .5, .64, -.4, 0, 0, m.au), t.B(.08, .5, .64, .4, 0, 0, m.au)])
+		cn.mesh = Shape.merge([t.B(.9, .45, .6, 0, 0, 0, m.tr), t.C(.3, .3, .9, 0, 0, 0, m.tr, 14, Vector3(0, 0, PI / 2)), t.B(.95, .06, .65, 0, .42, 0, m.au), t.B(.16, .2, .06, 0, .32, .32, m.au), t.B(.08, .5, .64, -.4, 0, 0, m.au), t.B(.08, .5, .64, .4, 0, 0, m.au)])
 		cn.position = chest
 		cn.rotation.y = atan2(-chest.x, -chest.z)
-		root.add_child(cn); out.chest_node = cn
+		room.add_child(cn); room.chest = cn
 	# 住人: 家具と重ならない場所に立つ
 	var pm := Themes.person(theme)
 	for i in 4 if big else r.randi_range(1, 2):
 		for k in 60:
 			var p := Vector3(r.randf_range(-w / 2 + 1.5, w / 2 - 1.5), 0, r.randf_range(-d / 2 + 1.5, d / 2 - 2.8))
-			if not free_at(out, p, .5) or p.distance_to(door) < 3 or p.distance_to(lift) < 2: continue
-			var n := MeshInstance3D.new()
-			n.mesh = pm; n.position = p; n.rotation.y = r.randf() * TAU
-			root.add_child(n)
-			out.people.append({"n": n, "line": r.randi()})
+			if not room.is_free(p, .5) or p.distance_to(door) < 3 or p.distance_to(lift) < 2: continue
+			var who := Person.new(pm)
+			who.node.position = p; who.node.rotation.y = r.randf() * TAU; who.line = r.randi()
+			room.add_child(who.node); room.people.append(who)
 			break
-	return out
-
-static func free_at(o: Dictionary, p: Vector3, rad: float) -> bool:
-	return clamp_pos(o, p, rad).distance_to(p) < .01
-
-# 壁と家具から押し戻す
-static func clamp_pos(o: Dictionary, p: Vector3, rad: float) -> Vector3:
-	for s in o.solids:
-		var v := Vector2(p.x - s[0], p.z - s[1])
-		var r: float = s[2] + rad
-		if v.length() < r:
-			v = (v.normalized() if v.length() > .01 else Vector2.RIGHT) * r
-			p.x = s[0] + v.x; p.z = s[1] + v.y
-	if o.round:
-		var v := Vector2(p.x, p.z).limit_length(o.w / 2 - rad)
-		p.x = v.x; p.z = v.y
-	else:
-		p.x = clampf(p.x, -o.w / 2 + rad, o.w / 2 - rad); p.z = clampf(p.z, -o.d / 2 + rad, o.d / 2 - rad)
-	return p
+	return room

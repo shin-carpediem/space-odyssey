@@ -1,5 +1,5 @@
 class_name Hud extends CanvasLayer
-var g: Node
+var g: Game
 var c := Control.new()
 var warp := ColorRect.new()
 var map := Control.new()
@@ -56,7 +56,7 @@ func _ready() -> void:
 	var l := Label.new()
 	l.text = "\n改造(クリスタルを消費)"
 	panel.add_child(l)
-	for k in g.UPG:
+	for k in Progress.UPG:
 		var b := Button.new()
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(func(): g.buy(k); _refresh())
@@ -64,7 +64,7 @@ func _ready() -> void:
 		buttons[k] = b
 	var q := Button.new()
 	q.text = "セーブして終了"
-	q.pressed.connect(func(): g.save_game(); get_tree().quit())
+	q.pressed.connect(func(): g.progress.save(); get_tree().quit())
 	panel.add_child(q)
 
 func say(t: String, sec: float) -> void:
@@ -98,14 +98,14 @@ func marker(pos: Vector3, label: String, col: Color, size := 6.0, edge := false)
 	var behind := cam.is_position_behind(pos)
 	var s: Vector2 = cam.unproject_position(pos)
 	var mid := c.size / 2
-	var on := not behind and Rect2(0, 0, c.size.x, c.size.y * (.64 if g.pit.visible else 1.0)).has_point(s)  # 計器盤には重ねない
+	var on := not behind and Rect2(0, 0, c.size.x, c.size.y * (.64 if g.ship.pit.visible else 1.0)).has_point(s)  # 計器盤には重ねない
 	if not on:
 		if not edge: return
 		var local: Vector3 = cam.global_transform.affine_inverse() * pos
 		var v := Vector2(local.x, -local.y).normalized()
 		if v == Vector2.ZERO: v = Vector2.DOWN
 		s = mid + v * mid.y * .82
-		if g.pit.visible: s.y = minf(s.y, c.size.y * .58)
+		if g.ship.pit.visible: s.y = minf(s.y, c.size.y * .58)
 		c.draw_colored_polygon(PackedVector2Array([s + v * 14, s + v.orthogonal() * 7, s - v.orthogonal() * 7]), col)
 		text(c, s - v * 22 + Vector2(0, 5), label, 13, col, true)
 		return
@@ -121,32 +121,32 @@ func _draw_hud() -> void:
 	var sz := c.size
 	if ending:
 		var y := sz.y / 2 - 150
-		for l in [["星 海 オ デ ッ セ イ", 46], ["", 20], ["光の輪の向こうで、あなたは彼らの歌を聴いた。", 22], ["古代の旅人たちは滅びてなどいなかった。", 22], ["次の銀河で、ずっとあなたを待っていたのだ。", 22], ["", 20], ["訪れた星系  %d    刻印  %d" % [g.visited.size(), g.relics.size()], 18], ["[Enter] 旅を続ける", 18]]:
+		for l in [["星 海 オ デ ッ セ イ", 46], ["", 20], ["光の輪の向こうで、あなたは彼らの歌を聴いた。", 22], ["古代の旅人たちは滅びてなどいなかった。", 22], ["次の銀河で、ずっとあなたを待っていたのだ。", 22], ["", 20], ["訪れた星系  %d    刻印  %d" % [g.progress.visited.size(), g.progress.relics.size()], 18], ["[Enter] 旅を続ける", 18]]:
 			var w := font.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[1]).x
 			c.draw_string(font, Vector2(sz.x / 2 - w / 2, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[1], Color(.08, .1, .2))
 			y += l[1] * 1.9
 		return
-	if g.mode == g.WARP or g.mode == g.ENDED or map_open: return
+	if g.mode == Game.Mode.WARP or g.mode == Game.Mode.ENDED or map_open: return
 	if hurt > 0:
 		c.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, .1, .05, hurt * .3))
 	var me: Vector3 = g.cam.position
-	var inside: bool = not g.room.is_empty()
-	var riding: bool = g.mode == g.RIDE
+	var inside: bool = g.room != null
+	var riding: bool = g.mode == Game.Mode.RIDE
 	var walking: bool = g.on_foot() or inside
-	var pit: bool = g.pit.visible
+	var pit: bool = g.ship.pit.visible
 	for p in g.planets if not inside else []:
-		var relic: bool = p.d.get("ruin", false) and not g.relic_id(p) in g.relics
+		var relic: bool = p.body.ruin and not g.progress.has_relic(p.body)
 		var here: bool = p == g.near and p.landable and me.distance_to(p.position) < p.R * 2.2
 		if here:
 			if relic: marker(p.position + p.ruin.position + p.ruin.basis.y * 20, "古代遺構  " + dist_str(me.distance_to(p.position + p.ruin.position)), GOLD, 9, true)
-			var best := {}
+			var best: City
 			for ct in p.cities:
-				if best.is_empty() or me.distance_to(p.position + ct.c * p.R) < me.distance_to(p.position + best.c * p.R): best = ct
+				if best == null or me.distance_to(p.position + ct.origin()) < me.distance_to(p.position + best.origin()): best = ct
 			for ct in p.cities:
-				var cp: Vector3 = p.position + ct.c * (p.R + ct.h + 60)
-				if me.distance_to(cp) > 280 and (ct == best or p.d.theme == "earth" and g.alt > 1500): marker(cp, "%s  %s" % [ct.name, dist_str(me.distance_to(cp))], Color(1, .85, .95), 7, ct == best)
+				var cp: Vector3 = p.position + ct.center * (p.R + ct.h + 60)
+				if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 1500): marker(cp, "%s  %s" % [ct.title, dist_str(me.distance_to(cp))], Color(1, .85, .95), 7, ct == best)
 		elif not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない
-			marker(p.position, "%s  %s  %s%s" % [p.d.name, Galaxy.label(p.d), dist_str(me.distance_to(p.position) - p.R), "  ◆遺構反応" if relic else ""], GOLD if relic else Color(CY, .75), 6, false)
+			marker(p.position, "%s  %s  %s%s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R), "  ◆遺構反応" if relic else ""], GOLD if relic else Color(CY, .75), 6, false)
 	if g.near and g.near.landable and g.alt < 500 and not inside:
 		for id in g.near.crystals:
 			var n: Node3D = g.near.crystals[id]
@@ -157,11 +157,11 @@ func _draw_hud() -> void:
 	if g.on_foot():
 		for cr in g.fauna.list:
 			var fp: Vector3 = g.near.position + cr.pos + cr.pos.normalized() * cr.sc * 1.6
-			if not g.book.has(cr.id) and me.distance_to(fp) < 130: marker(fp, "?", Color(.75, 1, .55, .9), 4)
-	for e in g.enemies: marker(e.n.position, "海賊 " + dist_str(me.distance_to(e.n.position)), Color(1, .35, .3), 13, true)
+			if not g.progress.book.has(cr.species.id) and me.distance_to(fp) < 130: marker(fp, "?", Color(.75, 1, .55, .9), 4)
+	for e in g.combat.pirates: marker(e.position, "海賊 " + dist_str(me.distance_to(e.position)), Color(1, .35, .3), 13, true)
 	# 照準
 	if walking and not riding: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))
-	elif g.mode == g.FLY:
+	elif g.mode == Game.Mode.FLY:
 		var aim: Vector3 = g.ship.position - g.ship.basis.z * 700
 		if not g.cam.is_position_behind(aim):
 			var s: Vector2 = g.cam.unproject_position(aim)
@@ -169,13 +169,13 @@ func _draw_hud() -> void:
 			c.draw_circle(s, 1.8, CY)
 	# 計器
 	var b := sz.y - 40
-	if not pit: bar(Vector2(40, b), 240, g.hull / g.max_hull(), Color(.4, .9, .6) if g.hull > g.max_hull() * .35 else Color(1, .35, .25), "船体・スーツ  %d / %d" % [ceil(g.hull), g.max_hull()])
-	if g.mode == g.WALK: bar(Vector2(40, b - 42), 240, g.jet, GOLD, "ジェットパック")
-	text(c, Vector2(40, 50), "◆ クリスタル %d" % g.crystals, 20, Color(.45, .95, 1))
-	text(c, Vector2(40, 78), "◈ 刻印 %d / %d" % [mini(g.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 16, GOLD)
-	text(c, Vector2(40, 104), g.systems[g.sys_id].name + "    世界図鑑 %d / %d" % [g.worlds.size(), Themes.INFO.size()] + "    生物図鑑 %d / %d" % [g.book.size(), Fauna.total()], 15, Color(1, 1, 1, .7))
+	if not pit: bar(Vector2(40, b), 240, g.hull / g.progress.max_hull(), Color(.4, .9, .6) if g.hull > g.progress.max_hull() * .35 else Color(1, .35, .25), "船体・スーツ  %d / %d" % [ceil(g.hull), g.progress.max_hull()])
+	if g.mode == Game.Mode.WALK: bar(Vector2(40, b - 42), 240, g.walker.jet, GOLD, "ジェットパック")
+	text(c, Vector2(40, 50), "◆ クリスタル %d" % g.progress.crystals, 20, Color(.45, .95, 1))
+	text(c, Vector2(40, 78), "◈ 刻印 %d / %d" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 16, GOLD)
+	text(c, Vector2(40, 104), g.progress.here().name + "    世界図鑑 %d / %d" % [g.progress.worlds.size(), Themes.INFO.size()] + "    生物図鑑 %d / %d" % [g.progress.book.size(), Species.total()], 15, Color(1, 1, 1, .7))
 	if riding or not walking and not pit:
-		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed, 20)
+		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed(), 20)
 		if g.alt < 20000: text(c, Vector2(sz.x - 230, b + 6), "高度  " + dist_str(maxf(0, g.alt)), 16, Color(1, 1, 1, .8))
 	if now[1] > 0: text(c, Vector2(40, 132), "♪ " + now[0], 16, Color(1, .9, .7, minf(1, now[1])))
 	if g.overheat: text(c, Vector2(sz.x / 2, 210), "警告: 船体温度 上昇中", 24, Color(1, .4, .2), true)
@@ -189,7 +189,7 @@ func _draw_hud() -> void:
 		y += 6
 	if help:
 		var ls := ["WASD 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 話す・採取・観察・乗る・建物に入る"] if walking else ["マウス 旋回 / A D ロール", "W 前進 ・ S 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸", "V 操縦席 / 外からの視点"]
-		if riding: ls = ["W S 進む・下がる / A D・マウス 向き", "Shift 全速力 ・ " + ("Space 上昇(視線の向きに飛ぶ)" if g.mount.move in Fauna.AIR else "Space ジャンプ"), "F 降りる・採取"]
+		if riding: ls = ["W S 進む・下がる / A D・マウス 向き", "Shift 全速力 ・ " + ("Space 上昇(視線の向きに飛ぶ)" if g.mount.species.flies() else "Space ジャンプ"), "F 降りる・採取"]
 		ls.append("M 星図・改造 ・ N 音楽 ・ H 説明を隠す")
 		for i in ls.size(): text(c, Vector2(sz.x - 330, 50 + i * 25), ls[i], 14, Color(1, 1, 1, .75))
 	if fade > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, fade))
@@ -199,7 +199,7 @@ func set_map(on: bool) -> void:
 	map_open = on
 	map.visible = on
 	if on:
-		var p: Vector3 = g.systems[g.sys_id].pos
+		var p: Vector3 = g.progress.here().pos
 		map_c = Vector2(p.x, p.z)
 		sel = -1
 		_refresh()
@@ -209,20 +209,20 @@ func _scr(p: Vector3) -> Vector2:
 
 func _refresh() -> void:
 	for k in buttons:
-		buttons[k].text = "%s Lv%d  %s   ◆%d" % [g.UPG[k][0], g.upg[k], g.UPG[k][1], g.upg_cost(k)]
-		buttons[k].disabled = g.crystals < g.upg_cost(k)
+		buttons[k].text = "%s Lv%d  %s   ◆%d" % [Progress.UPG[k][0], g.progress.upg[k], Progress.UPG[k][1], g.progress.upg_cost(k)]
+		buttons[k].disabled = g.progress.crystals < g.progress.upg_cost(k)
 	jump_btn.disabled = true
 	jump_btn.text = "行き先の星を選択"
 	info.text = "星をクリックして選択\nホイール: 拡大縮小\nドラッグ: 移動"
 	if sel >= 0:
-		var s: Dictionary = g.systems[sel]
+		var s: Galaxy.System = g.progress.systems[sel]
 		var err: String = g.jump_error(sel)
-		info.text = "%s\n距離 %.0f 光年 (航続 %.0f)\n%s" % [s.name, s.pos.distance_to(g.systems[g.sys_id].pos), g.jump_range(), ("訪問済み(無料で再訪可)" if g.visited.has(str(sel)) else "未踏の星系")]
+		info.text = "%s\n距離 %.0f 光年 (航続 %.0f)\n%s" % [s.name, g.progress.distance(sel), g.progress.jump_range(), ("訪問済み(無料で再訪可)" if g.progress.has_visited(sel) else "未踏の星系")]
 		var ws := []
-		for b in Galaxy.bodies(sel, ""): if b.get("theme", "") != "": ws.append("・" + Themes.INFO[b.theme].jp)
+		for b in Galaxy.bodies(sel, ""): if b.theme != "": ws.append("・" + Themes.INFO[b.theme].jp)
 		info.text += "\n" + "\n".join(ws.slice(0, 6)) + ("\n  ほか%d" % (ws.size() - 6) if ws.size() > 6 else "")
 		jump_btn.disabled = err != ""
-		jump_btn.text = err if err != "" else "ワープする  ◆%d" % g.jump_cost(sel)
+		jump_btn.text = err if err != "" else "ワープする  ◆%d" % g.progress.jump_cost(sel)
 
 func _map_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion and ev.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -236,7 +236,7 @@ func _map_input(ev: InputEvent) -> void:
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: zoom = maxf(.35, zoom / 1.1)
 		elif ev.button_index == MOUSE_BUTTON_LEFT:
 			var best := 22.0
-			for s in g.systems:
+			for s in g.progress.systems:
 				var q: float = _scr(s.pos).distance_to(ev.position)
 				if q < best: best = q; sel = s.id
 			_refresh()
@@ -245,23 +245,23 @@ func _draw_map() -> void:
 	map.draw_rect(Rect2(Vector2.ZERO, map.size), Color(.01, .015, .04, .94))
 	var core := _scr(Vector3.ZERO)
 	for i in 12: map.draw_circle(core, (12 - i) * 16 * zoom, Color(1, .6, .3, .018))
-	var here: Dictionary = g.systems[g.sys_id]
+	var here: Galaxy.System = g.progress.here()
 	var hp := _scr(here.pos)
-	map.draw_arc(hp, g.jump_range() * zoom, 0, TAU, 96, Color(CY, .5), 1.5, true)
-	map.draw_circle(hp, g.jump_range() * zoom, Color(CY, .04))
-	for s in g.systems:
+	map.draw_arc(hp, g.progress.jump_range() * zoom, 0, TAU, 96, Color(CY, .5), 1.5, true)
+	map.draw_circle(hp, g.progress.jump_range() * zoom, Color(CY, .04))
+	for s in g.progress.systems:
 		var p := _scr(s.pos)
 		if not Rect2(Vector2.ZERO, map.size).has_point(p): continue
-		var ok: bool = s.pos.distance_to(here.pos) <= g.jump_range()
+		var ok: bool = s.pos.distance_to(here.pos) <= g.progress.jump_range()
 		map.draw_circle(p, (2.2 if ok else 1.4) * clampf(zoom, .8, 2), Color(s.col, 1.0 if ok else .45))
-		if g.visited.has(str(s.id)): map.draw_arc(p, 6 * clampf(zoom, .8, 1.6), 0, TAU, 20, Color(.5, 1, .6, .7), 1, true)
-	var opened: bool = g.relics.size() >= Galaxy.RELICS
+		if g.progress.has_visited(s.id): map.draw_arc(p, 6 * clampf(zoom, .8, 1.6), 0, TAU, 20, Color(.5, 1, .6, .7), 1, true)
+	var opened: bool = g.progress.core_open()
 	map.draw_arc(core, 14 + sin(Time.get_ticks_msec() * .004) * 3, 0, TAU, 32, GOLD if opened else Color(GOLD, .35), 2, true)
 	text(map, core + Vector2(0, -24), "銀河中心核" if opened else "???", 15, GOLD, true)
 	text(map, hp + Vector2(0, -14), here.name + "(現在地)", 14, CY, true)
 	if sel >= 0:
-		var p := _scr(g.systems[sel].pos)
+		var p := _scr(g.progress.systems[sel].pos)
 		map.draw_arc(p, 12, 0, TAU, 32, Color.WHITE, 2, true)
 		map.draw_line(hp, p, Color(1, 1, 1, .4), 1, true)
 	map.draw_rect(Rect2(15, 15, 370, 690), Color(.03, .06, .12, .85))
-	text(map, Vector2(30, 55), "星図    ◆ %d" % g.crystals, 24, CY)
+	text(map, Vector2(30, 55), "星図    ◆ %d" % g.progress.crystals, 24, CY)

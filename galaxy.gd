@@ -1,12 +1,16 @@
 class_name Galaxy
 # 銀河と星系の決定的生成。同じIDからは常に同じ星系ができる。
+class System:
+	var id: int
+	var name: String
+	var pos: Vector3         # 光年
+	var col: Color           # 恒星の色
+
 const SEED := 20261226
 const COUNT := 1500
 const RADIUS := 1000.0
 const START := 1
 const RELICS := 5
-const LANDABLE := ["terra", "desert", "ice", "lava", "barren", "exotic"]
-const TYPE_JP := {"terra": "海洋惑星", "desert": "砂漠惑星", "ice": "氷雪惑星", "lava": "溶岩惑星", "barren": "岩石衛星", "exotic": "幻想惑星", "gas": "巨大ガス惑星", "hole": "超大質量ブラックホール"}
 const LORE := [
 	"「我らは星を渡る者。汝が最初の一歩を祝福する」\n石碑は、訪れる者を数億年待ち続けていた。",
 	"「海は空の記憶、空は海の夢」\n彼らの故郷もまた、青い星だったらしい。",
@@ -24,8 +28,8 @@ static func make_name(r: RandomNumberGenerator) -> String:
 	var b := ["タイル", "ディア", "ウス", "リス", "ノス", "ラン", "メダ", "ティカ", "ロン", "シア", "グラ", "ネア"]
 	return a[r.randi() % a.size()] + b[r.randi() % b.size()] + "-%d" % r.randi_range(10, 999)
 
-static func systems() -> Array:
-	var out := []
+static func systems() -> Array[System]:
+	var out: Array[System] = []
 	var r := _rng(0)
 	var cols := [Color(1, .55, .35), Color(1, .78, .5), Color(1, .95, .8), Color(.8, .88, 1), Color(.55, .7, 1)]
 	for i in COUNT:
@@ -38,16 +42,18 @@ static func systems() -> Array:
 			p = Vector3.ZERO; n = "銀河中心核"; c = Color(1, .6, .25)
 		elif i == START:
 			p = Vector3(760, 0, 420); n = "太陽系"; c = Color(1, .93, .78)
-		out.append({"id": i, "name": n, "pos": p, "col": c})
+		var s := System.new()
+		s.id = i; s.name = n; s.pos = p; s.col = c
+		out.append(s)
 	return out
 
-static func bodies(id: int, sys_name: String) -> Array:
+static func bodies(id: int, sys_name: String) -> Array[Body]:
 	if id == 0:
-		return [{"name": "銀河中心核", "type": "hole", "R": 5000.0, "pos": Vector3.ZERO, "seed": 0}]
+		return [Body.new("hole", 5000, Vector3.ZERO).with({"name": "銀河中心核"})]
 	if id == START:
 		return _solar()
 	var r := _rng(id + 100000)
-	var out := []
+	var out: Array[Body] = []
 	var n := r.randi_range(3, 5)
 	for i in n:
 		var a := r.randf() * TAU
@@ -62,34 +68,26 @@ static func bodies(id: int, sys_name: String) -> Array:
 		if i == 0 or r.randf() < .8:
 			out.append(_world(r, Themes.key(id, out.size()), r.randf_range(1500, 2400), pos))
 		else:
-			out.append(_body(r, LANDABLE[r.randi() % 6], r.randf_range(1300, 2400), pos))
+			out.append(_body(r, Body.LANDABLE[r.randi() % 6], r.randf_range(1300, 2400), pos))
 	var roman := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 	for i in out.size():
 		out[i].name = sys_name + " " + roman[i]
 		out[i].index = i
 	return out
 
-static func label(b: Dictionary) -> String:
-	return Themes.INFO[b.theme].jp if b.get("theme", "") != "" else TYPE_JP[b.type]
-
 # 文明のある星
-static func _world(r: RandomNumberGenerator, theme: String, radius: float, pos: Vector3) -> Dictionary:
-	var b := _body(r, Themes.INFO[theme].type, radius, pos)
-	b.theme = theme
-	b.merge(Themes.INFO[theme].get("over", {}), true)
-	return b
+static func _world(r: RandomNumberGenerator, theme: String, radius: float, pos: Vector3) -> Body:
+	return _body(r, Themes.INFO[theme].type, radius, pos).with({"theme": theme}).with(Themes.INFO[theme].get("over", {}))
 
 # 太陽系。距離と大きさは遊びやすく縮めてあるが、並び順は実物どおり。
-static func _solar() -> Array:
+static func _solar() -> Array[Body]:
 	var r := _rng(4242)
-	var out := []
+	var out: Array[Body] = []
 	var at := func(dist: float, deg: float) -> Vector3: return Vector3(cos(deg_to_rad(deg)) * dist, 0, -sin(deg_to_rad(deg)) * dist)
 	var world := func(n: String, theme: String, radius: float, pos: Vector3, over := {}) -> void:
-		var b := _world(r, theme, radius, pos)
-		b.ruin = false; b.name = n; b.merge(over, true); out.append(b)
+		out.append(_world(r, theme, radius, pos).with({"ruin": false, "name": n}).with(over))
 	var gas := func(n: String, radius: float, pos: Vector3, cols: Array, ringed: bool) -> void:
-		var b := _body(r, "gas", radius, pos)
-		b.name = n; b.cols = cols; b.atmo = cols[0]; b.ring = ringed; out.append(b)
+		out.append(_body(r, "gas", radius, pos).with({"name": n, "cols": cols, "atmo": cols[0], "ring": ringed}))
 	world.call("水星", "machine", 1300.0, at.call(24000, 200))
 	world.call("金星", "steam", 2300.0, at.call(40000, 100), {"clouds": .75})
 	var e: Vector3 = at.call(60000, 255)  # 東京・カイロ・パリ・シドニーが昼になる向き
@@ -112,28 +110,29 @@ static func _solar() -> Array:
 	for i in out.size(): out[i].index = i
 	return out
 
-static func _body(r: RandomNumberGenerator, type: String, radius: float, pos: Vector3) -> Dictionary:
+static func _body(r: RandomNumberGenerator, type: String, radius: float, pos: Vector3) -> Body:
 	var h := r.randf()
-	var b := {"type": type, "R": radius, "pos": pos, "seed": r.randi() % 100000, "ring": false, "theme": "",
-		"ruin": type != "gas" and r.randf() < .45, "ruin_dir": Vector3(r.randfn(), r.randfn() * .5, r.randfn()).normalized(),
-		"sea": -1e9, "atmo": Color.BLACK, "clouds": 0.0, "water": Color.BLACK, "tree": -1, "leaf": Color.WHITE}
+	var b := Body.new(type, radius, pos)
+	b.seed = r.randi() % 100000
+	b.ruin = type != "gas" and r.randf() < .45
+	b.ruin_dir = Vector3(r.randfn(), r.randfn() * .5, r.randfn()).normalized()
 	match type:
 		"terra":
-			b.merge({"cols": [Color(.76, .68, .48), Color(.2, .42, .14).lerp(Color(.42, .45, .13), h), Color(.95, .97, 1), Color(.36, .32, .29)],
-				"sea": 0.0, "atmo": Color(.32, .58, 1), "clouds": .5, "water": Color(.02, .16, .28), "tree": r.randi() % 3, "leaf": Color(.13, .38, .1).lerp(Color(.65, .33, .08), h * h)}, true)
+			b.with({"cols": [Color(.76, .68, .48), Color(.2, .42, .14).lerp(Color(.42, .45, .13), h), Color(.95, .97, 1), Color(.36, .32, .29)],
+				"sea": 0.0, "atmo": Color(.32, .58, 1), "clouds": .5, "water": Color(.02, .16, .28), "tree": r.randi() % 3, "leaf": Color(.13, .38, .1).lerp(Color(.65, .33, .08), h * h)})
 		"desert":
-			b.merge({"cols": [Color(.85, .6, .34), Color(.78, .46, .24), Color(.62, .32, .18), Color(.5, .27, .17)], "atmo": Color(.95, .66, .42), "clouds": .2, "tree": 3, "leaf": Color(.35, .45, .22)}, true)
+			b.with({"cols": [Color(.85, .6, .34), Color(.78, .46, .24), Color(.62, .32, .18), Color(.5, .27, .17)], "atmo": Color(.95, .66, .42), "clouds": .2, "tree": 3, "leaf": Color(.35, .45, .22)})
 		"ice":
-			b.merge({"cols": [Color(.68, .82, .92), Color(.88, .93, .98), Color(1, 1, 1), Color(.38, .5, .64)], "sea": -12.0, "atmo": Color(.6, .82, 1), "clouds": .45, "water": Color(.05, .25, .36), "tree": 0, "leaf": Color(.55, .75, .8)}, true)
+			b.with({"cols": [Color(.68, .82, .92), Color(.88, .93, .98), Color(1, 1, 1), Color(.38, .5, .64)], "sea": -12.0, "atmo": Color(.6, .82, 1), "clouds": .45, "water": Color(.05, .25, .36), "tree": 0, "leaf": Color(.55, .75, .8)})
 		"lava":
-			b.merge({"cols": [Color(.12, .08, .07), Color(.17, .13, .12), Color(.26, .2, .18), Color(.09, .075, .075)], "sea": -8.0, "atmo": Color(.8, .3, .14), "clouds": .35, "water": Color(.2, .03, 0)}, true)
+			b.with({"cols": [Color(.12, .08, .07), Color(.17, .13, .12), Color(.26, .2, .18), Color(.09, .075, .075)], "sea": -8.0, "atmo": Color(.8, .3, .14), "clouds": .35, "water": Color(.2, .03, 0)})
 		"barren":
-			b.merge({"cols": [Color(.38, .36, .35), Color(.5, .48, .46), Color(.66, .64, .62), Color(.3, .29, .29)]}, true)
+			b.with({"cols": [Color(.38, .36, .35), Color(.5, .48, .46), Color(.66, .64, .62), Color(.3, .29, .29)]})
 		"exotic":
 			var c := Color.from_hsv(fposmod(.72 + h * .35, 1), .5, .62)
-			b.merge({"cols": [Color(.85, .75, .8), c, Color(.95, .9, 1), c.darkened(.55)], "sea": 0.0, "atmo": Color.from_hsv(fposmod(.45 + h * .4, 1), .5, .95), "clouds": .4,
-				"water": Color.from_hsv(fposmod(.4 + h * .3, 1), .7, .35), "tree": 1 + r.randi() % 2, "leaf": Color.from_hsv(fposmod(.85 + h * .5, 1), .65, .8)}, true)
+			b.with({"cols": [Color(.85, .75, .8), c, Color(.95, .9, 1), c.darkened(.55)], "sea": 0.0, "atmo": Color.from_hsv(fposmod(.45 + h * .4, 1), .5, .95), "clouds": .4,
+				"water": Color.from_hsv(fposmod(.4 + h * .3, 1), .7, .35), "tree": 1 + r.randi() % 2, "leaf": Color.from_hsv(fposmod(.85 + h * .5, 1), .65, .8)})
 		"gas":
 			var g := Color.from_hsv(h, .45, .85)
-			b.merge({"cols": [g, Color.from_hsv(fposmod(h + .06, 1), .6, .5), Color(.95, .9, .82)], "atmo": g}, true)
+			b.with({"cols": [g, Color.from_hsv(fposmod(h + .06, 1), .6, .5), Color(.95, .9, .82)], "atmo": g})
 	return b

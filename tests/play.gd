@@ -1,11 +1,11 @@
 extends "res://tests/base.gd"
 # 実際のゲーム画面(main.tscn)をキー入力で動かすテストの土台。--fixed-fps 60 で実時間より速く進む
-var g: Node
+var g: Game
 
 func boot(saving := false) -> void:
 	if g: g.free()
 	g = load("res://main.tscn").instantiate()
-	g.save_enabled = saving
+	g.progress.save_enabled = saving
 	root.add_child(g)
 	await frames(3)
 
@@ -42,7 +42,7 @@ func hold(keys: Array, sec: float) -> void:
 
 # --- 場面づくり ---
 func planet(n: String) -> Planet:
-	for p in g.planets: if p.d.name == n: return p
+	for p in g.planets: if p.body.name == n: return p
 	return null
 
 # 天体 p の dir 方向、地表から alt の高さに宇宙船を置く
@@ -51,34 +51,34 @@ func ship_at(p: Planet, dir: Vector3, alt: float, down := false) -> void:
 	var side := up.cross(Vector3(.3, .8, .5)).normalized()
 	g.ship.position = p.position + up * (p.R + (p.ground(up) if p.landable else 0.0) + alt)
 	g.ship.basis = Basis.looking_at(-up, side) if down else Basis.looking_at(side, up)
-	g.speed = 0; g.vel = Vector3.ZERO; g.turn = Vector2.ZERO
+	g.ship.speed = 0; g.ship.vel = Vector3.ZERO; g.ship.turn = Vector2.ZERO
 	await frames(2)
 
 func land(p: Planet, dir: Vector3) -> void:
 	await ship_at(p, dir, 30)
 	await tap(KEY_F)
-	check(await until(func(): return g.mode == g.WALK, 5), "着陸できる")
+	check(await until(func(): return g.mode == g.Mode.WALK, 5), "着陸できる")
 
 func boarded() -> void:
-	g.walker = g.ship.position + g.ship.basis.x * 5
+	g.walker.pos = g.ship.position + g.ship.basis.x * 5
 	await frames(1)
 	g._board()
-	await until(func(): return g.mode == g.FLY, 5)
+	await until(func(): return g.mode == g.Mode.FLY, 5)
 
 # 惑星ローカルの位置へ歩行者を移す
 func stand(pos: Vector3) -> void:
 	var dir := pos.normalized()
-	g.walker = g.near.position + dir * (g.near.R + g.near.ground(dir))
-	g.wvel = Vector3.ZERO; g.vr = 0.0; g.grounded = true
+	g.walker.pos = g.near.position + dir * (g.near.R + g.near.ground(dir))
+	g.walker.vel = Vector3.ZERO; g.walker.rise = 0.0; g.walker.grounded = true
 	await frames(1)
 
 # 惑星ローカルの点へ視線を向ける
 func look(pos: Vector3) -> void:
-	var me: Vector3 = g.walker - g.near.position
+	var me: Vector3 = g.walker.pos - g.near.position
 	var up := me.normalized()
 	var to := pos - me - up * 1.75
-	g.facing = to.slide(up).normalized()
-	g.pitch = clampf(asin(to.normalized().dot(up)), -1.4, 1.4)
+	g.walker.facing = to.slide(up).normalized()
+	g.walker.pitch = clampf(asin(to.normalized().dot(up)), -1.4, 1.4)
 	await frames(1)
 
 func said(t: String) -> bool:

@@ -46,7 +46,18 @@ M 星図と改造 / N 音楽 / H 説明の表示 / F11 全画面とウィンド�
 ## 開発
 
 - テスト: `tests/run.sh` (一部だけなら `tests/run.sh fly foot`)。セーブデータは隔離するので、遊んだ記録には触れません
-- 生き物の追加: `fauna.gd` の `TABLE` に1行
+- 生き物の追加: `species.gd` の `TABLE` に1行
 - 世界の追加: `themes.gd` の `INFO` に1項目、`build()` に1分岐、内装は `interiors.gd` の `ST` に1行
+
+| ファイル | 受け持ち |
+|---|---|
+| `main.gd` (Game) | 司令塔。場面の切り替えと、目の前でできること (`Action`) |
+| `progress.gd` | クリスタル・改造・図鑑・航路の規則とセーブ |
+| `galaxy.gd` / `body.gd` / `planet.gd` / `city.gd` | 銀河の生成 / 天体の性質 / 地形と当たり判定 / 街と建物 |
+| `interiors.gd` / `room.gd` | 部屋の組み立て / 部屋の中を歩く |
+| `species.gd` / `creature.gd` / `fauna.gd` | 種の表と体 / 1体の動きと騎乗 / 出現と視線の判定 |
+| `ship.gd` / `cockpit.gd` / `walker.gd` / `combat.gd` | 操縦と船体 / 操縦席 / 徒歩 / 海賊戦 |
+| `heavens.gd` / `hud.gd` / `sfx.gd` / `music.gd` | 空と光 / 画面表示と星図 / 効果音 / 音楽 |
+| `shape.gd` / `flora.gd` / `themes.gd` / `person.gd` | 形の部品 / 植物・岩・結晶 / 文明ごとの見た目 / 住人 |
 
 地球の海岸線は [Natural Earth](https://www.naturalearthdata.com/) (パブリックドメイン) から作成。

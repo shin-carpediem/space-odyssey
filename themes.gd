@@ -54,14 +54,14 @@ static func mat(c: Color, emit := 0.0, metal := 0.0, rough := .85, kind := -1) -
 		elif emit > 0 or rough < .5: kind = 9
 		elif c.s > .4 and c.v < .5 and c.h > .015 and c.h < .13: kind = 1
 		else: kind = 0
-	return Planet.shader("surface", {"base": c, "emit": emit, "metal": metal, "rough": rough, "kind": kind})
+	return Shape.shader("surface", {"base": c, "emit": emit, "metal": metal, "rough": rough, "kind": kind})
 
 # 同じ色で質感だけ変えた材質。結合時にまとまるよう元の材質に覚えさせる
 static func skin(m: Material, kind: int) -> Material:
 	if not m is ShaderMaterial or m.get_shader_parameter("kind") == null: return m
 	var k := "skin%d" % kind
 	if not m.has_meta(k):
-		var o := Planet.shader("surface")
+		var o := Shape.shader("surface")
 		for q in ["base", "emit", "metal", "rough"]: o.set_shader_parameter(q, m.get_shader_parameter(q))
 		o.set_shader_parameter("kind", kind)
 		m.set_meta(k, o)
@@ -82,7 +82,7 @@ static func glass(c: Color) -> StandardMaterial3D:
 	return m
 
 static func win(base: Color, lit: Color, rate := .4, energy := 1.0, cell := Vector2(2.2, 3.2)) -> ShaderMaterial:
-	return Planet.shader("building", {"base": base, "lit": lit, "lit_rate": rate, "energy": energy, "cell": cell})
+	return Shape.shader("building", {"base": base, "lit": lit, "lit_rate": rate, "energy": energy, "cell": cell})
 
 # 部品: x,z=中心 y=底面。rot はオイラー角
 static func _p(m: Mesh, h: float, x: float, y: float, z: float, ma: Material, rot: Vector3) -> Array:
@@ -91,9 +91,9 @@ static func B(w: float, h: float, d: float, x: float, y: float, z: float, m: Mat
 	var b := BoxMesh.new(); b.size = Vector3(w, h, d)
 	return _p(b, h, x, y, z, m, rot)
 static func C(top: float, bottom: float, h: float, x: float, y: float, z: float, m: Material, seg := 12, rot := Vector3.ZERO) -> Array:
-	return _p(Planet.cyl(top, bottom, h, seg), h, x, y, z, m, rot)
+	return _p(Shape.cyl(top, bottom, h, seg), h, x, y, z, m, rot)
 static func S(r: float, h: float, x: float, y: float, z: float, m: Material, seg := 16) -> Array:
-	return _p(Planet.ball(r, h, seg), h, x, y, z, m, Vector3.ZERO)
+	return _p(Shape.ball(r, h, seg), h, x, y, z, m, Vector3.ZERO)
 static func roof(w: float, h: float, d: float, x: float, y: float, z: float, m: Material) -> Array:
 	var b := PrismMesh.new(); b.size = Vector3(w, h, d)
 	return _p(b, h, x, y, z, skin(m, 2), Vector3.ZERO)
@@ -195,7 +195,7 @@ static func build(t: String) -> Dictionary:
 			ce = [[[B(18, 70, 18, 0, -1, 0, br), B(21, 14, 21, 0, 69, 0, bs), C(6, 6, .5, 0, 75.6, 10.7, mat(Color(1, .92, .7), 1), 24, Vector3(PI / 2, 0, 0)), B(.6, 5, .3, 0, 76, 11.2, ir), B(3.5, .6, .3, 1.6, 75.7, 11.2, ir), pyr(22, 22, 0, 83, 0, ir), C(.2, .5, 9, 0, 104, 0, bs)] + gear.call(8.0, 0.0, 34.0, 10.0), 13, 110]]
 			k = [[[B(20, 13, 15, 0, -1, 0, br), roof(21, 5, 16, 0, 12, 0, ir), C(1.5, 2.2, 30, 7, -1, -4, br), S(3, 4, 7, 30, -4, sm), S(4, 5, 9, 34, -4, sm)], 12, 17], [[B(12, 20, 12, 0, -1, 0, br), pyr(14, 7, 0, 19, 0, bs)] + gear.call(3.4, 0.0, 11.0, 6.6), 8, 25],
 				[[C(6, 6, 15, 0, 3, 0, bs, 18), S(6, 7, 0, 14.5, 0, bs, 18), C(.6, .6, 6, 4, -1, 4, ir), C(.6, .6, 6, -4, -1, 4, ir), C(.6, .6, 6, 0, -1, -5, ir), C(1, 1, 16, 7.5, 0, 0, ir)], 7, 20]]
-			mv = [[[[Planet.ball(6, 34, 16), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 9, 0)), cv], ring(6, .35, 0, 9, 0, bs, Vector3(PI / 2, 0, 0)), B(3, 2.6, 11, 0, 0, 0, ir), B(.4, 8, 5, 0, 5, 15, mat(Color(.6, .15, .1))), C(1, 1, 1, 2.4, 1, 5, bs, 8, Vector3(PI / 2, 0, 0))], 6, 60, 300, 105, 9.0]]
+			mv = [[[[Shape.ball(6, 34, 16), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 9, 0)), cv], ring(6, .35, 0, 9, 0, bs, Vector3(PI / 2, 0, 0)), B(3, 2.6, 11, 0, 0, 0, ir), B(.4, 8, 5, 0, 5, 15, mat(Color(.6, .15, .1))), C(1, 1, 1, 2.4, 1, 5, bs, 8, Vector3(PI / 2, 0, 0))], 6, 60, 300, 105, 9.0]]
 		"ruins":
 			var co := win(Color(.36, .35, .32), Color(.5, .45, .3), .02, .3, Vector2(2.6, 3.4)); var ru := mat(Color(.4, .22, .13)); var iv := mat(Color(.17, .32, .1)); var cc := mat(Color(.42, .41, .38))
 			ce = [[[B(22, 80, 22, 6, -8, 0, co, Vector3(0, .2, .2)), B(24, 30, 22, -14, -1, 6, co), B(16, 8, 16, -22, -3, -18, cc, Vector3(.4, .3, .2)), S(9, 8, -14, 26, 6, iv)], 22, 70]]
@@ -268,9 +268,9 @@ static func street(t: String) -> ArrayMesh:
 	var i: Dictionary = INFO[t]
 	if STREET[t] == "lamp":
 		var me := mat(Color(.16, .17, .19), 0, .6, .45); var li := mat(i.get("line", Color(1, .85, .6)), 2.5)
-		return Planet.merge([C(.16, .26, .5, 0, 0, 0, me), C(.07, .1, 5, 0, .4, 0, me), B(.09, .09, 1.5, 0, 5.3, -.6, me), B(.3, .12, .75, 0, 5.2, -1.2, me), B(.22, .04, .62, 0, 5.17, -1.2, li), C(.13, .13, .08, 0, 1.4, 0, me)])
+		return Shape.merge([C(.16, .26, .5, 0, 0, 0, me), C(.07, .1, 5, 0, .4, 0, me), B(.09, .09, 1.5, 0, 5.3, -.6, me), B(.3, .12, .75, 0, 5.2, -1.2, me), B(.22, .04, .62, 0, 5.17, -1.2, li), C(.13, .13, .08, 0, 1.4, 0, me)])
 	var r := RandomNumberGenerator.new()
-	return Planet.merge(Interiors.furniture(STREET[t], t, r))
+	return Shape.merge(Interiors.furniture(STREET[t], t, r))
 
 # 人。pose: 0立ち 1またがる
 static func person(t: String, pose := 0) -> ArrayMesh:
@@ -281,29 +281,29 @@ static func person(t: String, pose := 0) -> ArrayMesh:
 		var eye := mat(Color(1, .5, .1), 3); var me := mat(i.skin, 0, .7, .4, 4)
 		var o := [B(.62, .55, .4, 0, 1.0, 0, me), B(.5, .25, .34, 0, .78, 0, cl), C(.09, .12, .12, 0, 1.54, 0, dk), B(.42, .34, .38, 0, 1.64, 0, me), B(.32, .09, .04, 0, 1.78, -.2, eye), B(.18, .12, .03, 0, 1.2, -.21, eye), C(.015, .015, .3, .14, 1.96, 0, dk)]
 		for s in [-1, 1]:
-			o.append_array([Fauna._e(.11, .11, .11, s * .38, 1.46, 0, dk), Fauna._bone(v.call(s * .39, 1.42, 0), v.call(s * .43, 1.1, .02), .06, .05, me), Fauna._e(.07, .07, .07, s * .43, 1.08, .02, dk), Fauna._bone(v.call(s * .43, 1.08, .02), v.call(s * .42, .78, -.1), .05, .06, me), B(.1, .12, .12, s * .42, .68, -.11, dk),
-				Fauna._bone(v.call(s * .16, .8, 0), v.call(s * .17, .45, -.03), .08, .07, me), Fauna._e(.085, .085, .085, s * .17, .44, -.03, dk), Fauna._bone(v.call(s * .17, .44, -.03), v.call(s * .17, .1, .02), .06, .08, me), B(.17, .1, .32, s * .17, 0, -.04, dk)])
-		return Planet.merge(o)
+			o.append_array([Shape.blob(.11, .11, .11, s * .38, 1.46, 0, dk), Shape.bone(v.call(s * .39, 1.42, 0), v.call(s * .43, 1.1, .02), .06, .05, me), Shape.blob(.07, .07, .07, s * .43, 1.08, .02, dk), Shape.bone(v.call(s * .43, 1.08, .02), v.call(s * .42, .78, -.1), .05, .06, me), B(.1, .12, .12, s * .42, .68, -.11, dk),
+				Shape.bone(v.call(s * .16, .8, 0), v.call(s * .17, .45, -.03), .08, .07, me), Shape.blob(.085, .085, .085, s * .17, .44, -.03, dk), Shape.bone(v.call(s * .17, .44, -.03), v.call(s * .17, .1, .02), .06, .08, me), B(.17, .1, .32, s * .17, 0, -.04, dk)])
+		return Shape.merge(o)
 	var hair := mat(Color(.13, .08, .05), 0, 0, .8, 5); var wh := mat(Color(.95, .95, .95), 0, 0, .3, 9); var ey := mat(Color(.05, .04, .04), 0, 0, .2, 9)
-	var o := [Fauna._e(.2, .17, .13, 0, .96, 0, dk), Fauna._e(.19, .27, .125, 0, 1.18, 0, cl), Fauna._e(.225, .13, .125, 0, 1.36, 0, cl), C(.055, .065, .12, 0, 1.44, 0, sk), Fauna._e(.098, .13, .115, 0, 1.63, 0, sk), Fauna._e(.075, .06, .08, 0, 1.55, -.03, sk),
-		Fauna._e(.108, .105, .118, 0, 1.68, .02, hair), Fauna._e(.016, .022, .022, 0, 1.62, -.118, sk), Fauna._e(.03, .008, .01, 0, 1.565, -.105, mat(Color(.55, .25, .2), 0, 0, .5, 9)), B(.36, .045, .235, 0, .985, 0, shoe)]
+	var o := [Shape.blob(.2, .17, .13, 0, .96, 0, dk), Shape.blob(.19, .27, .125, 0, 1.18, 0, cl), Shape.blob(.225, .13, .125, 0, 1.36, 0, cl), C(.055, .065, .12, 0, 1.44, 0, sk), Shape.blob(.098, .13, .115, 0, 1.63, 0, sk), Shape.blob(.075, .06, .08, 0, 1.55, -.03, sk),
+		Shape.blob(.108, .105, .118, 0, 1.68, .02, hair), Shape.blob(.016, .022, .022, 0, 1.62, -.118, sk), Shape.blob(.03, .008, .01, 0, 1.565, -.105, mat(Color(.55, .25, .2), 0, 0, .5, 9)), B(.36, .045, .235, 0, .985, 0, shoe)]
 	for s in [-1, 1]:
-		o.append_array([Fauna._e(.017, .012, .01, s * .038, 1.645, -.107, wh), Fauna._e(.009, .011, .007, s * .038, 1.645, -.114, ey), B(.036, .008, .01, s * .038, 1.668, -.115, hair), Fauna._e(.014, .028, .02, s * .1, 1.63, .005, sk)])
+		o.append_array([Shape.blob(.017, .012, .01, s * .038, 1.645, -.107, wh), Shape.blob(.009, .011, .007, s * .038, 1.645, -.114, ey), B(.036, .008, .01, s * .038, 1.668, -.115, hair), Shape.blob(.014, .028, .02, s * .1, 1.63, .005, sk)])
 		var hand: Vector3
 		if pose == 0:
 			hand = v.call(s * .29, .86, -.06)
-			o.append_array([Fauna._bone(v.call(s * .21, 1.37, 0), v.call(s * .275, 1.1, .03), .06, .048, cl), Fauna._bone(v.call(s * .275, 1.1, .03), hand, .046, .034, cl),
-				Fauna._bone(v.call(s * .095, .93, 0), v.call(s * .1, .5, -.02), .088, .062, dk), Fauna._bone(v.call(s * .1, .5, -.02), v.call(s * .1, .08, .02), .06, .045, dk), Fauna._e(.05, .045, .125, s * .1, .045, -.04, shoe)])
+			o.append_array([Shape.bone(v.call(s * .21, 1.37, 0), v.call(s * .275, 1.1, .03), .06, .048, cl), Shape.bone(v.call(s * .275, 1.1, .03), hand, .046, .034, cl),
+				Shape.bone(v.call(s * .095, .93, 0), v.call(s * .1, .5, -.02), .088, .062, dk), Shape.bone(v.call(s * .1, .5, -.02), v.call(s * .1, .08, .02), .06, .045, dk), Shape.blob(.05, .045, .125, s * .1, .045, -.04, shoe)])
 		else:
 			hand = v.call(s * .16, 1.08, -.42)
-			o.append_array([Fauna._bone(v.call(s * .21, 1.37, 0), v.call(s * .28, 1.13, -.14), .06, .048, cl), Fauna._bone(v.call(s * .28, 1.13, -.14), hand, .046, .034, cl),
-				Fauna._bone(v.call(s * .1, .93, 0), v.call(s * .34, .82, -.32), .088, .065, dk), Fauna._bone(v.call(s * .34, .82, -.32), v.call(s * .38, .42, -.2), .062, .048, dk), Fauna._e(.05, .045, .125, s * .38, .38, -.25, shoe)])
-		o.append(Fauna._e(.036, .058, .028, hand.x, hand.y - .04, hand.z, sk))
+			o.append_array([Shape.bone(v.call(s * .21, 1.37, 0), v.call(s * .28, 1.13, -.14), .06, .048, cl), Shape.bone(v.call(s * .28, 1.13, -.14), hand, .046, .034, cl),
+				Shape.bone(v.call(s * .1, .93, 0), v.call(s * .34, .82, -.32), .088, .065, dk), Shape.bone(v.call(s * .34, .82, -.32), v.call(s * .38, .42, -.2), .062, .048, dk), Shape.blob(.05, .045, .125, s * .38, .38, -.25, shoe)])
+		o.append(Shape.blob(.036, .058, .028, hand.x, hand.y - .04, hand.z, sk))
 	match t:
 		"wafu": o.append_array([C(.0, .36, .17, 0, 1.74, 0, mat(Color(.75, .62, .38), 0, 0, .9, 5)), C(.2, .3, .75, 0, .2, 0, cl), B(.4, .14, .27, 0, 1.0, 0, mat(Color(.9, .8, .4), 0, 0, .9, 5))])
 		"ancient", "egypt": o.append(C(.19, .27, .8, 0, .2, 0, cl))
 		"steam": o.append_array([C(.105, .115, .2, 0, 1.75, .02, shoe), C(.19, .19, .02, 0, 1.75, .02, shoe), C(.035, .035, .04, .04, 1.78, -.11, mat(Color(.9, .65, .3), 0, .8, .3), 12, Vector3(PI / 2, 0, 0))])
-		"fungus": o.append_array([Fauna._e(.36, .2, .36, 0, 1.76, 0, mat(Color(.78, .14, .09), 0, 0, .4))] + range(5).map(func(q): return Fauna._e(.045, .02, .045, cos(q * 1.26) * .2, 1.915, sin(q * 1.26) * .2, wh)))
-		"colony": o.append_array([Fauna._e(.19, .2, .2, 0, 1.64, 0, glass(Color(.75, .88, 1, .22))), C(.17, .19, .07, 0, 1.42, 0, mat(Color(.7, .72, .75), 0, .7, .4)), B(.34, .5, .17, 0, 1.0, .2, mat(Color(.85, .86, .88), 0, .2, .5)), B(.2, .13, .05, 0, 1.17, -.13, mat(Color(.3, .32, .35), 0, .5, .45)), B(.03, .03, .02, .05, 1.23, -.16, mat(Color(1, .3, .2), 2))])
+		"fungus": o.append_array([Shape.blob(.36, .2, .36, 0, 1.76, 0, mat(Color(.78, .14, .09), 0, 0, .4))] + range(5).map(func(q): return Shape.blob(.045, .02, .045, cos(q * 1.26) * .2, 1.915, sin(q * 1.26) * .2, wh)))
+		"colony": o.append_array([Shape.blob(.19, .2, .2, 0, 1.64, 0, glass(Color(.75, .88, 1, .22))), C(.17, .19, .07, 0, 1.42, 0, mat(Color(.7, .72, .75), 0, .7, .4)), B(.34, .5, .17, 0, 1.0, .2, mat(Color(.85, .86, .88), 0, .2, .5)), B(.2, .13, .05, 0, 1.17, -.13, mat(Color(.3, .32, .35), 0, .5, .45)), B(.03, .03, .02, .05, 1.23, -.16, mat(Color(1, .3, .2), 2))])
 		"medieval": o.append_array([C(0, .13, .26, 0, 1.73, .02, mat(Color(.5, .12, .1), 0, 0, .9, 5)), C(.21, .27, .35, 0, .68, 0, cl)])
-	return Planet.merge(o)
+	return Shape.merge(o)

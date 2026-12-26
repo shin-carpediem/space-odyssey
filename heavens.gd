@@ -1,0 +1,94 @@
+class_name Heavens extends Node3D
+# 空・太陽・星・霧。カメラの位置から昼夜と大気の濃さを決める。
+var sun := DirectionalLight3D.new()
+var env := Environment.new()
+var _sky := Shape.shader("sky")
+var _stars := MeshInstance3D.new()
+var _star_mat := Shape.shader("stars")
+
+func _ready() -> void:
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 350
+	add_child(sun)
+	var sky := Sky.new()
+	sky.sky_material = _sky
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.glow_enabled = true
+	env.glow_intensity = .5; env.glow_bloom = .04; env.glow_hdr_threshold = 1.1
+	env.ssao_enabled = true
+	env.ssao_radius = 1.6; env.ssao_intensity = 2.2
+	env.fog_enabled = true
+	env.fog_sky_affect = 0
+	env.fog_density = 0
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	_stars.material_override = _star_mat
+	_stars.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
+	add_child(_stars)
+
+# その星系から見た星雲と夜空。明るい星は実在する他の星系
+func enter_system(systems: Array[Galaxy.System], s: Galaxy.System) -> void:
+	var h := fposmod(s.id * .6180339, 1.0)
+	_sky.set_shader_parameter("neb_a", Shape.v3(Color.from_hsv(h, .75, .55)))
+	_sky.set_shader_parameter("neb_b", Shape.v3(Color.from_hsv(fposmod(h + .33, 1), .7, .5)))
+	_sky.set_shader_parameter("seed", float(s.id % 97) * 3.7)
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	for o in systems:
+		if o.id == s.id: continue
+		var rel := o.pos - s.pos
+		var col := o.col
+		col.a = clampf(45.0 / rel.length(), .06, 1.0) if o.id != 0 else 1.0
+		v.append(rel.normalized() * 1000); c.append(col)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_COLOR] = c
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, arr)
+	_stars.mesh = mesh
+
+# eye: カメラの位置、light: 恒星の位置、sealed: 閉じた部屋の中か。戻り値は、灯りが要る暗さか
+func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Color, planets: Array[Planet], sealed: bool) -> bool:
+	var a := 0.0                 # 大気の濃さ
+	var col := Color.BLACK
+	var up := Vector3.UP
+	if near and near.landable and near.body.atmo != Color.BLACK:
+		up = (eye - near.position).normalized()
+		a = clampf(1 - (eye.distance_to(near.position) - near.R) / (near.R * .3), 0, 1)
+		a = a * a * (3 - 2 * a)
+		col = near.body.atmo
+	var sdir := (light - eye).normalized()
+	sun.look_at_from_position(Vector3.ZERO, -sdir, Vector3.UP if absf(sdir.y) < .95 else Vector3.RIGHT)
+	var e := up.dot(sdir)
+	var day := smoothstep(-.2, .25, e)
+	# 夜側では惑星自身が太陽を遮る
+	var block := 1.0
+	if near and near.landable and alt < near.R * .5:
+		block = smoothstep(-.12, .05, (eye - near.position).normalized().dot(sdir))
+	sun.light_energy = 1.15 * block
+	sun.light_color = star_col.lerp(Color.WHITE, .5).lerp(Color(1, .5, .25), a * smoothstep(.35, 0, e) * .7)
+	for k in [["atmo", a], ["atmo_col", Shape.v3(col)], ["up", up], ["sun", sdir]]:
+		_sky.set_shader_parameter(k[0], k[1])
+	_star_mat.set_shader_parameter("fade", 1 - a * day)
+	var haze := (col * .75).lerp(Color(.9, .5, .3), .35 * smoothstep(.35, 0, e)) * day
+	haze.a = 1
+	var dens := a * (.00045 if near and near.body.clouds > .1 else .0003)
+	env.fog_light_color = haze; env.fog_density = dens
+	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .7), a * day)
+	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える
+	if sealed:  # 閉じた部屋には外の光も霧も入れない
+		sun.light_energy = 0
+		env.fog_density = 0; dens = 0
+		env.ambient_light_color = Color(1, .95, .9); env.ambient_light_energy = .35
+	RenderingServer.global_shader_parameter_set("haze_col", Shape.v3(haze))
+	RenderingServer.global_shader_parameter_set("haze_density", dens)
+	RenderingServer.global_shader_parameter_set("atmo_amount", a)
+	for p in planets:
+		if p.atmo_mat: p.atmo_mat.set_shader_parameter("fade", 1.0 - (a if p == near else a * .6))
+	return block * maxf(day, 1 - a) < .4
