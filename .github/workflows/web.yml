@@ -37,6 +37,8 @@ jobs:
           ~/godot/godot --headless --path . --export-release Web 2>&1 | tee export.log
           ! grep -E "SCRIPT ERROR|Parse Error" export.log
           test "$(stat -c %s build/web/index.pck)" -gt 20000000
+          # 新しい版をすぐ有効にする。そのままだと、開いているタブをすべて閉じるまで古い版が出続ける
+          echo "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));" >> build/web/index.service.worker.js
       - uses: actions/upload-pages-artifact@v5
         with: {path: build/web}
       - uses: actions/deploy-pages@v5
