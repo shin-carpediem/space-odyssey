@@ -7,6 +7,9 @@ var env := Environment.new()
 var _sky := Shape.shader("sky")
 var _stars := MeshInstance3D.new()
 var _star_mat := Shape.shader("stars")
+# 地表の空気に舞うもの。星の種類ごとに [色, 上向きの加速, 風の速さ, 粒の大きさ]: 綿毛と葉、光の胞子、雪、砂、火の粉
+const AIR := {"terra": [Color(.9, .95, .6, .75), -.15, 1.6, .05], "exotic": [Color(.6, .95, 1, .9), .25, .7, .06], "ice": [Color(1, 1, 1, .9), -1.6, 2.5, .06], "desert": [Color(.85, .7, .45, .6), -.1, 8.0, .04], "lava": [Color(1, .5, .12, 1), 1.8, 1.2, .05]}
+var air := CPUParticles3D.new()
 
 func _ready() -> void:
 	sun.shadow_enabled = true
@@ -36,6 +39,13 @@ func _ready() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	var am := StandardMaterial3D.new(); am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	am.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; am.vertex_color_use_as_albedo = true; am.billboard_keep_scale = true; am.albedo_texture = Fx._spark()
+	var quad := QuadMesh.new(); quad.material = am
+	air.mesh = quad; air.amount = 90; air.lifetime = 7; air.local_coords = false; air.emitting = false
+	air.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; air.emission_box_extents = Vector3(22, 9, 22); air.spread = 25
+	air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(air)
 	_stars.material_override = _star_mat
 	_stars.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	add_child(_stars)
@@ -75,6 +85,12 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		a = clampf(1 - (eye.distance_to(near.position) - near.R) / (near.R * .3), 0, 1)
 		a = a * a * (3 - 2 * a)
 		col = near.body.atmo
+	var kind: String = near.body.type if near and near.landable and alt < 80 and not sealed else ""
+	air.emitting = AIR.has(kind)
+	if air.emitting:
+		var c: Array = AIR[kind]; var wind := up.cross(Vector3(.3, .8, .52)).normalized()
+		air.position = eye + up * 5 - wind * c[2] * 2; air.color = c[0]; air.gravity = up * c[1]; air.direction = wind
+		air.initial_velocity_min = c[2] * .5; air.initial_velocity_max = c[2] * 1.4; air.scale_amount_min = c[3]; air.scale_amount_max = c[3] * 2.6
 	var sdir := (light - eye).normalized()
 	sun.look_at_from_position(Vector3.ZERO, -sdir, Vector3.UP if absf(sdir.y) < .95 else Vector3.RIGHT)
 	var e := up.dot(sdir)
