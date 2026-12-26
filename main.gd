@@ -13,6 +13,7 @@ var upg := {"range": 0, "hull": 0, "laser": 0, "jet": 0}
 var relics: Array = []       # 発見した遺構の "sys:planet"
 var visited := {}
 var collected := {}
+var worlds := {}             # 世界図鑑: 降り立った文明
 var save_enabled := true
 # --- 実行時 ---
 var mode := FLY
@@ -56,7 +57,8 @@ var checkpoint := {}
 
 func max_hull() -> float: return 100.0 + 40 * upg.hull
 func jump_range() -> float: return 110.0 + 30 * upg.range
-func jump_cost(id: int) -> int: return maxi(2, int(ceil(systems[sys_id].pos.distance_to(systems[id].pos) / 12.0)))
+# 一度訪れた星系へは距離も燃料も問わず戻れる
+func jump_cost(id: int) -> int: return 0 if visited.has(str(id)) else maxi(2, int(ceil(systems[sys_id].pos.distance_to(systems[id].pos) / 12.0)))
 func upg_cost(k: String) -> int: return 15 + 20 * upg[k]
 
 func _ready() -> void:
@@ -99,7 +101,7 @@ func _ready() -> void:
 	add_child(hud)
 	load_system()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	hud.say("ソラリス星系へようこそ、探査士。" if visited.size() <= 1 else systems[sys_id].name + " 星系に帰還", 6)
+	hud.say("地球軌道へようこそ、探査士。" if visited.size() <= 1 else systems[sys_id].name + " に帰還", 6)
 	if relics.size() < Galaxy.RELICS:
 		hud.say("橙色の光を放つ【古代遺構】を %d か所見つけ、銀河の中心を目指せ" % Galaxy.RELICS, 9)
 
@@ -151,9 +153,6 @@ func load_system() -> void:
 	var side := to_sun.cross(Vector3.UP).normalized()
 	var dist := tgt.R * (3.0 if sys_id != 0 else 9.0)
 	ship.position = tgt.position + (to_sun * .75 + side * .75 + Vector3.UP * .25).normalized() * dist
-	if sys_id == Galaxy.START:  # 環を持つ巨大惑星が背後に入る構図
-		var giant: Planet = planets[1]
-		ship.position = tgt.position + ((tgt.position - giant.position).normalized() + to_sun * .55 + Vector3.UP * .15).normalized() * dist
 	ship.look_at_from_position(ship.position, tgt.position + side * tgt.R * .5)
 	cam_rot = ship.quaternion
 	mode = FLY; speed = 60; vel = Vector3.ZERO; ship.visible = true
@@ -197,7 +196,7 @@ func jump_error(id: int) -> String:
 	if mode != FLY: return "宇宙船に乗っている時だけワープできる"
 	if id == sys_id: return "現在地"
 	if id == 0 and relics.size() < Galaxy.RELICS: return "座標が不明(遺構 %d/%d)" % [relics.size(), Galaxy.RELICS]
-	if systems[sys_id].pos.distance_to(systems[id].pos) > jump_range(): return "航続距離外"
+	if not visited.has(str(id)) and systems[sys_id].pos.distance_to(systems[id].pos) > jump_range(): return "航続距離外"
 	if crystals < jump_cost(id): return "クリスタル不足"
 	return ""
 
@@ -217,7 +216,7 @@ func jump(id: int) -> void:
 	t.tween_interval(.15)
 	t.tween_callback(func():
 		mode = FLY
-		hud.say(systems[id].name + (" ── 銀河の中心" if id == 0 else " 星系に到着"), 5)
+		hud.say(systems[id].name + (" ── 銀河の中心" if id == 0 else " に到着"), 5)
 		if id == 0: hud.say("恐れるな。光の輪の中心へ飛び込め", 10))
 	t.tween_method(func(w): hud.set_warp(w, w), 1.0, 0.0, .8)
 
@@ -275,8 +274,13 @@ func _fly(dt: float) -> void:
 		vel -= up * minf(900, 6e10 / (hd * hd)) * dt
 		if hd < near.R * 1.15: _ending(); return
 	ship.position += vel * dt
-	# 地表との衝突
+	# 建物・地表との衝突
 	if near.landable:
+		var lp := ship.position - near.position
+		var safe := near.push_out(lp, 5)
+		if safe != lp:
+			if speed > 60: damage(minf(speed * .1, 30), "建物に衝突")
+			ship.position = near.position + safe; speed *= .5
 		up = (ship.position - near.position).normalized()
 		var floor_r := near.R + near.ground(up) + 2.5
 		if ship.position.distance_to(near.position) < floor_r:
@@ -312,6 +316,7 @@ func prompt() -> String:
 		return "[F] 着陸する" if near.height(up) > near.sea + 1 else "水面・溶岩には着陸できない"
 	if mode == WALK:
 		if _near_crystal() != "": return "[F] クリスタルを採取"
+		if not near.near_person(walker - near.position).is_empty(): return "[F] 話しかける"
 		if _at_ruin(): return "[F] 古代遺構を調べる"
 		if walker.distance_to(ship.position) < 12: return "[F] 宇宙船に乗る"
 	return ""
@@ -335,6 +340,13 @@ func interact() -> void:
 			near.collect(c)
 			crystals += 4
 			sfx.play("pick"); hud.say("クリスタル +4", 2); save_game()
+		elif not near.near_person(walker - near.position).is_empty():
+			var who := near.near_person(walker - near.position)
+			var ls: Array = Themes.INFO[near.d.theme].lines
+			hud.msgs.clear()
+			hud.say("「%s」" % ls[who.line % ls.size()], 6)
+			who.line += 1
+			sfx.play("talk")
 		elif _at_ruin():
 			relics.append(relic_id(near))
 			crystals += 15
@@ -365,12 +377,17 @@ func _land() -> void:
 		ship.quaternion = q0.slerp(q1, minf(k * 1.5, 1)), 0.0, 1.0, 1.8).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(func():
 		mode = WALK
-		var out := (goal + ship.basis.x * 7).normalized()
+		var out := p.push_out(goal + ship.basis.x * 7, 1).normalized()
 		walker = p.position + out * (p.R + p.ground(out))
 		facing = -ship.basis.z; pitch = 0; wvel = Vector3.ZERO; vr = 0; jet = 1
 		cam.fov = 75
 		_save_checkpoint()
-		hud.say("%s ── %s" % [p.d.name, Galaxy.TYPE_JP[p.d.type]], 5)
+		hud.say("%s ── %s" % [p.d.name, Galaxy.label(p.d)], 5)
+		if p.d.theme != "" and not worlds.has(p.d.theme):
+			worlds[p.d.theme] = true
+			crystals += 10
+			sfx.play("relic")
+			hud.say("世界図鑑に登録: %s  (%d / %d) ・ クリスタル +10" % [Galaxy.label(p.d), worlds.size(), Themes.INFO.size()], 8)
 		save_game())
 
 func _board() -> void:
@@ -409,7 +426,8 @@ func _walk(dt: float) -> void:
 	else: grounded = false
 	if near.d.type == "lava" and h < near.sea and rad < near.R + near.sea + .5: damage(30 * dt, "溶岩に呑まれた", false)
 	if mode != WALK: return
-	walker = near.position + up * rad
+	walker = near.position + near.push_out(up * rad, .6)
+	up = (walker - near.position).normalized()
 	var bob := sin(Time.get_ticks_msec() * .011) * .05 * clampf(wvel.length() / 7, 0, 1.5) * float(grounded)
 	cam.position = walker + up * (1.75 + bob)
 	cam.basis = Basis.looking_at(facing.slide(up).normalized(), up) * Basis(Vector3.RIGHT, pitch)
@@ -570,7 +588,7 @@ func _environment() -> void:
 	var dens := a * (.00045 if np and np.d.get("clouds", 0) > .1 else .0003)
 	env.fog_light_color = haze; env.fog_density = dens
 	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .4), a * day)
-	env.ambient_light_energy = lerpf(.12, .55, a * day)
+	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える
 	RenderingServer.global_shader_parameter_set("haze_col", Planet.v3(haze))
 	RenderingServer.global_shader_parameter_set("haze_density", dens)
 	RenderingServer.global_shader_parameter_set("atmo_amount", a)
@@ -617,7 +635,7 @@ func save_game() -> void:
 	if f == null:
 		push_warning("セーブ失敗: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_string(JSON.stringify({"sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected}))
+	f.store_string(JSON.stringify({"sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds}))
 	f.close()
 	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
 
@@ -633,6 +651,7 @@ func load_game() -> void:
 	relics = j.get("relics", [])
 	visited = j.get("visited", {})
 	collected = j.get("collected", {})
+	worlds = j.get("worlds", {})
 	hull = max_hull()
 
 # --- 船体モデル(機首は -Z) ---

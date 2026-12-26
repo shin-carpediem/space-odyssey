@@ -40,13 +40,17 @@ func _ready() -> void:
 	panel.position = Vector2(30, 90)
 	panel.custom_minimum_size.x = 330
 	panel.add_theme_constant_override("separation", 8)
-	info.custom_minimum_size.y = 130
+	info.custom_minimum_size.y = 250
 	panel.add_child(info)
 	jump_btn.pressed.connect(func():
 		var id := sel
 		g.set_map(false)
 		g.jump(id))
 	panel.add_child(jump_btn)
+	var home := Button.new()
+	home.text = "地球へ帰還する(無料)"
+	home.pressed.connect(func(): sel = Galaxy.START; _refresh(); if not jump_btn.disabled: jump_btn.pressed.emit())
+	panel.add_child(home)
 	var l := Label.new()
 	l.text = "\n改造(クリスタルを消費)"
 	panel.add_child(l)
@@ -128,8 +132,14 @@ func _draw_hud() -> void:
 		var here: bool = p == g.near and p.landable and me.distance_to(p.position) < p.R * 2.2
 		if here:
 			if relic: marker(p.position + p.ruin.position + p.ruin.basis.y * 20, "古代遺構  " + dist_str(me.distance_to(p.position + p.ruin.position)), GOLD, 9, true)
-		else:
-			marker(p.position, "%s  %s  %s%s" % [p.d.name, Galaxy.TYPE_JP[p.d.type], dist_str(me.distance_to(p.position) - p.R), "  ◆遺構反応" if relic else ""], GOLD if relic else Color(CY, .75), 6, false)
+			var best := {}
+			for ct in p.cities:
+				if best.is_empty() or me.distance_to(p.position + ct.c * p.R) < me.distance_to(p.position + best.c * p.R): best = ct
+			for ct in p.cities:
+				var cp: Vector3 = p.position + ct.c * (p.R + ct.h + 60)
+				if me.distance_to(cp) > 280 and (ct == best or p.d.theme == "earth" and g.alt > 1500): marker(cp, "%s  %s" % [ct.name, dist_str(me.distance_to(cp))], Color(1, .85, .95), 7, ct == best)
+		elif not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない
+			marker(p.position, "%s  %s  %s%s" % [p.d.name, Galaxy.label(p.d), dist_str(me.distance_to(p.position) - p.R), "  ◆遺構反応" if relic else ""], GOLD if relic else Color(CY, .75), 6, false)
 	if g.near and g.near.landable and g.alt < 500:
 		for id in g.near.crystals:
 			var n: Node3D = g.near.crystals[id]
@@ -152,7 +162,7 @@ func _draw_hud() -> void:
 	if walking: bar(Vector2(40, b - 42), 240, g.jet, GOLD, "ジェットパック")
 	text(c, Vector2(40, 50), "◆ クリスタル %d" % g.crystals, 20, Color(.45, .95, 1))
 	text(c, Vector2(40, 78), "◈ 刻印 %d / %d" % [mini(g.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 16, GOLD)
-	text(c, Vector2(40, 104), g.systems[g.sys_id].name + (" 星系" if g.sys_id else ""), 15, Color(1, 1, 1, .7))
+	text(c, Vector2(40, 104), g.systems[g.sys_id].name + "    世界図鑑 %d / %d" % [g.worlds.size(), Themes.INFO.size()], 15, Color(1, 1, 1, .7))
 	if not walking:
 		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed, 20)
 		if g.alt < 20000: text(c, Vector2(sz.x - 230, b + 6), "高度  " + dist_str(maxf(0, g.alt)), 16, Color(1, 1, 1, .8))
@@ -166,7 +176,7 @@ func _draw_hud() -> void:
 			y += 30
 		y += 6
 	if help:
-		var ls := ["WASD 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 採取・調べる・乗る"] if walking else ["マウス 旋回 / A D ロール", "W 前進 ・ S 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸"]
+		var ls := ["WASD 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 話す・採取・調べる・乗る"] if walking else ["マウス 旋回 / A D ロール", "W 前進 ・ S 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸"]
 		ls.append("M 星図・改造 ・ H 説明を隠す")
 		for i in ls.size(): text(c, Vector2(sz.x - 330, 50 + i * 25), ls[i], 14, Color(1, 1, 1, .75))
 
@@ -193,7 +203,10 @@ func _refresh() -> void:
 	if sel >= 0:
 		var s: Dictionary = g.systems[sel]
 		var err: String = g.jump_error(sel)
-		info.text = "%s\n距離 %.0f 光年 (航続 %.0f)\n%s" % [s.name, s.pos.distance_to(g.systems[g.sys_id].pos), g.jump_range(), "訪問済み" if g.visited.has(str(sel)) else "未踏の星系"]
+		info.text = "%s\n距離 %.0f 光年 (航続 %.0f)\n%s" % [s.name, s.pos.distance_to(g.systems[g.sys_id].pos), g.jump_range(), ("訪問済み(無料で再訪可)" if g.visited.has(str(sel)) else "未踏の星系")]
+		var ws := []
+		for b in Galaxy.bodies(sel, ""): if b.get("theme", "") != "": ws.append("・" + Themes.INFO[b.theme].jp)
+		info.text += "\n" + "\n".join(ws.slice(0, 6)) + ("\n  ほか%d" % (ws.size() - 6) if ws.size() > 6 else "")
 		jump_btn.disabled = err != ""
 		jump_btn.text = err if err != "" else "ワープする  ◆%d" % g.jump_cost(sel)
 
@@ -236,5 +249,5 @@ func _draw_map() -> void:
 		var p := _scr(g.systems[sel].pos)
 		map.draw_arc(p, 12, 0, TAU, 32, Color.WHITE, 2, true)
 		map.draw_line(hp, p, Color(1, 1, 1, .4), 1, true)
-	map.draw_rect(Rect2(15, 15, 360, 520), Color(.03, .06, .12, .85))
+	map.draw_rect(Rect2(15, 15, 370, 690), Color(.03, .06, .12, .85))
 	text(map, Vector2(30, 55), "星図    ◆ %d" % g.crystals, 24, CY)

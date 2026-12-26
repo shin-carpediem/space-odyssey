@@ -34,6 +34,10 @@ var tree_mesh: Mesh
 var rock_mesh: Mesh
 var grass_mesh: Mesh
 var crystal_mesh: Mesh
+static var earth_mask := PackedByteArray()   # 360x180 の陸地マスク(Natural Earth, パブリックドメイン)
+const CITY_R := 250.0
+const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75.0], ["カイロ", 29.5, 31.0], ["パリ", 48.0, 2.5], ["リオデジャネイロ", -21.5, -44.5], ["シドニー", -33.0, 149.5]]
+var cities: Array = []       # {c,t,b: 直交基底, h: 地面の高さ, name, root, solids, people, movers}
 
 static func shader(n: String, params := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -59,7 +63,7 @@ func setup(body: Dictionary, sys: int, taken: Dictionary) -> void:
 	position = d.pos
 	landable = d.type in Galaxy.LANDABLE
 	sea = d.get("sea", -1e9)
-	amp = R * .085
+	amp = d.get("amp", R * .085)
 	var sun: Vector3 = -d.pos.normalized()
 	if d.type == "hole":
 		sphere(R, _flat(Color.BLACK))
@@ -103,8 +107,21 @@ func setup(body: Dictionary, sys: int, taken: Dictionary) -> void:
 		var img := tn.get_seamless_image(512, 512)
 		img.generate_mipmaps()
 		detail_tex = ImageTexture.create_from_image(img)
+	if d.get("map", false) and earth_mask.is_empty():
+		earth_mask = FileAccess.get_file_as_bytes("res://earth.bin")
+	if d.theme != "":
+		_plan_cities()
 	mat = shader("terrain", {"c_low": v3(d.cols[0]), "c_mid": v3(d.cols[1]), "c_high": v3(d.cols[2]), "c_rock": v3(d.cols[3]),
 		"R": R, "amp": amp, "sea": sea, "lava": 1.0 if d.type == "lava" else 0.0, "tex": detail_tex})
+	if not cities.is_empty():
+		var th: Dictionary = Themes.INFO[d.theme]
+		mat.set_shader_parameter("earth", 1.0 if d.get("map", false) else 0.0)
+		mat.set_shader_parameter("city_n", cities.size())
+		mat.set_shader_parameter("city_c", PackedVector3Array(cities.map(func(c): return c.c)))
+		mat.set_shader_parameter("city_t", PackedVector3Array(cities.map(func(c): return c.t)))
+		mat.set_shader_parameter("road", v3(th.road))
+		mat.set_shader_parameter("road_line", v3(th.get("line", Color.BLACK)))
+		mat.set_shader_parameter("road_glow", th.glow)
 	if sea > -1e8:
 		sphere(R + sea, shader("water", {"col": v3(d.water), "lava": 1.0 if d.type == "lava" else 0.0}), 256)
 	if d.clouds > 0:
@@ -139,13 +156,171 @@ func _atmosphere(sun: Vector3) -> void:
 
 # --- 地形 ---
 func height(dir: Vector3) -> float:
+	var h := _raw_height(dir)
+	for c in cities:  # 都市の敷地は平らにならす
+		var q: float = dir.distance_squared_to(c.c) * R * R
+		if q < 184900.0:
+			h = lerpf(c.h, h, smoothstep(CITY_R + 10, 430.0, sqrt(q)))
+	return h
+
+func _raw_height(dir: Vector3) -> float:
 	var p := dir * R
+	if d.get("map", false):
+		var m := _land(dir) + n_mtn.get_noise_3dv(p * 1.6) * .06
+		var inland := smoothstep(.5, 1.0, m)
+		return ((m - .47) * .22 + inland * maxf(0, n_cont.get_noise_3dv(p * 2.0) + .05) * maxf(0, n_mtn.get_noise_3dv(p) + .35) * 1.5) * amp + n_det.get_noise_3dv(p) * 3.0
 	var c := n_cont.get_noise_3dv(p) + .06
 	var h := c * 1.1 + maxf(0, c + .1) * maxf(0, n_mtn.get_noise_3dv(p) + .25) * 1.3
 	if d.type == "barren":
 		var q := n_crater.get_noise_3dv(p) + 1.0   # 中心で0
 		h = h * .6 + .16 * smoothstep(.1, .38, q) - .1 * smoothstep(.38, .6, q)
 	return h * amp + n_det.get_noise_3dv(p) * 4.0
+
+static func latlon(lat: float, lon: float) -> Vector3:
+	var a := deg_to_rad(lat); var o := deg_to_rad(lon)
+	return Vector3(cos(a) * cos(o), sin(a), -cos(a) * sin(o))
+
+func _land(dir: Vector3) -> float:
+	var u := fposmod(rad_to_deg(atan2(-dir.z, dir.x)) + 179.5, 360.0)
+	var v := clampf(89.5 - rad_to_deg(asin(clampf(dir.y, -1, 1))), 0, 179)
+	var x := int(u); var y := int(v)
+	var x1 := (x + 1) % 360; var y1 := mini(y + 1, 179)
+	return lerpf(lerpf(earth_mask[y * 360 + x], earth_mask[y * 360 + x1], u - x), lerpf(earth_mask[y1 * 360 + x], earth_mask[y1 * 360 + x1], u - x), v - y) / 255.0
+
+# --- 都市 ---
+func _plan_cities() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = d.seed + 77
+	var earth: bool = d.get("map", false)
+	var plan := []
+	for i in (EARTH_CITIES.size() if earth else 4):
+		var dir := Vector3.UP
+		if earth:
+			dir = latlon(EARTH_CITIES[i][1], EARTH_CITIES[i][2])
+		else:
+			for tries in 300:
+				dir = Vector3(rng.randfn(), rng.randfn() * .7, rng.randfn()).normalized()
+				var h := _raw_height(dir)
+				# 最後の1都市以外は昼側に置く(惑星は自転しない)
+				if h > sea + 6 and h < amp * .4 and (i == 3 or dir.dot(-d.pos.normalized()) > .25) and plan.all(func(o): return o.c.distance_to(dir) * R > 950):
+					break
+		var t := Vector3.UP.cross(dir).normalized()
+		plan.append({"c": dir, "t": t, "b": t.cross(dir), "h": maxf(_raw_height(dir), maxf(sea, -amp) + 7), "root": null, "solids": [], "people": [], "movers": [],
+			"name": EARTH_CITIES[i][0] if earth else Themes.INFO[d.theme].jp + " 第%d都市" % (i + 1)})
+	cities = plan
+
+func in_city(dir: Vector3, r := CITY_R + 15) -> bool:
+	for c in cities:
+		if dir.distance_to(c.c) * R < r: return true
+	return false
+
+# 都市中心の接平面座標(x,z)と高度から、惑星ローカルの姿勢を作る
+func _on_city(c: Dictionary, x: float, z: float, alt := 0.0, yaw := 0.0) -> Transform3D:
+	var dir: Vector3 = (c.c + (c.t * x + c.b * z) / R).normalized()
+	var tx: Vector3 = c.t.slide(dir).normalized()
+	return Transform3D(Basis(tx, dir, tx.cross(dir)) * Basis(Vector3.UP, yaw), dir * (R + c.h + alt))
+
+func _build_cities() -> void:
+	var plan := Themes.build(d.theme)
+	var kinds := []
+	for k in plan.kinds: kinds.append(merge(k[0]))
+	var movers := []
+	for m in plan.movers: movers.append(merge(m[0]))
+	var person := Themes.person(d.theme)
+	var rng := RandomNumberGenerator.new()
+	for ci in cities.size():
+		var c: Dictionary = cities[ci]
+		rng.seed = d.seed + ci * 31
+		var root := Node3D.new()
+		var cen: Array = plan.centers[ci % plan.centers.size()]
+		var cm := MeshInstance3D.new()
+		cm.mesh = merge(cen[0]); cm.transform = _on_city(c, 0, 0)
+		root.add_child(cm)
+		if cen[1] > 0: c.solids.append([0.0, 0.0, float(cen[1]), float(cen[2])])
+		var place := []
+		for k in kinds: place.append([])
+		for ix in range(-7, 8):
+			for iz in range(-7, 8):
+				var x := ix * Themes.CELL; var z := iz * Themes.CELL
+				if maxi(absi(ix), absi(iz)) <= 1 or Vector2(x, z).length() > CITY_R - 18 or rng.randf() < .12: continue
+				var k := rng.randi() % kinds.size()
+				var sc := rng.randf_range(.85, 1.15)
+				place[k].append(_on_city(c, x, z, 0, (rng.randi() % 4) * PI / 2).scaled_local(Vector3(1, sc, 1)))
+				if plan.kinds[k][1] > 0: c.solids.append([x, z, float(plan.kinds[k][1]), plan.kinds[k][2] * sc])
+		for k in kinds.size():
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = kinds[k]; mm.instance_count = place[k].size()
+			for i in place[k].size(): mm.set_instance_transform(i, place[k][i])
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm; root.add_child(mi)
+		for i in 26:
+			var n := MeshInstance3D.new()
+			n.mesh = person; root.add_child(n)
+			c.people.append({"n": n, "x": (rng.randi_range(-4, 3) + .5) * Themes.CELL + rng.randf_range(-3, 3), "z": rng.randf_range(-110, 110), "len": rng.randf_range(8, 40), "ph": rng.randf() * TAU, "swap": rng.randf() < .5, "line": rng.randi()})
+		for mk in movers.size():
+			var m: Array = plan.movers[mk]
+			for i in m[1]:
+				var n := MeshInstance3D.new()
+				n.mesh = movers[mk]; root.add_child(n)
+				c.movers.append({"n": n, "r": rng.randf_range(m[2], m[3]), "alt": m[4] * rng.randf_range(.7, 1.3), "sp": m[5] * rng.randf_range(.7, 1.2) * (1 if rng.randf() < .5 else -1), "a": rng.randf() * TAU})
+		add_child(root)
+		c.root = root
+
+func update_cities(cam: Vector3) -> void:
+	if cities.is_empty() or cam.length() > R * 5: return
+	if cities[0].root == null: _build_cities()
+	var t := Time.get_ticks_msec() * .001
+	for c in cities:
+		var dist: float = cam.distance_to(c.c * (R + c.h))
+		c.root.visible = dist < 9000
+		if dist > 2200: continue
+		for m in c.movers:
+			var a: float = m.a + t * m.sp / m.r
+			var x: float = cos(a) * m.r; var z: float = sin(a) * m.r
+			var tr := _on_city(c, x, z, m.alt, -a + (PI if m.sp > 0 else 0.0))
+			if m.alt == 0.0:  # 地上を行くものは起伏に沿わせる
+				var dir := tr.origin.normalized()
+				tr.origin = dir * (R + ground(dir))
+			m.n.transform = tr
+		if dist > 500: continue
+		for p in c.people:
+			var ph: float = t * 1.3 / p.len + p.ph
+			var s: float = p.z + sin(ph) * p.len
+			var fw := cos(ph) > 0
+			var tr := _on_city(c, s if p.swap else p.x, p.x if p.swap else s, absf(sin(t * 6 + p.ph)) * .06, (-PI / 2 if fw else PI / 2) if p.swap else (PI if fw else 0.0))
+			if tr.origin.distance_to(cam) < 4.5:  # 話せる距離ではこちらを向いて止まる
+				var up := tr.origin.normalized()
+				var to: Vector3 = (cam - p.n.position).slide(p.n.position.normalized())
+				if p.has("stop") and to.length() > .3: p.n.basis = Basis.looking_at(to.normalized(), up)
+				elif not p.has("stop"): p.n.transform = tr; p.stop = true
+			else:
+				p.erase("stop"); p.n.transform = tr
+
+func near_person(pos: Vector3) -> Dictionary:
+	for c in cities:
+		if c.root == null or pos.distance_to(c.c * (R + c.h)) > 400: continue
+		for p in c.people:
+			if p.n.position.distance_to(pos) < 4: return p
+	return {}
+
+# 建物を円柱とみなして押し戻す。pos は惑星ローカル
+func push_out(pos: Vector3, margin: float) -> Vector3:
+	for c in cities:
+		var up := pos.normalized()
+		if up.distance_to(c.c) * R > 300: continue
+		var k: float = R / up.dot(c.c)
+		var x: float = up.dot(c.t) * k; var z: float = up.dot(c.b) * k
+		var alt: float = pos.length() - R - c.h
+		for s in c.solids:
+			var dx: float = x - s[0]; var dz: float = z - s[1]
+			var q := dx * dx + dz * dz
+			var r: float = s[2] + margin
+			if alt < s[3] and q < r * r:
+				var l := maxf(sqrt(q), .01)
+				var dir: Vector3 = (c.c + (c.t * (s[0] + dx / l * r) + c.b * (s[1] + dz / l * r)) / R).normalized()
+				return dir * pos.length()
+	return pos
 
 func ground(dir: Vector3) -> float:
 	return maxf(height(dir), sea)
@@ -200,12 +375,14 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 		var n: int = {"grass": 70, "tree": 45, "rock": 14, "crystal": 2}[kind]
 		if (kind == "tree" and d.tree < 0) or (kind == "grass" and not d.type in ["terra", "exotic"]):
 			n = 0
-		if kind == "tree" and d.type in ["desert", "ice"]:
+		if n > 0 and kind == "tree" and d.type in ["desert", "ice"]:
 			n = 8
 		for i in n:
 			var dir := face_dir(k.x, a0 + rng.randf() * step, b0 + rng.randf() * step)
 			var yaw := rng.randf() * TAU
 			var s := rng.randf_range(.6, 1.5)
+			if in_city(dir):
+				continue
 			var h := height(dir)
 			if h < sea + 2.5 or (kind in ["tree", "grass"] and h > amp * .55):
 				continue
@@ -266,6 +443,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 func update_lod(cam: Vector3) -> void:
 	if not landable:
 		return
+	update_cities(cam)
 	frame += 1
 	mutex.lock()
 	var ready := done.slice(0, 5)
@@ -341,11 +519,15 @@ func collect(id: String) -> void:
 # --- 小物メッシュ ---
 static func merge(parts: Array) -> ArrayMesh:
 	# parts: [[Mesh, Transform3D, Material], ...]
-	var out := ArrayMesh.new()
+	# 同じマテリアルは1サーフェスにまとめる
+	var by := {}
 	for p in parts:
-		var st := SurfaceTool.new()
-		st.append_from(p[0], 0, p[1])
-		st.set_material(p[2])
+		if not by.has(p[2]):
+			by[p[2]] = SurfaceTool.new()
+			by[p[2]].set_material(p[2])
+		by[p[2]].append_from(p[0], 0, p[1])
+	var out := ArrayMesh.new()
+	for st in by.values():
 		st.commit(out)
 	return out
 
@@ -370,6 +552,7 @@ func _make_props() -> void:
 		0: tree_mesh = merge([[cyl(.15, .35, 3), at(1.5), bark], [cyl(.0, 2.4, 4), at(4), leaf], [cyl(.0, 1.9, 3.5), at(6.2), leaf2], [cyl(.0, 1.2, 3), at(8.2), leaf]])
 		1: tree_mesh = merge([[cyl(.25, .5, 7), at(3.5), _flat(Color(.8, .75, .7))], [ball(3.4, 2.6, 14), at(7.2), leaf], [ball(1.4, 1.2), at(4.2, 1.2), leaf2], [cyl(.1, .15, 2), at(3.4, .8), bark]])
 		2: tree_mesh = merge([[cyl(.22, .45, 5), at(2.5), bark], [ball(2.2, 3.6), at(6), leaf], [ball(1.6, 2.6), at(5.2, 1.6, .6), leaf2], [ball(1.5, 2.4), at(5.4, -1.3, -.9), leaf2]])
+		4: tree_mesh = merge([[cyl(.2, .2, 5), at(2.5), _flat(Color(1, .95, .9))], [ball(2, 4, 16), at(6), leaf], [ball(1.3, 2.6, 12), at(4.6, 1.3), _flat(Color(.45, .85, 1))], [ball(1.1, 2.2, 12), at(4.8, -1.3, .4), _flat(Color(1, .85, .3))]])
 		3: tree_mesh = merge([[cyl(.35, .42, 4), at(2), leaf], [ball(.36, .7), at(4), leaf], [cyl(.24, .26, 1.6), at(2.7, .95), leaf2], [cyl(.22, .24, 1.1), at(2.2, -.85), leaf2]])
 	rock_mesh = merge([[ball(1.4, 1.7, 7), at(.3), _flat(d.cols[3].lightened(.08))], [ball(.8, 1.1, 6), at(.1, 1.3, .5), _flat(d.cols[3])]])
 	var g := _flat(d.cols[1].lerp(d.leaf, .4).lightened(.05))
@@ -394,7 +577,7 @@ func _make_ruin() -> void:
 	# 水没しない場所まで決定的にずらす
 	var dir: Vector3 = d.ruin_dir
 	for i in 400:
-		if height(dir) > sea + 5 and normal_at(dir).dot(dir) > .95:
+		if height(dir) > sea + 5 and normal_at(dir).dot(dir) > .95 and not in_city(dir, 450):
 			break
 		dir = (dir + Vector3(sin(i * 1.7), cos(i * 2.3), sin(i * 3.1)) * .08).normalized()
 	d.ruin_dir = dir

@@ -37,13 +37,15 @@ static func systems() -> Array:
 		if i == 0:
 			p = Vector3.ZERO; n = "銀河中心核"; c = Color(1, .6, .25)
 		elif i == START:
-			p = Vector3(760, 0, 420); n = "ソラリス"; c = Color(1, .93, .78)
+			p = Vector3(760, 0, 420); n = "太陽系"; c = Color(1, .93, .78)
 		out.append({"id": i, "name": n, "pos": p, "col": c})
 	return out
 
 static func bodies(id: int, sys_name: String) -> Array:
 	if id == 0:
 		return [{"name": "銀河中心核", "type": "hole", "R": 5000.0, "pos": Vector3.ZERO, "seed": 0}]
+	if id == START:
+		return _solar()
 	var r := _rng(id + 100000)
 	var out := []
 	var n := r.randi_range(3, 5)
@@ -52,31 +54,67 @@ static func bodies(id: int, sys_name: String) -> Array:
 		var dist := 30000.0 + i * 24000.0 + r.randf() * 6000.0
 		var pos := Vector3(cos(a) * dist, r.randf_range(-.06, .06) * dist, sin(a) * dist)
 		# 最初の惑星は必ず着陸可能(燃料切れで詰まないため)
-		var gas := (i > 0 and r.randf() < .4) or (id == START and i == 1)
-		if id == START and i == 1:
-			pos = Vector3(56000, 0, 0)
-		if gas:
+		if i > 0 and r.randf() < .4:
 			var g := _body(r, "gas", r.randf_range(4500, 6500), pos)
-			g.ring = r.randf() < .65 or id == START
+			g.ring = r.randf() < .65
 			out.append(g)
-			var m_dir := Vector3(r.randfn(), r.randfn() * .25, r.randfn()).normalized()
-			if id == START:
-				m_dir = Vector3(-.25, .22, 1).normalized()
-			var mt: String = "terra" if id == START else LANDABLE[r.randi() % 6]
-			out.append(_body(r, mt, r.randf_range(1300, 1700), pos + m_dir * g.R * 4.2))
+			pos += Vector3(r.randfn(), r.randfn() * .25, r.randfn()).normalized() * g.R * 4.2
+		if i == 0 or r.randf() < .8:
+			out.append(_world(r, Themes.key(id, out.size()), r.randf_range(1500, 2400), pos))
 		else:
-			out.append(_body(r, LANDABLE[r.randi() % 6], r.randf_range(1500, 2600), pos))
+			out.append(_body(r, LANDABLE[r.randi() % 6], r.randf_range(1300, 2400), pos))
 	var roman := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 	for i in out.size():
 		out[i].name = sys_name + " " + roman[i]
 		out[i].index = i
-	if id == START:
-		out[2].ruin = true
+	return out
+
+static func label(b: Dictionary) -> String:
+	return Themes.INFO[b.theme].jp if b.get("theme", "") != "" else TYPE_JP[b.type]
+
+# 文明のある星
+static func _world(r: RandomNumberGenerator, theme: String, radius: float, pos: Vector3) -> Dictionary:
+	var b := _body(r, Themes.INFO[theme].type, radius, pos)
+	b.theme = theme
+	b.merge(Themes.INFO[theme].get("over", {}), true)
+	return b
+
+# 太陽系。距離と大きさは遊びやすく縮めてあるが、並び順は実物どおり。
+static func _solar() -> Array:
+	var r := _rng(4242)
+	var out := []
+	var at := func(dist: float, deg: float) -> Vector3: return Vector3(cos(deg_to_rad(deg)) * dist, 0, -sin(deg_to_rad(deg)) * dist)
+	var world := func(n: String, theme: String, radius: float, pos: Vector3, over := {}) -> void:
+		var b := _world(r, theme, radius, pos)
+		b.ruin = false; b.name = n; b.merge(over, true); out.append(b)
+	var gas := func(n: String, radius: float, pos: Vector3, cols: Array, ringed: bool) -> void:
+		var b := _body(r, "gas", radius, pos)
+		b.name = n; b.cols = cols; b.atmo = cols[0]; b.ring = ringed; out.append(b)
+	world.call("水星", "machine", 1300.0, at.call(24000, 200))
+	world.call("金星", "steam", 2300.0, at.call(40000, 100), {"clouds": .75})
+	var e: Vector3 = at.call(60000, 255)  # 東京・カイロ・パリ・シドニーが昼になる向き
+	world.call("地球", "earth", 4000.0, e, {"map": true, "amp": 240.0, "tree": 2, "leaf": Color(.14, .36, .1), "cols": [Color(.76, .68, .48), Color(.2, .36, .13), Color(.95, .97, 1), Color(.4, .36, .31)]})
+	world.call("月", "colony", 1200.0, e + Vector3(-3000, 2500, -13000), {"ruin": true})
+	world.call("火星", "future", 1900.0, at.call(84000, 330), {"cols": [Color(.72, .36, .2), Color(.62, .28, .15), Color(.85, .7, .62), Color(.42, .2, .13)], "sea": -1e9, "atmo": Color(.9, .6, .45), "clouds": .2, "tree": -1})
+	var j: Vector3 = at.call(118000, 60)
+	gas.call("木星", 8000.0, j, [Color(.85, .7, .52), Color(.6, .38, .25), Color(.96, .9, .8)], false)
+	world.call("エウロパ", "crystal", 1300.0, j + Vector3(15000, 2000, 9000))
+	world.call("ガニメデ", "ancient", 1700.0, j + Vector3(-17000, -1500, 14000), {"ruin": true})
+	var s: Vector3 = at.call(158000, 300)
+	gas.call("土星", 6500.0, s, [Color(.9, .78, .55), Color(.75, .6, .4), Color(.97, .92, .78)], true)
+	world.call("タイタン", "wafu", 1700.0, s + Vector3(-9000, 5000, -19000))
+	var u: Vector3 = at.call(195000, 150)
+	gas.call("天王星", 4200.0, u, [Color(.6, .87, .9), Color(.5, .78, .85), Color(.85, .97, .98)], false)
+	world.call("チタニア", "candy", 1500.0, u + Vector3(9000, 2500, 9000))
+	var p: Vector3 = at.call(230000, 45)
+	gas.call("海王星", 4200.0, p, [Color(.22, .38, .9), Color(.12, .22, .65), Color(.6, .75, 1)], false)
+	world.call("トリトン", "cyber", 1500.0, p + Vector3(-9000, 1500, 10000), {"ruin": true})
+	for i in out.size(): out[i].index = i
 	return out
 
 static func _body(r: RandomNumberGenerator, type: String, radius: float, pos: Vector3) -> Dictionary:
 	var h := r.randf()
-	var b := {"type": type, "R": radius, "pos": pos, "seed": r.randi() % 100000, "ring": false,
+	var b := {"type": type, "R": radius, "pos": pos, "seed": r.randi() % 100000, "ring": false, "theme": "",
 		"ruin": type != "gas" and r.randf() < .45, "ruin_dir": Vector3(r.randfn(), r.randfn() * .5, r.randfn()).normalized(),
 		"sea": -1e9, "atmo": Color.BLACK, "clouds": 0.0, "water": Color.BLACK, "tree": -1, "leaf": Color.WHITE}
 	match type:
