@@ -4,6 +4,7 @@ var g: Game
 
 func boot(saving := false) -> void:
 	if g: g.free()
+	Heavens.weather = false   # 天気は時刻で変わるので、テストでは晴れに固定
 	g = load("res://main.tscn").instantiate()
 	g.progress.save_enabled = saving
 	root.add_child(g)

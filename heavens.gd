@@ -10,6 +10,8 @@ var _star_mat := Shape.shader("stars")
 # 地表の空気に舞うもの。星の種類ごとに [色, 上向きの加速, 風の速さ, 粒の大きさ]: 綿毛と葉、光の胞子、雪、砂、火の粉
 const AIR := {"terra": [Color(.9, .95, .6, .75), -.15, 1.6, .05], "exotic": [Color(.6, .95, 1, .9), .25, .7, .06], "ice": [Color(1, 1, 1, .9), -1.6, 2.5, .06], "desert": [Color(.85, .7, .45, .6), -.1, 8.0, .04], "lava": [Color(1, .5, .12, 1), 1.8, 1.2, .05]}
 var air := CPUParticles3D.new()
+static var weather := true   # 雨を降らせるか (テストでは切る)
+var rain := 0.0              # 雨の強さ 0〜1。場所と時刻でゆっくり移ろう
 
 func _ready() -> void:
 	sun.shadow_enabled = true
@@ -90,9 +92,15 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	var e := up.dot(sdir)
 	var day := smoothstep(-.2, .25, e)
 	var kind: String = near.body.type if near and near.landable and alt < 80 and not sealed else ""
+	var storm := smoothstep(.72, .86, .5 + .5 * sin(Time.get_ticks_msec() * .00002 + up.dot(Vector3(13, 7, 5)) * 9)) if weather and near and near.landable and near.body.type in ["terra", "exotic"] and a > .9 else 0.0
+	rain = lerpf(rain, storm, .01)
 	air.emitting = AIR.has(kind)
 	if air.emitting:
 		var c: Array = AIR[kind] if kind != "terra" or day > .3 else [Color(.75, 1, .35, 1), .04, .35, .09]   # 草原の夜は蛍
+		var wet := rain > .25
+		if wet: c = [Color(.82, .9, 1, .6), -45.0, 2.0, .3]   # 雨は縦に長い筋
+		var n := 500 if wet else 90
+		if air.amount != n: air.amount = n; (air.mesh as QuadMesh).size = Vector2(.08, 2.6) if wet else Vector2.ONE; air.lifetime = 1.1 if wet else 7.0   # 数を変えると粒が出直すので、変わるときだけ
 		var wind := up.cross(Vector3(.3, .8, .52)).normalized()
 		air.position = eye + up * 5 - wind * c[2] * 2; air.color = c[0]; air.gravity = up * c[1]; air.direction = wind
 		air.initial_velocity_min = c[2] * .5; air.initial_velocity_max = c[2] * 1.4; air.scale_amount_min = c[3]; air.scale_amount_max = c[3] * 2.6
@@ -112,6 +120,10 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	env.volumetric_fog_density = a * day * .0035 * smoothstep(900.0, 200.0, alt); env.volumetric_fog_albedo = haze.lerp(Color.WHITE, .5)
 	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .7), a * day)
 	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える
+	_sky.set_shader_parameter("overcast", rain * .9)
+	if rain > .01:   # 雨雲の下: 日が陰り、遠くが白く煙る
+		sun.light_energy *= 1 - .65 * rain; dens *= 1 + 10 * rain; haze = haze.lerp(Color(.5, .55, .6) * day, .7 * rain); haze.a = 1
+		env.fog_light_color = haze; env.fog_density = dens; env.ambient_light_energy *= 1 - .25 * rain
 	if sealed:  # 閉じた部屋には外の光も霧も入れない
 		sun.light_energy = 0
 		env.fog_density = 0; dens = 0; env.volumetric_fog_density = 0

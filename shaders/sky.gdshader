@@ -2,7 +2,7 @@ shader_type sky;
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 uniform vec3 neb_a; uniform vec3 neb_b; uniform float seed;
-uniform float atmo; uniform vec3 atmo_col; uniform vec3 up=vec3(0,1,0); uniform vec3 sun=vec3(1,0,0);
+uniform float atmo; uniform vec3 atmo_col; uniform vec3 up=vec3(0,1,0); uniform vec3 sun=vec3(1,0,0); uniform float overcast=0.0;
 void sky(){
 	vec3 d=EYEDIR; vec3 q=d*2.2+seed;
 	float w=fbm(q); float n=fbm(q+w*1.8); float m=fbm(q*2.1+n*2.0+40.0);
@@ -17,6 +17,7 @@ void sky(){
 	float dusk=smoothstep(0.45,0.0,abs(e-0.05));
 	air+=vec3(1.0,0.38,0.12)*dusk*hz*pow(max(dot(d,sun),0.0),3.0)*0.9;
 	air+=vec3(1.0,0.9,0.7)*pow(max(dot(d,sun),0.0),60.0)*day*0.35;
+	air=mix(air,vec3(0.36,0.39,0.43)*day*(0.75+0.25*hz),overcast); // 雨雲に覆われた空
 	COLOR=c*(1.0-atmo*day)+air*atmo;
 	COLOR=enc(COLOR);
 }
