@@ -176,8 +176,19 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 			var from := f.heart(); var to := me + (side * randf_range(-16, 16) + side.cross(mu) * randf_range(-16, 16)) * (0.0 if i == 0 else 1.0)
 			var o := Fx.orb(p, from, col); o.scale = Vector3.ONE * f.big() * .5; var h := Fx.halo(p, from, col, f.big() * 1.5)
 			if huge: Fx.circle(p, to, mu, r, col, .8, .2, 6)
-			Fx.flow(o, func(q): o.position = from.lerp(to, q); h.position = o.position, clampf(far / 45, .6, 1.8) + i * .25).tween_callback(func():
-				o.queue_free(); h.queue_free(); Fx.burst(p, to, col, r, .6)
+			var st := {"back": false}
+			Fx.flow(o, func(q):
+				o.position = from.lerp(to, q); h.position = o.position
+				# 迫る光弾を光の刃で斬ると、撃った相手へ弾き返す
+				if not st.back and g.magic._swing > .05 and g.on_foot() and o.position.distance_to(g.walker.pos - p.position) < 9 + r:
+					st.back = true; o.visible = false; h.visible = false; var at := o.position
+					var o2 := Fx.orb(p, at, Color.WHITE); o2.scale = o.scale * 1.3; g.hud.say("弾き返した", 1.5); g.shake = maxf(g.shake, .8); Fx.burst(p, at, Color.WHITE, 4, .3)
+					Fx.flow(o2, func(q2): if is_instance_valid(f): o2.position = at.lerp(f.heart(), q2), .35).tween_callback(func():
+						o2.queue_free()
+						if is_instance_valid(f): Fx.burst(p, f.heart(), col, f.big() * 3, .7); _hit(f, f.row[7] * 8 * g.progress.blade())), clampf(far / 45, .6, 1.8) + i * .25).tween_callback(func():
+				o.queue_free(); h.queue_free()
+				if st.back: return
+				Fx.burst(p, to, col, r, .6)
 				if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < r: g.damage(f.row[7] * .7, "光弾に倒された"))
 
 func _hit(f: Foe, dmg: float) -> void:

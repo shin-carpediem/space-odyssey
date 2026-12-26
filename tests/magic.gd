@@ -228,6 +228,9 @@ func foes() -> void:
 	big.queue_free(); g.monsters.list.erase(big)
 	var eye := await foe("凝視眼", 40); eye.slam = 0; g.hull = g.progress.max_hull()
 	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "浮く敵は光弾を撃つ")
+	eye = await foe("凝視眼", 40); eye.slam = 0; g.hull = g.progress.max_hull(); await frames(3); eye.bite = 1e9
+	for i in 120: m._swing = .2; await frames(1)   # 刃を振り続ける
+	check(g.hull == g.progress.max_hull() and eye.hp < 1e6 and said("弾き返した"), "光弾は、光の刃で斬ると撃った相手へ弾き返せる")
 	big = await foe("岩巨像", 20); await cast("真空烈断"); await frames(3); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
 	mo.clear(); mo.boss_wait = 0; await frames(3)
 	check(mo.list.size() == 1 and mo.list[0].kind == Monsters.BOSS and mo.list[0].pos.distance_to(here()) > 200, "まれに、地平に巨神が現れる")
