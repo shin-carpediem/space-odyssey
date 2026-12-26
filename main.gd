@@ -209,6 +209,7 @@ func _fit_scale() -> void:
 	get_viewport().scaling_3d_scale = clampf((720.0 if Controls.touch else 1200.0) / DisplayServer.window_get_size().y, .4 if Controls.touch else .5, 1.0) if DisplayServer.get_name() != "headless" else 1.0
 
 func on_foot() -> bool: return mode in [Mode.WALK, Mode.RIDE]
+var _tramp := 0.0
 func speed() -> float: return absf(mount.spd) if mount else ship.speed
 
 # --- 飛行 ---
@@ -335,6 +336,8 @@ func _ride(dt: float) -> void:
 	walker.pitch = clampf(walker.pitch - mouse.y * .0025, -1.2, 1.1)
 	mount.ride(near, walker.facing, walker.pitch, Controls.move().y, Controls.on("boost"), Controls.on("jump"), dt)
 	walker.pos = near.position + mount.pos
+	_tramp -= dt   # 駆ける生き物は、行く手の敵をはね飛ばす。大きいほど強い
+	if speed() > 9 and _tramp <= 0 and monsters.hit_near(mount.pos, 3 + mount.sc * 2, 25 * mount.sc * progress.blade()) > 0: _tramp = .6; shake = maxf(shake, .6)
 	up = mount.pos.normalized()
 	alt = mount.pos.length() - near.R - near.ground(up)
 	cam.basis = Basis.looking_at(walker.facing.slide(up).normalized(), up) * Basis(Vector3.RIGHT, walker.pitch)

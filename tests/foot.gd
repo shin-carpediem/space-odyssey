@@ -110,6 +110,8 @@ func creatures() -> void:
 	await hold([KEY_W, KEY_SHIFT], 3)
 	check(from.distance_to(g.walker.pos - earth.position) > 25, "駆ける")
 	check((g.walker.pos - earth.position).distance_to(dog.pos) < .1, "乗り手は生き物と一緒に動く")
+	var wolf := g.monsters.spawn(earth, "影狼", dog.pos, g.walker.facing); wolf.hp = 1e6; wolf.bite = 1e9; await hold([KEY_W, KEY_SHIFT], 1.5)
+	check(wolf.hp < 1e6, "駆ける生き物は、行く手の敵をはね飛ばす"); g.monsters.clear()
 	check(g.cam.position.distance_to(g.walker.pos) < 12, "カメラが追う")
 	g.magic._swing = 0; Input.action_press("fire"); await frames(3); Input.action_release("fire"); check(g.magic._swing > 0, "乗ったまま光の刃を振れる")
 	await until(func(): return dog.landed, 3)
