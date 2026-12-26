@@ -192,6 +192,8 @@ func _raw_height(dir: Vector3) -> float:
 	if body.type == "barren":
 		var q := n_crater.get_noise_3dv(p) + 1.0   # 中心で0
 		h = h * .6 + .16 * smoothstep(.1, .38, q) - .1 * smoothstep(.38, .6, q)
+		var q2 := n_crater.get_noise_3dv(p * 6.0 + Vector3.ONE * 31) + 1.0   # 小さなクレーターが一面に散る
+		h += .03 * smoothstep(.1, .4, q2) - .022 * smoothstep(.4, .62, q2)
 	return h * amp + n_det.get_noise_3dv(p) * 4.0
 
 static func latlon(lat: float, lon: float) -> Vector3:
