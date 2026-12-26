@@ -35,6 +35,7 @@ var rock_mesh: Mesh
 var grass_mesh: Mesh
 var tree_far: Mesh           # 遠くの木(板の少ない版)
 var flower_mesh: Mesh
+var flower_mesh2: Mesh       # 色違いの花。半分ずつ咲く
 var crystal_mesh: Mesh
 static var earth_mask := PackedByteArray()   # 360x180 の陸地マスク(Natural Earth, パブリックドメイン)
 const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75.0], ["カイロ", 29.5, 31.0], ["パリ", 48.0, 2.5], ["リオデジャネイロ", -21.5, -44.5], ["シドニー", -33.0, 149.5]]
@@ -369,17 +370,18 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 	if r.has("rock") or r.has("grass"):
 		var root := Node3D.new()
 		root.visible = false
-		for kind in ["tree", "rock", "grass", "flower"]:
+		if r.has("flower"): var half: int = r.flower.size() / 2; r["flower2"] = r.flower.slice(half); r.flower = r.flower.slice(0, half)
+		for kind in ["tree", "rock", "grass", "flower", "flower2"]:
 			if r.has(kind) and not r[kind].is_empty():
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.mesh = {"tree": tree_mesh, "rock": rock_mesh, "grass": grass_mesh, "flower": flower_mesh}[kind]
+				mm.mesh = {"tree": tree_mesh, "rock": rock_mesh, "grass": grass_mesh, "flower": flower_mesh, "flower2": flower_mesh2}[kind]
 				mm.instance_count = r[kind].size()
 				for i in r[kind].size(): mm.set_instance_transform(i, r[kind][i])
 				var slots := [mm]
 				var mmi := MultiMeshInstance3D.new()
 				mmi.multimesh = mm
-				if kind in ["grass", "flower"]:
+				if kind in ["grass", "flower", "flower2"]:
 					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if kind == "tree" and tree_far:
 					mmi.visibility_range_end = 190
@@ -575,6 +577,7 @@ func _make_props() -> void:
 	rock_mesh = Flora.rock(body.cols[3].lightened(.12), body.seed)
 	grass_mesh = Flora.grass(body.cols[1].lerp(body.leaf, .35))
 	flower_mesh = Flora.flower(Color.from_hsv(fposmod(body.seed * .37, 1), .55, .95))
+	flower_mesh2 = Flora.flower(Color.from_hsv(fposmod(body.seed * .37 + .42, 1), .4, 1))
 	crystal_mesh = Flora.crystal(body.cols[3])
 
 func _make_ruin() -> void:
