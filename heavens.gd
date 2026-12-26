@@ -121,6 +121,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	env.volumetric_fog_density = a * day * .0035 * smoothstep(900.0, 200.0, alt); env.volumetric_fog_albedo = haze.lerp(Color.WHITE, .5)
 	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .7), a * day)
 	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える
+	_sky.set_shader_parameter("aurora", 1.0 if near and near.landable and near.body.type in ["ice", "exotic"] else 0.0)
 	_sky.set_shader_parameter("overcast", rain * .9); RenderingServer.global_shader_parameter_set("wetness", rain)
 	if rain > .01:   # 雨雲の下: 日が陰り、遠くが白く煙る
 		sun.light_energy *= 1 - .65 * rain; dens *= 1 + 10 * rain; haze = haze.lerp(Color(.5, .55, .6) * day, .7 * rain); haze.a = 1
