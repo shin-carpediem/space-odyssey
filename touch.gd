@@ -8,7 +8,7 @@ const PADS := [
 	["fire", "攻", Vector2(-150, -150), 82.0], ["jump", "跳", Vector2(-330, -105), 60.0], ["cast", "技", Vector2(-125, -335), 60.0],
 	["dodge", "避", Vector2(-300, -265), 50.0], ["release", "放", Vector2(-450, -215), 44.0], ["interact", "F", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
 const TOP := [["pause", "≡", Vector2(-60, 60)], ["map", "図", Vector2(-155, 60)], ["view", "視", Vector2(-250, 60)], ["help", "説", Vector2(-345, 60)],
-	["spell_next", "技▼", Vector2(-60, 155)], ["spell_prev", "技▲", Vector2(-155, 155)], ["school_next", "系▶", Vector2(-250, 155)], ["school_prev", "◀系", Vector2(-345, 155)]]
+	["spell_next", "技▼", Vector2(-60, 155)], ["spell_prev", "技▲", Vector2(-155, 155)], ["school_next", "系▼", Vector2(-250, 155)], ["school_prev", "系▲", Vector2(-345, 155)]]
 var g: Game
 var font: Font
 var _roles := {}             # 指の番号 → "stick" / "look" / ボタンの動作名
