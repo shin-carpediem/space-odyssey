@@ -239,6 +239,11 @@ func _draw_magic() -> void:
 	bar(Vector2(40, y + 62), 240, m.awake / Magic.AWAKE_SECONDS if m.awake > 0 else m.surge, gold, "解放中  あと %d 秒" % ceil(m.awake) if m.awake > 0 else ("解放できる  [R]" if m.surge >= 1 else "解放  %d%%" % (m.surge * 100)))
 	if m.awake > 0:   # 画面のふちが脈打つ
 		for i in 5: c.draw_rect(Rect2(Vector2.ONE * i * 7, c.size - Vector2.ONE * i * 14), Color(gold, (.22 - i * .04) * (.7 + .3 * sin(g.clock * 9))), false, 8)
+	for f in g.monsters.list:   # 巨神がいる間は、画面の下に大きな体力の帯
+		if f.big() > 15 and f.dying < 0:
+			var w := minf(c.size.x * .5, 760.0); var k := clampf(f.hp / f.row[5], 0, 1); var at := Vector2((c.size.x - w) / 2, c.size.y - 70)
+			c.draw_rect(Rect2(at - Vector2(3, 3), Vector2(w + 6, 20)), Color(0, 0, 0, .6)); c.draw_rect(Rect2(at, Vector2(w * k, 14)), Color(1, .25, .1) if f.rage else Color(1, .5, .2))
+			text(c, at + Vector2(w / 2, -10), "%d / %d" % [ceil(f.hp), f.row[5]], 14, Color(1, .85, .7), true)
 	if g.magic.chain > 0: caption(Vector2(c.size.x * .78, c.size.y * .4 + 52), "連携 ×%.2f" % (1 + .15 * g.magic.chain), 20, Color(.7, .95, 1))
 	if g.monsters.combo > 1: caption(Vector2(c.size.x * .78, c.size.y * .4), "%d 連撃" % g.monsters.combo, 26 + mini(g.monsters.combo, 30), gold.lerp(Color.WHITE, .3))
 	if m.echo > 0: caption(Vector2(c.size.x / 2, 312), "残影  あと %d 秒" % ceil(m.echo), 18, VIOLET)
