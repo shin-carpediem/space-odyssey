@@ -154,7 +154,7 @@ func town() -> void:
 	await stand(c.at(17, 60).origin)
 	check(await until(func(): return not c.people.is_empty(), 3), "街ができる")
 	await frames(3)
-	eq(g._bgm(), "citylights", "街の曲")
+	eq(g._bgm(), "spring", "街の曲")
 	var p = c.people[0]
 	await stand(p.node.position)
 	await stand(p.node.position)
@@ -192,7 +192,7 @@ func rooms() -> void:
 	var outside: Vector3 = g.walker.pos - earth.position
 	g.progress.crystals = 0
 	await enter()
-	eq(g._bgm(), "cafe", "屋内の曲")
+	eq(g._bgm(), "canon", "屋内の曲")
 	check(g.prompt().contains("外に出る"), "入口に立っている")
 	await hold([KEY_W, KEY_A], 6)
 	var feet := Vector3(g.room.pos.x, 0, g.room.pos.z)

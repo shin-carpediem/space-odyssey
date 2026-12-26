@@ -210,11 +210,11 @@ func _bgm() -> String:
 	if mode == Mode.WARP and music.cur != "": return music.cur
 	if progress.sys_id == 0: return "zarathustra"
 	if combat.active(): return "mountain"
-	if room and near.body.theme in ["earth", "future", "cyber", "steam", "colony"]: return "cafe"
+	if room and near.body.theme in ["earth", "future", "cyber", "steam", "colony"]: return "canon"
 	if mode == Mode.RIDE: return "danube" if mount.species.move in ["fly", "float", "swim"] else "tell"
-	if near and near.landable and alt < near.R * (.35 if music.cur in Music.PLACE.values() + ["citylights"] else .25):
+	if near and near.landable and alt < near.R * (.35 if music.cur in Music.PLACE.values() + ["spring"] else .25):
 		var at := (cam.position - near.position).normalized()
-		if near.body.theme == "earth" and near.in_city(at, 700): return "citylights"
+		if near.body.theme == "earth" and near.in_city(at, 700): return "spring"
 		return Music.PLACE[near.body.habitat()]
 	return "jupiter" if progress.sys_id % 2 else "newworld"
 

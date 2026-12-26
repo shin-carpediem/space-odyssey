@@ -47,7 +47,7 @@ godot --path .
 
 ## 音楽とフォント
 
-場所に応じて25曲が切り替わります (N でオン / オフ)。宇宙ではホルストやドヴォルザーク、地球の街ではスウィングジャズ、蒸気機関の街ではラグタイム、生き物に乗ればウィリアム・テル。著作権の消滅した名曲の自前編曲と、オリジナル曲です。
+場所に応じて25曲が切り替わります (N でオン / オフ)。どれもオーケストラの曲で、宇宙ではホルストやドヴォルザーク、地球の街ではヴィヴァルディの春、電脳都市では白鳥の湖、生き物に乗ればウィリアム・テル。著作権の消滅した名曲の自前編曲と、オリジナル曲です。
 
 譜面と演奏は `music/make.py` にあり、音源は [MuseScore_General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) (MIT License, © Frank Wen, Michael Cowgill, S. Christian Collins) を使っています。
 

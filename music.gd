@@ -2,12 +2,12 @@ class_name Music extends Node
 # 場所に応じたBGM。曲は music/make.py で作った OGG。
 const TITLE := {"jupiter": "木星 ─ ホルスト", "newworld": "新世界より ─ ドヴォルザーク", "morning": "朝 ─ グリーグ", "gymnopedie": "ジムノペディ 第1番 ─ サティ", "moonlight": "月光 ─ ベートーヴェン", "mountain": "山の魔王の宮殿にて ─ グリーグ",
 	"tell": "ウィリアム・テル序曲 ─ ロッシーニ", "danube": "美しく青きドナウ ─ J.シュトラウス2世", "zarathustra": "ツァラトゥストラはかく語りき ─ R.シュトラウス", "joy": "歓喜の歌 ─ ベートーヴェン", "sakura": "さくらさくら ─ 日本古謡", "greensleeves": "グリーンスリーブス ─ イングランド民謡",
-	"entertainer": "ジ・エンターテイナー ─ ジョプリン", "sugarplum": "金平糖の精の踊り ─ チャイコフスキー", "mars": "火星 ─ ホルスト", "citylights": "ブルー・プラネット・スウィング", "cafe": "ラウンジ・ムーン", "neon": "ネオン・レイン", "skyline": "スカイライン2300",
-	"temple": "大理石の神殿", "bazaar": "砂漠の隊商", "gears": "ギア・ファンク", "prism": "プリズムの歌", "mushroom": "きのこの行進", "primeval": "太古の鼓動"}
+	"sugarplum": "金平糖の精の踊り ─ チャイコフスキー", "mars": "火星 ─ ホルスト", "canon": "カノン ─ パッヘルベル", "spring": "「四季」より 春 ─ ヴィヴァルディ", "swan": "「白鳥の湖」より 情景 ─ チャイコフスキー",
+	"temple": "大理石の神殿", "bazaar": "砂漠の隊商", "dawn": "未来都市の夜明け", "steamwaltz": "真鍮と蒸気のワルツ", "passacaglia": "機械仕掛けのパッサカリア", "prism": "プリズムの歌", "mushroom": "きのこの行進", "primeval": "太古の鼓動"}
 # 文明(なければ地形タイプ)ごとの曲
-const PLACE := {"earth": "morning", "future": "skyline", "cyber": "neon", "ancient": "temple", "egypt": "bazaar", "wafu": "sakura", "medieval": "greensleeves", "steam": "entertainer", "ruins": "moonlight", "candy": "sugarplum",
-	"machine": "gears", "crystal": "prism", "fungus": "mushroom", "primeval": "primeval", "colony": "gymnopedie", "terra": "morning", "desert": "bazaar", "ice": "prism", "lava": "mars", "barren": "gymnopedie", "exotic": "mushroom"}
-const VOL := -9.0
+const PLACE := {"earth": "morning", "future": "dawn", "cyber": "swan", "ancient": "temple", "egypt": "bazaar", "wafu": "sakura", "medieval": "greensleeves", "steam": "steamwaltz", "ruins": "moonlight", "candy": "sugarplum",
+	"machine": "passacaglia", "crystal": "prism", "fungus": "mushroom", "primeval": "primeval", "colony": "gymnopedie", "terra": "morning", "desert": "bazaar", "ice": "prism", "lava": "mars", "barren": "gymnopedie", "exotic": "mushroom"}
+const VOL := -17.0   # 背景に回る大きさ。大きくしたい人は設定で上げられる
 var cur := ""
 var on := true
 var streams := {}

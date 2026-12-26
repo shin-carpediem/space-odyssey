@@ -20,7 +20,7 @@ func _ready() -> void:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
 	first = _button("ゲームに戻る", close)
-	_slider("音楽", "music", 0, 1); _slider("効果音", "sfx", 0, 1)
+	_slider("音楽", "music", 0, 1.5); _slider("効果音", "sfx", 0, 1)
 	_slider("視点の速さ", "look", .2, 3)
 	_slider("画面の揺れ", "shake", 0, 1); _slider("閃光の強さ", "flash", 0, 1)
 	_slider("文字の大きさ", "text", 1, 1.25, .05)
