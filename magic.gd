@@ -165,15 +165,15 @@ func strike() -> void:
 # 手に構えた光の刃。振るたびに弧を描き、位が上がるほど長くなる
 func _hold() -> void:
 	if not _sword:
-		var box := BoxMesh.new(); box.size = Vector3(.016, .016, .8)
+		var box := BoxMesh.new(); box.size = Vector3(.012, .012, .8)
 		_sword = Node3D.new(); g.cam.add_child(_sword)
 		for w in [[1.0, Color.WHITE, .9], [2.6, Arcana.MOON, .35]]:
 			var n := _glow(box, w[1], w[2]); n.scale = Vector3(w[0], w[0], 1); n.position.z = -.4; _sword.add_child(n)
 	_sword.visible = g.mode == Game.Mode.WALK and not g.room and not g.hud.map_open
 	var q := clampf(_swing / .26, 0, 1); var side: float = [0.0, 1.0, -1.0][_hits]   # 縦、右から、左から
 	_sword.scale = Vector3(1, 1, 1 + g.progress.rank() * .08 + (.5 if awake > 0 else 0.0))
-	_sword.position = Vector3(.64 - .7 * side * q, -.5 + .22 * q, -.85)   # ふだんは視界の隅に
-	_sword.rotation = Vector3(1.05 - (2.3 * q if side == 0 else .8 * q), .12 - 1.7 * side * q, -.4 * side * q)
+	_sword.position = Vector3(.66 - .72 * side * q, -.62 + .34 * q, -.85)   # ふだんは視界の隅に
+	_sword.rotation = Vector3(1.2 - (2.45 * q if side == 0 else .95 * q), .12 - 1.7 * side * q, -.4 * side * q)
 	for n in _sword.get_children(): n.material_override.albedo_color = Color(Arcana.GOLD if awake > 0 and n.scale.x > 2 else ((_tint if imbue > 0 else Arcana.MOON) if n.scale.x > 2 else Color.WHITE), n.material_override.albedo_color.a)
 
 # 落下斬り: 高くから落ちるほど、広く強く地を割る
