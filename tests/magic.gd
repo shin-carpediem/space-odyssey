@@ -251,6 +251,9 @@ func foes() -> void:
 	Input.action_press("fire"); await frames(3); Input.action_release("fire")
 	check(await until(func(): return g.walker.grounded, 3) and 1e6 - big.hp >= 100, "空中で振ると落下斬り。着地の衝撃で敵を打つ %s" % (1e6 - big.hp))
 	eq(g.hull, g.progress.max_hull(), "落下斬りでは墜落の傷を受けない")
+	big = await foe("岩巨像", 20); big.poise = -1e9; g.walker.dodge_wait = 0; m._swing = 0; var w0: Vector3 = g.walker.pos
+	g.walker.dash(Vector2.ZERO, here().normalized()); m._rush(); await secs(.5)
+	check(1e6 - big.hp >= 130 and g.walker.pos.distance_to(w0) > 20, "回避の勢いで振ると駆け抜け斬り。遠くまで抜けて斬る %s" % (1e6 - big.hp))
 	title = "残影"
 	big = await foe("岩巨像", 20); await cast("残影三重"); check(m.echo > 14, "残影が立つ")
 	await cast("真空烈断"); await frames(2); var one := 1e6 - big.hp; await secs(1)

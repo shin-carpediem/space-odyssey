@@ -162,6 +162,15 @@ func strike() -> void:
 	g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k * g.progress.blade())
 	if third: _break(p, _between(from, from + way * far, 3 * k).filter(func(f): return f.kind != Fragile.BUILDING), false)
 
+# 駆け抜け斬り: 回避の勢いのまま振ると、遠くまで一気に抜けて、通り道をまとめて斬る
+func _rush() -> void:
+	_swing = .5; _hits = 1
+	var p := g.near; var from := _eye(); var way := g.walker.vel.normalized(); var k := (2.0 if awake > 0 else 1.0) * (1.5 if imbue > 0 else 1.0)
+	g.walker.vel = way * 110; g.walker.dodging = .35
+	var wave := Fx.slash(p, from + way * 4, Basis.looking_at(way, from.normalized()), 12 * k, _tint if imbue > 0 else Arcana.MOON, .5, 1.0)
+	wave.create_tween().tween_property(wave, "position", from + way * 42, .3); g.shake = maxf(g.shake, .5)
+	g.monsters.hit_line(from, from + way * 42, 7 * k, 130 * k * g.progress.blade())
+
 # 手に構えた光の刃。振るたびに弧を描き、位が上がるほど長くなる
 func _hold() -> void:
 	if not _sword:
@@ -204,6 +213,7 @@ func tick(dt: float) -> void:
 	if _dive > 0:
 		g.walker.rise = minf(g.walker.rise, -70); g.walker.dodging = .2; _dive += dt * 70; _swing = .2   # 落ちるあいだは傷を受けない
 		if g.walker.grounded or g.mode != Game.Mode.WALK: _land(); _dive = 0
+	elif armed and g.mode == Game.Mode.WALK and g.walker.dodging > 0 and _swing < .3: _rush()
 	elif armed and _swing <= 0: strike()
 	if awake > 0:
 		awake = maxf(0, awake - dt); _aura -= dt
