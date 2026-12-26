@@ -53,6 +53,7 @@ func _ready() -> void:
 	world.add_child(ship)
 	world.add_child(cam)
 	cam.near = .15; cam.far = 600000; cam.fov = 70
+	if not Heavens.WEB: cam.attributes = CameraAttributesPractical.new(); cam.attributes.dof_blur_far_distance = 700; cam.attributes.dof_blur_far_transition = 1500; cam.attributes.dof_blur_amount = .05   # 地上では、遠景がわずかにかすむ
 	cam.make_current()
 	lamp.spot_range = 70; lamp.spot_angle = 38; lamp.light_energy = 4
 	cam.add_child(lamp)
@@ -186,6 +187,7 @@ func _process(dt: float) -> void:
 	var me := walker.pos if on_foot() or room else ship.position
 	if me.length() > 800: shift_origin(me)
 	var dark := heavens.update(cam.position, near, alt, star.position if star else planets[0].position, progress.here().col, planets, room != null and not room.view)
+	if cam.attributes: cam.attributes.dof_blur_far_enabled = near != null and near.landable and alt < 300
 	lamp.visible = on_foot() and dark
 	for p in planets: p.update_lod(cam.position - p.position, clock)
 	ship.pit.tick(dt)
