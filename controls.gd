@@ -22,6 +22,9 @@ const MOUSE := .6            # マウスの動き(画面の画素)から視点�
 const STICK := 1000.0        # スティックを倒しきったときの、1秒あたりの視点の動き
 
 static var pad := false      # 最後に触ったのがゲームパッドか
+static var touch := false    # 画面に触れて操作しているか (touch.gd)
+static func grab() -> void:  # マウスを視点操作に使う。触る操作では要らない
+	if not touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 static var sony := false
 
 static func setup() -> void:
@@ -62,6 +65,7 @@ static func _tune(v: Vector2) -> Vector2: return v * Settings.look * Vector2(1, 
 static func guide(walking: bool, riding: bool, flier: bool) -> Array:
 	var a := ["×", "△", "L1", "R1", "L2", "R2", "OPTIONS"] if sony else ["A", "Y", "LB", "RB", "LT", "RT", "MENU"]
 	var o := []
+	if touch: return ["左側をなぞる 移動 / 右側をなぞる 視点 ・ 走 走る・ブースト", "攻 光の刃・レーザー ・ 技 唱える ・ 跳 ジャンプ/噴射 ・ 避 回避 ・ 放 解放", "F 話す・採取・乗る・着陸 ・ ◀系 系▶ 技▲ 技▼ 魔法を選ぶ", "図 星図・改造 ・ ≡ 設定 ・ 説 説明を隠す" + ("" if walking or riding else " ・ 視 視点")]
 	if riding: o = ["左スティック 進む・向き / 右スティック 視点", a[4] + " 全速力 ・ " + a[0] + (" 上昇(視線の向きに飛ぶ)" if flier else " ジャンプ"), "[F] 降りる・採取"] if pad else ["W S・↑ ↓ 進む・下がる / A D・← →・マウス 向き", "Shift 全速力 ・ " + ("Space 上昇(視線の向きに飛ぶ)" if flier else "Space ジャンプ"), "F 降りる・採取"]
 	elif walking: o = ["左スティック 移動 / 右スティック 視点", a[4] + " 走る(水の上も) ・ " + a[0] + " ジャンプ/噴射 ・ " + ("○" if sony else "B") + " 回避", "[F] 話す・採取・観察・乗る・建物に入る"] if pad else ["WASD・矢印キー 移動 / マウス 視点", "Shift 走る(水の上も) ・ Space ジャンプ/噴射 ・ E 回避", "F 話す・採取・観察・乗る・建物に入る"]
 	else: o = ["右スティック 旋回 / 左スティック 左右 ロール", "左スティック 上 前進 ・ 下 減速 ・ %s ブースト" % a[4], a[5] + " レーザー ・ [F] 着陸", a[1] + " 操縦席 / 外からの視点"] if pad else ["マウス 旋回 / A D・← → ロール", "W・↑ 前進 ・ S・↓ 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸", "V 操縦席 / 外からの視点"]

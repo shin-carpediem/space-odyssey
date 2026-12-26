@@ -10,6 +10,7 @@ func run() -> void:
 	await star_map()
 	await pausing()
 	await settings()
+	await touching()
 
 func button(b: JoyButton, down: bool) -> void:
 	var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = down
@@ -123,3 +124,35 @@ func settings() -> void:
 	for w in [800.0, 1600.0]:   # 伸縮の倍率が変わっても、同じ手の動きなら同じだけ動く
 		var e := InputEventMouseMotion.new(); e.relative = Vector2(w, 0); e.screen_relative = Vector2(100, 0)
 		near_eq(Controls.turn(e).x, 60, .01, "窓の大きさで感度が変わらない")
+
+func finger(i: int, at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new(); e.index = i; e.position = root.get_final_transform() * at; e.pressed = down   # 窓の画素で送る
+	Input.parse_input_event(e); Input.flush_buffered_events(); await frames(2)
+
+# スマホ: 画面に触れるだけで遊べるか
+func touching() -> void:
+	title = "触る操作"
+	g.progress.sys_id = Galaxy.START; await boot(); root.content_scale_factor = 1.0; await frames(2)
+	var earth := planet("地球"); await land(earth, meadow(earth, Planet.latlon(50, 60))); g.monsters.clear()
+	var sz := root.get_visible_rect().size; var pads: Touch = g.hud.get_children().filter(func(n): return n is Touch)[0]
+	check(not Controls.touch and not pads.visible, "触れるまでは出ない")
+	var from := g.walker.pos
+	await finger(0, Vector2(200, sz.y - 200), true)
+	check(Controls.touch and pads.visible, "触れるとボタンが現れる")
+	var d := InputEventScreenDrag.new(); d.index = 0; d.position = root.get_final_transform() * Vector2(200, sz.y - 320); d.relative = Vector2(0, -120); Input.parse_input_event(d); Input.flush_buffered_events()
+	await secs(1); check(g.walker.pos.distance_to(from) > 3, "左側をなぞると歩く")
+	await finger(0, Vector2(200, sz.y - 320), false); await secs(.5); from = g.walker.pos; await secs(.5)
+	check(g.walker.pos.distance_to(from) < .5, "指を離すと止まる")
+	var face := g.walker.facing; await finger(1, Vector2(sz.x * .6, 400), true)
+	d = InputEventScreenDrag.new(); d.index = 1; d.position = root.get_final_transform() * Vector2(sz.x * .6 + 200, 400); d.relative = root.get_final_transform().basis_xform(Vector2(200, 0)); Input.parse_input_event(d); Input.flush_buffered_events(); await frames(3)
+	check(g.walker.facing.angle_to(face) > .2, "右側をなぞると向きが変わる"); await finger(1, Vector2(sz.x * .6 + 200, 400), false)
+	var at := func(a: String) -> Vector2: return pads._buttons().filter(func(b): return b[0] == a)[0][2]
+	g.magic.choose(0); g.magic.mp = Magic.MP; g.magic.luck = 0
+	await finger(2, at.call("cast"), true); await finger(2, at.call("cast"), false)
+	check(g.magic.mp < Magic.MP, "「技」で唱える")
+	g.magic._hits = 0; await finger(2, at.call("fire"), true); check(g.magic._swing > 0, "「攻」で光の刃を振る"); await finger(2, at.call("fire"), false)
+	await finger(2, at.call("jump"), true); await frames(5); check(not g.walker.grounded, "「跳」で跳ぶ"); await finger(2, at.call("jump"), false)
+	await finger(2, at.call("pause"), true); await finger(2, at.call("pause"), false)
+	check(g.hud.menu.visible, "「≡」で設定を開く"); g.hud.menu.close()
+	eq(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless", true, "触る操作ではマウスを捕まえない")
+	check(Controls.guide(true, false, false)[0].contains("なぞる"), "案内も触る操作のものになる")

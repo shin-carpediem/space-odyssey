@@ -134,7 +134,7 @@ func bar(p: Vector2, w: float, k: float, col: Color, label: String) -> void:
 
 func _draw_hud() -> void:
 	var sz := c.size
-	if OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_open and not (Controls.pad and touched):   # ブラウザはクリックするまでマウスを使わせてくれない
+	if OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_open and not (Controls.pad and touched) and not Controls.touch:   # ブラウザはクリックするまでマウスを使わせてくれない
 		c.draw_rect(Rect2(0, sz.y / 2 - 50, sz.x, 84), Color(.02, .02, .08, .7))
 		text(c, Vector2(sz.x / 2, sz.y / 2), "画面をクリックして操作を始める", 28, Color.WHITE, true)
 	if ending:
@@ -214,10 +214,10 @@ func _draw_hud() -> void:
 		y += 6
 	if help:
 		var ls := Controls.guide(walking, riding, riding and g.mount.species.flies())
-		var w := 0.0
+		var w := 0.0; var top := 190.0 if Controls.touch else 0.0   # 触る操作では、右上のボタンの下へ
 		for l in ls: w = maxf(w, width(l, 15))
-		c.draw_rect(Rect2(sz.x - w - 44, 24, w + 28, ls.size() * 25 + 16), PLATE)
-		for i in ls.size(): text(c, Vector2(sz.x - w - 30, 50 + i * 25), ls[i], 15)
+		c.draw_rect(Rect2(sz.x - w - 44, 24 + top, w + 28, ls.size() * 25 + 16), PLATE)
+		for i in ls.size(): text(c, Vector2(sz.x - w - 30, 50 + top + i * 25), ls[i], 15)
 	if flash > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(.85, .8, 1, flash * .7 * Settings.flash))
 	if fade > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, fade))
 

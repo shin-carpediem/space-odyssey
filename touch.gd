@@ -1,0 +1,89 @@
+class_name Touch extends Control
+# スマホ・タブレットの操作。画面に触れると現れ、左側をなぞると移動、右側をなぞると視点、丸いボタンで各動作。
+# ゲームへは controls.gd の動作名で伝えるので、キーボードやパッドと同じ道を通る。
+# ponytail: 一度触れたら触る操作のまま(マウスへは戻らない)。両方を使う機器で困ったら、本物のマウス入力で戻す
+const STICK := 95.0          # スティックを倒しきる距離
+# [動作, ラベル, 右下からの位置, 半径, 押している間ずっと効くか]。上段は右上からの位置
+const PADS := [
+	["fire", "攻", Vector2(-150, -150), 82.0], ["jump", "跳", Vector2(-330, -105), 60.0], ["cast", "技", Vector2(-125, -335), 60.0],
+	["dodge", "避", Vector2(-300, -265), 50.0], ["release", "放", Vector2(-450, -215), 44.0], ["interact", "F", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
+const TOP := [["pause", "≡", Vector2(-60, 60)], ["map", "図", Vector2(-155, 60)], ["view", "視", Vector2(-250, 60)], ["help", "説", Vector2(-345, 60)],
+	["spell_next", "技▼", Vector2(-60, 155)], ["spell_prev", "技▲", Vector2(-155, 155)], ["school_next", "系▶", Vector2(-250, 155)], ["school_prev", "◀系", Vector2(-345, 155)]]
+var g: Game
+var font: Font
+var _roles := {}             # 指の番号 → "stick" / "look" / ボタンの動作名
+var _from := Vector2.ZERO    # スティックの中心
+var _tilt := Vector2.ZERO
+var _run := false            # 「走」は押すたびに切り替わる
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	process_mode = Node.PROCESS_MODE_ALWAYS; visible = false
+
+func _buttons() -> Array:    # [動作, ラベル, 中心, 半径]
+	var o := []
+	var fly: bool = g.mode == Game.Mode.FLY
+	for b in PADS:   # 船では使わないものと、まだたまっていない解放は出さない
+		if not (fly and b[0] in ["jump", "dodge", "release"]) and not (b[0] == "release" and g.magic.surge < 1): o.append([b[0], b[1], size + b[2], b[3]])
+	for b in TOP: if fly or b[0] != "view": o.append([b[0], b[1], Vector2(size.x + b[2].x, b[2].y), 42.0])
+	return o
+
+func _send(a: String, on: bool) -> void:
+	var e := InputEventAction.new(); e.action = a; e.pressed = on; Input.parse_input_event(e)
+
+func _drop() -> void:        # 指をすべて離したことにする
+	for r in _roles.values(): if not r in ["stick", "look", "boost"]: _send(r, false)
+	_roles.clear(); _move(Vector2.ZERO)
+
+func _move(v: Vector2) -> void:
+	_tilt = v
+	for q in [["right", v.x], ["left", -v.x], ["back", v.y], ["forward", -v.y]]:
+		if q[1] > .15: Input.action_press(q[0], q[1])
+		else: Input.action_release(q[0])
+
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch and not Controls.touch:
+		Controls.touch = true; visible = true
+		for e in InputMap.action_get_events("fire"): if e is InputEventMouseButton: InputMap.action_erase_event("fire", e)   # 触れるたびに届く、にせのクリックで斬らないように
+		g._fit_scale()
+	if not Controls.touch: return
+	if g.hud.menu.visible:
+		if not _roles.is_empty(): _drop()
+		return
+	if ev is InputEventScreenTouch and ev.pressed:
+		var hit := _buttons().filter(func(b): return ev.position.distance_to(b[2]) < b[3] * 1.15)
+		if g.hud.map_open and (hit.is_empty() or not hit[0][0] in ["map", "pause"]): return   # 星図は星図の操作にまかせる
+		if not hit.is_empty():
+			var a: String = hit[0][0]
+			if a == "boost": _run = not _run; _send(a, _run)
+			else: _send(a, true)
+			_roles[ev.index] = a
+		elif ev.position.x < size.x * .4 and ev.position.y > size.y * .3 and not "stick" in _roles.values(): _roles[ev.index] = "stick"; _from = ev.position
+		else: _roles[ev.index] = "look"
+		queue_redraw()
+	elif ev is InputEventScreenTouch and _roles.has(ev.index):
+		var r: String = _roles[ev.index]; _roles.erase(ev.index)
+		if r == "stick": _move(Vector2.ZERO)
+		elif not r in ["look", "boost"]: _send(r, false)
+		queue_redraw()
+	elif ev is InputEventScreenDrag and _roles.get(ev.index) == "stick": _move(((ev.position - _from) / STICK).limit_length(1)); queue_redraw()
+	elif ev is InputEventScreenDrag and _roles.get(ev.index) == "look": g.mouse += Controls._tune(ev.relative * 1.3)
+
+func _process(_dt: float) -> void:
+	if visible: queue_redraw()   # 解放のたまり具合や乗り降りで、出るボタンが変わる
+
+func _draw() -> void:
+	if g.hud.menu.visible: return
+	var map: bool = g.hud.map_open
+	for b in _buttons():
+		if map and not b[0] in ["map", "pause"]: continue
+		var on: bool = b[0] in _roles.values() or (b[0] == "boost" and _run) or (b[0] == "release" and g.magic.surge >= 1)
+		draw_circle(b[2], b[3], Color(1, 1, 1, .3 if on else .1)); draw_arc(b[2], b[3], 0, TAU, 40, Color(1, 1, 1, .9 if on else .45), 3 if on else 2, true)
+		var fs := int(b[3] * (.75 if b[1].length() == 1 else .42)); var w := font.get_string_size(b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(font, b[2] + Vector2(-w / 2, fs * .36), b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, .85))
+	if map: return
+	if "stick" in _roles.values():
+		draw_arc(_from, STICK, 0, TAU, 48, Color(1, 1, 1, .4), 2, true); draw_circle(_from + _tilt * STICK, 42, Color(1, 1, 1, .3))
+	if size.y > size.x:
+		var t := "横向きにすると遊びやすくなります"; var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		draw_string(font, Vector2((size.x - w) / 2, size.y * .42), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22)

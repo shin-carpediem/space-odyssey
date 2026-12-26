@@ -41,7 +41,7 @@ func close() -> void:
 	get_tree().paused = false
 	Input.action_release("jump")   # 決定ボタンはジャンプと同じ。戻った途端に跳ばないように
 	g.held = false   # ブラウザはパッドの操作ではマウスを渡さない。それを ESC と取り違えて開き直さないように
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Controls.grab()
 	if g.progress.save_enabled: Settings.save()
 
 func _input(ev: InputEvent) -> void:

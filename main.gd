@@ -50,6 +50,7 @@ func _ready() -> void:
 	hud.g = self
 	ship.pit.g = self
 	for n in [world, heavens, hud]: add_child(n)
+	var pads := Touch.new(); pads.g = self; pads.font = hud.font; hud.add_child(pads); hud.move_child(pads, hud.menu.get_index())   # 設定画面より奥に置く
 	world.add_child(ship)
 	world.add_child(cam)
 	cam.near = .15; cam.far = 600000; cam.fov = 70
@@ -201,7 +202,8 @@ func _wildlife(dt: float) -> void:
 
 # 高解像度の画面では3Dだけ縦1200px相当で描いて拡大する(文字は等倍のまま)
 func _fit_scale() -> void:
-	get_viewport().scaling_3d_scale = clampf(1200.0 / DisplayServer.window_get_size().y, .5, 1.0) if DisplayServer.get_name() != "headless" else 1.0
+	# 画素の細かいスマホは、3Dだけ粗く描いて軽くする
+	get_viewport().scaling_3d_scale = clampf((720.0 if Controls.touch else 1200.0) / DisplayServer.window_get_size().y, .4 if Controls.touch else .5, 1.0) if DisplayServer.get_name() != "headless" else 1.0
 
 func on_foot() -> bool: return mode in [Mode.WALK, Mode.RIDE]
 func speed() -> float: return absf(mount.spd) if mount else ship.speed
@@ -520,7 +522,7 @@ func _input(ev: InputEvent) -> void:
 		if mode in [Mode.FLY, Mode.WALK, Mode.ROOM, Mode.RIDE]: set_map(not hud.map_open)
 	elif hud.map_open:
 		if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("pause"): set_map(false)
-	elif ev is InputEventMouseButton and ev.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif ev is InputEventMouseButton and ev.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Controls.touch and ev.device != InputEvent.DEVICE_ID_EMULATION: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif ev.is_action_pressed("interact"): interact()
 	elif ev.is_action_pressed("cast"): magic.cast()
 	elif ev.is_action_pressed("release"): magic.release()
@@ -540,7 +542,8 @@ static func toggle_fullscreen() -> void:
 
 func set_map(on: bool) -> void:
 	hud.set_map(on)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
+	if on: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else: Controls.grab()
 
 func buy(k: String) -> void:
 	if not progress.buy(k): return
