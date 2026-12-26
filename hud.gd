@@ -222,10 +222,10 @@ const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
 	var m := g.magic
 	var y := 172.0
-	c.draw_rect(Rect2(28, 150, 330, 73 + Magic.SCHOOLS.size() * 21), PLATE)
+	c.draw_rect(Rect2(28, 150, 268, 73 + Magic.SCHOOLS.size() * 21), PLATE)
 	for i in Magic.SCHOOLS.size():
 		var on := m.current.school == i
-		text(c, Vector2(40, y), "%s%d %s" % ["▶ " if on else "    ", (i + 1) % 10, Magic.SCHOOLS[i]] + ("  %s" % m.current.name if on else ""), 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))
+		text(c, Vector2(40, y), "%s%d %s" % ["▶ " if on else "    ", (i + 1) % 10, Magic.SCHOOLS[i]], 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))
 		y += 25 if on else 21
 	var short := m.mp < m.current.cost
 	text(c, Vector2(40, y + 2), m.current.note, 13, Color(1, 1, 1, .75))

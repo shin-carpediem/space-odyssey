@@ -1,5 +1,5 @@
 class_name Finale extends Control
-# 会心の映像。瞳 → 魔力の結晶 → 技の名、の3カットを流してから魔法を放つ。流れている間、世界は止まる。
+# 会心の映像。瞳 → 魔力の結晶 → 「会心」の文字、の3カットを流してから魔法を放つ。流れている間、世界は止まる。
 const CUTS := [.95, 2.15, 2.9]   # 各カットの終わり(秒)
 var g: Game
 var font: Font
@@ -12,7 +12,7 @@ var _over := ColorRect.new()
 var _name := Control.new()
 var _cam := Camera3D.new()
 var _set: Node3D             # 今回の舞台
-var _brush: FontFile = load("res://fonts/NotoSansJP.woff2")   # 技の名
+var _brush: FontFile = load("res://fonts/NotoSansJP.woff2")
 
 func playing() -> bool: return _t >= 0
 
@@ -68,15 +68,12 @@ func _process(dt: float) -> void:
 
 func _draw_name() -> void:
 	if not playing() or _t < CUTS[1] - .02: return
-	var k := (_t - CUTS[1]) / (CUTS[2] - CUTS[1]); var px := int(minf(size.y * .24, size.x * .82 / _spell.name.length()))
+	var k := (_t - CUTS[1]) / (CUTS[2] - CUTS[1]); var px := int(minf(size.y * .24, size.x * .3)); var t := "会 心"   # 技の名は出さない
 	var hit := 1 + 1.6 * pow(1 - minf(k * 6, 1), 3) + k * .05
-	var w := _brush.get_string_size(_spell.name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var w := _brush.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	_name.draw_set_transform(size / 2 + Vector2(0, size.y * .1), -.07, Vector2(hit, hit))
-	for q in [[int(px * .20), Color(0, 0, 0, .9)], [int(px * .11), _spell.col.lerp(Color.WHITE, .1)], [int(px * .03), Color(.02, .02, .06)]]: _name.draw_string_outline(_brush, Vector2(-w / 2, px * .35), _spell.name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, q[0], q[1])
-	_name.draw_string(_brush, Vector2(-w / 2, px * .35), _spell.name, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
-	var sub := "会 心   威力 2 倍"; var sw := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-	_name.draw_string_outline(font, Vector2(-sw / 2, px * .35 + 62), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 10, Color.BLACK)
-	_name.draw_string(font, Vector2(-sw / 2, px * .35 + 62), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, _spell.col.lerp(Color.WHITE, .6))
+	for q in [[int(px * .20), Color(0, 0, 0, .9)], [int(px * .11), _spell.col.lerp(Color.WHITE, .1)], [int(px * .03), Color(.02, .02, .06)]]: _name.draw_string_outline(_brush, Vector2(-w / 2, px * .35), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, q[0], q[1])
+	_name.draw_string(_brush, Vector2(-w / 2, px * .35), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
 	_name.draw_set_transform(Vector2.ZERO)
 
 # --- 舞台 --- 人はいない。魔力の結晶が陣の中心で輝く

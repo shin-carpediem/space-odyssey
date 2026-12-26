@@ -11,7 +11,7 @@ const REWIND_SECONDS := 8.0
 
 class Spell:
 	var school: int
-	var name: String         # 漢字4文字か6文字
+	var name: String         # 内部の呼び名。画面には出さない(出すのは note)
 	var cost: float
 	var note: String
 	var run: Callable        # 失敗したら理由を返す。成功なら ""。攻撃の魔法は、狙いが定まったら放つ関数を返す
