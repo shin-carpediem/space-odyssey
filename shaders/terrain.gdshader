@@ -32,7 +32,7 @@ void fragment(){
 	col=mix(col,col*(sea>-1e8?vec3(0.62,0.72,0.5):vec3(0.72)),smoothstep(0.5,0.68,patch_n)*(1.0-rocky)*0.7); // 植生や湿りのむら
 	if(sea>-1e8&&lava<0.5){ // 草地の色むら: 枯れ色の帯と、濃い緑の茂み
 		float veg=(1.0-rocky)*smoothstep(0.75,0.5,t);
-		col=mix(col,col*vec3(1.5,1.22,0.62),veg*smoothstep(0.52,0.72,dot(tri(lp*0.0061),w))*0.6);
+		col=mix(col,col*vec3(1.28,1.1,0.6),veg*smoothstep(0.52,0.72,dot(tri(lp*0.0061),w))*0.6);
 		col=mix(col,col*vec3(0.55,0.72,0.5),veg*smoothstep(0.5,0.3,mid)*0.6);
 	}
 	if(earth>0.5){ // 緯度による気候帯

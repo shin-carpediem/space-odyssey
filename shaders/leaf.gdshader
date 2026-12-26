@@ -15,7 +15,7 @@ void vertex(){
 }
 void fragment(){
 	vec3 c=dec(col.rgb)*(0.72+0.5*tone);
-	if(mode==2){ c=mix(c,vec3(0.5,0.43,0.18)*(0.7+0.5*tone),smoothstep(0.45,0.75,dry)*0.75); c*=mix(0.5,1.3,clamp(top*1.4,0.0,1.0)); c=mix(c,c*vec3(1.25,1.2,0.7),smoothstep(0.45,0.75,top)*0.5); } // 根元は暗く、穂先は黄ばむ。所々に枯れ草
+	if(mode==2){ c=mix(c,vec3(0.38,0.33,0.15)*(0.7+0.5*tone),smoothstep(0.45,0.75,dry)*0.75); c*=mix(0.5,1.3,clamp(top*1.4,0.0,1.0)); c=mix(c,c*vec3(1.25,1.2,0.7),smoothstep(0.45,0.75,top)*0.5); } // 根元は暗く、穂先は黄ばむ。所々に枯れ草
 	else{
 		float al=0.0; float shade=1.0;
 		if(mode==0){

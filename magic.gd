@@ -42,6 +42,7 @@ var _swing := 0.0; var _hits := 0   # 光の刃の間合いと、何振り目か
 var _past: Array[Moment] = []
 var _now := 0.0
 
+var _sword: Node3D
 func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
 	var a := func(f: Callable) -> Callable: return func(): return f
@@ -129,6 +130,20 @@ func strike() -> void:
 	g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k * g.progress.blade())
 	if third: _break(p, _between(from, from + way * far, 3 * k).filter(func(f): return f.kind != Fragile.BUILDING), false)
 
+# 手に構えた光の刃。振るたびに弧を描き、位が上がるほど長くなる
+func _hold() -> void:
+	if not _sword:
+		var box := BoxMesh.new(); box.size = Vector3(.016, .016, .8)
+		_sword = Node3D.new(); g.cam.add_child(_sword)
+		for w in [[1.0, Color.WHITE, .9], [2.6, Arcana.MOON, .35]]:
+			var n := _glow(box, w[1], w[2]); n.scale = Vector3(w[0], w[0], 1); n.position.z = -.4; _sword.add_child(n)
+	_sword.visible = g.mode == Game.Mode.WALK and not g.room and not g.hud.map_open
+	var q := clampf(_swing / .26, 0, 1); var side: float = [0.0, 1.0, -1.0][_hits]   # 縦、右から、左から
+	_sword.scale = Vector3(1, 1, 1 + g.progress.rank() * .08 + (.5 if awake > 0 else 0.0))
+	_sword.position = Vector3(.5 - .55 * side * q, -.42 + .14 * q, -.8)
+	_sword.rotation = Vector3(1.05 - (2.3 * q if side == 0 else .8 * q), .12 - 1.7 * side * q, -.4 * side * q)
+	for n in _sword.get_children(): n.material_override.albedo_color = Color(Arcana.GOLD if awake > 0 and n.scale.x > 2 else (Arcana.MOON if n.scale.x > 2 else Color.WHITE), n.material_override.albedo_color.a)
+
 func _fizzle(why: String) -> void:
 	g.hud.say(why, 2)
 
@@ -139,6 +154,7 @@ func tick(dt: float) -> void:
 		if frozen == 0: g.heavens.set_frozen(false)
 	else: mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
 	echo = maxf(0, echo - dt); _swing -= dt
+	_hold()
 	if g.mode == Game.Mode.WALK and not g.room and _swing <= 0 and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible: strike()
 	if awake > 0:
 		awake = maxf(0, awake - dt); _aura -= dt
