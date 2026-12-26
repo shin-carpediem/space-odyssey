@@ -131,8 +131,17 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	f.slam -= dt
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
-	if f.slam > 0 or not (huge or f.row[8] > 0) or far > (240.0 if huge else 110.0): return
+	if f.slam > 0 or not (huge or f.row[8] > 0) or far > (420.0 if f.big() > 15 else (240.0 if huge else 110.0)): return
 	f.slam = randf_range(5, 8); var col := Color(f.row[3])
+	if f.big() > 15 and (far > 240 or randf() < .5):   # 巨神のひとにらみ: 目から地を焼く光。輪の外へ逃げる
+		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * 1.7; var r := 24.0
+		Fx.circle(p, at, d, r, col, 1.4, .3, 8)
+		var b := Fx.beam(p, col)
+		Fx.flow(b[0], func(q): Fx.span(b, eye, at, .5 if q < .6 else 7 * (1 - pow((q - .6) / .4, 3))), 2.5).tween_callback(func(): for n in b: n.queue_free())
+		Fx.script(f, [[1.5, func():
+			Fx.burst(p, at + d * 5, col, r * 1.3, 1.0); Fx.light(p, at + d * 8, col, r * 6, 9, .8); Shape.spray(p, at, Color(.4, .36, .32), 70, r * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
+			if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.damage(f.row[7] * 1.5, "巨神の光に焼かれた")]])
+		return
 	if huge and far > 45 + f.big() * 2:   # 遠くの相手には、足もとから噴き上がる連弾。輪の外へ走って避ける
 		var mu := me.normalized(); var side := mu.cross(f.pos - me).normalized()
 		var steps := []
