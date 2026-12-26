@@ -310,6 +310,7 @@ func _walk(dt: float) -> void:
 	if fall > 22 and damage((fall - 22) * 3, "墜落した"): return
 	if near.body.type == "lava" and walker.in_sea(near) and damage(30 * dt, "溶岩に呑まれた"): return
 	cam.transform = walker.eye(near)
+	cam.fov = lerpf(cam.fov, 75 + 16 * clampf((walker.vel.length() - 12) / 40, 0, 1), 1 - exp(-8 * dt))   # 駆け抜けるとき、視界が広がって速さが出る
 
 # --- 騎乗 ---
 func _mount(c: Creature) -> void:
