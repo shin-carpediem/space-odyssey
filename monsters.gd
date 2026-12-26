@@ -30,6 +30,7 @@ class Foe extends Node3D:
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
 	var slam := 4.0           # 次の大技(踏みつけ・光弾)まで
 	var foot := 0.0           # どちらの足を踏み出しているか
+	var broke := false        # 巨体は体力が7割を切ると外殻が砕け、クリスタルを落とす
 	var rage := false         # 巨体は追い詰められると怒り狂う: 速く動き、大技の間が詰まる
 	var poise := 0.0; var down := 0.0   # 巨体は、続けて大きく打たれると体勢を崩す。その残り秒
 	var _skel: Skeleton3D
@@ -215,6 +216,9 @@ func _hit(f: Foe, dmg: float) -> void:
 		f.rage = true; g.hud.say("巨体が怒り狂った", 3); g.shake = maxf(g.shake, 1.8)
 		for i in 3: Magic._ring(planet, f.heart(), Color(1, .2, .1), f.big() * (8 + i * 8), .7 + i * .3)
 		var lamp := OmniLight3D.new(); lamp.light_color = Color(1, .25, .1); lamp.omni_range = 5; lamp.light_energy = 6; lamp.position.y = f.tall * .6; f.add_child(lamp)   # 赤く燃え立つ (親の大きさぶん広がる)
+	if f.big() > 4 and not f.broke and f.hp > 0 and f.hp < f.row[5] * .7:
+		f.broke = true; g.progress.crystals += 5; g.hud.say("外殻を砕いた ・ クリスタル +5", 3); g.shake = maxf(g.shake, 1.2)
+		Shape.spray(planet, f.heart(), Color(f.row[2]), 40, f.big() * 4, 1.6, f.pos.normalized()); Fx.motes(planet, f.heart(), Color(f.row[3]), 40, f.big() * 3, 1.2)
 	if up_before and f.down > 0 and f.hp > 0:
 		g.hud.say("体勢を崩した! 今が好機", 3); g.shake = maxf(g.shake, 1.5); Magic._ring(planet, f.pos + f.pos.normalized(), Color(f.row[3]), f.big() * 8, .9)
 	pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)
