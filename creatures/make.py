@@ -1,6 +1,6 @@
 """生き物の体を彫る。 python make.py <出力先> [体型...]   (numpy scikit-image が必要)
 丸みのある部品(球と丸い棒)をなめらかに溶け合わせて一体の形にし、骨と重みを付けて 体型.glb に書き出す。
-骨の動かし方は moves.json にまとめる。色は付けず、頂点の色に「差し色の所」「黒い所」だけを記す(塗るのは shaders/fur.gdshader)。
+骨の動かし方は moves.json にまとめる。動物も敵も同じ作り(敵は目の面が光る)。色は付けず、頂点の色に「差し色の所」「黒い所」だけを記す(塗るのは shaders/fur.gdshader)。
 正面は -Z、足元が y=0、大きさ1で背丈およそ1.5m。"""
 import json, struct, sys
 from pathlib import Path
@@ -24,6 +24,9 @@ class Body:
     def ball(self, bone, c, r, tint=SKIN, k=None):
         self.parts.append(("ball", np.array(c, float), np.array(r if np.ndim(r) else (r, r, r), float), bone, tint, k))
 
+    def box(self, bone, c, e, tint=SKIN, k=None, round=.04):   # 角ばった岩塊
+        self.parts.append(("box", np.array(c, float), np.array(e, float), bone, tint, k, round))
+
     def rod(self, bone, a, b, ra, rb=None, tint=SKIN, k=None):
         self.parts.append(("rod", (np.array(a, float), np.array(b, float)), (ra, ra if rb is None else rb), bone, tint, k))
 
@@ -35,6 +38,7 @@ class Body:
     def dist(self, part, p):
         kind, a, r = part[:3]
         if kind == "ball": return (np.linalg.norm((p - a) / r, axis=1) - 1) * r.min()
+        if kind == "box": q = np.abs(p - a) - r; return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - part[6]
         ab = a[1] - a[0]; t = np.clip(((p - a[0]) @ ab) / (ab @ ab), 0, 1)
         return np.linalg.norm(p - a[0] - t[:, None] * ab, axis=1) - (r[0] + (r[1] - r[0]) * t)
 
@@ -46,8 +50,8 @@ class Body:
         return d
 
     def mesh(self):
-        lo = np.min([(p[1] - p[2]) if p[0] == "ball" else np.minimum(*p[1]) - max(p[2]) for p in self.parts], 0) - self.h * 3
-        hi = np.max([(p[1] + p[2]) if p[0] == "ball" else np.maximum(*p[1]) + max(p[2]) for p in self.parts], 0) + self.h * 3
+        lo = np.min([(p[1] - p[2]) if p[0] != "rod" else np.minimum(*p[1]) - max(p[2]) for p in self.parts], 0) - self.h * 3
+        hi = np.max([(p[1] + p[2]) if p[0] != "rod" else np.maximum(*p[1]) + max(p[2]) for p in self.parts], 0) + self.h * 3
         ax = [np.arange(lo[i], hi[i], self.h) for i in range(3)]
         g = np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3)
         vol = np.concatenate([self.field(c) for c in np.array_split(g, max(1, len(g) // 200000))]).reshape([len(a) for a in ax])
@@ -62,7 +66,7 @@ class Body:
         tint /= tint.sum(1, keepdims=True)
         return v, n, f, W, tint
 
-def ball_mesh(c, r, rows=6, cols=10):
+def ball_mesh(c, r, rows=8, cols=12):
     a = np.linspace(0, np.pi, rows + 1)[:, None]; b = np.linspace(0, 2 * np.pi, cols + 1)[None, :]
     n = np.stack([np.sin(a) * np.cos(b), np.cos(a) * np.ones_like(b), np.sin(a) * np.sin(b)], -1).reshape(-1, 3)
     i = (np.arange(rows)[:, None] * (cols + 1) + np.arange(cols)[None, :]).ravel()
@@ -296,8 +300,80 @@ def swimmer(kind):   # 魚・イルカ・クジラ。体の中心が原点。尾
         b.eye((s * wide * .8, .04, -.56), .035 if kind != "fish" else .05, "root")
     return b
 
+# ---------------------------------------------------------------- 敵。b.eye() で置いた所が光る
+def beast():   # 棘のある黒い狼
+    b = Body(.026, .045); trunk_body(b, .3, 1.3, -.55, .6, False); legs(b, .2, -.42, .5, .9, .075, toes=True)
+    b.ball("root", (0, 1.2, -.45), (.3, .3, .42))   # 盛り上がった肩
+    b.bone("neck", "root", (0, 1.1, -.7), (X, .3, .08, 0)); b.rod("neck", (0, 1.08, -.66), (0, 1.3, -1.1), .26, .2)
+    tip = head(b, (0, 1.3, -1.1), .2, .34, .2)
+    j = b.bone("jaw", "head", (0, 1.24, -1.24), (X, 0, .16, 2)); b.rod(j, (0, 1.2, -1.24), (0, 1.1, -1.62), .09, .05); b.eye((0, 1.2, -1.5), np.array((.07, .03, .16)), j)
+    for s in (-1, 1):
+        b.rod("head", (s * .14, 1.5, -1.12), (s * .27, 1.95, -.9), .07, .025, DARK)
+        for t in (-1, 1): b.rod(j, (s * .05, 1.13, -1.5 + t * .06), (s * .05, 1.24, -1.52 + t * .06), .028, .02, ACCENT)   # 牙
+    for i in range(7): b.rod("root", (0, 1.3 - i * .02, -.5 + i * .2), (0, 1.7 - i * .05, -.36 + i * .22), .065, .025, ACCENT)
+    t = b.bone("tail", "root", (0, 1.05, .8), (Y, 0, .45, 2)); b.chain(t, [(0, 1.05, .78), (0, 1.2, 1.3), (0, 1.42, 1.72)], [.11, .07, .03])
+    return b
+
+def giant():   # 胸に炉を抱えた岩の巨像。顔はなく、光る裂け目だけ
+    b = Body(.034, .02)
+    b.box("root", (0, 1.42, 0), (.5, .46, .32)); b.box("root", (0, .86, 0), (.33, .2, .25), ACCENT); b.box("root", (0, 2.1, -.03), (.2, .19, .2))
+    b.eye((0, 2.12, -.2), np.array((.17, .04, .1)), "root"); b.eye((0, 1.42, -.3), np.array((.17, .2, .12)), "root")
+    rng = np.random.default_rng(5)
+    for i in range(14):   # 背や肩に積み重なった岩
+        c = (rng.uniform(-.5, .5), rng.uniform(1.0, 1.95), rng.uniform(.12, .4)); b.box("root", c, rng.uniform(.09, .2, 3), ACCENT if i % 2 else SKIN)
+    for s, n in ((-1, "L"), (1, "R")):
+        b.box("root", (s * .68, 1.8, 0), (.24, .22, .25), ACCENT); b.rod("root", (s * .62, 1.98, 0), (s * .82, 2.4, .05), .13, .04, DARK)
+        arm = b.bone("arm_" + n, "root", (s * .76, 1.7, 0), (X, 0 if s > 0 else np.pi, .7, 0)); fore = b.bone("fore_" + n, arm, (s * .78, 1.12, 0), (X, (0 if s > 0 else np.pi) + .6, .5, 1))
+        b.box(arm, (s * .78, 1.4, 0), (.15, .28, .16)); b.box(fore, (s * .8, .86, -.04), (.2, .24, .21), ACCENT); b.box(fore, (s * .8, .46, -.08), (.25, .17, .26))
+        b.eye((s * .78, 1.12, 0), np.array((.17, .045, .18)), fore)
+        leg = b.bone("leg_" + n, "root", (s * .3, .9, 0), (X, np.pi if s > 0 else 0, .45, 0))
+        b.box(leg, (s * .3, .46, 0), (.19, .3, .2)); b.box(leg, (s * .3, .1, -.08), (.25, .1, .33), ACCENT)
+    return b
+
+def spider():  # 光る紋の大蜘蛛
+    b = Body(.03, .04)
+    b.ball("root", (0, .85, .6), (.5, .42, .62)); b.ball("root", (0, .72, -.15), (.34, .27, .38), ACCENT); b.ball("root", (0, .7, -.55), .2)
+    b.eye((0, 1.24, .55), np.array((.2, .05, .28)), "root"); b.eye((0, 1.16, 1.02), np.array((.1, .04, .1)), "root")
+    for s, n in ((-1, "L"), (1, "R")):
+        for i in range(3): b.eye((s * (.05 + i * .055), .8 - i * .03, -.7 + i * .04), .04, "root")
+        f = b.bone("fang_" + n, "root", (s * .07, .62, -.7), (X, 1 + s, .2, 2)); b.rod(f, (s * .07, .64, -.68), (s * .05, .36, -.84), .05, .025, DARK)
+        for i in range(4):
+            z = -.4 + i * .28; at = np.array((s * .25, .72, z * .5)); knee = at + (s * .75, .55, z * .7); tip = at + (s * 1.35, -.69, z * 1.7)
+            l = b.bone("leg_%s%d" % (n, i), "root", at, (Y, i * 1.7 + (0 if s > 0 else np.pi), .32, 0))
+            b.rod(l, at, knee, .08, .06); b.rod(l, knee, tip, .06, .03, ACCENT); b.eye(knee, .065, l)
+    return b
+
+def wyrm():    # 夜空を泳ぐ竜
+    b = Body(.036, .05); prev = "root"
+    for i in range(12):
+        t = i / 11; r = .34 * np.sin(np.pi * (.12 + t * .88)) + .06; c = np.array((np.sin(t * 7) * .2, 1.0 + np.sin(t * 5) * .12, -.7 + t * 3.2))
+        if i % 3 == 2: prev = b.bone("spine%d" % (i // 3), prev, c - (0, 0, .15), (Y, -i * .5, .16, 2))
+        b.ball(prev, c, (r, r * .95, .34)); b.eye(c - (0, r * .88, 0), np.array((r * .5, .05, .2)), prev)
+        if i % 2: b.rod(prev, c + (0, r * .8, 0), c + (0, r + .3, .16), .07, .025, ACCENT)
+    b.bone("neck", "root", (0, 1.05, -.75), (X, 0, .1, 2)); b.rod("neck", (0, 1.05, -.75), (0, 1.4, -1.25), .25, .19)
+    h = b.bone("head", "neck", (0, 1.4, -1.25), (X, 1, .08, 2)); b.ball(h, (0, 1.46, -1.45), (.22, .18, .34)); b.rod(h, (0, 1.42, -1.6), (0, 1.38, -1.95), .15, .09, ACCENT)
+    j = b.bone("jaw", h, (0, 1.36, -1.5), (X, 0, .2, 2)); b.rod(j, (0, 1.32, -1.5), (0, 1.24, -1.9), .09, .055); b.eye((0, 1.31, -1.74), np.array((.08, .03, .18)), j)
+    for s, n in ((-1, "L"), (1, "R")):
+        b.eye((s * .15, 1.56, -1.56), .055, h); b.rod(h, (s * .12, 1.6, -1.35), (s * .3, 1.95, -.95), .065, .025, DARK)
+        at = np.array((s * .3, 1.25, -.2)); el = at + (s * 1.0, .35, .1); tip = at + (s * 2.2, .1, .5)
+        w = b.bone("wing_" + n, "root", at, (Z, 0, .55 * s, 2)); b.rod(w, at, el, .1, .06); b.rod(w, el, tip, .06, .035)
+        for q in range(4): b.ball(w, at + (s * (.45 + q * .5), .2 - q * .03, .45 + q * .1), (.42, .05, .34 + q * .09), ACCENT, .03)   # 翼の膜
+    return b
+
+def gazer():   # 宙に浮く一つ目。触手を垂らして漂う
+    b = Body(.024, .04)
+    b.ball("root", (0, 1.2, 0), (.52, .5, .5)); b.eye((0, 1.2, -.42), np.array((.3, .3, .1)), "root"); b.ball("root", (0, 1.2, -.5), (.07, .2, .06), DARK, .01)
+    b.ball("root", (0, 1.5, -.3), (.4, .12, .3), ACCENT); b.ball("root", (0, .93, -.3), (.36, .08, .26), ACCENT)
+    for i in range(7): b.rod("root", (np.cos(i * .9) * .3, 1.6, np.sin(i * .9) * .3), (np.cos(i * .9) * .55, 2.0 + .12 * np.sin(i * 2.0), np.sin(i * .9) * .55), .08, .025, ACCENT)
+    for i in range(6):
+        q = i * 2 * np.pi / 6; c, s = np.cos(q), np.sin(q); at = np.array((c * .3, .8, s * .3)); mid = at + (c * .16, -.5, s * .16); tip = mid + (c * .1, -.55, s * .1)
+        t1 = b.bone("tent%d" % i, "root", at, ((-s, 0, c), i * 1.1, .4, 2)); t2 = b.bone("tent%db" % i, t1, mid, ((-s, 0, c), i * 1.1 + 1.2, .5, 2))
+        b.rod(t1, at, mid, .085, .055); b.rod(t2, mid, tip, .055, .025, ACCENT); b.eye(mid, .06, t2)
+    return b
+
 PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "tri": lambda: elephant("tri"), "hopper": hopper, "crane": crane, "turtle": turtle,
-    "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale")}
+    "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
+    "beast": beast, "giant": giant, "spider": spider, "wyrm": wyrm, "gazer": gazer}
 
 moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}
 for name in sys.argv[2:] or PLANS: moves[name] = write(name, PLANS[name]())

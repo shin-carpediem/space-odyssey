@@ -35,7 +35,10 @@ func run() -> void:
 	# 音楽: すべての場所に曲があり、ファイルが読めること
 	for k in Themes.INFO.keys() + Body.LANDABLE: check(Music.PLACE.has(k), "曲がない: " + k)
 	for k in Themes.INFO: check(Species.of(k).any(func(s): return s.move in ["walk", "hop"]), "街を歩ける住人がいない: " + k)
-	for k in Monsters.KINDS: check(Monsters.sculpt(k)[0].get_surface_count() > 0 and not Monsters.sculpt(k)[1].is_empty(), "敵の姿: " + k)
+	for k in Monsters.KINDS:
+		var body := Monsters.sculpt(k); var sk: Array = body.find_children("*", "Skeleton3D", true, false)
+		check(sk.size() == 1 and Species.moves_of(Monsters.KINDS[k][1]).keys().all(func(b): return sk[0].find_bone(b) >= 0), "敵の姿: " + k)
+		body.free()
 	for n in Music.PLACE.values(): check(Music.TITLE.has(n), "曲名がない: " + n)
 	for n in Music.TITLE:
 		var o := AudioStreamOggVorbis.load_from_file(Music.path(n))
