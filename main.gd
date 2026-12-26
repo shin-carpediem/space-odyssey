@@ -520,6 +520,7 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseButton and ev.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif ev.is_action_pressed("interact"): interact()
 	elif ev.is_action_pressed("cast"): magic.cast()
+	elif ev.is_action_pressed("release"): magic.release()
 	elif ev.is_action_pressed("view"): ship.cockpit = not ship.cockpit
 	elif ev.is_action_pressed("help"): hud.help = not hud.help
 	elif ev.is_action_pressed("spell_next"): magic.choose(magic.current.school)

@@ -9,6 +9,7 @@ var rise := 0.0              # 上向きの速さ
 var jet := 1.0               # ジェットパックの残量
 var grounded := true
 var floating := 0.0          # 浮遊の魔法の残り秒
+var boost := 1.0             # 解放中は足が速く、高く跳べる
 var soft := false            # 魔法で宙に出た。次の着地では傷つかない
 
 func place(at: Vector3, face: Vector3) -> void:
@@ -28,7 +29,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, jet_s
 	var rad := lp.length()
 	facing = facing.slide(up).normalized().rotated(up, -mouse.x * .0025)
 	look(mouse)
-	var wish := (facing * move.y + facing.cross(up) * move.x).limit_length(1) * (15.0 if run else 7.0)
+	var wish := (facing * move.y + facing.cross(up) * move.x).limit_length(1) * (15.0 if run else 7.0) * boost
 	vel = vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
 	if floating > 0:
 		floating -= dt; soft = true
@@ -38,7 +39,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, jet_s
 		rise = lerpf(rise, climb, 1 - exp(-4 * dt))
 		if climb > .5: grounded = false
 	elif jump and grounded:
-		rise = 5; grounded = false
+		rise = 5 * boost * boost; grounded = false
 	elif jump and jet > 0:
 		rise = minf(rise + 26 * dt, 14); jet -= dt / jet_seconds
 	if floating <= 0: rise -= (5.0 if p.body.type == "barren" else 11.0) * dt

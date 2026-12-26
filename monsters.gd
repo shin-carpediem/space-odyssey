@@ -133,7 +133,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
-	f.take(dmg); pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)
+	f.take(dmg); pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35); g.magic.gain(dmg)
 	Fx.burst(planet, f.heart(), Color(f.row[3]), f.big() * 1.5, .4)
 	if f.hp > 0: return
 	f.dying = 0

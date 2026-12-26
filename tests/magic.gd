@@ -226,6 +226,16 @@ func foes() -> void:
 	var eye := await foe("凝視眼", 40); eye.slam = 0; g.hull = g.progress.max_hull()
 	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "浮く敵は光弾を撃つ")
 	big = await foe("岩巨像", 20); await cast("真空烈断"); await frames(3); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
+	title = "解放"
+	m.surge = 0; await tap(KEY_R); check(m.awake == 0 and said("たまっていない"), "たまるまで解放できない")
+	big = await foe("岩巨像", 20); await cast("真空烈断"); await frames(2); check(m.surge > .2, "当てるとゲージがたまる %s" % m.surge)
+	m.surge = 1; var hp0 := big.hp; await tap(KEY_R)
+	check(m.awake > 19 and big.hp < hp0 and m.surge == 0, "解放でまわりの敵を吹き飛ばす")
+	big.hp = 1e6; await cast("真空烈断"); await frames(2)
+	check(not g.hud.finale.playing() and 1e6 - big.hp > 700, "解放中は映像なしで会心の威力 %s" % (1e6 - big.hp))
+	var was := here(); await hold([KEY_W], 1); check(here().distance_to(was) > 9, "足が速くなる")
+	m.awake = .1; await secs(.3); eq([m.awake, g.walker.boost], [0.0, 1.0], "時間が来ると元に戻る")
+	title = "敵"
 	wolf = await foe("影狼", 12)
 	wolf.hp = 1; wolf.bite = 1e9
 	var had: int = g.progress.crystals

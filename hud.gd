@@ -225,7 +225,7 @@ const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
 	var m := g.magic
 	var y := 172.0
-	c.draw_rect(Rect2(28, 150, 268, 73 + Magic.SCHOOLS.size() * 21), PLATE)
+	c.draw_rect(Rect2(28, 150, 268, 103 + Magic.SCHOOLS.size() * 21), PLATE)
 	for i in Magic.SCHOOLS.size():
 		var on := m.current.school == i
 		text(c, Vector2(40, y), "%s%d %s" % ["▶ " if on else "    ", (i + 1) % 10, Magic.SCHOOLS[i]], 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))
@@ -234,6 +234,10 @@ func _draw_magic() -> void:
 	text(c, Vector2(40, y + 2), m.current.note, 13, Color(1, 1, 1, .75))
 	bar(Vector2(40, y + 32), 240, m.mp / Magic.MP, Color(.6, .45, 1), "魔力  %d / %d   消費 %d%s" % [m.mp, Magic.MP, m.current.cost, "  不足" if short else ""])
 	c.draw_line(Vector2(40 + 240 * m.current.cost / Magic.MP, y + 29), Vector2(40 + 240 * m.current.cost / Magic.MP, y + 42), Color.WHITE, 2)
+	var gold := Color(1, .78, .3)
+	bar(Vector2(40, y + 62), 240, m.awake / Magic.AWAKE_SECONDS if m.awake > 0 else m.surge, gold, "解放中  あと %d 秒" % ceil(m.awake) if m.awake > 0 else ("解放できる  [R]" if m.surge >= 1 else "解放  %d%%" % (m.surge * 100)))
+	if m.awake > 0:   # 画面のふちが脈打つ
+		for i in 5: c.draw_rect(Rect2(Vector2.ONE * i * 7, c.size - Vector2.ONE * i * 14), Color(gold, (.22 - i * .04) * (.7 + .3 * sin(g.clock * 9))), false, 8)
 	if m.frozen > 0: caption(Vector2(c.size.x / 2, 240), "時間停止  あと %d 秒" % ceil(m.frozen), 24, VIOLET)
 	if g.walker.floating > 0 and g.mode == Game.Mode.WALK: caption(Vector2(c.size.x / 2, 276), "浮遊  あと %d 秒" % ceil(g.walker.floating), 18, VIOLET)
 

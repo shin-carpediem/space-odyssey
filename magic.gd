@@ -7,6 +7,7 @@ const ULTRA := 5.0           # 会心の倍率
 const MP := 100.0
 const REGEN := 6.0           # 1秒あたり
 const STOP_SECONDS := 10.0
+const AWAKE_SECONDS := 20.0   # 解放が続く秒数
 const REWIND_SECONDS := 8.0
 
 class Spell:
@@ -33,6 +34,9 @@ var luck := LUCK
 var power := POWER           # いま放つ魔法の倍率
 var arcana: Arcana
 var frozen := 0.0            # 時間停止の残り秒
+var surge := 0.0             # 解放のゲージ 0〜1。敵に当てるとたまる
+var awake := 0.0             # 解放の残り秒。その間は、どの技も会心の威力で、魔力がすぐ戻り、足も速い
+var _aura := 0.0
 var _past: Array[Moment] = []
 var _now := 0.0
 
@@ -87,11 +91,25 @@ func cast() -> void:
 	if out is String and out != "": _fizzle(out); return
 	mp -= current.cost
 	if not out is Callable: return
-	power = ULTRA if randf() < luck else POWER
-	if power == POWER: out.call(); return
+	power = ULTRA if awake > 0 or randf() < luck else POWER
+	if power == POWER or awake > 0: out.call(); return   # 解放中は映像なしで撃ち続けられる
 	var awe := func(): out.call(); g.hud.flash = 1.0; g.shake = maxf(g.shake, 3.0); g.hud.say("会心! 桁外れの威力", 3)   # 画面が白く飛び、大きく揺れる
 	if Settings.movie: g.hud.finale.play(current, awe)
 	else: awe.call()
+
+# 敵に与えた傷で、解放のゲージがたまる
+func gain(dmg: float) -> void:
+	if awake <= 0: surge = minf(1, surge + dmg / 900)
+
+# 解放: たまった力を解き放つ。まわりの敵を吹き飛ばし、しばらく桁外れの力で戦える
+func release() -> void:
+	if awake > 0 or not g.on_foot(): return
+	if surge < 1: g.hud.say("解放の力がまだたまっていない (敵に技を当てるとたまる)", 2); return
+	surge = 0; awake = AWAKE_SECONDS; mp = MP
+	var p := g.near; var at := g.walker.pos - p.position
+	Fx.burst(p, at, Arcana.GOLD, 24, 1.4); _ring(p, at, Arcana.GOLD, 90, 1.2); _ring(p, at, Color.WHITE, 50, .8)
+	g.monsters.hit_near(at, 70, 120); g.shake = 2.5; g.hud.flash = .8
+	g.hud.say("解放! %d 秒のあいだ、すべての技が桁外れになる" % AWAKE_SECONDS, 4)
 
 func _fizzle(why: String) -> void:
 	g.hud.say(why, 2)
@@ -101,7 +119,12 @@ func tick(dt: float) -> void:
 	if frozen > 0:
 		frozen = maxf(0, frozen - dt)
 		if frozen == 0: g.heavens.set_frozen(false)
-	else: mp = minf(MP, mp + REGEN * dt)
+	else: mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
+	if awake > 0:
+		awake = maxf(0, awake - dt); _aura -= dt
+		if _aura < 0 and g.on_foot():   # 足元から立ちのぼる光
+			_aura = .25; Fx.motes(g.near, g.walker.pos - g.near.position, Arcana.GOLD, 26, 2.5, .9, 9, .22)
+	g.walker.boost = 1.7 if awake > 0 else 1.0
 	if g.mode in [Game.Mode.FLY, Game.Mode.WALK] and g.near and (_past.is_empty() or _now - _past[-1].time > .25):
 		var m := Moment.new()
 		m.time = _now; m.mode = g.mode; m.near = g.near; m.hull = g.hull
