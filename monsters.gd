@@ -118,13 +118,14 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if planet != p: clear(); planet = p
 	wait -= dt
 	if wait < 0 and list.size() < MAX and g.on_foot() and not p.in_city(me.normalized()):
-		wait = randf_range(5, 11)
-		var up := me.normalized(); var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
+		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れ、群れやすい
+		wait = randf_range(5, 11) * (.6 if night else 1.0)
+		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var dir := (up + side * randf_range(38, 65) / p.R).normalized()
 		if p.height(dir) > p.sea + 1 and not p.in_city(dir, City.RADIUS + 30) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 150):
 			var ks := kinds(p); var k: String = ks[randi() % ks.size()]
 			spawn(p, k, dir * (p.R + p.height(dir)), -side)
-			if KINDS[k][4] < 4 and randf() < pack:   # ときどき群れで来る。まとめて薙ぎ払える
+			if KINDS[k][4] < 4 and randf() < pack * (2.5 if night else 1.0):   # ときどき群れで来る。まとめて薙ぎ払える
 				for i in 5:
 					var d2 := (dir + (side.rotated(up, randf() * TAU) * randf_range(5, 16)) / p.R).normalized()
 					if p.height(d2) > p.sea + 1: spawn(p, k, d2 * (p.R + p.height(d2)), -side)
