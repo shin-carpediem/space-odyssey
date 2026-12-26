@@ -226,6 +226,9 @@ func foes() -> void:
 	var eye := await foe("凝視眼", 40); eye.slam = 0; g.hull = g.progress.max_hull()
 	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "浮く敵は光弾を撃つ")
 	big = await foe("岩巨像", 20); await cast("真空烈断"); await frames(3); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
+	mo.clear(); mo.boss_wait = 0; await frames(3)
+	check(mo.list.size() == 1 and mo.list[0].kind == Monsters.BOSS and mo.list[0].pos.distance_to(here()) > 200, "まれに、地平に巨神が現れる")
+	check(not Monsters.BOSS in Monsters.kinds(earth), "巨神はふつうの敵に混ざらない"); mo.boss_wait = 1e9
 	title = "解放"
 	m.surge = 0; await tap(KEY_R); check(m.awake == 0 and said("たまっていない"), "たまるまで解放できない")
 	big = await foe("岩巨像", 20); await cast("真空烈断"); await frames(2); check(m.surge > .2, "当てるとゲージがたまる %s" % m.surge)

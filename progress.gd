@@ -5,7 +5,7 @@ const VERSION := 1           # 形を変えたら上げ、restore で古い形�
 const UPG := {
 	"range": ["ワープ航続距離", "+30光年"], "hull": ["船体強度", "+40"],
 	"laser": ["レーザー威力", "+60%"], "jet": ["ジェットパック", "噴射時間 +60%"]}
-const REWARD := {"crystal": 4, "relic": 15, "species": 3, "world": 10, "chest": 5, "pirate": 6, "monster": 5, "giant": 15}
+const REWARD := {"crystal": 4, "relic": 15, "species": 3, "world": 10, "chest": 5, "pirate": 6, "monster": 5, "giant": 15, "colossus": 50}
 
 var systems := Galaxy.systems()
 var save_enabled := true

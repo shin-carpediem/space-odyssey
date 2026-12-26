@@ -12,7 +12,10 @@ const KINDS := {
 	"岩山獣": ["がんざんじゅう", "crag", "5a544c", "ff7a1a", 5.0, 520.0, 2.4, 18.0, 0.0],
 	"氷山塊": ["ひょうざんかい", "berg", "8fc4e0", "5ae0ff", 5.0, 460.0, 2.6, 16.0, 2.0],
 	"樹海主": ["じゅかいぬし", "treant", "4a3524", "b6ff4a", 4.5, 420.0, 2.8, 15.0, 0.0],
-	"巨人": ["きょじん", "titan", "5d5a66", "ffd24a", 9.0, 900.0, 3.6, 20.0, 0.0]}
+	"巨人": ["きょじん", "titan", "5d5a66", "ffd24a", 9.0, 900.0, 3.6, 20.0, 0.0],
+	# 地平に立つ、山のような一体。まれに現れる
+	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 5000.0, 5.0, 30.0, 0.0]}
+const BOSS := "巨神"
 const HUGE := 5              # KINDS の先頭から、ふつうの大きさの敵の数
 
 class Foe extends Node3D:
@@ -73,6 +76,7 @@ var g: Game
 var list: Array[Foe] = []
 var planet: Planet
 var wait := 6.0              # 次の出現まで
+var boss_wait := 45.0        # 巨神が現れるまで
 var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
 static var _made := {}
 
@@ -85,7 +89,7 @@ func clear() -> void:
 
 # その星に出る4種。ふつうの敵と巨体が2種ずつ
 static func kinds(p: Planet) -> Array:
-	var all := KINDS.keys(); var h := hash(p.body.name); var huge := all.size() - HUGE
+	var all := KINDS.keys(); var h := hash(p.body.name); var huge := all.size() - HUGE - 1
 	return range(2).map(func(i): return all[(h + i) % HUGE]) + range(2).map(func(i): return all[HUGE + (h + i) % huge])
 
 func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
@@ -106,8 +110,15 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		if p.height(dir) > p.sea + 1 and not p.in_city(dir, City.RADIUS + 30) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 150):
 			var ks := kinds(p)
 			spawn(p, ks[randi() % ks.size()], dir * (p.R + p.height(dir)), -side)
+	boss_wait -= dt
+	if boss_wait < 0 and g.on_foot() and not p.in_city(me.normalized()) and not list.any(func(f): return f.kind == BOSS):
+		boss_wait = randf_range(120, 200)
+		var up := me.normalized(); var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU); var dir := (up + side * 280 / p.R).normalized()
+		if p.height(dir) > p.sea + 1 and not p.in_city(dir, City.RADIUS + 120) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 400):
+			spawn(p, BOSS, dir * (p.R + p.height(dir)), -side); g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 	for f in list.duplicate():
-		if f.dying > .6 or f.pos.distance_to(me) > 330: f.queue_free(); list.erase(f)
+		if f.big() > 15: g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * clampf(1 - f.pos.distance_to(me) / 400, 0, 1))   # 一歩ごとに地が揺れる
+		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.tick(p, me, dt): g.damage(f.row[7], "モンスターに倒された")
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
 	for q in pops: q[2] += dt
@@ -137,7 +148,7 @@ func _hit(f: Foe, dmg: float) -> void:
 	Fx.burst(planet, f.heart(), Color(f.row[3]), f.big() * 1.5, .4)
 	if f.hp > 0: return
 	f.dying = 0
-	var prize := "giant" if f.big() > 4 else "monster"   # 巨体は実入りも大きい
+	var prize := "colossus" if f.big() > 15 else ("giant" if f.big() > 4 else "monster")   # 巨体は実入りも大きい
 	g.progress.defeat_monster(prize); g.reward("モンスターを討伐", prize, 3)
 
 # at から r 以内の敵を打つ。打った数を返す
@@ -161,7 +172,7 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"beast": 0, "giant": 4, "spider": 0, "wyrm": 2, "gazer": 5, "crag": 4, "berg": 7, "treant": 8, "titan": 4}
+const COAT := {"beast": 0, "giant": 4, "spider": 0, "wyrm": 2, "gazer": 5, "crag": 4, "berg": 7, "treant": 8, "titan": 4}   # 姿ごと
 const ACCENT := {"berg": "e6f8ff", "treant": "2f6a25", "titan": "8a6a3a"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
