@@ -265,6 +265,10 @@ func foes() -> void:
 	big = await foe("巨人", 40); big.hp = 500; g.monsters._hit(big, 200)
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
 	check(big.slam < 4, "怒ると大技の間が詰まる %s" % big.slam); g.hull = g.progress.max_hull(); g.monsters.clear(); await secs(2); g.hull = g.progress.max_hull()
+	m.imbue = 0; await cast("煉獄焦天炎柱"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力が刃に宿る")
+	big = await foe("岩巨像", 15); big.poise = -1e9; m._hits = 0; m._swing = 0; m.strike(); var d1: float = 1e6 - big.hp
+	m.imbue = 0; big.hp = 1e6; m._hits = 0; m._swing = 0; m.strike(); near_eq(d1 / (1e6 - big.hp), 1.5, .01, "宿っている間、光の刃は 1.5 倍強い")
+	g.monsters.clear(); await secs(2.5)
 	title = "解放"
 	big = await foe("巨人", 150); m.awake = 20; var h1: float = big.hp; await tap(KEY_R); await secs(1.6)
 	check(m.awake == 0 and h1 - big.hp >= 1500 and said("奥義"), "解放中にもう一度押すと奥義。見渡すかぎりの敵を斬る %s" % (h1 - big.hp))

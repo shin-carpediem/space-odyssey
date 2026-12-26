@@ -43,6 +43,7 @@ var _past: Array[Moment] = []
 var _now := 0.0
 
 var _sword: Node3D
+var imbue := 0.0; var _tint := Arcana.MOON   # 技の力が刃に宿っている残り秒と、その色
 var chain := 0; var _chain_t := 0.0; var _last: Spell   # 連携の段、切れるまでの秒、直前の技
 var _dive := 0.0             # 落下斬りで落ちた距離 (+1)。0 は落ちていない
 func _init(game: Game) -> void:
@@ -105,6 +106,7 @@ func cast() -> void:
 	var crit := awake > 0 or randf() < luck
 	chain = mini(chain + 1, 4) if _chain_t > 0 and current != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
 	_last = current; _chain_t = 5.0
+	if current.col != Color.WHITE: _tint = current.col; imbue = 12.0   # 放った技の力が、しばらく刃に宿る
 	power = (ULTRA if crit else POWER) * (1 + .15 * chain)
 	if echo > 0: for i in 2: Fx.script(g.world, [[.35 * (i + 1), func(): if g.on_foot() or g.mode == Game.Mode.FLY: out.call()]])
 	if not crit or awake > 0: out.call(); return   # 解放中は映像なしで撃ち続けられる
@@ -153,8 +155,8 @@ func strike() -> void:
 	_swing = .26; _hits = (_hits + 1) % 3
 	var p := g.near; var from := _eye(); var way := _aim(70); var up := from.normalized(); var third := _hits == 0
 	var b := Basis.looking_at(way, up if absf(way.dot(up)) < .98 else g.walker.facing) * Basis(Vector3.BACK, [PI / 2, -.5, .6][_hits])
-	var far := 70.0 if third else 26.0; var k := 2.0 if awake > 0 else 1.0
-	var wave := Fx.slash(p, from + way * 5, b, (8.0 if third else 5.5) * k, Arcana.MOON, .4 if third else .25, 1.0 if third else 0.0)
+	var far := 70.0 if third else 26.0; var k := (2.0 if awake > 0 else 1.0) * (1.5 if imbue > 0 else 1.0)   # 宿っている間は、大きく強い
+	var wave := Fx.slash(p, from + way * 5, b, (8.0 if third else 5.5) * k, _tint if imbue > 0 else Arcana.MOON, .4 if third else .25, 1.0 if third else 0.0)
 	if third: _swing = .45; wave.create_tween().tween_property(wave, "position", from + way * far, .4); g.shake = maxf(g.shake, .3)
 	g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k * g.progress.blade())
 	if third: _break(p, _between(from, from + way * far, 3 * k).filter(func(f): return f.kind != Fragile.BUILDING), false)
@@ -171,7 +173,7 @@ func _hold() -> void:
 	_sword.scale = Vector3(1, 1, 1 + g.progress.rank() * .08 + (.5 if awake > 0 else 0.0))
 	_sword.position = Vector3(.64 - .7 * side * q, -.5 + .22 * q, -.85)   # ふだんは視界の隅に
 	_sword.rotation = Vector3(1.05 - (2.3 * q if side == 0 else .8 * q), .12 - 1.7 * side * q, -.4 * side * q)
-	for n in _sword.get_children(): n.material_override.albedo_color = Color(Arcana.GOLD if awake > 0 and n.scale.x > 2 else (Arcana.MOON if n.scale.x > 2 else Color.WHITE), n.material_override.albedo_color.a)
+	for n in _sword.get_children(): n.material_override.albedo_color = Color(Arcana.GOLD if awake > 0 and n.scale.x > 2 else ((_tint if imbue > 0 else Arcana.MOON) if n.scale.x > 2 else Color.WHITE), n.material_override.albedo_color.a)
 
 # 落下斬り: 高くから落ちるほど、広く強く地を割る
 func _land() -> void:
@@ -192,7 +194,7 @@ func tick(dt: float) -> void:
 		frozen = maxf(0, frozen - dt)
 		if frozen == 0: g.heavens.set_frozen(false)
 	else: mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
-	echo = maxf(0, echo - dt); _swing -= dt; _chain_t -= dt
+	echo = maxf(0, echo - dt); _swing -= dt; _chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
 	_hold()
 	var armed: bool = g.on_foot() and not g.room and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible   # 騎乗したままでも振れる
