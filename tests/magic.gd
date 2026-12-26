@@ -229,6 +229,8 @@ func foes() -> void:
 	mo.clear(); mo.boss_wait = 0; await frames(3)
 	check(mo.list.size() == 1 and mo.list[0].kind == Monsters.BOSS and mo.list[0].pos.distance_to(here()) > 200, "まれに、地平に巨神が現れる")
 	check(not Monsters.BOSS in Monsters.kinds(earth), "巨神はふつうの敵に混ざらない"); mo.boss_wait = 1e9
+	big = await foe("岩巨像", 15); m.mp = 50; Input.action_press("fire"); await secs(1.2); Input.action_release("fire")
+	check(1e6 - big.hp >= 130 and m.mp >= 50, "左クリックの光の刃は、魔力を使わず三振りで斬る %s" % (1e6 - big.hp))
 	title = "残影"
 	big = await foe("岩巨像", 20); await cast("残影三重"); check(m.echo > 14, "残影が立つ")
 	await cast("真空烈断"); await frames(2); var one := 1e6 - big.hp; await secs(1)

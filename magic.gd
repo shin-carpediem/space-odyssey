@@ -38,6 +38,7 @@ var surge := 0.0             # 解放のゲージ 0〜1。敵に当てるとた�
 var awake := 0.0             # 解放の残り秒。その間は、どの技も会心の威力で、魔力がすぐ戻り、足も速い
 var echo := 0.0              # 残影の残り秒。その間、放った技を残影が2度くり返す
 var _aura := 0.0
+var _swing := 0.0; var _hits := 0   # 光の刃の間合いと、何振り目か
 var _past: Array[Moment] = []
 var _now := 0.0
 
@@ -114,6 +115,17 @@ func release() -> void:
 	g.monsters.hit_near(at, 70, 120); g.shake = 2.5; g.hud.flash = .8
 	g.hud.say("解放! %d 秒のあいだ、すべての技が桁外れになる" % AWAKE_SECONDS, 4)
 
+# 光の刃: 魔力を使わない素振り。右・左と斬り、三振り目は斬撃が飛ぶ
+func strike() -> void:
+	_swing = .26; _hits = (_hits + 1) % 3
+	var p := g.near; var from := _eye(); var way := _aim(70); var up := from.normalized(); var third := _hits == 0
+	var b := Basis.looking_at(way, up if absf(way.dot(up)) < .98 else g.walker.facing) * Basis(Vector3.BACK, [PI / 2, -.5, .6][_hits])
+	var far := 70.0 if third else 26.0; var k := 2.0 if awake > 0 else 1.0
+	var wave := Fx.slash(p, from + way * 5, b, (8.0 if third else 5.5) * k, Arcana.MOON, .4 if third else .25, 1.0 if third else 0.0)
+	if third: _swing = .45; wave.create_tween().tween_property(wave, "position", from + way * far, .4); g.shake = maxf(g.shake, .3)
+	g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k)
+	if third: _break(p, _between(from, from + way * far, 3 * k).filter(func(f): return f.kind != Fragile.BUILDING), false)
+
 func _fizzle(why: String) -> void:
 	g.hud.say(why, 2)
 
@@ -123,7 +135,8 @@ func tick(dt: float) -> void:
 		frozen = maxf(0, frozen - dt)
 		if frozen == 0: g.heavens.set_frozen(false)
 	else: mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
-	echo = maxf(0, echo - dt)
+	echo = maxf(0, echo - dt); _swing -= dt
+	if g.mode == Game.Mode.WALK and not g.room and _swing <= 0 and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible: strike()
 	if awake > 0:
 		awake = maxf(0, awake - dt); _aura -= dt
 		if _aura < 0 and g.on_foot():   # 足元から立ちのぼる光
