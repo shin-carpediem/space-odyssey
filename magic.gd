@@ -42,7 +42,7 @@ var _swing := 0.0; var _hits := 0   # 光の刃の間合いと、何振り目か
 var _past: Array[Moment] = []
 var _now := 0.0
 
-var _sword: Node3D
+var _sword: Node3D; var _away := 0.0
 var imbue := 0.0; var _tint := Arcana.MOON   # 技の力が刃に宿っている残り秒と、その色
 var chain := 0; var _chain_t := 0.0; var _last: Spell   # 連携の段、切れるまでの秒、直前の技
 var _jump := false           # 前のコマで跳ぶボタンを押していたか
@@ -191,7 +191,7 @@ func _hold() -> void:
 	_sword.visible = g.mode == Game.Mode.WALK and not g.room and not g.hud.map_open
 	var q := clampf(_swing / .26, 0, 1); var side: float = [0.0, 1.0, -1.0][_hits]   # 縦、右から、左から
 	_sword.scale = Vector3(1, 1, 1 + g.progress.rank() * .08 + (.5 if awake > 0 else 0.0))
-	_sword.position = Vector3(.66 - .72 * side * q, -.62 + .34 * q, -.85)   # ふだんは視界の隅に
+	_sword.position = Vector3(.66 - .72 * side * q, -.62 + .34 * q - _away * .9, -.85)   # ふだんは視界の隅に
 	_sword.rotation = Vector3(1.2 - (2.45 * q if side == 0 else .95 * q), .12 - 1.7 * side * q, -.4 * side * q)
 	for n in _sword.get_children(): n.material_override.albedo_color = Color(Arcana.GOLD if awake > 0 and n.scale.x > 2 else ((_tint if imbue > 0 else Arcana.MOON) if n.scale.x > 2 else Color.WHITE), n.material_override.albedo_color.a)
 
@@ -216,6 +216,7 @@ func tick(dt: float) -> void:
 	else: mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
 	echo = maxf(0, echo - dt); _swing -= dt; _chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
+	_away = move_toward(_away, 0.0 if _swing > -4 or awake > 0 or not g.monsters.list.is_empty() else 1.0, dt * 2.5)   # 敵がおらず、しばらく振らなければ刃を下ろす。景色をふさがない
 	_hold()
 	var armed: bool = g.on_foot() and not g.room and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible   # 騎乗したままでも振れる
 	var high: float = g.walker.pos.distance_to(g.near.position) - g.near.R - g.near.ground((g.walker.pos - g.near.position).normalized()) if g.near else 0.0
