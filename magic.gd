@@ -126,7 +126,7 @@ func strike() -> void:
 	var far := 70.0 if third else 26.0; var k := 2.0 if awake > 0 else 1.0
 	var wave := Fx.slash(p, from + way * 5, b, (8.0 if third else 5.5) * k, Arcana.MOON, .4 if third else .25, 1.0 if third else 0.0)
 	if third: _swing = .45; wave.create_tween().tween_property(wave, "position", from + way * far, .4); g.shake = maxf(g.shake, .3)
-	g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k)
+	g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k * g.progress.blade())
 	if third: _break(p, _between(from, from + way * far, 3 * k).filter(func(f): return f.kind != Fragile.BUILDING), false)
 
 func _fizzle(why: String) -> void:

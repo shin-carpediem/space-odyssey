@@ -19,6 +19,7 @@ var visited := {}            # 訪れた星系
 var collected := {}          # 採ったクリスタルと開けた宝箱
 var book := {}               # 生物図鑑: 観察した種
 var worlds := {}             # 世界図鑑: 降り立った文明
+var hunts := 0               # 討伐した数。位が上がるほど光の刃が強くなる
 var scars := Scars.new()    # 魔法で壊したもの
 
 func here() -> Galaxy.System: return systems[sys_id]
@@ -70,7 +71,9 @@ func open_chest(id: String) -> bool: return _first(collected, id, "chest")
 func observe(species_id: String) -> bool: return _first(book, species_id, "species")
 func discover_world(theme: String) -> bool: return theme != "" and _first(worlds, theme, "world")
 func defeat_pirate() -> void: _earn("pirate")
-func defeat_monster(prize := "monster") -> void: _earn(prize)
+func defeat_monster(prize := "monster") -> void: hunts += 1; _earn(prize)
+func rank() -> int: return mini(int(sqrt(hunts / 3.0)), 9)   # 3, 12, 27, 48 … 体で上がる。最高は 9
+func blade() -> float: return 1 + rank() * .35
 
 func relic_id(b: Body) -> String: return "%d:%d" % [sys_id, b.index]
 func has_relic(b: Body) -> bool: return relic_id(b) in relics
@@ -87,7 +90,7 @@ func lose_half() -> void:
 func save() -> void:
 	if not save_enabled: return
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
-	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book, "broken": scars.broken, "craters": scars.craters}))
+	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book, "hunts": hunts, "broken": scars.broken, "craters": scars.craters}))
 	if f: f.close()
 	if ok:   # 書き切れたものだけを本番にし、ひとつ前を控えに残す
 		if FileAccess.file_exists(SAVE): DirAccess.rename_absolute(SAVE, SAVE + ".bak")
@@ -126,5 +129,6 @@ func restore() -> void:
 	collected = pick.call("collected", {})
 	worlds = pick.call("worlds", {})
 	book = pick.call("fauna", {})
+	hunts = maxi(0, int(pick.call("hunts", 0.0)))
 	scars.broken = pick.call("broken", {})
 	scars.craters = pick.call("craters", {})

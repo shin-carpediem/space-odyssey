@@ -131,9 +131,20 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	f.slam -= dt
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
-	if f.slam > 0 or not (huge or f.row[8] > 0) or far > (70.0 if huge else 110.0): return
+	if f.slam > 0 or not (huge or f.row[8] > 0) or far > (240.0 if huge else 110.0): return
 	f.slam = randf_range(5, 8); var col := Color(f.row[3])
-	if huge:
+	if huge and far > 45 + f.big() * 2:   # 遠くの相手には、足もとから噴き上がる連弾。輪の外へ走って避ける
+		var mu := me.normalized(); var side := mu.cross(f.pos - me).normalized()
+		var steps := []
+		for i in 3:
+			var d := (me + (side * randf_range(-22, 22) + side.cross(mu) * randf_range(-22, 22)) * (0.0 if i == 0 else 1.0)).normalized()
+			var at := d * (p.R + p.ground(d) + .6); var r := 13.0
+			Fx.circle(p, at, d, r, col, 1.3 + i * .25, .15, 6)
+			steps.append([1.3 if i == 0 else .25, func():
+				Fx.burst(p, at + d * 4, col, r * 1.2, .7); Fx.light(p, at + d * 6, col, r * 4, 6, .5); Shape.spray(p, at, Color(.4, .36, .32), 30, r * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
+				if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.damage(f.row[7] * .8, "噴き上がる連弾に倒された")])
+		Fx.script(f, steps)
+	elif huge:
 		var r := 30.0 + f.big() * 2; var up := f.pos.normalized(); var at := up * (p.R + p.ground(up) + .6)
 		Fx.circle(p, at, up, r, col, 1.0, .15, 8)   # 予兆の輪
 		Fx.script(f, [[1.15, func():
@@ -155,8 +166,11 @@ func _hit(f: Foe, dmg: float) -> void:
 	var sz := f.big(); var col := Color(f.row[3])   # 倒れるときは光になって散る
 	Fx.burst(planet, f.heart(), col, sz * 5, 1.4); Fx.motes(planet, f.heart(), col, 140, sz * 9, 2.2, 0, sz * .12); Magic._ring(planet, f.heart(), col, sz * 14, 1.1)
 	g.shake = maxf(g.shake, minf(sz * .5, 3)); if sz > 4: g.hud.flash = maxf(g.hud.flash, .35)
+	Engine.time_scale = .12; g.get_tree().create_timer(.3 if sz > 4 else .1, true, false, true).timeout.connect(func(): Engine.time_scale = 1)   # 仕留めた一瞬、時が止まる
 	var prize := "colossus" if f.big() > 15 else ("giant" if f.big() > 4 else "monster")   # 巨体は実入りも大きい
+	var was: int = g.progress.rank()
 	g.progress.defeat_monster(prize); g.reward("モンスターを討伐", prize, 3)
+	if g.progress.rank() > was: g.hud.say("狩人の位が %d に上がった ・ 光の刃が強くなる" % g.progress.rank(), 5)
 
 # at から r 以内の敵を打つ。打った数を返す
 func hit_near(at: Vector3, r: float, dmg: float) -> int:

@@ -1,7 +1,7 @@
 extends "res://tests/play.gd"
 # セーブ: 往復・古い形式・壊れたファイル。保存形式を変えると既存の記録が読めなくなる
 const PATH := "user://save.json"
-const KEYS := ["version", "sys", "crystals", "upg", "relics", "visited", "collected", "worlds", "fauna", "broken", "craters"]
+const KEYS := ["version", "sys", "crystals", "upg", "relics", "visited", "collected", "worlds", "fauna", "hunts", "broken", "craters"]
 
 func run() -> void:
 	var home := OS.get_environment("SO_TEST_HOME")
@@ -13,11 +13,12 @@ func run() -> void:
 	var ks := j.keys(); ks.sort(); var want := KEYS.duplicate(); want.sort()
 	eq(ks, want, "保存する項目")
 	g.progress.crystals = 77; g.progress.upg.hull = 2; g.progress.upg.jet = 1; g.progress.relics = ["1:3", "8:0"]
-	g.progress.collected["1:2:0:3:4:1"] = true; g.progress.worlds["earth"] = true; g.progress.book["earth:イヌ"] = true; g.progress.visited["42"] = true
+	g.progress.collected["1:2:0:3:4:1"] = true; g.progress.worlds["earth"] = true; g.progress.book["earth:イヌ"] = true; g.progress.visited["42"] = true; g.progress.hunts = 12
 	g.progress.save()
 	await boot(true)
 	eq([g.progress.crystals, g.progress.upg, g.progress.relics, g.hull], [77, {"range": 0, "hull": 2, "laser": 0, "jet": 1}, ["1:3", "8:0"], 180.0])
 	check(g.progress.collected.has("1:2:0:3:4:1") and g.progress.worlds.has("earth") and g.progress.book.has("earth:イヌ") and g.progress.visited.has("42") and g.progress.visited.has("1"), "記録が戻る")
+	eq([g.progress.hunts, g.progress.rank()], [12, 2], "討伐数と狩人の位が戻る")
 	check(not FileAccess.file_exists(PATH + ".tmp"), "一時ファイルが残らない")
 	title = "行動ごとの保存"
 	g.progress.crystals = 100; g.buy("range")

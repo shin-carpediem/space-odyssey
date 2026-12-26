@@ -197,7 +197,7 @@ func _draw_hud() -> void:
 	if g.mode == Game.Mode.WALK: bar(Vector2(40, b - 42), 240, g.walker.jet, GOLD, "ジェットパック")
 	c.draw_rect(Rect2(28, 24, 430, 118), PLATE)
 	text(c, Vector2(40, 50), "◆ クリスタル %d" % g.progress.crystals, 20, Color(.45, .95, 1))
-	text(c, Vector2(40, 78), "◆ 刻印 %d / %d" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 16, GOLD)
+	text(c, Vector2(40, 78), "◆ 刻印 %d / %d    ◆ 狩人の位 %d (討伐 %d)" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS, g.progress.rank(), g.progress.hunts], 16, GOLD)
 	text(c, Vector2(40, 104), g.progress.here().name + "    世界図鑑 %d / %d" % [g.progress.worlds.size(), Themes.INFO.size()] + "    生物図鑑 %d / %d" % [g.progress.book.size(), Species.total()], 15, Color(1, 1, 1, .7))
 	if riding or not walking and not pit:
 		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed(), 20)
