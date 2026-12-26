@@ -12,13 +12,12 @@ var _over := ColorRect.new()
 var _name := Control.new()
 var _cam := Camera3D.new()
 var _set: Node3D             # 今回の舞台
-var _brush: FontFile = load("res://fonts/EBGaramond.woff2")   # 技の名。ラテン・ギリシャ文字がそろう書体
+var _brush: FontFile = load("res://fonts/NotoSansJP.woff2")   # 技の名
 
 func playing() -> bool: return _t >= 0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); visible = false; mouse_filter = MOUSE_FILTER_IGNORE
-	_brush.fallbacks = [load("res://fonts/NotoSansJP.woff2")]
 	_view.own_world_3d = true; _view.render_target_update_mode = SubViewport.UPDATE_DISABLED; _view.msaa_3d = Viewport.MSAA_4X
 	add_child(_view); _view.add_child(_cam); _cam.fov = 42
 	var env := Environment.new()

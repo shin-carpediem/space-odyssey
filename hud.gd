@@ -28,7 +28,7 @@ const GOLD := Color(1, .76, .35)
 
 func _ready() -> void:
 	font.font_names = ["Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP", "sans-serif"]
-	font.fallbacks = [load("res://fonts/NotoSansJP.woff2"), load("res://fonts/EBGaramond.woff2")]   # ブラウザからはOSのフォントが使えない。技の名のギリシャ文字などは EB Garamond
+	font.fallbacks = [load("res://fonts/NotoSansJP.woff2")]   # ブラウザからはOSのフォントが使えない
 	var th := Theme.new()
 	th.default_font = font; th.default_font_size = 17
 	warp.material = ShaderMaterial.new()

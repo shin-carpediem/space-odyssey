@@ -9,13 +9,12 @@ const REWIND_SECONDS := 8.0
 
 class Spell:
 	var school: int
-	var name: String         # 英語・スペイン語・ドイツ語・ラテン語・ギリシャ語のどれか
-	var kana: String
+	var name: String         # 漢字だけ
 	var cost: float
 	var note: String
 	var run: Callable        # 失敗したら理由を返す。成功なら ""。攻撃の魔法は、狙いが定まったら放つ関数を返す
 	var col: Color           # 会心の映像の色
-	func _init(s: int, n: String, read: String, c: float, about: String, f: Callable, tint := Color.WHITE) -> void: school = s; name = n; kana = read; cost = c; note = about; run = f; col = tint
+	func _init(s: int, n: String, c: float, about: String, f: Callable, tint := Color.WHITE) -> void: school = s; name = n; cost = c; note = about; run = f; col = tint
 
 class Moment:                # 逆行で戻る先
 	var time: float
@@ -39,33 +38,33 @@ func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
 	var a := func(f: Callable) -> Callable: return func(): return f
 	spells = [
-		Spell.new(0, "Wind Edge", "ウィンドエッジ", 5, "目の前の木や岩を断ち切る", _blade, Arcana.JADE),
-		Spell.new(0, "Explosión", "エクスプロシオン", 15, "狙った場所を吹き飛ばす。建物も海賊も", _blast, Arcana.FIRE),
-		Spell.new(0, "Meteoritenfall", "メテオリーテンファル", 40, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
-		Spell.new(0, "Finis Mundi", "フィニス・ムンディ", 100, "宇宙から狙った惑星を砕く", _shatter),
-		Spell.new(1, "Renovatio", "レノヴァティオ", 20, "周囲の木・建物・大地を元に戻す", _regrow),
-		Spell.new(1, "Παλιγγενεσία", "パリンゲネシア", 80, "砕けた惑星をよみがえらせる", _rebirth),
-		Spell.new(2, "Zeitstillstand", "ツァイトシュティルシュタント", 40, "自分以外のすべてを%d秒止める" % STOP_SECONDS, _stop_time),
-		Spell.new(2, "Retroceso", "レトロセソ", 25, "%d秒前の場所と体力に戻る" % REWIND_SECONDS, _rewind),
-		Spell.new(3, "Blink", "ブリンク", 10, "視線の先へ跳ぶ", _blink),
-		Spell.new(3, "Porta Stellarum", "ポルタ・ステラルム", 30, "徒歩なら船へ、船なら狙った惑星へ", _gate),
-		Spell.new(3, "Schweben", "シュヴェーベン", 15, "20秒間、視線の向きに飛ぶ", _levitate),
-		Spell.new(4, "Sanación", "サナシオン", 30, "船体・スーツを全快する", _heal),
-		Spell.new(4, "Κλῆσις", "クレーシス", 25, "その土地の生き物を友として呼ぶ", _summon),
-		Spell.new(5, "Pluvia Stellarum", "プルウィア・ステラルム", 35, "空の陣から光の槍が降りそそぐ", a.call(arcana.rain), Arcana.GOLD),
-		Spell.new(5, "Flammensäule", "フランメンゾイレ", 25, "足元の陣から炎が天を衝く", a.call(arcana.pillar), Arcana.FIRE),
-		Spell.new(5, "Κεραυνός", "ケラウノス", 30, "三重の陣から雷が落ち続ける", a.call(arcana.thunder), Arcana.THUNDER),
-		Spell.new(6, "Crescent Moon", "クレセントムーン", 10, "飛ぶ斬撃が行く手を断つ", a.call(arcana.crescent), Arcana.MOON),
-		Spell.new(6, "Mil Flores", "ミル・フローレス", 25, "無数の斬光が花と散る", a.call(arcana.bloom), Arcana.PETAL),
-		Spell.new(6, "Dimensionsriss", "ディメンジオンスリス", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
-		Spell.new(7, "Ruptura Caeli", "ルプトゥラ・カエリ", 35, "溜めた光で一直線に撃ち抜く", a.call(arcana.cannon), Arcana.AZURE),
-		Spell.new(7, "Lluvia de Luz", "ジュビア・デ・ルス", 20, "弧を描く光弾を撃ち込む", a.call(arcana.barrage), Arcana.JADE),
-		Spell.new(7, "Μέλας Ἥλιος", "メラス・ヘーリオス", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
-		Spell.new(8, "Puño de Hierro", "プーニョ・デ・イエロ", 0, "魔力いらずの拳。衝撃だけで正面を砕く", a.call(arcana.fist), Arcana.GOLD),
-		Spell.new(8, "Erdspalter", "エルトシュパルター", 20, "踏み込みで大地が裂け、岩の牙が突き上げる", a.call(arcana.fangs), Arcana.GOLD),
-		Spell.new(9, "Ignis Draconis", "イグニス・ドラコニス", 25, "膨らみながら飛ぶ火球の群れを吐く", a.call(arcana.breath), Arcana.FIRE),
-		Spell.new(9, "Wasserschlange", "ヴァッサーシュランゲ", 30, "水の大蛇が巻きつき、弾ける", a.call(arcana.serpent), Arcana.AZURE),
-		Spell.new(9, "Sanctum Clausum", "サンクトゥム・クラウスム", 55, "闇の帳で一帯を閉ざし、中の敵を縛って斬り続ける", a.call(arcana.ward), Arcana.VOID)]
+		Spell.new(0, "風刃", 5, "目の前の木や岩を断ち切る", _blade, Arcana.JADE),
+		Spell.new(0, "爆裂", 15, "狙った場所を吹き飛ばす。建物も海賊も", _blast, Arcana.FIRE),
+		Spell.new(0, "隕星落", 40, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
+		Spell.new(0, "星砕", 100, "宇宙から狙った惑星を砕く", _shatter),
+		Spell.new(1, "再生", 20, "周囲の木・建物・大地を元に戻す", _regrow),
+		Spell.new(1, "星再誕", 80, "砕けた惑星をよみがえらせる", _rebirth),
+		Spell.new(2, "時止", 40, "自分以外のすべてを%d秒止める" % STOP_SECONDS, _stop_time),
+		Spell.new(2, "時戻", 25, "%d秒前の場所と体力に戻る" % REWIND_SECONDS, _rewind),
+		Spell.new(3, "瞬転", 10, "視線の先へ跳ぶ", _blink),
+		Spell.new(3, "星門", 30, "徒歩なら船へ、船なら狙った惑星へ", _gate),
+		Spell.new(3, "浮遊", 15, "20秒間、視線の向きに飛ぶ", _levitate),
+		Spell.new(4, "治癒", 30, "船体・スーツを全快する", _heal),
+		Spell.new(4, "召喚", 25, "その土地の生き物を友として呼ぶ", _summon),
+		Spell.new(5, "流星陣", 35, "空の陣から光の槍が降りそそぐ", a.call(arcana.rain), Arcana.GOLD),
+		Spell.new(5, "紅蓮柱", 25, "足元の陣から炎が天を衝く", a.call(arcana.pillar), Arcana.FIRE),
+		Spell.new(5, "天雷陣", 30, "三重の陣から雷が落ち続ける", a.call(arcana.thunder), Arcana.THUNDER),
+		Spell.new(6, "三日月", 10, "飛ぶ斬撃が行く手を断つ", a.call(arcana.crescent), Arcana.MOON),
+		Spell.new(6, "千華", 25, "無数の斬光が花と散る", a.call(arcana.bloom), Arcana.PETAL),
+		Spell.new(6, "空断", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
+		Spell.new(7, "蒼穹砲", 35, "溜めた光で一直線に撃ち抜く", a.call(arcana.cannon), Arcana.AZURE),
+		Spell.new(7, "光弾雨", 20, "弧を描く光弾を撃ち込む", a.call(arcana.barrage), Arcana.JADE),
+		Spell.new(7, "黒陽", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
+		Spell.new(8, "鉄拳", 0, "魔力いらずの拳。衝撃だけで正面を砕く", a.call(arcana.fist), Arcana.GOLD),
+		Spell.new(8, "地裂", 20, "踏み込みで大地が裂け、岩の牙が突き上げる", a.call(arcana.fangs), Arcana.GOLD),
+		Spell.new(9, "竜息", 25, "膨らみながら飛ぶ火球の群れを吐く", a.call(arcana.breath), Arcana.FIRE),
+		Spell.new(9, "水蛇", 30, "水の大蛇が巻きつき、弾ける", a.call(arcana.serpent), Arcana.AZURE),
+		Spell.new(9, "封域", 55, "闇の帳で一帯を閉ざし、中の敵を縛って斬り続ける", a.call(arcana.ward), Arcana.VOID)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ
