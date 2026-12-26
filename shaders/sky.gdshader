@@ -1,0 +1,20 @@
+shader_type sky;
+#include "noise.gdshaderinc"
+uniform vec3 neb_a; uniform vec3 neb_b; uniform float seed;
+uniform float atmo; uniform vec3 atmo_col; uniform vec3 up=vec3(0,1,0); uniform vec3 sun=vec3(1,0,0);
+void sky(){
+	vec3 d=EYEDIR; vec3 q=d*2.2+seed;
+	float w=fbm(q); float n=fbm(q+w*1.8); float m=fbm(q*2.1+n*2.0+40.0);
+	vec3 c=neb_a*pow(smoothstep(0.42,0.85,n),1.6)*0.9+neb_b*pow(smoothstep(0.45,0.85,m),2.0)*0.7;
+	c*=smoothstep(0.75,0.3,fbm(q*3.0+9.0))+0.25;
+	vec3 p=d*170.0; vec3 ip=floor(p); float r=hash13(ip+3.0);
+	if(r>0.965){ vec3 o=vec3(hash13(ip+7.0),hash13(ip+13.0),hash13(ip+29.0))*0.6+0.2;
+		c+=smoothstep(0.17,0.0,length(fract(p)-o))*(r-0.96)*25.0*mix(vec3(1.0,0.8,0.6),vec3(0.7,0.85,1.0),hash13(ip+51.0)); }
+	float e=dot(up,sun); float day=smoothstep(-0.2,0.25,e);
+	float hz=pow(1.0-clamp(dot(d,up),0.0,1.0),3.0);
+	vec3 air=mix(atmo_col*atmo_col*0.4,mix(atmo_col,vec3(0.8),0.3)*0.7,hz)*day;
+	float dusk=smoothstep(0.45,0.0,abs(e-0.05));
+	air+=vec3(1.0,0.38,0.12)*dusk*hz*pow(max(dot(d,sun),0.0),3.0)*0.9;
+	air+=vec3(1.0,0.9,0.7)*pow(max(dot(d,sun),0.0),60.0)*day*0.35;
+	COLOR=c*(1.0-atmo*day)+air*atmo;
+}
