@@ -33,6 +33,8 @@ var ruin: Node3D
 var tree_mesh: Mesh
 var rock_mesh: Mesh
 var grass_mesh: Mesh
+var tree_far: Mesh           # 遠くの木(板の少ない版)
+var flower_mesh: Mesh
 var crystal_mesh: Mesh
 static var earth_mask := PackedByteArray()   # 360x180 の陸地マスク(Natural Earth, パブリックドメイン)
 const CITY_R := 250.0
@@ -122,6 +124,7 @@ func setup(body: Dictionary, sys: int, taken: Dictionary) -> void:
 		mat.set_shader_parameter("road", v3(th.road))
 		mat.set_shader_parameter("road_line", v3(th.get("line", Color.BLACK)))
 		mat.set_shader_parameter("road_glow", th.glow)
+		mat.set_shader_parameter("lanes", 1.0 if d.theme in ["earth", "cyber", "future"] else 0.0)
 	if sea > -1e8:
 		sphere(R + sea, shader("water", {"col": v3(d.water), "lava": 1.0 if d.type == "lava" else 0.0}), 256)
 	if d.clouds > 0:
@@ -227,6 +230,7 @@ func _build_cities() -> void:
 	var movers := []
 	for m in plan.movers: movers.append(merge(m[0]))
 	var person := Themes.person(d.theme)
+	var street := Themes.street(d.theme)
 	var rng := RandomNumberGenerator.new()
 	for ci in cities.size():
 		var c: Dictionary = cities[ci]
@@ -254,6 +258,19 @@ func _build_cities() -> void:
 			for i in place[k].size(): mm.set_instance_transform(i, place[k][i])
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm; root.add_child(mi)
+		# 街灯など: 交差点の角
+		var sp := MultiMesh.new()
+		sp.transform_format = MultiMesh.TRANSFORM_3D
+		sp.mesh = street
+		var spots := []
+		for ix in range(-7, 7):
+			for iz in range(-7, 7):
+				var x := (ix + .5) * Themes.CELL + 4.3; var z := (iz + .5) * Themes.CELL + 6.5
+				if Vector2(x, z).length() < CITY_R - 14: spots.append(_on_city(c, x, z, 0, -PI / 2 if (ix + iz) % 2 else PI))
+		sp.instance_count = spots.size()
+		for i in spots.size(): sp.set_instance_transform(i, spots[i])
+		var smi := MultiMeshInstance3D.new()
+		smi.multimesh = sp; root.add_child(smi)
 		for i in 26:
 			var n := MeshInstance3D.new()
 			n.mesh = person; root.add_child(n)
@@ -383,11 +400,11 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([d.seed, k])
 	var fine := k.y == max_depth
-	var kinds := ["grass"] if fine else ["tree", "rock", "crystal"]
+	var kinds := ["grass", "flower"] if fine else ["tree", "rock", "crystal"]
 	for kind in kinds:
 		var list := []
-		var n: int = {"grass": 70, "tree": 45, "rock": 14, "crystal": 2}[kind]
-		if (kind == "tree" and d.tree < 0) or (kind == "grass" and not d.type in ["terra", "exotic"]):
+		var n: int = {"grass": 230, "flower": 16, "tree": 60, "rock": 20, "crystal": 2}[kind]
+		if (kind == "tree" and d.tree < 0) or (kind in ["grass", "flower"] and not d.type in ["terra", "exotic"]):
 			n = 0
 		if n > 0 and kind == "tree" and d.type in ["desert", "ice"]:
 			n = 8
@@ -398,7 +415,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			if in_city(dir):
 				continue
 			var h := height(dir)
-			if h < sea + 2.5 or (kind in ["tree", "grass"] and h > amp * .55):
+			if h < sea + 2.5 or (kind in ["tree", "grass", "flower"] and h > amp * .55):
 				continue
 			if kind == "tree" and n_det.get_noise_3dv(dir * R * .25) < -.05:
 				continue  # 森と草原の濃淡
@@ -428,18 +445,26 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 	if r.has("rock") or r.has("grass"):
 		var root := Node3D.new()
 		root.visible = false
-		for kind in ["tree", "rock", "grass"]:
+		for kind in ["tree", "rock", "grass", "flower"]:
 			if r.has(kind) and not r[kind].is_empty():
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.mesh = {"tree": tree_mesh, "rock": rock_mesh, "grass": grass_mesh}[kind]
+				mm.mesh = {"tree": tree_mesh, "rock": rock_mesh, "grass": grass_mesh, "flower": flower_mesh}[kind]
 				mm.instance_count = r[kind].size()
 				for i in r[kind].size():
 					mm.set_instance_transform(i, r[kind][i])
 				var mmi := MultiMeshInstance3D.new()
 				mmi.multimesh = mm
-				if kind == "grass":
+				if kind in ["grass", "flower"]:
 					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if kind == "tree" and tree_far:
+					mmi.visibility_range_end = 190
+					var fm := mm.duplicate()
+					fm.mesh = tree_far
+					var fi := MultiMeshInstance3D.new()
+					fi.multimesh = fm; fi.visibility_range_begin = 190
+					fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					root.add_child(fi)
 				root.add_child(mmi)
 		for i in r.get("crystal", []).size():
 			var id := "%d:%d:%d:%d:%d:%d" % [sys_id, d.index, k.x, k.z, k.w, i]
@@ -559,32 +584,45 @@ static func at(y: float, x := 0.0, z := 0.0) -> Transform3D:
 	return Transform3D(Basis(), Vector3(x, y, z))
 
 func _make_props() -> void:
-	var leaf := _flat(d.leaf)
-	var leaf2 := _flat(d.leaf.lightened(.12))
-	var bark := _flat(Color(.27, .19, .13))
+	var skin := func(c: Color, k: int) -> Material: return Themes.mat(c, 0, 0, .8, k)
+	var leaf: Material = skin.call(d.leaf, 5); var leaf2: Material = skin.call(d.leaf.lightened(.12), 5)
+	var bark: Material = skin.call(Color(.27, .19, .13), 6)
 	match d.tree:
-		0: tree_mesh = merge([[cyl(.15, .35, 3), at(1.5), bark], [cyl(.0, 2.4, 4), at(4), leaf], [cyl(.0, 1.9, 3.5), at(6.2), leaf2], [cyl(.0, 1.2, 3), at(8.2), leaf]])
-		1: tree_mesh = merge([[cyl(.25, .5, 7), at(3.5), _flat(Color(.8, .75, .7))], [ball(3.4, 2.6, 14), at(7.2), leaf], [ball(1.4, 1.2), at(4.2, 1.2), leaf2], [cyl(.1, .15, 2), at(3.4, .8), bark]])
-		2: tree_mesh = merge([[cyl(.22, .45, 5), at(2.5), bark], [ball(2.2, 3.6), at(6), leaf], [ball(1.6, 2.6), at(5.2, 1.6, .6), leaf2], [ball(1.5, 2.4), at(5.4, -1.3, -.9), leaf2]])
-		4: tree_mesh = merge([[cyl(.2, .2, 5), at(2.5), _flat(Color(1, .95, .9))], [ball(2, 4, 16), at(6), leaf], [ball(1.3, 2.6, 12), at(4.6, 1.3), _flat(Color(.45, .85, 1))], [ball(1.1, 2.2, 12), at(4.8, -1.3, .4), _flat(Color(1, .85, .3))]])
-		3: tree_mesh = merge([[cyl(.35, .42, 4), at(2), leaf], [ball(.36, .7), at(4), leaf], [cyl(.24, .26, 1.6), at(2.7, .95), leaf2], [cyl(.22, .24, 1.1), at(2.2, -.85), leaf2]])
-	rock_mesh = merge([[ball(1.4, 1.7, 7), at(.3), _flat(d.cols[3].lightened(.08))], [ball(.8, 1.1, 6), at(.1, 1.3, .5), _flat(d.cols[3])]])
-	var g := _flat(d.cols[1].lerp(d.leaf, .4).lightened(.05))
-	var blades := []
-	for i in 7:
-		var a := i * 2.4
-		blades.append([cyl(0, .07, .8 + .1 * (i % 3), 3), Transform3D(Basis(Vector3(cos(a), 0, sin(a)), .35), Vector3(sin(a) * .3, .35, cos(a) * .3)), g])
-	# 1マテリアルなので1サーフェスにまとめる
-	var st := SurfaceTool.new()
-	for b in blades:
-		st.append_from(b[0], 0, b[1])
-	st.set_material(g)
-	grass_mesh = st.commit()
-	var cr := _flat(Color(.15, .7, 1), 1.1)
+		0: tree_mesh = merge(Flora.conifer(d.leaf, d.seed)); tree_far = merge(Flora.conifer(d.leaf, d.seed, true))
+		1:
+			var gill := []
+			for i in 28: gill.append([BoxMesh.new(), Transform3D(Basis(Vector3.UP, i * TAU / 28) * Basis.from_scale(Vector3(3, .32, .03)), Vector3(cos(i * TAU / 28) * 1.6, 7.02, -sin(i * TAU / 28) * 1.6)), skin.call(Color(.85, .78, .68), 9)])
+			for i in gill: i[2] = gill[0][2]
+			var spot: Material = skin.call(d.leaf.lightened(.5), 9)
+			for i in 14: gill.append(Fauna._e(.3 + .15 * (i % 3), .1, .3 + .15 * (i % 3), cos(i * 2.4) * (.6 + i * .17), 8.42 - pow(.6 + i * .17, 2) * .085, sin(i * 2.4) * (.6 + i * .17), spot))
+			tree_mesh = merge([Fauna._bone(Vector3(0, -.6, 0), Vector3(.15, 3.5, 0), .55, .36, skin.call(Color(.8, .75, .7), 6)), Fauna._bone(Vector3(.15, 3.4, 0), Vector3(0, 7.3, 0), .37, .3, skin.call(Color(.8, .75, .7), 6)), [cyl(.4, .9, .3, 20), at(4.9), leaf2], Fauna._e(3.4, 1.35, 3.4, 0, 7.1, 0, leaf), Fauna._e(1.4, .6, 1.4, 1.2, 4.2, 0, leaf2), Fauna._bone(Vector3(.2, 2.9, 0), Vector3(1.2, 4.2, 0), .14, .1, bark)] + gill)
+		2: tree_mesh = merge(Flora.broad(d.leaf, d.seed)); tree_far = merge(Flora.broad(d.leaf, d.seed, true))
+		4: tree_mesh = merge([[cyl(.2, .2, 5, 16), at(2.5), Themes.mat(Color(1, .95, .9), 0, 0, .25)], [ball(2, 4, 28), at(6), Themes.mat(d.leaf, 0, 0, .2)], [ball(1.3, 2.6, 22), at(4.6, 1.3), Themes.mat(Color(.45, .85, 1), 0, 0, .2)], [ball(1.1, 2.2, 22), at(4.8, -1.3, .4), Themes.mat(Color(1, .85, .3), 0, 0, .2)]])
+		3:
+			var ribs := []
+			var th: Material = skin.call(Color(.85, .8, .6), 9)
+			for c in [[0.0, .3, 4.0, .38], [.95, 1.9, 3.6, .24], [-.85, 1.6, 2.9, .22]]:
+				ribs.append(Fauna._e(c[3], c[3], c[3], c[0], c[2], 0, leaf))
+				ribs.append(Fauna._bone(Vector3(c[0], c[1] - .6, 0), Vector3(c[0], c[2], 0), c[3], c[3], leaf))
+				if c[0] != 0: ribs.append(Fauna._bone(Vector3(0, c[1] - .2, 0), Vector3(c[0], c[1], 0), .2, .22, leaf2))
+				for i in 10:
+					var q: Vector3 = Vector3(cos(i * TAU / 10), 0, sin(i * TAU / 10)) * c[3]
+					ribs.append(Fauna._bone(Vector3(c[0], c[1] - .3, 0) + q, Vector3(c[0], c[2], 0) + q, .05, .04, leaf2))
+					for j in 6: ribs.append(Fauna._bone(Vector3(c[0], lerpf(c[1], c[2], j / 6.0), 0) + q, Vector3(c[0], lerpf(c[1], c[2], j / 6.0) + .05, 0) + q * 1.4, .008, .001, th))
+			tree_mesh = merge(ribs)
+	rock_mesh = Flora.rock(d.cols[3].lightened(.12), d.seed)
+	grass_mesh = Flora.grass(d.cols[1].lerp(d.leaf, .35))
+	flower_mesh = Flora.flower(Color.from_hsv(fposmod(d.seed * .37, 1), .55, .95))
+	var g := Themes.glass(Color(.25, .8, 1, .62)); g.emission_energy_multiplier = .7
+	var core := Themes.mat(Color(.5, .92, 1), 1.6)
 	var parts := []
-	for i in 4:
-		var a := i * 1.9
-		parts.append([cyl(0, .28, 1.9 - i * .3, 5), Transform3D(Basis(Vector3(cos(a), 0, sin(a)), .15 + i * .14), Vector3(sin(a) * .3 * i * .5, .7, cos(a) * .3 * i * .5)), cr])
+	for i in 7:
+		var a := i * 1.9; var h := 1.9 - i * .2; var l := .1 + i * .1
+		var dir := Vector3(sin(a) * sin(l), cos(l), cos(a) * sin(l))
+		var o := Vector3(sin(a), 0, cos(a)) * .13 * minf(i, 2)
+		parts.append_array([Fauna._bone(o - dir * .3, o + dir * h * .72, .2 - i * .015, .16 - i * .012, g), Fauna._bone(o + dir * h * .72, o + dir * h, .16 - i * .012, .005, g), Fauna._bone(o, o + dir * h * .65, .05, .03, core)])
+	for p in parts: p[0].radial_segments = 6
+	parts.append([ball(.5, .35, 9), at(-.02), Themes.mat(d.cols[3], 0, 0, .9, 7)])
 	crystal_mesh = merge(parts)
 
 func _make_ruin() -> void:
@@ -595,7 +633,7 @@ func _make_ruin() -> void:
 			break
 		dir = (dir + Vector3(sin(i * 1.7), cos(i * 2.3), sin(i * 3.1)) * .08).normalized()
 	d.ruin_dir = dir
-	var stone := _flat(Color(.1, .1, .13)); stone.metallic = .6; stone.roughness = .35
+	var stone := Themes.mat(Color(.17, .17, .2), 0, .5, .4, 3)
 	var glow := _flat(Color(1, .72, .25), 4)
 	var parts := []
 	var slab := BoxMesh.new(); slab.size = Vector3(5, 50, 5)

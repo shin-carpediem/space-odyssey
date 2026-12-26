@@ -96,13 +96,14 @@ func marker(pos: Vector3, label: String, col: Color, size := 6.0, edge := false)
 	var behind := cam.is_position_behind(pos)
 	var s: Vector2 = cam.unproject_position(pos)
 	var mid := c.size / 2
-	var on := not behind and Rect2(Vector2.ZERO, c.size).has_point(s)
+	var on := not behind and Rect2(0, 0, c.size.x, c.size.y * (.64 if g.pit.visible else 1.0)).has_point(s)  # 計器盤には重ねない
 	if not on:
 		if not edge: return
 		var local: Vector3 = cam.global_transform.affine_inverse() * pos
 		var v := Vector2(local.x, -local.y).normalized()
 		if v == Vector2.ZERO: v = Vector2.DOWN
 		s = mid + v * mid.y * .82
+		if g.pit.visible: s.y = minf(s.y, c.size.y * .58)
 		c.draw_colored_polygon(PackedVector2Array([s + v * 14, s + v.orthogonal() * 7, s - v.orthogonal() * 7]), col)
 		text(c, s - v * 22 + Vector2(0, 5), label, 13, col, true)
 		return
@@ -128,7 +129,9 @@ func _draw_hud() -> void:
 		c.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, .1, .05, hurt * .3))
 	var me: Vector3 = g.cam.position
 	var inside: bool = not g.room.is_empty()
-	var walking: bool = g.mode == g.WALK or inside
+	var riding: bool = g.mode == g.RIDE
+	var walking: bool = g.on_foot() or inside
+	var pit: bool = g.pit.visible
 	for p in g.planets if not inside else []:
 		var relic: bool = p.d.get("ruin", false) and not g.relic_id(p) in g.relics
 		var here: bool = p == g.near and p.landable and me.distance_to(p.position) < p.R * 2.2
@@ -149,13 +152,13 @@ func _draw_hud() -> void:
 			var dd := me.distance_to(wp)
 			if dd < 260 and n.is_visible_in_tree(): marker(wp + n.basis.y, dist_str(dd), Color(.4, .95, 1, .9), 5)
 	if walking and not inside: marker(g.ship.position, "宇宙船  " + dist_str(me.distance_to(g.ship.position)), Color(.7, 1, .7), 7, true)
-	if g.mode == g.WALK:
+	if g.on_foot():
 		for cr in g.fauna.list:
 			var fp: Vector3 = g.near.position + cr.pos + cr.pos.normalized() * cr.sc * 1.6
 			if not g.book.has(cr.id) and me.distance_to(fp) < 130: marker(fp, "?", Color(.75, 1, .55, .9), 4)
 	for e in g.enemies: marker(e.n.position, "海賊 " + dist_str(me.distance_to(e.n.position)), Color(1, .35, .3), 13, true)
 	# 照準
-	if walking: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))
+	if walking and not riding: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))
 	elif g.mode == g.FLY:
 		var aim: Vector3 = g.ship.position - g.ship.basis.z * 700
 		if not g.cam.is_position_behind(aim):
@@ -164,17 +167,17 @@ func _draw_hud() -> void:
 			c.draw_circle(s, 1.8, CY)
 	# 計器
 	var b := sz.y - 40
-	bar(Vector2(40, b), 240, g.hull / g.max_hull(), Color(.4, .9, .6) if g.hull > g.max_hull() * .35 else Color(1, .35, .25), "船体・スーツ  %d / %d" % [ceil(g.hull), g.max_hull()])
-	if walking and not inside: bar(Vector2(40, b - 42), 240, g.jet, GOLD, "ジェットパック")
+	if not pit: bar(Vector2(40, b), 240, g.hull / g.max_hull(), Color(.4, .9, .6) if g.hull > g.max_hull() * .35 else Color(1, .35, .25), "船体・スーツ  %d / %d" % [ceil(g.hull), g.max_hull()])
+	if g.mode == g.WALK: bar(Vector2(40, b - 42), 240, g.jet, GOLD, "ジェットパック")
 	text(c, Vector2(40, 50), "◆ クリスタル %d" % g.crystals, 20, Color(.45, .95, 1))
 	text(c, Vector2(40, 78), "◈ 刻印 %d / %d" % [mini(g.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 16, GOLD)
 	text(c, Vector2(40, 104), g.systems[g.sys_id].name + "    世界図鑑 %d / %d" % [g.worlds.size(), Themes.INFO.size()] + "    生物図鑑 %d / %d" % [g.book.size(), Fauna.total()], 15, Color(1, 1, 1, .7))
-	if not walking:
+	if riding or not walking and not pit:
 		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed, 20)
 		if g.alt < 20000: text(c, Vector2(sz.x - 230, b + 6), "高度  " + dist_str(maxf(0, g.alt)), 16, Color(1, 1, 1, .8))
 	if g.overheat: text(c, Vector2(sz.x / 2, 210), "警告: 船体温度 上昇中", 24, Color(1, .4, .2), true)
 	var pr: String = g.prompt()
-	if pr != "": text(c, Vector2(sz.x / 2, sz.y * .88), pr, 22, Color.WHITE, true)
+	if pr != "": text(c, Vector2(sz.x / 2, sz.y * (.55 if pit else .88)), pr, 22, Color.WHITE, true)
 	var y := 70.0
 	for m in msgs:
 		for l in m[0].split("\n"):
@@ -182,7 +185,8 @@ func _draw_hud() -> void:
 			y += 30
 		y += 6
 	if help:
-		var ls := ["WASD 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 話す・採取・観察・乗る・建物に入る"] if walking else ["マウス 旋回 / A D ロール", "W 前進 ・ S 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸"]
+		var ls := ["WASD 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 話す・採取・観察・乗る・建物に入る"] if walking else ["マウス 旋回 / A D ロール", "W 前進 ・ S 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸", "V 操縦席 / 外からの視点"]
+		if riding: ls = ["W S 進む・下がる / A D・マウス 向き", "Shift 全速力 ・ " + ("Space 上昇(視線の向きに飛ぶ)" if g.mount.move in Fauna.AIR else "Space ジャンプ"), "F 降りる・採取"]
 		ls.append("M 星図・改造 ・ H 説明を隠す")
 		for i in ls.size(): text(c, Vector2(sz.x - 330, 50 + i * 25), ls[i], 14, Color(1, 1, 1, .75))
 	if fade > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, fade))

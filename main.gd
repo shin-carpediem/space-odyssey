@@ -1,5 +1,5 @@
 extends Node3D
-enum { FLY, TWEEN, WALK, WARP, ENDED, ROOM }
+enum { FLY, TWEEN, WALK, WARP, ENDED, ROOM, RIDE }
 const SAVE := "user://save.json"
 const UPG := {
 	"range": ["ワープ航続距離", "+30光年"], "hull": ["船体強度", "+40"],
@@ -23,6 +23,10 @@ var planets: Array[Planet] = []
 var star: Node3D
 var cam := Camera3D.new()
 var ship := Node3D.new()
+var ext := Node3D.new()      # 外から見た船体(操縦席視点では隠す)
+var gear := Node3D.new()     # 着陸脚
+var pit := Cockpit.new()
+var cockpit := true          # V で外からの視点と切り替え
 var flames: Array = []
 var sun := DirectionalLight3D.new()
 var lamp := SpotLight3D.new()
@@ -56,6 +60,9 @@ var vr := 0.0
 var jet := 1.0
 var grounded := true
 var checkpoint := {}
+# 騎乗
+var mount := {}              # 乗っている生き物(Fauna.list の要素)
+var rider: Node3D
 # 屋内
 var room := {}               # Interiors.build() の結果
 var house := {}              # 入っている建物
@@ -78,7 +85,8 @@ func _ready() -> void:
 	cam.make_current()
 	lamp.spot_range = 70; lamp.spot_angle = 38; lamp.light_energy = 4
 	cam.add_child(lamp)
-	build_ship(ship, Color(.82, .85, .9), Color(.95, .45, .12), Color(.35, .75, 1))
+	ship.add_child(ext)
+	build_ship(ext, Color(.82, .85, .9), Color(.95, .45, .12), Color(.35, .75, 1))
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 350
 	add_child(sun)
@@ -93,6 +101,8 @@ func _ready() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = true
 	env.glow_intensity = .5; env.glow_bloom = .04; env.glow_hdr_threshold = 1.1
+	env.ssao_enabled = true
+	env.ssao_radius = 1.6; env.ssao_intensity = 2.2
 	env.fog_enabled = true
 	env.fog_sky_affect = 0
 	env.fog_density = 0
@@ -107,6 +117,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.g = self
 	add_child(hud)
+	pit.g = self
+	ship.add_child(pit)
 	load_system()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.say("地球軌道へようこそ、探査士。" if visited.size() <= 1 else systems[sys_id].name + " に帰還", 6)
@@ -237,20 +249,23 @@ func _process(dt: float) -> void:
 			FLY: _fly(dt)
 			WALK: _walk(dt)
 			ROOM: _room(dt)
-			TWEEN: _chase(dt)
+			RIDE: _ride(dt)
 		if mode == FLY: _combat(dt)
 		since_hit += dt
 		if since_hit > 6 and not overheat: hull = minf(max_hull(), hull + 6 * dt)
-	if not hud.map_open and mode in [FLY, WALK, TWEEN] and room.is_empty():
-		var eye := walker if mode == WALK else ship.position
-		if near and near.landable and alt < 260: fauna.tick(near, eye - near.position, dt, mode != WALK or key(KEY_SHIFT))
+	if not hud.map_open and mode in [FLY, WALK, TWEEN, RIDE] and room.is_empty():
+		var eye := walker if on_foot() else ship.position
+		if near and near.landable and (alt < 260 or mode == RIDE): fauna.tick(near, eye - near.position, dt, mode in [FLY, TWEEN] or key(KEY_SHIFT))
 		elif fauna.planet and alt > 400: fauna.clear()
 	mouse = Vector2.ZERO
-	var focus := walker if mode == WALK or not room.is_empty() else ship.position
+	var focus := walker if on_foot() or not room.is_empty() else ship.position
 	if focus.length() > 800: shift_origin(focus)
 	_environment()
 	for p in planets: p.update_lod(cam.position - p.position)
+	pit.tick(dt)
 	hud.tick(dt)
+
+func on_foot() -> bool: return mode in [WALK, RIDE]
 
 func _find_near(pos: Vector3) -> void:
 	near = null; alt = 1e9
@@ -312,9 +327,20 @@ func _fly(dt: float) -> void:
 		f.scale = Vector3(1, .25 + clampf(speed / 260, 0, 1) * 1.2 + float(boost) * 1.3 + randf() * .15, 1)
 	sfx.engine.volume_db = lerpf(-34, -14, clampf(speed / 400, 0, 1))
 	sfx.engine.pitch_scale = .7 + clampf(speed / 1500, 0, 1.6)
-	_chase(dt)
+	_ship_cam(dt)
 
-func _chase(dt: float) -> void:
+func _outside() -> void:
+	pit.visible = false; ext.visible = true; gear.visible = true
+
+func _ship_cam(dt: float) -> void:
+	pit.visible = cockpit; ext.visible = not cockpit; gear.visible = mode == TWEEN
+	if cockpit:  # 旋回の向きへ少し首を振り、加速で体が揺れる
+		var buzz := clampf(speed / 6000, 0, 1) * .0035 + (.0015 if near and near.landable and alt < 900 and speed > 40 else 0.0)
+		cam_rot = ship.quaternion
+		cam.basis = ship.basis * Basis.from_euler(Vector3(-turn.y * .05, -turn.x * .07, -turn.x * .025))
+		cam.position = ship.position + ship.basis * (Cockpit.EYE + Vector3(turn.x * .012, 0, 0) + Vector3(randfn(0, 1), randfn(0, 1), 0) * buzz)
+		cam.fov = lerpf(cam.fov, 75 + 12 * clampf(speed / 5000, 0, 1), 1 - exp(-3 * dt))
+		return
 	cam_rot = cam_rot.slerp(ship.quaternion, 1 - exp(-7 * dt)).normalized()
 	cam.quaternion = cam_rot
 	cam.position = ship.position + cam_rot * Vector3(0, 3.6, 13)
@@ -328,16 +354,29 @@ func prompt() -> String:
 	if mode == FLY and near and near.landable and alt < 80:
 		var up := (ship.position - near.position).normalized()
 		return "[F] 着陸する" if near.height(up) > near.sea + 1 else "水面・溶岩には着陸できない"
-	if mode == WALK:
-		if _near_crystal() != "": return "[F] クリスタルを採取"
-		if not near.near_person(walker - near.position).is_empty(): return "[F] 話しかける"
-		if _at_ruin(): return "[F] 古代遺構を調べる"
-		if walker.distance_to(ship.position) < 12: return "[F] 宇宙船に乗る"
-		if not _seen().is_empty(): return "[F] 生き物を観察する"
-		if not fauna.pettable(walker - near.position).is_empty(): return "[F] なでる"
-		if not near.near_building(walker - near.position).is_empty(): return "[F] 建物に入る"
+	if mode in [WALK, RIDE]: return _target()[1]
 	if mode == ROOM: return _room_target()[1]
 	return ""
+
+# 目の前で操作できるもの [種類, 表示, 対象]
+func _target() -> Array:
+	var me := walker - near.position
+	var c = _near_crystal()
+	if c != "": return ["crystal", "[F] クリスタルを採取", c]
+	if mode == RIDE: return ["off", "[F] 降りる", 0] if mount.land or mount.move not in Fauna.AIR else ["", "地面に近づくと降りられる", 0]
+	c = near.near_person(me)
+	if not c.is_empty(): return ["talk", "[F] 話しかける", c]
+	if _at_ruin(): return ["ruin", "[F] 古代遺構を調べる", 0]
+	if walker.distance_to(ship.position) < 12: return ["ship", "[F] 宇宙船に乗る", 0]
+	c = fauna.looked_at(cam.position - near.position, -cam.basis.z, book)
+	if not c.is_empty(): return ["see", "[F] 生き物を観察する", c]
+	c = near.near_building(me)
+	if not c.is_empty(): return ["door", "[F] 建物に入る", c]
+	c = fauna.reach(me)
+	if not c.is_empty(): return ["ride", "[F] %sに乗る" % c.sp[0], c] if c.follow > 0 else ["pet", "[F] なでる", c]
+	c = fauna.looked_at(cam.position - near.position, -cam.basis.z, book, true)
+	if not c.is_empty(): return ["call", "[F] %sを呼び寄せる" % c.sp[0], c]
+	return ["", "", 0]
 
 func _near_crystal() -> String:
 	var best := ""; var bd := 4.5
@@ -352,49 +391,82 @@ func _at_ruin() -> bool:
 
 func interact() -> void:
 	if mode == FLY and prompt().begins_with("[F]"): _land()
-	elif mode == WALK:
-		var c := _near_crystal()
-		if c != "":
-			near.collect(c)
-			crystals += 4
-			sfx.play("pick"); hud.say("クリスタル +4", 2); save_game()
-		elif not near.near_person(walker - near.position).is_empty():
-			var who := near.near_person(walker - near.position)
-			var ls: Array = Themes.INFO[near.d.theme].lines
-			hud.msgs.clear()
-			hud.say("「%s」" % ls[who.line % ls.size()], 6)
-			who.line += 1
-			sfx.play("talk")
-		elif _at_ruin():
-			relics.append(relic_id(near))
-			crystals += 15
-			sfx.play("relic")
-			hud.say(Galaxy.LORE[mini(relics.size(), Galaxy.LORE.size()) - 1], 14)
-			hud.say("古代の刻印 %d / %d ・ クリスタル +15" % [mini(relics.size(), Galaxy.RELICS), Galaxy.RELICS], 7)
-			if relics.size() == Galaxy.RELICS: hud.say("星図[M]に【銀河中心核】への航路が開かれた", 12)
-			save_game()
-		elif walker.distance_to(ship.position) < 12: _board()
-		elif not _seen().is_empty():
-			var a := _seen()
-			book[a.id] = true
-			crystals += 3
-			sfx.play("pick"); hud.msgs.clear()
-			hud.say("%s\n%s" % [a.sp[0], a.sp[6]], 8)
-			hud.say("生物図鑑 %d / %d ・ クリスタル +3" % [book.size(), Fauna.total()], 5)
-			save_game()
-		elif not fauna.pettable(walker - near.position).is_empty():
-			var a := fauna.pettable(walker - near.position)
-			a.follow = 60.0
-			sfx.play("cry"); hud.say("%sは うれしそうに ついてくる" % a.sp[0], 4)
-		else:
-			var b := near.near_building(walker - near.position)
-			if not b.is_empty():
-				house = b
-				_enter_room(false, false)
 	elif mode == ROOM: _room_interact(_room_target()[0])
+	elif mode in [WALK, RIDE]:
+		var t := _target()
+		var a = t[2]
+		match t[0]:
+			"crystal":
+				near.collect(a)
+				crystals += 4
+				sfx.play("pick"); hud.say("クリスタル +4", 2); save_game()
+			"talk":
+				var ls: Array = Themes.INFO[near.d.theme].lines
+				hud.msgs.clear()
+				hud.say("「%s」" % ls[a.line % ls.size()], 6)
+				a.line += 1
+				sfx.play("talk")
+			"ruin":
+				relics.append(relic_id(near))
+				crystals += 15
+				sfx.play("relic")
+				hud.say(Galaxy.LORE[mini(relics.size(), Galaxy.LORE.size()) - 1], 14)
+				hud.say("古代の刻印 %d / %d ・ クリスタル +15" % [mini(relics.size(), Galaxy.RELICS), Galaxy.RELICS], 7)
+				if relics.size() == Galaxy.RELICS: hud.say("星図[M]に【銀河中心核】への航路が開かれた", 12)
+				save_game()
+			"ship": _board()
+			"see":
+				book[a.id] = true
+				crystals += 3
+				sfx.play("pick"); hud.msgs.clear()
+				hud.say("%s\n%s" % [a.sp[0], a.sp[6]], 8)
+				hud.say("生物図鑑 %d / %d ・ クリスタル +3" % [book.size(), Fauna.total()], 5)
+				save_game()
+			"pet":
+				a.follow = 60.0
+				sfx.play("cry"); hud.say("%sは うれしそう。もう一度[F]で背中に乗れる" % a.sp[0], 4)
+			"call":
+				a.follow = 60.0
+				sfx.play("cry"); hud.say("%sが こちらへ向かってくる" % a.sp[0], 4)
+			"ride":
+				mount = a; rider = fauna.mount(a)
+				facing = a.fwd; pitch = -.12; mode = RIDE
+				sfx.play("cry"); hud.say("%sの背に乗った" % a.sp[0], 3)
+			"off":
+				var c := mount
+				_unmount()
+				c.follow = 60.0
+				var up: Vector3 = c.pos.normalized()
+				var out := near.push_out(c.pos + c.fwd.cross(up) * (1 + c.sc), .6).normalized()
+				walker = near.position + out * (near.R + maxf(near.ground(out), near.sea - .7))
+				mode = WALK; pitch = 0; wvel = Vector3.ZERO; vr = 0; cam.fov = 75
+			"door":
+				house = a
+				_enter_room(false, false)
 
-func _seen() -> Dictionary:
-	return fauna.looked_at(cam.position - near.position, -cam.basis.z, book)
+# --- 騎乗 ---
+func _unmount() -> void:
+	if mount.is_empty(): return
+	mount.erase("ridden"); mount.tilt = 0.0
+	rider.queue_free()
+	mount = {}
+
+func _ride(dt: float) -> void:
+	var up: Vector3 = mount.pos.normalized()
+	facing = facing.slide(up).normalized().rotated(up, -mouse.x * .0025 + (float(key(KEY_A)) - float(key(KEY_D))) * 1.7 * dt)
+	pitch = clampf(pitch - mouse.y * .0025, -1.2, 1.1)
+	fauna.ride(near, mount, facing, pitch, float(key(KEY_W)) - float(key(KEY_S)), key(KEY_SHIFT), key(KEY_SPACE), dt)
+	walker = near.position + mount.pos
+	up = mount.pos.normalized()
+	alt = mount.pos.length() - near.R - near.ground(up)
+	speed = absf(mount.spd)
+	cam.basis = Basis.looking_at(facing.slide(up).normalized(), up) * Basis(Vector3.RIGHT, pitch)
+	var head: Vector3 = walker + up * (Fauna.SEAT[mount.sp[1]] * mount.sc + 1.1)
+	cam.position = head + cam.basis.z * (3.6 + mount.sc * 1.8) + up * (.4 + (mount.sc - 1) * .6)
+	var d := cam.position - near.position
+	var r := near.R + near.ground(d.normalized()) + .6
+	if d.length() < r: cam.position = near.position + d.normalized() * r
+	cam.fov = lerpf(cam.fov, 70 + 14 * clampf(speed / 40, 0, 1), 1 - exp(-3 * dt))
 
 # --- 屋内 ---
 func _enter_room(view: bool, from_lift: bool) -> void:
@@ -492,15 +564,17 @@ func _land() -> void:
 	var from := ship.position - p.position
 	var q0 := ship.quaternion
 	var q1 := b.get_rotation_quaternion()
-	speed = 0; vel = Vector3.ZERO
+	speed = 0; vel = Vector3.ZERO; turn = Vector2.ZERO
 	for f in flames: f.scale.y = .2
 	sfx.engine.volume_db = -60
 	var t := create_tween()
 	t.tween_method(func(k):
 		ship.position = p.position + from.lerp(goal, k)
-		ship.quaternion = q0.slerp(q1, minf(k * 1.5, 1)), 0.0, 1.0, 1.8).set_trans(Tween.TRANS_SINE)
+		ship.quaternion = q0.slerp(q1, minf(k * 1.5, 1))
+		_ship_cam(get_process_delta_time()), 0.0, 1.0, 1.8).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(func():
 		mode = WALK
+		_outside()
 		var out := p.push_out(goal + ship.basis.x * 7, 1).normalized()
 		walker = p.position + out * (p.R + p.ground(out))
 		facing = -ship.basis.z; pitch = 0; wvel = Vector3.ZERO; vr = 0; jet = 1
@@ -520,7 +594,9 @@ func _board() -> void:
 	var p := near
 	var from := ship.position - p.position
 	var t := create_tween()
-	t.tween_method(func(k): ship.position = p.position + from + from.normalized() * k, 0.0, 22.0, 1.3).set_trans(Tween.TRANS_SINE)
+	t.tween_method(func(k):
+		ship.position = p.position + from + from.normalized() * k
+		_ship_cam(get_process_delta_time()), 0.0, 22.0, 1.3).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(func(): mode = FLY; speed = 15)
 
 func _walk(dt: float) -> void:
@@ -650,7 +726,8 @@ func damage(v: float, why: String, sound := true) -> void:
 	hull -= v; since_hit = 0; hud.hurt = minf(1, hud.hurt + v * .04)
 	if sound: sfx.play("hit")
 	if hull > 0: return
-	var walking := mode == WALK
+	var walking := on_foot()
+	_unmount()
 	_explode(walker if walking else ship.position)
 	crystals = maxi(crystals / 2, mini(crystals, 10))
 	hull = max_hull(); overheat = false; speed = 0; vel = Vector3.ZERO
@@ -711,7 +788,7 @@ func _environment() -> void:
 	haze.a = 1
 	var dens := a * (.00045 if np and np.d.get("clouds", 0) > .1 else .0003)
 	env.fog_light_color = haze; env.fog_density = dens
-	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .4), a * day)
+	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .7), a * day)
 	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える
 	RenderingServer.global_shader_parameter_set("haze_col", Planet.v3(haze))
 	RenderingServer.global_shader_parameter_set("haze_density", dens)
@@ -723,7 +800,7 @@ func _environment() -> void:
 		env.fog_density = 0
 		RenderingServer.global_shader_parameter_set("haze_density", 0.0)
 		env.ambient_light_color = Color(1, .95, .9); env.ambient_light_energy = .35
-	lamp.visible = mode == WALK and block * maxf(day, 1 - a) < .4
+	lamp.visible = on_foot() and block * maxf(day, 1 - a) < .4
 
 # --- 入力 ---
 func _input(ev: InputEvent) -> void:
@@ -735,10 +812,11 @@ func _input(ev: InputEvent) -> void:
 			return
 		match ev.physical_keycode:
 			KEY_F: if not hud.map_open: interact()
-			KEY_M, KEY_TAB: if mode in [FLY, WALK, ROOM]: set_map(not hud.map_open)
+			KEY_M, KEY_TAB: if mode in [FLY, WALK, ROOM, RIDE]: set_map(not hud.map_open)
 			KEY_ESCAPE:
 				if hud.map_open: set_map(false)
 				else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_V: cockpit = not cockpit
 			KEY_H: hud.help = not hud.help
 			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif ev is InputEventMouseButton and ev.pressed and not hud.map_open:
@@ -786,44 +864,65 @@ func load_game() -> void:
 
 # --- 船体モデル(機首は -Z) ---
 func build_ship(root: Node3D, body: Color, trim: Color, glow: Color) -> void:
-	var mk := func(c: Color, metal: float, rough: float) -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c; m.metallic = metal; m.roughness = rough
-		return m
-	var hullm: StandardMaterial3D = mk.call(body, .35, .45)
-	var dark: StandardMaterial3D = mk.call(Color(.12, .13, .16), .5, .5)
-	var trimm: StandardMaterial3D = mk.call(trim, .2, .5)
-	var glass: StandardMaterial3D = mk.call(Color(.03, .07, .12), .8, .08)
+	var hullm := Themes.mat(body, 0, .3, .45, 4); var dark := Themes.mat(Color(.12, .13, .16), 0, .5, .5, 4)
+	var trimm := Themes.mat(trim, 0, .2, .45, 4); var steel := Themes.mat(Color(.5, .5, .53), 0, .9, .3, 8)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(.03, .07, .12); glass.metallic = .8; glass.roughness = .08
 	var fl := StandardMaterial3D.new()
 	fl.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fl.albedo_color = Color(glow.r * 1.7, glow.g * 1.7, glow.b * 1.7)
 	var fwd := Basis(Vector3.RIGHT, -PI / 2)   # 円柱の上(+Y)を機首(-Z)へ
-	var box := func(s: Vector3) -> BoxMesh:
-		var b := BoxMesh.new(); b.size = s; return b
+	var box := Cockpit._box
 	var parts := [
-		[Planet.cyl(.28, 1.15, 5, 10), Transform3D(fwd.scaled(Vector3(1, .62, 1)), Vector3(0, 0, -3.3)), hullm],
-		[Planet.cyl(1.15, .95, 4.4, 10), Transform3D(fwd.scaled(Vector3(1, .62, 1)), Vector3(0, 0, 1.4)), hullm],
-		[Planet.ball(.62, 1.24, 16), Transform3D(Basis().scaled(Vector3(1, .8, 2.3)), Vector3(0, .5, -1.5)), glass],
-		[box.call(Vector3(.5, .4, 4)), Transform3D(Basis(), Vector3(0, .75, 1.6)), dark]]
+		[Planet.cyl(.28, 1.15, 5, 32), Transform3D(fwd.scaled(Vector3(1, .62, 1)), Vector3(0, 0, -3.3)), hullm],
+		[Planet.cyl(.03, .28, .8, 24), Transform3D(fwd.scaled(Vector3(1, .62, 1)), Vector3(0, 0, -6.2)), trimm],
+		Fauna._bone(Vector3(0, 0, -6.5), Vector3(0, 0, -7.4), .025, .008, steel),
+		[Planet.cyl(1.15, .95, 4.4, 32), Transform3D(fwd.scaled(Vector3(1, .62, 1)), Vector3(0, 0, 1.4)), hullm],
+		[Planet.cyl(.8, .7, .3, 28), Transform3D(fwd.scaled(Vector3(1, .62, 1)), Vector3(0, 0, 3.7)), dark],
+		[Planet.ball(.62, 1.24, 32), Transform3D(Basis().scaled(Vector3(1, .8, 2.3)), Vector3(0, .5, -1.5)), glass],
+		[box.call(.5, .4, 4.0), Transform3D(Basis(), Vector3(0, .75, 1.6)), dark]]
+	for i in 3:  # 風防の枠
+		var z := -2.3 + i * .8
+		var k := sqrt(1 - pow((z + 1.5) / 1.43, 2))
+		for j in 8:
+			var a0 := j * PI / 8; var a1 := (j + 1) * PI / 8
+			parts.append(Fauna._bone(Vector3(cos(a0) * .63 * k, .5 + sin(a0) * .505 * k, z), Vector3(cos(a1) * .63 * k, .5 + sin(a1) * .505 * k, z), .03, .03, dark))
+	for i in 7: parts.append([box.call(.34, .07, .1), Transform3D(Basis(), Vector3(0, .97, .2 + i * .42)), steel])  # 背の放熱板
 	for s in [-1.0, 1.0]:
 		var wing := Basis(Vector3.BACK, s * -.1) * Basis(Vector3.UP, s * -.38)
 		parts.append_array([
-			[box.call(Vector3(4.4, .14, 1.9)), Transform3D(wing, Vector3(s * 2.8, -.1, 1.5)), hullm],
-			[box.call(Vector3(4.4, .16, .3)), Transform3D(wing, Vector3(s * 2.45, -.1, .62)), trimm],
-			[Planet.cyl(.1, .14, 3.4, 8), Transform3D(fwd, Vector3(s * 4.6, -.3, .9)), dark],
-			[Planet.cyl(.5, .62, 3.2, 12), Transform3D(fwd, Vector3(s * 1.35, .1, 2.8)), dark],
-			[Planet.cyl(.64, .64, .35, 12), Transform3D(fwd, Vector3(s * 1.35, .1, 3.2)), trimm],
-			[box.call(Vector3(.12, 1.5, 1.3)), Transform3D(Basis(Vector3.BACK, s * -.35) * Basis(Vector3.RIGHT, -.35), Vector3(s * 1.5, 1.05, 3.1)), trimm],
-			[Planet.cyl(.44, .44, .1, 12), Transform3D(fwd, Vector3(s * 1.35, .1, 4.45)), fl]])
+			[box.call(4.4, .14, 1.9), Transform3D(wing, Vector3(s * 2.8, -.1, 1.5)), hullm],
+			[box.call(4.4, .16, .3), Transform3D(wing, Vector3(s * 2.45, -.1, .62)), trimm],
+			[box.call(3.2, .06, .35), Transform3D(wing, Vector3(s * 3.0, -.1, 2.55)), dark],
+			[box.call(.9, .2, .7), Transform3D(wing, Vector3(s * 2.6, -.02, 1.6)), dark],
+			[Planet.cyl(.1, .14, 3.4, 16), Transform3D(fwd, Vector3(s * 4.6, -.3, .9)), dark],
+			[Planet.cyl(.15, .15, .9, 16), Transform3D(fwd, Vector3(s * 4.6, -.3, 1.6)), steel],
+			[Planet.cyl(.06, .06, .5, 12), Transform3D(fwd, Vector3(s * 4.6, -.3, -.95)), steel],
+			Fauna._e(.07, .07, .12, s * 4.85, -.3, 2.2, Themes.mat(Color(1, .15, .1) if s < 0 else Color(.15, 1, .3), 3)),
+			[Planet.cyl(.5, .62, 3.2, 32), Transform3D(fwd, Vector3(s * 1.35, .1, 2.8)), dark],
+			[Planet.cyl(.4, .56, .7, 32), Transform3D(fwd, Vector3(s * 1.35, .1, .95)), hullm],
+			[Planet.cyl(.64, .64, .35, 32), Transform3D(fwd, Vector3(s * 1.35, .1, 3.2)), trimm],
+			[Planet.cyl(.6, .5, .5, 32), Transform3D(fwd, Vector3(s * 1.35, .1, 4.25)), steel],
+			[box.call(.12, 1.5, 1.3), Transform3D(Basis(Vector3.BACK, s * -.35) * Basis(Vector3.RIGHT, -.35), Vector3(s * 1.5, 1.05, 3.1)), trimm],
+			[Planet.cyl(.44, .44, .1, 24), Transform3D(fwd, Vector3(s * 1.35, .1, 4.5)), fl]])
+		for i in 12: parts.append([box.call(.05, .05, 1.5), Transform3D(Basis(), Vector3(s * 1.35 + cos(i * TAU / 12) * .57, .1 + sin(i * TAU / 12) * .57, 2.2)), steel])
 		var f := Node3D.new()
-		f.position = Vector3(s * 1.35, .1, 4.5)
+		f.position = Vector3(s * 1.35, .1, 4.55)
 		f.basis = Basis(Vector3.RIGHT, PI / 2)
 		var fm := MeshInstance3D.new()
-		var cone := Planet.cyl(.02, .36, 3, 10); cone.material = fl
+		var cone := Planet.cyl(.02, .36, 3, 20); cone.material = fl
 		fm.mesh = cone; fm.position.y = 1.5
 		var pivot := Node3D.new()
 		pivot.add_child(fm); f.add_child(pivot); root.add_child(f)
-		if root == ship: flames.append(pivot)
+		if root == ext: flames.append(pivot)
 	var mi := MeshInstance3D.new()
 	mi.mesh = Planet.merge(parts)
 	root.add_child(mi)
+	if root != ext: return
+	var legs := []
+	for q in [Vector3(0, -.3, -3.2), Vector3(-1.4, -.3, 2.2), Vector3(1.4, -.3, 2.2)]:
+		var foot := Vector3(q.x * 1.25, -1.45, q.z)
+		legs.append_array([Fauna._bone(q, foot, .1, .06, steel), Fauna._bone(q + Vector3(0, 0, .7), foot + Vector3(0, .4, 0), .045, .045, dark), [Planet.cyl(.22, .32, .1, 20), Transform3D(Basis(), foot), dark]])
+	var gm := MeshInstance3D.new()
+	gm.mesh = Planet.merge(legs)
+	gear.add_child(gm); root.add_child(gear)

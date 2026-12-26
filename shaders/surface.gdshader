@@ -1,0 +1,58 @@
+shader_type spatial;
+render_mode cull_back;
+#include "noise.gdshaderinc"
+#include "bump.gdshaderinc"
+// 0漆喰 1木材 2瓦 3石積み 4金属パネル 5布・毛 6樹皮 7岩 8磨いた金属 9なめらか 10屋内の壁
+uniform vec4 base:source_color=vec4(1.0);
+uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0;
+varying vec3 p; varying vec3 n;
+void vertex(){ p=VERTEX; n=NORMAL; }
+float seam(float x,float w){ return smoothstep(w,w*0.35,0.5-abs(fract(x)-0.5)); }
+void fragment(){
+	vec3 a=abs(n); vec2 q=a.y>max(a.x,a.z)?p.xz:(a.x>a.z?p.zy:p.xy);
+	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist); float mid=smoothstep(260.0,30.0,dist);
+	vec3 c=base.rgb; float ro=rough; float h=0.0; float me=metal;
+	float g=fbm(p*0.9);
+	if(kind==0||kind==10){
+		float f=vnoise(p*11.0), ff=vnoise(p*55.0);
+		c*=mix(0.72,1.18,g)*mix(1.0,0.86+0.28*f,mid)*mix(1.0,0.92+0.16*ff,near);
+		if(kind==0) c*=1.0-0.22*smoothstep(0.5,0.8,vnoise(vec3(p.x*2.5,p.y*0.25,p.z*2.5)))*(1.0-a.y); // 雨だれ
+		h=(f*0.010+ff*0.003)*near;
+	}else if(kind==1){
+		float id=floor(q.x/0.24); float s=seam(q.x/0.24,0.05);
+		float gr=fbm(vec3(q.x*26.0,q.y*1.6+hash13(vec3(id,1.0,2.0))*9.0,id*3.7));
+		float ring=sin((gr*9.0+q.x*20.0)*2.0)*0.5+0.5;
+		c*=(0.7+0.5*hash13(vec3(id,7.0,3.0)))*mix(1.0,0.62+0.7*gr,mid)*mix(1.0,0.86+0.2*ring,near)*(1.0-0.65*s*mid);
+		h=(gr*0.004-s*0.012)*near; ro=mix(0.55,0.85,gr);
+	}else if(kind==2){
+		float v=q.y/0.42; float row=floor(v); float u=q.x/0.36+0.5*mod(row,2.0); float fv=fract(v), fu=fract(u)-0.5;
+		c*=(0.68+0.55*hash13(vec3(floor(u),row,4.0)))*mix(1.0,0.45+0.75*smoothstep(0.0,0.25,fv),mid)*mix(0.8,1.1,g);
+		h=((1.0-fv)*0.05+(0.25-fu*fu)*0.12)*mid; ro=0.6;
+	}else if(kind==3){
+		float v=q.y/0.8; float row=floor(v); float u=q.x/1.7+0.5*mod(row,2.0)+hash13(vec3(row,2.0,1.0))*0.2;
+		float s=max(seam(u,0.022),seam(v,0.045)); float f=fbm(p*5.0);
+		c*=(0.78+0.4*hash13(vec3(floor(u),row,9.0)))*mix(0.75,1.15,g)*mix(1.0,0.7+0.6*f,mid)*(1.0-0.5*s*mid);
+		h=(f*0.035-s*0.05)*mid;
+	}else if(kind==4){
+		vec2 e=vec2(q.x/1.5,q.y/0.85); vec2 id=floor(e); float s=max(seam(e.x,0.012),seam(e.y,0.02));
+		vec2 rv=abs(fract(e*vec2(6.0,4.0))-0.5)/vec2(6.0,4.0)*vec2(1.5,0.85); float edge=step(0.44,abs(fract(e.x)-0.5))+step(0.42,abs(fract(e.y)-0.5));
+		float riv=smoothstep(0.018,0.010,length(rv))*min(edge,1.0);
+		float sc=vnoise(vec3(q.x*3.0,q.y*90.0,1.0));
+		c*=(0.82+0.3*hash13(vec3(id,5.0)))*mix(0.78,1.12,g)*(1.0-0.6*s*mid)*mix(1.0,0.9+0.2*sc,near);
+		ro=clamp(rough+(g-0.5)*0.5+(sc-0.5)*0.15,0.1,1.0); h=(riv*0.006-s*0.012)*near;
+	}else if(kind==5){
+		float f=vnoise(vec3(q*vec2(34.0,16.0),g*4.0)), w=sin(q.x*260.0)*sin(q.y*260.0);
+		c*=mix(0.78,1.14,g)*mix(1.0,0.82+0.36*f,near); h=(f*0.006+w*0.0008)*near; ro=0.95;
+	}else if(kind==6){
+		float an=atan(p.z,p.x)*3.0; float r=vnoise(vec3(an*2.6,p.y*1.3,1.0))*0.6+vnoise(vec3(an*7.0,p.y*4.0,4.0))*0.4;
+		c*=mix(0.45,1.3,r)*mix(0.8,1.15,g); h=r*0.05*mid; ro=0.95;
+	}else if(kind==7){
+		float f=fbm(p*2.4), ff=fbm(p*9.0); float cr=smoothstep(0.06,0.0,abs(fbm(p*1.7+5.0)-0.5));
+		c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*(1.0-0.45*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid;
+		c=mix(c,vec3(0.10,0.14,0.04),smoothstep(0.55,0.75,f)*smoothstep(0.3,0.9,n.y)*0.5); // 苔
+	}else if(kind==8){
+		float sc=vnoise(vec3(q.x*4.0,q.y*120.0,2.0)); ro=clamp(rough+(g-0.45)*0.35+(sc-0.5)*0.1*near,0.05,1.0); c*=mix(0.8,1.1,g);
+	}else{ c*=mix(0.93,1.05,g); }
+	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base.rgb*emit;
+	if(h!=0.0) NORMAL=bump(NORMAL,VERTEX,h);
+}

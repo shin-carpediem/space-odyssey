@@ -96,6 +96,18 @@ static func _item(n: String, m: Dictionary, r: RandomNumberGenerator) -> Array:
 	push_error("未定義の家具: " + n)
 	return [[], 0.0]
 
+# 床と壁の質感 [床, 壁](番号は surface.gdshader の kind)
+const FINISH := {"earth": [1, 10], "wafu": [1, 10], "medieval": [3, 3], "steam": [1, 1], "ancient": [3, 10], "egypt": [3, 3], "future": [4, 4], "cyber": [4, 4], "machine": [4, 4], "colony": [4, 4], "ruins": [3, 10]}
+static func palette(theme: String, h: float) -> Dictionary:
+	var t := Themes
+	var s: Array = ST[theme]
+	var emit: Color = s[5]; var acc: Color = s[4]
+	return {"h": h, "tr": t.mat(s[3]), "ac": t.mat(s[4], 0, 0, .85, 5), "wh": t.mat(Color(.93, .92, .88)), "dk": t.mat(Color(.1, .1, .12)), "st": t.mat(Color(.45, .44, .42)), "gr": t.mat(Color(.2, .45, .18)), "bl": t.mat(Color(.3, .6, .8), .2, 0, .1),
+		"au": t.mat(Color(.95, .7, .25), .1, .7, .3), "me": t.mat(Color(.6, .62, .66), 0, .8, .3), "li": t.mat(emit, 1.5), "ae": t.mat(acc, 1.6), "fi": t.mat(Color(1, .45, .1), 3), "sc": t.mat(Color(.25, .55, .75), .8), "pa": t.mat(Color(1, .95, .82), .35), "gl": t.glass(Color(acc.r, acc.g, acc.b, .25))}
+# 街角に置く用に家具の部品だけを取り出す
+static func furniture(n: String, theme: String, r: RandomNumberGenerator) -> Array:
+	return _item(n, palette(theme, 3.6), r)[0].map(func(p): return [p[0], Transform3D(Basis.from_scale(Vector3.ONE * 1.5)) * p[1], p[2]])
+
 static func build(theme: String, big: bool, tall: bool, view: bool, sd: int, loot: bool) -> Dictionary:
 	var s: Array = ST[theme]
 	var r := RandomNumberGenerator.new()
@@ -107,11 +119,11 @@ static func build(theme: String, big: bool, tall: bool, view: bool, sd: int, loo
 	var rnd: bool = s[6]
 	if rnd: d = w
 	var t := Themes
-	var emit: Color = s[5]; var acc: Color = s[4]
-	var m := {"h": h, "tr": t.mat(s[3]), "ac": t.mat(s[4]), "wh": t.mat(Color(.93, .92, .88)), "dk": t.mat(Color(.1, .1, .12)), "st": t.mat(Color(.45, .44, .42)), "gr": t.mat(Color(.2, .45, .18)), "bl": t.mat(Color(.3, .6, .8), .2, 0, .1),
-		"au": t.mat(Color(.95, .7, .25), .1, .7, .3), "me": t.mat(Color(.6, .62, .66), 0, .8, .3), "li": t.mat(emit, 1.5), "ae": t.mat(acc, 1.6), "fi": t.mat(Color(1, .45, .1), 3), "sc": t.mat(Color(.25, .55, .75), .8), "pa": t.mat(Color(1, .95, .82), .35), "gl": t.glass(Color(acc.r, acc.g, acc.b, .25))}
-	var fl := t.mat(s[0]); var wa := t.mat(s[1]); var ce := t.mat(s[2])
-	for x in [fl, wa, ce]: x.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var emit: Color = s[5]
+	var m := palette(theme, h)
+	var fin: Array = FINISH.get(theme, [0, 10])
+	var fl := t.mat(s[0], 0, 0, .7, fin[0]); var wa := t.mat(s[1], 0, 0, .85, fin[1]); var ce := t.mat(s[2], 0, 0, .85, 10)
+	Themes.two_sided(wa)
 	var parts := []; var solids := []; var slots := []
 	var put := func(it: Array, x: float, z: float, yaw: float) -> void:
 		var pl := Transform3D(Basis(Vector3.UP, yaw), Vector3(x, 0, z))

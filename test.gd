@@ -95,6 +95,24 @@ func _init() -> void:
 				check(false, "%s が入れない場所にいる" % c.sp[0]); break
 		check(fa.list.size() > 8 or p.in_city(spot), "生き物が少ない %d" % fa.list.size())
 	check(kinds.has("walk") and kinds.has("swim") and kinds.has("fly") and kinds.has("hop"), "動き方 %s" % kinds)
+	# 騎乗: どの動き方の生き物も前へ進み、地形・海岸・建物を突き抜けないこと
+	for want in ["walk", "hop", "fly", "float", "swim"]:
+		var spot := Planet.latlon(5, -140) if want == "swim" else Planet.latlon(50, 60)
+		var sp: Array = {"walk": Fauna.TABLE.earth[0], "hop": Fauna.TABLE.earth[1], "fly": Fauna.TABLE.earth[5], "float": Fauna.TABLE.future[2], "swim": Fauna.TABLE.earth[6]}[want]
+		var side := spot.cross(Vector3.UP).normalized()
+		var c := {"sp": sp, "move": want, "root": Node3D.new(), "limbs": [], "model": {}, "sc": sp[4], "pos": spot * (p.R + p.ground(spot) + 2), "fwd": side, "spd": 0.0, "ph": 0.0}
+		fa.mount(c)
+		for i in 1200:
+			fa.ride(p, c, side, .3 if i < 300 else -.2, 1.0, true, i % 90 == 0, .05)
+			side = side.slide(c.pos.normalized()).normalized()
+			var dir: Vector3 = c.pos.normalized()
+			if c.pos.length() < p.R + (p.height(dir) if want != "swim" else p.sea - 1) - .05 or not Fauna._rideable(p, dir, c) or p.push_out(c.pos, .5).distance_to(c.pos) > .01:
+				check(false, "騎乗中に地形へめり込む " + want); break
+		check(c.pos.distance_to(spot * p.R) > 60, "騎乗で進まない " + want)
+		check(Fauna.SEAT.has(sp[1]), "座面")
+		c.root.free()
+	for k in Fauna.TABLE:
+		for sp in Fauna.TABLE[k]: check(Fauna.SEAT.has(sp[1]), "座面がない " + sp[1])
 	fa.clear()
 	p.free()
 	print("OK" if failed == 0 else "NG %d 件" % failed)

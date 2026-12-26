@@ -1,15 +1,53 @@
 shader_type spatial;
 #include "noise.gdshaderinc"
-uniform vec3 base; uniform vec3 lit; uniform float lit_rate=0.4; uniform float energy=1.5; uniform vec2 cell=vec2(2.2,3.2); uniform float metal=0.2;
-varying vec3 p; varying vec3 n; varying float id;
-void vertex(){ p=VERTEX; n=NORMAL; id=float(INSTANCE_ID); }
+#include "bump.gdshaderinc"
+#include "fog.gdshaderinc"
+uniform vec4 base:source_color; uniform vec4 lit:source_color; uniform float lit_rate=0.4; uniform float energy=1.5; uniform vec2 cell=vec2(2.2,3.2); uniform float metal=0.2;
+varying vec3 p; varying vec3 n; varying float id; varying vec3 ray;
+void vertex(){ p=VERTEX; n=NORMAL; id=float(INSTANCE_ID); ray=VERTEX-(inverse(MODEL_MATRIX)*vec4(CAMERA_POSITION_WORLD,1.0)).xyz; }
 void fragment(){
-	float side=step(abs(n.y),0.5);
-	vec2 q=vec2(abs(n.x)>abs(n.z)?p.z:p.x,p.y)/cell; vec2 f=fract(q);
-	float fade=smoothstep(900.0,250.0,length(VERTEX));
-	float w=side*step(0.18,f.x)*step(f.x,0.82)*step(0.25,f.y)*step(f.y,0.85);
-	float on=step(1.0-lit_rate,hash13(vec3(floor(q)+0.5,id+floor(n.x*2.0+n.z*5.0))));
-	ALBEDO=mix(base,mix(vec3(0.07,0.1,0.14),lit*0.5,on),w*mix(0.45,0.9,fade));
-	ROUGHNESS=mix(0.7,0.15,w); METALLIC=metal;
-	EMISSION=lit*w*on*energy*mix(0.6,1.0,fade);
+	vec3 fn=normalize(cross(dFdx(p),dFdy(p))); if(dot(fn,n)<0.0) fn=-fn; float side=step(abs(fn.y),0.5);
+	vec3 rt=normalize(vec3(fn.z+1e-5,0.0,-fn.x)); vec2 q=vec2(dot(p,rt),p.y); vec2 e=q/cell; vec2 f=fract(e); vec2 ij=floor(e);
+	float dist=length(VERTEX); float mid=smoothstep(350.0,50.0,dist); float near=smoothstep(60.0,8.0,dist);
+	float day=clamp(length(haze_col)*1.3,0.0,1.0);
+	// 壁: 暖色はレンガ、それ以外はコンクリートパネル
+	float g=fbm(p*0.35), ff=vnoise(p*14.0); vec3 wall=base.rgb*mix(0.7,1.15,g); float h=0.0; float ro=0.85;
+	if(base.r>base.b*1.35){ vec2 b=q/vec2(0.44,0.15); b.x+=0.5*mod(floor(b.y),2.0); vec2 bf=0.5-abs(fract(b)-0.5);
+		float m=max(smoothstep(0.05,0.02,bf.x),smoothstep(0.14,0.06,bf.y))*near;
+		wall*=mix(1.0,0.7+0.6*hash13(vec3(floor(b),2.0)),near); wall=mix(wall,vec3(0.42,0.39,0.35),m*0.6); h-=m*0.008;
+	}else{ wall*=mix(1.0,0.88+0.24*ff,near); h+=ff*0.004*near; }
+	wall*=1.0-0.35*smoothstep(0.45,0.8,vnoise(vec3(q.x*1.7,q.y*0.12,id)))*side; // 雨だれ
+	wall*=1.0-0.4*smoothstep(1.6,0.0,p.y)*side; // 足元の汚れ
+	float band=side*smoothstep(0.05,0.03,abs(f.y-0.04)); wall*=1.0-0.35*band*mid; h+=band*0.05*mid;
+	// 1階は大きな店先と扉
+	float ground=step(abs(ij.y),0.1); float door=ground*step(0.72,hash13(vec3(ij.x,id,3.0)));
+	vec4 r=mix(vec4(0.17,0.83,0.24,0.86),vec4(0.07,0.93,0.06,0.9),ground); r=mix(r,vec4(0.24,0.76,0.0,0.76),door);
+	vec2 aa=fwidth(e)+0.002;
+	float w=side*smoothstep(r.x-aa.x,r.x+aa.x,f.x)*smoothstep(r.y+aa.x,r.y-aa.x,f.x)*smoothstep(r.z-aa.y,r.z+aa.y,f.y)*smoothstep(r.w+aa.y,r.w-aa.y,f.y);
+	vec2 in_f=(f-r.xz)/(r.yw-r.xz); vec2 edge=min(in_f,1.0-in_f)*(r.yw-r.xz)*cell;
+	float mull=smoothstep(0.03,0.02,abs(in_f.x-0.5)*(r.y-r.x)*cell.x);
+	float frame=w*max(smoothstep(0.09,0.07,min(edge.x,edge.y)),mull*(1.0-door));
+	// 窓の奥の部屋(視線を箱の内側に当てる)
+	vec3 rd=normalize(vec3(dot(ray,rt),ray.y,-dot(ray,fn))); rd.z=max(rd.z,0.02);
+	float rnd=hash13(vec3(ij+0.5,id+floor(fn.x*2.0+fn.z*5.0+0.5))); float on=step(1.0-lit_rate,rnd);
+	vec3 pos=vec3(f*cell,0.0); vec3 room=vec3(cell,2.6+rnd*1.5);
+	vec3 t=vec3((step(0.0,rd.x)*room.x-pos.x)/(abs(rd.x)<1e-4?1e-4:rd.x),(step(0.0,rd.y)*room.y-pos.y)/(abs(rd.y)<1e-4?1e-4:rd.y),room.z/rd.z);
+	float tm=min(t.x,min(t.y,t.z)); vec3 hit=pos+rd*tm; float rr=hash13(vec3(ij,id+9.0));
+	vec3 inn=mix(vec3(0.55,0.5,0.42),vec3(0.35,0.42,0.5),rr);
+	if(tm==t.y) inn=rd.y>0.0?vec3(0.75):vec3(0.24,0.16,0.10);
+	else if(tm==t.z){ inn*=0.85; if(hit.y<1.0+rr&&abs(hit.x-room.x*(0.3+0.4*rr))<0.55) inn=mix(vec3(0.25,0.12,0.07),vec3(0.12,0.2,0.3),rr); }
+	inn*=1.0-0.5*hit.z/room.z;
+	float blind=step(0.55,hash13(vec3(ij,id+21.0)))*(1.0-ground)*step(1.0-hash13(vec3(ij,id+22.0))*0.8,in_f.y);
+	inn=mix(inn,vec3(0.62,0.58,0.5)*(0.8+0.2*sin(q.y*70.0)),blind);
+	inn=mix(inn*vec3(0.10,0.12,0.15),inn*lit.rgb,on);
+	vec3 far_c=mix(vec3(0.03,0.045,0.06),lit.rgb*0.4,on); inn=mix(far_c,inn,mid);
+	float fr=pow(1.0-max(dot(NORMAL,VIEW),0.0),4.0);
+	vec3 sky=haze_col*(0.25+0.75*fr)*0.6;
+	float glass=w*(1.0-frame);
+	vec3 fc=mix(base.rgb*0.35+0.05,vec3(0.10,0.06,0.04),door);
+	ALBEDO=mix(mix(wall,fc,frame),mix(inn*0.35,vec3(0.12,0.07,0.04),door*step(in_f.y,0.7)),glass);
+	EMISSION=glass*(inn*on*energy*mix(1.3,0.45,day)+sky*0.55)*(1.0-door*step(in_f.y,0.7));
+	ROUGHNESS=mix(ro,0.08,glass); METALLIC=metal*(1.0-glass)*0.5; SPECULAR=mix(0.35,0.7,glass);
+	h-=w*0.09*mid; h+=frame*0.05*mid;
+	NORMAL=bump(NORMAL,VERTEX,h*mid);
 }

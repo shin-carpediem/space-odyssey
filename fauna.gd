@@ -26,6 +26,9 @@ const TABLE := {
 	"exotic": [["ニジイロジカ", "deer", "e08ad0", "80f0d0", 1.1, 0, "見る角度で色が変わる。"], ["ユメクラゲ", "jelly", "ffc0f0", "a0a0ff", 1.2, 1, "近くで眠ると、海の夢を見る。"], ["タマゴリュウ", "turtle", "70c8b0", "ffe070", .9, 2, "殻を脱ぐのがもったいない。"], ["ソラウオ", "fish", "a080f0", "ffd070", .9, 1, "ときどき海から空へ出てしまう。"]]}
 const MOVE := {"bird": "fly", "jelly": "float", "fish": "swim", "dolphin": "swim", "whale": "swim", "hopper": "hop"}
 const MAX := 34
+# 騎乗時の座面の高さ(大きさ1のとき)
+const SEAT := {"deer": 1.25, "quad": .93, "sheep": 1.25, "camel": 1.5, "giraffe": 1.6, "elephant": 1.69, "hopper": .84, "crane": 1.16, "turtle": .86, "crab": .79, "bird": .16, "jelly": .44, "fish": .29, "dolphin": .29, "whale": .29}
+const AIR := ["fly", "float"]
 
 var list: Array = []        # {sp, key, root, limbs, pos: 惑星ローカル, fwd, spd, ...}
 var planet: Planet
@@ -55,7 +58,7 @@ static func _bone(a: Vector3, b: Vector3, r0: float, r1: float, m: Material) -> 
 	return [Planet.cyl(r1, r0, a.distance_to(b), 9), Transform3D(Basis(x, y, x.cross(y)), (a + b) / 2), m]
 
 static func model(sp: Array, glow: bool) -> Dictionary:
-	var a := Themes.mat(Color(sp[2]), .35 if glow else 0.0); var b := Themes.mat(Color(sp[3]), 1.2 if glow else 0.0)
+	var a := Themes.mat(Color(sp[2]), .35 if glow else 0.0, 0, .9, 5); var b := Themes.mat(Color(sp[3]), 1.2 if glow else 0.0, 0, .9, 5)
 	var eye := Themes.mat(Color(.03, .03, .04), 0, 0, .2)
 	var body := []; var limbs := []
 	# limbs: [部品, 付け根, 回転軸, 位相, 振れ幅]
@@ -198,6 +201,7 @@ func tick(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 		wait = .12
 		_spawn(p, me)
 	for c in list.duplicate():
+		if c.has("ridden"): continue
 		var dist: float = c.pos.distance_to(me)
 		if dist > 260:
 			c.root.queue_free(); list.erase(c); continue
@@ -223,40 +227,99 @@ func _move(p: Planet, c: Dictionary, me: Vector3, dist: float, dt: float, loud: 
 	var f: Vector3 = (c.fwd + c.want * dt * 3.5).slide(up)
 	c.fwd = f.normalized() if f.length() > .05 else c.fwd.rotated(up, .3).slide(up).normalized()
 	var dir: Vector3 = (c.pos + c.fwd * c.spd * dt).normalized()
-	if not _ok(p, (c.pos + c.fwd * (c.spd * dt + 1 + c.sc)).normalized(), c.move, c.sp[4]):  # 水辺・街・岸で引き返す
+	var called: bool = c.follow > 0 and c.move in AIR   # 呼ばれた鳥は街の上にも来る
+	if not called and not _ok(p, (c.pos + c.fwd * (c.spd * dt + 1 + c.sc)).normalized(), c.move, c.sp[4]):  # 水辺・街・岸で引き返す
 		c.want = c.fwd.rotated(up, 2.2); c.t = 1.5
 		c.fwd = c.fwd.rotated(up, 2.5 * dt); c.spd *= .5
 		dir = up
 	c.ph += dt * (2.0 + c.spd * (2.6 / sqrt(c.sc)) if c.move != "fly" else 7.0 / sqrt(c.sc))
-	var r := p.R
+	var r := p.R; var lift := 0.0
 	match c.move:
 		"walk": r += p.height(dir)
-		"hop": r += p.height(dir) + absf(sin(c.ph * .5)) * .7 * c.sc * clampf(c.spd, 0, 1)
-		"fly", "float": r = lerpf(c.pos.length(), p.R + p.ground(dir) + c.alt + sin(c.ph * .2) * .6, 1 - exp(-1.5 * dt)) if c.t > -9 and c.has("up") else p.R + p.ground(dir) + c.alt
+		"hop": r += p.height(dir); lift = _hop(c)
+		"fly", "float": r = lerpf(c.pos.length(), p.R + p.ground(dir) + (_low(c) + .3 if called and to.length() < 30 else c.alt + sin(c.ph * .2) * .6), 1 - exp(-1.5 * dt)) if c.t > -9 and c.has("up") else p.R + p.ground(dir) + c.alt
 		"swim": r += p.sea + (sin(c.ph * .22) * 1.8 - .7 if c.sp[1] == "dolphin" else -.35 * c.sc + sin(c.ph * .1) * .3)
 	c.up = true
+	_pose(c, dir, r, lift, clampf(c.spd / base, .12, 1.3))
+
+static func _hop(c: Dictionary) -> float: return absf(sin(c.ph * .5)) * .7 * c.sc * clampf(absf(c.spd), 0, 1)
+static func _low(c: Dictionary) -> float: return c.sc * (1.5 if c.move == "float" else .45)   # 地面すれすれの高さ
+
+func _pose(c: Dictionary, dir: Vector3, r: float, lift: float, go: float) -> void:
 	c.pos = dir * r
 	var fwd: Vector3 = c.fwd.slide(dir).normalized()
 	var b := Basis.looking_at(fwd, dir)
 	if c.sp[1] == "dolphin": b = b * Basis(Vector3.RIGHT, cos(c.ph * .22) * .5)
-	c.root.transform = Transform3D(b.scaled_local(Vector3.ONE * c.sc), c.pos)
-	var go := clampf(c.spd / base, .12, 1.3) if c.move != "fly" else 1.0
+	b = b * Basis(Vector3.RIGHT, c.get("tilt", 0.0))
+	c.root.transform = Transform3D(b.scaled_local(Vector3.ONE * c.sc), dir * (r + lift))
+	if c.move == "fly": go = 1.0
 	for i in c.limbs.size():
 		var l: Array = c.model.limbs[i]
 		c.limbs[i].basis = Basis(l[2], sin(c.ph + l[3]) * l[4] * go)
 
-# 視線の先にいる未登録の生き物
-func looked_at(me: Vector3, look: Vector3, book: Dictionary) -> Dictionary:
+# 視線の先にいる未登録の生き物。call なら呼び寄せられる登録済みの空・海の生き物
+func looked_at(me: Vector3, look: Vector3, book: Dictionary, call := false) -> Dictionary:
 	var best := {}; var bs := .985
 	for c in list:
 		var to: Vector3 = c.pos + c.pos.normalized() * c.sc * .7 - me
 		var need: float = 45.0 + c.sc * 10
-		if book.has(c.id) or to.length() > need: continue
+		if call:
+			if not book.has(c.id) or c.move in ["walk", "hop"] or c.follow > 0 or to.length() > need * 2: continue
+		elif book.has(c.id) or to.length() > need: continue
 		var s: float = to.normalized().dot(look) + minf(.05, c.sc * .5 / to.length())
 		if s > bs: bs = s; best = c
 	return best
 
-func pettable(me: Vector3) -> Dictionary:
+# 手の届く生き物
+func reach(me: Vector3) -> Dictionary:
 	for c in list:
-		if c.move in ["walk", "hop"] and c.follow < 50 and c.pos.distance_to(me) < 2.6 + c.sc * 1.3: return c
+		if c.pos.distance_to(me) < 2.8 + c.sc * 1.4: return c
 	return {}
+
+# --- 騎乗 ---
+func mount(c: Dictionary) -> Node3D:
+	c.ridden = true
+	c.sc = maxf(c.sc, {"fly": 2.0, "swim": 1.6}.get(c.move, 1.0))   # 小さな生き物は人を乗せられる大きさになる
+	c.vy = 0.0; c.land = c.move not in AIR
+	var n := MeshInstance3D.new()
+	n.mesh = Themes.person("colony", 1)
+	n.scale = Vector3.ONE / c.sc
+	n.position.y = SEAT[c.sp[1]] - .9 / c.sc
+	if c.move == "swim": n.position.z = -.3   # 背びれの前
+	c.root.add_child(n)
+	return n
+
+static func _rideable(p: Planet, dir: Vector3, c: Dictionary) -> bool:
+	if c.move in AIR: return true
+	var h := p.height(dir)
+	if c.move == "swim": return h < p.sea - 1 - c.sc * .5
+	return h > p.sea + (.3 if p.d.type == "lava" else -.8 * minf(c.sc, 2))
+
+# gas: 前後の入力(-1..1)。空の生き物は pitch の向きに昇り降りする
+func ride(p: Planet, c: Dictionary, face: Vector3, pitch: float, gas: float, boost: bool, jump: bool, dt: float) -> void:
+	var up: Vector3 = c.pos.normalized()
+	var air: bool = c.move in AIR
+	var base: float = {"walk": 9.0, "hop": 10.0, "fly": 20.0, "float": 9.0, "swim": 15.0}[c.move] * clampf(sqrt(c.sc), .9, 1.7)
+	c.spd = lerpf(c.spd, base * (gas if gas > 0 else gas * .4) * (1.9 if boost else 1.0), 1 - exp(-2.5 * dt))
+	var f: Vector3 = c.fwd.slide(up).normalized()
+	c.fwd = f.rotated(up, f.signed_angle_to(face.slide(up), up) * (1 - exp(-5 * dt)))
+	var dir: Vector3 = (c.pos + c.fwd * c.spd * (cos(pitch) if air else 1.0) * dt).normalized()
+	if not _rideable(p, dir, c) and _rideable(p, up, c): dir = up; c.spd *= .5   # 深い水・岸で止まる
+	var r: float = c.pos.length()
+	var low: float = p.R + (p.ground(dir) + _low(c) if air else (p.sea - .2 * c.sc if c.move == "swim" else maxf(p.height(dir), p.sea - 2)))
+	if air:
+		c.vy = lerpf(c.vy, c.spd * sin(pitch) + (9.0 if jump else 0.0), 1 - exp(-4 * dt))
+		r = clampf(r + c.vy * dt, low, low + 700)
+		c.land = r - low < 5
+	else:
+		c.vy -= 15 * dt
+		r += c.vy * dt
+		if r <= low or (c.land and r - low < .9):
+			r = low; c.land = true; c.vy = 0.0
+			if jump: c.vy = 8.5; c.land = false; r += .01
+		else: c.land = false
+	c.tilt = lerpf(c.get("tilt", 0.0), pitch * .6 * clampf(c.spd / base, 0, 1) if air else clampf(c.vy * .05, -.5, .5), 1 - exp(-5 * dt))
+	var safe := p.push_out(dir * r, .6 + .4 * c.sc)
+	if safe != dir * r: c.spd *= .9; dir = safe.normalized(); r = safe.length()
+	c.ph += dt * (2.0 + absf(c.spd) * (1.5 / sqrt(c.sc)) if c.move != "fly" else 7.0 / sqrt(c.sc))
+	_pose(c, dir, r, _hop(c) if c.move == "hop" and c.land else 0.0, clampf(absf(c.spd) / base, .12, 1.3))
