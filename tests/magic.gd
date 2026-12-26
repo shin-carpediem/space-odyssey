@@ -232,6 +232,12 @@ func foes() -> void:
 	mo.clear(); mo.boss_wait = 0; await frames(3)
 	check(mo.list.size() == 1 and mo.list[0].kind == Monsters.BOSS and mo.list[0].pos.distance_to(here()) > 200, "まれに、地平に巨神が現れる")
 	check(not Monsters.BOSS in Monsters.kinds(earth), "巨神はふつうの敵に混ざらない"); mo.boss_wait = 1e9
+	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
+	mo.clear(); mo.pack = 1.0; var packed := false
+	for i in 40:   # 巨体を引くこともあるので、群れが出るまで何度か
+		mo.clear(); mo.wait = 0; await frames(2)
+		if mo.list.size() >= 4: packed = true; break
+	check(packed and said("群れ"), "小さな敵は、ときどき群れで現れる"); mo.wait = 1e9; mo.pack = 0; mo.clear()
 	var god := await foe(Monsters.BOSS, 300); god.slam = 0; g.hull = g.progress.max_hull()
 	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "巨神は遠くから、目の光で地を焼く")
 	g.hull = g.progress.max_hull(); mo.clear()

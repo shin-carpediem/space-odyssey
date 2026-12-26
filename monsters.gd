@@ -81,6 +81,7 @@ var list: Array[Foe] = []
 var planet: Planet
 var wait := 6.0              # 次の出現まで
 var boss_wait := 45.0        # 巨神が現れるまで
+var pack := .2               # 小さな敵が群れで現れる割合
 var combo := 0; var combo_t := 0.0   # 続けて当てた数。途切れると 0 に戻る
 var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
 static var _made := {}
@@ -113,8 +114,13 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var up := me.normalized(); var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var dir := (up + side * randf_range(38, 65) / p.R).normalized()
 		if p.height(dir) > p.sea + 1 and not p.in_city(dir, City.RADIUS + 30) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 150):
-			var ks := kinds(p)
-			spawn(p, ks[randi() % ks.size()], dir * (p.R + p.height(dir)), -side)
+			var ks := kinds(p); var k: String = ks[randi() % ks.size()]
+			spawn(p, k, dir * (p.R + p.height(dir)), -side)
+			if KINDS[k][4] < 4 and randf() < pack:   # ときどき群れで来る。まとめて薙ぎ払える
+				for i in 5:
+					var d2 := (dir + (side.rotated(up, randf() * TAU) * randf_range(5, 16)) / p.R).normalized()
+					if p.height(d2) > p.sea + 1: spawn(p, k, d2 * (p.R + p.height(d2)), -side)
+				g.hud.say("モンスターの群れが現れた", 3)
 	boss_wait -= dt
 	if boss_wait < 0 and g.on_foot() and not p.in_city(me.normalized()) and not list.any(func(f): return f.kind == BOSS):
 		boss_wait = randf_range(120, 200)
