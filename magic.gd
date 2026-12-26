@@ -78,7 +78,10 @@ func _init(game: Game) -> void:
 		Spell.new(7, "灼天落日", 60, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
 		Spell.new(8, "天崩地裂", 35, "衝撃の輪が幾重にも広がり、一帯が陥没する", a.call(arcana.cataclysm), Arcana.GOLD),
 		Spell.new(9, "氷獄絶界", 45, "氷の牙が一面に突き上げ、敵を凍りつかせる", a.call(arcana.glacier), Arcana.MOON),
-		Spell.new(9, "暴嵐竜巻", 40, "天まで届く竜巻が呑み、巻き上げる", a.call(arcana.tornado), Arcana.JADE)]
+		Spell.new(9, "暴嵐竜巻", 40, "天まで届く竜巻が呑み、巻き上げる", a.call(arcana.tornado), Arcana.JADE),
+		Spell.new(6, "天断大刃", 40, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
+		Spell.new(8, "瞬影連撃", 20, "狙った敵の懐へ踏み込み、目にも止まらぬ連撃", arcana.flurry, Arcana.GOLD),
+		Spell.new(8, "巨神鉄槌", 50, "天から光の鉄槌が落ち、一帯を叩き潰す", a.call(arcana.hammer), Arcana.GOLD)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ

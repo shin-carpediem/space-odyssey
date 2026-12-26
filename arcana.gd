@@ -441,3 +441,58 @@ func tornado() -> void:
 	for i in 8: steps.append([.5, func(): _shake(.8); _smite(s, Vector3.ZERO, 20 * k, false)])
 	steps.append([.3, g.progress.save])
 	Fx.script(s, steps)
+
+# 瞬影連撃: 狙った敵の懐へ瞬時に踏み込み、目にも止まらぬ連撃を叩き込む
+func flurry() -> Variant:
+	var f := g.monsters.ahead(m._eye(), m._look(), FAR) if g.mode == Game.Mode.WALK and g.near else null
+	if not f: return "踏み込む相手がいない (徒歩で敵を視線に入れる)"
+	return func():
+		if not is_instance_valid(f) or f.dying >= 0: return
+		var p := g.near; var k := m.power; var up := f.pos.normalized(); var me := g.walker.pos - p.position
+		var side := (me - f.pos).slide(up).normalized(); var d := (f.pos + side * (f.big() * 1.6 + 4)).normalized()
+		m._dust(p, me, Color(.8, .9, 1.2), 24, 6, .6)
+		g.walker.pos = p.position + d * (p.R + p.wade(d)); g.walker.vel = Vector3.ZERO; g.walker.facing = -side; g.walker.pitch = clampf(atan2(f.big() * .9, f.big() * 1.6 + 4), 0, 1.2); g.hud.flash = .3
+		var steps := []
+		for i in 8:
+			steps.append([.09, func():
+				if not is_instance_valid(f) or f.dying >= 0: return
+				var at := f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big()
+				Fx.slash(p, at, Basis.from_euler(Vector3(randf_range(-1.2, 1.2), randf() * TAU, randf_range(-1.4, 1.4))), (3 + f.big()) * k, [MOON, GOLD, Color.WHITE].pick_random(), .25)
+				_shake(.5); g.monsters.hit_near(f.heart(), 1, 40 * k)])
+		steps.append([.15, func():
+			if is_instance_valid(f): Fx.burst(p, f.heart(), GOLD, (4 + f.big() * 2) * k, .9); _shake(1.6); g.monsters.hit_near(f.heart(), f.big() * 2, 120 * k)])
+		Fx.script(f, steps)
+
+# 巨神鉄槌: 天から光の鉄槌が落ち、一帯を叩き潰す
+func hammer() -> void:
+	var s := _stage(5.0); var k := s.k; var w := 13.0 * k; var high := 160.0
+	Fx.circle(s, _normal(s) * .8, _normal(s), w * 1.6, GOLD, .5, 1.2, 4); _launch(s, GOLD)
+	var box := BoxMesh.new(); box.size = Vector3(1, 1, 1)
+	var head := Magic._glow(box, GOLD, .85); var shaft := Magic._glow(box, GOLD.lerp(Color.WHITE, .4), .6); s.add_child(head); s.add_child(shaft)
+	Fx.flow(s, func(q):
+		var y := lerpf(high, w * .5, pow(minf(q / .55, 1), 3))
+		head.transform = Transform3D(Basis.from_scale(Vector3(w * 2, w, w * 1.4)), Vector3.UP * y); shaft.transform = Transform3D(Basis.from_scale(Vector3(w * .35, high, w * .35)), Vector3.UP * (y + high * .5))
+		Magic._fade(head, .85 * (1 - smoothstep(.75, 1, q))); Magic._fade(shaft, .6 * (1 - smoothstep(.75, 1, q))), 1.6).tween_callback(func(): head.queue_free(); shaft.queue_free())
+	Fx.script(s, [[.9, func():
+		Fx.burst(s, Vector3.UP * 2, GOLD, 30 * k, 1.8); for i in 3: m._ring(s, _normal(s) * (1.1 + i), GOLD, (40 + i * 25) * k, 1.0 + i * .2)
+		if s.p: m._dust(s.p, s.position, Color(.4, .36, .32), 140, 45 * k * BIG, 3.0)
+		_shake(2.8); _smite(s, Vector3.ZERO, 30 * k); if s.p: g.monsters.hit_near(s.position, 30 * k * BIG, 140 * k)
+		_crater(s, 24 * k)]])
+
+# 天断大刃: 身の丈をはるかに超える光の大刃で、見渡すかぎりを横一文字に薙ぐ
+func sweep() -> void:
+	var s := _stage(3.0); var k := s.k; var from := s.to_local(g.cam.position); from.y = 3
+	var way := (-from).normalized() if Vector2(from.x, from.z).length() > 1 else Vector3.FORWARD; way.y = 0; way = way.normalized()
+	var r := maxf(Vector2(from.x, from.z).length() * 1.25, 45.0) * minf(k, 2.5) / 2
+	for i in 3:
+		var n := Fx.slash(s, from, Basis.looking_at(way, Vector3.UP), r * (1 - i * .06), [MOON, Color.WHITE, AZURE][i], .7, 1.0)
+		Fx.flow(n, func(q): n.basis = (Basis(Vector3.UP, lerpf(1.3, -1.3, q)) * Basis.looking_at(way, Vector3.UP)).scaled(Vector3.ONE * r * (1 - i * .06)), .45, i * .04)
+	Fx.light(s, from + way * r * .5, MOON, r * 3, 8, .6)
+	_shake(1.4)
+	var steps := []
+	for i in 9:
+		steps.append([.05, func():
+			var at := from + way.rotated(Vector3.UP, lerpf(1.2, -1.2, i / 8.0)) * r * .85; at.y = 0
+			Fx.burst(s, _floor(s, at) + Vector3.UP * 2, MOON, 9 * k, .7); _smite(s, at, 13 * k, false); _smite(s, from.lerp(at, .5) * Vector3(1, 0, 1), 11 * k, false)])
+	steps.append([.3, g.progress.save])
+	Fx.script(s, steps)
