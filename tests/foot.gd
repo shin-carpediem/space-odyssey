@@ -138,8 +138,8 @@ func creatures() -> void:
 	eq(g.mode, g.Mode.WALK, "地上で降りる")
 	var was: Vector3 = g.walker.pos
 	await hold([KEY_UP], 1); check(g.walker.pos.distance_to(was) > 1, "矢印キーでも歩ける")
-	was = g.walker.pos; await tap(KEY_E); var h0: float = g.hull; g.damage(10, "試験"); eq(g.hull, h0, "回避の最中は傷を受けない")
-	await secs(.4); check(g.walker.pos.distance_to(was) > 8, "回避で一気に駆け抜ける %s" % g.walker.pos.distance_to(was))
+	was = g.walker.pos; await tap(KEY_E); var h0: float = g.hull; g.damage(10, "試験"); eq(g.hull, h0, "回避の最中は傷を受けない"); check(g.magic.surge >= .2 and said("見切り"), "ぎりぎりでかわすと見切り。解放がたまる")
+	await secs(1.0); check(g.walker.pos.distance_to(was) > 8, "回避で一気に駆け抜ける %s" % g.walker.pos.distance_to(was))
 	var deer = await creature("deer", 20)
 	g.hull = g.progress.max_hull()
 	await until(func(): return false, 1)

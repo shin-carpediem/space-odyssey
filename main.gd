@@ -476,7 +476,11 @@ func _open_chest() -> void:
 # --- 損傷と結末 ---
 # 全損して復帰地点に戻ったら true。呼び出し側はそのフレームの動きを打ち切ること
 func damage(v: float, why: String) -> bool:
-	if mode == Mode.WALK and walker.dodging > 0: return false   # 回避の最中は当たらない
+	if mode == Mode.WALK and walker.dodging > 0:   # 回避の最中は当たらない。ぎりぎりでかわすと「見切り」: 時がゆるみ、解放がたまる
+		if magic._dive == 0 and Engine.time_scale == 1 and v >= 1:
+			Engine.time_scale = .3; get_tree().create_timer(.45, true, false, true).timeout.connect(func(): Engine.time_scale = 1)
+			magic.surge = minf(1, magic.surge + .2); hud.flash = maxf(hud.flash, .25); hud.say("見切り", 1.5)
+		return false
 	hull -= v; since_hit = 0; hud.hurt = minf(1, hud.hurt + v * .04)
 	if hull > 0: return false
 	combat.explode(walker.pos if on_foot() else ship.position)
