@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 魔法: 32の呪文が効き、壊したものが残り、元に戻せること。攻撃魔法は敵を打ち、会心は映像のあとに2倍で放たれること
+# 魔法: 33の呪文が効き、壊したものが残り、元に戻せること。攻撃魔法は敵を打ち、会心は映像のあとに2倍で放たれること
 var earth: Planet
 var spot: Vector3
 var m: Magic
@@ -35,7 +35,7 @@ func choosing() -> void:
 	title = "選ぶ"
 	await tap(KEY_4); eq(m.current.name, "瞬間転移")
 	await tap(KEY_4); eq(m.current.name, "次元開門", "同じ系統で次の呪文")
-	await tap(KEY_4); await tap(KEY_4); eq(m.current.name, "瞬間転移", "一周する")
+	await tap(KEY_4); await tap(KEY_4); await tap(KEY_4); eq(m.current.name, "瞬間転移", "一周する")
 	for i in Magic.SCHOOLS.size(): check(m.spells.any(func(s): return s.school == i), "空の系統がない")
 	m.mp = 5.0
 	var at: Vector3 = g.ship.position
@@ -229,6 +229,11 @@ func foes() -> void:
 	mo.clear(); mo.boss_wait = 0; await frames(3)
 	check(mo.list.size() == 1 and mo.list[0].kind == Monsters.BOSS and mo.list[0].pos.distance_to(here()) > 200, "まれに、地平に巨神が現れる")
 	check(not Monsters.BOSS in Monsters.kinds(earth), "巨神はふつうの敵に混ざらない"); mo.boss_wait = 1e9
+	title = "残影"
+	big = await foe("岩巨像", 20); await cast("残影三重"); check(m.echo > 14, "残影が立つ")
+	await cast("真空烈断"); await frames(2); var one := 1e6 - big.hp; await secs(1)
+	near_eq(1e6 - big.hp, one * 3, 1, "放った技が三重になる"); check(mo.combo >= 3, "続けて当てると連撃が数えられる")
+	m.echo = 0; await secs(4.2); eq(mo.combo, 0, "間があくと連撃は途切れる")
 	title = "解放"
 	m.surge = 0; await tap(KEY_R); check(m.awake == 0 and said("たまっていない"), "たまるまで解放できない")
 	big = await foe("岩巨像", 20); await cast("真空烈断"); await frames(2); check(m.surge > .2, "当てるとゲージがたまる %s" % m.surge)

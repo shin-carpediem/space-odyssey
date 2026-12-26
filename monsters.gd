@@ -77,6 +77,7 @@ var list: Array[Foe] = []
 var planet: Planet
 var wait := 6.0              # 次の出現まで
 var boss_wait := 45.0        # 巨神が現れるまで
+var combo := 0; var combo_t := 0.0   # 続けて当てた数。途切れると 0 に戻る
 var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
 static var _made := {}
 
@@ -121,6 +122,8 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.tick(p, me, dt): g.damage(f.row[7], "モンスターに倒された")
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
+	combo_t -= dt
+	if combo_t < 0: combo = 0
 	for q in pops: q[2] += dt
 	pops = pops.filter(func(q): return q[2] < 1.0)
 
@@ -144,10 +147,14 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
-	f.take(dmg); pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35); g.magic.gain(dmg)
+	f.take(dmg); pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)
+	combo += 1; combo_t = 4.0; g.magic.gain(dmg * (1 + minf(combo, 30) * .1))   # 続けて当てるほど、解放が早くたまる
 	Fx.burst(planet, f.heart(), Color(f.row[3]), f.big() * 1.5, .4)
 	if f.hp > 0: return
 	f.dying = 0
+	var sz := f.big(); var col := Color(f.row[3])   # 倒れるときは光になって散る
+	Fx.burst(planet, f.heart(), col, sz * 5, 1.4); Fx.motes(planet, f.heart(), col, 140, sz * 9, 2.2, 0, sz * .12); Magic._ring(planet, f.heart(), col, sz * 14, 1.1)
+	g.shake = maxf(g.shake, minf(sz * .5, 3)); if sz > 4: g.hud.flash = maxf(g.hud.flash, .35)
 	var prize := "colossus" if f.big() > 15 else ("giant" if f.big() > 4 else "monster")   # 巨体は実入りも大きい
 	g.progress.defeat_monster(prize); g.reward("モンスターを討伐", prize, 3)
 

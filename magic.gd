@@ -36,6 +36,7 @@ var arcana: Arcana
 var frozen := 0.0            # 時間停止の残り秒
 var surge := 0.0             # 解放のゲージ 0〜1。敵に当てるとたまる
 var awake := 0.0             # 解放の残り秒。その間は、どの技も会心の威力で、魔力がすぐ戻り、足も速い
+var echo := 0.0              # 残影の残り秒。その間、放った技を残影が2度くり返す
 var _aura := 0.0
 var _past: Array[Moment] = []
 var _now := 0.0
@@ -54,6 +55,7 @@ func _init(game: Game) -> void:
 		Spell.new(2, "因果逆行", 25, "%d秒前の場所と体力に戻る" % REWIND_SECONDS, _rewind),
 		Spell.new(3, "瞬間転移", 10, "視線の先へ跳ぶ", _blink),
 		Spell.new(3, "次元開門", 30, "徒歩なら船へ、船なら狙った惑星へ", _gate),
+		Spell.new(3, "残影三重", 35, "15秒のあいだ、放った技を残影が2度くり返す", _echo),
 		Spell.new(3, "天翔浮遊", 15, "20秒間、視線の向きに飛ぶ", _levitate),
 		Spell.new(4, "完全治癒", 30, "船体・スーツを全快する", _heal),
 		Spell.new(4, "幻獣召喚", 25, "その土地の生き物を友として呼ぶ", _summon),
@@ -92,6 +94,7 @@ func cast() -> void:
 	mp -= current.cost
 	if not out is Callable: return
 	power = ULTRA if awake > 0 or randf() < luck else POWER
+	if echo > 0: for i in 2: Fx.script(g.world, [[.35 * (i + 1), func(): if g.on_foot() or g.mode == Game.Mode.FLY: out.call()]])
 	if power == POWER or awake > 0: out.call(); return   # 解放中は映像なしで撃ち続けられる
 	var awe := func(): out.call(); g.hud.flash = 1.0; g.shake = maxf(g.shake, 3.0); g.hud.say("会心! 桁外れの威力", 3)   # 画面が白く飛び、大きく揺れる
 	if Settings.movie: g.hud.finale.play(current, awe)
@@ -120,6 +123,7 @@ func tick(dt: float) -> void:
 		frozen = maxf(0, frozen - dt)
 		if frozen == 0: g.heavens.set_frozen(false)
 	else: mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
+	echo = maxf(0, echo - dt)
 	if awake > 0:
 		awake = maxf(0, awake - dt); _aura -= dt
 		if _aura < 0 and g.on_foot():   # 足元から立ちのぼる光
@@ -404,6 +408,11 @@ func _gate() -> String:
 		var out := p.push_out(g.ship.position + g.ship.basis.x * 7 - p.position, 1).normalized()
 		g.walker.place(p.position + out * (p.R + p.wade(out)), g.walker.facing)
 	g.hud.flash = 1.0
+	return ""
+
+func _echo() -> String:
+	if echo > 0: return "残影はすでに立っている"
+	echo = 15.0; g.hud.flash = .4; g.hud.say("残影が立った。放つ技が三重になる", 3)
 	return ""
 
 func _levitate() -> String:
