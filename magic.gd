@@ -45,6 +45,7 @@ var _now := 0.0
 var _sword: Node3D; var _away := 0.0
 var imbue := 0.0; var _tint := Arcana.MOON   # 技の力が刃に宿っている残り秒と、その色
 var chain := 0; var _chain_t := 0.0; var _last: Spell   # 連携の段、切れるまでの秒、直前の技
+var counter := 0.0           # 見切りの直後の残り秒。その間の一振りは、三倍の重さの反撃になる
 var _jump := false           # 前のコマで跳ぶボタンを押していたか
 var _dive := 0.0             # 落下斬りで落ちた距離 (+1)。0 は落ちていない
 func _init(game: Game) -> void:
@@ -156,9 +157,10 @@ func _finisher() -> void:
 # 光の刃: 魔力を使わない素振り。右・左と斬り、三振り目は斬撃が飛ぶ
 func strike() -> void:
 	_swing = .26; _hits = (_hits + 1) % 3
+	var back := counter > 0; if back: counter = 0; _hits = 0; g.hud.say("反撃", 1.5); g.hud.flash = maxf(g.hud.flash, .2)
 	var p := g.near; var from := _eye(); var way := _aim(70); var up := from.normalized(); var third := _hits == 0
 	var b := Basis.looking_at(way, up if absf(way.dot(up)) < .98 else g.walker.facing) * Basis(Vector3.BACK, [PI / 2, -.5, .6][_hits])
-	var far := 70.0 if third else 26.0; var k := (2.0 if awake > 0 else 1.0) * (1.5 if imbue > 0 else 1.0)   # 宿っている間は、大きく強い
+	var far := 70.0 if third else 26.0; var k := (2.0 if awake > 0 else 1.0) * (1.5 if imbue > 0 else 1.0) * (3.0 if back else 1.0)   # 宿っている間は、大きく強い
 	var wave := Fx.slash(p, from + way * 5, b, (8.0 if third else 5.5) * k, _tint if imbue > 0 else Arcana.MOON, .4 if third else .25, 1.0 if third else 0.0)
 	if third: _swing = .45; wave.create_tween().tween_property(wave, "position", from + way * far, .4); g.shake = maxf(g.shake, .3)
 	g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k * g.progress.blade())
@@ -215,7 +217,7 @@ func tick(dt: float) -> void:
 		frozen = maxf(0, frozen - dt)
 		if frozen == 0: g.heavens.set_frozen(false)
 	else: mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
-	echo = maxf(0, echo - dt); _swing -= dt; _chain_t -= dt; imbue = maxf(0, imbue - dt)
+	echo = maxf(0, echo - dt); counter -= dt; _swing -= dt; _chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
 	_away = move_toward(_away, 0.0 if _swing > -4 or awake > 0 or not g.monsters.list.is_empty() else 1.0, dt * 2.5)   # 敵がおらず、しばらく振らなければ刃を下ろす。景色をふさがない
 	_hold()

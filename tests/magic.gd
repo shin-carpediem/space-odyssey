@@ -283,6 +283,8 @@ func foes() -> void:
 	m.imbue = 0; await cast("煉獄焦天炎柱"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力が刃に宿る")
 	big = await foe("岩巨像", 15); big.poise = -1e9; m._hits = 0; m._swing = 0; m.strike(); var d1: float = 1e6 - big.hp
 	m.imbue = 0; big.hp = 1e6; m._hits = 0; m._swing = 0; m.strike(); near_eq(d1 / (1e6 - big.hp), 1.5, .01, "宿っている間、光の刃は 1.5 倍強い")
+	big.hp = 1e6; big.poise = -1e9; m._hits = 2; m._swing = 0; m.strike(); var d3: float = 1e6 - big.hp
+	big.hp = 1e6; big.poise = -1e9; m.counter = 1; m._hits = 1; m._swing = 0; m.strike(); near_eq((1e6 - big.hp) / d3, 3.0, .01, "見切りの直後の一振りは、三倍の反撃になる"); eq(m.counter, 0.0, "反撃は一度きり")
 	g.monsters.clear(); await secs(2.5)
 	m.chain = 0; m._chain_t = 0; g.heavens.rain = 1.0; await cast("三重万鈞轟雷"); near_eq(m.power, Magic.POWER * 1.3, .01, "雨の中では、雷の技が強くなる"); g.heavens.rain = 0
 	g.monsters.clear(); await secs(3); m._chain_t = 0; await frames(2)
