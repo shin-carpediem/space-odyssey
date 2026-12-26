@@ -111,7 +111,7 @@ func release() -> void:
 	if surge < 1: g.hud.say("解放の力がまだたまっていない (敵に技を当てるとたまる)", 2); return
 	surge = 0; awake = AWAKE_SECONDS; mp = MP
 	var p := g.near; var at := g.walker.pos - p.position
-	Fx.burst(p, at, Arcana.GOLD, 24, 1.4); _ring(p, at, Arcana.GOLD, 90, 1.2); _ring(p, at, Color.WHITE, 50, .8)
+	Fx.motes(p, at, Arcana.GOLD, 120, 8, 1.6, 30, .08); Fx.light(p, at + at.normalized() * 3, Arcana.GOLD, 80, 8, 1.2); _ring(p, at, Arcana.GOLD, 90, 1.2)   # 足元の爆発は視界をふさぐので、輪と立ちのぼる粒で; _ring(p, at, Color.WHITE, 50, .8)
 	g.monsters.hit_near(at, 70, 120); g.shake = 2.5; g.hud.flash = .8
 	g.hud.say("解放! %d 秒のあいだ、すべての技が桁外れになる" % AWAKE_SECONDS, 4)
 
@@ -140,7 +140,7 @@ func tick(dt: float) -> void:
 	if awake > 0:
 		awake = maxf(0, awake - dt); _aura -= dt
 		if _aura < 0 and g.on_foot():   # 足元から立ちのぼる光
-			_aura = .25; Fx.motes(g.near, g.walker.pos - g.near.position, Arcana.GOLD, 26, 2.5, .9, 9, .22)
+			_aura = .25; Fx.motes(g.near, g.walker.pos - g.near.position, Arcana.GOLD, 18, 6, .9, 9, .05)   # 小さな粒。視界をふさがない
 	g.walker.boost = 1.7 if awake > 0 else 1.0
 	if g.mode in [Game.Mode.FLY, Game.Mode.WALK] and g.near and (_past.is_empty() or _now - _past[-1].time > .25):
 		var m := Moment.new()
