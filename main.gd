@@ -36,6 +36,7 @@ var stars_mat: ShaderMaterial
 var stars_mi := MeshInstance3D.new()
 var hud: Hud
 var sfx := Sfx.new()
+var music := Music.new()
 var speed := 0.0
 var vel := Vector3.ZERO
 var hull := 100.0
@@ -78,6 +79,9 @@ func upg_cost(k: String) -> int: return 15 + 20 * upg[k]
 
 func _ready() -> void:
 	load_game()
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+	get_viewport().size_changed.connect(_fit_scale)
+	_fit_scale()
 	add_child(world)
 	world.add_child(ship)
 	world.add_child(cam)
@@ -114,6 +118,7 @@ func _ready() -> void:
 	stars_mi.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	add_child(stars_mi)
 	add_child(sfx)
+	add_child(music)
 	hud = Hud.new()
 	hud.g = self
 	add_child(hud)
@@ -263,7 +268,25 @@ func _process(dt: float) -> void:
 	_environment()
 	for p in planets: p.update_lod(cam.position - p.position)
 	pit.tick(dt)
+	if music.tick(_bgm(), dt, not enemies.is_empty()): hud.now = [Music.TITLE[music.cur], 7.0]
 	hud.tick(dt)
+
+# 高解像度の画面では3Dだけ縦1200px相当で描いて拡大する(文字は等倍のまま)
+func _fit_scale() -> void:
+	get_viewport().scaling_3d_scale = clampf(1200.0 / DisplayServer.window_get_size().y, .5, 1.0) if DisplayServer.get_name() != "headless" else 1.0
+
+func _bgm() -> String:
+	if mode == ENDED: return "joy" if hud.ending else "zarathustra"
+	if mode == WARP and music.cur != "": return music.cur
+	if sys_id == 0: return "zarathustra"
+	if not enemies.is_empty(): return "mountain"
+	if not room.is_empty() and near.d.theme in ["earth", "future", "cyber", "steam", "colony"]: return "cafe"
+	if mode == RIDE: return "tell" if mount.move in ["walk", "hop"] else "danube"
+	if near and near.landable and alt < near.R * (.35 if music.cur in Music.PLACE.values() + ["citylights"] else .25):
+		var at := (cam.position - near.position).normalized()
+		if near.d.theme == "earth" and near.in_city(at, 700): return "citylights"
+		return Music.PLACE[near.d.theme if near.d.theme != "" else near.d.type]
+	return "jupiter" if sys_id % 2 else "newworld"
 
 func on_foot() -> bool: return mode in [WALK, RIDE]
 
@@ -816,6 +839,9 @@ func _input(ev: InputEvent) -> void:
 			KEY_ESCAPE:
 				if hud.map_open: set_map(false)
 				else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_N:
+				music.toggle(); save_game()
+				hud.now = ["音楽 " + ("オン" if music.on else "オフ"), 3.0]
 			KEY_V: cockpit = not cockpit
 			KEY_H: hud.help = not hud.help
 			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -842,7 +868,7 @@ func save_game() -> void:
 	if f == null:
 		push_warning("セーブ失敗: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_string(JSON.stringify({"sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book}))
+	f.store_string(JSON.stringify({"sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book, "music": music.on}))
 	f.close()
 	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
 
@@ -860,6 +886,7 @@ func load_game() -> void:
 	collected = j.get("collected", {})
 	worlds = j.get("worlds", {})
 	book = j.get("fauna", {})
+	music.on = bool(j.get("music", true))
 	hull = max_hull()
 
 # --- 船体モデル(機首は -Z) ---

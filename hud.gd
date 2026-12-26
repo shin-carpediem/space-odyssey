@@ -7,6 +7,7 @@ var panel := VBoxContainer.new()
 var font := SystemFont.new()
 var msgs: Array = []
 var hurt := 0.0
+var now := ["", 0.0]         # 曲名の表示 [文字, 残り秒]
 var fade := 0.0              # 1で暗転
 var help := true
 var map_open := false
@@ -78,6 +79,7 @@ func set_warp(k: float, white: float) -> void:
 
 func tick(dt: float) -> void:
 	hurt = maxf(0, hurt - dt * 1.5)
+	now[1] -= dt
 	for m in msgs: m[1] -= dt
 	msgs = msgs.filter(func(m): return m[1] > 0)
 	c.queue_redraw()
@@ -175,6 +177,7 @@ func _draw_hud() -> void:
 	if riding or not walking and not pit:
 		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed, 20)
 		if g.alt < 20000: text(c, Vector2(sz.x - 230, b + 6), "高度  " + dist_str(maxf(0, g.alt)), 16, Color(1, 1, 1, .8))
+	if now[1] > 0: text(c, Vector2(40, 132), "♪ " + now[0], 16, Color(1, .9, .7, minf(1, now[1])))
 	if g.overheat: text(c, Vector2(sz.x / 2, 210), "警告: 船体温度 上昇中", 24, Color(1, .4, .2), true)
 	var pr: String = g.prompt()
 	if pr != "": text(c, Vector2(sz.x / 2, sz.y * (.55 if pit else .88)), pr, 22, Color.WHITE, true)
@@ -187,7 +190,7 @@ func _draw_hud() -> void:
 	if help:
 		var ls := ["WASD 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 話す・採取・観察・乗る・建物に入る"] if walking else ["マウス 旋回 / A D ロール", "W 前進 ・ S 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸", "V 操縦席 / 外からの視点"]
 		if riding: ls = ["W S 進む・下がる / A D・マウス 向き", "Shift 全速力 ・ " + ("Space 上昇(視線の向きに飛ぶ)" if g.mount.move in Fauna.AIR else "Space ジャンプ"), "F 降りる・採取"]
-		ls.append("M 星図・改造 ・ H 説明を隠す")
+		ls.append("M 星図・改造 ・ N 音楽 ・ H 説明を隠す")
 		for i in ls.size(): text(c, Vector2(sz.x - 330, 50 + i * 25), ls[i], 14, Color(1, 1, 1, .75))
 	if fade > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, fade))
 

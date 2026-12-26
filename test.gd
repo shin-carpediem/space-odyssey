@@ -95,6 +95,12 @@ func _init() -> void:
 				check(false, "%s が入れない場所にいる" % c.sp[0]); break
 		check(fa.list.size() > 8 or p.in_city(spot), "生き物が少ない %d" % fa.list.size())
 	check(kinds.has("walk") and kinds.has("swim") and kinds.has("fly") and kinds.has("hop"), "動き方 %s" % kinds)
+	# 音楽: すべての場所に曲があり、ファイルが読めること
+	for k in Themes.INFO.keys() + Galaxy.LANDABLE: check(Music.PLACE.has(k), "曲がない: " + k)
+	for n in Music.PLACE.values(): check(Music.TITLE.has(n), "曲名がない: " + n)
+	for n in Music.TITLE:
+		var o := AudioStreamOggVorbis.load_from_file(Music.path(n))
+		check(o != null and o.get_length() > 40, "曲が読めない: " + n)
 	# 騎乗: どの動き方の生き物も前へ進み、地形・海岸・建物を突き抜けないこと
 	for want in ["walk", "hop", "fly", "float", "swim"]:
 		var spot := Planet.latlon(5, -140) if want == "swim" else Planet.latlon(50, 60)

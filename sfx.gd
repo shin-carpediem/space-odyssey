@@ -1,5 +1,5 @@
 class_name Sfx extends Node
-# 音はすべて起動時に波形合成する(音声ファイル不要)
+# 効果音はすべて起動時に波形合成する
 const RATE := 22050
 var s := {}
 var engine := AudioStreamPlayer.new()
@@ -28,16 +28,7 @@ func _ready() -> void:
 	s.talk = _wav(.25, func(t): return sin(TAU * (420 + 160 * sin(TAU * 9 * t)) * t) * exp(-t * 9) * .3)
 	s.relic = _wav(3.0, func(t): return (sin(TAU * 220 * t) + sin(TAU * 330 * t) + sin(TAU * 495 * t) + sin(TAU * 660 * t)) * .18 * minf(t * 4, 1) * exp(-t * 1.1))
 	s.warp = _wav(3.0, func(t): return (sin(TAU * (60 * t + 70 * t * t)) * .3 + randf_range(-.15, .15)) * minf(t, 1) * minf((3 - t) * 2, 1))
-	# 周波数は8秒ループで継ぎ目が出ない1/8Hz刻み
-	var pad := _wav(8.0, func(t):
-		var v := 0.0
-		for k in [[55.0, .125], [82.5, .25], [110.125, .375], [164.75, .125], [247.5, .25]]:
-			v += sin(TAU * k[0] * t) * (.6 + .4 * sin(TAU * k[1] * t))
-		return v * .09, true)
 	var hum := _wav(1.0, func(t): return (sin(TAU * 60 * t) + .5 * sin(TAU * 121 * t) + .3 * sin(TAU * 183 * t)) * .3, true)
-	var music := AudioStreamPlayer.new()
-	music.stream = pad; music.volume_db = -8
-	add_child(music); music.play()
 	engine.stream = hum; engine.volume_db = -60
 	add_child(engine); engine.play()
 	for i in 8:
