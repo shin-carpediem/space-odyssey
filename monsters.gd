@@ -153,7 +153,8 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	f.slam -= dt
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
 	var web: bool = f.row[1] == "spider"   # 大蜘蛛は糸を吐く。当たると足が鈍る
-	if f.slam > 0 or not (huge or f.row[8] > 0 or web) or far > (420.0 if f.big() > 15 else (240.0 if huge else 110.0)): return
+	var toss: bool = f.row[1] == "giant"   # 岩の巨像は、離れた相手の足もとを砕く
+	if f.slam > 0 or not (huge or f.row[8] > 0 or web or toss) or far > (420.0 if f.big() > 15 else (240.0 if huge else 110.0)): return
 	f.slam = randf_range(5, 8) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
 	if f.big() > 15 and (far > 240 or randf() < .5):   # 巨神のひとにらみ: 目から地を焼く光。輪の外へ逃げる
 		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * 1.7; var r := 24.0
@@ -165,12 +166,13 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 			if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.damage(f.row[7] * 1.5, "巨神の光に焼かれた")]])
 		return
 	var flier: bool = f.row[8] > 3   # 空を行く巨体は、踏みつけの代わりに光弾の雨を降らせる
-	if huge and not flier and far > 45 + f.big() * 2:   # 遠くの相手には、足もとから噴き上がる連弾。輪の外へ走って避ける
+	if toss and far < 14: return
+	if (huge and not flier and far > 45 + f.big() * 2) or toss:   # 遠くの相手には、足もとから噴き上がる連弾。輪の外へ走って避ける
 		var mu := me.normalized(); var side := mu.cross(f.pos - me).normalized()
 		var steps := []
-		for i in 3:
+		for i in 3 if huge else 1:
 			var d := (me + (side * randf_range(-22, 22) + side.cross(mu) * randf_range(-22, 22)) * (0.0 if i == 0 else 1.0)).normalized()
-			var at := d * (p.R + p.ground(d) + .6); var r := 13.0
+			var at := d * (p.R + p.ground(d) + .6); var r := 13.0 if huge else 7.0
 			Fx.circle(p, at, d, r, col, 1.3 + i * .25, .15, 6)
 			steps.append([1.3 if i == 0 else .25, func():
 				Fx.burst(p, at + d * 4, col, r * 1.2, .7); Fx.light(p, at + d * 6, col, r * 4, 6, .5); Shape.spray(p, at, Color(.4, .36, .32), 30, r * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)

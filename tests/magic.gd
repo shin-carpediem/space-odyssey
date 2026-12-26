@@ -275,6 +275,9 @@ func foes() -> void:
 	var spi := await foe("紫蜘蛛", 30); spi.slam = 0; g.hull = g.progress.max_hull()
 	check(await until(func(): return g.monsters.snare > 0, 4) and said("糸"), "大蜘蛛の糸に当たると足が鈍る"); await frames(2); near_eq(g.walker.boost, .45, .01)
 	g.monsters.snare = 0; g.monsters.clear(); g.hull = g.progress.max_hull(); await frames(2)
+	var gol := await foe("岩巨像", 40); gol.slam = 0; g.hull = g.progress.max_hull()
+	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "岩の巨像は、離れた相手の足もとを砕く")
+	g.monsters.clear(); g.hull = g.progress.max_hull(); await secs(2); g.hull = g.progress.max_hull()
 	title = "解放"
 	big = await foe("巨人", 150); m.awake = 20; var h1: float = big.hp; await tap(KEY_R); await secs(1.6)
 	check(m.awake == 0 and h1 - big.hp >= 1500 and said("奥義"), "解放中にもう一度押すと奥義。見渡すかぎりの敵を斬る %s" % (h1 - big.hp))
