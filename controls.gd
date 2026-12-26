@@ -35,7 +35,8 @@ static func setup() -> void:
 		if m[3]: var x := InputEventJoypadMotion.new(); x.axis = absi(m[3]) - 1; x.axis_value = signf(m[3]); x.device = -1; InputMap.action_add_event(a, x)
 	for q in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:   # 標準のメニュー操作には決定と戻るのパッドボタンがない
 		var e := InputEventJoypadButton.new(); e.button_index = q[1]; e.device = -1; InputMap.action_add_event(q[0], e)
-	var tab := InputEventKey.new(); tab.physical_keycode = KEY_TAB; InputMap.action_add_event("map", tab)
+	for q in [["map", KEY_TAB], ["forward", KEY_UP], ["back", KEY_DOWN], ["left", KEY_LEFT], ["right", KEY_RIGHT]]:   # 2つめのキー。移動は矢印キーでも
+		var k := InputEventKey.new(); k.physical_keycode = q[1]; InputMap.action_add_event(q[0], k)
 
 # どの機器を使っているか。スティックの微かな揺れでは切り替えない
 static func watch(ev: InputEvent) -> void:
@@ -61,8 +62,8 @@ static func _tune(v: Vector2) -> Vector2: return v * Settings.look * Vector2(1, 
 static func guide(walking: bool, riding: bool, flier: bool) -> Array:
 	var a := ["×", "△", "L1", "R1", "L2", "R2", "OPTIONS"] if sony else ["A", "Y", "LB", "RB", "LT", "RT", "MENU"]
 	var o := []
-	if riding: o = ["左スティック 進む・向き / 右スティック 視点", a[4] + " 全速力 ・ " + a[0] + (" 上昇(視線の向きに飛ぶ)" if flier else " ジャンプ"), "[F] 降りる・採取"] if pad else ["W S 進む・下がる / A D・マウス 向き", "Shift 全速力 ・ " + ("Space 上昇(視線の向きに飛ぶ)" if flier else "Space ジャンプ"), "F 降りる・採取"]
-	elif walking: o = ["左スティック 移動 / 右スティック 視点", a[4] + " 走る ・ " + a[0] + " ジャンプ/噴射", "[F] 話す・採取・観察・乗る・建物に入る"] if pad else ["WASD 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 話す・採取・観察・乗る・建物に入る"]
-	else: o = ["右スティック 旋回 / 左スティック 左右 ロール", "左スティック 上 前進 ・ 下 減速 ・ %s ブースト" % a[4], a[5] + " レーザー ・ [F] 着陸", a[1] + " 操縦席 / 外からの視点"] if pad else ["マウス 旋回 / A D ロール", "W 前進 ・ S 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸", "V 操縦席 / 外からの視点"]
+	if riding: o = ["左スティック 進む・向き / 右スティック 視点", a[4] + " 全速力 ・ " + a[0] + (" 上昇(視線の向きに飛ぶ)" if flier else " ジャンプ"), "[F] 降りる・採取"] if pad else ["W S・↑ ↓ 進む・下がる / A D・← →・マウス 向き", "Shift 全速力 ・ " + ("Space 上昇(視線の向きに飛ぶ)" if flier else "Space ジャンプ"), "F 降りる・採取"]
+	elif walking: o = ["左スティック 移動 / 右スティック 視点", a[4] + " 走る ・ " + a[0] + " ジャンプ/噴射", "[F] 話す・採取・観察・乗る・建物に入る"] if pad else ["WASD・矢印キー 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 話す・採取・観察・乗る・建物に入る"]
+	else: o = ["右スティック 旋回 / 左スティック 左右 ロール", "左スティック 上 前進 ・ 下 減速 ・ %s ブースト" % a[4], a[5] + " レーザー ・ [F] 着陸", a[1] + " 操縦席 / 外からの視点"] if pad else ["マウス 旋回 / A D・← → ロール", "W・↑ 前進 ・ S・↓ 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸", "V 操縦席 / 外からの視点"]
 	o.append_array(["十字キー 魔法を選ぶ ・ %s 唱える" % a[3], "[M] 星図・改造 ・ %s 設定 ・ %s 説明を隠す" % [a[6], a[2]]] if pad else ["1〜8 魔法を選ぶ ・ Q / 右クリック 唱える", "M 星図・改造 ・ ESC 設定 ・ H 説明を隠す"])
 	return o

@@ -138,6 +138,8 @@ func creatures() -> void:
 	check(await until(func(): return bird.landed, 10), "下を向くと降りる")
 	await tap(KEY_F)
 	eq(g.mode, g.Mode.WALK, "地上で降りる")
+	var was: Vector3 = g.walker.pos
+	await hold([KEY_UP], 1); check(g.walker.pos.distance_to(was) > 1, "矢印キーでも歩ける")
 	var deer = await creature("deer", 20)
 	g.hull = g.progress.max_hull()
 	await until(func(): return false, 1)
