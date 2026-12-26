@@ -16,6 +16,8 @@ var player: AudioStreamPlayer
 var next := ""
 var wait := 0.0
 
+func _init() -> void: process_mode = PROCESS_MODE_ALWAYS   # 一時停止中も鳴らし、音量を確かめられるように
+
 static func path(n: String) -> String: return "res://music/%s.ogg" % n
 
 # 毎フレーム、今の場所に合う曲名を渡す。境目を行き来しても曲が暴れないよう少し待って切り替える
@@ -34,7 +36,7 @@ func tick(want: String, dt: float, now := false) -> bool:
 		streams[want] = load(path(want))
 		streams[want].loop = true
 	player = AudioStreamPlayer.new()
-	player.stream = streams[want]; player.set_meta("n", want)
+	player.bus = &"Music"; player.stream = streams[want]; player.set_meta("n", want)
 	player.volume_db = -40.0; player.stream_paused = not on
 	add_child(player)
 	player.play(pos.get(want, 0.0))

@@ -36,11 +36,13 @@ func _ready() -> void:
 	s.stop = _wav(1.2, func(t): return sin(TAU * (700 * t - 260 * t * t)) * (.6 + .4 * sin(TAU * 9 * t)) * exp(-t * 2.5) * .35)
 	s.unstop = _wav(.9, func(t): return sin(TAU * (120 * t + 420 * t * t)) * sin(PI * minf(t / .9, 1)) * .35)
 	var hum := _wav(1.0, func(t): return (sin(TAU * 60 * t) + .5 * sin(TAU * 121 * t) + .3 * sin(TAU * 183 * t)) * .3, true)
+	process_mode = PROCESS_MODE_ALWAYS
+	engine.process_mode = PROCESS_MODE_PAUSABLE; engine.bus = &"SFX"
 	engine.stream = hum; engine.volume_db = -60
 	add_child(engine); engine.play()
 	for i in 8:
 		var p := AudioStreamPlayer.new()
-		p.volume_db = -8
+		p.volume_db = -8; p.bus = &"SFX"
 		add_child(p); players.append(p)
 
 func play(n: String) -> void:

@@ -27,6 +27,8 @@ jobs:
           SUMS
           unzip -jq godot.zip -d ~/godot && mv ~/godot/Godot_v4.8-stable_linux.x86_64 ~/godot/godot
           unzip -jq templates.tpz templates/web_release.zip templates/web_debug.zip templates/version.txt -d ~/godot
+      - name: テスト (失敗したら公開しない)
+        run: PATH="$HOME/godot:$PATH" tests/run.sh
       - name: 書き出し
         run: |
           t=~/.local/share/godot/export_templates/4.8.stable; mkdir -p "$t" build/web

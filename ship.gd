@@ -22,13 +22,14 @@ func stop() -> void:
 
 # 舵と加減速。clear は障害物までの距離で、最高速を決める → 減速操作なしで惑星に近づける
 func steer(mouse: Vector2, clear: float, near: Planet, alt: float, dt: float) -> void:
-	var boost := Game.key(KEY_SHIFT)
+	var boost := Controls.on("boost")
 	var top := clampf(clear * .7, 260, 9000) if boost else clampf(clear * .5, 90, 260)
-	var target := top if Game.key(KEY_W) or boost else (-25.0 if Game.key(KEY_S) else 0.0)
-	var rate := 1.6 if target > speed or Game.key(KEY_S) or speed > top else .35
+	var move := Controls.move()
+	var target := top if boost else move.y * (top if move.y > 0 else 25.0)
+	var rate := 1.6 if target > speed or move.y < 0 or speed > top else .35
 	speed = lerpf(speed, target, 1 - exp(-rate * dt * (2.5 if speed > top else 1.0)))
 	turn = turn.lerp(mouse * .0022 / maxf(dt, .004), 1 - exp(-9 * dt)).limit_length(2.4)
-	var roll := Game.axis(KEY_D, KEY_A)
+	var roll := -move.x if absf(move.x) > .35 else 0.0   # スティックを前に倒したときの少しの傾きでは回らない
 	basis = (basis * Basis.from_euler(Vector3(-turn.y * dt, -turn.x * dt, roll * 1.9 * dt))).orthonormalized()
 	if near.landable and alt < 900 and roll == 0:  # 大気圏内は自動で水平に
 		var up := (position - near.position).normalized()
@@ -39,7 +40,7 @@ func steer(mouse: Vector2, clear: float, near: Planet, alt: float, dt: float) ->
 
 func burn() -> void:
 	for f in flames:
-		f.scale = Vector3(1, .25 + clampf(speed / 260, 0, 1) * 1.2 + float(Game.key(KEY_SHIFT)) * 1.3 + randf() * .15, 1)
+		f.scale = Vector3(1, .25 + clampf(speed / 260, 0, 1) * 1.2 + float(Controls.on("boost")) * 1.3 + randf() * .15, 1)
 
 func idle() -> void:
 	stop(); turn = Vector2.ZERO
@@ -55,7 +56,7 @@ func aim_camera(cam: Camera3D, near: Planet, alt: float, gear_down: bool, dt: fl
 		var buzz := clampf(speed / 6000, 0, 1) * .0035 + (.0015 if near and near.landable and alt < 900 and speed > 40 else 0.0)
 		cam_rot = quaternion
 		cam.basis = basis * Basis.from_euler(Vector3(-turn.y * .05, -turn.x * .07, -turn.x * .025))
-		cam.position = position + basis * (Cockpit.EYE + Vector3(turn.x * .012, 0, 0) + Vector3(randfn(0, 1), randfn(0, 1), 0) * buzz)
+		cam.position = position + basis * (Cockpit.EYE + Vector3(turn.x * .012, 0, 0) + Vector3(randfn(0, 1), randfn(0, 1), 0) * buzz * Settings.shake)
 		cam.fov = lerpf(cam.fov, 75 + 12 * clampf(speed / 5000, 0, 1), 1 - exp(-3 * dt))
 		return
 	cam_rot = cam_rot.slerp(quaternion, 1 - exp(-7 * dt)).normalized()

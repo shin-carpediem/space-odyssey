@@ -48,9 +48,9 @@ func _init(game: Game) -> void:
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ
-func choose(school: int) -> void:
+func choose(school: int, step := 1) -> void:
 	var own := spells.filter(func(s): return s.school == school)
-	current = own[(own.find(current) + 1) % own.size()]
+	current = own[posmod(own.find(current) + step, own.size())]
 
 func cast() -> void:
 	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK, Game.Mode.RIDE]:
@@ -378,18 +378,18 @@ static func _glow(mesh: Mesh, col: Color, alpha: float) -> MeshInstance3D:
 static func _fade(n: MeshInstance3D, a: float) -> void: n.material_override.albedo_color.a = a
 
 static func _flash(to: Node3D, at: Vector3, col: Color, r: float, sec: float) -> void:
-	_swell(to, _glow(Shape.ball(1, 2, 40), col, 1), at, Basis(), r, sec)
+	_swell(to, _glow(Shape.ball(1, 2, 40), col, 1), at, Basis(), r, sec, maxf(Settings.flash, .15))
 
 static func _ring(to: Node3D, at: Vector3, col: Color, r: float, sec: float) -> void:
 	var o := TorusMesh.new(); o.inner_radius = .9; o.outer_radius = 1; o.rings = 64
 	var up := at.normalized() if at.length() > 1 else Vector3(.2, 1, .1).normalized()
 	_swell(to, _glow(o, col, 1), at, Basis(Quaternion(Vector3.UP, up)), r, sec)
 
-static func _swell(to: Node3D, n: MeshInstance3D, at: Vector3, b: Basis, r: float, sec: float) -> void:
+static func _swell(to: Node3D, n: MeshInstance3D, at: Vector3, b: Basis, r: float, sec: float, bright := 1.0) -> void:
 	to.add_child(n)
 	n.position = at
 	var t := n.create_tween()
-	t.tween_method(func(k): n.basis = b.scaled(Vector3.ONE * r * k); _fade(n, pow(1 - k, 1.5)), .02, 1.0, sec).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_method(func(k): n.basis = b.scaled(Vector3.ONE * r * k); _fade(n, pow(1 - k, 1.5) * bright), .02, 1.0, sec).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	t.tween_callback(n.queue_free)
 
 static func _dust(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec: float, big := 1.0) -> void:

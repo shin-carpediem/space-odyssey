@@ -35,12 +35,13 @@ var since_hit := 99.0
 var overheat := false
 var home: Planet             # 全損したとき戻る場所
 var home_at: Transform3D     # home から見た船の姿勢
-var mouse := Vector2.ZERO
+var mouse := Vector2.ZERO    # このフレームの視点の動き。マウスと右スティックの合計
+var held := false            # ブラウザ: マウスを捕まえていたか
 
-static func key(k: Key) -> bool: return Input.is_physical_key_pressed(k)
-static func axis(neg: Key, pos: Key) -> float: return float(key(pos)) - float(key(neg))
 
 func _ready() -> void:
+	Controls.setup(); Settings.restore()
+	get_tree().paused = false
 	progress.restore()
 	music.on = progress.music_on
 	hull = progress.max_hull()
@@ -162,6 +163,12 @@ func jump(id: int) -> void:
 # --- 毎フレーム ---
 func _process(dt: float) -> void:
 	dt = minf(dt, .05)
+	mouse += Controls.stick(dt)
+	if OS.has_feature("web"):   # ESC はブラウザが受け取ってマウスを放すだけなので、それを一時停止とみなす
+		var now := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		if held and not now and not hud.map_open: held = false; hud.menu.open(); return
+		held = now
+	if progress.notice != "": hud.say(progress.notice, 10); progress.notice = ""
 	if not hud.map_open:
 		match mode:
 			Mode.FLY: _fly(dt)
@@ -175,7 +182,8 @@ func _process(dt: float) -> void:
 		if since_hit > 6 and not overheat: hull = minf(progress.max_hull(), hull + 6 * dt)
 		if magic.frozen <= 0: _wildlife(dt)
 		shake = maxf(0, shake - shake * 2.5 * dt - .05 * dt)
-		cam.h_offset = randfn(0, .12) * shake; cam.v_offset = randfn(0, .12) * shake
+		var k := Time.get_ticks_msec() * .001   # 描画の速さが違っても同じ揺れになる
+		cam.h_offset = (sin(k * 71) + sin(k * 113)) * .09 * shake * Settings.shake; cam.v_offset = (sin(k * 83) + sin(k * 97)) * .09 * shake * Settings.shake
 	RenderingServer.global_shader_parameter_set("game_time", fmod(clock, 3600))
 	mouse = Vector2.ZERO
 	var me := walker.pos if on_foot() or room else ship.position
@@ -190,7 +198,7 @@ func _process(dt: float) -> void:
 func _wildlife(dt: float) -> void:
 	if room or not mode in [Mode.FLY, Mode.WALK, Mode.TWEEN, Mode.RIDE]: return
 	var me := walker.pos if on_foot() else ship.position
-	if near and near.landable and (alt < 260 or mode == Mode.RIDE): fauna.tick(near, me - near.position, dt, not on_foot() or key(KEY_SHIFT))
+	if near and near.landable and (alt < 260 or mode == Mode.RIDE): fauna.tick(near, me - near.position, dt, not on_foot() or Controls.on("boost"))
 	elif fauna.planet and alt > 400: fauna.clear()
 
 # 高解像度の画面では3Dだけ縦1200px相当で描いて拡大する(文字は等倍のまま)
@@ -312,7 +320,7 @@ func _board() -> void:
 # --- 徒歩 ---
 func _walk(dt: float) -> void:
 	alt = 0
-	var fall := walker.step(near, mouse, Vector2(axis(KEY_A, KEY_D), axis(KEY_S, KEY_W)), key(KEY_SHIFT), key(KEY_SPACE), progress.jet_seconds(), dt)
+	var fall := walker.step(near, mouse, Controls.move(), Controls.on("boost"), Controls.on("jump"), progress.jet_seconds(), dt)
 	if fall > 22 and damage((fall - 22) * 3, "墜落した"): return
 	if near.body.type == "lava" and walker.in_sea(near) and damage(30 * dt, "溶岩に呑まれた", false): return
 	cam.transform = walker.eye(near)
@@ -336,9 +344,9 @@ func dismount() -> void:
 
 func _ride(dt: float) -> void:
 	var up := mount.pos.normalized()
-	walker.facing = walker.facing.slide(up).normalized().rotated(up, -mouse.x * .0025 + axis(KEY_D, KEY_A) * 1.7 * dt)
+	walker.facing = walker.facing.slide(up).normalized().rotated(up, -mouse.x * .0025 + -Controls.move().x * 1.7 * dt)
 	walker.pitch = clampf(walker.pitch - mouse.y * .0025, -1.2, 1.1)
-	mount.ride(near, walker.facing, walker.pitch, axis(KEY_S, KEY_W), key(KEY_SHIFT), key(KEY_SPACE), dt)
+	mount.ride(near, walker.facing, walker.pitch, Controls.move().y, Controls.on("boost"), Controls.on("jump"), dt)
 	walker.pos = near.position + mount.pos
 	up = mount.pos.normalized()
 	alt = mount.pos.length() - near.R - near.ground(up)
@@ -351,7 +359,7 @@ func _ride(dt: float) -> void:
 func _room(dt: float) -> void:
 	room.yaw -= mouse.x * .0025
 	walker.look(mouse)
-	room.walk(Vector3(axis(KEY_A, KEY_D), 0, axis(KEY_W, KEY_S)).limit_length(1), 6.5 if key(KEY_SHIFT) else 3.8, key(KEY_SPACE), dt)
+	room.walk(Vector3(Controls.move().x, 0, -Controls.move().y), 6.5 if Controls.on("boost") else 3.8, Controls.on("jump"), dt)
 	cam.transform = room.eye(walker.pitch)
 	cam.fov = 75
 
@@ -398,6 +406,10 @@ func action() -> Action:
 func prompt() -> String:
 	var a := action()
 	return a.text if a else ""
+
+func can_act() -> bool:
+	var a := action()
+	return a != null and a.run.is_valid()
 
 func interact() -> void:
 	var a := action()
@@ -516,32 +528,38 @@ func after_ending() -> void:
 	hud.set_warp(0, 0)
 	hud.say("旅は続く。銀河にはまだ %d の未踏の星系がある" % (progress.systems.size() - progress.visited.size()), 8)
 
-# --- 入力 ---
+# --- 入力 --- 割り当ては controls.gd
 func _input(ev: InputEvent) -> void:
-	if ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		mouse += ev.relative
-	elif ev is InputEventKey and ev.pressed and not ev.echo:
-		if hud.ending:
-			if ev.physical_keycode in [KEY_ENTER, KEY_SPACE, KEY_F]: after_ending()
-			return
-		match ev.physical_keycode:
-			KEY_F: if not hud.map_open: interact()
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: magic.choose(ev.physical_keycode - KEY_1)
-			KEY_Q: if not hud.map_open: magic.cast()
-			KEY_M, KEY_TAB: if mode in [Mode.FLY, Mode.WALK, Mode.ROOM, Mode.RIDE]: set_map(not hud.map_open)
-			KEY_ESCAPE:
-				if hud.map_open: set_map(false)
-				else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			KEY_N:
-				music.toggle()
-				progress.music_on = music.on; progress.save()
-				hud.now = ["音楽 " + ("オン" if music.on else "オフ"), 3.0]
-			KEY_V: ship.cockpit = not ship.cockpit
-			KEY_H: hud.help = not hud.help
-			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
-	elif ev is InputEventMouseButton and ev.pressed and not hud.map_open:
-		if ev.button_index == MOUSE_BUTTON_RIGHT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: magic.cast()
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Controls.watch(ev)
+	if ev is InputEventMouseMotion:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: mouse += Controls.turn(ev)
+		return
+	if ev.is_action_pressed("fullscreen"): toggle_fullscreen()
+	elif ev.is_action_pressed("pause") and not hud.map_open: hud.menu.open()
+	elif hud.ending:
+		if ["interact", "jump", "confirm"].any(func(a): return ev.is_action_pressed(a)): after_ending()
+	elif ev.is_action_pressed("map"):
+		if mode in [Mode.FLY, Mode.WALK, Mode.ROOM, Mode.RIDE]: set_map(not hud.map_open)
+	elif hud.map_open:
+		if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("pause"): set_map(false)
+	elif ev is InputEventMouseButton and ev.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif ev.is_action_pressed("interact"): interact()
+	elif ev.is_action_pressed("cast"): magic.cast()
+	elif ev.is_action_pressed("view"): ship.cockpit = not ship.cockpit
+	elif ev.is_action_pressed("help"): hud.help = not hud.help
+	elif ev.is_action_pressed("spell_next"): magic.choose(magic.current.school)
+	elif ev.is_action_pressed("spell_prev"): magic.choose(magic.current.school, -1)
+	elif ev.is_action_pressed("school_next"): magic.choose((magic.current.school + 1) % 5)
+	elif ev.is_action_pressed("school_prev"): magic.choose((magic.current.school + 4) % 5)
+	elif ev.is_action_pressed("music"):
+		music.toggle()
+		progress.music_on = music.on; progress.save()
+		hud.now = ["音楽 " + ("オン" if music.on else "オフ"), 3.0]
+	else:
+		for i in 5: if ev.is_action_pressed("school_%d" % (i + 1)): magic.choose(i)
+
+static func toggle_fullscreen() -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func set_map(on: bool) -> void:
 	hud.set_map(on)
@@ -554,3 +572,4 @@ func buy(k: String) -> void:
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST: progress.save()
+	elif w == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not hud.map_open and not hud.menu.visible: hud.menu.open()   # よそ見の間に墜落しない

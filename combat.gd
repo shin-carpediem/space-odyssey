@@ -33,7 +33,7 @@ func enter_system() -> void:
 # frozen: 時間停止中は自分の弾だけが動く
 func tick(dt: float, frozen := false) -> void:
 	_cooldown -= dt
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _cooldown <= 0: _shoot()
+	if Controls.on("fire") and _cooldown <= 0: _shoot()
 	for b in bolts.duplicate():
 		if (b.mine or not frozen) and _advance(b, dt): return
 	if frozen: return

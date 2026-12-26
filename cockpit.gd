@@ -106,9 +106,9 @@ func tick(dt: float) -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
 	if not visible: return
 	var k := 1 - exp(-10 * dt)
-	var roll := Game.axis(KEY_D, KEY_A)
+	var roll := -Controls.move().x
 	stick.rotation = stick.rotation.lerp(Vector3(g.ship.turn.y * -.16, 0, g.ship.turn.x * -.14 + roll * .22), k)
-	throttle.rotation.x = lerpf(throttle.rotation.x, .3 - clampf(g.ship.speed / 260, -.2, 1) * .45 - float(Game.key(KEY_SHIFT)) * .2, k)
+	throttle.rotation.x = lerpf(throttle.rotation.x, .3 - clampf(g.ship.speed / 260, -.2, 1) * .45 - float(Controls.on("boost")) * .2, k)
 	ui.queue_redraw()
 
 # --- 計器の描画(1500x340 を3面に分けて使う) ---
@@ -173,5 +173,5 @@ func _draw_ui() -> void:
 	_t(Vector2(1250, 134), "航続距離", 20, dim); _t(Vector2(1250, 176), "%d 光年" % g.progress.jump_range(), 32, Color.WHITE)
 	_t(Vector2(1024, 226), "現在地", 20, dim); _t(Vector2(1024, 262), g.progress.here().name, 28, Color.WHITE)
 	_t(Vector2(1250, 226), "刻印", 20, dim); _t(Vector2(1250, 262), "%d / %d" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 28, Color(1, .76, .35))
-	var st := "船体温度 上昇" if g.overheat else ("着陸可能" if g.prompt().begins_with("[F]") else ("大気圏内" if land and g.alt < 900 else "巡航中"))
+	var st := "船体温度 上昇" if g.overheat else ("着陸可能" if g.can_act() else ("大気圏内" if land and g.alt < 900 else "巡航中"))
 	ui.draw_rect(Rect2(1024, 282, 450, 36), Color(1, .3, .15, .35) if g.overheat else Color(CY, .14)); _tc(Vector2(1249, 309), st, 24, Color.WHITE)

@@ -9,10 +9,12 @@ var msgs: Array = []
 var hurt := 0.0
 var now := ["", 0.0]         # 曲名の表示 [文字, 残り秒]
 var flash := 0.0             # 魔法の白い光
+var touched := false         # ブラウザで一度でもクリックしたか
 var fade := 0.0              # 1で暗転
 var help := true
 var map_open := false
 var ending := false
+var menu := Menu.new()
 var map_c := Vector2.ZERO
 var zoom := 2.2
 var sel := -1
@@ -20,6 +22,8 @@ var buttons := {}
 var jump_btn := Button.new()
 var info := Label.new()
 const CY := Color(.55, .88, 1)
+const PLATE := Color(.02, .02, .08, .5)   # 文字の下に敷く板。明るい空の上でも読めるように
+const SMALL := 15            # これより小さい文字は使わない(1080pで18px相当)
 const GOLD := Color(1, .76, .35)
 
 func _ready() -> void:
@@ -64,10 +68,8 @@ func _ready() -> void:
 		b.pressed.connect(func(): g.buy(k); _refresh())
 		panel.add_child(b)
 		buttons[k] = b
-	var q := Button.new()
-	q.text = "セーブして終了"
-	q.pressed.connect(func(): g.progress.save(); get_tree().quit())
-	if not OS.has_feature("web"): panel.add_child(q)   # ブラウザではタブを閉じればよい
+	menu.g = self.g; menu.theme = th
+	add_child(menu)
 
 func say(t: String, sec: float) -> void:
 	msgs.append([t, sec])
@@ -86,12 +88,22 @@ func tick(dt: float) -> void:
 	for m in msgs: m[1] -= dt
 	msgs = msgs.filter(func(m): return m[1] > 0)
 	c.queue_redraw()
-	if map_open: map.queue_redraw()
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: touched = true
+	if map_open: _pad_map(dt); map.queue_redraw()
 
 func text(ci: Control, p: Vector2, t: String, size := 17, col := Color.WHITE, center := false) -> void:
+	t = Controls.glyphs(t); size = maxi(size, SMALL)
 	if center: p.x -= font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2
-	ci.draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 3, Color(0, 0, 0, .6 * col.a))
+	ci.draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, .85 * col.a))
 	ci.draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+func width(t: String, size: int) -> float: return font.get_string_size(Controls.glyphs(t), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+# 板を敷いた中央寄せの文字
+func caption(p: Vector2, t: String, size: int, col := Color.WHITE) -> void:
+	var w := width(t, size)
+	c.draw_rect(Rect2(p.x - w / 2 - 12, p.y - size - 1, w + 24, size * 1.45), Color(PLATE, PLATE.a * col.a))
+	text(c, p, t, size, col, true)
 
 func dist_str(d: float) -> String:
 	return "%.0f m" % d if d < 1000 else "%.1f km" % (d / 1000)
@@ -122,7 +134,7 @@ func bar(p: Vector2, w: float, k: float, col: Color, label: String) -> void:
 
 func _draw_hud() -> void:
 	var sz := c.size
-	if OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_open:   # ブラウザはクリックするまで音もマウスも使わせてくれない
+	if OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_open and not (Controls.pad and touched):   # ブラウザはクリックするまで音もマウスも使わせてくれない
 		c.draw_rect(Rect2(0, sz.y / 2 - 50, sz.x, 84), Color(.02, .02, .08, .7))
 		text(c, Vector2(sz.x / 2, sz.y / 2), "画面をクリックして操作を始める", 28, Color.WHITE, true)
 	if ending:
@@ -134,7 +146,7 @@ func _draw_hud() -> void:
 		return
 	if g.mode == Game.Mode.WARP or g.mode == Game.Mode.ENDED or map_open: return
 	if hurt > 0:
-		c.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, .1, .05, hurt * .3))
+		c.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, .1, .05, hurt * .3 * lerpf(.35, 1, Settings.flash)))
 	var me: Vector3 = g.cam.position
 	var inside: bool = g.room != null
 	var riding: bool = g.mode == Game.Mode.RIDE
@@ -177,6 +189,7 @@ func _draw_hud() -> void:
 	var b := sz.y - 40
 	if not pit: bar(Vector2(40, b), 240, g.hull / g.progress.max_hull(), Color(.4, .9, .6) if g.hull > g.progress.max_hull() * .35 else Color(1, .35, .25), "船体・スーツ  %d / %d" % [ceil(g.hull), g.progress.max_hull()])
 	if g.mode == Game.Mode.WALK: bar(Vector2(40, b - 42), 240, g.walker.jet, GOLD, "ジェットパック")
+	c.draw_rect(Rect2(28, 24, 430, 118), PLATE)
 	text(c, Vector2(40, 50), "◆ クリスタル %d" % g.progress.crystals, 20, Color(.45, .95, 1))
 	text(c, Vector2(40, 78), "◆ 刻印 %d / %d" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 16, GOLD)
 	text(c, Vector2(40, 104), g.progress.here().name + "    世界図鑑 %d / %d" % [g.progress.worlds.size(), Themes.INFO.size()] + "    生物図鑑 %d / %d" % [g.progress.book.size(), Species.total()], 15, Color(1, 1, 1, .7))
@@ -185,39 +198,39 @@ func _draw_hud() -> void:
 		if g.alt < 20000: text(c, Vector2(sz.x - 230, b + 6), "高度  " + dist_str(maxf(0, g.alt)), 16, Color(1, 1, 1, .8))
 	if now[1] > 0: text(c, Vector2(40, 132), "♪ " + now[0], 16, Color(1, .9, .7, minf(1, now[1])))
 	if not inside: _draw_magic()
-	if g.overheat: text(c, Vector2(sz.x / 2, 210), "警告: 船体温度 上昇中", 24, Color(1, .4, .2), true)
+	if g.overheat: caption(Vector2(sz.x / 2, 210), "警告: 船体温度 上昇中", 24, Color(1, .6, .4))
 	var pr: String = g.prompt()
-	if pr != "": text(c, Vector2(sz.x / 2, sz.y * (.55 if pit else .88)), pr, 22, Color.WHITE, true)
-	var y := 70.0
+	if pr != "": caption(Vector2(sz.x / 2, sz.y * (.55 if pit else .88)), pr, 22)
+	var y := 70.0 if sz.x > 1500 else (310.0 if g.overheat or g.magic.frozen > 0 or g.walker.floating > 0 else 190.0)   # 文字を大きくすると左右の欄にぶつかるので下げる
 	for m in msgs:
 		for l in m[0].split("\n"):
-			text(c, Vector2(sz.x / 2, y), l, 20, Color(1, 1, 1, minf(1, m[1])), true)
+			caption(Vector2(sz.x / 2, y), l, 20, Color(1, 1, 1, minf(1, m[1])))
 			y += 30
 		y += 6
 	if help:
-		var ls := ["WASD 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 話す・採取・観察・乗る・建物に入る"] if walking else ["マウス 旋回 / A D ロール", "W 前進 ・ S 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸", "V 操縦席 / 外からの視点"]
-		if riding: ls = ["W S 進む・下がる / A D・マウス 向き", "Shift 全速力 ・ " + ("Space 上昇(視線の向きに飛ぶ)" if g.mount.species.flies() else "Space ジャンプ"), "F 降りる・採取"]
-		ls.append("1〜5 魔法を選ぶ ・ Q / 右クリック 唱える")
-		ls.append("M 星図・改造 ・ N 音楽 ・ H 説明を隠す")
-		for i in ls.size(): text(c, Vector2(sz.x - 330, 50 + i * 25), ls[i], 14, Color(1, 1, 1, .75))
-	if flash > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(.85, .8, 1, flash * .7))
+		var ls := Controls.guide(walking, riding, riding and g.mount.species.flies())
+		var w := 0.0
+		for l in ls: w = maxf(w, width(l, 15))
+		c.draw_rect(Rect2(sz.x - w - 44, 24, w + 28, ls.size() * 25 + 16), PLATE)
+		for i in ls.size(): text(c, Vector2(sz.x - w - 30, 50 + i * 25), ls[i], 15)
+	if flash > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(.85, .8, 1, flash * .7 * Settings.flash))
 	if fade > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, fade))
 
 const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
 	var m := g.magic
 	var y := 172.0
-	c.draw_rect(Rect2(28, 150, 268, 178), Color(.02, .02, .08, .45))
+	c.draw_rect(Rect2(28, 150, 268, 178), PLATE)
 	for i in Magic.SCHOOLS.size():
 		var on := m.current.school == i
-		text(c, Vector2(40, y), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]] + ("  %s" % m.current.name if on else ""), 17 if on else 14, VIOLET if on else Color(1, 1, 1, .55))
+		text(c, Vector2(40, y), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]] + ("  %s" % m.current.name if on else ""), 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))
 		y += 25 if on else 21
 	var short := m.mp < m.current.cost
 	text(c, Vector2(40, y + 2), m.current.note, 13, Color(1, 1, 1, .75))
 	bar(Vector2(40, y + 32), 240, m.mp / Magic.MP, Color(.6, .45, 1), "魔力  %d / %d   消費 %d%s" % [m.mp, Magic.MP, m.current.cost, "  不足" if short else ""])
 	c.draw_line(Vector2(40 + 240 * m.current.cost / Magic.MP, y + 29), Vector2(40 + 240 * m.current.cost / Magic.MP, y + 42), Color.WHITE, 2)
-	if m.frozen > 0: text(c, Vector2(c.size.x / 2, 240), "時間停止  あと %d 秒" % ceil(m.frozen), 24, VIOLET, true)
-	if g.walker.floating > 0 and g.mode == Game.Mode.WALK: text(c, Vector2(c.size.x / 2, 272), "浮遊  あと %d 秒" % ceil(g.walker.floating), 18, VIOLET, true)
+	if m.frozen > 0: caption(Vector2(c.size.x / 2, 240), "時間停止  あと %d 秒" % ceil(m.frozen), 24, VIOLET)
+	if g.walker.floating > 0 and g.mode == Game.Mode.WALK: caption(Vector2(c.size.x / 2, 276), "浮遊  あと %d 秒" % ceil(g.walker.floating), 18, VIOLET)
 
 # --- 星図 ---
 func set_map(on: bool) -> void:
@@ -228,6 +241,23 @@ func set_map(on: bool) -> void:
 		map_c = Vector2(p.x, p.z)
 		sel = -1
 		_refresh()
+		panel.get_child(2).grab_focus()   # パッドの十字キーで選べるように
+
+# パッド: 右スティックで星図を動かし、中央にいちばん近い星を選ぶ。引き金で拡大縮小
+func _pad_map(dt: float) -> void:
+	var zoom_in := Input.get_axis("boost", "fire") if Controls.pad else 0.0
+	if zoom_in != 0: zoom = clampf(zoom * exp(zoom_in * dt * 1.5), .35, 8)
+	var v := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if v == Vector2.ZERO: return
+	map_c += v * 500 * dt / zoom
+	_select(map.size / 2)
+
+func _select(at: Vector2) -> void:
+	var best := 22.0 if not Controls.pad else 60.0
+	for s in g.progress.systems:
+		var q: float = _scr(s.pos).distance_to(at)
+		if q < best: best = q; sel = s.id
+	_refresh()
 
 func _scr(p: Vector3) -> Vector2:
 	return (Vector2(p.x, p.z) - map_c) * zoom + map.size / 2
@@ -238,7 +268,7 @@ func _refresh() -> void:
 		buttons[k].disabled = g.progress.crystals < g.progress.upg_cost(k)
 	jump_btn.disabled = true
 	jump_btn.text = "行き先の星を選択"
-	info.text = "星をクリックして選択\nホイール: 拡大縮小\nドラッグ: 移動"
+	info.text = "右スティックで星を選択\nLT/RT: 拡大縮小\n十字キーと決定で実行" if Controls.pad else "星をクリックして選択\nホイール: 拡大縮小\nドラッグ: 移動"
 	if sel >= 0:
 		var s: Galaxy.System = g.progress.systems[sel]
 		var err: String = g.jump_error(sel)
@@ -260,11 +290,7 @@ func _map_input(ev: InputEvent) -> void:
 		if ev.button_index == MOUSE_BUTTON_WHEEL_UP: zoom = minf(8, zoom * 1.1)
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: zoom = maxf(.35, zoom / 1.1)
 		elif ev.button_index == MOUSE_BUTTON_LEFT:
-			var best := 22.0
-			for s in g.progress.systems:
-				var q: float = _scr(s.pos).distance_to(ev.position)
-				if q < best: best = q; sel = s.id
-			_refresh()
+			_select(ev.position)
 
 func _draw_map() -> void:
 	map.draw_rect(Rect2(Vector2.ZERO, map.size), Color(.01, .015, .04, .94))

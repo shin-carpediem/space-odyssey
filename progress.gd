@@ -1,6 +1,7 @@
 class_name Progress
 # 旅の記録。クリスタルの増減・改造・航路の規則と、そのセーブを受け持つ。
 const SAVE := "user://save.json"
+const VERSION := 1           # 形を変えたら上げ、restore で古い形から直す。版のない記録は 0
 const UPG := {
 	"range": ["ワープ航続距離", "+30光年"], "hull": ["船体強度", "+40"],
 	"laser": ["レーザー威力", "+60%"], "jet": ["ジェットパック", "噴射時間 +60%"]}
@@ -8,6 +9,7 @@ const REWARD := {"crystal": 4, "relic": 15, "species": 3, "world": 10, "chest": 
 
 var systems := Galaxy.systems()
 var save_enabled := true
+var notice := ""             # 遊ぶ人に知らせること。画面側が読んで消す
 # --- セーブ対象 ---
 var sys_id := Galaxy.START
 var crystals := 20
@@ -85,27 +87,45 @@ func lose_half() -> void:
 func save() -> void:
 	if not save_enabled: return
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
-	if f == null:
-		push_warning("セーブ失敗: %s" % error_string(FileAccess.get_open_error()))
-		return
-	f.store_string(JSON.stringify({"sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book, "music": music_on, "broken": scars.broken, "craters": scars.craters}))
-	f.close()
-	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
+	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book, "music": music_on, "broken": scars.broken, "craters": scars.craters}))
+	if f: f.close()
+	if ok:   # 書き切れたものだけを本番にし、ひとつ前を控えに残す
+		if FileAccess.file_exists(SAVE): DirAccess.rename_absolute(SAVE, SAVE + ".bak")
+		ok = DirAccess.rename_absolute(SAVE + ".tmp", SAVE) == OK
+	if not ok:
+		notice = "セーブできませんでした。空き容量を確認してください"
+		push_warning(notice)
+
+static func _read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path): return {}
+	var j = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return j if j is Dictionary else {}
 
 func restore() -> void:
-	if not save_enabled or not FileAccess.file_exists(SAVE): return
-	var j = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	if not j is Dictionary:  # 壊れたセーブは上書きせず退避
-		DirAccess.rename_absolute(SAVE, SAVE + ".broken")
+	if not save_enabled: return
+	var j := _read(SAVE)
+	if j.is_empty():
+		var hurt := FileAccess.file_exists(SAVE)
+		if hurt: DirAccess.rename_absolute(SAVE, SAVE + ".broken")   # 壊れた記録も捨てずに退避
+		j = _read(SAVE + ".bak")
+		if not j.is_empty(): notice = "記録が壊れていたので、ひとつ前の控えから再開します"
+		elif hurt: notice = "記録が壊れていて読めませんでした。最初から始めます"
+		if j.is_empty(): return
+	if int(j.get("version", 0)) > VERSION:
+		save_enabled = false
+		notice = "新しい版で作られた記録です。壊さないよう、今回は保存しません"
 		return
-	sys_id = clampi(int(j.get("sys", sys_id)), 0, systems.size() - 1)
-	crystals = int(j.get("crystals", crystals))
-	for k in upg: upg[k] = int(j.get("upg", {}).get(k, 0))
-	relics = j.get("relics", [])
-	visited = j.get("visited", {})
-	collected = j.get("collected", {})
-	worlds = j.get("worlds", {})
-	book = j.get("fauna", {})
-	music_on = bool(j.get("music", true))
-	scars.broken = j.get("broken", {})
-	scars.craters = j.get("craters", {})
+	# 種類の違う値が入っていたら、その項目だけ初期値にする
+	var pick := func(k: String, normal): return j[k] if typeof(j.get(k)) == typeof(normal) else normal
+	sys_id = clampi(int(pick.call("sys", float(sys_id))), 0, systems.size() - 1)
+	crystals = maxi(0, int(pick.call("crystals", float(crystals))))
+	var levels: Dictionary = pick.call("upg", {})
+	for k in upg: upg[k] = int(levels.get(k, 0))
+	relics = pick.call("relics", [])
+	visited = pick.call("visited", {})
+	collected = pick.call("collected", {})
+	worlds = pick.call("worlds", {})
+	book = pick.call("fauna", {})
+	music_on = pick.call("music", true)
+	scars.broken = pick.call("broken", {})
+	scars.craters = pick.call("craters", {})
