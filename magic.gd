@@ -1,7 +1,7 @@
 class_name Magic
 # 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。見栄えのする大技は arcana.gd。
 const SCHOOLS := ["破壊", "復活", "時間", "空間", "生命", "魔法陣", "斬撃", "放出", "体術", "秘術"]
-const LUCK := .18           # 会心(桁外れの威力と映像)の確率
+const LUCK := .3            # 会心(桁外れの威力と映像)の確率
 const POWER := 2.0           # ふだんの倍率。範囲も見た目もこの倍
 const ULTRA := 5.0           # 会心の倍率
 const MP := 100.0
@@ -40,7 +40,7 @@ func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
 	var a := func(f: Callable) -> Callable: return func(): return f
 	spells = [
-		Spell.new(0, "真空烈断", 5, "目の前の木や岩を断ち切る", _blade, Arcana.JADE),
+		Spell.new(0, "真空烈断", 5, "巨大な風の刃が、行く手の木や岩をまとめて断つ", _blade, Arcana.JADE),
 		Spell.new(0, "紅蓮爆裂", 15, "狙った場所を吹き飛ばす。建物も海賊も", _blast, Arcana.FIRE),
 		Spell.new(0, "巨星隕墜", 40, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
 		Spell.new(0, "星核粉砕", 100, "宇宙から狙った惑星を砕く", _shatter),
@@ -66,7 +66,12 @@ func _init(game: Game) -> void:
 		Spell.new(8, "岩牙隆起", 20, "踏み込みで大地が裂け、岩の牙が突き上げる", a.call(arcana.fangs), Arcana.GOLD),
 		Spell.new(9, "火竜咆哮", 25, "膨らみながら飛ぶ火球の群れを吐く", a.call(arcana.breath), Arcana.FIRE),
 		Spell.new(9, "大蛇水牢", 30, "水の大蛇が巻きつき、弾ける", a.call(arcana.serpent), Arcana.AZURE),
-		Spell.new(9, "幽冥封域斬獄", 55, "闇の帳で一帯を閉ざし、中の敵を縛って斬り続ける", a.call(arcana.ward), Arcana.VOID)]
+		Spell.new(9, "幽冥封域斬獄", 55, "闇の帳で一帯を閉ざし、中の敵を縛って斬り続ける", a.call(arcana.ward), Arcana.VOID),
+		Spell.new(5, "万雷天墜", 45, "天から巨大な雷の柱が落ちる", a.call(arcana.judgment), Arcana.THUNDER),
+		Spell.new(7, "灼天落日", 60, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
+		Spell.new(8, "天崩地裂", 35, "衝撃の輪が幾重にも広がり、一帯が陥没する", a.call(arcana.cataclysm), Arcana.GOLD),
+		Spell.new(9, "氷獄絶界", 45, "氷の牙が一面に突き上げ、敵を凍りつかせる", a.call(arcana.glacier), Arcana.MOON),
+		Spell.new(9, "暴嵐竜巻", 40, "天まで届く竜巻が呑み、巻き上げる", a.call(arcana.tornado), Arcana.JADE)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ
@@ -137,14 +142,14 @@ func _planet_ahead(wanted: Callable) -> Planet:
 
 # --- 破壊 ---
 func _blade() -> Variant:
-	if not g.near or not g.near.landable or g.alt > 180: return "地上の近くで使う魔法"
+	if not g.near or not g.near.landable or g.alt > 400: return "地上の近くで使う魔法"
 	var p := g.near
 	return func():
-		var k := power; var from := _eye(); var way := _aim(180); var to := from + way * 180; var up := from.normalized()
-		var wave := Fx.slash(p, from, Basis.looking_at(way, up if absf(way.dot(up)) < .98 else g.walker.facing), 11 * k, Arcana.JADE, .9, 1.0)
-		wave.create_tween().tween_property(wave, "position", to, .7).from(from + way * 9)
-		g.monsters.hit_line(from, to, 5.4 * k, 60 * k)
-		_break(p, _between(from, to, 5.4 * k).filter(func(f): return f.kind != Fragile.BUILDING))
+		var k := power; var from := _eye(); var way := _aim(400); var to := from + way * 400; var up := from.normalized()
+		var wave := Fx.slash(p, from, Basis.looking_at(way, up if absf(way.dot(up)) < .98 else g.walker.facing), 25 * k, Arcana.JADE, 1.1, 1.0)
+		wave.create_tween().tween_property(wave, "position", to, .9).from(from + way * 20)
+		g.monsters.hit_line(from, to, 12 * k, 150 * k)
+		_break(p, _between(from, to, 12 * k).filter(func(f): return f.kind != Fragile.BUILDING))
 
 func _blast() -> Variant:
 	var foe := g.combat.pirate_ahead(_look(), 2500)

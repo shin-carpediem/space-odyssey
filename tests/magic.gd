@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 魔法: 27の呪文が効き、壊したものが残り、元に戻せること。攻撃魔法は敵を打ち、会心は映像のあとに2倍で放たれること
+# 魔法: 32の呪文が効き、壊したものが残り、元に戻せること。攻撃魔法は敵を打ち、会心は映像のあとに2倍で放たれること
 var earth: Planet
 var spot: Vector3
 var m: Magic
@@ -53,7 +53,7 @@ func trees() -> void:
 	await look(tree.pos() + tree.pos().normalized() * 2)
 	await cast("真空烈断")
 	check(broken(tree), "風の刃で木が倒れる"); near_eq(m.mp, 95, .5, "消費 5")
-	check(earth.things_near(tree.pos(), 40).any(func(f): return not broken(f)), "遠くの木は残る")
+	check(earth.things_near(tree.pos(), 150).any(func(f): return not broken(f)), "遠くの木は残る")
 	await secs(3)
 	await cast("万象再生")
 	check(not broken(tree), "再生で木が戻る")
@@ -204,7 +204,7 @@ func foes() -> void:
 		mo.wait = minf(mo.wait, 0)
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
 	mo.wait = 1e9
-	for n in ["真空烈断", "紅蓮爆裂", "流星光槍降臨", "煉獄焦天炎柱", "三重万鈞轟雷", "蒼月一閃", "千華繚乱", "次元断裂", "蒼穹極光砲撃", "翠光連弾驟雨", "暗黒太陽崩壊", "剛力鉄拳", "岩牙隆起", "火竜咆哮", "大蛇水牢", "幽冥封域斬獄"]:
+	for n in ["真空烈断", "紅蓮爆裂", "流星光槍降臨", "煉獄焦天炎柱", "三重万鈞轟雷", "蒼月一閃", "千華繚乱", "次元断裂", "蒼穹極光砲撃", "翠光連弾驟雨", "暗黒太陽崩壊", "剛力鉄拳", "岩牙隆起", "火竜咆哮", "大蛇水牢", "幽冥封域斬獄", "万雷天墜", "灼天落日", "天崩地裂", "氷獄絶界", "暴嵐竜巻"]:
 		var f := await foe("岩巨像", 24)
 		await cast(n)
 		check(await until(func(): return f.hp < 1e6, 9), n + " が敵に当たる")
@@ -249,6 +249,7 @@ func crit() -> void:
 
 func planets() -> void:
 	title = "惑星"
+	earth.fill(here(), 3000)   # 大技の跡を埋めて、あとでまた降りられるように
 	await cast("星核粉砕"); check(said("宇宙船で"), "地上では唱えられない")
 	await boarded()
 	await cast("星核粉砕"); check(not g.progress.scars.has("planet:1:2"), "近すぎると唱えられない")
