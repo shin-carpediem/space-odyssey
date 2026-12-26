@@ -7,7 +7,6 @@ var panel := VBoxContainer.new()
 var font := SystemFont.new()
 var msgs: Array = []
 var hurt := 0.0
-var now := ["", 0.0]         # 曲名の表示 [文字, 残り秒]
 var flash := 0.0             # 魔法の白い光
 var touched := false         # ブラウザで一度でもクリックしたか
 var fade := 0.0              # 1で暗転
@@ -85,7 +84,6 @@ func set_warp(k: float, white: float) -> void:
 
 func tick(dt: float) -> void:
 	hurt = maxf(0, hurt - dt * 1.5)
-	now[1] -= dt
 	flash = maxf(0, flash - dt * 2)
 	for m in msgs: m[1] -= dt
 	msgs = msgs.filter(func(m): return m[1] > 0)
@@ -136,7 +134,7 @@ func bar(p: Vector2, w: float, k: float, col: Color, label: String) -> void:
 
 func _draw_hud() -> void:
 	var sz := c.size
-	if OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_open and not (Controls.pad and touched):   # ブラウザはクリックするまで音もマウスも使わせてくれない
+	if OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_open and not (Controls.pad and touched):   # ブラウザはクリックするまでマウスを使わせてくれない
 		c.draw_rect(Rect2(0, sz.y / 2 - 50, sz.x, 84), Color(.02, .02, .08, .7))
 		text(c, Vector2(sz.x / 2, sz.y / 2), "画面をクリックして操作を始める", 28, Color.WHITE, true)
 	if ending:
@@ -201,7 +199,6 @@ func _draw_hud() -> void:
 	if riding or not walking and not pit:
 		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed(), 20)
 		if g.alt < 20000: text(c, Vector2(sz.x - 230, b + 6), "高度  " + dist_str(maxf(0, g.alt)), 16, Color(1, 1, 1, .8))
-	if now[1] > 0: text(c, Vector2(40, 132), "♪ " + now[0], 16, Color(1, .9, .7, minf(1, now[1])))
 	if not inside: _draw_magic()
 	if g.overheat: caption(Vector2(sz.x / 2, 210), "警告: 船体温度 上昇中", 24, Color(1, .6, .4))
 	var pr: String = g.prompt()
@@ -228,7 +225,7 @@ func _draw_magic() -> void:
 	c.draw_rect(Rect2(28, 150, 268, 73 + Magic.SCHOOLS.size() * 21), PLATE)
 	for i in Magic.SCHOOLS.size():
 		var on := m.current.school == i
-		text(c, Vector2(40, y), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]] + ("  %s" % m.current.name if on else ""), 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))
+		text(c, Vector2(40, y), "%s%d %s" % ["▶ " if on else "    ", (i + 1) % 10, Magic.SCHOOLS[i]] + ("  %s" % m.current.name if on else ""), 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))
 		y += 25 if on else 21
 	var short := m.mp < m.current.cost
 	text(c, Vector2(40, y + 2), m.current.note, 13, Color(1, 1, 1, .75))

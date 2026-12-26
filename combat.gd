@@ -48,7 +48,6 @@ func tick(dt: float, frozen := false) -> void:
 
 func _shoot() -> void:
 	_cooldown = .13
-	g.sfx.play("laser")
 	var ship := g.ship
 	for x in [-3.2, 3.2]:
 		var from: Vector3 = ship.position + ship.basis * Vector3(x, -.2, -3)
@@ -113,7 +112,7 @@ func _advance(b: Bolt, dt: float) -> bool:
 	return false
 
 func strike(e: Pirate, power: float) -> void:
-	e.hp -= power; g.sfx.play("hit")
+	e.hp -= power
 	if e.hp > 0: return
 	explode(e.position); e.queue_free(); pirates.erase(e)
 	g.progress.defeat_pirate(); g.reward("海賊を撃破", "pirate", 3)
@@ -126,5 +125,4 @@ func pirate_ahead(look: Vector3, far: float) -> Pirate:
 	return best
 
 func explode(pos: Vector3) -> void:
-	g.sfx.play("boom")
 	Shape.spray(g.world, pos, Color(5, 1.8, .4), 60, 60, 1.4)

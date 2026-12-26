@@ -33,7 +33,7 @@ func bindings() -> void:
 		for e in InputMap.action_get_events(a):
 			var k: String = e.as_text()
 			if a != "confirm": check(not seen.has(k), "%s と %s が同じ %s" % [a, seen.get(k), k]); seen[k] = a   # confirm は結末の画面だけ
-		if not a.begins_with("school_") and not a in ["music", "fullscreen"]:
+		if not a.begins_with("school_") and a != "fullscreen":
 			check(InputMap.action_get_events(a).any(func(e): return e is InputEventJoypadButton or e is InputEventJoypadMotion), a + " をパッドで操作できる")
 
 func flying() -> void:
@@ -74,7 +74,7 @@ func spells() -> void:
 	m.current = m.spells[0]
 	await push(JOY_BUTTON_DPAD_DOWN); eq(m.current.name, "Explosión", "十字キー下で次の呪文")
 	await push(JOY_BUTTON_DPAD_UP); await push(JOY_BUTTON_DPAD_UP); eq(m.current.name, "Finis Mundi", "上で前の呪文")
-	await push(JOY_BUTTON_DPAD_LEFT); eq(m.current.name, "Ruptura Caeli", "左で前の系統(端からは反対の端へ)"); await push(JOY_BUTTON_DPAD_RIGHT); eq(m.current.name, "Wind Edge", "右で次の系統")
+	await push(JOY_BUTTON_DPAD_LEFT); eq(m.current.name, "Ignis Draconis", "左で前の系統(端からは反対の端へ)"); await push(JOY_BUTTON_DPAD_RIGHT); eq(m.current.name, "Wind Edge", "右で次の系統")
 	m.current = m.spells.filter(func(s): return s.name == "Sanación")[0]; m.mp = 100; g.hull = 10
 	await push(JOY_BUTTON_RIGHT_SHOULDER); eq(g.hull, g.progress.max_hull(), "RBで唱える")
 
@@ -112,16 +112,13 @@ func pausing() -> void:
 func settings() -> void:
 	title = "設定"
 	await push(JOY_BUTTON_START); await push(JOY_BUTTON_DPAD_DOWN)
-	check(root.gui_get_focus_owner() is HSlider, "十字キーで音量へ")
+	check(root.gui_get_focus_owner() is HSlider, "十字キーでつまみへ")
 	for i in 5: await push(JOY_BUTTON_DPAD_LEFT)
-	near_eq(Settings.music, .5, .01, "左で下げる"); near_eq(AudioServer.get_bus_volume_linear(AudioServer.get_bus_index("Music")), .25, .01, "音に反映")
-	for i in 5: await push(JOY_BUTTON_DPAD_LEFT)
-	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")), "0で無音")
+	check(Settings.look < 1, "左で下げる"); Settings.look = 1.0
 	g.hud.menu.close()
-	eq([g.music.player.bus, g.sfx.players[0].bus, g.sfx.engine.bus], [&"Music", &"SFX", &"SFX"], "すべての音が音量に従う")
 	Settings.shake = 0.0; g.shake = 2.0; await frames(3); eq([g.cam.h_offset, g.cam.v_offset], [0.0, 0.0], "揺れを消せる")
-	Settings.text = 1.25; Settings.save(); Settings.text = 1.0; Settings.music = 1.0; Settings.restore()
-	eq([Settings.text, Settings.music, Settings.shake], [1.25, 0.0, 0.0], "設定が残る")
+	Settings.text = 1.25; Settings.save(); Settings.text = 1.0; Settings.shake = 1.0; Settings.restore()
+	eq([Settings.text, Settings.shake], [1.25, 0.0], "設定が残る")
 	near_eq(root.content_scale_factor, 1.25, .001, "文字が大きくなる")
 	for w in [800.0, 1600.0]:   # 伸縮の倍率が変わっても、同じ手の動きなら同じだけ動く
 		var e := InputEventMouseMotion.new(); e.relative = Vector2(w, 0); e.screen_relative = Vector2(100, 0)

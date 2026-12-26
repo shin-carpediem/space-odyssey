@@ -5,7 +5,7 @@ const VERSION := 1           # 形を変えたら上げ、restore で古い形�
 const UPG := {
 	"range": ["ワープ航続距離", "+30光年"], "hull": ["船体強度", "+40"],
 	"laser": ["レーザー威力", "+60%"], "jet": ["ジェットパック", "噴射時間 +60%"]}
-const REWARD := {"crystal": 4, "relic": 15, "species": 3, "world": 10, "chest": 5, "pirate": 6, "monster": 5}
+const REWARD := {"crystal": 4, "relic": 15, "species": 3, "world": 10, "chest": 5, "pirate": 6, "monster": 5, "giant": 15}
 
 var systems := Galaxy.systems()
 var save_enabled := true
@@ -19,7 +19,6 @@ var visited := {}            # 訪れた星系
 var collected := {}          # 採ったクリスタルと開けた宝箱
 var book := {}               # 生物図鑑: 観察した種
 var worlds := {}             # 世界図鑑: 降り立った文明
-var music_on := true
 var scars := Scars.new()    # 魔法で壊したもの
 
 func here() -> Galaxy.System: return systems[sys_id]
@@ -71,7 +70,7 @@ func open_chest(id: String) -> bool: return _first(collected, id, "chest")
 func observe(species_id: String) -> bool: return _first(book, species_id, "species")
 func discover_world(theme: String) -> bool: return theme != "" and _first(worlds, theme, "world")
 func defeat_pirate() -> void: _earn("pirate")
-func defeat_monster() -> void: _earn("monster")
+func defeat_monster(prize := "monster") -> void: _earn(prize)
 
 func relic_id(b: Body) -> String: return "%d:%d" % [sys_id, b.index]
 func has_relic(b: Body) -> bool: return relic_id(b) in relics
@@ -88,7 +87,7 @@ func lose_half() -> void:
 func save() -> void:
 	if not save_enabled: return
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
-	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book, "music": music_on, "broken": scars.broken, "craters": scars.craters}))
+	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book, "broken": scars.broken, "craters": scars.craters}))
 	if f: f.close()
 	if ok:   # 書き切れたものだけを本番にし、ひとつ前を控えに残す
 		if FileAccess.file_exists(SAVE): DirAccess.rename_absolute(SAVE, SAVE + ".bak")
@@ -127,6 +126,5 @@ func restore() -> void:
 	collected = pick.call("collected", {})
 	worlds = pick.call("worlds", {})
 	book = pick.call("fauna", {})
-	music_on = pick.call("music", true)
 	scars.broken = pick.call("broken", {})
 	scars.craters = pick.call("craters", {})

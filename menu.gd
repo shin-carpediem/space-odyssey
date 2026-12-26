@@ -20,7 +20,6 @@ func _ready() -> void:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
 	first = _button("ゲームに戻る", close)
-	_slider("音楽", "music", 0, 1.5); _slider("効果音", "sfx", 0, 1)
 	_slider("視点の速さ", "look", .2, 3)
 	_slider("画面の揺れ", "shake", 0, 1); _slider("閃光の強さ", "flash", 0, 1)
 	_slider("文字の大きさ", "text", 1, 1.25, .05)
@@ -75,7 +74,6 @@ func _slider(t: String, key: String, lo: float, hi: float, step := .1) -> void:
 	show_it.call()
 	s.focus_entered.connect(show_it); s.focus_exited.connect(show_it)
 	s.value_changed.connect(func(v):
-		me.set(key, v); Settings.apply(); show_it.call()
-		if key == "sfx": g.sfx.play("pick"))
+		me.set(key, v); Settings.apply(); show_it.call())
 	for n in [name_l, s, val]: row.add_child(n)
 	box.add_child(row)

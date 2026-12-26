@@ -33,6 +33,6 @@ func with(over: Dictionary) -> Body:
 
 func landable() -> bool: return type in LANDABLE
 func has_sea() -> bool: return sea > NO_SEA
-# 生き物・音楽の表を引く鍵。文明があればその名、なければ地形タイプ
+# 生き物の表を引く鍵。文明があればその名、なければ地形タイプ
 func habitat() -> String: return theme if theme != "" else type
 func label() -> String: return Themes.INFO[theme].jp if theme != "" else TYPE_JP[type]

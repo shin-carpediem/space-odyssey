@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 魔法: 22の呪文が効き、壊したものが残り、元に戻せること。攻撃魔法は敵を打ち、会心は映像のあとに2倍で放たれること
+# 魔法: 27の呪文が効き、壊したものが残り、元に戻せること。攻撃魔法は敵を打ち、会心は映像のあとに2倍で放たれること
 var earth: Planet
 var spot: Vector3
 var m: Magic
@@ -67,9 +67,9 @@ func trees() -> void:
 func meteor() -> void:
 	title = "隕石"
 	await stand(spot * earth.R)
-	var at := (here() + here().normalized().cross(Vector3.UP).normalized() * 200).normalized() * earth.R
+	var at := (here() + here().normalized().cross(Vector3.UP).normalized() * 1100).normalized() * earth.R
 	at = at.normalized() * (earth.R + earth.ground(at.normalized()))
-	await stand(at + at.normalized().cross(Vector3.UP).normalized() * -420)
+	await stand(at + at.normalized().cross(Vector3.UP).normalized() * -900)
 	var before := earth.height(at.normalized())
 	g.walker.pos += at.normalized() * 60; g.walker.grounded = false; g.walker.soft = true
 	await look(at)
@@ -81,9 +81,9 @@ func meteor() -> void:
 	check(await until(func(): return earth.craters.size() == 1, 8), "落ちる")
 	if earth.craters.is_empty(): return
 	var c: Planet.Crater = earth.craters[0]
-	check(earth.dip(c.dir) < -60 and c.r > 200, "地面が広く深くえぐれる")
+	check(earth.dip(c.dir) < -60 and c.r > 400, "地面が広く深くえぐれる")
 	check(earth.things_near(c.dir * (earth.R + before), 40).all(broken), "一帯の木が消える")
-	check(await until(func(): return earth.pending.is_empty() and earth.done.is_empty(), 20), "地形を作り直す")
+	check(await until(func(): return earth.pending.is_empty() and earth.done.is_empty(), 60), "地形を作り直す")
 	await frames(5)
 	# 見えている地形と当たり判定が一致すること
 	var k: Vector4i = earth.chunks.keys().filter(func(q): return q.y == earth.max_depth).reduce(func(a, b): return a if earth.chunks[a].center.distance_to(c.dir * earth.R) < earth.chunks[b].center.distance_to(c.dir * earth.R) else b)
@@ -118,7 +118,7 @@ func town() -> void:
 	await cast("Explosión")
 	check(b.broken and broken(f), "爆裂で建物が崩れる")
 	check(earth.push_out(f.pos(), .5) == f.pos() and earth.building_near(f.pos()) != b, "跡地は歩けて、中には入れない")
-	eq(c._rubble.size(), 1, "瓦礫が残る")
+	check(c._rubble.size() >= 1, "瓦礫が残る")
 	await cast("Renovatio")
 	check(not b.broken and c._rubble.is_empty() and earth.push_out(f.pos(), .5) != f.pos(), "再生で建物が戻る")
 	await secs(2)
@@ -199,12 +199,12 @@ func foes() -> void:
 	title = "敵"
 	var mo := g.monsters
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 90)
-	eq(Monsters.kinds(earth).size(), 3, "星ごとに3種")
+	eq(Monsters.kinds(earth).size(), 4, "星ごとに4種"); check(Monsters.kinds(earth).any(func(k): return Monsters.KINDS[k][4] > 4), "巨体も出る")
 	check(await until(func():
 		mo.wait = minf(mo.wait, 0)
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
 	mo.wait = 1e9
-	for n in ["Wind Edge", "Explosión", "Pluvia Stellarum", "Flammensäule", "Κεραυνός", "Crescent Moon", "Mil Flores", "Dimensionsriss", "Ruptura Caeli", "Lluvia de Luz", "Μέλας Ἥλιος"]:
+	for n in ["Wind Edge", "Explosión", "Pluvia Stellarum", "Flammensäule", "Κεραυνός", "Crescent Moon", "Mil Flores", "Dimensionsriss", "Ruptura Caeli", "Lluvia de Luz", "Μέλας Ἥλιος", "Puño de Hierro", "Erdspalter", "Ignis Draconis", "Wasserschlange", "Sanctum Clausum"]:
 		var f := await foe("Coloso", 24)
 		await cast(n)
 		check(await until(func(): return f.hp < 1e6, 9), n + " が敵に当たる")

@@ -106,7 +106,6 @@ func creatures() -> void:
 	await tap(KEY_F)
 	eq(g.mode, g.Mode.RIDE, "背に乗る"); if g.mode != g.Mode.RIDE: return
 	title = "騎乗"
-	eq(g._bgm(), "tell", "地上を駆ける曲")
 	var from: Vector3 = g.walker.pos - earth.position
 	await hold([KEY_W, KEY_SHIFT], 3)
 	check(from.distance_to(g.walker.pos - earth.position) > 25, "駆ける")
@@ -127,7 +126,6 @@ func creatures() -> void:
 	check(g.prompt().contains("カモメに乗る"), "待っていても飛び去らない")
 	await tap(KEY_F)
 	eq(g.mode, g.Mode.RIDE, "鳥に乗る"); if g.mode != g.Mode.RIDE: return
-	eq(g._bgm(), "danube", "空の曲")
 	await hold([KEY_SPACE, KEY_W], 3)
 	check(g.alt > 8, "空へ上がる")
 	check(not g.prompt().begins_with("[F]"), "空中では降りられない")
@@ -156,7 +154,6 @@ func town() -> void:
 	await stand(c.at(17, 60).origin)
 	check(await until(func(): return not c.people.is_empty(), 3), "街ができる")
 	await frames(3)
-	eq(g._bgm(), "spring", "街の曲")
 	var p = c.people[0]
 	await stand(p.node.position)
 	await stand(p.node.position)
@@ -194,7 +191,6 @@ func rooms() -> void:
 	var outside: Vector3 = g.walker.pos - earth.position
 	g.progress.crystals = 0
 	await enter()
-	eq(g._bgm(), "canon", "屋内の曲")
 	check(g.prompt().contains("外に出る"), "入口に立っている")
 	await hold([KEY_W, KEY_A], 6)
 	var feet := Vector3(g.room.pos.x, 0, g.room.pos.z)

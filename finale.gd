@@ -37,7 +37,7 @@ func play(s: Magic.Spell, then: Callable) -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	get_viewport().disable_3d = true   # 見えない世界は描かない
 	_build(); g.hud.c.visible = false
-	g.sfx.play("cutin"); _show(0)
+	_show(0)
 
 func skip() -> void:
 	if _t > .25: _finish()
@@ -56,7 +56,7 @@ func _process(dt: float) -> void:
 	if not playing(): return
 	var was := _t; _t += minf(dt, .05)
 	if _t >= CUTS[2]: _finish(); return
-	for i in 2: if was < CUTS[i] and _t >= CUTS[i]: _show(i + 1); g.sfx.play(["charge", "impact"][i])
+	for i in 2: if was < CUTS[i] and _t >= CUTS[i]: _show(i + 1)
 	var i := 0 if _t < CUTS[0] else (1 if _t < CUTS[1] else 2)
 	var from: float = 0.0 if i == 0 else CUTS[i - 1]; var k: float = (_t - from) / (CUTS[i] - from)
 	var white := maxf(0, 1 - (_t - from) * 9) * (.75 if i else 0.0) + (smoothstep(.86, 1, k) if i == 2 else 0.0)

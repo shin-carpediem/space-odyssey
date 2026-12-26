@@ -17,8 +17,6 @@ var cam := Camera3D.new()
 var lamp := SpotLight3D.new()
 var heavens := Heavens.new()
 var hud: Hud
-var sfx := Sfx.new()
-var music := Music.new()
 var ship := Ship.new()
 var walker := Walker.new()
 var fauna := Fauna.new()
@@ -44,7 +42,6 @@ func _ready() -> void:
 	Controls.setup(); Settings.restore()
 	get_tree().paused = false
 	progress.restore()
-	music.on = progress.music_on
 	hull = progress.max_hull()
 	if not Heavens.WEB: get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 	get_viewport().size_changed.connect(_fit_scale)
@@ -52,7 +49,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.g = self
 	ship.pit.g = self
-	for n in [world, heavens, sfx, music, hud]: add_child(n)
+	for n in [world, heavens, hud]: add_child(n)
 	world.add_child(ship)
 	world.add_child(cam)
 	cam.near = .15; cam.far = 600000; cam.fov = 70
@@ -146,7 +143,6 @@ func jump(id: int) -> void:
 	if jump_error(id) != "": return
 	progress.crystals -= progress.jump_cost(id)
 	mode = Mode.WARP
-	sfx.play("warp")
 	var t := create_tween()
 	t.tween_method(hud.set_warp.bind(0.0), 0.0, 1.0, .9)
 	t.tween_interval(1.0)
@@ -193,7 +189,6 @@ func _process(dt: float) -> void:
 	lamp.visible = on_foot() and dark
 	for p in planets: p.update_lod(cam.position - p.position, clock)
 	ship.pit.tick(dt)
-	if music.tick(_bgm(), dt, combat.active()): hud.now = [Music.TITLE[music.cur], 7.0]
 	hud.tick(dt)
 
 func _wildlife(dt: float) -> void:
@@ -205,19 +200,6 @@ func _wildlife(dt: float) -> void:
 # 高解像度の画面では3Dだけ縦1200px相当で描いて拡大する(文字は等倍のまま)
 func _fit_scale() -> void:
 	get_viewport().scaling_3d_scale = clampf(1200.0 / DisplayServer.window_get_size().y, .5, 1.0) if DisplayServer.get_name() != "headless" else 1.0
-
-func _bgm() -> String:
-	if mode == Mode.ENDED: return "joy" if hud.ending else "zarathustra"
-	if mode == Mode.WARP and music.cur != "": return music.cur
-	if progress.sys_id == 0: return "zarathustra"
-	if combat.active(): return "mountain"
-	if room and near.body.theme in ["earth", "future", "cyber", "steam", "colony"]: return "canon"
-	if mode == Mode.RIDE: return "danube" if mount.species.move in ["fly", "float", "swim"] else "tell"
-	if near and near.landable and alt < near.R * (.35 if music.cur in Music.PLACE.values() + ["spring"] else .25):
-		var at := (cam.position - near.position).normalized()
-		if near.body.theme == "earth" and near.in_city(at, 700): return "spring"
-		return Music.PLACE[near.body.habitat()]
-	return "jupiter" if progress.sys_id % 2 else "newworld"
 
 func on_foot() -> bool: return mode in [Mode.WALK, Mode.RIDE]
 func speed() -> float: return absf(mount.spd) if mount else ship.speed
@@ -246,12 +228,10 @@ func _fly(dt: float) -> void:
 		if _bump(): return
 	elif near.body.type == "gas" and alt < 0:
 		ship.position = near.position + up * near.R
-		if damage(25 * dt, "ガスの超高圧に押し潰された", false): return
+		if damage(25 * dt, "ガスの超高圧に押し潰された"): return
 	overheat = to_star < 8500
-	if overheat and damage(22 * dt, "恒星の熱で焼失した", false): return
+	if overheat and damage(22 * dt, "恒星の熱で焼失した"): return
 	ship.burn()
-	sfx.engine.volume_db = lerpf(-34, -14, clampf(ship.speed / 400, 0, 1))
-	sfx.engine.pitch_scale = .7 + clampf(ship.speed / 1500, 0, 1.6)
 	ship.aim_camera(cam, near, alt, false, dt)
 
 # 建物・地表との衝突。全損したら true
@@ -281,7 +261,6 @@ func _land() -> void:
 	var q0 := ship.quaternion
 	var q1 := Basis.looking_at(fwd.normalized(), up).get_rotation_quaternion()
 	ship.idle()
-	sfx.engine.volume_db = -60
 	var t := create_tween()
 	t.tween_method(func(k):
 		ship.position = p.position + from.lerp(goal, k)
@@ -297,7 +276,6 @@ func _land() -> void:
 		_set_home(p)
 		hud.say("%s ── %s" % [p.body.name, p.body.label()], 5)
 		if progress.discover_world(p.body.theme):
-			sfx.play("relic")
 			reward("世界図鑑に登録: %s  (%d / %d)" % [p.body.label(), progress.worlds.size(), Themes.INFO.size()], "world", 8)
 		progress.save())
 
@@ -323,7 +301,7 @@ func _walk(dt: float) -> void:
 	alt = 0
 	var fall := walker.step(near, mouse, Controls.move(), Controls.on("boost"), Controls.on("jump"), progress.jet_seconds(), dt)
 	if fall > 22 and damage((fall - 22) * 3, "墜落した"): return
-	if near.body.type == "lava" and walker.in_sea(near) and damage(30 * dt, "溶岩に呑まれた", false): return
+	if near.body.type == "lava" and walker.in_sea(near) and damage(30 * dt, "溶岩に呑まれた"): return
 	cam.transform = walker.eye(near)
 
 # --- 騎乗 ---
@@ -332,7 +310,7 @@ func _mount(c: Creature) -> void:
 	c.mount()
 	walker.facing = c.fwd; walker.pitch = -.12
 	mode = Mode.RIDE
-	sfx.play("cry"); hud.say("%sの背に乗った" % c.species.name, 3)
+	hud.say("%sの背に乗った" % c.species.name, 3)
 
 func dismount() -> void:
 	var c := mount
@@ -367,7 +345,6 @@ func _room(dt: float) -> void:
 # 画面を暗くして場面を切り替える
 func _through_door(change: Callable) -> void:
 	mode = Mode.TWEEN
-	sfx.play("door")
 	var t := create_tween()
 	t.tween_property(hud, "fade", 1.0, .25)
 	t.tween_callback(func():
@@ -464,41 +441,38 @@ func reward(what: String, kind: String, sec: float) -> void:
 func _pick(id: String) -> void:
 	near.remove_crystal(id)
 	progress.pick_crystal(id)
-	sfx.play("pick"); reward("", "crystal", 2)
+	reward("", "crystal", 2)
 
 func _talk(who: Person, lines: Array) -> void:
 	hud.msgs.clear()
 	hud.say("「%s」" % who.speak(lines), 6)
-	sfx.play("talk")
 
 func _read_ruin() -> void:
 	progress.read_relic(near.body)
 	var n := progress.relics.size()
-	sfx.play("relic")
 	hud.say(Galaxy.LORE[mini(n, Galaxy.LORE.size()) - 1], 14)
 	reward("古代の刻印 %d / %d" % [mini(n, Galaxy.RELICS), Galaxy.RELICS], "relic", 7)
 	if n == Galaxy.RELICS: hud.say("星図[M]に【銀河中心核】への航路が開かれた", 12)
 
 func _observe(c: Creature) -> void:
 	progress.observe(c.species.id)
-	sfx.play("pick"); hud.msgs.clear()
+	hud.msgs.clear()
 	hud.say("%s\n%s" % [c.species.name, c.species.note], 8)
 	reward("生物図鑑 %d / %d" % [progress.book.size(), Species.total()], "species", 5)
 
 func _befriend(c: Creature, msg: String) -> void:
 	c.follow = 60.0
-	sfx.play("cry"); hud.say(msg % c.species.name, 4)
+	hud.say(msg % c.species.name, 4)
 
 func _open_chest() -> void:
 	progress.open_chest(room.building.id)
 	room.chest.queue_free(); room.chest = null
-	sfx.play("pick"); reward("宝箱を開けた", "chest", 3)
+	reward("宝箱を開けた", "chest", 3)
 
 # --- 損傷と結末 ---
 # 全損して復帰地点に戻ったら true。呼び出し側はそのフレームの動きを打ち切ること
-func damage(v: float, why: String, sound := true) -> bool:
+func damage(v: float, why: String) -> bool:
 	hull -= v; since_hit = 0; hud.hurt = minf(1, hud.hurt + v * .04)
-	if sound: sfx.play("hit")
 	if hull > 0: return false
 	combat.explode(walker.pos if on_foot() else ship.position)
 	if mount: mount.dismount()
@@ -517,8 +491,6 @@ func damage(v: float, why: String, sound := true) -> bool:
 
 func _ending() -> void:
 	mode = Mode.ENDED
-	sfx.play("relic")
-	sfx.engine.volume_db = -60
 	var t := create_tween()
 	t.tween_method(func(w): hud.set_warp(1.0, w), 0.0, 1.0, 3.0)
 	t.tween_callback(func(): hud.ending = true)
@@ -554,10 +526,6 @@ func _input(ev: InputEvent) -> void:
 	elif ev.is_action_pressed("spell_prev"): magic.choose(magic.current.school, -1)
 	elif ev.is_action_pressed("school_next"): magic.choose((magic.current.school + 1) % Magic.SCHOOLS.size())
 	elif ev.is_action_pressed("school_prev"): magic.choose(posmod(magic.current.school - 1, Magic.SCHOOLS.size()))
-	elif ev.is_action_pressed("music"):
-		music.toggle()
-		progress.music_on = music.on; progress.save()
-		hud.now = ["音楽 " + ("オン" if music.on else "オフ"), 3.0]
 	else:
 		for i in Magic.SCHOOLS.size(): if ev.is_action_pressed("school_%d" % (i + 1)): magic.choose(i)
 
@@ -571,7 +539,6 @@ func set_map(on: bool) -> void:
 func buy(k: String) -> void:
 	if not progress.buy(k): return
 	if k == "hull": hull = progress.max_hull()
-	sfx.play("pick")
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST: progress.save()

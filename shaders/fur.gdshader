@@ -5,7 +5,7 @@ shader_type spatial;
 #include "bump.gdshaderinc"
 #include "screen.gdshaderinc"
 uniform vec4 skin:source_color; uniform vec4 accent:source_color; uniform float glow=0.0; uniform float seed=0.0;
-uniform int coat=0; // 0短い毛 1網目模様 2鱗 3羊毛 4厚い皮・甲羅 5なめらか 6羽
+uniform int coat=0; // 0短い毛 1網目模様 2鱗 3羊毛 4厚い皮・甲羅 5なめらか 6羽 7氷 8樹皮と葉
 varying vec3 p; varying float up;
 void vertex(){ p=vec3(UV,UV2.x); up=NORMAL.y; }
 vec2 rows(vec2 e){ e.x+=0.5*mod(floor(e.y),2.0); return fract(e)-0.5; }
@@ -32,6 +32,12 @@ void fragment(){
 		tex=(1.0-0.16*cr)*(0.9+0.2*g); h=-cr*0.006+g*0.002; ro=0.78;
 	}else if(coat==5){
 		tex=0.92+0.16*vnoise(p*12.0); ro=0.2; spec=0.8;
+	}else if(coat==7){ // 氷: 走るひびと、縁の透けるような明るさ
+		float w=abs(fbm(p*vec3(5.0,2.5,5.0))-0.5)*2.0; float cr=smoothstep(0.07,0.0,w);
+		tex=0.9+0.2*vnoise(p*9.0)+0.6*cr; h=cr*0.004; ro=0.1; spec=1.0; fuzz=1.6;
+	}else if(coat==8){ // 樹皮の縦溝。差し色の所は葉むら
+		float w=abs(fbm(p*vec3(13.0,2.5,13.0))-0.5)*2.0; float cr=smoothstep(0.2,0.0,w); float lf=fbm(p*30.0);
+		tex=mix(1.0-0.45*cr,0.5+1.0*lf,COLOR.r); h=mix(-cr*0.012,lf*0.03,COLOR.r); ro=0.88; fuzz=0.8*COLOR.r;
 	}else{ // 重なった羽の列
 		vec2 f=rows(vec2((p.x+p.y*0.7)*26.0,p.z*14.0)); float e=smoothstep(0.1,0.5,f.y);
 		tex=1.0-0.12*e+0.08*vnoise(p*vec3(220.0,220.0,30.0)); h=-e*0.003; ro=0.65; fuzz=0.3;

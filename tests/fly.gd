@@ -31,6 +31,8 @@ func flying() -> void:
 	var right: Vector3 = g.ship.basis.x
 	await hold([KEY_A], .5)
 	check(g.ship.basis.x.dot(right) < .8, "Aでロール")
+	right = g.ship.basis.x; await hold([KEY_RIGHT], .5); check(g.ship.basis.x.dot(right) < .8, "矢印キーでもロール")
+	await hold([KEY_UP], 4); check(g.ship.speed > 150, "矢印キーでも前へ進む %s" % g.ship.speed)
 	await ship_at(earth, meadow(earth, Planet.latlon(50, 60)), 150)
 	await hold([KEY_W, KEY_SHIFT], 3)
 	check(g.ship.speed < 700, "地表近くでは最高速が下がる %s" % g.ship.speed)
@@ -45,9 +47,7 @@ func flying() -> void:
 	eq(g.ship.position, from, "星図を開いている間は止まる")
 	await tap(KEY_ESCAPE)
 	check(not g.hud.map_open, "Escで星図を閉じる")
-	eq(g._bgm(), "morning", "地球の曲")
 	await ship_at(earth, Vector3(-1, .2, .3), 30000)
-	eq(g._bgm(), "jupiter", "宇宙の曲")
 
 func accidents() -> void:
 	var earth := planet("地球")
@@ -133,7 +133,6 @@ func combat() -> void:
 		g.combat.spawn()
 		g.combat.pirates[-1].position = g.ship.position + off
 	foe.call(-g.ship.basis.z * 300)
-	eq(g._bgm(), "mountain", "海賊が来ると曲が変わる")
 	g.progress.crystals = 0
 	var hits := 0
 	while g.combat.active() and hits < 40:
@@ -219,13 +218,11 @@ func ending() -> void:
 	g.jump(0)
 	await until(func(): return g.mode == g.Mode.FLY, 8)
 	await frames(2)
-	eq(g._bgm(), "zarathustra", "中心核の曲")
 	var hole: Planet = g.planets[0]
 	g.ship.position = hole.position + (g.ship.position - hole.position).normalized() * hole.R * 1.1
 	await frames(3)
 	eq(g.mode, g.Mode.ENDED, "光の輪に飛び込む")
 	check(await until(func(): return g.hud.ending, 6), "結末の画面")
-	eq(g._bgm(), "joy", "結末の曲")
 	await tap(KEY_ENTER)
 	await frames(3)
 	eq([g.mode, g.progress.sys_id, g.hud.ending], [g.Mode.FLY, 1, false], "旅を続けられる")

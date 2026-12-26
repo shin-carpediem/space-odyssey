@@ -87,8 +87,9 @@ static func halo(to: Node3D, at: Vector3, col: Color, r: float) -> MeshInstance3
 # まわりの景色も照らす
 static func light(to: Node3D, at: Vector3, col: Color, reach: float, power: float, sec: float) -> void:
 	var l := OmniLight3D.new()
-	l.light_color = col.lerp(Color.WHITE, .2); l.omni_range = reach; l.omni_attenuation = .8; l.position = at
+	l.light_color = col.lerp(Color.WHITE, .2); l.omni_attenuation = .8; l.position = at
 	to.add_child(l)
+	var big := to.global_basis.get_scale().x; l.omni_range = reach * big; l.scale = Vector3.ONE / big   # 拡大した舞台でも届く広さが合うように
 	flow(l, func(k): l.light_energy = power * pow(1 - k, 1.5) * lerpf(.3, 1, Settings.flash), sec).tween_callback(l.queue_free)
 
 # 爆発: 光、膜、輪、火の粉、煙、照り返し
