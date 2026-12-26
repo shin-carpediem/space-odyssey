@@ -76,7 +76,9 @@ func meteor() -> void:
 	await cast("Meteoritenfall")
 	var hits: Array = g.progress.scars.craters.get("1:2", [])
 	eq(hits.size(), 0, "落ちてくるまで間がある")
-	check(await until(func(): return earth.craters.size() == 1, 5), "落ちる")
+	await secs(4)
+	check(earth.craters.is_empty(), "ゆっくり落ちてくる")
+	check(await until(func(): return earth.craters.size() == 1, 8), "落ちる")
 	if earth.craters.is_empty(): return
 	var c: Planet.Crater = earth.craters[0]
 	check(earth.dip(c.dir) < -12, "地面がえぐれる")

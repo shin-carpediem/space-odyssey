@@ -165,21 +165,23 @@ func _meteor() -> Variant:
 	if at == Vector3.INF: return "隕石を落とす大地が見えない"
 	var p := g.near
 	const RADIUS := 60.0
+	const FALL := 8.0   # 落ちてくるまでの秒数
 	if p.ruin and at.distance_to(p.ruin.position) < RADIUS * 2.5: return "古代遺構の結界に阻まれた"
 	return func():
 		var k := 1.0 if power == 1 else 1.42   # 広さで2倍
 		var up := at.normalized()
 		var rock := MeshInstance3D.new()
-		rock.mesh = Flora.rock(Color(.25, .16, .12), 9); rock.scale = Vector3.ONE * 9 * k
-		var fire := Fx.orb(rock, Vector3.ZERO, Arcana.FIRE); fire.scale = Vector3.ONE * 1.6
-		Fx.halo(rock, Vector3.ZERO, Arcana.FIRE, 5)
+		var big := 150.0 * k   # 天を覆う大きさ
+		rock.mesh = Flora.rock(Color(.25, .16, .12), 9); rock.scale = Vector3.ONE * big
+		var fire := Fx.orb(rock, Vector3.ZERO, Arcana.FIRE, .85); fire.scale = Vector3.ONE * 1.3   # 炎はふちだけ。岩肌が見えるように
+		Fx.halo(rock, Vector3.ZERO, Arcana.FIRE, 1.6)
 		p.add_child(rock)
-		var start := at + (up + up.cross(Vector3(.3, .8, .5)).normalized() * .7) * 900
+		var start := at + up * 2200; var end := at + up * big * .5   # 真上から、ゆっくり
 		rock.position = start
 		var trail := Fx.beam(p, Arcana.FIRE)
 		g.sfx.play("fall"); g.hud.say("隕石が来る! 離れろ!", 2)
 		var t := p.create_tween()   # 惑星が消えれば一緒に止まる
-		t.tween_method(func(q): rock.position = start.lerp(at, q * q); rock.rotation = Vector3(q * 5, q * 3, 0); Fx.span(trail, rock.position, start.lerp(at, maxf(0, q * q - .3)), 9 * k), 0.0, 1.0, 1.6)
+		t.tween_method(func(q): rock.position = start.lerp(end, q); rock.rotation = Vector3(q * 1.2, q * .8, 0); Fx.span(trail, rock.position, rock.position + up * 900, big * .8), 0.0, 1.0, FALL)
 		t.tween_callback(func(): rock.queue_free(); trail[0].queue_free(); trail[1].queue_free(); _impact(p, at, RADIUS * k))
 
 func _impact(p: Planet, at: Vector3, r: float) -> void:
