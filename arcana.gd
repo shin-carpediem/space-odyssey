@@ -496,3 +496,38 @@ func sweep() -> void:
 			Fx.burst(s, _floor(s, at) + Vector3.UP * 2, MOON, 9 * k, .7); _smite(s, at, 13 * k, false); _smite(s, from.lerp(at, .5) * Vector3(1, 0, 1), 11 * k, false)])
 	steps.append([.3, g.progress.save])
 	Fx.script(s, steps)
+
+# 千樹縛鎖: 大地から光る巨木の根が噴き上がり、一帯の敵を絡め取って締め上げる
+func roots() -> void:
+	var s := _stage(5.5); var k := s.k; var high := 55.0 * k; var r := 24.0 * k
+	_launch(s, JADE); Fx.circle(s, _normal(s) * .8, _normal(s), r, JADE, .5, 4.0, 7)
+	for j in 10:
+		var a0 := j * TAU / 10 + randf() * .4; var r0 := randf_range(.3, 1) * r; var turn := randf_range(1.5, 3.2) * (1 if j % 2 == 0 else -1); var top := randf_range(.6, 1) * high; var pts := PackedVector3Array()
+		for i in 41: var q := i / 40.0; var a := a0 + q * turn; pts.append(Vector3(cos(a), 0, sin(a)) * r0 * (1 - q * .8) + Vector3.UP * top * q)
+		var rb := Fx.ribbon(s, pts, 3.4 * k, JADE.lerp(Color(.9, .75, .35), j % 3 * .3), 2.0)
+		Fx.flow(rb, func(q): Fx.put(rb, "k", minf(q * 3.5, 1.2)); Fx.put(rb, "fade", 1 - smoothstep(.8, 1, q)), 4.5, j * .07).tween_callback(rb.queue_free)
+	Fx.motes(s, Vector3.UP, JADE, 160, r, 4.0, high * .5, .5 * k); Fx.light(s, Vector3.UP * 12, JADE, 140 * k, 6, 4.0)
+	if s.p: m._dust(s.p, s.position, Color(.3, .26, .2), 80, r * BIG, 2.0)
+	var steps := [[.3, func():
+		_shake(1.6); _smite(s, Vector3.ZERO, r)
+		for f in g.monsters.list: if s.p and f.pos.distance_to(s.position) < r * BIG + f.big(): f.held = 5.0]]
+	for i in 6: steps.append([.6, func(): _shake(.5); if s.p: g.monsters.hit_near(s.position, r * BIG, 45 * k)])   # 締め上げる
+	steps.append([.3, func(): Fx.burst(s, Vector3.UP * 6, JADE, r * 1.2, 1.4); _shake(1.8); if s.p: g.monsters.hit_near(s.position, r * BIG, 120 * k)])
+	steps.append([.2, g.progress.save])
+	Fx.script(s, steps)
+
+# 時空断層: 時の流れそのものを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかもが風化する
+func rift() -> void:
+	var s := _stage(4.5); var k := s.k; var r := 20.0 * k; var high := 70.0 * k
+	_launch(s, MOON)
+	var b := Fx.beam(s, MOON)   # 裂け目: 天まで届く光の柱。中に入っていても見える
+	Fx.flow(s, func(q):
+		Fx.span(b, Vector3.ZERO, Vector3.UP * high * minf(q * 8, 1), r * .55 * (1 + .08 * sin(q * 60)) * (1 - pow(q, 6)))
+		for n in b: Fx.put(n, "fade", .7 * (1 - pow(q, 5))), 3.6).tween_callback(func(): for n in b: n.queue_free())
+	Fx.light(s, Vector3.UP * 10, MOON, 160 * k, 7, 3.4)
+	var steps := []
+	for i in 10: steps.append([.3, func():
+		_shake(.6); Fx.motes(s, Vector3.UP * 3, Color(.8, .8, .75), 40, r, .8, 0, .3 * k); _smite(s, Vector3.ZERO, r * (.4 + i * .06), false)
+		Fx.slash(s, Vector3(randf() - .5, 0, randf() - .5) * r + Vector3.UP * high * randf_range(.15, .5), Basis(Vector3.UP, randf() * TAU) * Basis(Vector3.RIGHT, PI / 2 + randf_range(-.4, .4)), high * randf_range(.25, .45), [MOON, Color.WHITE].pick_random(), .4, .5)])
+	steps.append([.3, func(): Fx.burst(s, Vector3.UP * 3, Color.WHITE, r * 1.5, 1.2); _shake(2.2); _smite(s, Vector3.ZERO, r); if s.p: g.monsters.hit_near(s.position, r * BIG, 160 * k)])
+	Fx.script(s, steps)
