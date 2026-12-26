@@ -5,6 +5,7 @@ shader_type spatial;
 #include "bump.gdshaderinc"
 #include "screen.gdshaderinc"
 uniform vec4 skin:source_color; uniform vec4 accent:source_color; uniform float glow=0.0; uniform float seed=0.0;
+uniform vec4 vein:source_color; uniform float veins=0.0; global uniform float game_time; // 巨体の肌を走る、脈打つ光のひび
 uniform int coat=0; // 0短い毛 1網目模様 2鱗 3羊毛 4厚い皮・甲羅 5なめらか 6羽 7氷 8樹皮と葉
 varying vec3 p; varying float up;
 void vertex(){ p=vec3(UV,UV2.x); up=NORMAL.y; }
@@ -49,6 +50,9 @@ void fragment(){
 	c*=mix(1.0,tex,near*(1.0-0.6*COLOR.g));
 	float fr=pow(1.0-max(dot(NORMAL,VIEW),0.0),3.0);
 	c=mix(c,c*1.7+0.04,fr*fuzz*0.6); // 毛先が光を拾う
-	ALBEDO=enc(c); EMISSION=enc(c*glow*(1.0+2.5*COLOR.r)); ROUGHNESS=ro; SPECULAR=spec;
+	vec3 em=c*glow*(1.0+2.5*COLOR.r);
+	if(veins>0.0){ float w=abs(fbm(p*vec3(4.0,3.0,4.0)+seed*1.3)-0.5)*2.0; float cr=smoothstep(0.07,0.0,w)*(1.0-COLOR.g);
+		em+=dec(vein.rgb)*cr*veins*(2.2+1.6*sin(game_time*2.2-p.y*5.0)); c*=1.0-0.5*cr; }
+	ALBEDO=enc(c); EMISSION=enc(em); ROUGHNESS=ro; SPECULAR=spec;
 	NORMAL=bump(NORMAL,VERTEX,h*near);
 }
