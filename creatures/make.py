@@ -1,0 +1,304 @@
+"""生き物の体を彫る。 python make.py <出力先> [体型...]   (numpy scikit-image が必要)
+丸みのある部品(球と丸い棒)をなめらかに溶け合わせて一体の形にし、骨と重みを付けて 体型.glb に書き出す。
+骨の動かし方は moves.json にまとめる。色は付けず、頂点の色に「差し色の所」「黒い所」だけを記す(塗るのは shaders/fur.gdshader)。
+正面は -Z、足元が y=0、大きさ1で背丈およそ1.5m。"""
+import json, struct, sys
+from pathlib import Path
+import numpy as np
+from skimage import measure
+
+OUT = Path(sys.argv[1])
+X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+SKIN, ACCENT, DARK = 0, 1, 2
+# 動きの型: 0 歩くと往復する, 1 片側にだけ曲がる(ひざ), 2 止まっていても揺れる
+
+class Body:
+    def __init__(self, h=.03, k=.05):
+        self.h, self.k = h, k; self.bones = {"root": (None, (0, 0, 0))}; self.parts = []; self.eyes = []; self.moves = {}
+
+    def bone(self, name, parent, at, move=None):
+        self.bones[name] = (parent, at)
+        if move: self.moves[name] = move
+        return name
+
+    def ball(self, bone, c, r, tint=SKIN, k=None):
+        self.parts.append(("ball", np.array(c, float), np.array(r if np.ndim(r) else (r, r, r), float), bone, tint, k))
+
+    def rod(self, bone, a, b, ra, rb=None, tint=SKIN, k=None):
+        self.parts.append(("rod", (np.array(a, float), np.array(b, float)), (ra, ra if rb is None else rb), bone, tint, k))
+
+    def chain(self, bone, pts, radii, tint=SKIN):
+        for i in range(len(pts) - 1): self.rod(bone, pts[i], pts[i + 1], radii[i], radii[i + 1], tint)
+
+    def eye(self, c, r, bone="head"): self.eyes.append((np.array(c, float), r, bone))
+
+    def dist(self, part, p):
+        kind, a, r = part[:3]
+        if kind == "ball": return (np.linalg.norm((p - a) / r, axis=1) - 1) * r.min()
+        ab = a[1] - a[0]; t = np.clip(((p - a[0]) @ ab) / (ab @ ab), 0, 1)
+        return np.linalg.norm(p - a[0] - t[:, None] * ab, axis=1) - (r[0] + (r[1] - r[0]) * t)
+
+    def field(self, p):
+        d = np.full(len(p), 1e9)
+        for part in self.parts:
+            q = self.dist(part, p); k = part[5] or self.k
+            hh = np.clip(.5 + .5 * (d - q) / k, 0, 1); d = d * (1 - hh) + q * hh - k * hh * (1 - hh)   # なめらかに溶け合わせる
+        return d
+
+    def mesh(self):
+        lo = np.min([(p[1] - p[2]) if p[0] == "ball" else np.minimum(*p[1]) - max(p[2]) for p in self.parts], 0) - self.h * 3
+        hi = np.max([(p[1] + p[2]) if p[0] == "ball" else np.maximum(*p[1]) + max(p[2]) for p in self.parts], 0) + self.h * 3
+        ax = [np.arange(lo[i], hi[i], self.h) for i in range(3)]
+        g = np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3)
+        vol = np.concatenate([self.field(c) for c in np.array_split(g, max(1, len(g) // 200000))]).reshape([len(a) for a in ax])
+        v, f, _, _ = measure.marching_cubes(vol, 0, spacing=(self.h,) * 3); v = v + lo
+        e = self.h * .5; n = np.stack([self.field(v + np.eye(3)[i] * e) - self.field(v - np.eye(3)[i] * e) for i in range(3)], 1)
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+        if (np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]) * n[f[:, 0]]).sum() < 0: f = f[:, ::-1]
+        names = list(self.bones); W = np.zeros((len(v), len(names))); tint = np.zeros((len(v), 3))
+        for part in self.parts:
+            d = np.abs(self.dist(part, v))   # その部品の表面に近いほど、その部品の色と骨に従う
+            W[:, names.index(part[3])] += np.exp(-d / .05); tint[:, part[4]] += np.exp(-d / .02)
+        tint /= tint.sum(1, keepdims=True)
+        return v, n, f, W, tint
+
+def ball_mesh(c, r, rows=6, cols=10):
+    a = np.linspace(0, np.pi, rows + 1)[:, None]; b = np.linspace(0, 2 * np.pi, cols + 1)[None, :]
+    n = np.stack([np.sin(a) * np.cos(b), np.cos(a) * np.ones_like(b), np.sin(a) * np.sin(b)], -1).reshape(-1, 3)
+    i = (np.arange(rows)[:, None] * (cols + 1) + np.arange(cols)[None, :]).ravel()
+    return c + n * r, n, np.concatenate([np.stack([i, i + 1, i + cols + 1], 1), np.stack([i + 1, i + cols + 2, i + cols + 1], 1)])
+
+def write(name, body):
+    v, n, f, W, tint = body.mesh(); names = list(body.bones)
+    blob, views, acc = bytearray(), [], []
+    def push(a, kind, comp, target=None, box=False, norm=False):
+        while len(blob) % 4: blob.append(0)
+        views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": a.nbytes, **({"target": target} if target else {})}); blob.extend(a.tobytes())
+        acc.append({"bufferView": len(views) - 1, "componentType": comp, "count": len(a), "type": kind, **({"normalized": True} if norm else {}), **({"min": a.min(0).tolist(), "max": a.max(0).tolist()} if box else {})}); return len(acc) - 1
+    def prim(v, n, f, W, col):
+        top = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, top, 1); w /= w.sum(1, keepdims=True); top[w == 0] = 0
+        return {"attributes": {"POSITION": push(v.astype("f4"), "VEC3", 5126, 34962, True), "NORMAL": push(n.astype("f4"), "VEC3", 5126, 34962),
+            "TEXCOORD_0": push(v[:, :2].astype("f4"), "VEC2", 5126, 34962), "TEXCOORD_1": push(np.stack([v[:, 2], v[:, 2] * 0], 1).astype("f4"), "VEC2", 5126, 34962), "COLOR_0": push(col, "VEC4", 5121, 34962, norm=True),
+            "JOINTS_0": push(top.astype("u1"), "VEC4", 5121, 34962), "WEIGHTS_0": push(w.astype("f4"), "VEC4", 5126, 34962)}, "indices": push(f.astype("u4").ravel(), "SCALAR", 5125, 34963)}
+    col = np.concatenate([tint[:, [ACCENT]], tint[:, [DARK]], np.zeros((len(v), 1)), np.ones((len(v), 1))], 1)
+    prims = [prim(v, n, f, W, (col * 255).astype("u1"))]
+    if body.eyes:   # 目(クラゲは光る芯)は別の面にして、つやを付ける
+        ev, en, ef, ew = [], [], [], []; base = 0
+        for c, r, bone in body.eyes:
+            a, b, t = ball_mesh(c, r); w = np.zeros((len(a), len(names))); w[:, names.index(bone)] = 1
+            ev.append(a); en.append(b); ef.append(t + base); ew.append(w); base += len(a)
+        ev = np.concatenate(ev); prims.append(prim(ev, np.concatenate(en), np.concatenate(ef), np.concatenate(ew), np.full((len(ev), 4), 255, "u1")))
+    head = {b: np.array(body.bones[b][1], float) for b in names}
+    nodes = [{"name": b, "translation": (head[b] - (head[body.bones[b][0]] if body.bones[b][0] else 0)).tolist(), "children": [names.index(c) for c in names if body.bones[c][0] == b]} for b in names]
+    for q in nodes:
+        if not q["children"]: del q["children"]
+    ibm = np.tile(np.eye(4, dtype="f4"), (len(names), 1, 1)); ibm[:, 3, :3] = -np.array([head[b] for b in names])
+    skin = push(ibm.reshape(-1, 16), "MAT4", 5126)
+    nodes.append({"name": "body", "mesh": 0, "skin": 0})
+    while len(blob) % 4: blob.append(0)
+    g = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0, len(names)]}], "nodes": nodes, "meshes": [{"name": name, "primitives": prims}],
+        "skins": [{"joints": list(range(len(names))), "inverseBindMatrices": skin, "skeleton": 0}], "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
+    j = json.dumps(g, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4)
+    (OUT / f"{name}.glb").write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(blob)) + struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
+    print(name, "頂点", len(v), "骨", len(names), "%.2f MB" % ((OUT / f"{name}.glb").stat().st_size / 1e6), "高さ %.2f" % v[:, 1].max(), flush=True)
+    return {b: [list(m[0]), m[1], m[2], m[3]] for b, m in body.moves.items()}
+
+# ---------------------------------------------------------------- 四つ足
+def legs(b, x, front, hind, top, r, phases=(0, np.pi, np.pi, 0), toes=False, hoof=DARK, tint=SKIN):
+    """front, hind: 付け根の z。top: 付け根の高さ。r: 太さ。ひざから下は歩くときだけ後ろへ折れる"""
+    for name, z, s, ph, back in (("FL", front, -1, phases[0], 0), ("FR", front, 1, phases[1], 0), ("BL", hind, -1, phases[2], 1), ("BR", hind, 1, phases[3], 1)):
+        hip = (s * x, top, z); knee = (s * x, top * .52, z + (.09 if back else -.02) * top); foot = (s * x, r * .7, z + (.03 if back else 0) * top)
+        up = b.bone("leg_" + name, "root", hip, (X, ph, .5, 0)); low = b.bone("shin_" + name, up, knee, (X, ph + 1.2, -.75, 1))
+        b.rod(up, hip, knee, r * (1.7 if back else 1.35), r * .85, tint); b.rod(low, knee, foot, r * .8, r * .62, tint)
+        b.ball(up, (s * x * .95, top * 1.02, z), (r * 1.5, r * 2.6, r * (2.6 if back else 2.1)))   # 肩と腿の筋肉
+        b.ball(low, (s * x, r * .62, z + (.03 if back else 0) * top - r * .35), (r * .9, r * .62, r * 1.25), hoof)
+        if toes:
+            for t in (-1, 0, 1): b.ball(low, (s * x + t * r * .5, r * .35, foot[2] - r * 1.3), r * .38, hoof)
+
+def trunk_body(b, w, top, front, hind, belly=True):
+    """胸・胴・腰。top は背の高さ"""
+    b.ball("root", (0, top - w * 1.0, front * .78), (w * .95, w * 1.1, abs(front) * .62))
+    b.ball("root", (0, top - w * .98, (front + hind) * .5), (w * .97, w * 1.0, (hind - front) * .54))
+    b.ball("root", (0, top - w * .92, hind * .8), (w * .95, w * 1.02, hind * .6))
+    if belly: b.ball("root", (0, top - w * 1.62, (front + hind) * .5 + .02), (w * .62, w * .42, (hind - front) * .45), ACCENT)
+
+def head(b, at, size, snout, drop=.25, nose=DARK, cheek=1.0, tint=SKIN):
+    """at: 首の先。size: 頭の大きさ。snout: 鼻先までの長さ"""
+    h = b.bone("head", "neck", at, (X, .6, .05, 2)); x, y, z = at
+    b.ball(h, (0, y + size * .25, z - size * .45), (size * cheek, size, size * 1.15), tint)
+    tip = (0, y + size * .1 - snout * drop, z - size * .9 - snout)
+    b.rod(h, (0, y + size * .12, z - size * .9), tip, size * .66, size * .42, tint)
+    b.ball(h, (0, tip[1] + size * .05, tip[2] - size * .3), size * .2, nose)
+    for s in (-1, 1): b.eye((s * size * cheek * .8, y + size * .52, z - size * .95), size * .19)
+    return tip
+
+def ears(b, at, size, tilt=.6, tint=SKIN):
+    x, y, z = at
+    for s, n in ((-1, "L"), (1, "R")):
+        e = b.bone("ear_" + n, "head", (s * x, y, z), (Z, 1.0 + s, .12, 2))
+        b.rod(e, (s * x, y, z), (s * (x + size * tilt), y + size, z + size * .15), size * .3, size * .12, tint)
+
+def tail(b, at, to, r0, r1, tint=SKIN, swing=.35):
+    t = b.bone("tail", "root", at, (Y, 0, swing, 2)); b.rod(t, at, to, r0, r1, tint)
+
+def deer(variant=""):
+    b = Body(.024); trunk_body(b, .27, 1.28, -.5, .52); legs(b, .16, -.36, .42, .88, .05)
+    b.bone("neck", "root", (0, 1.12, -.5), (X, .3, .06, 0)); b.rod("neck", (0, 1.08, -.48), (0, 1.6, -.8), .21 if variant else .17, .13 if variant else .1)
+    if variant: head(b, (0, 1.6, -.8), .125, .3, .45); ears(b, (.07, 1.8, -.82), .11, .2)
+    else: head(b, (0, 1.6, -.8), .105, .17); ears(b, (.07, 1.76, -.84), .17)
+    if variant:   # 馬: たてがみと長い尾
+        b.chain("neck", [(0, 1.3, -.42), (0, 1.62, -.66), (0, 1.84, -.82)], [.08, .075, .05], ACCENT); tail(b, (0, 1.12, .66), (0, .5, .86), .075, .04, ACCENT)
+    else:
+        tail(b, (0, 1.12, .66), (0, .96, .8), .06, .035, ACCENT)
+        for s in (-1, 1):   # 枝角
+            b.chain("head", [(s * .06, 1.78, -.86), (s * .2, 2.02, -.8), (s * .28, 2.22, -.76), (s * .23, 2.42, -.86)], [.03, .027, .024, .02], ACCENT)
+            b.rod("head", (s * .2, 2.02, -.8), (s * .17, 2.26, -.98), .024, .02, ACCENT)
+    return b
+
+def quad():   # 犬・猫・狐
+    b = Body(.024, .04); trunk_body(b, .25, .95, -.42, .42); legs(b, .15, -.3, .34, .6, .055, toes=True, hoof=SKIN)
+    b.bone("neck", "root", (0, .8, -.42), (X, .3, .05, 0)); b.rod("neck", (0, .78, -.4), (0, .98, -.58), .19, .15)
+    tip = head(b, (0, .98, -.58), .2, .2, .2); ears(b, (.13, 1.2, -.62), .22, .25)
+    b.ball("head", (0, tip[1] - .02, tip[2] + .1), (.1, .07, .14), ACCENT)
+    t = b.bone("tail", "root", (0, .82, .5), (Y, 0, .6, 2)); b.chain(t, [(0, .82, .5), (0, 1.0, .78), (0, 1.14, .92)], [.07, .1, .05]); b.ball(t, (0, 1.14, .93), .06, ACCENT)
+    return b
+
+def sheep():
+    b = Body(.026, .06); legs(b, .2, -.3, .32, .5, .05, tint=ACCENT)
+    b.ball("root", (0, .82, 0), (.46, .42, .6))
+    rng = np.random.default_rng(3)
+    for i in range(46):   # もこもこの毛
+        a, c = rng.uniform(0, 2 * np.pi), rng.uniform(-.95, .95); q = np.array([np.cos(a) * np.sqrt(1 - c * c) * .44, .84 + np.sin(a) * np.sqrt(1 - c * c) * .4, c * .58])
+        if q[1] > .5: b.ball("root", q, rng.uniform(.11, .16), k=.035)
+    b.bone("neck", "root", (0, .95, -.5), (X, .3, .05, 0)); b.rod("neck", (0, .92, -.48), (0, 1.02, -.66), .17, .13, ACCENT)
+    head(b, (0, 1.02, -.66), .14, .12, .5, cheek=.95, tint=ACCENT); ears(b, (.12, 1.1, -.72), .14, 1.2, ACCENT)
+    b.ball("head", (0, 1.2, -.66), (.17, .1, .15)); tail(b, (0, .9, .58), (0, .78, .68), .07, .05)
+    return b
+
+def camel():
+    b = Body(.028); trunk_body(b, .34, 1.52, -.6, .62); legs(b, .2, -.46, .5, 1.05, .06)
+    for z in (-.25, .3): b.ball("root", (0, 1.56, z), (.2, .3, .24), k=.12)
+    b.bone("neck", "root", (0, 1.2, -.62), (X, .3, .06, 0)); b.chain("neck", [(0, 1.2, -.6), (0, 1.12, -.98), (0, 1.4, -1.16), (0, 1.76, -1.2)], [.19, .14, .12, .1])
+    head(b, (0, 1.76, -1.2), .12, .2, .3); ears(b, (.08, 1.9, -1.2), .1); tail(b, (0, 1.3, .74), (0, .8, .86), .045, .03, ACCENT)
+    return b
+
+def giraffe():
+    b = Body(.028); trunk_body(b, .3, 1.62, -.44, .46); legs(b, .17, -.32, .36, 1.2, .055)
+    b.bone("neck", "root", (0, 1.45, -.4), (X, .3, .05, 0)); b.rod("neck", (0, 1.42, -.38), (0, 2.75, -.95), .2, .095)
+    b.chain("neck", [(0, 1.62, -.38), (0, 2.2, -.63), (0, 2.78, -.88)], [.06, .05, .04], ACCENT)   # たてがみ
+    head(b, (0, 2.75, -.95), .105, .2, .25); ears(b, (.08, 2.88, -.96), .13, 1.1)
+    for s in (-1, 1): b.rod("head", (s * .05, 2.9, -.99), (s * .06, 3.08, -.96), .028, .034, ACCENT)
+    tail(b, (0, 1.42, .56), (0, .86, .64), .04, .05, ACCENT)
+    return b
+
+def elephant(variant=""):
+    b = Body(.04, .09); trunk_body(b, .55, 1.72, -.72, .74, False); legs(b, .33, -.48, .5, .85, .15, toes=True)
+    b.bone("neck", "root", (0, 1.35, -.8)); h = b.bone("head", "neck", (0, 1.4, -.9), (X, .6, .04, 2))
+    b.ball(h, (0, 1.46, -1.0), (.4, .46, .42)); tail(b, (0, 1.3, .85), (0, .8, .98), .05, .035)
+    for s in (-1, 1): b.eye((s * .31, 1.54, -1.24), .045)
+    if variant:   # 三本角の竜: えり飾り、くちばし、太い尾
+        b.ball(h, (0, 1.62, -.74), (.62, .54, .11), ACCENT); b.rod(h, (0, 1.36, -1.2), (0, 1.14, -1.52), .24, .13); b.ball(h, (0, 1.08, -1.58), (.09, .1, .1), DARK)
+        b.rod(h, (0, 1.36, -1.3), (0, 1.62, -1.48), .08, .03, ACCENT)
+        for s in (-1, 1): b.rod(h, (s * .2, 1.66, -1.1), (s * .28, 2.02, -1.66), .075, .03, ACCENT)
+        b.rod("tail", (0, 1.25, .8), (0, .5, 1.5), .3, .06)
+    else:
+        b.ball(h, (0, 1.74, -.96), (.3, .24, .3))   # 盛り上がった額
+        t1 = b.bone("trunk", h, (0, 1.36, -1.32), (X, 0, .22, 2)); t2 = b.bone("trunk2", t1, (0, .82, -1.56), (X, 1.2, .3, 2))
+        b.rod(t1, (0, 1.4, -1.3), (0, .82, -1.56), .19, .115); b.rod(t2, (0, .82, -1.56), (0, .3, -1.46), .115, .07)
+        for s, n in ((-1, "L"), (1, "R")):
+            e = b.bone("ear_" + n, h, (s * .36, 1.6, -.95), (Y, 0, .3 * s, 2)); b.ball(e, (s * .5, 1.45, -.66), (.07, .46, .36), k=.03)   # 耳は首の横に寝ている
+            b.rod(h, (s * .2, 1.2, -1.28), (s * .27, .98, -1.76), .06, .03, ACCENT)   # 牙
+    return b
+
+# ---------------------------------------------------------------- そのほか
+def hopper():   # ウサギ
+    b = Body(.024, .045)
+    b.ball("root", (0, .5, .08), (.3, .34, .42)); b.ball("root", (0, .62, -.2), (.24, .27, .26)); b.ball("root", (0, .42, .1), (.2, .2, .3), ACCENT); b.ball("root", (0, .52, .52), .13, ACCENT)
+    b.bone("neck", "root", (0, .8, -.3)); h = b.bone("head", "neck", (0, .86, -.34), (X, .6, .06, 2))
+    b.ball(h, (0, .95, -.38), (.22, .23, .25)); b.rod(h, (0, .92, -.5), (0, .9, -.62), .13, .09); b.ball(h, (0, .92, -.66), .045, ACCENT)
+    for s in (-1, 1): b.eye((s * .17, 1.02, -.5), .05)
+    for s, n in ((-1, "L"), (1, "R")):
+        e = b.bone("ear_" + n, h, (s * .1, 1.12, -.34), (X, 1 + s, .14, 2)); b.rod(e, (s * .1, 1.12, -.34), (s * .17, 1.74, -.2), .075, .05); b.rod(e, (s * .1, 1.2, -.38), (s * .165, 1.66, -.26), .045, .03, ACCENT)
+        f = b.bone("leg_" + n, "root", (s * .22, .36, .2), (X, 0, .55, 0))
+        b.ball(f, (s * .24, .33, .2), (.13, .22, .26)); b.rod(f, (s * .25, .07, .26), (s * .25, .06, -.12), .07, .06)
+        b.rod("root", (s * .13, .42, -.3), (s * .13, .06, -.38), .065, .05); b.ball("root", (s * .13, .05, -.42), (.06, .05, .08), ACCENT)
+    return b
+
+def crane():   # ツル・ニワトリ・小型の恐竜
+    b = Body(.02, .04)
+    b.ball("root", (0, .92, 0), (.24, .27, .44)); b.rod("root", (0, .96, .36), (0, .86, .72), .13, .04)
+    for s, n in ((-1, "L"), (1, "R")):
+        b.ball("root", (s * .2, .95, .06), (.07, .2, .38), k=.02)   # たたんだ翼
+        up = b.bone("leg_" + n, "root", (s * .12, .72, 0), (X, 0 if s < 0 else np.pi, .5, 0)); low = b.bone("shin_" + n, up, (s * .12, .38, .05), (X, (0 if s < 0 else np.pi) + 1.2, -.8, 1))
+        b.rod(up, (s * .12, .74, 0), (s * .12, .38, .05), .07, .035); b.rod(low, (s * .12, .38, .05), (s * .12, .03, 0), .03, .028, DARK)
+        for t in (-1, 0, 1): b.rod(low, (s * .12, .03, 0), (s * .12 + t * .07, .025, -.13), .026, .02, DARK)
+    b.bone("neck", "root", (0, 1.0, -.3), (X, 0, .08, 0)); b.chain("neck", [(0, 1.0, -.3), (0, 1.3, -.42), (0, 1.52, -.42)], [.12, .075, .07])
+    h = b.bone("head", "neck", (0, 1.52, -.42), (X, .6, .06, 2)); b.ball(h, (0, 1.58, -.46), (.12, .12, .15)); b.rod(h, (0, 1.57, -.58), (0, 1.53, -.86), .05, .022, DARK); b.ball(h, (0, 1.7, -.45), (.08, .055, .1), ACCENT)
+    for s in (-1, 1): b.eye((s * .1, 1.61, -.52), .028)
+    return b
+
+def turtle():
+    b = Body(.03, .04)
+    b.ball("root", (0, .47, 0), (.55, .4, .68)); b.ball("root", (0, .36, 0), (.6, .1, .74), ACCENT, .02)
+    for i in range(7):   # 甲羅の鱗板
+        a = i * 2 * np.pi / 6; b.ball("root", (np.sin(a) * .3 if i else 0, .78 if i else .86, np.cos(a) * .36 if i else 0), (.14, .065, .15), ACCENT, .015)
+    for name, s, z, ph in (("FL", -1, -.4, 0), ("FR", 1, -.4, np.pi), ("BL", -1, .4, np.pi), ("BR", 1, .4, 0)):
+        l = b.bone("leg_" + name, "root", (s * .42, .3, z), (Y, ph, .45 * s, 0)); b.rod(l, (s * .4, .3, z), (s * .6, .1, z * 1.25), .13, .1, ACCENT); b.ball(l, (s * .62, .07, z * 1.3), (.13, .07, .15), ACCENT)
+    b.bone("neck", "root", (0, .42, -.6), (X, 0, .1, 2)); b.rod("neck", (0, .42, -.58), (0, .6, -.86), .13, .11, ACCENT)
+    h = b.bone("head", "neck", (0, .6, -.86)); b.ball(h, (0, .65, -.94), (.16, .15, .2), ACCENT); b.ball(h, (0, .6, -1.1), (.1, .08, .08), ACCENT)
+    for s in (-1, 1): b.eye((s * .13, .7, -1.02), .035)
+    tail(b, (0, .36, .66), (0, .22, .96), .08, .025, ACCENT)
+    return b
+
+def crab():
+    b = Body(.024, .035)
+    b.ball("root", (0, .48, 0), (.55, .25, .42)); b.ball("root", (0, .63, .02), (.4, .15, .3), ACCENT)
+    for s, n in ((-1, "L"), (1, "R")):
+        b.rod("root", (s * .14, .6, -.32), (s * .17, .84, -.4), .032, .03); b.eye((s * .17, .88, -.4), .07, "root")
+        c = b.bone("claw_" + n, "root", (s * .42, .48, -.25), (Y, 1 + s, .2 * s, 2)); b.rod(c, (s * .42, .48, -.25), (s * .55, .42, -.6), .075, .07); b.ball(c, (s * .5, .42, -.76), (.14, .1, .2), ACCENT); b.rod(c, (s * .46, .42, -.9), (s * .5, .44, -1.02), .05, .025, ACCENT)
+        for i in range(3):
+            z = -.12 + i * .18; l = b.bone("leg.%s%d" % (n, i), "root", (s * .42, .43, z), (Y, i * 2.0 + (0 if s > 0 else np.pi), .35, 0))
+            b.rod(l, (s * .42, .43, z), (s * .82, .57, z), .055, .045); b.rod(l, (s * .82, .57, z), (s * .98, .02, z), .045, .022, ACCENT)
+    return b
+
+def bird():   # 飛ぶ鳥。体の中心が原点
+    b = Body(.02, .03)
+    b.ball("root", (0, 0, 0), (.17, .16, .42)); b.ball("root", (0, -.06, 0), (.13, .1, .34), ACCENT); b.ball("root", (0, 0, .52), (.15, .034, .24), ACCENT)
+    b.bone("neck", "root", (0, .05, -.36)); h = b.bone("head", "neck", (0, .08, -.42), (X, .6, .05, 2))
+    b.ball(h, (0, .1, -.45), (.13, .13, .15)); b.rod(h, (0, .08, -.57), (0, .04, -.8), .05, .018, DARK)
+    for s in (-1, 1): b.eye((s * .11, .13, -.5), .028)
+    for s, n in ((-1, "L"), (1, "R")):
+        w = b.bone("wing_" + n, "root", (s * .1, .06, -.05), (Z, 0, .75 * s, 2)); t = b.bone("tip_" + n, w, (s * .78, .06, 0), (Z, -.9, .45 * s, 2))
+        b.rod(w, (s * .1, .06, -.14), (s * .78, .06, -.14), .045, .03); b.ball(w, (s * .46, .05, .02), (.42, .034, .22)); b.ball(t, (s * 1.14, .05, .06), (.4, .032, .14), ACCENT); b.rod(t, (s * .78, .06, -.14), (s * 1.5, .05, -.02), .03, .018)
+    return b
+
+def jelly():   # 傘と触手。芯は別の面にして光らせる
+    b = Body(.026, .05)
+    b.ball("root", (0, .05, 0), (.6, .42, .6)); b.ball("root", (0, -.14, 0), (.52, .1, .52), ACCENT); b.eye((0, .04, 0), .27, "root")
+    for i in range(8):
+        a = i * 2 * np.pi / 8; c, s = np.cos(a), np.sin(a)
+        t1 = b.bone("tent%d" % i, "root", (c * .36, -.18, s * .36), ((-s, 0, c), a, .3, 2)); t2 = b.bone("tent%db" % i, t1, (c * .36, -.9, s * .36), ((-s, 0, c), a + 1.2, .4, 2))
+        b.rod(t1, (c * .36, -.18, s * .36), (c * .36, -.9, s * .36), .05, .035, ACCENT); b.rod(t2, (c * .36, -.9, s * .36), (c * .4, -1.5, s * .4), .035, .022, ACCENT)
+    return b
+
+def swimmer(kind):   # 魚・イルカ・クジラ。体の中心が原点。尾は魚が左右、ほかは上下に振る
+    b = Body(.02 if kind != "whale" else .024, .05); up = kind == "fish"; ax = Y if up else X
+    deep = {"fish": .28, "dolphin": .2, "whale": .3}[kind]; wide = {"fish": .14, "dolphin": .19, "whale": .28}[kind]
+    b.ball("root", (0, 0, -.1), (wide, deep, .7)); b.ball("root", (0, -deep * .45, -.12), (wide * .8, deep * .55, .5), ACCENT)
+    s1 = b.bone("spine", "root", (0, 0, .3), (ax, 0, .22, 2)); s2 = b.bone("spine2", s1, (0, 0, .62), (ax, -1.0, .35, 2))
+    b.rod(s1, (0, 0, .2), (0, 0, .62), max(wide, deep) * .72, .09); b.rod(s2, (0, 0, .62), (0, 0, .82), .09, .06)
+    if up: b.ball(s2, (0, 0, .98), (.028, .34, .17), ACCENT); b.ball("root", (0, deep + .05, .0), (.028, .16, .3), ACCENT)
+    else: b.ball(s2, (0, 0, .98), (.42, .034, .15)); b.rod("root", (0, deep * .8, .05), (0, deep + (.2 if kind == "dolphin" else .08), .26), .09, .03)
+    if kind == "dolphin": b.ball("root", (0, .03, -.58), (.16, .16, .2)); b.rod("root", (0, -.05, -.7), (0, -.08, -1.06), .085, .045)
+    if kind == "whale": b.ball("root", (0, -.02, -.56), (wide * .95, deep * .9, .34))
+    for s, n in ((-1, "L"), (1, "R")):
+        f = b.bone("fin_" + n, "root", (s * wide * .9, -.1, -.22), (Z, 1 + s, .25 * s, 2)); b.ball(f, (s * (wide + .2), -.14, -.16), (.25 if kind != "whale" else .4, .034, .11), ACCENT if up else SKIN)
+        b.eye((s * wide * .8, .04, -.56), .035 if kind != "fish" else .05, "root")
+    return b
+
+PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "tri": lambda: elephant("tri"), "hopper": hopper, "crane": crane, "turtle": turtle,
+    "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale")}
+
+moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}
+for name in sys.argv[2:] or PLANS: moves[name] = write(name, PLANS[name]())
+(OUT / "moves.json").write_text(json.dumps(moves, separators=(",", ":"), sort_keys=True))

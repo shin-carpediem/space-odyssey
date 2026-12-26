@@ -18,17 +18,15 @@ var rider: Node3D
 var vy := 0.0
 var landed := true
 var tilt := 0.0
-var _limbs: Array[MeshInstance3D] = []
+var _skel: Skeleton3D
+var _moves := []             # [骨, 回転軸, 位相, 振れ幅, 型]
 
 func _init(kind: Species, at: Vector3, face: Vector3, big: float) -> void:
 	species = kind; pos = at; fwd = face; want = face; sc = big
-	species.sculpt()
-	var mi := MeshInstance3D.new()
-	mi.mesh = species.body; add_child(mi)
-	for l in species.limbs:
-		var ln := MeshInstance3D.new()
-		ln.mesh = l.mesh; ln.position = l.joint; add_child(ln)
-		_limbs.append(ln)
+	var m := species.sculpt(); add_child(m)
+	_skel = m.find_children("*", "Skeleton3D", true, false)[0]
+	var mv := species.moves()
+	for b in mv: _moves.append([_skel.find_bone(b), Vector3(mv[b][0][0], mv[b][0][1], mv[b][0][2]), mv[b][1], mv[b][2], int(mv[b][3])])
 
 func crown() -> Vector3: return pos + pos.normalized() * sc * .7   # 目を向ける先
 func reach() -> float: return 2.8 + sc * 1.4
@@ -91,9 +89,9 @@ func _pose(dir: Vector3, r: float, lift: float, go: float) -> void:
 	sway(1.0 if species.move == "fly" else go)
 
 func sway(go: float) -> void:
-	for i in _limbs.size():
-		var l := species.limbs[i]
-		_limbs[i].basis = Basis(l.axis, sin(phase + l.phase) * l.swing * go)
+	for m in _moves:
+		var s := sin(phase + m[2])
+		_skel.set_bone_pose_rotation(m[0], Quaternion(m[1], (maxf(s, 0) if m[4] == 1 else s) * m[3] * (1.0 if m[4] == 2 else go)))
 
 # --- 騎乗 ---
 func mount() -> void:

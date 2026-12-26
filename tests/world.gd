@@ -26,8 +26,10 @@ func run() -> void:
 		check(k in Themes.INFO or k in Body.LANDABLE, "生き物の表 " + k)
 		for sp in Species.of(k):
 			names[sp.id] = true
-			sp.sculpt()
-			check(sp.body.get_surface_count() > 0 and sp.limbs.size() > 0, "体型 " + sp.name)
+			var model: Node3D = sp.sculpt()
+			var sk: Array = model.find_children("*", "Skeleton3D", true, false)
+			check(sk.size() == 1 and sp.moves().keys().all(func(b): return sk[0].find_bone(b) >= 0), "体型 " + sp.name)
+			model.free()
 			check(Species.SEAT.has(sp.plan), "座面がない " + sp.plan)
 	check(names.size() == Species.total(), "種名の重複")
 	for k in Themes.INFO.keys() + Body.LANDABLE: check(Species.TABLE.has(k), "生き物がいない: " + k)

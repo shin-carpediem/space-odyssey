@@ -51,19 +51,16 @@ const MOVE := {"bird": "fly", "jelly": "float", "fish": "swim", "dolphin": "swim
 # 騎乗時の座面の高さ(大きさ1のとき)
 const SEAT := {"deer": 1.25, "quad": .93, "sheep": 1.25, "camel": 1.5, "giraffe": 1.6, "elephant": 1.69, "hopper": .84, "crane": 1.16, "turtle": .86, "crab": .79, "bird": .16, "jelly": .44, "fish": .29, "dolphin": .29, "whale": .29}
 
-class Limb:                  # 付け根を中心に振れる手足や翼
-	var mesh: Mesh
-	var joint: Vector3; var axis: Vector3
-	var phase: float; var swing: float
-
+# 肌の描き方(shaders/fur.gdshader の coat)。書いていないものは短い毛
+const COAT := {"giraffe": 1, "fish": 2, "sheep": 3, "elephant": 4, "turtle": 4, "crab": 4, "dolphin": 5, "whale": 5, "crane": 6, "bird": 6}
+static var _moves := {}     # 体型 -> 骨の動かし方
 static var _known := {}      # 生息地 -> Array[Species]
 var home: String; var name: String; var plan: String; var variant := ""
 var skin: String; var accent: String
 var size: float; var temper: int; var note: String
 var move: String             # walk / hop / fly / float / swim
 var id: String               # 図鑑とセーブデータの鍵
-var body: ArrayMesh          # sculpt() で作る
-var limbs: Array[Limb] = []
+var _mats := []             # [肌, 目]
 
 func _init(habitat: String, row: Array) -> void:
 	home = habitat; name = row[0]; plan = row[1]; skin = row[2]; accent = row[3]
@@ -91,106 +88,21 @@ func lives_at(p: Planet, dir: Vector3) -> bool:
 	return h > p.sea + 1.2 and not p.in_city(dir, City.RADIUS + 5)
 
 # --- 体の組み立て(正面は -Z、足元が y=0、大きさ1で体高およそ1.5m) ---
-func sculpt() -> void:
-	if body: return
-	var glow := home in ["crystal", "cyber", "machine"]
-	var a := Themes.mat(Color(skin), .35 if glow else 0.0, 0, .9, 5); var b := Themes.mat(Color(accent), 1.2 if glow else 0.0, 0, .9, 5)
-	var eye := Themes.mat(Color(.03, .03, .04), 0, 0, .2)
-	var parts := []; var joints := []
-	# joints: [部品, 付け根, 回転軸, 位相, 振れ幅]
-	var leg := func(x: float, y: float, z: float, r: float, ph: float, m: Material) -> void:
-		joints.append([[Shape.bone(Vector3.ZERO, Vector3(0, -y, 0), r, r * .7, m), Shape.blob(r, r * .5, r * 1.4, 0, -y + r * .4, -r * .4, b)], Vector3(x, y, z), Vector3.RIGHT, ph, .55])
-	var face := func(y: float, z: float, r: float) -> void:
-		for s in [-1, 1]: parts.append(Shape.blob(r * .16, r * .2, r * .16, s * r * .72, y + r * .25, z - r * .62, eye))
-	var four := func(w: float, h: float, l: float, r: float, m: Material) -> void:
-		for s in [-1, 1]:
-			leg.call(s * w, h, -l, r, 0.0 if s > 0 else PI, m); leg.call(s * w, h, l, r, PI if s > 0 else 0.0, m)
-	match plan:
-		"deer":
-			four.call(.2, .8, .42, .07, a)
-			parts.append_array([Shape.blob(.28, .3, .68, 0, .98, 0, a), Shape.blob(.2, .2, .5, 0, .85, 0, b), Shape.bone(Vector3(0, 1.1, -.5), Vector3(0, 1.62, -.82), .15, .1, a), Shape.blob(.13, .14, .25, 0, 1.68, -.95, a), Shape.bone(Vector3(0, 1.1, .62), Vector3(0, .95 if variant == "" else .6, .8), .07, .04, b)])
-			face.call(1.7, -.92, .15)
-			for s in [-1, 1]:
-				parts.append(Shape.bone(Vector3(s * .08, 1.76, -.82), Vector3(s * .16, 1.92, -.78), .04, .02, a))
-				if variant == "": parts.append_array([Shape.bone(Vector3(s * .06, 1.8, -.85), Vector3(s * .28, 2.2, -.75), .03, .02, b), Shape.bone(Vector3(s * .17, 2, -.8), Vector3(s * .16, 2.25, -.98), .02, .01, b), Shape.bone(Vector3(s * .28, 2.2, -.75), Vector3(s * .22, 2.42, -.85), .02, .01, b)])
-			if variant != "": parts.append(Shape.bone(Vector3(0, 1.25, -.45), Vector3(0, 1.8, -.76), .1, .06, b))
-		"quad":
-			four.call(.22, .5, .38, .09, a)
-			parts.append_array([Shape.blob(.27, .27, .6, 0, .68, 0, a), Shape.blob(.2, .18, .4, 0, .58, -.12, b), Shape.blob(.24, .23, .25, 0, .98, -.62, a), Shape.blob(.11, .09, .15, 0, .92, -.86, b), Shape.blob(.04, .03, .03, 0, .95, -1, eye)])
-			face.call(1.0, -.62, .25)
-			for s in [-1, 1]: parts.append(Shape.bone(Vector3(s * .14, 1.13, -.58), Vector3(s * .19, 1.38, -.55), .08, .01, a))
-			joints.append([[Shape.bone(Vector3.ZERO, Vector3(0, .3, .4), .07, .1, a), Shape.blob(.1, .1, .14, 0, .34, .45, b)], Vector3(0, .8, .52), Vector3.UP, 0.0, .6])
-		"sheep":
-			four.call(.2, .45, .32, .07, b)
-			parts.append(Shape.blob(.5, .46, .62, 0, .82, 0, a))
-			for i in 9: parts.append(Shape.blob(.24, .22, .24, cos(i * 2.4) * .36, .9 + sin(i * 1.7) * .22, -.45 + i * .11, a))
-			parts.append_array([Shape.blob(.17, .2, .24, 0, 1.02, -.7, b), Shape.blob(.2, .13, .16, 0, 1.2, -.62, a)])
-			face.call(1.05, -.75, .2)
-		"camel":
-			four.call(.24, 1, .5, .09, a)
-			parts.append_array([Shape.blob(.36, .36, .78, 0, 1.2, 0, a), Shape.blob(.22, .3, .22, 0, 1.55, -.25, b), Shape.blob(.22, .3, .22, 0, 1.55, .3, b), Shape.bone(Vector3(0, 1.2, -.65), Vector3(0, 1.2, -1.05), .16, .13, a), Shape.bone(Vector3(0, 1.15, -1.05), Vector3(0, 1.75, -1.2), .13, .1, a), Shape.blob(.14, .14, .27, 0, 1.8, -1.35, a), Shape.bone(Vector3(0, 1.3, .72), Vector3(0, .8, .85), .04, .03, b)])
-			face.call(1.83, -1.3, .16)
-		"giraffe":
-			four.call(.2, 1.1, .36, .07, a)
-			parts.append_array([Shape.blob(.29, .32, .58, 0, 1.3, 0, a), Shape.bone(Vector3(0, 1.4, -.4), Vector3(0, 2.75, -.95), .18, .09, a), Shape.blob(.12, .13, .27, 0, 2.8, -1.08, a), Shape.bone(Vector3(0, 1.4, .52), Vector3(0, .85, .62), .03, .05, b)])
-			for i in 12: parts.append(Shape.blob(.09, .09, .06, (.24 if i % 2 else -.24), 1.2 + (i % 3) * .13, -.4 + i * .07, b))
-			for i in 5: parts.append(Shape.blob(.13 - i * .01, .08, .08, 0, 1.65 + i * .23, -.48 - i * .095, b))
-			for s in [-1, 1]: parts.append(Shape.bone(Vector3(s * .06, 2.9, -.98), Vector3(s * .07, 3.08, -.95), .02, .035, b))
-			face.call(2.82, -1.05, .15)
-		"elephant":
-			four.call(.36, .75, .48, .17, a)
-			parts.append_array([Shape.blob(.58, .56, .85, 0, 1.15, 0, a), Shape.blob(.36, .38, .36, 0, 1.4, -.95, a), Shape.bone(Vector3(0, 1.3, .8), Vector3(0, .8, .95), .05, .03, a)])
-			if variant != "":  # 角竜
-				parts.append_array([Shape.blob(.62, .55, .1, 0, 1.6, -.75, b), Shape.bone(Vector3(0, 1.35, -1.25), Vector3(0, 1.6, -1.45), .08, .01, b), Shape.bone(Vector3(0, 1.2, -1.1), Vector3(0, 1.1, -1.4), .2, .1, a)])
-				for s in [-1, 1]: parts.append(Shape.bone(Vector3(s * .2, 1.65, -1.1), Vector3(s * .28, 2.0, -1.65), .07, .01, b))
-			else:
-				joints.append([[Shape.bone(Vector3.ZERO, Vector3(0, -.5, -.22), .14, .1, a), Shape.bone(Vector3(0, -.5, -.22), Vector3(0, -.95, -.15), .1, .06, a)], Vector3(0, 1.35, -1.22), Vector3.RIGHT, 0.0, .25])
-				for s in [-1, 1]:
-					joints.append([[Shape.blob(.34, .4, .05, s * .3, -.05, 0, a)], Vector3(s * .3, 1.45, -.85), Vector3.UP, 0.0, .3])
-					parts.append(Shape.bone(Vector3(s * .18, 1.2, -1.2), Vector3(s * .22, 1.05, -1.6), .05, .015, b))
-			face.call(1.42, -.98, .36)
-		"hopper":
-			for s in [-1, 1]:
-				joints.append([[Shape.blob(.13, .2, .24, 0, 0, 0, a), Shape.blob(.09, .06, .3, s * .02, -.27, -.1, b)], Vector3(s * .24, .33, .2), Vector3.RIGHT, 0.0, .5])
-				parts.append_array([Shape.bone(Vector3(s * .1, 1.1, -.32), Vector3(s * .17, 1.75, -.2), .09, .05, a), Shape.bone(Vector3(s * .1, 1.15, -.36), Vector3(s * .165, 1.65, -.25), .05, .03, b), Shape.bone(Vector3(s * .13, .4, -.3), Vector3(s * .13, .02, -.38), .06, .05, a)])
-			parts.append_array([Shape.blob(.32, .36, .44, 0, .5, .05, a), Shape.blob(.25, .25, .27, 0, .95, -.35, a), Shape.blob(.12, .12, .12, 0, .5, .52, b), Shape.blob(.05, .04, .04, 0, .95, -.62, b)])
-			face.call(.98, -.37, .26)
-		"crane":
-			for s in [-1, 1]: leg.call(s * .13, .7, 0.0, .04, 0.0 if s > 0 else PI, b)
-			parts.append_array([Shape.blob(.25, .28, .45, 0, .9, 0, a), Shape.bone(Vector3(0, 1, -.3), Vector3(0, 1.5, -.42), .1, .07, a), Shape.blob(.13, .13, .16, 0, 1.58, -.46, a), Shape.bone(Vector3(0, 1.57, -.58), Vector3(0, 1.53, -.85), .05, .01, b), Shape.blob(.09, .06, .11, 0, 1.71, -.45, b), Shape.bone(Vector3(0, .95, .38), Vector3(0, .85, .7), .12, .04, a)])
-			for s in [-1, 1]: parts.append(Shape.blob(.05, .2, .36, s * .25, .93, .05, b))
-			face.call(1.58, -.44, .15)
-		"bird":
-			parts.append_array([Shape.blob(.18, .17, .45, 0, 0, 0, a), Shape.blob(.14, .14, .16, 0, .1, -.45, a), Shape.bone(Vector3(0, .08, -.58), Vector3(0, .04, -.8), .05, .01, b), Shape.blob(.16, .03, .25, 0, 0, .55, b)])
-			for s in [-1, 1]:
-				joints.append([[Shape.blob(.55, .03, .22, s * .5, 0, 0, a), Shape.blob(.38, .025, .13, s * 1.12, 0, .07, b)], Vector3(s * .1, .06, -.05), Vector3.BACK * s, 0.0, .75])
-			face.call(.1, -.45, .14)
-		"jelly":
-			var g := Themes.glass(Color(Color(skin), .5)); g.emission_energy_multiplier = .8
-			parts.append_array([Shape.blob(.6, .45, .6, 0, 0, 0, g), Shape.blob(.3, .22, .3, 0, .02, 0, Themes.mat(Color(accent), 1.6))])
-			var ten := Themes.mat(Color(accent), .9)
-			for i in 6:
-				var q := i * TAU / 6
-				joints.append([[Shape.bone(Vector3.ZERO, Vector3(0, -.8, 0), .04, .025, ten), Shape.bone(Vector3(0, -.8, 0), Vector3(.08, -1.4, 0), .025, .005, ten)], Vector3(cos(q) * .34, -.2, sin(q) * .34), Vector3(-sin(q), 0, cos(q)), q, .3])
-		"crab":
-			parts.append_array([Shape.blob(.55, .26, .42, 0, .48, 0, a), Shape.blob(.4, .16, .3, 0, .64, .02, b)])
-			for s in [-1, 1]:
-				parts.append_array([Shape.bone(Vector3(s * .14, .6, -.32), Vector3(s * .17, .85, -.4), .03, .03, a), Shape.blob(.07, .08, .07, s * .17, .88, -.4, eye), Shape.bone(Vector3(s * .42, .48, -.25), Vector3(s * .55, .42, -.6), .07, .07, a), Shape.blob(.13, .1, .2, s * .5, .42, -.76, b)])
-				for i in 3: joints.append([[Shape.bone(Vector3.ZERO, Vector3(s * .4, .14, 0), .05, .04, a), Shape.bone(Vector3(s * .4, .14, 0), Vector3(s * .56, -.42, 0), .04, .015, b)], Vector3(s * .42, .43, -.12 + i * .18), Vector3.UP, i * 2.0 + (0.0 if s > 0 else PI), .35])
-		"turtle":
-			four.call(.38, .28, .36, .12, b)
-			parts.append_array([Shape.blob(.55, .42, .68, 0, .45, 0, a), Shape.blob(.6, .1, .74, 0, .36, 0, b), Shape.bone(Vector3(0, .42, -.6), Vector3(0, .6, -.85), .12, .1, b), Shape.blob(.17, .16, .21, 0, .65, -.92, b), Shape.bone(Vector3(0, .35, .65), Vector3(0, .22, .95), .08, .01, b)])
-			for i in 7: parts.append(Shape.blob(.13, .06, .14, sin(i * TAU / 6) * .3 if i else 0.0, .78 if i else .86, cos(i * TAU / 6) * .36 if i else 0.0, b))
-			face.call(.67, -.92, .19)
-		"fish", "dolphin", "whale":
-			parts.append_array([Shape.blob(.24, .3, .75, 0, 0, 0, a), Shape.blob(.2, .2, .62, 0, -.12, -.04, b), Shape.bone(Vector3(0, .22, .05), Vector3(0, .52, .28), .13, .02, a)])
-			if plan == "dolphin": parts.append(Shape.bone(Vector3(0, -.02, -.65), Vector3(0, -.05, -.98), .1, .05, a))
-			var up: bool = plan == "fish"
-			joints.append([[Shape.blob(.1, .13, .3, 0, 0, .1, a), Shape.blob(.03 if up else .42, .36 if up else .03, .16, 0, 0, .42, b if up else a)], Vector3(0, 0, .6), Vector3.UP if up else Vector3.RIGHT, 0.0, .5])
-			for s in [-1, 1]: parts.append(Shape.blob(.26, .03, .11, s * .34, -.1, -.2, a))
-			face.call(0.0, -.48, .27)
-	body = Shape.merge(parts)
-	for l in joints:
-		var o := Limb.new()
-		o.mesh = Shape.merge(l[0]); o.joint = l[1]; o.axis = l[2]; o.phase = l[3]; o.swing = l[4]
-		limbs.append(o)
+# 骨つきの体を1体ぶん作る。形は creatures/make.py が彫ったもの、肌は shaders/fur.gdshader が描く
+func sculpt() -> Node3D:
+	if _mats.is_empty():
+		if plan == "jelly":
+			var g := Themes.glass(Color(Color(skin), .55)); g.emission_energy_multiplier = .8
+			_mats = [g, Themes.mat(Color(accent), 1.6)]
+		else:
+			_mats = [Shape.shader("fur", {"skin": Color(skin), "accent": Color(accent), "coat": COAT.get(plan, 0), "glow": .35 if home in ["crystal", "cyber", "machine"] else 0.0, "seed": float(id.hash() % 97)}), Themes.mat(Color(.02, .02, .025), 0, 0, .12)]
+	var n: Node3D = load("res://creatures/%s.glb" % model()).instantiate()
+	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
+	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, _mats[i])
+	return n
+
+# 骨の動かし方: 骨の名前 -> [回転軸, 位相, 振れ幅, 型(0 歩くと往復 / 1 ひざ。片側にだけ曲がる / 2 止まっていても揺れる)]
+func moves() -> Dictionary:
+	if _moves.is_empty(): _moves = JSON.parse_string(FileAccess.get_file_as_string("res://creatures/moves.json"))
+	return _moves[model()]
+func model() -> String: return variant if variant != "" else plan
