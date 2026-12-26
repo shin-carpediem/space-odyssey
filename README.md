@@ -26,13 +26,13 @@ godot --path .
 | Shift | ブースト | 走る |
 | Space | | ジャンプ / ジェットパック |
 | 左クリック | レーザー | |
-| F | 着陸 | 話す・採取・調べる・乗る |
+| F | 着陸 | 話す・採取・調べる・乗る・建物に入る |
 
 M 星図と改造 / H 説明の表示 / F11 全画面
 
 ## 開発
 
 - 自己チェック: `godot --headless --path . -s test.gd`
-- 世界の追加: `themes.gd` の `INFO` に1項目、`build()` に1分岐
+- 世界の追加: `themes.gd` の `INFO` に1項目、`build()` に1分岐、内装は `interiors.gd` の `ST` に1行
 
 地球の海岸線は [Natural Earth](https://www.naturalearthdata.com/) (パブリックドメイン) から作成。

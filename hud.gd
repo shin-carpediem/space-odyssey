@@ -7,6 +7,7 @@ var panel := VBoxContainer.new()
 var font := SystemFont.new()
 var msgs: Array = []
 var hurt := 0.0
+var fade := 0.0              # 1で暗転
 var help := true
 var map_open := false
 var ending := false
@@ -126,8 +127,9 @@ func _draw_hud() -> void:
 	if hurt > 0:
 		c.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, .1, .05, hurt * .3))
 	var me: Vector3 = g.cam.position
-	var walking: bool = g.mode == g.WALK
-	for p in g.planets:
+	var inside: bool = not g.room.is_empty()
+	var walking: bool = g.mode == g.WALK or inside
+	for p in g.planets if not inside else []:
 		var relic: bool = p.d.get("ruin", false) and not g.relic_id(p) in g.relics
 		var here: bool = p == g.near and p.landable and me.distance_to(p.position) < p.R * 2.2
 		if here:
@@ -140,13 +142,13 @@ func _draw_hud() -> void:
 				if me.distance_to(cp) > 280 and (ct == best or p.d.theme == "earth" and g.alt > 1500): marker(cp, "%s  %s" % [ct.name, dist_str(me.distance_to(cp))], Color(1, .85, .95), 7, ct == best)
 		elif not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない
 			marker(p.position, "%s  %s  %s%s" % [p.d.name, Galaxy.label(p.d), dist_str(me.distance_to(p.position) - p.R), "  ◆遺構反応" if relic else ""], GOLD if relic else Color(CY, .75), 6, false)
-	if g.near and g.near.landable and g.alt < 500:
+	if g.near and g.near.landable and g.alt < 500 and not inside:
 		for id in g.near.crystals:
 			var n: Node3D = g.near.crystals[id]
 			var wp: Vector3 = g.near.position + n.position
 			var dd := me.distance_to(wp)
 			if dd < 260 and n.is_visible_in_tree(): marker(wp + n.basis.y, dist_str(dd), Color(.4, .95, 1, .9), 5)
-	if walking: marker(g.ship.position, "宇宙船  " + dist_str(me.distance_to(g.ship.position)), Color(.7, 1, .7), 7, true)
+	if walking and not inside: marker(g.ship.position, "宇宙船  " + dist_str(me.distance_to(g.ship.position)), Color(.7, 1, .7), 7, true)
 	for e in g.enemies: marker(e.n.position, "海賊 " + dist_str(me.distance_to(e.n.position)), Color(1, .35, .3), 13, true)
 	# 照準
 	if walking: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))
@@ -159,7 +161,7 @@ func _draw_hud() -> void:
 	# 計器
 	var b := sz.y - 40
 	bar(Vector2(40, b), 240, g.hull / g.max_hull(), Color(.4, .9, .6) if g.hull > g.max_hull() * .35 else Color(1, .35, .25), "船体・スーツ  %d / %d" % [ceil(g.hull), g.max_hull()])
-	if walking: bar(Vector2(40, b - 42), 240, g.jet, GOLD, "ジェットパック")
+	if walking and not inside: bar(Vector2(40, b - 42), 240, g.jet, GOLD, "ジェットパック")
 	text(c, Vector2(40, 50), "◆ クリスタル %d" % g.crystals, 20, Color(.45, .95, 1))
 	text(c, Vector2(40, 78), "◈ 刻印 %d / %d" % [mini(g.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 16, GOLD)
 	text(c, Vector2(40, 104), g.systems[g.sys_id].name + "    世界図鑑 %d / %d" % [g.worlds.size(), Themes.INFO.size()], 15, Color(1, 1, 1, .7))
@@ -176,9 +178,10 @@ func _draw_hud() -> void:
 			y += 30
 		y += 6
 	if help:
-		var ls := ["WASD 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 話す・採取・調べる・乗る"] if walking else ["マウス 旋回 / A D ロール", "W 前進 ・ S 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸"]
+		var ls := ["WASD 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 話す・採取・調べる・乗る・建物に入る"] if walking else ["マウス 旋回 / A D ロール", "W 前進 ・ S 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸"]
 		ls.append("M 星図・改造 ・ H 説明を隠す")
 		for i in ls.size(): text(c, Vector2(sz.x - 330, 50 + i * 25), ls[i], 14, Color(1, 1, 1, .75))
+	if fade > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, fade))
 
 # --- 星図 ---
 func set_map(on: bool) -> void:

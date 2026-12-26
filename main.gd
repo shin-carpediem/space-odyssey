@@ -1,5 +1,5 @@
 extends Node3D
-enum { FLY, TWEEN, WALK, WARP, ENDED }
+enum { FLY, TWEEN, WALK, WARP, ENDED, ROOM }
 const SAVE := "user://save.json"
 const UPG := {
 	"range": ["ワープ航続距離", "+30光年"], "hull": ["船体強度", "+40"],
@@ -54,6 +54,12 @@ var vr := 0.0
 var jet := 1.0
 var grounded := true
 var checkpoint := {}
+# 屋内
+var room := {}               # Interiors.build() の結果
+var house := {}              # 入っている建物
+var rpos := Vector3.ZERO     # 部屋ローカル座標
+var ryaw := 0.0
+var rvy := 0.0
 
 func max_hull() -> float: return 100.0 + 40 * upg.hull
 func jump_range() -> float: return 110.0 + 30 * upg.range
@@ -227,12 +233,13 @@ func _process(dt: float) -> void:
 		match mode:
 			FLY: _fly(dt)
 			WALK: _walk(dt)
+			ROOM: _room(dt)
 			TWEEN: _chase(dt)
 		if mode == FLY: _combat(dt)
 		since_hit += dt
 		if since_hit > 6 and not overheat: hull = minf(max_hull(), hull + 6 * dt)
 	mouse = Vector2.ZERO
-	var focus := walker if mode == WALK else ship.position
+	var focus := walker if mode == WALK or not room.is_empty() else ship.position
 	if focus.length() > 800: shift_origin(focus)
 	_environment()
 	for p in planets: p.update_lod(cam.position - p.position)
@@ -319,6 +326,8 @@ func prompt() -> String:
 		if not near.near_person(walker - near.position).is_empty(): return "[F] 話しかける"
 		if _at_ruin(): return "[F] 古代遺構を調べる"
 		if walker.distance_to(ship.position) < 12: return "[F] 宇宙船に乗る"
+		if not near.near_building(walker - near.position).is_empty(): return "[F] 建物に入る"
+	if mode == ROOM: return _room_target()[1]
 	return ""
 
 func _near_crystal() -> String:
@@ -356,6 +365,97 @@ func interact() -> void:
 			if relics.size() == Galaxy.RELICS: hud.say("星図[M]に【銀河中心核】への航路が開かれた", 12)
 			save_game()
 		elif walker.distance_to(ship.position) < 12: _board()
+		else:
+			var b := near.near_building(walker - near.position)
+			if not b.is_empty():
+				house = b
+				_enter_room(false, false)
+	elif mode == ROOM: _room_interact(_room_target()[0])
+
+# --- 屋内 ---
+func _enter_room(view: bool, from_lift: bool) -> void:
+	mode = TWEEN
+	sfx.play("door")
+	var t := create_tween()
+	t.tween_property(hud, "fade", 1.0, .25)
+	t.tween_callback(func():
+		_free_room()
+		var loot: bool = hash(house.id) % 100 < 40 and not collected.has(house.id)
+		room = Interiors.build(near.d.theme, house.big, house.tall, view, hash(house.id), loot)
+		# 展望室は建物の真上、それ以外は街の上空に隠して置く(閉じた部屋なので外は見えない)
+		var tr := near._on_city(house.city, house.x, house.z, house.top + 1.5 if view else 700.0)
+		tr.origin += near.position
+		room.root.transform = tr
+		world.add_child(room.root)
+		rpos = room.lift + Vector3(0, 0, 1) if from_lift else room.door - Vector3(0, 0, 1)
+		ryaw = PI if from_lift else 0.0
+		pitch = 0; rvy = 0; mode = ROOM
+		_room(0))
+	t.tween_property(hud, "fade", 0.0, .3)
+
+func _free_room() -> void:
+	if room.is_empty(): return
+	room.root.free()
+	room = {}
+
+func _leave_room() -> void:
+	mode = TWEEN
+	sfx.play("door")
+	var t := create_tween()
+	t.tween_property(hud, "fade", 1.0, .25)
+	t.tween_callback(func():
+		_free_room()
+		facing = (walker - near.position - near._on_city(house.city, house.x, house.z).origin).normalized()  # 建物を背にして出る
+		pitch = 0; wvel = Vector3.ZERO; vr = 0
+		mode = WALK)
+	t.tween_property(hud, "fade", 0.0, .3)
+
+# 目の前で操作できるもの [種類, 表示]
+func _room_target() -> Array:
+	if room.chest_node and rpos.distance_to(room.chest) < 2.3: return ["chest", "[F] 宝箱を開ける"]
+	if not _room_person().is_empty(): return ["talk", "[F] 話しかける"]
+	if room.lift != null and rpos.distance_to(room.lift) < 2: return ["lift", "[F] 1階へ降りる" if room.view else "[F] 展望室へ上がる"]
+	if rpos.distance_to(room.door) < 2: return ["door", "[F] 外に出る"]
+	return ["", ""]
+
+func _room_person() -> Dictionary:
+	for p in room.people:
+		if p.n.position.distance_to(rpos) < 2.3: return p
+	return {}
+
+func _room_interact(what: String) -> void:
+	match what:
+		"door": _leave_room()
+		"lift": _enter_room(not room.view, true)
+		"chest":
+			collected[house.id] = true
+			room.chest_node.queue_free(); room.chest_node = null
+			crystals += 5
+			sfx.play("pick"); hud.say("宝箱を開けた ・ クリスタル +5", 3); save_game()
+		"talk":
+			var p := _room_person()
+			hud.msgs.clear()
+			hud.say("「%s」" % room.lines[p.line % room.lines.size()], 6)
+			p.line += 1
+			sfx.play("talk")
+
+func _room(dt: float) -> void:
+	ryaw -= mouse.x * .0025
+	pitch = clampf(pitch - mouse.y * .0025, -1.45, 1.45)
+	var b := Basis(Vector3.UP, ryaw)
+	var inp := Vector3(float(key(KEY_D)) - float(key(KEY_A)), 0, float(key(KEY_S)) - float(key(KEY_W))).limit_length(1)
+	rpos += b * inp * (6.5 if key(KEY_SHIFT) else 3.8) * dt
+	rvy = 4.0 if key(KEY_SPACE) and rpos.y <= 0 else rvy - 11 * dt
+	var y := maxf(0, rpos.y + rvy * dt)
+	if y == 0: rvy = 0
+	rpos = Interiors.clamp_pos(room, Vector3(rpos.x, 0, rpos.z), .35)
+	rpos.y = y
+	for p in room.people:
+		var to: Vector3 = rpos - p.n.position
+		to.y = 0
+		if to.length() < 4 and to.length() > .2: p.n.rotation.y = lerp_angle(p.n.rotation.y, atan2(-to.x, -to.z), 1 - exp(-6 * dt))
+	cam.transform = room.root.transform * Transform3D(b * Basis(Vector3.RIGHT, pitch), rpos + Vector3(0, 1.65, 0))
+	cam.fov = 75
 
 func _land() -> void:
 	mode = TWEEN
@@ -594,6 +694,11 @@ func _environment() -> void:
 	RenderingServer.global_shader_parameter_set("atmo_amount", a)
 	for p in planets:
 		if p.atmo_mat: p.atmo_mat.set_shader_parameter("fade", 1.0 - (a if p == np else a * .6))
+	if not room.is_empty() and not room.view:  # 閉じた部屋には外の光も霧も入れない
+		sun.light_energy = 0
+		env.fog_density = 0
+		RenderingServer.global_shader_parameter_set("haze_density", 0.0)
+		env.ambient_light_color = Color(1, .95, .9); env.ambient_light_energy = .35
 	lamp.visible = mode == WALK and block * maxf(day, 1 - a) < .4
 
 # --- 入力 ---
@@ -606,7 +711,7 @@ func _input(ev: InputEvent) -> void:
 			return
 		match ev.physical_keycode:
 			KEY_F: if not hud.map_open: interact()
-			KEY_M, KEY_TAB: if mode in [FLY, WALK]: set_map(not hud.map_open)
+			KEY_M, KEY_TAB: if mode in [FLY, WALK, ROOM]: set_map(not hud.map_open)
 			KEY_ESCAPE:
 				if hud.map_open: set_map(false)
 				else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

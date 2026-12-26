@@ -304,6 +304,20 @@ func near_person(pos: Vector3) -> Dictionary:
 			if p.n.position.distance_to(pos) < 4: return p
 	return {}
 
+# 壁ぎわにいるとき、その建物を返す(像や塔など細いものは除く)
+func near_building(pos: Vector3) -> Dictionary:
+	for ci in cities.size():
+		var c: Dictionary = cities[ci]
+		var up := pos.normalized()
+		if up.distance_to(c.c) * R > 300 or pos.length() - R - c.h > 3: continue
+		var k: float = R / up.dot(c.c)
+		var q := Vector2(up.dot(c.t) * k, up.dot(c.b) * k)
+		for i in c.solids.size():
+			var s: Array = c.solids[i]
+			if s[2] > 4 and q.distance_to(Vector2(s[0], s[1])) < s[2] + 2.2:
+				return {"city": c, "x": s[0], "z": s[1], "top": s[3], "big": s[2] > 12, "tall": s[3] > 25, "id": "b:%d:%d:%d:%d" % [sys_id, d.index, ci, i]}
+	return {}
+
 # 建物を円柱とみなして押し戻す。pos は惑星ローカル
 func push_out(pos: Vector3, margin: float) -> Vector3:
 	for c in cities:

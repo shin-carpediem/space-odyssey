@@ -23,6 +23,7 @@ func _ready() -> void:
 	s.boom = _wav(.9, func(t): return randf_range(-1, 1) * exp(-t * 5) * .6 + sin(TAU * 50 * t) * exp(-t * 6) * .4)
 	s.hit = _wav(.15, func(t): return randf_range(-1, 1) * exp(-t * 28) * .5)
 	s.pick = _wav(.5, func(t): return (sin(TAU * 880 * t) + sin(TAU * 1320 * maxf(0, t - .08))) * exp(-t * 8) * .25)
+	s.door = _wav(.4, func(t): return (randf_range(-1, 1) * .25 + sin(TAU * (110 - 60 * t) * t)) * exp(-t * 11) * .5)
 	s.talk = _wav(.25, func(t): return sin(TAU * (420 + 160 * sin(TAU * 9 * t)) * t) * exp(-t * 9) * .3)
 	s.relic = _wav(3.0, func(t): return (sin(TAU * 220 * t) + sin(TAU * 330 * t) + sin(TAU * 495 * t) + sin(TAU * 660 * t)) * .18 * minf(t * 4, 1) * exp(-t * 1.1))
 	s.warp = _wav(3.0, func(t): return (sin(TAU * (60 * t + 70 * t * t)) * .3 + randf_range(-.15, .15)) * minf(t, 1) * minf((3 - t) * 2, 1))
