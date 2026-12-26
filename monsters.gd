@@ -13,6 +13,7 @@ const KINDS := {
 	"氷山塊": ["ひょうざんかい", "berg", "8fc4e0", "5ae0ff", 5.0, 460.0, 2.6, 16.0, 2.0],
 	"樹海主": ["じゅかいぬし", "treant", "4a3524", "b6ff4a", 4.5, 420.0, 2.8, 15.0, 0.0],
 	"巨人": ["きょじん", "titan", "5d5a66", "ffd24a", 9.0, 900.0, 3.6, 20.0, 0.0],
+	"天竜": ["てんりゅう", "wyrm", "2a2438", "ff5a8a", 6.0, 650.0, 7.0, 18.0, 16.0],
 	# 地平に立つ、山のような一体。まれに現れる
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 5000.0, 5.0, 30.0, 0.0]}
 const BOSS := "巨神"
@@ -142,7 +143,8 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 			Fx.burst(p, at + d * 5, col, r * 1.3, 1.0); Fx.light(p, at + d * 8, col, r * 6, 9, .8); Shape.spray(p, at, Color(.4, .36, .32), 70, r * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
 			if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.damage(f.row[7] * 1.5, "巨神の光に焼かれた")]])
 		return
-	if huge and far > 45 + f.big() * 2:   # 遠くの相手には、足もとから噴き上がる連弾。輪の外へ走って避ける
+	var flier: bool = f.row[8] > 3   # 空を行く巨体は、踏みつけの代わりに光弾の雨を降らせる
+	if huge and not flier and far > 45 + f.big() * 2:   # 遠くの相手には、足もとから噴き上がる連弾。輪の外へ走って避ける
 		var mu := me.normalized(); var side := mu.cross(f.pos - me).normalized()
 		var steps := []
 		for i in 3:
@@ -153,17 +155,21 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 				Fx.burst(p, at + d * 4, col, r * 1.2, .7); Fx.light(p, at + d * 6, col, r * 4, 6, .5); Shape.spray(p, at, Color(.4, .36, .32), 30, r * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
 				if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.damage(f.row[7] * .8, "噴き上がる連弾に倒された")])
 		Fx.script(f, steps)
-	elif huge:
+	elif huge and not flier:
 		var r := 30.0 + f.big() * 2; var up := f.pos.normalized(); var at := up * (p.R + p.ground(up) + .6)
 		Fx.circle(p, at, up, r, col, 1.0, .15, 8)   # 予兆の輪
 		Fx.script(f, [[1.15, func():
 			Magic._ring(p, at, col, r * 1.1, .7); Shape.spray(p, at, Color(.4, .36, .32), 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
 			if g.on_foot() and g.walker.grounded and (g.walker.pos - p.position).distance_to(at) < r: g.damage(f.row[7], "踏みつけの衝撃に倒された")]])
 	else:
-		var from := f.heart(); var to := me; var o := Fx.orb(p, from, col); o.scale = Vector3.ONE * f.big() * .5; var h := Fx.halo(p, from, col, f.big() * 1.5)
-		Fx.flow(o, func(q): o.position = from.lerp(to, q); h.position = o.position, clampf(far / 45, .6, 1.8)).tween_callback(func():
-			o.queue_free(); h.queue_free(); Fx.burst(p, to, col, 5, .6)
-			if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < 5: g.damage(f.row[7] * .7, "光弾に倒された"))
+		var mu := me.normalized(); var side := mu.cross(f.pos - me).normalized(); var r := 9.0 if huge else 5.0
+		for i in 3 if huge else 1:
+			var from := f.heart(); var to := me + (side * randf_range(-16, 16) + side.cross(mu) * randf_range(-16, 16)) * (0.0 if i == 0 else 1.0)
+			var o := Fx.orb(p, from, col); o.scale = Vector3.ONE * f.big() * .5; var h := Fx.halo(p, from, col, f.big() * 1.5)
+			if huge: Fx.circle(p, to, mu, r, col, .8, .2, 6)
+			Fx.flow(o, func(q): o.position = from.lerp(to, q); h.position = o.position, clampf(far / 45, .6, 1.8) + i * .25).tween_callback(func():
+				o.queue_free(); h.queue_free(); Fx.burst(p, to, col, r, .6)
+				if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < r: g.damage(f.row[7] * .7, "光弾に倒された"))
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
