@@ -29,6 +29,7 @@ class Foe extends Node3D:
 	var held := 0.0           # 封じられて動けない残り秒
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
 	var slam := 4.0           # 次の大技(踏みつけ・光弾)まで
+	var poise := 0.0; var down := 0.0   # 巨体は、続けて大きく打たれると体勢を崩す。その残り秒
 	var _skel: Skeleton3D
 	var _moves := []          # [骨, 回転軸, 位相, 振れ幅, 型]
 	var tall: float           # 大きさ1のときの背丈
@@ -46,7 +47,8 @@ class Foe extends Node3D:
 	func crown() -> Vector3: return pos + pos.normalized() * (big() * tall + row[8] + .4)   # 名札を出す所
 
 	func take(dmg: float) -> void:
-		hp -= dmg; hurt = .35
+		hp -= dmg; hurt = .35; poise += dmg
+		if big() > 4 and down <= 0 and poise > row[5] * .3: down = 4.0; held = maxf(held, 4.0); poise = 0
 		toss = clampf(dmg / row[5] * 60, 4, 26) / sqrt(big())   # 軽い敵ほど高く跳ね上がる
 
 	# me へ寄って噛みつく。噛みついたら true
@@ -58,14 +60,15 @@ class Foe extends Node3D:
 		var to := (me - pos).slide(up); var reach := 1.6 + sz * 1.3
 		if to.length() > .1: fwd = (fwd + to.normalized() * dt * 4).slide(up).normalized()
 		var spd: float = (row[6] if to.length() > reach and held <= 0 else 0.0) * (-.8 if hurt > 0 else 1.0)
-		held -= dt
+		held -= dt; down -= dt; poise = maxf(0, poise - row[5] * .04 * dt)
+		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
 		if p.in_city(dir): dir = up   # 街には入らない
 		pos = dir * (p.R + maxf(p.height(dir), p.sea) + row[8])
 		lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
 		var lunge := maxf(0, bite - 1.2) * 2.5   # 噛みついた直後に前へ出る
-		transform = Transform3D(Basis.looking_at(fwd.slide(dir).normalized(), dir).scaled_local(Vector3.ONE * sz * (1 + hurt * .5)), pos + dir * (lift + absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4)) + fwd * lunge)
+		transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, -lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5)), pos + dir * (lift + absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4) - lean * row[8] * .8) + fwd * lunge)
 		for m in _moves:
 			var s := sin(phase + m[2])
 			_skel.set_bone_pose_rotation(m[0], Quaternion(m[1], (maxf(s, 0) if m[4] == 1 else s) * m[3]))
@@ -173,7 +176,12 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
-	f.take(dmg); pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)
+	var up_before := f.down <= 0
+	if not up_before: dmg *= 1.5   # 崩れている間は、よく効く
+	f.take(dmg)
+	if up_before and f.down > 0 and f.hp > 0:
+		g.hud.say("体勢を崩した! 今が好機", 3); g.shake = maxf(g.shake, 1.5); Magic._ring(planet, f.pos + f.pos.normalized(), Color(f.row[3]), f.big() * 8, .9)
+	pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)
 	combo += 1; combo_t = 4.0; g.magic.gain(dmg * (1 + minf(combo, 30) * .1))   # 続けて当てるほど、解放が早くたまる
 	Fx.burst(planet, f.heart(), Color(f.row[3]), f.big() * 1.5, .4)
 	if f.hp > 0: return

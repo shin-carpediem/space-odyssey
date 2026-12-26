@@ -246,6 +246,9 @@ func foes() -> void:
 	await cast("真空烈断"); await frames(2); var one := 1e6 - big.hp; await secs(1)
 	near_eq(1e6 - big.hp, one * 3, 1, "放った技が三重になる"); check(mo.combo >= 3, "続けて当てると連撃が数えられる")
 	m.echo = 0; await secs(4.2); eq(mo.combo, 0, "間があくと連撃は途切れる")
+	big = await foe("巨人", 40); big.hp = 900; await cast("真空烈断"); await frames(3)
+	check(big.down > 0 and big.held > 0 and said("体勢を崩した"), "巨体は、大きく打たれると体勢を崩して動けなくなる")
+	var h2: float = big.hp; g.monsters._hit(big, 10); near_eq(h2 - big.hp, 15, .01, "崩れている間は 1.5 倍効く")
 	title = "解放"
 	big = await foe("巨人", 150); m.awake = 20; var h1: float = big.hp; await tap(KEY_R); await secs(1.6)
 	check(m.awake == 0 and h1 - big.hp >= 1500 and said("奥義"), "解放中にもう一度押すと奥義。見渡すかぎりの敵を斬る %s" % (h1 - big.hp))
