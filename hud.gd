@@ -220,6 +220,9 @@ func _draw_hud() -> void:
 		c.draw_rect(Rect2(sz.x - w - 44, 24 + top, w + 28, ls.size() * 25 + 16), PLATE)
 		for i in ls.size(): text(c, Vector2(sz.x - w - 30, 50 + top + i * 25), ls[i], 15)
 	if flash > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(.85, .8, 1, flash * .7 * Settings.flash))
+	if g.magic.awake > 0:   # 解放の間は、画面の縁が金色に燃える
+		var glow := (.2 + .07 * sin(Time.get_ticks_msec() * .006)) * minf(g.magic.awake, 1)
+		for i in 7: c.draw_rect(Rect2(Vector2.ONE * (i * 7 + 3.5), sz - Vector2.ONE * (i * 14 + 7)), Color(1, .72, .25, glow * (1 - i / 7.0)), false, 7)
 	if fade > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, fade))
 
 const VIOLET := Color(.8, .7, 1)
