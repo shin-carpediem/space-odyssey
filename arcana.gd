@@ -96,7 +96,7 @@ func rain() -> void:
 	Fx.circle(s, _normal(s) * .8, _normal(s), 17 * k, GOLD, .5, 2.1, 6)
 	Fx.light(s, Vector3(0, high * .5, 0), GOLD, 120, 3, 3.0)
 	var steps := []
-	for i in int(18 * k): steps.append([.75 if i == 0 else 1.5 / (18 * k), _lance.bind(s, high, _disk(21 * k) if i else Vector3.ZERO)])
+	for i in int(18 * minf(k, 2)): steps.append([.75 if i == 0 else 1.5 / (18 * minf(k, 2)), _lance.bind(s, high, _disk(21 * k) if i else Vector3.ZERO)])
 	steps.append([.5, g.progress.save])
 	Fx.script(s, steps)
 
@@ -129,14 +129,14 @@ func pillar() -> void:
 		if s.p: m._dust(s.p, s.position, Color(.16, .13, .12), 60, 26 * k * BIG, 2.6)
 		_shake(1.3 * k)
 		_smite(s, Vector3.ZERO, 14 * k)
-		if k > 1: _crater(s, 20)]])
+		_crater(s, 10 * k)]])
 
 # 天雷の陣: 空に重なる三つの陣から、続けざまに雷が落ちる
 func thunder() -> void:
 	var s := _stage(5.0); var k := s.k
 	for i in 3: Fx.circle(s, Vector3(0, 34 + i * 17, 0), Vector3(0, 1, .2), (11 + i * 8) * k, THUNDER, .5 + i * .15, 2.2, [6, 8, 5][i])
 	Fx.circle(s, _normal(s) * .8, _normal(s), 12 * k, THUNDER, .5, 2.4, 3)
-	var steps := []; var n := int(6 * k)
+	var steps := []; var n := int(6 * minf(k, 2))
 	for i in n:
 		var to := _disk(15 * k)
 		steps.append([.8 if i == 0 else 1.0 / n, func(): _strike(s, to, 7, 1.0)])
@@ -169,7 +169,7 @@ func crescent() -> void:
 
 # 千華: 無数の斬光が標的を包み、一拍おいて花と散る
 func bloom() -> void:
-	var s := _stage(4.0); var k := s.k; var mid := Vector3.UP * 5 * k; var steps := []; var n := int(16 * k)
+	var s := _stage(4.0); var k := s.k; var mid := Vector3.UP * 5 * k; var steps := []; var n := int(16 * minf(k, 2))
 	_launch(s, PETAL, mid)
 	Fx.circle(s, _normal(s) * .8, _normal(s), 13 * k, PETAL, .35, 1.0, 5)
 	for i in n:
@@ -229,11 +229,11 @@ func cannon() -> void:
 		Fx.script(s, [[.12, func(): Fx.burst(s, Vector3.UP, AZURE, 17 * k, 1.7); Fx.light(s, Vector3.UP * 10, AZURE, 160 * k, 10, 1.6); _smite(s, Vector3.ZERO, 16 * k)],
 			[.45, func():
 				Fx.burst(s, Vector3.UP, AZURE, 21 * k, 1.4)
-				if k > 1: _crater(s, 24)]])]])
+				_crater(s, 12 * k)]])]])
 
 # 光弾の雨: 背後に開いた小さな陣から、弧を描いて降りそそぐ
 func barrage() -> void:
-	var s := _stage(5.0); var k := s.k; var n := int(22 * k); var steps := []; var a := s.grip()
+	var s := _stage(5.0); var k := s.k; var n := int(22 * minf(k, 2)); var steps := []; var a := s.grip()
 	var size := 1.5 if g.mode == Game.Mode.FLY else 1.0
 	var inv := s.hand.global_basis.orthonormalized().inverse()
 	for i in 6: Fx.circle(s.hand, inv * (g.cam.global_basis * (Vector3((i - 2.5) * 2.5 - 1.5, 2.6 + .9 * cos((i - 2.5) * .9), -5) * size)), inv * g.cam.global_basis.z, 1.0 * size, JADE, .3 + i * .05, 1.8, 5)

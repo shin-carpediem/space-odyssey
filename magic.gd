@@ -1,7 +1,9 @@
 class_name Magic
 # 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。見栄えのする大技は arcana.gd。
 const SCHOOLS := ["破壊", "復活", "時間", "空間", "生命", "魔法陣", "斬撃", "放出", "体術", "秘術"]
-const LUCK := .18           # 会心(威力2倍と映像)の確率
+const LUCK := .18           # 会心(桁外れの威力と映像)の確率
+const POWER := 2.0           # ふだんの倍率。範囲も見た目もこの倍
+const ULTRA := 5.0           # 会心の倍率
 const MP := 100.0
 const REGEN := 6.0           # 1秒あたり
 const STOP_SECONDS := 10.0
@@ -9,7 +11,7 @@ const REWIND_SECONDS := 8.0
 
 class Spell:
 	var school: int
-	var name: String         # 漢字だけ。わざと長く
+	var name: String         # 漢字4文字か6文字
 	var cost: float
 	var note: String
 	var run: Callable        # 失敗したら理由を返す。成功なら ""。攻撃の魔法は、狙いが定まったら放つ関数を返す
@@ -28,7 +30,7 @@ var spells: Array[Spell]
 var current: Spell
 var mp := MP
 var luck := LUCK
-var power := 1.0             # いま放つ魔法の倍率。会心なら 2
+var power := POWER           # いま放つ魔法の倍率
 var arcana: Arcana
 var frozen := 0.0            # 時間停止の残り秒
 var _past: Array[Moment] = []
@@ -38,33 +40,33 @@ func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
 	var a := func(f: Callable) -> Callable: return func(): return f
 	spells = [
-		Spell.new(0, "疾風迅雷真空烈断刃", 5, "目の前の木や岩を断ち切る", _blade, Arcana.JADE),
-		Spell.new(0, "灼熱紅蓮大爆裂破", 15, "狙った場所を吹き飛ばす。建物も海賊も", _blast, Arcana.FIRE),
-		Spell.new(0, "天蓋崩落巨星隕墜", 40, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
-		Spell.new(0, "終焉星核粉砕滅尽", 100, "宇宙から狙った惑星を砕く", _shatter),
-		Spell.new(1, "森羅万象還元再生", 20, "周囲の木・建物・大地を元に戻す", _regrow),
-		Spell.new(1, "星辰輪廻再誕創世", 80, "砕けた惑星をよみがえらせる", _rebirth),
-		Spell.new(2, "刹那永劫時空凍結", 40, "自分以外のすべてを%d秒止める" % STOP_SECONDS, _stop_time),
-		Spell.new(2, "因果逆行時流遡行", 25, "%d秒前の場所と体力に戻る" % REWIND_SECONDS, _rewind),
-		Spell.new(3, "縮地無影瞬間転移", 10, "視線の先へ跳ぶ", _blink),
-		Spell.new(3, "星界回廊次元開門", 30, "徒歩なら船へ、船なら狙った惑星へ", _gate),
-		Spell.new(3, "天翔無重浮遊飛行", 15, "20秒間、視線の向きに飛ぶ", _levitate),
-		Spell.new(4, "生命循環完全治癒", 30, "船体・スーツを全快する", _heal),
-		Spell.new(4, "盟約招来幻獣召喚", 25, "その土地の生き物を友として呼ぶ", _summon),
-		Spell.new(5, "天穹流星光槍降臨陣", 35, "空の陣から光の槍が降りそそぐ", a.call(arcana.rain), Arcana.GOLD),
-		Spell.new(5, "煉獄紅蓮焦天炎柱", 25, "足元の陣から炎が天を衝く", a.call(arcana.pillar), Arcana.FIRE),
-		Spell.new(5, "三重天雷万鈞轟雷陣", 30, "三重の陣から雷が落ち続ける", a.call(arcana.thunder), Arcana.THUNDER),
-		Spell.new(6, "蒼月一閃飛燕斬", 10, "飛ぶ斬撃が行く手を断つ", a.call(arcana.crescent), Arcana.MOON),
-		Spell.new(6, "千華繚乱乱舞斬光", 25, "無数の斬光が花と散る", a.call(arcana.bloom), Arcana.PETAL),
-		Spell.new(6, "次元断裂虚空一刀", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
-		Spell.new(7, "蒼穹貫通極光収束砲", 35, "溜めた光で一直線に撃ち抜く", a.call(arcana.cannon), Arcana.AZURE),
-		Spell.new(7, "翠光連弾弧月驟雨", 20, "弧を描く光弾を撃ち込む", a.call(arcana.barrage), Arcana.JADE),
-		Spell.new(7, "暗黒太陽吸引崩壊", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
-		Spell.new(8, "剛力無双粉砕鉄拳", 0, "魔力いらずの拳。衝撃だけで正面を砕く", a.call(arcana.fist), Arcana.GOLD),
-		Spell.new(8, "大地震撼岩牙隆起", 20, "踏み込みで大地が裂け、岩の牙が突き上げる", a.call(arcana.fangs), Arcana.GOLD),
-		Spell.new(9, "火竜咆哮爆炎連弾", 25, "膨らみながら飛ぶ火球の群れを吐く", a.call(arcana.breath), Arcana.FIRE),
-		Spell.new(9, "蒼海大蛇螺旋水牢", 30, "水の大蛇が巻きつき、弾ける", a.call(arcana.serpent), Arcana.AZURE),
-		Spell.new(9, "幽冥結界封域斬獄", 55, "闇の帳で一帯を閉ざし、中の敵を縛って斬り続ける", a.call(arcana.ward), Arcana.VOID)]
+		Spell.new(0, "真空烈断", 5, "目の前の木や岩を断ち切る", _blade, Arcana.JADE),
+		Spell.new(0, "紅蓮爆裂", 15, "狙った場所を吹き飛ばす。建物も海賊も", _blast, Arcana.FIRE),
+		Spell.new(0, "巨星隕墜", 40, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
+		Spell.new(0, "星核粉砕", 100, "宇宙から狙った惑星を砕く", _shatter),
+		Spell.new(1, "万象再生", 20, "周囲の木・建物・大地を元に戻す", _regrow),
+		Spell.new(1, "星辰再誕", 80, "砕けた惑星をよみがえらせる", _rebirth),
+		Spell.new(2, "時空凍結", 40, "自分以外のすべてを%d秒止める" % STOP_SECONDS, _stop_time),
+		Spell.new(2, "因果逆行", 25, "%d秒前の場所と体力に戻る" % REWIND_SECONDS, _rewind),
+		Spell.new(3, "瞬間転移", 10, "視線の先へ跳ぶ", _blink),
+		Spell.new(3, "次元開門", 30, "徒歩なら船へ、船なら狙った惑星へ", _gate),
+		Spell.new(3, "天翔浮遊", 15, "20秒間、視線の向きに飛ぶ", _levitate),
+		Spell.new(4, "完全治癒", 30, "船体・スーツを全快する", _heal),
+		Spell.new(4, "幻獣召喚", 25, "その土地の生き物を友として呼ぶ", _summon),
+		Spell.new(5, "流星光槍降臨", 35, "空の陣から光の槍が降りそそぐ", a.call(arcana.rain), Arcana.GOLD),
+		Spell.new(5, "煉獄焦天炎柱", 25, "足元の陣から炎が天を衝く", a.call(arcana.pillar), Arcana.FIRE),
+		Spell.new(5, "三重万鈞轟雷", 30, "三重の陣から雷が落ち続ける", a.call(arcana.thunder), Arcana.THUNDER),
+		Spell.new(6, "蒼月一閃", 10, "飛ぶ斬撃が行く手を断つ", a.call(arcana.crescent), Arcana.MOON),
+		Spell.new(6, "千華繚乱", 25, "無数の斬光が花と散る", a.call(arcana.bloom), Arcana.PETAL),
+		Spell.new(6, "次元断裂", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
+		Spell.new(7, "蒼穹極光砲撃", 35, "溜めた光で一直線に撃ち抜く", a.call(arcana.cannon), Arcana.AZURE),
+		Spell.new(7, "翠光連弾驟雨", 20, "弧を描く光弾を撃ち込む", a.call(arcana.barrage), Arcana.JADE),
+		Spell.new(7, "暗黒太陽崩壊", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
+		Spell.new(8, "剛力鉄拳", 0, "魔力いらずの拳。衝撃だけで正面を砕く", a.call(arcana.fist), Arcana.GOLD),
+		Spell.new(8, "岩牙隆起", 20, "踏み込みで大地が裂け、岩の牙が突き上げる", a.call(arcana.fangs), Arcana.GOLD),
+		Spell.new(9, "火竜咆哮", 25, "膨らみながら飛ぶ火球の群れを吐く", a.call(arcana.breath), Arcana.FIRE),
+		Spell.new(9, "大蛇水牢", 30, "水の大蛇が巻きつき、弾ける", a.call(arcana.serpent), Arcana.AZURE),
+		Spell.new(9, "幽冥封域斬獄", 55, "闇の帳で一帯を閉ざし、中の敵を縛って斬り続ける", a.call(arcana.ward), Arcana.VOID)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ
@@ -80,10 +82,11 @@ func cast() -> void:
 	if out is String and out != "": _fizzle(out); return
 	mp -= current.cost
 	if not out is Callable: return
-	power = 2.0 if randf() < luck else 1.0
-	if power > 1 and Settings.movie: g.hud.finale.play(current, out); return
-	if power > 1: g.hud.say("会心! 威力2倍", 2)
-	out.call()
+	power = ULTRA if randf() < luck else POWER
+	if power == POWER: out.call(); return
+	var awe := func(): out.call(); g.hud.flash = 1.0; g.shake = maxf(g.shake, 3.0); g.hud.say("会心! 桁外れの威力", 3)   # 画面が白く飛び、大きく揺れる
+	if Settings.movie: g.hud.finale.play(current, awe)
+	else: awe.call()
 
 func _fizzle(why: String) -> void:
 	g.hud.say(why, 2)
@@ -170,7 +173,7 @@ func _meteor() -> Variant:
 	if not g.near or not g.near.landable or g.alt > 3000: return "隕石を落とす大地が見えない"
 	var p := g.near
 	const RADIUS := 480.0
-	const AWAY := 800.0   # 真上には落とさない。自分が巻き込まれない奥へ
+	const AWAY := 1300.0   # 真上には落とさない。自分が巻き込まれない奥へ
 	var at := _ground_ahead(3000); var eye := _eye(); var up := eye.normalized()
 	if at == Vector3.INF or (at - eye).slide(up).length() < AWAY:
 		var ahead := _look().slide(up); var d := (eye + (ahead.normalized() if ahead.length() > .05 else -g.cam.basis.y.slide(up).normalized()) * AWAY).normalized()
@@ -178,7 +181,7 @@ func _meteor() -> Variant:
 	const FALL := 8.0   # 落ちてくるまでの秒数
 	if p.ruin and at.distance_to(p.ruin.position) < RADIUS * 2.5: return "古代遺構の結界に阻まれた"
 	return func():
-		var k := 1.0 if power == 1 else 1.42   # 広さで2倍
+		var k := 1.42 if power == POWER else 2.2
 		up = at.normalized()
 		var rock := MeshInstance3D.new()
 		var big := 300.0 * k   # 天を覆う大きさ

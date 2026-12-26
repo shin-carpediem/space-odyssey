@@ -33,16 +33,16 @@ func here() -> Vector3: return g.walker.pos - g.near.position
 
 func choosing() -> void:
 	title = "選ぶ"
-	await tap(KEY_4); eq(m.current.name, "縮地無影瞬間転移")
-	await tap(KEY_4); eq(m.current.name, "星界回廊次元開門", "同じ系統で次の呪文")
-	await tap(KEY_4); await tap(KEY_4); eq(m.current.name, "縮地無影瞬間転移", "一周する")
+	await tap(KEY_4); eq(m.current.name, "瞬間転移")
+	await tap(KEY_4); eq(m.current.name, "次元開門", "同じ系統で次の呪文")
+	await tap(KEY_4); await tap(KEY_4); eq(m.current.name, "瞬間転移", "一周する")
 	for i in Magic.SCHOOLS.size(): check(m.spells.any(func(s): return s.school == i), "空の系統がない")
 	m.mp = 5.0
 	var at: Vector3 = g.ship.position
-	await cast("縮地無影瞬間転移", false)
+	await cast("瞬間転移", false)
 	check(said("魔力が足りない") and g.ship.position.distance_to(at) < 50, "魔力が足りないと唱えられない")
 	await secs(2); check(m.mp > 14 and m.mp < 19, "魔力は時間で戻る")
-	await cast("疾風迅雷真空烈断刃"); near_eq(m.mp, Magic.MP, .3, "失敗では魔力が減らない")
+	await cast("真空烈断"); near_eq(m.mp, Magic.MP, .3, "失敗では魔力が減らない")
 	check(said("地上"), "失敗の理由が出る")
 
 func trees() -> void:
@@ -51,18 +51,18 @@ func trees() -> void:
 	var tree: Fragile = earth.things_near(spot * earth.R, 300).filter(func(f): return f.kind == Fragile.TREE)[0]
 	await stand(tree.pos() + tree.pos().cross(Vector3.UP).normalized() * 12)
 	await look(tree.pos() + tree.pos().normalized() * 2)
-	await cast("疾風迅雷真空烈断刃")
+	await cast("真空烈断")
 	check(broken(tree), "風の刃で木が倒れる"); near_eq(m.mp, 95, .5, "消費 5")
 	check(earth.things_near(tree.pos(), 40).any(func(f): return not broken(f)), "遠くの木は残る")
 	await secs(3)
-	await cast("森羅万象還元再生")
+	await cast("万象再生")
 	check(not broken(tree), "再生で木が戻る")
 	await secs(2)
 	await look(tree.pos() + tree.pos().normalized() * 3)
-	await cast("灼熱紅蓮大爆裂破")
+	await cast("紅蓮爆裂")
 	check(broken(tree), "爆裂は当たり判定のない木にも当たる")
-	await cast("森羅万象還元再生"); check(not broken(tree))
-	await cast("森羅万象還元再生"); check(said("壊れたものはない"), "壊れていなければ何もしない")
+	await cast("万象再生"); check(not broken(tree))
+	await cast("万象再生"); check(said("壊れたものはない"), "壊れていなければ何もしない")
 
 func meteor() -> void:
 	title = "隕石"
@@ -73,7 +73,7 @@ func meteor() -> void:
 	var before := earth.height(at.normalized())
 	g.walker.pos += at.normalized() * 60; g.walker.grounded = false; g.walker.soft = true
 	await look(at)
-	await cast("天蓋崩落巨星隕墜")
+	await cast("巨星隕墜")
 	var hits: Array = g.progress.scars.craters.get("1:2", [])
 	eq(hits.size(), 0, "落ちてくるまで間がある")
 	await secs(4)
@@ -100,7 +100,7 @@ func meteor() -> void:
 	await land(earth, spot)
 	g.fauna.wait = 1e9
 	await stand(earth.craters[0].dir * earth.R)
-	await cast("森羅万象還元再生")
+	await cast("万象再生")
 	check(earth.craters.is_empty() and absf(earth.dip(c.dir)) < .01, "再生で大地が戻る")
 	await secs(1)
 
@@ -115,11 +115,11 @@ func town() -> void:
 	await stand(wall)
 	await look(c.at(b.x, b.z, 4).origin)
 	check(earth.push_out(f.pos(), .5) != f.pos(), "建物には当たり判定がある")
-	await cast("灼熱紅蓮大爆裂破")
+	await cast("紅蓮爆裂")
 	check(b.broken and broken(f), "爆裂で建物が崩れる")
 	check(earth.push_out(f.pos(), .5) == f.pos() and earth.building_near(f.pos()) != b, "跡地は歩けて、中には入れない")
 	check(c._rubble.size() >= 1, "瓦礫が残る")
-	await cast("森羅万象還元再生")
+	await cast("万象再生")
 	check(not b.broken and c._rubble.is_empty() and earth.push_out(f.pos(), .5) != f.pos(), "再生で建物が戻る")
 	await secs(2)
 
@@ -127,7 +127,7 @@ func stopping() -> void:
 	title = "時間"
 	var p := earth.cities[0].people[0]
 	await stand(p.node.position + p.node.position.normalized().cross(Vector3.UP).normalized() * 20)
-	await cast("刹那永劫時空凍結")
+	await cast("時空凍結")
 	check(m.frozen > 9, "止まる")
 	await frames(2)
 	var at := p.node.position; var t := g.clock; var mp := m.mp
@@ -135,7 +135,7 @@ func stopping() -> void:
 	await hold([KEY_W], 1)
 	check(p.node.position == at and g.clock == t, "住人も世界の時計も止まる")
 	check(here().distance_to(me) > 3, "自分は動ける"); eq(m.mp, mp, "止めている間は魔力が戻らない")
-	await cast("刹那永劫時空凍結"); check(said("すでに"), "重ねがけはできない")
+	await cast("時空凍結"); check(said("すでに"), "重ねがけはできない")
 	await secs(10)
 	check(m.frozen == 0 and g.clock > t and p.node.position != at, "動き出す"); check(not g.heavens.env.adjustment_enabled, "色が戻る")
 	await stand(spot * earth.R)
@@ -145,7 +145,7 @@ func stopping() -> void:
 	g.hull = 40.0; g.since_hit = 0
 	check(here().distance_to(me) > 25)
 	await secs(3)
-	await cast("因果逆行時流遡行")
+	await cast("因果逆行")
 	check(here().distance_to(me) < 3 and g.hull > 90, "8秒前の場所と体力に戻る %s" % here().distance_to(me))
 
 func moving() -> void:
@@ -154,14 +154,14 @@ func moving() -> void:
 	var me := here()
 	g.walker.pitch = .6
 	await frames(2)
-	await cast("縮地無影瞬間転移")
+	await cast("瞬間転移")
 	check(here().distance_to(me) > 55 and here().length() > me.length() + 20, "視線の先の空へ跳ぶ")
 	g.hull = g.progress.max_hull()
 	await until(func(): return g.walker.grounded, 15)
 	eq(g.hull, g.progress.max_hull(), "落ちても傷つかない")
-	await cast("星界回廊次元開門")
+	await cast("次元開門")
 	check(g.walker.pos.distance_to(g.ship.position) < 13, "船のそばへ戻る")
-	await cast("天翔無重浮遊飛行")
+	await cast("天翔浮遊")
 	g.walker.pitch = .5
 	await hold([KEY_W, KEY_SHIFT], 5)
 	check(here().length() - earth.R - earth.ground(here().normalized()) > 40, "視線の向きに飛べる")
@@ -172,11 +172,11 @@ func moving() -> void:
 func living() -> void:
 	title = "生命"
 	g.hull = 30.0
-	await cast("生命循環完全治癒"); eq(g.hull, g.progress.max_hull(), "全快")
-	await cast("生命循環完全治癒"); check(said("傷はない"))
+	await cast("完全治癒"); eq(g.hull, g.progress.max_hull(), "全快")
+	await cast("完全治癒"); check(said("傷はない"))
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)
 	g.fauna.clear(); g.fauna.wait = 1e9
-	await cast("盟約招来幻獣召喚")
+	await cast("幻獣召喚")
 	eq(g.fauna.list.size(), 1, "生き物が来る")
 	if g.fauna.list.is_empty(): return
 	var c := g.fauna.list[0]
@@ -204,13 +204,13 @@ func foes() -> void:
 		mo.wait = minf(mo.wait, 0)
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
 	mo.wait = 1e9
-	for n in ["疾風迅雷真空烈断刃", "灼熱紅蓮大爆裂破", "天穹流星光槍降臨陣", "煉獄紅蓮焦天炎柱", "三重天雷万鈞轟雷陣", "蒼月一閃飛燕斬", "千華繚乱乱舞斬光", "次元断裂虚空一刀", "蒼穹貫通極光収束砲", "翠光連弾弧月驟雨", "暗黒太陽吸引崩壊", "剛力無双粉砕鉄拳", "大地震撼岩牙隆起", "火竜咆哮爆炎連弾", "蒼海大蛇螺旋水牢", "幽冥結界封域斬獄"]:
+	for n in ["真空烈断", "紅蓮爆裂", "流星光槍降臨", "煉獄焦天炎柱", "三重万鈞轟雷", "蒼月一閃", "千華繚乱", "次元断裂", "蒼穹極光砲撃", "翠光連弾驟雨", "暗黒太陽崩壊", "剛力鉄拳", "岩牙隆起", "火竜咆哮", "大蛇水牢", "幽冥封域斬獄"]:
 		var f := await foe("岩巨像", 24)
 		await cast(n)
 		check(await until(func(): return f.hp < 1e6, 9), n + " が敵に当たる")
 		await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
 	for k in Monsters.KINDS.keys().slice(Monsters.HUGE):   # 巨体にも、出てくる距離から当たる
-		for n in ["灼熱紅蓮大爆裂破", "煉獄紅蓮焦天炎柱", "剛力無双粉砕鉄拳"]:
+		for n in ["紅蓮爆裂", "煉獄焦天炎柱", "剛力鉄拳"]:
 			var f := await foe(k, 110)
 			await cast(n)
 			check(await until(func(): return f.hp < 1e6, 9), "%s が %s に当たる" % [n, k])
@@ -221,7 +221,7 @@ func foes() -> void:
 	check(wolf.pos.distance_to(here()) < far, "こちらへ近づく")
 	wolf.hp = 1; wolf.bite = 1e9
 	var had: int = g.progress.crystals
-	await look(wolf.heart()); await cast("疾風迅雷真空烈断刃")
+	await look(wolf.heart()); await cast("真空烈断")
 	check(wolf.dying >= 0 and said("影狼 を討伐"), "倒せる"); eq(g.progress.crystals, had + Progress.REWARD.monster, "倒すとクリスタル")
 	await secs(1.5); check(mo.list.is_empty(), "倒れた敵は消える")
 	g.hull = g.progress.max_hull()
@@ -229,29 +229,29 @@ func foes() -> void:
 func crit() -> void:
 	title = "会心"
 	var f := await foe("岩巨像", 24)
-	await cast("疾風迅雷真空烈断刃")
+	await cast("真空烈断")
 	var normal := 1e6 - f.hp
 	check(normal > 0 and not g.hud.finale.playing(), "ふだんは映像なし")
 	m.luck = 1; f.hp = 1e6
 	var t: float = g.clock
-	await cast("疾風迅雷真空烈断刃")
+	await cast("真空烈断")
 	check(g.hud.finale.playing(), "会心で映像が流れる"); near_eq(m.mp, 95, .5, "魔力は唱えたときに払う")
 	await secs(1); check(f.hp == 1e6 and g.clock == t, "映像が終わるまで技は放たれず、世界は止まる")
 	check(await until(func(): return not g.hud.finale.playing(), 5), "映像が終わる")
-	near_eq(1e6 - f.hp, normal * 2, .01, "映像のあとに2倍の威力で放たれる")
+	near_eq(1e6 - f.hp, normal * Magic.ULTRA / Magic.POWER, .01, "映像のあとに桁外れの威力で放たれる")
 	f.hp = 1e6
-	await cast("疾風迅雷真空烈断刃"); await secs(.4); await tap(KEY_SPACE)
+	await cast("真空烈断"); await secs(.4); await tap(KEY_SPACE)
 	check(not g.hud.finale.playing() and f.hp < 1e6, "映像は飛ばせて、技はそのとき放たれる")
 	Settings.movie = false; f.hp = 1e6
-	await cast("疾風迅雷真空烈断刃")
-	check(not g.hud.finale.playing() and said("会心"), "映像を切っても会心は起きる"); near_eq(1e6 - f.hp, normal * 2, .01)
+	await cast("真空烈断")
+	check(not g.hud.finale.playing() and said("会心"), "映像を切っても会心は起きる"); near_eq(1e6 - f.hp, normal * Magic.ULTRA / Magic.POWER, .01)
 	Settings.movie = true; m.luck = 0; g.monsters.clear()
 
 func planets() -> void:
 	title = "惑星"
-	await cast("終焉星核粉砕滅尽"); check(said("宇宙船で"), "地上では唱えられない")
+	await cast("星核粉砕"); check(said("宇宙船で"), "地上では唱えられない")
 	await boarded()
-	await cast("終焉星核粉砕滅尽"); check(not g.progress.scars.has("planet:1:2"), "近すぎると唱えられない")
+	await cast("星核粉砕"); check(not g.progress.scars.has("planet:1:2"), "近すぎると唱えられない")
 	var aim := func(p: Planet, far: float) -> void:
 		var dir := Vector3(-1, .3, .2).normalized()
 		g.ship.position = p.position + dir * p.R * far
@@ -259,7 +259,7 @@ func planets() -> void:
 		g.ship.stop(); g.ship.turn = Vector2.ZERO
 		await frames(3)
 	await aim.call(earth, 4)
-	await cast("終焉星核粉砕滅尽")
+	await cast("星核粉砕")
 	check(m.mp < 2, "魔力をすべて使う")
 	check(await until(func(): return planet("地球").shattered, 5), "砕ける")
 	var q := planet("地球")
@@ -273,25 +273,25 @@ func planets() -> void:
 	g.load_system(1); await frames(3)
 	check(planet("地球").shattered, "出入りしても砕けたまま")
 	await aim.call(planet("地球"), 4)
-	await cast("星辰輪廻再誕創世")
+	await cast("星辰再誕")
 	check(await until(func(): return not planet("地球").shattered, 8), "よみがえる")
 	earth = planet("地球")
 	check(earth.landable and earth.cities.size() == 6 and not g.progress.scars.has("planet:1:2"), "街も元どおり")
 	await land(earth, spot)
 	await boarded()
 	await aim.call(planet("木星"), 4)
-	await cast("終焉星核粉砕滅尽")
+	await cast("星核粉砕")
 	check(await until(func(): return planet("木星").shattered, 5), "ガス惑星も砕ける")
 	await aim.call(planet("火星"), 9)
-	await cast("星界回廊次元開門")
+	await cast("次元開門")
 	near_eq(g.ship.position.distance_to(planet("火星").position), planet("火星").R * 1.7, 60, "狙った惑星の前へ")
 	var from: Vector3 = g.ship.position - planet("火星").position
 	g.ship.basis = Basis.looking_at(from.normalized()); await frames(3)
-	await cast("縮地無影瞬間転移")
+	await cast("瞬間転移")
 	check((g.ship.position - planet("火星").position).distance_to(from) > 500, "船ごと跳ぶ")
 	g.combat.spawn()
 	g.combat.pirates[0].position = g.ship.position - g.ship.basis.z * 600
-	await cast("灼熱紅蓮大爆裂破"); check(not g.combat.active(), "爆裂で海賊を倒す")
+	await cast("紅蓮爆裂"); check(not g.combat.active(), "爆裂で海賊を倒す")
 	g.load_system(0); await frames(3)
 	await aim.call(g.planets[0], 3)
-	await cast("終焉星核粉砕滅尽"); check(said("魔法さえ飲み込む") and not g.planets[0].shattered, "中心核は壊せない")
+	await cast("星核粉砕"); check(said("魔法さえ飲み込む") and not g.planets[0].shattered, "中心核は壊せない")
