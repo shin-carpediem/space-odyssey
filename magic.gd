@@ -43,6 +43,7 @@ var _past: Array[Moment] = []
 var _now := 0.0
 
 var _sword: Node3D
+var chain := 0; var _chain_t := 0.0; var _last: Spell   # 連携の段、切れるまでの秒、直前の技
 var _dive := 0.0             # 落下斬りで落ちた距離 (+1)。0 は落ちていない
 func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
@@ -101,9 +102,12 @@ func cast() -> void:
 	if out is String and out != "": _fizzle(out); return
 	mp -= current.cost
 	if not out is Callable: return
-	power = ULTRA if awake > 0 or randf() < luck else POWER
+	var crit := awake > 0 or randf() < luck
+	chain = mini(chain + 1, 4) if _chain_t > 0 and current != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
+	_last = current; _chain_t = 5.0
+	power = (ULTRA if crit else POWER) * (1 + .15 * chain)
 	if echo > 0: for i in 2: Fx.script(g.world, [[.35 * (i + 1), func(): if g.on_foot() or g.mode == Game.Mode.FLY: out.call()]])
-	if power == POWER or awake > 0: out.call(); return   # 解放中は映像なしで撃ち続けられる
+	if not crit or awake > 0: out.call(); return   # 解放中は映像なしで撃ち続けられる
 	var awe := func(): out.call(); g.hud.flash = 1.0; g.shake = maxf(g.shake, 3.0); g.hud.say("会心! 桁外れの威力", 3)   # 画面が白く飛び、大きく揺れる
 	if Settings.movie: g.hud.finale.play(current, awe)
 	else: awe.call()
@@ -188,7 +192,8 @@ func tick(dt: float) -> void:
 		frozen = maxf(0, frozen - dt)
 		if frozen == 0: g.heavens.set_frozen(false)
 	else: mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
-	echo = maxf(0, echo - dt); _swing -= dt
+	echo = maxf(0, echo - dt); _swing -= dt; _chain_t -= dt
+	if _chain_t <= 0: chain = 0
 	_hold()
 	var armed: bool = g.mode == Game.Mode.WALK and not g.room and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible
 	if armed and not g.walker.grounded and _dive == 0 and g.near and g.walker.pos.distance_to(g.near.position) - g.near.R - g.near.ground((g.walker.pos - g.near.position).normalized()) > 7:
