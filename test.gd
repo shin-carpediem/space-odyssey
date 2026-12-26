@@ -74,6 +74,28 @@ func _init() -> void:
 				for goal in goals:
 					check(ok.keys().any(func(k): return Vector3(k.x * .5, 0, k.y * .5).distance_to(goal) < 1.9), "%s %s %d で到達不可 %s" % [t, va, sd, goal])
 				o.root.free()
+	# 生き物: 全種が組み立てられ、陸の種は水や街に、海の種は陸に入らないこと
+	var names := {}
+	for k in Fauna.TABLE:
+		check(k in Themes.INFO or k in Galaxy.LANDABLE, "生き物の表 " + k)
+		for sp in Fauna.TABLE[k]:
+			names[k + sp[0]] = true
+			var fm := Fauna.model(sp, false)
+			check(fm.body.get_surface_count() > 0 and fm.limbs.size() > 0, "体型 " + sp[0])
+	check(names.size() == Fauna.total(), "種名の重複")
+	for k in Themes.INFO.keys() + Galaxy.LANDABLE: check(Fauna.TABLE.has(k), "生き物がいない: " + k)
+	var fa := Fauna.new()
+	var kinds := {}
+	for spot in [Planet.latlon(50, 60), Planet.latlon(5, -140), p.cities[2].c]:
+		for i in 900:
+			fa.tick(p, spot * (p.R + p.ground(spot)), .05, i % 200 > 150)
+			for c in fa.list:
+				kinds[c.move] = true
+				if c.pos.is_finite() and Fauna._ok(p, c.pos.normalized(), c.move, c.sp[4]): continue
+				check(false, "%s が入れない場所にいる" % c.sp[0]); break
+		check(fa.list.size() > 8 or p.in_city(spot), "生き物が少ない %d" % fa.list.size())
+	check(kinds.has("walk") and kinds.has("swim") and kinds.has("fly") and kinds.has("hop"), "動き方 %s" % kinds)
+	fa.clear()
 	p.free()
 	print("OK" if failed == 0 else "NG %d 件" % failed)
 	quit(mini(failed, 1))

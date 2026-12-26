@@ -13,6 +13,7 @@ var upg := {"range": 0, "hull": 0, "laser": 0, "jet": 0}
 var relics: Array = []       # 発見した遺構の "sys:planet"
 var visited := {}
 var collected := {}
+var book := {}               # 生物図鑑: 観察した種
 var worlds := {}             # 世界図鑑: 降り立った文明
 var save_enabled := true
 # --- 実行時 ---
@@ -43,6 +44,7 @@ var alt := 1e9
 var fire_cd := 0.0
 var enemies: Array = []
 var bolts: Array = []
+var fauna := Fauna.new()
 var pirate_t := 60.0
 var overheat := false
 # 徒歩
@@ -113,6 +115,7 @@ func _ready() -> void:
 
 # --- 星系 ---
 func load_system() -> void:
+	fauna.clear()
 	for p in planets:
 		world.remove_child(p)
 		p.free()
@@ -238,6 +241,10 @@ func _process(dt: float) -> void:
 		if mode == FLY: _combat(dt)
 		since_hit += dt
 		if since_hit > 6 and not overheat: hull = minf(max_hull(), hull + 6 * dt)
+	if not hud.map_open and mode in [FLY, WALK, TWEEN] and room.is_empty():
+		var eye := walker if mode == WALK else ship.position
+		if near and near.landable and alt < 260: fauna.tick(near, eye - near.position, dt, mode != WALK or key(KEY_SHIFT))
+		elif fauna.planet and alt > 400: fauna.clear()
 	mouse = Vector2.ZERO
 	var focus := walker if mode == WALK or not room.is_empty() else ship.position
 	if focus.length() > 800: shift_origin(focus)
@@ -326,6 +333,8 @@ func prompt() -> String:
 		if not near.near_person(walker - near.position).is_empty(): return "[F] 話しかける"
 		if _at_ruin(): return "[F] 古代遺構を調べる"
 		if walker.distance_to(ship.position) < 12: return "[F] 宇宙船に乗る"
+		if not _seen().is_empty(): return "[F] 生き物を観察する"
+		if not fauna.pettable(walker - near.position).is_empty(): return "[F] なでる"
 		if not near.near_building(walker - near.position).is_empty(): return "[F] 建物に入る"
 	if mode == ROOM: return _room_target()[1]
 	return ""
@@ -365,12 +374,27 @@ func interact() -> void:
 			if relics.size() == Galaxy.RELICS: hud.say("星図[M]に【銀河中心核】への航路が開かれた", 12)
 			save_game()
 		elif walker.distance_to(ship.position) < 12: _board()
+		elif not _seen().is_empty():
+			var a := _seen()
+			book[a.id] = true
+			crystals += 3
+			sfx.play("pick"); hud.msgs.clear()
+			hud.say("%s\n%s" % [a.sp[0], a.sp[6]], 8)
+			hud.say("生物図鑑 %d / %d ・ クリスタル +3" % [book.size(), Fauna.total()], 5)
+			save_game()
+		elif not fauna.pettable(walker - near.position).is_empty():
+			var a := fauna.pettable(walker - near.position)
+			a.follow = 60.0
+			sfx.play("cry"); hud.say("%sは うれしそうに ついてくる" % a.sp[0], 4)
 		else:
 			var b := near.near_building(walker - near.position)
 			if not b.is_empty():
 				house = b
 				_enter_room(false, false)
 	elif mode == ROOM: _room_interact(_room_target()[0])
+
+func _seen() -> Dictionary:
+	return fauna.looked_at(cam.position - near.position, -cam.basis.z, book)
 
 # --- 屋内 ---
 func _enter_room(view: bool, from_lift: bool) -> void:
@@ -740,7 +764,7 @@ func save_game() -> void:
 	if f == null:
 		push_warning("セーブ失敗: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_string(JSON.stringify({"sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds}))
+	f.store_string(JSON.stringify({"sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book}))
 	f.close()
 	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
 
@@ -757,6 +781,7 @@ func load_game() -> void:
 	visited = j.get("visited", {})
 	collected = j.get("collected", {})
 	worlds = j.get("worlds", {})
+	book = j.get("fauna", {})
 	hull = max_hull()
 
 # --- 船体モデル(機首は -Z) ---
