@@ -7,7 +7,7 @@ uniform float earth=0.0; uniform float dunes=0.0;
 uniform int city_n=0; uniform vec3 city_c[8]; uniform vec3 city_t[8];
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
-global uniform float game_time;
+global uniform float game_time; global uniform float wetness;
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 lp; varying vec3 ln;
 void vertex(){ lp=VERTEX; ln=NORMAL; }
@@ -76,6 +76,7 @@ void fragment(){
 		float s=smoothstep(1.7,0.75,q);
 		ALBEDO=mix(ALBEDO,vec3(0.055,0.045,0.04)*(0.4+grain*1.2),s*0.88); EMISSION*=1.0-s;
 	}
+	ALBEDO*=1.0-0.3*wetness; ROUGHNESS=mix(ROUGHNESS,0.3,wetness*0.8); // 雨に濡れた地面は暗く、光る
 	FOG=haze(dist);
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }
