@@ -287,6 +287,8 @@ func foes() -> void:
 	big.hp = 1e6; big.poise = -1e9; m._hits = 2; m._swing = 0; m.strike(); var d3: float = 1e6 - big.hp
 	big.hp = 1e6; big.poise = -1e9; m.counter = 1; m._hits = 1; m._swing = 0; m.strike(); near_eq((1e6 - big.hp) / d3, 3.0, .01, "見切りの直後の一振りは、三倍の反撃になる"); eq(m.counter, 0.0, "反撃は一度きり")
 	g.monsters.clear(); await secs(2.5)
+	await frames(2); var fog0: float = g.heavens.env.fog_density; g.heavens.gale = 1.0; await frames(2)
+	check(g.heavens.env.fog_density > fog0 * 5, "砂嵐・吹雪のあいだは、すぐ先も霞む"); g.heavens.gale = 0; await frames(2)
 	m.chain = 0; m._chain_t = 0; g.heavens.rain = 1.0; await cast("三重万鈞轟雷"); near_eq(m.power, Magic.POWER * 1.3, .01, "雨の中では、雷の技が強くなる"); g.heavens.rain = 0
 	g.monsters.clear(); await secs(3); m._chain_t = 0; await frames(2)
 	var spi := await foe("紫蜘蛛", 30); spi.slam = 0; g.hull = g.progress.max_hull()

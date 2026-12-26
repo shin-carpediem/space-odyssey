@@ -14,6 +14,7 @@ static var weather := true   # 雨を降らせるか (テストでは切る)
 var _bolt := 0.0             # 稲光の残り
 var shoot := .002             # 1コマあたり、流れ星が流れる確率
 var dread := 0.0             # 巨神が近くにいる気配 0〜1。空が暗み、雷が鳴る
+var gale := 0.0              # 砂嵐・吹雪の強さ 0〜1
 var rain := 0.0              # 雨の強さ 0〜1。場所と時刻でゆっくり移ろう
 
 func _ready() -> void:
@@ -95,15 +96,18 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	var e := up.dot(sdir)
 	var day := smoothstep(-.2, .25, e)
 	var kind: String = near.body.type if near and near.landable and alt < 80 and not sealed else ""
-	var storm := smoothstep(.72, .86, .5 + .5 * sin(Time.get_ticks_msec() * .00002 + up.dot(Vector3(13, 7, 5)) * 9)) if weather and near and near.landable and near.body.type in ["terra", "exotic"] and a > .9 else 0.0
-	rain = lerpf(rain, storm, .01)
+	var storm := smoothstep(.72, .86, .5 + .5 * sin(Time.get_ticks_msec() * .00002 + up.dot(Vector3(13, 7, 5)) * 9)) if weather and near and near.landable and a > .9 else 0.0
+	var wet_sky: bool = near != null and near.body.type in ["terra", "exotic"]   # 雨が降る星。砂漠と氷の星では、代わりに砂嵐と吹雪が吹く
+	rain = lerpf(rain, storm if wet_sky else 0.0, .01); gale = lerpf(gale, storm if near and near.body.type in ["desert", "ice"] else 0.0, .01)
 	air.emitting = AIR.has(kind)
 	if air.emitting:
 		var c: Array = AIR[kind] if kind != "terra" or day > .3 else [Color(.75, 1, .35, 1), .04, .35, .09]   # 草原の夜は蛍
 		var wet := rain > .25
 		if wet: c = [Color(.82, .9, 1, .6), -45.0, 2.0, .3]   # 雨は縦に長い筋
-		var n := 500 if wet else 90
-		if air.amount != n: air.amount = n; (air.mesh as QuadMesh).size = Vector2(.08, 2.6) if wet else Vector2.ONE; air.lifetime = 1.1 if wet else 7.0   # 数を変えると粒が出直すので、変わるときだけ
+		var wild := gale > .25 and not wet
+		if wild: c = [c[0], c[1], c[2] * 9, c[3] * 1.6]   # 砂や雪が横なぐりに飛ぶ
+		var n := 500 if wet else (400 if wild else 90)
+		if air.amount != n: air.amount = n; (air.mesh as QuadMesh).size = Vector2(.08, 2.6) if wet else Vector2.ONE; air.lifetime = 1.1 if wet else (1.6 if wild else 7.0)   # 数を変えると粒が出直すので、変わるときだけ
 		var wind := up.cross(Vector3(.3, .8, .52)).normalized()
 		air.position = eye + up * 5 - wind * c[2] * 2; air.color = c[0]; air.gravity = up * c[1]; air.direction = wind
 		air.initial_velocity_min = c[2] * .5; air.initial_velocity_max = c[2] * 1.4; air.scale_amount_min = c[3]; air.scale_amount_max = c[3] * 2.6
@@ -125,7 +129,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える
 	_sky.set_shader_parameter("aurora", 1.0 if near and near.landable and near.body.type in ["ice", "exotic"] else 0.0)
 	var gloom := maxf(rain, dread)   # 雨雲か、巨神の気配で空が暗む
-	_sky.set_shader_parameter("overcast", gloom * .9); RenderingServer.global_shader_parameter_set("wetness", rain)
+	_sky.set_shader_parameter("overcast", maxf(gloom, gale * .8) * .9); RenderingServer.global_shader_parameter_set("wetness", rain)
 	if gloom > .01:   # 雨雲の下: 日が陰り、遠くが白く煙る
 		sun.light_energy *= 1 - .65 * gloom; dens *= 1 + 10 * rain + 2 * dread; haze = haze.lerp(Color(.5, .55, .6) * day, .7 * gloom); haze.a = 1
 		env.fog_light_color = haze; env.fog_density = dens; env.ambient_light_energy *= 1 - .25 * gloom
@@ -133,6 +137,10 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 			var le := eye - near.position; var side := up.cross(Vector3(.3, .8, .52)).normalized().rotated(up, randf() * TAU) * randf_range(150, 500)
 			Fx.bolt(near, le + side + up * 320, (le + side).normalized() * (near.R + near.ground((le + side).normalized())), 5, Color(.8, .85, 1), .5, 5); _bolt = 1.0
 	_bolt = maxf(0, _bolt - .08); env.ambient_light_energy += _bolt * 1.5
+	if gale > .01:   # 砂嵐・吹雪: 日が陰り、すぐ先も霞む
+		var veil := Color(.85, .9, .95) if near and near.body.type == "ice" else Color(.58, .46, .3)
+		sun.light_energy *= 1 - .5 * gale; dens *= 1 + 14 * gale; haze = haze.lerp(veil * day, .8 * gale); haze.a = 1
+		env.fog_light_color = haze; env.fog_density = dens
 	if kind != "" and day < .15 and gloom < .3 and randf() < shoot:   # 晴れた夜空を、流れ星がよぎる
 		var le := eye - near.position; var t := up.cross(Vector3(.3, .8, .52)).normalized().rotated(up, randf() * TAU)
 		var from := le + (up * randf_range(.45, 1) + t).normalized() * 900; var d := (t.rotated(up, randf_range(1, 2)) - up * .35).normalized() * 380
