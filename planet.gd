@@ -322,7 +322,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 	var kinds := ["grass", "flower"] if fine else ["tree", "rock", "crystal"]
 	for kind in kinds:
 		var list := []
-		var n: int = {"grass": 230, "flower": 16, "tree": 60, "rock": 20, "crystal": 2}[kind]
+		var n: int = {"grass": 340, "flower": 16, "tree": 60, "rock": 20, "crystal": 2}[kind]
 		if (kind == "tree" and body.tree < 0) or (kind in ["grass", "flower"] and not body.type in ["terra", "exotic"]):
 			n = 0
 		if n > 0 and kind == "tree" and body.type in ["desert", "ice"]:

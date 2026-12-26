@@ -29,6 +29,11 @@ void fragment(){
 	float strata=dot(texture(tex,vec2(h*0.045+(mid-0.5)*0.5,0.3)).rrr,vec3(0.333));
 	col=mix(col,lin(c_rock)*mix(1.0,0.45+1.1*strata,0.8),rocky);
 	col=mix(col,col*(sea>-1e8?vec3(0.62,0.72,0.5):vec3(0.72)),smoothstep(0.5,0.68,patch_n)*(1.0-rocky)*0.7); // 植生や湿りのむら
+	if(sea>-1e8&&lava<0.5){ // 草地の色むら: 枯れ色の帯と、濃い緑の茂み
+		float veg=(1.0-rocky)*smoothstep(0.75,0.5,t);
+		col=mix(col,col*vec3(1.5,1.22,0.62),veg*smoothstep(0.52,0.72,dot(tri(lp*0.0061),w))*0.6);
+		col=mix(col,col*vec3(0.55,0.72,0.5),veg*smoothstep(0.5,0.3,mid)*0.6);
+	}
 	if(earth>0.5){ // 緯度による気候帯
 		float lat=abs(up.y)+(big-0.5)*0.25;
 		float dry=smoothstep(0.2,0.3,lat)*smoothstep(0.56,0.46,lat)*smoothstep(0.44,0.56,texture(tex,lp.xz*0.00021).r+(big-0.5)*0.3);

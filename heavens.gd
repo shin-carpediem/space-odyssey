@@ -25,6 +25,11 @@ func _ready() -> void:
 	if WEB: env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.ssao_enabled = true
 	env.ssao_radius = 1.6; env.ssao_intensity = 2.2
+	env.adjustment_enabled = true; set_frozen(false)
+	sun.light_angular_distance = .6   # 影のふちが遠いほどぼける
+	if not WEB:   # 木々の間から差す光の筋
+		env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0; env.volumetric_fog_length = 420
+		env.volumetric_fog_anisotropy = .75; env.volumetric_fog_gi_inject = 0; env.volumetric_fog_ambient_inject = .4
 	env.fog_enabled = true
 	env.fog_sky_affect = 0
 	env.fog_density = 0
@@ -58,8 +63,7 @@ func enter_system(systems: Array[Galaxy.System], s: Galaxy.System) -> void:
 
 # 時が止まった世界は色を失う
 func set_frozen(on: bool) -> void:
-	env.adjustment_enabled = on
-	env.adjustment_saturation = .12; env.adjustment_contrast = 1.15
+	env.adjustment_saturation = .12 if on else .9; env.adjustment_contrast = 1.15 if on else 1.07   # ふだんも少しだけ彩度を抑えて、写真のような落ち着きに
 
 # eye: カメラの位置、light: 恒星の位置、sealed: 閉じた部屋の中か。戻り値は、灯りが要る暗さか
 func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Color, planets: Array[Planet], sealed: bool) -> bool:
@@ -88,11 +92,12 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	haze.a = 1
 	var dens := a * (.00045 if near and near.body.clouds > .1 else .0003)
 	env.fog_light_color = haze; env.fog_density = dens
+	env.volumetric_fog_density = a * day * .0035 * smoothstep(900.0, 200.0, alt); env.volumetric_fog_albedo = haze.lerp(Color.WHITE, .5)
 	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .7), a * day)
 	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える
 	if sealed:  # 閉じた部屋には外の光も霧も入れない
 		sun.light_energy = 0
-		env.fog_density = 0; dens = 0
+		env.fog_density = 0; dens = 0; env.volumetric_fog_density = 0
 		env.ambient_light_color = Color(1, .95, .9); env.ambient_light_energy = .35
 	if WEB:
 		sun.light_energy *= .55

@@ -137,7 +137,7 @@ func stopping() -> void:
 	check(here().distance_to(me) > 3, "自分は動ける"); eq(m.mp, mp, "止めている間は魔力が戻らない")
 	await cast("時空凍結"); check(said("すでに"), "重ねがけはできない")
 	await secs(10)
-	check(m.frozen == 0 and g.clock > t and p.node.position != at, "動き出す"); check(not g.heavens.env.adjustment_enabled, "色が戻る")
+	check(m.frozen == 0 and g.clock > t and p.node.position != at, "動き出す"); check(g.heavens.env.adjustment_saturation > .5, "色が戻る")
 	await stand(spot * earth.R)
 	await secs(9)
 	me = here()
