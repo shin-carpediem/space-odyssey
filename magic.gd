@@ -41,7 +41,7 @@ func _init(game: Game) -> void:
 	spells = [
 		Spell.new(0, "Wind Edge", "ウィンドエッジ", 5, "目の前の木や岩を断ち切る", _blade, Arcana.JADE),
 		Spell.new(0, "Explosión", "エクスプロシオン", 15, "狙った場所を吹き飛ばす。建物も海賊も", _blast, Arcana.FIRE),
-		Spell.new(0, "Meteoritenfall", "メテオリーテンファル", 40, "街区ごとえぐり、クレーターを残す", _meteor, Arcana.FIRE),
+		Spell.new(0, "Meteoritenfall", "メテオリーテンファル", 40, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
 		Spell.new(0, "Finis Mundi", "フィニス・ムンディ", 100, "宇宙から狙った惑星を砕く", _shatter),
 		Spell.new(1, "Renovatio", "レノヴァティオ", 20, "周囲の木・建物・大地を元に戻す", _regrow),
 		Spell.new(1, "Παλιγγενεσία", "パリンゲネシア", 80, "砕けた惑星をよみがえらせる", _rebirth),
@@ -164,7 +164,7 @@ func _meteor() -> Variant:
 	var at := _ground_ahead(1500)
 	if at == Vector3.INF: return "隕石を落とす大地が見えない"
 	var p := g.near
-	const RADIUS := 60.0
+	const RADIUS := 240.0
 	const FALL := 8.0   # 落ちてくるまでの秒数
 	if p.ruin and at.distance_to(p.ruin.position) < RADIUS * 2.5: return "古代遺構の結界に阻まれた"
 	return func():
@@ -186,10 +186,10 @@ func _meteor() -> Variant:
 
 func _impact(p: Planet, at: Vector3, r: float) -> void:
 	Fx.burst(p, at, Arcana.FIRE, r * .8, 1.6); _ring(p, at, Color(1, .7, .4), r * 3, 1.3)
-	_dust(p, at, Color(.3, .25, .22), 140, 70, 3.0); _dust(p, at, Color(3, .9, .2), 60, 90, 1.5)
+	_dust(p, at, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, at, Color(3, .9, .2), 60, r * 1.5, 1.5)
 	g.sfx.play("quake"); g.shake = 2.0
 	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)))
-	p.dig(at, r, 17)
+	p.dig(at, r, r * .3)   # 広さに見合う深さ
 	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500)
 	if p == g.near and g.on_foot():
 		g.settle_ship()

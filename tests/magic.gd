@@ -69,7 +69,7 @@ func meteor() -> void:
 	await stand(spot * earth.R)
 	var at := (here() + here().normalized().cross(Vector3.UP).normalized() * 200).normalized() * earth.R
 	at = at.normalized() * (earth.R + earth.ground(at.normalized()))
-	await stand(at + at.normalized().cross(Vector3.UP).normalized() * -130)
+	await stand(at + at.normalized().cross(Vector3.UP).normalized() * -420)
 	var before := earth.height(at.normalized())
 	g.walker.pos += at.normalized() * 60; g.walker.grounded = false; g.walker.soft = true
 	await look(at)
@@ -81,7 +81,7 @@ func meteor() -> void:
 	check(await until(func(): return earth.craters.size() == 1, 8), "落ちる")
 	if earth.craters.is_empty(): return
 	var c: Planet.Crater = earth.craters[0]
-	check(earth.dip(c.dir) < -12, "地面がえぐれる")
+	check(earth.dip(c.dir) < -60 and c.r > 200, "地面が広く深くえぐれる")
 	check(earth.things_near(c.dir * (earth.R + before), 40).all(broken), "一帯の木が消える")
 	check(await until(func(): return earth.pending.is_empty() and earth.done.is_empty(), 20), "地形を作り直す")
 	await frames(5)
@@ -91,7 +91,8 @@ func meteor() -> void:
 	near_eq(v.length(), earth.R + earth.height(v.normalized()), .05, "作り直した地形の高さ")
 	await stand(c.dir * earth.R)
 	await secs(1)
-	near_eq(here().length() - earth.R, earth.height(here().normalized()), .1, "クレーターの底に立てる")
+	check(earth.height(here().normalized()) < earth.sea, "海面より深くえぐれる")
+	near_eq(here().length() - earth.R, earth.wade(here().normalized()), .1, "水のたまった底に立てる")
 	g.load_system(1)
 	await frames(2)
 	earth = planet("地球")
