@@ -3,7 +3,7 @@ shader_type spatial;
 #include "bump.gdshaderinc"
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9; uniform float lava=0.0;
-uniform float earth=0.0;
+uniform float earth=0.0; uniform float dunes=0.0;
 uniform int city_n=0; uniform vec3 city_c[8]; uniform vec3 city_t[8];
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
@@ -48,6 +48,10 @@ void fragment(){
 	if(sea>-1e8&&lava<0.5) col*=mix(0.72,1.06,smoothstep(0.42,0.6,texture(tex,(lp.xz+lp.y*0.37)*0.00045+game_time*0.0012).r)); // 流れる雲の影
 	ALBEDO=col; ROUGHNESS=mix(0.95,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=0.2; // 濡れた砂は光る
 	float bh=(fine*mix(0.06,0.15,rocky)+grain*0.018)*smoothstep(70.0,8.0,dist)+mid*mix(0.35,1.1,rocky)*smoothstep(700.0,60.0,dist)+strata*rocky*0.4*smoothstep(400.0,40.0,dist);
+	if(dunes>0.5){ // 砂漠: 風紋と、砂丘の明暗
+		float rp=sin(dot(lp,vec3(0.9,0.3,0.5))*3.2+mid*9.0+big*30.0); float flat_k=(1.0-rocky)*smoothstep(160.0,12.0,dist);
+		bh+=rp*0.13*flat_k; ALBEDO*=1.0+0.13*rp*flat_k; ALBEDO*=mix(0.82,1.12,smoothstep(0.35,0.65,dot(tri(lp*0.004),w)));
+	}
 	NORMAL=bump(NORMAL,VERTEX,bh);
 	EMISSION=vec3(1.0,0.25,0.04)*lava*smoothstep(0.06,-0.02,t)*3.0*mid;
 	for(int i=0;i<city_n;i++){
