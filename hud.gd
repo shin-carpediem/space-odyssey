@@ -195,6 +195,7 @@ func _draw_hud() -> void:
 	var b := sz.y - 40
 	if not pit: bar(Vector2(40, b), 240, g.hull / g.progress.max_hull(), Color(.4, .9, .6) if g.hull > g.progress.max_hull() * .35 else Color(1, .35, .25), "船体・スーツ  %d / %d" % [ceil(g.hull), g.progress.max_hull()])
 	if g.mode == Game.Mode.WALK: bar(Vector2(40, b - 42), 240, g.walker.jet, GOLD, "ジェットパック")
+	if walking and not inside: var q: Array = g.progress.quest_now(); text(c, Vector2(40, b - 84), "依頼: %sを討伐  %d / %d  ◆%d" % [q[3], g.progress.quest_n, q[1], q[2]], 15, Color(1, .9, .6, .9))
 	c.draw_rect(Rect2(28, 24, 430, 118), PLATE)
 	text(c, Vector2(40, 50), "◆ クリスタル %d" % g.progress.crystals, 20, Color(.45, .95, 1))
 	text(c, Vector2(40, 78), "◆ 刻印 %d / %d    ◆ 狩人の位 %d (討伐 %d)" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS, g.progress.rank(), g.progress.hunts], 16, GOLD)

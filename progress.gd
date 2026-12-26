@@ -20,6 +20,9 @@ var collected := {}          # 採ったクリスタルと開けた宝箱
 var book := {}               # 生物図鑑: 観察した種
 var worlds := {}             # 世界図鑑: 降り立った文明
 var hunts := 0               # 討伐した数。位が上がるほど光の刃が強くなる
+# 狩りの依頼: [相手, 数, 報酬, 文]。順にこなし、一巡すると最初へ戻る
+const QUESTS := [["monster", 5, 20, "モンスターを 5 体"], ["giant", 2, 40, "巨体を 2 体"], ["monster", 10, 45, "モンスターを 10 体"], ["giant", 4, 90, "巨体を 4 体"], ["colossus", 1, 150, "巨神を 1 体"]]
+var quest := 0; var quest_n := 0   # こなした依頼の数と、いまの依頼で倒した数
 var scars := Scars.new()    # 魔法で壊したもの
 
 func here() -> Galaxy.System: return systems[sys_id]
@@ -71,7 +74,15 @@ func open_chest(id: String) -> bool: return _first(collected, id, "chest")
 func observe(species_id: String) -> bool: return _first(book, species_id, "species")
 func discover_world(theme: String) -> bool: return theme != "" and _first(worlds, theme, "world")
 func defeat_pirate() -> void: _earn("pirate")
-func defeat_monster(prize := "monster") -> void: hunts += 1; _earn(prize)
+func quest_now() -> Array: return QUESTS[quest % QUESTS.size()]
+# 依頼を果たしたら、その報酬を返す (まだなら 0)
+func defeat_monster(prize := "monster") -> int:
+	hunts += 1; var q := quest_now(); var won := 0
+	if prize == q[0]:
+		quest_n += 1
+		if quest_n >= q[1]: won = q[2]; crystals += won; quest += 1; quest_n = 0
+	_earn(prize)
+	return won
 func rank() -> int: return mini(int(sqrt(hunts / 3.0)), 9)   # 3, 12, 27, 48 … 体で上がる。最高は 9
 func blade() -> float: return 1 + rank() * .35
 
@@ -90,7 +101,7 @@ func lose_half() -> void:
 func save() -> void:
 	if not save_enabled: return
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
-	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book, "hunts": hunts, "broken": scars.broken, "craters": scars.craters}))
+	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book, "hunts": hunts, "quest": quest, "quest_n": quest_n, "broken": scars.broken, "craters": scars.craters}))
 	if f: f.close()
 	if ok:   # 書き切れたものだけを本番にし、ひとつ前を控えに残す
 		if FileAccess.file_exists(SAVE): DirAccess.rename_absolute(SAVE, SAVE + ".bak")
@@ -130,5 +141,6 @@ func restore() -> void:
 	worlds = pick.call("worlds", {})
 	book = pick.call("fauna", {})
 	hunts = maxi(0, int(pick.call("hunts", 0.0)))
+	quest = maxi(0, int(pick.call("quest", 0.0))); quest_n = maxi(0, int(pick.call("quest_n", 0.0)))
 	scars.broken = pick.call("broken", {})
 	scars.craters = pick.call("craters", {})

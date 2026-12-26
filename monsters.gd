@@ -209,7 +209,8 @@ func _hit(f: Foe, dmg: float) -> void:
 	Engine.time_scale = .12; g.get_tree().create_timer(.3 if sz > 4 else .1, true, false, true).timeout.connect(func(): Engine.time_scale = 1)   # 仕留めた一瞬、時が止まる
 	var prize := "colossus" if f.big() > 15 else ("giant" if f.big() > 4 else "monster")   # 巨体は実入りも大きい
 	var was: int = g.progress.rank()
-	g.progress.defeat_monster(prize); g.reward("モンスターを討伐", prize, 3)
+	var won: int = g.progress.defeat_monster(prize); g.reward("モンスターを討伐", prize, 3)
+	if won > 0: g.hud.say("依頼を達成 ・ クリスタル +%d ・ 次の依頼: %sを討伐" % [won, g.progress.quest_now()[3]], 6)
 	if g.progress.rank() > was: g.hud.say("狩人の位が %d に上がった ・ 光の刃が強くなる" % g.progress.rank(), 5)
 
 # at から r 以内の敵を打つ。打った数を返す
