@@ -45,6 +45,7 @@ var _now := 0.0
 var _sword: Node3D
 var imbue := 0.0; var _tint := Arcana.MOON   # 技の力が刃に宿っている残り秒と、その色
 var chain := 0; var _chain_t := 0.0; var _last: Spell   # 連携の段、切れるまでの秒、直前の技
+var _jump := false           # 前のコマで跳ぶボタンを押していたか
 var _dive := 0.0             # 落下斬りで落ちた距離 (+1)。0 は落ちていない
 func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
@@ -171,6 +172,15 @@ func _rush() -> void:
 	wave.create_tween().tween_property(wave, "position", from + way * 42, .3); g.shake = maxf(g.shake, .5)
 	g.monsters.hit_line(from, from + way * 42, 7 * k, 130 * k * g.progress.blade())
 
+# 斬り上げ: 振りながら跳ぶと、周りを斬り払って高く舞い上がる。そのまま振り続ければ落下斬りにつながる
+func _rise() -> void:
+	_swing = .9; _hits = 0
+	var p := g.near; var at := g.walker.pos - p.position; var up := at.normalized(); var way := _aim(70).slide(up).normalized(); var k := (2.0 if awake > 0 else 1.0) * (1.5 if imbue > 0 else 1.0)
+	g.walker.rise = 26; g.walker.grounded = false; g.walker.soft = true
+	var wave := Fx.slash(p, at + up * 2 + way * 4, Basis.looking_at(way, up) * Basis(Vector3.BACK, PI / 2), 9 * k, _tint if imbue > 0 else Arcana.MOON, .5, 1.0)
+	wave.create_tween().tween_property(wave, "position", at + up * 24 + way * 4, .4); _ring(p, at + up * .5, Arcana.MOON, 12 * k, .5); g.shake = maxf(g.shake, .5)
+	g.monsters.hit_near(at, 12 * k, 60 * k * g.progress.blade())
+
 # 手に構えた光の刃。振るたびに弧を描き、位が上がるほど長くなる
 func _hold() -> void:
 	if not _sword:
@@ -208,7 +218,11 @@ func tick(dt: float) -> void:
 	if _chain_t <= 0: chain = 0
 	_hold()
 	var armed: bool = g.on_foot() and not g.room and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible   # 騎乗したままでも振れる
-	if armed and g.mode == Game.Mode.WALK and not g.walker.grounded and _dive == 0 and g.near and g.walker.pos.distance_to(g.near.position) - g.near.R - g.near.ground((g.walker.pos - g.near.position).normalized()) > 7:
+	var high: float = g.walker.pos.distance_to(g.near.position) - g.near.R - g.near.ground((g.walker.pos - g.near.position).normalized()) if g.near else 0.0
+	var jump := Controls.on("jump")
+	if armed and g.mode == Game.Mode.WALK and jump and not _jump and high < 2 and _dive == 0: _rise()
+	_jump = jump
+	if armed and _swing <= 0 and g.mode == Game.Mode.WALK and not g.walker.grounded and _dive == 0 and high > 7:
 		_dive = 1; g.walker.vel = Vector3.ZERO   # 空中で振ると、刃を下に構えて真っすぐ落ちる
 	if _dive > 0:
 		g.walker.rise = minf(g.walker.rise, -70); g.walker.dodging = .2; _dive += dt * 70; _swing = .2   # 落ちるあいだは傷を受けない

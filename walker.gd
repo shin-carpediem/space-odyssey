@@ -51,7 +51,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, jet_s
 	elif jump and grounded:
 		rise = 8 * boost * boost; grounded = false
 	elif jump and jet > 0:
-		rise = minf(rise + 26 * dt, 14); jet -= dt / jet_seconds
+		rise = maxf(rise, minf(rise + 26 * dt, 14)); jet -= dt / jet_seconds
 	if floating <= 0: rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
 	if grounded: jet = minf(1, jet + dt * .7)
 	up = (lp + vel * dt).normalized()
