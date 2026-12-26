@@ -179,6 +179,10 @@ func _draw_hud() -> void:
 	if g.near:
 		for f in g.monsters.list:
 			if f.dying < 0: marker(g.near.position + f.crown(), "%s  %d / %d" % ["■".repeat(clampi(ceili(10 * f.hp / f.row[5]), 0, 10)) + "□".repeat(10 - clampi(ceili(10 * f.hp / f.row[5]), 0, 10)), ceil(f.hp), f.row[5]], Color(1, .45, .35), 9, true)
+		var aim: Monsters.Foe = g.monsters.ahead(g.magic._eye(), g.magic._look(), Arcana.FAR) if g.on_foot() else null
+		if aim and not g.cam.is_position_behind(g.near.position + aim.heart()):   # 技が狙う敵に、四隅の照準の印
+			var at := g.cam.unproject_position(g.near.position + aim.heart())
+			for i in 4: var d := Vector2(1, 0).rotated(i * PI / 2 + PI / 4); c.draw_line(at + d * 26, at + d * 40, Color(1, .85, .4, .9), 3)
 		for q in g.monsters.pops:   # 与えた傷が数字で浮かび上がる
 			var wp: Vector3 = g.near.position + q[0] + q[0].normalized() * q[2] * 6
 			if not g.cam.is_position_behind(wp): text(c, g.cam.unproject_position(wp), "%d" % q[1], 22 + mini(int(q[1] / 10), 30), Color(1, .92, .45, 1 - q[2] * q[2]), true)
