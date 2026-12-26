@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
-global uniform float game_time;
+global uniform float game_time; global uniform float wetness;
 #include "noise.gdshaderinc"
 #include "fog.gdshaderinc"
 uniform vec3 col; uniform float lava=0.0;
@@ -25,6 +25,7 @@ void fragment(){
 	vec3 wc=mix(col*1.5+vec3(0.0,0.05,0.05),col*0.55,deep);
 	float foam=smoothstep(1.3,0.0,thick)*smoothstep(0.35,0.65,vnoise(lp*1.6+t)+0.25*sin(thick*5.0-t*3.0))*smoothstep(250.0,60.0,d);
 	foam+=smoothstep(1.55,1.95,w0)*0.25*near;
+	foam+=wetness*smoothstep(0.78,0.95,vnoise(lp*3.5+vec3(0.0,t*9.0,0.0)))*0.35*near*(1.0-lava); // 雨粒が水面を叩く
 	ALBEDO=mix(mix(wc,haze_col*0.7,f*0.75*atmo_amount),vec3(0.9),clamp(foam,0.0,1.0)*(1.0-lava));
 	ROUGHNESS=mix(mix(0.07,0.6,foam),0.9,lava); SPECULAR=0.6;
 	ALPHA=max(mix(clamp(0.18+deep*0.8+f*0.5+foam,0.0,1.0),1.0,smoothstep(300.0,1200.0,d)),lava);
