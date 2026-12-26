@@ -60,7 +60,7 @@ static func spray(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec
 	p.spread = 180 if up == Vector3.ZERO else 80; p.direction = Vector3.UP if up == Vector3.ZERO else up
 	p.gravity = -up * speed * .6
 	p.initial_velocity_min = speed * .16; p.initial_velocity_max = speed
-	p.scale_amount_min = .006 * speed * big; p.scale_amount_max = .02 * speed * big
+	p.scale_amount_min = minf(.006 * speed, .7) * big; p.scale_amount_max = minf(.02 * speed, 2.2) * big   # 大技でも、土くれが視界をふさがない大きさまで
 	var c := Curve.new(); c.add_point(Vector2(0, 1)); c.add_point(Vector2(1, 0))
 	p.scale_amount_curve = c
 	p.position = at
