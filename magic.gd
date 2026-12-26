@@ -112,13 +112,35 @@ func gain(dmg: float) -> void:
 
 # 解放: たまった力を解き放つ。まわりの敵を吹き飛ばし、しばらく桁外れの力で戦える
 func release() -> void:
-	if awake > 0 or not g.on_foot(): return
+	if not g.on_foot(): return
+	if awake > 0: _finisher(); return
 	if surge < 1: g.hud.say("解放の力がまだたまっていない (敵に技を当てるとたまる)", 2); return
 	surge = 0; awake = AWAKE_SECONDS; mp = MP
 	var p := g.near; var at := g.walker.pos - p.position
 	Fx.motes(p, at, Arcana.GOLD, 120, 8, 1.6, 30, .08); Fx.light(p, at + at.normalized() * 3, Arcana.GOLD, 80, 8, 1.2); _ring(p, at, Arcana.GOLD, 90, 1.2)   # 足元の爆発は視界をふさぐので、輪と立ちのぼる粒で; _ring(p, at, Color.WHITE, 50, .8)
 	g.monsters.hit_near(at, 70, 120); g.shake = 2.5; g.hud.flash = .8
-	g.hud.say("解放! %d 秒のあいだ、すべての技が桁外れになる" % AWAKE_SECONDS, 4)
+	g.hud.say("解放! %d 秒のあいだ、すべての技が桁外れになる ・ もう一度押すと奥義" % AWAKE_SECONDS, 4)
+
+# 奥義: 解放の残りをすべて注ぎ、色を失った世界ごと、見渡すかぎりの敵を斬り刻む
+func _finisher() -> void:
+	var p := g.near; var at := g.walker.pos - p.position; var up := at.normalized(); var k := .5 + awake / AWAKE_SECONDS   # 早く放つほど強い
+	awake = 0; g.hud.say("奥義", 2.5); g.hud.flash = .6; g.heavens.set_frozen(true)
+	var foes: Array = g.monsters.list.filter(func(f): return f.dying < 0 and f.pos.distance_to(at) < 320)
+	var steps := []
+	for i in 14:
+		steps.append([.07, func():
+			var live := foes.filter(func(f): return is_instance_valid(f) and f.dying < 0)
+			var to: Vector3 = live.pick_random().heart() if not live.is_empty() else at + (_look().slide(up).normalized() * randf_range(20, 120)).rotated(up, randf_range(-1, 1)) + up * randf_range(3, 25)
+			Fx.slash(p, to, Basis.from_euler(Vector3(randf_range(-1.3, 1.3), randf() * TAU, randf_range(-1.5, 1.5))), randf_range(25, 55), [Color.WHITE, Arcana.MOON, Arcana.GOLD].pick_random(), .5, .6)
+			g.shake = maxf(g.shake, .8)])
+	steps.append([.35, func():
+		if frozen <= 0: g.heavens.set_frozen(false)
+		g.hud.flash = 1; g.shake = 3
+		for i in 4: _ring(p, at + up * (1 + i), Arcana.GOLD if i % 2 == 0 else Color.WHITE, 120 + i * 70, 1.0 + i * .25)
+		Fx.light(p, at + up * 20, Arcana.GOLD, 600, 12, 1.2)
+		for f in foes: if is_instance_valid(f): Fx.burst(p, f.heart(), Arcana.GOLD, f.big() * 4, 1.0)
+		g.monsters.hit_near(at, 320, 1500 * k * g.progress.blade())])
+	Fx.script(p, steps)
 
 # 光の刃: 魔力を使わない素振り。右・左と斬り、三振り目は斬撃が飛ぶ
 func strike() -> void:
@@ -141,7 +163,7 @@ func _hold() -> void:
 	_sword.visible = g.mode == Game.Mode.WALK and not g.room and not g.hud.map_open
 	var q := clampf(_swing / .26, 0, 1); var side: float = [0.0, 1.0, -1.0][_hits]   # 縦、右から、左から
 	_sword.scale = Vector3(1, 1, 1 + g.progress.rank() * .08 + (.5 if awake > 0 else 0.0))
-	_sword.position = Vector3(.5 - .55 * side * q, -.42 + .14 * q, -.8)
+	_sword.position = Vector3(.64 - .7 * side * q, -.5 + .22 * q, -.85)   # ふだんは視界の隅に
 	_sword.rotation = Vector3(1.05 - (2.3 * q if side == 0 else .8 * q), .12 - 1.7 * side * q, -.4 * side * q)
 	for n in _sword.get_children(): n.material_override.albedo_color = Color(Arcana.GOLD if awake > 0 and n.scale.x > 2 else (Arcana.MOON if n.scale.x > 2 else Color.WHITE), n.material_override.albedo_color.a)
 

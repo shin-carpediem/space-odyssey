@@ -247,6 +247,9 @@ func foes() -> void:
 	near_eq(1e6 - big.hp, one * 3, 1, "放った技が三重になる"); check(mo.combo >= 3, "続けて当てると連撃が数えられる")
 	m.echo = 0; await secs(4.2); eq(mo.combo, 0, "間があくと連撃は途切れる")
 	title = "解放"
+	big = await foe("巨人", 150); m.awake = 20; var h1: float = big.hp; await tap(KEY_R); await secs(1.6)
+	check(m.awake == 0 and h1 - big.hp >= 1500 and said("奥義"), "解放中にもう一度押すと奥義。見渡すかぎりの敵を斬る %s" % (h1 - big.hp))
+	await secs(.5)
 	m.surge = 0; await tap(KEY_R); check(m.awake == 0 and said("たまっていない"), "たまるまで解放できない")
 	big = await foe("岩巨像", 20); await cast("真空烈断"); await frames(2); check(m.surge > .2, "当てるとゲージがたまる %s" % m.surge)
 	m.surge = 1; var hp0 := big.hp; await tap(KEY_R)
