@@ -43,6 +43,7 @@ var _past: Array[Moment] = []
 var _now := 0.0
 
 var _sword: Node3D
+var _dive := 0.0             # 落下斬りで落ちた距離 (+1)。0 は落ちていない
 func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
 	var a := func(f: Callable) -> Callable: return func(): return f
@@ -144,6 +145,16 @@ func _hold() -> void:
 	_sword.rotation = Vector3(1.05 - (2.3 * q if side == 0 else .8 * q), .12 - 1.7 * side * q, -.4 * side * q)
 	for n in _sword.get_children(): n.material_override.albedo_color = Color(Arcana.GOLD if awake > 0 and n.scale.x > 2 else (Arcana.MOON if n.scale.x > 2 else Color.WHITE), n.material_override.albedo_color.a)
 
+# 落下斬り: 高くから落ちるほど、広く強く地を割る
+func _land() -> void:
+	if g.mode != Game.Mode.WALK or not g.near: return
+	var p := g.near; var at := g.walker.pos - p.position; var r := clampf(12 + _dive * .5, 14, 60); var k := 2.0 if awake > 0 else 1.0
+	for i in 3: _ring(p, at + at.normalized() * (.5 + i), Arcana.MOON, r * (1 + i * .5), .6 + i * .2)
+	Fx.burst(p, at, Arcana.MOON, r * .6, .7); _dust(p, at, Color(.4, .36, .32), 50, r * 1.3, 1.6); Fx.light(p, at + at.normalized() * 4, Arcana.MOON, r * 4, 8, .6)
+	g.shake = maxf(g.shake, minf(.8 + _dive * .02, 2.6))
+	g.monsters.hit_near(at, r, (60 + _dive * 2.5) * k * g.progress.blade())
+	_break(p, p.things_near(at, r * .7).filter(func(f): return f.kind != Fragile.BUILDING and not p.scars.has(f.id)), false)
+
 func _fizzle(why: String) -> void:
 	g.hud.say(why, 2)
 
@@ -155,7 +166,13 @@ func tick(dt: float) -> void:
 	else: mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
 	echo = maxf(0, echo - dt); _swing -= dt
 	_hold()
-	if g.mode == Game.Mode.WALK and not g.room and _swing <= 0 and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible: strike()
+	var armed: bool = g.mode == Game.Mode.WALK and not g.room and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible
+	if armed and not g.walker.grounded and _dive == 0 and g.near and g.walker.pos.distance_to(g.near.position) - g.near.R - g.near.ground((g.walker.pos - g.near.position).normalized()) > 7:
+		_dive = 1; g.walker.vel = Vector3.ZERO   # 空中で振ると、刃を下に構えて真っすぐ落ちる
+	if _dive > 0:
+		g.walker.rise = minf(g.walker.rise, -70); g.walker.dodging = .2; _dive += dt * 70; _swing = .2   # 落ちるあいだは傷を受けない
+		if g.walker.grounded or g.mode != Game.Mode.WALK: _land(); _dive = 0
+	elif armed and _swing <= 0: strike()
 	if awake > 0:
 		awake = maxf(0, awake - dt); _aura -= dt
 		if _aura < 0 and g.on_foot():   # 足元から立ちのぼる光
