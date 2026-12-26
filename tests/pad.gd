@@ -139,6 +139,7 @@ func touching() -> void:
 	var from := g.walker.pos
 	await finger(0, Vector2(200, sz.y - 200), true)
 	check(Controls.touch and pads.visible, "触れるとボタンが現れる")
+	near_eq(root.content_scale_factor, 1.5 * Settings.text, .01, "小さな画面では文字とボタンが大きくなる"); await frames(2); sz = root.get_visible_rect().size
 	var d := InputEventScreenDrag.new(); d.index = 0; d.position = root.get_final_transform() * Vector2(200, sz.y - 320); d.relative = Vector2(0, -120); Input.parse_input_event(d); Input.flush_buffered_events()
 	await secs(1); check(g.walker.pos.distance_to(from) > 3, "左側をなぞると歩く")
 	await finger(0, Vector2(200, sz.y - 320), false); await secs(.5); from = g.walker.pos; await secs(.5)

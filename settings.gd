@@ -24,4 +24,6 @@ static func save() -> void:
 	if f.save(PATH) != OK: push_warning("設定を保存できない")
 
 static func apply() -> void:
-	(Engine.get_main_loop() as SceneTree).root.content_scale_factor = clampf(text, 1, 1.25)
+	# スマホの小さな画面では、文字もボタンも読める大きさまで広げる
+	var small: bool = Controls.touch and DisplayServer.window_get_size().y / maxf(DisplayServer.screen_get_scale(), 1) < 620
+	(Engine.get_main_loop() as SceneTree).root.content_scale_factor = clampf(text, 1, 1.25) * (1.5 if small else 1.0)

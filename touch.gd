@@ -7,8 +7,9 @@ const STICK := 95.0          # スティックを倒しきる距離
 const PADS := [
 	["fire", "攻", Vector2(-150, -150), 82.0], ["jump", "跳", Vector2(-330, -105), 60.0], ["cast", "技", Vector2(-125, -335), 60.0],
 	["dodge", "避", Vector2(-300, -265), 50.0], ["release", "放", Vector2(-450, -215), 44.0], ["interact", "F", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
-const TOP := [["pause", "≡", Vector2(-60, 60)], ["map", "図", Vector2(-155, 60)], ["view", "視", Vector2(-250, 60)], ["help", "説", Vector2(-345, 60)],
-	["spell_next", "技▼", Vector2(-60, 155)], ["spell_prev", "技▲", Vector2(-155, 155)], ["school_next", "系▼", Vector2(-250, 155)], ["school_prev", "系▲", Vector2(-345, 155)]]
+const TOP := [["pause", "≡", Vector2(-60, 60)], ["map", "図", Vector2(-155, 60)], ["view", "視", Vector2(-250, 60)], ["help", "説", Vector2(-345, 60)]]
+# 魔法を選ぶボタンは、左上の魔法の一覧の横に (左上からの位置)
+const PICK := [["school_prev", "系▲", Vector2(300, 195)], ["school_next", "系▼", Vector2(300, 272)], ["spell_prev", "技▲", Vector2(377, 195)], ["spell_next", "技▼", Vector2(377, 272)]]
 var g: Game
 var font: Font
 var _roles := {}             # 指の番号 → "stick" / "look" / ボタンの動作名
@@ -26,6 +27,7 @@ func _buttons() -> Array:    # [動作, ラベル, 中心, 半径]
 	for b in PADS:   # 船では使わないものと、まだたまっていない解放は出さない
 		if not (fly and b[0] in ["jump", "dodge", "release"]) and not (b[0] == "release" and g.magic.surge < 1): o.append([b[0], b[1], size + b[2], b[3]])
 	for b in TOP: if fly or b[0] != "view": o.append([b[0], b[1], Vector2(size.x + b[2].x, b[2].y), 42.0])
+	for b in PICK: o.append([b[0], b[1], b[2], 34.0])
 	return o
 
 func _send(a: String, on: bool) -> void:
@@ -45,7 +47,7 @@ func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch and not Controls.touch:
 		Controls.touch = true; visible = true
 		for e in InputMap.action_get_events("fire"): if e is InputEventMouseButton: InputMap.action_erase_event("fire", e)   # 触れるたびに届く、にせのクリックで斬らないように
-		g._fit_scale()
+		g._fit_scale(); g.hud.help = false   # 説明は「説」で出す。小さな画面をふさがない
 	if not Controls.touch: return
 	if g.hud.menu.visible:
 		if not _roles.is_empty(): _drop()

@@ -202,6 +202,7 @@ func _wildlife(dt: float) -> void:
 
 # 高解像度の画面では3Dだけ縦1200px相当で描いて拡大する(文字は等倍のまま)
 func _fit_scale() -> void:
+	Settings.apply()
 	# 画素の細かいスマホは、3Dだけ粗く描いて軽くする
 	get_viewport().scaling_3d_scale = clampf((720.0 if Controls.touch else 1200.0) / DisplayServer.window_get_size().y, .4 if Controls.touch else .5, 1.0) if DisplayServer.get_name() != "headless" else 1.0
 
