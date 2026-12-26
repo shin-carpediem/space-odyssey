@@ -41,10 +41,12 @@ void fragment(){
 		col=mix(col,vec3(0.55,0.36,0.17),dry*smoothstep(0.7,0.4,t));
 		col=mix(col,vec3(0.92,0.95,1.0),smoothstep(0.86,0.93,lat));
 	}
+	float beach=0.0;
+	if(sea>-1e8&&lava<0.5&&earth>0.5){ beach=smoothstep(sea+3.6,sea+1.4,h+(mid-0.5)*2.5)*(1.0-rocky); col=mix(col,vec3(0.46,0.38,0.24),beach); } // 波打ち際の砂浜
 	col*=(0.35+0.75*fine+0.55*mid+0.25*(big-0.5))*(0.55+0.9*grain);
 	if(sea>-1e8) col*=mix(0.5,1.0,smoothstep(sea-3.0,sea+1.5,h));
 	if(sea>-1e8&&lava<0.5) col*=mix(0.72,1.06,smoothstep(0.42,0.6,texture(tex,(lp.xz+lp.y*0.37)*0.00045+game_time*0.0012).r)); // 流れる雲の影
-	ALBEDO=col; ROUGHNESS=0.95; SPECULAR=0.2;
+	ALBEDO=col; ROUGHNESS=mix(0.95,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=0.2; // 濡れた砂は光る
 	float bh=(fine*mix(0.06,0.15,rocky)+grain*0.018)*smoothstep(70.0,8.0,dist)+mid*mix(0.35,1.1,rocky)*smoothstep(700.0,60.0,dist)+strata*rocky*0.4*smoothstep(400.0,40.0,dist);
 	NORMAL=bump(NORMAL,VERTEX,bh);
 	EMISSION=vec3(1.0,0.25,0.04)*lava*smoothstep(0.06,-0.02,t)*3.0*mid;

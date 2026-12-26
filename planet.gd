@@ -335,6 +335,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 				var t := (s - .6) / .9
 				if t < .3: s = lerpf(.22, .45, t / .3)
 				elif t > .9: s = lerpf(1.6, 2.4, (t - .9) / .1)
+			if kind == "rock" and s > 1.38: s *= 3.2   # ときどき大岩
 			if in_city(dir):
 				continue
 			var h := natural_height(dir)
