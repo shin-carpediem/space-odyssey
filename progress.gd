@@ -85,6 +85,8 @@ func defeat_monster(prize := "monster") -> int:
 	return won
 func rank() -> int: return mini(int(sqrt(hunts / 3.0)), 9)   # 3, 12, 27, 48 … 体で上がる。最高は 9
 func blade() -> float: return 1 + rank() * .35
+const TITLES := ["見習い", "駆け出し", "狩人", "熟練", "達人", "豪傑", "英雄", "伝説", "神話", "天下無双"]
+func title() -> String: return TITLES[rank()]
 
 func relic_id(b: Body) -> String: return "%d:%d" % [sys_id, b.index]
 func has_relic(b: Body) -> bool: return relic_id(b) in relics

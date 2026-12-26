@@ -231,7 +231,7 @@ func _hit(f: Foe, dmg: float) -> void:
 	var was: int = g.progress.rank()
 	var won: int = g.progress.defeat_monster(prize); g.reward("モンスターを討伐", prize, 3)
 	if won > 0: g.hud.say("依頼を達成 ・ クリスタル +%d ・ 次の依頼: %sを討伐" % [won, g.progress.quest_now()[3]], 6)
-	if g.progress.rank() > was: g.hud.say("狩人の位が %d に上がった ・ 光の刃が強くなる" % g.progress.rank(), 5)
+	if g.progress.rank() > was: g.hud.say("狩人の位が %d「%s」に上がった ・ 光の刃が強くなる" % [g.progress.rank(), g.progress.title()], 5)
 
 # at から r 以内の敵を打つ。打った数を返す
 func hit_near(at: Vector3, r: float, dmg: float) -> int:
