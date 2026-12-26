@@ -29,6 +29,7 @@ class Foe extends Node3D:
 	var held := 0.0           # 封じられて動けない残り秒
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
 	var slam := 4.0           # 次の大技(踏みつけ・光弾)まで
+	var foot := 0.0           # どちらの足を踏み出しているか
 	var poise := 0.0; var down := 0.0   # 巨体は、続けて大きく打たれると体勢を崩す。その残り秒
 	var _skel: Skeleton3D
 	var _moves := []          # [骨, 回転軸, 位相, 振れ幅, 型]
@@ -103,6 +104,9 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	var f := Foe.new(k, at, face)
 	p.add_child(f); list.append(f); f.tick(p, at + face, 0)
 	Fx.burst(p, f.heart(), Color(KINDS[k][3]), f.big() * 2.5, .7)
+	if f.big() > 4:   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
+		for i in 3: Magic._ring(p, f.heart(), Color(KINDS[k][3]), f.big() * (10 + i * 8), .8 + i * .3)
+		g.shake = maxf(g.shake, 1.2)
 	return f
 
 # me(惑星ローカル)のまわり。街の中と海の上、遺構のそばには出ない
@@ -129,6 +133,11 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			spawn(p, BOSS, dir * (p.R + p.height(dir)), -side); g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 	for f in list.duplicate():
 		if f.big() > 15: g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * clampf(1 - f.pos.distance_to(me) / 400, 0, 1))   # 一歩ごとに地が揺れる
+		var foot := signf(sin(f.phase))
+		if f.big() > 4 and f.row[8] < 3 and f.dying < 0 and f.held <= 0 and foot != f.foot and f.pos.distance_to(me) > 2 + f.big() * 2.6:   # 巨体の一歩ごとに土煙
+			Shape.spray(p, f.pos + f.fwd.cross(f.pos.normalized()) * foot * f.big() * .5, Color(.42, .38, .33), 14, f.big() * 2.2, 1.0, f.pos.normalized())
+			g.shake = maxf(g.shake, .35 * clampf(1 - f.pos.distance_to(me) / (20.0 * f.big()), 0, 1))
+		f.foot = foot
 		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.tick(p, me, dt): g.damage(f.row[7], "モンスターに倒された")
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
