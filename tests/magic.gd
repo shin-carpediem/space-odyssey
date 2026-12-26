@@ -272,6 +272,9 @@ func foes() -> void:
 	g.monsters.clear(); await secs(2.5)
 	m.chain = 0; m._chain_t = 0; g.heavens.rain = 1.0; await cast("三重万鈞轟雷"); near_eq(m.power, Magic.POWER * 1.3, .01, "雨の中では、雷の技が強くなる"); g.heavens.rain = 0
 	g.monsters.clear(); await secs(3); m._chain_t = 0; await frames(2)
+	var spi := await foe("紫蜘蛛", 30); spi.slam = 0; g.hull = g.progress.max_hull()
+	check(await until(func(): return g.monsters.snare > 0, 4) and said("糸"), "大蜘蛛の糸に当たると足が鈍る"); await frames(2); near_eq(g.walker.boost, .45, .01)
+	g.monsters.snare = 0; g.monsters.clear(); g.hull = g.progress.max_hull(); await frames(2)
 	title = "解放"
 	big = await foe("巨人", 150); m.awake = 20; var h1: float = big.hp; await tap(KEY_R); await secs(1.6)
 	check(m.awake == 0 and h1 - big.hp >= 1500 and said("奥義"), "解放中にもう一度押すと奥義。見渡すかぎりの敵を斬る %s" % (h1 - big.hp))

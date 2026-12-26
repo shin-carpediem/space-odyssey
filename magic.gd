@@ -209,7 +209,7 @@ func tick(dt: float) -> void:
 		awake = maxf(0, awake - dt); _aura -= dt
 		if _aura < 0 and g.on_foot():   # 足元から立ちのぼる光
 			_aura = .25; Fx.motes(g.near, g.walker.pos - g.near.position, Arcana.GOLD, 18, 6, .9, 9, .05)   # 小さな粒。視界をふさがない
-	g.walker.boost = 1.7 if awake > 0 else 1.0
+	g.walker.boost = (1.7 if awake > 0 else 1.0) * (.45 if g.monsters.snare > 0 else 1.0)
 	if g.mode in [Game.Mode.FLY, Game.Mode.WALK] and g.near and (_past.is_empty() or _now - _past[-1].time > .25):
 		var m := Moment.new()
 		m.time = _now; m.mode = g.mode; m.near = g.near; m.hull = g.hull

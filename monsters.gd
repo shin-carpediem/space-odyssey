@@ -83,6 +83,7 @@ var list: Array[Foe] = []
 var planet: Planet
 var wait := 6.0              # 次の出現まで
 var boss_wait := 45.0        # 巨神が現れるまで
+var snare := 0.0             # 糸に絡まって足が鈍っている残り秒
 var pack := .2               # 小さな敵が群れで現れる割合
 var combo := 0; var combo_t := 0.0   # 続けて当てた数。途切れると 0 に戻る
 var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
@@ -142,7 +143,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.tick(p, me, dt): g.damage(f.row[7], "モンスターに倒された")
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
-	combo_t -= dt
+	combo_t -= dt; snare = maxf(0, snare - dt)
 	if combo_t < 0: combo = 0
 	for q in pops: q[2] += dt
 	pops = pops.filter(func(q): return q[2] < 1.0)
@@ -151,7 +152,8 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	f.slam -= dt
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
-	if f.slam > 0 or not (huge or f.row[8] > 0) or far > (420.0 if f.big() > 15 else (240.0 if huge else 110.0)): return
+	var web: bool = f.row[1] == "spider"   # 大蜘蛛は糸を吐く。当たると足が鈍る
+	if f.slam > 0 or not (huge or f.row[8] > 0 or web) or far > (420.0 if f.big() > 15 else (240.0 if huge else 110.0)): return
 	f.slam = randf_range(5, 8) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
 	if f.big() > 15 and (far > 240 or randf() < .5):   # 巨神のひとにらみ: 目から地を焼く光。輪の外へ逃げる
 		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * 1.7; var r := 24.0
@@ -199,6 +201,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 				o.queue_free(); h.queue_free()
 				if st.back: return
 				Fx.burst(p, to, col, r, .6)
+				if web and g.mode == Game.Mode.WALK and g.walker.dodging <= 0 and (g.walker.pos - p.position).distance_to(to) < r: snare = 4.0; g.hud.say("糸に絡め取られた ・ 足が鈍る", 3)
 				if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < r: g.damage(f.row[7] * .7, "光弾に倒された"))
 
 func _hit(f: Foe, dmg: float) -> void:
