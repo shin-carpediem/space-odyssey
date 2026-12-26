@@ -376,8 +376,12 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.mesh = {"tree": tree_mesh, "rock": rock_mesh, "grass": grass_mesh, "flower": flower_mesh, "flower2": flower_mesh2}[kind]
+				var arid: bool = kind == "grass" and body.map   # 乾いた緯度帯では草が枯れ色になる。色の r を 1 から引いた分が乾き
+				mm.use_colors = arid
 				mm.instance_count = r[kind].size()
-				for i in r[kind].size(): mm.set_instance_transform(i, r[kind][i])
+				for i in r[kind].size():
+					mm.set_instance_transform(i, r[kind][i])
+					if arid: var lat := absf(r[kind][i].origin.normalized().y); mm.set_instance_color(i, Color(1 - smoothstep(.2, .3, lat) * smoothstep(.56, .46, lat), 1, 1))
 				var slots := [mm]
 				var mmi := MultiMeshInstance3D.new()
 				mmi.multimesh = mm
