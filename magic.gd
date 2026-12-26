@@ -195,8 +195,8 @@ func tick(dt: float) -> void:
 	echo = maxf(0, echo - dt); _swing -= dt; _chain_t -= dt
 	if _chain_t <= 0: chain = 0
 	_hold()
-	var armed: bool = g.mode == Game.Mode.WALK and not g.room and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible
-	if armed and not g.walker.grounded and _dive == 0 and g.near and g.walker.pos.distance_to(g.near.position) - g.near.R - g.near.ground((g.walker.pos - g.near.position).normalized()) > 7:
+	var armed: bool = g.on_foot() and not g.room and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible   # 騎乗したままでも振れる
+	if armed and g.mode == Game.Mode.WALK and not g.walker.grounded and _dive == 0 and g.near and g.walker.pos.distance_to(g.near.position) - g.near.R - g.near.ground((g.walker.pos - g.near.position).normalized()) > 7:
 		_dive = 1; g.walker.vel = Vector3.ZERO   # 空中で振ると、刃を下に構えて真っすぐ落ちる
 	if _dive > 0:
 		g.walker.rise = minf(g.walker.rise, -70); g.walker.dodging = .2; _dive += dt * 70; _swing = .2   # 落ちるあいだは傷を受けない

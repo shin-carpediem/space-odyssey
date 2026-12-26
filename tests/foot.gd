@@ -111,6 +111,7 @@ func creatures() -> void:
 	check(from.distance_to(g.walker.pos - earth.position) > 25, "駆ける")
 	check((g.walker.pos - earth.position).distance_to(dog.pos) < .1, "乗り手は生き物と一緒に動く")
 	check(g.cam.position.distance_to(g.walker.pos) < 12, "カメラが追う")
+	g.magic._swing = 0; Input.action_press("fire"); await frames(3); Input.action_release("fire"); check(g.magic._swing > 0, "乗ったまま光の刃を振れる")
 	await until(func(): return dog.landed, 3)
 	await tap(KEY_F)
 	eq(g.mode, g.Mode.WALK, "降りる"); check(g.mount == null and dog.follow > 50, "降りてもついてくる")
