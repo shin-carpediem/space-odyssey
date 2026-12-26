@@ -123,6 +123,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	var haze := (col * .75).lerp(Color(.9, .5, .3), .35 * smoothstep(.35, 0, e)) * day
 	haze.a = 1
 	var dens := a * (.00045 if near and near.body.clouds > .1 else .0003)
+	if near and near.body.type in ["terra", "exotic"]: dens *= 1 + 1.5 * smoothstep(.3, .02, absf(e))   # 朝夕は靄が立ち、遠くが光に溶ける
 	env.fog_light_color = haze; env.fog_density = dens
 	env.volumetric_fog_density = a * day * .0035 * smoothstep(900.0, 200.0, alt); env.volumetric_fog_albedo = haze.lerp(Color.WHITE, .5)
 	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .7), a * day)

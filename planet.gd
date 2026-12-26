@@ -342,6 +342,8 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			if kind == "rock" and s > 1.38: s *= 3.2   # ときどき大岩
 			if in_city(dir):
 				continue
+			if body.map and kind != "rock" and kind != "crystal" and absf(dir.y) > .85 + .04 * n_det.get_noise_3dv(dir * R * .1):
+				continue  # 雪に覆われた極地には、草も木も生えない
 			var h := natural_height(dir)
 			if h < sea + 2.5 or (kind in ["tree", "grass", "flower"] and h > amp * .55):
 				continue
