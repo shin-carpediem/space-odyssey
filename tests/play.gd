@@ -1,0 +1,95 @@
+extends "res://tests/base.gd"
+# 実際のゲーム画面(main.tscn)をキー入力で動かすテストの土台。--fixed-fps 60 で実時間より速く進む
+var g: Node
+
+func boot(saving := false) -> void:
+	if g: g.free()
+	g = load("res://main.tscn").instantiate()
+	g.save_enabled = saving
+	root.add_child(g)
+	await frames(3)
+
+func frames(n: int) -> void:
+	for i in n: await process_frame
+
+func secs(s: float) -> void: await frames(int(s * 60))
+
+# 条件が成り立つまで進める。地形の生成は別スレッドなので、その分だけ実時間も待つ
+func until(cond: Callable, sec := 20.0) -> bool:
+	for i in int(sec * 60):
+		if cond.call(): return true
+		if i % 10 == 0: OS.delay_msec(1)
+		await process_frame
+	return false
+
+func press(k: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k; e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func tap(k: Key) -> void:
+	press(k, true)
+	await frames(1)
+	press(k, false)
+	await frames(1)
+
+func hold(keys: Array, sec: float) -> void:
+	for k in keys: press(k, true)
+	await secs(sec)
+	for k in keys: press(k, false)
+	await frames(1)
+
+# --- 場面づくり ---
+func planet(n: String) -> Planet:
+	for p in g.planets: if p.d.name == n: return p
+	return null
+
+# 天体 p の dir 方向、地表から alt の高さに宇宙船を置く
+func ship_at(p: Planet, dir: Vector3, alt: float, down := false) -> void:
+	var up := dir.normalized()
+	var side := up.cross(Vector3(.3, .8, .5)).normalized()
+	g.ship.position = p.position + up * (p.R + (p.ground(up) if p.landable else 0.0) + alt)
+	g.ship.basis = Basis.looking_at(-up, side) if down else Basis.looking_at(side, up)
+	g.speed = 0; g.vel = Vector3.ZERO; g.turn = Vector2.ZERO
+	await frames(2)
+
+func land(p: Planet, dir: Vector3) -> void:
+	await ship_at(p, dir, 30)
+	await tap(KEY_F)
+	check(await until(func(): return g.mode == g.WALK, 5), "着陸できる")
+
+func boarded() -> void:
+	g.walker = g.ship.position + g.ship.basis.x * 5
+	await frames(1)
+	g._board()
+	await until(func(): return g.mode == g.FLY, 5)
+
+# 惑星ローカルの位置へ歩行者を移す
+func stand(pos: Vector3) -> void:
+	var dir := pos.normalized()
+	g.walker = g.near.position + dir * (g.near.R + g.near.ground(dir))
+	g.wvel = Vector3.ZERO; g.vr = 0.0; g.grounded = true
+	await frames(1)
+
+# 惑星ローカルの点へ視線を向ける
+func look(pos: Vector3) -> void:
+	var me: Vector3 = g.walker - g.near.position
+	var up := me.normalized()
+	var to := pos - me - up * 1.75
+	g.facing = to.slide(up).normalized()
+	g.pitch = clampf(asin(to.normalized().dot(up)), -1.4, 1.4)
+	await frames(1)
+
+func said(t: String) -> bool:
+	return g.hud.msgs.any(func(m): return m[0].contains(t))
+
+# 平らで乾いた街の外の場所
+func meadow(p: Planet, from: Vector3) -> Vector3:
+	var dir := from.normalized()
+	for i in 500:
+		if p.height(dir) > p.sea + 8 and p.normal_at(dir).dot(dir) > .985 and not p.in_city(dir, 450): return dir
+		dir = (dir + Vector3(sin(i * 1.7), cos(i * 2.3), sin(i * 3.1)) * .03).normalized()
+	check(false, "平地がない"); return dir
+
+func ocean(p: Planet) -> Vector3: return Planet.latlon(5, -140)

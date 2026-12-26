@@ -1,0 +1,31 @@
+#!/bin/sh
+# 全テストを並列に実行する。セーブデータは一時フォルダに隔離し、本物には触れない。
+# 使い方: tests/run.sh [スイート名 ...]
+cd "$(dirname "$0")/.." || exit 1
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+godot --headless --path . --import > "$tmp/import" 2>&1
+grep -E "SCRIPT ERROR|Parse Error" "$tmp/import"
+[ $# -eq 0 ] && set -- data rooms world fly foot save
+one() {
+	mkdir -p "$tmp/$1.home"
+	# 構文エラーなどで止まったまま終わらないことがあるので、時間切れを設ける
+	HOME="$tmp/$1.home" SO_TEST_HOME="$tmp/$1.home" perl -e 'alarm 90; exec @ARGV' \
+		godot --headless --fixed-fps 60 --path . -s "tests/$1.gd" > "$tmp/$1.log" 2>&1
+	code=$?
+	# GDScript の実行時エラーは終了コードに出ないので、ログからも拾う
+	if [ $code -ne 0 ] || grep -q "SCRIPT ERROR" "$tmp/$1.log"; then
+		echo "--- 失敗: $1 (終了コード $code)"; grep -E -A4 "^NG|SCRIPT ERROR" "$tmp/$1.log" | grep -vE "Multimesh|multimesh" | head -60
+		touch "$tmp/failed"
+	else
+		grep -E "^OK" "$tmp/$1.log"
+	fi
+}
+printf '%s\n' "$@" > "$tmp/list"
+n=0
+while read -r s; do
+	one "$s" &
+	n=$((n + 1)); [ $((n % 4)) -eq 0 ] && wait
+done < "$tmp/list"
+wait
+[ ! -e "$tmp/failed" ]

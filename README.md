@@ -45,7 +45,7 @@ M 星図と改造 / N 音楽 / H 説明の表示 / F11 全画面とウィンド�
 
 ## 開発
 
-- 自己チェック: `godot --headless --path . -s test.gd`
+- テスト: `tests/run.sh` (一部だけなら `tests/run.sh fly foot`)。セーブデータは隔離するので、遊んだ記録には触れません
 - 生き物の追加: `fauna.gd` の `TABLE` に1行
 - 世界の追加: `themes.gd` の `INFO` に1項目、`build()` に1分岐、内装は `interiors.gd` の `ST` に1行
 

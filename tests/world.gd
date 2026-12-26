@@ -1,42 +1,8 @@
-extends SceneTree
-# 実行: godot --headless --path . -s test.gd
-var failed := 0
+extends "res://tests/base.gd"
+# 地形・都市・生き物の動きを、画面なしで確かめる
 
-# assert は失敗時に終了せず止まるため、記録して最後に終了コードで返す
-func check(ok: bool, what := "") -> void:
-	if not ok:
-		failed += 1
-		printerr("NG: ", what)
-
-func _init() -> void:
-	var s := Galaxy.systems()
-	check(s.size() == Galaxy.COUNT and s[7].name == Galaxy.systems()[7].name, "決定的生成")
-	# 初期航続距離で到達できる範囲に、中心核と十分な数の遺構があること
-	var seen := {Galaxy.START: 0}
-	var q := [Galaxy.START]
-	while not q.is_empty():
-		var a: int = q.pop_front()
-		for o in s:
-			if not seen.has(o.id) and o.pos.distance_to(s[a].pos) <= 110:
-				seen[o.id] = seen[a] + 1
-				q.append(o.id)
-	var ruins := 0
-	for id in seen:
-		if id == 0: continue
-		var bs := Galaxy.bodies(id, "x")
-		check(bs[0].type in Galaxy.LANDABLE, "燃料を採れる惑星が必ずある")
-		for b in bs: ruins += int(b.get("ruin", false))
-	print("到達可能 %d/%d 星系, 中心核まで %s 回, 遺構 %d" % [seen.size(), s.size(), seen.get(0), ruins])
-	check(seen.has(0) and ruins > 50)
-	# 全文明が太陽系とその隣(初期航続)だけで揃うこと
-	var ts := {}
-	for o in s:
-		if o.id == 0 or o.pos.distance_to(s[Galaxy.START].pos) > 110: continue
-		for b in Galaxy.bodies(o.id, "x"): ts[b.get("theme", "")] = true
-	ts.erase("")
-	check(ts.size() == Themes.INFO.size(), "近場の文明 %d" % ts.size())
-	var solar := Galaxy.bodies(Galaxy.START, "")
-	check(solar[2].name == "地球")
+func run() -> void:
+	title = "地形"
 	# 描画メッシュと当たり判定の高さが一致すること
 	var p := Planet.new()
 	p.setup(Galaxy.bodies(Galaxy.START, "x")[2], 1, {})
@@ -53,27 +19,7 @@ func _init() -> void:
 	var c0: Dictionary = p.cities[0]
 	var inside: Vector3 = p._on_city(c0, 3, 4).origin
 	check(p.push_out(inside, 1).distance_to(inside) > 5 and p.push_out(p._on_city(c0, 17, 60).origin, .6) == p._on_city(c0, 17, 60).origin, "建物の当たり判定")
-	# 屋内: 全世界の全種類の部屋で、入口から住人・宝箱・エレベーターまで歩いて行けること
-	for t in Themes.INFO:
-		for va in [[false, false, false], [false, true, false], [true, true, false], [false, true, true]]:
-			for sd in 4:
-				var o := Interiors.build(t, va[0], va[1], va[2], sd, true)
-				var start: Vector3 = o.door - Vector3(0, 0, 1)
-				var goals := [start]
-				if o.lift != null: goals.append(o.lift + Vector3(0, 0, 1))
-				if o.chest != null: goals.append(o.chest)
-				for n in o.people: goals.append(n.n.position)
-				var ok := {}
-				var qq := [Vector2i(0, roundi(start.z * 2))]
-				ok[qq[0]] = true
-				while not qq.is_empty():
-					var a: Vector2i = qq.pop_back()
-					for dd in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-						if not ok.has(a + dd) and Interiors.free_at(o, Vector3(a.x + dd.x, 0, a.y + dd.y) * .5, .35):
-							ok[a + dd] = true; qq.append(a + dd)
-				for goal in goals:
-					check(ok.keys().any(func(k): return Vector3(k.x * .5, 0, k.y * .5).distance_to(goal) < 1.9), "%s %s %d で到達不可 %s" % [t, va, sd, goal])
-				o.root.free()
+	title = "生き物"
 	# 生き物: 全種が組み立てられ、陸の種は水や街に、海の種は陸に入らないこと
 	var names := {}
 	for k in Fauna.TABLE:
@@ -95,12 +41,7 @@ func _init() -> void:
 				check(false, "%s が入れない場所にいる" % c.sp[0]); break
 		check(fa.list.size() > 8 or p.in_city(spot), "生き物が少ない %d" % fa.list.size())
 	check(kinds.has("walk") and kinds.has("swim") and kinds.has("fly") and kinds.has("hop"), "動き方 %s" % kinds)
-	# 音楽: すべての場所に曲があり、ファイルが読めること
-	for k in Themes.INFO.keys() + Galaxy.LANDABLE: check(Music.PLACE.has(k), "曲がない: " + k)
-	for n in Music.PLACE.values(): check(Music.TITLE.has(n), "曲名がない: " + n)
-	for n in Music.TITLE:
-		var o := AudioStreamOggVorbis.load_from_file(Music.path(n))
-		check(o != null and o.get_length() > 40, "曲が読めない: " + n)
+	title = "騎乗"
 	# 騎乗: どの動き方の生き物も前へ進み、地形・海岸・建物を突き抜けないこと
 	for want in ["walk", "hop", "fly", "float", "swim"]:
 		var spot := Planet.latlon(5, -140) if want == "swim" else Planet.latlon(50, 60)
@@ -121,5 +62,3 @@ func _init() -> void:
 		for sp in Fauna.TABLE[k]: check(Fauna.SEAT.has(sp[1]), "座面がない " + sp[1])
 	fa.clear()
 	p.free()
-	print("OK" if failed == 0 else "NG %d 件" % failed)
-	quit(mini(failed, 1))

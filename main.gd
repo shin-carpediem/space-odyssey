@@ -331,21 +331,20 @@ func _fly(dt: float) -> void:
 		var lp := ship.position - near.position
 		var safe := near.push_out(lp, 5)
 		if safe != lp:
-			if speed > 60: damage(minf(speed * .1, 30), "建物に衝突")
+			if speed > 60 and damage(minf(speed * .1, 30), "建物に衝突"): return
 			ship.position = near.position + safe; speed *= .5
 		up = (ship.position - near.position).normalized()
 		var floor_r := near.R + near.ground(up) + 2.5
 		if ship.position.distance_to(near.position) < floor_r:
 			ship.position = near.position + up * floor_r
 			var impact := -vel.dot(up)
-			if impact > 70: damage(minf(impact * .25, 45), "地表に激突")
+			if impact > 70 and damage(minf(impact * .25, 45), "地表に激突"): return
 			vel = vel.slide(up); speed *= .6
 	elif near.d.type == "gas" and alt < 0:
 		ship.position = near.position + up * near.R
-		damage(25 * dt, "ガスの超高圧に押し潰された", false)
+		if damage(25 * dt, "ガスの超高圧に押し潰された", false): return
 	overheat = star != null and ship.position.distance_to(star.position) < 8500
-	if overheat: damage(22 * dt, "恒星の熱で焼失した", false)
-	if mode != FLY: return
+	if overheat and damage(22 * dt, "恒星の熱で焼失した", false): return
 	for f in flames:
 		f.scale = Vector3(1, .25 + clampf(speed / 260, 0, 1) * 1.2 + float(boost) * 1.3 + randf() * .15, 1)
 	sfx.engine.volume_db = lerpf(-34, -14, clampf(speed / 400, 0, 1))
@@ -644,11 +643,10 @@ func _walk(dt: float) -> void:
 	var h := near.height(up)
 	var floor_r := near.R + maxf(h, near.sea - .7)
 	if rad <= floor_r or (grounded and rad - floor_r < .6):
-		if vr < -22: damage((-vr - 22) * 3, "墜落した")
+		if vr < -22 and damage((-vr - 22) * 3, "墜落した"): return
 		rad = floor_r; vr = 0; grounded = true
 	else: grounded = false
-	if near.d.type == "lava" and h < near.sea and rad < near.R + near.sea + .5: damage(30 * dt, "溶岩に呑まれた", false)
-	if mode != WALK: return
+	if near.d.type == "lava" and h < near.sea and rad < near.R + near.sea + .5 and damage(30 * dt, "溶岩に呑まれた", false): return
 	walker = near.position + near.push_out(up * rad, .6)
 	up = (walker - near.position).normalized()
 	var bob := sin(Time.get_ticks_msec() * .011) * .05 * clampf(wvel.length() / 7, 0, 1.5) * float(grounded)
@@ -703,8 +701,8 @@ func _combat(dt: float) -> void:
 						crystals += 6; hud.say("海賊を撃破 ・ クリスタル +6", 3)
 					break
 		elif Geometry3D.get_closest_point_to_segment(ship.position, a, c).distance_to(ship.position) < 4:
-			b.life = 0; damage(8, "海賊に撃墜された")
-			if mode != FLY or bolts.is_empty(): return
+			b.life = 0
+			if damage(8, "海賊に撃墜された"): return
 		if b.life <= 0: b.n.queue_free(); bolts.erase(b)
 
 func _spawn_pirate() -> void:
@@ -745,10 +743,11 @@ func _explode(pos: Vector3) -> void:
 	p.emitting = true
 	get_tree().create_timer(2).timeout.connect(p.queue_free)
 
-func damage(v: float, why: String, sound := true) -> void:
+# 全損して復帰地点に戻ったら true。呼び出し側はそのフレームの動きを打ち切ること
+func damage(v: float, why: String, sound := true) -> bool:
 	hull -= v; since_hit = 0; hud.hurt = minf(1, hud.hurt + v * .04)
 	if sound: sfx.play("hit")
-	if hull > 0: return
+	if hull > 0: return false
 	var walking := on_foot()
 	_unmount()
 	_explode(walker if walking else ship.position)
@@ -765,6 +764,7 @@ func damage(v: float, why: String, sound := true) -> void:
 	mode = FLY
 	hud.say("%s ── 救難ビーコンにより復帰(クリスタル半減)" % why, 7)
 	save_game()
+	return true
 
 func _ending() -> void:
 	mode = ENDED
