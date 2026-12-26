@@ -10,6 +10,8 @@ var jet := 1.0               # ジェットパックの残量
 var grounded := true
 var floating := 0.0          # 浮遊の魔法の残り秒
 var boost := 1.0             # 解放中は足が速く、高く跳べる
+var dodging := 0.0           # 回避で駆け抜けている残り秒。その間は傷を受けない
+var dodge_wait := 0.0
 var soft := false            # 魔法で宙に出た。次の着地では傷つかない
 
 func place(at: Vector3, face: Vector3) -> void:
@@ -18,6 +20,13 @@ func place(at: Vector3, face: Vector3) -> void:
 
 func halt() -> void:
 	pitch = 0; vel = Vector3.ZERO; rise = 0
+
+# 回避: 入力の向き(なければ正面)へ一気に駆け抜ける
+func dash(move: Vector2, up: Vector3) -> bool:
+	if dodge_wait > 0: return false
+	var d := facing * move.y + facing.cross(up) * move.x
+	vel = (d.normalized() if d.length() > .1 else facing) * 42; dodging = .3; dodge_wait = .8
+	return true
 
 func look(mouse: Vector2) -> void:
 	pitch = clampf(pitch - mouse.y * .0025, -1.45, 1.45)
@@ -30,7 +39,8 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, jet_s
 	facing = facing.slide(up).normalized().rotated(up, -mouse.x * .0025)
 	look(mouse)
 	var wish := (facing * move.y + facing.cross(up) * move.x).limit_length(1) * (15.0 if run else 7.0) * boost
-	vel = vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
+	dodging -= dt; dodge_wait -= dt
+	vel = vel.slide(up) if dodging > 0 else vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
 	if floating > 0:
 		floating -= dt; soft = true
 		var v := 32.0 if run else 14.0
@@ -39,7 +49,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, jet_s
 		rise = lerpf(rise, climb, 1 - exp(-4 * dt))
 		if climb > .5: grounded = false
 	elif jump and grounded:
-		rise = 5 * boost * boost; grounded = false
+		rise = 8 * boost * boost; grounded = false
 	elif jump and jet > 0:
 		rise = minf(rise + 26 * dt, 14); jet -= dt / jet_seconds
 	if floating <= 0: rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
@@ -47,6 +57,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, jet_s
 	up = (lp + vel * dt).normalized()
 	rad += rise * dt
 	var floor_r := p.R + p.wade(up)
+	if run and vel.length() > 11 and rad > p.R + p.sea - .3: floor_r = maxf(floor_r, p.R + p.sea + .05)   # 全力で走れば水の上も駆け抜けられる
 	var impact := 0.0
 	if rad <= floor_r or (grounded and rad - floor_r < .6):
 		impact = 0.0 if soft else -rise

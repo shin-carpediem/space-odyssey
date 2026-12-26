@@ -472,6 +472,7 @@ func _open_chest() -> void:
 # --- 損傷と結末 ---
 # 全損して復帰地点に戻ったら true。呼び出し側はそのフレームの動きを打ち切ること
 func damage(v: float, why: String) -> bool:
+	if mode == Mode.WALK and walker.dodging > 0: return false   # 回避の最中は当たらない
 	hull -= v; since_hit = 0; hud.hurt = minf(1, hud.hurt + v * .04)
 	if hull > 0: return false
 	combat.explode(walker.pos if on_foot() else ship.position)
@@ -521,6 +522,8 @@ func _input(ev: InputEvent) -> void:
 	elif ev.is_action_pressed("interact"): interact()
 	elif ev.is_action_pressed("cast"): magic.cast()
 	elif ev.is_action_pressed("release"): magic.release()
+	elif ev.is_action_pressed("dodge") and mode == Mode.WALK and walker.dash(Controls.move(), (walker.pos - near.position).normalized()):
+		Fx.motes(near, walker.pos - near.position, Color(.8, .9, 1), 30, 3, .5)
 	elif ev.is_action_pressed("view"): ship.cockpit = not ship.cockpit
 	elif ev.is_action_pressed("help"): hud.help = not hud.help
 	elif ev.is_action_pressed("spell_next"): magic.choose(magic.current.school)
