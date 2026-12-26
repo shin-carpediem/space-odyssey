@@ -30,6 +30,7 @@ class Foe extends Node3D:
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
 	var slam := 4.0           # 次の大技(踏みつけ・光弾)まで
 	var foot := 0.0           # どちらの足を踏み出しているか
+	var rage := false         # 巨体は追い詰められると怒り狂う: 速く動き、大技の間が詰まる
 	var poise := 0.0; var down := 0.0   # 巨体は、続けて大きく打たれると体勢を崩す。その残り秒
 	var _skel: Skeleton3D
 	var _moves := []          # [骨, 回転軸, 位相, 振れ幅, 型]
@@ -60,7 +61,7 @@ class Foe extends Node3D:
 			return false
 		var to := (me - pos).slide(up); var reach := 1.6 + sz * 1.3
 		if to.length() > .1: fwd = (fwd + to.normalized() * dt * 4).slide(up).normalized()
-		var spd: float = (row[6] if to.length() > reach and held <= 0 else 0.0) * (-.8 if hurt > 0 else 1.0)
+		var spd: float = (row[6] if to.length() > reach and held <= 0 else 0.0) * (-.8 if hurt > 0 else 1.0) * (1.5 if rage else 1.0)
 		held -= dt; down -= dt; poise = maxf(0, poise - row[5] * .04 * dt)
 		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
@@ -151,7 +152,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	f.slam -= dt
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
 	if f.slam > 0 or not (huge or f.row[8] > 0) or far > (420.0 if f.big() > 15 else (240.0 if huge else 110.0)): return
-	f.slam = randf_range(5, 8); var col := Color(f.row[3])
+	f.slam = randf_range(5, 8) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
 	if f.big() > 15 and (far > 240 or randf() < .5):   # 巨神のひとにらみ: 目から地を焼く光。輪の外へ逃げる
 		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * 1.7; var r := 24.0
 		Fx.circle(p, at, d, r, col, 1.4, .3, 8)
@@ -205,6 +206,10 @@ func _hit(f: Foe, dmg: float) -> void:
 	var up_before := f.down <= 0
 	if not up_before: dmg *= 1.5   # 崩れている間は、よく効く
 	f.take(dmg)
+	if f.big() > 4 and not f.rage and f.hp > 0 and f.hp < f.row[5] * .4:
+		f.rage = true; g.hud.say("巨体が怒り狂った", 3); g.shake = maxf(g.shake, 1.8)
+		for i in 3: Magic._ring(planet, f.heart(), Color(1, .2, .1), f.big() * (8 + i * 8), .7 + i * .3)
+		var lamp := OmniLight3D.new(); lamp.light_color = Color(1, .25, .1); lamp.omni_range = 5; lamp.light_energy = 6; lamp.position.y = f.tall * .6; f.add_child(lamp)   # 赤く燃え立つ (親の大きさぶん広がる)
 	if up_before and f.down > 0 and f.hp > 0:
 		g.hud.say("体勢を崩した! 今が好機", 3); g.shake = maxf(g.shake, 1.5); Magic._ring(planet, f.pos + f.pos.normalized(), Color(f.row[3]), f.big() * 8, .9)
 	pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)

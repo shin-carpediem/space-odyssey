@@ -262,6 +262,9 @@ func foes() -> void:
 	await cast("蒼月一閃"); eq([m.chain, m.power], [1, Magic.POWER * 1.15], "違う技を続けると連携: 威力が増す")
 	await cast("蒼月一閃"); eq(m.chain, 0, "同じ技を続けると連携は切れる")
 	m._chain_t = 0; await frames(2)
+	big = await foe("巨人", 40); big.hp = 500; g.monsters._hit(big, 200)
+	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
+	check(big.slam < 4, "怒ると大技の間が詰まる %s" % big.slam); g.hull = g.progress.max_hull(); g.monsters.clear(); await secs(2); g.hull = g.progress.max_hull()
 	title = "解放"
 	big = await foe("巨人", 150); m.awake = 20; var h1: float = big.hp; await tap(KEY_R); await secs(1.6)
 	check(m.awake == 0 and h1 - big.hp >= 1500 and said("奥義"), "解放中にもう一度押すと奥義。見渡すかぎりの敵を斬る %s" % (h1 - big.hp))
