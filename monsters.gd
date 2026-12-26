@@ -221,6 +221,12 @@ func _hit(f: Foe, dmg: float) -> void:
 	Fx.burst(planet, f.heart(), col, sz * 5, 1.4); Fx.motes(planet, f.heart(), col, 140, sz * 9, 2.2, 0, sz * .12); Magic._ring(planet, f.heart(), col, sz * 14, 1.1)
 	g.shake = maxf(g.shake, minf(sz * .5, 3)); if sz > 4: g.hud.flash = maxf(g.hud.flash, .35)
 	Engine.time_scale = .12; g.get_tree().create_timer(.3 if sz > 4 else .1, true, false, true).timeout.connect(func(): Engine.time_scale = 1)   # 仕留めた一瞬、時が止まる
+	if sz > 15:   # 巨神の最期: 天へ抜ける光の柱と、幾重もの輪
+		var up := f.pos.normalized(); var b := Fx.beam(planet, col); var base := f.pos
+		Fx.flow(b[0], func(q): Fx.span(b, base, base + up * 900 * minf(q * 4, 1), 40 * (1 - pow(q, 3))), 3.0).tween_callback(func(): for n in b: n.queue_free())
+		for i in 6: Magic._ring(planet, base + up * (2 + i), col if i % 2 == 0 else Color.WHITE, 150 + i * 90, 1.2 + i * .35)
+		Fx.motes(planet, base + up * 40, col, 300, 220, 4.0, 60, .5); Fx.light(planet, base + up * 60, col, 900, 14, 2.5)
+		g.hud.flash = 1; g.shake = 3; g.hud.say("巨神を討ち取った", 6)
 	var prize := "colossus" if f.big() > 15 else ("giant" if f.big() > 4 else "monster")   # 巨体は実入りも大きい
 	var was: int = g.progress.rank()
 	var won: int = g.progress.defeat_monster(prize); g.reward("モンスターを討伐", prize, 3)
