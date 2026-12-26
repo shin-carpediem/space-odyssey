@@ -3,7 +3,7 @@ shader_type spatial;
 #include "bump.gdshaderinc"
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9; uniform float lava=0.0;
-uniform float earth=0.0; uniform float dunes=0.0;
+uniform float earth=0.0; uniform float dunes=0.0; uniform float frost=0.0;
 uniform int city_n=0; uniform vec3 city_c[8]; uniform vec3 city_t[8];
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
@@ -75,6 +75,12 @@ void fragment(){
 		float q=distance(up,crater_c[i])*R/crater_r[i]+(mid-0.5)*0.5;
 		float s=smoothstep(1.7,0.75,q);
 		ALBEDO=mix(ALBEDO,vec3(0.055,0.045,0.04)*(0.4+grain*1.2),s*0.88); EMISSION*=1.0-s;
+	}
+	if(frost>0.5){ // 雪面のきらめき: 歩くと粒がまたたく
+		ALBEDO*=vec3(0.6,0.65,0.72); // 雪は白飛びしないよう抑え、陰に青みを残す
+		vec3 cell=floor(lp*22.0); float gh=fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453);
+		float tw=pow(max(sin(gh*60.0+dot(VIEW,vec3(1.0,2.0,3.0))*22.0),0.0),40.0)*step(0.6,gh);
+		EMISSION+=vec3(0.75,0.88,1.0)*tw*0.9*smoothstep(45.0,4.0,dist)*(1.0-rocky);
 	}
 	ALBEDO*=1.0-0.3*wetness; ROUGHNESS=mix(ROUGHNESS,0.3,wetness*0.8); // 雨に濡れた地面は暗く、光る
 	FOG=haze(dist);
