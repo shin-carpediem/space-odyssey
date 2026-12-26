@@ -276,6 +276,10 @@ func foes() -> void:
 	await cast("蒼月一閃"); eq([m.chain, m.power], [1, Magic.POWER * 1.15], "違う技を続けると連携: 威力が増す")
 	await cast("蒼月一閃"); eq(m.chain, 0, "同じ技を続けると連携は切れる")
 	m._chain_t = 0; await frames(2)
+	var trees := earth.things_near(here(), 300).filter(func(t): return t.kind == Fragile.TREE and not earth.scars.has(t.id) and t.pos().distance_to(here()) > 60)
+	if not trees.is_empty():
+		g.monsters.clear(); var stomper := g.monsters.spawn(earth, "巨人", trees[0].pos(), -g.walker.facing); stomper.hp = 1e6; stomper.bite = 1e9; stomper.slam = 1e9
+		check(await until(func(): return earth.scars.has(trees[0].id), 5), "巨体は、行く手の木を踏み倒して進む")
 	big = await foe("巨人", 40); big.hp = 500; var c0: int = g.progress.crystals; g.monsters._hit(big, 200)
 	check(big.broke and g.progress.crystals >= c0 + 5, "巨体を削ると外殻が砕けてクリスタルが出る")
 	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
