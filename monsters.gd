@@ -103,7 +103,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			spawn(p, ks[randi() % ks.size()], dir * (p.R + p.height(dir)), -side)
 	for f in list.duplicate():
 		if f.dying > .6 or f.pos.distance_to(me) > 330: f.queue_free(); list.erase(f)
-		elif f.tick(p, me, dt): g.damage(f.row[7], "%s に倒された" % f.kind)
+		elif f.tick(p, me, dt): g.damage(f.row[7], "モンスターに倒された")
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
@@ -112,7 +112,7 @@ func _hit(f: Foe, dmg: float) -> void:
 	if f.hp > 0: return
 	f.dying = 0
 	var prize := "giant" if f.big() > 4 else "monster"   # 巨体は実入りも大きい
-	g.progress.defeat_monster(prize); g.reward("%s を討伐" % f.kind, prize, 3)
+	g.progress.defeat_monster(prize); g.reward("モンスターを討伐", prize, 3)
 
 # at から r 以内の敵を打つ。打った数を返す
 func hit_near(at: Vector3, r: float, dmg: float) -> int:

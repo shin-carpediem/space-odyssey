@@ -222,7 +222,7 @@ func foes() -> void:
 	wolf.hp = 1; wolf.bite = 1e9
 	var had: int = g.progress.crystals
 	await look(wolf.heart()); await cast("真空烈断")
-	check(wolf.dying >= 0 and said("影狼 を討伐"), "倒せる"); eq(g.progress.crystals, had + Progress.REWARD.monster, "倒すとクリスタル")
+	check(wolf.dying >= 0 and said("モンスターを討伐"), "倒せる"); eq(g.progress.crystals, had + Progress.REWARD.monster, "倒すとクリスタル")
 	await secs(1.5); check(mo.list.is_empty(), "倒れた敵は消える")
 	g.hull = g.progress.max_hull()
 
