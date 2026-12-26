@@ -163,14 +163,14 @@ func _draw_hud() -> void:
 			for ct in p.cities:
 				var cp: Vector3 = p.position + ct.center * (p.R + ct.h + 60)
 				if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 1500): marker(cp, "%s  %s" % [ct.title, dist_str(me.distance_to(cp))], Color(1, .85, .95), 7, ct == best)
-		elif not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない
+		elif (not walking or relic) and not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない。歩いているときは景色を優先して、遺構のある星だけ
 			marker(p.position, "%s  %s  %s%s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R), "  ×崩壊" if p.shattered else ("  ◆遺構反応" if relic else "")], GOLD if relic and not p.shattered else Color(CY, .75), 6, false)
 	if g.near and g.near.landable and g.alt < 500 and not inside:
 		for id in g.near.crystals:
 			var n: Node3D = g.near.crystals[id]
 			var wp: Vector3 = g.near.position + n.position
 			var dd := me.distance_to(wp)
-			if dd < 260 and n.is_visible_in_tree(): marker(wp + n.basis.y, dist_str(dd), Color(.4, .95, 1, .9), 5)
+			if dd < 90 and n.is_visible_in_tree(): marker(wp + n.basis.y, dist_str(dd), Color(.4, .95, 1, .9), 5)
 	if walking and not inside: marker(g.ship.position, "宇宙船  " + dist_str(me.distance_to(g.ship.position)), Color(.7, 1, .7), 7, true)
 	if g.on_foot():
 		for cr in g.fauna.list:
