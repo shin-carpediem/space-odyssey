@@ -178,7 +178,7 @@ func _draw_hud() -> void:
 			if not g.progress.book.has(cr.species.id) and me.distance_to(fp) < 130: marker(fp, "?", Color(.75, 1, .55, .9), 4)
 	if g.near:
 		for f in g.monsters.list:
-			if f.dying < 0: marker(g.near.position + f.crown(), "%s  HP %d" % [f.kind, ceil(f.hp)], Color(1, .45, .35), 9, true)
+			if f.dying < 0: marker(g.near.position + f.crown(), "%s  %s  %d / %d" % [f.kind, "■".repeat(clampi(ceili(10 * f.hp / f.row[5]), 0, 10)) + "□".repeat(10 - clampi(ceili(10 * f.hp / f.row[5]), 0, 10)), ceil(f.hp), f.row[5]], Color(1, .45, .35), 9, true)
 	for e in g.combat.pirates: marker(e.position, "海賊 " + dist_str(me.distance_to(e.position)), Color(1, .35, .3), 13, true)
 	# 照準
 	if walking and not riding: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))
@@ -222,7 +222,7 @@ const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
 	var m := g.magic
 	var y := 172.0
-	c.draw_rect(Rect2(28, 150, 268, 73 + Magic.SCHOOLS.size() * 21), PLATE)
+	c.draw_rect(Rect2(28, 150, 330, 73 + Magic.SCHOOLS.size() * 21), PLATE)
 	for i in Magic.SCHOOLS.size():
 		var on := m.current.school == i
 		text(c, Vector2(40, y), "%s%d %s" % ["▶ " if on else "    ", (i + 1) % 10, Magic.SCHOOLS[i]] + ("  %s" % m.current.name if on else ""), 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))

@@ -78,6 +78,11 @@ func _crater(s: Stage, r: float) -> void:
 	if g.on_foot(): g.settle_ship()
 	g.progress.save()
 
+# 手元から的へ走る光。的のまわりで起きる技も、自分から放たれたとわかるように
+func _launch(s: Stage, col: Color, to := Vector3.UP * 2) -> void:
+	var a := s.grip(); var r := Fx.ribbon(s, PackedVector3Array([a, a.lerp(to, .5) + Vector3.UP * a.distance_to(to) * .05, to]), maxf(a.distance_to(to) * .012, .3), col, .6); var h := Fx.halo(s, a, col, 2.0)
+	Fx.flow(r, func(q): Fx.put(r, "k", q * 1.6); h.position = a.lerp(to, minf(q * 1.6, 1)), .4).tween_callback(func(): r.queue_free(); h.queue_free())
+
 func _normal(s: Stage) -> Vector3: return (s.basis.inverse() * s.p.normal_at(s.position.normalized())).normalized() if s.p else Vector3.UP
 func _shake(v: float) -> void: g.shake = maxf(g.shake, v)
 static func _disk(r: float) -> Vector3: return Vector3(0, 0, sqrt(randf()) * r).rotated(Vector3.UP, randf() * TAU)
@@ -107,6 +112,7 @@ func _lance(s: Stage, high: float, to: Vector3) -> void:
 # 紅蓮の柱: 足元に陣が開き、炎が天へ噴き上がる
 func pillar() -> void:
 	var s := _stage(5.0); var k := s.k; var up := _normal(s)
+	_launch(s, FIRE)
 	Fx.circle(s, up * .8, up, 15 * k, FIRE, .65, 1.7, 6)
 	Fx.circle(s, up * 7 * k, up, 9 * k, FIRE, .8, 1.3, 5)
 	Fx.circle(s, up * 16 * k, up, 5.5 * k, FIRE, .95, 1.0, 3)
@@ -164,6 +170,7 @@ func crescent() -> void:
 # 千華: 無数の斬光が標的を包み、一拍おいて花と散る
 func bloom() -> void:
 	var s := _stage(4.0); var k := s.k; var mid := Vector3.UP * 5 * k; var steps := []; var n := int(16 * k)
+	_launch(s, PETAL, mid)
 	Fx.circle(s, _normal(s) * .8, _normal(s), 13 * k, PETAL, .35, 1.0, 5)
 	for i in n:
 		steps.append([.12 if i == 0 else .85 / n, func():
@@ -187,7 +194,7 @@ func sever() -> void:
 	var axis := r.basis.x.normalized()
 	var line := Fx.ribbon(s, PackedVector3Array([c - axis * half * 1.6, c, c + axis * half * 1.6]), half * .012, VOID.lerp(Color.WHITE, .4), 1.2)
 	Fx.flow(line, func(q): Fx.put(line, "k", q * 1.6); Fx.put(line, "fade", 1 - pow(q, 3)), .5).tween_callback(line.queue_free)
-	Fx.put(r, "fade", 0.0); _shake(.2)
+	Fx.put(r, "fade", 0.0); _shake(.2); _launch(s, VOID, c)
 	Fx.flow(r, func(q):
 		Fx.put(r, "fade", minf(q * 8, 1)); Fx.put(r, "wide", .75 * (smoothstep(0, .3, q) - smoothstep(.82, 1, q))), 1.7, .45).tween_callback(r.queue_free)
 	Fx.script(s, [[.5, func(): _shake(.5); Fx.light(s, c, VOID, half * 2, 5, 1.6); Fx.motes(s, c, VOID, 90, -half * .5, 1.5, 0, half * .012)],
@@ -245,6 +252,7 @@ func barrage() -> void:
 # 黒陽: 光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる
 func black_sun() -> void:
 	var s := _stage(6.0); var k := s.k; var c := Vector3.UP * 17 * k; var r := 5.0 * k
+	_launch(s, DUSK, c)
 	Fx.circle(s, _normal(s) * .8, _normal(s), 20 * k, DUSK, .6, 2.0, 8)
 	var hole := MeshInstance3D.new(); hole.mesh = Fx._keep("ball", func(): return Shape.ball(1, 2, 64))
 	var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
@@ -343,6 +351,7 @@ func serpent() -> void:
 # 封域: 闇の帳が一帯を閉ざし、中の敵は動けないまま斬られ続ける
 func ward() -> void:
 	var s := _stage(6.5); var k := s.k; var r := 22.0 * k
+	_launch(s, VOID)
 	Fx.circle(s, _normal(s) * .8, _normal(s), r, VOID, .8, 4.6, 8); Fx.circle(s, _normal(s) * 1.2, _normal(s), r * .55, DUSK, .6, 4.8, 5)
 	var veil := Fx.orb(s, Vector3.ZERO, VOID.darkened(.5), 1.0)
 	Fx.flow(veil, func(q): veil.scale = Vector3.ONE * r * (1 - pow(1 - minf(q * 4, 1), 3)); Fx.put(veil, "fade", 1 - smoothstep(.88, 1, q)), 6.0)

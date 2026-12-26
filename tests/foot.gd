@@ -73,12 +73,12 @@ func gathering() -> void:
 	check(not earth.crystals.has(id), "地形を作り直しても復活しない")
 
 # 目当ての種を1体だけ目の前に置く
-func creature(plan: String, dist := 8.0, table := "earth"):
+func creature(plan: String, dist := 8.0, table := "earth", named := ""):
 	g.fauna.clear(); g.fauna.planet = g.near
 	for tries in 4000:
 		g.fauna._spawn(g.near, g.walker.pos - g.near.position)
 		for c in g.fauna.list:
-			if c.species.plan == plan:
+			if c.species.plan == plan and named in ["", c.species.name]:
 				for o in g.fauna.list: if o != c: o.free()
 				g.fauna.list.assign([c])
 				g.fauna.wait = 1e9
@@ -93,7 +93,7 @@ func creatures() -> void:
 	title = "生き物"
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)   # 船から離れる
 	g.progress.book.clear(); g.progress.crystals = 0
-	var dog = await creature("quad")
+	var dog = await creature("quad", 8.0, "earth", "イヌ")   # 同じ体型のキツネは人になつかない
 	await look(dog.crown())
 	check(g.prompt().contains("観察"), "観察の案内 " + g.prompt())
 	await tap(KEY_F)
