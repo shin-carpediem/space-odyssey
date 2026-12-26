@@ -163,7 +163,8 @@ func strike() -> void:
 	var far := 70.0 if third else 26.0; var k := (2.0 if awake > 0 else 1.0) * (1.5 if imbue > 0 else 1.0) * (3.0 if back else 1.0)   # 宿っている間は、大きく強い
 	var wave := Fx.slash(p, from + way * 5, b, (8.0 if third else 5.5) * k, _tint if imbue > 0 else Arcana.MOON, .4 if third else .25, 1.0 if third else 0.0)
 	if third: _swing = .45; wave.create_tween().tween_property(wave, "position", from + way * far, .4); g.shake = maxf(g.shake, .3)
-	g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k * g.progress.blade())
+	var n := g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k * g.progress.blade())
+	if back and n > 0 and Engine.time_scale == 1: Engine.time_scale = .1; g.get_tree().create_timer(.14, true, false, true).timeout.connect(func(): Engine.time_scale = 1); g.shake = maxf(g.shake, 1.2)   # 反撃が入った一瞬、時が止まる
 	if third: _break(p, _between(from, from + way * far, 3 * k).filter(func(f): return f.kind != Fragile.BUILDING), false)
 
 # 駆け抜け斬り: 回避の勢いのまま振ると、遠くまで一気に抜けて、通り道をまとめて斬る
