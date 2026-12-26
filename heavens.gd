@@ -12,6 +12,7 @@ const AIR := {"terra": [Color(.9, .95, .6, .75), -.15, 1.6, .05], "exotic": [Col
 var air := CPUParticles3D.new()
 static var weather := true   # 雨を降らせるか (テストでは切る)
 var _bolt := 0.0             # 稲光の残り
+var shoot := .002             # 1コマあたり、流れ星が流れる確率
 var dread := 0.0             # 巨神が近くにいる気配 0〜1。空が暗み、雷が鳴る
 var rain := 0.0              # 雨の強さ 0〜1。場所と時刻でゆっくり移ろう
 
@@ -132,6 +133,11 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 			var le := eye - near.position; var side := up.cross(Vector3(.3, .8, .52)).normalized().rotated(up, randf() * TAU) * randf_range(150, 500)
 			Fx.bolt(near, le + side + up * 320, (le + side).normalized() * (near.R + near.ground((le + side).normalized())), 5, Color(.8, .85, 1), .5, 5); _bolt = 1.0
 	_bolt = maxf(0, _bolt - .08); env.ambient_light_energy += _bolt * 1.5
+	if kind != "" and day < .15 and gloom < .3 and randf() < shoot:   # 晴れた夜空を、流れ星がよぎる
+		var le := eye - near.position; var t := up.cross(Vector3(.3, .8, .52)).normalized().rotated(up, randf() * TAU)
+		var from := le + (up * randf_range(.45, 1) + t).normalized() * 900; var d := (t.rotated(up, randf_range(1, 2)) - up * .35).normalized() * 380
+		var b := Fx.beam(near, Color(.9, .95, 1))
+		Fx.flow(b[0], func(q): Fx.span(b, from + d * maxf(0, q - .35), from + d * q, .8 * sin(q * PI)), .7).tween_callback(func(): for n in b: n.queue_free())
 	if sealed:  # 閉じた部屋には外の光も霧も入れない
 		sun.light_energy = 0
 		env.fog_density = 0; dens = 0; env.volumetric_fog_density = 0
