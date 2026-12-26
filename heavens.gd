@@ -96,6 +96,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	var e := up.dot(sdir)
 	var day := smoothstep(-.2, .25, e)
 	var kind: String = near.body.type if near and near.landable and alt < 80 and not sealed else ""
+	if kind == "terra" and near.body.map and absf(up.y) > .86: kind = "ice"   # 地球の極地には、綿毛でなく雪が舞う
 	var storm := smoothstep(.72, .86, .5 + .5 * sin(Time.get_ticks_msec() * .00002 + up.dot(Vector3(13, 7, 5)) * 9)) if weather and near and near.landable and a > .9 else 0.0
 	var wet_sky: bool = near != null and near.body.type in ["terra", "exotic"]   # 雨が降る星。砂漠と氷の星では、代わりに砂嵐と吹雪が吹く
 	rain = lerpf(rain, storm if wet_sky else 0.0, .01); gale = lerpf(gale, storm if near and near.body.type in ["desert", "ice"] else 0.0, .01)
