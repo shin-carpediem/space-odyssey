@@ -234,6 +234,7 @@ func in_city(dir: Vector3, r := City.RADIUS + 15) -> bool:
 
 func build_cities() -> void:
 	var style := City.meshes(body.theme)
+	if body.tree >= 0 and body.type == "terra": style["tree"] = Flora.tree(body)
 	for i in cities.size(): cities[i].build(style, i, body.seed, "b:%d:%d:%d" % [sys_id, body.index, i])
 	for c in cities:
 		for f in c.things:

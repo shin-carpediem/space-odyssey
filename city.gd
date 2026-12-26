@@ -122,6 +122,13 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			var x := (ix + .5) * Themes.CELL + 4.3; var z := (iz + .5) * Themes.CELL + 6.5
 			if Vector2(x, z).length() < RADIUS - 14: spots.append(at(x, z, 0, -PI / 2 if (ix + iz) % 2 else PI))
 	_place(style.street, spots, Fragile.LAMP, prefix)
+	if style.has("tree"):   # 並木: 通りの縁に、ところどころ若木が立つ
+		var tr := RandomNumberGenerator.new(); tr.seed = sd + index * 77; var rows := []
+		for ix in range(-7, 7):
+			for iz in range(-7, 8):
+				var x := (ix + .5) * Themes.CELL - 4.8; var z := iz * Themes.CELL + tr.randf_range(-9, 9)
+				if Vector2(x, z).length() < RADIUS - 16 and tr.randf() < .55: rows.append(at(x, z, 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
+		_place(style.tree, rows, Fragile.TREE, prefix)
 	for i in 26:
 		var p := Passerby.new(style.theme, rng.randi())
 		p.x = (rng.randi_range(-4, 3) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-110, 110)
