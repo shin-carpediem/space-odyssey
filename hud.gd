@@ -179,6 +179,9 @@ func _draw_hud() -> void:
 	if g.near:
 		for f in g.monsters.list:
 			if f.dying < 0: marker(g.near.position + f.crown(), "%s  %d / %d" % ["■".repeat(clampi(ceili(10 * f.hp / f.row[5]), 0, 10)) + "□".repeat(10 - clampi(ceili(10 * f.hp / f.row[5]), 0, 10)), ceil(f.hp), f.row[5]], Color(1, .45, .35), 9, true)
+		for q in g.monsters.pops:   # 与えた傷が数字で浮かび上がる
+			var wp: Vector3 = g.near.position + q[0] + q[0].normalized() * q[2] * 6
+			if not g.cam.is_position_behind(wp): text(c, g.cam.unproject_position(wp), "%d" % q[1], 22 + mini(int(q[1] / 10), 30), Color(1, .92, .45, 1 - q[2] * q[2]), true)
 	for e in g.combat.pirates: marker(e.position, "海賊 " + dist_str(me.distance_to(e.position)), Color(1, .35, .3), 13, true)
 	# 照準
 	if walking and not riding: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))

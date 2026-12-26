@@ -23,6 +23,8 @@ class Foe extends Node3D:
 	var hurt := 0.0           # 打たれてのけぞっている残り秒
 	var dying := -1.0         # 倒れてからの秒
 	var held := 0.0           # 封じられて動けない残り秒
+	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
+	var slam := 4.0           # 次の大技(踏みつけ・光弾)まで
 	var _skel: Skeleton3D
 	var _moves := []          # [骨, 回転軸, 位相, 振れ幅, 型]
 	var tall: float           # 大きさ1のときの背丈
@@ -41,6 +43,7 @@ class Foe extends Node3D:
 
 	func take(dmg: float) -> void:
 		hp -= dmg; hurt = .35
+		toss = clampf(dmg / row[5] * 60, 4, 26) / sqrt(big())   # 軽い敵ほど高く跳ね上がる
 
 	# me へ寄って噛みつく。噛みついたら true
 	func tick(p: Planet, me: Vector3, dt: float) -> bool:
@@ -55,9 +58,10 @@ class Foe extends Node3D:
 		var dir := (pos + fwd * spd * dt).normalized()
 		if p.in_city(dir): dir = up   # 街には入らない
 		pos = dir * (p.R + maxf(p.height(dir), p.sea) + row[8])
+		lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
 		var lunge := maxf(0, bite - 1.2) * 2.5   # 噛みついた直後に前へ出る
-		transform = Transform3D(Basis.looking_at(fwd.slide(dir).normalized(), dir).scaled_local(Vector3.ONE * sz * (1 + hurt * .5)), pos + dir * (absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4)) + fwd * lunge)
+		transform = Transform3D(Basis.looking_at(fwd.slide(dir).normalized(), dir).scaled_local(Vector3.ONE * sz * (1 + hurt * .5)), pos + dir * (lift + absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4)) + fwd * lunge)
 		for m in _moves:
 			var s := sin(phase + m[2])
 			_skel.set_bone_pose_rotation(m[0], Quaternion(m[1], (maxf(s, 0) if m[4] == 1 else s) * m[3]))
@@ -69,6 +73,7 @@ var g: Game
 var list: Array[Foe] = []
 var planet: Planet
 var wait := 6.0              # 次の出現まで
+var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
 static var _made := {}
 
 func _init(game: Game) -> void: g = game
@@ -76,7 +81,7 @@ func _init(game: Game) -> void: g = game
 func clear() -> void:
 	for f in list:
 		if is_instance_valid(f): f.free()
-	list.clear(); planet = null
+	list.clear(); pops.clear(); planet = null
 
 # その星に出る4種。ふつうの敵と巨体が2種ずつ
 static func kinds(p: Planet) -> Array:
@@ -104,10 +109,31 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	for f in list.duplicate():
 		if f.dying > .6 or f.pos.distance_to(me) > 330: f.queue_free(); list.erase(f)
 		elif f.tick(p, me, dt): g.damage(f.row[7], "モンスターに倒された")
+		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
+	for q in pops: q[2] += dt
+	pops = pops.filter(func(q): return q[2] < 1.0)
+
+# 巨体は踏みつけて衝撃の輪を広げ(跳べばかわせる)、宙に浮く敵は光弾を撃つ(動けばかわせる)
+func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
+	f.slam -= dt
+	var far := f.pos.distance_to(me); var huge := f.big() > 4
+	if f.slam > 0 or not (huge or f.row[8] > 0) or far > (70.0 if huge else 110.0): return
+	f.slam = randf_range(5, 8); var col := Color(f.row[3])
+	if huge:
+		var r := 30.0 + f.big() * 2; var up := f.pos.normalized(); var at := up * (p.R + p.ground(up) + .6)
+		Fx.circle(p, at, up, r, col, 1.0, .15, 8)   # 予兆の輪
+		Fx.script(f, [[1.15, func():
+			Magic._ring(p, at, col, r * 1.1, .7); Shape.spray(p, at, Color(.4, .36, .32), 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
+			if g.on_foot() and g.walker.grounded and (g.walker.pos - p.position).distance_to(at) < r: g.damage(f.row[7], "踏みつけの衝撃に倒された")]])
+	else:
+		var from := f.heart(); var to := me; var o := Fx.orb(p, from, col); o.scale = Vector3.ONE * f.big() * .5; var h := Fx.halo(p, from, col, f.big() * 1.5)
+		Fx.flow(o, func(q): o.position = from.lerp(to, q); h.position = o.position, clampf(far / 45, .6, 1.8)).tween_callback(func():
+			o.queue_free(); h.queue_free(); Fx.burst(p, to, col, 5, .6)
+			if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < 5: g.damage(f.row[7] * .7, "光弾に倒された"))
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
-	f.take(dmg)
+	f.take(dmg); pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)
 	Fx.burst(planet, f.heart(), Color(f.row[3]), f.big() * 1.5, .4)
 	if f.hp > 0: return
 	f.dying = 0

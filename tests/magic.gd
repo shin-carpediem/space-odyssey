@@ -191,7 +191,7 @@ func foe(k: String, far: float) -> Monsters.Foe:
 	g.monsters.clear()
 	var d := (here() + g.walker.facing * far).normalized()
 	var f := g.monsters.spawn(earth, k, d * (earth.R + earth.height(d)), -g.walker.facing)
-	f.hp = 1e6; f.bite = 1e9   # 倒れず、噛まない
+	f.hp = 1e6; f.bite = 1e9; f.slam = 1e9   # 倒れず、噛まず、大技も出さない
 	await look(f.heart())
 	return f
 
@@ -219,6 +219,14 @@ func foes() -> void:
 	var far := wolf.pos.distance_to(here())
 	check(await until(func(): return g.hull < g.progress.max_hull(), 6), "寄ってきて噛みつく")
 	check(wolf.pos.distance_to(here()) < far, "こちらへ近づく")
+	var big := await foe("巨人", 30); big.slam = 0; big.hp = 900; g.hull = g.progress.max_hull()
+	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "巨体は踏みつけの衝撃で傷を負わせる")
+	big = await foe("巨人", 30); big.slam = 0; g.hull = g.progress.max_hull(); await secs(.9); g.walker.rise = 9; g.walker.grounded = false; await secs(.6)
+	eq(g.hull, g.progress.max_hull(), "跳べばかわせる")
+	var eye := await foe("凝視眼", 40); eye.slam = 0; g.hull = g.progress.max_hull()
+	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "浮く敵は光弾を撃つ")
+	big = await foe("岩巨像", 20); await cast("真空烈断"); await frames(3); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
+	wolf = await foe("影狼", 12)
 	wolf.hp = 1; wolf.bite = 1e9
 	var had: int = g.progress.crystals
 	await look(wolf.heart()); await cast("真空烈断")
