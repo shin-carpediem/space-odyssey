@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+global uniform float game_time;
 #include "noise.gdshaderinc"
 #include "fog.gdshaderinc"
 uniform vec3 col; uniform float lava=0.0;
@@ -8,7 +9,7 @@ varying vec3 lp;
 void vertex(){ lp=VERTEX; }
 float wave(vec3 p,float t){ return vnoise(p*0.045+t*0.25)*1.6+vnoise(p.yzx*0.17+t*0.5)*0.55+vnoise(p*0.6-t*0.8)*0.18+vnoise(p.zxy*2.1+t*1.3)*0.05; }
 void fragment(){
-	float d=length(VERTEX); float t=TIME*0.7; float near=smoothstep(1400.0,30.0,d);
+	float d=length(VERTEX); float t=game_time*0.7; float near=smoothstep(1400.0,30.0,d);
 	vec3 e=vec3(0.25+d*0.004,0.0,0.0); float w0=wave(lp,t);
 	vec3 g=vec3(wave(lp+e.xyy,t),wave(lp+e.yxy,t),wave(lp+e.yyx,t))-w0;
 	vec3 up=normalize(lp); g-=up*dot(g,up);

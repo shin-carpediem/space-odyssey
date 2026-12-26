@@ -8,6 +8,8 @@ var vel := Vector3.ZERO      # 接平面方向
 var rise := 0.0              # 上向きの速さ
 var jet := 1.0               # ジェットパックの残量
 var grounded := true
+var floating := 0.0          # 浮遊の魔法の残り秒
+var soft := false            # 魔法で宙に出た。次の着地では傷つかない
 
 func place(at: Vector3, face: Vector3) -> void:
 	pos = at; facing = face
@@ -28,18 +30,26 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, jet_s
 	look(mouse)
 	var wish := (facing * move.y + facing.cross(up) * move.x).limit_length(1) * (15.0 if run else 7.0)
 	vel = vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
-	if jump and grounded:
+	if floating > 0:
+		floating -= dt; soft = true
+		var v := 32.0 if run else 14.0
+		vel = vel.lerp(wish.limit_length(1) * v * cos(pitch), 1 - exp(-4 * dt))
+		var climb := move.y * v * sin(pitch) + (9.0 if jump else 0.0)
+		rise = lerpf(rise, climb, 1 - exp(-4 * dt))
+		if climb > .5: grounded = false
+	elif jump and grounded:
 		rise = 5; grounded = false
 	elif jump and jet > 0:
 		rise = minf(rise + 26 * dt, 14); jet -= dt / jet_seconds
-	rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
+	if floating <= 0: rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
 	if grounded: jet = minf(1, jet + dt * .7)
 	up = (lp + vel * dt).normalized()
 	rad += rise * dt
 	var floor_r := p.R + p.wade(up)
 	var impact := 0.0
 	if rad <= floor_r or (grounded and rad - floor_r < .6):
-		impact = -rise
+		impact = 0.0 if soft else -rise
+		if floating <= 0: soft = false
 		rad = floor_r; rise = 0; grounded = true
 	else: grounded = false
 	pos = p.position + p.push_out(up * rad, .6)

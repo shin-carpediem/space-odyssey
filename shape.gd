@@ -48,3 +48,22 @@ static func bone(a: Vector3, b: Vector3, r0: float, r1: float, m: Material) -> A
 	var y := (b - a).normalized()
 	var x := y.cross(Vector3(.2, .3, .93)).normalized()
 	return [cyl(r1, r0, a.distance_to(b), 9), Transform3D(Basis(x, y, x.cross(y)), (a + b) / 2), m]
+
+# 四方に散って消える粒。明るい色(1を超える値)は光って見える
+static func spray(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec: float, up := Vector3.ZERO, big := 1.0) -> void:
+	var p := CPUParticles3D.new()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = col
+	p.mesh = ball(1, 2, 6); p.mesh.material = m
+	p.one_shot = true; p.amount = n; p.explosiveness = 1; p.lifetime = sec; p.local_coords = true
+	p.spread = 180 if up == Vector3.ZERO else 80; p.direction = Vector3.UP if up == Vector3.ZERO else up
+	p.gravity = -up * speed * .6
+	p.initial_velocity_min = speed * .16; p.initial_velocity_max = speed
+	p.scale_amount_min = .012 * speed * big; p.scale_amount_max = .028 * speed * big
+	var c := Curve.new(); c.add_point(Vector2(0, 1)); c.add_point(Vector2(1, 0))
+	p.scale_amount_curve = c
+	p.position = at
+	to.add_child(p)
+	p.emitting = true
+	var t := p.create_tween()
+	t.tween_interval(sec + .3); t.tween_callback(p.queue_free)

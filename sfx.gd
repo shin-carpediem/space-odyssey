@@ -28,6 +28,13 @@ func _ready() -> void:
 	s.talk = _wav(.25, func(t): return sin(TAU * (420 + 160 * sin(TAU * 9 * t)) * t) * exp(-t * 9) * .3)
 	s.relic = _wav(3.0, func(t): return (sin(TAU * 220 * t) + sin(TAU * 330 * t) + sin(TAU * 495 * t) + sin(TAU * 660 * t)) * .18 * minf(t * 4, 1) * exp(-t * 1.1))
 	s.warp = _wav(3.0, func(t): return (sin(TAU * (60 * t + 70 * t * t)) * .3 + randf_range(-.15, .15)) * minf(t, 1) * minf((3 - t) * 2, 1))
+	s.blade = _wav(.35, func(t): return randf_range(-1, 1) * sin(PI * minf(t / .35, 1)) * sin(TAU * (500 - 900 * t) * t) * .6)
+	s.blink = _wav(.45, func(t): return sin(TAU * (300 * t + 1500 * t * t)) * exp(-t * 6) * .35)
+	s.fall = _wav(1.7, func(t): return (sin(TAU * (900 * t - 200 * t * t)) * .15 + randf_range(-.3, .3)) * t / 1.7)
+	s.quake = _wav(2.6, func(t): return (randf_range(-1, 1) * .5 + sin(TAU * (48 - 8 * t) * t) * .7) * exp(-t * 1.7))
+	s.doom = _wav(2.2, func(t): return (sin(TAU * 41 * t) + sin(TAU * 61.5 * t) * .6 + randf_range(-.4, .4)) * .4 * minf(t / 1.8, 1))
+	s.stop = _wav(1.2, func(t): return sin(TAU * (700 * t - 260 * t * t)) * (.6 + .4 * sin(TAU * 9 * t)) * exp(-t * 2.5) * .35)
+	s.unstop = _wav(.9, func(t): return sin(TAU * (120 * t + 420 * t * t)) * sin(PI * minf(t / .9, 1)) * .35)
 	var hum := _wav(1.0, func(t): return (sin(TAU * 60 * t) + .5 * sin(TAU * 121 * t) + .3 * sin(TAU * 183 * t)) * .3, true)
 	engine.stream = hum; engine.volume_db = -60
 	add_child(engine); engine.play()

@@ -11,6 +11,7 @@ var timer := 0.0             # 次に気が変わるまで
 var phase := 0.0             # 手足の動きの位相
 var cruise: float            # 空の生き物が保つ高さ
 var follow := 0.0            # 残り秒数だけプレイヤーについてくる
+var scared := 0.0            # 魔法に驚いて逃げている残り秒
 var placed := false          # 一度でも高さが決まったか
 # 騎乗中
 var rider: Node3D
@@ -31,6 +32,10 @@ func _init(kind: Species, at: Vector3, face: Vector3, big: float) -> void:
 
 func crown() -> Vector3: return pos + pos.normalized() * sc * .7   # 目を向ける先
 func reach() -> float: return 2.8 + sc * 1.4
+func panic(from: Vector3) -> void:
+	scared = 6; follow = 0
+	want = (pos - from).slide(pos.normalized()).normalized()
+	if want == Vector3.ZERO: want = fwd
 func _hop() -> float: return absf(sin(phase * .5)) * .7 * sc * clampf(absf(spd), 0, 1)
 func _low() -> float: return sc * (1.5 if species.move == "float" else .45)   # 地面すれすれの高さ
 
@@ -42,7 +47,10 @@ func roam(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 	var move := species.move
 	var base: float = {"walk": 1.6, "hop": 2.4, "fly": 8.0, "float": .8, "swim": 3.5}[move] * sqrt(sc) + .4
 	timer -= dt; follow = maxf(0, follow - dt)
-	if move in ["walk", "hop"] and follow <= 0 and ((species.temper == Species.TIMID and dist < 7) or (loud and species.temper != Species.FRIENDLY and dist < 26)):
+	scared = maxf(0, scared - dt)
+	if scared > 0:
+		goal = base * 4; timer = 1
+	elif move in ["walk", "hop"] and follow <= 0 and ((species.temper == Species.TIMID and dist < 7) or (loud and species.temper != Species.FRIENDLY and dist < 26)):
 		want = -to.normalized() if to.length() > .1 else fwd
 		goal = base * 4; timer = 1.5   # 逃げる
 	elif follow > 0 or (species.temper == Species.FRIENDLY and dist < 16 and move != "fly"):

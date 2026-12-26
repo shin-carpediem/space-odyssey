@@ -27,6 +27,22 @@ func _spawn(p: Planet, me: Vector3) -> void:
 		c.cruise = randf_range(9, 30) if sp.move == "fly" else randf_range(2.5, 9)
 		p.add_child(c); list.append(c)
 
+# 魔法で呼ぶ。そこで暮らせる種がいなければ null
+func summon(p: Planet, dir: Vector3, face: Vector3) -> Creature:
+	if planet != p: clear(); planet = p
+	var able := Species.of(p.body.habitat()).filter(func(s): return s.size < 3 and s.lives_at(p, dir))
+	if able.is_empty(): return null
+	var sp: Species = able[randi() % able.size()]
+	var c := Creature.new(sp, dir * (p.R + p.ground(dir) + (2.0 if sp.flies() else 0.0)), face.slide(dir).normalized(), maxf(sp.size, .6))
+	c.cruise = 6; c.placed = true; c.follow = 60
+	p.add_child(c); list.append(c)
+	return c
+
+# at から r 以内の生き物が驚いて逃げる
+func scatter(at: Vector3, r: float) -> void:
+	for c in list:
+		if not c.rider and c.pos.distance_to(at) < r: c.panic(at)
+
 func tick(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 	if planet != p:
 		clear(); planet = p

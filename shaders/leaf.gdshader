@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+global uniform float game_time;
 #include "noise.gdshaderinc"
 uniform vec4 col:source_color; uniform int mode=0; // 0広葉 1針葉 2草
 uniform float wind=1.0;
@@ -7,7 +8,7 @@ varying float tone; varying float top;
 void vertex(){
 	vec3 o=MODEL_MATRIX[3].xyz; tone=hash13(floor(MODEL_MATRIX[0].xyz*400.0)); top=VERTEX.y;
 	float k=mode==2?VERTEX.y*VERTEX.y*0.35:max(VERTEX.y-1.0,0.0)*0.014+UV.x*0.03;
-	float ph=TIME*1.7+tone*6.0+VERTEX.x*0.7;
+	float ph=game_time*1.7+tone*6.0+VERTEX.x*0.7;
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3))*k*wind; VERTEX.z+=cos(ph*0.8)*k*wind;
 }
 void fragment(){

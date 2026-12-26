@@ -18,6 +18,7 @@ var collected := {}          # 採ったクリスタルと開けた宝箱
 var book := {}               # 生物図鑑: 観察した種
 var worlds := {}             # 世界図鑑: 降り立った文明
 var music_on := true
+var scars := Scars.new()    # 魔法で壊したもの
 
 func here() -> Galaxy.System: return systems[sys_id]
 
@@ -87,7 +88,7 @@ func save() -> void:
 	if f == null:
 		push_warning("セーブ失敗: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_string(JSON.stringify({"sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book, "music": music_on}))
+	f.store_string(JSON.stringify({"sys": sys_id, "crystals": crystals, "upg": upg, "relics": relics, "visited": visited, "collected": collected, "worlds": worlds, "fauna": book, "music": music_on, "broken": scars.broken, "craters": scars.craters}))
 	f.close()
 	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
 
@@ -106,3 +107,5 @@ func restore() -> void:
 	worlds = j.get("worlds", {})
 	book = j.get("fauna", {})
 	music_on = bool(j.get("music", true))
+	scars.broken = j.get("broken", {})
+	scars.craters = j.get("craters", {})

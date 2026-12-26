@@ -23,6 +23,9 @@ var ship := Ship.new()
 var walker := Walker.new()
 var fauna := Fauna.new()
 var combat := Combat.new(self)
+var magic := Magic.new(self)
+var clock := 0.0             # 世界の時計。時間停止の魔法で止まる
+var shake := 0.0             # 画面の揺れ
 var mount: Creature          # 乗っている生き物
 var room: Room               # 入っている部屋
 var near: Planet             # いちばん近い天体
@@ -66,6 +69,7 @@ func load_system(id: int) -> void:
 	var s := progress.here()
 	fauna.clear()
 	combat.enter_system()
+	magic.forget()
 	for p in planets:
 		world.remove_child(p)
 		p.free()
@@ -77,7 +81,7 @@ func load_system(id: int) -> void:
 	for b in Galaxy.bodies(id, s.name):
 		var p := Planet.new()
 		world.add_child(p)
-		p.setup(b, id, progress.collected)
+		p.setup(b, id, progress.collected, progress.scars)
 		planets.append(p)
 	# 目的の天体を正面に見る位置に出現
 	var landables := planets.filter(func(p): return p.landable)
@@ -95,6 +99,21 @@ func load_system(id: int) -> void:
 	shift_origin(ship.position)
 	near = null
 	progress.save()
+
+# 砕けたり、よみがえったりした惑星を作り直す
+func replace_planet(p: Planet) -> Planet:
+	var q := Planet.new()
+	world.add_child(q)
+	q.setup(p.body, p.sys_id, progress.collected, progress.scars)
+	q.position = p.position
+	planets[planets.find(p)] = q
+	if fauna.planet == p: fauna.clear()
+	if home == p: home = q
+	if near == p: near = q
+	magic.forget()
+	world.remove_child(p)
+	p.queue_free()
+	return q
 
 func _make_star(col: Color) -> void:
 	star = Node3D.new()
@@ -149,16 +168,21 @@ func _process(dt: float) -> void:
 			Mode.WALK: _walk(dt)
 			Mode.ROOM: _room(dt)
 			Mode.RIDE: _ride(dt)
-		if mode == Mode.FLY: combat.tick(dt)
+		if mode == Mode.FLY: combat.tick(dt, magic.frozen > 0)
+		magic.tick(dt)
+		if magic.frozen <= 0: clock += dt
 		since_hit += dt
 		if since_hit > 6 and not overheat: hull = minf(progress.max_hull(), hull + 6 * dt)
-		_wildlife(dt)
+		if magic.frozen <= 0: _wildlife(dt)
+		shake = maxf(0, shake - shake * 2.5 * dt - .05 * dt)
+		cam.h_offset = randfn(0, .12) * shake; cam.v_offset = randfn(0, .12) * shake
+	RenderingServer.global_shader_parameter_set("game_time", fmod(clock, 3600))
 	mouse = Vector2.ZERO
 	var me := walker.pos if on_foot() or room else ship.position
 	if me.length() > 800: shift_origin(me)
 	var dark := heavens.update(cam.position, near, alt, star.position if star else planets[0].position, progress.here().col, planets, room != null and not room.view)
 	lamp.visible = on_foot() and dark
-	for p in planets: p.update_lod(cam.position - p.position)
+	for p in planets: p.update_lod(cam.position - p.position, clock)
 	ship.pit.tick(dt)
 	if music.tick(_bgm(), dt, combat.active()): hud.now = [Music.TITLE[music.cur], 7.0]
 	hud.tick(dt)
@@ -194,6 +218,7 @@ func _find_near(pos: Vector3) -> void:
 	near = null; alt = 1e9
 	for p in planets:
 		var a := pos.distance_to(p.position) - p.R
+		if p.shattered: a = maxf(a, 2000)   # かけらの間は飛び抜けられる
 		if a < alt: near = p; alt = a
 	if near.landable and alt < near.R:
 		alt -= near.ground((pos - near.position).normalized())
@@ -258,7 +283,7 @@ func _land() -> void:
 		ship.show_outside()
 		var out := p.push_out(goal + ship.basis.x * 7, 1).normalized()
 		walker.place(p.position + out * (p.R + p.ground(out)), -ship.basis.z)
-		walker.jet = 1
+		walker.jet = 1; walker.floating = 0
 		cam.fov = 75
 		_set_home(p)
 		hud.say("%s ── %s" % [p.body.name, p.body.label()], 5)
@@ -266,6 +291,12 @@ func _land() -> void:
 			sfx.play("relic")
 			reward("世界図鑑に登録: %s  (%d / %d)" % [p.body.label(), progress.worlds.size(), Themes.INFO.size()], "world", 8)
 		progress.save())
+
+# 足元の地形が変わったとき、停めてある船を地面に合わせる
+func settle_ship() -> void:
+	var up := (ship.position - near.position).normalized()
+	ship.position = near.position + up * (near.R + near.ground(up) + 1.5)
+	_set_home(near)
 
 func _board() -> void:
 	mode = Mode.TWEEN
@@ -294,7 +325,7 @@ func _mount(c: Creature) -> void:
 	mode = Mode.RIDE
 	sfx.play("cry"); hud.say("%sの背に乗った" % c.species.name, 3)
 
-func _dismount() -> void:
+func dismount() -> void:
 	var c := mount
 	c.dismount(); c.follow = 60.0
 	mount = null
@@ -384,7 +415,7 @@ func _crystal_action() -> Action:
 func _riding_action() -> Action:
 	var a := _crystal_action()
 	if a: return a
-	return Action.new("[F] 降りる", _dismount) if mount.landed or not mount.species.flies() else Action.new("地面に近づくと降りられる")
+	return Action.new("[F] 降りる", dismount) if mount.landed or not mount.species.flies() else Action.new("地面に近づくと降りられる")
 
 func _walking_action() -> Action:
 	var a := _crystal_action()
@@ -495,6 +526,8 @@ func _input(ev: InputEvent) -> void:
 			return
 		match ev.physical_keycode:
 			KEY_F: if not hud.map_open: interact()
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: magic.choose(ev.physical_keycode - KEY_1)
+			KEY_Q: if not hud.map_open: magic.cast()
 			KEY_M, KEY_TAB: if mode in [Mode.FLY, Mode.WALK, Mode.ROOM, Mode.RIDE]: set_map(not hud.map_open)
 			KEY_ESCAPE:
 				if hud.map_open: set_map(false)
@@ -507,6 +540,7 @@ func _input(ev: InputEvent) -> void:
 			KEY_H: hud.help = not hud.help
 			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif ev is InputEventMouseButton and ev.pressed and not hud.map_open:
+		if ev.button_index == MOUSE_BUTTON_RIGHT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: magic.cast()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func set_map(on: bool) -> void:

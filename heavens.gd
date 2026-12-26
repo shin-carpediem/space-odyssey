@@ -53,6 +53,11 @@ func enter_system(systems: Array[Galaxy.System], s: Galaxy.System) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, arr)
 	_stars.mesh = mesh
 
+# 時が止まった世界は色を失う
+func set_frozen(on: bool) -> void:
+	env.adjustment_enabled = on
+	env.adjustment_saturation = .12; env.adjustment_contrast = 1.15
+
 # eye: カメラの位置、light: 恒星の位置、sealed: 閉じた部屋の中か。戻り値は、灯りが要る暗さか
 func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Color, planets: Array[Planet], sealed: bool) -> bool:
 	var a := 0.0                 # 大気の濃さ

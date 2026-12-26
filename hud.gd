@@ -8,6 +8,7 @@ var font := SystemFont.new()
 var msgs: Array = []
 var hurt := 0.0
 var now := ["", 0.0]         # 曲名の表示 [文字, 残り秒]
+var flash := 0.0             # 魔法の白い光
 var fade := 0.0              # 1で暗転
 var help := true
 var map_open := false
@@ -80,6 +81,7 @@ func set_warp(k: float, white: float) -> void:
 func tick(dt: float) -> void:
 	hurt = maxf(0, hurt - dt * 1.5)
 	now[1] -= dt
+	flash = maxf(0, flash - dt * 2)
 	for m in msgs: m[1] -= dt
 	msgs = msgs.filter(func(m): return m[1] > 0)
 	c.queue_redraw()
@@ -146,7 +148,7 @@ func _draw_hud() -> void:
 				var cp: Vector3 = p.position + ct.center * (p.R + ct.h + 60)
 				if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 1500): marker(cp, "%s  %s" % [ct.title, dist_str(me.distance_to(cp))], Color(1, .85, .95), 7, ct == best)
 		elif not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない
-			marker(p.position, "%s  %s  %s%s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R), "  ◆遺構反応" if relic else ""], GOLD if relic else Color(CY, .75), 6, false)
+			marker(p.position, "%s  %s  %s%s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R), "  ✕崩壊" if p.shattered else ("  ◆遺構反応" if relic else "")], GOLD if relic and not p.shattered else Color(CY, .75), 6, false)
 	if g.near and g.near.landable and g.alt < 500 and not inside:
 		for id in g.near.crystals:
 			var n: Node3D = g.near.crystals[id]
@@ -178,6 +180,7 @@ func _draw_hud() -> void:
 		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed(), 20)
 		if g.alt < 20000: text(c, Vector2(sz.x - 230, b + 6), "高度  " + dist_str(maxf(0, g.alt)), 16, Color(1, 1, 1, .8))
 	if now[1] > 0: text(c, Vector2(40, 132), "♪ " + now[0], 16, Color(1, .9, .7, minf(1, now[1])))
+	if not inside: _draw_magic()
 	if g.overheat: text(c, Vector2(sz.x / 2, 210), "警告: 船体温度 上昇中", 24, Color(1, .4, .2), true)
 	var pr: String = g.prompt()
 	if pr != "": text(c, Vector2(sz.x / 2, sz.y * (.55 if pit else .88)), pr, 22, Color.WHITE, true)
@@ -190,9 +193,27 @@ func _draw_hud() -> void:
 	if help:
 		var ls := ["WASD 移動 / マウス 視点", "Shift 走る ・ Space ジャンプ/噴射", "F 話す・採取・観察・乗る・建物に入る"] if walking else ["マウス 旋回 / A D ロール", "W 前進 ・ S 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸", "V 操縦席 / 外からの視点"]
 		if riding: ls = ["W S 進む・下がる / A D・マウス 向き", "Shift 全速力 ・ " + ("Space 上昇(視線の向きに飛ぶ)" if g.mount.species.flies() else "Space ジャンプ"), "F 降りる・採取"]
+		ls.append("1〜5 魔法を選ぶ ・ Q / 右クリック 唱える")
 		ls.append("M 星図・改造 ・ N 音楽 ・ H 説明を隠す")
 		for i in ls.size(): text(c, Vector2(sz.x - 330, 50 + i * 25), ls[i], 14, Color(1, 1, 1, .75))
+	if flash > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(.85, .8, 1, flash * .7))
 	if fade > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, fade))
+
+const VIOLET := Color(.8, .7, 1)
+func _draw_magic() -> void:
+	var m := g.magic
+	var y := 172.0
+	c.draw_rect(Rect2(28, 150, 268, 178), Color(.02, .02, .08, .45))
+	for i in Magic.SCHOOLS.size():
+		var on := m.current.school == i
+		text(c, Vector2(40, y), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]] + ("  %s" % m.current.name if on else ""), 17 if on else 14, VIOLET if on else Color(1, 1, 1, .55))
+		y += 25 if on else 21
+	var short := m.mp < m.current.cost
+	text(c, Vector2(40, y + 2), m.current.note, 13, Color(1, 1, 1, .75))
+	bar(Vector2(40, y + 32), 240, m.mp / Magic.MP, Color(.6, .45, 1), "魔力  %d / %d   消費 %d%s" % [m.mp, Magic.MP, m.current.cost, "  不足" if short else ""])
+	c.draw_line(Vector2(40 + 240 * m.current.cost / Magic.MP, y + 29), Vector2(40 + 240 * m.current.cost / Magic.MP, y + 42), Color.WHITE, 2)
+	if m.frozen > 0: text(c, Vector2(c.size.x / 2, 240), "時間停止  あと %d 秒" % ceil(m.frozen), 24, VIOLET, true)
+	if g.walker.floating > 0 and g.mode == Game.Mode.WALK: text(c, Vector2(c.size.x / 2, 272), "浮遊  あと %d 秒" % ceil(g.walker.floating), 18, VIOLET, true)
 
 # --- 星図 ---
 func set_map(on: bool) -> void:

@@ -30,9 +30,13 @@ func enter_system() -> void:
 	clear()
 	next_raid = randf_range(45, 90)
 
-func tick(dt: float) -> void:
+# frozen: 時間停止中は自分の弾だけが動く
+func tick(dt: float, frozen := false) -> void:
 	_cooldown -= dt
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _cooldown <= 0: _shoot()
+	for b in bolts.duplicate():
+		if (b.mine or not frozen) and _advance(b, dt): return
+	if frozen: return
 	var sys := g.progress.sys_id
 	if g.alt > 900 and sys != Galaxy.START and sys != 0 and not active():
 		next_raid -= dt
@@ -41,8 +45,6 @@ func tick(dt: float) -> void:
 			for i in randi_range(1, 3): spawn()
 			g.hud.say("警告: 宇宙海賊が接近中!", 5)
 	for e in pirates.duplicate(): _hunt(e, dt)
-	for b in bolts.duplicate():
-		if _advance(b, dt): return
 
 func _shoot() -> void:
 	_cooldown = .13
@@ -102,10 +104,7 @@ func _advance(b: Bolt, dt: float) -> bool:
 	if b.mine:
 		for e in pirates.duplicate():
 			if not hits.call(e, 8.0): continue
-			b.life = 0; e.hp -= g.progress.laser_damage(); g.sfx.play("hit")
-			if e.hp <= 0:
-				explode(e.position); e.queue_free(); pirates.erase(e)
-				g.progress.defeat_pirate(); g.reward("海賊を撃破", "pirate", 3)
+			b.life = 0; strike(e, g.progress.laser_damage())
 			break
 	elif hits.call(g.ship, 4.0):
 		b.life = 0
@@ -113,18 +112,19 @@ func _advance(b: Bolt, dt: float) -> bool:
 	if b.life <= 0: b.queue_free(); bolts.erase(b)
 	return false
 
+func strike(e: Pirate, power: float) -> void:
+	e.hp -= power; g.sfx.play("hit")
+	if e.hp > 0: return
+	explode(e.position); e.queue_free(); pirates.erase(e)
+	g.progress.defeat_pirate(); g.reward("海賊を撃破", "pirate", 3)
+
+func pirate_ahead(look: Vector3, far: float) -> Pirate:
+	var best: Pirate; var ba := .12
+	for e in pirates:
+		var to := e.position - g.cam.position
+		if to.length() < far and look.angle_to(to) < ba: ba = look.angle_to(to); best = e
+	return best
+
 func explode(pos: Vector3) -> void:
 	g.sfx.play("boom")
-	var p := CPUParticles3D.new()
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(5, 1.8, .4)
-	p.mesh = Shape.ball(.8, 1.6, 6); p.mesh.material = m
-	p.one_shot = true; p.amount = 60; p.explosiveness = 1; p.lifetime = 1.4; p.local_coords = true
-	p.spread = 180; p.gravity = Vector3.ZERO
-	p.initial_velocity_min = 10; p.initial_velocity_max = 60
-	var c := Curve.new(); c.add_point(Vector2(0, 1)); c.add_point(Vector2(1, 0))
-	p.scale_amount_curve = c
-	p.position = pos
-	g.world.add_child(p)
-	p.emitting = true
-	g.get_tree().create_timer(2).timeout.connect(p.queue_free)
+	Shape.spray(g.world, pos, Color(5, 1.8, .4), 60, 60, 1.4)

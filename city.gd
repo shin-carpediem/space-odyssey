@@ -8,6 +8,7 @@ class Building:
 	var id: String
 	var x: float; var z: float
 	var radius: float; var top: float   # 円柱とみなした当たり判定
+	var broken := false
 	func enterable() -> bool: return radius > 4   # 像や塔など細いものには入れない
 	func big() -> bool: return radius > 12
 	func tall() -> bool: return top > 25
@@ -30,6 +31,9 @@ var R: float
 var buildings: Array[Building] = []
 var people: Array[Passerby] = []
 var vehicles: Array[Vehicle] = []
+var things: Array[Fragile] = []
+var _rubble := {}            # 壊れた建物の id -> 瓦礫
+static var _rubble_mesh: Mesh
 
 func _init(dir: Vector3, height: float, planet_r: float) -> void:
 	center = dir; h = height; R = planet_r
@@ -48,21 +52,48 @@ func _flat(up: Vector3) -> Vector2:
 	var k: float = R / up.dot(center)
 	return Vector2(up.dot(east) * k, up.dot(south) * k)
 
-func _add_building(prefix: String, x: float, z: float, radius: float, top: float) -> void:
-	if radius <= 0: return
+func _add_building(prefix: String, x: float, z: float, radius: float, top: float) -> Building:
+	if radius <= 0: return null
 	var b := Building.new()
 	b.city = self; b.id = "%s:%d" % [prefix, buildings.size()]
 	b.x = x; b.z = z; b.radius = radius; b.top = top
 	buildings.append(b)
+	return b
 
-static func _scatter(mesh: Mesh, places: Array) -> MultiMeshInstance3D:
+# 同じ形を並べて描く。壊せるように1つずつ Fragile を付ける
+func _place(mesh: Mesh, places: Array, kind: int, prefix: String) -> Array[Fragile]:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh; mm.instance_count = places.size()
-	for i in places.size(): mm.set_instance_transform(i, places[i])
+	var out: Array[Fragile] = []
+	for i in places.size():
+		mm.set_instance_transform(i, places[i])
+		out.append(Fragile.new(kind, "x%s:%d" % [prefix, things.size() + i], places[i], [mm], i))
+	things.append_array(out)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	return mi
+	add_child(mi)
+	return out
+
+static func _attach(f: Fragile, b: Building, radius: float, top: float) -> void:
+	f.building = b; f.size = radius; f.top = top
+
+# 壊れた建物は通り抜けられ、跡に瓦礫が残る
+func set_broken(f: Fragile, on: bool) -> void:
+	if f.building: f.building.broken = on
+	if f.kind != Fragile.BUILDING or on == _rubble.has(f.id): return
+	if not on:
+		_rubble[f.id].queue_free(); _rubble.erase(f.id)
+		return
+	if not _rubble_mesh:
+		var rock := Flora.rock(Color(.42, .4, .37), 3)
+		var parts := []
+		for i in 7: parts.append([rock, Transform3D(Basis(Vector3(.3, 1, .2).normalized(), i * 1.9).scaled(Vector3.ONE * (.34 - i * .03)), Vector3(cos(i * 2.4), .02, sin(i * 2.4)) * .11 * i), rock.surface_get_material(0)])
+		_rubble_mesh = Shape.merge(parts)
+	var n := MeshInstance3D.new()
+	n.mesh = _rubble_mesh
+	n.transform = f.xf.scaled_local(Vector3.ONE * maxf(f.size, 4))
+	add_child(n); _rubble[f.id] = n
 
 # 街を建てる。style は meshes() の結果、index は惑星内の都市番号、prefix は建物IDの前半
 func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
@@ -70,12 +101,9 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd + index * 31
 	var landmark: Array = plan.centers[index % plan.centers.size()]
-	var lm := MeshInstance3D.new()
-	lm.mesh = Shape.merge(landmark[0]); lm.transform = at(0, 0)
-	add_child(lm)
-	_add_building(prefix, 0, 0, landmark[1], landmark[2])
-	var place := []
-	for k in style.kinds: place.append([])
+	_attach(_place(Shape.merge(landmark[0]), [at(0, 0)], Fragile.BUILDING, prefix)[0], _add_building(prefix, 0, 0, landmark[1], landmark[2]), landmark[1], landmark[2])
+	var place := []; var owner := []
+	for k in style.kinds: place.append([]); owner.append([])
 	for ix in range(-7, 8):
 		for iz in range(-7, 8):
 			var x := ix * Themes.CELL; var z := iz * Themes.CELL
@@ -83,15 +111,17 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			var k: int = rng.randi() % place.size()
 			var sc := rng.randf_range(.85, 1.15)
 			place[k].append(at(x, z, 0, (rng.randi() % 4) * PI / 2).scaled_local(Vector3(1, sc, 1)))
-			_add_building(prefix, x, z, plan.kinds[k][1], plan.kinds[k][2] * sc)
-	for k in place.size(): add_child(_scatter(style.kinds[k], place[k]))
+			owner[k].append([_add_building(prefix, x, z, plan.kinds[k][1], plan.kinds[k][2] * sc), plan.kinds[k][1], plan.kinds[k][2] * sc])
+	for k in place.size():
+		var made := _place(style.kinds[k], place[k], Fragile.BUILDING, prefix)
+		for i in made.size(): _attach(made[i], owner[k][i][0], owner[k][i][1], owner[k][i][2])
 	# 街灯など: 交差点の角
 	var spots := []
 	for ix in range(-7, 7):
 		for iz in range(-7, 7):
 			var x := (ix + .5) * Themes.CELL + 4.3; var z := (iz + .5) * Themes.CELL + 6.5
 			if Vector2(x, z).length() < RADIUS - 14: spots.append(at(x, z, 0, -PI / 2 if (ix + iz) % 2 else PI))
-	add_child(_scatter(style.street, spots))
+	_place(style.street, spots, Fragile.LAMP, prefix)
 	for i in 26:
 		var p := Passerby.new(style.person)
 		p.x = (rng.randi_range(-4, 3) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-110, 110)
@@ -112,8 +142,8 @@ static func meshes(theme: String) -> Dictionary:
 	var merged := func(k): return Shape.merge(k[0])
 	return {"plan": plan, "kinds": plan.kinds.map(merged), "movers": plan.movers.map(merged), "person": Themes.person(theme), "street": Themes.street(theme)}
 
-# 乗り物と住人を動かす。ground は向きから地面の高さを返す関数
-func animate(cam: Vector3, t: float, ground: Callable) -> void:
+# 乗り物と住人を動かす。ground と dip は、向きから地面の高さとクレーターの深さを返す関数
+func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 	var dist := cam.distance_to(origin())
 	visible = dist < 9000
 	if dist > 2200: return
@@ -130,6 +160,7 @@ func animate(cam: Vector3, t: float, ground: Callable) -> void:
 		var s := p.z + sin(ph) * p.span
 		var fw := cos(ph) > 0
 		var tr := at(s if p.swap else p.x, p.x if p.swap else s, absf(sin(t * 6 + p.phase)) * .06, (-PI / 2 if fw else PI / 2) if p.swap else (PI if fw else 0.0))
+		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized())
 		if tr.origin.distance_to(cam) < 4.5:  # 話せる距離ではこちらを向いて止まる
 			var to := (cam - p.node.position).slide(p.node.position.normalized())
 			if p.stopped and to.length() > .3: p.node.basis = Basis.looking_at(to.normalized(), tr.origin.normalized())
@@ -149,7 +180,7 @@ func building_near(pos: Vector3) -> Building:
 	if distance(up) > REACH or pos.length() - R - h > 3: return null
 	var q := _flat(up)
 	for b in buildings:
-		if b.enterable() and q.distance_to(Vector2(b.x, b.z)) < b.radius + 2.2: return b
+		if not b.broken and b.enterable() and q.distance_to(Vector2(b.x, b.z)) < b.radius + 2.2: return b
 	return null
 
 # 建物を円柱とみなして押し戻す
@@ -161,6 +192,7 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	var x: float = up.dot(east) * k; var z: float = up.dot(south) * k
 	var alt: float = pos.length() - R - h
 	for b in buildings:
+		if b.broken: continue
 		var dx := x - b.x; var dz := z - b.z
 		var q := dx * dx + dz * dz
 		var r := b.radius + margin

@@ -6,6 +6,7 @@ uniform float R; uniform float amp; uniform float sea=-1e9; uniform float lava=0
 uniform float earth=0.0;
 uniform int city_n=0; uniform vec3 city_c[8]; uniform vec3 city_t[8];
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
+uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 lp; varying vec3 ln;
 void vertex(){ lp=VERTEX; ln=NORMAL; }
@@ -56,6 +57,11 @@ void fragment(){
 			ALBEDO=mix(ALBEDO,(lin(road)*0.9+0.10)*(0.7+0.5*grain)*(1.0-0.45*pj)*(1.0-0.5*smoothstep(0.25,0.05,abs(m-3.75))),smoothstep(5.0+aa,5.0-aa,m)*(1.0-rd)*in_c);
 			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(m-3.4))*in_c;
 		}
+	}
+	for(int i=0;i<crater_n;i++){ // 焼け跡
+		float q=distance(up,crater_c[i])*R/crater_r[i]+(mid-0.5)*0.5;
+		float s=smoothstep(1.7,0.75,q);
+		ALBEDO=mix(ALBEDO,vec3(0.055,0.045,0.04)*(0.4+grain*1.2),s*0.88); EMISSION*=1.0-s;
 	}
 	FOG=haze(dist);
 }
