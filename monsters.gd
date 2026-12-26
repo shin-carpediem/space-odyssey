@@ -30,6 +30,7 @@ class Foe extends Node3D:
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
 	var slam := 4.0           # 次の大技(踏みつけ・光弾)まで
 	var foot := 0.0           # どちらの足を踏み出しているか
+	var found := false        # 弱点を突かれたことがある
 	var broke := false        # 巨体は体力が7割を切ると外殻が砕け、クリスタルを落とす
 	var rage := false         # 巨体は追い詰められると怒り狂う: 速く動き、大技の間が詰まる
 	var poise := 0.0; var down := 0.0   # 巨体は、続けて大きく打たれると体勢を崩す。その残り秒
@@ -208,8 +209,14 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 				if web and g.mode == Game.Mode.WALK and g.walker.dodging <= 0 and (g.walker.pos - p.position).distance_to(to) < r: snare = 4.0; g.hud.say("糸に絡め取られた ・ 足が鈍る", 3)
 				if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < r: g.damage(f.row[7] * .7, "光弾に倒された"))
 
+# 姿ごとの弱点。その色の技を放った直後(刃に力が宿っている間)は 1.5 倍効く
+const WEAK := {"beast": Arcana.GOLD, "giant": Arcana.THUNDER, "spider": Arcana.FIRE, "wyrm": Arcana.AZURE, "gazer": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "treant": Arcana.FIRE, "titan": Arcana.VOID}
+
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
+	if g.magic.imbue > 0 and WEAK.get(f.row[1]) == g.magic._tint:
+		dmg *= 1.5
+		if not f.found: f.found = true; g.hud.say("弱点を突いた ・ この力がよく効く", 3)
 	var up_before := f.down <= 0
 	if not up_before: dmg *= 1.5   # 崩れている間は、よく効く
 	f.take(dmg)
