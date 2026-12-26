@@ -88,6 +88,7 @@ func _init(game: Game) -> void:
 		Spell.new(9, "暴嵐竜巻", 40, "天まで届く竜巻が呑み、巻き上げる", a.call(arcana.tornado), Arcana.JADE),
 		Spell.new(6, "天断大刃", 40, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
 		Spell.new(8, "瞬影連撃", 20, "狙った敵の懐へ踏み込み、目にも止まらぬ連撃", arcana.flurry, Arcana.GOLD),
+		Spell.new(6, "万剣降臨", 45, "天に並んだ光の剣が降り注いで突き立ち、まとめて爆ぜる", a.call(arcana.blades), Arcana.THUNDER),
 		Spell.new(8, "巨神鉄槌", 50, "天から光の鉄槌が落ち、一帯を叩き潰す", a.call(arcana.hammer), Arcana.GOLD)]
 	current = spells[0]
 

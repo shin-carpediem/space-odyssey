@@ -479,6 +479,25 @@ func hammer() -> void:
 		_shake(2.8); _smite(s, Vector3.ZERO, 30 * k); if s.p: g.monsters.hit_near(s.position, 30 * k * BIG, 140 * k)
 		_crater(s, 24 * k)]])
 
+# 万剣降臨: 天に並んだ光の剣が次々に降って突き立ち、最後にまとめて爆ぜる
+func blades() -> void:
+	var s := _stage(4.0); var k := s.k; var r := 22.0 * k; var long := 26.0 * k
+	Fx.circle(s, _normal(s) * .8, _normal(s), r * 1.2, THUNDER, .5, 1.8, 8); _launch(s, THUNDER)
+	var box := BoxMesh.new(); var swords := []
+	for i in 14:
+		var a := i * 2.4; var at := Vector3(cos(a), 0, sin(a)) * r * sqrt((i + .5) / 14.0)   # 渦に並べると、円の中にむらなく散る
+		var b := Magic._glow(box, THUNDER.lerp(Color.WHITE, .5), .9); s.add_child(b); swords.append(b)
+		b.scale = Vector3(.9 * k, long, .25 * k); b.position = at + Vector3.UP * 150; b.rotation.y = a
+		Fx.flow(b, func(q): b.position = at + Vector3.UP * lerpf(150, long * .4, q * q * q), .4, .3 + i * .07).tween_callback(func():
+			Fx.burst(s, at + Vector3.UP * 2, THUNDER, 7 * k, .5); m._ring(s, at + _normal(s), THUNDER, 9 * k, .5); _shake(.6)
+			if s.p: g.monsters.hit_near(s.position, r * BIG, 12 * k))
+	Fx.script(s, [[2.1, func():
+		for b in swords: b.queue_free()
+		Fx.burst(s, Vector3.UP * 3, THUNDER, 26 * k, 1.5); for i in 3: m._ring(s, _normal(s) * (1.1 + i), THUNDER if i != 1 else Color.WHITE, (34 + i * 22) * k, .9 + i * .2)
+		if s.p: m._dust(s.p, s.position, Color(.4, .36, .32), 110, 36 * k * BIG, 2.6)
+		_shake(2.4); _smite(s, Vector3.ZERO, r); if s.p: g.monsters.hit_near(s.position, r * BIG, 100 * k)
+		_crater(s, 16 * k)]])
+
 # 天断大刃: 身の丈をはるかに超える光の大刃で、見渡すかぎりを横一文字に薙ぐ
 func sweep() -> void:
 	var s := _stage(3.0); var k := s.k; var from := s.to_local(g.cam.position); from.y = 3
