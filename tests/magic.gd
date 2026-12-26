@@ -278,6 +278,7 @@ func foes() -> void:
 	m._chain_t = 0; await frames(2)
 	big = await foe("巨人", 40); big.hp = 500; var c0: int = g.progress.crystals; g.monsters._hit(big, 200)
 	check(big.broke and g.progress.crystals >= c0 + 5, "巨体を削ると外殻が砕けてクリスタルが出る")
+	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
 	check(big.slam < 4, "怒ると大技の間が詰まる %s" % big.slam); g.hull = g.progress.max_hull(); g.monsters.clear(); await secs(2); g.hull = g.progress.max_hull()
 	m.imbue = 0; await cast("煉獄焦天炎柱"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力が刃に宿る")

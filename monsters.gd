@@ -227,6 +227,8 @@ func _hit(f: Foe, dmg: float) -> void:
 	if f.big() > 4 and not f.broke and f.hp > 0 and f.hp < f.row[5] * .7:
 		f.broke = true; g.progress.crystals += 5; g.hud.say("外殻を砕いた ・ クリスタル +5", 3); g.shake = maxf(g.shake, 1.2)
 		Shape.spray(planet, f.heart(), Color(f.row[2]), 40, f.big() * 4, 1.6, f.pos.normalized()); Fx.motes(planet, f.heart(), Color(f.row[3]), 40, f.big() * 3, 1.2)
+		var mi: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]   # 砕けた体は、ひびが強く光る。その一体だけ肌を複製する
+		var skin: ShaderMaterial = mi.get_surface_override_material(0).duplicate(); skin.set_shader_parameter("veins", 2.6); mi.set_surface_override_material(0, skin)
 	if up_before and f.down > 0 and f.hp > 0:
 		g.hud.say("体勢を崩した! 今が好機", 3); g.shake = maxf(g.shake, 1.5); Magic._ring(planet, f.pos + f.pos.normalized(), Color(f.row[3]), f.big() * 8, .9)
 	pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)
