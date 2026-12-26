@@ -144,6 +144,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.tick(p, me, dt): g.damage(f.row[7], "モンスターに倒された")
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
+	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.big() > 15 and f.dying < 0) else 0.0, minf(dt * .7, 1))
 	combo_t -= dt; snare = maxf(0, snare - dt)
 	if combo_t < 0: combo = 0
 	for q in pops: q[2] += dt

@@ -243,6 +243,7 @@ func foes() -> void:
 	check(packed and said("群れ"), "小さな敵は、ときどき群れで現れる"); mo.wait = 1e9; mo.pack = 0; mo.clear()
 	var god := await foe(Monsters.BOSS, 300); god.slam = 0; g.hull = g.progress.max_hull()
 	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "巨神は遠くから、目の光で地を焼く")
+	await secs(1.5); check(g.heavens.dread > .5, "巨神がいる間は空が暗む %s" % g.heavens.dread)
 	god.hp = 1; g.monsters._hit(god, 10); check(god.dying >= 0 and said("巨神を討ち取った"), "巨神を倒すと、光の柱が天へ抜ける")
 	Engine.time_scale = 1; await secs(1); g.hull = g.progress.max_hull(); mo.clear()
 	big = await foe("岩巨像", 15); m.mp = 50; Input.action_press("fire"); await secs(1.2); Input.action_release("fire")

@@ -12,6 +12,7 @@ const AIR := {"terra": [Color(.9, .95, .6, .75), -.15, 1.6, .05], "exotic": [Col
 var air := CPUParticles3D.new()
 static var weather := true   # 雨を降らせるか (テストでは切る)
 var _bolt := 0.0             # 稲光の残り
+var dread := 0.0             # 巨神が近くにいる気配 0〜1。空が暗み、雷が鳴る
 var rain := 0.0              # 雨の強さ 0〜1。場所と時刻でゆっくり移ろう
 
 func _ready() -> void:
@@ -122,11 +123,12 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .7), a * day)
 	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える
 	_sky.set_shader_parameter("aurora", 1.0 if near and near.landable and near.body.type in ["ice", "exotic"] else 0.0)
-	_sky.set_shader_parameter("overcast", rain * .9); RenderingServer.global_shader_parameter_set("wetness", rain)
-	if rain > .01:   # 雨雲の下: 日が陰り、遠くが白く煙る
-		sun.light_energy *= 1 - .65 * rain; dens *= 1 + 10 * rain; haze = haze.lerp(Color(.5, .55, .6) * day, .7 * rain); haze.a = 1
-		env.fog_light_color = haze; env.fog_density = dens; env.ambient_light_energy *= 1 - .25 * rain
-		if rain > .7 and randf() < .004:   # 遠くに雷が落ち、一瞬あたりが白む
+	var gloom := maxf(rain, dread)   # 雨雲か、巨神の気配で空が暗む
+	_sky.set_shader_parameter("overcast", gloom * .9); RenderingServer.global_shader_parameter_set("wetness", rain)
+	if gloom > .01:   # 雨雲の下: 日が陰り、遠くが白く煙る
+		sun.light_energy *= 1 - .65 * gloom; dens *= 1 + 10 * rain + 2 * dread; haze = haze.lerp(Color(.5, .55, .6) * day, .7 * gloom); haze.a = 1
+		env.fog_light_color = haze; env.fog_density = dens; env.ambient_light_energy *= 1 - .25 * gloom
+		if gloom > .7 and randf() < .004:   # 遠くに雷が落ち、一瞬あたりが白む
 			var le := eye - near.position; var side := up.cross(Vector3(.3, .8, .52)).normalized().rotated(up, randf() * TAU) * randf_range(150, 500)
 			Fx.bolt(near, le + side + up * 320, (le + side).normalized() * (near.R + near.ground((le + side).normalized())), 5, Color(.8, .85, 1), .5, 5); _bolt = 1.0
 	_bolt = maxf(0, _bolt - .08); env.ambient_light_energy += _bolt * 1.5
