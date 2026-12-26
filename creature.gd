@@ -88,7 +88,9 @@ func _pose(dir: Vector3, r: float, lift: float, go: float) -> void:
 	if species.plan == "dolphin": b = b * Basis(Vector3.RIGHT, cos(phase * .22) * .5)
 	b = b * Basis(Vector3.RIGHT, tilt)
 	transform = Transform3D(b.scaled_local(Vector3.ONE * sc), dir * (r + lift))
-	if species.move == "fly": go = 1.0
+	sway(1.0 if species.move == "fly" else go)
+
+func sway(go: float) -> void:
 	for i in _limbs.size():
 		var l := species.limbs[i]
 		_limbs[i].basis = Basis(l.axis, sin(phase + l.phase) * l.swing * go)
@@ -97,11 +99,7 @@ func _pose(dir: Vector3, r: float, lift: float, go: float) -> void:
 func mount() -> void:
 	sc = maxf(sc, {"fly": 2.0, "swim": 1.6}.get(species.move, 1.0))   # 小さな生き物は人を乗せられる大きさになる
 	vy = 0.0; landed = not species.flies()
-	rider = MeshInstance3D.new()
-	rider.mesh = Themes.person("colony", 1)
-	rider.scale = Vector3.ONE / sc
-	rider.position.y = species.seat() - .9 / sc
-	if species.move == "swim": rider.position.z = -.3   # 背びれの前
+	rider = Node3D.new()   # 乗っている印。姿は描かない
 	add_child(rider)
 
 func dismount() -> void:

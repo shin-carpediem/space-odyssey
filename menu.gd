@@ -25,6 +25,7 @@ func _ready() -> void:
 	_slider("画面の揺れ", "shake", 0, 1); _slider("閃光の強さ", "flash", 0, 1)
 	_slider("文字の大きさ", "text", 1, 1.25, .05)
 	_check("視点の上下を逆にする", Settings.invert, func(v): Settings.invert = v)
+	_check("会心の映像を流す", Settings.movie, func(v): Settings.movie = v)
 	if not OS.has_feature("web"):   # ブラウザは全画面も終了もブラウザの操作で足りる
 		full = _check("全画面", DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN, func(_v): Game.toggle_fullscreen())
 		_button("セーブして終了", func(): Settings.save(); g.progress.save(); get_tree().quit())

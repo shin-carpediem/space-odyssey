@@ -1,6 +1,6 @@
 class_name Fauna
 # プレイヤーの周囲だけに生き物を出現させ、離れたら片づける。
-const MAX := 34
+const MAX := 56
 var list: Array[Creature] = []
 var planet: Planet
 var wait := 0.0              # 次の出現まで
@@ -48,7 +48,7 @@ func tick(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 		clear(); planet = p
 	wait -= dt
 	if wait < 0 and list.size() < MAX:
-		wait = .12
+		wait = .08
 		_spawn(p, me)
 	for c in list.duplicate():
 		if c.rider: continue

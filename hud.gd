@@ -15,6 +15,7 @@ var help := true
 var map_open := false
 var ending := false
 var menu := Menu.new()
+var finale := Finale.new()
 var map_c := Vector2.ZERO
 var zoom := 2.2
 var sel := -1
@@ -28,7 +29,7 @@ const GOLD := Color(1, .76, .35)
 
 func _ready() -> void:
 	font.font_names = ["Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP", "sans-serif"]
-	font.fallbacks = [load("res://fonts/NotoSansJP.woff2")]   # ブラウザからはOSのフォントが使えない
+	font.fallbacks = [load("res://fonts/NotoSansJP.woff2"), load("res://fonts/EBGaramond.woff2")]   # ブラウザからはOSのフォントが使えない。技の名のギリシャ文字などは EB Garamond
 	var th := Theme.new()
 	th.default_font = font; th.default_font_size = 17
 	warp.material = ShaderMaterial.new()
@@ -68,6 +69,7 @@ func _ready() -> void:
 		b.pressed.connect(func(): g.buy(k); _refresh())
 		panel.add_child(b)
 		buttons[k] = b
+	finale.g = self.g; finale.font = font; add_child(finale)
 	menu.g = self.g; menu.theme = th
 	add_child(menu)
 
@@ -176,6 +178,9 @@ func _draw_hud() -> void:
 		for cr in g.fauna.list:
 			var fp: Vector3 = g.near.position + cr.pos + cr.pos.normalized() * cr.sc * 1.6
 			if not g.progress.book.has(cr.species.id) and me.distance_to(fp) < 130: marker(fp, "?", Color(.75, 1, .55, .9), 4)
+	if g.near:
+		for f in g.monsters.list:
+			if f.dying < 0: marker(g.near.position + f.crown(), "%s  HP %d" % [f.kind, ceil(f.hp)], Color(1, .45, .35), 9, true)
 	for e in g.combat.pirates: marker(e.position, "海賊 " + dist_str(me.distance_to(e.position)), Color(1, .35, .3), 13, true)
 	# 照準
 	if walking and not riding: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))
@@ -220,7 +225,7 @@ const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
 	var m := g.magic
 	var y := 172.0
-	c.draw_rect(Rect2(28, 150, 268, 178), PLATE)
+	c.draw_rect(Rect2(28, 150, 268, 73 + Magic.SCHOOLS.size() * 21), PLATE)
 	for i in Magic.SCHOOLS.size():
 		var on := m.current.school == i
 		text(c, Vector2(40, y), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]] + ("  %s" % m.current.name if on else ""), 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))

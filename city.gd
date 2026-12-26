@@ -15,7 +15,7 @@ class Building:
 
 class Passerby extends Person:
 	var x: float; var z: float
-	var span: float; var phase: float
+	var span: float; var beat: float   # 往復の幅と、時間のずれ
 	var swap: bool           # 東西に歩く
 	var stopped := false
 
@@ -123,9 +123,9 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			if Vector2(x, z).length() < RADIUS - 14: spots.append(at(x, z, 0, -PI / 2 if (ix + iz) % 2 else PI))
 	_place(style.street, spots, Fragile.LAMP, prefix)
 	for i in 26:
-		var p := Passerby.new(style.person)
+		var p := Passerby.new(style.theme, rng.randi())
 		p.x = (rng.randi_range(-4, 3) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-110, 110)
-		p.span = rng.randf_range(8, 40); p.phase = rng.randf() * TAU; p.swap = rng.randf() < .5; p.line = rng.randi()
+		p.span = rng.randf_range(8, 40); p.beat = rng.randf() * TAU; p.swap = rng.randf() < .5; p.line = rng.randi()
 		add_child(p.node); people.append(p)
 	for mk in plan.movers.size():
 		var m: Array = plan.movers[mk]
@@ -140,7 +140,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 static func meshes(theme: String) -> Dictionary:
 	var plan := Themes.build(theme)
 	var merged := func(k): return Shape.merge(k[0])
-	return {"plan": plan, "kinds": plan.kinds.map(merged), "movers": plan.movers.map(merged), "person": Themes.person(theme), "street": Themes.street(theme)}
+	return {"theme": theme, "plan": plan, "kinds": plan.kinds.map(merged), "movers": plan.movers.map(merged), "street": Themes.street(theme)}
 
 # 乗り物と住人を動かす。ground と dip は、向きから地面の高さとクレーターの深さを返す関数
 func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
@@ -156,10 +156,10 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 		v.node.transform = tr
 	if dist > 500: return
 	for p in people:
-		var ph := t * 1.3 / p.span + p.phase
+		var ph := t * 1.3 / p.span + p.beat
 		var s := p.z + sin(ph) * p.span
 		var fw := cos(ph) > 0
-		var tr := at(s if p.swap else p.x, p.x if p.swap else s, absf(sin(t * 6 + p.phase)) * .06, (-PI / 2 if fw else PI / 2) if p.swap else (PI if fw else 0.0))
+		var tr := at(s if p.swap else p.x, p.x if p.swap else s, 0, (-PI / 2 if fw else PI / 2) if p.swap else (PI if fw else 0.0))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized())
 		if tr.origin.distance_to(cam) < 4.5:  # 話せる距離ではこちらを向いて止まる
 			var to := (cam - p.node.position).slide(p.node.position.normalized())
@@ -167,6 +167,9 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 			elif not p.stopped: p.node.transform = tr; p.stopped = true
 		else:
 			p.stopped = false; p.node.transform = tr
+		var away := tr.origin.distance_to(cam)
+		p.node.visible = away < 260
+		if away < 140: p.move(t, 0.0 if p.stopped else clampf(absf(cos(ph)) * 1.3, .25, 1.3))
 
 func person_near(pos: Vector3) -> Passerby:
 	if pos.distance_to(origin()) > 400: return null

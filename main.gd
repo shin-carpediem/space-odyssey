@@ -22,6 +22,7 @@ var music := Music.new()
 var ship := Ship.new()
 var walker := Walker.new()
 var fauna := Fauna.new()
+var monsters := Monsters.new(self)
 var combat := Combat.new(self)
 var magic := Magic.new(self)
 var clock := 0.0             # 世界の時計。時間停止の魔法で止まる
@@ -68,7 +69,7 @@ func _ready() -> void:
 func load_system(id: int) -> void:
 	progress.arrive(id)
 	var s := progress.here()
-	fauna.clear()
+	fauna.clear(); monsters.clear()
 	combat.enter_system()
 	magic.forget()
 	for p in planets:
@@ -108,7 +109,7 @@ func replace_planet(p: Planet) -> Planet:
 	q.setup(p.body, p.sys_id, progress.collected, progress.scars)
 	q.position = p.position
 	planets[planets.find(p)] = q
-	if fauna.planet == p: fauna.clear()
+	if fauna.planet == p: fauna.clear(); monsters.clear()
 	if home == p: home = q
 	if near == p: near = q
 	magic.forget()
@@ -169,7 +170,7 @@ func _process(dt: float) -> void:
 		if held and not now and not hud.map_open: held = false; hud.menu.open(); return
 		held = now
 	if progress.notice != "": hud.say(progress.notice, 10); progress.notice = ""
-	if not hud.map_open:
+	if not hud.map_open and not hud.finale.playing():
 		match mode:
 			Mode.FLY: _fly(dt)
 			Mode.WALK: _walk(dt)
@@ -198,8 +199,8 @@ func _process(dt: float) -> void:
 func _wildlife(dt: float) -> void:
 	if room or not mode in [Mode.FLY, Mode.WALK, Mode.TWEEN, Mode.RIDE]: return
 	var me := walker.pos if on_foot() else ship.position
-	if near and near.landable and (alt < 260 or mode == Mode.RIDE): fauna.tick(near, me - near.position, dt, not on_foot() or Controls.on("boost"))
-	elif fauna.planet and alt > 400: fauna.clear()
+	if near and near.landable and (alt < 260 or mode == Mode.RIDE): fauna.tick(near, me - near.position, dt, not on_foot() or Controls.on("boost")); monsters.tick(near, me - near.position, dt)
+	elif fauna.planet and alt > 400: fauna.clear(); monsters.clear()
 
 # 高解像度の画面では3Dだけ縦1200px相当で描いて拡大する(文字は等倍のまま)
 func _fit_scale() -> void:
@@ -536,6 +537,8 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev.is_action_pressed("fullscreen"): toggle_fullscreen()
 	elif ev.is_action_pressed("pause") and not hud.map_open: hud.menu.open()
+	elif hud.finale.playing():
+		if ["cast", "interact", "jump", "confirm"].any(func(a): return ev.is_action_pressed(a)): hud.finale.skip()
 	elif hud.ending:
 		if ["interact", "jump", "confirm"].any(func(a): return ev.is_action_pressed(a)): after_ending()
 	elif ev.is_action_pressed("map"):
@@ -549,14 +552,14 @@ func _input(ev: InputEvent) -> void:
 	elif ev.is_action_pressed("help"): hud.help = not hud.help
 	elif ev.is_action_pressed("spell_next"): magic.choose(magic.current.school)
 	elif ev.is_action_pressed("spell_prev"): magic.choose(magic.current.school, -1)
-	elif ev.is_action_pressed("school_next"): magic.choose((magic.current.school + 1) % 5)
-	elif ev.is_action_pressed("school_prev"): magic.choose((magic.current.school + 4) % 5)
+	elif ev.is_action_pressed("school_next"): magic.choose((magic.current.school + 1) % Magic.SCHOOLS.size())
+	elif ev.is_action_pressed("school_prev"): magic.choose(posmod(magic.current.school - 1, Magic.SCHOOLS.size()))
 	elif ev.is_action_pressed("music"):
 		music.toggle()
 		progress.music_on = music.on; progress.save()
 		hud.now = ["音楽 " + ("オン" if music.on else "オフ"), 3.0]
 	else:
-		for i in 5: if ev.is_action_pressed("school_%d" % (i + 1)): magic.choose(i)
+		for i in Magic.SCHOOLS.size(): if ev.is_action_pressed("school_%d" % (i + 1)): magic.choose(i)
 
 static func toggle_fullscreen() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)

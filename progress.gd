@@ -5,7 +5,7 @@ const VERSION := 1           # 形を変えたら上げ、restore で古い形�
 const UPG := {
 	"range": ["ワープ航続距離", "+30光年"], "hull": ["船体強度", "+40"],
 	"laser": ["レーザー威力", "+60%"], "jet": ["ジェットパック", "噴射時間 +60%"]}
-const REWARD := {"crystal": 4, "relic": 15, "species": 3, "world": 10, "chest": 5, "pirate": 6}
+const REWARD := {"crystal": 4, "relic": 15, "species": 3, "world": 10, "chest": 5, "pirate": 6, "monster": 5}
 
 var systems := Galaxy.systems()
 var save_enabled := true
@@ -71,6 +71,7 @@ func open_chest(id: String) -> bool: return _first(collected, id, "chest")
 func observe(species_id: String) -> bool: return _first(book, species_id, "species")
 func discover_world(theme: String) -> bool: return theme != "" and _first(worlds, theme, "world")
 func defeat_pirate() -> void: _earn("pirate")
+func defeat_monster() -> void: _earn("monster")
 
 func relic_id(b: Body) -> String: return "%d:%d" % [sys_id, b.index]
 func has_relic(b: Body) -> bool: return relic_id(b) in relics

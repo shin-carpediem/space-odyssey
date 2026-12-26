@@ -72,10 +72,10 @@ func spells() -> void:
 	title = "パッドで魔法"
 	var m: Magic = g.magic
 	m.current = m.spells[0]
-	await push(JOY_BUTTON_DPAD_DOWN); eq(m.current.name, "爆裂", "十字キー下で次の呪文")
-	await push(JOY_BUTTON_DPAD_UP); await push(JOY_BUTTON_DPAD_UP); eq(m.current.name, "惑星崩壊", "上で前の呪文")
-	await push(JOY_BUTTON_DPAD_LEFT); eq(m.current.name, "治癒", "左で前の系統"); await push(JOY_BUTTON_DPAD_RIGHT); eq(m.current.name, "風の刃", "右で次の系統")
-	m.current = m.spells.filter(func(s): return s.name == "治癒")[0]; m.mp = 100; g.hull = 10
+	await push(JOY_BUTTON_DPAD_DOWN); eq(m.current.name, "Explosión", "十字キー下で次の呪文")
+	await push(JOY_BUTTON_DPAD_UP); await push(JOY_BUTTON_DPAD_UP); eq(m.current.name, "Finis Mundi", "上で前の呪文")
+	await push(JOY_BUTTON_DPAD_LEFT); eq(m.current.name, "Ruptura Caeli", "左で前の系統(端からは反対の端へ)"); await push(JOY_BUTTON_DPAD_RIGHT); eq(m.current.name, "Wind Edge", "右で次の系統")
+	m.current = m.spells.filter(func(s): return s.name == "Sanación")[0]; m.mp = 100; g.hull = 10
 	await push(JOY_BUTTON_RIGHT_SHOULDER); eq(g.hull, g.progress.max_hull(), "RBで唱える")
 
 func star_map() -> void:

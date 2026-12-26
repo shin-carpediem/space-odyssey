@@ -8,3 +8,5 @@ vec3 enc(vec3 c){ return c; }
 vec3 enc_add(vec3 c){ return c; }
 vec3 dec(vec3 c){ return c; }
 #endif
+// 魔法の光。明るい空の上でも色が飛ばないよう、強く光る所ほど後ろを隠す(blend_premul_alpha と組で使う)
+float veil(vec3 c){ return clamp(max(c.r,max(c.g,c.b))*0.75,0.0,0.92); }

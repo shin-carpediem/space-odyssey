@@ -1,0 +1,21 @@
+shader_type spatial;
+render_mode unshaded,blend_premul_alpha,depth_draw_never,cull_back,fog_disabled,shadows_disabled;
+#include "screen.gdshaderinc"
+#include "noise.gdshaderinc"
+// 筒を光の流れに見せる。y=0 が根元、y=1 が先端
+uniform vec3 col; uniform float len=20.0; uniform float fade=1.0; uniform float head=1.0; uniform float core=0.0; uniform float flare=0.0;
+varying float y;
+void vertex(){
+	y=VERTEX.y; float a=UV.x*6.2831853;
+	VERTEX.xz*=(1.0+0.09*sin(y*len*0.5-TIME*34.0+a*2.0)+0.05*sin(y*len*1.3-TIME*51.0+a*3.0))*mix(smoothstep(0.0,0.05,y)*0.75+0.25,1.0+flare*y*y,step(0.001,flare));
+}
+void fragment(){
+	if(y>head) discard;
+	float a=UV.x*6.2831853+y*len*0.12-TIME*3.0,f=clamp(dot(NORMAL,VIEW),0.0,1.0);
+	float n=fbm(vec3(cos(a)*1.6,sin(a)*1.6,y*len*0.13-TIME*7.0)),m=fbm(vec3(cos(a)*3.5,sin(a)*3.5,y*len*0.05-TIME*4.0+9.0));
+	float body=pow(f,1.4)*(0.25+2.6*n*n)+pow(f,3.0)*smoothstep(0.5,0.75,m)*1.6;
+	float hot=pow(f,0.8)*(0.75+0.5*n);
+	float ends=mix(1.0,1.0-smoothstep(0.35,1.0,y+n*0.4-0.2),step(0.001,flare));
+	vec3 c=(mix(col*body*1.5,mix(col,vec3(1.0),0.7)*hot*1.9,core)+col*exp(-(head-y)*len*0.4)*f*step(head,0.999))*fade*ends;
+	ALBEDO=enc(c); ALPHA=veil(c);
+}

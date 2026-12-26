@@ -34,6 +34,8 @@ func run() -> void:
 	title = "曲"
 	# 音楽: すべての場所に曲があり、ファイルが読めること
 	for k in Themes.INFO.keys() + Body.LANDABLE: check(Music.PLACE.has(k), "曲がない: " + k)
+	for k in Themes.INFO: check(Species.of(k).any(func(s): return s.move in ["walk", "hop"]), "街を歩ける住人がいない: " + k)
+	for k in Monsters.KINDS: check(Monsters.sculpt(k)[0].get_surface_count() > 0 and not Monsters.sculpt(k)[1].is_empty(), "敵の姿: " + k)
 	for n in Music.PLACE.values(): check(Music.TITLE.has(n), "曲名がない: " + n)
 	for n in Music.TITLE:
 		var o := AudioStreamOggVorbis.load_from_file(Music.path(n))

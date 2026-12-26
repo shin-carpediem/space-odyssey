@@ -23,7 +23,7 @@ const INFO := {
 		"lines": ["圧力よし、歯車よし!今日も街は動いとる!", "あんたの船、石炭はどこにくべるんだ?", "飛行船の終点は雲の上。その先は、あんたらの領分だ。"]},
 	"ruins": {"jp": "終末の廃都", "type": "desert", "road": Color(.2, .2, .19), "glow": 0.0, "skin": Color(.65, .5, .42), "cloth": Color(.3, .28, .22),
 		"over": {"cols": [Color(.36, .34, .27), Color(.3, .32, .2), Color(.45, .43, .38), Color(.25, .24, .23)], "atmo": Color(.62, .62, .5), "clouds": .6, "tree": 2, "leaf": Color(.2, .32, .1)},
-		"lines": ["……生きた人間か。何年ぶりだろう。", "昔ここには1000万人いた。今は草木の街さ。", "それでも花は咲く。悪くない終わり方だろ?"]},
+		"lines": ["……旅の者か。何年ぶりだろう。", "昔ここは灯りであふれていた。今は草木の街さ。", "それでも花は咲く。悪くない終わり方だろ?"]},
 	"candy": {"jp": "お菓子の国", "type": "exotic", "road": Color(.45, .25, .14), "glow": 0.0, "skin": Color(.8, .52, .28), "cloth": Color(1, .5, .7),
 		"over": {"cols": [Color(.98, .85, .6), Color(.95, .6, .72), Color(1, .97, .92), Color(.5, .3, .2)], "atmo": Color(.7, .75, 1), "water": Color(.45, .22, .1), "tree": 4, "leaf": Color(1, .35, .5)},
 		"lines": ["ぼくジンジャーブレッド!かじらないでね!", "海はチョコレートだよ。泳ぐとおやつになっちゃう。", "雨の日はキャラメルが降るんだ〜"]},
@@ -271,39 +271,3 @@ static func street(t: String) -> ArrayMesh:
 		return Shape.merge([C(.16, .26, .5, 0, 0, 0, me), C(.07, .1, 5, 0, .4, 0, me), B(.09, .09, 1.5, 0, 5.3, -.6, me), B(.3, .12, .75, 0, 5.2, -1.2, me), B(.22, .04, .62, 0, 5.17, -1.2, li), C(.13, .13, .08, 0, 1.4, 0, me)])
 	var r := RandomNumberGenerator.new()
 	return Shape.merge(Interiors.furniture(STREET[t], t, r))
-
-# 人。pose: 0立ち 1またがる
-static func person(t: String, pose := 0) -> ArrayMesh:
-	var i: Dictionary = INFO[t]
-	var sk := mat(i.skin, 0, 0, .6, 9); var cl := mat(i.cloth, 0, 0, .9, 5); var dk := mat(i.cloth.darkened(.55), 0, 0, .9, 5); var shoe := mat(Color(.07, .06, .06), 0, 0, .45, 9)
-	var v := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
-	if i.get("robot", false):
-		var eye := mat(Color(1, .5, .1), 3); var me := mat(i.skin, 0, .7, .4, 4)
-		var o := [B(.62, .55, .4, 0, 1.0, 0, me), B(.5, .25, .34, 0, .78, 0, cl), C(.09, .12, .12, 0, 1.54, 0, dk), B(.42, .34, .38, 0, 1.64, 0, me), B(.32, .09, .04, 0, 1.78, -.2, eye), B(.18, .12, .03, 0, 1.2, -.21, eye), C(.015, .015, .3, .14, 1.96, 0, dk)]
-		for s in [-1, 1]:
-			o.append_array([Shape.blob(.11, .11, .11, s * .38, 1.46, 0, dk), Shape.bone(v.call(s * .39, 1.42, 0), v.call(s * .43, 1.1, .02), .06, .05, me), Shape.blob(.07, .07, .07, s * .43, 1.08, .02, dk), Shape.bone(v.call(s * .43, 1.08, .02), v.call(s * .42, .78, -.1), .05, .06, me), B(.1, .12, .12, s * .42, .68, -.11, dk),
-				Shape.bone(v.call(s * .16, .8, 0), v.call(s * .17, .45, -.03), .08, .07, me), Shape.blob(.085, .085, .085, s * .17, .44, -.03, dk), Shape.bone(v.call(s * .17, .44, -.03), v.call(s * .17, .1, .02), .06, .08, me), B(.17, .1, .32, s * .17, 0, -.04, dk)])
-		return Shape.merge(o)
-	var hair := mat(Color(.13, .08, .05), 0, 0, .8, 5); var wh := mat(Color(.95, .95, .95), 0, 0, .3, 9); var ey := mat(Color(.05, .04, .04), 0, 0, .2, 9)
-	var o := [Shape.blob(.2, .17, .13, 0, .96, 0, dk), Shape.blob(.19, .27, .125, 0, 1.18, 0, cl), Shape.blob(.225, .13, .125, 0, 1.36, 0, cl), C(.055, .065, .12, 0, 1.44, 0, sk), Shape.blob(.098, .13, .115, 0, 1.63, 0, sk), Shape.blob(.075, .06, .08, 0, 1.55, -.03, sk),
-		Shape.blob(.108, .105, .118, 0, 1.68, .02, hair), Shape.blob(.016, .022, .022, 0, 1.62, -.118, sk), Shape.blob(.03, .008, .01, 0, 1.565, -.105, mat(Color(.55, .25, .2), 0, 0, .5, 9)), B(.36, .045, .235, 0, .985, 0, shoe)]
-	for s in [-1, 1]:
-		o.append_array([Shape.blob(.017, .012, .01, s * .038, 1.645, -.107, wh), Shape.blob(.009, .011, .007, s * .038, 1.645, -.114, ey), B(.036, .008, .01, s * .038, 1.668, -.115, hair), Shape.blob(.014, .028, .02, s * .1, 1.63, .005, sk)])
-		var hand: Vector3
-		if pose == 0:
-			hand = v.call(s * .29, .86, -.06)
-			o.append_array([Shape.bone(v.call(s * .21, 1.37, 0), v.call(s * .275, 1.1, .03), .06, .048, cl), Shape.bone(v.call(s * .275, 1.1, .03), hand, .046, .034, cl),
-				Shape.bone(v.call(s * .095, .93, 0), v.call(s * .1, .5, -.02), .088, .062, dk), Shape.bone(v.call(s * .1, .5, -.02), v.call(s * .1, .08, .02), .06, .045, dk), Shape.blob(.05, .045, .125, s * .1, .045, -.04, shoe)])
-		else:
-			hand = v.call(s * .16, 1.08, -.42)
-			o.append_array([Shape.bone(v.call(s * .21, 1.37, 0), v.call(s * .28, 1.13, -.14), .06, .048, cl), Shape.bone(v.call(s * .28, 1.13, -.14), hand, .046, .034, cl),
-				Shape.bone(v.call(s * .1, .93, 0), v.call(s * .34, .82, -.32), .088, .065, dk), Shape.bone(v.call(s * .34, .82, -.32), v.call(s * .38, .42, -.2), .062, .048, dk), Shape.blob(.05, .045, .125, s * .38, .38, -.25, shoe)])
-		o.append(Shape.blob(.036, .058, .028, hand.x, hand.y - .04, hand.z, sk))
-	match t:
-		"wafu": o.append_array([C(.0, .36, .17, 0, 1.74, 0, mat(Color(.75, .62, .38), 0, 0, .9, 5)), C(.2, .3, .75, 0, .2, 0, cl), B(.4, .14, .27, 0, 1.0, 0, mat(Color(.9, .8, .4), 0, 0, .9, 5))])
-		"ancient", "egypt": o.append(C(.19, .27, .8, 0, .2, 0, cl))
-		"steam": o.append_array([C(.105, .115, .2, 0, 1.75, .02, shoe), C(.19, .19, .02, 0, 1.75, .02, shoe), C(.035, .035, .04, .04, 1.78, -.11, mat(Color(.9, .65, .3), 0, .8, .3), 12, Vector3(PI / 2, 0, 0))])
-		"fungus": o.append_array([Shape.blob(.36, .2, .36, 0, 1.76, 0, mat(Color(.78, .14, .09), 0, 0, .4))] + range(5).map(func(q): return Shape.blob(.045, .02, .045, cos(q * 1.26) * .2, 1.915, sin(q * 1.26) * .2, wh)))
-		"colony": o.append_array([Shape.blob(.19, .2, .2, 0, 1.64, 0, glass(Color(.75, .88, 1, .22))), C(.17, .19, .07, 0, 1.42, 0, mat(Color(.7, .72, .75), 0, .7, .4)), B(.34, .5, .17, 0, 1.0, .2, mat(Color(.85, .86, .88), 0, .2, .5)), B(.2, .13, .05, 0, 1.17, -.13, mat(Color(.3, .32, .35), 0, .5, .45)), B(.03, .03, .02, .05, 1.23, -.16, mat(Color(1, .3, .2), 2))])
-		"medieval": o.append_array([C(0, .13, .26, 0, 1.73, .02, mat(Color(.5, .12, .1), 0, 0, .9, 5)), C(.21, .27, .35, 0, .68, 0, cl)])
-	return Shape.merge(o)

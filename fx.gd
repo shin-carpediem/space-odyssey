@@ -1,0 +1,174 @@
+class_name Fx
+# 魔法の見た目の部品。親のローカル座標に置き、役目を終えると自分で消える。
+static var _kept := {}       # 使い回すメッシュと絵
+
+static func _keep(k: String, make: Callable) -> Resource:
+	if not _kept.has(k): _kept[k] = make.call()
+	return _kept[k]
+
+# 画面の色を、シェーダーが計算に使う光の量へ。これを忘れると色が白っぽくなる
+static func tone(c: Color) -> Vector3: return Shape.v3(c.srgb_to_linear())
+
+static func part(to: Node3D, mesh: Mesh, shader: String, col: Color, params := {}) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	n.mesh = mesh; n.material_override = Shape.shader(shader, params)
+	n.material_override.set_shader_parameter("col", tone(col))
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	to.add_child(n)
+	return n
+
+static func put(n: MeshInstance3D, k: String, v: Variant) -> void: n.material_override.set_shader_parameter(k, v)
+
+# 向き。y がその方向を向く
+static func toward(y: Vector3) -> Basis:
+	y = y.normalized()
+	var x := y.cross(Vector3.RIGHT if absf(y.x) < .8 else Vector3.UP).normalized()
+	return Basis(x, y, x.cross(y))
+
+# [待ち秒, 関数] を順に行う。n が消えれば止まる
+static func script(n: Node, steps: Array) -> void:
+	var t := n.create_tween()
+	for s in steps:
+		if s[0] > 0: t.tween_interval(s[0])
+		t.tween_callback(s[1])
+
+static func flow(n: Node, f: Callable, sec: float, wait := 0.0) -> Tween:
+	var t := n.create_tween()
+	if wait > 0: t.tween_interval(wait)
+	t.tween_method(f, 0.0, 1.0, sec)
+	return t
+
+# 魔法陣。描かれ、光り、広がりながら消える。normal が面の向き
+static func circle(to: Node3D, at: Vector3, normal: Vector3, r: float, col: Color, draw_sec: float, hold: float, sides := 6) -> MeshInstance3D:
+	var n := part(to, _keep("plane", func(): var p := PlaneMesh.new(); p.size = Vector2(2, 2); return p), "circle", col, {"seed": randf_range(1, 400), "sides": sides, "open": 0.0})
+	var b := toward(normal)
+	n.position = at; n.basis = b.scaled(Vector3.ONE * r)
+	var t := n.create_tween()
+	t.tween_method(func(k): put(n, "open", k); put(n, "heat", pow(k, 6)), 0.0, 1.0, draw_sec)
+	t.tween_method(func(k): put(n, "heat", 1 - k * .7), 0.0, 1.0, maxf(hold, .01))
+	t.tween_method(func(k): put(n, "fade", 1 - k); n.basis = b.scaled(Vector3.ONE * r * (1 + k * .25)), 0.0, 1.0, .4)
+	t.tween_callback(n.queue_free)
+	return n
+
+static func _tube() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const A := 40; const Y := 40
+	for j in Y + 1: for i in A + 1:
+		var d := Vector3(cos(TAU * i / A), 0, sin(TAU * i / A))
+		st.set_normal(d); st.set_uv(Vector2(float(i) / A, float(j) / Y)); st.add_vertex(d + Vector3.UP * j / Y)
+	for j in Y: for i in A:
+		var q := j * (A + 1) + i
+		for v in [q, q + 1, q + A + 1, q + 1, q + A + 2, q + A + 1]: st.add_index(v)
+	return st.commit()
+
+# 光の柱。芯と流れの2本を重ねる
+static func beam(to: Node3D, col: Color, flare := 0.0) -> Array[MeshInstance3D]:
+	var tube: Mesh = _keep("tube", _tube)
+	return [part(to, tube, "beam", col, {"core": 1.0, "flare": flare}), part(to, tube, "beam", col, {"flare": flare})]
+
+static func span(b: Array[MeshInstance3D], from: Vector3, to: Vector3, r: float) -> void:
+	var basis := toward(to - from); var far := maxf(from.distance_to(to), .1)
+	for i in 2:
+		var w := maxf(r * (.42 if i == 0 else 1.0), .001)
+		b[i].transform = Transform3D(Basis(basis.x * w, basis.y * far, basis.z * w), from)
+		put(b[i], "len", far / maxf(r, .3))
+
+static func orb(to: Node3D, at: Vector3, col: Color, hollow := 0.0) -> MeshInstance3D:
+	var n := part(to, _keep("ball", func(): return Shape.ball(1, 2, 64)), "orb", col, {"hollow": hollow})
+	n.position = at; n.scale = Vector3.ONE * .001
+	return n
+
+# にじむ光。どこから見ても丸い
+static func halo(to: Node3D, at: Vector3, col: Color, r: float) -> MeshInstance3D:
+	var n := part(to, _keep("quad", func(): return QuadMesh.new()), "glow", col)
+	n.position = at; n.scale = Vector3.ONE * r * 2
+	return n
+
+# まわりの景色も照らす
+static func light(to: Node3D, at: Vector3, col: Color, reach: float, power: float, sec: float) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = col.lerp(Color.WHITE, .2); l.omni_range = reach; l.omni_attenuation = .8; l.position = at
+	to.add_child(l)
+	flow(l, func(k): l.light_energy = power * pow(1 - k, 1.5) * lerpf(.3, 1, Settings.flash), sec).tween_callback(l.queue_free)
+
+# 爆発: 光、膜、輪、火の粉、煙、照り返し
+static func burst(to: Node3D, at: Vector3, col: Color, r: float, sec := 1.0) -> void:
+	var ball := orb(to, at, col); var film := orb(to, at, col, 1.0); var h := halo(to, at, col, r * 2.2)
+	var bright := lerpf(.35, 1, Settings.flash)
+	flow(ball, func(k): ball.scale = Vector3.ONE * r * .75 * (1 - pow(1 - k, 4)); put(ball, "fade", pow(1 - k, 1.6) * bright), sec * .7).tween_callback(ball.queue_free)
+	flow(film, func(k): film.scale = Vector3.ONE * r * 1.7 * (1 - pow(1 - k, 3)); put(film, "fade", pow(1 - k, 1.3)), sec).tween_callback(film.queue_free)
+	flow(h, func(k): put(h, "col", tone(col) * pow(1 - k, 2) * bright * 1.6), sec * .6).tween_callback(h.queue_free)
+	motes(to, at, col, int(clampf(r * 5, 24, 110)), r * 2.0, sec * 1.6)
+	light(to, at + Vector3.UP * r * .3, col, r * 6, 9, sec)
+
+static func _spark() -> GradientTexture2D:
+	var g := Gradient.new(); g.colors = [Color.WHITE, Color(1, 1, 1, .35), Color(1, 1, 1, 0)]; g.offsets = [0.0, .25, 1.0]
+	var t := GradientTexture2D.new(); t.gradient = g; t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(.5, .5); t.fill_to = Vector2(.5, 0); t.width = 64; t.height = 64
+	return t
+
+# 光の粒。r だけ広がる。負なら周りから集まる。lift があれば立ちのぼる
+static func motes(to: Node3D, at: Vector3, col: Color, n: int, r: float, sec: float, lift := 0.0, size := 0.0) -> void:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.albedo_texture = _keep("spark", _spark); m.albedo_color = Color(col * 1.7 + Color(.12, .12, .12), 1); m.disable_fog = true
+	var p := CPUParticles3D.new(); var q := QuadMesh.new()
+	q.material = m; p.mesh = q; p.one_shot = true; p.amount = n; p.lifetime = sec; p.local_coords = true; p.gravity = Vector3.ZERO; p.spread = 180
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var d := absf(r); var s := size if size > 0 else maxf(d * .045, .05)
+	if lift > 0:
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING; p.emission_ring_axis = Vector3.UP; p.emission_ring_radius = d; p.emission_ring_inner_radius = d * .2; p.emission_ring_height = .2
+		p.direction = Vector3.UP; p.spread = 4; p.explosiveness = .2; p.initial_velocity_min = lift * .4 / sec; p.initial_velocity_max = lift * 1.3 / sec
+	elif r < 0:
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE; p.emission_sphere_radius = d; p.explosiveness = .3
+		p.radial_accel_min = -1.9 * d / (sec * sec); p.radial_accel_max = -1.7 * d / (sec * sec)
+	else:
+		p.explosiveness = .95; p.initial_velocity_min = d * .3 / sec; p.initial_velocity_max = d * 2.4 / sec; p.damping_min = d / sec / sec; p.damping_max = d * 1.6 / sec / sec
+	p.scale_amount_min = s * .5; p.scale_amount_max = s * 1.6
+	var c := Curve.new(); c.add_point(Vector2(0, .3)); c.add_point(Vector2(.2, 1)); c.add_point(Vector2(1, 0)); p.scale_amount_curve = c
+	p.position = at; to.add_child(p); p.emitting = true
+	script(p, [[sec * 1.4 + .3, p.queue_free]])
+
+# 点をつないだ光の帯。2枚を十字に組むので、どこから見ても線に見える
+static func ribbon(to: Node3D, pts: PackedVector3Array, wide: float, col: Color, tail := 9.0) -> MeshInstance3D:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var base := 0; var last := pts.size() - 1
+	for turn in 2:
+		for i in pts.size():
+			var b := toward(pts[mini(i + 1, last)] - pts[maxi(i - 1, 0)]); var side := (b.x if turn == 0 else b.z) * wide
+			for e in [-1, 1]: st.set_uv(Vector2(float(i) / last, .5 + e * .5)); st.add_vertex(pts[i] + side * e)
+		for i in last:
+			var q := base + i * 2
+			for v in [q, q + 1, q + 2, q + 1, q + 3, q + 2]: st.add_index(v)
+		base += pts.size() * 2
+	return part(to, st.commit(), "ribbon", col, {"tail": tail})
+
+# 稲妻。枝分かれしながら a から b へ
+static func bolt(to: Node3D, a: Vector3, b: Vector3, wide: float, col: Color, sec: float, branches := 4) -> void:
+	var pts := PackedVector3Array([a]); var n := 18; var far := a.distance_to(b); var side := toward(b - a)
+	for i in range(1, n): pts.append(a.lerp(b, float(i) / n) + (side.x * randf_range(-1, 1) + side.z * randf_range(-1, 1)) * far * .045)
+	pts.append(b)
+	var r := ribbon(to, pts, wide, col)
+	flow(r, func(k): put(r, "fade", (1 - k) * (.55 + .45 * cos(k * 34)) if Settings.flash > .5 else 1 - k), sec).tween_callback(r.queue_free)
+	for i in branches:
+		var from := pts[randi_range(3, n - 3)]
+		bolt(to, from, from + (b - a).normalized() * far * randf_range(.12, .3) + (side.x * randf_range(-1, 1) + side.z * randf_range(-1, 1)) * far * .2, wide * .4, col, sec * .7, 0)
+
+static func _crescent() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 64
+	for i in N + 1:
+		var u := float(i) / N; var a := lerpf(-1.25, 1.25, u); var thick := pow(sin(PI * u), .8) * .62
+		for v in 5:
+			var w := 1.0 - thick * v / 4.0
+			st.set_uv(Vector2(u, v / 4.0)); st.add_vertex(Vector3(sin(a) * w, .07 * sin(PI * v / 4.0) * thick, -cos(a) * w))
+	for i in N: for v in 4:
+		var q := i * 5 + v
+		for x in [q, q + 1, q + 5, q + 1, q + 6, q + 5]: st.add_index(x)
+	return st.commit()
+
+# 斬光。b の -Z が斬り込む向き。keep=1 なら飛ぶ間ずっと見え続ける
+static func slash(to: Node3D, at: Vector3, b: Basis, r: float, col: Color, sec: float, keep := 0.0) -> MeshInstance3D:
+	var n := part(to, _keep("crescent", _crescent), "slash", col, {"seed": randf() * 50, "keep": keep})
+	n.position = at; n.basis = b.scaled(Vector3.ONE * r)
+	flow(n, func(k): put(n, "k", k), sec).tween_callback(n.queue_free)
+	return n

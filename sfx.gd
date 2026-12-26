@@ -35,12 +35,21 @@ func _ready() -> void:
 	s.doom = _wav(2.2, func(t): return (sin(TAU * 41 * t) + sin(TAU * 61.5 * t) * .6 + randf_range(-.4, .4)) * .4 * minf(t / 1.8, 1))
 	s.stop = _wav(1.2, func(t): return sin(TAU * (700 * t - 260 * t * t)) * (.6 + .4 * sin(TAU * 9 * t)) * exp(-t * 2.5) * .35)
 	s.unstop = _wav(.9, func(t): return sin(TAU * (120 * t + 420 * t * t)) * sin(PI * minf(t / .9, 1)) * .35)
+	s.sigil = _wav(1.3, func(t): return (sin(TAU * 523 * t) + sin(TAU * 784 * t) * minf(t * 4, 1) + sin(TAU * 1175 * t) * minf(t * 2, 1) * .7) * (.7 + .3 * sin(TAU * 13 * t)) * minf(t * 9, 1) * exp(-t * 2.2) * .22)
+	s.charge = _wav(1.1, func(t): return (sin(TAU * (90 * t + 330 * t * t)) * .35 + sin(TAU * (180 * t + 680 * t * t)) * .15 + randf_range(-.12, .12)) * minf(t * 1.6, 1) * minf((1.1 - t) * 12, 1))
+	s.beam = _wav(1.8, func(t): return (randf_range(-1, 1) * .32 + sin(TAU * 58 * t + 3 * sin(TAU * 31 * t)) * .42 + sin(TAU * 233 * t + 2 * sin(TAU * 47 * t)) * .14) * minf(t * 30, 1) * minf((1.8 - t) * 1.4, 1))
+	s.slash = _wav(.5, func(t): return randf_range(-1, 1) * sin(PI * minf(t * 7, 1)) * .4 + (sin(TAU * 2350 * t) + sin(TAU * 3170 * t) + sin(TAU * 4410 * t)) * exp(-t * 11) * .09)
+	s.thunder = _wav(1.3, func(t): return randf_range(-1, 1) * (exp(-t * 22) * .9 + exp(-t * 3.2) * .35 * (.6 + .4 * sin(TAU * 11 * t))) + sin(TAU * 43 * t) * exp(-t * 3) * .35)
+	s.spark = _wav(.4, func(t): return randf_range(-1, 1) * exp(-t * 13) * .4 + sin(TAU * (300 - 330 * t) * t) * exp(-t * 9) * .3)
+	s.shot = _wav(.22, func(t): return sin(TAU * (1250 * t - 1900 * t * t)) * exp(-t * 14) * .22)
+	s.cutin = _wav(1.0, func(t): return randf_range(-1, 1) * exp(-t * 9) * .35 + sin(TAU * 62 * t) * exp(-t * 5) * .5 + (sin(TAU * 1568 * t) + sin(TAU * 2093 * t)) * exp(-t * 4) * .1)
+	s.impact = _wav(1.2, func(t): return randf_range(-1, 1) * exp(-t * 6) * .5 + sin(TAU * (70 - 22 * t) * t) * exp(-t * 3.5) * .6)
 	var hum := _wav(1.0, func(t): return (sin(TAU * 60 * t) + .5 * sin(TAU * 121 * t) + .3 * sin(TAU * 183 * t)) * .3, true)
 	process_mode = PROCESS_MODE_ALWAYS
 	engine.process_mode = PROCESS_MODE_PAUSABLE; engine.bus = &"SFX"
 	engine.stream = hum; engine.volume_db = -60
 	add_child(engine); engine.play()
-	for i in 8:
+	for i in 14:   # 連続する魔法の音が途中で切れない数
 		var p := AudioStreamPlayer.new()
 		p.volume_db = -8; p.bus = &"SFX"
 		add_child(p); players.append(p)

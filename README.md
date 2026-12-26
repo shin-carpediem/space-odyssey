@@ -27,23 +27,44 @@ godot --path .
 
 ## 生き物
 
-陸・空・海に、世界ごとの固有種が暮らしています。視線を向けて F で観察すると生物図鑑に登録され、近づいてなでるとしばらくついてきます。
+この世界に人はいません。陸・空・海に、世界ごとの固有種が全部で130種暮らしていて、街や建物の住人も、その土地の生き物たちです (話しかけられます)。視線を向けて F で観察すると生物図鑑に登録され、近づいてなでるとしばらくついてきます。
 
-なでたあとにもう一度 F を押すと背中に乗れます。鳥やクラゲなら空を飛び、イルカやクジラなら海を渡れます。図鑑に登録した空・海の生き物は、見つめて F で呼び寄せられます。小さな生き物は、乗ると人を乗せられる大きさになります。
+なでたあとにもう一度 F を押すと背中に乗れます。鳥やクラゲなら空を飛び、イルカやクジラなら海を渡れます。図鑑に登録した空・海の生き物は、見つめて F で呼び寄せられます。小さな生き物は、乗ると背中に乗れる大きさになります。
 
 ## 魔法
 
-1〜5 で系統を選び (同じ数字をもう一度押すと次の呪文)、Q か右クリックで唱えます。魔力は時間とともに戻ります。
+1〜8 で系統を選び (同じ数字をもう一度押すと次の呪文)、Q か右クリックで唱えます。魔力は時間とともに戻ります。技の名は英語・スペイン語・ドイツ語・ラテン語・ギリシャ語です。
 
 | 系統 | 呪文 |
 |---|---|
-| 1 破壊 | 風の刃 (木・岩) / 爆裂 (建物・海賊) / 隕石落とし (街区とクレーター) / 惑星崩壊 (惑星ごと。宇宙船で宇宙から) |
-| 2 復活 | 再生 (木・建物・大地) / 惑星再誕 |
-| 3 時間 | 時間停止 (10秒) / 逆行 (8秒前の場所と体力) |
-| 4 空間 | 瞬間移動 / 転移門 (徒歩なら船へ、船なら狙った惑星へ) / 浮遊 |
-| 5 生命 | 治癒 / 召喚 |
+| 1 破壊 | Wind Edge (風の刃) / Explosión (爆裂) / Meteoritenfall (隕石) / Finis Mundi (惑星ごと。宇宙船で宇宙から) |
+| 2 復活 | Renovatio (木・建物・大地) / Παλιγγενεσία (惑星再誕) |
+| 3 時間 | Zeitstillstand (10秒停止) / Retroceso (8秒前の場所と体力) |
+| 4 空間 | Blink (瞬間移動) / Porta Stellarum (徒歩なら船へ、船なら狙った惑星へ) / Schweben (浮遊) |
+| 5 生命 | Sanación (治癒) / Κλῆσις (召喚) |
+| 6 魔法陣 | Pluvia Stellarum (光の槍の雨) / Flammensäule (炎の柱) / Κεραυνός (落雷) |
+| 7 斬撃 | Crescent Moon (飛ぶ斬撃) / Mil Flores (無数の斬光) / Dimensionsriss (空間を断つ) |
+| 8 放出 | Ruptura Caeli (光の砲) / Lluvia de Luz (光弾の雨) / Μέλας Ἥλιος (黒い太陽) |
+
+攻撃の魔法は、視線の近くにモンスターがいればそちらへ狙いが吸いつきます。宇宙では海賊に当たります。
+
+ときどき**会心**が出て威力が2倍になります。会心のときは、まず演出の映像 (竜の瞳 → 魔力の結晶 → 技の名) が流れ、終わってから技が放たれます。映像の間は世界が止まり、Space / F / Q で飛ばせます。映像は設定 (Esc) の「会心の映像を流す」で切れます。
 
 壊したものはセーブに残ります。元に戻すには復活の魔法を使います。
+
+## モンスター
+
+街の外を歩いていると、モンスターが現れて近づき、襲ってきます。魔法で倒すとクリスタルが手に入ります。街の中と古代遺構のそばには出ません。
+
+| 名前 | 姿 |
+|---|---|
+| Umbra (ラテン語: 影) | 棘のある黒い狼。足が速い |
+| Coloso (スペイン語: 巨像) | 胸に炉を抱えた岩の巨像。遅いが硬く、一撃が重い |
+| Ἀράχνη (ギリシャ語: 蜘蛛) | 紫に光る紋の大蜘蛛 |
+| Nachtdrache (ドイツ語: 夜の竜) | 空を泳ぐ竜 |
+| Gazer (英語: 見つめるもの) | 宙に浮く一つ目 |
+
+星ごとに、このうち3種が出ます。
 
 ## 音楽とフォント
 
@@ -51,7 +72,7 @@ godot --path .
 
 譜面と演奏は `music/make.py` にあり、音源は [MuseScore_General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) (MIT License, © Frank Wen, Michael Cowgill, S. Christian Collins) を使っています。
 
-日本語フォントは [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) (SIL Open Font License、`fonts/OFL.txt`) です。
+日本語フォントは [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) (SIL Open Font License、`fonts/OFL.txt`)、技の名は [EB Garamond](https://github.com/georgd/EB-Garamond) (SIL Open Font License、`fonts/OFL-EBGaramond.txt`) です。
 
 ## 操作
 
@@ -64,7 +85,7 @@ godot --path .
 | Space | | ジャンプ / ジェットパック | ジャンプ / 上昇 |
 | 左クリック | レーザー | | |
 | F | 着陸 | 話す・採取・調べる・観察・なでる・乗る・建物に入る | 降りる・採取 |
-| 1〜5 / Q・右クリック | 魔法を選ぶ / 唱える | 同じ | 同じ |
+| 1〜8 / Q・右クリック | 魔法を選ぶ / 唱える | 同じ | 同じ |
 | V | 操縦席 / 外からの視点 | | |
 
 M 星図と改造 / ESC 一時停止と設定 / N 音楽 / H 説明の表示 / F11 全画面とウィンドウの切り替え
@@ -95,7 +116,8 @@ M 星図と改造 / ESC 一時停止と設定 / N 音楽 / H 説明の表示 / F
 - セーブの形: 変えたら `progress.gd` の `VERSION` を上げます。ひとつ前の記録は `save.json.bak` に残ります
 - 生き物の追加: `species.gd` の `TABLE` に1行
 - 操作の割り当て: `controls.gd` の `MAP`
-- 魔法の追加: `magic.gd` の `spells` に1行と、効果の関数を1つ
+- 魔法の追加: `magic.gd` の `spells` に1行と、効果の関数を1つ (見た目の部品は `fx.gd`)
+- モンスターの追加: `monsters.gd` の `KINDS` に1行と、`sculpt()` に姿を1分岐
 - 世界の追加: `themes.gd` の `INFO` に1項目、`build()` に1分岐、内装は `interiors.gd` の `ST` に1行
 
 | ファイル | 受け持ち |
@@ -104,11 +126,12 @@ M 星図と改造 / ESC 一時停止と設定 / N 音楽 / H 説明の表示 / F
 | `progress.gd` | クリスタル・改造・図鑑・航路の規則とセーブ |
 | `galaxy.gd` / `body.gd` / `planet.gd` / `city.gd` | 銀河の生成 / 天体の性質 / 地形と当たり判定 / 街と建物 |
 | `interiors.gd` / `room.gd` | 部屋の組み立て / 部屋の中を歩く |
-| `species.gd` / `creature.gd` / `fauna.gd` | 種の表と体 / 1体の動きと騎乗 / 出現と視線の判定 |
+| `species.gd` / `creature.gd` / `fauna.gd` / `monsters.gd` | 種の表と体 / 1体の動きと騎乗 / 出現と視線の判定 / 敵の姿・動き・当たり判定 |
 | `ship.gd` / `cockpit.gd` / `walker.gd` / `combat.gd` | 操縦と船体 / 操縦席 / 徒歩 / 海賊戦 |
 | `controls.gd` / `settings.gd` / `menu.gd` | 操作の割り当てと案内 / 遊ぶ人の設定 / 一時停止の画面 |
-| `magic.gd` / `scars.gd` / `fragile.gd` / `debris.gd` | 呪文と魔力 / 傷跡の記録 / 壊せるもの / 砕けた惑星 |
+| `magic.gd` / `arcana.gd` / `fx.gd` / `finale.gd` | 呪文と魔力・会心 / 魔法陣・斬撃・放出の9つの技 / 光の部品 / 会心の映像 |
+| `scars.gd` / `fragile.gd` / `debris.gd` | 傷跡の記録 / 壊せるもの / 砕けた惑星 |
 | `heavens.gd` / `hud.gd` / `sfx.gd` / `music.gd` | 空と光 / 画面表示と星図 / 効果音 / 音楽 |
-| `shape.gd` / `flora.gd` / `themes.gd` / `person.gd` | 形の部品 / 植物・岩・結晶 / 文明ごとの見た目 / 住人 |
+| `shape.gd` / `flora.gd` / `themes.gd` / `person.gd` | 形の部品 / 植物・岩・結晶 / 文明ごとの見た目 / 住人 (その土地の生き物) |
 
 地球の海岸線は [Natural Earth](https://www.naturalearthdata.com/) (パブリックドメイン) から作成。

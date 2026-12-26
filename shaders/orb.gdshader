@@ -1,0 +1,15 @@
+shader_type spatial;
+render_mode unshaded,blend_premul_alpha,depth_draw_never,cull_back,fog_disabled,shadows_disabled;
+#include "screen.gdshaderinc"
+#include "noise.gdshaderinc"
+// 球。hollow=0 なら光の塊、1 なら縁だけ光る衝撃の膜
+uniform vec3 col; uniform float hollow=0.0; uniform float fade=1.0; uniform float grain=3.0;
+varying vec3 p;
+void vertex(){ p=VERTEX; }
+void fragment(){
+	float f=clamp(dot(NORMAL,VIEW),0.0,1.0),n=fbm(p*grain+vec3(0.0,-TIME*1.7,TIME));
+	float ball=pow(f,2.2)*1.6+pow(f,1.2)*smoothstep(0.45,0.7,n)*1.3;
+	float film=pow(1.0-f,2.6)*2.2*smoothstep(0.0,0.12,f)*(0.5+n)+smoothstep(0.52,0.72,n)*0.35;
+	vec3 c=(col*mix(ball,film,hollow)*1.25+vec3(1.0)*pow(f,5.0)*1.5*(1.0-hollow))*fade;
+	ALBEDO=enc(c); ALPHA=veil(c);
+}

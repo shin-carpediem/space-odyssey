@@ -205,12 +205,11 @@ static func build(theme: String, big: bool, tall: bool, view: bool, sd: int, loo
 		cn.rotation.y = atan2(-chest.x, -chest.z)
 		room.add_child(cn); room.chest = cn
 	# 住人: 家具と重ならない場所に立つ
-	var pm := Themes.person(theme)
 	for i in 4 if big else r.randi_range(1, 2):
 		for k in 60:
 			var p := Vector3(r.randf_range(-w / 2 + 1.5, w / 2 - 1.5), 0, r.randf_range(-d / 2 + 1.5, d / 2 - 2.8))
 			if not room.is_free(p, .5) or p.distance_to(door) < 3 or p.distance_to(lift) < 2: continue
-			var who := Person.new(pm)
+			var who := Person.new(theme, r.randi())
 			who.node.position = p; who.node.rotation.y = r.randf() * TAU; who.line = r.randi()
 			room.add_child(who.node); room.people.append(who)
 			break

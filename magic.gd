@@ -1,6 +1,7 @@
 class_name Magic
-# 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。
-const SCHOOLS := ["破壊", "復活", "時間", "空間", "生命"]
+# 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。見栄えのする大技は arcana.gd。
+const SCHOOLS := ["破壊", "復活", "時間", "空間", "生命", "魔法陣", "斬撃", "放出"]
+const LUCK := .18           # 会心(威力2倍と映像)の確率
 const MP := 100.0
 const REGEN := 6.0           # 1秒あたり
 const STOP_SECONDS := 10.0
@@ -8,11 +9,13 @@ const REWIND_SECONDS := 8.0
 
 class Spell:
 	var school: int
-	var name: String
+	var name: String         # 英語・スペイン語・ドイツ語・ラテン語・ギリシャ語のどれか
+	var kana: String
 	var cost: float
 	var note: String
-	var run: Callable        # 失敗したら理由を返す。成功なら ""
-	func _init(s: int, n: String, c: float, about: String, f: Callable) -> void: school = s; name = n; cost = c; note = about; run = f
+	var run: Callable        # 失敗したら理由を返す。成功なら ""。攻撃の魔法は、狙いが定まったら放つ関数を返す
+	var col: Color           # 会心の映像の色
+	func _init(s: int, n: String, read: String, c: float, about: String, f: Callable, tint := Color.WHITE) -> void: school = s; name = n; kana = read; cost = c; note = about; run = f; col = tint
 
 class Moment:                # 逆行で戻る先
 	var time: float
@@ -25,26 +28,39 @@ var g: Game
 var spells: Array[Spell]
 var current: Spell
 var mp := MP
+var luck := LUCK
+var power := 1.0             # いま放つ魔法の倍率。会心なら 2
+var arcana: Arcana
 var frozen := 0.0            # 時間停止の残り秒
 var _past: Array[Moment] = []
 var _now := 0.0
 
 func _init(game: Game) -> void:
-	g = game
+	g = game; arcana = Arcana.new(g, self)
+	var a := func(f: Callable) -> Callable: return func(): return f
 	spells = [
-		Spell.new(0, "風の刃", 5, "目の前の木や岩を断ち切る", _blade),
-		Spell.new(0, "爆裂", 15, "狙った場所を吹き飛ばす。建物も海賊も", _blast),
-		Spell.new(0, "隕石落とし", 40, "街区ごとえぐり、クレーターを残す", _meteor),
-		Spell.new(0, "惑星崩壊", 100, "宇宙から狙った惑星を砕く", _shatter),
-		Spell.new(1, "再生", 20, "周囲の木・建物・大地を元に戻す", _regrow),
-		Spell.new(1, "惑星再誕", 80, "砕けた惑星をよみがえらせる", _rebirth),
-		Spell.new(2, "時間停止", 40, "自分以外のすべてを%d秒止める" % STOP_SECONDS, _stop_time),
-		Spell.new(2, "逆行", 25, "%d秒前の場所と体力に戻る" % REWIND_SECONDS, _rewind),
-		Spell.new(3, "瞬間移動", 10, "視線の先へ跳ぶ", _blink),
-		Spell.new(3, "転移門", 30, "徒歩なら船へ、船なら狙った惑星へ", _gate),
-		Spell.new(3, "浮遊", 15, "20秒間、視線の向きに飛ぶ", _levitate),
-		Spell.new(4, "治癒", 30, "船体・スーツを全快する", _heal),
-		Spell.new(4, "召喚", 25, "その土地の生き物を友として呼ぶ", _summon)]
+		Spell.new(0, "Wind Edge", "ウィンドエッジ", 5, "目の前の木や岩を断ち切る", _blade, Arcana.JADE),
+		Spell.new(0, "Explosión", "エクスプロシオン", 15, "狙った場所を吹き飛ばす。建物も海賊も", _blast, Arcana.FIRE),
+		Spell.new(0, "Meteoritenfall", "メテオリーテンファル", 40, "街区ごとえぐり、クレーターを残す", _meteor, Arcana.FIRE),
+		Spell.new(0, "Finis Mundi", "フィニス・ムンディ", 100, "宇宙から狙った惑星を砕く", _shatter),
+		Spell.new(1, "Renovatio", "レノヴァティオ", 20, "周囲の木・建物・大地を元に戻す", _regrow),
+		Spell.new(1, "Παλιγγενεσία", "パリンゲネシア", 80, "砕けた惑星をよみがえらせる", _rebirth),
+		Spell.new(2, "Zeitstillstand", "ツァイトシュティルシュタント", 40, "自分以外のすべてを%d秒止める" % STOP_SECONDS, _stop_time),
+		Spell.new(2, "Retroceso", "レトロセソ", 25, "%d秒前の場所と体力に戻る" % REWIND_SECONDS, _rewind),
+		Spell.new(3, "Blink", "ブリンク", 10, "視線の先へ跳ぶ", _blink),
+		Spell.new(3, "Porta Stellarum", "ポルタ・ステラルム", 30, "徒歩なら船へ、船なら狙った惑星へ", _gate),
+		Spell.new(3, "Schweben", "シュヴェーベン", 15, "20秒間、視線の向きに飛ぶ", _levitate),
+		Spell.new(4, "Sanación", "サナシオン", 30, "船体・スーツを全快する", _heal),
+		Spell.new(4, "Κλῆσις", "クレーシス", 25, "その土地の生き物を友として呼ぶ", _summon),
+		Spell.new(5, "Pluvia Stellarum", "プルウィア・ステラルム", 35, "空の陣から光の槍が降りそそぐ", a.call(arcana.rain), Arcana.GOLD),
+		Spell.new(5, "Flammensäule", "フランメンゾイレ", 25, "足元の陣から炎が天を衝く", a.call(arcana.pillar), Arcana.FIRE),
+		Spell.new(5, "Κεραυνός", "ケラウノス", 30, "三重の陣から雷が落ち続ける", a.call(arcana.thunder), Arcana.THUNDER),
+		Spell.new(6, "Crescent Moon", "クレセントムーン", 10, "飛ぶ斬撃が行く手を断つ", a.call(arcana.crescent), Arcana.MOON),
+		Spell.new(6, "Mil Flores", "ミル・フローレス", 25, "無数の斬光が花と散る", a.call(arcana.bloom), Arcana.PETAL),
+		Spell.new(6, "Dimensionsriss", "ディメンジオンスリス", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
+		Spell.new(7, "Ruptura Caeli", "ルプトゥラ・カエリ", 35, "溜めた光で一直線に撃ち抜く", a.call(arcana.cannon), Arcana.AZURE),
+		Spell.new(7, "Lluvia de Luz", "ジュビア・デ・ルス", 20, "弧を描く光弾を撃ち込む", a.call(arcana.barrage), Arcana.JADE),
+		Spell.new(7, "Μέλας Ἥλιος", "メラス・ヘーリオス", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ
@@ -56,9 +72,14 @@ func cast() -> void:
 	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK, Game.Mode.RIDE]:
 		_fizzle("ここでは魔法を使えない"); return
 	if mp < current.cost: _fizzle("魔力が足りない (%d 必要)" % current.cost); return
-	var why: String = current.run.call()
-	if why != "": _fizzle(why); return
+	var out: Variant = current.run.call()
+	if out is String and out != "": _fizzle(out); return
 	mp -= current.cost
+	if not out is Callable: return
+	power = 2.0 if randf() < luck else 1.0
+	if power > 1 and Settings.movie: g.hud.finale.play(current, out); return
+	if power > 1: g.hud.say("会心! 威力2倍", 2)
+	out.call()
 
 func _fizzle(why: String) -> void:
 	g.sfx.play("hit"); g.hud.say(why, 2)
@@ -80,16 +101,19 @@ func forget() -> void: _past.clear()   # 星系が変わったとき
 
 # --- 狙い ---
 func _look() -> Vector3: return -g.cam.basis.z
+# 敵がいれば、そちらへ狙いが吸いつく
+func _aim(far: float) -> Vector3:
+	var f := g.monsters.ahead(_eye(), _look(), far) if g.near else null
+	return (f.heart() - _eye()).normalized() if f else _look()
 func _eye() -> Vector3: return g.cam.position - g.near.position   # 惑星ローカル
 
 func _ground_ahead(far: float) -> Vector3:
 	if not g.near or not g.near.landable or g.alt > far: return Vector3.INF
 	return g.near.raycast(_eye(), _look(), far)
 
-# 視線から width 以内にある、まだ壊れていないもの
-func _things_along(far: float, width: float) -> Array:
-	var from := _eye(); var to := from + _look() * far
-	return g.near.things_near(from.lerp(to, .5), far / 2 + 10).filter(func(f):
+# a から b までの線から width 以内にある、まだ壊れていないもの
+func _between(from: Vector3, to: Vector3, width: float) -> Array:
+	return g.near.things_near(from.lerp(to, .5), from.distance_to(to) / 2 + 10).filter(func(f):
 		if g.near.scars.has(f.id): return false
 		var q := Geometry3D.get_closest_points_between_segments(from, to, f.pos(), f.pos() + f.xf.basis.y.normalized() * f.top)
 		return q[0].distance_to(q[1]) < width + f.size)
@@ -105,65 +129,66 @@ func _planet_ahead(wanted: Callable) -> Planet:
 	return best
 
 # --- 破壊 ---
-func _blade() -> String:
+func _blade() -> Variant:
 	if not g.near or not g.near.landable or g.alt > 60: return "地上の近くで使う魔法"
 	var p := g.near
-	var from := _eye(); var to := from + _look() * 60
-	var cut := _things_along(60, 1.8).filter(func(f): return f.kind != Fragile.BUILDING)
-	var wave := _glow(Shape.box(6, .22, 1.2), Color(.5, 1.4, 1.1), 1.0)
-	p.add_child(wave)
-	wave.look_at_from_position(p.position + from + _look() * 2, p.position + to, from.normalized())
-	var t := wave.create_tween()
-	t.tween_property(wave, "position", to, .45)
-	t.tween_callback(wave.queue_free)
-	g.sfx.play("blade")
-	_break(cut)
-	return ""
+	return func():
+		var k := power; var from := _eye(); var way := _aim(60); var to := from + way * 60; var up := from.normalized()
+		var wave := Fx.slash(p, from, Basis.looking_at(way, up if absf(way.dot(up)) < .98 else g.walker.facing), 3.6 * k, Arcana.JADE, .7, 1.0)
+		wave.create_tween().tween_property(wave, "position", to, .5).from(from + way * 3)
+		g.sfx.play("blade")
+		g.monsters.hit_line(from, to, 1.8 * k, 60 * k)
+		_break(p, _between(from, to, 1.8 * k).filter(func(f): return f.kind != Fragile.BUILDING))
 
-func _blast() -> String:
+func _blast() -> Variant:
 	var foe := g.combat.pirate_ahead(_look(), 2500)
-	if foe:
-		_flash(g.world, foe.position, Color(1, .5, .15), 30, .6)
+	if foe: return func():
+		Fx.burst(g.world, foe.position, Arcana.FIRE, 30 * power)
 		g.combat.strike(foe, 1000)
-		return ""
 	var at := _ground_ahead(250)
 	if g.near and g.near.landable and g.alt < 250:   # 木や公園は視線が抜けるので、手前にあればそこで破裂させる
-		for f in _things_along(minf(250, _eye().distance_to(at)), 1.5):
+		for f in _between(_eye(), _eye() + _look() * minf(250, _eye().distance_to(at)), 1.5):
 			if at == Vector3.INF or f.pos().distance_to(_eye()) < at.distance_to(_eye()): at = f.pos()
+	var beast := g.monsters.ahead(_eye(), _look(), 250) if g.near else null
+	if beast: at = beast.heart()
 	if at == Vector3.INF: return "狙った先に何もない"
 	var p := g.near
-	_flash(p, at, Color(1, .55, .15), 14, .5); _dust(p, at, Color(.35, .3, .26), 50, 22, 1.6)
-	g.sfx.play("boom"); g.shake = .5
-	_break(p.things_near(at, 9).filter(func(f): return not p.scars.has(f.id)))
-	g.fauna.scatter(at, 60)
-	return ""
+	return func():
+		var k := power
+		Fx.burst(p, at, Arcana.FIRE, 9 * k); _dust(p, at, Color(.35, .3, .26), 50, 22 * k, 1.6)
+		g.sfx.play("boom"); g.shake = .5 * k
+		_break(p, p.things_near(at, 9 * k).filter(func(f): return not p.scars.has(f.id)))
+		g.fauna.scatter(at, 60 * k); g.monsters.hit_near(at, 9 * k, 140 * k)
 
-func _meteor() -> String:
+func _meteor() -> Variant:
 	var at := _ground_ahead(1500)
 	if at == Vector3.INF: return "隕石を落とす大地が見えない"
 	var p := g.near
 	const RADIUS := 60.0
 	if p.ruin and at.distance_to(p.ruin.position) < RADIUS * 2.5: return "古代遺構の結界に阻まれた"
-	var up := at.normalized()
-	var rock := MeshInstance3D.new()
-	rock.mesh = Flora.rock(Color(.25, .16, .12), 9); rock.scale = Vector3.ONE * 9
-	var fire := _glow(Shape.ball(1.5, 3, 20), Color(1, .4, .1), .6)
-	rock.add_child(fire); p.add_child(rock)
-	var start := at + (up + up.cross(Vector3(.3, .8, .5)).normalized() * .7) * 900
-	rock.position = start
-	g.sfx.play("fall"); g.hud.say("隕石が来る! 離れろ!", 2)
-	var t := p.create_tween()   # 惑星が消えれば一緒に止まる
-	t.tween_method(func(k): rock.position = start.lerp(at, k * k); rock.rotation = Vector3(k * 5, k * 3, 0), 0.0, 1.0, 1.6)
-	t.tween_callback(func(): rock.queue_free(); _impact(p, at, RADIUS))
-	return ""
+	return func():
+		var k := 1.0 if power == 1 else 1.42   # 広さで2倍
+		var up := at.normalized()
+		var rock := MeshInstance3D.new()
+		rock.mesh = Flora.rock(Color(.25, .16, .12), 9); rock.scale = Vector3.ONE * 9 * k
+		var fire := Fx.orb(rock, Vector3.ZERO, Arcana.FIRE); fire.scale = Vector3.ONE * 1.6
+		Fx.halo(rock, Vector3.ZERO, Arcana.FIRE, 5)
+		p.add_child(rock)
+		var start := at + (up + up.cross(Vector3(.3, .8, .5)).normalized() * .7) * 900
+		rock.position = start
+		var trail := Fx.beam(p, Arcana.FIRE)
+		g.sfx.play("fall"); g.hud.say("隕石が来る! 離れろ!", 2)
+		var t := p.create_tween()   # 惑星が消えれば一緒に止まる
+		t.tween_method(func(q): rock.position = start.lerp(at, q * q); rock.rotation = Vector3(q * 5, q * 3, 0); Fx.span(trail, rock.position, start.lerp(at, maxf(0, q * q - .3)), 9 * k), 0.0, 1.0, 1.6)
+		t.tween_callback(func(): rock.queue_free(); trail[0].queue_free(); trail[1].queue_free(); _impact(p, at, RADIUS * k))
 
 func _impact(p: Planet, at: Vector3, r: float) -> void:
-	_flash(p, at, Color(1, .6, .25), r * 1.8, 1.1); _ring(p, at, Color(1, .7, .4), r * 3, 1.3)
+	Fx.burst(p, at, Arcana.FIRE, r * .8, 1.6); _ring(p, at, Color(1, .7, .4), r * 3, 1.3)
 	_dust(p, at, Color(.3, .25, .22), 140, 70, 3.0); _dust(p, at, Color(3, .9, .2), 60, 90, 1.5)
 	g.sfx.play("quake"); g.shake = 2.0
-	_break(p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)))
+	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)))
 	p.dig(at, r, 17)
-	g.fauna.scatter(at, r * 4)
+	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500)
 	if p == g.near and g.on_foot():
 		g.settle_ship()
 		if (g.walker.pos - p.position).distance_to(at) < r and g.damage(45, "自分の隕石に巻き込まれた"): return
@@ -192,14 +217,13 @@ func _fall_apart(p: Planet) -> void:
 	_flash(q, Vector3.ZERO, Color(1, .75, .5), q.R * 4, 2.2)
 	_ring(q, Vector3.ZERO, Color(1, .6, .35), q.R * 6, 4.0)
 	g.sfx.play("quake"); g.shake = 3.0
-	g.hud.say("%sは砕け散った。住人たちは時の狭間へ逃れ、再誕を待っている" % q.body.name, 8)
+	g.hud.say("%sは砕け散った。生き物たちは時の狭間へ逃れ、再誕を待っている" % q.body.name, 8)
 	q.create_tween().tween_method(q.debris.spread, 0.0, 1.0, 9.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
 	g.progress.save()
 
 # 近いものほど派手に崩す。数が多いときは残りを静かに消す
-func _break(things: Array) -> void:
+func _break(p: Planet, things: Array, save := true) -> void:
 	if things.is_empty(): return
-	var p := g.near
 	var me := g.walker.pos - p.position if g.on_foot() else g.ship.position - p.position
 	for i in things.size():
 		var f: Fragile = things[i]
@@ -222,7 +246,7 @@ func _break(things: Array) -> void:
 			t.tween_interval(1.2)
 			t.tween_property(n, "scale", Vector3.ONE * .01, .5)
 		t.tween_callback(n.queue_free)
-	g.progress.save()
+	if save: g.progress.save()
 
 # --- 復活 ---
 func _regrow() -> String:
