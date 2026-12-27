@@ -64,8 +64,12 @@ func _ready() -> void:
 # 旅のはじまりは、地球の東京の街なか。船はそばに停めてある
 func _start_in_city() -> void:
 	var p: Planet = planets[2]
-	if not p.landable or p.cities.is_empty(): return   # 地球が砕かれていたら、宇宙から
-	var c: City = p.cities[0]
+	if not p.landable: return   # 地球が砕かれていたら、宇宙から
+	var dry := p.cities.filter(func(q): return p.height(q.at(0, Themes.CELL * 1.5).origin.normalized()) > p.sea + 1)   # 東京がえぐれて水の底なら、次の街から
+	if dry.is_empty(): return
+	var sun := (star.position - p.position).normalized()
+	if dry[0] != p.cities[0]: dry.sort_custom(func(a, b): return a.center.dot(sun) > b.center.dot(sun))   # 代わりは、いちばん日の当たる街
+	var c: City = dry[0]
 	var xf := c.at(0, Themes.CELL * 1.5, 1.5, PI / 2)   # 中心の塔からひと街区離れた、乗り物が通らない横道
 	ship.idle(); ship.transform = Transform3D(xf.basis, p.position + xf.origin); ship.cam_rot = ship.quaternion; ship.show_outside()
 	var out := (xf.origin - ship.basis.z * 11).normalized()   # 船の鼻先の路上に、通りを向いて立つ

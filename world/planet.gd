@@ -256,6 +256,7 @@ func _build_city(style: Dictionary, i: int) -> void:
 	c.build(style, i, body.seed, "b:%d:%d:%d" % [sys_id, body.index, i])
 	for f in c.things:
 		if scars.has(f.id): f.draw(false); c.set_broken(f, true)
+	_seat_rubble()
 
 func update_cities(cam: Vector3, t: float) -> void:
 	if cities.is_empty() or cam.length() > R * 5: return
@@ -583,6 +584,7 @@ func _reshape(old: Array[Crater]) -> void:
 	pending.clear(); done.clear()
 	_read_craters(); _tell_craters()
 	for d in doors: d.position = d.basis.y * (R + height(d.basis.y))   # 扉は、えぐれた地面に合わせて立ち直る
+	_seat_rubble()
 	var changed := old + craters
 	for k in chunks:
 		var c: Dictionary = chunks[k]
@@ -606,6 +608,14 @@ func set_broken(f: Fragile, on: bool) -> void:
 	f.draw(not on)
 	if f.kind in [Fragile.LAMP, Fragile.BUILDING]:
 		for c in cities: if f in c.things: c.set_broken(f, on)
+		_seat_rubble()
+
+# 瓦礫は、えぐれた地面まで下ろす。水に沈んだものは見せない
+func _seat_rubble() -> void:
+	for c in cities:
+		for n in c._rubble.values():
+			var d: Vector3 = n.position.normalized()
+			n.position = d * (R + height(d)); n.visible = height(d) > sea - 1
 
 # 視線が地面か建物に当たる点(惑星ローカル)。届かなければ INF
 func raycast(from: Vector3, dir: Vector3, far: float) -> Vector3:
