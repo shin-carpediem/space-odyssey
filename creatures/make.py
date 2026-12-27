@@ -125,7 +125,10 @@ def legs(b, x, front, hind, top, r, phases=(0, np.pi, np.pi, 0), toes=False, hoo
     for name, z, s, ph, back in (("FL", front, -1, phases[0], 0), ("FR", front, 1, phases[1], 0), ("BL", hind, -1, phases[2], 1), ("BR", hind, 1, phases[3], 1)):
         hip = (s * x, top, z); knee = (s * x, top * .52, z + (.09 if back else -.02) * top); foot = (s * x, r * .7, z + (.03 if back else 0) * top)
         up = b.bone("leg_" + name, "root", hip, (X, ph, .5, 0)); low = b.bone("shin_" + name, up, knee, (X, ph + 1.2, -.75, 1))
-        b.rod(up, hip, knee, r * (1.7 if back else 1.35), r * .85, tint); b.rod(low, knee, foot, r * .8, r * .62, tint)
+        slim = 1.0 if toes else .82   # ひづめの脚は、すねが細く節が目立つ
+        b.rod(up, hip, knee, r * (1.7 if back else 1.35), r * .85, tint); b.rod(low, knee, foot, r * .8 * slim, r * .62 * slim, tint)
+        b.ball(up, (knee[0], knee[1], knee[2] + (r * .25 if back else -r * .2)), r * (1.12 if back else 1.02), tint)   # ひざと飛節の節
+        if not toes: b.ball(low, (s * x, r * 1.75, foot[2]), r * .74, tint)   # 球節
         b.ball(up, (s * x * .95, top * 1.02, z), (r * 1.5, r * 2.6, r * (2.6 if back else 2.1)))   # 肩と腿の筋肉
         b.ball(low, (s * x, r * .62, z + (.03 if back else 0) * top - r * .35), (r * .9, r * .62, r * 1.25), hoof)
         if toes:

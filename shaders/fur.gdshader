@@ -17,7 +17,7 @@ void fragment(){
 	float big=fbm(p*3.0+seed);
 	vec3 c=sk; float tex=1.0, h=0.0, ro=0.9, fuzz=0.0, spec=0.3;
 	if(coat==0||coat==1){
-		float s=vnoise(p*vec3(170.0,170.0,48.0)); tex=0.8+0.4*s; h=s*0.003; fuzz=0.5;
+		float s=vnoise(p*vec3(170.0,170.0,48.0)); float cl=fbm(p*vec3(34.0,34.0,10.0)); tex=(0.8+0.4*s)*(0.84+0.32*cl); h=s*0.003+cl*0.004; fuzz=0.5; // 毛の流れと、房ごとの濃淡
 		if(coat==1){ // 濃い斑を淡い筋が区切る
 			vec3 q=p*5.5+seed; vec3 i=floor(q); float f1=9.0, f2=9.0;
 			for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++){ vec3 g=i+vec3(float(x),float(y),float(z));
@@ -57,6 +57,7 @@ void fragment(){
 	}
 	c*=mix(0.82,1.15,big);
 	c=mix(c,c*1.3+0.03,smoothstep(-0.25,-0.9,up)*0.5); c*=1.0-0.2*smoothstep(0.3,0.95,up); // 腹は明るく背は暗い
+	if(coat==0||coat==1||coat==3||coat==4) c*=mix(0.7,1.0,smoothstep(0.02,0.42,p.y)); // 地面に近い脚は、土ぼこりで暗い
 	c=mix(c,ac*mix(0.85,1.12,big),COLOR.r);
 	c=mix(c,vec3(0.025,0.02,0.018),COLOR.g); ro=mix(ro,0.35,COLOR.g); fuzz*=1.0-COLOR.g;
 	c*=mix(1.0,tex,near*(1.0-0.6*COLOR.g));
@@ -66,7 +67,7 @@ void fragment(){
 	}
 	c*=1.0-0.8*COLOR.b; // くぼみ・脇・重なりの陰
 	float fr=pow(1.0-max(dot(NORMAL,VIEW),0.0),3.0);
-	c=mix(c,c*1.7+0.04,fr*fuzz*0.6); // 毛先が光を拾う
+	c=mix(c,c*1.35+0.02,fr*fuzz*0.6); // 毛先が光を拾う
 	vec3 em=c*glow*(1.0+2.5*COLOR.r);
 	if(veins>0.0){ float w=abs(fbm(p*vec3(4.0,3.0,4.0)+seed*1.3)-0.5)*2.0; float cr=smoothstep(0.045,0.0,w)*(1.0-COLOR.g);
 		em+=dec(vein.rgb)*cr*veins*(2.2+1.6*sin(game_time*2.2-p.y*5.0)); c*=1.0-0.5*cr; }
