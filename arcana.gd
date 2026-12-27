@@ -84,15 +84,19 @@ func _launch(s: Stage, col: Color, to := Vector3.UP * 2) -> void:
 	var a := s.grip(); var r := Fx.ribbon(s, PackedVector3Array([a, a.lerp(to, .5) + Vector3.UP * a.distance_to(to) * .05, to]), maxf(a.distance_to(to) * .012, .3), col, .6); var h := Fx.halo(s, a, col, 2.0)
 	Fx.flow(r, func(q): Fx.put(r, "k", q * 1.6); h.position = a.lerp(to, minf(q * 1.6, 1)), .4).tween_callback(func(): r.queue_free(); h.queue_free())
 
-# 手前から的へ、魔法陣が次々に開いて伸びていく。的へ向けて立ち、地面に埋もれない高さに並ぶ
+# 魔法陣は足もとから奥へ、次々に開いて伸びていく。地面のすぐ上に寝かせて浮かべるので、画面の下から水平線へ並んで見える。
+# 船の上では地面がないので、的へ向けて立てて並べる
 func _seal(s: Stage, col: Color, to := Vector3.UP * 2, hold := .9) -> void:
 	var a := s.grip(); var way := (to - a).normalized(); var far := a.distance_to(to)
+	var flat := s.p != null and g.mode != Game.Mode.FLY; var ahead := (way * Vector3(1, 0, 1)).normalized() if flat and Vector2(way.x, way.z).length() > .05 else way
 	for i in 5:
-		var q := (i + 1) / 6.0; var r := maxf(far * q * (.04 + .012 * i), .5 + i * .2); var at := a.lerp(to, q)   # 奥の陣ほど大きく見え、手前の陣が内側に収まる
-		if s.p:   # 陣の中心と左右の端、どの足もとの地面よりも上に。消えぎわに広がるぶんも見こむ
-			var side := way.cross(Vector3.UP).normalized() * r
-			for o in [Vector3.ZERO, side, -side, side * .5, -side * .5]: at.y = maxf(at.y, _floor(s, at + o).y + r * 1.3 + .5)
-		Fx.script(s, [[i * .07 + .01, func(): Fx.circle(s, at, way, r, col.lerp(Color.WHITE, i * .1), .25, hold, 6 + i)]])
+		var r: float = [.33, .6, 1.0, 1.7, 2.7][i] if flat else maxf(far * (i + 1) / 6.0 * (.04 + .012 * i), .5 + i * .2)
+		var at: Vector3 = a + ahead * minf([.3, 1.2, 2.8, 5.5, 10.0][i], far * (i + 1) / 6.0) if flat else a.lerp(to, (i + 1) / 6.0)
+		if flat:   # 陣の下の地面でいちばん高い所より上に。消えぎわに広がるぶんも見こむ
+			var top := -INF
+			for j in 13: top = maxf(top, _floor(s, at + Vector3(r * 1.3 * (0.0 if j == 12 else (1.0 if j < 8 else .5)), 0, 0).rotated(Vector3.UP, j * TAU / 8)).y)   # 縁を8点、内側を4点、中心
+			at.y = top + .4
+		Fx.script(s, [[i * .09 + .01, func(): Fx.circle(s, at, Vector3.UP if flat else way, r, col.lerp(Color.WHITE, i * .1), .25, hold, 6 + i)]])
 
 # s の中の点を、その真下(真上)の地面へ
 func _floor(s: Stage, at: Vector3) -> Vector3:
