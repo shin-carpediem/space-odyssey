@@ -1,7 +1,6 @@
 class_name Heavens extends Node3D
 # 空・太陽・星・霧。カメラの位置から昼夜と大気の濃さを決める。
 # ブラウザ用の描画方式は光を画面の色のまま足し合わせるので、強さを換算する(shaders/screen.gdshaderinc と対)
-static var WEB := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var _sky := Shape.shader("sky")
@@ -28,17 +27,13 @@ func _ready() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = true
 	env.glow_intensity = .5; env.glow_bloom = .04; env.glow_hdr_threshold = 1.1
-	if WEB: env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.ssao_enabled = true
 	env.ssao_radius = 1.6; env.ssao_intensity = 2.2
 	env.adjustment_enabled = true; set_frozen(false)
 	sun.light_angular_distance = .6   # 影のふちが遠いほどぼける
-	if not WEB:   # 木々の間から差す光の筋
-		env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0; env.volumetric_fog_length = 420
-		env.volumetric_fog_anisotropy = .75; env.volumetric_fog_gi_inject = 0; env.volumetric_fog_ambient_inject = .4
 	env.fog_enabled = true
 	env.fog_sky_affect = 0
 	env.fog_density = 0
@@ -126,7 +121,6 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	var dens := a * (.00045 if near and near.body.clouds > .1 else .0003)
 	if near and near.body.type in ["terra", "exotic"]: dens *= 1 + 1.5 * smoothstep(.3, .02, absf(e))   # 朝夕は靄が立ち、遠くが光に溶ける
 	env.fog_light_color = haze; env.fog_density = dens
-	env.volumetric_fog_density = a * day * .0035 * smoothstep(900.0, 200.0, alt); env.volumetric_fog_albedo = haze.lerp(Color.WHITE, .5)
 	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .7), a * day)
 	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える
 	_sky.set_shader_parameter("aurora", 1.0 if near and near.landable and near.body.type in ["ice", "exotic"] else 0.0)
@@ -150,11 +144,9 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		Fx.flow(b[0], func(q): Fx.span(b, from + d * maxf(0, q - .35), from + d * q, .8 * sin(q * PI)), .7).tween_callback(func(): for n in b: n.queue_free())
 	if sealed:  # 閉じた部屋には外の光も霧も入れない
 		sun.light_energy = 0
-		env.fog_density = 0; dens = 0; env.volumetric_fog_density = 0
+		env.fog_density = 0; dens = 0
 		env.ambient_light_color = Color(1, .95, .9); env.ambient_light_energy = .35
-	if WEB:
-		sun.light_energy *= .55
-		env.ambient_light_energy = pow(env.ambient_light_energy, .4545) * .88
+	sun.light_energy *= .55; env.ambient_light_energy = pow(env.ambient_light_energy, .4545) * .88   # 軽い描画(Compatibility)に合わせた明るさ
 	RenderingServer.global_shader_parameter_set("haze_col", Shape.v3(haze))
 	RenderingServer.global_shader_parameter_set("haze_density", dens)
 	RenderingServer.global_shader_parameter_set("atmo_amount", a)

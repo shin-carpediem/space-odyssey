@@ -1,11 +1,12 @@
 // Web版を本物のブラウザ (入っている Chrome) で動かし、PC とスマホ横持ちの画面を撮って、エラーとフレームレートを調べる。
-// 使い方: tests/web/run.sh から呼ぶ。 node check.mjs <配るフォルダ か URL> <出力の前置き>
+// 使い方: tests/web/run.sh と tests/shot/run.sh から呼ぶ。 node check.mjs <配るフォルダ か URL> <出力の前置き> [撮影名 [秒数]]
+// 撮影名を渡すと、tests/shot/<撮影名>.gd をブラウザの中で動かし、スクリプトが shot() と言うたびに画面を撮る (PHONE=1 でスマホ横持ち)。
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { chromium } from "playwright-core";
 
-const [src, out] = process.argv.slice(2);
+const [src, out, scene, secs] = process.argv.slice(2);
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".pck": "application/octet-stream", ".png": "image/png", ".json": "application/json", ".webmanifest": "application/manifest+json" };
 let url = src, server;
 if (!/^https?:/.test(src)) {   // スレッドを使う書き出しなので、隔離ヘッダーを付けて配る
@@ -37,11 +38,31 @@ async function play(name, opts, drive) {
 	for (const e of errors.slice(0, 8)) console.log("  NG " + e.slice(0, 300));
 	bad += errors.length; await ctx.close();
 }
-await play("pc", { viewport: { width: 1280, height: 720 } }, async p => {   // クリックで始め、少し歩いて、見回す
+const PC = { viewport: { width: 1280, height: 720 } }, PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
+if (scene) {   // 撮影: スクリプトが「SHOT:名前」と言ったら撮って、撮ったと知らせる。結果の行 (OK/NG …件中…) が出たら終わり
+	const page = await (await browser.newContext(process.env.PHONE ? PHONE : PC)).newPage(); let n = 0;
+	const end = new Promise((ok, ng) => {
+		page.on("pageerror", e => { if (!/Pointer Lock/.test(String(e))) { console.log("  NG " + String(e).slice(0, 300)); bad++; } });   // クリックなしでマウスを捕まえようとして断られるのは、撮影では当たり前
+		page.on("console", async m => {
+			const t = m.text();
+			if (t.startsWith("SHOT:")) { const name = t.slice(5).trim(); await page.screenshot({ path: `${out}_${name}.png` }); n++; await page.evaluate(x => { window.__shot = x; }, name); }
+			else if (/SCRIPT ERROR|USER ERROR|^NG/.test(t) || (m.type() === "error" && !/Pointer Lock/.test(t))) { console.log("  NG " + t.slice(0, 300)); bad++; }
+			if (/^(OK|NG) .*件中/.test(t)) ok();
+		});
+		setTimeout(() => ng(new Error("時間切れ")), (+secs || 180) * 1000);
+	});
+	await page.goto(`${url}?scene=${scene}${process.env.ARGS ? "&" + process.env.ARGS : ""}`, { waitUntil: "load" });
+	await page.waitForFunction(() => { const s = document.getElementById("status"); return !s || getComputedStyle(s).display === "none" || s.style.visibility === "hidden"; }, null, { timeout: 180000 });
+	await page.waitForTimeout(1500); await page.mouse.click(640, 360);   // 本物のクリックでマウスを渡す。「クリックして始める」の帯が消える
+	await end.catch(e => { console.log("  NG " + e.message); bad++; });
+	console.log(`${scene}: ${n} 枚 / エラー ${bad} 件`);
+	await browser.close(); server?.close(); process.exit(bad ? 1 : 0);
+}
+await play("pc", PC, async p => {   // クリックで始め、少し歩いて、見回す
 	await p.mouse.click(640, 360); await p.waitForTimeout(500);
 	await p.keyboard.down("KeyW"); await p.waitForTimeout(2500); await p.keyboard.up("KeyW"); await p.mouse.move(760, 330, { steps: 10 });
 });
-await play("phone", { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, async p => {   // スマホ横持ち。画面を触って始める
+await play("phone", PHONE, async p => {   // スマホ横持ち。画面を触って始める
 	await p.touchscreen.tap(422, 195); await p.waitForTimeout(500); await p.touchscreen.tap(600, 200);
 });
 await browser.close(); server?.close();

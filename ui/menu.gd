@@ -3,7 +3,6 @@ class_name Menu extends Control
 var g: Game
 var box := VBoxContainer.new()
 var first: Button
-var full: CheckButton
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
@@ -24,13 +23,9 @@ func _ready() -> void:
 	_slider("画面の揺れ", "shake", 0, 1); _slider("閃光の強さ", "flash", 0, 1)
 	_slider("文字の大きさ", "text", 1, 1.25, .05)
 	_check("視点の上下を逆にする", Settings.invert, func(v): Settings.invert = v)
-	if not OS.has_feature("web"):   # ブラウザは全画面も終了もブラウザの操作で足りる
-		full = _check("全画面", DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN, func(_v): Game.toggle_fullscreen())
-		_button("セーブして終了", func(): Settings.save(); g.progress.save(); get_tree().quit())
 
 func open() -> void:
 	visible = true
-	if full: full.set_pressed_no_signal(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN)   # F11 で変わっていることがある
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	first.grab_focus()

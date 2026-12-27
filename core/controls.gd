@@ -14,7 +14,7 @@ const MAP := {
 	"school_prev": [0, 0, JOY_BUTTON_DPAD_LEFT, 0], "school_next": [0, 0, JOY_BUTTON_DPAD_RIGHT, 0],
 	"spell_prev": [0, 0, JOY_BUTTON_DPAD_UP, 0], "spell_next": [0, 0, JOY_BUTTON_DPAD_DOWN, 0],
 	"school_1": [KEY_1, 0, NONE, 0], "school_2": [KEY_2, 0, NONE, 0], "school_3": [KEY_3, 0, NONE, 0], "school_4": [KEY_4, 0, NONE, 0],
-	"confirm": [KEY_ENTER, 0, JOY_BUTTON_A, 0], "help": [KEY_H, 0, JOY_BUTTON_LEFT_SHOULDER, 0], "fullscreen": [KEY_F11, 0, NONE, 0]}
+	"confirm": [KEY_ENTER, 0, JOY_BUTTON_A, 0], "help": [KEY_H, 0, JOY_BUTTON_LEFT_SHOULDER, 0]}
 # 文中の [F] などを、手元のパッドのボタン名に読み替える。[Xbox系, PlayStation系]
 # ponytail: 任天堂系の配置(AとBが逆)は Xbox 名のまま。要望が出たら列を足す
 const GLYPH := {"[F]": ["[X]", "[□]"], "[M]": ["[VIEW]", "[CREATE]"], "[Enter]": ["[A]", "[×]"]}

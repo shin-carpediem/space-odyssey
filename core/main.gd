@@ -39,7 +39,6 @@ func _ready() -> void:
 	Controls.setup(); Settings.restore()
 	get_tree().paused = false
 	progress.restore()
-	if not Heavens.WEB: get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 	get_viewport().size_changed.connect(_fit_scale)
 	_fit_scale()
 	hud = Hud.new()
@@ -50,7 +49,6 @@ func _ready() -> void:
 	world.add_child(ship)
 	world.add_child(cam)
 	cam.near = .15; cam.far = 600000; cam.fov = 70
-	if not Heavens.WEB: cam.attributes = CameraAttributesPractical.new(); cam.attributes.dof_blur_far_distance = 700; cam.attributes.dof_blur_far_transition = 1500; cam.attributes.dof_blur_amount = .05   # 地上では、遠景がわずかにかすむ
 	cam.make_current()
 	lamp.spot_range = 70; lamp.spot_angle = 38; lamp.light_energy = 4
 	cam.add_child(lamp)
@@ -195,7 +193,6 @@ func _process(dt: float) -> void:
 	var me := walker.pos if on_foot() or room else ship.position
 	if me.length() > 800: shift_origin(me)
 	var dark := heavens.update(cam.position, near, alt, star.position if star else planets[0].position, progress.here().col, planets, room != null and not room.view)
-	if cam.attributes: cam.attributes.dof_blur_far_enabled = near != null and near.landable and alt < 300
 	lamp.visible = on_foot() and dark
 	for p in planets: p.update_lod(cam.position - p.position, clock)
 	ship.pit.tick(dt)
@@ -515,8 +512,7 @@ func _input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: mouse += Controls.turn(ev)
 		return
-	if ev.is_action_pressed("fullscreen"): toggle_fullscreen()
-	elif ev.is_action_pressed("pause") and not hud.map_open: hud.menu.open()
+	if ev.is_action_pressed("pause") and not hud.map_open: hud.menu.open()
 	elif hud.ending:
 		if ["interact", "jump", "confirm"].any(func(a): return ev.is_action_pressed(a)): after_ending()
 	elif ev.is_action_pressed("map"):
@@ -540,8 +536,6 @@ func _input(ev: InputEvent) -> void:
 	else:
 		for i in Magic.SCHOOLS.size(): if ev.is_action_pressed("school_%d" % (i + 1)): magic.choose(i)
 
-static func toggle_fullscreen() -> void:
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func set_map(on: bool) -> void:
 	hud.set_map(on)

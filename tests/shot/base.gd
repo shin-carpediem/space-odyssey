@@ -1,12 +1,27 @@
-extends "res://tests/magic.gd"
-# 撮影用の土台。tests/shot/run.sh から呼ぶ。画像は build/shot/ に <撮影名>_<名前>.png で残る
-func frames(n: int) -> void:   # 窓が前面にないと開く一時停止を、閉じ続ける
+class_name ShotStage extends "res://tests/magic.gd"
+# 撮影用の土台。確認用に書き出したWeb版では、ゲームの代わりにこれが動く (project.godot の main_loop_type.shot)。
+# アドレスの ?scene=撮影名 で tests/shot/撮影名.gd を選び、その run(この土台) を呼ぶ。画像は build/shot/ に <撮影名>_<名前>.png で残る
+func run() -> void:
+	await frames(2)
+	if current_scene: current_scene.free(); await frames(2)   # 勝手に始まった本編を片づける。二つ動くと、太陽も HUD も二重になる
+	await load("res://tests/shot/%s.gd" % arg("scene")).new().run(self)
+
+
+func frames(n: int) -> void:   # マウスを捕まえられないと開く一時停止を、閉じ続ける
 	for i in n:
 		if g and g.hud and g.hud.menu.visible: g.hud.menu.close()
 		await process_frame
 
+# 撮影ごとの指定。 ARGS='KIND=石番兵&FAR=4' tests/shot/run.sh one のように渡す
+func arg(k: String, fallback := "") -> String:
+	var v = JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s')" % k)
+	return str(v) if v != null else fallback
+
 func shot(n: String) -> void:
-	await frames(2); root.get_texture().get_image().save_png("%s_%s.png" % [OS.get_environment("SHOT_OUT"), n])
+	await frames(2); print("SHOT:" + n)   # ブラウザの外から撮ってもらい、撮れたと知らされるまで待つ
+	for i in 600:
+		if JavaScriptBridge.eval("window.__shot === '%s'" % n): return
+		await process_frame
 
 # 地球の草原に降り、船が写り込まない所まで離れて立つ。生き物と敵は勝手には出ない
 func start() -> void:
