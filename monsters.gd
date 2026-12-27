@@ -78,7 +78,7 @@ class Foe extends Node3D:
 		held -= dt; down -= dt; poise = maxf(0, poise - row[5] * .04 * dt)
 		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
-		if p.in_city(dir): dir = up   # 街には入らない
+		if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO): dir = up   # 街にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
 		pos = dir * (p.R + maxf(p.height(dir), p.sea) + row[8])
 		lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
@@ -137,7 +137,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		wait = randf_range(5, 11) * (.6 if night else 1.0)
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var dir := (up + side * randf_range(38, 65) / p.R).normalized()
-		if p.height(dir) > p.sea + 1 and not p.in_city(dir, City.RADIUS + 30) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 150):
+		if p.height(dir) > p.sea + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + 30) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 150):
 			var ks := kinds(p); var k: String = ks[randi() % ks.size()]
 			if randf() < RARE: k = KINDS.keys()[HUGE - ELITE + randi() % ELITE]   # どの星でも、まれに剣の将が現れる
 			if p.body.map and KINDS[k][4] > 4: k = zone_kind(k, absf(dir.y))
@@ -151,7 +151,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if boss_wait < 0 and g.on_foot() and not p.in_city(me.normalized()) and not list.any(func(f): return f.kind == BOSS):
 		boss_wait = randf_range(120, 200)
 		var up := me.normalized(); var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU); var dir := (up + side * 280 / p.R).normalized()
-		if p.height(dir) > p.sea + 1 and not p.in_city(dir, City.RADIUS + 120) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 400):
+		if p.height(dir) > p.sea + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + 120) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 400):
 			spawn(p, BOSS, dir * (p.R + p.height(dir)), -side); g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 	for f in list.duplicate():
 		if f.big() > 15: g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * clampf(1 - f.pos.distance_to(me) / 400, 0, 1))   # 一歩ごとに地が揺れる

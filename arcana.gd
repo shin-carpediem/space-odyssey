@@ -43,7 +43,7 @@ func _stage(sec: float) -> Stage:
 		s.position = at; up = at.normalized(); s.dist = eye.distance_to(at)
 		s.p.add_child(s)
 	else:
-		s.position = s.foe.position if s.foe else g.cam.position + look * 220 * BIG
+		s.position = s.foe.position if s.foe else g.cam.position + look * 220 * BIG * maxf(s.k / Magic.POWER, 1)   # 大きな技ほど遠くで起こす。画面が光で埋まらない
 		s.dist = g.cam.position.distance_to(s.position)
 		g.world.add_child(s)
 	var ahead := look.slide(up)
@@ -136,7 +136,7 @@ func sever() -> void:
 # --- 放出 ---
 # 黒陽: 光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる
 func black_sun() -> void:
-	var s := _stage(6.0); var k := s.k; var c := Vector3.UP * 17 * k; var r := 5.0 * k
+	var s := _stage(6.0); var k := s.k; var r := 5.0 * k; var c := Vector3.UP * r * 1.3   # 地面すれすれに浮かぶ。水平線の上に見える
 	_launch(s, DUSK)   # 陣と光は、空の中心ではなく地上の的へ向ける
 	var hole := MeshInstance3D.new(); hole.mesh = Fx._keep("ball", func(): return Shape.ball(1, 2, 64))
 	var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
@@ -409,7 +409,7 @@ func cascade() -> void:
 
 # 終焉新星: 光を吸って縮んだ星が、白く張りつめてから弾け、見渡すかぎりを呑む
 func nova() -> void:
-	var s := _stage(8.0); var k := s.k; var r := 30.0 * k; var c := Vector3.UP * r * .5
+	var s := _stage(8.0); var k := s.k; var r := 30.0 * k; var c := Vector3.UP * r * .1
 	_launch(s, GOLD)
 	var core := Fx.orb(s, c, Color.WHITE); var shell := Fx.orb(s, c, GOLD, 1.0)
 	Fx.motes(s, c, GOLD, 160, -r * 2, 2.2, 0, .5 * k)
