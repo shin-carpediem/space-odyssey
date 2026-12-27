@@ -25,6 +25,6 @@ void sky(){
 		air+=mix(vec3(0.1,1.0,0.45),vec3(0.55,0.3,1.0),smoothstep(0.2,0.8,hh))*cur*ray*aurora*(1.0-day)*1.2;
 	}
 	air=mix(air,vec3(0.36,0.39,0.43)*day*(0.75+0.25*hz),overcast); // 雨雲に覆われた空
-	COLOR=c*(1.0-atmo*day)+air*atmo;
+	COLOR=c*(1.0-atmo*max(day,0.45))+air*atmo; // 大気の底から見る夜空は、宇宙で見るより淡い
 	COLOR=enc(COLOR);
 }

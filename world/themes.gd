@@ -119,13 +119,17 @@ static func build(t: String) -> Dictionary:
 				return [B(w, 1.1, .4, 0, y, d / 2 - .2, con), B(w, 1.1, .4, 0, y, .2 - d / 2, con), B(.4, 1.1, d, w / 2 - .2, y, 0, con), B(.4, 1.1, d, .2 - w / 2, y, 0, con),
 					B(1.6, 1.2, 1.1, -w * .28, y, -d * .25, unit), B(1.6, 1.2, 1.1, -w * .28, y, -d * .25 + 1.6, unit), B(1.6, 1.2, 1.1, -w * .28, y, -d * .25 + 3.2, unit),
 					C(1.3, 1.3, 2.4, w * .22, y + 1.2, -d * .28, con, 14), B(.2, 1.2, .2, w * .22 - .8, y, -d * .28, iron), B(.2, 1.2, .2, w * .22 + .8, y, -d * .28, iron)]
-			var tower := func(a: Material, b: Material) -> Array:
-				var o := []
-				for i in 4:
-					var sx := 1.0 if i & 1 else -1.0; var sz := 1.0 if i & 2 else -1.0
-					o.append(B(3, 46, 3, sx * 11, -1, sz * 11, a, Vector3(-sz * .26, 0, sx * .26)))
-				o.append_array([B(20, 2, 20, 0, 24, 0, b), B(12, 4, 12, 0, 44, 0, b), pyr(9, 66, 0, 46, 0, a, 2), B(6, 3, 6, 0, 82, 0, b), C(.2, .8, 24, 0, 108, 0, b)])
+			var lattice := func(h0: float, y0: float, h1: float, y1: float, n: int, r: float, m: Material) -> Array:   # 鉄骨の塔身: 四隅の柱を、水平材と筋交いでつなぐ
+				var o := []; m = skin(m, 9)   # 塗装した鋼材
+				for i in n:
+					var ka := i / float(n); var kb := (i + 1) / float(n)
+					for j in 4:
+						var ca := Vector3(lerpf(h0, h1, ka), lerpf(y0, y1, ka), lerpf(h0, h1, ka)).rotated(Vector3.UP, j * PI / 2); var cb := Vector3(lerpf(h0, h1, kb), lerpf(y0, y1, kb), lerpf(h0, h1, kb)).rotated(Vector3.UP, j * PI / 2)
+						var na := ca.rotated(Vector3.UP, PI / 2); var nb := cb.rotated(Vector3.UP, PI / 2)
+						o.append_array([Shape.bone(ca, cb, r, r, m), Shape.bone(cb, nb, r * .6, r * .6, m), Shape.bone(ca, nb, r * .45, r * .45, m), Shape.bone(na, cb, r * .45, r * .45, m)])
 				return o
+			var tower := func(a: Material, b: Material) -> Array:
+				return lattice.call(17.0, -1.0, 5.5, 45.0, 4, .75, a) + lattice.call(4.5, 46.0, .8, 112.0, 8, .32, a) + [B(20, 2, 20, 0, 24, 0, b), B(12, 4, 12, 0, 44, 0, b), B(6, 3, 6, 0, 82, 0, b), C(.2, .8, 24, 0, 108, 0, b)]
 			ce = [[tower.call(red, wh), 17, 130], [[B(30, 60, 24, 0, -1, 0, gr), B(22, 45, 18, 0, 59, 0, gr), B(13, 25, 11, 0, 104, 0, gr), C(.3, 2, 28, 0, 129, 0, iron)], 18, 155],
 				[[pyr(80, 52, 0, -1, 0, sand), pyr(34, 23, 46, -1, 40, sand)], 32, 45], [tower.call(iron, iron), 17, 130],
 				[[pyr(36, 22, 0, -1, 0, mat(Color(.35, .4, .28)), 14), C(1.8, 3, 26, 0, 20, 0, wh), B(27, 3, 2.6, 0, 38, 0, wh), S(2.2, 5, 0, 46, 0, wh)], 16, 50],

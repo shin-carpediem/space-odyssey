@@ -26,7 +26,7 @@ void fragment(){
 	float foam=smoothstep(1.3,0.0,thick)*smoothstep(0.35,0.65,vnoise(lp*1.6+t)+0.25*sin(thick*5.0-t*3.0))*smoothstep(250.0,60.0,d);
 	foam+=smoothstep(1.55,1.95,w0)*smoothstep(0.5,0.75,vnoise(lp*0.9-t*0.6))*0.3*smoothstep(500.0,30.0,d); // 白波は細くちぎれる
 	foam+=wetness*smoothstep(0.78,0.95,vnoise(lp*3.5+vec3(0.0,t*9.0,0.0)))*0.35*near*(1.0-lava); // 雨粒が水面を叩く
-	ALBEDO=mix(mix(wc,haze_col*0.7,f*0.75*atmo_amount),vec3(0.9),clamp(foam,0.0,1.0)*(1.0-lava));
+	ALBEDO=mix(mix(wc,haze_col*vec3(0.5,0.72,1.0)*0.85,f*0.65*atmo_amount),vec3(0.9),clamp(foam,0.0,1.0)*(1.0-lava));
 	ROUGHNESS=mix(mix(0.07,0.6,foam),0.9,lava); SPECULAR=0.6;
 	ALPHA=max(mix(clamp(0.18+deep*0.8+f*0.5+foam,0.0,1.0),1.0,smoothstep(300.0,1200.0,d)),lava);
 	float k=fbm(lp*0.03+t*0.05), k2=fbm(lp*0.35+k*3.0);
