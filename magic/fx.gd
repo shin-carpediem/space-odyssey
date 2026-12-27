@@ -103,12 +103,17 @@ static func light(to: Node3D, at: Vector3, col: Color, reach: float, power: floa
 
 # 爆発: 光、膜、輪、火の粉、煙、照り返し
 static func burst(to: Node3D, at: Vector3, col: Color, r: float, sec := 1.0) -> void:
-	var ball := orb(to, at, col); var film := orb(to, at, col, 1.0); var h := halo(to, at, col, r * 2.2)
+	var ball := orb(to, at, col); var film := orb(to, at, col, 1.0); var h := halo(to, at, col, r * 2.2); var star := halo(to, at, col.lerp(Color.WHITE, .5), r * 4.5)
 	var bright := lerpf(.35, 1, Settings.flash)
-	flow(ball, func(k): ball.scale = Vector3.ONE * r * .75 * (1 - pow(1 - k, 4)); put(ball, "fade", pow(1 - k, 1.6) * bright), sec * .7).tween_callback(ball.queue_free)
-	flow(film, func(k): film.scale = Vector3.ONE * r * 1.7 * (1 - pow(1 - k, 3)); put(film, "fade", pow(1 - k, 1.3)), sec).tween_callback(film.queue_free)
+	for n in [ball, film]: put(n, "boil", 1.0); put(n, "seed", randf() * 40)
+	put(ball, "grain", 2.2); put(star, "rays", 1.0)
+	flow(ball, func(k): ball.scale = Vector3.ONE * r * .8 * (1 - pow(1 - k, 4)); put(ball, "fade", pow(1 - k, 1.3) * bright), sec * .9).tween_callback(ball.queue_free)
+	flow(film, func(k): film.scale = Vector3.ONE * r * 1.7 * (1 - pow(1 - k, 3)); put(film, "fade", pow(1 - k, 2.2)), sec * .7).tween_callback(film.queue_free)
 	flow(h, func(k): put(h, "col", tone(col) * pow(1 - k, 2) * bright * 1.6), sec * .6).tween_callback(h.queue_free)
+	flow(star, func(k): put(star, "col", tone(col.lerp(Color.WHITE, .5)) * pow(1 - k, 3) * bright); star.scale = Vector3.ONE * r * 4.5 * (k + .6), sec * .45).tween_callback(star.queue_free)
 	motes(to, at, col, int(clampf(r * 5, 24, 110)), r * 2.0, sec * 1.6)
+	motes(to, at, col.lerp(Color.WHITE, .6), int(clampf(r * 3, 16, 60)), r * 3.2, sec * .8, 0, maxf(r * .02, .04))   # 速く細かい火花
+	if r >= 6: motes(to, at, col, 40, r * .5, sec * 2.6, r * 2.5, r * .03)   # 余韻。燃え残りが立ちのぼる
 	light(to, at + Vector3.UP * r * .3, col, r * 6, 9, sec)
 
 # 煙のひとかたまり。縁までしっかり濃い

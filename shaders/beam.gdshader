@@ -16,6 +16,7 @@ void fragment(){
 	float body=pow(f,1.4)*(0.25+2.6*n*n)+pow(f,3.0)*smoothstep(0.5,0.75,m)*1.6;
 	float hot=pow(f,0.8)*(0.75+0.5*n);
 	float ends=mix(1.0,1.0-smoothstep(0.35,1.0,y+n*0.4-0.2),step(0.001,flare));
-	vec3 c=(mix(col*body*1.5,mix(col,vec3(1.0),0.7)*hot*1.9,core)+col*exp(-(head-y)*len*0.4)*f*step(head,0.999))*fade*ends;
+	vec3 flow=col*body*1.5; flow*=1.0/(1.0+0.45*max(flow.r,max(flow.g,flow.b))); // 色を保ったまま明るさを丸める。白く飛ばさない
+	vec3 c=(mix(flow,mix(col*1.5,vec3(1.0),pow(f,2.5)*0.85)*hot*1.5,core)+col*exp(-(head-y)*len*0.4)*f*step(head,0.999))*fade*ends;
 	ALBEDO=enc(c); ALPHA=veil(c);
 }

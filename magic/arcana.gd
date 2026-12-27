@@ -212,10 +212,10 @@ func judgment() -> void:
 func blades() -> void:
 	var s := _stage(4.0); var k := s.k; var z := minf(k, maxf(s.dist / BIG / 55, 1)); var r := 22.0 * z; var long := 26.0 * z   # 剣の大きさと散る広さは、的までの距離に収める。自分のまわりに刺さると画面が白く埋まる
 	_launch(s, THUNDER)
-	var box := BoxMesh.new(); var swords := []
+	var swords := []
 	for i in 14:
 		var a := i * 2.4; var at := Vector3(cos(a), 0, sin(a)) * r * sqrt((i + .5) / 14.0)   # 渦に並べると、円の中にむらなく散る
-		var b := Magic._glow(box, THUNDER.lerp(Color.WHITE, .5), .9); s.add_child(b); swords.append(b)
+		var b := Fx.orb(s, Vector3.ZERO, THUNDER); swords.append(b)   # 細長く伸ばした光の塊。芯が白く、両端が尖る
 		var from := s.grip() + Vector3(cos(a), absf(sin(a)) + .5, 0) * 5; var way := Fx.toward(at - from); b.visible = false
 		Fx.flow(b, func(q): var f := lerpf(.04, 1, q); b.visible = true; b.transform = Transform3D(way.scaled_local(Vector3(.9 * z, long, .25 * z) * f), from.lerp(at - way.y * long * .4, q * q)), .4, .3 + i * .07).tween_callback(func():
 			_burst(s, at + Vector3.UP * 2, THUNDER, 7 * k, .5); _ring(s, at + _normal(s), THUNDER, 9 * k, .5); _shake(.6)
