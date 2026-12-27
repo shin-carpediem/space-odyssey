@@ -78,8 +78,13 @@ func tick(dt: float) -> void:
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: touched = true
 	if map_open: _pad_map(dt); map.queue_redraw()
 
-func text(ci: Control, p: Vector2, t: String, size := 17, col := Color.WHITE, center := false) -> void:
+func text(ci: Control, p: Vector2, t: String, size := 17, col := Color.WHITE, center := false, wrap := -1.0) -> void:
 	t = Controls.glyphs(t); size = maxi(size, SMALL)
+	if wrap > 0:   # 幅に収まらなければ折り返す(二行まで)。日本語は空白がないので、どの字の間でも折る
+		for outline in [true, false]:
+			if outline: ci.draw_multiline_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, wrap, size, 2, 4, Color(0, 0, 0, .85 * col.a), TextServer.BREAK_MANDATORY | TextServer.BREAK_GRAPHEME_BOUND)
+			else: ci.draw_multiline_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, wrap, size, 2, col, TextServer.BREAK_MANDATORY | TextServer.BREAK_GRAPHEME_BOUND)
+		return
 	if center: p.x -= font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2
 	ci.draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, .85 * col.a))
 	ci.draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
@@ -210,14 +215,14 @@ const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
 	var m := g.magic
 	var y := 122.0
-	c.draw_rect(Rect2(28, 100, 268, 103 + Magic.SCHOOLS.size() * 21), PLATE)
+	c.draw_rect(Rect2(28, 100, 268, 121 + Magic.SCHOOLS.size() * 21), PLATE)
 	for i in Magic.SCHOOLS.size():
 		var on := m.current.school == i
 		var own := m.spells.filter(func(s): return s.school == i)
 		text(c, Vector2(40, y), "%s%d %s%s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i], "   %d / %d" % [own.find(m.current) + 1, own.size()] if on else ""], 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))
 		y += 25 if on else 21
 	var short := m.mp < m.current.cost
-	text(c, Vector2(40, y + 2), m.current.note, 13, Color(1, 1, 1, .75))
+	text(c, Vector2(40, y + 2), m.current.note, 13, Color(1, 1, 1, .75), false, 244); y += 18   # 説明は二行ぶん
 	bar(Vector2(40, y + 32), 240, m.mp / Magic.MP, Color(.6, .45, 1), "魔力  %d / %d   消費 %d%s" % [m.mp, Magic.MP, m.current.cost, "  不足" if short else ""])
 	c.draw_line(Vector2(40 + 240 * m.current.cost / Magic.MP, y + 29), Vector2(40 + 240 * m.current.cost / Magic.MP, y + 42), Color.WHITE, 2)
 	var gold := Color(1, .78, .3)

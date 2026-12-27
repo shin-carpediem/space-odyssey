@@ -156,6 +156,8 @@ M 星図 / ESC 一時停止と設定 / H 説明の表示 / F11 全画面とウ�
 ## 開発
 
 - テスト: `tests/run.sh` (一部だけなら `tests/run.sh fly foot`)。セーブデータは隔離するので、遊んだ記録には触れません
+- 見た目の確認: `tests/shot/run.sh monsters` でゲームを動かして画面を撮り、`build/shot/` に一枚に並べます (撮る内容は `tests/shot/*.gd`)
+- Web版の確認: `tests/web/run.sh` で書き出して本物のブラウザ (Chrome) で動かし、PCとスマホ横持ちの画面・エラー・フレームレートを調べます (`tests/web/run.sh <URL>` で公開中のものも)
 - セーブの形: 変えたら `core/progress.gd` の `VERSION` を上げます。ひとつ前の記録は `save.json.bak` に残ります
 - 生き物の追加: `life/species.gd` の `TABLE` に1行
 - 操作の割り当て: `core/controls.gd` の `MAP`
