@@ -13,7 +13,7 @@ const MAP := {
 	"map": [KEY_M, 0, JOY_BUTTON_BACK, 0], "pause": [KEY_ESCAPE, 0, JOY_BUTTON_START, 0],
 	"school_prev": [0, 0, JOY_BUTTON_DPAD_LEFT, 0], "school_next": [0, 0, JOY_BUTTON_DPAD_RIGHT, 0],
 	"spell_prev": [0, 0, JOY_BUTTON_DPAD_UP, 0], "spell_next": [0, 0, JOY_BUTTON_DPAD_DOWN, 0],
-	"school_1": [KEY_1, 0, NONE, 0], "school_2": [KEY_2, 0, NONE, 0], "school_3": [KEY_3, 0, NONE, 0], "school_4": [KEY_4, 0, NONE, 0], "school_5": [KEY_5, 0, NONE, 0],
+	"school_1": [KEY_1, 0, NONE, 0], "school_2": [KEY_2, 0, NONE, 0], "school_3": [KEY_3, 0, NONE, 0], "school_4": [KEY_4, 0, NONE, 0],
 	"confirm": [KEY_ENTER, 0, JOY_BUTTON_A, 0], "help": [KEY_H, 0, JOY_BUTTON_LEFT_SHOULDER, 0], "fullscreen": [KEY_F11, 0, NONE, 0]}
 # 文中の [F] などを、手元のパッドのボタン名に読み替える。[Xbox系, PlayStation系]
 # ponytail: 任天堂系の配置(AとBが逆)は Xbox 名のまま。要望が出たら列を足す
@@ -69,5 +69,5 @@ static func guide(walking: bool, riding: bool, flier: bool) -> Array:
 	if riding: o = ["左スティック 進む・向き / 右スティック 視点", a[4] + " 全速力 ・ " + a[0] + (" 上昇(視線の向きに飛ぶ)" if flier else " ジャンプ"), "[F] 降りる・採取 ・ " + a[1] + " どこからでも船に乗る"] if pad else ["W S・↑ ↓ 進む・下がる / A D・← →・マウス 向き", "Shift 全速力 ・ " + ("Space 上昇(視線の向きに飛ぶ)" if flier else "Space ジャンプ"), "F 降りる・採取 ・ V どこからでも船に乗る"]
 	elif walking: o = ["左スティック 移動 / 右スティック 視点", a[4] + " 走る(水の上も) ・ " + a[0] + " ジャンプ/噴射 ・ " + ("○" if sony else "B") + " 回避", "[F] 話す・採取・観察・乗る・建物に入る ・ " + a[1] + " どこからでも船に乗る", "刃を振りながら跳ぶと斬り上げ ・ 回避で駆け抜け斬り"] if pad else ["WASD・矢印キー 移動 / マウス 視点", "Shift 走る(水の上も) ・ Space ジャンプ/噴射 ・ E 回避", "F 話す・採取・観察・乗る・建物に入る ・ V どこからでも船に乗る", "刃を振りながら Space 斬り上げ ・ E 駆け抜け斬り"]
 	else: o = ["右スティック 旋回 / 左スティック 左右 ロール", "左スティック 上 前進 ・ 下 減速 ・ %s ブースト" % a[4], a[5] + " レーザー ・ [F] 着陸", a[1] + " 操縦席 / 外からの視点"] if pad else ["マウス 旋回 / A D・← → ロール", "W・↑ 前進 ・ S・↓ 減速 ・ Shift ブースト", "左クリック レーザー ・ F 着陸", "V 操縦席 / 外からの視点"]
-	o.append_array(["十字キー 魔法を選ぶ ・ %s 唱える ・ 左スティック押し込み 解放" % a[3], "[M] 星図・改造 ・ %s 設定 ・ %s 説明を隠す" % [a[6], a[2]]] if pad else ["左クリック 光の刃 ・ 1〜5 魔法を選ぶ ・ Q / 右クリック 唱える ・ R 解放", "M 星図・改造 ・ ESC 設定 ・ H 説明を隠す"])
+	o.append_array(["十字キー 魔法を選ぶ ・ %s 唱える ・ 左スティック押し込み 解放" % a[3], "[M] 星図・改造 ・ %s 設定 ・ %s 説明を隠す" % [a[6], a[2]]] if pad else ["左クリック 光の刃 ・ 1〜4 魔法を選ぶ ・ Q / 右クリック 唱える ・ R 解放", "M 星図・改造 ・ ESC 設定 ・ H 説明を隠す"])
 	return o

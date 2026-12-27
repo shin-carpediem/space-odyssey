@@ -1,6 +1,6 @@
 class_name Magic
 # 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。見栄えのする大技は arcana.gd。
-const SCHOOLS := ["破壊", "生命", "時空", "魔法陣", "斬撃"]
+const SCHOOLS := ["破壊", "生命", "時空", "光刃"]
 const POWER := 5.0           # 技の倍率。範囲も見た目もこの倍
 const BASE := 40.0            # いちばん軽い技の消費。これより重い技は、その比だけ大きい
 const AWAKE := 1.5           # 解放中は、さらにこの倍
@@ -49,12 +49,12 @@ func _init(game: Game) -> void:
 		Spell.new(1, "完全治癒", 40, "船体・スーツを全快する", _heal),
 		Spell.new(1, "幻獣召喚", 40, "その土地の生き物を友として呼ぶ", _summon),
 		Spell.new(1, "千樹縛鎖", 40, "光る巨木の根が噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
-		Spell.new(4, "次元断裂", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
+		Spell.new(3, "次元断裂", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
 		Spell.new(0, "暗黒太陽崩壊", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
 		Spell.new(3, "万雷天墜", 45, "巨大な雷を撃ち放ち、遠くの的を貫く", a.call(arcana.judgment), Arcana.THUNDER),
 		Spell.new(0, "灼天落日", 60, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
-		Spell.new(4, "天断大刃", 40, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
-		Spell.new(4, "万剣降臨", 45, "光の剣を次々に撃ち出して突き立て、まとめて爆ぜさせる", a.call(arcana.blades), Arcana.THUNDER),
+		Spell.new(3, "天断大刃", 40, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
+		Spell.new(3, "万剣降臨", 45, "光の剣を次々に撃ち出して突き立て、まとめて爆ぜさせる", a.call(arcana.blades), Arcana.THUNDER),
 		Spell.new(0, "紅蓮流星群", 40, "燃える星を次々に撃ち出し、最後の一つが大地をえぐる", a.call(arcana.shower), Arcana.FIRE),
 		Spell.new(3, "九天雷獄", 70, "九本の雷の柱が的を囲み、中心へ特大の一本が落ちる", a.call(arcana.cage), Arcana.THUNDER),
 		Spell.new(0, "天河瀑流", 70, "光の滝が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
