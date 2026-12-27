@@ -8,16 +8,20 @@ const KINDS := {
 	"紫蜘蛛": ["むらさきぐも", "spider", "2c2140", "c05aff", 1.5, 60.0, 5.5, 4.5, 0.0],
 	"夜竜": ["やりゅう", "wyrm", "27333f", "3ad8ff", 2.0, 90.0, 8.0, 6.0, 7.0],
 	"凝視眼": ["ぎょうしがん", "gazer", "22302c", "7affc0", 1.3, 35.0, 4.5, 4.0, 1.2],
+	"石番兵": ["いしばんぺい", "sentinel", "8a7a66", "ffb040", 2.6, 140.0, 3.0, 8.0, 0.0],
+	"氷晶兵": ["ひょうしょうへい", "prism", "a8dcf0", "6ae8ff", 2.4, 110.0, 3.6, 7.0, 0.0],
+	"鋼球兵": ["こうきゅうへい", "orb", "8c93a0", "ff5050", 2.2, 160.0, 3.2, 8.0, 0.0],
 	# ここから下は見上げるほどの巨体
 	"岩山獣": ["がんざんじゅう", "crag", "5a544c", "ff7a1a", 5.0, 260.0, 2.4, 9.0, 0.0],
 	"氷山塊": ["ひょうざんかい", "berg", "8fc4e0", "5ae0ff", 5.0, 230.0, 2.6, 8.0, 2.0],
 	"樹海主": ["じゅかいぬし", "treant", "4a3524", "b6ff4a", 4.5, 210.0, 2.8, 7.5, 0.0],
 	"巨人": ["きょじん", "titan", "5d5a66", "ffd24a", 9.0, 450.0, 3.6, 10.0, 0.0],
 	"天竜": ["てんりゅう", "wyrm", "2a2438", "ff5a8a", 6.0, 325.0, 7.0, 9.0, 16.0],
+	"古巨像": ["こきょぞう", "colossus", "3f5a58", "ffd24a", 8.0, 420.0, 3.0, 10.0, 0.0],
 	# 地平に立つ、山のような一体。まれに現れる
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0]}
 const BOSS := "巨神"
-const HUGE := 5              # KINDS の先頭から、ふつうの大きさの敵の数
+const HUGE := 8              # KINDS の先頭から、ふつうの大きさの敵の数
 
 class Foe extends Node3D:
 	var kind: String; var row: Array
@@ -217,7 +221,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 				if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < r: g.damage(f.row[7] * .7, "光弾に倒された"))
 
 # 姿ごとの弱点。その色の技を放った直後(刃に力が宿っている間)は 1.5 倍効く
-const WEAK := {"beast": Arcana.GOLD, "giant": Arcana.THUNDER, "spider": Arcana.FIRE, "wyrm": Arcana.AZURE, "gazer": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "treant": Arcana.FIRE, "titan": Arcana.VOID}
+const WEAK := {"beast": Arcana.GOLD, "giant": Arcana.THUNDER, "spider": Arcana.FIRE, "wyrm": Arcana.AZURE, "gazer": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "treant": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON}
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
@@ -280,8 +284,8 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"beast": 0, "giant": 4, "spider": 0, "wyrm": 2, "gazer": 5, "crag": 4, "berg": 7, "treant": 8, "titan": 4}   # 姿ごと
-const ACCENT := {"berg": "e6f8ff", "treant": "2f6a25", "titan": "8a6a3a"}   # 無ければ体色を少し明るく
+const COAT := {"beast": 0, "giant": 4, "spider": 0, "wyrm": 2, "gazer": 5, "crag": 4, "berg": 7, "treant": 8, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4}   # 姿ごと
+const ACCENT := {"berg": "e6f8ff", "treant": "2f6a25", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
 	if not _made.has(k): _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": 1.0 if row[4] > 4 else 0.0}), Themes.mat(Color(row[3]), 3.5)]

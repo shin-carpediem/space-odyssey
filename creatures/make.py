@@ -442,9 +442,64 @@ def titan():   # 鎧の巨人。顔はなく、兜の奥に一つ目が光る
         b.rod(shin, (s * .25, .5, -.03), (s * .26, .22, 0), .19, .18, ACCENT); b.ball(shin, (s * .27, .1, -.1), (.17, .1, .28), DARK)
     return b
 
+def sentinel():   # 石の番兵。首のない角ばった胴に、地に届く太い腕。胸に三筋の光
+    b = Body(.034, .02); rng = np.random.default_rng(11)
+    b.box("root", (0, 1.45, 0), (.62, .5, .42)); b.box("root", (0, 2.0, .02), (.44, .16, .34), ACCENT); b.box("root", (0, .85, 0), (.36, .18, .28))
+    b.eye((0, 1.5, -.4), np.array((.045, .34, .08)), "root")
+    for s in (-1, 1): b.eye((s * .26, 1.62, -.4), np.array((.04, .16, .08)), "root")
+    for i in range(10): b.box("root", (rng.uniform(-.6, .6), rng.uniform(1.1, 2.1), rng.uniform(.15, .45)), rng.uniform(.1, .22, 3), ACCENT if i % 2 else SKIN)
+    for s, n in ((-1, "L"), (1, "R")):
+        ph = 0 if s > 0 else np.pi
+        b.box("root", (s * .86, 1.85, 0), (.3, .26, .3), ACCENT)
+        arm = b.bone("arm_" + n, "root", (s * .9, 1.75, 0), (X, ph, .55, 0)); fore = b.bone("fore_" + n, arm, (s * .95, 1.05, 0), (X, ph + .6, .4, 1))
+        b.box(arm, (s * .93, 1.38, 0), (.17, .3, .18)); b.box(fore, (s * .97, .62, -.05), (.27, .4, .28)); b.box(fore, (s * .97, .2, -.08), (.3, .12, .3), ACCENT)
+        b.eye((s * .95, 1.05, 0), np.array((.2, .04, .2)), fore)
+        leg = b.bone("leg_" + n, "root", (s * .3, .8, 0), (X, ph + np.pi, .4, 0))
+        b.box(leg, (s * .3, .42, 0), (.2, .28, .22)); b.box(leg, (s * .3, .1, -.06), (.27, .1, .34), ACCENT)
+    return b
+
+def prism():   # 氷晶の番兵。上下に尖った結晶の胴が立ち、腕も脚も氷の刃。胴を一周する光の帯
+    b = Body(.03, .012)
+    b.rod("root", (0, 1.5, 0), (0, 2.9, 0), .55, .03); b.rod("root", (0, 1.5, 0), (0, .55, 0), .55, .12)
+    for i in range(6): a = i * np.pi / 3 + .3; b.rod("root", (np.cos(a) * .3, 1.6, np.sin(a) * .3), (np.cos(a) * .62, 2.35, np.sin(a) * .62), .2, .02, ACCENT)
+    b.eye((0, 1.5, 0), np.array((.58, .045, .58)), "root"); b.eye((0, 1.95, -.33), np.array((.05, .2, .1)), "root")
+    for s, n in ((-1, "L"), (1, "R")):
+        ph = 0 if s > 0 else np.pi
+        arm = b.bone("arm_" + n, "root", (s * .6, 1.75, 0), (X, ph, .6, 0))
+        b.rod(arm, (s * .6, 1.75, 0), (s * .95, 1.2, 0), .16, .2, ACCENT); b.rod(arm, (s * .95, 1.2, 0), (s * 1.05, .3, -.1), .22, .02)
+        b.rod(arm, (s * .6, 1.8, 0), (s * .95, 2.3, .1), .14, .02)
+        leg = b.bone("leg_" + n, "root", (s * .25, .8, 0), (X, ph + np.pi, .4, 0)); b.rod(leg, (s * .25, .85, 0), (s * .32, .02, 0), .2, .04)
+    return b
+
+def orb():   # 鋼球の番兵。磨かれた球の胴に短い脚、三本爪の腕。正面に十字の光
+    b = Body(.03, .03)
+    b.ball("root", (0, 1.25, 0), (.8, .78, .8)); b.ball("root", (0, 1.25, 0), (.84, .12, .84), ACCENT); b.ball("root", (0, 2.0, 0), (.3, .12, .3), DARK)
+    b.eye((0, 1.45, -.72), np.array((.04, .26, .08)), "root"); b.eye((0, 1.45, -.72), np.array((.26, .04, .08)), "root")
+    for s, n in ((-1, "L"), (1, "R")):
+        ph = 0 if s > 0 else np.pi
+        b.ball("root", (s * .82, 1.45, 0), .2, DARK)
+        arm = b.bone("arm_" + n, "root", (s * .85, 1.45, 0), (X, ph, .6, 0)); b.rod(arm, (s * .88, 1.45, 0), (s * 1.1, .85, -.05), .13, .16); b.ball(arm, (s * 1.1, .8, -.05), .2, ACCENT)
+        for t in range(3): a = t * 2.1; b.rod(arm, (s * 1.1, .75, -.05), (s * 1.1 + np.cos(a) * .2, .38, -.05 + np.sin(a) * .2), .07, .02, DARK)
+        leg = b.bone("leg_" + n, "root", (s * .32, .6, 0), (X, ph + np.pi, .4, 0)); b.rod(leg, (s * .32, .65, 0), (s * .36, .16, 0), .17, .2); b.ball(leg, (s * .36, .1, -.06), (.24, .1, .3), DARK)
+    return b
+
+def colossus():   # 古の巨像。山のような肩と地に届く腕、柱の脚。首はなく、胸を縦に貫く光と、肩の光の筋
+    b = Body(.034, .03)
+    b.box("root", (0, 1.9, 0), (.75, .55, .45)); b.ball("root", (0, 2.5, .05), (.95, .4, .5)); b.box("root", (0, 1.2, 0), (.42, .22, .32), ACCENT); b.ball("root", (0, 2.85, 0), (.3, .16, .3), ACCENT)
+    b.eye((0, 1.95, -.44), np.array((.05, .5, .08)), "root")
+    for s, n in ((-1, "L"), (1, "R")):
+        ph = 0 if s > 0 else np.pi
+        b.ball("root", (s * 1.0, 2.45, 0), (.42, .36, .42), ACCENT); b.eye((s * 1.0, 2.5, -.38), np.array((.26, .04, .08)), "root")
+        arm = b.bone("arm_" + n, "root", (s * 1.05, 2.3, 0), (X, ph, .45, 0)); fore = b.bone("fore_" + n, arm, (s * 1.12, 1.4, 0), (X, ph + .6, .4, 1))
+        b.rod(arm, (s * 1.05, 2.3, 0), (s * 1.12, 1.4, 0), .26, .22); b.rod(fore, (s * 1.12, 1.4, 0), (s * 1.15, .6, -.08), .24, .34); b.box(fore, (s * 1.15, .32, -.1), (.32, .2, .32), ACCENT)
+        b.eye((s * 1.12, 1.4, 0), np.array((.27, .05, .27)), fore)
+        leg = b.bone("leg_" + n, "root", (s * .38, 1.1, 0), (X, ph + np.pi, .4, 0)); b.rod(leg, (s * .38, 1.1, 0), (s * .42, .3, 0), .3, .34); b.box(leg, (s * .42, .14, -.05), (.38, .14, .42), ACCENT)
+    return b
+
 PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "tri": lambda: elephant("tri"), "hopper": hopper, "crane": crane, "turtle": turtle,
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
-    "beast": beast, "giant": giant, "spider": spider, "wyrm": wyrm, "gazer": gazer, "crag": crag, "berg": berg, "treant": treant, "titan": titan}
+    "beast": beast, "giant": giant, "spider": spider, "wyrm": wyrm, "gazer": gazer, "crag": crag, "berg": berg, "treant": treant, "titan": titan,
+    "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus}
 
 moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}
 for name in sys.argv[2:] or PLANS: moves[name] = write(name, PLANS[name]())
