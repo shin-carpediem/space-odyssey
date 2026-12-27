@@ -45,14 +45,14 @@ void fragment(){
 		float lat=abs(up.y)+(big-0.5)*0.25;
 		float dry=smoothstep(0.2,0.3,lat)*smoothstep(0.56,0.46,lat)*smoothstep(0.44,0.56,texture(tex,lp.xz*0.00021).r+(big-0.5)*0.3);
 		col=mix(col,vec3(0.55,0.36,0.17),dry*smoothstep(0.7,0.4,t));
-		snow=max(snow,smoothstep(0.86,0.93,lat)); col=mix(col,vec3(0.8,0.84,0.9),snow);
+		float cap=smoothstep(0.86,0.93,lat); snow=max(snow,cap); col=mix(col,vec3(0.8,0.84,0.9),snow); rocky*=1.0-cap; // 極地の雪は岩肌も覆う。岩の凹凸を残すと、低い日でまだらに光る
 	}
 	float beach=0.0;
 	if(sea>-1e8&&lava<0.5&&earth>0.5){ beach=smoothstep(sea+3.6,sea+1.4,h+(mid-0.5)*2.5)*(1.0-rocky); col=mix(col,vec3(0.34,0.28,0.18),beach); } // 波打ち際の砂浜
-	col*=mix((0.35+0.75*fine+0.55*mid+0.25*(big-0.5))*(0.55+0.9*grain),0.6+0.1*fine+0.12*mid+0.06*grain,smoothstep(0.0,0.3,snow)*(1.0-0.6*rocky)); // 雪はむらが淡い
+	col*=mix((0.35+0.75*fine+0.55*mid+0.25*(big-0.5))*(0.55+0.9*grain),0.5+0.16*fine+0.22*mid+0.12*grain,smoothstep(0.0,0.3,snow)*(1.0-0.6*rocky)); // 雪はむらが淡い
 	if(sea>-1e8) col*=mix(0.5,1.0,smoothstep(sea-3.0,sea+1.5,h));
 	if(sea>-1e8&&lava<0.5) col*=mix(0.72,1.06,smoothstep(0.42,0.6,texture(tex,(lp.xz+lp.y*0.37)*0.00045+game_time*0.0012).r)); // 流れる雲の影
-	float top=max(col.r,max(col.g,col.b)); col*=1.0/(1.0+1.2*top*top*(1.0-snow)); // 明るい土や枯れ草も、日なたで白く飛ばない明るさに収める
+	float top=max(col.r,max(col.g,col.b)); col*=1.0/(1.0+mix(1.2,2.2,snow)*top*top); // 明るい土や枯れ草も、日なたで白く飛ばない明るさに収める
 	ALBEDO=col; ROUGHNESS=mix(0.95,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=0.2; // 濡れた砂は光る
 	float bh=(fine*mix(0.035,0.09,rocky)+grain*0.012)*smoothstep(70.0,8.0,dist)+mid*mix(0.35,1.1,rocky)*smoothstep(700.0,60.0,dist)+strata*rocky*0.4*smoothstep(400.0,40.0,dist);
 	bh*=1.0-0.9*smoothstep(0.0,0.25,max(snow,frost))*(1.0-0.6*rocky); // 雪面はなめらか。細かな凹凸を付けると斜めの日でざらつく

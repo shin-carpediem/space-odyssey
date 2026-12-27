@@ -18,7 +18,7 @@ func run(t: ShotStage) -> void:
 	if not trees.is_empty():
 		var tr = trees[0]; await t.stand(tr.pos() + (t.here() - tr.pos()).normalized() * 9); await t.look(tr.pos() + tr.pos().normalized() * 4); await t.secs(1); await t.shot("09木の近く")
 	g.walker.pitch = -.6; await t.secs(.5); await t.shot("10足もと"); g.walker.pitch = 0
-	var sea := (-earth.position).normalized().rotated(Vector3.UP, .5)   # 昼の側の海をさがす
+	var sea := (g.star.position - earth.position).normalized().rotated(Vector3.UP, .5)   # 昼の側の海をさがす
 	for i in 400:
 		if earth.height(sea) < earth.sea - 3: break
 		sea = (sea + Vector3(sin(i * 1.7), cos(i * 2.3), sin(i * 3.1)) * .03).normalized()
