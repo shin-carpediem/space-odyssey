@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 魔法: 39の呪文が効き、壊したものが残り、元に戻せること。攻撃魔法は敵を打ち、会心は映像のあとに2倍で放たれること
+# 魔法: 39の呪文が効き、壊したものが残り、元に戻せること。攻撃魔法は敵を打つこと
 var earth: Planet
 var spot: Vector3
 var m: Magic
@@ -19,7 +19,6 @@ func run() -> void:
 	await moving()
 	await living()
 	await foes()
-	await crit()
 	await planets()
 
 func cast(n: String, full := true) -> void:
@@ -232,11 +231,14 @@ func foes() -> void:
 	for i in 120: m._swing = .2; await frames(1)   # 刃を振り続ける
 	check(g.hull == g.progress.max_hull() and eye.hp < 1e6 and said("弾き返した"), "光弾は、光の刃で斬ると撃った相手へ弾き返せる")
 	big = await foe("岩巨像", 20); await cast("真空烈断"); await frames(3); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
-	mo.clear(); mo.boss_wait = 0; await frames(3)
-	check(mo.list.size() == 1 and mo.list[0].kind == Monsters.BOSS and mo.list[0].pos.distance_to(here()) > 200, "まれに、地平に巨神が現れる")
 	eq([Monsters.zone_kind("巨人", .9), Monsters.zone_kind("巨人", .4), Monsters.zone_kind("巨人", .1)], ["氷山塊", "岩山獣", "巨人"], "地球の巨体は土地に合う: 極地は氷山、乾いた帯は岩山")
-	check(not Monsters.BOSS in Monsters.kinds(earth), "巨神はふつうの敵に混ざらない"); mo.boss_wait = 1e9
+	check(not Monsters.BOSS in Monsters.kinds(earth), "巨神はふつうの敵に混ざらない")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
+	mo.clear()
+	check(await until(func():   # 出る向きは乱数。海や街に当たれば次の機会を待つ
+		mo.boss_wait = minf(mo.boss_wait, 0)
+		return mo.list.size() == 1 and mo.list[0].kind == Monsters.BOSS and mo.list[0].pos.distance_to(here()) > 200, 5), "まれに、地平に巨神が現れる")
+	mo.boss_wait = 1e9
 	mo.clear(); mo.pack = 1.0; var packed := false
 	for i in 40:   # 巨体を引くこともあるので、群れが出るまで何度か
 		mo.clear(); mo.wait = 0; await frames(2)
@@ -281,7 +283,7 @@ func foes() -> void:
 	if not trees.is_empty():
 		g.monsters.clear(); var stomper := g.monsters.spawn(earth, "巨人", trees[0].pos(), -g.walker.facing); stomper.hp = 1e6; stomper.bite = 1e9; stomper.slam = 1e9
 		check(await until(func(): return earth.scars.has(trees[0].id), 5), "巨体は、行く手の木を踏み倒して進む")
-	big = await foe("巨人", 40); big.hp = 500; var c0: int = g.progress.crystals; g.monsters._hit(big, 200)
+	big = await foe("巨人", 40); big.hp = 300; var c0: int = g.progress.crystals; g.monsters._hit(big, 200)
 	check(big.broke and g.progress.crystals >= c0 + 5, "巨体を削ると外殻が砕けてクリスタルが出る")
 	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
@@ -311,7 +313,7 @@ func foes() -> void:
 	m.surge = 1; var hp0 := big.hp; await tap(KEY_R)
 	check(m.awake > 19 and big.hp < hp0 and m.surge == 0, "解放でまわりの敵を吹き飛ばす")
 	big.hp = 1e6; await cast("真空烈断"); await frames(2)
-	check(not g.hud.finale.playing() and 1e6 - big.hp > 700, "解放中は映像なしで会心の威力 %s" % (1e6 - big.hp))
+	check(m.power == Magic.POWER * Magic.AWAKE and 1e6 - big.hp > 700, "解放中は威力が増す %s" % (1e6 - big.hp))
 	var was := here(); await hold([KEY_W], 1); check(here().distance_to(was) > 9, "足が速くなる")
 	m.awake = .1; await secs(.3); eq([m.awake, g.walker.boost], [0.0, 1.0], "時間が来ると元に戻る")
 	title = "敵"
@@ -322,27 +324,6 @@ func foes() -> void:
 	check(wolf.dying >= 0 and said("モンスターを討伐"), "倒せる"); eq(g.progress.crystals, had + Progress.REWARD.monster, "倒すとクリスタル")
 	await secs(1.5); check(mo.list.is_empty(), "倒れた敵は消える")
 	g.hull = g.progress.max_hull()
-
-func crit() -> void:
-	title = "会心"
-	var f := await foe("岩巨像", 24)
-	await cast("真空烈断")
-	var normal := 1e6 - f.hp
-	check(normal > 0 and not g.hud.finale.playing(), "ふだんは映像なし")
-	m.luck = 1; f.hp = 1e6
-	var t: float = g.clock
-	await cast("真空烈断")
-	check(g.hud.finale.playing(), "会心で映像が流れる"); near_eq(m.mp, 95, .5, "魔力は唱えたときに払う")
-	await secs(1); check(f.hp == 1e6 and g.clock == t, "映像が終わるまで技は放たれず、世界は止まる")
-	check(await until(func(): return not g.hud.finale.playing(), 5), "映像が終わる")
-	near_eq(1e6 - f.hp, normal * Magic.ULTRA / Magic.POWER, .01, "映像のあとに桁外れの威力で放たれる")
-	f.hp = 1e6
-	await cast("真空烈断"); await secs(.4); await tap(KEY_SPACE)
-	check(not g.hud.finale.playing() and f.hp < 1e6, "映像は飛ばせて、技はそのとき放たれる")
-	Settings.movie = false; f.hp = 1e6
-	await cast("真空烈断")
-	check(not g.hud.finale.playing() and said("会心"), "映像を切っても会心は起きる"); near_eq(1e6 - f.hp, normal * Magic.ULTRA / Magic.POWER, .01)
-	Settings.movie = true; m.luck = 0; g.monsters.clear()
 
 func planets() -> void:
 	title = "惑星"

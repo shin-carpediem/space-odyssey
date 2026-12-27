@@ -1,9 +1,8 @@
 class_name Magic
 # 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。見栄えのする大技は arcana.gd。
 const SCHOOLS := ["破壊", "復活", "時間", "空間", "生命", "魔法陣", "斬撃", "放出", "体術", "秘術"]
-const LUCK := .3            # 会心(桁外れの威力と映像)の確率
-const POWER := 2.0           # ふだんの倍率。範囲も見た目もこの倍
-const ULTRA := 5.0           # 会心の倍率
+const POWER := 5.0           # 技の倍率。範囲も見た目もこの倍
+const AWAKE := 1.5           # 解放中は、さらにこの倍
 const MP := 100.0
 const REGEN := 6.0           # 1秒あたり
 const STOP_SECONDS := 10.0
@@ -16,7 +15,7 @@ class Spell:
 	var cost: float
 	var note: String
 	var run: Callable        # 失敗したら理由を返す。成功なら ""。攻撃の魔法は、狙いが定まったら放つ関数を返す
-	var col: Color           # 会心の映像の色
+	var col: Color           # 技の力の色
 	func _init(s: int, n: String, c: float, about: String, f: Callable, tint := Color.WHITE) -> void: school = s; name = n; cost = c; note = about; run = f; col = tint
 
 class Moment:                # 逆行で戻る先
@@ -30,12 +29,11 @@ var g: Game
 var spells: Array[Spell]
 var current: Spell
 var mp := MP
-var luck := LUCK
 var power := POWER           # いま放つ魔法の倍率
 var arcana: Arcana
 var frozen := 0.0            # 時間停止の残り秒
 var surge := 0.0             # 解放のゲージ 0〜1。敵に当てるとたまる
-var awake := 0.0             # 解放の残り秒。その間は、どの技も会心の威力で、魔力がすぐ戻り、足も速い
+var awake := 0.0             # 解放の残り秒。その間は、どの技も威力が増し、魔力がすぐ戻り、足も速い
 var echo := 0.0              # 残影の残り秒。その間、放った技を残影が2度くり返す
 var _aura := 0.0
 var _swing := 0.0; var _hits := 0   # 光の刃の間合いと、何振り目か
@@ -106,17 +104,13 @@ func cast() -> void:
 	if out is String and out != "": _fizzle(out); return
 	mp -= current.cost
 	if not out is Callable: return
-	var crit := awake > 0 or randf() < luck
 	chain = mini(chain + 1, 4) if _chain_t > 0 and current != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
 	_last = current; _chain_t = 5.0
 	if current.col != Color.WHITE: _tint = current.col; imbue = 12.0   # 放った技の力が、しばらく刃に宿る
-	power = (ULTRA if crit else POWER) * (1 + .15 * chain)
+	power = POWER * (AWAKE if awake > 0 else 1.0) * (1 + .15 * chain)
 	if g.heavens.rain > .5 and current.col in [Arcana.THUNDER, Arcana.AZURE]: power *= 1.3; g.hud.say("雨が、雷と水の技に力を与える", 2)
 	if echo > 0: for i in 2: Fx.script(g.world, [[.35 * (i + 1), func(): if g.on_foot() or g.mode == Game.Mode.FLY: out.call()]])
-	if not crit or awake > 0: out.call(); return   # 解放中は映像なしで撃ち続けられる
-	var awe := func(): out.call(); g.hud.flash = 1.0; g.shake = maxf(g.shake, 3.0); g.hud.say("会心! 桁外れの威力", 3)   # 画面が白く飛び、大きく揺れる
-	if Settings.movie: g.hud.finale.play(current, awe)
-	else: awe.call()
+	out.call()
 
 # 敵に与えた傷で、解放のゲージがたまる
 func gain(dmg: float) -> void:
@@ -323,17 +317,17 @@ func _meteor() -> Variant:
 	const FALL := 8.0   # 落ちてくるまでの秒数
 	if p.ruin and at.distance_to(p.ruin.position) < RADIUS * 2.5: return "古代遺構の結界に阻まれた"
 	return func():
-		var k := 1.42 if power == POWER else 2.2
+		const k := 2.2
 		up = at.normalized()
 		var rock := MeshInstance3D.new()
 		var big := 300.0 * k   # 天を覆う大きさ
-		rock.mesh = Flora.rock(Color(.25, .16, .12), 9); rock.scale = Vector3.ONE * big
-		var fire := Fx.orb(rock, Vector3.ZERO, Arcana.FIRE, .85); fire.scale = Vector3.ONE * 1.3   # 炎はふちだけ。岩肌が見えるように
-		Fx.halo(rock, Vector3.ZERO, Arcana.FIRE, 1.6)
+		rock.mesh = Flora.rock(Color.BLACK, 9); rock.scale = Vector3.ONE * big
+		rock.material_override = Shape.shader("meteor", {"fall": p.global_basis * -up})   # 黒く焼けた岩肌。炎の玉にはしない
+		Fx.halo(rock, Vector3.ZERO, Color(1, .8, .55), 1.3)
 		p.add_child(rock)
 		var start := at + up * 3200; var end := at + up * big * .5   # 真上から、ゆっくり
 		rock.position = start
-		var trail := Fx.beam(p, Arcana.FIRE)
+		var trail := Fx.beam(p, Color(1, .82, .6))   # 尾は白熱した光の筋
 		g.hud.say("隕石が来る! 離れろ!", 2)
 		var t := p.create_tween()   # 惑星が消えれば一緒に止まる
 		t.tween_method(func(q): rock.position = start.lerp(end, q); rock.rotation = Vector3(q * 1.2, q * .8, 0); Fx.span(trail, rock.position, rock.position + up * 1500, big * .8), 0.0, 1.0, FALL)

@@ -148,7 +148,7 @@ func touching() -> void:
 	d = InputEventScreenDrag.new(); d.index = 1; d.position = root.get_final_transform() * Vector2(sz.x * .6 + 200, 400); d.relative = root.get_final_transform().basis_xform(Vector2(200, 0)); Input.parse_input_event(d); Input.flush_buffered_events(); await frames(3)
 	check(g.walker.facing.angle_to(face) > .2, "右側をなぞると向きが変わる"); await finger(1, Vector2(sz.x * .6 + 200, 400), false)
 	var at := func(a: String) -> Vector2: return pads._buttons().filter(func(b): return b[0] == a)[0][2]
-	g.magic.current = g.magic.spells[0]; g.magic.mp = Magic.MP; g.magic.luck = 0   # 向きや地形によらず撃てる技で
+	g.magic.current = g.magic.spells[0]; g.magic.mp = Magic.MP   # 向きや地形によらず撃てる技で
 	await finger(2, at.call("cast"), true); await finger(2, at.call("cast"), false)
 	check(g.magic.mp < Magic.MP, "「技」で唱える")
 	g.magic._hits = 0; await finger(2, at.call("fire"), true); check(g.magic._swing > 0, "「攻」で光の刃を振る"); await finger(2, at.call("fire"), false)

@@ -168,7 +168,7 @@ func _process(dt: float) -> void:
 		if held and not now and not hud.map_open: held = false; hud.menu.open(); return
 		held = now
 	if progress.notice != "": hud.say(progress.notice, 10); progress.notice = ""
-	if not hud.map_open and not hud.finale.playing():
+	if not hud.map_open:
 		match mode:
 			Mode.FLY: _fly(dt)
 			Mode.WALK: _walk(dt)
@@ -525,8 +525,6 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev.is_action_pressed("fullscreen"): toggle_fullscreen()
 	elif ev.is_action_pressed("pause") and not hud.map_open: hud.menu.open()
-	elif hud.finale.playing():
-		if ["cast", "interact", "jump", "confirm"].any(func(a): return ev.is_action_pressed(a)): hud.finale.skip()
 	elif hud.ending:
 		if ["interact", "jump", "confirm"].any(func(a): return ev.is_action_pressed(a)): after_ending()
 	elif ev.is_action_pressed("map"):

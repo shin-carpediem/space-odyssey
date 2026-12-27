@@ -251,7 +251,7 @@ func barrage() -> void:
 			var r := Fx.ribbon(s, pts, .42 * size, JADE, .4); var h := Fx.halo(s, from, JADE * 1.4, 1.3 * size)
 			Fx.flow(r, func(q):
 				Fx.put(r, "k", q * 1.4); h.position = pts[mini(int(q * 1.4 * 24), 24)]; h.visible = q < .7, .8).tween_callback(func(): r.queue_free(); h.queue_free())
-			Fx.script(s, [[.56, func(): Fx.burst(s, to, JADE, 8, .6); _shake(.3); _smite(s, to, 11, false)]])])
+			Fx.script(s, [[.56, func(): Fx.burst(s, to, JADE, 3 * k, .6); _shake(.3); _smite(s, to, 4 * k, false)]])])
 	steps.append([.7, g.progress.save])
 	Fx.script(s, steps)
 

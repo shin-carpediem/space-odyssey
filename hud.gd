@@ -14,7 +14,6 @@ var help := true
 var map_open := false
 var ending := false
 var menu := Menu.new()
-var finale := Finale.new()
 var map_c := Vector2.ZERO
 var zoom := 2.2
 var sel := -1
@@ -68,7 +67,6 @@ func _ready() -> void:
 		b.pressed.connect(func(): g.buy(k); _refresh())
 		panel.add_child(b)
 		buttons[k] = b
-	finale.g = self.g; finale.font = font; add_child(finale)
 	menu.g = self.g; menu.theme = th
 	add_child(menu)
 
