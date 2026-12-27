@@ -27,6 +27,7 @@ void fragment(){
 			float s=fract((x-abs(y)*0.7)*26.0); al=max(step(abs(y),len)*step(0.42,s)*step(0.02,x),step(abs(y),0.018)); shade=0.65+0.6*abs(y)/len+0.3*x;
 		}
 		ALPHA=al; ALPHA_SCISSOR_THRESHOLD=0.35; ALPHA_ANTIALIASING_EDGE=0.6; c*=shade;
+		c*=mix(vec3(0.72,0.9,0.86),vec3(1.0),smoothstep(0.0,0.3,tone))*mix(vec3(1.0),vec3(1.22,1.02,0.6),smoothstep(0.6,1.0,tone)*0.6); // 一本ごとに、暗い青緑から黄みの緑まで
 		c*=mix(0.5,1.15,smoothstep(-0.5,0.7,ny)); c=mix(c,c*vec3(1.3,1.08,0.5),smoothstep(0.55,0.85,dry)*0.55); c=mix(c,c*vec3(0.7,0.85,0.75),smoothstep(0.45,0.15,dry)*0.5); // 樹冠の下は暗く、木立ごとに色が違う
 	}
 	if(!FRONT_FACING) NORMAL=-NORMAL;

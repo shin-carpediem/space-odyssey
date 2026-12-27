@@ -403,7 +403,8 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var up := nor if kind != "tree" else dir
 			var x := up.cross(Vector3(.31, .8, .52)).normalized()
 			var b := Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)
-			list.append(Transform3D(b.scaled_local(Vector3.ONE * s), dir * (R + h + dip(dir) - .15)))
+			var form := Vector3.ONE if kind != "tree" else Vector3(1 + .28 * sin(s * 91.7), 1 + .3 * sin(s * 57.3), 1 + .28 * sin(s * 91.7))   # 木は一本ずつ、背丈と枝張りが違う
+			list.append(Transform3D(b.scaled_local(form * s), dir * (R + h + dip(dir) - .15)))
 		out[kind] = list
 
 func _install(k: Vector4i, r: Dictionary) -> void:
