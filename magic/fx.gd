@@ -111,11 +111,53 @@ static func burst(to: Node3D, at: Vector3, col: Color, r: float, sec := 1.0) -> 
 	motes(to, at, col, int(clampf(r * 5, 24, 110)), r * 2.0, sec * 1.6)
 	light(to, at + Vector3.UP * r * .3, col, r * 6, 9, sec)
 
+# 煙のひとかたまり。縁までしっかり濃い
+static func _puff() -> GradientTexture2D:
+	var g := Gradient.new(); g.colors = [Color(1, 1, 1, .9), Color(1, 1, 1, .6), Color(1, 1, 1, 0)]; g.offsets = [0.0, .55, 1.0]
+	var t := GradientTexture2D.new(); t.gradient = g; t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(.5, .5); t.fill_to = Vector2(.5, 0); t.width = 64; t.height = 64
+	return t
+
 static func _spark() -> GradientTexture2D:
 	var g := Gradient.new(); g.colors = [Color.WHITE, Color(1, 1, 1, .35), Color(1, 1, 1, 0)]; g.offsets = [0.0, .25, 1.0]
 	var t := GradientTexture2D.new(); t.gradient = g; t.fill = GradientTexture2D.FILL_RADIAL
 	t.fill_from = Vector2(.5, .5); t.fill_to = Vector2(.5, 0); t.width = 64; t.height = 64
 	return t
+
+# 火事。炎が立ち、黒い煙が昇り、あたりを赤く照らして、sec 秒ほど燃えつづけてから消える。wait 秒おいて燃え移る
+static var fires := 0
+const FIRES := 48   # 同時に燃える数の上限
+static func fire(to: Node3D, at: Vector3, size: float, sec: float, wait := 0.0) -> void:
+	if fires >= FIRES: return
+	fires += 1
+	var n := Node3D.new(); n.transform = Transform3D(toward(at), at); to.add_child(n); n.tree_exited.connect(func(): fires -= 1)
+	var mk := func(add: bool, col: Color) -> CPUParticles3D:
+		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.vertex_color_use_as_albedo = true
+		if add: m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = _keep("spark", _spark) if add else _keep("puff", _puff); m.albedo_color = col; m.disable_fog = true; m.render_priority = 3   # 雲と大気(1, 2)より後に描く。でないと煙が空に塗りつぶされる
+		var p := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = m; p.mesh = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.direction = Vector3.UP; p.gravity = Vector3.ZERO; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emitting = false; p.local_coords = true   # 星は動いている。世界座標だと粒が置き去りになる
+		n.add_child(p); return p
+	var flame: CPUParticles3D = mk.call(true, Color(2.2, 1.2, .4)); var smoke: CPUParticles3D = mk.call(false, Color(.06, .055, .05, 1))
+	flame.amount = 48; flame.lifetime = 1.1; flame.emission_sphere_radius = size * .4; flame.spread = 14; flame.initial_velocity_min = size * 1.2; flame.initial_velocity_max = size * 2.6
+	flame.scale_amount_min = size * .7; flame.scale_amount_max = size * 1.5; flame.position.y = size * .2
+	var shrink := Curve.new(); shrink.add_point(Vector2(0, .5)); shrink.add_point(Vector2(.25, 1)); shrink.add_point(Vector2(1, 0)); flame.scale_amount_curve = shrink
+	var heat := Gradient.new(); heat.colors = [Color(1, 1, .7), Color(1, .55, .1), Color(.8, .15, .02, 0)]; heat.offsets = [0.0, .4, 1.0]; flame.color_ramp = heat
+	smoke.amount = 22; smoke.lifetime = 4.5; smoke.emission_sphere_radius = size * .4; smoke.spread = 10; smoke.initial_velocity_min = size * 1.4; smoke.initial_velocity_max = size * 2.4
+	smoke.scale_amount_min = size * 2.2; smoke.scale_amount_max = size * 4.0; smoke.position.y = size * 1.5; smoke.direction = Vector3(.25, 1, .1)   # 風に流される
+	var swell := Curve.new(); swell.add_point(Vector2(0, .35)); swell.add_point(Vector2(1, 1)); smoke.scale_amount_curve = swell
+	var thin := Gradient.new(); thin.colors = [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]; thin.offsets = [0.0, .2, 1.0]; smoke.color_ramp = thin
+	var lamp: OmniLight3D
+	if fires <= 8:   # 照り返しは近いものだけ。灯りは重い
+		lamp = OmniLight3D.new(); lamp.light_color = Color(1, .5, .2); lamp.omni_range = size * 9; lamp.light_energy = 0; lamp.position.y = size; n.add_child(lamp)
+	var t := n.create_tween()
+	t.tween_interval(wait + .01)
+	t.tween_callback(func(): flame.emitting = true; smoke.emitting = true)
+	if lamp: t.tween_method(func(k): lamp.light_energy = (2.2 + sin(k * 9) * .5 + sin(k * 23) * .3) * minf(k * 2, 1) * minf((sec - k) * .5, 1), 0.0, sec, sec)
+	else: t.tween_interval(sec)
+	t.tween_callback(func(): flame.emitting = false; smoke.emitting = false)
+	t.tween_interval(4.0)
+	t.tween_callback(n.queue_free)
 
 # 光の粒。r だけ広がる。負なら周りから集まる。lift があれば立ちのぼる
 static func motes(to: Node3D, at: Vector3, col: Color, n: int, r: float, sec: float, lift := 0.0, size := 0.0) -> void:

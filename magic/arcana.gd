@@ -64,7 +64,7 @@ func _hit(at: Vector3, r: float, dmg: float) -> void: g.monsters.hit_near(at, r,
 func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
 	var w := s.position + s.basis * at; r *= BIG
 	if s.p:
-		m._break(s.p, s.p.things_near(w, r).filter(func(f): return not s.p.scars.has(f.id)), save, w, r)
+		m._break(s.p, s.p.things_near(w, r).filter(func(f): return not s.p.scars.has(f.id)), save, w, r, {FIRE: .9, THUNDER: .5}.get(m._tint, .25))   # 火の技はよく燃え、雷も火を呼ぶ
 		g.fauna.scatter(w, r * 4); _hit(w, r, 70 * s.k)
 	else:
 		for e in g.combat.pirates.duplicate():

@@ -281,8 +281,12 @@ func _impact(p: Planet, at: Vector3, r: float) -> void:
 	Fx.burst(p, at, Arcana.FIRE, r * .8, 1.6); _ring(p, at, Color(1, .7, .4), r * 3, 1.3)
 	_dust(p, at, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, at, Color(3, .9, .2), 60, r * 1.5, 1.5)
 	g.shake = 1.0
-	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)), true, at, r * 1.15)
+	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)), true, at, r * 1.15, 1.0)
 	p.dig(at, r, r * .3)   # 広さに見合う深さ
+	var top := at.normalized(); var side := top.cross(Vector3(.3, .8, .52)).normalized()
+	for i in 16:   # えぐれた縁から外へ、火が燃え移っていく
+		var d := (at + side.rotated(top, i * TAU / 16 + randf() * .3) * r * randf_range(1.02, 1.3)).normalized()
+		if p.height(d) > p.sea: Fx.fire(p, d * (p.R + p.ground(d)), minf(r * randf_range(.012, .03), 40), randf_range(16, 28), randf() * 3)
 	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
 	if p == g.near and g.on_foot():
 		g.settle_ship()
@@ -317,8 +321,9 @@ func _fall_apart(p: Planet) -> void:
 	g.progress.save()
 
 # 近いものほど派手に壊す。数が多いときは残りを静かに消す。
-# from(爆心)があれば、建物は塊に割れて吹き飛び、木は根こそぎ飛ぶか、爆心から外へなぎ倒される。なければ自分から離れる向きに倒れる
-func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach := 1.0) -> void:
+# from(爆心)があれば、建物は塊に割れて吹き飛び、木は根こそぎ飛ぶか、爆心から外へなぎ倒される。なければ自分から離れる向きに倒れる。
+# burn は火が出る割合。跡が燃え、煙が昇る
+func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach := 1.0, burn := 0.0) -> void:
 	if things.is_empty(): return
 	var blast := from != Vector3.INF; var me := g.cam.position - p.position
 	if not blast: from = me
@@ -330,6 +335,12 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 		if f.kind == Fragile.ROCK:
 			_dust(p, f.pos(), Color(.4, .38, .35), 16, 8, 1.0); continue
 		var up := f.pos().normalized(); var far := clampf(f.pos().distance_to(from) / maxf(reach, 1), 0, 1)
+		if i < 14 and randf() < burn:   # 建物の跡は大きく長く、木は小さく燃える
+			if f.kind == Fragile.BUILDING:   # 瓦礫の山のあちこちから火の手が上がる (真ん中は瓦礫に埋もれて見えない)
+				for j in 3:
+					var off := up.cross(Vector3(.3, .8, .52)).normalized().rotated(up, randf() * TAU) * f.size * randf_range(.35, .8)
+					Fx.fire(p, f.pos() + off + up * f.size * .2, clampf(f.size * randf_range(.2, .35), 2.0, 7.0), randf_range(14, 24), far * .3 + j * randf_range(.5, 1.5))
+			else: Fx.fire(p, f.pos(), randf_range(1.2, 2.4), randf_range(8, 14), far * .3 + randf() * 1.5)
 		if f.kind == Fragile.BUILDING:
 			_dust(p, f.pos(), Color(.5, .47, .43), 60, 14, 2.8, 7)
 			if i < 10: Shape.spray(p, f.pos() + up * f.top * .4, Color(.45, .42, .38), 40, 20 + f.top, 1.8, up)   # 砕けた壁のかけら

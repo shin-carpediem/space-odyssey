@@ -354,3 +354,6 @@ func planets() -> void:
 	g.load_system(0); await frames(3)
 	await aim.call(g.planets[0], 3)
 	await cast("星核粉砕"); check(said("魔法さえ飲み込む") and not g.planets[0].shattered, "中心核は壊せない")
+	Fx.fires = 0
+	for i in Fx.FIRES + 5: Fx.fire(g, Vector3.UP * i, 1.0, 1.0)
+	eq(Fx.fires, Fx.FIRES, "火事の数には上限がある")
