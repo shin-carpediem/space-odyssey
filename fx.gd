@@ -25,15 +25,24 @@ static func toward(y: Vector3) -> Basis:
 	var x := y.cross(Vector3.RIGHT if absf(y.x) < .8 else Vector3.UP).normalized()
 	return Basis(x, y, x.cross(y))
 
+const PACE := .6   # 技の進む速さ。ゆっくり見せるぶん、威力を上げてある (Arcana.HIT)
+# 技の舞台("spell" の組)の下なら、ゆっくり進む。敵の攻撃などはそのまま
+static func tw(n: Node) -> Tween:
+	var t := n.create_tween(); var a := n
+	while a:
+		if a.is_in_group("spell"): t.set_speed_scale(PACE); break
+		a = a.get_parent()
+	return t
+
 # [待ち秒, 関数] を順に行う。n が消えれば止まる
 static func script(n: Node, steps: Array) -> void:
-	var t := n.create_tween()
+	var t := tw(n)
 	for s in steps:
 		if s[0] > 0: t.tween_interval(s[0])
 		t.tween_callback(s[1])
 
 static func flow(n: Node, f: Callable, sec: float, wait := 0.0) -> Tween:
-	var t := n.create_tween()
+	var t := tw(n)
 	if wait > 0: t.tween_interval(wait)
 	t.tween_method(f, 0.0, 1.0, sec)
 	return t
@@ -43,7 +52,7 @@ static func circle(to: Node3D, at: Vector3, normal: Vector3, r: float, col: Colo
 	var n := part(to, _keep("plane", func(): var p := PlaneMesh.new(); p.size = Vector2(2, 2); return p), "circle", col, {"seed": randf_range(1, 400), "sides": sides, "open": 0.0})
 	var b := toward(normal)
 	n.position = at; n.basis = b.scaled(Vector3.ONE * r)
-	var t := n.create_tween()
+	var t := tw(n)
 	t.tween_method(func(k): put(n, "open", k); put(n, "heat", pow(k, 6)), 0.0, 1.0, draw_sec)
 	t.tween_method(func(k): put(n, "heat", 1 - k * .7), 0.0, 1.0, maxf(hold, .01))
 	t.tween_method(func(k): put(n, "fade", 1 - k); n.basis = b.scaled(Vector3.ONE * r * (1 + k * .25)), 0.0, 1.0, .4)

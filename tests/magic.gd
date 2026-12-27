@@ -84,7 +84,7 @@ func meteor() -> void:
 	await secs(4)
 	check(pet.scared > 0 and pet.pos.distance_to(at) > far0 + 15, "動物は隕石から急いで離れる %.0f" % (pet.pos.distance_to(at) - far0))
 	check(earth.craters.is_empty(), "ゆっくり落ちてくる")
-	check(await until(func(): return earth.craters.size() == 1, 8), "落ちる")
+	check(await until(func(): return earth.craters.size() == 1, 14), "落ちる")
 	if earth.craters.is_empty(): return
 	var c: Planet.Crater = earth.craters[0]
 	check(earth.dip(c.dir) < -60 and c.r > 400, "地面が広く深くえぐれる")
@@ -241,7 +241,7 @@ func foes() -> void:
 	eye = await foe("凝視眼", 40); eye.slam = 0; g.hull = g.progress.max_hull(); await frames(3); eye.bite = 1e9
 	for i in 120: m._swing = .2; await frames(1)   # 刃を振り続ける
 	check(g.hull == g.progress.max_hull() and eye.hp < 1e6 and said("弾き返した"), "光弾は、光の刃で斬ると撃った相手へ弾き返せる")
-	big = await foe("岩巨像", 20); await cast("天断大刃"); await frames(3); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
+	big = await foe("岩巨像", 20); await cast("天断大刃"); await secs(.5); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
 	eq([Monsters.zone_kind("巨人", .9), Monsters.zone_kind("巨人", .4), Monsters.zone_kind("巨人", .1)], ["氷山塊", "岩山獣", "巨人"], "地球の巨体は土地に合う: 極地は氷山、乾いた帯は岩山")
 	check(not Monsters.BOSS in Monsters.kinds(earth), "巨神はふつうの敵に混ざらない")
 	check(g.planets.all(func(q): return Monsters.kinds(q).all(func(k): return Monsters.KINDS[k][5] < 1000)), "剣の将は、どの星でもふだんの顔ぶれに入らない")
@@ -285,7 +285,7 @@ func foes() -> void:
 	await cast("巨神鉄槌"); await secs(3.5)
 	near_eq(1e6 - big.hp, one * 3, 1, "放った技が三重になる"); check(mo.combo >= 3, "続けて当てると連撃が数えられる")
 	m.echo = 0; await secs(4.2); eq(mo.combo, 0, "間があくと連撃は途切れる")
-	big = await foe("巨人", 40); big.hp = 900; await cast("天断大刃"); await frames(3)
+	big = await foe("巨人", 40); big.hp = 1e6; await cast("天断大刃"); await secs(.5)
 	check(big.down > 0 and big.held > 0 and said("体勢を崩した"), "巨体は、大きく打たれると体勢を崩して動けなくなる")
 	var h2: float = big.hp; g.monsters._hit(big, 10); near_eq(h2 - big.hp, 15, .01, "崩れている間は 1.5 倍効く")
 	m.chain = 0; m._chain_t = 0; await cast("天断大刃"); eq(m.chain, 0, "一発目は連携なし")
@@ -302,6 +302,7 @@ func foes() -> void:
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
 	check(big.slam < 4, "怒ると大技の間が詰まる %s" % big.slam); g.hull = g.progress.max_hull(); g.monsters.clear(); await secs(2); g.hull = g.progress.max_hull()
 	m.imbue = 0; await cast("紅蓮流星群"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力が刃に宿る")
+	for s in g.get_tree().get_nodes_in_group("spell"): s.free()   # 降りつづける技が、刃の威力の計りに混ざらないように
 	big = await foe("岩巨像", 15); big.poise = -1e9; m._hits = 0; m._swing = 0; m.strike(); var d1: float = 1e6 - big.hp
 	m.imbue = 0; big.hp = 1e6; m._hits = 0; m._swing = 0; m.strike(); near_eq(d1 / (1e6 - big.hp), 1.5, .01, "宿っている間、光の刃は 1.5 倍強い")
 	big.hp = 1e6; big.poise = -1e9; m._hits = 2; m._swing = 0; m.strike(); var d3: float = 1e6 - big.hp
@@ -322,7 +323,7 @@ func foes() -> void:
 	check(m.awake == 0 and h1 - big.hp >= 1500 and said("奥義"), "解放中にもう一度押すと奥義。見渡すかぎりの敵を斬る %s" % (h1 - big.hp))
 	await secs(.5)
 	m.surge = 0; await tap(KEY_R); check(m.awake == 0 and said("たまっていない"), "たまるまで解放できない")
-	big = await foe("岩巨像", 20); await cast("天断大刃"); await frames(2); check(m.surge > .2, "当てるとゲージがたまる %s" % m.surge)
+	big = await foe("岩巨像", 20); await cast("天断大刃"); await secs(.5); check(m.surge > .2, "当てるとゲージがたまる %s" % m.surge)
 	m.surge = 1; var hp0 := big.hp; await tap(KEY_R)
 	check(m.awake > 19 and big.hp < hp0 and m.surge == 0, "解放でまわりの敵を吹き飛ばす")
 	big.hp = 1e6; await cast("天断大刃"); await frames(2)

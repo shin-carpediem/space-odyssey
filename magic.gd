@@ -292,7 +292,7 @@ func _meteor() -> Variant:
 	if at == Vector3.INF or (at - eye).slide(up).length() < AWAY:
 		var ahead := _look().slide(up); var d := (eye + (ahead.normalized() if ahead.length() > .05 else -g.cam.basis.y.slide(up).normalized()) * AWAY).normalized()
 		at = d * (p.R + p.ground(d))
-	const FALL := 8.0   # 落ちてくるまでの秒数
+	const FALL := 8.0 / Fx.PACE   # 落ちてくるまでの秒数
 	if p.ruin and at.distance_to(p.ruin.position) < RADIUS * 2.5: return "古代遺構の結界に阻まれた"
 	return func():
 		const k := 2.2
@@ -318,7 +318,7 @@ func _impact(p: Planet, at: Vector3, r: float) -> void:
 	g.shake = 2.0
 	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)))
 	p.dig(at, r, r * .3)   # 広さに見合う深さ
-	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500)
+	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
 	if p == g.near and g.on_foot():
 		g.settle_ship()
 		if (g.walker.pos - p.position).distance_to(at) < r and g.damage(45, "自分の隕石に巻き込まれた"): return

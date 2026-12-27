@@ -28,7 +28,7 @@ class Stage extends Node3D:
 func _init(game: Game, magic: Magic) -> void: g = game; m = magic
 
 func _stage(sec: float) -> Stage:
-	var s := Stage.new(); s.k = m.power
+	var s := Stage.new(); s.k = m.power; s.add_to_group("spell")
 	var look := m._look(); var up := g.ship.basis.y
 	s.foe = g.combat.pirate_ahead(look, 2500) if g.mode == Game.Mode.FLY else null
 	if g.near and g.near.landable and g.alt < FAR and not s.foe:
@@ -59,14 +59,17 @@ func _stage(sec: float) -> Stage:
 	return s
 
 # at(s の中の位置)から r 以内を壊す。海賊にも当たる
+const HIT := 1.5   # 技の威力の倍率
+func _hit(at: Vector3, r: float, dmg: float) -> void: g.monsters.hit_near(at, r, dmg * HIT)
+
 func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
 	var w := s.position + s.basis * at; r *= BIG
 	if s.p:
 		m._break(s.p, s.p.things_near(w, r).filter(func(f): return not s.p.scars.has(f.id)), save)
-		g.fauna.scatter(w, r * 4); g.monsters.hit_near(w, r, 70 * s.k)
+		g.fauna.scatter(w, r * 4); _hit(w, r, 70 * s.k)
 	else:
 		for e in g.combat.pirates.duplicate():
-			if e == s.foe or e.position.distance_to(w) < r + 12: g.combat.strike(e, 90 * s.k)
+			if e == s.foe or e.position.distance_to(w) < r + 12: g.combat.strike(e, 90 * s.k * HIT)
 
 # 大地をえぐる。遺構のそばと空中では何も起きない
 func _crater(s: Stage, r: float) -> void:
@@ -269,7 +272,7 @@ func hammer() -> void:
 	Fx.script(s, [[.9, func():
 		Fx.burst(s, Vector3.UP * 2, GOLD, 30 * k, 1.8); for i in 3: m._ring(s, _normal(s) * (1.1 + i), GOLD, (40 + i * 25) * k, 1.0 + i * .2)
 		if s.p: m._dust(s.p, s.position, Color(.4, .36, .32), 140, 45 * k * BIG, 3.0)
-		_shake(2.8); _smite(s, Vector3.ZERO, 30 * k); if s.p: g.monsters.hit_near(s.position, 30 * k * BIG, 140 * k)
+		_shake(2.8); _smite(s, Vector3.ZERO, 30 * k); if s.p: _hit(s.position, 30 * k * BIG, 140 * k)
 		_crater(s, 24 * k)]])
 
 # 万剣降臨: 手元に並んだ光の剣を次々に撃ち出し、的のまわりに突き立ててから、まとめて爆ぜさせる
@@ -283,12 +286,12 @@ func blades() -> void:
 		var from := s.grip() + Vector3(cos(a), absf(sin(a)) + .5, 0) * 5; var way := Fx.toward(at - from); b.visible = false
 		Fx.flow(b, func(q): var f := lerpf(.04, 1, q); b.visible = true; b.transform = Transform3D(way.scaled_local(Vector3(.9 * k, long, .25 * k) * f), from.lerp(at - way.y * long * .4, q * q)), .4, .3 + i * .07).tween_callback(func():
 			Fx.burst(s, at + Vector3.UP * 2, THUNDER, 7 * k, .5); m._ring(s, at + _normal(s), THUNDER, 9 * k, .5); _shake(.6)
-			if s.p: g.monsters.hit_near(s.position, r * BIG, 12 * k))
+			if s.p: _hit(s.position, r * BIG, 12 * k))
 	Fx.script(s, [[2.1, func():
 		for b in swords: b.queue_free()
 		Fx.burst(s, Vector3.UP * 3, THUNDER, 26 * k, 1.5); for i in 3: m._ring(s, _normal(s) * (1.1 + i), THUNDER if i != 1 else Color.WHITE, (34 + i * 22) * k, .9 + i * .2)
 		if s.p: m._dust(s.p, s.position, Color(.4, .36, .32), 110, 36 * k * BIG, 2.6)
-		_shake(2.4); _smite(s, Vector3.ZERO, r); if s.p: g.monsters.hit_near(s.position, r * BIG, 100 * k)
+		_shake(2.4); _smite(s, Vector3.ZERO, r); if s.p: _hit(s.position, r * BIG, 100 * k)
 		_crater(s, 16 * k)]])
 
 # 天断大刃: 身の丈をはるかに超える光の大刃で、見渡すかぎりを横一文字に薙ぐ
@@ -323,8 +326,8 @@ func roots() -> void:
 	var steps := [[.3, func():
 		_shake(1.6); _smite(s, Vector3.ZERO, r)
 		for f in g.monsters.list: if s.p and f.pos.distance_to(s.position) < r * BIG + f.big(): f.held = 5.0]]
-	for i in 6: steps.append([.6, func(): _shake(.5); if s.p: g.monsters.hit_near(s.position, r * BIG, 45 * k)])   # 締め上げる
-	steps.append([.3, func(): Fx.burst(s, Vector3.UP * 6, JADE, r * 1.2, 1.4); _shake(1.8); if s.p: g.monsters.hit_near(s.position, r * BIG, 120 * k)])
+	for i in 6: steps.append([.6, func(): _shake(.5); if s.p: _hit(s.position, r * BIG, 45 * k)])   # 締め上げる
+	steps.append([.3, func(): Fx.burst(s, Vector3.UP * 6, JADE, r * 1.2, 1.4); _shake(1.8); if s.p: _hit(s.position, r * BIG, 120 * k)])
 	steps.append([.2, g.progress.save])
 	Fx.script(s, steps)
 
@@ -343,7 +346,7 @@ func rift() -> void:
 	for i in 10: steps.append([.3, func():
 		_shake(.6); Fx.motes(s, Vector3.UP * 3, Color(.8, .8, .75), 40, r, .8, 0, .3 * k); _smite(s, Vector3.ZERO, r * (.4 + i * .06), false)
 		Fx.slash(s, Vector3(randf() - .5, 0, randf() - .5) * r + Vector3.UP * high * randf_range(.15, .5), Basis(Vector3.UP, randf() * TAU) * Basis(Vector3.RIGHT, PI / 2 + randf_range(-.4, .4)), high * randf_range(.25, .45), [MOON, Color.WHITE].pick_random(), .4, .5)])
-	steps.append([.3, func(): Fx.burst(s, Vector3.UP * 3, Color.WHITE, r * 1.5, 1.2); _shake(2.2); _smite(s, Vector3.ZERO, r); if s.p: g.monsters.hit_near(s.position, r * BIG, 160 * k)])
+	steps.append([.3, func(): Fx.burst(s, Vector3.UP * 3, Color.WHITE, r * 1.5, 1.2); _shake(2.2); _smite(s, Vector3.ZERO, r); if s.p: _hit(s.position, r * BIG, 160 * k)])
 	Fx.script(s, steps)
 
 # --- 消費に見合う大技 ---
@@ -425,7 +428,7 @@ func nova() -> void:
 			for i in 5: Fx.script(s, [[i * .22 + .01, func(): m._ring(s, _normal(s) * (1.5 + i), GOLD.lerp(FIRE, i / 4.0), r * (2 + i), 1.6); _shake(2.0)]])
 			if s.p: m._dust(s.p, s.position, Color(.3, .25, .22), 160, 50 * k * BIG, 3.5)
 			_shake(3.0); _smite(s, Vector3.ZERO, r * 1.6)
-			if s.p: g.monsters.hit_near(s.position, r * 1.6 * BIG, 300 * k)
+			if s.p: _hit(s.position, r * 1.6 * BIG, 300 * k)
 			_crater(s, r))
 
 # 天地開闢: 手元から遠くの一点へ極太の光を撃ち続け、脈打つたびに一帯を打ち、最後に白く爆ぜる
@@ -436,5 +439,5 @@ func genesis() -> void:
 		_shot(s, Vector3.UP * 2, w, 3.6, MOON); Fx.light(s, Vector3.UP * 30, MOON, 400 * k, 14, 3.6)
 		for i in 6: Fx.script(s, [[i * .55 + .01, func():
 			m._ring(s, _normal(s) * (1.2 + i), MOON.lerp(Color.WHITE, .4), w * (2.5 + i), 1.3); Fx.burst(s, Vector3.UP * 2, MOON, w * 1.5, 1.0); _shake(1.6); _smite(s, Vector3.ZERO, w * 2, false)
-			if s.p: g.monsters.hit_near(s.position, w * 2 * BIG, 60 * k)]])
+			if s.p: _hit(s.position, w * 2 * BIG, 60 * k)]])
 		Fx.script(s, [[3.5, func(): Fx.burst(s, Vector3.UP * 3, Color.WHITE, w * 3, 2.2); _shake(3.0); _smite(s, Vector3.ZERO, w * 3); _crater(s, w * 1.6)]])]])
