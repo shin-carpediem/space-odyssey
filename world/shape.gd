@@ -39,6 +39,24 @@ static func ball(r: float, h: float, seg := 9) -> SphereMesh:
 	s.radius = r; s.height = h; s.radial_segments = seg; s.rings = seg / 2
 	return s
 
+# 角の丸い断面を、前から後ろへつないだ形。rows は [z, 下端, 上端, 幅の割合] の並び。車体のような、絞りのある箱に
+static func loft(hw: float, rows: Array, m: Material) -> Array:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); const N := 16
+	var n := rows.size()
+	for r in rows:
+		for i in N:
+			var a := TAU * i / N; var c := cos(a); var s := sin(a)
+			st.add_vertex(Vector3(signf(c) * pow(absf(c), .45) * hw * r[3], lerpf(r[1], r[2], .5 + .5 * signf(s) * pow(absf(s), .45)), r[0]))
+	for r in [rows[0], rows[-1]]: st.add_vertex(Vector3(0, (r[1] + r[2]) / 2, r[0]))
+	for i in N:
+		var k := (i + 1) % N
+		for j in n - 1:
+			var a := j * N + i; var b := j * N + k
+			for v in [a, a + N, b, b, a + N, b + N]: st.add_index(v)
+		for v in [n * N, i, k, n * N + 1, (n - 1) * N + k, (n - 1) * N + i]: st.add_index(v)
+	st.generate_normals()
+	return [st.commit(), Transform3D.IDENTITY, m]
+
 # 楕円体の部品
 static func blob(rx: float, ry: float, rz: float, x: float, y: float, z: float, m: Material) -> Array:
 	return [ball(1, 2, 14), Transform3D(Basis.from_scale(Vector3(rx, ry, rz)), Vector3(x, y, z)), m]
