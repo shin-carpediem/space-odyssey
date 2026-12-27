@@ -135,7 +135,7 @@ const FIRES := 48   # 同時に燃える数の上限
 static func fire(to: Node3D, at: Vector3, size: float, sec: float, wait := 0.0) -> void:
 	if fires >= FIRES: return
 	fires += 1
-	var n := Node3D.new(); n.transform = Transform3D(toward(at), at); to.add_child(n); n.tree_exited.connect(func(): fires -= 1)
+	var n := Node3D.new(); n.transform = Transform3D(toward(at), at); to.add_child(n); n.add_to_group("fire"); n.tree_exited.connect(func(): fires -= 1)
 	var mk := func(add: bool, col: Color) -> CPUParticles3D:
 		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.vertex_color_use_as_albedo = true
 		if add: m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD

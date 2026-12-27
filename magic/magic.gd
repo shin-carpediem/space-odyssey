@@ -210,6 +210,8 @@ func _fall_apart(p: Planet) -> void:
 	var q := g.replace_planet(p)
 	_flash(q, Vector3.ZERO, Color(1, .75, .5), q.R * 4, 2.2)
 	_ring(q, Vector3.ZERO, Color(1, .6, .35), q.R * 6, 4.0)
+	var star := Fx.halo(q, Vector3.ZERO, Color(1, .85, .6), q.R * 7); Fx.put(star, "rays", 1.0)   # 砕ける瞬間、光条が四方へ走る
+	Fx.flow(star, func(k): Fx.put(star, "col", Fx.tone(Color(1, .85, .6)) * pow(1 - k, 2) * 2.2 * lerpf(.35, 1, Settings.flash)), 1.8).tween_callback(star.queue_free)
 	g.shake = 1.5
 	g.hud.say("%sは砕け散った。生き物たちは時の狭間へ逃れ、再誕を待っている" % q.body.name, 8)
 	q.create_tween().tween_method(q.debris.spread, 0.0, 1.0, 9.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
@@ -323,6 +325,8 @@ func _regrow() -> String:
 	var back := p.things_near(at, REACH).filter(func(f): return p.scars.has(f.id))
 	var filled := p.fill(at, REACH)
 	if back.is_empty() and not filled: return "このあたりに壊れたものはない"
+	for f in p.get_tree().get_nodes_in_group("fire"):   # 元に戻した木が燃えつづけないよう、火も消す
+		if f.get_parent() == p and f.position.distance_to(at) < REACH: f.queue_free()
 	for i in back.size():
 		var f: Fragile = back[i]
 		p.set_broken(f, false)

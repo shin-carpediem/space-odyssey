@@ -17,7 +17,7 @@ func _ready() -> void:
 	var T := Themes
 	var dark := T.mat(Color(.07, .075, .085), 0, 0, .7, 9)
 	var edge := T.mat(Color(.5, .5, .52), 0, .9, .28, 8)
-	var hullm := T.mat(Color(.93, .94, .96), 0, .35, .3, 9)
+	var hullm := T.mat(Color(.6, .62, .65), 0, .2, .45, 9)   # 外から見た機体と同じ色。白いと日なたで飛ぶ
 	var suit := T.mat(Color(.78, .78, .76), 0, 0, .9, 5); var glove := T.mat(Color(.09, .09, .1), 0, 0, .7, 5); var rub := T.mat(Color(.03, .03, .035), 0, 0, .6, 9)
 	var V := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
 	var B := func(w: float, h: float, d: float, pos: Vector3, m: Material, rot := Vector3.ZERO) -> Array:
