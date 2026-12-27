@@ -126,10 +126,6 @@ func tick(dt: float) -> void:
 
 # --- 狙い ---
 func _look() -> Vector3: return -g.cam.basis.z
-# 敵がいれば、そちらへ狙いが吸いつく
-func _aim(far: float) -> Vector3:
-	var f := g.monsters.ahead(_eye(), _look(), far) if g.near else null
-	return (f.heart() - _eye()).normalized() if f else _look()
 func _eye() -> Vector3: return g.cam.position - g.near.position   # 惑星ローカル
 
 func _ground_ahead(far: float) -> Vector3:

@@ -244,12 +244,6 @@ func hit_near(at: Vector3, r: float, dmg: float) -> int:
 	for f in hits: _hit(f, dmg)
 	return hits.size()
 
-# from から to への線に触れる敵を打つ
-func hit_line(from: Vector3, to: Vector3, width: float, dmg: float) -> int:
-	var hits := list.filter(func(f): return f.dying < 0 and Geometry3D.get_closest_point_to_segment(f.heart(), from, to).distance_to(f.heart()) < width + f.big())
-	for f in hits: _hit(f, dmg)
-	return hits.size()
-
 # 視線の先の敵(少しそれていても狙いが吸いつく)
 func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	var best: Foe; var ba := .3
