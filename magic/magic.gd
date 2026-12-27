@@ -332,6 +332,7 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 		var up := f.pos().normalized(); var far := clampf(f.pos().distance_to(from) / maxf(reach, 1), 0, 1)
 		if f.kind == Fragile.BUILDING:
 			_dust(p, f.pos(), Color(.5, .47, .43), 60, 14, 2.8, 7)
+			if i < 10: Shape.spray(p, f.pos() + up * f.top * .4, Color(.45, .42, .38), 40, 20 + f.top, 1.8, up)   # 砕けた壁のかけら
 			for c in (_pieces(f.mesh()) if i < 10 else [[f.mesh(), Vector3.ZERO]]):   # 遠いものは割らずに丸ごと飛ばす
 				_fling(p, c[0], f.xf * Transform3D(Basis(), c[1]), from, far, (f.xf.basis * c[1]).dot(up), randf() < .3)
 		elif blast and far < .7: _fling(p, f.mesh(), f.xf, from, far, 0, false)
@@ -343,7 +344,7 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 			if blast: t.tween_interval(far * .3)   # 衝撃は爆心から外へ伝わる
 			t.tween_method(func(k): n.basis = Basis(axis, k * k * lean) * f.xf.basis, 0.0, 1.0, randf_range(.7, 1.1))
 			t.tween_method(func(k): n.basis = Basis(axis, lean - sin(k * PI) * .12) * f.xf.basis, 0.0, 1.0, .35)   # 地面で一度はねる
-			t.tween_interval(1.2)
+			t.tween_interval(.7)
 			t.tween_property(n, "scale", Vector3.ONE * .01, .5)
 			t.tween_callback(n.queue_free)
 	if save: g.progress.save()
@@ -365,11 +366,13 @@ func _fling(p: Planet, mesh: Mesh, xf: Transform3D, from: Vector3, far: float, h
 	t.tween_property(n, "scale", Vector3.ONE * .01, .7)
 	t.tween_callback(n.queue_free)
 
-# メッシュを塊に割る: 三角形を、重心のある区画(横2×高さ3×奥2)ごとに分ける。[[塊, 中心], …]。同じ形の建物は使い回す
+# メッシュを塊に割る。[[塊, 中心], …]。同じ形の建物は使い回す。
+# 面の少ない箱形の建物は、中身の詰まった箱の塊(横2×高さ3×奥2)に置き換える。面をそのまま分けると薄い板になってしまう。
+# 塔や丸屋根のように面の多い形は、三角形を重心のある区画ごとに分ける
 static var _cut := {}
 static func _pieces(mesh: Mesh) -> Array:
 	if _cut.has(mesh): return _cut[mesh]
-	var box := mesh.get_aabb(); var dims := Vector3(2, 3, 2); var cells := {}; var src := []
+	var box := mesh.get_aabb(); var dims := Vector3(2, 3, 2); var cells := {}; var src := []; var tiers := [{}, {}, {}]; var total := 0
 	for s in mesh.get_surface_count():
 		var a := mesh.surface_get_arrays(s); src.append(a)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var idx = a[Mesh.ARRAY_INDEX]
@@ -379,19 +382,28 @@ static func _pieces(mesh: Mesh) -> Array:
 			var cell := Vector3i((c * dims).clamp(Vector3.ZERO, dims - Vector3.ONE * .001))
 			if not cells.has(cell): cells[cell] = {}
 			if not cells[cell].has(s): cells[cell][s] = []
-			cells[cell][s].append_array(tri)
+			cells[cell][s].append_array(tri); tiers[cell.y][s] = tiers[cell.y].get(s, 0) + 1; total += 1
 	var out := []
+	if total < 400:
+		for x in 2: for y in 3: for z in 2:
+			var b := BoxMesh.new(); b.size = box.size / dims * Vector3(randf_range(.8, .97), randf_range(.8, .97), randf_range(.8, .97))
+			var best := 0   # その高さでいちばん多い面の材質を着せる (屋根は屋根の色に)
+			for s in tiers[y]: if tiers[y][s] > tiers[y].get(best, 0): best = s
+			b.material = mesh.surface_get_material(best)
+			out.append([b, box.position + (Vector3(x, y, z) + Vector3.ONE * .5) / dims * box.size])
+		_cut[mesh] = out
+		return out
 	for cell in cells:
-		var mid := box.position + (Vector3(cell) + Vector3.ONE * .5) / dims * box.size; var piece := ArrayMesh.new()
+		var mid := box.position + (Vector3(cell) + Vector3.ONE * .5) / dims * box.size; var piece := ArrayMesh.new(); var count := 0
 		for s in cells[cell]:
-			var a: Array = src[s]; var count: int = a[Mesh.ARRAY_VERTEX].size(); var made := []; made.resize(Mesh.ARRAY_MAX)
+			var a: Array = src[s]; var n: int = a[Mesh.ARRAY_VERTEX].size(); var made := []; made.resize(Mesh.ARRAY_MAX); count += cells[cell][s].size() / 3
 			for k in Mesh.ARRAY_MAX:
 				if a[k] == null or k == Mesh.ARRAY_INDEX: continue
-				var step: int = a[k].size() / count; var col = a[k].duplicate(); col.resize(0)   # 接線などは1頂点に数個の値
+				var step: int = a[k].size() / n; var col = a[k].duplicate(); col.resize(0)   # 接線などは1頂点に数個の値
 				for i in cells[cell][s]: for q in step: col.append(a[k][i * step + q] - mid if k == Mesh.ARRAY_VERTEX else a[k][i * step + q])
 				made[k] = col
 			piece.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made); piece.surface_set_material(piece.get_surface_count() - 1, mesh.surface_get_material(s))
-		out.append([piece, mid])
+		if count >= 8: out.append([piece, mid])   # 数枚の面だけの塊は、細い線にしか見えないので捨てる
 	_cut[mesh] = out
 	return out
 

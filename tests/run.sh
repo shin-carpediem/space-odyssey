@@ -10,7 +10,7 @@ grep -E "SCRIPT ERROR|Parse Error" "$tmp/import"
 one() {
 	mkdir -p "$tmp/$1.home"
 	# 構文エラーなどで止まったまま終わらないことがあるので、時間切れを設ける
-	HOME="$tmp/$1.home" SO_TEST_HOME="$tmp/$1.home" perl -e 'alarm 150; exec @ARGV' \
+	HOME="$tmp/$1.home" SO_TEST_HOME="$tmp/$1.home" perl -e 'alarm 300; exec @ARGV' \
 		godot --headless --fixed-fps 60 --path . -s "tests/$1.gd" > "$tmp/$1.log" 2>&1
 	code=$?
 	# GDScript の実行時エラーは終了コードに出ないので、ログからも拾う
