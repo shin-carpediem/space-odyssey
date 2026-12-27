@@ -3,6 +3,7 @@ class_name City extends Node3D
 const RADIUS := 250.0        # 平らにならす敷地
 const REACH := 300.0         # 建物の当たり判定を調べる範囲
 const WRAP := Themes.CELL * 2   # 住人を寄せる範囲の半分
+const MODERN := ["earth", "future", "cyber", "steam", "colony", "machine", "ruins"]   # 車が走る文明。ほかは荷車
 
 class Building:
 	var city: City
@@ -19,6 +20,7 @@ class Passerby extends Person:
 	var span: float; var beat: float   # 往復の幅と、時間のずれ
 	var swap: bool           # 東西に歩く
 	var stopped := false
+	var at := Vector2.INF     # いまいる所(街の平面座標)
 
 class Vehicle:
 	var node := MeshInstance3D.new()
@@ -26,9 +28,13 @@ class Vehicle:
 
 class Ride:   # 通りを走る車や自転車
 	var node := Node3D.new()
-	var lane: float; var side: float; var s0: float; var speed: float; var swap: bool
+	var lane: float; var side: float; var s: float; var speed: float; var swap: bool
+	var at := Vector2.INF     # いまいる所(街の平面座標)。見えていなければ INF
+	var who: Person           # 自転車の乗り手、または荷車を引く生き物
+	var size := 1.6           # 当たりの半径
 
 var rides: Array[Ride] = []
+var _t := 0.0
 var title := ""
 var center: Vector3          # 惑星中心からの向き
 var east: Vector3; var south: Vector3
@@ -145,9 +151,12 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	for i in 22:
 		var r := Ride.new(); var bike := i >= 12; var way := 1.0 if rng.randf() < .5 else -1.0
 		var mi := MeshInstance3D.new(); mi.mesh = wheels[3] if bike else wheels[i % 3]; r.node.add_child(mi)
-		if bike:
-			var who := Person.new(style.theme, rng.randi()); who.node.scale = Vector3.ONE * .6; who.node.position.y = .75; r.node.add_child(who.node)
-		r.lane = (rng.randi_range(-6, 5) + .5) * Themes.CELL; r.side = way * (3.0 if bike else 1.8); r.s0 = rng.randf_range(-200, 200)
+		if bike:   # 乗り手は腰を落として前を起こし、脚でこぐ
+			r.who = Person.new(style.theme, rng.randi()); r.who.node.scale = Vector3.ONE * .6; r.who.node.position = Vector3(0, .42, .1); r.who.node.rotation.x = .4; r.size = .7
+		elif not style.theme in MODERN:   # 荷車は、その土地の生き物が引く
+			r.who = Person.new(style.theme, rng.randi()); r.who.node.position.z = -3.4
+		if r.who: r.node.add_child(r.who.node)
+		r.lane = (rng.randi_range(-6, 5) + .5) * Themes.CELL; r.side = way * (3.0 if bike else 1.8); r.s = rng.randf_range(-200, 200)
 		r.speed = way * (rng.randf_range(4, 6) if bike else rng.randf_range(9, 14)); r.swap = rng.randf() < .5
 		add_child(r.node); rides.append(r)
 	for mk in plan.movers.size():
@@ -188,7 +197,7 @@ static func traffic(theme: String) -> Array:
 	var out := []
 	for col in [Color(.8, .12, .1), Color(.9, .9, .92), Color(.12, .3, .7)]:
 		var parts := []
-		if theme in ["earth", "future", "cyber", "steam", "colony", "machine", "ruins"]:
+		if theme in MODERN:
 			parts = [Themes.B(1.9, .7, 4.4, 0, .35, 0, Themes.mat(col, 0, .4, .3)), Themes.B(1.6, .65, 2.2, 0, 1.05, .2, Themes.mat(Color(.05, .07, .1), 0, .5, .1))]
 			for s in [-1, 1]: parts.append_array([wheel.call(s * .95, 1.45, .36, .25), wheel.call(s * .95, -1.45, .36, .25)])
 		else:
@@ -215,11 +224,21 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 		v.node.transform = tr
 	if dist > 500: return
 	var me := _flat(cam.normalized())
-	for r in rides:   # 住人と同じく、こちらのまわりへ寄せる
+	var dt := clampf(t - _t, 0, .1); _t = t
+	var walkers := people.map(func(p): return p.at)
+	for i in rides.size():   # 住人と同じく、こちらのまわりへ寄せる
+		var r := rides[i]
 		var along: float = (me.x if r.swap else me.y); var across: float = (me.y if r.swap else me.x)
-		along += wrapf(r.s0 + t * r.speed - along, -WRAP * 1.5, WRAP * 1.5); across += wrapf(r.lane - across, -WRAP, WRAP) + r.side
+		along += wrapf(r.s - along, -WRAP * 1.5, WRAP * 1.5); across += wrapf(r.lane - across, -WRAP, WRAP) + r.side
 		var px := along if r.swap else across; var pz := across if r.swap else along
 		r.node.visible = Vector2(px, pz).length() < RADIUS - 12
+		r.at = Vector2(px, pz) if r.node.visible else Vector2.INF
+		# 行く手に住人やこちら、先に走る乗り物がいれば止まって待つ(番号の若い乗り物が先。にらみ合いにならない)
+		var ahead := Vector2(1 if r.swap else 0, 0 if r.swap else 1) * signf(r.speed); var gap := r.size * 2.5 + 2.5 + (3.4 if r.who and r.size > 1 else 0.0)
+		var blocked := func(o: Vector2) -> bool: var d := o - r.at; var f := d.dot(ahead); return f > 0 and f < gap and absf(d.dot(Vector2(ahead.y, ahead.x))) < r.size + .9
+		var wait: bool = r.node.visible and (blocked.call(me) or walkers.any(blocked) or rides.slice(0, i).any(func(o): return blocked.call(o.at)))
+		if not wait: r.s += r.speed * dt
+		if r.who: r.who.move(t, 0.0 if wait else 1.0)
 		if not r.node.visible: continue
 		var tr := at(px, pz, 0, (-PI / 2 if r.speed > 0 else PI / 2) if r.swap else (PI if r.speed > 0 else 0.0))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized()); r.node.transform = tr
@@ -229,7 +248,8 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 		var fw := cos(ph) > 0
 		# 住人は、こちらのまわり4街区ぶんに寄せて歩かせる。どこを歩いても通りがにぎやか(街区の幅で折り返すので、通りからは外れない)
 		var px := me.x + wrapf((s if p.swap else p.x) - me.x, -WRAP, WRAP); var pz := me.y + wrapf((p.x if p.swap else s) - me.y, -WRAP, WRAP)
-		if Vector2(px, pz).length() > RADIUS - 12: p.node.visible = false; continue
+		if Vector2(px, pz).length() > RADIUS - 12: p.node.visible = false; p.at = Vector2.INF; continue
+		p.at = Vector2(px, pz)
 		var tr := at(px, pz, 0, (-PI / 2 if fw else PI / 2) if p.swap else (PI if fw else 0.0))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized())
 		if tr.origin.distance_to(cam) < 4.5:  # 話せる距離ではこちらを向いて止まる
@@ -265,6 +285,9 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	var k: float = R / up.dot(center)
 	var x: float = up.dot(east) * k; var z: float = up.dot(south) * k
 	var alt: float = pos.length() - R - h
+	for r in rides:   # 車や自転車にも当たる
+		var q2 := Vector2(x, z).distance_to(r.at)
+		if alt < 2 and q2 < r.size + margin: var o := (Vector2(x, z) - r.at) / maxf(q2, .01) * (r.size + margin); return (center + (east * (r.at.x + o.x) + south * (r.at.y + o.y)) / R).normalized() * pos.length()
 	for b in buildings:
 		if b.broken: continue
 		var dx := x - b.x; var dz := z - b.z
