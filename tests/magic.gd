@@ -355,7 +355,7 @@ func planets() -> void:
 	await cast("星辰再誕")
 	check(await until(func(): return not planet("地球").shattered, 8), "よみがえる")
 	earth = planet("地球")
-	check(earth.landable and earth.cities.size() == 6 and not g.progress.scars.has("planet:1:2"), "街も元どおり")
+	check(earth.landable and earth.cities.size() == 12 and not g.progress.scars.has("planet:1:2"), "街も元どおり")
 	await land(earth, spot)
 	await boarded()
 	await aim.call(planet("木星"), 4)

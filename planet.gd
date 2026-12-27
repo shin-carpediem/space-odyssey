@@ -38,7 +38,8 @@ var flower_mesh: Mesh
 var flower_mesh2: Mesh       # 色違いの花。半分ずつ咲く
 var crystal_mesh: Mesh
 static var earth_mask := PackedByteArray()   # 360x180 の陸地マスク(Natural Earth, パブリックドメイン)
-const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75.0], ["カイロ", 29.5, 31.0], ["パリ", 48.0, 2.5], ["リオデジャネイロ", -21.5, -44.5], ["シドニー", -33.0, 149.5]]
+const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75.0], ["カイロ", 29.5, 31.0], ["パリ", 48.0, 2.5], ["リオデジャネイロ", -21.5, -44.5], ["シドニー", -33.0, 149.5],
+	["モスクワ", 55.7, 37.6], ["デリー", 28.6, 77.2], ["北京", 39.9, 116.4], ["ロサンゼルス", 34.0, -118.2], ["ケープタウン", -33.5, 19.0], ["メキシコシティ", 19.4, -99.1]]   # terrain.gdshader の city_c は12まで
 var cities: Array[City] = []
 var scars: Scars
 class Crater:
@@ -213,7 +214,7 @@ func _plan_cities() -> void:
 	rng.seed = body.seed + 77
 	var earth: bool = body.map
 	var plan: Array[City] = []
-	for i in (EARTH_CITIES.size() if earth else 4):
+	for i in (EARTH_CITIES.size() if earth else 8):
 		var dir := Vector3.UP
 		if earth:
 			dir = latlon(EARTH_CITIES[i][1], EARTH_CITIES[i][2])
@@ -221,8 +222,8 @@ func _plan_cities() -> void:
 			for tries in 300:
 				dir = Vector3(rng.randfn(), rng.randfn() * .7, rng.randfn()).normalized()
 				var h := _raw_height(dir)
-				# 最後の1都市以外は昼側に置く(惑星は自転しない)
-				if h > sea + 6 and h < amp * .4 and (i == 3 or dir.dot(-body.pos.normalized()) > .25) and plan.all(func(o): return o.distance(dir) > 950):
+				# 4つに1つ以外は昼側に置く(惑星は自転しない)
+				if h > sea + 6 and h < amp * .4 and (i % 4 == 3 or dir.dot(-body.pos.normalized()) > .25) and plan.all(func(o): return o.distance(dir) > 950):
 					break
 		var c := City.new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R)
 		c.title = EARTH_CITIES[i][0] if earth else Themes.INFO[body.theme].jp + " 第%d都市" % (i + 1)
@@ -234,17 +235,28 @@ func in_city(dir: Vector3, r := City.RADIUS + 15) -> bool:
 		if c.distance(dir) < r: return true
 	return false
 
+var _city_style := {}
+func _style() -> Dictionary:
+	if _city_style.is_empty():
+		_city_style = City.meshes(body.theme)
+		if body.tree >= 0 and body.type == "terra": _city_style["tree"] = Flora.tree(body)
+	return _city_style
+
 func build_cities() -> void:
-	var style := City.meshes(body.theme)
-	if body.tree >= 0 and body.type == "terra": style["tree"] = Flora.tree(body)
-	for i in cities.size(): cities[i].build(style, i, body.seed, "b:%d:%d:%d" % [sys_id, body.index, i])
-	for c in cities:
-		for f in c.things:
-			if scars.has(f.id): f.draw(false); c.set_broken(f, true)
+	var style := _style()
+	for i in cities.size(): _build_city(style, i)
+
+func _build_city(style: Dictionary, i: int) -> void:
+	var c := cities[i]
+	if not c.people.is_empty(): return
+	c.build(style, i, body.seed, "b:%d:%d:%d" % [sys_id, body.index, i])
+	for f in c.things:
+		if scars.has(f.id): f.draw(false); c.set_broken(f, true)
 
 func update_cities(cam: Vector3, t: float) -> void:
 	if cities.is_empty() or cam.length() > R * 5: return
-	if cities[0].people.is_empty(): build_cities()
+	for i in cities.size():   # 近づいた街から建てる
+		if cities[i].people.is_empty() and cam.distance_to(cities[i].origin()) < 9000: _build_city(_style(), i)
 	for c in cities: c.animate(cam, t, ground, dip)
 
 func person_near(pos: Vector3) -> Person:

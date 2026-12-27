@@ -109,9 +109,9 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			var x := ix * Themes.CELL; var z := iz * Themes.CELL
 			if maxi(absi(ix), absi(iz)) <= 1 or Vector2(x, z).length() > RADIUS - 18 or rng.randf() < .12: continue
 			var k: int = rng.randi() % place.size()
-			var sc := rng.randf_range(.85, 1.15)
+			var sc := rng.randf_range(.7, 1.4); var top: float = style.size[k][1] * sc
 			place[k].append(at(x, z, 0, (rng.randi() % 4) * PI / 2).scaled_local(Vector3(1, sc, 1)))
-			owner[k].append([_add_building(prefix, x, z, plan.kinds[k][1], plan.kinds[k][2] * sc), plan.kinds[k][1], plan.kinds[k][2] * sc])
+			owner[k].append([_add_building(prefix, x, z, style.size[k][0], top), style.size[k][0], top])
 	for k in place.size():
 		var made := _place(style.kinds[k], place[k], Fragile.BUILDING, prefix)
 		for i in made.size(): _attach(made[i], owner[k][i][0], owner[k][i][1], owner[k][i][2])
@@ -147,7 +147,18 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 static func meshes(theme: String) -> Dictionary:
 	var plan := Themes.build(theme)
 	var merged := func(k): return Shape.merge(k[0])
-	return {"theme": theme, "plan": plan, "kinds": plan.kinds.map(merged), "movers": plan.movers.map(merged), "street": Themes.street(theme)}
+	# 入れる建物には、同じ部品を組み替えた形を足す: 上に小さく重ねた段つき、細い二棟を並べた双子、低く広い別棟つき
+	var kinds := []; var size := []
+	var moved := func(parts: Array, t: Transform3D) -> Array: return parts.map(func(p): return [p[0], t * p[1], p[2]])
+	for k in plan.kinds:
+		var r: float = k[1]; var top: float = k[2]
+		var forms := [k[0]]; var tops := [top]
+		if r > 4:
+			forms.append(k[0] + moved.call(k[0], Transform3D(Basis.from_scale(Vector3(.62, .6, .62)), Vector3(0, top * .92, 0)))); tops.append(top * 1.5)
+			forms.append(moved.call(k[0], Transform3D(Basis.from_scale(Vector3(.5, .85, .9)), Vector3(-r * .42, 0, 0))) + moved.call(k[0], Transform3D(Basis.from_scale(Vector3(.5, 1.1, .9)), Vector3(r * .42, 0, 0)))); tops.append(top * 1.1)
+			forms.append(moved.call(k[0], Transform3D(Basis.from_scale(Vector3(.7, 1, .7)), Vector3(-r * .2, 0, -r * .2))) + moved.call(k[0], Transform3D(Basis(Vector3.UP, PI / 2).scaled(Vector3(.6, .4, .6)), Vector3(r * .3, 0, r * .3)))); tops.append(top)
+		for i in forms.size(): kinds.append(Shape.merge(forms[i])); size.append([r, tops[i]])
+	return {"theme": theme, "plan": plan, "kinds": kinds, "size": size, "movers": plan.movers.map(merged), "street": Themes.street(theme)}
 
 # 乗り物と住人を動かす。ground と dip は、向きから地面の高さとクレーターの深さを返す関数
 func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:

@@ -4,7 +4,7 @@ shader_type spatial;
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9; uniform float lava=0.0;
 uniform float earth=0.0; uniform float dunes=0.0; uniform float frost=0.0;
-uniform int city_n=0; uniform vec3 city_c[8]; uniform vec3 city_t[8];
+uniform int city_n=0; uniform vec3 city_c[12]; uniform vec3 city_t[12];
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
 global uniform float game_time; global uniform float wetness;
