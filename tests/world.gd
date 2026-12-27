@@ -35,7 +35,7 @@ func run() -> void:
 	for k in Themes.INFO.keys() + Body.LANDABLE: check(Species.TABLE.has(k), "生き物がいない: " + k)
 	var fa := Fauna.new()
 	var kinds := {}
-	for spot in [Planet.latlon(50, 60), Planet.latlon(5, -140), p.cities[2].center]:
+	for spot in [Planet.latlon(50, 60), Planet.latlon(45, 50), Planet.latlon(5, -140), p.cities[2].center]:
 		for i in 900:
 			fa.tick(p, spot * (p.R + p.ground(spot)), .05, i % 200 > 150)
 			for c in fa.list:

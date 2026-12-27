@@ -2,6 +2,7 @@ class_name City extends Node3D
 # 都市。惑星の子として原点に置き、中心の接平面座標 (x, z) で街並みを並べる。
 const RADIUS := 250.0        # 平らにならす敷地
 const REACH := 300.0         # 建物の当たり判定を調べる範囲
+const WRAP := Themes.CELL * 2   # 住人を寄せる範囲の半分
 
 class Building:
 	var city: City
@@ -129,9 +130,9 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 				var x := (ix + .5) * Themes.CELL - 4.8; var z := iz * Themes.CELL + tr.randf_range(-9, 9)
 				if Vector2(x, z).length() < RADIUS - 16 and tr.randf() < .55: rows.append(at(x, z, 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
 		_place(style.tree, rows, Fragile.TREE, prefix)
-	for i in 26:
+	for i in 60:   # 通りを、その土地の生き物が行き交う
 		var p := Passerby.new(style.theme, rng.randi())
-		p.x = (rng.randi_range(-4, 3) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-110, 110)
+		p.x = (rng.randi_range(-6, 5) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-170, 170)
 		p.span = rng.randf_range(8, 40); p.beat = rng.randf() * TAU; p.swap = rng.randf() < .5; p.line = rng.randi()
 		add_child(p.node); people.append(p)
 	for mk in plan.movers.size():
@@ -178,11 +179,15 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 			tr.origin = dir * (R + ground.call(dir))
 		v.node.transform = tr
 	if dist > 500: return
+	var me := _flat(cam.normalized())
 	for p in people:
 		var ph := t * 1.3 / p.span + p.beat
 		var s := p.z + sin(ph) * p.span
 		var fw := cos(ph) > 0
-		var tr := at(s if p.swap else p.x, p.x if p.swap else s, 0, (-PI / 2 if fw else PI / 2) if p.swap else (PI if fw else 0.0))
+		# 住人は、こちらのまわり4街区ぶんに寄せて歩かせる。どこを歩いても通りがにぎやか(街区の幅で折り返すので、通りからは外れない)
+		var px := me.x + wrapf((s if p.swap else p.x) - me.x, -WRAP, WRAP); var pz := me.y + wrapf((p.x if p.swap else s) - me.y, -WRAP, WRAP)
+		if Vector2(px, pz).length() > RADIUS - 12: p.node.visible = false; continue
+		var tr := at(px, pz, 0, (-PI / 2 if fw else PI / 2) if p.swap else (PI if fw else 0.0))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized())
 		if tr.origin.distance_to(cam) < 4.5:  # 話せる距離ではこちらを向いて止まる
 			var to := (cam - p.node.position).slide(p.node.position.normalized())
