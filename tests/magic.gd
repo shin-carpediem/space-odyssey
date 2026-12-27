@@ -270,6 +270,9 @@ func foes() -> void:
 	var was := here(); await hold([KEY_W], 1); check(here().distance_to(was) > 9, "足が速くなる")
 	m.awake = .1; await secs(.3); eq([m.awake, g.walker.boost], [0.0, 1.0], "時間が来ると元に戻る")
 	title = "敵"
+	var nb := g.monsters.spawn(earth, "影狼", (here() + g.walker.facing * 30).normalized() * earth.R, -g.walker.facing); nb.bite = 1e9; await frames(3)
+	check(nb.scale.x < .3 and nb.held > 0, "時空の歪みから出きるまでは、小さく、動かない %s" % nb.scale.x)
+	await secs(Monsters.EMERGE + .3); check(nb.scale.x > 1.2 and nb.held <= 0, "出きると元の大きさで動き出す %s" % nb.scale.x)
 	wolf = await foe("影狼", 12)
 	wolf.hp = 1; wolf.bite = 1e9
 	await look(wolf.heart()); await cast("天断大刃")

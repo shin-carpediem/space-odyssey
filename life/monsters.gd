@@ -23,6 +23,7 @@ const KINDS := {
 	# 地平に立つ、山のような一体
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0]}
 const BOSS := "巨神"
+const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
 const HUGE := 10              # KINDS の先頭から、ふつうの大きさの敵の数
 
 
@@ -34,6 +35,7 @@ class Foe extends Node3D:
 	var hurt := 0.0           # 打たれてのけぞっている残り秒
 	var dying := -1.0         # 倒れてからの秒
 	var held := 0.0           # 封じられて動けない残り秒
+	var born := 0.0           # 現れてからの秒。はじめは時空の歪みから抜け出てくる
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
 	var slam := 4.0           # 次の大技(踏みつけ・光弾)まで
 	var foot := 0.0           # どちらの足を踏み出しているか
@@ -71,7 +73,7 @@ class Foe extends Node3D:
 		var to := (me - pos).slide(up); var reach := 1.6 + sz * 1.3
 		if to.length() > .1: fwd = (fwd + to.normalized() * dt * 4).slide(up).normalized()
 		var spd: float = (row[6] if to.length() > reach and held <= 0 else 0.0) * (-.8 if hurt > 0 else 1.0) * (1.5 if rage else 1.0) * (2.0 if (row[1] == "beast" or row[1].begins_with("duelist")) and to.length() < 28 else 1.0)   # 狼と剣の将は、間合いに入ると一気に飛びかかる
-		held -= dt; down -= dt; poise = maxf(0, poise - row[5] * .04 * dt)
+		held -= dt; down -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
 		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
 		if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO): dir = up   # 街にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
@@ -79,7 +81,7 @@ class Foe extends Node3D:
 		lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
 		var lunge := maxf(0, bite - 1.2) * 2.5   # 噛みついた直後に前へ出る
-		transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, -lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5)), pos + dir * (lift + absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4) - lean * row[8] * .8) + fwd * lunge)
+		transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, -lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * smoothstep(.25, EMERGE, born)), pos + dir * (lift + absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4) - lean * row[8] * .8) + fwd * lunge)
 		for m in _moves:
 			var s := sin(phase + m[2])
 			_skel.set_bone_pose_rotation(m[0], Quaternion(m[1], (maxf(s, 0) if m[4] == 1 else s) * m[3]))
@@ -108,11 +110,18 @@ func clear() -> void:
 func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	if planet != p: clear(); planet = p
 	var f := Foe.new(k, at, face)
-	p.add_child(f); list.append(f); f.tick(p, at + face, 0)
-	Fx.burst(p, f.heart(), Color(KINDS[k][3]), f.big() * 2.5, .7)
+	p.add_child(f); list.append(f); f.held = EMERGE; f.tick(p, at + face, 0)
+	# 時空の歪み: 縦に裂け目が開き、その奥から抜け出てくる。出きると閉じる
+	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[8]; var wide: float = f.big() * 2.6; var col := Color(KINDS[k][3]).lerp(Arcana.VOID, .5)
+	var r := Fx.part(p, Fx._keep("quad", func(): return QuadMesh.new()), "rift", col, {"aspect": high / wide * 2})
+	r.basis = Basis(up, f.fwd.cross(up).normalized(), f.fwd) * Basis.from_scale(Vector3(high, wide, 1)); r.position = at + up * high * .45 - f.fwd * f.big() * .4
+	Fx.put(r, "fade", 0.0)
+	Fx.flow(r, func(q): Fx.put(r, "fade", minf(q * 8, 1)); Fx.put(r, "wide", .8 * (smoothstep(0, .2, q) - smoothstep(.75, 1, q))), EMERGE + .7).tween_callback(r.queue_free)
+	Fx.motes(p, r.position, col, 40, -f.big() * 3, EMERGE, 0, f.big() * .06); Fx.light(p, r.position, col, f.big() * 8, 5, EMERGE + .5)
 	if f.big() > 4:   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
-		for i in 3: Magic._ring(p, f.heart(), Color(KINDS[k][3]), f.big() * (10 + i * 8), .8 + i * .3)
-		g.shake = maxf(g.shake, 1.2)
+		f.create_tween().tween_callback(func():   # 歪みから出きってから吠える
+			for i in 3: Magic._ring(p, f.heart(), Color(KINDS[k][3]), f.big() * (10 + i * 8), .8 + i * .3)
+			g.shake = maxf(g.shake, 1.2)).set_delay(EMERGE)
 	return f
 
 # me(惑星ローカル)のまわり。街の中と海の上、遺構のそばには出ない
