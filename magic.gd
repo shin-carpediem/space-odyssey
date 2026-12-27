@@ -174,16 +174,35 @@ func _rise() -> void:
 # 手に構えた光の刃。振るたびに弧を描き、位が上がるほど長くなる
 func _hold() -> void:
 	if not _sword:
-		var box := BoxMesh.new(); box.size = Vector3(.012, .012, .8)
 		_sword = Node3D.new(); g.cam.add_child(_sword)
 		for w in [[1.0, Color.WHITE, .9], [2.6, Arcana.MOON, .35]]:
-			var n := _glow(box, w[1], w[2]); n.scale = Vector3(w[0], w[0], 1); n.position.z = -.4; _sword.add_child(n)
+			var n := _glow(_katana(), w[1], w[2]); n.scale = Vector3(w[0], minf(w[0], 1.5), 1); _sword.add_child(n)
+		# 鍔と柄は光らせない。刀だとひと目でわかるように
+		var dark := StandardMaterial3D.new(); dark.albedo_color = Color(.07, .06, .1); dark.roughness = .6
+		var gold := StandardMaterial3D.new(); gold.albedo_color = Color(.8, .62, .25); gold.metallic = .8; gold.roughness = .35
+		var guard := MeshInstance3D.new(); var disc := CylinderMesh.new(); disc.top_radius = .034; disc.bottom_radius = .034; disc.height = .007; disc.radial_segments = 20
+		guard.mesh = disc; guard.material_override = gold; guard.rotation.x = PI / 2; guard.position.z = .004
+		var grip := MeshInstance3D.new(); var rod := BoxMesh.new(); rod.size = Vector3(.016, .026, .2)
+		grip.mesh = rod; grip.material_override = dark; grip.position.z = .108
+		_sword.get_child(0).add_child(guard); _sword.get_child(0).add_child(grip)
 	_sword.visible = g.mode == Game.Mode.WALK and not g.room and not g.hud.map_open
 	var q := clampf(_swing / .26, 0, 1); var side: float = [0.0, 1.0, -1.0][_hits]   # 縦、右から、左から
 	_sword.scale = Vector3(1, 1, 1 + g.progress.rank() * .08 + (.5 if awake > 0 else 0.0))
 	_sword.position = Vector3(.66 - .72 * side * q, -.62 + .34 * q - _away * 1.4, -.85)   # ふだんは視界の隅に
 	_sword.rotation = Vector3(1.2 - (2.45 * q if side == 0 else .95 * q), .12 - 1.7 * side * q, -.4 * side * q)
 	for n in _sword.get_children(): n.material_override.albedo_color = Color(Arcana.GOLD if awake > 0 and n.scale.x > 2 else ((_tint if imbue > 0 else Arcana.MOON) if n.scale.x > 2 else Color.WHITE), n.material_override.albedo_color.a)
+
+# 刀身。棟がゆるく反り、切先で細くなる。断面は薄い菱形
+static func _katana() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring := func(i: int) -> Array:
+		var t := i / 16.0; var y := .07 * t * t; var w := .017 * minf(1, (1 - t) / .14)
+		return [Vector3(0, y + w, -.8 * t), Vector3(-.004, y, -.8 * t), Vector3(0, y - w, -.8 * t), Vector3(.004, y, -.8 * t)]
+	for i in 16:
+		var p: Array = ring.call(i); var q: Array = ring.call(i + 1)
+		for j in 4:
+			for v in [p[j], q[j], q[(j + 1) % 4], p[j], q[(j + 1) % 4], p[(j + 1) % 4]]: st.add_vertex(v)
+	return st.commit()
 
 # 落下斬り: 高くから落ちるほど、広く強く地を割る
 func _land() -> void:
