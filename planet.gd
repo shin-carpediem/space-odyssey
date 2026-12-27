@@ -30,6 +30,7 @@ var n_crater := FastNoiseLite.new()
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
 var ruin: Node3D
+var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
 var tree_mesh: Mesh
 var rock_mesh: Mesh
 var grass_mesh: Mesh
@@ -144,6 +145,7 @@ func setup(b: Body, sys: int, taken: Dictionary, wounds := Scars.new()) -> void:
 		_install(k, _build(k))
 	if body.ruin:
 		_make_ruin()
+	if landable: _make_doors()
 
 func _flat(c: Color, emit := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -272,7 +274,24 @@ func gate_near(pos: Vector3) -> Array:
 		if to == cities[i]: to = cities[(i + 1) % n]
 		var out := City.GATE * Vector2(1 if k & 1 else -1, 1 if k & 2 else -1) + Vector2(-4.5 if k & 1 else 4.5, 0)   # 同じ角の扉の前(通りの側)へ出る
 		return [to, to.at(out.x, out.y).origin]
+	for i in doors.size():   # 野の扉は二つ一組。相方の前へ出る
+		if pos.distance_to(doors[i].position) < 3.2: var o := doors[i ^ 1]; return [null, o.position + o.basis.z * 4.5]
 	return []
+
+# 街の外の扉: 星じゅうの陸に散らばり、二つ一組でつながる
+const DOORS := 48
+func _make_doors() -> void:
+	var mesh := City.door_mesh(Color(1, .7, .35))
+	for i in DOORS * 8:   # 海・急斜面・街は飛ばす
+		if doors.size() >= DOORS: break
+		var j := i * 131 % (DOORS * 8)   # 飛び飛びに選んで、星じゅうへ散らす
+		var y := 1.0 - (j + .5) * 2.0 / (DOORS * 8); var a := j * 2.399963 + body.seed % 7
+		var dir := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))
+		if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_city(dir, City.RADIUS + 60): continue
+		var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized()
+		var n := MeshInstance3D.new(); n.mesh = mesh; n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
+		add_child(n); doors.append(n)
+	if doors.size() & 1: doors.pop_back().queue_free()
 
 func person_near(pos: Vector3) -> Person:
 	for c in cities:

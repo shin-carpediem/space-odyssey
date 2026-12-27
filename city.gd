@@ -149,8 +149,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		p.span = rng.randf_range(8, 40); p.beat = rng.randf() * TAU; p.swap = rng.randf() < .5; p.line = rng.randi()
 		add_child(p.node); people.append(p)
 	# ほかの街へつながる扉: 石の門に光の幕。中心を囲む四つ角に立つ
-	var stone := Themes.mat(Color(.5, .48, .45)); var veil := Themes.mat(Color(.35, .8, 1), 3.0)
-	var door := Shape.merge([Themes.B(.6, 4.4, .6, -1.5, 0, 0, stone), Themes.B(.6, 4.4, .6, 1.5, 0, 0, stone), Themes.B(4.2, .6, .7, 0, 4.4, 0, stone), Themes.B(2.4, 4.3, .08, 0, .05, 0, veil)])
+	var door := door_mesh(Color(.35, .8, 1))
 	for i in 4:
 		var q := GATE * Vector2(1 if i & 1 else -1, 1 if i & 2 else -1); gates.append(q)
 		var mi := MeshInstance3D.new(); mi.mesh = door; mi.transform = at(q.x, q.y, 0, PI / 2 if i & 1 else -PI / 2); add_child(mi)
@@ -267,7 +266,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 		var tr := at(px, pz, 0, (-PI / 2 if fw else PI / 2) if p.swap else (PI if fw else 0.0))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized())
 		if tr.origin.distance_to(cam) < 4.5:  # 話せる距離ではこちらを向いて止まる
-			var to := (cam - p.node.position).slide(p.node.position.normalized())
+			var to := (cam - tr.origin).slide(tr.origin.normalized())
 			if p.stopped and to.length() > .3: p.node.basis = Basis.looking_at(to.normalized(), tr.origin.normalized())
 			elif not p.stopped: p.node.transform = tr; p.stopped = true
 		else:
@@ -277,6 +276,10 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 		if away < 140: p.move(t, 0.0 if p.stopped else clampf(absf(cos(ph)) * 1.3, .25, 1.3))
 
 # そばにある扉の番号。なければ -1
+static func door_mesh(glow: Color) -> Mesh:
+	var stone := Themes.mat(Color(.5, .48, .45)); var veil := Themes.mat(glow, 3.0)
+	return Shape.merge([Themes.B(.6, 4.4, .6, -1.5, 0, 0, stone), Themes.B(.6, 4.4, .6, 1.5, 0, 0, stone), Themes.B(4.2, .6, .7, 0, 4.4, 0, stone), Themes.B(2.4, 4.3, .08, 0, .05, 0, veil)])
+
 func gate_near(pos: Vector3) -> int:
 	if distance(pos.normalized()) > REACH or pos.length() - R - h > 4: return -1
 	var q := _flat(pos.normalized())

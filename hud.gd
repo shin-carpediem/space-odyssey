@@ -166,6 +166,9 @@ func _draw_hud() -> void:
 	for w in g.wormholes if not walking else []:   # 近くのワームホールだけ
 		if is_instance_valid(w.node) and is_instance_valid(w.to) and me.distance_to(w.node.global_position) < 40000: marker(w.node.global_position, "ワームホール ── %sへ  %s" % [w.to.body.name, dist_str(me.distance_to(w.node.global_position))], Color(.8, .6, 1), 6)
 	if g.near and g.near.landable and g.alt < 500 and not inside:
+		for d in g.near.doors:
+			var dd := me.distance_to(g.near.position + d.position)
+			if dd < 800 and dd > 12: marker(g.near.position + d.position + d.basis.y * 5, "扉  " + dist_str(dd), Color(1, .8, .5, .9), 5)
 		for id in g.near.crystals:
 			var n: Node3D = g.near.crystals[id]
 			var wp: Vector3 = g.near.position + n.position

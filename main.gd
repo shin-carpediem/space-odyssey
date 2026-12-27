@@ -412,7 +412,7 @@ func interact() -> void:
 func _pass_gate(gate: Array) -> void:
 	var dir: Vector3 = gate[1].normalized()
 	walker.place(near.position + dir * (near.R + near.ground(dir)), walker.facing)
-	fauna.clear(); monsters.clear(); hud.flash = 1.0; hud.say("扉を抜けた ── %s" % gate[0].title, 4)
+	fauna.clear(); monsters.clear(); hud.flash = 1.0; hud.say("扉を抜けた ── %s" % (gate[0].title if gate[0] else "遠い地"), 4)
 
 # 宇宙のワームホール: 天体ごとに二つ。くぐると隣の天体のそばへ出る
 func _make_wormholes() -> void:
@@ -459,7 +459,7 @@ func _walking_action() -> Action:
 	var me := walker.pos - near.position
 	var eye := cam.position - near.position
 	var gate := near.gate_near(me)
-	if not gate.is_empty(): return Action.new("[F] 扉をくぐる ── %sへ" % gate[0].title, _pass_gate.bind(gate))
+	if not gate.is_empty(): return Action.new("[F] 扉をくぐる ── %sへ" % (gate[0].title if gate[0] else "遠い地"), _pass_gate.bind(gate))
 	var who := near.person_near(me)
 	if who: return Action.new("[F] 話しかける", _talk.bind(who, Themes.INFO[near.body.theme].lines))
 	if near.ruin and not progress.has_relic(near.body) and me.distance_to(near.ruin.position) < 16: return Action.new("[F] 古代遺構を調べる", _read_ruin)

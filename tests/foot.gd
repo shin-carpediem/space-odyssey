@@ -156,6 +156,14 @@ func creatures() -> void:
 func town() -> void:
 	title = "街"
 	var c = earth.cities[0]
+	check(earth.doors.size() >= 20 and earth.doors.size() % 2 == 0, "街の外にも扉が何十も %d" % earth.doors.size())
+	for i in 2:
+		var d := earth.doors[i]
+		await stand(d.position + d.basis.z * 2); await frames(2)
+		check(g.prompt().contains("扉をくぐる"), "野の扉の案内 " + g.prompt())
+		await tap(KEY_F); await frames(3)
+		check((g.walker.pos - g.near.position).distance_to(earth.doors[i ^ 1].position) < 12 and earth.gate_near(g.walker.pos - g.near.position).is_empty(), "野の扉は相方の前へ出る")
+		check(g.alt < 6, "地面の上に出る %.1f" % g.alt)
 	await stand(c.at(17, 60).origin)
 	check(await until(func(): return c.gates.size() == 4, 3), "街ごとに扉が四つ")
 	var ends := {}
