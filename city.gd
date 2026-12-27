@@ -24,6 +24,11 @@ class Vehicle:
 	var node := MeshInstance3D.new()
 	var radius: float; var alt: float; var speed: float; var angle: float
 
+class Ride:   # 通りを走る車や自転車
+	var node := Node3D.new()
+	var lane: float; var side: float; var s0: float; var speed: float; var swap: bool
+
+var rides: Array[Ride] = []
 var title := ""
 var center: Vector3          # 惑星中心からの向き
 var east: Vector3; var south: Vector3
@@ -135,6 +140,16 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		p.x = (rng.randi_range(-6, 5) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-170, 170)
 		p.span = rng.randf_range(8, 40); p.beat = rng.randf() * TAU; p.swap = rng.randf() < .5; p.line = rng.randi()
 		add_child(p.node); people.append(p)
+	# 通りを走る車(古い文明では荷車)と、住人がこぐ自転車。車は道の片側、自転車は端を行く
+	var wheels: Array = traffic(style.theme)
+	for i in 22:
+		var r := Ride.new(); var bike := i >= 12; var way := 1.0 if rng.randf() < .5 else -1.0
+		var mi := MeshInstance3D.new(); mi.mesh = wheels[3] if bike else wheels[i % 3]; r.node.add_child(mi)
+		if bike:
+			var who := Person.new(style.theme, rng.randi()); who.node.scale = Vector3.ONE * .6; who.node.position.y = .75; r.node.add_child(who.node)
+		r.lane = (rng.randi_range(-6, 5) + .5) * Themes.CELL; r.side = way * (3.0 if bike else 1.8); r.s0 = rng.randf_range(-200, 200)
+		r.speed = way * (rng.randf_range(4, 6) if bike else rng.randf_range(9, 14)); r.swap = rng.randf() < .5
+		add_child(r.node); rides.append(r)
 	for mk in plan.movers.size():
 		var m: Array = plan.movers[mk]
 		for i in m[1]:
@@ -166,6 +181,26 @@ static func meshes(theme: String) -> Dictionary:
 		for i in forms.size(): kinds.append(Shape.merge(forms[i])); size.append([r, tops[i]])
 	return {"theme": theme, "plan": plan, "kinds": kinds, "size": size, "movers": plan.movers.map(merged), "street": Themes.street(theme)}
 
+# 通りの乗り物の形: [車3色, 自転車]。古い文明の街では、車の代わりに荷車
+static func traffic(theme: String) -> Array:
+	var dark := Themes.mat(Color(.06, .06, .07), 0, .2, .6)
+	var wheel := func(x: float, z: float, r: float, w: float) -> Array: return Themes.C(r, r, w, x, r - w / 2, z, dark, 14, Vector3(0, 0, PI / 2))
+	var out := []
+	for col in [Color(.8, .12, .1), Color(.9, .9, .92), Color(.12, .3, .7)]:
+		var parts := []
+		if theme in ["earth", "future", "cyber", "steam", "colony", "machine", "ruins"]:
+			parts = [Themes.B(1.9, .7, 4.4, 0, .35, 0, Themes.mat(col, 0, .4, .3)), Themes.B(1.6, .65, 2.2, 0, 1.05, .2, Themes.mat(Color(.05, .07, .1), 0, .5, .1))]
+			for s in [-1, 1]: parts.append_array([wheel.call(s * .95, 1.45, .36, .25), wheel.call(s * .95, -1.45, .36, .25)])
+		else:
+			var wood := Themes.mat(Color(.45, .3, .18).lerp(col, .25))
+			parts = [Themes.B(1.7, .45, 3.0, 0, .6, 0, wood), Themes.B(.12, .12, 1.8, 0, .7, -2.3, wood)]
+			for s in [-1, 1]: parts.append_array([Themes.B(.1, .5, 3.0, s * .85, 1.05, 0, wood), wheel.call(s * .98, .7, .55, .12), wheel.call(s * .98, -.7, .55, .12)])
+		out.append(Shape.merge(parts))
+	var frame := Themes.mat(Color(.75, .2, .15), 0, .5, .4)
+	out.append(Shape.merge([wheel.call(0, .52, .34, .05), wheel.call(0, -.52, .34, .05), Themes.B(.05, .05, 1.0, 0, .6, 0, frame), Themes.B(.05, .5, .05, 0, .6, .3, frame), Themes.B(.16, .05, .3, 0, 1.05, .32, dark),
+		Themes.B(.05, .75, .05, 0, .34, -.5, frame, Vector3(.25, 0, 0)), Themes.B(.5, .05, .05, 0, 1.05, -.42, dark)]))
+	return out
+
 # 乗り物と住人を動かす。ground と dip は、向きから地面の高さとクレーターの深さを返す関数
 func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 	var dist := cam.distance_to(origin())
@@ -180,6 +215,14 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 		v.node.transform = tr
 	if dist > 500: return
 	var me := _flat(cam.normalized())
+	for r in rides:   # 住人と同じく、こちらのまわりへ寄せる
+		var along: float = (me.x if r.swap else me.y); var across: float = (me.y if r.swap else me.x)
+		along += wrapf(r.s0 + t * r.speed - along, -WRAP * 1.5, WRAP * 1.5); across += wrapf(r.lane - across, -WRAP, WRAP) + r.side
+		var px := along if r.swap else across; var pz := across if r.swap else along
+		r.node.visible = Vector2(px, pz).length() < RADIUS - 12
+		if not r.node.visible: continue
+		var tr := at(px, pz, 0, (-PI / 2 if r.speed > 0 else PI / 2) if r.swap else (PI if r.speed > 0 else 0.0))
+		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized()); r.node.transform = tr
 	for p in people:
 		var ph := t * 1.3 / p.span + p.beat
 		var s := p.z + sin(ph) * p.span

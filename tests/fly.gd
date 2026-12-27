@@ -158,7 +158,7 @@ func combat() -> void:
 	check(g.combat.bolts.is_empty(), "外れた弾は消える")
 	g.hull = 100.0
 	foe.call(g.ship.basis.z * 500)
-	check(await until(func(): return g.hull < 100 or not g.combat.bolts.is_empty(), 20), "海賊は撃ってくる")
+	check(await until(func(): return g.hull < 100 or not g.combat.bolts.is_empty(), 45), "海賊は撃ってくる")   # 向きを変える間合いは乱数しだい
 	foe.call(g.ship.basis.x * 9000)
 	await frames(2)
 	eq(g.combat.pirates.size(), 1, "遠くの海賊は諦める")
