@@ -25,7 +25,7 @@ static func toward(y: Vector3) -> Basis:
 	var x := y.cross(Vector3.RIGHT if absf(y.x) < .8 else Vector3.UP).normalized()
 	return Basis(x, y, x.cross(y))
 
-const PACE := .6   # 技の進む速さ。ゆっくり見せるぶん、威力を上げてある (Arcana.HIT)
+const PACE := .8   # 技の進む速さ。ゆっくり見せるぶん、威力を上げてある (Arcana.HIT)
 # 技の舞台("spell" の組)の下なら、ゆっくり進む。敵の攻撃などはそのまま
 static func tw(n: Node) -> Tween:
 	var t := n.create_tween(); var a := n

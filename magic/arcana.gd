@@ -1,7 +1,7 @@
 class_name Arcana
 # 見栄えのする破壊の大技。魔法の追加は magic.gd の spells に1行と、ここに振り付けの関数を1つ。
 const FAR := 900.0
-const BIG := 3.0            # 舞台ごと拡大する倍率。陣も光も当たりも、すべてこの倍
+const BIG := 2.2            # 舞台ごと拡大する倍率。陣も光も当たりも、すべてこの倍
 const GOLD := Color(1, .72, .25)
 const FIRE := Color(1, .27, .05)
 const THUNDER := Color(.5, .5, 1)

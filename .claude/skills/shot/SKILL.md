@@ -16,7 +16,7 @@ description: Web版の中で場面を作って画面を撮り、見た目を目�
    - ほかは `tests/play.gd` と `tests/magic.gd` の道具が `t.` を付けて使える (`stand` `look` `secs` `cast` `foe` `ship_at` `land` …)。ゲームは `t.g`、地球は `t.earth`
 2. `tests/shot/run.sh <撮影名> [秒数]` を動かす。確認用に Web版を書き出し、入っている Chrome で開いて撮る。`build/shot/<撮影名>.jpg` に全部の画像が一枚に並ぶ (元は `<撮影名>_*.png`)。`PHONE=1` を付けるとスマホ横持ちの画面で撮る。
 3. その jpg を Read で開いて、自分の目で確かめる。小さくて分からなければ、元の png を開くか、切り出す。
-4. 一度きりの撮影スクリプトは、確かめ終えたら消す。繰り返し使うものだけ残す (`monsters.gd` 敵の一覧、`animals.gd` 地球の生き物、`one.gd` 一体を近くから)。
+4. 一度きりの撮影スクリプトは、確かめ終えたら消す。繰り返し使うものだけ残す (`monsters.gd` 敵の一覧、`animals.gd` 地球の生き物、`one.gd` 一体を近くから、`spell.gd` 技を一つ撃って進み具合と掛かる秒数)。
 
 ## しくみ
 
