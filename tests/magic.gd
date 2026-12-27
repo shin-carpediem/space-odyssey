@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 魔法: 39の呪文が効き、壊したものが残り、元に戻せること。攻撃魔法は敵を打つこと
+# 魔法: 30の呪文が効き、壊したものが残り、元に戻せること。攻撃魔法は敵を打つこと
 var earth: Planet
 var spot: Vector3
 var m: Magic
@@ -41,8 +41,8 @@ func choosing() -> void:
 	await cast("瞬間転移", false)
 	check(said("魔力が足りない") and g.ship.position.distance_to(at) < 50, "魔力が足りないと唱えられない")
 	await secs(2); check(m.mp > 14 and m.mp < 19, "魔力は時間で戻る")
-	await cast("真空烈断"); near_eq(m.mp, Magic.MP, .3, "失敗では魔力が減らない")
-	check(said("地上"), "失敗の理由が出る")
+	await cast("巨星隕墜"); near_eq(m.mp, Magic.MP, .3, "失敗では魔力が減らない")
+	check(said("大地"), "失敗の理由が出る")
 
 func trees() -> void:
 	title = "木と岩"
@@ -50,16 +50,15 @@ func trees() -> void:
 	var tree: Fragile = earth.things_near(spot * earth.R, 300).filter(func(f): return f.kind == Fragile.TREE)[0]
 	await stand(tree.pos() + tree.pos().cross(Vector3.UP).normalized() * 12)
 	await look(tree.pos() + tree.pos().normalized() * 2)
-	await cast("真空烈断")
-	check(broken(tree), "風の刃で木が倒れる"); near_eq(m.mp, 95, .5, "消費 5")
-	check(earth.things_near(tree.pos(), 150).any(func(f): return not broken(f)), "遠くの木は残る")
+	await cast("光輪乱舞"); near_eq(m.mp, 60, .5, "消費 40")
+	check(await until(func(): return broken(tree), 3), "光の輪で木が倒れる")
 	await secs(3)
 	await cast("万象再生")
 	check(not broken(tree), "再生で木が戻る")
 	await secs(2)
 	await look(tree.pos() + tree.pos().normalized() * 3)
-	await cast("紅蓮爆裂")
-	check(broken(tree), "爆裂は当たり判定のない木にも当たる")
+	await cast("光輪乱舞")
+	check(await until(func(): return broken(tree), 3), "当たり判定のない木にも当たる")
 	await cast("万象再生"); check(not broken(tree))
 	await cast("万象再生"); check(said("壊れたものはない"), "壊れていなければ何もしない")
 
@@ -114,10 +113,11 @@ func town() -> void:
 	await stand(wall)
 	await look(c.at(b.x, b.z, 4).origin)
 	check(earth.push_out(f.pos(), .5) != f.pos(), "建物には当たり判定がある")
-	await cast("紅蓮爆裂")
-	check(b.broken and broken(f), "爆裂で建物が崩れる")
+	await cast("光輪乱舞")
+	check(await until(func(): return b.broken and broken(f), 3), "技で建物が崩れる")
 	check(earth.push_out(f.pos(), .5) == f.pos() and earth.building_near(f.pos()) != b, "跡地は歩けて、中には入れない")
 	check(c._rubble.size() >= 1, "瓦礫が残る")
+	await secs(2)   # 光の輪が止むまで
 	await cast("万象再生")
 	check(not b.broken and c._rubble.is_empty() and earth.push_out(f.pos(), .5) != f.pos(), "再生で建物が戻る")
 	await secs(2)
@@ -203,17 +203,18 @@ func foes() -> void:
 		mo.wait = minf(mo.wait, 0)
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
 	mo.wait = 1e9
-	for n in ["真空烈断", "紅蓮爆裂", "流星光槍降臨", "煉獄焦天炎柱", "三重万鈞轟雷", "蒼月一閃", "千華繚乱", "次元断裂", "蒼穹極光砲撃", "翠光連弾驟雨", "暗黒太陽崩壊", "剛力鉄拳", "岩牙隆起", "火竜咆哮", "大蛇水牢", "幽冥封域斬獄", "万雷天墜", "灼天落日", "天崩地裂", "氷獄絶界", "暴嵐竜巻", "天断大刃", "瞬影連撃", "巨神鉄槌", "千樹縛鎖", "時空断層", "万剣降臨"]:
+	for n in ["次元断裂", "暗黒太陽崩壊", "幽冥封域斬獄", "万雷天墜", "灼天落日", "氷獄絶界", "暴嵐竜巻", "天断大刃", "巨神鉄槌", "千樹縛鎖", "時空断層", "万剣降臨", "紅蓮流星群", "光輪乱舞", "九天雷獄", "天河瀑流", "終焉新星", "天地開闢"]:
 		var f := await foe("岩巨像", 24)
 		await cast(n)
 		check(await until(func(): return f.hp < 1e6, 9), n + " が敵に当たる")
 		await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
 	for k in Monsters.KINDS.keys().slice(Monsters.HUGE):   # 巨体にも、出てくる距離から当たる
-		for n in ["紅蓮爆裂", "煉獄焦天炎柱", "剛力鉄拳"]:
+		for n in ["光輪乱舞", "万雷天墜", "巨神鉄槌"]:
 			var f := await foe(k, 110)
 			await cast(n)
 			check(await until(func(): return f.hp < 1e6, 9), "%s が %s に当たる" % [n, k])
 			await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
+	await stand(meadow(earth, Planet.latlon(45, 50)) * earth.R); await secs(1)   # 技でえぐれて段差だらけの土地を離れる
 	var wolf := await foe("影狼", 12); wolf.bite = 0; g.hull = g.progress.max_hull()
 	var far := wolf.pos.distance_to(here())
 	check(await until(func(): return g.hull < g.progress.max_hull(), 6), "寄ってきて噛みつく")
@@ -230,7 +231,7 @@ func foes() -> void:
 	eye = await foe("凝視眼", 40); eye.slam = 0; g.hull = g.progress.max_hull(); await frames(3); eye.bite = 1e9
 	for i in 120: m._swing = .2; await frames(1)   # 刃を振り続ける
 	check(g.hull == g.progress.max_hull() and eye.hp < 1e6 and said("弾き返した"), "光弾は、光の刃で斬ると撃った相手へ弾き返せる")
-	big = await foe("岩巨像", 20); await cast("真空烈断"); await frames(3); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
+	big = await foe("岩巨像", 20); await cast("天断大刃"); await frames(3); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
 	eq([Monsters.zone_kind("巨人", .9), Monsters.zone_kind("巨人", .4), Monsters.zone_kind("巨人", .1)], ["氷山塊", "岩山獣", "巨人"], "地球の巨体は土地に合う: 極地は氷山、乾いた帯は岩山")
 	check(not Monsters.BOSS in Monsters.kinds(earth), "巨神はふつうの敵に混ざらない")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
@@ -268,16 +269,17 @@ func foes() -> void:
 	g.walker.dash(Vector2.ZERO, here().normalized()); m._rush(); await secs(.5)
 	check(1e6 - big.hp >= 130 and g.walker.pos.distance_to(w0) > 20, "回避の勢いで振ると駆け抜け斬り。遠くまで抜けて斬る %s" % (1e6 - big.hp))
 	title = "残影"
-	big = await foe("岩巨像", 20); await cast("残影三重"); check(m.echo > 14, "残影が立つ")
-	await cast("真空烈断"); await frames(2); var one := 1e6 - big.hp; await secs(1)
+	big = await foe("岩巨像", 20); m.chain = 0; m._chain_t = 0; await cast("巨神鉄槌"); await secs(2.5); var one := 1e6 - big.hp; big.hp = 1e6
+	await cast("残影三重"); check(m.echo > 14, "残影が立つ"); m._chain_t = 0
+	await cast("巨神鉄槌"); await secs(3.5)
 	near_eq(1e6 - big.hp, one * 3, 1, "放った技が三重になる"); check(mo.combo >= 3, "続けて当てると連撃が数えられる")
 	m.echo = 0; await secs(4.2); eq(mo.combo, 0, "間があくと連撃は途切れる")
-	big = await foe("巨人", 40); big.hp = 900; await cast("真空烈断"); await frames(3)
+	big = await foe("巨人", 40); big.hp = 900; await cast("天断大刃"); await frames(3)
 	check(big.down > 0 and big.held > 0 and said("体勢を崩した"), "巨体は、大きく打たれると体勢を崩して動けなくなる")
 	var h2: float = big.hp; g.monsters._hit(big, 10); near_eq(h2 - big.hp, 15, .01, "崩れている間は 1.5 倍効く")
-	m.chain = 0; m._chain_t = 0; await cast("真空烈断"); eq(m.chain, 0, "一発目は連携なし")
-	await cast("蒼月一閃"); eq([m.chain, m.power], [1, Magic.POWER * 1.15], "違う技を続けると連携: 威力が増す")
-	await cast("蒼月一閃"); eq(m.chain, 0, "同じ技を続けると連携は切れる")
+	m.chain = 0; m._chain_t = 0; await cast("天断大刃"); eq(m.chain, 0, "一発目は連携なし")
+	await cast("光輪乱舞"); eq([m.chain, m.power], [1, Magic.POWER * 1.15], "違う技を続けると連携: 威力が増す")
+	await cast("光輪乱舞"); eq(m.chain, 0, "同じ技を続けると連携は切れる")
 	m._chain_t = 0; await frames(2)
 	var trees := earth.things_near(here(), 300).filter(func(t): return t.kind == Fragile.TREE and not earth.scars.has(t.id) and t.pos().distance_to(here()) > 60)
 	if not trees.is_empty():
@@ -288,7 +290,7 @@ func foes() -> void:
 	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
 	check(big.slam < 4, "怒ると大技の間が詰まる %s" % big.slam); g.hull = g.progress.max_hull(); g.monsters.clear(); await secs(2); g.hull = g.progress.max_hull()
-	m.imbue = 0; await cast("煉獄焦天炎柱"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力が刃に宿る")
+	m.imbue = 0; await cast("紅蓮流星群"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力が刃に宿る")
 	big = await foe("岩巨像", 15); big.poise = -1e9; m._hits = 0; m._swing = 0; m.strike(); var d1: float = 1e6 - big.hp
 	m.imbue = 0; big.hp = 1e6; m._hits = 0; m._swing = 0; m.strike(); near_eq(d1 / (1e6 - big.hp), 1.5, .01, "宿っている間、光の刃は 1.5 倍強い")
 	big.hp = 1e6; big.poise = -1e9; m._hits = 2; m._swing = 0; m.strike(); var d3: float = 1e6 - big.hp
@@ -296,7 +298,7 @@ func foes() -> void:
 	g.monsters.clear(); await secs(2.5)
 	await frames(2); var fog0: float = g.heavens.env.fog_density; g.heavens.gale = 1.0; await frames(2)
 	check(g.heavens.env.fog_density > fog0 * 5, "砂嵐・吹雪のあいだは、すぐ先も霞む"); g.heavens.gale = 0; await frames(2)
-	m.chain = 0; m._chain_t = 0; g.heavens.rain = 1.0; await cast("三重万鈞轟雷"); near_eq(m.power, Magic.POWER * 1.3, .01, "雨の中では、雷の技が強くなる"); g.heavens.rain = 0
+	m.chain = 0; m._chain_t = 0; g.heavens.rain = 1.0; await cast("万雷天墜"); near_eq(m.power, Magic.POWER * 45 / 40 * 1.3, .01, "雨の中では、雷の技が強くなる"); g.heavens.rain = 0
 	g.monsters.clear(); await secs(3); m._chain_t = 0; await frames(2)
 	var spi := await foe("紫蜘蛛", 30); spi.slam = 0; g.hull = g.progress.max_hull()
 	check(await until(func(): return g.monsters.snare > 0, 4) and said("糸"), "大蜘蛛の糸に当たると足が鈍る"); await frames(2); near_eq(g.walker.boost, .45, .01)
@@ -309,10 +311,10 @@ func foes() -> void:
 	check(m.awake == 0 and h1 - big.hp >= 1500 and said("奥義"), "解放中にもう一度押すと奥義。見渡すかぎりの敵を斬る %s" % (h1 - big.hp))
 	await secs(.5)
 	m.surge = 0; await tap(KEY_R); check(m.awake == 0 and said("たまっていない"), "たまるまで解放できない")
-	big = await foe("岩巨像", 20); await cast("真空烈断"); await frames(2); check(m.surge > .2, "当てるとゲージがたまる %s" % m.surge)
+	big = await foe("岩巨像", 20); await cast("天断大刃"); await frames(2); check(m.surge > .2, "当てるとゲージがたまる %s" % m.surge)
 	m.surge = 1; var hp0 := big.hp; await tap(KEY_R)
 	check(m.awake > 19 and big.hp < hp0 and m.surge == 0, "解放でまわりの敵を吹き飛ばす")
-	big.hp = 1e6; await cast("真空烈断"); await frames(2)
+	big.hp = 1e6; await cast("天断大刃"); await frames(2)
 	check(m.power == Magic.POWER * Magic.AWAKE and 1e6 - big.hp > 700, "解放中は威力が増す %s" % (1e6 - big.hp))
 	var was := here(); await hold([KEY_W], 1); check(here().distance_to(was) > 9, "足が速くなる")
 	m.awake = .1; await secs(.3); eq([m.awake, g.walker.boost], [0.0, 1.0], "時間が来ると元に戻る")
@@ -320,8 +322,8 @@ func foes() -> void:
 	wolf = await foe("影狼", 12)
 	wolf.hp = 1; wolf.bite = 1e9
 	var had: int = g.progress.crystals
-	await look(wolf.heart()); await cast("真空烈断")
-	check(wolf.dying >= 0 and said("モンスターを討伐"), "倒せる"); eq(g.progress.crystals, had + Progress.REWARD.monster, "倒すとクリスタル")
+	await look(wolf.heart()); await cast("光輪乱舞")
+	check(await until(func(): return wolf.dying >= 0, 3) and said("モンスターを討伐"), "倒せる"); eq(g.progress.crystals, had + Progress.REWARD.monster, "倒すとクリスタル")
 	await secs(1.5); check(mo.list.is_empty(), "倒れた敵は消える")
 	g.hull = g.progress.max_hull()
 
@@ -370,7 +372,7 @@ func planets() -> void:
 	check((g.ship.position - planet("火星").position).distance_to(from) > 500, "船ごと跳ぶ")
 	g.combat.spawn()
 	g.combat.pirates[0].position = g.ship.position - g.ship.basis.z * 600
-	await cast("紅蓮爆裂"); check(not g.combat.active(), "爆裂で海賊を倒す")
+	await cast("光輪乱舞"); check(await until(func(): return not g.combat.active(), 4), "技で海賊を倒す")
 	g.load_system(0); await frames(3)
 	await aim.call(g.planets[0], 3)
 	await cast("星核粉砕"); check(said("魔法さえ飲み込む") and not g.planets[0].shattered, "中心核は壊せない")
