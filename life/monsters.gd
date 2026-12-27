@@ -20,13 +20,11 @@ const KINDS := {
 	"巨人": ["きょじん", "titan", "5d5a66", "ffd24a", 9.0, 450.0, 3.6, 10.0, 0.0],
 	"古巨像": ["こきょぞう", "colossus", "3f5a58", "ffd24a", 8.0, 420.0, 3.0, 10.0, 0.0],
 	"冥衣影": ["めいいえい", "shroud", "14121c", "b06aff", 12.0, 900.0, 2.6, 12.0, 0.0],
-	# 地平に立つ、山のような一体。まれに現れる
+	# 地平に立つ、山のような一体
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0]}
 const BOSS := "巨神"
-const ELITE := 3              # ふつうの大きさの敵のうち、末尾のこの数は剣の将。まれにしか出ない
-const RARE := .04
 const HUGE := 10              # KINDS の先頭から、ふつうの大きさの敵の数
-const SMALL_OLD := 4; const SMALL_NEW := 3; const HUGE_OLD := 3; const HUGE_NEW := 2   # 並びは、古くからいる敵、番兵たち、剣の将、古くからいる巨体、後から来た巨体
+
 
 class Foe extends Node3D:
 	var kind: String; var row: Array
@@ -93,7 +91,7 @@ var g: Game
 var list: Array[Foe] = []
 var planet: Planet
 var wait := 6.0              # 次の出現まで
-var boss_wait := 45.0        # 巨神が現れるまで
+
 var snare := 0.0             # 糸に絡まって足が鈍っている残り秒
 var pack := .2               # 小さな敵が群れで現れる割合
 var combo := 0; var combo_t := 0.0   # 続けて当てた数。途切れると 0 に戻る
@@ -106,15 +104,6 @@ func clear() -> void:
 	for f in list:
 		if is_instance_valid(f): f.free()
 	list.clear(); pops.clear(); planet = null
-
-# その星に出る4種。ふつうの敵と巨体が2種ずつで、どちらも古くからいるものと後から来たものが1種ずつ
-static func kinds(p: Planet) -> Array:
-	var all := KINDS.keys(); var h := hash(p.body.name)
-	return [all[h % SMALL_OLD], all[SMALL_OLD + h % SMALL_NEW], all[HUGE + h % HUGE_OLD], all[HUGE + HUGE_OLD + h % HUGE_NEW]]
-
-# 地球の巨体は土地に合わせる: 雪の極地には氷山、乾いた帯には岩山
-static func zone_kind(k: String, lat: float) -> String:
-	return "氷山塊" if lat > .86 else ("岩山獣" if lat > .25 and lat < .5 else k)
 
 func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	if planet != p: clear(); planet = p
@@ -134,23 +123,17 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れ、群れやすい
 		wait = randf_range(5, 11) * (.6 if night else 1.0)
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
-		var dir := (up + side * randf_range(38, 65) / p.R).normalized()
-		if p.height(dir) > p.sea + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + 30) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 150):
-			var ks := kinds(p); var k: String = ks[[0, 1, 1, 1, 2, 3, 3, 3].pick_random()]   # 古くからいる敵は、4回に1回だけ
-			if randf() < RARE: k = KINDS.keys()[HUGE - ELITE + randi() % ELITE]   # どの星でも、まれに剣の将が現れる
-			if p.body.map and k == ks[2]: k = zone_kind(k, absf(dir.y))
+		var k: String = KINDS.keys().pick_random()   # どの敵も、どの星でも、同じ割合で出る
+		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
+		var god := k == BOSS; var dir := (up + side * (280.0 if god else randf_range(38, 65)) / p.R).normalized()   # 巨神だけは地平に立つ
+		if p.height(dir) > p.sea + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + (120 if god else 30)) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < (400 if god else 150)):
 			spawn(p, k, dir * (p.R + p.height(dir)), -side)
+			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 			if KINDS[k][4] < 4 and KINDS[k][5] < 1000 and randf() < pack * (2.5 if night else 1.0):   # ときどき群れで来る。まとめて薙ぎ払える
 				for i in 5:
 					var d2 := (dir + (side.rotated(up, randf() * TAU) * randf_range(5, 16)) / p.R).normalized()
 					if p.height(d2) > p.sea + 1: spawn(p, k, d2 * (p.R + p.height(d2)), -side)
 				g.hud.say("モンスターの群れが現れた", 3)
-	boss_wait -= dt
-	if boss_wait < 0 and g.on_foot() and not p.in_city(me.normalized()) and not list.any(func(f): return f.kind == BOSS):
-		boss_wait = randf_range(120, 200)
-		var up := me.normalized(); var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU); var dir := (up + side * 280 / p.R).normalized()
-		if p.height(dir) > p.sea + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + 120) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 400):
-			spawn(p, BOSS, dir * (p.R + p.height(dir)), -side); g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 	for f in list.duplicate():
 		if f.big() > 15: g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * clampf(1 - f.pos.distance_to(me) / 400, 0, 1))   # 一歩ごとに地が揺れる
 		var foot := signf(sin(f.phase))

@@ -8,7 +8,7 @@ func boot(saving := false) -> void:
 	g = load("res://main.tscn").instantiate()
 	g.progress.save_enabled = saving
 	root.add_child(g)
-	g.monsters.wait = 1e9; g.monsters.boss_wait = 1e9   # 敵は、試すテストが自分で起こす
+	g.monsters.wait = 1e9   # 敵は、試すテストが自分で起こす
 	await frames(3)
 
 func frames(n: int) -> void:

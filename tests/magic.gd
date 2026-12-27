@@ -180,7 +180,6 @@ func foes() -> void:
 	title = "敵"
 	var mo := g.monsters
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 90)
-	eq(Monsters.kinds(earth).size(), 4, "星ごとに4種"); check(Monsters.kinds(earth).any(func(k): return Monsters.KINDS[k][4] > 4), "巨体も出る")
 	check(await until(func():
 		mo.wait = minf(mo.wait, 0)
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
@@ -214,17 +213,16 @@ func foes() -> void:
 	for i in 120: m._swing = .2; await frames(1)   # 刃を振り続ける
 	check(g.hull == g.progress.max_hull() and eye.hp < 1e6 and said("弾き返した"), "光弾は、光の刃で斬ると撃った相手へ弾き返せる")
 	big = await foe("岩巨像", 20); await cast("天断大刃"); await secs(.5); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
-	eq([Monsters.zone_kind("巨人", .9), Monsters.zone_kind("巨人", .4), Monsters.zone_kind("巨人", .1)], ["氷山塊", "岩山獣", "巨人"], "地球の巨体は土地に合う: 極地は氷山、乾いた帯は岩山")
-	check(not Monsters.BOSS in Monsters.kinds(earth), "巨神はふつうの敵に混ざらない")
-	check(g.planets.all(func(q): return Monsters.kinds(q).all(func(k): return Monsters.KINDS[k][5] < 1000)), "剣の将は、どの星でもふだんの顔ぶれに入らない")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
 	mo.clear()
-	check(await until(func():   # 出る向きは乱数。海や街に当たれば次の機会を待つ
-		mo.boss_wait = minf(mo.boss_wait, 0)
-		return mo.list.size() == 1 and mo.list[0].kind == Monsters.BOSS and mo.list[0].pos.distance_to(here()) > 200, 5), "まれに、地平に巨神が現れる")
-	mo.boss_wait = 1e9
+	var seen := {}; var god_far := 0.0
+	for i in 1500:   # どの敵も同じ割合で出る
+		mo.clear(); mo.wait = -1; mo.pack = 0; mo.tick(earth, here(), 0.0)
+		for f in mo.list: seen[f.kind] = seen.get(f.kind, 0) + 1; if f.kind == Monsters.BOSS: god_far = f.pos.distance_to(here())
+	var share: Array = Monsters.KINDS.keys().map(func(k): return seen.get(k, 0)); var mean: float = share.reduce(func(a, b): return a + b) / float(share.size())
+	check(share.all(func(n): return n > mean * .6 and n < mean * 1.4), "どの敵も同じ割合で出る %s" % [share]); check(god_far > 200, "巨神は地平に現れる")
 	mo.clear(); mo.pack = 1.0; var packed := false
-	for i in 40:   # 巨体を引くこともあるので、群れが出るまで何度か
+	for i in 80:   # 巨体を引くこともあるので、群れが出るまで何度か
 		mo.clear(); mo.wait = 0; await frames(2)
 		if mo.list.size() >= 4: packed = true; break
 	check(packed and said("群れ"), "小さな敵は、ときどき群れで現れる"); mo.wait = 1e9; mo.pack = 0; mo.clear()
