@@ -93,7 +93,7 @@ func release() -> void:
 	surge = 0; awake = AWAKE_SECONDS; mp = MP
 	var p := g.near; var at := g.walker.pos - p.position
 	Fx.motes(p, at, Arcana.GOLD, 120, 8, 1.6, 30, .08); Fx.light(p, at + at.normalized() * 3, Arcana.GOLD, 80, 8, 1.2); _ring(p, at, Arcana.GOLD, 90, 1.2)   # 足元の爆発は視界をふさぐので、輪と立ちのぼる粒で; _ring(p, at, Color.WHITE, 50, .8)
-	g.monsters.hit_near(at, 70, 120); g.shake = 2.5; g.hud.flash = .8
+	g.monsters.hit_near(at, 70, 120); g.shake = 1.2; g.hud.flash = .8
 	g.hud.say("解放! %d 秒のあいだ、すべての技が桁外れになる ・ もう一度押すと奥義" % AWAKE_SECONDS, 4)
 
 # 奥義: 解放の残りをすべて注ぎ、色を失った世界ごと、見渡すかぎりの敵を斬り刻む
@@ -107,10 +107,10 @@ func _finisher() -> void:
 			var live := foes.filter(func(f): return is_instance_valid(f) and f.dying < 0)
 			var to: Vector3 = live.pick_random().heart() if not live.is_empty() else at + (_look().slide(up).normalized() * randf_range(20, 120)).rotated(up, randf_range(-1, 1)) + up * randf_range(3, 25)
 			Fx.slash(p, to, Basis.from_euler(Vector3(randf_range(-1.3, 1.3), randf() * TAU, randf_range(-1.5, 1.5))), randf_range(25, 55), [Color.WHITE, Arcana.MOON, Arcana.GOLD].pick_random(), .5, .6)
-			g.shake = maxf(g.shake, .8)])
+			g.shake = maxf(g.shake, .4)])
 	steps.append([.35, func():
 		g.heavens.set_frozen(false)
-		g.hud.flash = 1; g.shake = 3
+		g.hud.flash = 1; g.shake = 1.5
 		for i in 4: _ring(p, at + up * (1 + i), Arcana.GOLD if i % 2 == 0 else Color.WHITE, 120 + i * 70, 1.0 + i * .25)
 		Fx.light(p, at + up * 20, Arcana.GOLD, 600, 12, 1.2)
 		for f in foes: if is_instance_valid(f): Fx.burst(p, f.heart(), Arcana.GOLD, f.big() * 4, 1.0)
@@ -280,7 +280,7 @@ func _meteor() -> Variant:
 func _impact(p: Planet, at: Vector3, r: float) -> void:
 	Fx.burst(p, at, Arcana.FIRE, r * .8, 1.6); _ring(p, at, Color(1, .7, .4), r * 3, 1.3)
 	_dust(p, at, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, at, Color(3, .9, .2), 60, r * 1.5, 1.5)
-	g.shake = 2.0
+	g.shake = 1.0
 	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)))
 	p.dig(at, r, r * .3)   # 広さに見合う深さ
 	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
@@ -299,7 +299,7 @@ func _shatter() -> String:
 	if dist > p.R * 14: return "遠すぎる。もっと近づいて"
 	var heat := _glow(Shape.ball(p.R * 1.03, p.R * 2.06, 64), Color(1, .3, .05), 0.0)
 	p.add_child(heat)
-	g.shake = 1.2
+	g.shake = .6
 	g.hud.say("%sが、裂けていく……" % p.body.name, 3); arcana.flare(Arcana.FIRE)
 	var t := p.create_tween()
 	t.tween_method(func(k): _fade(heat, k), 0.0, 1.0, 1.8).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
@@ -311,7 +311,7 @@ func _fall_apart(p: Planet) -> void:
 	var q := g.replace_planet(p)
 	_flash(q, Vector3.ZERO, Color(1, .75, .5), q.R * 4, 2.2)
 	_ring(q, Vector3.ZERO, Color(1, .6, .35), q.R * 6, 4.0)
-	g.shake = 3.0
+	g.shake = 1.5
 	g.hud.say("%sは砕け散った。生き物たちは時の狭間へ逃れ、再誕を待っている" % q.body.name, 8)
 	q.create_tween().tween_method(q.debris.spread, 0.0, 1.0, 9.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
 	g.progress.save()

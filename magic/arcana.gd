@@ -111,7 +111,7 @@ func _normal(s: Stage) -> Vector3: return (s.basis.inverse() * s.p.normal_at(s.p
 func _bolt(s: Stage, to: Vector3, sec: float) -> void: var a := s.grip(); Fx.bolt(s, a.lerp(to, .12), to, clampf(a.distance_to(to) * .008, .2, 1.6), THUNDER, sec, 3)
 # 爆ぜる光。自分が光の中に入って画面が白く埋まらないよう、大きさは手元からの距離で抑える
 func _burst(s: Stage, at: Vector3, col: Color, r: float, sec := 1.0) -> void: Fx.burst(s, at, col, minf(r, maxf(at.distance_to(s.grip()) * .4, 2)), sec)
-func _shake(v: float) -> void: g.shake = maxf(g.shake, v)
+func _shake(v: float) -> void: g.shake = maxf(g.shake, minf(v * .5, .9))   # 揺れは控えめに。大きく長く揺れると目が疲れる
 static func _disk(r: float) -> Vector3: return Vector3(0, 0, sqrt(randf()) * r).rotated(Vector3.UP, randf() * TAU)
 
 # 的へ向けて、陣と光だけを撃ち出す(惑星を砕く技の合図)
@@ -158,7 +158,7 @@ func black_sun() -> void:
 		for n in [hole, rim, disk, glow]: n.position = at
 		var size := r * (1 - pow(1 - minf(q * 2.2, 1), 3)) * (1.0 if q < .9 else maxf((1 - q) * 10, .02)) * lerpf(.08, 1, f)
 		hole.scale = Vector3.ONE * size; rim.scale = Vector3.ONE * size * 1.14; disk.basis = Basis(Vector3(1, 0, .3).normalized(), .38) * Basis(Vector3.UP, q * 5) * Basis.from_scale(Vector3.ONE * size * 6)
-		glow.scale = Vector3.ONE * maxf(size, .01) * 6; g.shake = maxf(g.shake, q * .5), 2.2)
+		glow.scale = Vector3.ONE * maxf(size, .01) * 6; g.shake = maxf(g.shake, q * .25), 2.2)
 	if s.p:
 		var things := s.p.things_near(s.position, 26 * k * BIG).filter(func(f): return not s.p.scars.has(f.id))
 		Fx.script(s, [[.7, func(): _lift(s, things, c)]])
@@ -190,7 +190,7 @@ func sunfall() -> void:
 	Fx.flow(s, func(q):
 		var grow := minf(q / .5, 1); var fly := smoothstep(.55, 1, q); var at := from.lerp(Vector3.UP * r * .6, fly * fly)
 		ball.position = at; rim.position = at; glow.position = at
-		ball.scale = Vector3.ONE * r * maxf(grow, .01); rim.scale = ball.scale * 1.12; glow.scale = ball.scale * 6; g.shake = maxf(g.shake, q * .6), 2.4).tween_callback(func():
+		ball.scale = Vector3.ONE * r * maxf(grow, .01); rim.scale = ball.scale * 1.12; glow.scale = ball.scale * 6; g.shake = maxf(g.shake, q * .3), 2.4).tween_callback(func():
 			for n in [ball, rim, glow]: n.queue_free()
 			_burst(s, Vector3.UP * 3, FIRE, 34 * k, 2.2); _burst(s, Vector3.UP * 3, GOLD, 20 * k, 1.3); m._ring(s, Vector3.UP * 1.5, FIRE, 90 * k, 1.6)
 			if s.p: m._dust(s.p, s.position, Color(.3, .25, .22), 120, 40 * k * BIG, 3.0)
