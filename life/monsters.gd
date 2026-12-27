@@ -266,11 +266,12 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"dusk": 4, "frost": 7, "nova": 5, "abyss": 5, "crag": 4, "berg": 7, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4, "duelist2": 5, "duelist3": 5, "shroud": 4}   # 姿ごと
+const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "crag": 9, "berg": 7, "titan": 10, "sentinel": 9, "prism": 7, "orb": 10, "colossus": 9, "duelist2": 11, "duelist3": 11, "shroud": 11}   # 姿ごと: 石・氷・鋼板・布・なめらか
+const VEINS := {"crag": .6, "titan": .5, "dusk": .7, "abyss": .7, "shroud": .15, "colossus": .06}   # 肌を光のひびが走る姿と、その強さ。ほかは素材の肌理だけで見せる
 const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "berg": "e6f8ff", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "duelist2": "d8d2c0", "duelist3": "d8d2c0", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
-	if not _made.has(k): _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": 1.0 if row[4] > 4 else 0.0}), Themes.mat(Color(row[3]), 3.5)]
+	if not _made.has(k): _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": VEINS.get(row[1], 0.0), "size": row[4]}), Themes.mat(Color(row[3]), 3.5)]
 	var n: Node3D = load("res://creatures/%s.glb" % row[1]).instantiate()
 	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, _made[k][i])

@@ -6,13 +6,14 @@ shader_type spatial;
 #include "screen.gdshaderinc"
 uniform vec4 skin:source_color; uniform vec4 accent:source_color; uniform float glow=0.0; uniform float seed=0.0;
 uniform vec4 vein:source_color; uniform float veins=0.0; global uniform float game_time; // 巨体の肌を走る、脈打つ光のひび
-uniform int coat=0; // 0短い毛 1網目模様 2鱗 3羊毛 4厚い皮・甲羅 5なめらか 6羽 7氷 8樹皮と葉
+uniform int coat=0; // 0短い毛 1網目模様 2鱗 3羊毛 4厚い皮・甲羅 5なめらか 6羽 7氷 8樹皮と葉 9石 10鋼板 11布
+uniform float size=1.0; // 体の大きさ(m)。巨体ほど模様を細かく刻み、遠くからも肌理が見えるようにする。でないと小さな像を引き伸ばしたように見える
 varying vec3 p; varying float up;
 void vertex(){ p=vec3(UV,UV2.x); up=NORMAL.y; }
 vec2 rows(vec2 e){ e.x+=0.5*mod(floor(e.y),2.0); return fract(e)-0.5; }
 void fragment(){
 	vec3 sk=dec(skin.rgb), ac=dec(accent.rgb);
-	float near=smoothstep(45.0,5.0,length(VERTEX));
+	float k=clamp(size/2.5,1.0,5.0); float near=smoothstep(45.0*k,5.0*k,length(VERTEX)); float me=0.0;
 	float big=fbm(p*3.0+seed);
 	vec3 c=sk; float tex=1.0, h=0.0, ro=0.9, fuzz=0.0, spec=0.3;
 	if(coat==0||coat==1){
@@ -34,8 +35,19 @@ void fragment(){
 	}else if(coat==5){
 		tex=0.92+0.16*vnoise(p*12.0); ro=0.2; spec=0.8;
 	}else if(coat==7){ // 氷: 走るひびと、縁の透けるような明るさ
-		float w=abs(fbm(p*vec3(5.0,2.5,5.0))-0.5)*2.0; float cr=smoothstep(0.07,0.0,w);
+		float w=abs(fbm(p*vec3(5.0,2.5,5.0)*k)-0.5)*2.0; float cr=smoothstep(0.07,0.0,w);
 		tex=0.9+0.2*vnoise(p*9.0)+0.6*cr; h=cr*0.004; ro=0.1; spec=1.0; fuzz=1.6;
+	}else if(coat==9){ // 石: 横に走る地層、欠けた角、細いひび
+		float st=fbm(vec3(p.x*2.0,p.y*14.0*k+fbm(p*3.0)*2.0,p.z*2.0)); float chip=fbm(p*22.0*k); float cr=smoothstep(0.06,0.0,abs(fbm(p*5.0*k+3.0)-0.5));
+		tex=(0.7+0.55*st)*(0.82+0.36*chip)*(1.0-0.5*cr); h=(chip*0.012+st*0.006-cr*0.012)/k; ro=0.95; spec=0.15;
+	}else if(coat==10){ // 鋼板: 継ぎ目で区切られた板、擦り傷、継ぎ目から垂れる錆
+		vec3 q=p*3.0*k; vec3 f=abs(fract(q)-0.5); float seam=smoothstep(0.465,0.495,max(f.x,max(f.y,f.z)));
+		float scr=vnoise(vec3(p.x*9.0*k,p.y*150.0*k,p.z*9.0*k)); float rust=smoothstep(0.5,0.8,fbm(vec3(p.x*6.0,p.y*1.5,p.z*6.0)*k+seed))*smoothstep(0.2,0.5,max(f.x,max(f.y,f.z)));
+		tex=(0.78+0.4*hash13(floor(q)+seed))*(1.0-0.55*seam)*(0.9+0.2*scr); c=mix(c,vec3(0.2,0.085,0.035),rust*0.6);
+		h=(-seam*0.012+scr*0.001)/k; ro=mix(0.32,0.85,rust); spec=0.8; me=0.35*(1.0-rust);
+	}else if(coat==11){ // 布: 縦に落ちるひだと、粗い織り目。裾ほど擦り切れて暗い
+		float fold=sin(atan(p.x,p.z)*16.0+fbm(p*2.0)*7.0); float weave=vnoise(p*vec3(240.0,70.0,240.0)*k);
+		tex=(0.78+0.3*fold)*(0.88+0.24*weave)*mix(0.6,1.0,smoothstep(0.0,0.5,p.y)); h=fold*0.008; ro=0.97; spec=0.1; fuzz=0.7;
 	}else if(coat==8){ // 樹皮の縦溝。差し色の所は葉むら
 		float w=abs(fbm(p*vec3(13.0,2.5,13.0))-0.5)*2.0; float cr=smoothstep(0.2,0.0,w); float lf=fbm(p*30.0);
 		tex=mix(1.0-0.45*cr,0.5+1.0*lf,COLOR.r); h=mix(-cr*0.012,lf*0.03,COLOR.r); ro=0.88; fuzz=0.8*COLOR.r;
@@ -48,13 +60,17 @@ void fragment(){
 	c=mix(c,ac*mix(0.85,1.12,big),COLOR.r);
 	c=mix(c,vec3(0.025,0.02,0.018),COLOR.g); ro=mix(ro,0.35,COLOR.g); fuzz*=1.0-COLOR.g;
 	c*=mix(1.0,tex,near*(1.0-0.6*COLOR.g));
+	if(coat==9||coat==7){ // 上を向いた面に、石なら苔と土ぼこり、氷なら霜が積もる
+		float lay=smoothstep(0.45,0.9,up)*smoothstep(0.35,0.65,fbm(p*8.0*k+seed))*(1.0-COLOR.r)*(1.0-COLOR.g);
+		c=mix(c,coat==9?vec3(0.07,0.1,0.035):vec3(0.85,0.92,1.0),lay*(coat==9?0.75:0.5)); if(coat==9) fuzz=lay;
+	}
 	c*=1.0-0.8*COLOR.b; // くぼみ・脇・重なりの陰
 	float fr=pow(1.0-max(dot(NORMAL,VIEW),0.0),3.0);
 	c=mix(c,c*1.7+0.04,fr*fuzz*0.6); // 毛先が光を拾う
 	vec3 em=c*glow*(1.0+2.5*COLOR.r);
-	if(veins>0.0){ float w=abs(fbm(p*vec3(4.0,3.0,4.0)+seed*1.3)-0.5)*2.0; float cr=smoothstep(0.07,0.0,w)*(1.0-COLOR.g);
+	if(veins>0.0){ float w=abs(fbm(p*vec3(4.0,3.0,4.0)+seed*1.3)-0.5)*2.0; float cr=smoothstep(0.045,0.0,w)*(1.0-COLOR.g);
 		em+=dec(vein.rgb)*cr*veins*(2.2+1.6*sin(game_time*2.2-p.y*5.0)); c*=1.0-0.5*cr; }
 	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い毛も、日なたで陰影が残る明るさに収める
-	ALBEDO=enc(c); EMISSION=enc(em); ROUGHNESS=ro; SPECULAR=spec;
+	ALBEDO=enc(c); EMISSION=enc(em); ROUGHNESS=ro; SPECULAR=spec; METALLIC=me;
 	NORMAL=bump(NORMAL,VERTEX,h*near);
 }
