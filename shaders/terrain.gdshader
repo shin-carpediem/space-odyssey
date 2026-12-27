@@ -84,7 +84,7 @@ void fragment(){
 	for(int i=0;i<crater_n;i++){ // 焼け跡
 		float q=distance(up,crater_c[i])*R/crater_r[i]+(mid-0.5)*0.5;
 		float s=smoothstep(1.7,0.75,q);
-		ALBEDO=mix(ALBEDO,vec3(0.055,0.045,0.04)*(0.4+grain*1.2),s*0.88); EMISSION*=1.0-s;
+		ALBEDO=mix(ALBEDO,vec3(0.055,0.045,0.04)*(0.6+fine*0.5+grain*0.3),s*0.94); EMISSION*=1.0-s;
 	}
 	if(frost>0.5){ // 雪面のきらめき: 歩くと粒がまたたく
 		ALBEDO*=vec3(0.6,0.65,0.72); // 雪は白飛びしないよう抑え、陰に青みを残す

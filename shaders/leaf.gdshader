@@ -22,6 +22,8 @@ void fragment(){
 			for(int i=0;i<9;i++){ float fi=float(i); vec2 ce=vec2(hash13(vec3(fi,1.0,3.0)),hash13(vec3(fi,5.0,2.0)))*0.72+0.14; float an=hash13(vec3(fi,8.0,1.0))*6.28;
 				vec2 d=UV-ce; d=vec2(d.x*cos(an)-d.y*sin(an),d.x*sin(an)+d.y*cos(an)); float x=d.x/0.17; float hw=0.075*(1.0-x*x);
 				float fw=fwidth(d.y)+1e-4; if(abs(x)<1.0&&abs(d.y)<hw+fw){ al=max(al,smoothstep(-fw,fw,hw-abs(d.y))); shade=0.72+0.45*hash13(vec3(fi,3.0,3.0))-0.25*smoothstep(0.012,0.0,abs(d.y))+0.2*x; } }
+			float fill=smoothstep(22.0,60.0,length(VERTEX))*step(length(UV-0.5),0.45); // 遠くの葉むらは一枚ずつ抜かず、丸い塊にまとめる(細かな抜きは遠目にちらつく)
+			if(al<0.5&&fill>0.5){ al=1.0; shade=0.78+0.3*UV.y; }
 		}else{
 			float x=UV.x, y=UV.y-0.5; float len=0.46*(1.0-x*0.75);
 			float s=fract((x-abs(y)*0.7)*26.0); al=max(step(abs(y),len)*step(0.42,s)*step(0.02,x),step(abs(y),0.018)); shade=0.65+0.6*abs(y)/len+0.3*x;
