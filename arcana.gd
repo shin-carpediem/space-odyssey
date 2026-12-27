@@ -89,7 +89,9 @@ func _seal(s: Stage, col: Color, to := Vector3.UP * 2, hold := .9) -> void:
 	var a := s.grip(); var way := (to - a).normalized(); var far := a.distance_to(to)
 	for i in 5:
 		var q := (i + 1) / 6.0; var r := maxf(1.0 + i * .8, far * q * .1); var at := a.lerp(to, q)
-		if s.p and g.on_foot(): at = _floor(s, at) + Vector3.UP * (r + .3)
+		if s.p:   # 陣の中心と左右の端、どの足もとの地面よりも上に。消えぎわに広がるぶんも見こむ
+			var side := way.cross(Vector3.UP).normalized() * r
+			for o in [Vector3.ZERO, side, -side, side * .5, -side * .5]: at.y = maxf(at.y, _floor(s, at + o).y + r * 1.3 + .5)
 		Fx.script(s, [[i * .07 + .01, func(): Fx.circle(s, at, way, r, col.lerp(Color.WHITE, i * .1), .25, hold, 6 + i)]])
 
 # s の中の点を、その真下(真上)の地面へ
