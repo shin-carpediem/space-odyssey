@@ -1,4 +1,4 @@
-# Skyrend Odyssey
+# Astral Civilizations
 
 Godot 4 製の3Dオープンワールド宇宙探査ゲーム。地球から宇宙へ、そして15の文明が息づく星々へ、ロード画面なしで行き来できます。
 
