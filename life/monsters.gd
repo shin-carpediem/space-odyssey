@@ -3,7 +3,6 @@ class_name Monsters
 const MAX := 4
 # 名前: [読み, 姿, 体色, 光る色, 大きさ, 体力, 速さ, 攻撃力, 浮く高さ]
 const KINDS := {
-	"岩巨像": ["いわきょぞう", "giant", "6a6156", "ffa52a", 2.4, 130.0, 3.0, 8.0, 0.0],
 	"石番兵": ["いしばんぺい", "sentinel", "8a7a66", "ffb040", 2.6, 140.0, 3.0, 8.0, 0.0],
 	"氷晶兵": ["ひょうしょうへい", "prism", "a8dcf0", "6ae8ff", 2.4, 110.0, 3.6, 7.0, 0.0],
 	"鋼球兵": ["こうきゅうへい", "orb", "8c93a0", "ff5050", 2.2, 160.0, 3.2, 8.0, 0.0],
@@ -14,14 +13,13 @@ const KINDS := {
 	# ここから下は見上げるほどの巨体
 	"岩山獣": ["がんざんじゅう", "crag", "5a544c", "ff7a1a", 5.0, 260.0, 2.4, 9.0, 0.0],
 	"氷山塊": ["ひょうざんかい", "berg", "8fc4e0", "5ae0ff", 5.0, 230.0, 2.6, 8.0, 2.0],
-	"巨人": ["きょじん", "titan", "5d5a66", "ffd24a", 9.0, 450.0, 3.6, 10.0, 0.0],
 	"古巨像": ["こきょぞう", "colossus", "3f5a58", "ffd24a", 8.0, 420.0, 3.0, 10.0, 0.0],
 	"冥衣影": ["めいいえい", "shroud", "14121c", "b06aff", 13.0, 900.0, 2.6, 12.0, 0.0],
 	# 地平に立つ、山のような一体
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0]}
 const BOSS := "巨神"
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
-const HUGE := 7               # KINDS の先頭から、ふつうの大きさの敵の数
+const HUGE := 6               # KINDS の先頭から、ふつうの大きさの敵の数
 
 
 class Foe extends Node3D:
@@ -160,8 +158,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	f.slam -= dt
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
-	var toss: bool = f.row[1] == "giant"   # 岩の巨像は、離れた相手の足もとを砕く
-	if f.slam > 0 or not (huge or toss) or far > (420.0 if f.big() > 15 or f.row[1] == "shroud" else (240.0 if huge else 110.0)): return
+	if f.slam > 0 or not huge or far > (420.0 if f.big() > 15 or f.row[1] == "shroud" else 240.0): return
 	f.slam = randf_range(5, 8) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
 	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神と衣の影のひとにらみ: 目から地を焼く光。輪の外へ逃げる
 		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .87 if f.row[1] == "shroud" else 1.7); var r := 24.0
@@ -172,13 +169,12 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 			Fx.burst(p, at + d * 5, col, r * 1.3, 1.0); Fx.light(p, at + d * 8, col, r * 6, 9, .8); Shape.spray(p, at, Color(.4, .36, .32), 70, r * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
 			if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
 		return
-	if toss and far < 14: return
-	if (huge and far > 45 + f.big() * 2) or toss:   # 遠くの相手には、足もとから噴き上がる連弾。輪の外へ走って避ける
+	if far > 45 + f.big() * 2:   # 遠くの相手には、足もとから噴き上がる連弾。輪の外へ走って避ける
 		var mu := me.normalized(); var side := mu.cross(f.pos - me).normalized()
 		var steps := []
-		for i in 3 if huge else 1:
+		for i in 3:
 			var d := (me + (side * randf_range(-22, 22) + side.cross(mu) * randf_range(-22, 22)) * (0.0 if i == 0 else 1.0)).normalized()
-			var at := d * (p.R + p.ground(d) + .6); var r := 13.0 if huge else 7.0
+			var at := d * (p.R + p.ground(d) + .6); var r := 13.0
 			Fx.circle(p, at, d, r, col, 1.3 + i * .25, .15, 6)
 			steps.append([1.3 if i == 0 else .25, func():
 				Fx.burst(p, at + d * 4, col, r * 1.2, .7); Fx.light(p, at + d * 6, col, r * 4, 6, .5); Shape.spray(p, at, Color(.4, .36, .32), 30, r * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
@@ -192,7 +188,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 			if g.on_foot() and g.walker.grounded and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
 
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
-const WEAK := {"giant": Arcana.THUNDER, "crag": Arcana.JADE, "berg": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist": Arcana.GOLD, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
+const WEAK := {"crag": Arcana.JADE, "berg": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist": Arcana.GOLD, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
@@ -245,7 +241,7 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"giant": 4, "crag": 4, "berg": 7, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4, "duelist": 5, "duelist2": 5, "duelist3": 5, "shroud": 4}   # 姿ごと
+const COAT := {"crag": 4, "berg": 7, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4, "duelist": 5, "duelist2": 5, "duelist3": 5, "shroud": 4}   # 姿ごと
 const ACCENT := {"berg": "e6f8ff", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "duelist": "d8d2c0", "duelist2": "d8d2c0", "duelist3": "d8d2c0", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]

@@ -301,22 +301,6 @@ def swimmer(kind):   # 魚・イルカ・クジラ。体の中心が原点。尾
     return b
 
 # ---------------------------------------------------------------- 敵。b.eye() で置いた所が光る
-def giant():   # 胸に炉を抱えた岩の巨像。顔はなく、光る裂け目だけ
-    b = Body(.034, .02)
-    b.box("root", (0, 1.42, 0), (.5, .46, .32)); b.box("root", (0, .86, 0), (.33, .2, .25), ACCENT); b.box("root", (0, 2.1, -.03), (.2, .19, .2))
-    b.eye((0, 2.12, -.2), np.array((.17, .04, .1)), "root"); b.eye((0, 1.42, -.3), np.array((.17, .2, .12)), "root")
-    rng = np.random.default_rng(5)
-    for i in range(14):   # 背や肩に積み重なった岩
-        c = (rng.uniform(-.5, .5), rng.uniform(1.0, 1.95), rng.uniform(.12, .4)); b.box("root", c, rng.uniform(.09, .2, 3), ACCENT if i % 2 else SKIN)
-    for s, n in ((-1, "L"), (1, "R")):
-        b.box("root", (s * .68, 1.8, 0), (.24, .22, .25), ACCENT); b.rod("root", (s * .62, 1.98, 0), (s * .82, 2.4, .05), .13, .04, DARK)
-        arm = b.bone("arm_" + n, "root", (s * .76, 1.7, 0), (X, 0 if s > 0 else np.pi, .7, 0)); fore = b.bone("fore_" + n, arm, (s * .78, 1.12, 0), (X, (0 if s > 0 else np.pi) + .6, .5, 1))
-        b.box(arm, (s * .78, 1.4, 0), (.15, .28, .16)); b.box(fore, (s * .8, .86, -.04), (.2, .24, .21), ACCENT); b.box(fore, (s * .8, .46, -.08), (.25, .17, .26))
-        b.eye((s * .78, 1.12, 0), np.array((.17, .045, .18)), fore)
-        leg = b.bone("leg_" + n, "root", (s * .3, .9, 0), (X, np.pi if s > 0 else 0, .45, 0))
-        b.box(leg, (s * .3, .46, 0), (.19, .3, .2)); b.box(leg, (s * .3, .1, -.08), (.25, .1, .33), ACCENT)
-    return b
-
 def crag():    # 岩山が四つ足で歩き出した岩獣。背に峰が並び、裂け目の奥が燃える
     b = Body(.036, .025); rng = np.random.default_rng(11)
     b.box("root", (0, 1.05, 0), (.62, .4, .9)); b.box("root", (0, 1.5, .1), (.45, .25, .6), ACCENT)
@@ -472,7 +456,7 @@ def shroud():   # 衣をまとった、雲に届くほど細長い影。裾へ�
 
 PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "tri": lambda: elephant("tri"), "hopper": hopper, "crane": crane, "turtle": turtle,
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
-    "giant": giant, "crag": crag, "berg": berg, "titan": titan,
+    "crag": crag, "berg": berg, "titan": titan,
     "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "duelist": duelist, "duelist2": lambda: duelist("cage"), "duelist3": lambda: duelist("crown"), "shroud": shroud}
 
 moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}
