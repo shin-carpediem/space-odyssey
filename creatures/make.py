@@ -524,10 +524,25 @@ def duelist(top="mask"):   # 人の姿をした剣の将。長い外套の裾、
     b.eye((.31, .88, -.7), np.array((.012, .012, .55)), "fore_R")
     return b
 
+def shroud():   # 衣をまとった見上げるほどの影。裾へ広がる長い衣、地に届く細い腕と長い指。頭巾の奥は暗く、縦に一筋の光だけがある
+    b = Body(.04, .05)
+    b.rod("root", (0, 2.9, 0), (0, .5, 0), .42, .95); b.ball("root", (0, 2.95, 0), (.75, .3, .4)); b.eye((0, .9, 0), np.array((.9, .03, .9)), "root")
+    for i in range(9): a = i * .7; b.rod("root", (np.cos(a) * .8, .6, np.sin(a) * .8), (np.cos(a) * 1.08, .02, np.sin(a) * 1.08), .2, .04, DARK)   # ほつれた裾
+    nk = b.bone("neck", "root", (0, 3.05, 0), (X, .4, .04, 2)); h = b.bone("head", nk, (0, 3.1, 0), (Y, 0, .1, 2))
+    b.ball(h, (0, 3.4, -.02), (.36, .42, .4)); b.rod(h, (0, 3.6, .1), (0, 4.0, .5), .2, .03); b.ball(h, (0, 3.38, -.2), (.26, .3, .25), DARK)
+    b.eye((0, 3.38, -.43), np.array((.035, .2, .05)), h)
+    for s, n in ((-1, "L"), (1, "R")):
+        ph = 0 if s > 0 else np.pi
+        arm = b.bone("arm_" + n, "root", (s * .75, 2.9, 0), (X, ph, .3, 0)); fore = b.bone("fore_" + n, arm, (s * .95, 1.6, -.1), (X, ph + .6, .3, 1))
+        b.rod(arm, (s * .75, 2.9, 0), (s * .95, 1.6, -.1), .13, .1); b.rod(arm, (s * .78, 2.85, 0), (s * .97, 1.9, .08), .22, .3, DARK)   # 垂れた袖
+        b.rod(fore, (s * .95, 1.6, -.1), (s * 1.0, .6, -.25), .1, .07, ACCENT)
+        for t in range(4): b.rod(fore, (s * 1.0, .6, -.25), (s * (1.0 + (t - 1.5) * .09), .12, -.3 - .05 * (t % 2)), .035, .008, ACCENT)
+    return b
+
 PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "tri": lambda: elephant("tri"), "hopper": hopper, "crane": crane, "turtle": turtle,
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
     "beast": beast, "giant": giant, "spider": spider, "wyrm": wyrm, "gazer": gazer, "crag": crag, "berg": berg, "treant": treant, "titan": titan,
-    "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "duelist": duelist, "duelist2": lambda: duelist("cage"), "duelist3": lambda: duelist("crown")}
+    "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "duelist": duelist, "duelist2": lambda: duelist("cage"), "duelist3": lambda: duelist("crown"), "shroud": shroud}
 
 moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}
 for name in sys.argv[2:] or PLANS: moves[name] = write(name, PLANS[name]())

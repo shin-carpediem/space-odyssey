@@ -22,6 +22,7 @@ const KINDS := {
 	"巨人": ["きょじん", "titan", "5d5a66", "ffd24a", 9.0, 450.0, 3.6, 10.0, 0.0],
 	"天竜": ["てんりゅう", "wyrm", "2a2438", "ff5a8a", 6.0, 325.0, 7.0, 9.0, 16.0],
 	"古巨像": ["こきょぞう", "colossus", "3f5a58", "ffd24a", 8.0, 420.0, 3.0, 10.0, 0.0],
+	"冥衣影": ["めいいえい", "shroud", "14121c", "b06aff", 12.0, 900.0, 2.6, 12.0, 0.0],
 	# 地平に立つ、山のような一体。まれに現れる
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0]}
 const BOSS := "巨神"
@@ -172,10 +173,10 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
 	var web: bool = f.row[1] == "spider"   # 大蜘蛛は糸を吐く。当たると足が鈍る
 	var toss: bool = f.row[1] == "giant"   # 岩の巨像は、離れた相手の足もとを砕く
-	if f.slam > 0 or not (huge or f.row[8] > 0 or web or toss) or far > (420.0 if f.big() > 15 else (240.0 if huge else 110.0)): return
+	if f.slam > 0 or not (huge or f.row[8] > 0 or web or toss) or far > (420.0 if f.big() > 15 or f.row[1] == "shroud" else (240.0 if huge else 110.0)): return
 	f.slam = randf_range(5, 8) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
-	if f.big() > 15 and (far > 240 or randf() < .5):   # 巨神のひとにらみ: 目から地を焼く光。輪の外へ逃げる
-		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * 1.7; var r := 24.0
+	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神と衣の影のひとにらみ: 目から地を焼く光。輪の外へ逃げる
+		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .86 if f.row[1] == "shroud" else 1.7); var r := 24.0
 		Fx.circle(p, at, d, r, col, 1.4, .3, 8)
 		var b := Fx.beam(p, col)
 		Fx.flow(b[0], func(q): Fx.span(b, eye, at, .5 if q < .6 else 7 * (1 - pow((q - .6) / .4, 3))), 2.5).tween_callback(func(): for n in b: n.queue_free())
@@ -225,7 +226,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 				if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < r: g.damage(f.row[7] * .7, "光弾に倒された"))
 
 # 姿ごとの弱点。その色の技を放った直後(刃に力が宿っている間)は 1.5 倍効く
-const WEAK := {"beast": Arcana.GOLD, "giant": Arcana.THUNDER, "spider": Arcana.FIRE, "wyrm": Arcana.AZURE, "gazer": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "treant": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist": Arcana.GOLD, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID}
+const WEAK := {"beast": Arcana.GOLD, "giant": Arcana.THUNDER, "spider": Arcana.FIRE, "wyrm": Arcana.AZURE, "gazer": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "treant": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist": Arcana.GOLD, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
@@ -288,8 +289,8 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"beast": 0, "giant": 4, "spider": 0, "wyrm": 2, "gazer": 5, "crag": 4, "berg": 7, "treant": 8, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4, "duelist": 5, "duelist2": 5, "duelist3": 5}   # 姿ごと
-const ACCENT := {"berg": "e6f8ff", "treant": "2f6a25", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "duelist": "d8d2c0", "duelist2": "d8d2c0", "duelist3": "d8d2c0"}   # 無ければ体色を少し明るく
+const COAT := {"beast": 0, "giant": 4, "spider": 0, "wyrm": 2, "gazer": 5, "crag": 4, "berg": 7, "treant": 8, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4, "duelist": 5, "duelist2": 5, "duelist3": 5, "shroud": 4}   # 姿ごと
+const ACCENT := {"berg": "e6f8ff", "treant": "2f6a25", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "duelist": "d8d2c0", "duelist2": "d8d2c0", "duelist3": "d8d2c0", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
 	if not _made.has(k): _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": 1.0 if row[4] > 4 else 0.0}), Themes.mat(Color(row[3]), 3.5)]
