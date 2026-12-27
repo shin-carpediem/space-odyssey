@@ -187,5 +187,5 @@ func ending() -> void:
 	check(await until(func(): return g.hud.ending, 6), "結末の画面")
 	await tap(KEY_ENTER)
 	await frames(3)
-	eq([g.mode, g.progress.sys_id, g.hud.ending], [g.Mode.FLY, 1, false], "旅を続けられる")
+	eq([g.mode, g.progress.sys_id, g.hud.ending], [g.Mode.WALK, 1, false], "東京に戻って、旅を続けられる")
 	eq(g.progress.relics.size(), 5, "成果は残る")

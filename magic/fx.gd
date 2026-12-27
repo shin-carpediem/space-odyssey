@@ -138,7 +138,7 @@ static func fire(to: Node3D, at: Vector3, size: float, sec: float, wait := 0.0) 
 		var p := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = m; p.mesh = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.direction = Vector3.UP; p.gravity = Vector3.ZERO; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emitting = false; p.local_coords = true   # 星は動いている。世界座標だと粒が置き去りになる
 		n.add_child(p); return p
-	var flame: CPUParticles3D = mk.call(true, Color(2.2, 1.2, .4)); var smoke: CPUParticles3D = mk.call(false, Color(.06, .055, .05, 1))
+	var flame: CPUParticles3D = mk.call(true, Color(1.5, .8, .28)); var smoke: CPUParticles3D = mk.call(false, Color(.06, .055, .05, 1))
 	flame.amount = 48; flame.lifetime = 1.1; flame.emission_sphere_radius = size * .4; flame.spread = 14; flame.initial_velocity_min = size * 1.2; flame.initial_velocity_max = size * 2.6
 	flame.scale_amount_min = size * .7; flame.scale_amount_max = size * 1.5; flame.position.y = size * .2
 	var shrink := Curve.new(); shrink.add_point(Vector2(0, .5)); shrink.add_point(Vector2(.25, 1)); shrink.add_point(Vector2(1, 0)); flame.scale_amount_curve = shrink

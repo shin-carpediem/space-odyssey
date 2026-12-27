@@ -209,8 +209,8 @@ func _draw_hud() -> void:
 const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
 	var m := g.magic
-	var y := 172.0
-	c.draw_rect(Rect2(28, 150, 268, 103 + Magic.SCHOOLS.size() * 21), PLATE)
+	var y := 122.0
+	c.draw_rect(Rect2(28, 100, 268, 103 + Magic.SCHOOLS.size() * 21), PLATE)
 	for i in Magic.SCHOOLS.size():
 		var on := m.current.school == i
 		var own := m.spells.filter(func(s): return s.school == i)
@@ -309,5 +309,5 @@ func _draw_map() -> void:
 		var p := _scr(g.progress.systems[sel].pos)
 		map.draw_arc(p, 12, 0, TAU, 32, Color.WHITE, 2, true)
 		map.draw_line(hp, p, Color(1, 1, 1, .4), 1, true)
-	map.draw_rect(Rect2(15, 15, 370, 690), Color(.03, .06, .12, .85))
+	map.draw_rect(Rect2(15, 15, 370, 440), Color(.03, .06, .12, .85))
 	text(map, Vector2(30, 55), "星図", 24, CY)

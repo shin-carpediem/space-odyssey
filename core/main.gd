@@ -63,12 +63,15 @@ func _ready() -> void:
 
 # 旅のはじまりは、地球の東京の街なか。船はそばに停めてある
 func _start_in_city() -> void:
-	var p: Planet = planets[2]; var c: City = p.cities[0]
+	var p: Planet = planets[2]
+	if not p.landable or p.cities.is_empty(): return   # 地球が砕かれていたら、宇宙から
+	var c: City = p.cities[0]
 	var xf := c.at(0, Themes.CELL * 1.5, 1.5, PI / 2)   # 中心の塔からひと街区離れた、乗り物が通らない横道
 	ship.idle(); ship.transform = Transform3D(xf.basis, p.position + xf.origin); ship.cam_rot = ship.quaternion; ship.show_outside()
 	var out := (xf.origin - ship.basis.z * 11).normalized()   # 船の鼻先の路上に、通りを向いて立つ
 	walker.place(p.position + out * (p.R + p.ground(out)), -ship.basis.z)
 	walker.jet = 1; cam.fov = 75; near = p; mode = Mode.WALK
+	settle_ship()   # 街が技でえぐれていても、船は地面に立つ
 	shift_origin(walker.pos)
 	hud.say("%s ── %s" % [c.title, p.body.label()], 5)
 
@@ -498,7 +501,7 @@ func _ending() -> void:
 
 func after_ending() -> void:
 	hud.ending = false
-	load_system(Galaxy.START)
+	load_system(Galaxy.START); _start_in_city()
 	hud.set_warp(0, 0)
 	hud.say("旅は続く。銀河にはまだ %d の未踏の星系がある" % (progress.systems.size() - progress.visited.size()), 8)
 
