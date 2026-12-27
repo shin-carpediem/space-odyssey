@@ -39,7 +39,9 @@ var flower_mesh2: Mesh       # 色違いの花。半分ずつ咲く
 var crystal_mesh: Mesh
 static var earth_mask := PackedByteArray()   # 360x180 の陸地マスク(Natural Earth, パブリックドメイン)
 const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75.0], ["カイロ", 29.5, 31.0], ["パリ", 48.0, 2.5], ["リオデジャネイロ", -21.5, -44.5], ["シドニー", -33.0, 149.5],
-	["モスクワ", 55.7, 37.6], ["デリー", 28.6, 77.2], ["北京", 39.9, 116.4], ["ロサンゼルス", 34.0, -118.2], ["ケープタウン", -33.5, 19.0], ["メキシコシティ", 19.4, -99.1]]   # terrain.gdshader の city_c は12まで
+	["モスクワ", 55.7, 37.6], ["デリー", 28.6, 77.2], ["北京", 39.9, 116.4], ["ロサンゼルス", 34.0, -118.2], ["ケープタウン", -33.5, 19.0], ["メキシコシティ", 19.4, -99.1],
+	["シンガポール", 1.3, 103.8], ["ナイロビ", -1.3, 36.8], ["ブエノスアイレス", -34.6, -58.4], ["バンクーバー", 50.5, -122.0], ["リマ", -12.0, -76.5], ["ラゴス", 7.0, 4.0],
+	["オークランド", -37.0, 174.8], ["パース", -32.0, 116.5], ["アンカレッジ", 61.5, -150.0], ["ノヴォシビルスク", 55.0, 83.0], ["ドバイ", 24.5, 54.5], ["レイキャビク", 64.5, -21.0]]   # terrain.gdshader の city_c は24まで
 var cities: Array[City] = []
 var scars: Scars
 class Crater:
@@ -214,8 +216,8 @@ func _plan_cities() -> void:
 	rng.seed = body.seed + 77
 	var earth: bool = body.map
 	var plan: Array[City] = []
-	for i in (EARTH_CITIES.size() if earth else 8):
-		var dir := Vector3.UP
+	for i in (EARTH_CITIES.size() if earth else 16):
+		var dir := Vector3.UP; var found := earth
 		if earth:
 			dir = latlon(EARTH_CITIES[i][1], EARTH_CITIES[i][2])
 		else:
@@ -224,9 +226,10 @@ func _plan_cities() -> void:
 				var h := _raw_height(dir)
 				# 4つに1つ以外は昼側に置く(惑星は自転しない)
 				if h > sea + 6 and h < amp * .4 and (i % 4 == 3 or dir.dot(-body.pos.normalized()) > .25) and plan.all(func(o): return o.distance(dir) > 950):
-					break
+					found = true; break
+		if not found and i >= 4: continue   # 小さな星には、入るだけ
 		var c := City.new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R)
-		c.title = EARTH_CITIES[i][0] if earth else Themes.INFO[body.theme].jp + " 第%d都市" % (i + 1)
+		c.title = EARTH_CITIES[i][0] if earth else Themes.INFO[body.theme].jp + " 第%d都市" % (plan.size() + 1)
 		add_child(c); plan.append(c)
 	cities = plan
 

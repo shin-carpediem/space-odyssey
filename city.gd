@@ -147,7 +147,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 static func meshes(theme: String) -> Dictionary:
 	var plan := Themes.build(theme)
 	var merged := func(k): return Shape.merge(k[0])
-	# 入れる建物には、同じ部品を組み替えた形を足す: 上に小さく重ねた段つき、細い二棟を並べた双子、低く広い別棟つき
+	# 入れる建物には、同じ部品を組み替えた形を足す: 段つき、双子、別棟つき、三段の塔、L字、四棟の群れ、低い基壇つき
 	var kinds := []; var size := []
 	var moved := func(parts: Array, t: Transform3D) -> Array: return parts.map(func(p): return [p[0], t * p[1], p[2]])
 	for k in plan.kinds:
@@ -157,6 +157,11 @@ static func meshes(theme: String) -> Dictionary:
 			forms.append(k[0] + moved.call(k[0], Transform3D(Basis.from_scale(Vector3(.62, .6, .62)), Vector3(0, top * .92, 0)))); tops.append(top * 1.5)
 			forms.append(moved.call(k[0], Transform3D(Basis.from_scale(Vector3(.5, .85, .9)), Vector3(-r * .42, 0, 0))) + moved.call(k[0], Transform3D(Basis.from_scale(Vector3(.5, 1.1, .9)), Vector3(r * .42, 0, 0)))); tops.append(top * 1.1)
 			forms.append(moved.call(k[0], Transform3D(Basis.from_scale(Vector3(.7, 1, .7)), Vector3(-r * .2, 0, -r * .2))) + moved.call(k[0], Transform3D(Basis(Vector3.UP, PI / 2).scaled(Vector3(.6, .4, .6)), Vector3(r * .3, 0, r * .3)))); tops.append(top)
+			var sq := func(sx: float, sy: float, x: float, z: float, y := 0.0, yaw := 0.0) -> Array: return moved.call(k[0], Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sx, sy, sx)), Vector3(x * r, y * top, z * r)))
+			forms.append(k[0] + sq.call(.7, .7, 0, 0, .92) + sq.call(.45, .6, 0, 0, 1.55)); tops.append(top * 2.1)
+			forms.append(sq.call(.6, 1.2, -.3, -.3) + sq.call(.6, .7, .3, -.3, 0, PI / 2) + sq.call(.6, .5, -.3, .3, 0, PI)); tops.append(top * 1.2)
+			forms.append(sq.call(.45, 1.3, -.4, -.4) + sq.call(.45, .9, .4, -.4, 0, PI / 2) + sq.call(.45, .7, -.4, .4, 0, PI) + sq.call(.45, 1.05, .4, .4, 0, -PI / 2)); tops.append(top * 1.3)
+			forms.append(sq.call(1, .35, 0, 0) + sq.call(.55, 1.1, .2, -.2, .3)); tops.append(top * 1.4)
 		for i in forms.size(): kinds.append(Shape.merge(forms[i])); size.append([r, tops[i]])
 	return {"theme": theme, "plan": plan, "kinds": kinds, "size": size, "movers": plan.movers.map(merged), "street": Themes.street(theme)}
 
