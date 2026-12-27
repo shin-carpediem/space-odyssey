@@ -5,9 +5,13 @@ render_mode cull_back;
 #include "bump.gdshaderinc"
 // 0漆喰 1木材 2瓦 3石積み 4金属パネル 5布・毛 6樹皮 7岩 8磨いた金属 9なめらか 10屋内の壁
 uniform vec4 base:source_color=vec4(1.0);
+global uniform float game_time;
+uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大きく揺れる
 uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0;
 varying vec3 p; varying vec3 n;
-void vertex(){ p=VERTEX; n=NORMAL; }
+void vertex(){ p=VERTEX; n=NORMAL;
+	if(sway>0.0){ vec3 o=MODEL_MATRIX[3].xyz; float ph=game_time*1.7+o.x*0.9+o.z*0.7; float k=VERTEX.y*VERTEX.y*sway; VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+0.8)*k; VERTEX.z+=cos(ph*0.8)*k; }
+}
 float seam(float x,float w){ return smoothstep(w,w*0.35,0.5-abs(fract(x)-0.5)); }
 void fragment(){
 	vec3 base_c=dec(base.rgb);

@@ -62,7 +62,7 @@ func _ready() -> void:
 	cam.add_child(lamp)
 	load_system(progress.sys_id)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	hud.say("地球軌道へようこそ、探査士。" if progress.visited.size() <= 1 else progress.here().name + " に帰還", 6)
+	if progress.visited.size() > 1: hud.say(progress.here().name + " に帰還", 6)
 	if not progress.core_open():
 		hud.say("橙色の光を放つ【古代遺構】を %d か所見つけ、銀河の中心を目指せ" % Galaxy.RELICS, 9)
 

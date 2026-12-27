@@ -78,6 +78,7 @@ static func grass(c: Color) -> ArrayMesh:
 
 static func flower(c: Color) -> ArrayMesh:
 	var pe := Themes.mat(c, 0, 0, .6, 9); var ye := Themes.mat(Color(1, .8, .2), 0, 0, .6, 9); var gr := Themes.mat(Color(.2, .38, .1), 0, 0, .8, 9)
+	for ma in [pe, ye, gr]: ma.set_shader_parameter("sway", .45)   # 風に揺れる
 	var o := []
 	for f in 3:
 		var b := Vector3(cos(f * 2.1) * .22, 0, sin(f * 2.1) * .22); var h := .38 + f * .09
