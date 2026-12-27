@@ -17,6 +17,24 @@ func run() -> void:
 	await shop()
 	await relic()
 	await perish()
+	await calling()
+
+func calling() -> void:
+	title = "船を呼ぶ"
+	await land(earth, spot); g.monsters.wait = 1e9
+	var far := meadow(earth, (spot + spot.cross(Vector3.UP).normalized() * .05).normalized())
+	await stand(far * earth.R); await frames(3)
+	check(g.walker.pos.distance_to(g.ship.position) > 200, "船から遠く離れる")
+	var me: Vector3 = g.walker.pos
+	await tap(KEY_V)
+	check(await until(func(): return g.mode == g.Mode.FLY, 4), "どこからでも船に乗れる")
+	check(g.ship.position.distance_to(me) < 60, "船は足もとから飛び立つ %.0f" % g.ship.position.distance_to(me))
+	await land(earth, spot)
+	var b := await at_door(func(q): return not q.tall())
+	if b:
+		await enter()
+		await tap(KEY_V)
+		check(await until(func(): return g.mode == g.Mode.FLY, 4) and g.room == null, "建物の中からでも乗れる")
 
 func height_error() -> float:
 	var me: Vector3 = g.walker.pos - g.near.position

@@ -26,7 +26,7 @@ func _buttons() -> Array:    # [動作, ラベル, 中心, 半径]
 	var fly: bool = g.mode == Game.Mode.FLY
 	for b in PADS:   # 船では使わないものと、まだたまっていない解放は出さない
 		if not (fly and b[0] in ["jump", "dodge", "release"]) and not (b[0] == "release" and g.magic.surge < 1): o.append([b[0], b[1], size + b[2], b[3]])
-	for b in TOP: if fly or b[0] != "view": o.append([b[0], b[1], Vector2(size.x + b[2].x, b[2].y), 42.0])
+	for b in TOP: o.append([b[0], "船" if b[0] == "view" and not fly else b[1], Vector2(size.x + b[2].x, b[2].y), 42.0])   # 船の外では、視点の代わりに「船に乗る」
 	for b in PICK: o.append([b[0], b[1], b[2], 34.0])
 	return o
 

@@ -309,6 +309,16 @@ func _board() -> void:
 		ship.aim_camera(cam, near, alt, true, get_process_delta_time()), 0.0, 22.0, 1.3).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(func(): mode = Mode.FLY; ship.speed = 15)
 
+# どこにいても船に乗れる: 船が足もとへ来て、そのまま飛び立つ。建物の中や生き物の背からでもよい
+func call_ship() -> void:
+	if mode == Mode.ROOM: room.free(); room = null; mode = Mode.WALK
+	if mode == Mode.RIDE: dismount()
+	if mode != Mode.WALK: return
+	var up := (walker.pos - near.position).normalized(); var face := walker.facing.slide(up)
+	ship.stop(); ship.position = near.position + up * (near.R + near.ground(up) + 1.5)
+	ship.basis = Basis.looking_at(face.normalized() if face.length() > .05 else up.cross(Vector3(.3, .8, .5)).normalized(), up)
+	_set_home(near); hud.flash = maxf(hud.flash, .3); _board()
+
 # --- 徒歩 ---
 func _walk(dt: float) -> void:
 	alt = 0
@@ -576,7 +586,9 @@ func _input(ev: InputEvent) -> void:
 	elif ev.is_action_pressed("release"): magic.release()
 	elif ev.is_action_pressed("dodge") and mode == Mode.WALK and walker.dash(Controls.move(), (walker.pos - near.position).normalized()):
 		Fx.motes(near, walker.pos - near.position, Color(.8, .9, 1), 30, 3, .5)
-	elif ev.is_action_pressed("view"): ship.cockpit = not ship.cockpit
+	elif ev.is_action_pressed("view"):
+		if mode == Mode.FLY: ship.cockpit = not ship.cockpit
+		else: call_ship()
 	elif ev.is_action_pressed("help"): hud.help = not hud.help
 	elif ev.is_action_pressed("spell_next"): magic.choose(magic.current.school)
 	elif ev.is_action_pressed("spell_prev"): magic.choose(magic.current.school, -1)
