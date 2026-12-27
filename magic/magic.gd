@@ -27,14 +27,9 @@ var surge := 0.0             # 解放のゲージ 0〜1。敵に当てるとた�
 var awake := 0.0             # 解放の残り秒。その間は、どの技も威力が増し、魔力がすぐ戻り、足も速い
 
 var _aura := 0.0
-var _swing := 0.0; var _hits := 0   # 光の刃の間合いと、何振り目か
 
-var _sword: Node3D; var _away := 0.0
-var imbue := 0.0; var _tint := Arcana.MOON   # 技の力が刃に宿っている残り秒と、その色
+var imbue := 0.0; var _tint := Arcana.MOON   # 放った技の力が残っている秒と、その色。弱点の敵によく効く
 var chain := 0; var _chain_t := 0.0; var _last: Spell   # 連携の段、切れるまでの秒、直前の技
-var counter := 0.0           # 見切りの直後の残り秒。その間の一振りは、三倍の重さの反撃になる
-var _jump := false           # 前のコマで跳ぶボタンを押していたか
-var _dive := 0.0             # 落下斬りで落ちた距離 (+1)。0 は落ちていない
 func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
 	var a := func(f: Callable) -> Callable: return func(): return f
@@ -75,7 +70,7 @@ func cast() -> void:
 	if not out is Callable: return
 	chain = mini(chain + 1, 4) if _chain_t > 0 and current != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
 	_last = current; _chain_t = 5.0
-	if current.col != Color.WHITE: _tint = current.col; imbue = 12.0   # 放った技の力が、しばらく刃に宿る
+	if current.col != Color.WHITE: _tint = current.col; imbue = 12.0   # 放った技の力が、しばらく残る
 	power = POWER * maxf(current.cost / BASE, 1) * (AWAKE if awake > 0 else 1.0) * (1 + .15 * chain)   # 消費が重い技ほど、規模も威力も大きい
 	if g.heavens.rain > .5 and current.col in [Arcana.THUNDER, Arcana.AZURE]: power *= 1.3; g.hud.say("雨が、雷と水の技に力を与える", 2)
 	out.call()
@@ -116,101 +111,13 @@ func _finisher() -> void:
 		g.monsters.hit_near(at, 320, 1500 * k)])
 	Fx.script(p, steps)
 
-# 光の刃: 魔力を使わない素振り。右・左と斬り、三振り目は斬撃が飛ぶ
-func strike() -> void:
-	_swing = .26; _hits = (_hits + 1) % 3
-	var back := counter > 0; if back: counter = 0; _hits = 0; g.hud.say("反撃", 1.5); g.hud.flash = maxf(g.hud.flash, .2)
-	var p := g.near; var from := _eye(); var way := _aim(70); var up := from.normalized(); var third := _hits == 0
-	var b := Basis.looking_at(way, up if absf(way.dot(up)) < .98 else g.walker.facing) * Basis(Vector3.BACK, [PI / 2, -.5, .6][_hits])
-	var far := 70.0 if third else 26.0; var k := (2.0 if awake > 0 else 1.0) * (1.5 if imbue > 0 else 1.0) * (3.0 if back else 1.0)   # 宿っている間は、大きく強い
-	var wave := Fx.slash(p, from + way * 5, b, (8.0 if third else 5.5) * k, _tint if imbue > 0 else Arcana.MOON, .4 if third else .25, 1.0 if third else 0.0)
-	if third: _swing = .45; wave.create_tween().tween_property(wave, "position", from + way * far, .4); g.shake = maxf(g.shake, .3)
-	var n := g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k)
-	if back and n > 0 and Engine.time_scale == 1: Engine.time_scale = .1; g.get_tree().create_timer(.14, true, false, true).timeout.connect(func(): Engine.time_scale = 1); g.shake = maxf(g.shake, 1.2)   # 反撃が入った一瞬、時が止まる
-	if third: _break(p, _between(from, from + way * far, 3 * k).filter(func(f): return f.kind != Fragile.BUILDING), false)
-
-# 駆け抜け斬り: 回避の勢いのまま振ると、遠くまで一気に抜けて、通り道をまとめて斬る
-func _rush() -> void:
-	_swing = .5; _hits = 1
-	var p := g.near; var from := _eye(); var way := g.walker.vel.normalized(); var k := (2.0 if awake > 0 else 1.0) * (1.5 if imbue > 0 else 1.0)
-	g.walker.vel = way * 110; g.walker.dodging = .35
-	var wave := Fx.slash(p, from + way * 4, Basis.looking_at(way, from.normalized()), 12 * k, _tint if imbue > 0 else Arcana.MOON, .5, 1.0)
-	wave.create_tween().tween_property(wave, "position", from + way * 42, .3); g.shake = maxf(g.shake, .5)
-	g.monsters.hit_line(from, from + way * 42, 7 * k, 130 * k)
-
-# 斬り上げ: 振りながら跳ぶと、周りを斬り払って高く舞い上がる。そのまま振り続ければ落下斬りにつながる
-func _rise() -> void:
-	_swing = .9; _hits = 0
-	var p := g.near; var at := g.walker.pos - p.position; var up := at.normalized(); var way := _aim(70).slide(up).normalized(); var k := (2.0 if awake > 0 else 1.0) * (1.5 if imbue > 0 else 1.0)
-	g.walker.rise = 26; g.walker.grounded = false; g.walker.soft = true
-	var wave := Fx.slash(p, at + up * 2 + way * 4, Basis.looking_at(way, up) * Basis(Vector3.BACK, PI / 2), 9 * k, _tint if imbue > 0 else Arcana.MOON, .5, 1.0)
-	wave.create_tween().tween_property(wave, "position", at + up * 24 + way * 4, .4); _ring(p, at + up * .5, Arcana.MOON, 12 * k, .5); g.shake = maxf(g.shake, .5)
-	g.monsters.hit_near(at, 12 * k, 60 * k)
-
-# 手に構えた光の刃。振るたびに弧を描く
-func _hold() -> void:
-	if not _sword:
-		_sword = Node3D.new(); g.cam.add_child(_sword)
-		for w in [[1.0, Color.WHITE, .9], [2.6, Arcana.MOON, .35]]:
-			var n := _glow(_katana(minf(w[0], 1.6)), w[1], w[2]); n.scale.x = w[0]; _sword.add_child(n)   # にじみは刀身の線に沿って太らせる。全体を拡大すると反りがずれて二本に見える
-		# 鍔と柄は光らせない。刀だとひと目でわかるように
-		var dark := StandardMaterial3D.new(); dark.albedo_color = Color(.07, .06, .1); dark.roughness = .6
-		var gold := StandardMaterial3D.new(); gold.albedo_color = Color(.8, .62, .25); gold.metallic = .8; gold.roughness = .35
-		var guard := MeshInstance3D.new(); var disc := CylinderMesh.new(); disc.top_radius = .034; disc.bottom_radius = .034; disc.height = .007; disc.radial_segments = 20
-		guard.mesh = disc; guard.material_override = gold; guard.rotation.x = PI / 2; guard.position.z = .004
-		var grip := MeshInstance3D.new(); var rod := BoxMesh.new(); rod.size = Vector3(.016, .026, .2)
-		grip.mesh = rod; grip.material_override = dark; grip.position.z = .108
-		_sword.get_child(0).add_child(guard); _sword.get_child(0).add_child(grip)
-	_sword.visible = g.mode == Game.Mode.WALK and not g.room and not g.hud.map_open
-	var q := clampf(_swing / .26, 0, 1); var side: float = [0.0, 1.0, -1.0][_hits]   # 縦、右から、左から
-	_sword.scale = Vector3(1, 1, 1.5 if awake > 0 else 1.0)
-	_sword.position = Vector3(.66 - .72 * side * q, -.62 + .34 * q - _away * 1.4, -.85)   # ふだんは視界の隅に
-	_sword.rotation = Vector3(1.2 - (2.45 * q if side == 0 else .95 * q), .12 - 1.7 * side * q, -.4 * side * q)
-	for n in _sword.get_children(): n.material_override.albedo_color = Color(Arcana.GOLD if awake > 0 and n.scale.x > 2 else ((_tint if imbue > 0 else Arcana.MOON) if n.scale.x > 2 else Color.WHITE), n.material_override.albedo_color.a)
-
-# 刀身。棟がゆるく反り、切先で細くなる。断面は薄い菱形
-static func _katana(wide := 1.0) -> ArrayMesh:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ring := func(i: int) -> Array:
-		var t := i / 16.0; var y := .07 * t * t; var w := .017 * wide * minf(1, (1 - t) / .14)
-		return [Vector3(0, y + w, -.8 * t), Vector3(-.004, y, -.8 * t), Vector3(0, y - w, -.8 * t), Vector3(.004, y, -.8 * t)]
-	for i in 16:
-		var p: Array = ring.call(i); var q: Array = ring.call(i + 1)
-		for j in 4:
-			for v in [p[j], q[j], q[(j + 1) % 4], p[j], q[(j + 1) % 4], p[(j + 1) % 4]]: st.add_vertex(v)
-	return st.commit()
-
-# 落下斬り: 高くから落ちるほど、広く強く地を割る
-func _land() -> void:
-	if g.mode != Game.Mode.WALK or not g.near: return
-	var p := g.near; var at := g.walker.pos - p.position; var r := clampf(12 + _dive * .5, 14, 60); var k := 2.0 if awake > 0 else 1.0
-	for i in 3: _ring(p, at + at.normalized() * (.5 + i), Arcana.MOON, r * (1 + i * .5), .6 + i * .2)
-	Fx.burst(p, at, Arcana.MOON, r * .6, .7); _dust(p, at, Color(.4, .36, .32), 50, r * 1.3, 1.6); Fx.light(p, at + at.normalized() * 4, Arcana.MOON, r * 4, 8, .6)
-	g.shake = maxf(g.shake, minf(.8 + _dive * .02, 2.6))
-	g.monsters.hit_near(at, r, (60 + _dive * 2.5) * k)
-	_break(p, p.things_near(at, r * .7).filter(func(f): return f.kind != Fragile.BUILDING and not p.scars.has(f.id)), false)
-
 func _fizzle(why: String) -> void:
 	g.hud.say(why, 2)
 
 func tick(dt: float) -> void:
 	mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
-	counter -= dt; _swing -= dt; _chain_t -= dt; imbue = maxf(0, imbue - dt)
+	_chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
-	_away = move_toward(_away, 0.0 if _swing > -.6 else 1.0, dt * 6)   # 刃は振っている間だけ見せる。ふだんは画面に出さない
-	_hold()
-	var armed: bool = g.on_foot() and not g.room and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible   # 騎乗したままでも振れる
-	var high: float = g.walker.pos.distance_to(g.near.position) - g.near.R - g.near.ground((g.walker.pos - g.near.position).normalized()) if g.near else 0.0
-	var jump := Controls.on("jump")
-	if armed and g.mode == Game.Mode.WALK and jump and not _jump and high < 2 and _dive == 0: _rise()
-	_jump = jump
-	if armed and _swing <= 0 and g.mode == Game.Mode.WALK and not g.walker.grounded and _dive == 0 and high > 7:
-		_dive = 1; g.walker.vel = Vector3.ZERO   # 空中で振ると、刃を下に構えて真っすぐ落ちる
-	if _dive > 0:
-		g.walker.rise = minf(g.walker.rise, -70); g.walker.dodging = .2; _dive += dt * 70; _swing = .2   # 落ちるあいだは傷を受けない
-		if g.walker.grounded or g.mode != Game.Mode.WALK: _land(); _dive = 0
-	elif armed and g.mode == Game.Mode.WALK and g.walker.dodging > 0 and _swing < .3: _rush()
-	elif armed and _swing <= 0: strike()
 	if awake > 0:
 		awake = maxf(0, awake - dt); _aura -= dt
 		if _aura < 0 and g.on_foot():   # 足元から立ちのぼる光
@@ -228,13 +135,6 @@ func _eye() -> Vector3: return g.cam.position - g.near.position   # 惑星ロー
 func _ground_ahead(far: float) -> Vector3:
 	if not g.near or not g.near.landable or g.alt > far: return Vector3.INF
 	return g.near.raycast(_eye(), _look(), far)
-
-# a から b までの線から width 以内にある、まだ壊れていないもの
-func _between(from: Vector3, to: Vector3, width: float) -> Array:
-	return g.near.things_near(from.lerp(to, .5), from.distance_to(to) / 2 + 10).filter(func(f):
-		if g.near.scars.has(f.id): return false
-		var q := Geometry3D.get_closest_points_between_segments(from, to, f.pos(), f.pos() + f.xf.basis.y.normalized() * f.top)
-		return q[0].distance_to(q[1]) < width + f.size)
 
 # 視線の先の天体
 func _planet_ahead(wanted: Callable) -> Planet:

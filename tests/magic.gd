@@ -202,9 +202,6 @@ func foes() -> void:
 	big.queue_free(); g.monsters.list.erase(big)
 	var eye := await foe("凝視眼", 40); eye.slam = 0
 	check(await until(func(): return eye.slam > 1, 4), "浮く敵は光弾を撃つ")
-	eye = await foe("凝視眼", 40); eye.slam = 0; await frames(3); eye.bite = 1e9
-	for i in 120: m._swing = .2; await frames(1)   # 刃を振り続ける
-	check(eye.hp < 1e6 and said("弾き返した"), "光弾は、光の刃で斬ると撃った相手へ弾き返せる")
 	big = await foe("岩巨像", 20); await cast("天断大刃"); await secs(.5); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
 	mo.clear()
@@ -229,20 +226,6 @@ func foes() -> void:
 	await secs(1.5); check(g.heavens.dread > .5, "巨神がいる間は空が暗む %s" % g.heavens.dread)
 	god.hp = 1; g.monsters._hit(god, 10); check(god.dying >= 0 and said("巨神を討ち取った"), "巨神を倒すと、光の柱が天へ抜ける")
 	Engine.time_scale = 1; await secs(1); mo.clear()
-	big = await foe("岩巨像", 15); m.mp = 50; Input.action_press("fire"); await secs(1.2); Input.action_release("fire")
-	check(1e6 - big.hp >= 130 and m.mp >= 50, "左クリックの光の刃は、魔力を使わず三振りで斬る %s" % (1e6 - big.hp))
-	big = await foe("岩巨像", 10); g.walker.pos += here().normalized() * 40; g.walker.grounded = false; g.walker.rise = 0; await frames(2)
-	Input.action_press("fire"); await frames(3); Input.action_release("fire")
-	check(await until(func(): return g.walker.grounded, 3) and 1e6 - big.hp >= 100, "空中で振ると落下斬り。着地の衝撃で敵を打つ %s" % (1e6 - big.hp))
-	big = await foe("岩巨像", 10); m._swing = -5; await secs(1.5); check(m._away > .9, "振っていない間は、敵がいても刃を画面に出さない %s" % m._away)
-	m._swing = 0; m.strike(); await frames(20); check(m._away < .1, "振ると刃が出る %s" % m._away)
-	big.poise = -1e9; m._swing = 0; var r0: float = here().length()
-	Input.action_press("fire"); await frames(1); Input.action_press("jump"); await frames(3); Input.action_release("jump"); await secs(.7)
-	check(here().length() - r0 > 10 and 1e6 - big.hp >= 60, "振りながら跳ぶと斬り上げ。高く舞い上がる %s" % (here().length() - r0))
-	var hp1: float = big.hp; check(await until(func(): return g.walker.grounded, 4) and hp1 - big.hp >= 100, "そのまま振り続けると落下斬りにつながる"); Input.action_release("fire")
-	big = await foe("岩巨像", 20); big.poise = -1e9; g.walker.dodge_wait = 0; m._swing = 0; var w0: Vector3 = g.walker.pos
-	g.walker.dash(Vector2.ZERO, here().normalized()); m._rush(); await secs(.5)
-	check(1e6 - big.hp >= 130 and g.walker.pos.distance_to(w0) > 20, "回避の勢いで振ると駆け抜け斬り。遠くまで抜けて斬る %s" % (1e6 - big.hp))
 	big = await foe("岩巨像", 20); m._chain_t = 0; await cast("天断大刃"); await secs(1.5); check(mo.combo >= 3, "続けて当てると連撃が数えられる")
 	await secs(4.2); eq(mo.combo, 0, "間があくと連撃は途切れる")
 	big = await foe("巨人", 40); big.hp = 1e6; await cast("天断大刃"); await secs(.5)
@@ -262,12 +245,7 @@ func foes() -> void:
 	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
 	check(big.slam < 4, "怒ると大技の間が詰まる %s" % big.slam); g.monsters.clear(); await secs(2)
-	m.imbue = 0; await cast("紅蓮流星群"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力が刃に宿る")
-	for s in g.get_tree().get_nodes_in_group("spell"): s.free()   # 降りつづける技が、刃の威力の計りに混ざらないように
-	big = await foe("岩巨像", 15); big.poise = -1e9; m._hits = 0; m._swing = 0; m.strike(); var d1: float = 1e6 - big.hp
-	m.imbue = 0; big.hp = 1e6; m._hits = 0; m._swing = 0; m.strike(); near_eq(d1 / (1e6 - big.hp), 1.5, .01, "宿っている間、光の刃は 1.5 倍強い")
-	big.hp = 1e6; big.poise = -1e9; m._hits = 2; m._swing = 0; m.strike(); var d3: float = 1e6 - big.hp
-	big.hp = 1e6; big.poise = -1e9; m.counter = 1; m._hits = 1; m._swing = 0; m.strike(); near_eq((1e6 - big.hp) / d3, 3.0, .01, "見切りの直後の一振りは、三倍の反撃になる"); eq(m.counter, 0.0, "反撃は一度きり")
+	m.imbue = 0; await cast("紅蓮流星群"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力がしばらく残る")
 	g.monsters.clear(); await secs(2.5)
 	await frames(2); var fog0: float = g.heavens.env.fog_density; g.heavens.gale = 1.0; await frames(2)
 	check(g.heavens.env.fog_density > fog0 * 5, "砂嵐・吹雪のあいだは、すぐ先も霞む"); g.heavens.gale = 0; await frames(2)

@@ -151,7 +151,7 @@ func touching() -> void:
 	g.magic.current = g.magic.spells[0]; g.magic.mp = Magic.MP   # 向きや地形によらず撃てる技で
 	await finger(2, at.call("cast"), true); await finger(2, at.call("cast"), false)
 	check(g.magic.mp < Magic.MP, "「技」で唱える")
-	g.magic._hits = 0; await finger(2, at.call("fire"), true); check(g.magic._swing > 0, "「攻」で光の刃を振る"); await finger(2, at.call("fire"), false)
+	check(pads._buttons().all(func(b): return b[0] != "fire"), "歩いているときは「攻」を出さない")
 	await finger(2, at.call("jump"), true); await frames(5); check(not g.walker.grounded, "「跳」で跳ぶ"); await finger(2, at.call("jump"), false)
 	await finger(2, at.call("pause"), true); await finger(2, at.call("pause"), false)
 	check(g.hud.menu.visible, "「≡」で設定を開く"); g.hud.menu.close()

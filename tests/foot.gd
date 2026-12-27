@@ -110,7 +110,6 @@ func creatures() -> void:
 	var wolf := g.monsters.spawn(earth, "影狼", dog.pos, g.walker.facing); wolf.hp = 1e6; wolf.bite = 1e9; await hold([KEY_W, KEY_SHIFT], 1.5)
 	check(wolf.hp < 1e6, "駆ける生き物は、行く手の敵をはね飛ばす"); g.monsters.clear()
 	check(g.cam.position.distance_to(g.walker.pos) < 12, "カメラが追う")
-	g.magic._swing = 0; Input.action_press("fire"); await frames(3); Input.action_release("fire"); check(g.magic._swing > 0, "乗ったまま光の刃を振れる")
 	await until(func(): return dog.landed, 3)
 	await tap(KEY_F)
 	eq(g.mode, g.Mode.WALK, "降りる"); check(g.mount == null and dog.follow > 50, "降りてもついてくる")
@@ -139,11 +138,12 @@ func creatures() -> void:
 	await hold([KEY_UP], 1); check(g.walker.pos.distance_to(was) > 1, "矢印キーでも歩ける")
 	was = g.walker.pos; await tap(KEY_E); check(g.cam.fov > 76, "回避の勢いで視界が広がる %s" % g.cam.fov); g.struck(); check(g.magic.surge >= .2 and said("見切り"), "ぎりぎりでかわすと見切り。解放がたまる")
 	await secs(1.0); check(g.walker.pos.distance_to(was) > 8, "回避で一気に駆け抜ける %s" % g.walker.pos.distance_to(was))
+	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)   # 逃げ道が水辺でふさがれない、開けた草原で
 	var deer = await creature("deer", 20)
 	await until(func(): return false, 1)
 	var d0: float = deer.pos.distance_to(g.walker.pos - earth.position)
 	press(KEY_SHIFT, true)
-	await secs(2.5)
+	await secs(4)   # 向きを変えてから走り出すので、少し待つ
 	press(KEY_SHIFT, false)
 	check(deer.pos.distance_to(g.walker.pos - earth.position) > d0 + 5, "臆病な種は走ると逃げる")
 	g.fauna.clear(); g.fauna.wait = 1e9

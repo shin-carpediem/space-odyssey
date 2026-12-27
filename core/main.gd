@@ -493,9 +493,9 @@ func _befriend(c: Creature, msg: String) -> void:
 # --- 敵の攻撃と結末 ---
 # 敵の攻撃が届いた。体力はないので倒れない。回避でぎりぎりかわすと「見切り」: 時がゆるみ、解放がたまる
 func struck() -> void:
-	if mode != Mode.WALK or walker.dodging <= 0 or magic._dive != 0 or Engine.time_scale != 1: return
+	if mode != Mode.WALK or walker.dodging <= 0 or Engine.time_scale != 1: return
 	Engine.time_scale = .3; get_tree().create_timer(.45, true, false, true).timeout.connect(func(): Engine.time_scale = 1)
-	magic.surge = minf(1, magic.surge + .2); hud.flash = maxf(hud.flash, .25); hud.say("見切り", 1.5); magic.counter = 2.0
+	magic.surge = minf(1, magic.surge + .2); hud.flash = maxf(hud.flash, .25); hud.say("見切り", 1.5)
 
 func _ending() -> void:
 	mode = Mode.ENDED
