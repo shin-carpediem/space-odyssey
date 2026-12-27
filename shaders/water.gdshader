@@ -22,7 +22,7 @@ void fragment(){
 	float thick=max(-b.z/b.w+VERTEX.z,0.0); if(z<=0.0) thick=1e4;
 	float f=pow(1.0-abs(dot(NORMAL,VIEW)),4.0);
 	float deep=1.0-exp(-thick*0.16);
-	vec3 wc=mix(col*1.5+vec3(0.0,0.05,0.05),col*0.55,deep);
+	vec3 wc=mix(col*1.1+vec3(0.0,0.04,0.03),col*0.3,deep); // 深い所ほど暗い藍に沈む
 	float foam=smoothstep(1.3,0.0,thick)*smoothstep(0.35,0.65,vnoise(lp*1.6+t)+0.25*sin(thick*5.0-t*3.0))*smoothstep(250.0,60.0,d);
 	foam+=smoothstep(1.55,1.95,w0)*0.25*near;
 	foam+=wetness*smoothstep(0.78,0.95,vnoise(lp*3.5+vec3(0.0,t*9.0,0.0)))*0.35*near*(1.0-lava); // 雨粒が水面を叩く

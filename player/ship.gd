@@ -11,7 +11,7 @@ var turn := Vector2.ZERO     # 旋回の勢い
 var cam_rot := Quaternion.IDENTITY   # 外からの視点は遅れてついてくる
 
 func _init() -> void:
-	flames = model(ext, Color(.93, .94, .96), Color(.1, .11, .13), Color(.35, .75, 1))
+	flames = model(ext, Color(.55, .57, .6), Color(.1, .11, .13), Color(.35, .75, 1))
 	_legs()
 	ext.add_child(gear)
 	add_child(ext)
@@ -69,7 +69,7 @@ func aim_camera(cam: Camera3D, near: Planet, alt: float, gear_down: bool, dt: fl
 static func model(root: Node3D, body: Color, trim: Color, glow: Color) -> Array:
 	var flames := []
 	# 継ぎ目のない一体の機体: 卵形の機首から同じ太さの胴へ続き、突起は小さな後退翼だけ
-	var hullm := Themes.mat(body, 0, .35, .3, 9); var dark := Themes.mat(Color(.06, .065, .08), 0, .5, .4, 9)
+	var hullm := Themes.mat(body, 0, .2, .45, 9); var dark := Themes.mat(Color(.06, .065, .08), 0, .5, .4, 9)
 	var trimm := Themes.mat(trim, 0, .3, .35, 9)
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(.02, .04, .07); glass.metallic = .9; glass.roughness = .05

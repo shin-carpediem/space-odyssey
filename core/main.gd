@@ -135,7 +135,7 @@ func _make_star(col: Color) -> void:
 	var gl := MeshInstance3D.new()
 	gl.mesh = QuadMesh.new()
 	gl.scale = Vector3.ONE * 60000
-	gl.material_override = Shape.shader("glow", {"col": Shape.v3(col) * 1.5, "inner": .16})
+	gl.material_override = Shape.shader("glow", {"col": Shape.v3(col) * 1.5, "inner": .16, "sky": 1.0})
 	for n in [m, gl]:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 恒星は光源なので影を落とさない
 		star.add_child(n)

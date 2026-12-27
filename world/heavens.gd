@@ -146,7 +146,8 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		sun.light_energy = 0
 		env.fog_density = 0; dens = 0
 		env.ambient_light_color = Color(1, .95, .9); env.ambient_light_energy = .35
-	sun.light_energy *= .55; env.ambient_light_energy = pow(env.ambient_light_energy, .4545) * .88   # 軽い描画(Compatibility)に合わせた明るさ
+	var lit := 0.0 if sealed else a * day   # 晴れた昼は日なたと日かげの差をはっきり付ける
+	sun.light_energy *= lerpf(.55, .64, lit); env.ambient_light_energy = pow(env.ambient_light_energy, .4545) * lerpf(.88, .62, lit)   # 軽い描画(Compatibility)に合わせた明るさ
 	RenderingServer.global_shader_parameter_set("haze_col", Shape.v3(haze))
 	RenderingServer.global_shader_parameter_set("haze_density", dens)
 	RenderingServer.global_shader_parameter_set("atmo_amount", a)

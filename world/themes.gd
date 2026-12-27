@@ -113,6 +113,12 @@ static func build(t: String) -> Dictionary:
 			var br := win(Color(.62, .5, .42), Color(1, .8, .5), .35, .6)
 			var wh := mat(Color(.88, .87, .84)); var red := mat(Color(.85, .22, .1)); var iron := mat(Color(.36, .28, .22), 0, .3)
 			var gre := mat(Color(.3, .55, .48)); var tile := mat(Color(.35, .22, .2)); var sand := mat(Color(.8, .66, .42)); var car := mat(Color(.8, .1, .1), 0, .4, .3)
+			var home := win(Color(.86, .84, .8), Color(1, .85, .6), .3, .6, Vector2(2.5, 2.45)); home.set_shader_parameter("shop", 0.0)
+			var con := mat(Color(.5, .5, .48)); var unit := mat(Color(.62, .64, .66), 0, .4, .5)
+			var top := func(w: float, d: float, y: float) -> Array:   # 屋上: ふちの立ち上がり、室外機の列、給水塔
+				return [B(w, 1.1, .4, 0, y, d / 2 - .2, con), B(w, 1.1, .4, 0, y, .2 - d / 2, con), B(.4, 1.1, d, w / 2 - .2, y, 0, con), B(.4, 1.1, d, .2 - w / 2, y, 0, con),
+					B(1.6, 1.2, 1.1, -w * .28, y, -d * .25, unit), B(1.6, 1.2, 1.1, -w * .28, y, -d * .25 + 1.6, unit), B(1.6, 1.2, 1.1, -w * .28, y, -d * .25 + 3.2, unit),
+					C(1.3, 1.3, 2.4, w * .22, y + 1.2, -d * .28, con, 14), B(.2, 1.2, .2, w * .22 - .8, y, -d * .28, iron), B(.2, 1.2, .2, w * .22 + .8, y, -d * .28, iron)]
 			var tower := func(a: Material, b: Material) -> Array:
 				var o := []
 				for i in 4:
@@ -124,8 +130,8 @@ static func build(t: String) -> Dictionary:
 				[[pyr(80, 52, 0, -1, 0, sand), pyr(34, 23, 46, -1, 40, sand)], 32, 45], [tower.call(iron, iron), 17, 130],
 				[[pyr(36, 22, 0, -1, 0, mat(Color(.35, .4, .28)), 14), C(1.8, 3, 26, 0, 20, 0, wh), B(27, 3, 2.6, 0, 38, 0, wh), S(2.2, 5, 0, 46, 0, wh)], 16, 50],
 				[[B(60, 5, 36, 0, -1, 0, sand)] + range(5).map(func(i): return S(9 - i, 38 - i * 5, -20 + i * 10, -8, 0, wh)), 28, 22]]
-			k = [[[B(16, 42, 16, 0, -1, 0, gr), B(6, 3, 6, 2, 41, 2, iron)], 11, 44], [[B(20, 24, 14, 0, -1, 0, br), B(5, 2, 4, 4, 23, 0, iron)], 11, 26],
-				[[B(10, 6, 9, 0, -1, 0, wh), roof(12, 4, 10, 0, 5, 0, tile), B(2, 3, .3, 0, 0, 4.6, iron)], 7, 9],
+			k = [[[B(16, 42, 16, 0, -1, 0, gr), B(6, 3, 6, 2, 41, 2, iron)] + top.call(16, 16, 41), 11, 44], [[B(20, 24, 14, 0, -1, 0, br), B(5, 2, 4, 4, 23, 0, iron)] + top.call(20, 14, 23), 11, 26],
+				[[B(10, 6, 9, 0, -1, 0, home), roof(12, 4, 10, 0, 5, 0, tile), B(2, 3, .3, 0, 0, 4.6, iron)], 7, 9],
 				[[B(6, .5, 1.5, 0, 0, 0, iron)] + Flora.at(Flora.broad(Color(.13, .34, .1), 1), -6, 5) + Flora.at(Flora.broad(Color(.2, .4, .12), 2), 7, -5), 0, 5]]
 			mv = [[[B(1.9, .8, 4.4, 0, .4, 0, car), B(1.6, .7, 2.2, 0, 1.2, .2, mat(Color(.05, .07, .1), 0, .5, .1))], 14, 270, 290, 0, 14.0],
 				[[C(.6, 1.6, 24, 0, -1.6, 0, wh, 12, Vector3(-PI / 2, 0, 0)), B(30, .4, 4, 0, 0, 1, wh), B(9, .3, 2.5, 0, 0, 11, wh), B(.4, 5, 3, 0, 0, 11, red)], 2, 500, 800, 190, 70.0]]

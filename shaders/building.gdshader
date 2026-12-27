@@ -2,7 +2,7 @@ shader_type spatial;
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
 #include "fog.gdshaderinc"
-uniform vec4 base:source_color; uniform vec4 lit:source_color; uniform float lit_rate=0.4; uniform float energy=1.5; uniform vec2 cell=vec2(2.2,3.2); uniform float metal=0.2;
+uniform vec4 base:source_color; uniform vec4 lit:source_color; uniform float lit_rate=0.4; uniform float energy=1.5; uniform vec2 cell=vec2(2.2,3.2); uniform float metal=0.2; uniform float shop=1.0;
 varying vec3 p; varying vec3 n; varying float id; varying vec3 ray;
 void vertex(){ p=VERTEX; n=NORMAL; id=float(INSTANCE_ID); ray=VERTEX-(inverse(MODEL_MATRIX)*vec4(CAMERA_POSITION_WORLD,1.0)).xyz; }
 void fragment(){
@@ -17,11 +17,15 @@ void fragment(){
 		float m=max(smoothstep(0.05,0.02,bf.x),smoothstep(0.14,0.06,bf.y))*near;
 		wall*=mix(1.0,0.7+0.6*hash13(vec3(floor(b),2.0)),near); wall=mix(wall,vec3(0.42,0.39,0.35),m*0.6); h-=m*0.008;
 	}else{ wall*=mix(1.0,0.88+0.24*ff,near); h+=ff*0.004*near; }
+	if(side<0.5){ // 屋上: 防水の敷き板に、水たまりの跡
+		vec2 tf=abs(fract(p.xz/1.5)-0.5); float sm=smoothstep(0.46,0.49,max(tf.x,tf.y));
+		wall=vec3(0.27,0.27,0.26)*mix(0.75,1.1,g)*(0.9+0.2*ff)*(1.0-0.35*sm*mid)*(1.0-0.3*smoothstep(0.5,0.7,fbm(p*0.13+id)));
+	}
 	wall*=1.0-0.35*smoothstep(0.45,0.8,vnoise(vec3(q.x*1.7,q.y*0.12,id)))*side; // 雨だれ
 	wall*=1.0-0.4*smoothstep(1.6,0.0,p.y)*side; // 足元の汚れ
 	float band=side*smoothstep(0.05,0.03,abs(f.y-0.04)); wall*=1.0-0.35*band*mid; h+=band*0.05*mid;
 	// 1階は大きな店先と扉
-	float ground=step(abs(ij.y),0.1); float door=ground*step(0.72,hash13(vec3(ij.x,id,3.0)));
+	float ground=step(abs(ij.y),0.1)*shop; float door=ground*step(0.72,hash13(vec3(ij.x,id,3.0)));
 	vec4 r=mix(vec4(0.17,0.83,0.24,0.86),vec4(0.07,0.93,0.06,0.9),ground); r=mix(r,vec4(0.24,0.76,0.0,0.76),door);
 	vec2 aa=fwidth(e)+0.002;
 	float w=side*smoothstep(r.x-aa.x,r.x+aa.x,f.x)*smoothstep(r.y+aa.x,r.y-aa.x,f.x)*smoothstep(r.z-aa.y,r.z+aa.y,f.y)*smoothstep(r.w+aa.y,r.w-aa.y,f.y);
@@ -42,12 +46,14 @@ void fragment(){
 	inn=mix(inn,vec3(0.62,0.58,0.5)*(0.8+0.2*sin(q.y*70.0)),blind);
 	inn=mix(inn*vec3(0.10,0.12,0.15),inn*lit_c,on);
 	vec3 far_c=mix(vec3(0.03,0.045,0.06),lit_c*0.4,on); inn=mix(far_c,inn,mid);
-	float fr=pow(1.0-max(dot(NORMAL,VIEW),0.0),4.0);
-	vec3 sky=haze_col*(0.25+0.75*fr)*0.6;
+	// ガラスは空を映す: 見上げる向きほど青く濃く、浅い角度ほど強く映り込む。板ごとにわずかに傾いていて、映り込みが揃わない
+	float fr=0.07+0.93*pow(1.0-max(dot(NORMAL,VIEW),0.0),4.0);
+	vec3 rf=reflect(normalize(ray),fn); float tilt=(rnd-0.5)*0.22;
+	vec3 sky=mix(haze_col*1.15,haze_col*vec3(0.42,0.6,1.0)*0.75,smoothstep(-0.05,0.75,rf.y+tilt))*fr*(0.85+0.3*rr);
 	float glass=w*(1.0-frame);
 	vec3 fc=mix(wall_c*0.35+0.05,vec3(0.10,0.06,0.04),door);
-	ALBEDO=mix(mix(wall,fc,frame),mix(inn*0.35,vec3(0.12,0.07,0.04),door*step(in_f.y,0.7)),glass);
-	EMISSION=glass*(inn*on*energy*mix(1.3,0.45,day)+sky*0.55)*(1.0-door*step(in_f.y,0.7));
+	ALBEDO=mix(mix(wall,fc,frame),mix(inn*0.35*(1.0-0.6*fr*day),vec3(0.12,0.07,0.04),door*step(in_f.y,0.7)),glass);
+	EMISSION=glass*(inn*on*energy*mix(1.3,0.12,day)+sky*1.5)*(1.0-door*step(in_f.y,0.7));   // 昼は部屋の明かりより空の映り込みが勝つ
 	ROUGHNESS=mix(ro,0.08,glass); METALLIC=metal*(1.0-glass)*0.5; SPECULAR=mix(0.35,0.7,glass);
 	h-=w*0.09*mid; h+=frame*0.05*mid;
 	NORMAL=bump(NORMAL,VERTEX,h*mid);
