@@ -26,6 +26,8 @@ const KINDS := {
 	# 地平に立つ、山のような一体。まれに現れる
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0]}
 const BOSS := "巨神"
+const ELITE := 3              # ふつうの大きさの敵のうち、末尾のこの数は剣の将。まれにしか出ない
+const RARE := .04
 const HUGE := 11              # KINDS の先頭から、ふつうの大きさの敵の数
 
 class Foe extends Node3D:
@@ -110,7 +112,7 @@ func clear() -> void:
 # その星に出る4種。ふつうの敵と巨体が2種ずつ
 static func kinds(p: Planet) -> Array:
 	var all := KINDS.keys(); var h := hash(p.body.name); var huge := all.size() - HUGE - 1
-	return range(2).map(func(i): return all[(h + i) % HUGE]) + range(2).map(func(i): return all[HUGE + (h + i) % huge])
+	return range(2).map(func(i): return all[(h + i) % (HUGE - ELITE)]) + range(2).map(func(i): return all[HUGE + (h + i) % huge])
 
 # 地球の巨体は土地に合わせる: 雪の極地には氷山、乾いた帯には岩山
 static func zone_kind(k: String, lat: float) -> String:
@@ -137,6 +139,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var dir := (up + side * randf_range(38, 65) / p.R).normalized()
 		if p.height(dir) > p.sea + 1 and not p.in_city(dir, City.RADIUS + 30) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 150):
 			var ks := kinds(p); var k: String = ks[randi() % ks.size()]
+			if randf() < RARE: k = KINDS.keys()[HUGE - ELITE + randi() % ELITE]   # どの星でも、まれに剣の将が現れる
 			if p.body.map and KINDS[k][4] > 4: k = zone_kind(k, absf(dir.y))
 			spawn(p, k, dir * (p.R + p.height(dir)), -side)
 			if KINDS[k][4] < 4 and KINDS[k][5] < 1000 and randf() < pack * (2.5 if night else 1.0):   # ときどき群れで来る。まとめて薙ぎ払える

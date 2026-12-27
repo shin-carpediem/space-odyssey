@@ -234,6 +234,7 @@ func foes() -> void:
 	big = await foe("岩巨像", 20); await cast("天断大刃"); await frames(3); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
 	eq([Monsters.zone_kind("巨人", .9), Monsters.zone_kind("巨人", .4), Monsters.zone_kind("巨人", .1)], ["氷山塊", "岩山獣", "巨人"], "地球の巨体は土地に合う: 極地は氷山、乾いた帯は岩山")
 	check(not Monsters.BOSS in Monsters.kinds(earth), "巨神はふつうの敵に混ざらない")
+	check(g.planets.all(func(q): return Monsters.kinds(q).all(func(k): return Monsters.KINDS[k][5] < 1000)), "剣の将は、どの星でもふだんの顔ぶれに入らない")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
 	mo.clear()
 	check(await until(func():   # 出る向きは乱数。海や街に当たれば次の機会を待つ
