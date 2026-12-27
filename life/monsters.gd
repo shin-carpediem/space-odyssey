@@ -36,6 +36,7 @@ class Foe extends Node3D:
 	var hurt := 0.0           # 打たれてのけぞっている残り秒
 	var dying := -1.0         # 倒れてからの秒
 	var held := 0.0           # 封じられて動けない残り秒
+	var blink := randf_range(2, 5)   # 剣の将が次に瞬間移動するまで
 	var born := 0.0           # 現れてからの秒。はじめは時空の歪みから抜け出てくる
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
 	var slam := 4.0           # 次の大技(踏みつけ)まで
@@ -121,13 +122,13 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	return f
 
 # 時空の歪み: 縦に裂け目が開き、その奥から抜け出てくる。出きると閉じる
-static func rift(to: Node3D, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, glow: Color) -> void:
+static func rift(to: Node3D, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, glow: Color, dust := true) -> void:
 	var col := glow.lerp(Arcana.VOID, .5)
 	var r := Fx.part(to, Fx._keep("quad", func(): return QuadMesh.new()), "rift", col, {"aspect": high / wide * 2})
 	r.basis = Basis(up, fwd.cross(up).normalized(), fwd) * Basis.from_scale(Vector3(high, wide, 1)); r.position = at
 	Fx.put(r, "fade", 0.0)
 	Fx.flow(r, func(q): Fx.put(r, "fade", minf(q * 8, 1)); Fx.put(r, "wide", .8 * (smoothstep(0, .2, q) - smoothstep(.75, 1, q))), EMERGE + .7).tween_callback(r.queue_free)
-	Fx.motes(to, at, col, 40, -wide * 1.15, EMERGE, 0, wide * .023); Fx.light(to, at, col, wide * 3, 5, EMERGE + .5)
+	if dust: Fx.motes(to, at, col, 40, -wide * 1.15, EMERGE, 0, wide * .023); Fx.light(to, at, col, wide * 3, 5, EMERGE + .5)   # 目の前に開く小さな裂け目では、光の粒が姿を隠してしまうので出さない
 
 # me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸の敵は陸に、星の獣は海の上にだけ出る
 func tick(p: Planet, me: Vector3, dt: float) -> void:
@@ -158,6 +159,15 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			g.shake = maxf(g.shake, .35 * clampf(1 - f.pos.distance_to(me) / (20.0 * f.big()), 0, 1))
 			g.magic._break(p, p.things_near(f.pos, f.big() * 1.3).filter(func(t): return t.kind != Fragile.BUILDING and not p.scars.has(t.id)), false)   # 巨体は、行く手の木や岩を踏み倒して進む
 		f.foot = foot
+		if f.row[1].begins_with("duelist") and f.dying < 0 and f.held <= 0:   # 剣の将は、離れていると時空を裂いて目の前や背後へ跳んでくる
+			f.blink -= dt
+			if f.blink < 0 and f.pos.distance_to(me) > 9:
+				f.blink = randf_range(4, 7); var up := me.normalized()
+				var d := (me + up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU) * randf_range(4.5, 6.5)).normalized()
+				if p.height(d) > p.sea and not p.in_city(d) and p.danger(d) == Vector3.ZERO:   # 立てない所へは跳ばない。次の機会を待つ
+					var col := Color(f.row[3]); Fx.burst(p, f.heart(), col, f.big() * 2, .4); Fx.motes(p, f.heart(), col, 24, f.big() * 2, .6)
+					f.pos = d * (p.R + p.height(d)); f.fwd = (me - f.pos).slide(d).normalized(); f.held = .45; f.bite = maxf(f.bite, .45)   # 現れてから斬るまでに一拍ある。その間にかわせる
+					rift(p, f.pos + d * f.big() * f.tall * .55 - f.fwd * f.big() * .7, d, f.fwd, f.big() * f.tall * 1.3, f.big() * 1.6, col, false)
 		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.tick(p, me, dt): g.struck()
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
