@@ -152,7 +152,10 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		var r := Ride.new(); var bike := i >= 12; var way := 1.0 if rng.randf() < .5 else -1.0
 		var mi := MeshInstance3D.new(); mi.mesh = wheels[3] if bike else wheels[i % 3]; r.node.add_child(mi)
 		if bike:   # 乗り手は腰を落として前を起こし、脚でこぐ
-			r.who = Person.new(style.theme, rng.randi()); r.who.node.scale = Vector3.ONE * .6; r.who.node.position = Vector3(0, .42, .1); r.who.node.rotation.x = .4; r.size = .7
+			r.who = Person.new(style.theme, rng.randi()); r.who.node.scale = Vector3.ONE * .6; r.size = .7
+			var s: float = .6 * r.who.body.sc
+			if r.who.body.species.plan in ["crane", "hopper"]: r.who.node.position = Vector3(0, 1.05 - .62 * s, .28)   # 二本足は、そのままサドルにまたがる
+			else: r.who.node.rotation.x = 1.0; r.who.node.position = Vector3(0, 1.05 - .08 * s, .32 - .96 * s)   # 四つ足は体を起こし、腰をサドルに、前脚をハンドルに、後ろ脚をペダルへ
 		elif not style.theme in MODERN:   # 荷車は、その土地の生き物が引く
 			r.who = Person.new(style.theme, rng.randi()); r.who.node.position.z = -3.4
 		if r.who: r.node.add_child(r.who.node)
@@ -249,6 +252,9 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 		# 住人は、こちらのまわり4街区ぶんに寄せて歩かせる。どこを歩いても通りがにぎやか(街区の幅で折り返すので、通りからは外れない)
 		var px := me.x + wrapf((s if p.swap else p.x) - me.x, -WRAP, WRAP); var pz := me.y + wrapf((p.x if p.swap else s) - me.y, -WRAP, WRAP)
 		if Vector2(px, pz).length() > RADIUS - 12: p.node.visible = false; p.at = Vector2.INF; continue
+		for r in rides:   # 乗り物には重ならず、脇へよけて回りこむ
+			var d := Vector2(px, pz) - r.at; var keep := r.size + .8
+			if d.length() < keep: var o := r.at + (d / maxf(d.length(), .01)) * keep; px = o.x; pz = o.y
 		p.at = Vector2(px, pz)
 		var tr := at(px, pz, 0, (-PI / 2 if fw else PI / 2) if p.swap else (PI if fw else 0.0))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized())
