@@ -281,7 +281,7 @@ func _impact(p: Planet, at: Vector3, r: float) -> void:
 	Fx.burst(p, at, Arcana.FIRE, r * .8, 1.6); _ring(p, at, Color(1, .7, .4), r * 3, 1.3)
 	_dust(p, at, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, at, Color(3, .9, .2), 60, r * 1.5, 1.5)
 	g.shake = 1.0
-	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)))
+	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)), true, at, r * 1.15)
 	p.dig(at, r, r * .3)   # 広さに見合う深さ
 	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
 	if p == g.near and g.on_foot():
@@ -316,32 +316,84 @@ func _fall_apart(p: Planet) -> void:
 	q.create_tween().tween_method(q.debris.spread, 0.0, 1.0, 9.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
 	g.progress.save()
 
-# 近いものほど派手に崩す。数が多いときは残りを静かに消す
-func _break(p: Planet, things: Array, save := true) -> void:
+# 近いものほど派手に壊す。数が多いときは残りを静かに消す。
+# from(爆心)があれば、建物は塊に割れて吹き飛び、木は根こそぎ飛ぶか、爆心から外へなぎ倒される。なければ自分から離れる向きに倒れる
+func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach := 1.0) -> void:
 	if things.is_empty(): return
-	var me := g.walker.pos - p.position if g.on_foot() else g.ship.position - p.position
+	var blast := from != Vector3.INF; var me := g.cam.position - p.position
+	if not blast: from = me
+	things.sort_custom(func(a, b): return a.pos().distance_squared_to(me) < b.pos().distance_squared_to(me))   # 目の前のものから手をかける
 	for i in things.size():
 		var f: Fragile = things[i]
 		p.set_broken(f, true)
-		if i >= 24: continue
+		if i >= 30: continue
 		if f.kind == Fragile.ROCK:
 			_dust(p, f.pos(), Color(.4, .38, .35), 16, 8, 1.0); continue
-		var n := MeshInstance3D.new()
-		n.mesh = f.mesh(); n.transform = f.xf
-		p.add_child(n)
-		var up := f.pos().normalized()
-		var t := n.create_tween()
-		if f.kind == Fragile.BUILDING:  # 土煙の中へ沈む
+		var up := f.pos().normalized(); var far := clampf(f.pos().distance_to(from) / maxf(reach, 1), 0, 1)
+		if f.kind == Fragile.BUILDING:
 			_dust(p, f.pos(), Color(.5, .47, .43), 60, 14, 2.8, 7)
-			t.tween_method(func(k): n.position = f.pos() - up * (f.top + 4) * k * k + Vector3(randf(), randf(), randf()) * .5, 0.0, 1.0, 1.6)
-		else:  # 自分から離れる向きに倒れる
-			var axis := up.cross((f.pos() - me).slide(up)).normalized()
+			for c in (_pieces(f.mesh()) if i < 10 else [[f.mesh(), Vector3.ZERO]]):   # 遠いものは割らずに丸ごと飛ばす
+				_fling(p, c[0], f.xf * Transform3D(Basis(), c[1]), from, far, (f.xf.basis * c[1]).dot(up), randf() < .3)
+		elif blast and far < .7: _fling(p, f.mesh(), f.xf, from, far, 0, false)
+		else:
+			var n := MeshInstance3D.new(); n.mesh = f.mesh(); n.transform = f.xf; p.add_child(n)
+			var axis := up.cross((f.pos() - from).slide(up)).normalized()
 			if axis == Vector3.ZERO: axis = f.xf.basis.x.normalized()
-			t.tween_method(func(k): n.basis = Basis(axis, k * k * 1.5) * f.xf.basis, 0.0, 1.0, .9)
+			var t := n.create_tween(); var lean := randf_range(1.35, 1.6)
+			if blast: t.tween_interval(far * .3)   # 衝撃は爆心から外へ伝わる
+			t.tween_method(func(k): n.basis = Basis(axis, k * k * lean) * f.xf.basis, 0.0, 1.0, randf_range(.7, 1.1))
+			t.tween_method(func(k): n.basis = Basis(axis, lean - sin(k * PI) * .12) * f.xf.basis, 0.0, 1.0, .35)   # 地面で一度はねる
 			t.tween_interval(1.2)
 			t.tween_property(n, "scale", Vector3.ONE * .01, .5)
-		t.tween_callback(n.queue_free)
+			t.tween_callback(n.queue_free)
 	if save: g.progress.save()
+
+# 爆風で飛ばす。爆心から外へ、回りながら弧を描いて落ち、地面で消える。high は足もとからの高さ
+func _fling(p: Planet, mesh: Mesh, xf: Transform3D, from: Vector3, far: float, high: float, puff: bool) -> void:
+	var n := MeshInstance3D.new(); n.mesh = mesh; n.transform = xf; p.add_child(n)
+	var at := xf.origin; var up := at.normalized(); var out := (at - from).slide(up)
+	out = out.normalized() if out.length() > .5 else up.cross(Vector3(randf() - .5, randf() - .5, randf() - .5)).normalized()
+	var push := lerpf(1.0, .4, far); var size := mesh.get_aabb().size.length() * xf.basis.get_scale().x
+	var v := (out * randf_range(.5, 1.3) + up * randf_range(.5, 1.2) + up.cross(out) * randf_range(-.35, .35)) * push * (12 + size * .9)
+	var spin := Vector3(randf() - .5, randf() - .5, randf() - .5).normalized(); var turn := randf_range(1.0, 3.5) * push
+	const G := 26.0
+	var rise := v.dot(up); var sec := (rise + sqrt(rise * rise + 2 * G * maxf(high, 0))) / G; var b := xf.basis
+	var t := n.create_tween()
+	t.tween_interval(far * .3 + .01)
+	t.tween_method(func(s): n.position = at + v * s - up * G * s * s / 2; n.basis = Basis(spin, turn * s) * b, 0.0, sec, sec)
+	if puff: t.tween_callback(func(): _dust(p, n.position, Color(.5, .47, .43), 14, 6, 1.4, 3))
+	t.tween_property(n, "scale", Vector3.ONE * .01, .7)
+	t.tween_callback(n.queue_free)
+
+# メッシュを塊に割る: 三角形を、重心のある区画(横2×高さ3×奥2)ごとに分ける。[[塊, 中心], …]。同じ形の建物は使い回す
+static var _cut := {}
+static func _pieces(mesh: Mesh) -> Array:
+	if _cut.has(mesh): return _cut[mesh]
+	var box := mesh.get_aabb(); var dims := Vector3(2, 3, 2); var cells := {}; var src := []
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s); src.append(a)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var idx = a[Mesh.ARRAY_INDEX]
+		for t in range(0, idx.size() if idx else v.size(), 3):
+			var tri := [idx[t], idx[t + 1], idx[t + 2]] if idx else [t, t + 1, t + 2]
+			var c := ((v[tri[0]] + v[tri[1]] + v[tri[2]]) / 3 - box.position) / box.size.max(Vector3.ONE * .001)
+			var cell := Vector3i((c * dims).clamp(Vector3.ZERO, dims - Vector3.ONE * .001))
+			if not cells.has(cell): cells[cell] = {}
+			if not cells[cell].has(s): cells[cell][s] = []
+			cells[cell][s].append_array(tri)
+	var out := []
+	for cell in cells:
+		var mid := box.position + (Vector3(cell) + Vector3.ONE * .5) / dims * box.size; var piece := ArrayMesh.new()
+		for s in cells[cell]:
+			var a: Array = src[s]; var count: int = a[Mesh.ARRAY_VERTEX].size(); var made := []; made.resize(Mesh.ARRAY_MAX)
+			for k in Mesh.ARRAY_MAX:
+				if a[k] == null or k == Mesh.ARRAY_INDEX: continue
+				var step: int = a[k].size() / count; var col = a[k].duplicate(); col.resize(0)   # 接線などは1頂点に数個の値
+				for i in cells[cell][s]: for q in step: col.append(a[k][i * step + q] - mid if k == Mesh.ARRAY_VERTEX else a[k][i * step + q])
+				made[k] = col
+			piece.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made); piece.surface_set_material(piece.get_surface_count() - 1, mesh.surface_get_material(s))
+		out.append([piece, mid])
+	_cut[mesh] = out
+	return out
 
 # --- 再生 ---
 func _regrow() -> String:
