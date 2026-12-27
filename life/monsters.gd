@@ -3,10 +3,7 @@ class_name Monsters
 const MAX := 4
 # 名前: [読み, 姿, 体色, 光る色, 大きさ, 体力, 速さ, 攻撃力, 浮く高さ]
 const KINDS := {
-	"影狼": ["かげおおかみ", "beast", "1c1826", "ff3a2a", 1.3, 45.0, 6.5, 3.5, 0.0],
 	"岩巨像": ["いわきょぞう", "giant", "6a6156", "ffa52a", 2.4, 130.0, 3.0, 8.0, 0.0],
-	"紫蜘蛛": ["むらさきぐも", "spider", "2c2140", "c05aff", 1.5, 60.0, 5.5, 4.5, 0.0],
-	"凝視眼": ["ぎょうしがん", "gazer", "22302c", "7affc0", 1.3, 35.0, 4.5, 4.0, 1.2],
 	"石番兵": ["いしばんぺい", "sentinel", "8a7a66", "ffb040", 2.6, 140.0, 3.0, 8.0, 0.0],
 	"氷晶兵": ["ひょうしょうへい", "prism", "a8dcf0", "6ae8ff", 2.4, 110.0, 3.6, 7.0, 0.0],
 	"鋼球兵": ["こうきゅうへい", "orb", "8c93a0", "ff5050", 2.2, 160.0, 3.2, 8.0, 0.0],
@@ -24,7 +21,7 @@ const KINDS := {
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0]}
 const BOSS := "巨神"
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
-const HUGE := 10              # KINDS の先頭から、ふつうの大きさの敵の数
+const HUGE := 7               # KINDS の先頭から、ふつうの大きさの敵の数
 
 
 class Foe extends Node3D:
@@ -37,7 +34,7 @@ class Foe extends Node3D:
 	var held := 0.0           # 封じられて動けない残り秒
 	var born := 0.0           # 現れてからの秒。はじめは時空の歪みから抜け出てくる
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
-	var slam := 4.0           # 次の大技(踏みつけ・光弾)まで
+	var slam := 4.0           # 次の大技(踏みつけ)まで
 	var foot := 0.0           # どちらの足を踏み出しているか
 	var found := false        # 弱点を突かれたことがある
 	var broke := false        # 巨体は体力が7割を切ると外殻が砕ける
@@ -72,7 +69,7 @@ class Foe extends Node3D:
 			return false
 		var to := (me - pos).slide(up); var reach := 1.6 + sz * 1.3
 		if to.length() > .1: fwd = (fwd + to.normalized() * dt * 4).slide(up).normalized()
-		var spd: float = (row[6] if to.length() > reach and held <= 0 else 0.0) * (-.8 if hurt > 0 else 1.0) * (1.5 if rage else 1.0) * (2.0 if (row[1] == "beast" or row[1].begins_with("duelist")) and to.length() < 28 else 1.0)   # 狼と剣の将は、間合いに入ると一気に飛びかかる
+		var spd: float = (row[6] if to.length() > reach and held <= 0 else 0.0) * (-.8 if hurt > 0 else 1.0) * (1.5 if rage else 1.0) * (2.0 if row[1].begins_with("duelist") and to.length() < 28 else 1.0)   # 剣の将は、間合いに入ると一気に飛びかかる
 		held -= dt; down -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
 		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
@@ -94,7 +91,6 @@ var list: Array[Foe] = []
 var planet: Planet
 var wait := 6.0              # 次の出現まで
 
-var snare := 0.0             # 糸に絡まって足が鈍っている残り秒
 var pack := .2               # 小さな敵が群れで現れる割合
 var combo := 0; var combo_t := 0.0   # 続けて当てた数。途切れると 0 に戻る
 var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
@@ -155,18 +151,17 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		elif f.tick(p, me, dt): g.struck()
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
 	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.big() > 15 and f.dying < 0) else 0.0, minf(dt * .7, 1))
-	combo_t -= dt; snare = maxf(0, snare - dt)
+	combo_t -= dt
 	if combo_t < 0: combo = 0
 	for q in pops: q[2] += dt
 	pops = pops.filter(func(q): return q[2] < 1.0)
 
-# 巨体は踏みつけて衝撃の輪を広げ(跳べばかわせる)、宙に浮く敵は光弾を撃つ(動けばかわせる)
+# 巨体は踏みつけて衝撃の輪を広げる(跳べばかわせる)
 func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	f.slam -= dt
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
-	var web: bool = f.row[1] == "spider"   # 大蜘蛛は糸を吐く。当たると足が鈍る
 	var toss: bool = f.row[1] == "giant"   # 岩の巨像は、離れた相手の足もとを砕く
-	if f.slam > 0 or not (huge or f.row[8] > 0 or web or toss) or far > (420.0 if f.big() > 15 or f.row[1] == "shroud" else (240.0 if huge else 110.0)): return
+	if f.slam > 0 or not (huge or toss) or far > (420.0 if f.big() > 15 or f.row[1] == "shroud" else (240.0 if huge else 110.0)): return
 	f.slam = randf_range(5, 8) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
 	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神と衣の影のひとにらみ: 目から地を焼く光。輪の外へ逃げる
 		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .87 if f.row[1] == "shroud" else 1.7); var r := 24.0
@@ -177,9 +172,8 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 			Fx.burst(p, at + d * 5, col, r * 1.3, 1.0); Fx.light(p, at + d * 8, col, r * 6, 9, .8); Shape.spray(p, at, Color(.4, .36, .32), 70, r * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
 			if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
 		return
-	var flier: bool = f.row[8] > 3   # 空を行く巨体は、踏みつけの代わりに光弾の雨を降らせる
 	if toss and far < 14: return
-	if (huge and not flier and far > 45 + f.big() * 2) or toss:   # 遠くの相手には、足もとから噴き上がる連弾。輪の外へ走って避ける
+	if (huge and far > 45 + f.big() * 2) or toss:   # 遠くの相手には、足もとから噴き上がる連弾。輪の外へ走って避ける
 		var mu := me.normalized(); var side := mu.cross(f.pos - me).normalized()
 		var steps := []
 		for i in 3 if huge else 1:
@@ -190,26 +184,15 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 				Fx.burst(p, at + d * 4, col, r * 1.2, .7); Fx.light(p, at + d * 6, col, r * 4, 6, .5); Shape.spray(p, at, Color(.4, .36, .32), 30, r * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
 				if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.struck()])
 		Fx.script(f, steps)
-	elif huge and not flier:
+	else:
 		var r := 30.0 + f.big() * 2; var up := f.pos.normalized(); var at := up * (p.R + p.ground(up) + .6)
 		Fx.circle(p, at, up, r, col, 1.0, .15, 8)   # 予兆の輪
 		Fx.script(f, [[1.15, func():
 			Magic._ring(p, at, col, r * 1.1, .7); Shape.spray(p, at, Color(.4, .36, .32), 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
 			if g.on_foot() and g.walker.grounded and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
-	else:
-		var mu := me.normalized(); var side := mu.cross(f.pos - me).normalized(); var r := 9.0 if huge else 5.0
-		for i in 3 if huge else 1:
-			var from := f.heart(); var to := me + (side * randf_range(-16, 16) + side.cross(mu) * randf_range(-16, 16)) * (0.0 if i == 0 else 1.0)
-			var o := Fx.orb(p, from, col); o.scale = Vector3.ONE * f.big() * .5; var h := Fx.halo(p, from, col, f.big() * 1.5)
-			if huge: Fx.circle(p, to, mu, r, col, .8, .2, 6)
-			Fx.flow(o, func(q): o.position = from.lerp(to, q); h.position = o.position, clampf(far / 45, .6, 1.8) + i * .25).tween_callback(func():
-				o.queue_free(); h.queue_free()
-				Fx.burst(p, to, col, r, .6)
-				if web and g.mode == Game.Mode.WALK and g.walker.dodging <= 0 and (g.walker.pos - p.position).distance_to(to) < r: snare = 4.0; g.hud.say("糸に絡め取られた ・ 足が鈍る", 3)
-				if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < r: g.struck())
 
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
-const WEAK := {"beast": Arcana.GOLD, "giant": Arcana.THUNDER, "spider": Arcana.FIRE, "gazer": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist": Arcana.GOLD, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
+const WEAK := {"giant": Arcana.THUNDER, "crag": Arcana.JADE, "berg": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist": Arcana.GOLD, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
@@ -262,7 +245,7 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"beast": 0, "giant": 4, "spider": 0, "gazer": 5, "crag": 4, "berg": 7, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4, "duelist": 5, "duelist2": 5, "duelist3": 5, "shroud": 4}   # 姿ごと
+const COAT := {"giant": 4, "crag": 4, "berg": 7, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4, "duelist": 5, "duelist2": 5, "duelist3": 5, "shroud": 4}   # 姿ごと
 const ACCENT := {"berg": "e6f8ff", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "duelist": "d8d2c0", "duelist2": "d8d2c0", "duelist3": "d8d2c0", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]

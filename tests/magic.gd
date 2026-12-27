@@ -190,7 +190,7 @@ func foes() -> void:
 			check(await until(func(): return f.hp < 1e6, 9), "%s が %s に当たる" % [n, k])
 			await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
 	await stand(meadow(earth, Planet.latlon(45, 50)) * earth.R); await secs(1)   # 技でえぐれて段差だらけの土地を離れる
-	var wolf := await foe("影狼", 12); wolf.bite = 0
+	var wolf := await foe("石番兵", 12); wolf.bite = 0
 	var far := wolf.pos.distance_to(here())
 	check(await until(func(): return wolf.bite > 1, 6), "寄ってきて噛みつく")
 	check(wolf.pos.distance_to(here()) < far, "こちらへ近づく")
@@ -200,8 +200,6 @@ func foes() -> void:
 	big.queue_free(); g.monsters.list.erase(big); big = await foe("巨人", 130); big.slam = 0
 	check(await until(func(): return big.slam > 1, 4), "遠い巨体は、足もとから噴き上がる連弾で狙う")
 	big.queue_free(); g.monsters.list.erase(big)
-	var eye := await foe("凝視眼", 40); eye.slam = 0
-	check(await until(func(): return eye.slam > 1, 4), "浮く敵は光弾を撃つ")
 	big = await foe("岩巨像", 20); await cast("天断大刃"); await secs(.5); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
 	mo.clear()
@@ -251,9 +249,6 @@ func foes() -> void:
 	check(g.heavens.env.fog_density > fog0 * 5, "砂嵐・吹雪のあいだは、すぐ先も霞む"); g.heavens.gale = 0; await frames(2)
 	m.chain = 0; m._chain_t = 0; g.heavens.rain = 1.0; await cast("万雷天墜"); near_eq(m.power, Magic.POWER * 45 / 40 * 1.3, .01, "雨の中では、雷の技が強くなる"); g.heavens.rain = 0
 	g.monsters.clear(); await secs(3); m._chain_t = 0; await frames(2)
-	var spi := await foe("紫蜘蛛", 30); spi.slam = 0
-	check(await until(func(): return g.monsters.snare > 0, 4) and said("糸"), "大蜘蛛の糸に当たると足が鈍る"); await frames(2); near_eq(g.walker.boost, .45, .01)
-	g.monsters.snare = 0; g.monsters.clear(); await frames(2)
 	var gol := await foe("岩巨像", 40); gol.slam = 0
 	check(await until(func(): return gol.slam > 1, 4), "岩の巨像は、離れた相手の足もとを砕く")
 	g.monsters.clear(); await secs(2)
@@ -270,10 +265,10 @@ func foes() -> void:
 	var was := here(); await hold([KEY_W], 1); check(here().distance_to(was) > 9, "足が速くなる")
 	m.awake = .1; await secs(.3); eq([m.awake, g.walker.boost], [0.0, 1.0], "時間が来ると元に戻る")
 	title = "敵"
-	var nb := g.monsters.spawn(earth, "影狼", (here() + g.walker.facing * 30).normalized() * earth.R, -g.walker.facing); nb.bite = 1e9; await frames(3)
+	var nb := g.monsters.spawn(earth, "石番兵", (here() + g.walker.facing * 30).normalized() * earth.R, -g.walker.facing); nb.bite = 1e9; await frames(3)
 	check(nb.scale.x < .3 and nb.held > 0, "時空の歪みから出きるまでは、小さく、動かない %s" % nb.scale.x)
-	await secs(Monsters.EMERGE + .3); check(nb.scale.x > 1.2 and nb.held <= 0, "出きると元の大きさで動き出す %s" % nb.scale.x)
-	wolf = await foe("影狼", 12)
+	await secs(Monsters.EMERGE + .3); check(nb.scale.x > 2.5 and nb.held <= 0, "出きると元の大きさで動き出す %s" % nb.scale.x)
+	wolf = await foe("石番兵", 12)
 	wolf.hp = 1; wolf.bite = 1e9
 	await look(wolf.heart()); await cast("天断大刃")
 	check(await until(func(): return wolf.dying >= 0, 3) and said("モンスターを討伐"), "倒せる")
