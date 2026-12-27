@@ -188,7 +188,7 @@ static func build(theme: String, big: bool, tall: bool, view: bool, sd: int) -> 
 	for i in 4 if big else 1:
 		var o := OmniLight3D.new()
 		o.position = Vector3(0 if not big else (-5 if i % 2 else 5), h - 1.1, 0 if not big else (-7 if i < 2 else 7))
-		o.light_color = emit; o.omni_range = 20 if big else 13; o.light_energy = 2.4 if not view else .8
+		o.light_color = emit; o.omni_range = 20 if big else 13; o.light_energy = 1.3 if not view else .6
 		o.shadow_enabled = i == 0 and not view
 		room.add_child(o)
 	room.w = w; room.d = d; room.h = h; room.is_round = rnd; room.view = view; room.lines = s[11]

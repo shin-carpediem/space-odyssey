@@ -38,7 +38,7 @@ void fragment(){
 	col=mix(col,col*(sea>-1e8?vec3(0.62,0.72,0.5):vec3(0.72)),smoothstep(0.42,0.78,patch_n)*(1.0-rocky)*(sea>-1e8?0.7:0.45)); // 植生や湿りのむら
 	if(sea>-1e8&&lava<0.5){ // 草地の色むら: 枯れ色の帯と、濃い緑の茂み
 		float veg=(1.0-rocky)*smoothstep(0.75,0.5,t);
-		col=mix(col,col*vec3(1.28,1.1,0.6),veg*smoothstep(0.52,0.72,dot(tri(lp*0.0061),w))*0.6);
+		col=mix(col,col*vec3(1.14,1.02,0.6),veg*smoothstep(0.52,0.72,dot(tri(lp*0.0061),w))*0.6);
 		col=mix(col,col*vec3(0.55,0.72,0.5),veg*smoothstep(0.5,0.3,mid)*0.6);
 	}
 	if(earth>0.5){ // 緯度による気候帯
@@ -76,7 +76,7 @@ void fragment(){
 			ALBEDO=mix(ALBEDO,rc,rd); NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),rd*0.7));
 			vec2 pv=abs(fract(g/0.6)-0.5); float pj=smoothstep(0.44,0.48,max(pv.x,pv.y))*smoothstep(50.0,10.0,dist);
 			ALBEDO=mix(ALBEDO,(lin(road)*0.9+0.10)*(0.7+0.5*grain)*(1.0-0.45*pj)*(1.0-0.5*smoothstep(0.25,0.05,abs(m-3.75))),smoothstep(5.0+aa,5.0-aa,m)*(1.0-rd)*in_c*seen);
-			float yard=in_c*(1.0-rd)*mix(0.7,smoothstep(5.0-aa,5.0+aa,m),seen)*smoothstep(0.62,0.5,patch_n); // 街区の中は敷石の広場。所々に芝が残る
+			float yard=in_c*(1.0-rd)*mix(0.7,smoothstep(5.0-aa,5.0+aa,m),seen)*smoothstep(0.76,0.68,patch_n); // 街区の中は敷石の広場。所々に芝が残る
 			vec2 sl=abs(fract(g/1.2)-0.5); float sj=smoothstep(0.45,0.49,max(sl.x,sl.y))*smoothstep(70.0,12.0,dist);
 			ALBEDO=mix(ALBEDO,(lin(road)*0.5+0.17)*(0.72+0.3*grain+0.25*fine)*(1.0-0.35*sj),yard);
 			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(m-3.4))*in_c*seen;

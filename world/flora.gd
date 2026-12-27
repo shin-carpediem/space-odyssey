@@ -16,7 +16,7 @@ static func leaf(c: Color, mode := 0) -> ShaderMaterial:
 static func broad(c: Color, sd: int, far := false) -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = sd
-	var bark := Themes.mat(Color(.27, .23, .19), 0, 0, .9, 6)
+	var bark := Themes.mat(Color(.36, .3, .25), 0, 0, .9, 6)
 	var parts := []; var cards := []
 	var p := Vector3(0, -.6, 0); var w := .42
 	for i in 4:  # 少しずつ曲がる幹
