@@ -12,7 +12,7 @@ uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 lp; varying vec3 ln;
 void vertex(){ lp=VERTEX; ln=NORMAL;
 	// 宇宙から見る星は丸い。離れるほど起伏を海面(なければ基準の半径)へ寄せ、山は陰影としてだけ残す
-	float far=smoothstep(R*1.6,R*5.0,length(CAMERA_POSITION_WORLD-MODEL_MATRIX[3].xyz));
+	float far=smoothstep(R*1.25,R*3.0,length(CAMERA_POSITION_WORLD-MODEL_MATRIX[3].xyz));
 	float base=R+(sea>-1e8?sea:0.0); float l=length(VERTEX); VERTEX*=(base+(l-base)*mix(1.0,0.3,far))/l;
 }
 vec3 lin(vec3 c){ return pow(c,vec3(1.75)); } // 画面で見える色 → 計算用の色
@@ -30,6 +30,7 @@ void fragment(){
 	float patch_n=dot(tri(lp*0.055),w); float snow=0.0;
 	vec3 col=mix(lin(c_low),lin(c_mid),smoothstep(0.02,0.14,t));
 	col=mix(col,lin(c_high),smoothstep(0.55,0.8,t));
+	snow=smoothstep(0.55,0.8,t)*step(0.8,min(c_high.r,min(c_high.g,c_high.b))); // 高みの色が白い星では、そこは雪。むらも凹凸も淡くする
 	float rocky=smoothstep(0.1,0.32,slope+(mid-0.5)*0.2+(fine-0.5)*0.05); // 境目は広くぼかす。細かな模様で切ると、斜面に岩の色がごま塩に散る
 	float strata=mix(texture(tex,vec2(h*0.045+(mid-0.5)*0.14,0.3)).r,fine,0.35); // 地層の帯。うねらせすぎると木目に見える
 	col=mix(col,lin(c_rock)*mix(1.0,0.45+1.1*strata,0.8),rocky);
@@ -44,11 +45,11 @@ void fragment(){
 		float lat=abs(up.y)+(big-0.5)*0.25;
 		float dry=smoothstep(0.2,0.3,lat)*smoothstep(0.56,0.46,lat)*smoothstep(0.44,0.56,texture(tex,lp.xz*0.00021).r+(big-0.5)*0.3);
 		col=mix(col,vec3(0.55,0.36,0.17),dry*smoothstep(0.7,0.4,t));
-		snow=smoothstep(0.86,0.93,lat); col=mix(col,vec3(0.8,0.84,0.9),snow);
+		snow=max(snow,smoothstep(0.86,0.93,lat)); col=mix(col,vec3(0.8,0.84,0.9),snow);
 	}
 	float beach=0.0;
 	if(sea>-1e8&&lava<0.5&&earth>0.5){ beach=smoothstep(sea+3.6,sea+1.4,h+(mid-0.5)*2.5)*(1.0-rocky); col=mix(col,vec3(0.34,0.28,0.18),beach); } // 波打ち際の砂浜
-	col*=mix((0.35+0.75*fine+0.55*mid+0.25*(big-0.5))*(0.55+0.9*grain),0.6+0.1*fine+0.12*mid+0.06*grain,snow*(1.0-rocky)); // 雪はむらが淡い
+	col*=mix((0.35+0.75*fine+0.55*mid+0.25*(big-0.5))*(0.55+0.9*grain),0.6+0.1*fine+0.12*mid+0.06*grain,smoothstep(0.0,0.3,snow)*(1.0-0.6*rocky)); // 雪はむらが淡い
 	if(sea>-1e8) col*=mix(0.5,1.0,smoothstep(sea-3.0,sea+1.5,h));
 	if(sea>-1e8&&lava<0.5) col*=mix(0.72,1.06,smoothstep(0.42,0.6,texture(tex,(lp.xz+lp.y*0.37)*0.00045+game_time*0.0012).r)); // 流れる雲の影
 	ALBEDO=col; ROUGHNESS=mix(0.95,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=0.2; // 濡れた砂は光る
