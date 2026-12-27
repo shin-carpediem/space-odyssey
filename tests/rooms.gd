@@ -2,15 +2,14 @@ extends "res://tests/base.gd"
 
 func run() -> void:
 	title = "屋内"
-	# 屋内: 全世界の全種類の部屋で、入口から住人・宝箱・エレベーターまで歩いて行けること
+	# 屋内: 全世界の全種類の部屋で、入口から住人・エレベーターまで歩いて行けること
 	for t in Themes.INFO:
 		for va in [[false, false, false], [false, true, false], [true, true, false], [false, true, true]]:
 			for sd in 4:
-				var o := Interiors.build(t, va[0], va[1], va[2], sd, true)
+				var o := Interiors.build(t, va[0], va[1], va[2], sd)
 				var start: Vector3 = o.door - Vector3(0, 0, 1)
 				var goals := [start]
 				if o.has_lift: goals.append(o.lift + Vector3(0, 0, 1))
-				if o.chest: goals.append(o.chest.position)
 				for n in o.people: goals.append(n.node.position)
 				var ok := {}
 				var qq := [Vector2i(0, roundi(start.z * 2))]

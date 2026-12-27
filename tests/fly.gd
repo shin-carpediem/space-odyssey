@@ -60,46 +60,14 @@ func accidents() -> void:
 		await frames(1)
 		var up: Vector3 = (g.ship.position - earth.position).normalized()
 		if g.ship.position.distance_to(earth.position) < earth.R + earth.ground(up) + 2.4: check(false, "地面にめり込む"); break
-	check(g.hull < g.progress.max_hull(), "激突で損傷")
-	g.hull = 50.0; g.since_hit = 0.0
-	await secs(3); near_eq(g.hull, 50, .1, "被弾直後は回復しない")
-	await secs(5); check(g.hull > 55, "しばらくすると回復する")
-
-	title = "全損"
-	for c in [[100, 50], [21, 10], [12, 10], [7, 7], [0, 0]]:
-		g.progress.crystals = c[0]
-		g.damage(9999, "試験")
-		eq(g.progress.crystals, c[1], "%d 個からの減り方" % c[0])
-		eq(g.hull, g.progress.max_hull(), "全快で再開"); eq(g.mode, g.Mode.FLY, "船に戻る")
-	# どの死に方でも、事故現場ではなく復帰地点に戻ること
-	var home: Vector3 = g.home.position + g.home_at.origin
-	var back := func() -> bool: return g.ship.position.distance_to(g.home.position + g.home_at.origin) < 60
-	check(back.call(), "復帰地点に戻る")
-	await ship_at(earth, earth.cities[0].center, 400)
-	var tower: Vector3 = earth.cities[0].at(22, 0, 40).origin
-	g.ship.position = earth.position + tower
-	g.ship.basis = Basis.looking_at((earth.cities[0].at(0, 0, 40).origin - tower).normalized(), tower.normalized())
-	g.ship.speed = 250; g.ship.vel = -g.ship.basis.z * 250; g.hull = 1.0
-	await frames(3)
-	check(said("建物に衝突"), "建物への衝突で全損"); check(back.call(), "建物の前に取り残されない")
-	await ship_at(earth, field, 6, true)
-	g.ship.speed = 400; g.ship.vel = -g.ship.basis.z * 400; g.hull = 1.0
-	await frames(3)
-	check(said("地表に激突"), "地表への激突で全損"); check(back.call(), "地表に取り残されない")
-	g.hud.msgs.clear()
+	eq(g.mode, g.Mode.FLY, "激突しても飛びつづけられる")
+	title = "倒れない"
 	g.ship.position = g.star.position + Vector3(0, 7000, 0); g.ship.speed = 0; g.ship.vel = Vector3.ZERO
-	await frames(5)
-	check(g.overheat and g.hull < g.progress.max_hull(), "恒星に近づくと過熱")
-	await until(func(): return said("恒星の熱"), 8)
-	await frames(2)
-	check(back.call() and not g.overheat, "過熱で全損")
+	await secs(1); eq(g.mode, g.Mode.FLY, "恒星のそばでも燃え尽きない")
 	var jupiter := planet("木星")
 	await ship_at(jupiter, Vector3.UP, 20, true)
-	press(KEY_W, true)
-	check(await until(func(): return said("ガスの超高圧"), 12), "ガス惑星に沈むと全損")
-	press(KEY_W, false)
-	await frames(2)
-	check(back.call(), "ガス惑星から戻る")
+	press(KEY_W, true); await secs(3); press(KEY_W, false)
+	check(g.mode == g.Mode.FLY and g.ship.position.distance_to(jupiter.position) > jupiter.R - 1, "ガス惑星には沈まない")
 
 func landing() -> void:
 	title = "着陸"
@@ -110,13 +78,10 @@ func landing() -> void:
 	eq(g.mode, g.Mode.FLY, "海では何も起きない")
 	await ship_at(planet("木星"), Vector3.UP, 40)
 	eq(g.prompt(), "", "ガス惑星には着陸できない")
-	g.progress.crystals = 0; g.progress.worlds.clear()
 	var spot := meadow(earth, Planet.latlon(50, 60))
 	await ship_at(earth, spot, 200)
 	eq(g.prompt(), "", "高すぎると着陸できない")
 	await land(earth, spot)
-	eq(g.progress.crystals, 10, "初めての文明で +10"); check(g.progress.worlds.has("earth"), "世界図鑑に載る")
-	eq(g.home, earth, "着陸地点が復帰地点になる")
 	check(g.ship.ext.visible and not g.ship.pit.visible and g.ship.gear.visible, "外から船体と着陸脚が見える")
 	near_eq(g.ship.position.distance_to(earth.position), earth.R + earth.height((g.ship.position - earth.position).normalized()) + 1.5, .5, "船が地面に立つ")
 	check(g.walker.pos.distance_to(g.ship.position) < 12, "船のそばに降りる")
@@ -124,7 +89,6 @@ func landing() -> void:
 	check(await until(func(): return g.mode == g.Mode.FLY, 5), "乗り込める")
 	check(g.alt > 15 and g.ship.pit.visible, "離陸する")
 	await land(earth, spot)
-	eq(g.progress.crystals, 10, "2度目の着陸では増えない")
 	await boarded()
 
 func wormholes() -> void:
@@ -162,39 +126,23 @@ func combat() -> void:
 		g.combat.spawn()
 		g.combat.pirates[-1].position = g.ship.position + off
 	foe.call(-g.ship.basis.z * 300)
-	g.progress.crystals = 0
 	var hits := 0
 	while g.combat.active() and hits < 40:
 		g.combat.fire(g.combat.pirates[0].position + Vector3(0, 0, 30), Vector3(0, 0, -1400), true)
 		hits += 1
 		await frames(3)
-	check(hits >= 4 and hits <= 10, "何発かで倒せる %d" % hits); eq(g.progress.crystals, 6, "撃破で +6")
-	g.progress.upg.laser = 5
-	foe.call(-g.ship.basis.z * 300)
-	var strong := 0
-	while g.combat.active() and strong < 40:
-		g.combat.fire(g.combat.pirates[0].position + Vector3(0, 0, 30), Vector3(0, 0, -1400), true)
-		strong += 1
-		await frames(3)
-	check(strong < hits, "威力の改造で早く倒せる %d" % strong)
-	g.progress.upg.laser = 0
-	g.hull = 100.0
+	check(hits >= 2 and hits <= 10, "何発かで倒せる %d" % hits); check(said("海賊を撃破"))
 	g.combat.fire(g.ship.position + Vector3(0, 0, 20), Vector3(0, 0, -600), false)
 	await frames(5)
-	near_eq(g.hull, 92, .1, "敵弾で 8 の損傷")
+	check(g.combat.bolts.is_empty() and g.mode == g.Mode.FLY, "敵弾が当たっても落ちない")
 	g.combat.fire(g.ship.position + Vector3(0, 50, 20), Vector3(0, 0, -600), false)
 	await secs(2)
 	check(g.combat.bolts.is_empty(), "外れた弾は消える")
-	g.hull = 100.0
 	foe.call(g.ship.basis.z * 500)
-	check(await until(func(): return g.hull < 100 or not g.combat.bolts.is_empty(), 45), "海賊は撃ってくる")   # 向きを変える間合いは乱数しだい
+	check(await until(func(): return not g.combat.bolts.is_empty(), 45), "海賊は撃ってくる")   # 向きを変える間合いは乱数しだい
 	foe.call(g.ship.basis.x * 9000)
 	await frames(2)
 	eq(g.combat.pirates.size(), 1, "遠くの海賊は諦める")
-	g.hull = 1.0
-	g.combat.fire(g.ship.position + Vector3(0, 0, 20), Vector3(0, 0, -600), false)
-	await frames(4)
-	check(said("海賊に撃墜") and not g.combat.active() and g.combat.bolts.is_empty(), "撃墜されると戦闘は終わる")
 
 func warp() -> void:
 	title = "ワープ"
@@ -202,29 +150,16 @@ func warp() -> void:
 	var by: Array = range(2, Galaxy.COUNT)
 	by.sort_custom(func(a, b): return g.progress.systems[a].pos.distance_to(here) < g.progress.systems[b].pos.distance_to(here))
 	var close: int = by[0]
-	var edge: int = by.filter(func(i): return g.progress.systems[i].pos.distance_to(here) > 115)[0]
-	g.progress.crystals = 500; g.progress.relics.clear()
-	eq(g.jump_error(1), "現在地"); eq(g.jump_error(edge), "航続距離外")
-	g.progress.upg.range = 1
-	eq(g.jump_error(edge), "", "改造で航続が延びる")
-	g.progress.upg.range = 0
+	var edge: int = by[-1]
+	g.progress.relics.clear()
+	eq(g.jump_error(1), "現在地"); eq(g.jump_error(edge), "", "どんなに遠い星系へも跳べる")
 	check(g.jump_error(0).contains("座標が不明"), "中心核は隠されている")
-	var cost: int = g.progress.jump_cost(close)
-	eq(cost, maxi(2, ceili(g.progress.systems[close].pos.distance_to(here) / 12)), "費用")
-	g.progress.crystals = cost - 1
-	eq(g.jump_error(close), "クリスタル不足")
-	g.jump(close)
-	eq([g.mode, g.progress.sys_id, g.progress.crystals], [g.Mode.FLY, 1, cost - 1], "条件を満たさなければ何も起きない")
-	g.progress.crystals = cost + 3
 	var old: Planet = g.planets[0]
 	g.jump(close)
-	eq(g.mode, g.Mode.WARP); eq(g.progress.crystals, 3, "費用を払う")
+	eq(g.mode, g.Mode.WARP)
 	check(await until(func(): return g.mode == g.Mode.FLY, 8), "到着する")
 	eq(g.progress.sys_id, close); check(not is_instance_valid(old), "前の星系は片づく")
 	check(g.planets.any(func(p): return p.landable), "着陸できる星がある")
-	eq(g.home, g.planets[0], "復帰地点も新しい星系になる")
-	g.progress.crystals = 0
-	eq(g.jump_error(1), "", "訪れた星系へは無料で戻れる"); eq(g.progress.jump_cost(1), 0)
 	g.combat.next_raid = .1
 	await ship_at(g.planets[0], Vector3.UP, 5000)
 	check(await until(func(): return g.combat.active(), 3), "太陽系の外では海賊が出る")
@@ -240,9 +175,7 @@ func warp() -> void:
 
 func ending() -> void:
 	title = "結末"
-	g.progress.relics = ["1:3", "1:7", "a", "b", "c"]; g.progress.crystals = 0
-	g.progress.upg.range = 40
-	g.progress.crystals = g.progress.jump_cost(0)
+	g.progress.relics = ["1:3", "1:7", "a", "b", "c"]
 	eq(g.jump_error(0), "", "遺構5つで中心核へ行ける")
 	g.jump(0)
 	await until(func(): return g.mode == g.Mode.FLY, 8)

@@ -5,7 +5,7 @@ func run() -> void:
 	title = "地形"
 	# 描画メッシュと当たり判定の高さが一致すること
 	var p := Planet.new()
-	p.setup(Galaxy.bodies(Galaxy.START, "x")[2], 1, {})
+	p.setup(Galaxy.bodies(Galaxy.START, "x")[2], 1)
 	var m := p._build(Vector4i(2, p.max_depth, 3, 5))
 	var v: Vector3 = m.v[13 * Planet.W + 13]
 	check(absf(v.length() - p.R - p.height(v.normalized())) < .05, "地形の高さ")

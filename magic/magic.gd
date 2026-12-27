@@ -47,7 +47,6 @@ func _init(game: Game) -> void:
 		Spell.new(0, "星核粉砕", 100, "宇宙から狙った惑星を砕く", _shatter),
 		Spell.new(1, "万象再生", 40, "周囲の木・建物・大地を元に戻す", _regrow),
 		Spell.new(1, "星辰再誕", 80, "砕けた惑星をよみがえらせる", _rebirth),
-		Spell.new(1, "完全治癒", 40, "船体・スーツを全快する", _heal),
 		Spell.new(1, "幻獣召喚", 40, "その土地の生き物を友として呼ぶ", _summon),
 		Spell.new(1, "千樹縛鎖", 40, "光る巨木の根が噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
 		Spell.new(2, "時空断層", 45, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも風化する", a.call(arcana.rift), Arcana.MOON),
@@ -114,7 +113,7 @@ func _finisher() -> void:
 		for i in 4: _ring(p, at + up * (1 + i), Arcana.GOLD if i % 2 == 0 else Color.WHITE, 120 + i * 70, 1.0 + i * .25)
 		Fx.light(p, at + up * 20, Arcana.GOLD, 600, 12, 1.2)
 		for f in foes: if is_instance_valid(f): Fx.burst(p, f.heart(), Arcana.GOLD, f.big() * 4, 1.0)
-		g.monsters.hit_near(at, 320, 1500 * k * g.progress.blade())])
+		g.monsters.hit_near(at, 320, 1500 * k)])
 	Fx.script(p, steps)
 
 # 光の刃: 魔力を使わない素振り。右・左と斬り、三振り目は斬撃が飛ぶ
@@ -126,7 +125,7 @@ func strike() -> void:
 	var far := 70.0 if third else 26.0; var k := (2.0 if awake > 0 else 1.0) * (1.5 if imbue > 0 else 1.0) * (3.0 if back else 1.0)   # 宿っている間は、大きく強い
 	var wave := Fx.slash(p, from + way * 5, b, (8.0 if third else 5.5) * k, _tint if imbue > 0 else Arcana.MOON, .4 if third else .25, 1.0 if third else 0.0)
 	if third: _swing = .45; wave.create_tween().tween_property(wave, "position", from + way * far, .4); g.shake = maxf(g.shake, .3)
-	var n := g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k * g.progress.blade())
+	var n := g.monsters.hit_line(from, from + way * far, (4.0 if third else 2.5) * k, (70.0 if third else 30.0) * k)
 	if back and n > 0 and Engine.time_scale == 1: Engine.time_scale = .1; g.get_tree().create_timer(.14, true, false, true).timeout.connect(func(): Engine.time_scale = 1); g.shake = maxf(g.shake, 1.2)   # 反撃が入った一瞬、時が止まる
 	if third: _break(p, _between(from, from + way * far, 3 * k).filter(func(f): return f.kind != Fragile.BUILDING), false)
 
@@ -137,7 +136,7 @@ func _rush() -> void:
 	g.walker.vel = way * 110; g.walker.dodging = .35
 	var wave := Fx.slash(p, from + way * 4, Basis.looking_at(way, from.normalized()), 12 * k, _tint if imbue > 0 else Arcana.MOON, .5, 1.0)
 	wave.create_tween().tween_property(wave, "position", from + way * 42, .3); g.shake = maxf(g.shake, .5)
-	g.monsters.hit_line(from, from + way * 42, 7 * k, 130 * k * g.progress.blade())
+	g.monsters.hit_line(from, from + way * 42, 7 * k, 130 * k)
 
 # 斬り上げ: 振りながら跳ぶと、周りを斬り払って高く舞い上がる。そのまま振り続ければ落下斬りにつながる
 func _rise() -> void:
@@ -146,9 +145,9 @@ func _rise() -> void:
 	g.walker.rise = 26; g.walker.grounded = false; g.walker.soft = true
 	var wave := Fx.slash(p, at + up * 2 + way * 4, Basis.looking_at(way, up) * Basis(Vector3.BACK, PI / 2), 9 * k, _tint if imbue > 0 else Arcana.MOON, .5, 1.0)
 	wave.create_tween().tween_property(wave, "position", at + up * 24 + way * 4, .4); _ring(p, at + up * .5, Arcana.MOON, 12 * k, .5); g.shake = maxf(g.shake, .5)
-	g.monsters.hit_near(at, 12 * k, 60 * k * g.progress.blade())
+	g.monsters.hit_near(at, 12 * k, 60 * k)
 
-# 手に構えた光の刃。振るたびに弧を描き、位が上がるほど長くなる
+# 手に構えた光の刃。振るたびに弧を描く
 func _hold() -> void:
 	if not _sword:
 		_sword = Node3D.new(); g.cam.add_child(_sword)
@@ -164,7 +163,7 @@ func _hold() -> void:
 		_sword.get_child(0).add_child(guard); _sword.get_child(0).add_child(grip)
 	_sword.visible = g.mode == Game.Mode.WALK and not g.room and not g.hud.map_open
 	var q := clampf(_swing / .26, 0, 1); var side: float = [0.0, 1.0, -1.0][_hits]   # 縦、右から、左から
-	_sword.scale = Vector3(1, 1, 1 + g.progress.rank() * .08 + (.5 if awake > 0 else 0.0))
+	_sword.scale = Vector3(1, 1, 1.5 if awake > 0 else 1.0)
 	_sword.position = Vector3(.66 - .72 * side * q, -.62 + .34 * q - _away * 1.4, -.85)   # ふだんは視界の隅に
 	_sword.rotation = Vector3(1.2 - (2.45 * q if side == 0 else .95 * q), .12 - 1.7 * side * q, -.4 * side * q)
 	for n in _sword.get_children(): n.material_override.albedo_color = Color(Arcana.GOLD if awake > 0 and n.scale.x > 2 else ((_tint if imbue > 0 else Arcana.MOON) if n.scale.x > 2 else Color.WHITE), n.material_override.albedo_color.a)
@@ -188,7 +187,7 @@ func _land() -> void:
 	for i in 3: _ring(p, at + at.normalized() * (.5 + i), Arcana.MOON, r * (1 + i * .5), .6 + i * .2)
 	Fx.burst(p, at, Arcana.MOON, r * .6, .7); _dust(p, at, Color(.4, .36, .32), 50, r * 1.3, 1.6); Fx.light(p, at + at.normalized() * 4, Arcana.MOON, r * 4, 8, .6)
 	g.shake = maxf(g.shake, minf(.8 + _dive * .02, 2.6))
-	g.monsters.hit_near(at, r, (60 + _dive * 2.5) * k * g.progress.blade())
+	g.monsters.hit_near(at, r, (60 + _dive * 2.5) * k)
 	_break(p, p.things_near(at, r * .7).filter(func(f): return f.kind != Fragile.BUILDING and not p.scars.has(f.id)), false)
 
 func _fizzle(why: String) -> void:
@@ -290,7 +289,6 @@ func _impact(p: Planet, at: Vector3, r: float) -> void:
 	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
 	if p == g.near and g.on_foot():
 		g.settle_ship()
-		if (g.walker.pos - p.position).distance_to(at) < r and g.damage(45, "自分の隕石に巻き込まれた"): return
 	g.progress.save()
 
 func _shatter() -> String:
@@ -500,11 +498,6 @@ func _levitate() -> String:
 	return ""
 
 # --- 生命 ---
-func _heal() -> String:
-	if g.hull >= g.progress.max_hull(): return "傷はない"
-	g.hull = g.progress.max_hull(); g.hud.hurt = 0
-	return ""
-
 func _summon() -> String:
 	if g.mode != Game.Mode.WALK: return "地上に立って使う"
 	var up := (g.walker.pos - g.near.position).normalized()

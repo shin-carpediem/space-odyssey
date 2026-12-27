@@ -32,7 +32,8 @@ func look(mouse: Vector2) -> void:
 	pitch = clampf(pitch - mouse.y * .0025, -1.45, 1.45)
 
 # move: x=右 y=前 の入力。戻り値は着地したときの落下速度(空中や歩行中は0)
-func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, jet_seconds: float, dt: float) -> float:
+const JET := 4.4            # ジェットパックで噴き続けられる秒数
+func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: float) -> float:
 	var lp := pos - p.position
 	var up := lp.normalized()
 	var rad := lp.length()
@@ -51,7 +52,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, jet_s
 	elif jump and grounded:
 		rise = 8 * boost * boost; grounded = false
 	elif jump and jet > 0:
-		rise = maxf(rise, minf(rise + 26 * dt, 14)); jet -= dt / jet_seconds
+		rise = maxf(rise, minf(rise + 26 * dt, 14)); jet -= dt / JET
 	if floating <= 0: rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
 	if grounded: jet = minf(1, jet + dt * .7)
 	up = (lp + vel * dt).normalized()
@@ -68,10 +69,6 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, jet_s
 	return impact
 
 # 溶岩や水に浸かっているか
-func in_sea(p: Planet) -> bool:
-	var lp := pos - p.position
-	return p.height(lp.normalized()) < p.sea and lp.length() < p.R + p.sea + .5
-
 func eye(p: Planet) -> Transform3D:
 	var up := (pos - p.position).normalized()
 	var bob := sin(Time.get_ticks_msec() * .011) * .05 * clampf(vel.length() / 7, 0, 1.5) * float(grounded)

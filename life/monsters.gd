@@ -1,5 +1,5 @@
 class_name Monsters
-# 魔法で倒す敵。街の外を歩いていると現れ、近づいて襲ってくる。倒すとクリスタルを落とす。
+# 魔法で倒す敵。街の外を歩いていると現れ、近づいて襲ってくる。こちらは倒れない。相手の体力だけを削っていく。
 const MAX := 4
 # 名前: [読み, 姿, 体色, 光る色, 大きさ, 体力, 速さ, 攻撃力, 浮く高さ]
 const KINDS := {
@@ -38,7 +38,7 @@ class Foe extends Node3D:
 	var slam := 4.0           # 次の大技(踏みつけ・光弾)まで
 	var foot := 0.0           # どちらの足を踏み出しているか
 	var found := false        # 弱点を突かれたことがある
-	var broke := false        # 巨体は体力が7割を切ると外殻が砕け、クリスタルを落とす
+	var broke := false        # 巨体は体力が7割を切ると外殻が砕ける
 	var rage := false         # 巨体は追い詰められると怒り狂う: 速く動き、大技の間が詰まる
 	var poise := 0.0; var down := 0.0   # 巨体は、続けて大きく打たれると体勢を崩す。その残り秒
 	var _skel: Skeleton3D
@@ -143,7 +143,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			g.magic._break(p, p.things_near(f.pos, f.big() * 1.3).filter(func(t): return t.kind != Fragile.BUILDING and not p.scars.has(t.id)), false)   # 巨体は、行く手の木や岩を踏み倒して進む
 		f.foot = foot
 		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
-		elif f.tick(p, me, dt): g.damage(f.row[7], "モンスターに倒された")
+		elif f.tick(p, me, dt): g.struck()
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
 	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.big() > 15 and f.dying < 0) else 0.0, minf(dt * .7, 1))
 	combo_t -= dt; snare = maxf(0, snare - dt)
@@ -166,7 +166,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 		Fx.flow(b[0], func(q): Fx.span(b, eye, at, .5 if q < .6 else 7 * (1 - pow((q - .6) / .4, 3))), 2.5).tween_callback(func(): for n in b: n.queue_free())
 		Fx.script(f, [[1.5, func():
 			Fx.burst(p, at + d * 5, col, r * 1.3, 1.0); Fx.light(p, at + d * 8, col, r * 6, 9, .8); Shape.spray(p, at, Color(.4, .36, .32), 70, r * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
-			if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.damage(f.row[7] * 1.5, "巨神の光に焼かれた")]])
+			if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
 		return
 	var flier: bool = f.row[8] > 3   # 空を行く巨体は、踏みつけの代わりに光弾の雨を降らせる
 	if toss and far < 14: return
@@ -179,14 +179,14 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 			Fx.circle(p, at, d, r, col, 1.3 + i * .25, .15, 6)
 			steps.append([1.3 if i == 0 else .25, func():
 				Fx.burst(p, at + d * 4, col, r * 1.2, .7); Fx.light(p, at + d * 6, col, r * 4, 6, .5); Shape.spray(p, at, Color(.4, .36, .32), 30, r * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
-				if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.damage(f.row[7] * .8, "噴き上がる連弾に倒された")])
+				if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.struck()])
 		Fx.script(f, steps)
 	elif huge and not flier:
 		var r := 30.0 + f.big() * 2; var up := f.pos.normalized(); var at := up * (p.R + p.ground(up) + .6)
 		Fx.circle(p, at, up, r, col, 1.0, .15, 8)   # 予兆の輪
 		Fx.script(f, [[1.15, func():
 			Magic._ring(p, at, col, r * 1.1, .7); Shape.spray(p, at, Color(.4, .36, .32), 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
-			if g.on_foot() and g.walker.grounded and (g.walker.pos - p.position).distance_to(at) < r: g.damage(f.row[7], "踏みつけの衝撃に倒された")]])
+			if g.on_foot() and g.walker.grounded and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
 	else:
 		var mu := me.normalized(); var side := mu.cross(f.pos - me).normalized(); var r := 9.0 if huge else 5.0
 		for i in 3 if huge else 1:
@@ -202,12 +202,12 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 					var o2 := Fx.orb(p, at, Color.WHITE); o2.scale = o.scale * 1.3; g.hud.say("弾き返した", 1.5); g.shake = maxf(g.shake, .8); Fx.burst(p, at, Color.WHITE, 4, .3)
 					Fx.flow(o2, func(q2): if is_instance_valid(f): o2.position = at.lerp(f.heart(), q2), .35).tween_callback(func():
 						o2.queue_free()
-						if is_instance_valid(f): Fx.burst(p, f.heart(), col, f.big() * 3, .7); _hit(f, f.row[7] * 8 * g.progress.blade())), clampf(far / 45, .6, 1.8) + i * .25).tween_callback(func():
+						if is_instance_valid(f): Fx.burst(p, f.heart(), col, f.big() * 3, .7); _hit(f, f.row[7] * 8)), clampf(far / 45, .6, 1.8) + i * .25).tween_callback(func():
 				o.queue_free(); h.queue_free()
 				if st.back: return
 				Fx.burst(p, to, col, r, .6)
 				if web and g.mode == Game.Mode.WALK and g.walker.dodging <= 0 and (g.walker.pos - p.position).distance_to(to) < r: snare = 4.0; g.hud.say("糸に絡め取られた ・ 足が鈍る", 3)
-				if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < r: g.damage(f.row[7] * .7, "光弾に倒された"))
+				if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < r: g.struck())
 
 # 姿ごとの弱点。その色の技を放った直後(刃に力が宿っている間)は 1.5 倍効く
 const WEAK := {"beast": Arcana.GOLD, "giant": Arcana.THUNDER, "spider": Arcana.FIRE, "gazer": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist": Arcana.GOLD, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
@@ -225,7 +225,7 @@ func _hit(f: Foe, dmg: float) -> void:
 		for i in 3: Magic._ring(planet, f.heart(), Color(1, .2, .1), f.big() * (8 + i * 8), .7 + i * .3)
 		var lamp := OmniLight3D.new(); lamp.light_color = Color(1, .25, .1); lamp.omni_range = 5; lamp.light_energy = 6; lamp.position.y = f.tall * .6; f.add_child(lamp)   # 赤く燃え立つ (親の大きさぶん広がる)
 	if f.big() > 4 and not f.broke and f.hp > 0 and f.hp < f.row[5] * .7:
-		f.broke = true; g.progress.crystals += 5; g.hud.say("外殻を砕いた ・ クリスタル +5", 3); g.shake = maxf(g.shake, 1.2)
+		f.broke = true; g.hud.say("外殻を砕いた", 3); g.shake = maxf(g.shake, 1.2)
 		Shape.spray(planet, f.heart(), Color(f.row[2]), 40, f.big() * 4, 1.6, f.pos.normalized()); Fx.motes(planet, f.heart(), Color(f.row[3]), 40, f.big() * 3, 1.2)
 		var mi: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]   # 砕けた体は、ひびが強く光る。その一体だけ肌を複製する
 		var skin: ShaderMaterial = mi.get_surface_override_material(0).duplicate(); skin.set_shader_parameter("veins", 2.6); mi.set_surface_override_material(0, skin)
@@ -246,11 +246,7 @@ func _hit(f: Foe, dmg: float) -> void:
 		for i in 6: Magic._ring(planet, base + up * (2 + i), col if i % 2 == 0 else Color.WHITE, 150 + i * 90, 1.2 + i * .35)
 		Fx.motes(planet, base + up * 40, col, 300, 220, 4.0, 60, .5); Fx.light(planet, base + up * 60, col, 900, 14, 2.5)
 		g.hud.flash = 1; g.shake = 3; g.hud.say("巨神を討ち取った", 6)
-	var prize := "colossus" if f.big() > 15 else ("giant" if f.big() > 4 or f.row[5] > 1000 else "monster")   # 巨体は実入りも大きい
-	var was: int = g.progress.rank()
-	var won: int = g.progress.defeat_monster(prize); g.reward("モンスターを討伐", prize, 3)
-	if won > 0: g.hud.say("依頼を達成 ・ クリスタル +%d ・ 次の依頼: %sを討伐" % [won, g.progress.quest_now()[3]], 6)
-	if g.progress.rank() > was: g.hud.say("狩人の位が %d「%s」に上がった ・ 光の刃が強くなる" % [g.progress.rank(), g.progress.title()], 5)
+	g.hud.say("モンスターを討伐", 3)
 
 # at から r 以内の敵を打つ。打った数を返す
 func hit_near(at: Vector3, r: float, dmg: float) -> int:

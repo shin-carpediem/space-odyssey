@@ -6,7 +6,6 @@ var map := Control.new()
 var panel := VBoxContainer.new()
 var font := SystemFont.new()
 var msgs: Array = []
-var hurt := 0.0
 var flash := 0.0             # 魔法の白い光
 var touched := false         # ブラウザで一度でもクリックしたか
 var fade := 0.0              # 1で暗転
@@ -17,7 +16,6 @@ var menu := Menu.new()
 var map_c := Vector2.ZERO
 var zoom := 2.2
 var sel := -1
-var buttons := {}
 var jump_btn := Button.new()
 var info := Label.new()
 const CY := Color(.55, .88, 1)
@@ -55,18 +53,9 @@ func _ready() -> void:
 		g.jump(id))
 	panel.add_child(jump_btn)
 	var home := Button.new()
-	home.text = "地球へ帰還する(無料)"
+	home.text = "地球へ帰還する"
 	home.pressed.connect(func(): sel = Galaxy.START; _refresh(); if not jump_btn.disabled: jump_btn.pressed.emit())
 	panel.add_child(home)
-	var l := Label.new()
-	l.text = "\n改造(クリスタルを消費)"
-	panel.add_child(l)
-	for k in Progress.UPG:
-		var b := Button.new()
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.pressed.connect(func(): g.buy(k); _refresh())
-		panel.add_child(b)
-		buttons[k] = b
 	menu.g = self.g; menu.theme = th
 	add_child(menu)
 
@@ -82,7 +71,6 @@ func set_warp(k: float, white: float) -> void:
 	warp.material.set_shader_parameter("size", c.size)
 
 func tick(dt: float) -> void:
-	hurt = maxf(0, hurt - dt * 1.5)
 	flash = maxf(0, flash - dt * 2)
 	for m in msgs: m[1] -= dt
 	msgs = msgs.filter(func(m): return m[1] > 0)
@@ -144,8 +132,6 @@ func _draw_hud() -> void:
 			y += l[1] * 1.9
 		return
 	if g.mode == Game.Mode.WARP or g.mode == Game.Mode.ENDED or map_open: return
-	if hurt > 0:
-		c.draw_rect(Rect2(Vector2.ZERO, sz), Color(1, .1, .05, hurt * .3 * lerpf(.35, 1, Settings.flash)))
 	var me: Vector3 = g.cam.position
 	var inside: bool = g.room != null
 	var riding: bool = g.mode == Game.Mode.RIDE
@@ -170,16 +156,7 @@ func _draw_hud() -> void:
 		for d in g.near.doors:
 			var dd := me.distance_to(g.near.position + d.position)
 			if dd < 800 and dd > 12: marker(g.near.position + d.position + d.basis.y * 5, "扉  " + dist_str(dd), Color(1, .8, .5, .9), 5)
-		for id in g.near.crystals:
-			var n: Node3D = g.near.crystals[id]
-			var wp: Vector3 = g.near.position + n.position
-			var dd := me.distance_to(wp)
-			if dd < 90 and n.is_visible_in_tree(): marker(wp + n.basis.y, dist_str(dd), Color(.4, .95, 1, .9), 5)
 	if walking and not inside: marker(g.ship.position, "宇宙船  " + dist_str(me.distance_to(g.ship.position)), Color(.7, 1, .7), 7, true)
-	if g.on_foot():
-		for cr in g.fauna.list:
-			var fp: Vector3 = g.near.position + cr.pos + cr.pos.normalized() * cr.sc * 1.6
-			if not g.progress.book.has(cr.species.id) and me.distance_to(fp) < 130: marker(fp, "?", Color(.75, 1, .55, .9), 4)
 	if g.near:
 		for f in g.monsters.list:
 			if f.dying < 0: marker(g.near.position + f.crown(), "%s  %d / %d" % ["■".repeat(clampi(ceili(10 * f.hp / f.row[5]), 0, 10)) + "□".repeat(10 - clampi(ceili(10 * f.hp / f.row[5]), 0, 10)), ceil(f.hp), f.row[5]], Color(1, .45, .35), 9, true)
@@ -201,21 +178,17 @@ func _draw_hud() -> void:
 			c.draw_circle(s, 1.8, CY)
 	# 計器
 	var b := sz.y - 40
-	if not pit: bar(Vector2(40, b), 240, g.hull / g.progress.max_hull(), Color(.4, .9, .6) if g.hull > g.progress.max_hull() * .35 else Color(1, .35, .25), "船体・スーツ  %d / %d" % [ceil(g.hull), g.progress.max_hull()])
-	if g.mode == Game.Mode.WALK: bar(Vector2(40, b - 42), 240, g.walker.jet, GOLD, "ジェットパック")
-	if walking and not inside: var q: Array = g.progress.quest_now(); text(c, Vector2(40, b - 84), "依頼: %sを討伐  %d / %d  ◆%d" % [q[3], g.progress.quest_n, q[1], q[2]], 15, Color(1, .9, .6, .9))
-	c.draw_rect(Rect2(28, 24, 430, 118), PLATE)
-	text(c, Vector2(40, 50), "◆ クリスタル %d" % g.progress.crystals, 20, Color(.45, .95, 1))
-	text(c, Vector2(40, 78), "◆ 刻印 %d / %d    ◆ 狩人の位 %d「%s」(討伐 %d)" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS, g.progress.rank(), g.progress.title(), g.progress.hunts], 16, GOLD)
-	text(c, Vector2(40, 104), g.progress.here().name + "    世界図鑑 %d / %d" % [g.progress.worlds.size(), Themes.INFO.size()] + "    生物図鑑 %d / %d" % [g.progress.book.size(), Species.total()], 15, Color(1, 1, 1, .7))
+	if g.mode == Game.Mode.WALK: bar(Vector2(40, b), 240, g.walker.jet, GOLD, "ジェットパック")
+	c.draw_rect(Rect2(28, 24, 268, 66), PLATE)
+	text(c, Vector2(40, 50), "◆ 刻印 %d / %d" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 20, GOLD)
+	text(c, Vector2(40, 78), g.progress.here().name, 15, Color(1, 1, 1, .7))
 	if riding or not walking and not pit:
 		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed(), 20)
 		if g.alt < 20000: text(c, Vector2(sz.x - 230, b + 6), "高度  " + dist_str(maxf(0, g.alt)), 16, Color(1, 1, 1, .8))
 	if not inside: _draw_magic()
-	if g.overheat: caption(Vector2(sz.x / 2, 210), "警告: 船体温度 上昇中", 24, Color(1, .6, .4))
 	var pr: String = g.prompt()
 	if pr != "": caption(Vector2(sz.x / 2, sz.y * (.55 if pit else .88)), pr, 22)
-	var y := 70.0 if sz.x > 1500 else (310.0 if g.overheat or g.walker.floating > 0 else 190.0)   # 文字を大きくすると左右の欄にぶつかるので下げる
+	var y := 70.0 if sz.x > 1500 else (310.0 if g.walker.floating > 0 else 190.0)   # 文字を大きくすると左右の欄にぶつかるので下げる
 	for m in msgs.filter(func(m): return m[2]):
 		for l in m[0].split("\n"):
 			caption(Vector2(sz.x / 2, y), l, 20, Color(1, 1, 1, minf(1, m[1])))
@@ -291,21 +264,18 @@ func _scr(p: Vector3) -> Vector2:
 	return (Vector2(p.x, p.z) - map_c) * zoom + map.size / 2
 
 func _refresh() -> void:
-	for k in buttons:
-		buttons[k].text = "%s Lv%d  %s   ◆%d" % [Progress.UPG[k][0], g.progress.upg[k], Progress.UPG[k][1], g.progress.upg_cost(k)]
-		buttons[k].disabled = g.progress.crystals < g.progress.upg_cost(k)
 	jump_btn.disabled = true
 	jump_btn.text = "行き先の星を選択"
 	info.text = "右スティックで星を選択\nLT/RT: 拡大縮小\n十字キーと決定で実行" if Controls.pad else "星をクリックして選択\nホイール: 拡大縮小\nドラッグ: 移動"
 	if sel >= 0:
 		var s: Galaxy.System = g.progress.systems[sel]
 		var err: String = g.jump_error(sel)
-		info.text = "%s\n距離 %.0f 光年 (航続 %.0f)\n%s" % [s.name, g.progress.distance(sel), g.progress.jump_range(), ("訪問済み(無料で再訪可)" if g.progress.has_visited(sel) else "未踏の星系")]
+		info.text = "%s\n距離 %.0f 光年\n%s" % [s.name, g.progress.distance(sel), ("訪問済み" if g.progress.has_visited(sel) else "未踏の星系")]
 		var ws := []
 		for b in Galaxy.bodies(sel, ""): if b.theme != "": ws.append("・" + Themes.INFO[b.theme].jp)
 		info.text += "\n" + "\n".join(ws.slice(0, 6)) + ("\n  ほか%d" % (ws.size() - 6) if ws.size() > 6 else "")
 		jump_btn.disabled = err != ""
-		jump_btn.text = err if err != "" else "ワープする  ◆%d" % g.progress.jump_cost(sel)
+		jump_btn.text = err if err != "" else "ワープする"
 
 func _map_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion and ev.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -326,13 +296,10 @@ func _draw_map() -> void:
 	for i in 12: map.draw_circle(core, (12 - i) * 16 * zoom, Color(1, .6, .3, .018))
 	var here: Galaxy.System = g.progress.here()
 	var hp := _scr(here.pos)
-	map.draw_arc(hp, g.progress.jump_range() * zoom, 0, TAU, 96, Color(CY, .5), 1.5, true)
-	map.draw_circle(hp, g.progress.jump_range() * zoom, Color(CY, .04))
 	for s in g.progress.systems:
 		var p := _scr(s.pos)
 		if not Rect2(Vector2.ZERO, map.size).has_point(p): continue
-		var ok: bool = s.pos.distance_to(here.pos) <= g.progress.jump_range()
-		map.draw_circle(p, (2.2 if ok else 1.4) * clampf(zoom, .8, 2), Color(s.col, 1.0 if ok else .45))
+		map.draw_circle(p, 2.2 * clampf(zoom, .8, 2), s.col)
 		if g.progress.has_visited(s.id): map.draw_arc(p, 6 * clampf(zoom, .8, 1.6), 0, TAU, 20, Color(.5, 1, .6, .7), 1, true)
 	var opened: bool = g.progress.core_open()
 	map.draw_arc(core, 14 + sin(Time.get_ticks_msec() * .004) * 3, 0, TAU, 32, GOLD if opened else Color(GOLD, .35), 2, true)
@@ -343,4 +310,4 @@ func _draw_map() -> void:
 		map.draw_arc(p, 12, 0, TAU, 32, Color.WHITE, 2, true)
 		map.draw_line(hp, p, Color(1, 1, 1, .4), 1, true)
 	map.draw_rect(Rect2(15, 15, 370, 690), Color(.03, .06, .12, .85))
-	text(map, Vector2(30, 55), "星図    ◆ %d" % g.progress.crystals, 24, CY)
+	text(map, Vector2(30, 55), "星図", 24, CY)

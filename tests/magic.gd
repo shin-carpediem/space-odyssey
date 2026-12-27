@@ -139,22 +139,16 @@ func moving() -> void:
 	await frames(2)
 	await cast("瞬間転移")
 	check(here().distance_to(me) > 55 and here().length() > me.length() + 20, "視線の先の空へ跳ぶ")
-	g.hull = g.progress.max_hull()
 	await until(func(): return g.walker.grounded, 15)
-	eq(g.hull, g.progress.max_hull(), "落ちても傷つかない")
 	await cast("天翔浮遊")
 	g.walker.pitch = .5
 	await hold([KEY_W, KEY_SHIFT], 5)
 	check(here().length() - earth.R - earth.ground(here().normalized()) > 40, "視線の向きに飛べる")
 	g.walker.floating = .1
 	await until(func(): return g.walker.grounded, 20)
-	eq(g.hull, g.progress.max_hull(), "切れて落ちても傷つかない")
 
 func living() -> void:
 	title = "生命"
-	g.hull = 30.0
-	await cast("完全治癒"); eq(g.hull, g.progress.max_hull(), "全快")
-	await cast("完全治癒"); check(said("傷はない"))
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)
 	g.fauna.clear(); g.fauna.wait = 1e9
 	await cast("幻獣召喚")
@@ -196,22 +190,21 @@ func foes() -> void:
 			check(await until(func(): return f.hp < 1e6, 9), "%s が %s に当たる" % [n, k])
 			await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
 	await stand(meadow(earth, Planet.latlon(45, 50)) * earth.R); await secs(1)   # 技でえぐれて段差だらけの土地を離れる
-	var wolf := await foe("影狼", 12); wolf.bite = 0; g.hull = g.progress.max_hull()
+	var wolf := await foe("影狼", 12); wolf.bite = 0
 	var far := wolf.pos.distance_to(here())
-	check(await until(func(): return g.hull < g.progress.max_hull(), 6), "寄ってきて噛みつく")
+	check(await until(func(): return wolf.bite > 1, 6), "寄ってきて噛みつく")
 	check(wolf.pos.distance_to(here()) < far, "こちらへ近づく")
-	var big := await foe("巨人", 30); big.slam = 0; big.hp = 900; g.hull = g.progress.max_hull()
-	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "巨体は踏みつけの衝撃で傷を負わせる")
-	big = await foe("巨人", 30); big.slam = 0; g.hull = g.progress.max_hull(); await secs(.9); g.walker.rise = 9; g.walker.grounded = false; await secs(.6)
-	eq(g.hull, g.progress.max_hull(), "跳べばかわせる")
-	big.queue_free(); g.monsters.list.erase(big); big = await foe("巨人", 130); big.slam = 0; g.hull = g.progress.max_hull()
-	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "遠い巨体は、足もとから噴き上がる連弾で狙う")
+	var big := await foe("巨人", 30); big.slam = 0; big.hp = 900
+	check(await until(func(): return big.slam > 1, 4), "巨体は踏みつけの衝撃を放つ")
+	big = await foe("巨人", 30); big.slam = 0; await secs(.9); g.walker.rise = 9; g.walker.grounded = false; await secs(.6)
+	big.queue_free(); g.monsters.list.erase(big); big = await foe("巨人", 130); big.slam = 0
+	check(await until(func(): return big.slam > 1, 4), "遠い巨体は、足もとから噴き上がる連弾で狙う")
 	big.queue_free(); g.monsters.list.erase(big)
-	var eye := await foe("凝視眼", 40); eye.slam = 0; g.hull = g.progress.max_hull()
-	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "浮く敵は光弾を撃つ")
-	eye = await foe("凝視眼", 40); eye.slam = 0; g.hull = g.progress.max_hull(); await frames(3); eye.bite = 1e9
+	var eye := await foe("凝視眼", 40); eye.slam = 0
+	check(await until(func(): return eye.slam > 1, 4), "浮く敵は光弾を撃つ")
+	eye = await foe("凝視眼", 40); eye.slam = 0; await frames(3); eye.bite = 1e9
 	for i in 120: m._swing = .2; await frames(1)   # 刃を振り続ける
-	check(g.hull == g.progress.max_hull() and eye.hp < 1e6 and said("弾き返した"), "光弾は、光の刃で斬ると撃った相手へ弾き返せる")
+	check(eye.hp < 1e6 and said("弾き返した"), "光弾は、光の刃で斬ると撃った相手へ弾き返せる")
 	big = await foe("岩巨像", 20); await cast("天断大刃"); await secs(.5); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
 	mo.clear()
@@ -226,26 +219,24 @@ func foes() -> void:
 		mo.clear(); mo.wait = 0; await frames(2)
 		if mo.list.size() >= 4: packed = true; break
 	check(packed and said("群れ"), "小さな敵は、ときどき群れで現れる"); mo.wait = 1e9; mo.pack = 0; mo.clear()
-	var god := await foe(Monsters.BOSS, 300); god.slam = 0; g.hull = g.progress.max_hull()
-	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "巨神は遠くから、目の光で地を焼く")
+	var god := await foe(Monsters.BOSS, 300); god.slam = 0
+	check(await until(func(): return god.slam > 1, 4), "巨神は遠くから、目の光で地を焼く")
 	m.imbue = 5; m._tint = Arcana.VOID; var g0: float = god.hp; g.monsters._hit(god, 10); m.imbue = 0
 	check(g0 - god.hp >= 15 and said("弱点を突いた"), "弱点の力を宿して打つと 1.5 倍効く %s" % (g0 - god.hp))
 	await secs(1.5); check(g.heavens.dread > .5, "巨神がいる間は空が暗む %s" % g.heavens.dread)
 	god.hp = 1; g.monsters._hit(god, 10); check(god.dying >= 0 and said("巨神を討ち取った"), "巨神を倒すと、光の柱が天へ抜ける")
-	Engine.time_scale = 1; await secs(1); g.hull = g.progress.max_hull(); mo.clear()
+	Engine.time_scale = 1; await secs(1); mo.clear()
 	big = await foe("岩巨像", 15); m.mp = 50; Input.action_press("fire"); await secs(1.2); Input.action_release("fire")
 	check(1e6 - big.hp >= 130 and m.mp >= 50, "左クリックの光の刃は、魔力を使わず三振りで斬る %s" % (1e6 - big.hp))
-	big = await foe("岩巨像", 10); g.hull = g.progress.max_hull(); g.walker.pos += here().normalized() * 40; g.walker.grounded = false; g.walker.rise = 0; await frames(2)
+	big = await foe("岩巨像", 10); g.walker.pos += here().normalized() * 40; g.walker.grounded = false; g.walker.rise = 0; await frames(2)
 	Input.action_press("fire"); await frames(3); Input.action_release("fire")
 	check(await until(func(): return g.walker.grounded, 3) and 1e6 - big.hp >= 100, "空中で振ると落下斬り。着地の衝撃で敵を打つ %s" % (1e6 - big.hp))
-	eq(g.hull, g.progress.max_hull(), "落下斬りでは墜落の傷を受けない")
 	big = await foe("岩巨像", 10); m._swing = -5; await secs(1.5); check(m._away > .9, "振っていない間は、敵がいても刃を画面に出さない %s" % m._away)
 	m._swing = 0; m.strike(); await frames(20); check(m._away < .1, "振ると刃が出る %s" % m._away)
 	big.poise = -1e9; m._swing = 0; var r0: float = here().length()
 	Input.action_press("fire"); await frames(1); Input.action_press("jump"); await frames(3); Input.action_release("jump"); await secs(.7)
 	check(here().length() - r0 > 10 and 1e6 - big.hp >= 60, "振りながら跳ぶと斬り上げ。高く舞い上がる %s" % (here().length() - r0))
 	var hp1: float = big.hp; check(await until(func(): return g.walker.grounded, 4) and hp1 - big.hp >= 100, "そのまま振り続けると落下斬りにつながる"); Input.action_release("fire")
-	eq(g.hull, g.progress.max_hull(), "斬り上げからの着地で傷を受けない")
 	big = await foe("岩巨像", 20); big.poise = -1e9; g.walker.dodge_wait = 0; m._swing = 0; var w0: Vector3 = g.walker.pos
 	g.walker.dash(Vector2.ZERO, here().normalized()); m._rush(); await secs(.5)
 	check(1e6 - big.hp >= 130 and g.walker.pos.distance_to(w0) > 20, "回避の勢いで振ると駆け抜け斬り。遠くまで抜けて斬る %s" % (1e6 - big.hp))
@@ -263,11 +254,11 @@ func foes() -> void:
 		g.monsters.clear(); var stomper := g.monsters.spawn(earth, "巨人", trees[0].pos(), -g.walker.facing); stomper.hp = 1e6; stomper.bite = 1e9; stomper.slam = 1e9
 		check(await until(func(): return earth.scars.has(trees[0].id), 5), "巨体は、行く手の木を踏み倒して進む")
 	for s in g.get_tree().get_nodes_in_group("spell"): s.free()   # 降りつづける技が次の検査に混ざらないように
-	big = await foe("巨人", 40); big.hp = 300; var c0: int = g.progress.crystals; g.monsters._hit(big, 200)
-	check(big.broke and g.progress.crystals >= c0 + 5, "巨体を削ると外殻が砕けてクリスタルが出る")
+	big = await foe("巨人", 40); big.hp = 300; g.monsters._hit(big, 200)
+	check(big.broke and said("外殻を砕いた"), "巨体を削ると外殻が砕ける")
 	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
-	check(big.slam < 4, "怒ると大技の間が詰まる %s" % big.slam); g.hull = g.progress.max_hull(); g.monsters.clear(); await secs(2); g.hull = g.progress.max_hull()
+	check(big.slam < 4, "怒ると大技の間が詰まる %s" % big.slam); g.monsters.clear(); await secs(2)
 	m.imbue = 0; await cast("紅蓮流星群"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力が刃に宿る")
 	for s in g.get_tree().get_nodes_in_group("spell"): s.free()   # 降りつづける技が、刃の威力の計りに混ざらないように
 	big = await foe("岩巨像", 15); big.poise = -1e9; m._hits = 0; m._swing = 0; m.strike(); var d1: float = 1e6 - big.hp
@@ -279,12 +270,12 @@ func foes() -> void:
 	check(g.heavens.env.fog_density > fog0 * 5, "砂嵐・吹雪のあいだは、すぐ先も霞む"); g.heavens.gale = 0; await frames(2)
 	m.chain = 0; m._chain_t = 0; g.heavens.rain = 1.0; await cast("万雷天墜"); near_eq(m.power, Magic.POWER * 45 / 40 * 1.3, .01, "雨の中では、雷の技が強くなる"); g.heavens.rain = 0
 	g.monsters.clear(); await secs(3); m._chain_t = 0; await frames(2)
-	var spi := await foe("紫蜘蛛", 30); spi.slam = 0; g.hull = g.progress.max_hull()
+	var spi := await foe("紫蜘蛛", 30); spi.slam = 0
 	check(await until(func(): return g.monsters.snare > 0, 4) and said("糸"), "大蜘蛛の糸に当たると足が鈍る"); await frames(2); near_eq(g.walker.boost, .45, .01)
-	g.monsters.snare = 0; g.monsters.clear(); g.hull = g.progress.max_hull(); await frames(2)
-	var gol := await foe("岩巨像", 40); gol.slam = 0; g.hull = g.progress.max_hull()
-	check(await until(func(): return g.hull < g.progress.max_hull(), 4), "岩の巨像は、離れた相手の足もとを砕く")
-	g.monsters.clear(); g.hull = g.progress.max_hull(); await secs(2); g.hull = g.progress.max_hull()
+	g.monsters.snare = 0; g.monsters.clear(); await frames(2)
+	var gol := await foe("岩巨像", 40); gol.slam = 0
+	check(await until(func(): return gol.slam > 1, 4), "岩の巨像は、離れた相手の足もとを砕く")
+	g.monsters.clear(); await secs(2)
 	title = "解放"
 	big = await foe("巨人", 150); m.awake = 20; var h1: float = big.hp; await tap(KEY_R); await secs(1.6)
 	check(m.awake == 0 and h1 - big.hp >= 1500 and said("奥義"), "解放中にもう一度押すと奥義。見渡すかぎりの敵を斬る %s" % (h1 - big.hp))
@@ -300,11 +291,9 @@ func foes() -> void:
 	title = "敵"
 	wolf = await foe("影狼", 12)
 	wolf.hp = 1; wolf.bite = 1e9
-	var had: int = g.progress.crystals
 	await look(wolf.heart()); await cast("天断大刃")
-	check(await until(func(): return wolf.dying >= 0, 3) and said("モンスターを討伐"), "倒せる"); eq(g.progress.crystals, had + Progress.REWARD.monster, "倒すとクリスタル")
+	check(await until(func(): return wolf.dying >= 0, 3) and said("モンスターを討伐"), "倒せる")
 	await secs(1.5); check(mo.list.is_empty(), "倒れた敵は消える")
-	g.hull = g.progress.max_hull()
 
 func planets() -> void:
 	title = "惑星"
@@ -328,8 +317,6 @@ func planets() -> void:
 	g.ship.position = q.position + Vector3(q.R * .5, 0, 0)
 	await secs(1)
 	eq([g.mode, g.prompt()], [g.Mode.FLY, ""], "かけらの間を飛べるが着陸はできない")
-	g.damage(9999, "試験"); await frames(3)
-	eq(g.mode, g.Mode.FLY, "復帰地点の星がなくても復帰できる")
 	g.load_system(1); await frames(3)
 	check(planet("地球").shattered, "出入りしても砕けたまま")
 	await aim.call(planet("地球"), 4)

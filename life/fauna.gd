@@ -55,13 +55,9 @@ func tick(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 		if c.pos.distance_to(me) > 260: c.queue_free(); list.erase(c)
 		else: c.roam(p, me, dt, loud)
 
-# 視線の先にいる、まだ図鑑にない生き物
-func unknown_in_sight(eye: Vector3, look: Vector3, book: Dictionary) -> Creature:
-	return _in_sight(eye, look, 1, func(c): return not book.has(c.species.id))
-
-# 視線の先にいる、呼び寄せられる生き物(図鑑に載っている空・海の種)
-func callable_in_sight(eye: Vector3, look: Vector3, book: Dictionary) -> Creature:
-	return _in_sight(eye, look, 2, func(c): return book.has(c.species.id) and not c.species.move in ["walk", "hop"] and c.follow <= 0)
+# 視線の先にいる、呼び寄せられる生き物(空・海の種)
+func callable_in_sight(eye: Vector3, look: Vector3) -> Creature:
+	return _in_sight(eye, look, 2, func(c): return not c.species.move in ["walk", "hop"] and c.follow <= 0)
 
 func _in_sight(eye: Vector3, look: Vector3, far: float, wanted: Callable) -> Creature:
 	var best: Creature; var bs := .985

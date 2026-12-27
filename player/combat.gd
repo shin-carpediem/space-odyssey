@@ -34,7 +34,7 @@ func tick(dt: float) -> void:
 	_cooldown -= dt
 	if Controls.on("fire") and _cooldown <= 0: _shoot()
 	for b in bolts.duplicate():
-		if _advance(b, dt): return
+		_advance(b, dt)
 	var sys := g.progress.sys_id
 	if g.alt > 900 and sys != Galaxy.START and sys != 0 and not active():
 		next_raid -= dt
@@ -91,8 +91,9 @@ func fire(from: Vector3, v: Vector3, mine: bool) -> void:
 	var ship := g.ship
 	b.look_at_from_position(from, from + v, ship.basis.y if absf(v.normalized().dot(ship.basis.y)) < .98 else ship.basis.x)
 
-# 弾を進める。プレイヤーが撃墜されたら true
-func _advance(b: Bolt, dt: float) -> bool:
+const LASER := 20.0
+# 弾を進める
+func _advance(b: Bolt, dt: float) -> void:
 	var from := b.position
 	var to := from + b.vel * dt
 	b.position = to
@@ -101,19 +102,17 @@ func _advance(b: Bolt, dt: float) -> bool:
 	if b.mine:
 		for e in pirates.duplicate():
 			if not hits.call(e, 8.0): continue
-			b.life = 0; strike(e, g.progress.laser_damage())
+			b.life = 0; strike(e, LASER)
 			break
 	elif hits.call(g.ship, 4.0):
-		b.life = 0
-		if g.damage(8, "海賊に撃墜された"): return true
+		b.life = 0   # こちらの船は傷つかない
 	if b.life <= 0: b.queue_free(); bolts.erase(b)
-	return false
 
 func strike(e: Pirate, power: float) -> void:
 	e.hp -= power
 	if e.hp > 0: return
 	explode(e.position); e.queue_free(); pirates.erase(e)
-	g.progress.defeat_pirate(); g.reward("海賊を撃破", "pirate", 3)
+	g.hud.say("海賊を撃破", 3)
 
 func pirate_ahead(look: Vector3, far: float) -> Pirate:
 	var best: Pirate; var ba := .12

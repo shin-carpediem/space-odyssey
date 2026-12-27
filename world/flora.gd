@@ -140,16 +140,3 @@ static func tree(b: Body, far := false) -> ArrayMesh:
 					for j in 6: ribs.append(Shape.bone(Vector3(c[0], lerpf(c[1], c[2], j / 6.0), 0) + q, Vector3(c[0], lerpf(c[1], c[2], j / 6.0) + .05, 0) + q * 1.4, .008, .001, th))
 			return Shape.merge(ribs)
 	return null
-
-static func crystal(ground: Color) -> ArrayMesh:
-	var g := Themes.glass(Color(.25, .8, 1, .62)); g.emission_energy_multiplier = .7
-	var core := Themes.mat(Color(.5, .92, 1), 1.6)
-	var parts := []
-	for i in 7:
-		var a := i * 1.9; var h := 1.9 - i * .2; var l := .1 + i * .1
-		var dir := Vector3(sin(a) * sin(l), cos(l), cos(a) * sin(l))
-		var o := Vector3(sin(a), 0, cos(a)) * .13 * minf(i, 2)
-		parts.append_array([Shape.bone(o - dir * .3, o + dir * h * .72, .2 - i * .015, .16 - i * .012, g), Shape.bone(o + dir * h * .72, o + dir * h, .16 - i * .012, .005, g), Shape.bone(o, o + dir * h * .65, .05, .03, core)])
-	for p in parts: p[0].radial_segments = 6
-	parts.append([Shape.ball(.5, .35, 9), Shape.at(-.02), Themes.mat(ground, 0, 0, .9, 7)])
-	return Shape.merge(parts)

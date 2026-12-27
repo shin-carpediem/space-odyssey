@@ -107,7 +107,7 @@ static func palette(theme: String, h: float) -> Dictionary:
 static func furniture(n: String, theme: String, r: RandomNumberGenerator) -> Array:
 	return _item(n, palette(theme, 3.6), r)[0].map(func(p): return [p[0], Transform3D(Basis.from_scale(Vector3.ONE * 1.5)) * p[1], p[2]])
 
-static func build(theme: String, big: bool, tall: bool, view: bool, sd: int, loot: bool) -> Room:
+static func build(theme: String, big: bool, tall: bool, view: bool, sd: int) -> Room:
 	var s: Array = ST[theme]
 	var r := RandomNumberGenerator.new()
 	r.seed = sd
@@ -153,7 +153,6 @@ static func build(theme: String, big: bool, tall: bool, view: bool, sd: int, loo
 	parts.append_array([t.B(1.7, 2.6, .12, 0, 0, d / 2 - .1, m.tr), t.B(1.3, 2.3, .06, 0, 0, d / 2 - .18, m.dk), t.B(1.3, .06, .08, 0, 2.35, d / 2 - .2, m.li)])
 	if tall or view: parts.append_array([t.B(1.9, 2.8, .12, 0, 0, -d / 2 + .1, m.me), t.B(.72, 2.4, .06, -.38, 0, -d / 2 + .18, m.dk), t.B(.72, 2.4, .06, .38, 0, -d / 2 + .18, m.dk), t.B(.5, .15, .05, 0, 2.5, -d / 2 + .2, m.ae)])
 	slots = slots.filter(func(q): return Vector2(q[0], q[1] - door.z).length() > 2.6 and (Vector2(q[0], q[1] - lift.z).length() > 2.6 or not (tall or view)))
-	var chest = null
 	if view:
 		# 展望室: 壁の代わりに柱と手すり。外は本物の街
 		var n := 16
@@ -170,10 +169,6 @@ static func build(theme: String, big: bool, tall: bool, view: bool, sd: int, loo
 		var off := r.randi()
 		for i in slots.size():
 			var q: Array = slots[i]
-			if chest == null and loot and i == slots.size() / 2:
-				chest = Vector3(q[0], 0, q[1])
-				put.call([[], .6], q[0], q[1], q[2])
-				continue
 			if r.randf() < .22: continue
 			put.call(_item(names[(off + i) % names.size()], m, r), q[0], q[1], q[2])
 			if s[7] and i % 2 == 0 and not rnd:  # 光の差す窓
@@ -198,12 +193,6 @@ static func build(theme: String, big: bool, tall: bool, view: bool, sd: int, loo
 		room.add_child(o)
 	room.w = w; room.d = d; room.h = h; room.is_round = rnd; room.view = view; room.lines = s[11]
 	room.door = door; room.lift = lift; room.has_lift = tall or view
-	if chest != null:
-		var cn := MeshInstance3D.new()
-		cn.mesh = Shape.merge([t.B(.9, .45, .6, 0, 0, 0, m.tr), t.C(.3, .3, .9, 0, 0, 0, m.tr, 14, Vector3(0, 0, PI / 2)), t.B(.95, .06, .65, 0, .42, 0, m.au), t.B(.16, .2, .06, 0, .32, .32, m.au), t.B(.08, .5, .64, -.4, 0, 0, m.au), t.B(.08, .5, .64, .4, 0, 0, m.au)])
-		cn.position = chest
-		cn.rotation.y = atan2(-chest.x, -chest.z)
-		room.add_child(cn); room.chest = cn
 	# 住人: 家具と重ならない場所に立つ
 	for i in 4 if big else r.randi_range(1, 2):
 		for k in 60:

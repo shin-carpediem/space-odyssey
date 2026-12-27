@@ -31,11 +31,6 @@ var mount: Creature          # 乗っている生き物
 var room: Room               # 入っている部屋
 var near: Planet             # いちばん近い天体
 var alt := 1e9               # その地表からの高さ
-var hull := 100.0            # 船体・スーツの耐久。船でも徒歩でも共通
-var since_hit := 99.0
-var overheat := false
-var home: Planet             # 全損したとき戻る場所
-var home_at: Transform3D     # home から見た船の姿勢
 var mouse := Vector2.ZERO    # このフレームの視点の動き。マウスと右スティックの合計
 var held := false            # ブラウザ: マウスを捕まえていたか
 
@@ -44,7 +39,6 @@ func _ready() -> void:
 	Controls.setup(); Settings.restore()
 	get_tree().paused = false
 	progress.restore()
-	hull = progress.max_hull()
 	if not Heavens.WEB: get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 	get_viewport().size_changed.connect(_fit_scale)
 	_fit_scale()
@@ -83,7 +77,7 @@ func load_system(id: int) -> void:
 	for b in Galaxy.bodies(id, s.name):
 		var p := Planet.new()
 		world.add_child(p)
-		p.setup(b, id, progress.collected, progress.scars)
+		p.setup(b, id, progress.scars)
 		planets.append(p)
 	_make_wormholes()
 	# 目的の天体を正面に見る位置に出現
@@ -98,7 +92,6 @@ func load_system(id: int) -> void:
 	ship.speed = 60; ship.vel = Vector3.ZERO
 	mode = Mode.FLY
 	heavens.enter_system(progress.systems, s)
-	_set_home(planets[0])
 	shift_origin(ship.position)
 	near = null
 	progress.save()
@@ -107,11 +100,10 @@ func load_system(id: int) -> void:
 func replace_planet(p: Planet) -> Planet:
 	var q := Planet.new()
 	world.add_child(q)
-	q.setup(p.body, p.sys_id, progress.collected, progress.scars)
+	q.setup(p.body, p.sys_id, progress.scars)
 	q.position = p.position
 	planets[planets.find(p)] = q
 	if fauna.planet == p: fauna.clear(); monsters.clear()
-	if home == p: home = q
 	if near == p: near = q
 	world.remove_child(p)
 	p.queue_free()
@@ -131,8 +123,6 @@ func _make_star(col: Color) -> void:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 恒星は光源なので影を落とさない
 		star.add_child(n)
 
-func _set_home(p: Planet) -> void:
-	home = p; home_at = Transform3D(ship.basis, ship.position - p.position)
 
 func shift_origin(by: Vector3) -> void:
 	for c in world.get_children():
@@ -144,7 +134,6 @@ func jump_error(id: int) -> String:
 
 func jump(id: int) -> void:
 	if jump_error(id) != "": return
-	progress.crystals -= progress.jump_cost(id)
 	mode = Mode.WARP
 	var t := create_tween()
 	t.tween_method(hud.set_warp.bind(0.0), 0.0, 1.0, .9)
@@ -178,8 +167,6 @@ func _process(dt: float) -> void:
 		if mode == Mode.FLY: combat.tick(dt)
 		magic.tick(dt)
 		clock += dt
-		since_hit += dt
-		if since_hit > 6 and not overheat: hull = minf(progress.max_hull(), hull + 6 * dt)
 		_wildlife(dt)
 		shake = maxf(0, shake - shake * 2.5 * dt - .05 * dt)
 		var k := Time.get_ticks_msec() * .001   # 描画の速さが違っても同じ揺れになる
@@ -236,30 +223,23 @@ func _fly(dt: float) -> void:
 	ship.position += ship.vel * dt
 	_wormhole(dt, was)
 	if near.landable:
-		if _bump(): return
+		_bump()
 	elif near.body.type == "gas" and alt < 0:
 		ship.position = near.position + up * near.R
-		if damage(25 * dt, "ガスの超高圧に押し潰された"): return
-	overheat = to_star < 8500
-	if overheat and damage(22 * dt, "恒星の熱で焼失した"): return
 	ship.burn()
 	ship.aim_camera(cam, near, alt, false, dt)
 
-# 建物・地表との衝突。全損したら true
-func _bump() -> bool:
+# 建物・地表にぶつかったら、押し戻して速さを落とす
+func _bump() -> void:
 	var lp := ship.position - near.position
 	var safe := near.push_out(lp, 5)
 	if safe != lp:
-		if ship.speed > 60 and damage(minf(ship.speed * .1, 30), "建物に衝突"): return true
 		ship.position = near.position + safe; ship.speed *= .5
 	var up := (ship.position - near.position).normalized()
 	var floor_r := near.R + near.ground(up) + 2.5
 	if ship.position.distance_to(near.position) < floor_r:
 		ship.position = near.position + up * floor_r
-		var impact := -ship.vel.dot(up)
-		if impact > 70 and damage(minf(impact * .25, 45), "地表に激突"): return true
 		ship.vel = ship.vel.slide(up); ship.speed *= .6
-	return false
 
 func _land() -> void:
 	mode = Mode.TWEEN
@@ -284,17 +264,13 @@ func _land() -> void:
 		walker.place(p.position + out * (p.R + p.ground(out)), -ship.basis.z)
 		walker.jet = 1; walker.floating = 0
 		cam.fov = 75
-		_set_home(p)
 		hud.say("%s ── %s" % [p.body.name, p.body.label()], 5)
-		if progress.discover_world(p.body.theme):
-			reward("世界図鑑に登録: %s  (%d / %d)" % [p.body.label(), progress.worlds.size(), Themes.INFO.size()], "world", 8)
 		progress.save())
 
 # 足元の地形が変わったとき、停めてある船を地面に合わせる
 func settle_ship() -> void:
 	var up := (ship.position - near.position).normalized()
 	ship.position = near.position + up * (near.R + near.ground(up) + 1.5)
-	_set_home(near)
 
 func _board() -> void:
 	mode = Mode.TWEEN
@@ -315,14 +291,12 @@ func call_ship() -> void:
 	var up := (walker.pos - near.position).normalized(); var face := walker.facing.slide(up)
 	ship.stop(); ship.position = near.position + up * (near.R + near.ground(up) + 1.5)
 	ship.basis = Basis.looking_at(face.normalized() if face.length() > .05 else up.cross(Vector3(.3, .8, .5)).normalized(), up)
-	_set_home(near); hud.flash = maxf(hud.flash, .3); _board()
+	hud.flash = maxf(hud.flash, .3); _board()
 
 # --- 徒歩 ---
 func _walk(dt: float) -> void:
 	alt = 0
-	var fall := walker.step(near, mouse, Controls.move(), Controls.on("boost"), Controls.on("jump"), progress.jet_seconds(), dt)
-	if fall > 22 and damage((fall - 22) * 3, "墜落した"): return
-	if near.body.type == "lava" and walker.in_sea(near) and damage(30 * dt, "溶岩に呑まれた"): return
+	walker.step(near, mouse, Controls.move(), Controls.on("boost"), Controls.on("jump"), dt)
 	cam.transform = walker.eye(near)
 	cam.fov = lerpf(cam.fov, 75 + 16 * clampf((walker.vel.length() - 12) / 40, 0, 1), 1 - exp(-8 * dt))   # 駆け抜けるとき、視界が広がって速さが出る
 
@@ -350,7 +324,7 @@ func _ride(dt: float) -> void:
 	mount.ride(near, walker.facing, walker.pitch, Controls.move().y, Controls.on("boost"), Controls.on("jump"), dt)
 	walker.pos = near.position + mount.pos
 	_tramp -= dt   # 駆ける生き物は、行く手の敵をはね飛ばす。大きいほど強い
-	if speed() > 9 and _tramp <= 0 and monsters.hit_near(mount.pos, 3 + mount.sc * 2, 25 * mount.sc * progress.blade()) > 0: _tramp = .6; shake = maxf(shake, .6)
+	if speed() > 9 and _tramp <= 0 and monsters.hit_near(mount.pos, 3 + mount.sc * 2, 25 * mount.sc) > 0: _tramp = .6; shake = maxf(shake, .6)
 	up = mount.pos.normalized()
 	alt = mount.pos.length() - near.R - near.ground(up)
 	cam.basis = Basis.looking_at(walker.facing.slide(up).normalized(), up) * Basis(Vector3.RIGHT, walker.pitch)
@@ -379,8 +353,7 @@ func _through_door(change: Callable) -> void:
 
 func _enter_room(b: City.Building, view := false, from_lift := false) -> void:
 	_through_door(func():
-		var loot: bool = hash(b.id) % 100 < 40 and not progress.collected.has(b.id)
-		room = Interiors.build(near.body.theme, b.big(), b.tall(), view, hash(b.id), loot)
+		room = Interiors.build(near.body.theme, b.big(), b.tall(), view, hash(b.id))
 		room.building = b
 		# 展望室は建物の真上、それ以外は街の上空に隠して置く(閉じた部屋なので外は見えない)
 		room.transform = b.city.at(b.x, b.z, b.top + 1.5 if view else 700.0).translated(near.position)
@@ -454,18 +427,10 @@ func _flying_action() -> Action:
 	if near.height((ship.position - near.position).normalized()) <= near.sea + 1: return Action.new("水面・溶岩には着陸できない")
 	return Action.new("[F] 着陸する", _land)
 
-func _crystal_action() -> Action:
-	var id := near.crystal_near(walker.pos - near.position)
-	return Action.new("[F] クリスタルを採取", _pick.bind(id)) if id != "" else null
-
 func _riding_action() -> Action:
-	var a := _crystal_action()
-	if a: return a
 	return Action.new("[F] 降りる", dismount) if mount.landed or not mount.species.flies() else Action.new("地面に近づくと降りられる")
 
 func _walking_action() -> Action:
-	var a := _crystal_action()
-	if a: return a
 	var me := walker.pos - near.position
 	var eye := cam.position - near.position
 	var gate := near.gate_near(me)
@@ -474,32 +439,21 @@ func _walking_action() -> Action:
 	if who: return Action.new("[F] 話しかける", _talk.bind(who, Themes.INFO[near.body.theme].lines))
 	if near.ruin and not progress.has_relic(near.body) and me.distance_to(near.ruin.position) < 16: return Action.new("[F] 古代遺構を調べる", _read_ruin)
 	if walker.pos.distance_to(ship.position) < 12: return Action.new("[F] 宇宙船に乗る", _board)
-	var c := fauna.unknown_in_sight(eye, -cam.basis.z, progress.book)
-	if c: return Action.new("[F] 生き物を観察する", _observe.bind(c))
 	var b := near.building_near(me)
 	if b: return Action.new("[F] 建物に入る", _enter_room.bind(b))
-	c = fauna.in_reach(me)
+	var c := fauna.in_reach(me)
 	if c and c.follow > 0: return Action.new("[F] %sに乗る" % c.species.name, _mount.bind(c))
 	if c: return Action.new("[F] なでる", _befriend.bind(c, "%sは うれしそう。もう一度[F]で背中に乗れる"))
-	c = fauna.callable_in_sight(eye, -cam.basis.z, progress.book)
+	c = fauna.callable_in_sight(eye, -cam.basis.z)
 	if c: return Action.new("[F] %sを呼び寄せる" % c.species.name, _befriend.bind(c, "%sが こちらへ向かってくる"))
 	return null
 
 func _room_action() -> Action:
-	if room.chest and room.pos.distance_to(room.chest.position) < Room.REACH: return Action.new("[F] 宝箱を開ける", _open_chest)
 	var who := room.person_near()
 	if who: return Action.new("[F] 話しかける", _talk.bind(who, room.lines))
 	if room.has_lift and room.pos.distance_to(room.lift) < 2: return Action.new("[F] 1階へ降りる" if room.view else "[F] 展望室へ上がる", _enter_room.bind(room.building, not room.view, true))
 	if room.pos.distance_to(room.door) < 2: return Action.new("[F] 外に出る", _leave_room)
 	return null
-
-func reward(what: String, kind: String, sec: float) -> void:
-	hud.say((what + " ・ " if what != "" else "") + "クリスタル +%d" % Progress.REWARD[kind], sec)
-
-func _pick(id: String) -> void:
-	near.remove_crystal(id)
-	progress.pick_crystal(id)
-	reward("", "crystal", 2)
 
 func _talk(who: Person, lines: Array) -> void:
 	hud.msgs.clear()
@@ -509,48 +463,20 @@ func _read_ruin() -> void:
 	progress.read_relic(near.body)
 	var n := progress.relics.size()
 	hud.say(Galaxy.LORE[mini(n, Galaxy.LORE.size()) - 1], 14, true)
-	reward("古代の刻印 %d / %d" % [mini(n, Galaxy.RELICS), Galaxy.RELICS], "relic", 7)
+	hud.say("古代の刻印 %d / %d" % [mini(n, Galaxy.RELICS), Galaxy.RELICS], 7)
 	if n == Galaxy.RELICS: hud.say("星図[M]に【銀河中心核】への航路が開かれた", 12)
-
-func _observe(c: Creature) -> void:
-	progress.observe(c.species.id)
-	hud.msgs.clear()
-	hud.say("%s\n%s" % [c.species.name, c.species.note], 8, true)
-	reward("生物図鑑 %d / %d" % [progress.book.size(), Species.total()], "species", 5)
 
 func _befriend(c: Creature, msg: String) -> void:
 	c.follow = 60.0
 	hud.say(msg % c.species.name, 4)
+	hud.say("%s\n%s" % [c.species.name, c.species.note], 6, true)   # なついた生き物の、ひとこと紹介
 
-func _open_chest() -> void:
-	progress.open_chest(room.building.id)
-	room.chest.queue_free(); room.chest = null
-	reward("宝箱を開けた", "chest", 3)
-
-# --- 損傷と結末 ---
-# 全損して復帰地点に戻ったら true。呼び出し側はそのフレームの動きを打ち切ること
-func damage(v: float, why: String) -> bool:
-	if mode == Mode.WALK and walker.dodging > 0:   # 回避の最中は当たらない。ぎりぎりでかわすと「見切り」: 時がゆるみ、解放がたまる
-		if magic._dive == 0 and Engine.time_scale == 1 and v >= 1:
-			Engine.time_scale = .3; get_tree().create_timer(.45, true, false, true).timeout.connect(func(): Engine.time_scale = 1)
-			magic.surge = minf(1, magic.surge + .2); hud.flash = maxf(hud.flash, .25); hud.say("見切り", 1.5); magic.counter = 2.0
-		return false
-	hull -= v; since_hit = 0; hud.hurt = minf(1, hud.hurt + v * .04)
-	if hull > 0: return false
-	combat.explode(walker.pos if on_foot() else ship.position)
-	if mount: mount.dismount()
-	mount = null
-	combat.clear()
-	hull = progress.max_hull(); overheat = false
-	ship.stop()
-	ship.transform = Transform3D(home_at.basis, home.position + home_at.origin)
-	# 着陸地点なら少し浮かせて再開
-	if home.landable and home_at.origin.length() < home.R * 1.3: ship.position += home_at.origin.normalized() * 25
-	ship.cam_rot = ship.quaternion
-	mode = Mode.FLY
-	hud.say("%s ── 救難ビーコンにより復帰(クリスタル半減)" % why, 7)
-	progress.lose_half()
-	return true
+# --- 敵の攻撃と結末 ---
+# 敵の攻撃が届いた。体力はないので倒れない。回避でぎりぎりかわすと「見切り」: 時がゆるみ、解放がたまる
+func struck() -> void:
+	if mode != Mode.WALK or walker.dodging <= 0 or magic._dive != 0 or Engine.time_scale != 1: return
+	Engine.time_scale = .3; get_tree().create_timer(.45, true, false, true).timeout.connect(func(): Engine.time_scale = 1)
+	magic.surge = minf(1, magic.surge + .2); hud.flash = maxf(hud.flash, .25); hud.say("見切り", 1.5); magic.counter = 2.0
 
 func _ending() -> void:
 	mode = Mode.ENDED
@@ -602,10 +528,6 @@ func set_map(on: bool) -> void:
 	hud.set_map(on)
 	if on: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	else: Controls.grab()
-
-func buy(k: String) -> void:
-	if not progress.buy(k): return
-	if k == "hull": hull = progress.max_hull()
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST: progress.save()

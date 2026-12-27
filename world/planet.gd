@@ -14,8 +14,6 @@ var sea: float
 var landable: bool
 var max_depth := 0
 var sys_id := 0
-var collected: Dictionary
-var crystals := {}      # id -> Node3D
 var chunks := {}        # Vector4i(face, depth, x, y) -> Dictionary
 var pending := {}       # key -> task id
 var done := []
@@ -38,7 +36,6 @@ var grass_mesh: Mesh
 var tree_far: Mesh           # 遠くの木(板の少ない版)
 var flower_mesh: Mesh
 var flower_mesh2: Mesh       # 色違いの花。半分ずつ咲く
-var crystal_mesh: Mesh
 static var earth_mask := PackedByteArray()   # 360x180 の陸地マスク(Natural Earth, パブリックドメイン)
 const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75.0], ["カイロ", 29.5, 31.0], ["パリ", 48.0, 2.5], ["リオデジャネイロ", -21.5, -44.5], ["シドニー", -33.0, 149.5],
 	["モスクワ", 55.7, 37.6], ["デリー", 28.6, 77.2], ["北京", 39.9, 116.4], ["ロサンゼルス", 34.0, -118.2], ["ケープタウン", -33.5, 19.0], ["メキシコシティ", 19.4, -99.1],
@@ -62,8 +59,8 @@ func sphere(radius: float, m: Material, seg := 128) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
-func setup(b: Body, sys: int, taken: Dictionary, wounds := Scars.new()) -> void:
-	body = b; R = b.R; sys_id = sys; collected = taken; scars = wounds
+func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
+	body = b; R = b.R; sys_id = sys; scars = wounds
 	position = body.pos
 	landable = body.landable()
 	sea = body.sea
@@ -373,10 +370,10 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([body.seed, k])
 	var fine := k.y == max_depth
-	var kinds := ["grass", "flower"] if fine else ["tree", "rock", "crystal"]
+	var kinds := ["grass", "flower"] if fine else ["tree", "rock"]
 	for kind in kinds:
 		var list := []
-		var n: int = {"grass": 340, "flower": 16, "tree": 60, "rock": 20, "crystal": 2}[kind]
+		var n: int = {"grass": 340, "flower": 16, "tree": 60, "rock": 20}[kind]
 		if (kind == "tree" and body.tree < 0) or (kind in ["grass", "flower"] and not body.type in ["terra", "exotic"]):
 			n = 0
 		if n > 0 and kind == "tree" and body.type in ["desert", "ice"]:
@@ -392,7 +389,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			if kind == "rock" and s > 1.38: s *= 3.2   # ときどき大岩
 			if in_city(dir):
 				continue
-			if body.map and kind != "rock" and kind != "crystal" and absf(dir.y) > .85 + .04 * n_det.get_noise_3dv(dir * R * .1):
+			if body.map and kind != "rock" and absf(dir.y) > .85 + .04 * n_det.get_noise_3dv(dir * R * .1):
 				continue  # 雪に覆われた極地には、草も木も生えない
 			var h := natural_height(dir)
 			if h < sea + 2.5 or (kind in ["tree", "grass", "flower"] and h > amp * .55):
@@ -421,7 +418,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 	if k.y < max_depth - 3:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-	var c := {"mi": mi, "center": r.center, "size": r.size, "seen": frame, "props": null, "ids": [], "things": []}
+	var c := {"mi": mi, "center": r.center, "size": r.size, "seen": frame, "props": null, "things": []}
 	if r.has("rock") or r.has("grass"):
 		var root := Node3D.new()
 		root.visible = false
@@ -458,15 +455,6 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 						var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], r[kind][i], slots, i)
 						c.things.append(f)
 						if scars.has(f.id) or in_crater(f.pos()): f.draw(false)
-		for i in r.get("crystal", []).size():
-			var cid := "%d:%d:%d:%d:%d:%d" % [sys_id, body.index, k.x, k.z, k.w, i]
-			if collected.has(cid):
-				continue
-			var cm := MeshInstance3D.new()
-			cm.mesh = crystal_mesh; cm.transform = r.crystal[i]
-			root.add_child(cm)
-			crystals[cid] = cm
-			c.ids.append(cid)
 		add_child(root)
 		c.props = root
 	chunks[k] = c
@@ -505,7 +493,6 @@ func _drop(k: Vector4i) -> void:
 	var c: Dictionary = chunks[k]
 	for n in [c.mi, c.props]:
 		if n: shown.erase(n); n.queue_free()
-	for q in c.ids: crystals.erase(q)
 	chunks.erase(k)
 
 func _visit(k: Vector4i, cam: Vector3) -> void:
@@ -541,20 +528,6 @@ func _exit_tree() -> void:
 	for k in pending:
 		WorkerThreadPool.wait_for_task_completion(pending[k])
 	pending.clear()
-
-# 手の届くクリスタルの id
-func crystal_near(pos: Vector3) -> String:
-	var best := ""; var bd := 4.5
-	for id in crystals:
-		var q: float = crystals[id].position.distance_to(pos)
-		if q < bd and crystals[id].is_visible_in_tree(): bd = q; best = id
-	return best
-
-func remove_crystal(id: String) -> void:
-	crystals[id].queue_free()
-	crystals.erase(id)
-	for c in chunks.values():
-		c.ids.erase(id)
 
 # --- 傷跡 ---
 func id() -> String: return "planet:%d:%d" % [sys_id, body.index]
@@ -651,7 +624,6 @@ func _make_props() -> void:
 	grass_mesh = Flora.grass(body.cols[1].lerp(body.leaf, .35))
 	flower_mesh = Flora.flower(Color.from_hsv(fposmod(body.seed * .37, 1), .55, .95))
 	flower_mesh2 = Flora.flower(Color.from_hsv(fposmod(body.seed * .37 + .42, 1), .4, 1))
-	crystal_mesh = Flora.crystal(body.cols[3])
 
 func _make_ruin() -> void:
 	# 水没しない場所まで決定的にずらす

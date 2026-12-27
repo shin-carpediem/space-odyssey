@@ -1,6 +1,6 @@
 class_name Species
 # 生き物の種。世界観(または地形タイプ)ごとの表で決まる。
-# [名前, 体型, 体色, 差し色, 大きさ, 性格, 図鑑の説明, (体型の変種)]
+# [名前, 体型, 体色, 差し色, 大きさ, 性格, ひとこと, (体型の変種)]
 const TABLE := {
 	"earth": [["シカ", "deer", "9a6a3c", "efe2cc", 1.0, 0, "物音に敏感。群れで森のへりを歩く。"], ["ノウサギ", "hopper", "a88d6c", "f2ebe0", .45, 0, "危険を感じると跳ねて逃げる。"], ["ゾウ", "elephant", "7f7d7a", "f3eee0", 2.1, 1, "陸でいちばん大きな動物。家族の絆が強い。"], ["キリン", "giraffe", "d9a552", "7a4a22", 1.9, 1, "長い首で高い木の葉を食べる。"],
 		["イヌ", "quad", "c98f4f", "fff4e0", .6, 2, "人類最古の友だち。宇宙船にも興味津々。"], ["カモメ", "bird", "f4f4f4", "8c949c", .5, 1, "海風に乗ってどこまでも飛ぶ。"], ["イルカ", "dolphin", "6d8598", "dfe8ee", 1.2, 2, "波間を跳ねて遊ぶのが好き。"], ["クジラ", "whale", "3c4c5c", "c9d4da", 5.0, 1, "深い海で、何百キロも届く歌をうたう。"],
@@ -80,7 +80,7 @@ var home: String; var name: String; var plan: String; var variant := ""
 var skin: String; var accent: String
 var size: float; var temper: int; var note: String
 var move: String             # walk / hop / fly / float / swim
-var id: String               # 図鑑とセーブデータの鍵
+var id: String               # 種を見分ける鍵
 var _mats := []             # [肌, 目]
 
 func _init(habitat: String, row: Array) -> void:

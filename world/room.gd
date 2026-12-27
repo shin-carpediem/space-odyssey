@@ -15,7 +15,6 @@ var lines: Array             # 住人の台詞
 var door: Vector3
 var lift: Vector3
 var has_lift: bool
-var chest: Node3D            # 開けていない宝箱
 var building: City.Building
 # 中を歩くプレイヤー
 var pos := Vector3.ZERO
