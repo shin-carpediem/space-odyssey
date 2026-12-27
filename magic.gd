@@ -1,13 +1,12 @@
 class_name Magic
 # 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。見栄えのする大技は arcana.gd。
-const SCHOOLS := ["破壊", "復活", "時間", "空間", "生命", "魔法陣", "斬撃", "放出"]
+const SCHOOLS := ["破壊", "復活", "時空", "生命", "魔法陣", "斬撃", "放出"]
 const POWER := 5.0           # 技の倍率。範囲も見た目もこの倍
 const BASE := 40.0            # いちばん軽い技の消費。これより重い技は、その比だけ大きい
 const AWAKE := 1.5           # 解放中は、さらにこの倍
 const MP := 100.0
 const REGEN := 6.0           # 1秒あたり
 const AWAKE_SECONDS := 20.0   # 解放が続く秒数
-const REWIND_SECONDS := 8.0
 
 class Spell:
 	var school: int
@@ -18,13 +17,6 @@ class Spell:
 	var col: Color           # 技の力の色
 	func _init(s: int, n: String, c: float, about: String, f: Callable, tint := Color.WHITE) -> void: school = s; name = n; cost = c; note = about; run = f; col = tint
 
-class Moment:                # 逆行で戻る先
-	var time: float
-	var mode: Game.Mode
-	var near: Planet
-	var at: Transform3D      # near から見た姿勢
-	var hull: float
-
 var g: Game
 var spells: Array[Spell]
 var current: Spell
@@ -33,11 +25,9 @@ var power := POWER           # いま放つ魔法の倍率
 var arcana: Arcana
 var surge := 0.0             # 解放のゲージ 0〜1。敵に当てるとたまる
 var awake := 0.0             # 解放の残り秒。その間は、どの技も威力が増し、魔力がすぐ戻り、足も速い
-var echo := 0.0              # 残影の残り秒。その間、放った技を残影が2度くり返す
+
 var _aura := 0.0
 var _swing := 0.0; var _hits := 0   # 光の刃の間合いと、何振り目か
-var _past: Array[Moment] = []
-var _now := 0.0
 
 var _sword: Node3D; var _away := 0.0
 var imbue := 0.0; var _tint := Arcana.MOON   # 技の力が刃に宿っている残り秒と、その色
@@ -53,25 +43,22 @@ func _init(game: Game) -> void:
 		Spell.new(0, "星核粉砕", 100, "宇宙から狙った惑星を砕く", _shatter),
 		Spell.new(1, "万象再生", 40, "周囲の木・建物・大地を元に戻す", _regrow),
 		Spell.new(1, "星辰再誕", 80, "砕けた惑星をよみがえらせる", _rebirth),
-		Spell.new(2, "因果逆行", 40, "%d秒前の場所と体力に戻る" % REWIND_SECONDS, _rewind),
 		Spell.new(2, "時空断層", 45, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも風化する", a.call(arcana.rift), Arcana.MOON),
-		Spell.new(3, "瞬間転移", 40, "視線の先へ跳ぶ", _blink),
-		Spell.new(3, "次元開門", 40, "徒歩なら船へ、船なら狙った惑星へ", _gate),
-		Spell.new(3, "残影三重", 40, "15秒のあいだ、放った技を残影が2度くり返す", _echo),
-		Spell.new(3, "天翔浮遊", 40, "20秒間、視線の向きに飛ぶ", _levitate),
-		Spell.new(4, "完全治癒", 40, "船体・スーツを全快する", _heal),
-		Spell.new(4, "幻獣召喚", 40, "その土地の生き物を友として呼ぶ", _summon),
-		Spell.new(4, "千樹縛鎖", 40, "光る巨木の根が噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
-		Spell.new(6, "次元断裂", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
-		Spell.new(7, "暗黒太陽崩壊", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
-		Spell.new(5, "万雷天墜", 45, "巨大な雷を撃ち放ち、遠くの的を貫く", a.call(arcana.judgment), Arcana.THUNDER),
-		Spell.new(7, "灼天落日", 60, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
-		Spell.new(6, "天断大刃", 40, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
-		Spell.new(6, "万剣降臨", 45, "光の剣を次々に撃ち出して突き立て、まとめて爆ぜさせる", a.call(arcana.blades), Arcana.THUNDER),
+		Spell.new(2, "瞬間転移", 40, "視線の先へ跳ぶ", _blink),
+		Spell.new(2, "天翔浮遊", 40, "20秒間、視線の向きに飛ぶ", _levitate),
+		Spell.new(3, "完全治癒", 40, "船体・スーツを全快する", _heal),
+		Spell.new(3, "幻獣召喚", 40, "その土地の生き物を友として呼ぶ", _summon),
+		Spell.new(3, "千樹縛鎖", 40, "光る巨木の根が噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
+		Spell.new(5, "次元断裂", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
+		Spell.new(6, "暗黒太陽崩壊", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
+		Spell.new(4, "万雷天墜", 45, "巨大な雷を撃ち放ち、遠くの的を貫く", a.call(arcana.judgment), Arcana.THUNDER),
+		Spell.new(6, "灼天落日", 60, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
+		Spell.new(5, "天断大刃", 40, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
+		Spell.new(5, "万剣降臨", 45, "光の剣を次々に撃ち出して突き立て、まとめて爆ぜさせる", a.call(arcana.blades), Arcana.THUNDER),
 		Spell.new(0, "紅蓮流星群", 40, "燃える星を次々に撃ち出し、最後の一つが大地をえぐる", a.call(arcana.shower), Arcana.FIRE),
-		Spell.new(5, "九天雷獄", 70, "九本の雷の柱が的を囲み、中心へ特大の一本が落ちる", a.call(arcana.cage), Arcana.THUNDER),
-		Spell.new(7, "天河瀑流", 70, "光の滝が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
-		Spell.new(5, "天地開闢", 100, "遠くの一点へ極太の光を撃ち続け、最後に白く爆ぜる", a.call(arcana.genesis), Arcana.MOON)]
+		Spell.new(4, "九天雷獄", 70, "九本の雷の柱が的を囲み、中心へ特大の一本が落ちる", a.call(arcana.cage), Arcana.THUNDER),
+		Spell.new(6, "天河瀑流", 70, "光の滝が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
+		Spell.new(4, "天地開闢", 100, "遠くの一点へ極太の光を撃ち続け、最後に白く爆ぜる", a.call(arcana.genesis), Arcana.MOON)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ
@@ -92,7 +79,6 @@ func cast() -> void:
 	if current.col != Color.WHITE: _tint = current.col; imbue = 12.0   # 放った技の力が、しばらく刃に宿る
 	power = POWER * maxf(current.cost / BASE, 1) * (AWAKE if awake > 0 else 1.0) * (1 + .15 * chain)   # 消費が重い技ほど、規模も威力も大きい
 	if g.heavens.rain > .5 and current.col in [Arcana.THUNDER, Arcana.AZURE]: power *= 1.3; g.hud.say("雨が、雷と水の技に力を与える", 2)
-	if echo > 0: for i in 2: Fx.script(g.world, [[.35 * (i + 1), func(): if g.on_foot() or g.mode == Game.Mode.FLY: out.call()]])
 	out.call()
 
 # 敵に与えた傷で、解放のゲージがたまる
@@ -209,9 +195,8 @@ func _fizzle(why: String) -> void:
 	g.hud.say(why, 2)
 
 func tick(dt: float) -> void:
-	_now += dt
 	mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
-	echo = maxf(0, echo - dt); counter -= dt; _swing -= dt; _chain_t -= dt; imbue = maxf(0, imbue - dt)
+	counter -= dt; _swing -= dt; _chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
 	_away = move_toward(_away, 0.0 if _swing > -.6 else 1.0, dt * 6)   # 刃は振っている間だけ見せる。ふだんは画面に出さない
 	_hold()
@@ -232,14 +217,6 @@ func tick(dt: float) -> void:
 		if _aura < 0 and g.on_foot():   # 足元から立ちのぼる光
 			_aura = .25; Fx.motes(g.near, g.walker.pos - g.near.position, Arcana.GOLD, 18, 6, .9, 9, .02)   # 小さな粒。視界をふさがない
 	g.walker.boost = (1.7 if awake > 0 else 1.0) * (.45 if g.monsters.snare > 0 else 1.0)
-	if g.mode in [Game.Mode.FLY, Game.Mode.WALK] and g.near and (_past.is_empty() or _now - _past[-1].time > .25):
-		var m := Moment.new()
-		m.time = _now; m.mode = g.mode; m.near = g.near; m.hull = g.hull
-		m.at = Transform3D(g.ship.basis, g.ship.position - g.near.position) if g.mode == Game.Mode.FLY else Transform3D(Basis(), g.walker.pos - g.near.position)
-		_past.append(m)
-		while _now - _past[0].time > REWIND_SECONDS: _past.pop_front()
-
-func forget() -> void: _past.clear()   # 星系が変わったとき
 
 # --- 狙い ---
 func _look() -> Vector3: return -g.cam.basis.z
@@ -413,23 +390,6 @@ func _rebirth() -> String:
 		g.progress.save())
 	return ""
 
-# --- 時間 ---
-func _rewind() -> String:
-	var m: Moment
-	for q in _past:
-		if q.mode == g.mode and is_instance_valid(q.near) and (q.near == g.near or q.mode == Game.Mode.FLY): m = q; break
-	if not m or _now - m.time < 1: return "戻れる過去がない"
-	if m.mode == Game.Mode.FLY:
-		g.ship.transform = Transform3D(m.at.basis, m.near.position + m.at.origin)
-		g.ship.stop(); g.ship.cam_rot = g.ship.quaternion
-	else:
-		g.walker.place(m.near.position + m.at.origin, g.walker.facing)
-		g.walker.soft = true
-	g.hull = maxf(g.hull, m.hull)
-	_past.clear()
-	g.hud.flash = 1.0
-	return ""
-
 # --- 空間 ---
 func _blink() -> String:
 	if g.mode == Game.Mode.RIDE: return "生き物から降りて使う"
@@ -456,29 +416,6 @@ func _clear_space(at: Vector3) -> bool:
 	for p in g.planets:
 		if not p.shattered and at.distance_to(p.position) < p.R * (1.5 if p.body.type == "hole" else 1.0) + p.amp + 400: return false
 	return true
-
-func _gate() -> String:
-	if g.mode == Game.Mode.FLY:
-		var p := _planet_ahead(func(q): return q.body.type != "hole")
-		if not p: return "行き先の惑星が視線の先にない"
-		var from := (g.ship.position - p.position)
-		if from.length() < p.R * 1.8: return "もう着いている"
-		g.ship.position = p.position + from.normalized() * p.R * 1.7
-		g.ship.stop()
-		g.hud.say("%sの前に出た" % p.body.name, 3)
-	else:
-		if g.walker.pos.distance_to(g.ship.position) < 14: return "船はすぐそこにある"
-		if g.mode == Game.Mode.RIDE: g.dismount()
-		var p := g.near
-		var out := p.push_out(g.ship.position + g.ship.basis.x * 7 - p.position, 1).normalized()
-		g.walker.place(p.position + out * (p.R + p.wade(out)), g.walker.facing)
-	g.hud.flash = 1.0
-	return ""
-
-func _echo() -> String:
-	if echo > 0: return "残影はすでに立っている"
-	echo = 15.0; g.hud.flash = .4; g.hud.say("残影が立った。放つ技が三重になる", 3)
-	return ""
 
 func _levitate() -> String:
 	if g.mode != Game.Mode.WALK: return "自分の足で立って使う"

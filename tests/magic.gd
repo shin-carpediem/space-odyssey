@@ -15,7 +15,6 @@ func run() -> void:
 	await trees()
 	await meteor()
 	await town()
-	await stopping()
 	await moving()
 	await living()
 	await foes()
@@ -32,9 +31,9 @@ func here() -> Vector3: return g.walker.pos - g.near.position
 
 func choosing() -> void:
 	title = "選ぶ"
-	await tap(KEY_4); eq(m.current.name, "瞬間転移")
-	await tap(KEY_4); eq(m.current.name, "次元開門", "同じ系統で次の呪文")
-	await tap(KEY_4); await tap(KEY_4); await tap(KEY_4); eq(m.current.name, "瞬間転移", "一周する")
+	await tap(KEY_3); eq(m.current.name, "時空断層")
+	await tap(KEY_3); eq(m.current.name, "瞬間転移", "同じ系統で次の呪文")
+	await tap(KEY_3); await tap(KEY_3); eq(m.current.name, "時空断層", "一周する")
 	for i in Magic.SCHOOLS.size(): check(m.spells.any(func(s): return s.school == i), "空の系統がない")
 	m.mp = 5.0
 	var at: Vector3 = g.ship.position
@@ -132,18 +131,6 @@ func town() -> void:
 	check(not b.broken and c._rubble.is_empty() and earth.push_out(f.pos(), .5) != f.pos(), "再生で建物が戻る")
 	await secs(2)
 
-func stopping() -> void:
-	title = "時間"
-	await stand(spot * earth.R)
-	await secs(9)
-	var me := here()
-	await hold([KEY_W, KEY_SHIFT], 3)
-	g.hull = 40.0; g.since_hit = 0
-	check(here().distance_to(me) > 25)
-	await secs(3)
-	await cast("因果逆行")
-	check(here().distance_to(me) < 3 and g.hull > 90, "8秒前の場所と体力に戻る %s" % here().distance_to(me))
-
 func moving() -> void:
 	title = "空間"
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 40)
@@ -155,8 +142,6 @@ func moving() -> void:
 	g.hull = g.progress.max_hull()
 	await until(func(): return g.walker.grounded, 15)
 	eq(g.hull, g.progress.max_hull(), "落ちても傷つかない")
-	await cast("次元開門")
-	check(g.walker.pos.distance_to(g.ship.position) < 13, "船のそばへ戻る")
 	await cast("天翔浮遊")
 	g.walker.pitch = .5
 	await hold([KEY_W, KEY_SHIFT], 5)
@@ -266,12 +251,8 @@ func foes() -> void:
 	big = await foe("岩巨像", 20); big.poise = -1e9; g.walker.dodge_wait = 0; m._swing = 0; var w0: Vector3 = g.walker.pos
 	g.walker.dash(Vector2.ZERO, here().normalized()); m._rush(); await secs(.5)
 	check(1e6 - big.hp >= 130 and g.walker.pos.distance_to(w0) > 20, "回避の勢いで振ると駆け抜け斬り。遠くまで抜けて斬る %s" % (1e6 - big.hp))
-	title = "残影"
-	big = await foe("岩巨像", 20); m.chain = 0; m._chain_t = 0; await cast("万雷天墜"); await secs(2.5); var one := 1e6 - big.hp; big.hp = 1e6
-	await cast("残影三重"); check(m.echo > 14, "残影が立つ"); m._chain_t = 0
-	await cast("万雷天墜"); await secs(3.5)
-	near_eq(1e6 - big.hp, one * 3, 1, "放った技が三重になる"); check(mo.combo >= 3, "続けて当てると連撃が数えられる")
-	m.echo = 0; await secs(4.2); eq(mo.combo, 0, "間があくと連撃は途切れる")
+	big = await foe("岩巨像", 20); m._chain_t = 0; await cast("天断大刃"); await secs(1.5); check(mo.combo >= 3, "続けて当てると連撃が数えられる")
+	await secs(4.2); eq(mo.combo, 0, "間があくと連撃は途切れる")
 	big = await foe("巨人", 40); big.hp = 1e6; await cast("天断大刃"); await secs(.5)
 	check(big.down > 0 and big.held > 0 and said("体勢を崩した"), "巨体は、大きく打たれると体勢を崩して動けなくなる")
 	var h2: float = big.hp; g.monsters._hit(big, 10); near_eq(h2 - big.hp, 15, .01, "崩れている間は 1.5 倍効く")
@@ -283,6 +264,7 @@ func foes() -> void:
 	if not trees.is_empty():
 		g.monsters.clear(); var stomper := g.monsters.spawn(earth, "巨人", trees[0].pos(), -g.walker.facing); stomper.hp = 1e6; stomper.bite = 1e9; stomper.slam = 1e9
 		check(await until(func(): return earth.scars.has(trees[0].id), 5), "巨体は、行く手の木を踏み倒して進む")
+	for s in g.get_tree().get_nodes_in_group("spell"): s.free()   # 降りつづける技が次の検査に混ざらないように
 	big = await foe("巨人", 40); big.hp = 300; var c0: int = g.progress.crystals; g.monsters._hit(big, 200)
 	check(big.broke and g.progress.crystals >= c0 + 5, "巨体を削ると外殻が砕けてクリスタルが出る")
 	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
@@ -363,8 +345,7 @@ func planets() -> void:
 	await cast("星核粉砕")
 	check(await until(func(): return planet("木星").shattered, 5), "ガス惑星も砕ける")
 	await aim.call(planet("火星"), 9)
-	await cast("次元開門")
-	near_eq(g.ship.position.distance_to(planet("火星").position), planet("火星").R * 1.7, 60, "狙った惑星の前へ")
+	g.ship.position = planet("火星").position + (g.ship.position - planet("火星").position).normalized() * planet("火星").R * 1.7; g.ship.stop()
 	var from: Vector3 = g.ship.position - planet("火星").position
 	g.ship.basis = Basis.looking_at(from.normalized()); await frames(3)
 	await cast("瞬間転移")

@@ -72,7 +72,6 @@ func load_system(id: int) -> void:
 	var s := progress.here()
 	fauna.clear(); monsters.clear()
 	combat.enter_system()
-	magic.forget()
 	for p in planets:
 		world.remove_child(p)
 		p.free()
@@ -114,7 +113,6 @@ func replace_planet(p: Planet) -> Planet:
 	if fauna.planet == p: fauna.clear(); monsters.clear()
 	if home == p: home = q
 	if near == p: near = q
-	magic.forget()
 	world.remove_child(p)
 	p.queue_free()
 	return q
