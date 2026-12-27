@@ -193,16 +193,13 @@ func sunfall() -> void:
 			if s.p: m._dust(s.p, s.position, Color(.3, .25, .22), 120, 40 * k * BIG, 3.0)
 			_shake(2.6); _smite(s, Vector3.ZERO, 34 * k); _crater(s, 30 * k))
 
-# 万雷天墜: 天から一本の巨大な雷の柱。まわりに稲妻が踊る
+# 万雷天墜: 手元から巨大な雷を撃ち放ち、遠くの的を貫く。まわりに稲妻が踊る
 func judgment() -> void:
-	var s := _stage(5.0); var k := s.k; var high := 150.0
-	Fx.circle(s, Vector3(0, high, 0), Vector3.UP, 30 * k, THUNDER, .7, 2.0, 8); Fx.circle(s, _normal(s) * .8, _normal(s), 24 * k, THUNDER, .6, 2.2, 6)
+	var s := _stage(5.0); var k := s.k
+	Fx.circle(s, _normal(s) * .8, _normal(s), 24 * k, THUNDER, .6, 2.2, 6)
 	Fx.script(s, [[.9, func():
-		var b := Fx.beam(s, THUNDER)
-		Fx.flow(s, func(q):
-			Fx.span(b, Vector3.UP * high, Vector3.UP * high * (1 - minf(q * 8, 1)), 13 * k * (1 + .1 * sin(q * 80)) * (1 - pow(q, 4)))
-			for n in b: Fx.put(n, "fade", 1 - pow(q, 4)), 1.6).tween_callback(func(): for n in b: n.queue_free())
-		for i in 8: Fx.bolt(s, Vector3(0, high, 0), _disk(30 * k), 1.6, THUNDER, .9, 3)
+		_shot(s, Vector3.UP * 2, 13 * k, 1.6, THUNDER)
+		for i in 8: Fx.bolt(s, s.grip(), _disk(30 * k), 1.6, THUNDER, .9, 3)
 		Fx.burst(s, Vector3.UP, THUNDER, 30 * k, 1.8); Fx.light(s, Vector3.UP * 20, THUNDER, 300 * k, 12, 1.6)
 		_shake(2.4); _smite(s, Vector3.ZERO, 28 * k); _crater(s, 16 * k)]])
 
@@ -326,14 +323,14 @@ func rift() -> void:
 	Fx.script(s, steps)
 
 # --- 消費に見合う大技 ---
-# 紅蓮流星群: 燃える星が斜めに降りそそぎ、最後の大きな一つが大地をえぐる
+# 紅蓮流星群: 手元から燃える星を次々に撃ち出し、最後の大きな一つが大地をえぐる
 func shower() -> void:
 	var s := _stage(6.0); var k := s.k; var steps := []
 	Fx.circle(s, _normal(s) * .8, _normal(s), 30 * k, FIRE, .5, 3.0, 7); _launch(s, FIRE)
 	for i in 14:
 		var last := i == 13; var to := Vector3.ZERO if last else _floor(s, _disk(28 * k)); var big := 2.4 if last else 1.0
 		steps.append([.5 if i == 0 else .14, func():
-			var from := to + Vector3(40, 150, 60); var b := Fx.beam(s, FIRE); var head := Fx.orb(s, from, GOLD); head.scale = Vector3.ONE * 3 * k * big
+			var from := s.grip() + Vector3(randf_range(-8, 8), randf_range(3, 10), 0); var b := Fx.beam(s, FIRE); var head := Fx.orb(s, from, GOLD); head.scale = Vector3.ONE * 3 * k * big
 			Fx.flow(head, func(q): head.position = from.lerp(to, q); Fx.span(b, head.position, head.position.lerp(from, .35), 2.2 * k * big), .45).tween_callback(func():
 				head.queue_free()
 				for n in b: n.queue_free()
@@ -355,6 +352,14 @@ func _column(s: Stage, at: Vector3, high: float, w: float, sec: float, col: Colo
 	var b := Fx.beam(s, col)
 	Fx.flow(s, func(q):
 		Fx.span(b, at + Vector3.UP * high, at + Vector3.DOWN * 2, w * (1 + .1 * sin(q * 80)) * smoothstep(0, .06, q) * (1 - pow(q, 4)))
+		for n in b: Fx.put(n, "fade", 1 - pow(q, 4)), sec).tween_callback(func(): for n in b: n.queue_free())
+
+# 手元から的へ撃ち出す光。術者が光に埋もれないよう、太さは距離で抑え、少し先から伸ばす
+func _shot(s: Stage, to: Vector3, w: float, sec: float, col: Color) -> void:
+	var a := s.grip(); var r := clampf(a.distance_to(to) * .05, 1.0, w); var from := a + (to - a).normalized() * r * 3
+	var b := Fx.beam(s, col, 1.0)
+	Fx.flow(s, func(q):
+		Fx.span(b, from, from.lerp(to, minf(q * 6, 1)), r * (1 + .1 * sin(q * 80)) * (1 - pow(q, 4)))
 		for n in b: Fx.put(n, "fade", 1 - pow(q, 4)), sec).tween_callback(func(): for n in b: n.queue_free())
 
 # 九天雷獄: 九本の雷の柱が檻のように的を囲み、最後に中心へ特大の一本が落ちる
@@ -404,12 +409,12 @@ func nova() -> void:
 			if s.p: g.monsters.hit_near(s.position, r * 1.6 * BIG, 300 * k)
 			_crater(s, r))
 
-# 天地開闢: 天と地の陣をつなぐ極太の光が立ち続け、脈打つたびに一帯を打ち、最後に白く爆ぜる
+# 天地開闢: 手元から遠くの一点へ極太の光を撃ち続け、脈打つたびに一帯を打ち、最後に白く爆ぜる
 func genesis() -> void:
-	var s := _stage(8.0); var k := s.k; var high := 220.0; var w := 16.0 * k
-	Fx.circle(s, Vector3(0, high, 0), Vector3.UP, w * 2.2, MOON, .8, 5.0, 12); Fx.circle(s, _normal(s) * .8, _normal(s), w * 2, MOON, .7, 5.0, 12); _launch(s, MOON)
+	var s := _stage(8.0); var k := s.k; var w := 16.0 * k
+	Fx.circle(s, _normal(s) * .8, _normal(s), w * 2, MOON, .7, 5.0, 12); _launch(s, MOON)
 	Fx.script(s, [[1.0, func():
-		_column(s, Vector3.ZERO, high, w, 3.6, MOON); Fx.light(s, Vector3.UP * 30, MOON, 400 * k, 14, 3.6)
+		_shot(s, Vector3.UP * 2, w, 3.6, MOON); Fx.light(s, Vector3.UP * 30, MOON, 400 * k, 14, 3.6)
 		for i in 6: Fx.script(s, [[i * .55 + .01, func():
 			m._ring(s, _normal(s) * (1.2 + i), MOON.lerp(Color.WHITE, .4), w * (2.5 + i), 1.3); Fx.burst(s, Vector3.UP * 2, MOON, w * 1.5, 1.0); _shake(1.6); _smite(s, Vector3.ZERO, w * 2, false)
 			if s.p: g.monsters.hit_near(s.position, w * 2 * BIG, 60 * k)]])
