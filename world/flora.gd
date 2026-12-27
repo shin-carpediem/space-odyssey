@@ -16,7 +16,7 @@ static func leaf(c: Color, mode := 0) -> ShaderMaterial:
 static func broad(c: Color, sd: int, far := false) -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = sd
-	var bark := Themes.mat(Color(.3, .22, .16), 0, 0, .9, 6)
+	var bark := Themes.mat(Color(.27, .23, .19), 0, 0, .9, 6)
 	var parts := []; var cards := []
 	var p := Vector3(0, -.6, 0); var w := .42
 	for i in 4:  # 少しずつ曲がる幹
@@ -65,10 +65,10 @@ static func grass(c: Color) -> ArrayMesh:
 	r.seed = 5
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 26:
+	for i in 36:
 		var a := r.randf() * TAU
 		var o := Vector3(r.randfn(), 0, r.randfn()) * .3
-		var h := r.randf_range(.25, .72); var w := Vector3(cos(a), 0, sin(a)) * r.randf_range(.012, .022)
+		var h := r.randf_range(.25, .72); var w := Vector3(cos(a), 0, sin(a)) * r.randf_range(.007, .014)
 		var lean := Vector3(-sin(a), 0, cos(a)) * r.randf_range(.05, .3)
 		var m := o + Vector3(0, h * .55, 0) + lean * .35; var t := o + Vector3(0, h, 0) + lean
 		st.set_normal((Vector3.UP + lean * .8).normalized())

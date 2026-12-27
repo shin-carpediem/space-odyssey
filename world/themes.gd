@@ -110,7 +110,7 @@ static func build(t: String) -> Dictionary:
 	match t:
 		"earth":
 			var gr := win(Color(.45, .5, .56), Color(1, .85, .6), .35, .7)
-			var br := win(Color(.62, .5, .42), Color(1, .8, .5), .35, .6)
+			var br := win(Color(.62, .5, .42), Color(1, .8, .5), .35, .6); gr.set_shader_parameter("vary", 1.0)
 			var wh := mat(Color(.88, .87, .84)); var red := mat(Color(.85, .22, .1)); var iron := mat(Color(.36, .28, .22), 0, .3)
 			var gre := mat(Color(.3, .55, .48)); var tile := mat(Color(.35, .22, .2)); var sand := mat(Color(.8, .66, .42)); var car := mat(Color(.8, .1, .1), 0, .4, .3)
 			var home := win(Color(.86, .84, .8), Color(1, .85, .6), .3, .6, Vector2(2.5, 2.45)); home.set_shader_parameter("shop", 0.0)

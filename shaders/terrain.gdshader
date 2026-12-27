@@ -40,7 +40,7 @@ void fragment(){
 		float lat=abs(up.y)+(big-0.5)*0.25;
 		float dry=smoothstep(0.2,0.3,lat)*smoothstep(0.56,0.46,lat)*smoothstep(0.44,0.56,texture(tex,lp.xz*0.00021).r+(big-0.5)*0.3);
 		col=mix(col,vec3(0.55,0.36,0.17),dry*smoothstep(0.7,0.4,t));
-		snow=smoothstep(0.86,0.93,lat); col=mix(col,vec3(0.92,0.95,1.0),snow);
+		snow=smoothstep(0.86,0.93,lat); col=mix(col,vec3(0.8,0.84,0.9),snow);
 	}
 	float beach=0.0;
 	if(sea>-1e8&&lava<0.5&&earth>0.5){ beach=smoothstep(sea+3.6,sea+1.4,h+(mid-0.5)*2.5)*(1.0-rocky); col=mix(col,vec3(0.34,0.28,0.18),beach); } // 波打ち際の砂浜
@@ -49,6 +49,7 @@ void fragment(){
 	if(sea>-1e8&&lava<0.5) col*=mix(0.72,1.06,smoothstep(0.42,0.6,texture(tex,(lp.xz+lp.y*0.37)*0.00045+game_time*0.0012).r)); // 流れる雲の影
 	ALBEDO=col; ROUGHNESS=mix(0.95,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=0.2; // 濡れた砂は光る
 	float bh=(fine*mix(0.06,0.15,rocky)+grain*0.018)*smoothstep(70.0,8.0,dist)+mid*mix(0.35,1.1,rocky)*smoothstep(700.0,60.0,dist)+strata*rocky*0.4*smoothstep(400.0,40.0,dist);
+	bh*=1.0-0.9*smoothstep(0.0,0.25,max(snow,frost))*(1.0-0.6*rocky); // 雪面はなめらか。細かな凹凸を付けると斜めの日でざらつく
 	if(dunes>0.5){ // 砂漠: 風紋と、砂丘の明暗
 		float rp=sin(dot(lp,vec3(0.9,0.3,0.5))*3.2+mid*9.0+big*30.0); float flat_k=(1.0-rocky)*smoothstep(160.0,12.0,dist);
 		bh+=rp*0.13*flat_k; ALBEDO*=1.0+0.13*rp*flat_k; ALBEDO*=mix(0.82,1.12,smoothstep(0.35,0.65,dot(tri(lp*0.004),w)));
@@ -69,6 +70,9 @@ void fragment(){
 			ALBEDO=mix(ALBEDO,rc,rd); NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),rd*0.7));
 			vec2 pv=abs(fract(g/0.6)-0.5); float pj=smoothstep(0.44,0.48,max(pv.x,pv.y))*smoothstep(50.0,10.0,dist);
 			ALBEDO=mix(ALBEDO,(lin(road)*0.9+0.10)*(0.7+0.5*grain)*(1.0-0.45*pj)*(1.0-0.5*smoothstep(0.25,0.05,abs(m-3.75))),smoothstep(5.0+aa,5.0-aa,m)*(1.0-rd)*in_c);
+			float yard=in_c*(1.0-rd)*smoothstep(5.0-aa,5.0+aa,m)*smoothstep(0.62,0.5,patch_n); // 街区の中は敷石の広場。所々に芝が残る
+			vec2 sl=abs(fract(g/1.2)-0.5); float sj=smoothstep(0.45,0.49,max(sl.x,sl.y))*smoothstep(70.0,12.0,dist);
+			ALBEDO=mix(ALBEDO,(lin(road)*0.5+0.17)*(0.72+0.3*grain+0.25*fine)*(1.0-0.35*sj),yard);
 			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(m-3.4))*in_c;
 		}
 	}

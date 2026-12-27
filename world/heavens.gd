@@ -83,7 +83,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	var up := Vector3.UP
 	if near and near.landable and near.body.atmo != Color.BLACK:
 		up = (eye - near.position).normalized()
-		a = clampf(1 - (eye.distance_to(near.position) - near.R) / (near.R * .3), 0, 1)
+		a = clampf(1.25 - (eye.distance_to(near.position) - near.R) / (near.R * .4), 0, 1)   # 高さ 0.1R までは空がそのまま、0.5R で宇宙
 		a = a * a * (3 - 2 * a)
 		col = near.body.atmo
 	var sdir := (light - eye).normalized()

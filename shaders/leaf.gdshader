@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled,alpha_to_coverage;
 #include "screen.gdshaderinc"
 global uniform float game_time;
 #include "noise.gdshaderinc"
@@ -14,19 +14,19 @@ void vertex(){
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+(mode==2?gust*2.0:0.0))*k*wind*gust; VERTEX.z+=cos(ph*0.8)*k*wind*gust;
 }
 void fragment(){
-	vec3 c=dec(col.rgb)*(0.72+0.5*tone);
+	vec3 c=dec(col.rgb)*(0.72+0.5*tone); c=mix(c,vec3(dot(c,vec3(0.3,0.6,0.1)))*vec3(1.1,1.0,0.6),0.3); // 生の緑は鮮やかすぎる。くすんだ草色へ寄せる
 	if(mode==2){ c=mix(c,vec3(0.38,0.33,0.15)*(0.7+0.5*tone),clamp(smoothstep(0.45,0.75,dry)*0.75+arid*0.8,0.0,0.9)); c*=mix(0.5,1.3,clamp(top*1.4,0.0,1.0)); c=mix(c,c*vec3(1.25,1.2,0.7),smoothstep(0.45,0.75,top)*0.5); } // 根元は暗く、穂先は黄ばむ。所々に枯れ草
 	else{
 		float al=0.0; float shade=1.0;
 		if(mode==0){
 			for(int i=0;i<9;i++){ float fi=float(i); vec2 ce=vec2(hash13(vec3(fi,1.0,3.0)),hash13(vec3(fi,5.0,2.0)))*0.72+0.14; float an=hash13(vec3(fi,8.0,1.0))*6.28;
 				vec2 d=UV-ce; d=vec2(d.x*cos(an)-d.y*sin(an),d.x*sin(an)+d.y*cos(an)); float x=d.x/0.17; float hw=0.075*(1.0-x*x);
-				if(abs(x)<1.0&&abs(d.y)<hw){ al=1.0; shade=0.72+0.45*hash13(vec3(fi,3.0,3.0))-0.25*smoothstep(0.012,0.0,abs(d.y))+0.2*x; } }
+				float fw=fwidth(d.y)+1e-4; if(abs(x)<1.0&&abs(d.y)<hw+fw){ al=max(al,smoothstep(-fw,fw,hw-abs(d.y))); shade=0.72+0.45*hash13(vec3(fi,3.0,3.0))-0.25*smoothstep(0.012,0.0,abs(d.y))+0.2*x; } }
 		}else{
 			float x=UV.x, y=UV.y-0.5; float len=0.46*(1.0-x*0.75);
 			float s=fract((x-abs(y)*0.7)*26.0); al=max(step(abs(y),len)*step(0.42,s)*step(0.02,x),step(abs(y),0.018)); shade=0.65+0.6*abs(y)/len+0.3*x;
 		}
-		ALPHA=al; ALPHA_SCISSOR_THRESHOLD=0.5; c*=shade;
+		ALPHA=al; ALPHA_SCISSOR_THRESHOLD=0.35; ALPHA_ANTIALIASING_EDGE=0.6; c*=shade;
 		c*=mix(0.5,1.15,smoothstep(-0.5,0.7,ny)); c=mix(c,c*vec3(1.3,1.08,0.5),smoothstep(0.55,0.85,dry)*0.55); c=mix(c,c*vec3(0.7,0.85,0.75),smoothstep(0.45,0.15,dry)*0.5); // 樹冠の下は暗く、木立ごとに色が違う
 	}
 	if(!FRONT_FACING) NORMAL=-NORMAL;

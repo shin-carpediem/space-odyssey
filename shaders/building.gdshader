@@ -2,11 +2,13 @@ shader_type spatial;
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
 #include "fog.gdshaderinc"
-uniform vec4 base:source_color; uniform vec4 lit:source_color; uniform float lit_rate=0.4; uniform float energy=1.5; uniform vec2 cell=vec2(2.2,3.2); uniform float metal=0.2; uniform float shop=1.0;
+uniform vec4 base:source_color; uniform vec4 lit:source_color; uniform float lit_rate=0.4; uniform float energy=1.5; uniform vec2 cell=vec2(2.2,3.2); uniform float metal=0.2; uniform float shop=1.0; uniform float vary=0.0;
 varying vec3 p; varying vec3 n; varying float id; varying vec3 ray;
 void vertex(){ p=VERTEX; n=NORMAL; id=float(INSTANCE_ID); ray=VERTEX-(inverse(MODEL_MATRIX)*vec4(CAMERA_POSITION_WORLD,1.0)).xyz; }
 void fragment(){
 	vec3 wall_c=dec(base.rgb); vec3 lit_c=dec(lit.rgb);
+	if(vary>0.5){ float pid=hash13(vec3(id,4.0,7.0)); // 棟ごとに壁の色が違う: 砂色、白、濃い石、元の色
+		wall_c=pid<0.28?dec(vec3(0.66,0.6,0.51)):(pid<0.5?dec(vec3(0.74,0.72,0.68)):(pid<0.66?dec(vec3(0.36,0.35,0.36)):wall_c)); }
 	vec3 fn=normalize(cross(dFdx(p),dFdy(p))); if(dot(fn,n)<0.0) fn=-fn; float side=step(abs(fn.y),0.5);
 	vec3 rt=normalize(vec3(fn.z+1e-5,0.0,-fn.x)); vec2 q=vec2(dot(p,rt),p.y); vec2 e=q/cell; vec2 f=fract(e); vec2 ij=floor(e);
 	float dist=length(VERTEX); float mid=smoothstep(350.0,50.0,dist); float near=smoothstep(60.0,8.0,dist);
@@ -50,10 +52,10 @@ void fragment(){
 	float fr=0.07+0.93*pow(1.0-max(dot(NORMAL,VIEW),0.0),4.0);
 	vec3 rf=reflect(normalize(ray),fn); float tilt=(rnd-0.5)*0.22;
 	vec3 sky=mix(haze_col*1.15,haze_col*vec3(0.42,0.6,1.0)*0.75,smoothstep(-0.05,0.75,rf.y+tilt))*fr*(0.85+0.3*rr);
-	float glass=w*(1.0-frame);
+	float glass=w*(1.0-frame); float rev=1.0-0.65*smoothstep(0.84,0.97,in_f.y); // 窓は壁より奥にあり、上の縁に影が落ちる
 	vec3 fc=mix(wall_c*0.35+0.05,vec3(0.10,0.06,0.04),door);
-	ALBEDO=mix(mix(wall,fc,frame),mix(inn*0.35*(1.0-0.6*fr*day),vec3(0.12,0.07,0.04),door*step(in_f.y,0.7)),glass);
-	EMISSION=glass*(inn*on*energy*mix(1.3,0.12,day)+sky*1.5)*(1.0-door*step(in_f.y,0.7));   // 昼は部屋の明かりより空の映り込みが勝つ
+	ALBEDO=mix(mix(wall,fc,frame),mix(inn*0.2*rev*(1.0-0.6*fr*day),vec3(0.12,0.07,0.04),door*step(in_f.y,0.7)),glass);
+	EMISSION=glass*(inn*on*energy*mix(1.3,0.12,day)+sky*1.5*rev)*(1.0-door*step(in_f.y,0.7));   // 昼は部屋の明かりより空の映り込みが勝つ
 	ROUGHNESS=mix(ro,0.08,glass); METALLIC=metal*(1.0-glass)*0.5; SPECULAR=mix(0.35,0.7,glass);
 	h-=w*0.09*mid; h+=frame*0.05*mid;
 	NORMAL=bump(NORMAL,VERTEX,h*mid);

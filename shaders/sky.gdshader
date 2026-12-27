@@ -8,9 +8,10 @@ void sky(){
 	float w=fbm(q); float n=fbm(q+w*1.8); float m=fbm(q*2.1+n*2.0+40.0);
 	vec3 c=neb_a*pow(smoothstep(0.42,0.85,n),1.6)*0.9+neb_b*pow(smoothstep(0.45,0.85,m),2.0)*0.7;
 	c*=smoothstep(0.75,0.3,fbm(q*3.0+9.0))+0.25;
+	c*=0.55*mix(0.3,1.0,smoothstep(0.8,0.15,abs(d.y+0.3*sin(d.x*2.0+seed)))); // 星雲は空を横切る一本の帯に集まり、ほかは暗い
 	vec3 p=d*170.0; vec3 ip=floor(p); float r=hash13(ip+3.0);
-	if(r>0.965){ vec3 o=vec3(hash13(ip+7.0),hash13(ip+13.0),hash13(ip+29.0))*0.6+0.2;
-		c+=smoothstep(0.17,0.0,length(fract(p)-o))*(r-0.96)*25.0*mix(vec3(1.0,0.8,0.6),vec3(0.7,0.85,1.0),hash13(ip+51.0)); }
+	if(r>0.9){ vec3 o=vec3(hash13(ip+7.0),hash13(ip+13.0),hash13(ip+29.0))*0.6+0.2;
+		c+=smoothstep(0.17,0.0,length(fract(p)-o))*pow((r-0.9)*10.0,4.0)*1.3*mix(vec3(1.0,0.8,0.6),vec3(0.7,0.85,1.0),hash13(ip+51.0)); }
 	float e=dot(up,sun); float day=smoothstep(-0.2,0.25,e);
 	float hz=pow(1.0-clamp(dot(d,up),0.0,1.0),3.0);
 	vec3 air=mix(atmo_col*atmo_col*0.4,mix(atmo_col,vec3(0.8),0.3)*0.7,hz)*day;
