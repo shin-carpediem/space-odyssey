@@ -109,6 +109,10 @@ func _floor(s: Stage, at: Vector3) -> Vector3:
 func _normal(s: Stage) -> Vector3: return (s.basis.inverse() * s.p.normal_at(s.position.normalized())).normalized() if s.p else Vector3.UP
 # 手元から的へ走る稲妻。目の前では帯が板に見えるので、少し先から細く出す
 func _bolt(s: Stage, to: Vector3, sec: float) -> void: var a := s.grip(); Fx.bolt(s, a.lerp(to, .12), to, clampf(a.distance_to(to) * .008, .2, 1.6), THUNDER, sec, 3)
+# 空から的へ落ちる雷。同じ道すじを少しずつ変えて n 回打ち直すので、sec 秒のあいだ瞬きながら立ち続ける
+func _strike(s: Stage, at: Vector3, wide: float, sec: float, n := 3) -> void:
+	var w := clampf(s.grip().distance_to(at) * .012, .3, 2.5) * wide; var top := at + (_normal(s) * 70 + Vector3(randf_range(-12, 12), 0, randf_range(-12, 12))) * s.k
+	for i in n: Fx.script(s, [[sec * i / n, func(): Fx.bolt(s, top, at, w * (1.0 if i == 0 else .6), THUNDER, sec / n * 1.7, 3 if i == 0 else 1)]])
 # 広がる輪。自分を通りこすと、輪の縁が画面を斜めに横切る帯に見えるので、手前で止める
 func _ring(s: Stage, at: Vector3, col: Color, r: float, sec: float) -> void: m._ring(s, at, col, minf(r, maxf(at.distance_to(s.grip()) * .7, 3)), sec)
 # 爆ぜる光。自分が光の中に入って画面が白く埋まらないよう、大きさは手元からの距離で抑える
@@ -205,6 +209,7 @@ func judgment() -> void:
 	Fx.script(s, [[.9, func():
 		_shot(s, Vector3.UP * 2, 13 * k, 1.6, THUNDER)
 		for i in 8: _bolt(s, _disk(30 * k), .9)
+		_strike(s, Vector3.UP, 2.0, 1.5, 4); for i in 4: _strike(s, _disk(30 * k), .7, 1.0, 2)
 		_burst(s, Vector3.UP, THUNDER, 30 * k, 1.8); Fx.light(s, Vector3.UP * 20, THUNDER, 300 * k, 12, 1.6)
 		_shake(2.4); _smite(s, Vector3.ZERO, 28 * k); _crater(s, 16 * k)]])
 
@@ -233,8 +238,8 @@ func sweep() -> void:
 	var way := (-from).normalized() if Vector2(from.x, from.z).length() > 1 else Vector3.FORWARD; way.y = 0; way = way.normalized()
 	var r := maxf(Vector2(from.x, from.z).length() * 1.25, 45.0) * minf(k, 2.5) / 2
 	for i in 3:
-		var n := Fx.slash(s, from, Basis.looking_at(way, Vector3.UP), r * (1 - i * .06), [MOON, Color.WHITE, AZURE][i], .7, 1.0)
-		Fx.flow(n, func(q): n.basis = (Basis(Vector3.UP, lerpf(1.3, -1.3, q)) * Basis.looking_at(way, Vector3.UP)).scaled(Vector3.ONE * r * (1 - i * .06)), .45, i * .04)
+		var n := Fx.slash(s, from, Basis.looking_at(way, Vector3.UP), r * (1 - i * .06), [MOON, Color.WHITE, AZURE][i], 1.1, 1.0)
+		Fx.flow(n, func(q): n.basis = (Basis(Vector3.UP, lerpf(1.3, -1.3, q)) * Basis.looking_at(way, Vector3.UP)).scaled(Vector3.ONE * r * (1 - i * .06)), .65, i * .04)
 	Fx.light(s, from + way * r * .5, MOON, r * 3, 8, .6); _seal(s, MOON, from + way * r, .4)
 	_shake(1.4)
 	var steps := []
@@ -275,6 +280,12 @@ func rift() -> void:
 		Fx.span(b, from, from.lerp(end, minf(q * 8, 1)), w * (1 + .08 * sin(q * 60)) * (1 - pow(q, 6)))
 		for n in b: Fx.put(n, "fade", .7 * (1 - pow(q, 5))), 3.6).tween_callback(func(): for n in b: n.queue_free())
 	Fx.light(s, Vector3.UP * 10, MOON, 160 * k, 7, 3.4)
+	# 的の上に縦の裂け目が開き、向こう側の宇宙がのぞく。手元からの光は奥へ向かうので、これがないと何が起きたか見えない
+	var see := s.grip(); see.y = 0; see = see.normalized() if see.length() > .1 else Vector3.BACK
+	var tall := minf(high * .9, s.dist / BIG * 1.4)   # 大きさは的までの距離に収める。近くで開くと縁が画面の外へ出てしまう
+	var tear := Fx.part(s, Fx._keep("quad", func(): return QuadMesh.new()), "rift", MOON, {"aspect": 6.0})
+	tear.basis = Basis.looking_at(-see, Vector3.UP) * Basis(Vector3.BACK, PI / 2 + .12) * Basis.from_scale(Vector3(tall, tall / 3, 1)); tear.position = Vector3.UP * tall * .45
+	Fx.flow(tear, func(q): Fx.put(tear, "wide", .6 * sqrt(sin(PI * minf(q * 1.05, 1)))), 3.6).tween_callback(tear.queue_free)
 	var steps := []
 	for i in 10: steps.append([.3, func():
 		_shake(.6); Fx.motes(s, Vector3.UP * 3, Color(.8, .8, .75), 40, r, .8, 0, .3 * k); _smite(s, Vector3.ZERO, r * (.4 + i * .06), false)
@@ -312,9 +323,10 @@ func cage() -> void:
 	for i in 9:
 		var at := _floor(s, Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / 9))
 		steps.append([.8 if i == 0 else .16, func():
-			_shot(s, at, 3.5 * k, 2.6 - i * .16, THUNDER); _bolt(s, at, .5)
+			_shot(s, at, 3.5 * k, 2.6 - i * .16, THUNDER); _strike(s, at, 1.0, 2.6 - i * .16, 5)
 			_burst(s, at, THUNDER, 9 * k, 1.0); _shake(1.0); _smite(s, at, 9 * k, false)])
 	steps.append([.5, func():
+		_strike(s, Vector3.UP, 2.4, 1.6, 4)
 		_shot(s, Vector3.UP * 2, 14 * k, 1.6, THUNDER); _burst(s, Vector3.UP, THUNDER, 34 * k, 1.8); Fx.light(s, Vector3.UP * 20, THUNDER, 300 * k, 12, 1.6)
 		if s.p:
 			for f in g.monsters.list:

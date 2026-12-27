@@ -202,7 +202,10 @@ static func ribbon(to: Node3D, pts: PackedVector3Array, wide: float, col: Color,
 # 稲妻。枝分かれしながら a から b へ
 static func bolt(to: Node3D, a: Vector3, b: Vector3, wide: float, col: Color, sec: float, branches := 4) -> void:
 	var pts := PackedVector3Array([a]); var n := 18; var far := a.distance_to(b); var side := toward(b - a)
-	for i in range(1, n): pts.append(a.lerp(b, float(i) / n) + (side.x * randf_range(-1, 1) + side.z * randf_range(-1, 1)) * far * .045)
+	var drift := Vector3.ZERO   # 一区切りごとの折れに加えて、道すじ全体もふらつく。でないと遠目に直線に見える
+	for i in range(1, n):
+		drift += (side.x * randf_range(-1, 1) + side.z * randf_range(-1, 1)) * far * .04
+		pts.append(a.lerp(b, float(i) / n) + drift * sin(PI * i / n) + (side.x * randf_range(-1, 1) + side.z * randf_range(-1, 1)) * far * .045)
 	pts.append(b)
 	var r := ribbon(to, pts, wide, col)
 	flow(r, func(k): put(r, "fade", (1 - k) * (.55 + .45 * cos(k * 34)) if Settings.flash > .5 else 1 - k), sec).tween_callback(r.queue_free)
