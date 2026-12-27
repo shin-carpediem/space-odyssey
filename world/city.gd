@@ -89,7 +89,7 @@ func _place(mesh: Mesh, places: Array, kind: int, prefix: String) -> Array[Fragi
 		out.append(Fragile.new(kind, "x%s:%d" % [prefix, things.size() + i], places[i], [mm], i))
 	things.append_array(out)
 	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
+	mi.multimesh = mm; mi.visibility_range_end = 2500   # 宇宙からは建物の粒が点々の網に見えるので、遠くでは描かない(地面の色が街の跡を残す)
 	add_child(mi)
 	return out
 

@@ -10,7 +10,11 @@ uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
 global uniform float game_time; global uniform float wetness;
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 lp; varying vec3 ln;
-void vertex(){ lp=VERTEX; ln=NORMAL; }
+void vertex(){ lp=VERTEX; ln=NORMAL;
+	// 宇宙から見る星は丸い。離れるほど起伏を海面(なければ基準の半径)へ寄せ、山は陰影としてだけ残す
+	float far=smoothstep(R*1.6,R*5.0,length(CAMERA_POSITION_WORLD-MODEL_MATRIX[3].xyz));
+	float base=R+(sea>-1e8?sea:0.0); float l=length(VERTEX); VERTEX*=(base+(l-base)*mix(1.0,0.3,far))/l;
+}
 vec3 lin(vec3 c){ return pow(c,vec3(1.75)); } // 画面で見える色 → 計算用の色
 vec3 tri(vec3 p){ return vec3(texture(tex,p.yz).r,texture(tex,p.zx).r,texture(tex,p.xy).r); }
 void fragment(){
@@ -63,17 +67,18 @@ void fragment(){
 			vec2 g=vec2(dot(up,city_t[i]),dot(up,bt))*k;
 			vec2 e=abs(fract(g/34.0)-0.5)*34.0; float m=min(e.x,e.y);
 			float aa=max(0.15,dist*0.0015); float in_c=smoothstep(262.0,246.0,cd);
-			float rd=smoothstep(3.6+aa,3.6-aa,m)*in_c;
+			float seen=smoothstep(2500.0,800.0,dist); float marks=smoothstep(500.0,150.0,dist); // 遠くでは道の網目が点々に化けるので、ならした色にする
+			float rd=mix(0.3,smoothstep(3.6+aa,3.6-aa,m),seen)*in_c;
 			vec3 rc=lin(road)*(0.55+0.45*fine+0.6*grain);
-			rc=mix(rc,vec3(0.62),lanes*step(abs(m),0.09)*step(0.45,fract((e.x<e.y?g.y:g.x)*0.22))*step(6.0,max(e.x,e.y)));
-			float zb=lanes*step(4.6,max(e.x,e.y))*step(max(e.x,e.y),7.4)*step(m,3.0); rc=mix(rc,vec3(0.6),zb*step(0.5,fract(m*0.95)));
+			rc=mix(rc,vec3(0.62),marks*lanes*step(abs(m),0.09)*step(0.45,fract((e.x<e.y?g.y:g.x)*0.22))*step(6.0,max(e.x,e.y)));
+			float zb=marks*lanes*step(4.6,max(e.x,e.y))*step(max(e.x,e.y),7.4)*step(m,3.0); rc=mix(rc,vec3(0.6),zb*step(0.5,fract(m*0.95)));
 			ALBEDO=mix(ALBEDO,rc,rd); NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),rd*0.7));
 			vec2 pv=abs(fract(g/0.6)-0.5); float pj=smoothstep(0.44,0.48,max(pv.x,pv.y))*smoothstep(50.0,10.0,dist);
-			ALBEDO=mix(ALBEDO,(lin(road)*0.9+0.10)*(0.7+0.5*grain)*(1.0-0.45*pj)*(1.0-0.5*smoothstep(0.25,0.05,abs(m-3.75))),smoothstep(5.0+aa,5.0-aa,m)*(1.0-rd)*in_c);
+			ALBEDO=mix(ALBEDO,(lin(road)*0.9+0.10)*(0.7+0.5*grain)*(1.0-0.45*pj)*(1.0-0.5*smoothstep(0.25,0.05,abs(m-3.75))),smoothstep(5.0+aa,5.0-aa,m)*(1.0-rd)*in_c*seen);
 			float yard=in_c*(1.0-rd)*smoothstep(5.0-aa,5.0+aa,m)*smoothstep(0.62,0.5,patch_n); // 街区の中は敷石の広場。所々に芝が残る
 			vec2 sl=abs(fract(g/1.2)-0.5); float sj=smoothstep(0.45,0.49,max(sl.x,sl.y))*smoothstep(70.0,12.0,dist);
 			ALBEDO=mix(ALBEDO,(lin(road)*0.5+0.17)*(0.72+0.3*grain+0.25*fine)*(1.0-0.35*sj),yard);
-			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(m-3.4))*in_c;
+			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(m-3.4))*in_c*seen;
 		}
 	}
 	for(int i=0;i<crater_n;i++){ // 焼け跡
