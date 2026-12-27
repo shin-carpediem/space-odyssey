@@ -118,7 +118,7 @@ func setup(b: Body, sys: int, taken: Dictionary, wounds := Scars.new()) -> void:
 		img.generate_mipmaps()
 		detail_tex = ImageTexture.create_from_image(img)
 	if body.map and earth_mask.is_empty():
-		earth_mask = FileAccess.get_file_as_bytes("res://earth.bin")
+		earth_mask = FileAccess.get_file_as_bytes("res://world/earth.bin")
 	if body.theme != "":
 		_plan_cities()
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),

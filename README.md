@@ -164,26 +164,31 @@ M 星図と改造 / ESC 一時停止と設定 / H 説明の表示 / F11 全画�
 ## 開発
 
 - テスト: `tests/run.sh` (一部だけなら `tests/run.sh fly foot`)。セーブデータは隔離するので、遊んだ記録には触れません
-- セーブの形: 変えたら `progress.gd` の `VERSION` を上げます。ひとつ前の記録は `save.json.bak` に残ります
-- 生き物の追加: `species.gd` の `TABLE` に1行
-- 操作の割り当て: `controls.gd` の `MAP`
-- 魔法の追加: `magic.gd` の `spells` に1行と、効果の関数を1つ (見た目の部品は `fx.gd`)
-- モンスターの追加: `monsters.gd` の `KINDS` と `COAT` に1行ずつと、`creatures/make.py` に姿を1つ
-- 世界の追加: `themes.gd` の `INFO` に1項目、`build()` に1分岐、内装は `interiors.gd` の `ST` に1行
+- セーブの形: 変えたら `core/progress.gd` の `VERSION` を上げます。ひとつ前の記録は `save.json.bak` に残ります
+- 生き物の追加: `life/species.gd` の `TABLE` に1行
+- 操作の割り当て: `core/controls.gd` の `MAP`
+- 魔法の追加: `magic/magic.gd` の `spells` に1行と、効果の関数を1つ (見た目の部品は `magic/fx.gd`)
+- モンスターの追加: `life/monsters.gd` の `KINDS` と `COAT` に1行ずつと、`creatures/make.py` に姿を1つ
+- 世界の追加: `world/themes.gd` の `INFO` に1項目、`build()` に1分岐、内装は `world/interiors.gd` の `ST` に1行
 
-| ファイル | 受け持ち |
-|---|---|
-| `main.gd` (Game) | 司令塔。場面の切り替えと、目の前でできること (`Action`) |
-| `progress.gd` | クリスタル・改造・図鑑・航路の規則とセーブ |
-| `galaxy.gd` / `body.gd` / `planet.gd` / `city.gd` | 銀河の生成 / 天体の性質 / 地形と当たり判定 / 街と建物 |
-| `interiors.gd` / `room.gd` | 部屋の組み立て / 部屋の中を歩く |
-| `species.gd` / `creature.gd` / `fauna.gd` / `monsters.gd` | 種の表と体 / 1体の動きと騎乗 / 出現と視線の判定 / 敵の姿・動き・当たり判定 |
-| `ship.gd` / `cockpit.gd` / `walker.gd` / `combat.gd` | 操縦と船体 / 操縦席 / 徒歩 / 海賊戦 |
-| `controls.gd` / `settings.gd` / `menu.gd` | 操作の割り当てと案内 / 遊ぶ人の設定 / 一時停止の画面 |
-| `magic.gd` / `arcana.gd` / `fx.gd` | 呪文と魔力 / 雷・光・刃などの大技 / 光の部品 |
-| `scars.gd` / `fragile.gd` / `debris.gd` | 傷跡の記録 / 壊せるもの / 砕けた惑星 |
-| `heavens.gd` / `hud.gd` | 空と光 / 画面表示と星図 |
-| `creatures/make.py` / `shaders/fur.gdshader` | 生き物の体を彫って骨を入れる道具 (`uv run --with numpy --with scikit-image python creatures/make.py creatures` で作り直せる) / 毛並みと模様 |
-| `shape.gd` / `flora.gd` / `themes.gd` / `person.gd` | 形の部品 / 植物・岩・結晶 / 文明ごとの見た目 / 住人 (その土地の生き物) |
+| フォルダ | ファイル | 受け持ち |
+|---|---|---|
+| (直下) | `project.godot` / `main.tscn` / `export_presets.cfg` | 設定 / 最初の場面 / Web 版の書き出し |
+| `core/` | `main.gd` (Game) | 司令塔。場面の切り替えと、目の前でできること (`Action`) |
+| | `progress.gd` | クリスタル・改造・図鑑・航路の規則とセーブ |
+| | `controls.gd` / `settings.gd` | 操作の割り当てと案内 / 遊ぶ人の設定 |
+| `world/` | `galaxy.gd` / `body.gd` / `planet.gd` / `city.gd` | 銀河の生成 / 天体の性質 / 地形と当たり判定 / 街と建物 |
+| | `themes.gd` / `interiors.gd` / `room.gd` | 文明ごとの見た目 / 部屋の組み立て / 部屋の中を歩く |
+| | `heavens.gd` / `flora.gd` / `shape.gd` | 空と光 / 植物・岩・結晶 / 形の部品 |
+| | `scars.gd` / `fragile.gd` / `debris.gd` | 傷跡の記録 / 壊せるもの / 砕けた惑星 |
+| | `earth.bin` | 地球の海岸線 |
+| `life/` | `species.gd` / `creature.gd` / `fauna.gd` | 種の表と体 / 1体の動きと騎乗 / 出現と視線の判定 |
+| | `monsters.gd` / `person.gd` | 敵の姿・動き・当たり判定 / 住人 (その土地の生き物) |
+| `player/` | `ship.gd` / `cockpit.gd` / `walker.gd` / `combat.gd` | 操縦と船体 / 操縦席 / 徒歩 / 海賊戦 |
+| `magic/` | `magic.gd` / `arcana.gd` / `fx.gd` | 呪文と魔力 / 雷・光・刃などの大技 / 光の部品 |
+| `ui/` | `hud.gd` / `menu.gd` / `touch.gd` | 画面表示と星図 / 一時停止の画面 / 画面のボタン |
+| `creatures/` | `*.glb` / `moves.json` / `make.py` | 生き物の体と動き / それを彫って骨を入れる道具 (`uv run --with numpy --with scikit-image python creatures/make.py creatures` で作り直せる) |
+| `shaders/` / `fonts/` | | 地形・光・毛並みなどの描き方 / 文字 |
+| `tests/` | `run.sh` と各スイート | 実際の画面をキー入力で動かすテスト |
 
 地球の海岸線は [Natural Earth](https://www.naturalearthdata.com/) (パブリックドメイン) から作成。
