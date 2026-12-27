@@ -15,9 +15,9 @@ func _ready() -> void:
 	ui.draw.connect(_draw_ui)
 	vp.add_child(ui); add_child(vp)
 	var T := Themes
-	var dark := T.mat(Color(.11, .115, .125), 0, 0, .8, 5); var pan := T.mat(Color(.27, .29, .31), 0, .2, .55, 4)
-	var frame := T.mat(Color(.36, .37, .39), 0, .25, .45, 8); var edge := T.mat(Color(.5, .5, .52), 0, .9, .28, 8)
-	var hullm := T.mat(Color(.82, .85, .9), 0, .3, .45, 4); var trim := T.mat(Color(.95, .45, .12), 0, .2, .45, 4)
+	var dark := T.mat(Color(.07, .075, .085), 0, 0, .7, 9)
+	var edge := T.mat(Color(.5, .5, .52), 0, .9, .28, 8)
+	var hullm := T.mat(Color(.93, .94, .96), 0, .35, .3, 9)
 	var suit := T.mat(Color(.78, .78, .76), 0, 0, .9, 5); var glove := T.mat(Color(.09, .09, .1), 0, 0, .7, 5); var rub := T.mat(Color(.03, .03, .035), 0, 0, .6, 9)
 	var V := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z)
 	var B := func(w: float, h: float, d: float, pos: Vector3, m: Material, rot := Vector3.ZERO) -> Array:
@@ -28,41 +28,16 @@ func _ready() -> void:
 		for i in pts.size() - 1: o.append_array([Shape.bone(pts[i], pts[i + 1], r, r, m), Shape.blob(r, r, r, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z, m)])
 		return o
 	var o := []
-	# 計器盤: 3面の画面を収める傾いた箱と、その上のひさし
+	# 計器盤: 縁も鋲もボタンもない、画面だけの黒い板
 	for s in [-1, 0, 1]:
-		var tr := _panel(s)
-		for q in [B.call(.62, .36, .1, V.call(0, 0, -.06), pan), B.call(.60, .018, .03, V.call(0, .165, .0), edge), B.call(.60, .018, .03, V.call(0, -.165, .0), edge), B.call(.018, .33, .03, V.call(-.295, 0, 0), edge), B.call(.018, .33, .03, V.call(.295, 0, 0), edge), B.call(.66, .03, .26, V.call(0, .2, -.02), dark, Vector3(.12, 0, 0)), B.call(.7, .5, .06, V.call(0, -.42, .0), pan, Vector3(-.5, 0, 0))]:
-			o.append([q[0], tr * q[1], q[2]])
-		for x in [-1, 1]:
-			for y in [-1, 1]: o.append([Shape.ball(.007, .014, 8), tr * Transform3D(Basis(), Vector3(x * .295, y * .165, .017)), dark])
-		for i in 9:  # 画面の下の押しボタン
-			o.append([Shape.box(.035, .018, .02), tr * Transform3D(Basis(), Vector3(-.24 + i * .06, -.2, .03)), rub if i % 3 else T.mat([Color(1, .6, .15), Color(.3, 1, .5), Color(.35, .8, 1)][i / 3], .9, 0, .5, 9)])
-	# 左右の操作盤
-	var r := RandomNumberGenerator.new(); r.seed = 7
+		var q: Array = B.call(.62, .36, .04, V.call(0, 0, -.03), dark); o.append([q[0], _panel(s) * q[1], q[2]])
 	var lamps := [T.mat(Color(1, .55, .1), 1.4, 0, .5, 9), T.mat(Color(.3, 1, .45), 1.1, 0, .5, 9), T.mat(Color(1, .2, .15), 1.2, 0, .5, 9), T.mat(Color(.85, .9, 1), .7, 0, .5, 9)]
-	for s in [-1, 1]:
-		o.append_array([B.call(.36, .3, .94, V.call(s * .96, -.66, -.25), pan), B.call(.38, .02, .96, V.call(s * .96, -.505, -.25), dark), B.call(.025, .04, .96, V.call(s * .775, -.495, -.25), edge), B.call(.05, .9, 1.7, V.call(s * 1.18, -.75, -.3), pan, Vector3(0, 0, s * -.1))])
-		for i in 9:
-			for j in 4:
-				if i < 3 and j < 2: continue   # 操縦桿・スロットルの場所
-				var pos := Vector3(s * (.83 + j * .075), -.49, -.68 + i * .085)
-				if r.randf() < .16: continue
-				if r.randf() < .35:  # トグルスイッチ
-					o.append_array([[Shape.cyl(.011, .013, .012, 10), Transform3D(Basis(), pos), edge], Shape.bone(pos, pos + Vector3(0, .038, .016 * (1 if r.randf() < .5 else -1)), .0045, .007, edge)])
-				elif r.randf() < .3: o.append([Shape.cyl(.018, .021, .028, 14), Transform3D(Basis(), pos + Vector3(0, .01, 0)), rub])
-				else: o.append([Shape.box(.042, .016, .03), Transform3D(Basis(), pos), lamps[r.randi() % 4] if r.randf() < .5 else rub])
-		# 風防の柱
-		o.append_array(tube.call([V.call(s * 1.08, -.5, -.6), V.call(s * 1.02, -.18, -1.12), V.call(s * .8, .42, -1.02), V.call(s * .52, .74, -.8), V.call(0, .84, -.74)], .032, frame))
-		o.append_array(tube.call([V.call(s * 1.1, -.3, .5), V.call(s * 1.12, -.26, -.5), V.call(s * 1.02, -.18, -1.12)], .036, frame))
-		o.append_array(tube.call([V.call(s * .52, .74, -.8), V.call(s * .55, .8, .4)], .026, frame))
-		for i in 6: o.append(Shape.blob(.01, .01, .01, s * lerpf(1.0, .8, i / 5.0) - s * .027, lerpf(-.14, .4, i / 5.0), lerpf(-1.09, -.99, i / 5.0), edge))
-		o.append(Shape.bone(V.call(s * .9, -.42, -.98), V.call(s * .97, -.2, -1.1), .02, .02, rub))
-	o.append_array(tube.call([V.call(-1.02, -.18, -1.12), V.call(-.55, -.23, -1.34), V.call(0, -.245, -1.4), V.call(.55, -.23, -1.34), V.call(1.02, -.18, -1.12)], .028, frame))
-	# 機首
-	var fwd := Basis(Vector3.RIGHT, -PI / 2)
-	o.append_array([[Shape.cyl(.16, .95, 4.6, 32), Transform3D(fwd.scaled(Vector3(1, .6, 1)), Vector3(0, -.95, -3.6)), hullm], [Shape.cyl(.02, .16, .7, 20), Transform3D(fwd.scaled(Vector3(1, .6, 1)), Vector3(0, -.95, -6.2)), trim], Shape.bone(V.call(0, -.95, -6.4), V.call(0, -.95, -7.3), .02, .006, edge),
-		B.call(.16, .03, 2.2, V.call(0, -.45, -3.3), dark, Vector3(-.125, 0, 0))])
-	for s in [-1, 1]: o.append(B.call(.05, .02, 2.6, V.call(s * .42, -.6, -3.2), trim, Vector3(-.105, s * .13, 0)))
+	# 左右は何も載せない低い台と壁、足元の床だけ。風防に柱はない
+	for s in [-1, 1]: o.append_array([B.call(.36, .3, .94, V.call(s * .96, -.66, -.25), dark), B.call(.05, .36, 1.9, V.call(s * 1.18, -.69, -.4), dark)])
+	o.append(B.call(2.4, .06, 2.2, V.call(0, -.84, -.4), dark))
+	o.append(B.call(2.3, .5, .06, V.call(0, -.66, -1.24), dark))   # 画面のすき間から機首が見えないよう、奥をふさぐ
+	# 機首: 外から見た形と同じ、白くなめらかな卵形
+	o.append([Shape.ball(1, 2, 48), Transform3D(Basis().scaled(Vector3(1.2, .9, 3.0)), Vector3(0, -1.55, -3.0)), hullm])
 	_add(self, o)
 	# 操縦桿とスロットル。手袋の手ごと動かす
 	stick.position = Vector3(.83, -.5, -.67); add_child(stick)
