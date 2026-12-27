@@ -138,7 +138,7 @@ func _draw_hud() -> void:
 		text(c, Vector2(sz.x / 2, sz.y / 2), "画面をクリックして操作を始める", 28, Color.WHITE, true)
 	if ending:
 		var y := sz.y / 2 - 150
-		for l in [["星 海 オ デ ッ セ イ", 46], ["", 20], ["光の輪の向こうで、あなたは彼らの歌を聴いた。", 22], ["古代の旅人たちは滅びてなどいなかった。", 22], ["次の銀河で、ずっとあなたを待っていたのだ。", 22], ["", 20], ["訪れた星系  %d    刻印  %d" % [g.progress.visited.size(), g.progress.relics.size()], 18], ["[Enter] 旅を続ける", 18]]:
+		for l in [["Astral Civilizations", 46], ["", 20], ["光の輪の向こうで、あなたは彼らの歌を聴いた。", 22], ["古代の旅人たちは滅びてなどいなかった。", 22], ["次の銀河で、ずっとあなたを待っていたのだ。", 22], ["", 20], ["訪れた星系  %d    刻印  %d" % [g.progress.visited.size(), g.progress.relics.size()], 18], ["[Enter] 旅を続ける", 18]]:
 			var w := font.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[1]).x
 			c.draw_string(font, Vector2(sz.x / 2 - w / 2, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[1], Color(.08, .1, .2))
 			y += l[1] * 1.9
@@ -240,7 +240,8 @@ func _draw_magic() -> void:
 	c.draw_rect(Rect2(28, 150, 268, 103 + Magic.SCHOOLS.size() * 21), PLATE)
 	for i in Magic.SCHOOLS.size():
 		var on := m.current.school == i
-		text(c, Vector2(40, y), "%s%d %s" % ["▶ " if on else "    ", (i + 1) % 10, Magic.SCHOOLS[i]], 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))
+		var own := m.spells.filter(func(s): return s.school == i)
+		text(c, Vector2(40, y), "%s%d %s%s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i], "   %d / %d" % [own.find(m.current) + 1, own.size()] if on else ""], 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))
 		y += 25 if on else 21
 	var short := m.mp < m.current.cost
 	text(c, Vector2(40, y + 2), m.current.note, 13, Color(1, 1, 1, .75))
