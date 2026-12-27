@@ -6,7 +6,6 @@ const KINDS := {
 	"影狼": ["かげおおかみ", "beast", "1c1826", "ff3a2a", 1.3, 45.0, 6.5, 3.5, 0.0],
 	"岩巨像": ["いわきょぞう", "giant", "6a6156", "ffa52a", 2.4, 130.0, 3.0, 8.0, 0.0],
 	"紫蜘蛛": ["むらさきぐも", "spider", "2c2140", "c05aff", 1.5, 60.0, 5.5, 4.5, 0.0],
-	"夜竜": ["やりゅう", "wyrm", "27333f", "3ad8ff", 2.0, 90.0, 8.0, 6.0, 7.0],
 	"凝視眼": ["ぎょうしがん", "gazer", "22302c", "7affc0", 1.3, 35.0, 4.5, 4.0, 1.2],
 	"石番兵": ["いしばんぺい", "sentinel", "8a7a66", "ffb040", 2.6, 140.0, 3.0, 8.0, 0.0],
 	"氷晶兵": ["ひょうしょうへい", "prism", "a8dcf0", "6ae8ff", 2.4, 110.0, 3.6, 7.0, 0.0],
@@ -18,9 +17,7 @@ const KINDS := {
 	# ここから下は見上げるほどの巨体
 	"岩山獣": ["がんざんじゅう", "crag", "5a544c", "ff7a1a", 5.0, 260.0, 2.4, 9.0, 0.0],
 	"氷山塊": ["ひょうざんかい", "berg", "8fc4e0", "5ae0ff", 5.0, 230.0, 2.6, 8.0, 2.0],
-	"樹海主": ["じゅかいぬし", "treant", "4a3524", "b6ff4a", 4.5, 210.0, 2.8, 7.5, 0.0],
 	"巨人": ["きょじん", "titan", "5d5a66", "ffd24a", 9.0, 450.0, 3.6, 10.0, 0.0],
-	"天竜": ["てんりゅう", "wyrm", "2a2438", "ff5a8a", 6.0, 325.0, 7.0, 9.0, 16.0],
 	"古巨像": ["こきょぞう", "colossus", "3f5a58", "ffd24a", 8.0, 420.0, 3.0, 10.0, 0.0],
 	"冥衣影": ["めいいえい", "shroud", "14121c", "b06aff", 12.0, 900.0, 2.6, 12.0, 0.0],
 	# 地平に立つ、山のような一体。まれに現れる
@@ -28,7 +25,8 @@ const KINDS := {
 const BOSS := "巨神"
 const ELITE := 3              # ふつうの大きさの敵のうち、末尾のこの数は剣の将。まれにしか出ない
 const RARE := .04
-const HUGE := 11              # KINDS の先頭から、ふつうの大きさの敵の数
+const HUGE := 10              # KINDS の先頭から、ふつうの大きさの敵の数
+const SMALL_OLD := 4; const SMALL_NEW := 3; const HUGE_OLD := 3; const HUGE_NEW := 2   # 並びは、古くからいる敵、番兵たち、剣の将、古くからいる巨体、後から来た巨体
 
 class Foe extends Node3D:
 	var kind: String; var row: Array
@@ -109,10 +107,10 @@ func clear() -> void:
 		if is_instance_valid(f): f.free()
 	list.clear(); pops.clear(); planet = null
 
-# その星に出る4種。ふつうの敵と巨体が2種ずつ
+# その星に出る4種。ふつうの敵と巨体が2種ずつで、どちらも古くからいるものと後から来たものが1種ずつ
 static func kinds(p: Planet) -> Array:
-	var all := KINDS.keys(); var h := hash(p.body.name); var huge := all.size() - HUGE - 1
-	return range(2).map(func(i): return all[(h + i) % (HUGE - ELITE)]) + range(2).map(func(i): return all[HUGE + (h + i) % huge])
+	var all := KINDS.keys(); var h := hash(p.body.name)
+	return [all[h % SMALL_OLD], all[SMALL_OLD + h % SMALL_NEW], all[HUGE + h % HUGE_OLD], all[HUGE + HUGE_OLD + h % HUGE_NEW]]
 
 # 地球の巨体は土地に合わせる: 雪の極地には氷山、乾いた帯には岩山
 static func zone_kind(k: String, lat: float) -> String:
@@ -138,9 +136,9 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var dir := (up + side * randf_range(38, 65) / p.R).normalized()
 		if p.height(dir) > p.sea + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + 30) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < 150):
-			var ks := kinds(p); var k: String = ks[randi() % ks.size()]
+			var ks := kinds(p); var k: String = ks[[0, 1, 1, 1, 2, 3, 3, 3].pick_random()]   # 古くからいる敵は、4回に1回だけ
 			if randf() < RARE: k = KINDS.keys()[HUGE - ELITE + randi() % ELITE]   # どの星でも、まれに剣の将が現れる
-			if p.body.map and KINDS[k][4] > 4: k = zone_kind(k, absf(dir.y))
+			if p.body.map and k == ks[2]: k = zone_kind(k, absf(dir.y))
 			spawn(p, k, dir * (p.R + p.height(dir)), -side)
 			if KINDS[k][4] < 4 and KINDS[k][5] < 1000 and randf() < pack * (2.5 if night else 1.0):   # ときどき群れで来る。まとめて薙ぎ払える
 				for i in 5:
@@ -229,7 +227,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 				if g.on_foot() and (g.walker.pos - p.position).distance_to(to) < r: g.damage(f.row[7] * .7, "光弾に倒された"))
 
 # 姿ごとの弱点。その色の技を放った直後(刃に力が宿っている間)は 1.5 倍効く
-const WEAK := {"beast": Arcana.GOLD, "giant": Arcana.THUNDER, "spider": Arcana.FIRE, "wyrm": Arcana.AZURE, "gazer": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "treant": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist": Arcana.GOLD, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
+const WEAK := {"beast": Arcana.GOLD, "giant": Arcana.THUNDER, "spider": Arcana.FIRE, "gazer": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist": Arcana.GOLD, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
@@ -292,8 +290,8 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"beast": 0, "giant": 4, "spider": 0, "wyrm": 2, "gazer": 5, "crag": 4, "berg": 7, "treant": 8, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4, "duelist": 5, "duelist2": 5, "duelist3": 5, "shroud": 4}   # 姿ごと
-const ACCENT := {"berg": "e6f8ff", "treant": "2f6a25", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "duelist": "d8d2c0", "duelist2": "d8d2c0", "duelist3": "d8d2c0", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
+const COAT := {"beast": 0, "giant": 4, "spider": 0, "gazer": 5, "crag": 4, "berg": 7, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4, "duelist": 5, "duelist2": 5, "duelist3": 5, "shroud": 4}   # 姿ごと
+const ACCENT := {"berg": "e6f8ff", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "duelist": "d8d2c0", "duelist2": "d8d2c0", "duelist3": "d8d2c0", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
 	if not _made.has(k): _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": 1.0 if row[4] > 4 else 0.0}), Themes.mat(Color(row[3]), 3.5)]

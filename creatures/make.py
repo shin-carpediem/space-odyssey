@@ -343,23 +343,6 @@ def spider():  # 光る紋の大蜘蛛
             b.rod(l, at, knee, .08, .06); b.rod(l, knee, tip, .06, .03, ACCENT); b.eye(knee, .065, l)
     return b
 
-def wyrm():    # 夜空を泳ぐ竜
-    b = Body(.036, .05); prev = "root"
-    for i in range(12):
-        t = i / 11; r = .34 * np.sin(np.pi * (.12 + t * .88)) + .06; c = np.array((np.sin(t * 7) * .2, 1.0 + np.sin(t * 5) * .12, -.7 + t * 3.2))
-        if i % 3 == 2: prev = b.bone("spine%d" % (i // 3), prev, c - (0, 0, .15), (Y, -i * .5, .16, 2))
-        b.ball(prev, c, (r, r * .95, .34)); b.eye(c - (0, r * .88, 0), np.array((r * .5, .05, .2)), prev)
-        if i % 2: b.rod(prev, c + (0, r * .8, 0), c + (0, r + .3, .16), .07, .025, ACCENT)
-    b.bone("neck", "root", (0, 1.05, -.75), (X, 0, .1, 2)); b.rod("neck", (0, 1.05, -.75), (0, 1.4, -1.25), .25, .19)
-    h = b.bone("head", "neck", (0, 1.4, -1.25), (X, 1, .08, 2)); b.ball(h, (0, 1.46, -1.45), (.22, .18, .34)); b.rod(h, (0, 1.42, -1.6), (0, 1.38, -1.95), .15, .09, ACCENT)
-    j = b.bone("jaw", h, (0, 1.36, -1.5), (X, 0, .2, 2)); b.rod(j, (0, 1.32, -1.5), (0, 1.24, -1.9), .09, .055); b.eye((0, 1.31, -1.74), np.array((.08, .03, .18)), j)
-    for s, n in ((-1, "L"), (1, "R")):
-        b.eye((s * .15, 1.56, -1.56), .055, h); b.rod(h, (s * .12, 1.6, -1.35), (s * .3, 1.95, -.95), .065, .025, DARK)
-        at = np.array((s * .3, 1.25, -.2)); el = at + (s * 1.0, .35, .1); tip = at + (s * 2.2, .1, .5)
-        w = b.bone("wing_" + n, "root", at, (Z, 0, .55 * s, 2)); b.rod(w, at, el, .1, .06); b.rod(w, el, tip, .06, .035)
-        for q in range(4): b.ball(w, at + (s * (.45 + q * .5), .2 - q * .03, .45 + q * .1), (.42, .05, .34 + q * .09), ACCENT, .03)   # 翼の膜
-    return b
-
 def gazer():   # 宙に浮く一つ目。触手を垂らして漂う
     b = Body(.024, .04)
     b.ball("root", (0, 1.2, 0), (.52, .5, .5)); b.eye((0, 1.2, -.42), np.array((.3, .3, .1)), "root"); b.ball("root", (0, 1.2, -.5), (.07, .2, .06), DARK, .01)
@@ -402,24 +385,6 @@ def berg():    # 浮かぶ氷山。尖った峰が上にも下にも伸び、裂
         a = i * 2 * np.pi / 5 + .4; c = np.array((np.cos(a) * 1.25, 1.5 + .35 * np.sin(i * 2.2), np.sin(a) * 1.25))
         sh = b.bone("shard%d" % i, "root", (0, 1.4, 0), (Y, i * 1.3, .3, 2))
         b.rod(sh, c, c + (0, .5, 0), .13, .015, ACCENT); b.rod(sh, c, c - (0, .38, 0), .13, .015)
-    return b
-
-def treant():  # 歩く大樹。顔はなく、幹のうろが光る
-    b = Body(.036, .05); rng = np.random.default_rng(8)
-    b.rod("root", (0, .75, 0), (0, 1.9, .02), .37, .3); b.ball("root", (0, .85, 0), (.44, .3, .42))
-    b.eye((0, 1.45, -.28), np.array((.12, .22, .12)), "root")
-    for i in range(6): a = i * 1.1; b.ball("root", (np.cos(a) * .32, .9 + i * .17, np.sin(a) * .32), .11, ACCENT)   # 苔
-    cr = b.bone("crown", "root", (0, 1.9, 0), (Z, 0, .05, 2)); b.rod(cr, (0, 1.9, .02), (.06, 2.5, .05), .3, .2)
-    for i in range(15):
-        a = i * 2.4; r = .2 + .6 * rng.random(); b.ball(cr, (np.cos(a) * r, 2.65 + rng.uniform(-.3, .55), np.sin(a) * r + .05), rng.uniform(.3, .46), ACCENT)
-    for s, n in ((-1, "L"), (1, "R")):
-        ph = 0 if s > 0 else np.pi
-        arm = b.bone("arm_" + n, "root", (s * .3, 1.85, 0), (X, ph, .4, 0)); fore = b.bone("fore_" + n, arm, (s * .88, 1.62, -.05), (X, ph + .6, .4, 1))
-        b.rod(arm, (s * .25, 1.85, 0), (s * .88, 1.62, -.05), .18, .12); b.rod(fore, (s * .88, 1.62, -.05), (s * 1.02, .92, -.15), .12, .09)
-        b.ball(arm, (s * .66, 1.9, .02), .22, ACCENT); b.rod(arm, (s * .55, 1.8, 0), (s * .7, 2.3, .1), .08, .03)
-        for t in range(4): b.rod(fore, (s * 1.02, .92, -.15), (s * (1.02 + (t - 1.5) * .13), .48 + .06 * t, -.22 - .09 * (t % 2)), .05, .015)   # 枝の指
-        leg = b.bone("leg_" + n, "root", (s * .2, .8, 0), (X, ph + np.pi, .4, 0)); b.rod(leg, (s * .2, .8, 0), (s * .33, .14, -.02), .23, .17)
-        for t in range(5): a = t * 1.3 + s; b.rod(leg, (s * .33, .14, -.02), (s * .33 + np.cos(a) * .45, .03, -.02 + np.sin(a) * .45), .1, .03)   # 根
     return b
 
 def titan():   # 鎧の巨人。顔はなく、兜の奥に一つ目が光る
@@ -541,7 +506,7 @@ def shroud():   # 衣をまとった見上げるほどの影。裾へ広がる�
 
 PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "tri": lambda: elephant("tri"), "hopper": hopper, "crane": crane, "turtle": turtle,
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
-    "beast": beast, "giant": giant, "spider": spider, "wyrm": wyrm, "gazer": gazer, "crag": crag, "berg": berg, "treant": treant, "titan": titan,
+    "beast": beast, "giant": giant, "spider": spider, "gazer": gazer, "crag": crag, "berg": berg, "titan": titan,
     "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "duelist": duelist, "duelist2": lambda: duelist("cage"), "duelist3": lambda: duelist("crown"), "shroud": shroud}
 
 moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}
