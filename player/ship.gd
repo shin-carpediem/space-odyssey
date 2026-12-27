@@ -68,7 +68,7 @@ func aim_camera(cam: Camera3D, near: Planet, alt: float, gear_down: bool, dt: fl
 # --- 船体の形(海賊船と共用)。戻り値は噴射炎 ---
 static func model(root: Node3D, body: Color, trim: Color, glow: Color) -> Array:
 	var flames := []
-	# 継ぎ目のない一体の機体: 卵形の機首から同じ太さの胴へ続き、突起は小さな後退翼だけ
+	# 継ぎ目のない一体の機体: 尖った機首から平たい胴へ、尾へ向けて絞る。翼も尾翼も板ではなく、胴から溶け出す薄い膨らみ
 	var hullm := Themes.mat(body, 0, .2, .45, 9); var dark := Themes.mat(Color(.06, .065, .08), 0, .5, .4, 9)
 	var trimm := Themes.mat(trim, 0, .3, .35, 9); var belly := Themes.mat(Color(.27, .27, .3), 0, .15, .7, 4)
 	var glass := StandardMaterial3D.new()
@@ -77,19 +77,20 @@ static func model(root: Node3D, body: Color, trim: Color, glow: Color) -> Array:
 	fl.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fl.albedo_color = Color(glow.r * 1.7, glow.g * 1.7, glow.b * 1.7)
 	var fwd := Basis(Vector3.RIGHT, -PI / 2)   # 円柱の上(+Y)を機首(-Z)へ
-	var flat := fwd.scaled(Vector3(1.3, 1.05, 1))
-	var box := Shape.box
+	var flat := fwd.scaled(Vector3(1.45, .95, 1))
+	var ball := Shape.ball(1, 2, 48)
 	var parts := [
-		[Shape.ball(1, 2, 48), Transform3D(Basis().scaled(Vector3(1.3, 1.05, 4.6)), Vector3(0, 0, -1)), hullm],
-		[Shape.cyl(1, 1, 4.6, 48), Transform3D(flat, Vector3(0, 0, 1.3)), hullm],
-		[Shape.cyl(1, .8, .7, 48), Transform3D(flat, Vector3(0, 0, 3.95)), dark],
-		[Shape.ball(1, 2, 48), Transform3D(Basis().scaled(Vector3(1.26, 1.05, 4.55)), Vector3(0, -.07, -1)), belly],   # 腹は熱を受ける黒い敷き板
-		[Shape.cyl(1, 1, 4.6, 48), Transform3D(fwd.scaled(Vector3(1.26, 1.05, 1)), Vector3(0, -.07, 1.3)), belly],
-		[Shape.ball(1, 2, 32), Transform3D(Basis().scaled(Vector3(.8, .42, 1.7)), Vector3(0, .68, -2.6)), glass],   # 枠のない、機体に沈んだ風防
-		[box.call(.4, .03, 4.4), Transform3D(Basis(), Vector3(0, 1.04, 1.3)), trimm]]   # 背を走る一本の線
+		[ball, Transform3D(Basis().scaled(Vector3(1.45, .95, 4.9)), Vector3(0, 0, -1)), hullm],
+		[Shape.cyl(1, .74, 4.6, 48), Transform3D(flat, Vector3(0, 0, 1.3)), hullm],
+		[Shape.cyl(.74, .58, .7, 48), Transform3D(flat, Vector3(0, 0, 3.95)), dark],
+		[ball, Transform3D(Basis().scaled(Vector3(1.41, .95, 4.85)), Vector3(0, -.07, -1)), belly],   # 腹は熱を受ける黒い敷き板
+		[Shape.cyl(1, .74, 4.6, 48), Transform3D(fwd.scaled(Vector3(1.41, .95, 1)), Vector3(0, -.07, 1.3)), belly],
+		[Shape.ball(1, 2, 32), Transform3D(Basis().scaled(Vector3(.85, .42, 1.9)), Vector3(0, .58, -2.7)), glass],   # 枠のない、機体に沈んだ風防
+		[ball, Transform3D(Basis().scaled(Vector3(.3, .22, 2.7)), Vector3(0, .68, 1.7)), trimm]]   # 背骨のような盛り上がり
 	for s in [-1.0, 1.0]:
 		parts.append_array([
-			[box.call(2.2, .08, 1.9), Transform3D(Basis(Vector3.BACK, s * .12) * Basis(Vector3.UP, s * -.6), Vector3(s * 1.9, -.35, 2.6)), hullm],   # 小さな後退翼
+			[ball, Transform3D(Basis(Vector3.BACK, s * .1) * Basis(Vector3.UP, s * -.55) * Basis().scaled(Vector3(3.0, .1, 1.35)), Vector3(s * 1.7, -.3, 2.4)), hullm],   # 後退翼
+			[ball, Transform3D(Basis(Vector3.BACK, s * -.5) * Basis(Vector3.RIGHT, -.5) * Basis().scaled(Vector3(.08, 1.25, .8)), Vector3(s * .85, .75, 3.3)), hullm],   # 外へ開いた尾翼
 			[Shape.cyl(.46, .4, .14, 32), Transform3D(fwd, Vector3(s * .55, 0, 4.3)), dark],
 			[Shape.cyl(.36, .36, .04, 24), Transform3D(fwd, Vector3(s * .55, 0, 4.37)), fl]])
 		var f := Node3D.new()
