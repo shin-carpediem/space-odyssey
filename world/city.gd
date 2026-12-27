@@ -162,7 +162,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	var wheels: Array = traffic(style.theme)
 	for i in 22:
 		var r := Ride.new(); var bike := i >= 12; var way := 1.0 if rng.randf() < .5 else -1.0
-		var mi := MeshInstance3D.new(); mi.mesh = wheels[3] if bike else wheels[i % 3]; r.node.add_child(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = wheels[-1] if bike else wheels[i % (wheels.size() - 1)]; r.node.add_child(mi)
 		if bike:   # 乗り手は腰を落として前を起こし、脚でこぐ
 			r.who = Person.new(style.theme, rng.randi()); r.who.node.scale = Vector3.ONE * .6; r.size = .7
 			var s: float = .6 * r.who.body.sc
@@ -171,8 +171,9 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		elif not style.theme in MODERN:   # 荷車は、その土地の生き物が引く
 			r.who = Person.new(style.theme, rng.randi()); r.who.node.position.z = -3.4
 		if r.who: r.node.add_child(r.who.node)
+		if not bike: r.size = maxf(1.6, mi.mesh.get_aabb().size.z * .36)   # 長い車は、長さに見合う間合いを取る
 		r.lane = (rng.randi_range(-6, 5) + .5) * Themes.CELL; r.side = way * (3.0 if bike else 1.8); r.s = rng.randf_range(-200, 200)
-		r.speed = way * (rng.randf_range(4, 6) if bike else rng.randf_range(9, 14)); r.swap = rng.randf() < .5
+		r.speed = way * (rng.randf_range(2.5, 4) if bike else rng.randf_range(5, 8)); r.swap = rng.randf() < .5
 		crowd.add_child(r.node); rides.append(r)
 	for mk in plan.movers.size():
 		var m: Array = plan.movers[mk]
@@ -205,21 +206,49 @@ static func meshes(theme: String) -> Dictionary:
 		for i in forms.size(): kinds.append(Shape.merge(forms[i])); size.append([r, tops[i]])
 	return {"theme": theme, "plan": plan, "kinds": kinds, "size": size, "movers": plan.movers.map(merged), "street": Themes.street(theme)}
 
-# 通りの乗り物の形: [車3色, 自転車]。古い文明の街では、車の代わりに荷車
+# 通りの乗り物の形: [車…, 自転車]。地球は見慣れた車、ほかの星の進んだ文明は浮く乗り物や一輪の車、古い文明は生き物が引く荷車
 static func traffic(theme: String) -> Array:
-	var dark := Themes.mat(Color(.06, .06, .07), 0, .2, .6)
+	var dark := Themes.mat(Color(.06, .06, .07), 0, .2, .6); var glass := Themes.mat(Color(.05, .07, .1), 0, .5, .1)
 	var wheel := func(x: float, z: float, r: float, w: float) -> Array: return Themes.C(r, r, w, x, r - w / 2, z, dark, 14, Vector3(0, 0, PI / 2))
+	var axles := func(half: float, zs: Array, r: float, w := .25) -> Array:
+		var a := []
+		for z in zs: for s in [-1, 1]: a.append(wheel.call(s * half, z, r, w))
+		return a
+	var paint := func(col: Color) -> Material: return Themes.mat(col, 0, .4, .3)
 	var out := []
-	for col in [Color(.8, .12, .1), Color(.9, .9, .92), Color(.12, .3, .7)]:
-		var parts := []
-		if theme in MODERN:
-			parts = [Themes.B(1.9, .7, 4.4, 0, .35, 0, Themes.mat(col, 0, .4, .3)), Themes.B(1.6, .65, 2.2, 0, 1.05, .2, Themes.mat(Color(.05, .07, .1), 0, .5, .1))]
-			for s in [-1, 1]: parts.append_array([wheel.call(s * .95, 1.45, .36, .25), wheel.call(s * .95, -1.45, .36, .25)])
-		else:
+	if theme in ["earth", "ruins"]:   # 廃都では、同じ車が錆びている
+		var tone := func(col: Color) -> Color: return col if theme == "earth" else col.lerp(Color(.36, .22, .14), .7)
+		var red: Material = paint.call(tone.call(Color(.8, .12, .1))); var white: Material = paint.call(tone.call(Color(.9, .9, .92))); var blue: Material = paint.call(tone.call(Color(.12, .3, .7)))
+		var yellow: Material = paint.call(tone.call(Color(.95, .75, .1))); var green: Material = paint.call(tone.call(Color(.15, .45, .3))); var grey: Material = paint.call(tone.call(Color(.35, .37, .4)))
+		out.append(Shape.merge([Themes.B(1.9, .7, 4.4, 0, .35, 0, red), Themes.B(1.6, .65, 2.2, 0, 1.05, .2, glass)] + axles.call(.95, [1.45, -1.45], .36)))   # セダン
+		out.append(Shape.merge([Themes.B(1.7, .75, 3.0, 0, .35, 0, yellow), Themes.B(1.5, .7, 1.9, 0, 1.1, .25, glass)] + axles.call(.85, [.95, -.95], .32)))   # 小さな車
+		out.append(Shape.merge([Themes.B(2.0, 1.5, 4.6, 0, .4, .2, white), Themes.B(1.9, .6, 1.3, 0, 1.2, -1.9, glass), Themes.B(2.0, .7, 1.0, 0, .4, -2.4, white)] + axles.call(1.0, [1.6, -1.7], .38)))   # 箱の荷車
+		out.append(Shape.merge([Themes.B(2.4, 2.3, 9.0, 0, .5, 0, blue), Themes.B(2.45, .8, 8.2, 0, 1.6, 0, glass)] + axles.call(1.2, [3.2, -3.2], .48, .3)))   # 乗合
+		out.append(Shape.merge([Themes.B(2.0, .75, 5.2, 0, .45, 0, green), Themes.B(1.8, .8, 1.6, 0, 1.2, -1.0, glass), Themes.B(.1, .5, 2.4, .95, 1.2, 1.3, green), Themes.B(.1, .5, 2.4, -.95, 1.2, 1.3, green), Themes.B(2.0, .5, .1, 0, 1.2, 2.55, green)]
+			+ axles.call(1.0, [1.8, -1.8], .42)))   # 荷台つき
+		out.append(Shape.merge([Themes.B(1.95, .5, 4.3, 0, .28, 0, grey), Themes.B(1.5, .42, 1.6, 0, .78, .35, glass), Themes.B(1.9, .08, .5, 0, 1.0, 2.0, grey)] + axles.call(.98, [1.4, -1.4], .34, .3)))   # 低く速い車
+	elif theme == "steam":   # 蒸気で走る: 釜と煙突、大きな後輪
+		var brass := Themes.mat(Color(.72, .52, .22), 0, .8, .35); var iron := Themes.mat(Color(.2, .2, .22), 0, .6, .5)
+		for col in [Color(.5, .12, .1), Color(.12, .3, .22), Color(.2, .2, .35)]:
+			out.append(Shape.merge([Themes.B(1.8, .5, 4.0, 0, .7, 0, paint.call(col)), Themes.C(.7, .7, 2.0, 0, .5, -1.0, brass, 14, Vector3(PI / 2, 0, 0)), Themes.C(.16, .2, 1.3, 0, 1.9, -1.6, iron), Themes.B(1.7, 1.1, 1.5, 0, 1.2, 1.0, paint.call(col))]
+				+ axles.call(.95, [1.1], .75, .16) + axles.call(.95, [-1.4], .45, .16)))
+		out.append(Shape.merge([Themes.C(1.5, 1.5, .3, 0, 1.35, 0, iron, 20, Vector3(0, 0, PI / 2)), Themes.C(1.2, 1.2, .34, 0, 1.33, 0, brass, 20, Vector3(0, 0, PI / 2)), Themes.B(.9, .9, 1.2, 0, .9, 0, paint.call(Color(.5, .12, .1))), Themes.C(.1, .12, .9, 0, 2.6, .3, iron)]))   # 大きな一輪
+	elif theme in MODERN:   # 進んだ文明: 車輪のない、浮いて走る乗り物
+		var lit := Themes.mat(Color(.3, .9, 1), 2.5); var hull := Themes.mat(Color(.88, .9, .94), 0, .6, .25); var deep := Themes.mat(Color(.12, .14, .2), 0, .7, .3); var warm := Themes.mat(Color(1, .55, .2), 2.5); var dome := Themes.mat(Color(.3, .62, .75), .25, .5, .12)   # 明るい色の風防。黒いと塊にしか見えない
+		var ball := func(r: Vector3, y: float, z: float, m: Material) -> Array: var b := Themes.S(1, 2, 0, 0, z, m, 20); b[1] = Transform3D(Basis.from_scale(r), Vector3(0, y, z)); return b
+		out.append(Shape.merge([ball.call(Vector3(1.0, .55, 2.4), 1.0, 0, hull), ball.call(Vector3(.75, .45, 1.1), 1.35, -.4, dome), Themes.B(1.2, .06, 3.2, 0, .42, 0, lit)]))   # 浮く繭
+		out.append(Shape.merge([Themes.C(1.9, 2.3, .35, 0, .7, 0, deep, 24), ball.call(Vector3(1.0, .6, 1.0), 1.2, 0, dome), Themes.C(1.5, 1.5, .06, 0, .62, 0, lit, 24)]))   # 円盤
+		out.append(Shape.merge([Themes.C(1.5, 1.5, .28, 0, 1.36, 0, deep, 24, Vector3(0, 0, PI / 2)), Themes.C(1.25, 1.25, .3, 0, 1.35, 0, lit, 24, Vector3(0, 0, PI / 2)), ball.call(Vector3(.5, .8, .9), 1.5, 0, hull)]))   # 光る大きな一輪
+		out.append(Shape.merge([Themes.B(1.6, .25, 4.2, 0, .6, 0, hull, Vector3(.05, 0, 0)), Themes.B(1.2, .5, 1.4, 0, .85, .6, dome), Themes.B(.2, .5, 1.0, .9, .7, 1.6, deep), Themes.B(.2, .5, 1.0, -.9, .7, 1.6, deep), Themes.B(1.3, .05, 3.6, 0, .5, 0, warm)]))   # 浮く橇
+		out.append(Shape.merge([ball.call(Vector3(1.2, 1.2, 1.2), 1.3, 0, dome), Themes.C(1.45, 1.45, .2, 0, 1.2, 0, hull, 24), Themes.C(.5, .5, .06, 0, .12, 0, lit, 16)]))   # 輪をはめた玉
+		out.append(Shape.merge([Themes.B(2.2, 1.6, 8.0, 0, .7, 0, hull), Themes.B(2.25, .5, 7.2, 0, 1.6, 0, dome), Themes.B(1.6, .06, 7.0, 0, .58, 0, lit)]))   # 浮く長い車
+	else:   # 荷車。その土地の生き物が引く
+		for col in [Color(.8, .12, .1), Color(.9, .9, .92), Color(.12, .3, .7)]:
 			var wood := Themes.mat(Color(.45, .3, .18).lerp(col, .25))
-			parts = [Themes.B(1.7, .45, 3.0, 0, .6, 0, wood), Themes.B(.12, .12, 1.8, 0, .7, -2.3, wood)]
-			for s in [-1, 1]: parts.append_array([Themes.B(.1, .5, 3.0, s * .85, 1.05, 0, wood), wheel.call(s * .98, .7, .55, .12), wheel.call(s * .98, -.7, .55, .12)])
-		out.append(Shape.merge(parts))
+			out.append(Shape.merge([Themes.B(1.7, .45, 3.0, 0, .6, 0, wood), Themes.B(.12, .12, 1.8, 0, .7, -2.3, wood), Themes.B(.1, .5, 3.0, .85, 1.05, 0, wood), Themes.B(.1, .5, 3.0, -.85, 1.05, 0, wood)] + axles.call(.98, [.7, -.7], .55, .12)))
+		var plank := Themes.mat(Color(.45, .3, .18)); var cloth := Themes.mat(Color(.85, .8, .68))
+		out.append(Shape.merge([Themes.B(1.7, .45, 3.4, 0, .6, 0, plank), Themes.B(.12, .12, 1.8, 0, .7, -2.5, plank), Themes.C(.95, .95, 3.2, 0, .25, 0, cloth, 14, Vector3(PI / 2, 0, 0))] + axles.call(.98, [.9, -.9], .55, .12)))   # 幌つき
+		out.append(Shape.merge([Themes.B(1.4, .4, 1.5, 0, .7, .2, plank), Themes.B(.12, .12, 2.2, 0, .75, -1.6, plank), Themes.B(1.4, .7, .1, 0, 1.1, .9, plank)] + axles.call(.85, [.2], .7, .1)))   # 二輪
 	var frame := Themes.mat(Color(.75, .2, .15), 0, .5, .4)
 	out.append(Shape.merge([wheel.call(0, .52, .34, .05), wheel.call(0, -.52, .34, .05), Themes.B(.05, .05, 1.0, 0, .6, 0, frame), Themes.B(.05, .5, .05, 0, .6, .3, frame), Themes.B(.16, .05, .3, 0, 1.05, .32, dark),
 		Themes.B(.05, .75, .05, 0, .34, -.5, frame, Vector3(.25, 0, 0)), Themes.B(.5, .05, .05, 0, 1.05, -.42, dark)]))
@@ -274,7 +303,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		var tr := at(px, pz, 0, atan2(-out.x, -out.y) if out != Vector2.ZERO else ((-PI / 2 if r.speed > 0 else PI / 2) if r.swap else (PI if r.speed > 0 else 0.0)))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized()); r.node.transform = tr
 	for p in people:
-		var ph := t * 1.3 / p.span + p.beat
+		var ph := t * 1.0 / p.span + p.beat
 		var s := p.z + sin(ph) * p.span
 		var fw := cos(ph) > 0
 		# 住人は、こちらのまわり4街区ぶんに寄せて歩かせる。どこを歩いても通りがにぎやか(街区の幅で折り返すので、通りからは外れない)
