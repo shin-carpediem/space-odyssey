@@ -17,7 +17,7 @@ void fragment(){
 	if(boil>0.5&&hollow<0.5){
 		float heat=pow(f,0.8)*(0.3+n*1.4);                       // 芯ほど熱く、むらがある
 		float cut=smoothstep(1.0-fade,1.0-fade+0.3,heat+fade*0.4); // 冷めた所から穴があく
-		c=(col*heat*1.7+vec3(1.0,0.95,0.85)*pow(heat,3.0)*1.6*fade+col*col*0.35*(1.0-heat))*cut*(0.35+0.65*fade);
+		c=(col*heat*1.7+vec3(1.0,0.95,0.85)*pow(heat,3.0)*1.6*fade+col*col*0.35*(1.0-heat)*fade)*cut*(0.35+0.65*fade);
 	}
 	ALBEDO=enc(c); ALPHA=veil(c);
 }
