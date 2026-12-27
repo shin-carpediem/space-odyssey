@@ -49,6 +49,7 @@ var scars: Scars
 class Crater:
 	var dir: Vector3; var r: float; var depth: float
 var craters: Array[Crater] = []
+var falling := []            # 落ちてくる隕石: [落ちる向き, 逃げるべき半径]
 var shattered := false       # 惑星ごと砕けている
 var debris: Debris
 
@@ -263,7 +264,8 @@ func update_cities(cam: Vector3, t: float) -> void:
 	if cities.is_empty() or cam.length() > R * 5: return
 	for i in cities.size():   # 近づいた街から建てる
 		if cities[i].people.is_empty() and cam.distance_to(cities[i].origin()) < 9000: _build_city(_style(), i)
-	for c in cities: c.animate(cam, t, ground, dip)
+	var zs := zones()
+	for c in cities: c.animate(cam, t, ground, dip, zs)
 
 # そばの扉がつながる先: [行き先の街, 出る所(惑星ローカル)]。扉ごとに違う街へ出る。なければ []
 func gate_near(pos: Vector3) -> Array:
@@ -570,6 +572,17 @@ func _tell_craters() -> void:
 	mat.set_shader_parameter("crater_n", craters.size())
 	mat.set_shader_parameter("crater_c", PackedVector3Array(craters.map(func(c): return c.dir)))
 	mat.set_shader_parameter("crater_r", PackedFloat32Array(craters.map(func(c): return c.r)))
+
+# 誰も寄りつかない所: [向き, 半径, 落下中か]。隕石が落ちてくる一帯と、えぐれた跡
+func zones() -> Array:
+	return falling.map(func(f): return [f[0], f[1], true]) + craters.map(func(c): return [c.dir, c.r * 1.15, false])
+
+# pos が危ない所なら、その中心(惑星ローカル)。安全なら ZERO
+func danger(pos: Vector3) -> Vector3:
+	var d := pos.normalized()
+	for z in zones():
+		if d.distance_to(z[0]) * R < z[1]: return z[0] * R
+	return Vector3.ZERO
 
 func in_crater(pos: Vector3) -> bool:
 	return craters.any(func(c): return pos.normalized().distance_to(c.dir) * R < c.r * 1.15)

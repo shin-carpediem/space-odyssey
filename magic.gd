@@ -307,9 +307,10 @@ func _meteor() -> Variant:
 		rock.position = start
 		var trail := Fx.beam(p, Color(1, .82, .6))   # 尾は白熱した光の筋
 		g.hud.say("隕石が来る! 離れろ!", 2)
+		var zone := [up, RADIUS * k * 1.6]; p.falling.append(zone)   # 落ちる前から、あたりの生き物も乗り物も逃げだす
 		var t := p.create_tween()   # 惑星が消えれば一緒に止まる
 		t.tween_method(func(q): rock.position = start.lerp(end, q); rock.rotation = Vector3(q * 1.2, q * .8, 0); Fx.span(trail, rock.position, rock.position + up * 1500, big * .8), 0.0, 1.0, FALL)
-		t.tween_callback(func(): rock.queue_free(); trail[0].queue_free(); trail[1].queue_free(); _impact(p, at, RADIUS * k))
+		t.tween_callback(func(): p.falling.erase(zone); rock.queue_free(); trail[0].queue_free(); trail[1].queue_free(); _impact(p, at, RADIUS * k))
 
 func _impact(p: Planet, at: Vector3, r: float) -> void:
 	Fx.burst(p, at, Arcana.FIRE, r * .8, 1.6); _ring(p, at, Color(1, .7, .4), r * 3, 1.3)

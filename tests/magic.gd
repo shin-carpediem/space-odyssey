@@ -74,12 +74,22 @@ func meteor() -> void:
 	await cast("巨星隕墜")
 	var hits: Array = g.progress.scars.craters.get("1:2", [])
 	eq(hits.size(), 0, "落ちてくるまで間がある")
+	check(g.fauna.summon(earth, here().normalized(), Vector3.UP) == null, "危ない所には、呼んでも来ない")
+	var kind: Species = Species.of(earth.body.habitat()).filter(func(q): return q.move == "walk")[0]
+	var pet := Creature.new(kind, spot * earth.R, Vector3.UP.slide(spot).normalized(), 1.0); pet.cruise = 5
+	earth.add_child(pet); g.fauna.planet = earth; g.fauna.list.append(pet)
+	g.walker.pos = earth.position + spot * (earth.R + earth.ground(spot) + 60)
+	at = earth.falling[0][0] * earth.R; var far0 := pet.pos.distance_to(at)
+	check(earth.danger(here()) != Vector3.ZERO, "落ちる前から、あたり一帯が危ない所になる")
 	await secs(4)
+	check(pet.scared > 0 and pet.pos.distance_to(at) > far0 + 15, "動物は隕石から急いで離れる %.0f" % (pet.pos.distance_to(at) - far0))
 	check(earth.craters.is_empty(), "ゆっくり落ちてくる")
 	check(await until(func(): return earth.craters.size() == 1, 8), "落ちる")
 	if earth.craters.is_empty(): return
 	var c: Planet.Crater = earth.craters[0]
 	check(earth.dip(c.dir) < -60 and c.r > 400, "地面が広く深くえぐれる")
+	check(earth.falling.is_empty() and earth.danger(c.dir * earth.R) != Vector3.ZERO and earth.danger(here()) == Vector3.ZERO, "落ちた後は、えぐれた跡だけが危ない所")
+	check(Species.of(earth.body.habitat()).all(func(s): return not s.lives_at(earth, c.dir)), "えぐれた跡には、どの生き物も寄りつかない")
 	check(earth.things_near(c.dir * (earth.R + before), 40).all(broken), "一帯の木が消える")
 	check(await until(func(): return earth.pending.is_empty() and earth.done.is_empty(), 60), "地形を作り直す")
 	await frames(5)

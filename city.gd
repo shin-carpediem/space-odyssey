@@ -21,6 +21,7 @@ class Passerby extends Person:
 	var swap: bool           # 東西に歩く
 	var stopped := false
 	var at := Vector2.INF     # いまいる所(街の平面座標)
+	var run := 0.0            # 隕石から逃げて走った距離
 
 class Vehicle:
 	var node := MeshInstance3D.new()
@@ -32,6 +33,7 @@ class Ride:   # 通りを走る車や自転車
 	var at := Vector2.INF     # いまいる所(街の平面座標)。見えていなければ INF
 	var who: Person           # 自転車の乗り手、または荷車を引く生き物
 	var size := 1.6           # 当たりの半径
+	var run := 0.0            # 隕石から逃げて走った距離
 
 var rides: Array[Ride] = []
 var crowd := Node3D.new()   # 住人と乗り物。近くにいるときだけ描く
@@ -223,7 +225,13 @@ static func traffic(theme: String) -> Array:
 	return out
 
 # 乗り物と住人を動かす。ground と dip は、向きから地面の高さとクレーターの深さを返す関数
-func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
+# q を含む危険域 [中心, 半径, 落下中か]。なければ []
+static func _zone(q: Vector2, zs: Array) -> Array:
+	for z in zs:
+		if q.distance_to(z[0]) < z[1]: return z
+	return []
+
+func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Array) -> void:
 	var dist := cam.distance_to(origin())
 	visible = dist < 9000
 	if dist > 2200: return
@@ -238,6 +246,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 	if dist > 500: return
 	var me := _flat(cam.normalized())
 	var dt := clampf(t - _t, 0, .1); _t = t
+	var zs := zones.filter(func(z): return z[0].distance_to(center) * R < z[1] + RADIUS).map(func(z): return [_flat(z[0]), z[1], z[2]])
 	var walkers := people.map(func(p): return p.at)
 	for i in rides.size():   # 住人と同じく、こちらのまわりへ寄せる
 		var r := rides[i]
@@ -245,15 +254,20 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 		along += wrapf(r.s - along, -WRAP * 1.5, WRAP * 1.5); across += wrapf(r.lane - across, -WRAP, WRAP) + r.side
 		var px := along if r.swap else across; var pz := across if r.swap else along
 		r.node.visible = Vector2(px, pz).length() < RADIUS - 12
+		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO
+		if z.is_empty(): r.run = 0
+		elif not z[2]: r.node.visible = false   # えぐれた跡には誰も入らない
+		else:   # 隕石が落ちてくる。道を外れてでも、中心から遠ざかる向きへ全速で走る
+			r.run += (16.0 if r.who else 30.0) * dt; out = (Vector2(px, pz) - z[0]).normalized(); px += out.x * r.run; pz += out.y * r.run
 		r.at = Vector2(px, pz) if r.node.visible else Vector2.INF
 		# 行く手に住人やこちら、先に走る乗り物がいれば止まって待つ(番号の若い乗り物が先。にらみ合いにならない)
 		var ahead := Vector2(1 if r.swap else 0, 0 if r.swap else 1) * signf(r.speed); var gap := r.size * 2.5 + 2.5 + (3.4 if r.who and r.size > 1 else 0.0)
 		var blocked := func(o: Vector2) -> bool: var d := o - r.at; var f := d.dot(ahead); return f > 0 and f < gap and absf(d.dot(Vector2(ahead.y, ahead.x))) < r.size + .9
-		var wait: bool = r.node.visible and (blocked.call(me) or walkers.any(blocked) or rides.slice(0, i).any(func(o): return blocked.call(o.at)))
+		var wait: bool = r.node.visible and out == Vector2.ZERO and (blocked.call(me) or walkers.any(blocked) or rides.slice(0, i).any(func(o): return blocked.call(o.at)))
 		if not wait: r.s += r.speed * dt
 		if r.who: r.who.move(t, 0.0 if wait else 1.0)
 		if not r.node.visible: continue
-		var tr := at(px, pz, 0, (-PI / 2 if r.speed > 0 else PI / 2) if r.swap else (PI if r.speed > 0 else 0.0))
+		var tr := at(px, pz, 0, atan2(-out.x, -out.y) if out != Vector2.ZERO else ((-PI / 2 if r.speed > 0 else PI / 2) if r.swap else (PI if r.speed > 0 else 0.0)))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized()); r.node.transform = tr
 	for p in people:
 		var ph := t * 1.3 / p.span + p.beat
@@ -262,13 +276,17 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 		# 住人は、こちらのまわり4街区ぶんに寄せて歩かせる。どこを歩いても通りがにぎやか(街区の幅で折り返すので、通りからは外れない)
 		var px := me.x + wrapf((s if p.swap else p.x) - me.x, -WRAP, WRAP); var pz := me.y + wrapf((p.x if p.swap else s) - me.y, -WRAP, WRAP)
 		if Vector2(px, pz).length() > RADIUS - 12: p.node.visible = false; p.at = Vector2.INF; continue
+		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO
+		if z.is_empty(): p.run = 0
+		elif not z[2]: p.node.visible = false; p.at = Vector2.INF; continue   # えぐれた跡には誰も入らない
+		else: p.run += 13 * dt; out = (Vector2(px, pz) - z[0]).normalized(); px += out.x * p.run; pz += out.y * p.run   # 隕石から走って逃げる
 		for r in rides:   # 乗り物には重ならず、脇へよけて回りこむ
 			var d := Vector2(px, pz) - r.at; var keep := r.size + .8
 			if d.length() < keep: var o := r.at + (d / maxf(d.length(), .01)) * keep; px = o.x; pz = o.y
 		p.at = Vector2(px, pz)
-		var tr := at(px, pz, 0, (-PI / 2 if fw else PI / 2) if p.swap else (PI if fw else 0.0))
+		var tr := at(px, pz, 0, atan2(-out.x, -out.y) if out != Vector2.ZERO else ((-PI / 2 if fw else PI / 2) if p.swap else (PI if fw else 0.0)))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized())
-		if tr.origin.distance_to(cam) < 4.5:  # 話せる距離ではこちらを向いて止まる
+		if out == Vector2.ZERO and tr.origin.distance_to(cam) < 4.5:  # 話せる距離ではこちらを向いて止まる
 			var to := (cam - tr.origin).slide(tr.origin.normalized())
 			if p.stopped and to.length() > .3: p.node.basis = Basis.looking_at(to.normalized(), tr.origin.normalized())
 			elif not p.stopped: p.node.transform = tr; p.stopped = true
@@ -276,7 +294,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 			p.stopped = false; p.node.transform = tr
 		var away := tr.origin.distance_to(cam)
 		p.node.visible = away < 260
-		if away < 140: p.move(t, 0.0 if p.stopped else clampf(absf(cos(ph)) * 1.3, .25, 1.3))
+		if away < 140: p.move(t, 0.0 if p.stopped else (1.3 if out != Vector2.ZERO else clampf(absf(cos(ph)) * 1.3, .25, 1.3)))
 
 # そばにある扉の番号。なければ -1
 static func door_mesh(glow: Color) -> Mesh:

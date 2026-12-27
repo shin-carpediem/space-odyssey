@@ -46,8 +46,10 @@ func roam(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 	var base: float = {"walk": 1.6, "hop": 2.4, "fly": 8.0, "float": .8, "swim": 3.5}[move] * sqrt(sc) + .4
 	timer -= dt; follow = maxf(0, follow - dt)
 	scared = maxf(0, scared - dt)
+	var hot := p.danger(pos)   # 隕石が落ちてくる所や、えぐれた跡にいたら、外へ出るまで走りつづける
+	if hot != Vector3.ZERO: panic(hot)
 	if scared > 0:
-		goal = base * 4; timer = 1
+		goal = base * (7 if hot != Vector3.ZERO else 4); timer = 1
 	elif move in ["walk", "hop"] and follow <= 0 and ((species.temper == Species.TIMID and dist < 7) or (loud and species.temper != Species.FRIENDLY and dist < 26)):
 		want = -to.normalized() if to.length() > .1 else fwd
 		goal = base * 4; timer = 1.5   # 逃げる
@@ -63,7 +65,7 @@ func roam(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 	fwd = f.normalized() if f.length() > .05 else fwd.rotated(up, .3).slide(up).normalized()
 	var dir := (pos + fwd * spd * dt).normalized()
 	var called := follow > 0 and species.flies()   # 呼ばれた鳥は街の上にも来る
-	if not called and not species.lives_at(p, (pos + fwd * (spd * dt + 1 + sc)).normalized()):  # 水辺・街・岸で引き返す
+	if not called and hot == Vector3.ZERO and not species.lives_at(p, (pos + fwd * (spd * dt + 1 + sc)).normalized()):  # 水辺・街・岸で引き返す
 		want = fwd.rotated(up, 2.2); timer = 1.5
 		fwd = fwd.rotated(up, 2.5 * dt); spd *= .5
 		dir = up
