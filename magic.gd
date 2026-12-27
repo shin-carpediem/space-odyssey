@@ -1,6 +1,6 @@
 class_name Magic
 # 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。見栄えのする大技は arcana.gd。
-const SCHOOLS := ["破壊", "復活", "時空", "生命", "魔法陣", "斬撃", "放出"]
+const SCHOOLS := ["破壊", "生命", "時空", "魔法陣", "斬撃"]
 const POWER := 5.0           # 技の倍率。範囲も見た目もこの倍
 const BASE := 40.0            # いちばん軽い技の消費。これより重い技は、その比だけ大きい
 const AWAKE := 1.5           # 解放中は、さらにこの倍
@@ -46,19 +46,19 @@ func _init(game: Game) -> void:
 		Spell.new(2, "時空断層", 45, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも風化する", a.call(arcana.rift), Arcana.MOON),
 		Spell.new(2, "瞬間転移", 40, "視線の先へ跳ぶ", _blink),
 		Spell.new(2, "天翔浮遊", 40, "20秒間、視線の向きに飛ぶ", _levitate),
-		Spell.new(3, "完全治癒", 40, "船体・スーツを全快する", _heal),
-		Spell.new(3, "幻獣召喚", 40, "その土地の生き物を友として呼ぶ", _summon),
-		Spell.new(3, "千樹縛鎖", 40, "光る巨木の根が噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
-		Spell.new(5, "次元断裂", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
-		Spell.new(6, "暗黒太陽崩壊", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
-		Spell.new(4, "万雷天墜", 45, "巨大な雷を撃ち放ち、遠くの的を貫く", a.call(arcana.judgment), Arcana.THUNDER),
-		Spell.new(6, "灼天落日", 60, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
-		Spell.new(5, "天断大刃", 40, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
-		Spell.new(5, "万剣降臨", 45, "光の剣を次々に撃ち出して突き立て、まとめて爆ぜさせる", a.call(arcana.blades), Arcana.THUNDER),
+		Spell.new(1, "完全治癒", 40, "船体・スーツを全快する", _heal),
+		Spell.new(1, "幻獣召喚", 40, "その土地の生き物を友として呼ぶ", _summon),
+		Spell.new(1, "千樹縛鎖", 40, "光る巨木の根が噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
+		Spell.new(4, "次元断裂", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
+		Spell.new(0, "暗黒太陽崩壊", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
+		Spell.new(3, "万雷天墜", 45, "巨大な雷を撃ち放ち、遠くの的を貫く", a.call(arcana.judgment), Arcana.THUNDER),
+		Spell.new(0, "灼天落日", 60, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
+		Spell.new(4, "天断大刃", 40, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
+		Spell.new(4, "万剣降臨", 45, "光の剣を次々に撃ち出して突き立て、まとめて爆ぜさせる", a.call(arcana.blades), Arcana.THUNDER),
 		Spell.new(0, "紅蓮流星群", 40, "燃える星を次々に撃ち出し、最後の一つが大地をえぐる", a.call(arcana.shower), Arcana.FIRE),
-		Spell.new(4, "九天雷獄", 70, "九本の雷の柱が的を囲み、中心へ特大の一本が落ちる", a.call(arcana.cage), Arcana.THUNDER),
-		Spell.new(6, "天河瀑流", 70, "光の滝が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
-		Spell.new(4, "天地開闢", 100, "遠くの一点へ極太の光を撃ち続け、最後に白く爆ぜる", a.call(arcana.genesis), Arcana.MOON)]
+		Spell.new(3, "九天雷獄", 70, "九本の雷の柱が的を囲み、中心へ特大の一本が落ちる", a.call(arcana.cage), Arcana.THUNDER),
+		Spell.new(0, "天河瀑流", 70, "光の滝が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
+		Spell.new(3, "天地開闢", 100, "遠くの一点へ極太の光を撃ち続け、最後に白く爆ぜる", a.call(arcana.genesis), Arcana.MOON)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ
