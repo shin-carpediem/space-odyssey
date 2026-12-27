@@ -75,7 +75,7 @@ func spells() -> void:
 	m.current = m.spells[0]
 	await push(JOY_BUTTON_DPAD_DOWN); eq(m.current.name, "星核粉砕", "十字キー下で次の呪文")
 	await push(JOY_BUTTON_DPAD_UP); await push(JOY_BUTTON_DPAD_UP); eq(m.current.name, "紅蓮流星群", "上で前の呪文(端からは反対の端へ)")
-	await push(JOY_BUTTON_DPAD_LEFT); eq(m.current.name, "幽冥封域斬獄", "左で前の系統(端からは反対の端へ)"); await push(JOY_BUTTON_DPAD_RIGHT); eq(m.current.name, "巨星隕墜", "右で次の系統")
+	await push(JOY_BUTTON_DPAD_LEFT); eq(m.current.name, "暗黒太陽崩壊", "左で前の系統(端からは反対の端へ)"); await push(JOY_BUTTON_DPAD_RIGHT); eq(m.current.name, "巨星隕墜", "右で次の系統")
 	m.current = m.spells.filter(func(s): return s.name == "完全治癒")[0]; m.mp = 100; g.hull = 10
 	await push(JOY_BUTTON_RIGHT_SHOULDER); eq(g.hull, g.progress.max_hull(), "RBで唱える")
 
