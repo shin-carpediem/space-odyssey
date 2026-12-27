@@ -138,7 +138,7 @@ func _draw_ui() -> void:
 	for e in g.combat.pirates: blip.call(e.position, Color(1, .25, .2), 8.0)
 	_t(Vector2(524, 44), "航法", 20, dim)
 	if g.near: _tc(Vector2(750, 36), g.near.body.name, 24, Color.WHITE)
-	if g.combat.active() and fmod(Time.get_ticks_msec() * .001, .6) < .35: _tc(Vector2(750, 326), "敵機接近", 26, Color(1, .3, .2))
+	if g.combat.active() and fmod(Time.get_ticks_msec() * .001, .6) < .35: _tc(Vector2(750, 326), "敵機接近" if g.combat.pirates.any(func(e): return e.body == null) else "巨影接近", 26, Color(1, .3, .2))
 	# 右: 旅の記録
 	_t(Vector2(1024, 44), "現在地", 20, dim); _t(Vector2(1024, 90), g.progress.here().name, 36, Color.WHITE)
 	_t(Vector2(1024, 150), "刻印", 20, dim); _t(Vector2(1024, 200), "%d / %d" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 38, Color(1, .76, .35))

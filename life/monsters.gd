@@ -66,6 +66,11 @@ class Foe extends Node3D:
 		if big() > 4 and down <= 0 and poise > row[5] * .3: down = 4.0; held = maxf(held, 4.0); poise = 0
 		toss = clampf(dmg / row[5] * 60, 4, 26) / sqrt(big())   # 軽い敵ほど高く跳ね上がる
 
+	func sway() -> void:   # phase に合わせて骨を振る
+		for m in _moves:
+			var s := sin(phase + m[2])
+			_skel.set_bone_pose_rotation(m[0], Quaternion(m[1], (maxf(s, 0) if m[4] == 1 else s) * m[3]))
+
 	# me へ寄って噛みつく。噛みついたら true
 	func tick(p: Planet, me: Vector3, dt: float) -> bool:
 		var up := pos.normalized(); var sz := big()
@@ -85,9 +90,7 @@ class Foe extends Node3D:
 		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
 		var lunge := maxf(0, bite - 1.2) * 2.5   # 噛みついた直後に前へ出る
 		transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, -lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * smoothstep(.25, EMERGE, born)), pos + dir * (lift + absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4) - lean * row[8] * .8) + fwd * lunge)
-		for m in _moves:
-			var s := sin(phase + m[2])
-			_skel.set_bone_pose_rotation(m[0], Quaternion(m[1], (maxf(s, 0) if m[4] == 1 else s) * m[3]))
+		sway()
 		if to.length() > reach + .6 or bite > 0 or held > 0 or absf(me.length() - pos.length()) > sz * 2 + 3: return false
 		bite = 1.6
 		return true
@@ -159,7 +162,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			g.shake = maxf(g.shake, .35 * clampf(1 - f.pos.distance_to(me) / (20.0 * f.big()), 0, 1))
 			g.magic._break(p, p.things_near(f.pos, f.big() * 1.3).filter(func(t): return t.kind != Fragile.BUILDING and not p.scars.has(t.id)), false)   # 巨体は、行く手の木や岩を踏み倒して進む
 		f.foot = foot
-		if f.row[1].begins_with("duelist") and f.dying < 0 and f.held <= 0:   # 剣の将は、離れていると時空を裂いて目の前や背後へ跳んでくる
+		if f.row[1].begins_with("duelist") and f.dying < 0 and f.held <= 0 and g.on_foot():   # 剣の将は、離れていると時空を裂いて目の前や背後へ跳んでくる
 			f.blink -= dt
 			if f.blink < 0 and f.pos.distance_to(me) > 9:
 				f.blink = randf_range(4, 7); var up := me.normalized()

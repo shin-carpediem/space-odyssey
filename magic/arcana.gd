@@ -68,7 +68,7 @@ func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
 		g.fauna.scatter(w, r * 4); _hit(w, r, 70 * s.k)
 	else:
 		for e in g.combat.pirates.duplicate():
-			if e == s.foe or e.position.distance_to(w) < r + 12: g.combat.strike(e, 90 * s.k * HIT)
+			if e == s.foe or e.position.distance_to(w) < r + e.r + 4: g.combat.strike(e, 90 * s.k * HIT)
 
 # 大地をえぐる。遺構のそばと空中では何も起きない
 func _crater(s: Stage, r: float) -> void:

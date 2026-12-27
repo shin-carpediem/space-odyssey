@@ -6,6 +6,7 @@ class Pirate extends Node3D:
 	var rethink := 0.0       # 次に狙う位置を変えるまで
 	var drift := Vector3.ZERO
 	var r := 8.0             # 当たりの半径。星の獣は大きい
+	var body: Monsters.Foe   # 星の獣の体。海賊には無い
 
 class Bolt extends MeshInstance3D:
 	var vel: Vector3
@@ -63,7 +64,7 @@ func spawn(shape := "") -> void:
 	if shape == "": Ship.model(e, Color(.2, .18, .2), Color(.75, .06, .06), Color(1, .3, .1))
 	else:
 		var k: String = Monsters.KINDS.keys().filter(func(n): return Monsters.KINDS[n][1] == shape)[0]; var row: Array = Monsters.KINDS[k]; var big: float = row[4] * SCALE
-		var m := Monsters.sculpt(k); m.scale = Vector3.ONE * big; m.position.y = -1.9 * big; e.add_child(m)   # 体の芯を中心に据える。ponytail: 宇宙では骨を動かさない。動かすなら Foe の骨の振りを切り出して使う
+		var m := Monsters.Foe.new(k, Vector3.ZERO, Vector3.FORWARD); m.scale = Vector3.ONE * big; m.position.y = -1.9 * big; e.add_child(m); e.body = m   # 体の芯を中心に据える
 		e.r = big * 1.5; e.hp = row[5] * 3; e.look_at_from_position(e.position, g.ship.position, g.ship.basis.y)
 		Monsters.rift(g.world, e.position, e.basis.y, -e.basis.z, big * 4.5, big * 3.5, Color(row[3]))
 		m.scale *= .01; m.create_tween().tween_property(m, "scale", Vector3.ONE * big, Monsters.EMERGE)
@@ -72,6 +73,7 @@ func spawn(shape := "") -> void:
 static func _jitter() -> Vector3: return Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1))
 
 func _hunt(e: Pirate, dt: float) -> void:
+	if e.body: e.body.phase += dt * 2.5; e.body.sway()   # 宇宙でも腕や輪を揺らす
 	var to := g.ship.position + e.drift - e.position
 	var dist := g.ship.position.distance_to(e.position)
 	e.rethink -= dt

@@ -92,7 +92,9 @@ def write(name, body):
         with tempfile.TemporaryDirectory() as tmp:
             np.savez(tmp + "/in.npz", v=v, f=f)
             subprocess.run(["blender", "-b", "--python-exit-code", "1", "-P", str(Path(__file__).with_name("shade.py")), "--", tmp + "/in.npz", tmp + "/out.npz", str(ROUGH.get(name, 0))], check=True, capture_output=True)
-            d = np.load(tmp + "/out.npz"); v, n, shade = d["v"].astype(float), d["n"].astype(float), d["shade"]
+            d = np.load(tmp + "/out.npz"); shade = d["shade"]; keep = np.zeros(len(v))   # 光る所のまわりは彫らない。くぼむと、光る面がはみ出して太って見える
+            for c, r, _ in body.eyes: keep = np.maximum(keep, np.clip(1.5 - np.linalg.norm((v - c) / (np.array(r if np.ndim(r) else (r, r, r)) + .08), axis=1), 0, 1))
+            v, n = v * keep[:, None] + d["v"] * (1 - keep[:, None]), n * keep[:, None] + d["n"] * (1 - keep[:, None]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         base = np.percentile(shade, 30); shade = np.clip((shade - base) / (1 - base), 0, 1)   # 開けた面は暗くしない。奥まった所だけ落とす
     col = np.concatenate([tint[:, [ACCENT]], tint[:, [DARK]], shade[:, None], np.ones((len(v), 1))], 1)
     prims = [prim(v, n, f, W, (col * 255).astype("u1"))]
