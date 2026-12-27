@@ -6,6 +6,7 @@ func run() -> void:
 	await flying()
 	await accidents()
 	await landing()
+	await wormholes()
 	await combat()
 	await warp()
 	await ending()
@@ -125,6 +126,15 @@ func landing() -> void:
 	await land(earth, spot)
 	eq(g.progress.crystals, 10, "2度目の着陸では増えない")
 	await boarded()
+
+func wormholes() -> void:
+	title = "ワームホール"
+	check(g.wormholes.size() >= 20, "宇宙に何十も浮かぶ %d" % g.wormholes.size())
+	var w: Dictionary = g.wormholes.filter(func(o): return o.from == planet("地球"))[0]
+	g.ship.position = w.node.global_position; g.ship.speed = 0; g.ship.vel = Vector3.ZERO
+	check(await until(func(): return said("ワームホールを抜けた"), 4), "飛びこむと抜ける")
+	check(g.ship.position.distance_to(w.to.position) < w.to.R * 4 + 2000, "隣の天体のそばに出る %s" % w.to.body.name)
+	g.ship.vel = Vector3.ZERO; await secs(1); check(g.ship.position.distance_to(w.to.position) < w.to.R * 4 + 2000, "出た口へ吸い戻されない")
 
 func combat() -> void:
 	title = "戦闘"

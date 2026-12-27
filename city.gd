@@ -34,6 +34,8 @@ class Ride:   # 通りを走る車や自転車
 	var size := 1.6           # 当たりの半径
 
 var rides: Array[Ride] = []
+var gates: Array[Vector2] = []   # ほかの街へつながる扉(街の平面座標)。番号ごとに行き先が違う
+const GATE := Vector2(55.6, 21.6)   # 中心を囲む交差点の角の歩道
 var _t := 0.0
 var title := ""
 var center: Vector3          # 惑星中心からの向き
@@ -146,6 +148,12 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		p.x = (rng.randi_range(-6, 5) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-170, 170)
 		p.span = rng.randf_range(8, 40); p.beat = rng.randf() * TAU; p.swap = rng.randf() < .5; p.line = rng.randi()
 		add_child(p.node); people.append(p)
+	# ほかの街へつながる扉: 石の門に光の幕。中心を囲む四つ角に立つ
+	var stone := Themes.mat(Color(.5, .48, .45)); var veil := Themes.mat(Color(.35, .8, 1), 3.0)
+	var door := Shape.merge([Themes.B(.6, 4.4, .6, -1.5, 0, 0, stone), Themes.B(.6, 4.4, .6, 1.5, 0, 0, stone), Themes.B(4.2, .6, .7, 0, 4.4, 0, stone), Themes.B(2.4, 4.3, .08, 0, .05, 0, veil)])
+	for i in 4:
+		var q := GATE * Vector2(1 if i & 1 else -1, 1 if i & 2 else -1); gates.append(q)
+		var mi := MeshInstance3D.new(); mi.mesh = door; mi.transform = at(q.x, q.y, 0, PI / 2 if i & 1 else -PI / 2); add_child(mi)
 	# 通りを走る車(古い文明では荷車)と、住人がこぐ自転車。車は道の片側、自転車は端を行く
 	var wheels: Array = traffic(style.theme)
 	for i in 22:
@@ -267,6 +275,14 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 		var away := tr.origin.distance_to(cam)
 		p.node.visible = away < 260
 		if away < 140: p.move(t, 0.0 if p.stopped else clampf(absf(cos(ph)) * 1.3, .25, 1.3))
+
+# そばにある扉の番号。なければ -1
+func gate_near(pos: Vector3) -> int:
+	if distance(pos.normalized()) > REACH or pos.length() - R - h > 4: return -1
+	var q := _flat(pos.normalized())
+	for i in gates.size():
+		if q.distance_to(gates[i]) < 3.2: return i
+	return -1
 
 func person_near(pos: Vector3) -> Passerby:
 	if pos.distance_to(origin()) > 400: return null

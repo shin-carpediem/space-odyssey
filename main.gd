@@ -12,6 +12,8 @@ var progress := Progress.new()
 var mode := Mode.FLY
 var world := Node3D.new()    # 浮動原点: 直下の子をまとめてずらす
 var planets: Array[Planet] = []
+var wormholes := []          # {node, from, to}
+var _hole_wait := 0.0
 var star: Node3D
 var cam := Camera3D.new()
 var lamp := SpotLight3D.new()
@@ -84,6 +86,7 @@ func load_system(id: int) -> void:
 		world.add_child(p)
 		p.setup(b, id, progress.collected, progress.scars)
 		planets.append(p)
+	_make_wormholes()
 	# 目的の天体を正面に見る位置に出現
 	var landables := planets.filter(func(p): return p.landable)
 	var tgt: Planet = planets[2] if id == Galaxy.START else (planets[0] if landables.is_empty() else landables[0])
@@ -232,6 +235,7 @@ func _fly(dt: float) -> void:
 		ship.vel -= up * minf(900, 6e10 / (hd * hd)) * dt
 		if hd < near.R * 1.15: _ending(); return
 	ship.position += ship.vel * dt
+	_wormhole(dt)
 	if near.landable:
 		if _bump(): return
 	elif near.body.type == "gas" and alt < 0:
@@ -404,6 +408,37 @@ func interact() -> void:
 	var a := action()
 	if a and a.run: a.run.call()
 
+# 街の扉をくぐって、別の街の扉の前へ出る
+func _pass_gate(gate: Array) -> void:
+	var dir: Vector3 = gate[1].normalized()
+	walker.place(near.position + dir * (near.R + near.ground(dir)), walker.facing)
+	fauna.clear(); monsters.clear(); hud.flash = 1.0; hud.say("扉を抜けた ── %s" % gate[0].title, 4)
+
+# 宇宙のワームホール: 天体ごとに二つ。くぐると隣の天体のそばへ出る
+func _make_wormholes() -> void:
+	wormholes.clear()
+	var ps := planets.filter(func(p): return p.body.type != "hole")
+	for i in ps.size() if ps.size() > 1 else 0:
+		for way in [1, -1] if ps.size() > 2 else [1]:
+			var p: Planet = ps[i]; var q: Planet = ps[posmod(i + way, ps.size())]
+			var d := (q.position - p.position).normalized(); var n := Node3D.new()
+			n.position = (d + d.cross(Vector3.UP).normalized() * .5 * way + Vector3.UP * .35 * way).normalized() * (p.R * 2.6 + 700)
+			var ring := TorusMesh.new(); ring.inner_radius = 150; ring.outer_radius = 172; ring.rings = 48
+			var o := Magic._glow(ring, Arcana.VOID, 1); o.basis = Fx.toward(n.position.normalized()); n.add_child(o)
+			Fx.orb(n, Vector3.ZERO, Arcana.MOON, 1.0).scale = Vector3.ONE * 150; Fx.halo(n, Vector3.ZERO, Arcana.VOID, 260)
+			p.add_child(n); wormholes.append({"node": n, "from": p, "to": q})
+
+func _wormhole(dt: float) -> void:
+	_hole_wait -= dt
+	wormholes = wormholes.filter(func(w): return is_instance_valid(w.node) and is_instance_valid(w.to))   # 星が砕かれたら、その口も消える
+	for w in wormholes:
+		if _hole_wait > 0 or ship.position.distance_to(w.node.global_position) > 150: continue
+		var back: Array = wormholes.filter(func(o): return o.from == w.to and o.to == w.from)   # 向こう側の、こちらへ戻る口から出る
+		var out: Vector3 = back[0].node.global_position if not back.is_empty() else w.to.position + Vector3.UP * (w.to.R * 2.6 + 700)
+		ship.position = out - ship.basis.z * 320; _hole_wait = 4.0
+		hud.flash = 1.0; shake = maxf(shake, 1.0); hud.say("ワームホールを抜けた ── %sのそば" % w.to.body.name, 5)
+		return
+
 func _flying_action() -> Action:
 	if not near or not near.landable or alt >= 80: return null
 	if near.height((ship.position - near.position).normalized()) <= near.sea + 1: return Action.new("水面・溶岩には着陸できない")
@@ -423,6 +458,8 @@ func _walking_action() -> Action:
 	if a: return a
 	var me := walker.pos - near.position
 	var eye := cam.position - near.position
+	var gate := near.gate_near(me)
+	if not gate.is_empty(): return Action.new("[F] 扉をくぐる ── %sへ" % gate[0].title, _pass_gate.bind(gate))
 	var who := near.person_near(me)
 	if who: return Action.new("[F] 話しかける", _talk.bind(who, Themes.INFO[near.body.theme].lines))
 	if near.ruin and not progress.has_relic(near.body) and me.distance_to(near.ruin.position) < 16: return Action.new("[F] 古代遺構を調べる", _read_ruin)

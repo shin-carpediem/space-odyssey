@@ -262,6 +262,18 @@ func update_cities(cam: Vector3, t: float) -> void:
 		if cities[i].people.is_empty() and cam.distance_to(cities[i].origin()) < 9000: _build_city(_style(), i)
 	for c in cities: c.animate(cam, t, ground, dip)
 
+# そばの扉がつながる先: [行き先の街, 出る所(惑星ローカル)]。扉ごとに違う街へ出る。なければ []
+func gate_near(pos: Vector3) -> Array:
+	var n := cities.size()
+	for i in n:
+		var k := cities[i].gate_near(pos)
+		if k < 0 or n < 2: continue
+		var to := cities[(i + [1, n - 1, n / 2, maxi(n / 3, 2)][k]) % n]
+		if to == cities[i]: to = cities[(i + 1) % n]
+		var out := City.GATE * Vector2(1 if k & 1 else -1, 1 if k & 2 else -1) + Vector2(-4.5 if k & 1 else 4.5, 0)   # 同じ角の扉の前(通りの側)へ出る
+		return [to, to.at(out.x, out.y).origin]
+	return []
+
 func person_near(pos: Vector3) -> Person:
 	for c in cities:
 		var p := c.person_near(pos)
