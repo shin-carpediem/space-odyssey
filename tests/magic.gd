@@ -254,7 +254,7 @@ func foes() -> void:
 	check(big.broke and said("外殻を砕いた"), "巨体を削ると外殻が砕ける")
 	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
-	check(big.slam < 4, "怒ると大技の間が詰まる %s" % big.slam); g.monsters.clear(); await secs(2)
+	check(big.slam < 11, "怒ると大技の間が詰まる %s" % big.slam); g.monsters.clear(); await secs(2)
 	m.imbue = 0; await cast("紅蓮流星群"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力がしばらく残る")
 	g.monsters.clear(); await secs(2.5)
 	await frames(2); var fog0: float = g.heavens.env.fog_density; g.heavens.gale = 1.0; await frames(2)

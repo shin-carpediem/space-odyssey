@@ -38,7 +38,7 @@ class Foe extends Node3D:
 	var blink := randf_range(2, 5)   # 将が次に瞬間移動するまで
 	var born := 0.0           # 現れてからの秒。はじめは時空の歪みから抜け出てくる
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
-	var slam := 4.0           # 次の大技(踏みつけ)まで
+	var slam := 12.0           # 次の大技(踏みつけ)まで
 	var foot := 0.0           # どちらの足を踏み出しているか
 	var found := false        # 弱点を突かれたことがある
 	var broke := false        # 巨体は体力が7割を切ると外殻が砕ける
@@ -87,17 +87,17 @@ class Foe extends Node3D:
 		pos = dir * (p.R + maxf(p.height(dir), p.sea) + row[8])
 		lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
-		var lunge := maxf(0, bite - 1.2) * 2.5   # 噛みついた直後に前へ出る
+		var lunge := maxf(0, bite - 4.4) * 2.5   # 噛みついた直後に前へ出る
 		transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, -lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * smoothstep(.25, EMERGE, born)), pos + dir * (lift + absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4) - lean * row[8] * .8) + fwd * lunge)
 		sway()
 		if to.length() > reach + .6 or bite > 0 or held > 0 or absf(me.length() - pos.length()) > sz * 2 + 3: return false
-		bite = 1.6
+		bite = 4.8
 		return true
 
 var g: Game
 var list: Array[Foe] = []
 var planet: Planet
-var wait := 6.0              # 次の出現まで
+var wait := 18.0              # 次の出現まで
 
 var pack := .2               # 小さな敵が群れで現れる割合
 var combo := 0; var combo_t := 0.0   # 続けて当てた数。途切れると 0 に戻る
@@ -138,7 +138,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	wait -= dt
 	if wait < 0 and list.size() < MAX and g.on_foot() and not p.in_city(me.normalized()):
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れ、群れやすい
-		wait = randf_range(5, 11) * (.6 if night else 1.0)
+		wait = randf_range(15, 33) * (.6 if night else 1.0)
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var k: String = KINDS.keys().pick_random()   # どの敵も、どの星でも、同じ割合で出る
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
@@ -184,7 +184,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	f.slam -= dt
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
 	if f.slam > 0 or not huge or far > (420.0 if f.big() > 15 or f.row[1] == "shroud" else 240.0): return
-	f.slam = randf_range(5, 8) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
+	f.slam = randf_range(15, 24) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
 	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神と衣の影のひとにらみ: 目から地を焼く光。輪の外へ逃げる
 		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .87 if f.row[1] == "shroud" else 1.7); var r := 24.0
 		Fx.circle(p, at, d, r, col, 1.4, .3, 8)

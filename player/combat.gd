@@ -16,7 +16,7 @@ class Bolt extends MeshInstance3D:
 var g: Game
 var pirates: Array[Pirate] = []
 var bolts: Array[Bolt] = []
-var next_raid := 60.0
+var next_raid := 180.0
 var _cooldown := 0.0
 var _bolt_mesh := {}
 
@@ -30,7 +30,7 @@ func clear() -> void:
 
 func enter_system() -> void:
 	clear()
-	next_raid = randf_range(45, 90)
+	next_raid = randf_range(135, 270)
 
 func tick(dt: float) -> void:
 	_cooldown -= dt
@@ -41,7 +41,7 @@ func tick(dt: float) -> void:
 	if g.alt > 900 and sys != Galaxy.START and sys != 0 and not active():
 		next_raid -= dt
 		if next_raid < 0:
-			next_raid = randf_range(70, 130)
+			next_raid = randf_range(210, 390)
 			if randf() < .5: spawn(Monsters.ASTRAL.pick_random()); g.hud.say("時空が裂け、星をかたどる巨きな影が現れた", 5)
 			else:
 				for i in randi_range(1, 3): spawn()
@@ -86,7 +86,7 @@ func _hunt(e: Pirate, dt: float) -> void:
 	e.position += -e.basis.z * (260 if dist > 900 else 130) * dt
 	e.reload -= dt
 	if dist < 800 and e.reload < 0 and -e.basis.z.dot((g.ship.position - e.position).normalized()) > .93:
-		e.reload = randf_range(.35, .8)
+		e.reload = randf_range(1.05, 2.4)
 		var lead := g.ship.position + g.ship.vel * dist / 600
 		fire(e.position - e.basis.z * (e.r * .7), (lead - e.position + _jitter() * dist * .02).normalized() * 600, false)
 	if dist > 7000: e.queue_free(); pirates.erase(e)
