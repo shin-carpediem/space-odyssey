@@ -132,6 +132,10 @@ func combat() -> void:
 		hits += 1
 		await frames(3)
 	check(hits >= 2 and hits <= 10, "何発かで倒せる %d" % hits); check(said("海賊を撃破"))
+	g.combat.spawn("nova"); var beast: Combat.Pirate = g.combat.pirates[0]; beast.position = g.ship.position - g.ship.basis.z * 400
+	check(beast.r > 30 and beast.hp > 1000, "宇宙には星の獣も出る。海賊より大きく、硬い")
+	g.combat.fire(beast.position + Vector3(0, beast.r * .8, 30), Vector3(0, 0, -1400), true); await frames(3); check(beast.hp < 2400, "体の端に当てても効く")
+	g.combat.strike(beast, 1e5); check(said("星の獣を討ち取った") and not g.combat.active(), "倒せる")
 	g.combat.fire(g.ship.position + Vector3(0, 0, 20), Vector3(0, 0, -600), false)
 	await frames(5)
 	check(g.combat.bolts.is_empty() and g.mode == g.Mode.FLY, "敵弾が当たっても落ちない")

@@ -210,8 +210,17 @@ func foes() -> void:
 		var f := mo.list[0]; seen[f.kind] = seen.get(f.kind, 0) + 1
 		if f.kind == Monsters.BOSS: god_far = f.pos.distance_to(here())
 		if mo.list.size() > 1: alone = false
-	var share: Array = Monsters.KINDS.keys().map(func(k): return seen.get(k, 0)); var mean: float = share.reduce(func(a, b): return a + b) / float(share.size())
+	var land: Array = Monsters.KINDS.keys().filter(func(k): return not Monsters.KINDS[k][1] in Monsters.ASTRAL)
+	check(seen.size() == land.size(), "星の獣は陸には出ない %s" % [seen.keys()])
+	var share: Array = land.map(func(k): return seen.get(k, 0)); var mean: float = share.reduce(func(a, b): return a + b) / float(share.size())
 	check(share.all(func(n): return n > mean * .6 and n < mean * 1.4), "どの敵も同じ割合で出る %s" % [share]); check(god_far > 200, "巨神は地平に現れる"); check(alone, "群れを切ってあれば、どの敵も一体ずつ現れる")
+	var back := here(); await stand(Planet.latlon(0, -150) * earth.R); seen = {}; var wet := true   # 太平洋のまんなかで
+	for i in 300:
+		mo.clear(); mo.wait = -1; mo.tick(earth, here(), 0.0)
+		if mo.list.is_empty(): continue
+		seen[mo.list[0].kind] = true; wet = wet and earth.height(mo.list[0].pos.normalized()) < earth.sea
+	check(seen.size() == Monsters.ASTRAL.size() and seen.keys().all(func(k): return Monsters.KINDS[k][1] in Monsters.ASTRAL) and wet, "海の上には星の獣だけが出る %s" % [seen.keys()])
+	mo.clear(); await stand(back)
 	mo.clear(); mo.pack = 1.0; var packed := false
 	for i in 80:   # 巨体を引くこともあるので、群れが出るまで何度か
 		mo.clear(); mo.wait = 0; await frames(2)

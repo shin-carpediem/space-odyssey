@@ -454,10 +454,75 @@ def shroud():   # 衣をまとった、雲に届くほど細長い影。裾へ�
         for t in range(4): b.rod(fore, (s * 1.0, .6, -.25), (s * (1.0 + (t - 1.5) * .09), .12, -.3 - .05 * (t % 2)), .035, .008, ACCENT)
     return b
 
+# ---------------------------------------------------------------- 星の獣。天体をかたどった宙に浮く巨体。海の上と宇宙にだけ現れる
+def ring(b, bone, c, r, tilt, n, thick, tint=SKIN, gap=()):   # 傾いた輪。gap の番号の節は欠ける
+    ca, sa = np.cos(tilt), np.sin(tilt); pt = lambda i: np.array(c) + (np.cos(i * 2 * np.pi / n) * r, np.sin(i * 2 * np.pi / n) * r * sa, np.sin(i * 2 * np.pi / n) * r * ca)
+    for i in range(n):
+        if i not in gap: b.rod(bone, pt(i), pt(i + 1), thick, thick, tint)
+
+def dusk():    # 冥い星の刈り手。ひび割れた暗い星を、欠けた輪が巡る。左右に長い鎌の腕、下へ垂れる棘
+    b = Body(.04, .03); rng = np.random.default_rng(21); C = (0, 1.9, 0)
+    b.ball("root", C, .62); b.eye(C, np.array((.64, .045, .64)), "root"); b.eye((0, 1.9, -.5), np.array((.07, .34, .16)), "root")
+    for i in range(9): b.ball("root", np.array(C) + rng.normal(0, 1, 3) * .3, rng.uniform(.14, .3), DARK)   # えぐれた跡
+    ring(b, "root", C, 1.05, .45, 22, .07, ACCENT, gap=(3, 4, 12, 17))
+    for i in range(7):
+        a = i * .9; x, z = np.cos(a) * .3, np.sin(a) * .3
+        b.rod("root", (x, 1.45, z), (x * .5, .25 + .5 * rng.random(), z * .5), .13, .015, DARK if i % 2 else SKIN)
+    for s, n in ((-1, "L"), (1, "R")):
+        arm = b.bone("arm_" + n, "root", (s * .55, 2.1, 0), (Z, 0 if s > 0 else np.pi, .22, 2))
+        b.chain(arm, [(s * .5, 2.1, 0), (s * 1.15, 2.55, .1), (s * 1.6, 2.2, 0)], [.14, .1, .08])
+        bl = b.bone("blade_" + n, arm, (s * 1.6, 2.2, 0), (Z, 1.2 if s > 0 else 1.2 + np.pi, .3, 2))
+        b.chain(bl, [(s * 1.6, 2.2, 0), (s * 1.75, 1.5, -.25), (s * 1.5, .8, -.6), (s * 1.0, .4, -.85)], [.1, .13, .09, .012], ACCENT)   # 鎌の刃
+        b.eye((s * 1.6, 2.2, 0), .11, arm)
+    return b
+
+def frost():   # 凍てつく星の嵐。氷の星から結晶の刃が放射に伸び、左右に結晶の翼が開く
+    b = Body(.04, .014); rng = np.random.default_rng(22); C = np.array((0, 1.9, 0))
+    b.ball("root", C, .52); b.eye(C, np.array((.54, .04, .54)), "root"); b.eye((0, 1.9, -.42), np.array((.1, .22, .14)), "root")
+    for i in range(16):   # 赤道から放射に伸びる結晶
+        a = i * 2 * np.pi / 16; d = np.array((np.cos(a), .35 * np.sin(i * 1.7), np.sin(a))); L = .9 + .5 * rng.random()
+        if abs(d[0]) < .9: b.rod("root", C + d * .4, C + d * L, .13, .012, ACCENT if i % 2 else SKIN)
+    for i in range(6): a = i * 1.1; b.rod("root", C + (np.cos(a) * .2, -.35, np.sin(a) * .2), C + (np.cos(a) * .12, -1.2 - .5 * rng.random(), np.sin(a) * .12), .14, .012)   # 下の氷柱
+    sp = b.bone("spire", "root", C + (0, .4, 0), (X, 1.0, .08, 2)); b.rod(sp, C + (0, .4, 0), C + (0, 1.3, .1), .16, .012, ACCENT)   # 骨は4本以上要る
+    for s, n in ((-1, "L"), (1, "R")):
+        w = b.bone("wing_" + n, "root", C + (s * .45, .1, 0), (Z, 0 if s > 0 else np.pi, .25, 2))
+        for i in range(5):   # 翼は長い結晶を扇に並べる
+            q = -.5 + i * .42; tip = C + (s * (1.7 - abs(i - 2) * .22) * np.cos(q * .6), 1.5 * np.sin(q) + .3, .25 + i * .06)
+            b.rod(w, C + (s * .45, .1 + q * .2, .1), tip, .12, .012, SKIN if i % 2 else ACCENT)
+        b.eye(C + (s * .5, .1, .05), .1, w)
+    return b
+
+def nova():    # 生まれたての星。光る芯を、割れた殻と三重の輪が囲み、光の棘が八方へ伸びる
+    b = Body(.04, .014); rng = np.random.default_rng(23); C = np.array((0, 1.9, 0))
+    b.eye(C, .36, "root"); b.ball("root", C, .2)
+    for i in range(10):   # 割れて浮いた殻
+        d = rng.normal(0, 1, 3); d /= np.linalg.norm(d)
+        if d[2] > -.6: b.box("root", C + d * .5, rng.uniform(.1, .2, 3), ACCENT if i % 2 else SKIN)
+    for i, (r, t) in enumerate(((.85, .2), (1.1, 1.1), (1.4, -.6))):
+        rb = b.bone("ring%d" % i, "root", C, ((X, Z, X)[i], i * 2.1, .35, 2)); ring(b, rb, C, r, t, 26, .055, ACCENT if i != 1 else SKIN)
+        for j in range(4): a = j * np.pi / 2 + i; b.eye(C + (np.cos(a) * r, np.sin(a) * r * np.sin(t), np.sin(a) * r * np.cos(t)), .085, rb)
+    for i in range(8):    # 光の棘
+        a = i * np.pi / 4; d = np.array((np.cos(a), np.sin(a), 0)); b.rod("root", C + d * .45, C + d * (1.75 if i % 2 == 0 else 1.2), .07, .01, ACCENT)
+    return b
+
+def abyss():   # 虚ろな星。光を呑む黒い球を、輝く円盤と岩の渦が巡り、上下に細い光の柱が立つ
+    b = Body(.04, .02); rng = np.random.default_rng(24); C = np.array((0, 1.9, 0))
+    b.ball("root", C, .5, DARK); b.eye(C, np.array((1.25, .025, 1.25)), "root"); ring(b, "root", C, .56, np.pi / 2, 20, .035, ACCENT)   # 球の縁を回る光の環の土台
+    b.eye(C, np.array((.6, .6, .03)), "root")
+    for i in range(6):    # 渦の腕。岩が連なって巻き込まれていく
+        a0 = i * np.pi / 3; arm = b.bone("arm%d" % i, "root", C, (Y, i * 1.05, .3, 2)); pts = []; rad = []
+        for j in range(6): a = a0 + j * .42; r = .7 + j * .2; pts.append(C + (np.cos(a) * r, .1 * np.sin(j + i), np.sin(a) * r)); rad.append(.13 - j * .018)
+        b.chain(arm, pts, rad, ACCENT if i % 2 else SKIN)
+        for j in (2, 4): b.box(arm, pts[j] + rng.uniform(-.1, .1, 3), rng.uniform(.07, .13, 3))
+        b.eye(pts[-1], .07, arm)
+    for s in (-1, 1): b.rod("root", C + (0, s * .45, 0), C + (0, s * 1.75, 0), .07, .008, ACCENT)
+    return b
+
 PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "tri": lambda: elephant("tri"), "hopper": hopper, "crane": crane, "turtle": turtle,
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
     "crag": crag, "berg": berg, "titan": titan,
-    "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "duelist": duelist, "duelist2": lambda: duelist("cage"), "duelist3": lambda: duelist("crown"), "shroud": shroud}
+    "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "duelist": duelist, "duelist2": lambda: duelist("cage"), "duelist3": lambda: duelist("crown"), "shroud": shroud,
+    "dusk": dusk, "frost": frost, "nova": nova, "abyss": abyss}
 
 moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}
 for name in sys.argv[2:] or PLANS: moves[name] = write(name, PLANS[name]())

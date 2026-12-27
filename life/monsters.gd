@@ -15,9 +15,15 @@ const KINDS := {
 	"氷山塊": ["ひょうざんかい", "berg", "8fc4e0", "5ae0ff", 5.0, 230.0, 2.6, 8.0, 2.0],
 	"古巨像": ["こきょぞう", "colossus", "3f5a58", "ffd24a", 8.0, 420.0, 3.0, 10.0, 0.0],
 	"冥衣影": ["めいいえい", "shroud", "14121c", "b06aff", 13.0, 900.0, 2.6, 12.0, 0.0],
+	# 星の獣。天体をかたどった宙に浮く巨体で、海の上と宇宙にだけ現れる
+	"冥星鎌": ["めいせいれん", "dusk", "2a2430", "ff4a6a", 11.0, 700.0, 2.8, 11.0, 6.0],
+	"氷星嵐": ["ひょうせいらん", "frost", "9cd0ea", "7af0ff", 10.0, 650.0, 3.0, 10.0, 6.0],
+	"創星輪": ["そうせいりん", "nova", "6a5a3a", "ffe07a", 12.0, 800.0, 2.6, 12.0, 6.0],
+	"虚星渦": ["きょせいか", "abyss", "1a1626", "c07aff", 12.0, 800.0, 2.6, 12.0, 6.0],
 	# 地平に立つ、山のような一体
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0]}
 const BOSS := "巨神"
+const ASTRAL := ["dusk", "frost", "nova", "abyss"]   # 星の獣の姿
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
 const HUGE := 6               # KINDS の先頭から、ふつうの大きさの敵の数
 
@@ -72,6 +78,7 @@ class Foe extends Node3D:
 		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
 		if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO): dir = up   # 街にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
+		if row[1] in ASTRAL and p.height(dir) > p.sea: dir = up   # 星の獣は海の上を離れない
 		pos = dir * (p.R + maxf(p.height(dir), p.sea) + row[8])
 		lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
@@ -105,20 +112,24 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	if planet != p: clear(); planet = p
 	var f := Foe.new(k, at, face)
 	p.add_child(f); list.append(f); f.held = EMERGE; f.tick(p, at + face, 0)
-	# 時空の歪み: 縦に裂け目が開き、その奥から抜け出てくる。出きると閉じる
-	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[8]; var wide: float = f.big() * 2.6; var col := Color(KINDS[k][3]).lerp(Arcana.VOID, .5)
-	var r := Fx.part(p, Fx._keep("quad", func(): return QuadMesh.new()), "rift", col, {"aspect": high / wide * 2})
-	r.basis = Basis(up, f.fwd.cross(up).normalized(), f.fwd) * Basis.from_scale(Vector3(high, wide, 1)); r.position = at + up * high * .45 - f.fwd * f.big() * .4
-	Fx.put(r, "fade", 0.0)
-	Fx.flow(r, func(q): Fx.put(r, "fade", minf(q * 8, 1)); Fx.put(r, "wide", .8 * (smoothstep(0, .2, q) - smoothstep(.75, 1, q))), EMERGE + .7).tween_callback(r.queue_free)
-	Fx.motes(p, r.position, col, 40, -f.big() * 3, EMERGE, 0, f.big() * .06); Fx.light(p, r.position, col, f.big() * 8, 5, EMERGE + .5)
+	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[8]
+	rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, Color(KINDS[k][3]))
 	if f.big() > 4:   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
 		f.create_tween().tween_callback(func():   # 歪みから出きってから吠える
 			for i in 3: Magic._ring(p, f.heart(), Color(KINDS[k][3]), f.big() * (10 + i * 8), .8 + i * .3)
 			g.shake = maxf(g.shake, 1.2)).set_delay(EMERGE)
 	return f
 
-# me(惑星ローカル)のまわり。街の中と海の上、遺構のそばには出ない
+# 時空の歪み: 縦に裂け目が開き、その奥から抜け出てくる。出きると閉じる
+static func rift(to: Node3D, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, glow: Color) -> void:
+	var col := glow.lerp(Arcana.VOID, .5)
+	var r := Fx.part(to, Fx._keep("quad", func(): return QuadMesh.new()), "rift", col, {"aspect": high / wide * 2})
+	r.basis = Basis(up, fwd.cross(up).normalized(), fwd) * Basis.from_scale(Vector3(high, wide, 1)); r.position = at
+	Fx.put(r, "fade", 0.0)
+	Fx.flow(r, func(q): Fx.put(r, "fade", minf(q * 8, 1)); Fx.put(r, "wide", .8 * (smoothstep(0, .2, q) - smoothstep(.75, 1, q))), EMERGE + .7).tween_callback(r.queue_free)
+	Fx.motes(to, at, col, 40, -wide * 1.15, EMERGE, 0, wide * .023); Fx.light(to, at, col, wide * 3, 5, EMERGE + .5)
+
+# me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸の敵は陸に、星の獣は海の上にだけ出る
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if planet != p: clear(); planet = p
 	wait -= dt
@@ -128,9 +139,11 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var k: String = KINDS.keys().pick_random()   # どの敵も、どの星でも、同じ割合で出る
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
-		var god := k == BOSS; var dir := (up + side * (280.0 if god else (130.0 if KINDS[k][1] == "shroud" else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ。衣の影は見上げる高さなので、離れて現れる
-		if p.height(dir) > p.sea + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + (120 if god else 30)) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < (400 if god else 150)):
-			spawn(p, k, dir * (p.R + p.height(dir)), -side)
+		var god := k == BOSS; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (280.0 if god else (130.0 if astral or KINDS[k][1] == "shroud" else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ。衣の影と星の獣は見上げる高さなので、離れて現れる
+		if astral != (p.height(dir) < p.sea - 1): wait = 1.0   # 陸か海かが合わなければ、すぐ選び直す
+		elif (astral or p.height(dir) > p.sea + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + (120 if god else 30)) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < (400 if god else 150)):
+			spawn(p, k, dir * (p.R + p.ground(dir)), -side)
+			if astral: g.hud.say("海の上に、星をかたどる巨きな影が現れた", 5)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 			if KINDS[k][4] < 4 and KINDS[k][5] < 1000 and randf() < pack * (2.5 if night else 1.0):   # ときどき群れで来る。まとめて薙ぎ払える
 				for i in 5:
@@ -188,7 +201,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 			if g.on_foot() and g.walker.grounded and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
 
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
-const WEAK := {"crag": Arcana.JADE, "berg": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist": Arcana.GOLD, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
+const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist": Arcana.GOLD, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
@@ -241,8 +254,8 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"crag": 4, "berg": 7, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4, "duelist": 5, "duelist2": 5, "duelist3": 5, "shroud": 4}   # 姿ごと
-const ACCENT := {"berg": "e6f8ff", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "duelist": "d8d2c0", "duelist2": "d8d2c0", "duelist3": "d8d2c0", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
+const COAT := {"dusk": 4, "frost": 7, "nova": 5, "abyss": 5, "crag": 4, "berg": 7, "titan": 4, "sentinel": 4, "prism": 7, "orb": 5, "colossus": 4, "duelist": 5, "duelist2": 5, "duelist3": 5, "shroud": 4}   # 姿ごと
+const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "berg": "e6f8ff", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "duelist": "d8d2c0", "duelist2": "d8d2c0", "duelist3": "d8d2c0", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
 	if not _made.has(k): _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": 1.0 if row[4] > 4 else 0.0}), Themes.mat(Color(row[3]), 3.5)]

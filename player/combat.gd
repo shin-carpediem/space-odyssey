@@ -1,10 +1,11 @@
 class_name Combat
-# 宇宙海賊との戦い。海賊も弾も world の直下に置き、浮動原点と一緒に動かす。
+# 宇宙海賊と、宇宙に現れる星の獣との戦い。敵も弾も world の直下に置き、浮動原点と一緒に動かす。
 class Pirate extends Node3D:
 	var hp: float
 	var reload := 2.0
 	var rethink := 0.0       # 次に狙う位置を変えるまで
 	var drift := Vector3.ZERO
+	var r := 8.0             # 当たりの半径。星の獣は大きい
 
 class Bolt extends MeshInstance3D:
 	var vel: Vector3
@@ -40,8 +41,10 @@ func tick(dt: float) -> void:
 		next_raid -= dt
 		if next_raid < 0:
 			next_raid = randf_range(70, 130)
-			for i in randi_range(1, 3): spawn()
-			g.hud.say("警告: 宇宙海賊が接近中!", 5)
+			if randf() < .5: spawn(Monsters.ASTRAL.pick_random()); g.hud.say("時空が裂け、星をかたどる巨きな影が現れた", 5)
+			else:
+				for i in randi_range(1, 3): spawn()
+				g.hud.say("警告: 宇宙海賊が接近中!", 5)
 	for e in pirates.duplicate(): _hunt(e, dt)
 
 func _shoot() -> void:
@@ -51,11 +54,19 @@ func _shoot() -> void:
 		var from: Vector3 = ship.position + ship.basis * Vector3(x, -.2, -3)
 		fire(from, (ship.position - ship.basis.z * 700 - from).normalized() * 1400 + ship.vel, true)
 
-func spawn() -> void:
+const SCALE := 3.0   # 宇宙の星の獣は、地上のものよりさらに大きい
+# shape を渡すと、海賊の代わりに、その姿の星の獣が時空の歪みから現れる
+func spawn(shape := "") -> void:
 	var e := Pirate.new()
-	Ship.model(e, Color(.2, .18, .2), Color(.75, .06, .06), Color(1, .3, .1))
 	e.position = g.ship.position - g.ship.basis.z * 1500 + _jitter() * 200
 	e.hp = 40 + 60 * (1.0 - g.progress.here().pos.length() / Galaxy.RADIUS)   # 中心に近いほど手ごわい
+	if shape == "": Ship.model(e, Color(.2, .18, .2), Color(.75, .06, .06), Color(1, .3, .1))
+	else:
+		var k: String = Monsters.KINDS.keys().filter(func(n): return Monsters.KINDS[n][1] == shape)[0]; var row: Array = Monsters.KINDS[k]; var big: float = row[4] * SCALE
+		var m := Monsters.sculpt(k); m.scale = Vector3.ONE * big; m.position.y = -1.9 * big; e.add_child(m)   # 体の芯を中心に据える。ponytail: 宇宙では骨を動かさない。動かすなら Foe の骨の振りを切り出して使う
+		e.r = big * 1.5; e.hp = row[5] * 3; e.look_at_from_position(e.position, g.ship.position, g.ship.basis.y)
+		Monsters.rift(g.world, e.position, e.basis.y, -e.basis.z, big * 4.5, big * 3.5, Color(row[3]))
+		m.scale *= .01; m.create_tween().tween_property(m, "scale", Vector3.ONE * big, Monsters.EMERGE)
 	g.world.add_child(e); pirates.append(e)
 
 static func _jitter() -> Vector3: return Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1))
@@ -67,7 +78,7 @@ func _hunt(e: Pirate, dt: float) -> void:
 	if e.rethink < 0:
 		e.rethink = randf_range(1.5, 4)
 		e.drift = _jitter() * 90
-	if dist < 70: to = -to
+	if dist < 70 + e.r * 3: to = -to
 	var q := Basis.looking_at(to.normalized(), e.basis.y if absf(to.normalized().dot(e.basis.y)) < .98 else e.basis.x).get_rotation_quaternion()
 	e.quaternion = e.quaternion.slerp(q, 1 - exp(-1.7 * dt)).normalized()
 	e.position += -e.basis.z * (260 if dist > 900 else 130) * dt
@@ -75,7 +86,7 @@ func _hunt(e: Pirate, dt: float) -> void:
 	if dist < 800 and e.reload < 0 and -e.basis.z.dot((g.ship.position - e.position).normalized()) > .93:
 		e.reload = randf_range(.35, .8)
 		var lead := g.ship.position + g.ship.vel * dist / 600
-		fire(e.position - e.basis.z * 5, (lead - e.position + _jitter() * dist * .02).normalized() * 600, false)
+		fire(e.position - e.basis.z * (e.r * .7), (lead - e.position + _jitter() * dist * .02).normalized() * 600, false)
 	if dist > 7000: e.queue_free(); pirates.erase(e)
 
 func fire(from: Vector3, v: Vector3, mine: bool) -> void:
@@ -101,7 +112,7 @@ func _advance(b: Bolt, dt: float) -> void:
 	var hits := func(n: Node3D, r: float) -> bool: return Geometry3D.get_closest_point_to_segment(n.position, from, to).distance_to(n.position) < r
 	if b.mine:
 		for e in pirates.duplicate():
-			if not hits.call(e, 8.0): continue
+			if not hits.call(e, e.r): continue
 			b.life = 0; strike(e, LASER)
 			break
 	elif hits.call(g.ship, 4.0):
@@ -112,7 +123,7 @@ func strike(e: Pirate, power: float) -> void:
 	e.hp -= power
 	if e.hp > 0: return
 	explode(e.position); e.queue_free(); pirates.erase(e)
-	g.hud.say("海賊を撃破", 3)
+	g.hud.say("海賊を撃破" if e.r <= 8 else "星の獣を討ち取った", 3)
 
 func pirate_ahead(look: Vector3, far: float) -> Pirate:
 	var best: Pirate; var ba := .12
