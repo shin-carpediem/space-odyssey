@@ -33,6 +33,7 @@ var ruin: Node3D
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
 var tree_mesh: Mesh
 var rock_mesh: Mesh
+var rock_far: Mesh           # 遠くの岩(粗い版)
 var grass_mesh: Mesh
 var tree_far: Mesh           # 遠くの木(板の少ない版)
 var flower_mesh: Mesh
@@ -280,6 +281,7 @@ func gate_near(pos: Vector3) -> Array:
 
 # 街の外の扉: 星じゅうの陸に散らばり、二つ一組でつながる
 const DOORS := 48
+const NEAR := 90.0   # ここより遠い木と岩は粗い版
 func _make_doors() -> void:
 	var mesh := City.door_mesh(Color(1, .7, .35))
 	for i in DOORS * 8:   # 海・急斜面・街は飛ばす
@@ -290,7 +292,7 @@ func _make_doors() -> void:
 		if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_city(dir, City.RADIUS + 60): continue
 		var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized()
 		var n := MeshInstance3D.new(); n.mesh = mesh; n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
-		add_child(n); doors.append(n)
+		n.visibility_range_end = 3000; add_child(n); doors.append(n)
 	if doors.size() & 1: doors.pop_back().queue_free()
 
 func person_near(pos: Vector3) -> Person:
@@ -438,12 +440,14 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 				mmi.multimesh = mm
 				if kind in ["grass", "flower", "flower2"]:
 					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				if kind == "tree" and tree_far:
-					mmi.visibility_range_end = 190
+					mmi.visibility_range_end = 170.0 if kind == "grass" else 80.0   # 小さな草花は、遠くでは描かない(花は形が細かいので、より近くだけ)
+				var far: Mesh = {"tree": tree_far, "rock": rock_far}.get(kind)
+				if far:   # 遠くの木と岩は粗い版に替える
+					mmi.visibility_range_end = NEAR
 					var fm := mm.duplicate()
-					fm.mesh = tree_far
+					fm.mesh = far
 					var fi := MultiMeshInstance3D.new()
-					fi.multimesh = fm; fi.visibility_range_begin = 190
+					fi.multimesh = fm; fi.visibility_range_begin = NEAR
 					fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					root.add_child(fi); slots.append(fm)
 				root.add_child(mmi)
@@ -630,7 +634,7 @@ func raycast(from: Vector3, dir: Vector3, far: float) -> Vector3:
 # --- 小物メッシュ ---
 func _make_props() -> void:
 	tree_mesh = Flora.tree(body); tree_far = Flora.tree(body, true)
-	rock_mesh = Flora.rock(body.cols[3].lightened(.12), body.seed)
+	rock_mesh = Flora.rock(body.cols[3].lightened(.12), body.seed); rock_far = Flora.rock(body.cols[3].lightened(.12), body.seed, true)
 	grass_mesh = Flora.grass(body.cols[1].lerp(body.leaf, .35))
 	flower_mesh = Flora.flower(Color.from_hsv(fposmod(body.seed * .37, 1), .55, .95))
 	flower_mesh2 = Flora.flower(Color.from_hsv(fposmod(body.seed * .37 + .42, 1), .4, 1))

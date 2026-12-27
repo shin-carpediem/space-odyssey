@@ -34,6 +34,7 @@ class Ride:   # 通りを走る車や自転車
 	var size := 1.6           # 当たりの半径
 
 var rides: Array[Ride] = []
+var crowd := Node3D.new()   # 住人と乗り物。近くにいるときだけ描く
 var gates: Array[Vector2] = []   # ほかの街へつながる扉(街の平面座標)。番号ごとに行き先が違う
 const GATE := Vector2(55.6, 21.6)   # 中心を囲む交差点の角の歩道
 var _t := 0.0
@@ -112,6 +113,7 @@ func set_broken(f: Fragile, on: bool) -> void:
 # 街を建てる。style は meshes() の結果、index は惑星内の都市番号、prefix は建物IDの前半
 func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	var plan: Dictionary = style.plan
+	crowd.visible = false; add_child(crowd)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd + index * 31
 	var landmark: Array = plan.centers[index % plan.centers.size()]
@@ -147,7 +149,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		var p := Passerby.new(style.theme, rng.randi())
 		p.x = (rng.randi_range(-6, 5) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-170, 170)
 		p.span = rng.randf_range(8, 40); p.beat = rng.randf() * TAU; p.swap = rng.randf() < .5; p.line = rng.randi()
-		add_child(p.node); people.append(p)
+		crowd.add_child(p.node); people.append(p)
 	# ほかの街へつながる扉: 石の門に光の幕。中心を囲む四つ角に立つ
 	var door := door_mesh(Color(.35, .8, 1))
 	for i in 4:
@@ -168,7 +170,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		if r.who: r.node.add_child(r.who.node)
 		r.lane = (rng.randi_range(-6, 5) + .5) * Themes.CELL; r.side = way * (3.0 if bike else 1.8); r.s = rng.randf_range(-200, 200)
 		r.speed = way * (rng.randf_range(4, 6) if bike else rng.randf_range(9, 14)); r.swap = rng.randf() < .5
-		add_child(r.node); rides.append(r)
+		crowd.add_child(r.node); rides.append(r)
 	for mk in plan.movers.size():
 		var m: Array = plan.movers[mk]
 		for i in m[1]:
@@ -232,6 +234,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable) -> void:
 			var dir := tr.origin.normalized()
 			tr.origin = dir * (R + ground.call(dir))
 		v.node.transform = tr
+	crowd.visible = dist <= 500   # 遠い街の住人と乗り物は描かない
 	if dist > 500: return
 	var me := _flat(cam.normalized())
 	var dt := clampf(t - _t, 0, .1); _t = t

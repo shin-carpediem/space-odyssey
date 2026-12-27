@@ -85,12 +85,13 @@ static func flower(c: Color) -> ArrayMesh:
 		for i in 6: o.append(Shape.blob(.034, .006, .034, b.x + .02 + cos(i * TAU / 6) * .045, h, b.z + .02 + sin(i * TAU / 6) * .045, pe))
 	return Shape.merge(o)
 
-static func rock(c: Color, sd: int) -> ArrayMesh:
+# far は遠景用の粗い版
+static func rock(c: Color, sd: int, far := false) -> ArrayMesh:
 	var n := FastNoiseLite.new()
 	n.seed = sd; n.frequency = .55; n.fractal_octaves = 3
 	var out := []
 	for k in 3:
-		var s := Shape.ball(1, 2, 20)
+		var s := Shape.ball(1, 2, 8 if far else 20)
 		var arr := s.get_mesh_arrays()
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		for i in v.size():
