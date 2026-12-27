@@ -234,8 +234,9 @@ func _fly(dt: float) -> void:
 		var hd := ship.position.distance_to(near.position)
 		ship.vel -= up * minf(900, 6e10 / (hd * hd)) * dt
 		if hd < near.R * 1.15: _ending(); return
+	var was := ship.position
 	ship.position += ship.vel * dt
-	_wormhole(dt)
+	_wormhole(dt, was)
 	if near.landable:
 		if _bump(): return
 	elif near.body.type == "gas" and alt < 0:
@@ -428,11 +429,12 @@ func _make_wormholes() -> void:
 			Fx.orb(n, Vector3.ZERO, Arcana.MOON, 1.0).scale = Vector3.ONE * 150; Fx.halo(n, Vector3.ZERO, Arcana.VOID, 260)
 			p.add_child(n); wormholes.append({"node": n, "from": p, "to": q})
 
-func _wormhole(dt: float) -> void:
+func _wormhole(dt: float, was: Vector3) -> void:
 	_hole_wait -= dt
 	wormholes = wormholes.filter(func(w): return is_instance_valid(w.node) and is_instance_valid(w.to))   # 星が砕かれたら、その口も消える
 	for w in wormholes:
-		if _hole_wait > 0 or ship.position.distance_to(w.node.global_position) > 150: continue
+		var at: Vector3 = w.node.global_position
+		if _hole_wait > 0 or Geometry3D.get_closest_point_to_segment(at, was, ship.position).distance_to(at) > 150: continue   # 速くても通りぬけない
 		var back: Array = wormholes.filter(func(o): return o.from == w.to and o.to == w.from)   # 向こう側の、こちらへ戻る口から出る
 		var out: Vector3 = back[0].node.global_position if not back.is_empty() else w.to.position + Vector3.UP * (w.to.R * 2.6 + 700)
 		ship.position = out - ship.basis.z * 320; _hole_wait = 4.0

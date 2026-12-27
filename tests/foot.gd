@@ -164,6 +164,9 @@ func town() -> void:
 		await tap(KEY_F); await frames(3)
 		check((g.walker.pos - g.near.position).distance_to(earth.doors[i ^ 1].position) < 12 and earth.gate_near(g.walker.pos - g.near.position).is_empty(), "野の扉は相方の前へ出る")
 		check(g.alt < 6, "地面の上に出る %.1f" % g.alt)
+	var d0 := earth.doors[0]; var top := d0.position.length()
+	earth.dig(d0.position, 60, 20); await frames(2)
+	check(d0.position.length() < top - 5, "足元をえぐられた扉は、地面まで下がる"); earth.fill(d0.position, 80)
 	await stand(c.at(17, 60).origin)
 	check(await until(func(): return c.gates.size() == 4, 3), "街ごとに扉が四つ")
 	var ends := {}

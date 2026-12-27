@@ -131,10 +131,29 @@ func wormholes() -> void:
 	title = "ワームホール"
 	check(g.wormholes.size() >= 20, "宇宙に何十も浮かぶ %d" % g.wormholes.size())
 	var w: Dictionary = g.wormholes.filter(func(o): return o.from == planet("地球"))[0]
-	g.ship.position = w.node.global_position; g.ship.speed = 0; g.ship.vel = Vector3.ZERO
-	check(await until(func(): return said("ワームホールを抜けた"), 4), "飛びこむと抜ける")
+	var at: Vector3 = w.node.global_position; var out: Vector3 = (at - w.from.position).normalized()
+	g.ship.position = at + out * 500; g.ship.basis = Basis.looking_at(-out, out.cross(Vector3.UP).normalized()); g.ship.speed = 300; g.ship.vel = -out * 300
+	check(await until(func(): return said("ワームホールを抜けた"), 6), "操縦して飛びこむと抜ける")
 	check(g.ship.position.distance_to(w.to.position) < w.to.R * 4 + 2000, "隣の天体のそばに出る %s" % w.to.body.name)
 	g.ship.vel = Vector3.ZERO; await secs(1); check(g.ship.position.distance_to(w.to.position) < w.to.R * 4 + 2000, "出た口へ吸い戻されない")
+
+	var back: Dictionary = g.wormholes.filter(func(o): return o.from == planet("地球"))[1]
+	at = back.node.global_position; out = (at - back.from.position).normalized()
+	await secs(4.2)
+	g.ship.position = at + out * 400; g.ship.basis = Basis.looking_at(-out, out.cross(Vector3.UP).normalized()); g.ship.speed = 9000; g.ship.vel = -out * 9000
+	await frames(4)
+	check(g.ship.position.distance_to(back.to.position) < back.to.R * 4 + 3000, "全速でも通りぬけずに抜ける %s" % back.to.body.name)
+	g.ship.speed = 0; g.ship.vel = Vector3.ZERO
+	for id in [1, 5, 9]:   # ほかの星系でも、口は星にめりこまず、戻りの口と対になる
+		g.load_system(id); await frames(3)
+		var bad := 0
+		for o in g.wormholes:
+			if g.planets.any(func(p): return o.node.global_position.distance_to(p.position) < p.R * 1.3 + 250): bad += 1
+			if g.planets.size() > 2 and not g.wormholes.any(func(b): return b.from == o.to and b.to == o.from): bad += 1
+		check(bad == 0, "星系%d: 口 %d のうち不良 %d" % [id, g.wormholes.size(), bad])
+		for p in g.planets:
+			if p.landable: check(p.doors.size() % 2 == 0 and p.doors.all(func(d): return absf(d.position.length() - p.R - p.height(d.basis.y)) < .5 and p.height(d.basis.y) >= p.sea + 8), "%s の扉 %d は陸の地面に立つ" % [p.body.name, p.doors.size()])
+	g.load_system(1); await frames(3)
 
 func combat() -> void:
 	title = "戦闘"

@@ -592,6 +592,7 @@ func _reshape(old: Array[Crater]) -> void:
 	for k in pending: WorkerThreadPool.wait_for_task_completion(pending[k])   # 計算中の高さを途中で変えない
 	pending.clear(); done.clear()
 	_read_craters(); _tell_craters()
+	for d in doors: d.position = d.basis.y * (R + height(d.basis.y))   # 扉は、えぐれた地面に合わせて立ち直る
 	var changed := old + craters
 	for k in chunks:
 		var c: Dictionary = chunks[k]
