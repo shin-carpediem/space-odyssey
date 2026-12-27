@@ -234,15 +234,15 @@ func tornado() -> void:
 	steps.append([.3, g.progress.save])
 	Fx.script(s, steps)
 
-# 巨神鉄槌: 天から光の鉄槌が落ち、一帯を叩き潰す
+# 巨神鉄槌: 手元から撃ち出した光の鉄槌が、飛びながら巨大になって的を叩き潰す
 func hammer() -> void:
-	var s := _stage(5.0); var k := s.k; var w := 13.0 * k; var high := 160.0
+	var s := _stage(5.0); var k := s.k; var w := 13.0 * k; var a := s.grip(); var c := Vector3.UP * w * .5; var way := Fx.toward(c - a); var far := a.distance_to(c)
 	Fx.circle(s, _normal(s) * .8, _normal(s), w * 1.6, GOLD, .5, 1.2, 4); _launch(s, GOLD)
 	var box := BoxMesh.new(); box.size = Vector3(1, 1, 1)
 	var head := Magic._glow(box, GOLD, .85); var shaft := Magic._glow(box, GOLD.lerp(Color.WHITE, .4), .6); s.add_child(head); s.add_child(shaft)
 	Fx.flow(s, func(q):
-		var y := lerpf(high, w * .5, pow(minf(q / .55, 1), 3))
-		head.transform = Transform3D(Basis.from_scale(Vector3(w * 2, w, w * 1.4)), Vector3.UP * y); shaft.transform = Transform3D(Basis.from_scale(Vector3(w * .35, high, w * .35)), Vector3.UP * (y + high * .5))
+		var t := pow(minf(q / .55, 1), 2); var f := lerpf(.04, 1, t); var at := a.lerp(c, t); var tail := far * t * .6   # 手元では小さく、飛ぶほど大きい。柄は後ろへ尾を引く
+		head.transform = Transform3D(way.scaled_local(Vector3(w * 2, w, w * 1.4) * f), at); shaft.transform = Transform3D(way.scaled_local(Vector3(w * .35 * f, maxf(tail, .01), w * .35 * f)), at - way.y * tail * .5)
 		Magic._fade(head, .85 * (1 - smoothstep(.75, 1, q))); Magic._fade(shaft, .6 * (1 - smoothstep(.75, 1, q))), 1.6).tween_callback(func(): head.queue_free(); shaft.queue_free())
 	Fx.script(s, [[.9, func():
 		Fx.burst(s, Vector3.UP * 2, GOLD, 30 * k, 1.8); for i in 3: m._ring(s, _normal(s) * (1.1 + i), GOLD, (40 + i * 25) * k, 1.0 + i * .2)
@@ -250,7 +250,7 @@ func hammer() -> void:
 		_shake(2.8); _smite(s, Vector3.ZERO, 30 * k); if s.p: g.monsters.hit_near(s.position, 30 * k * BIG, 140 * k)
 		_crater(s, 24 * k)]])
 
-# 万剣降臨: 天に並んだ光の剣が次々に降って突き立ち、最後にまとめて爆ぜる
+# 万剣降臨: 手元に並んだ光の剣を次々に撃ち出し、的のまわりに突き立ててから、まとめて爆ぜさせる
 func blades() -> void:
 	var s := _stage(4.0); var k := s.k; var r := 22.0 * k; var long := 26.0 * k
 	Fx.circle(s, _normal(s) * .8, _normal(s), r * 1.2, THUNDER, .5, 1.8, 8); _launch(s, THUNDER)
@@ -258,8 +258,8 @@ func blades() -> void:
 	for i in 14:
 		var a := i * 2.4; var at := Vector3(cos(a), 0, sin(a)) * r * sqrt((i + .5) / 14.0)   # 渦に並べると、円の中にむらなく散る
 		var b := Magic._glow(box, THUNDER.lerp(Color.WHITE, .5), .9); s.add_child(b); swords.append(b)
-		b.scale = Vector3(.9 * k, long, .25 * k); b.position = at + Vector3.UP * 150; b.rotation.y = a
-		Fx.flow(b, func(q): b.position = at + Vector3.UP * lerpf(150, long * .4, q * q * q), .4, .3 + i * .07).tween_callback(func():
+		var from := s.grip() + Vector3(cos(a), absf(sin(a)) + .5, 0) * 5; var way := Fx.toward(at - from); b.visible = false
+		Fx.flow(b, func(q): var f := lerpf(.04, 1, q); b.visible = true; b.transform = Transform3D(way.scaled_local(Vector3(.9 * k, long, .25 * k) * f), from.lerp(at - way.y * long * .4, q * q)), .4, .3 + i * .07).tween_callback(func():
 			Fx.burst(s, at + Vector3.UP * 2, THUNDER, 7 * k, .5); m._ring(s, at + _normal(s), THUNDER, 9 * k, .5); _shake(.6)
 			if s.p: g.monsters.hit_near(s.position, r * BIG, 12 * k))
 	Fx.script(s, [[2.1, func():
