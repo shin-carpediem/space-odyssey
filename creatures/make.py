@@ -420,15 +420,14 @@ def colossus():   # 古の巨像。山のような肩と地に届く腕、柱の
         leg = b.bone("leg_" + n, "root", (s * .38, 1.1, 0), (X, ph + np.pi, .4, 0)); b.rod(leg, (s * .38, 1.1, 0), (s * .42, .3, 0), .3, .34); b.box(leg, (s * .42, .14, -.05), (.38, .14, .42), ACCENT)
     return b
 
-def duelist(top="mask"):   # 人の姿をした剣の将。長い外套の裾、片手に細身の長剣。頭は人の顔ではない:
-    # mask なめらかな仮面に光の筋と二本の角 / cage 光る芯を格子が囲む灯籠 / crown 頭はなく、光の玉を刃の輪が巡る
+def duelist(top):   # 人の姿をした将。長い外套の裾。武器は持たず、手足が欠けている。頭は人の顔ではない:
+    # cage 光る芯を格子が囲む灯籠。両腕がない / crown 頭はなく、光の玉を刃の輪が巡る。右腕と左脚がない
     b = Body(.02, .03)
     b.rod("root", (0, 1.0, 0), (0, 1.42, -.02), .15, .2); b.ball("root", (0, 1.45, 0), (.27, .1, .13)); b.ball("root", (0, .98, 0), (.17, .1, .12), DARK)
     b.eye((0, 1.28, -.18), np.array((.022, .12, .04)), "root")
     nk = b.bone("neck", "root", (0, 1.52, 0), (X, .4, .05, 2)); b.rod(nk, (0, 1.5, 0), (0, 1.62, -.01), .06)
     h = b.bone("head", nk, (0, 1.62, 0), (Y, 0, .12, 2))
-    if top == "mask": b.ball(h, (0, 1.72, -.01), (.1, .125, .115), ACCENT); b.eye((0, 1.73, -.11), np.array((.075, .014, .03)), h)
-    elif top == "cage":
+    if top == "cage":
         b.ball(h, (0, 1.62, 0), (.13, .025, .13), ACCENT); b.ball(h, (0, 1.98, 0), (.13, .025, .13), ACCENT); b.rod(h, (0, 1.98, 0), (0, 2.1, 0), .03, .008, DARK)
         for i in range(6): a = i * np.pi / 3; b.rod(h, (np.cos(a) * .115, 1.62, np.sin(a) * .115), (np.cos(a) * .115, 1.98, np.sin(a) * .115), .014, .014, DARK)
         b.eye((0, 1.8, 0), np.array((.06, .1, .06)), h)
@@ -439,13 +438,12 @@ def duelist(top="mask"):   # 人の姿をした剣の将。長い外套の裾、
     for i in (-1, 0, 1): b.rod(coat, (i * .1, .98, .1), (i * .2, .35, .28), .07, .02, DARK)
     for s, n in ((-1, "L"), (1, "R")):
         ph = 0 if s > 0 else np.pi
-        if top == "mask": b.rod(h, (s * .08, 1.8, 0), (s * .2, 2.0, .22), .03, .008, DARK)
-        arm = b.bone("arm_" + n, "root", (s * .27, 1.45, 0), (X, ph, .5, 0)); fore = b.bone("fore_" + n, arm, (s * .3, 1.13, 0), (X, ph + .6, .45, 1))
-        b.rod(arm, (s * .27, 1.45, 0), (s * .3, 1.13, 0), .055, .045); b.rod(fore, (s * .3, 1.13, 0), (s * .31, .86, -.04), .045, .04); b.ball(fore, (s * .31, .84, -.05), .05, DARK)
-        leg = b.bone("leg_" + n, "root", (s * .1, .95, 0), (X, ph + np.pi, .45, 0)); shin = b.bone("shin_" + n, leg, (s * .11, .5, -.01), (X, ph + np.pi + 1.2, -.6, 1))
-        b.rod(leg, (s * .1, .95, 0), (s * .11, .5, -.01), .085, .06); b.rod(shin, (s * .11, .5, -.01), (s * .11, .08, 0), .06, .045); b.ball(shin, (s * .11, .04, -.05), (.05, .04, .11), DARK)
-    b.rod("fore_R", (.31, .84, -.05), (.31, .92, -1.3), .022, .006, ACCENT); b.rod("fore_R", (.24, .85, -.12), (.38, .85, -.12), .02, .02, DARK)
-    b.eye((.31, .88, -.7), np.array((.012, .012, .55)), "fore_R")
+        if top == "crown" and s < 0:
+            arm = b.bone("arm_" + n, "root", (s * .27, 1.45, 0), (X, ph, .5, 0)); fore = b.bone("fore_" + n, arm, (s * .3, 1.13, 0), (X, ph + .6, .45, 1))
+            b.rod(arm, (s * .27, 1.45, 0), (s * .3, 1.13, 0), .055, .045); b.rod(fore, (s * .3, 1.13, 0), (s * .31, .86, -.04), .045, .04); b.ball(fore, (s * .31, .84, -.05), .05, DARK)
+        if top == "cage" or s > 0:
+            leg = b.bone("leg_" + n, "root", (s * .1, .95, 0), (X, ph + np.pi, .45, 0)); shin = b.bone("shin_" + n, leg, (s * .11, .5, -.01), (X, ph + np.pi + 1.2, -.6, 1))
+            b.rod(leg, (s * .1, .95, 0), (s * .11, .5, -.01), .085, .06); b.rod(shin, (s * .11, .5, -.01), (s * .11, .08, 0), .06, .045); b.ball(shin, (s * .11, .04, -.05), (.05, .04, .11), DARK)
     return b
 
 def shroud():   # 衣をまとった、雲に届くほど細長い影。裾へ広がる長い衣、地に届く細い腕と長い指。頭巾の前に骨の色の面をつけ、面には縦に一筋の光だけがある
@@ -532,7 +530,7 @@ def abyss():   # 虚ろな星。光を呑む黒い球を、輝く円盤と岩の
 PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "tri": lambda: elephant("tri"), "hopper": hopper, "crane": crane, "turtle": turtle,
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
     "crag": crag, "berg": berg, "titan": titan,
-    "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "duelist": duelist, "duelist2": lambda: duelist("cage"), "duelist3": lambda: duelist("crown"), "shroud": shroud,
+    "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "duelist2": lambda: duelist("cage"), "duelist3": lambda: duelist("crown"), "shroud": shroud,
     "dusk": dusk, "frost": frost, "nova": nova, "abyss": abyss}
 
 moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}

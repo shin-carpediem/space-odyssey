@@ -214,8 +214,8 @@ func foes() -> void:
 	check(seen.size() == land.size(), "星の獣は陸には出ない %s" % [seen.keys()])
 	var share: Array = land.map(func(k): return seen.get(k, 0)); var mean: float = share.reduce(func(a, b): return a + b) / float(share.size())
 	check(share.all(func(n): return n > mean * .6 and n < mean * 1.4), "どの敵も同じ割合で出る %s" % [share]); check(god_far > 200, "巨神は地平に現れる"); check(alone, "群れを切ってあれば、どの敵も一体ずつ現れる")
-	mo.clear(); var sw := await foe("蒼刃将", 70); sw.held = 0; sw.blink = 0; await frames(2)
-	check(sw.pos.distance_to(here()) < 9 and sw.held > 0, "剣の将は、離れていると目の前へ瞬間移動してくる %s" % sw.pos.distance_to(here()))
+	mo.clear(); var sw := await foe("紅刃将", 70); sw.held = 0; sw.blink = 0; await frames(2)
+	check(sw.pos.distance_to(here()) < 9 and sw.held > 0, "将は、離れていると目の前へ瞬間移動してくる %s" % sw.pos.distance_to(here()))
 	sw.blink = 0; await secs(.6); check(sw.pos.distance_to(here()) < 9, "近くにいるあいだは跳ばない"); mo.clear()
 	var back := here(); await stand(Planet.latlon(0, -150) * earth.R); seen = {}; var wet := true   # 太平洋のまんなかで
 	for i in 300:
