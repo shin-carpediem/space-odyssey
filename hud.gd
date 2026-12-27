@@ -70,8 +70,9 @@ func _ready() -> void:
 	menu.g = self.g; menu.theme = th
 	add_child(menu)
 
-func say(t: String, sec: float) -> void:
-	msgs.append([t, sec])
+# 案内や通知は記録するだけで、画面には出さない。show を立てた文(せりふ・伝承・観察)だけ出す
+func say(t: String, sec: float, show := false) -> void:
+	msgs.append([t, sec, show])
 	if msgs.size() > 5: msgs.pop_front()
 
 func set_warp(k: float, white: float) -> void:
@@ -215,7 +216,7 @@ func _draw_hud() -> void:
 	var pr: String = g.prompt()
 	if pr != "": caption(Vector2(sz.x / 2, sz.y * (.55 if pit else .88)), pr, 22)
 	var y := 70.0 if sz.x > 1500 else (310.0 if g.overheat or g.magic.frozen > 0 or g.walker.floating > 0 else 190.0)   # 文字を大きくすると左右の欄にぶつかるので下げる
-	for m in msgs:
+	for m in msgs.filter(func(m): return m[2]):
 		for l in m[0].split("\n"):
 			caption(Vector2(sz.x / 2, y), l, 20, Color(1, 1, 1, minf(1, m[1])))
 			y += 30

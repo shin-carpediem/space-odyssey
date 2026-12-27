@@ -495,19 +495,19 @@ func _pick(id: String) -> void:
 
 func _talk(who: Person, lines: Array) -> void:
 	hud.msgs.clear()
-	hud.say("「%s」" % who.speak(lines), 6)
+	hud.say("「%s」" % who.speak(lines), 6, true)
 
 func _read_ruin() -> void:
 	progress.read_relic(near.body)
 	var n := progress.relics.size()
-	hud.say(Galaxy.LORE[mini(n, Galaxy.LORE.size()) - 1], 14)
+	hud.say(Galaxy.LORE[mini(n, Galaxy.LORE.size()) - 1], 14, true)
 	reward("古代の刻印 %d / %d" % [mini(n, Galaxy.RELICS), Galaxy.RELICS], "relic", 7)
 	if n == Galaxy.RELICS: hud.say("星図[M]に【銀河中心核】への航路が開かれた", 12)
 
 func _observe(c: Creature) -> void:
 	progress.observe(c.species.id)
 	hud.msgs.clear()
-	hud.say("%s\n%s" % [c.species.name, c.species.note], 8)
+	hud.say("%s\n%s" % [c.species.name, c.species.note], 8, true)
 	reward("生物図鑑 %d / %d" % [progress.book.size(), Species.total()], "species", 5)
 
 func _befriend(c: Creature, msg: String) -> void:
