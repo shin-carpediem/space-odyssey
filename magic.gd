@@ -176,7 +176,7 @@ func _hold() -> void:
 	if not _sword:
 		_sword = Node3D.new(); g.cam.add_child(_sword)
 		for w in [[1.0, Color.WHITE, .9], [2.6, Arcana.MOON, .35]]:
-			var n := _glow(_katana(), w[1], w[2]); n.scale = Vector3(w[0], minf(w[0], 1.5), 1); _sword.add_child(n)
+			var n := _glow(_katana(minf(w[0], 1.6)), w[1], w[2]); n.scale.x = w[0]; _sword.add_child(n)   # にじみは刀身の線に沿って太らせる。全体を拡大すると反りがずれて二本に見える
 		# 鍔と柄は光らせない。刀だとひと目でわかるように
 		var dark := StandardMaterial3D.new(); dark.albedo_color = Color(.07, .06, .1); dark.roughness = .6
 		var gold := StandardMaterial3D.new(); gold.albedo_color = Color(.8, .62, .25); gold.metallic = .8; gold.roughness = .35
@@ -193,10 +193,10 @@ func _hold() -> void:
 	for n in _sword.get_children(): n.material_override.albedo_color = Color(Arcana.GOLD if awake > 0 and n.scale.x > 2 else ((_tint if imbue > 0 else Arcana.MOON) if n.scale.x > 2 else Color.WHITE), n.material_override.albedo_color.a)
 
 # 刀身。棟がゆるく反り、切先で細くなる。断面は薄い菱形
-static func _katana() -> ArrayMesh:
+static func _katana(wide := 1.0) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var ring := func(i: int) -> Array:
-		var t := i / 16.0; var y := .07 * t * t; var w := .017 * minf(1, (1 - t) / .14)
+		var t := i / 16.0; var y := .07 * t * t; var w := .017 * wide * minf(1, (1 - t) / .14)
 		return [Vector3(0, y + w, -.8 * t), Vector3(-.004, y, -.8 * t), Vector3(0, y - w, -.8 * t), Vector3(.004, y, -.8 * t)]
 	for i in 16:
 		var p: Array = ring.call(i); var q: Array = ring.call(i + 1)
