@@ -206,7 +206,7 @@ func tick(dt: float) -> void:
 	else: mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
 	echo = maxf(0, echo - dt); counter -= dt; _swing -= dt; _chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
-	_away = move_toward(_away, 0.0 if _swing > -4 or awake > 0 or not g.monsters.list.is_empty() else 1.0, dt * 2.5)   # 敵がおらず、しばらく振らなければ刃を下ろす。景色をふさがない
+	_away = move_toward(_away, 0.0 if _swing > -.6 else 1.0, dt * 6)   # 刃は振っている間だけ見せる。ふだんは画面に出さない
 	_hold()
 	var armed: bool = g.on_foot() and not g.room and Controls.on("fire") and not g.hud.map_open and not g.hud.menu.visible   # 騎乗したままでも振れる
 	var high: float = g.walker.pos.distance_to(g.near.position) - g.near.R - g.near.ground((g.walker.pos - g.near.position).normalized()) if g.near else 0.0
