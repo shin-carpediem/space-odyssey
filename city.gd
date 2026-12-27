@@ -26,6 +26,7 @@ class Passerby extends Person:
 class Vehicle:
 	var node := MeshInstance3D.new()
 	var radius: float; var alt: float; var speed: float; var angle: float
+	var run := 0.0            # 隕石から逃げて離れた距離
 
 class Ride:   # 通りを走る車や自転車
 	var node := Node3D.new()
@@ -235,9 +236,14 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 	var dist := cam.distance_to(origin())
 	visible = dist < 9000
 	if dist > 2200: return
-	for v in vehicles:
+	var dt := clampf(t - _t, 0, .1); _t = t
+	var zs := zones.filter(func(z): return z[0].distance_to(center) * R < z[1] + RADIUS + 400).map(func(z): return [_flat(z[0]), z[1], z[2]])
+	for v in vehicles:   # 街を巡る乗り物も、隕石が来れば外へ離れ、えぐれた跡には入らない
 		var a := v.angle + t * v.speed / v.radius
-		var tr := at(cos(a) * v.radius, sin(a) * v.radius, v.alt, -a + (PI if v.speed > 0 else 0.0))
+		var z := _zone(Vector2(cos(a), sin(a)) * v.radius, zs)
+		v.run = v.run + 60 * dt if not z.is_empty() and z[2] else 0.0
+		v.node.visible = z.is_empty() or z[2]
+		var tr := at(cos(a) * (v.radius + v.run), sin(a) * (v.radius + v.run), v.alt, -a + (PI if v.speed > 0 else 0.0))
 		if v.alt == 0.0:  # 地上を行くものは起伏に沿わせる
 			var dir := tr.origin.normalized()
 			tr.origin = dir * (R + ground.call(dir))
@@ -245,8 +251,6 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 	crowd.visible = dist <= 500   # 遠い街の住人と乗り物は描かない
 	if dist > 500: return
 	var me := _flat(cam.normalized())
-	var dt := clampf(t - _t, 0, .1); _t = t
-	var zs := zones.filter(func(z): return z[0].distance_to(center) * R < z[1] + RADIUS).map(func(z): return [_flat(z[0]), z[1], z[2]])
 	var walkers := people.map(func(p): return p.at)
 	for i in rides.size():   # 住人と同じく、こちらのまわりへ寄せる
 		var r := rides[i]

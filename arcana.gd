@@ -88,7 +88,7 @@ func _launch(s: Stage, col: Color, to := Vector3.UP * 2) -> void:
 func _seal(s: Stage, col: Color, to := Vector3.UP * 2, hold := .9) -> void:
 	var a := s.grip(); var way := (to - a).normalized(); var far := a.distance_to(to)
 	for i in 5:
-		var q := (i + 1) / 6.0; var r := maxf(1.0 + i * .8, far * q * .1); var at := a.lerp(to, q)
+		var q := (i + 1) / 6.0; var r := maxf(far * q * (.04 + .012 * i), .5 + i * .2); var at := a.lerp(to, q)   # 奥の陣ほど大きく見え、手前の陣が内側に収まる
 		if s.p:   # 陣の中心と左右の端、どの足もとの地面よりも上に。消えぎわに広がるぶんも見こむ
 			var side := way.cross(Vector3.UP).normalized() * r
 			for o in [Vector3.ZERO, side, -side, side * .5, -side * .5]: at.y = maxf(at.y, _floor(s, at + o).y + r * 1.3 + .5)
@@ -121,7 +121,7 @@ func sever() -> void:
 	var axis := r.basis.x.normalized()
 	var line := Fx.ribbon(s, PackedVector3Array([c - axis * half * 1.6, c, c + axis * half * 1.6]), half * .012, VOID.lerp(Color.WHITE, .4), 1.2)
 	Fx.flow(line, func(q): Fx.put(line, "k", q * 1.6); Fx.put(line, "fade", 1 - pow(q, 3)), .5).tween_callback(line.queue_free)
-	Fx.put(r, "fade", 0.0); _shake(.2); _launch(s, VOID, c)
+	Fx.put(r, "fade", 0.0); _shake(.2); _launch(s, VOID)
 	Fx.flow(r, func(q):
 		Fx.put(r, "fade", minf(q * 8, 1)); Fx.put(r, "wide", .75 * (smoothstep(0, .3, q) - smoothstep(.82, 1, q))), 1.7, .45).tween_callback(r.queue_free)
 	Fx.script(s, [[.5, func(): _shake(.5); Fx.light(s, c, VOID, half * 2, 5, 1.6); Fx.motes(s, c, VOID, 90, -half * .5, 1.5, 0, half * .012)],
@@ -137,7 +137,7 @@ func sever() -> void:
 # 黒陽: 光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる
 func black_sun() -> void:
 	var s := _stage(6.0); var k := s.k; var c := Vector3.UP * 17 * k; var r := 5.0 * k
-	_launch(s, DUSK, c)
+	_launch(s, DUSK)   # 陣と光は、空の中心ではなく地上の的へ向ける
 	var hole := MeshInstance3D.new(); hole.mesh = Fx._keep("ball", func(): return Shape.ball(1, 2, 64))
 	var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
 	hole.material_override = black; hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hole.position = c; s.add_child(hole)
@@ -198,7 +198,7 @@ func ward() -> void:
 func sunfall() -> void:
 	var s := _stage(6.0); var k := s.k; var from := s.grip() + Vector3.UP * 14; var r := 9.0 * k
 	var ball := Fx.orb(s, from, FIRE); var rim := Fx.orb(s, from, GOLD, 1.0); var glow := Fx.halo(s, from, FIRE, r)
-	_seal(s, FIRE, Vector3.UP * r * .6, 1.6)
+	_seal(s, FIRE, Vector3.UP * 2, 1.6)
 	Fx.motes(s, from, FIRE, 120, -r * 3, 1.2, 0, .4 * k)
 	Fx.flow(s, func(q):
 		var grow := minf(q / .5, 1); var fly := smoothstep(.55, 1, q); var at := from.lerp(Vector3.UP * r * .6, fly * fly)
@@ -361,7 +361,7 @@ func shower() -> void:
 # 光輪乱舞: 的を囲んで、傾いた光の輪が次々に閃いて斬り刻む
 func halos() -> void:
 	var s := _stage(4.5); var k := s.k; var c := Vector3.UP * 6 * k
-	_launch(s, MOON, c)
+	_launch(s, MOON)
 	for i in 7: Fx.script(s, [[.35 + i * .16, func():
 		var n := Fx.slash(s, c, Fx.toward(Vector3(randf_range(-1, 1), randf_range(.2, 1), randf_range(-1, 1))), 34 * k, MOON.lerp(Color.WHITE, .3 if i % 2 else 0.0), .5)
 		var a := s.grip(); var b := n.basis; Fx.flow(n, func(q): var f := minf(q * 2.2, 1); n.position = a.lerp(c, f); n.basis = b * lerpf(.05, 1, f), .5)   # 輪は手元から飛んでいき、的で大きく開く
@@ -370,7 +370,7 @@ func halos() -> void:
 
 # 手元から的へ撃ち出す光。術者が光に埋もれないよう、太さは距離で抑え、少し先から伸ばす
 func _shot(s: Stage, to: Vector3, w: float, sec: float, col: Color) -> void:
-	var a := s.grip(); var r := clampf(a.distance_to(to) * .03, .6, w); var from := a + (to - a).normalized() * r * 5
+	var a := s.grip(); var r := clampf(a.distance_to(to) * .02, .3, w); var from := a + (to - a).normalized() * maxf(r * 6, 2)
 	var b := Fx.beam(s, col, 1.0)
 	Fx.flow(s, func(q):
 		Fx.span(b, from, from.lerp(to, minf(q * 6, 1)), r * (1 + .1 * sin(q * 80)) * (1 - pow(q, 4)))
@@ -410,7 +410,7 @@ func cascade() -> void:
 # 終焉新星: 光を吸って縮んだ星が、白く張りつめてから弾け、見渡すかぎりを呑む
 func nova() -> void:
 	var s := _stage(8.0); var k := s.k; var r := 30.0 * k; var c := Vector3.UP * r * .5
-	_launch(s, GOLD, c)
+	_launch(s, GOLD)
 	var core := Fx.orb(s, c, Color.WHITE); var shell := Fx.orb(s, c, GOLD, 1.0)
 	Fx.motes(s, c, GOLD, 160, -r * 2, 2.2, 0, .5 * k)
 	Fx.flow(s, func(q):
