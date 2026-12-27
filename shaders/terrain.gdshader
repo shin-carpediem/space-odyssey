@@ -70,15 +70,15 @@ void fragment(){
 			float aa=max(0.15,dist*0.0015); float in_c=smoothstep(262.0,246.0,cd);
 			float seen=smoothstep(2500.0,800.0,dist); float marks=smoothstep(500.0,150.0,dist); // 遠くでは道の網目が点々に化けるので、ならした色にする
 			float rd=mix(0.3,smoothstep(3.6+aa,3.6-aa,m),seen)*in_c;
-			vec3 rc=lin(road)*(0.55+0.45*fine+0.6*grain);
+			vec3 rl=lin(road); rl*=1.0/(1.0+1.6*dot(rl,rl)); vec3 rc=rl*(0.55+0.45*fine+0.6*grain); // 白い道も、日なたで飛ばない明るさに収める
 			rc=mix(rc,vec3(0.62),marks*lanes*step(abs(m),0.09)*step(0.45,fract((e.x<e.y?g.y:g.x)*0.22))*step(6.0,max(e.x,e.y)));
 			float zb=marks*lanes*step(4.6,max(e.x,e.y))*step(max(e.x,e.y),7.4)*step(m,3.0); rc=mix(rc,vec3(0.6),zb*step(0.5,fract(m*0.95)));
 			ALBEDO=mix(ALBEDO,rc,rd); NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),rd*0.7));
 			vec2 pv=abs(fract(g/0.6)-0.5); float pj=smoothstep(0.44,0.48,max(pv.x,pv.y))*smoothstep(50.0,10.0,dist);
-			ALBEDO=mix(ALBEDO,(lin(road)*0.9+0.10)*(0.7+0.5*grain)*(1.0-0.45*pj)*(1.0-0.5*smoothstep(0.25,0.05,abs(m-3.75))),smoothstep(5.0+aa,5.0-aa,m)*(1.0-rd)*in_c*seen);
+			ALBEDO=mix(ALBEDO,(rl*0.9+0.08)*(0.7+0.5*grain)*(1.0-0.45*pj)*(1.0-0.5*smoothstep(0.25,0.05,abs(m-3.75))),smoothstep(5.0+aa,5.0-aa,m)*(1.0-rd)*in_c*seen);
 			float yard=in_c*(1.0-rd)*mix(0.7,smoothstep(5.0-aa,5.0+aa,m),seen)*smoothstep(0.76,0.68,patch_n); // 街区の中は敷石の広場。所々に芝が残る
 			vec2 sl=abs(fract(g/1.2)-0.5); float sj=smoothstep(0.45,0.49,max(sl.x,sl.y))*smoothstep(70.0,12.0,dist);
-			ALBEDO=mix(ALBEDO,(lin(road)*0.5+0.17)*(0.72+0.3*grain+0.25*fine)*(1.0-0.35*sj),yard);
+			ALBEDO=mix(ALBEDO,min(lin(road)*0.5+0.14,vec3(0.27))*(0.72+0.3*grain+0.25*fine)*(1.0-0.35*sj),yard); // 明るい道の文明でも、敷石は白飛びさせない
 			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(m-3.4))*in_c*seen;
 		}
 	}

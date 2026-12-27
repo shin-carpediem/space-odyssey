@@ -70,7 +70,7 @@ static func model(root: Node3D, body: Color, trim: Color, glow: Color) -> Array:
 	var flames := []
 	# 継ぎ目のない一体の機体: 卵形の機首から同じ太さの胴へ続き、突起は小さな後退翼だけ
 	var hullm := Themes.mat(body, 0, .2, .45, 9); var dark := Themes.mat(Color(.06, .065, .08), 0, .5, .4, 9)
-	var trimm := Themes.mat(trim, 0, .3, .35, 9); var belly := Themes.mat(Color(.17, .17, .19), 0, .15, .7, 4)
+	var trimm := Themes.mat(trim, 0, .3, .35, 9); var belly := Themes.mat(Color(.27, .27, .3), 0, .15, .7, 4)
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(.02, .04, .07); glass.metallic = .9; glass.roughness = .05
 	var fl := StandardMaterial3D.new()
@@ -83,8 +83,8 @@ static func model(root: Node3D, body: Color, trim: Color, glow: Color) -> Array:
 		[Shape.ball(1, 2, 48), Transform3D(Basis().scaled(Vector3(1.3, 1.05, 4.6)), Vector3(0, 0, -1)), hullm],
 		[Shape.cyl(1, 1, 4.6, 48), Transform3D(flat, Vector3(0, 0, 1.3)), hullm],
 		[Shape.cyl(1, .8, .7, 48), Transform3D(flat, Vector3(0, 0, 3.95)), dark],
-		[Shape.ball(1, 2, 48), Transform3D(Basis().scaled(Vector3(1.26, 1.05, 4.55)), Vector3(0, -.1, -1)), belly],   # 腹は熱を受ける黒い敷き板
-		[Shape.cyl(1, 1, 4.6, 48), Transform3D(fwd.scaled(Vector3(1.26, 1.05, 1)), Vector3(0, -.1, 1.3)), belly],
+		[Shape.ball(1, 2, 48), Transform3D(Basis().scaled(Vector3(1.26, 1.05, 4.55)), Vector3(0, -.07, -1)), belly],   # 腹は熱を受ける黒い敷き板
+		[Shape.cyl(1, 1, 4.6, 48), Transform3D(fwd.scaled(Vector3(1.26, 1.05, 1)), Vector3(0, -.07, 1.3)), belly],
 		[Shape.ball(1, 2, 32), Transform3D(Basis().scaled(Vector3(.8, .42, 1.7)), Vector3(0, .68, -2.6)), glass],   # 枠のない、機体に沈んだ風防
 		[box.call(.4, .03, 4.4), Transform3D(Basis(), Vector3(0, 1.04, 1.3)), trimm]]   # 背を走る一本の線
 	for s in [-1.0, 1.0]:

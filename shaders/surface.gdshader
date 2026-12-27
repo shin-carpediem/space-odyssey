@@ -59,6 +59,7 @@ void fragment(){
 	}else if(kind==8){
 		float sc=vnoise(vec3(q.x*4.0,q.y*120.0,2.0)); ro=clamp(rough+(g-0.45)*0.35+(sc-0.5)*0.1*near,0.05,1.0); c*=mix(0.8,1.1,g);
 	}else{ c*=mix(0.93,1.05,g); }
+	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い壁や石も、日なたで陰影が残る明るさに収める
 	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit;
 	if(h!=0.0) NORMAL=bump(NORMAL,VERTEX,h);
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
