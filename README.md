@@ -162,7 +162,7 @@ M 星図 / ESC 一時停止と設定 / H 説明の表示 / F11 全画面とウ�
 - 生き物の追加: `life/species.gd` の `TABLE` に1行
 - 操作の割り当て: `core/controls.gd` の `MAP`
 - 魔法の追加: `magic/magic.gd` の `spells` に1行と、効果の関数を1つ (見た目の部品は `magic/fx.gd`)
-- モンスターの追加: `life/monsters.gd` の `KINDS` と `COAT` に1行ずつと、`creatures/make.py` に姿を1つ (体に `b.finish = 荒さ` と書くと、Blender が入っていれば表面を彫って陰を焼きます。いまは石の番兵だけ)
+- モンスターの追加: `life/monsters.gd` の `KINDS` と `COAT` に1行ずつと、`creatures/make.py` に姿を1つ (Blender が入っていれば、どの体も奥まった所の陰を焼きます。`ROUGH` に載せた岩の体は表面も彫ります)
 - 世界の追加: `world/themes.gd` の `INFO` に1項目、`build()` に1分岐、内装は `world/interiors.gd` の `ST` に1行
 
 | フォルダ | ファイル | 受け持ち |
