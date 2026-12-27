@@ -15,7 +15,7 @@ description: ゲームを実際に動かして画面を撮り、見た目を目�
    - ほかは `tests/play.gd` と `tests/magic.gd` の道具がそのまま使える (`stand` `look` `secs` `cast` `foe` `ship_at` `land` …)
 2. `tests/shot/run.sh <撮影名> [秒数]` を動かす。`build/shot/<撮影名>.jpg` に全部の画像が一枚に並ぶ (元の画像は `<撮影名>_*.png`)。
 3. その jpg を Read で開いて、自分の目で確かめる。小さくて分からなければ、元の png を開くか、切り出す。
-4. 一度きりの撮影スクリプトは、確かめ終えたら消す。繰り返し使うものだけ残す (`monsters.gd` は敵の一覧)。
+4. 一度きりの撮影スクリプトは、確かめ終えたら消す。繰り返し使うものだけ残す (`monsters.gd` は敵の一覧、`one.gd` は `KIND=石番兵 tests/shot/run.sh one` で一体を近くから)。
 
 ## 落とし穴
 

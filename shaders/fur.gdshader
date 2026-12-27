@@ -1,6 +1,6 @@
 shader_type spatial;
 // 生き物の肌。色は体色と差し色の2つだけ受け取り、毛並み・模様・鱗・しわはここで描く。
-// 骨で曲げても模様がずれないよう、彫ったときの位置を UV(x,y) と UV2(z) に持たせてある。頂点の色は R=差し色の所 G=黒い所(ひづめ・鼻・くちばし)
+// 骨で曲げても模様がずれないよう、彫ったときの位置を UV(x,y) と UV2(z) に持たせてある。頂点の色は R=差し色の所 G=黒い所(ひづめ・鼻・くちばし) B=奥まって陰になる所(Blender で焼いた体だけ)
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
 #include "screen.gdshaderinc"
@@ -48,6 +48,7 @@ void fragment(){
 	c=mix(c,ac*mix(0.85,1.12,big),COLOR.r);
 	c=mix(c,vec3(0.025,0.02,0.018),COLOR.g); ro=mix(ro,0.35,COLOR.g); fuzz*=1.0-COLOR.g;
 	c*=mix(1.0,tex,near*(1.0-0.6*COLOR.g));
+	c*=1.0-0.8*COLOR.b; // くぼみ・脇・重なりの陰
 	float fr=pow(1.0-max(dot(NORMAL,VIEW),0.0),3.0);
 	c=mix(c,c*1.7+0.04,fr*fuzz*0.6); // 毛先が光を拾う
 	vec3 em=c*glow*(1.0+2.5*COLOR.r);

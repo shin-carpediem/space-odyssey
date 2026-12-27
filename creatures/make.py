@@ -1,8 +1,9 @@
 """生き物の体を彫る。 python make.py <出力先> [体型...]   (numpy scikit-image が必要)
 丸みのある部品(球と丸い棒)をなめらかに溶け合わせて一体の形にし、骨と重みを付けて 体型.glb に書き出す。
-骨の動かし方は moves.json にまとめる。動物も敵も同じ作り(敵は目の面が光る)。色は付けず、頂点の色に「差し色の所」「黒い所」だけを記す(塗るのは shaders/fur.gdshader)。
+骨の動かし方は moves.json にまとめる。動物も敵も同じ作り(敵は目の面が光る)。色は付けず、頂点の色に「差し色の所」「黒い所」「奥まって陰になる所」だけを記す(塗るのは shaders/fur.gdshader)。
+body.finish に荒さを入れた体は、Blender (入っていれば) で表面を彫り、陰を焼く (shade.py)。
 正面は -Z、足元が y=0、大きさ1で背丈およそ1.5m。"""
-import json, struct, sys
+import json, shutil, struct, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
 from skimage import measure
@@ -14,7 +15,7 @@ SKIN, ACCENT, DARK = 0, 1, 2
 
 class Body:
     def __init__(self, h=.03, k=.05):
-        self.h, self.k = h, k; self.bones = {"root": (None, (0, 0, 0))}; self.parts = []; self.eyes = []; self.moves = {}
+        self.h, self.k = h, k; self.finish = None; self.bones = {"root": (None, (0, 0, 0))}; self.parts = []; self.eyes = []; self.moves = {}
 
     def bone(self, name, parent, at, move=None):
         self.bones[name] = (parent, at)
@@ -84,7 +85,14 @@ def write(name, body):
         return {"attributes": {"POSITION": push(v.astype("f4"), "VEC3", 5126, 34962, True), "NORMAL": push(n.astype("f4"), "VEC3", 5126, 34962),
             "TEXCOORD_0": push(v[:, :2].astype("f4"), "VEC2", 5126, 34962), "TEXCOORD_1": push(np.stack([v[:, 2], v[:, 2] * 0], 1).astype("f4"), "VEC2", 5126, 34962), "COLOR_0": push(col, "VEC4", 5121, 34962, norm=True),
             "JOINTS_0": push(top.astype("u1"), "VEC4", 5121, 34962), "WEIGHTS_0": push(w.astype("f4"), "VEC4", 5126, 34962)}, "indices": push(f.astype("u4").ravel(), "SCALAR", 5125, 34963)}
-    col = np.concatenate([tint[:, [ACCENT]], tint[:, [DARK]], np.zeros((len(v), 1)), np.ones((len(v), 1))], 1)
+    shade = np.zeros(len(v))
+    if body.finish is not None and shutil.which("blender"):
+        with tempfile.TemporaryDirectory() as tmp:
+            np.savez(tmp + "/in.npz", v=v, f=f)
+            subprocess.run(["blender", "-b", "--python-exit-code", "1", "-P", str(Path(__file__).with_name("shade.py")), "--", tmp + "/in.npz", tmp + "/out.npz", str(body.finish)], check=True, capture_output=True)
+            d = np.load(tmp + "/out.npz"); v, n, shade = d["v"].astype(float), d["n"].astype(float), d["shade"]
+        base = np.percentile(shade, 30); shade = np.clip((shade - base) / (1 - base), 0, 1)   # 開けた面は暗くしない。奥まった所だけ落とす
+    col = np.concatenate([tint[:, [ACCENT]], tint[:, [DARK]], shade[:, None], np.ones((len(v), 1))], 1)
     prims = [prim(v, n, f, W, (col * 255).astype("u1"))]
     if body.eyes:   # 目(クラゲは光る芯)は別の面にして、つやを付ける
         ev, en, ef, ew = [], [], [], []; base = 0
@@ -355,7 +363,7 @@ def titan():   # 鎧の巨人。顔はなく、兜の奥に一つ目が光る
     return b
 
 def sentinel():   # 石の番兵。首のない角ばった胴に、地に届く太い腕。胸に三筋の光
-    b = Body(.034, .02); rng = np.random.default_rng(11)
+    b = Body(.034, .02); rng = np.random.default_rng(11); b.finish = .03
     b.box("root", (0, 1.45, 0), (.62, .5, .42)); b.box("root", (0, 2.0, .02), (.44, .16, .34), ACCENT); b.box("root", (0, .85, 0), (.36, .18, .28))
     b.eye((0, 1.5, -.4), np.array((.045, .34, .08)), "root")
     for s in (-1, 1): b.eye((s * .26, 1.62, -.4), np.array((.04, .16, .08)), "root")
