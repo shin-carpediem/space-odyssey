@@ -30,13 +30,11 @@ func enter_system() -> void:
 	clear()
 	next_raid = randf_range(45, 90)
 
-# frozen: 時間停止中は自分の弾だけが動く
-func tick(dt: float, frozen := false) -> void:
+func tick(dt: float) -> void:
 	_cooldown -= dt
 	if Controls.on("fire") and _cooldown <= 0: _shoot()
 	for b in bolts.duplicate():
-		if (b.mine or not frozen) and _advance(b, dt): return
-	if frozen: return
+		if _advance(b, dt): return
 	var sys := g.progress.sys_id
 	if g.alt > 900 and sys != Galaxy.START and sys != 0 and not active():
 		next_raid -= dt

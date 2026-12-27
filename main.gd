@@ -25,7 +25,7 @@ var fauna := Fauna.new()
 var monsters := Monsters.new(self)
 var combat := Combat.new(self)
 var magic := Magic.new(self)
-var clock := 0.0             # 世界の時計。時間停止の魔法で止まる
+var clock := 0.0             # 世界の時計
 var shake := 0.0             # 画面の揺れ
 var mount: Creature          # 乗っている生き物
 var room: Room               # 入っている部屋
@@ -177,12 +177,12 @@ func _process(dt: float) -> void:
 			Mode.WALK: _walk(dt)
 			Mode.ROOM: _room(dt)
 			Mode.RIDE: _ride(dt)
-		if mode == Mode.FLY: combat.tick(dt, magic.frozen > 0)
+		if mode == Mode.FLY: combat.tick(dt)
 		magic.tick(dt)
-		if magic.frozen <= 0: clock += dt
+		clock += dt
 		since_hit += dt
 		if since_hit > 6 and not overheat: hull = minf(progress.max_hull(), hull + 6 * dt)
-		if magic.frozen <= 0: _wildlife(dt)
+		_wildlife(dt)
 		shake = maxf(0, shake - shake * 2.5 * dt - .05 * dt)
 		var k := Time.get_ticks_msec() * .001   # 描画の速さが違っても同じ揺れになる
 		cam.h_offset = (sin(k * 71) + sin(k * 113)) * .09 * shake * Settings.shake; cam.v_offset = (sin(k * 83) + sin(k * 97)) * .09 * shake * Settings.shake

@@ -134,22 +134,9 @@ func town() -> void:
 
 func stopping() -> void:
 	title = "時間"
-	var p := earth.cities[0].people[0]
-	await stand(p.node.position + p.node.position.normalized().cross(Vector3.UP).normalized() * 20)
-	await cast("時空凍結")
-	check(m.frozen > 9, "止まる")
-	await frames(2)
-	var at := p.node.position; var t := g.clock; var mp := m.mp
-	var me := here()
-	await hold([KEY_W], 1)
-	check(p.node.position == at and g.clock == t, "住人も世界の時計も止まる")
-	check(here().distance_to(me) > 3, "自分は動ける"); eq(m.mp, mp, "止めている間は魔力が戻らない")
-	await cast("時空凍結"); check(said("すでに"), "重ねがけはできない")
-	await secs(10)
-	check(m.frozen == 0 and g.clock > t and p.node.position != at, "動き出す"); check(g.heavens.env.adjustment_saturation > .5, "色が戻る")
 	await stand(spot * earth.R)
 	await secs(9)
-	me = here()
+	var me := here()
 	await hold([KEY_W, KEY_SHIFT], 3)
 	g.hull = 40.0; g.since_hit = 0
 	check(here().distance_to(me) > 25)

@@ -6,7 +6,6 @@ const BASE := 40.0            # いちばん軽い技の消費。これより重
 const AWAKE := 1.5           # 解放中は、さらにこの倍
 const MP := 100.0
 const REGEN := 6.0           # 1秒あたり
-const STOP_SECONDS := 10.0
 const AWAKE_SECONDS := 20.0   # 解放が続く秒数
 const REWIND_SECONDS := 8.0
 
@@ -32,7 +31,6 @@ var current: Spell
 var mp := MP
 var power := POWER           # いま放つ魔法の倍率
 var arcana: Arcana
-var frozen := 0.0            # 時間停止の残り秒
 var surge := 0.0             # 解放のゲージ 0〜1。敵に当てるとたまる
 var awake := 0.0             # 解放の残り秒。その間は、どの技も威力が増し、魔力がすぐ戻り、足も速い
 var echo := 0.0              # 残影の残り秒。その間、放った技を残影が2度くり返す
@@ -55,7 +53,6 @@ func _init(game: Game) -> void:
 		Spell.new(0, "星核粉砕", 100, "宇宙から狙った惑星を砕く", _shatter),
 		Spell.new(1, "万象再生", 40, "周囲の木・建物・大地を元に戻す", _regrow),
 		Spell.new(1, "星辰再誕", 80, "砕けた惑星をよみがえらせる", _rebirth),
-		Spell.new(2, "時空凍結", 40, "自分以外のすべてを%d秒止める" % STOP_SECONDS, _stop_time),
 		Spell.new(2, "因果逆行", 40, "%d秒前の場所と体力に戻る" % REWIND_SECONDS, _rewind),
 		Spell.new(2, "時空断層", 45, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも風化する", a.call(arcana.rift), Arcana.MOON),
 		Spell.new(3, "瞬間転移", 40, "視線の先へ跳ぶ", _blink),
@@ -132,7 +129,7 @@ func _finisher() -> void:
 			Fx.slash(p, to, Basis.from_euler(Vector3(randf_range(-1.3, 1.3), randf() * TAU, randf_range(-1.5, 1.5))), randf_range(25, 55), [Color.WHITE, Arcana.MOON, Arcana.GOLD].pick_random(), .5, .6)
 			g.shake = maxf(g.shake, .8)])
 	steps.append([.35, func():
-		if frozen <= 0: g.heavens.set_frozen(false)
+		g.heavens.set_frozen(false)
 		g.hud.flash = 1; g.shake = 3
 		for i in 4: _ring(p, at + up * (1 + i), Arcana.GOLD if i % 2 == 0 else Color.WHITE, 120 + i * 70, 1.0 + i * .25)
 		Fx.light(p, at + up * 20, Arcana.GOLD, 600, 12, 1.2)
@@ -219,10 +216,7 @@ func _fizzle(why: String) -> void:
 
 func tick(dt: float) -> void:
 	_now += dt
-	if frozen > 0:
-		frozen = maxf(0, frozen - dt)
-		if frozen == 0: g.heavens.set_frozen(false)
-	else: mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
+	mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
 	echo = maxf(0, echo - dt); counter -= dt; _swing -= dt; _chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
 	_away = move_toward(_away, 0.0 if _swing > -.6 else 1.0, dt * 6)   # 刃は振っている間だけ見せる。ふだんは画面に出さない
@@ -426,12 +420,6 @@ func _rebirth() -> String:
 	return ""
 
 # --- 時間 ---
-func _stop_time() -> String:
-	if frozen > 0: return "時はすでに止まっている"
-	frozen = STOP_SECONDS
-	g.heavens.set_frozen(true)
-	return ""
-
 func _rewind() -> String:
 	var m: Moment
 	for q in _past:

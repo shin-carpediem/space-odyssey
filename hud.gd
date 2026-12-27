@@ -215,7 +215,7 @@ func _draw_hud() -> void:
 	if g.overheat: caption(Vector2(sz.x / 2, 210), "警告: 船体温度 上昇中", 24, Color(1, .6, .4))
 	var pr: String = g.prompt()
 	if pr != "": caption(Vector2(sz.x / 2, sz.y * (.55 if pit else .88)), pr, 22)
-	var y := 70.0 if sz.x > 1500 else (310.0 if g.overheat or g.magic.frozen > 0 or g.walker.floating > 0 else 190.0)   # 文字を大きくすると左右の欄にぶつかるので下げる
+	var y := 70.0 if sz.x > 1500 else (310.0 if g.overheat or g.walker.floating > 0 else 190.0)   # 文字を大きくすると左右の欄にぶつかるので下げる
 	for m in msgs.filter(func(m): return m[2]):
 		for l in m[0].split("\n"):
 			caption(Vector2(sz.x / 2, y), l, 20, Color(1, 1, 1, minf(1, m[1])))
@@ -258,7 +258,6 @@ func _draw_magic() -> void:
 	if g.magic.chain > 0: caption(Vector2(c.size.x * .78, c.size.y * .4 + 52), "連携 ×%.2f" % (1 + .15 * g.magic.chain), 20, Color(.7, .95, 1))
 	if g.monsters.combo > 1: caption(Vector2(c.size.x * .78, c.size.y * .4), "%d 連撃" % g.monsters.combo, 26 + mini(g.monsters.combo, 30), gold.lerp(Color.WHITE, .3))
 	if m.echo > 0: caption(Vector2(c.size.x / 2, 312), "残影  あと %d 秒" % ceil(m.echo), 18, VIOLET)
-	if m.frozen > 0: caption(Vector2(c.size.x / 2, 240), "時間停止  あと %d 秒" % ceil(m.frozen), 24, VIOLET)
 	if g.walker.floating > 0 and g.mode == Game.Mode.WALK: caption(Vector2(c.size.x / 2, 276), "浮遊  あと %d 秒" % ceil(g.walker.floating), 18, VIOLET)
 
 # --- 星図 ---
