@@ -335,7 +335,7 @@ func _shatter() -> String:
 	var heat := _glow(Shape.ball(p.R * 1.03, p.R * 2.06, 64), Color(1, .3, .05), 0.0)
 	p.add_child(heat)
 	g.shake = 1.2
-	g.hud.say("%sが、裂けていく……" % p.body.name, 3)
+	g.hud.say("%sが、裂けていく……" % p.body.name, 3); arcana.flare(Arcana.FIRE)
 	var t := p.create_tween()
 	t.tween_method(func(k): _fade(heat, k), 0.0, 1.0, 1.8).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	t.tween_callback(func(): _fall_apart(p))
