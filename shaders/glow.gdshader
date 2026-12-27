@@ -8,6 +8,6 @@ void vertex(){
 void fragment(){
 	float r=length(UV-0.5)*2.0;
 	ALBEDO=col*(pow(max(1.0-r,0.0),3.0)*1.6+exp(-max(r-inner,0.0)*16.0)*0.8*step(r,1.0)*(1.0-r));
-	ALBEDO*=1.0-0.7*sky*atmo_amount; // 大気の中から見る恒星は、にじみが空に埋もれる
+	ALBEDO*=1.0-0.8*sky*atmo_amount; // 大気の中から見る恒星は、にじみが空に埋もれる
 	ALBEDO=enc_add(ALBEDO);
 }
