@@ -97,9 +97,10 @@ static func rock(c: Color, sd: int, far := false) -> ArrayMesh:
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		for i in v.size():
 			var q := v[i]
-			var d := 1.0 + n.get_noise_3dv(q * 1.5 + Vector3.ONE * k * 9) * .75
+			var o := Vector3.ONE * k * 9
+			var d := 1.0 + n.get_noise_3dv(q * 1.1 + o) * .55 - absf(n.get_noise_3dv(q * 2.6 - o)) * .35   # うねりに、割れ目の稜を重ねる
 			q = q * d
-			v[i] = Vector3(q.x * 1.25, clampf(q.y, -.7, .75), q.z)  # 上面を割れたように平らに
+			v[i] = Vector3(q.x * 1.25, q.y * .72, q.z)
 		arr[Mesh.ARRAY_VERTEX] = v
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
