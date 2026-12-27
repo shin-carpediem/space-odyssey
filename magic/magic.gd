@@ -159,7 +159,7 @@ func _meteor() -> Variant:
 		up = at.normalized()
 		var rock := MeshInstance3D.new()
 		var big := 300.0 * k   # 天を覆う大きさ
-		rock.mesh = Flora.rock(Color.BLACK, 9); rock.scale = Vector3.ONE * big
+		rock.mesh = Fx._keep("asteroid", _asteroid); rock.scale = Vector3.ONE * big
 		rock.material_override = Shape.shader("meteor", {"fall": p.global_basis * -up})   # 黒く焼けた岩肌。炎の玉にはしない
 		Fx.halo(rock, Vector3.ZERO, Color(1, .8, .55), 1.3)
 		p.add_child(rock)
@@ -411,6 +411,18 @@ func _summon() -> String:
 	_mark(g.near, c.pos, Arcana.GOLD, 3.0)
 	g.hud.say("%sが呼びかけに応えた" % c.species.name, 3)
 	return ""
+
+# 隕石の形。球を大きなうねりと細かな凹凸で崩す。地面の岩の形を拡大すると、平らな面と直線の縁が見えてしまう
+static func _asteroid() -> ArrayMesh:
+	var n := FastNoiseLite.new(); n.seed = 9; n.frequency = .7; n.fractal_octaves = 2
+	var arr := Shape.ball(1, 2, 96).get_mesh_arrays(); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var nor := PackedVector3Array()
+	var f := func(q: Vector3) -> Vector3: return q * (1.0 + n.get_noise_3dv(q * 1.4) * .45 + n.get_noise_3dv(q * 3.0) * .1) * Vector3(1.2, .9, 1)
+	for i in v.size():
+		var q := v[i].normalized(); var a := q.cross(Vector3.UP if absf(q.y) < .9 else Vector3.RIGHT).normalized(); var b := q.cross(a)
+		var c: Vector3 = f.call(q); var ca: Vector3 = f.call((q + a * .02).normalized()); var cb: Vector3 = f.call((q + b * .02).normalized())
+		nor.append((ca - c).cross(cb - c).normalized()); v[i] = c
+	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nor
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
 
 # 補助の技の合図: 足もとに陣が開き、輪が広がり、光の粒が散って、あたりを照らす
 static func _mark(p: Node3D, at: Vector3, col: Color, r: float) -> void:
