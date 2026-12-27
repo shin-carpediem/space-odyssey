@@ -19,7 +19,7 @@ const KINDS := {
 	"氷山塊": ["ひょうざんかい", "berg", "8fc4e0", "5ae0ff", 5.0, 230.0, 2.6, 8.0, 2.0],
 	"巨人": ["きょじん", "titan", "5d5a66", "ffd24a", 9.0, 450.0, 3.6, 10.0, 0.0],
 	"古巨像": ["こきょぞう", "colossus", "3f5a58", "ffd24a", 8.0, 420.0, 3.0, 10.0, 0.0],
-	"冥衣影": ["めいいえい", "shroud", "14121c", "b06aff", 12.0, 900.0, 2.6, 12.0, 0.0],
+	"冥衣影": ["めいいえい", "shroud", "14121c", "b06aff", 13.0, 900.0, 2.6, 12.0, 0.0],
 	# 地平に立つ、山のような一体
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0]}
 const BOSS := "巨神"
@@ -125,10 +125,13 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var k: String = KINDS.keys().pick_random()   # どの敵も、どの星でも、同じ割合で出る
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
-		var god := k == BOSS; var dir := (up + side * (280.0 if god else randf_range(38, 65)) / p.R).normalized()   # 巨神だけは地平に立つ
+		var god := k == BOSS; var row: bool = KINDS[k][1] == "shroud"; var dir := (up + side * (280.0 if god else (130.0 if row else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ
 		if p.height(dir) > p.sea + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + (120 if god else 30)) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < (400 if god else 150)):
 			spawn(p, k, dir * (p.R + p.height(dir)), -side)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
+			for i in 3 if row else 0:   # 衣の影は、いつも横一列に並んで現れる
+				var d2 := (dir + up.cross(side) * ((i / 2 + 1) * 36.0 * (-1 if i % 2 else 1)) / p.R).normalized()
+				if p.height(d2) > p.sea + 1 and not p.in_city(d2, City.RADIUS + 30): spawn(p, k, d2 * (p.R + p.height(d2)), -side)
 			if KINDS[k][4] < 4 and KINDS[k][5] < 1000 and randf() < pack * (2.5 if night else 1.0):   # ときどき群れで来る。まとめて薙ぎ払える
 				for i in 5:
 					var d2 := (dir + (side.rotated(up, randf() * TAU) * randf_range(5, 16)) / p.R).normalized()
@@ -160,7 +163,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	if f.slam > 0 or not (huge or f.row[8] > 0 or web or toss) or far > (420.0 if f.big() > 15 or f.row[1] == "shroud" else (240.0 if huge else 110.0)): return
 	f.slam = randf_range(5, 8) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
 	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神と衣の影のひとにらみ: 目から地を焼く光。輪の外へ逃げる
-		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .86 if f.row[1] == "shroud" else 1.7); var r := 24.0
+		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .87 if f.row[1] == "shroud" else 1.7); var r := 24.0
 		Fx.circle(p, at, d, r, col, 1.4, .3, 8)
 		var b := Fx.beam(p, col)
 		Fx.flow(b[0], func(q): Fx.span(b, eye, at, .5 if q < .6 else 7 * (1 - pow((q - .6) / .4, 3))), 2.5).tween_callback(func(): for n in b: n.queue_free())

@@ -208,12 +208,15 @@ func foes() -> void:
 	big = await foe("岩巨像", 20); await cast("天断大刃"); await secs(.5); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
 	mo.clear()
-	var seen := {}; var god_far := 0.0
+	var seen := {}; var god_far := 0.0; var row := 0
 	for i in 1500:   # どの敵も同じ割合で出る
 		mo.clear(); mo.wait = -1; mo.pack = 0; mo.tick(earth, here(), 0.0)
-		for f in mo.list: seen[f.kind] = seen.get(f.kind, 0) + 1; if f.kind == Monsters.BOSS: god_far = f.pos.distance_to(here())
+		if mo.list.is_empty(): continue
+		var f := mo.list[0]; seen[f.kind] = seen.get(f.kind, 0) + 1   # 並んで出る敵も、1回と数える
+		if f.kind == Monsters.BOSS: god_far = f.pos.distance_to(here())
+		if f.kind == "冥衣影": row = maxi(row, mo.list.size())
 	var share: Array = Monsters.KINDS.keys().map(func(k): return seen.get(k, 0)); var mean: float = share.reduce(func(a, b): return a + b) / float(share.size())
-	check(share.all(func(n): return n > mean * .6 and n < mean * 1.4), "どの敵も同じ割合で出る %s" % [share]); check(god_far > 200, "巨神は地平に現れる")
+	check(share.all(func(n): return n > mean * .6 and n < mean * 1.4), "どの敵も同じ割合で出る %s" % [share]); check(god_far > 200, "巨神は地平に現れる"); eq(row, 4, "衣の影は、横一列に並んで現れる")
 	mo.clear(); mo.pack = 1.0; var packed := false
 	for i in 80:   # 巨体を引くこともあるので、群れが出るまで何度か
 		mo.clear(); mo.wait = 0; await frames(2)
