@@ -89,7 +89,7 @@ static func model(root: Node3D, body: Color, trim: Color, glow: Color) -> Array:
 		[ball, Transform3D(Basis().scaled(Vector3(.3, .22, 2.7)), Vector3(0, .68, 1.7)), trimm]]   # 背骨のような盛り上がり
 	for s in [-1.0, 1.0]:
 		parts.append_array([
-			[ball, Transform3D(Basis(Vector3.BACK, s * .1) * Basis(Vector3.UP, s * -.55) * Basis().scaled(Vector3(3.0, .1, 1.35)), Vector3(s * 1.7, -.3, 2.4)), hullm],   # 後退翼
+			[ball, Transform3D(Basis(Vector3.BACK, s * .1) * Basis(Vector3.UP, s * -.8) * Basis().scaled(Vector3(3.4, .085, 1.05)), Vector3(s * 1.7, -.3, 2.7)), hullm],   # 後退翼
 			[ball, Transform3D(Basis(Vector3.BACK, s * -.5) * Basis(Vector3.RIGHT, -.5) * Basis().scaled(Vector3(.08, 1.25, .8)), Vector3(s * .85, .75, 3.3)), hullm],   # 外へ開いた尾翼
 			[Shape.cyl(.46, .4, .14, 32), Transform3D(fwd, Vector3(s * .55, 0, 4.3)), dark],
 			[Shape.cyl(.36, .36, .04, 24), Transform3D(fwd, Vector3(s * .55, 0, 4.37)), fl]])
@@ -97,7 +97,7 @@ static func model(root: Node3D, body: Color, trim: Color, glow: Color) -> Array:
 		f.position = Vector3(s * .55, 0, 4.4)
 		f.basis = Basis(Vector3.RIGHT, PI / 2)
 		var fm := MeshInstance3D.new()
-		var cone := Shape.cyl(.02, .33, 3, 20); cone.material = fl
+		var cone := Shape.cyl(.02, .33, 3, 20); cone.material = Shape.shader("orb", {"col": Fx.tone(glow) * 1.3, "grain": 2.0})   # 芯が白く、縁へ透ける炎
 		fm.mesh = cone; fm.position.y = 1.5
 		var pivot := Node3D.new()
 		pivot.add_child(fm); f.add_child(pivot); root.add_child(f)

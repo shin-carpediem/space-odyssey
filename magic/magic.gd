@@ -375,9 +375,11 @@ func _blink() -> String:
 		at = p.push_out(at, 1.2)
 		var up := at.normalized()
 		_dust(p, g.walker.pos - p.position, Color(1.2, .7, 3), 24, 6, .8)
+		_mark(p, g.walker.pos - p.position, Arcana.VOID, 1.5)
 		g.walker.pos = p.position + up * maxf(at.length(), p.R + p.wade(up))
 		g.walker.vel = Vector3.ZERO; g.walker.rise = 0; g.walker.grounded = false; g.walker.soft = true
 		_dust(p, at, Color(1.2, .7, 3), 24, 6, .8)
+		_mark(p, up * (at.length() - 1.5), Arcana.VOID, 2.5); g.hud.flash = maxf(g.hud.flash, .3)
 	g.hud.flash = .6
 	return ""
 
@@ -390,6 +392,7 @@ func _clear_space(at: Vector3) -> bool:
 func _levitate() -> String:
 	if g.mode != Game.Mode.WALK: return "自分の足で立って使う"
 	g.walker.floating = 20.0
+	_mark(g.near, g.walker.pos - g.near.position, Arcana.MOON, 2.5)
 	g.walker.rise = 6; g.walker.grounded = false
 	g.hud.say("体が浮かぶ。W で視線の向きへ、Space で上昇", 4)
 	return ""
@@ -401,8 +404,15 @@ func _summon() -> String:
 	var c := g.fauna.summon(g.near, (up + g.walker.facing * 7 / g.near.R).normalized(), -g.walker.facing)
 	if not c: return "ここに来られる生き物がいない"
 	_dust(g.near, c.pos + up, Color(2.5, 2, .6), 40, 7, 1.2)
+	_mark(g.near, c.pos, Arcana.GOLD, 3.0)
 	g.hud.say("%sが呼びかけに応えた" % c.species.name, 3)
 	return ""
+
+# 補助の技の合図: 足もとに陣が開き、輪が広がり、光の粒が散って、あたりを照らす
+static func _mark(p: Node3D, at: Vector3, col: Color, r: float) -> void:
+	var up := at.normalized()
+	Fx.circle(p, at + up * .15, up, r, col, .25, .5); Fx.motes(p, at + up, col, 60, r * 1.8, 1.1)
+	_ring(p, at + up * .3, col, r * 3, .7); Fx.light(p, at + up * 2, col, r * 8, 5, .9)
 
 # --- 光と煙 --- 位置は親のローカル座標
 static func _glow(mesh: Mesh, col: Color, alpha: float) -> MeshInstance3D:
