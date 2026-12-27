@@ -55,10 +55,22 @@ func _ready() -> void:
 	lamp.spot_range = 70; lamp.spot_angle = 38; lamp.light_energy = 4
 	cam.add_child(lamp)
 	load_system(progress.sys_id)
+	if progress.sys_id == Galaxy.START: _start_in_city()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if progress.visited.size() > 1: hud.say(progress.here().name + " に帰還", 6)
 	if not progress.core_open():
 		hud.say("橙色の光を放つ【古代遺構】を %d か所見つけ、銀河の中心を目指せ" % Galaxy.RELICS, 9)
+
+# 旅のはじまりは、地球の東京の街なか。船はそばに停めてある
+func _start_in_city() -> void:
+	var p: Planet = planets[2]; var c: City = p.cities[0]
+	var xf := c.at(0, Themes.CELL * 1.5, 1.5, PI / 2)   # 中心の塔からひと街区離れた、乗り物が通らない横道
+	ship.idle(); ship.transform = Transform3D(xf.basis, p.position + xf.origin); ship.cam_rot = ship.quaternion; ship.show_outside()
+	var out := (xf.origin - ship.basis.z * 11).normalized()   # 船の鼻先の路上に、通りを向いて立つ
+	walker.place(p.position + out * (p.R + p.ground(out)), -ship.basis.z)
+	walker.jet = 1; cam.fov = 75; near = p; mode = Mode.WALK
+	shift_origin(walker.pos)
+	hud.say("%s ── %s" % [c.title, p.body.label()], 5)
 
 # --- 星系 ---
 func load_system(id: int) -> void:

@@ -2,7 +2,8 @@ extends "res://tests/base.gd"
 # 実際のゲーム画面(main.tscn)をキー入力で動かすテストの土台。--fixed-fps 60 で実時間より速く進む
 var g: Game
 
-func boot(saving := false) -> void:
+# aboard: 街なかから始まるので、船に乗って宇宙へ出たところまで進めておく
+func boot(saving := false, aboard := true) -> void:
 	if g: g.free()
 	Heavens.weather = false   # 天気は時刻で変わるので、テストでは晴れに固定
 	g = load("res://main.tscn").instantiate()
@@ -10,6 +11,7 @@ func boot(saving := false) -> void:
 	root.add_child(g)
 	g.monsters.wait = 1e9   # 敵は、試すテストが自分で起こす
 	await frames(3)
+	if aboard and g.mode == g.Mode.WALK: await boarded(); g.load_system(g.progress.sys_id); await frames(2)
 
 func frames(n: int) -> void:
 	for i in n: await process_frame

@@ -17,6 +17,11 @@ func run() -> void:
 	await relic()
 	await boarded()
 	await calling()
+	title = "はじまり"
+	await boot(false, false)
+	var tokyo: City = planet("地球").cities[0]
+	check(g.mode == g.Mode.WALK and tokyo.title == "東京" and g.walker.pos.distance_to(g.near.position + tokyo.origin()) < 60, "東京の街なかに立って始まる")
+	check(g.walker.pos.distance_to(g.ship.position) < 15 and g.prompt().contains("宇宙船に乗る"), "船はそばに停めてある " + g.prompt())
 
 func calling() -> void:
 	title = "船を呼ぶ"
