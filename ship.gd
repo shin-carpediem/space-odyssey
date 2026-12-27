@@ -11,7 +11,7 @@ var turn := Vector2.ZERO     # 旋回の勢い
 var cam_rot := Quaternion.IDENTITY   # 外からの視点は遅れてついてくる
 
 func _init() -> void:
-	flames = model(ext, Color(.82, .85, .9), Color(.95, .45, .12), Color(.35, .75, 1))
+	flames = model(ext, Color(.93, .94, .96), Color(.1, .11, .13), Color(.35, .75, 1))
 	_legs()
 	ext.add_child(gear)
 	add_child(ext)
@@ -68,53 +68,33 @@ func aim_camera(cam: Camera3D, near: Planet, alt: float, gear_down: bool, dt: fl
 # --- 船体の形(海賊船と共用)。戻り値は噴射炎 ---
 static func model(root: Node3D, body: Color, trim: Color, glow: Color) -> Array:
 	var flames := []
-	var hullm := Themes.mat(body, 0, .3, .45, 4); var dark := Themes.mat(Color(.12, .13, .16), 0, .5, .5, 4)
-	var trimm := Themes.mat(trim, 0, .2, .45, 4); var steel := Themes.mat(Color(.5, .5, .53), 0, .9, .3, 8)
+	# 継ぎ目のない一体の機体: 卵形の機首から同じ太さの胴へ続き、突起は小さな後退翼だけ
+	var hullm := Themes.mat(body, 0, .35, .3, 9); var dark := Themes.mat(Color(.06, .065, .08), 0, .5, .4, 9)
+	var trimm := Themes.mat(trim, 0, .3, .35, 9)
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(.03, .07, .12); glass.metallic = .8; glass.roughness = .08
+	glass.albedo_color = Color(.02, .04, .07); glass.metallic = .9; glass.roughness = .05
 	var fl := StandardMaterial3D.new()
 	fl.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fl.albedo_color = Color(glow.r * 1.7, glow.g * 1.7, glow.b * 1.7)
 	var fwd := Basis(Vector3.RIGHT, -PI / 2)   # 円柱の上(+Y)を機首(-Z)へ
+	var flat := fwd.scaled(Vector3(1.3, 1.05, 1))
 	var box := Shape.box
 	var parts := [
-		[Shape.cyl(.28, 1.15, 5, 32), Transform3D(fwd.scaled(Vector3(1, .62, 1)), Vector3(0, 0, -3.3)), hullm],
-		[Shape.cyl(.03, .28, .8, 24), Transform3D(fwd.scaled(Vector3(1, .62, 1)), Vector3(0, 0, -6.2)), trimm],
-		Shape.bone(Vector3(0, 0, -6.5), Vector3(0, 0, -7.4), .025, .008, steel),
-		[Shape.cyl(1.15, .95, 4.4, 32), Transform3D(fwd.scaled(Vector3(1, .62, 1)), Vector3(0, 0, 1.4)), hullm],
-		[Shape.cyl(.8, .7, .3, 28), Transform3D(fwd.scaled(Vector3(1, .62, 1)), Vector3(0, 0, 3.7)), dark],
-		[Shape.ball(.62, 1.24, 32), Transform3D(Basis().scaled(Vector3(1, .8, 2.3)), Vector3(0, .5, -1.5)), glass],
-		[box.call(.5, .4, 4.0), Transform3D(Basis(), Vector3(0, .75, 1.6)), dark]]
-	for i in 3:  # 風防の枠
-		var z := -2.3 + i * .8
-		var k := sqrt(1 - pow((z + 1.5) / 1.43, 2))
-		for j in 8:
-			var a0 := j * PI / 8; var a1 := (j + 1) * PI / 8
-			parts.append(Shape.bone(Vector3(cos(a0) * .63 * k, .5 + sin(a0) * .505 * k, z), Vector3(cos(a1) * .63 * k, .5 + sin(a1) * .505 * k, z), .03, .03, dark))
-	for i in 7: parts.append([box.call(.34, .07, .1), Transform3D(Basis(), Vector3(0, .97, .2 + i * .42)), steel])  # 背の放熱板
+		[Shape.ball(1, 2, 48), Transform3D(Basis().scaled(Vector3(1.3, 1.05, 4.6)), Vector3(0, 0, -1)), hullm],
+		[Shape.cyl(1, 1, 4.6, 48), Transform3D(flat, Vector3(0, 0, 1.3)), hullm],
+		[Shape.cyl(1, .8, .7, 48), Transform3D(flat, Vector3(0, 0, 3.95)), dark],
+		[Shape.ball(1, 2, 32), Transform3D(Basis().scaled(Vector3(.8, .42, 1.7)), Vector3(0, .68, -2.6)), glass],   # 枠のない、機体に沈んだ風防
+		[box.call(.4, .03, 4.4), Transform3D(Basis(), Vector3(0, 1.04, 1.3)), trimm]]   # 背を走る一本の線
 	for s in [-1.0, 1.0]:
-		var wing := Basis(Vector3.BACK, s * -.1) * Basis(Vector3.UP, s * -.38)
 		parts.append_array([
-			[box.call(4.4, .14, 1.9), Transform3D(wing, Vector3(s * 2.8, -.1, 1.5)), hullm],
-			[box.call(4.4, .16, .3), Transform3D(wing, Vector3(s * 2.45, -.1, .62)), trimm],
-			[box.call(3.2, .06, .35), Transform3D(wing, Vector3(s * 3.0, -.1, 2.55)), dark],
-			[box.call(.9, .2, .7), Transform3D(wing, Vector3(s * 2.6, -.02, 1.6)), dark],
-			[Shape.cyl(.1, .14, 3.4, 16), Transform3D(fwd, Vector3(s * 4.6, -.3, .9)), dark],
-			[Shape.cyl(.15, .15, .9, 16), Transform3D(fwd, Vector3(s * 4.6, -.3, 1.6)), steel],
-			[Shape.cyl(.06, .06, .5, 12), Transform3D(fwd, Vector3(s * 4.6, -.3, -.95)), steel],
-			Shape.blob(.07, .07, .12, s * 4.85, -.3, 2.2, Themes.mat(Color(1, .15, .1) if s < 0 else Color(.15, 1, .3), 3)),
-			[Shape.cyl(.5, .62, 3.2, 32), Transform3D(fwd, Vector3(s * 1.35, .1, 2.8)), dark],
-			[Shape.cyl(.4, .56, .7, 32), Transform3D(fwd, Vector3(s * 1.35, .1, .95)), hullm],
-			[Shape.cyl(.64, .64, .35, 32), Transform3D(fwd, Vector3(s * 1.35, .1, 3.2)), trimm],
-			[Shape.cyl(.6, .5, .5, 32), Transform3D(fwd, Vector3(s * 1.35, .1, 4.25)), steel],
-			[box.call(.12, 1.5, 1.3), Transform3D(Basis(Vector3.BACK, s * -.35) * Basis(Vector3.RIGHT, -.35), Vector3(s * 1.5, 1.05, 3.1)), trimm],
-			[Shape.cyl(.44, .44, .1, 24), Transform3D(fwd, Vector3(s * 1.35, .1, 4.5)), fl]])
-		for i in 12: parts.append([box.call(.05, .05, 1.5), Transform3D(Basis(), Vector3(s * 1.35 + cos(i * TAU / 12) * .57, .1 + sin(i * TAU / 12) * .57, 2.2)), steel])
+			[box.call(2.2, .08, 1.9), Transform3D(Basis(Vector3.BACK, s * .12) * Basis(Vector3.UP, s * -.6), Vector3(s * 1.9, -.35, 2.6)), hullm],   # 小さな後退翼
+			[Shape.cyl(.46, .4, .14, 32), Transform3D(fwd, Vector3(s * .55, 0, 4.3)), dark],
+			[Shape.cyl(.36, .36, .04, 24), Transform3D(fwd, Vector3(s * .55, 0, 4.37)), fl]])
 		var f := Node3D.new()
-		f.position = Vector3(s * 1.35, .1, 4.55)
+		f.position = Vector3(s * .55, 0, 4.4)
 		f.basis = Basis(Vector3.RIGHT, PI / 2)
 		var fm := MeshInstance3D.new()
-		var cone := Shape.cyl(.02, .36, 3, 20); cone.material = fl
+		var cone := Shape.cyl(.02, .33, 3, 20); cone.material = fl
 		fm.mesh = cone; fm.position.y = 1.5
 		var pivot := Node3D.new()
 		pivot.add_child(fm); f.add_child(pivot); root.add_child(f)
@@ -125,11 +105,11 @@ static func model(root: Node3D, body: Color, trim: Color, glow: Color) -> Array:
 	return flames
 
 func _legs() -> void:
-	var steel := Themes.mat(Color(.5, .5, .53), 0, .9, .3, 8); var dark := Themes.mat(Color(.12, .13, .16), 0, .5, .5, 4)
+	var dark := Themes.mat(Color(.06, .065, .08), 0, .5, .4, 9)
 	var legs := []
-	for q in [Vector3(0, -.3, -3.2), Vector3(-1.4, -.3, 2.2), Vector3(1.4, -.3, 2.2)]:
-		var foot := Vector3(q.x * 1.25, -1.45, q.z)
-		legs.append_array([Shape.bone(q, foot, .1, .06, steel), Shape.bone(q + Vector3(0, 0, .7), foot + Vector3(0, .4, 0), .045, .045, dark), [Shape.cyl(.22, .32, .1, 20), Transform3D(Basis(), foot), dark]])
+	for q in [Vector3(0, -.7, -3.0), Vector3(-.8, -.8, 2.6), Vector3(.8, -.8, 2.6)]:   # 細い脚が三本。飾りはない
+		var foot := Vector3(q.x * 1.8, -1.45, q.z)
+		legs.append_array([Shape.bone(q, foot, .07, .05, dark), [Shape.cyl(.2, .24, .06, 20), Transform3D(Basis(), foot), dark]])
 	var gm := MeshInstance3D.new()
 	gm.mesh = Shape.merge(legs)
 	gear.add_child(gm)
