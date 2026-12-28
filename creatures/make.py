@@ -16,7 +16,7 @@ SKIN, ACCENT, DARK = 0, 1, 2
 
 class Body:
     def __init__(self, h=.03, k=.05):
-        self.h, self.k = h, k; self.bones = {"root": (None, (0, 0, 0))}; self.parts = []; self.eyes = []; self.moves = {}; self.reduce = .6
+        self.h, self.k = h, k; self.bones = {"root": (None, (0, 0, 0))}; self.parts = []; self.eyes = []; self.moves = {}; self.reduce = .6; self.lit = None; self.tall = None
 
     def bone(self, name, parent, at, move=None):
         self.bones[name] = (parent, at)
@@ -37,8 +37,12 @@ class Body:
 
     def eye(self, c, r, bone="head"): self.eyes.append((np.array(c, float), r, bone))
 
+    def form(self, bone, c, e, f, tint=SKIN, k=None):   # 式で決める形。f(点) は表面までの近さ。c±e に収まること
+        self.parts.append(("form", np.array(c, float), np.array(e, float), bone, tint, k, f))
+
     def dist(self, part, p):
         kind, a, r = part[:3]
+        if kind == "form": return part[6](p)
         if kind == "ball": return (np.linalg.norm((p - a) / r, axis=1) - 1) * r.min()
         if kind == "box": q = np.abs(p - a) - r; return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - part[6]
         ab = a[1] - a[0]; t = np.clip(((p - a[0]) @ ab) / (ab @ ab), 0, 1)
@@ -67,6 +71,7 @@ class Body:
             d = np.abs(self.dist(part, v))   # その部品の表面に近いほど、その部品の色と骨に従う
             W[:, names.index(part[3])] += np.exp(-d / .05); tint[:, part[4]] += np.exp(-d / .02)
         tint /= tint.sum(1, keepdims=True)
+        if self.lit: tint[:, DARK] = self.lit(v)
         return v, n, f, W, tint
 
 def ball_mesh(c, r, rows=8, cols=12):
@@ -75,10 +80,10 @@ def ball_mesh(c, r, rows=8, cols=12):
     i = (np.arange(rows)[:, None] * (cols + 1) + np.arange(cols)[None, :]).ravel()
     return c + n * r, n, np.concatenate([np.stack([i, i + 1, i + cols + 1], 1), np.stack([i + 1, i + cols + 2, i + cols + 1], 1)])
 
-ROUGH = {"sentinel": .03, "massif": .05, "dusk": .012}   # 岩の体に彫る凹凸の深さ。細い部品のある体や、毛・氷・金属・布の体には彫らない
+ROUGH = {"sentinel": .03, "massif": .05, "dusk": .012, "shroud": .035}   # 岩の体に彫る凹凸の深さ。細い部品のある体や、毛・氷・金属・布の体には彫らない
 
 def write(name, body):
-    body.reduce = .35 if name in ROUGH else .6   # 表面を彫る岩の体は、彫るぶんの細かさを残す
+    body.reduce = .8 if name == "shroud" else .35 if name in ROUGH else .6   # 表面を彫る岩の体は、彫るぶんの細かさを残す
     v, n, f, W, tint = body.mesh(); names = list(body.bones)
     blob, views, acc = bytearray(), [], []
     def push(a, kind, comp, target=None, box=False, norm=False):
@@ -99,6 +104,7 @@ def write(name, body):
             for c, r, _ in body.eyes: keep = np.maximum(keep, np.clip(1.5 - np.linalg.norm((v - c) / (np.array(r if np.ndim(r) else (r, r, r)) + .08), axis=1), 0, 1))
             v, n = v * keep[:, None] + d["v"] * (1 - keep[:, None]), n * keep[:, None] + d["n"] * (1 - keep[:, None]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         base = np.percentile(shade, 30); shade = np.clip((shade - base) / (1 - base), 0, 1)   # 開けた面は暗くしない。奥まった所だけ落とす
+    if body.tall: v[:, 1] *= body.tall / v[:, 1].max()
     col = np.concatenate([tint[:, [ACCENT]], tint[:, [DARK]], shade[:, None], np.ones((len(v), 1))], 1)
     prims = [prim(v, n, f, W, (col * 255).astype("u1"))]
     if body.eyes:   # 目(クラゲは光る芯)は別の面にして、つやを付ける
@@ -500,21 +506,54 @@ def massif():   # 山そのもの。主峰のまわりに峰が連なり、尾�
     for n in "abc": b.bone("spare_" + n, "root", (0, 1, 0))   # 動かない骨。骨が4本より少ないと、体のデータを書き出せない
     return b
 
-def shroud():   # 衣をまとった、雲に届くほど細長い影。裾へ広がる長い衣、地に届く細い腕と長い指。頭巾の前に骨の色の面をつけ、面には縦に一筋の光だけがある
-    T = 1.5   # 背を伸ばしたぶん
-    b = Body(.04, .05)
-    b.rod("root", (0, 2.9 + T, 0), (0, .5, 0), .42, .95); b.ball("root", (0, 2.95 + T, 0), (.75, .3, .4)); b.eye((0, .9, 0), np.array((.9, .03, .9)), "root")
-    for i in range(9): a = i * .7; b.rod("root", (np.cos(a) * .8, .6, np.sin(a) * .8), (np.cos(a) * 1.08, .02, np.sin(a) * 1.08), .2, .04, DARK)   # ほつれた裾
-    nk = b.bone("neck", "root", (0, 3.05 + T, 0), (X, .4, .04, 2)); h = b.bone("head", nk, (0, 3.1 + T, 0), (Y, 0, .1, 2))
-    b.ball(h, (0, 3.4 + T, -.02), (.36, .42, .4)); b.rod(h, (0, 3.6 + T, .1), (0, 4.0 + T, .5), .2, .03); b.ball(h, (0, 3.38 + T, -.2), (.26, .3, .25), DARK)
-    b.ball(h, (0, 3.4 + T, -.4), (.2, .27, .07), ACCENT); b.rod(h, (0, 3.2 + T, -.42), (0, 2.78 + T, -.5), .1, .015, ACCENT)   # 面: なめらかな楕円の板と、長く尖ったあご先。目も鼻も口もない
-    b.eye((0, 3.4 + T, -.475), np.array((.03, .2, .03)), h)
-    for s, n in ((-1, "L"), (1, "R")):
-        ph = 0 if s > 0 else np.pi
-        arm = b.bone("arm_" + n, "root", (s * .75, 2.9 + T, 0), (X, ph, .3, 0)); fore = b.bone("fore_" + n, arm, (s * .95, 2.3, -.1), (X, ph + .6, .3, 1))
-        b.rod(arm, (s * .75, 2.9 + T, 0), (s * .95, 2.3, -.1), .13, .1); b.rod(arm, (s * .78, 2.85 + T, 0), (s * .97, 2.7, .08), .22, .3, DARK)   # 垂れた袖
-        b.rod(fore, (s * .95, 2.3, -.1), (s * 1.0, .6, -.25), .1, .07, ACCENT)
-        for t in range(4): b.rod(fore, (s * 1.0, .6, -.25), (s * (1.0 + (t - 1.5) * .09), .12, -.3 - .05 * (t % 2)), .035, .008, ACCENT)
+def shroud():   # 岩の層が、布を掛けたように垂れて重なる巨体。顔も手足もない。層は頂で折れて垂れ、襞を寄せ、欠けた裾の奥から光がもれる。裾の岩の幕が前後に振れて進む
+    b = Body(.034, .012); sheets = []
+    smooth = lambda a, c, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (c - a), 0, 1))
+    away = lambda a, d: np.angle(np.exp(1j * (a - d)))
+    def bend(p): y = p[:, 1] / 5.5; return p[:, 0] / .87 - .62 * y ** 3 + .34 * np.sin(y * 3.3), p[:, 2] / .87 + .5 * y ** 3 - .22 * np.sin(y * 3.2)   # 芯はまっすぐ立たず、うねって前へのしかかる
+    def sheet(bone, top, hem, r0, r1, folds, seed, at=(0, 0), tilt=(0, 0), drop=(), deep=.13, thick=.16, span=None, tint=SKIN):
+        """一枚の層。top で折れて hem まで垂れる。drop: 裾が長く垂れる所の (向き, 幅, 長さ)。span: (向き, 半分の幅) だけの幕"""
+        def parts(p):
+            x, z = bend(p); x, z, y = x - at[0], z - at[1], p[:, 1]; a = np.arctan2(x, -z); r = np.hypot(x, z)
+            edge = hem + .05 * np.sin(a * 5 + seed) + .05 * np.floor(1.7 * np.sin(a * 7 + seed * 2) + 1.2 * np.sin(a * 17 + seed))   # 段に欠けた裾
+            for d, w, l in drop: edge = edge - l * np.exp(-(away(a, d) / w) ** 2)
+            u = np.clip((top - y) / (top - hem), 0, 1.6); bed = y + .16 * np.sin(a + seed) + .06 * np.sin(a * 3 + seed * 2) + tilt[0] * x
+            wave = a * folds / 2 + seed + .7 * np.sin(a * 2 + seed) + .3 * np.sin(y * 1.9 + seed)
+            pleat = np.abs(np.sin(wave)) ** .8 - .6 + .3 * np.abs(np.sin(wave * 1.7 + 1))   # 大小の丸い襞と、鋭い谷
+            crack = lambda q, k, s: (q / k + s + .35 * np.floor(2 * np.sin(q / k * .37 + s))) % 1
+            R = r0 + (r1 - r0) * u ** .6 + deep * np.minimum(u * 1.5, 1) * pleat + .09 * crack(bed, .58, seed) ** 2 + .035 * crack(bed, .19, seed)   # 厚さの違う地層が、庇のように張り出す
+            q0, q1 = r - R + .1, y - (top + tilt[0] * x + tilt[1] * z) + .1
+            solid = np.minimum(np.maximum(q0, q1), 0) + np.hypot(np.maximum(q0, 0), np.maximum(q1, 0)) - .1
+            side = np.full(len(p), -9.) if span is None else (np.abs(away(a, span[0] + .14 * np.sin(y * 3 + seed))) - span[1]) * np.maximum(r, .3)
+            return solid, y - edge, side
+        def f(p):
+            solid, over, side = parts(p); t = thick + 3 * smooth(.55, .95, over)   # 奥は詰まっている
+            return np.maximum(np.maximum(solid, -(solid + t)), np.maximum(-over, side)) * .62
+        b.form(bone, (0, (top + hem) / 2 - .2, 0), (1.75, (top - hem) / 2 + 1.0, 1.75), f, tint); sheets.append((parts, thick))
+    def lit(p):   # 層の内側の、奥ほど明るい
+        out = np.zeros(len(p))
+        for parts, t in sheets: s, over, side = parts(p); out = np.maximum(out, smooth(-t * .7, -t * 1.05, s) * smooth(.3, .95, over) * smooth(.1, -.1, side))
+        return out
+    b.lit = lit; b.tall = 5.5272   # 背丈は技の出る高さと名札の高さを決めるので、きっちり合わせる
+    top = b.bone("crest", "root", (0, 5.0, 0), (Z, 0, .012, 2)); up = b.bone("fall_a", "root", (0, 4.6, 0), (X, .7, .016, 2)); mid = b.bone("fall_b", "root", (0, 3.6, 0), (Z, 1.5, .02, 2)); low = b.bone("fall_c", "root", (0, 2.6, 0), (X, 2.2, .022, 2))
+    def slab(bone, c, e, turn, lean, tint):   # 折れて突き出た岩板。turn は横の向き、lean は傾き
+        ct, st, cl, sl = np.cos(turn), np.sin(turn), np.cos(lean), np.sin(lean)
+        def f(p):
+            x, y, z = (p - c).T; x, z = x * ct + z * st, z * ct - x * st; x, y = x * cl + y * sl, y * cl - x * sl
+            chip = .06 * np.floor(1.5 * np.sin(z * 9 + turn * 5) + np.sin(z * 23)) + .04 * np.sin(y * 40 + turn)
+            q = np.abs(np.stack([x + chip, y, z + .05 * np.floor(2 * np.sin(x * 8 + lean))], 1)) - e; return (np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - .015) * .8
+        m = np.full(3, float(np.linalg.norm(e))); b.form(bone, c, m, f, tint)
+    slab(top, (-.3, 5.2, -.2), (.62, .07, .42), .3, -.42, SKIN); slab(top, (-.05, 5.12, .1), (.7, .08, .5), 1.0, -.3, ACCENT); slab(top, (-.42, 5.38, -.1), (.42, .06, .3), -.25, -.6, ACCENT)   # 頂は、割れて斜めに突き出た岩板の束
+    slab(up, (.75, 4.55, .1), (.45, .07, .38), .2, -.22, ACCENT); slab(mid, (-.72, 3.45, -.05), (.42, .06, .4), -.15, .25, SKIN); slab(low, (.55, 2.65, .2), (.4, .06, .35), -.5, -.2, ACCENT)   # 脇にのぞく板
+    b.rod("root", (-.1, .7, 0), (-.2, 2.2, 0), .4, .45)
+    for i, (a, w, h) in enumerate(((.1, .54, -.16), (1.4, .56, -.02), (2.7, .58, -.12), (3.95, .55, .0), (5.15, .54, -.14))):   # 地に触れる幕。一枚ずつ振れて進む
+        leg = b.bone("hem_%d" % i, "root", (np.sin(a) * .5, 1.9, -np.cos(a) * .5), (X, i * 4 * np.pi / 5, .1, 0)); sheet(leg, 1.95, h, .6, .92 + .14 * (i % 2), 7, i * 1.7, span=(a, w), tint=ACCENT if i % 2 else SKIN)
+    sheet(low, 2.45, 1.6, .6, .8, 6, 2.1, (.05, .02), (.12, -.1), ((2.0, .4, .6), (6.05, .5, .62), (4.4, .3, .3)))   # 正面は長く垂らす。裾の欠けが二つ並ぶと、目に見える
+    sheet(low, 3.05, 2.3, .68, .92, 7, 5.2, (-.06, .04), (-.2, .05), ((5.0, .4, .7), (.95, .5, .5), (5.75, .3, .28)), tint=ACCENT)
+    sheet(mid, 3.75, 3.05, .74, .98, 6, 4.4, (.08, .0), (.2, .1), ((1.2, .42, .95), (3.6, .35, .5)))
+    sheet(up, 4.35, 3.75, .8, 1.06, 7, .8, (-.08, -.04), (-.22, -.06), ((5.4, .4, .8), (2.4, .4, .75)), tint=ACCENT)
+    sheet(up, 4.85, 4.35, .86, 1.12, 6, 3.7, (.14, .04), (.24, .1), ((1.7, .45, 1.15), (4.2, .35, .45)))
+    sheet(top, 5.2, 4.92, .82, 1.0, 5, 3.0, (-.18, -.1), (-.3, -.12), ((4.9, .4, .6), (.5, .3, .28)), .1, tint=ACCENT)
     return b
 
 # ---------------------------------------------------------------- 星の獣。天体をかたどった宙に浮く巨体。海の上と宇宙にだけ現れる

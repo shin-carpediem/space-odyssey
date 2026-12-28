@@ -179,10 +179,10 @@ func foes() -> void:
 	var far := wolf.pos.distance_to(here())
 	check(await until(func(): return wolf.bite > 1, 6), "寄ってきて噛みつく")
 	check(wolf.pos.distance_to(here()) < far, "こちらへ近づく")
-	var big := await foe("冥衣影", 30); big.slam = 0; big.hp = 900
+	var big := await foe("懸層岩", 30); big.slam = 0; big.hp = 900
 	check(await until(func(): return big.slam > 1, 4), "巨体は踏みつけの衝撃を放つ")
-	big = await foe("冥衣影", 30); big.slam = 0; await secs(.9); g.walker.rise = 9; g.walker.grounded = false; await secs(.6)
-	big.queue_free(); g.monsters.list.erase(big); big = await foe("冥衣影", 130); big.slam = 0
+	big = await foe("懸層岩", 30); big.slam = 0; await secs(.9); g.walker.rise = 9; g.walker.grounded = false; await secs(.6)
+	big.queue_free(); g.monsters.list.erase(big); big = await foe("懸層岩", 130); big.slam = 0
 	check(await until(func(): return big.slam > 1, 4), "遠い巨体は、足もとから噴き上がる連弾で狙う")
 	big.queue_free(); g.monsters.list.erase(big)
 	big = await foe("石番兵", 20); await cast("天断大刃"); await secs(.5); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
@@ -219,7 +219,7 @@ func foes() -> void:
 	await secs(1.5); check(g.heavens.dread > .5, "巨神がいる間は空が暗む %s" % g.heavens.dread)
 	god.hp = 1; g.monsters._hit(god, 10); check(god.dying >= 0 and said("巨神を討ち取った"), "巨神を倒すと、光の柱が天へ抜ける")
 	Engine.time_scale = 1; await secs(1); mo.clear()
-	big = await foe("冥衣影", 40); big.hp = 1e6; await cast("天断大刃"); await secs(.5)
+	big = await foe("懸層岩", 40); big.hp = 1e6; await cast("天断大刃"); await secs(.5)
 	check(big.down > 0 and big.held > 0 and said("体勢を崩した"), "巨体は、大きく打たれると体勢を崩して動けなくなる")
 	m.imbue = 0; var h2: float = big.hp; g.monsters._hit(big, 10); near_eq(h2 - big.hp, 15, .01, "崩れている間は 1.5 倍効く")
 	m.chain = 0; m._chain_t = 0; await cast("天断大刃"); eq(m.chain, 0, "一発目は連携なし")
@@ -228,10 +228,10 @@ func foes() -> void:
 	m._chain_t = 0; await frames(2)
 	var trees := earth.things_near(here(), 300).filter(func(t): return t.kind == Fragile.TREE and not earth.scars.has(t.id) and t.pos().distance_to(here()) > 60)
 	if not trees.is_empty():
-		g.monsters.clear(); var stomper := g.monsters.spawn(earth, "冥衣影", trees[0].pos(), -g.walker.facing); stomper.hp = 1e6; stomper.bite = 1e9; stomper.slam = 1e9
+		g.monsters.clear(); var stomper := g.monsters.spawn(earth, "懸層岩", trees[0].pos(), -g.walker.facing); stomper.hp = 1e6; stomper.bite = 1e9; stomper.slam = 1e9
 		check(await until(func(): return earth.scars.has(trees[0].id), 5), "巨体は、行く手の木を踏み倒して進む")
 	for s in g.get_tree().get_nodes_in_group("spell"): s.free()   # 降りつづける技が次の検査に混ざらないように
-	big = await foe("冥衣影", 40); big.hp = 300; g.monsters._hit(big, 200)
+	big = await foe("懸層岩", 40); big.hp = 300; g.monsters._hit(big, 200)
 	check(big.broke and said("外殻を砕いた"), "巨体を削ると外殻が砕ける")
 	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)

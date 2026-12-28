@@ -7,7 +7,7 @@ const KINDS := {
 	"氷晶兵": ["ひょうしょうへい", "prism", "a8dcf0", "6ae8ff", 2.4, 110.0, 3.6, 7.0, 0.0],
 	"鋼球兵": ["こうきゅうへい", "orb", "8c93a0", "ff5050", 2.2, 160.0, 3.2, 8.0, 0.0],
 	# ここまでの三つは遺構の番人だけの姿で、外を歩いていても現れない。ここから下は見上げるほどの巨体
-	"冥衣影": ["めいいえい", "shroud", "14121c", "b06aff", 13.0, 900.0, 2.6, 12.0, 0.0],
+	"懸層岩": ["けんそうがん", "shroud", "57525c", "b06aff", 13.0, 900.0, 2.6, 12.0, 0.0],
 	# 星の獣。天体をかたどった宙に浮く巨体。ほかの敵と同じく陸にだけ現れる
 	"冥星鎌": ["めいせいれん", "dusk", "2a2430", "ff4a6a", 11.0, 700.0, 2.8, 11.0, 6.0],
 	"氷星嵐": ["ひょうせいらん", "frost", "9cd0ea", "7af0ff", 10.0, 650.0, 3.0, 10.0, 6.0],
@@ -169,7 +169,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var k: String = KINDS.keys().filter(func(n): return n != VAST and n not in WARDS).pick_random()   # どの敵も、どの星でも、同じ割合で出る
 		if randf() < rare and not list.any(func(f): return f.kind == VAST): k = VAST   # 規格外の巨体だけは、まれに。陸にも海にも現れる
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
-		var god := k == BOSS; var vast := k == VAST; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (800.0 if vast else 280.0 if god else (130.0 if astral or KINDS[k][1] == "shroud" else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ。衣の影と星の獣は見上げる高さなので、離れて現れる
+		var god := k == BOSS; var vast := k == VAST; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (800.0 if vast else 280.0 if god else (130.0 if astral or KINDS[k][1] == "shroud" else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層と星の獣は見上げる高さなので、離れて現れる
 		if (vast or p.height(dir) > p.sea + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 450 if vast else 120 if god else 30) and not p.ruin_near(dir * p.R, 700 if vast else 400 if god else 150):
 			spawn(p, k, dir * (p.R + p.ground(dir)), -side)
 			if astral: g.hud.say("星をかたどる巨きな影が現れた", 5)
@@ -310,9 +310,9 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "titan": 10, "massif": 12, "sentinel": 9, "prism": 7, "orb": 10, "shroud": 11}   # 姿ごと: 石・氷・鋼板・布・なめらか・山
-const VEINS := {"titan": .5, "dusk": .7, "abyss": .7, "shroud": .15}   # 肌を光のひびが走る姿と、その強さ。ほかは素材の肌理だけで見せる
-const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "titan": "8a6a3a", "massif": "e4e8ec", "prism": "e6f8ff", "orb": "c8ccd4", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
+const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "titan": 10, "massif": 12, "sentinel": 9, "prism": 7, "orb": 10, "shroud": 13}   # 姿ごと: 石・氷・鋼板・なめらか・山・垂れる岩の層
+const VEINS := {"titan": .5, "dusk": .7, "abyss": .7}   # 肌を光のひびが走る姿と、その強さ。ほかは素材の肌理だけで見せる
+const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "titan": "8a6a3a", "massif": "e4e8ec", "prism": "e6f8ff", "orb": "c8ccd4", "shroud": "71675c"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
 	if not _made.has(k):
