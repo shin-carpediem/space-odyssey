@@ -76,7 +76,7 @@ func _crater(s: Stage, r: float) -> void:
 	if not s.p or s.p != g.near: return
 	r = minf(r * BIG, s.dist * .8)   # 術者の足もとまではえぐらない
 	var up := s.position.normalized()
-	if absf(s.position.length() - s.p.R - s.p.ground(up)) > 4 or (s.p.ruin and s.position.distance_to(s.p.ruin.position) < r * 3): return
+	if absf(s.position.length() - s.p.R - s.p.ground(up)) > 4 or s.p.ruin_near(s.position, r * 3): return
 	s.p.dig(s.position, r, r * .28)
 	if g.on_foot(): g.settle_ship()
 	g.progress.save()

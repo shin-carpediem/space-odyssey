@@ -27,7 +27,7 @@ var n_det := FastNoiseLite.new()
 var n_crater := FastNoiseLite.new()
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
-var ruin: Node3D
+var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
 var tree_mesh: Mesh
 var rock_mesh: Mesh
@@ -135,8 +135,9 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
 		_install(k, _build(k))
-	if body.ruin:
-		_make_ruin()
+	if landable:   # 遺構はどの星にもいくつかある。場所は星ごとに決まっている
+		var rr := RandomNumberGenerator.new(); rr.seed = body.seed * 31 + 7
+		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
 	if landable: _make_doors()
 
 func _flat(c: Color, emit := 0.0) -> StandardMaterial3D:
@@ -629,28 +630,26 @@ func _make_props() -> void:
 	flower_mesh = Flora.flower(Color.from_hsv(fposmod(body.seed * .37, 1), .55, .95))
 	flower_mesh2 = Flora.flower(Color.from_hsv(fposmod(body.seed * .37 + .42, 1), .4, 1))
 
-func _make_ruin() -> void:
+func _make_ruin(dir: Vector3) -> void:
 	# 水没しない場所まで決定的にずらす
-	var dir: Vector3 = body.ruin_dir
 	for i in 400:
 		if natural_height(dir) > sea + 5 and normal_at(dir).dot(dir) > .95 and not in_city(dir, 450):
 			break
 		dir = (dir + Vector3(sin(i * 1.7), cos(i * 2.3), sin(i * 3.1)) * .08).normalized()
-	body.ruin_dir = dir
 	var stone := Themes.mat(Color(.17, .17, .2), 0, .5, .4, 3)
 	var glow := _flat(Color(1, .72, .25), 4)
 	var parts := []
 	var slab := BoxMesh.new(); slab.size = Vector3(5, 50, 5)
-	parts.append([slab, Shape.at(13), stone])
+	parts.append([slab, Shape.at(13, 0, -11), stone])   # 石柱は奥に立つ。輪の中心には番人が眠る
 	var line := BoxMesh.new(); line.size = Vector3(.5, 34, 5.2)
-	parts.append([line, Shape.at(19), glow])
+	parts.append([line, Shape.at(19, 0, -11), glow])
 	for i in 8:
 		var a := i * TAU / 8
 		var p := BoxMesh.new(); p.size = Vector3(2, 10 + 3 * (i % 3), 2)
 		parts.append([p, Shape.at(3, cos(a) * 17, sin(a) * 17), stone])
 		var q := BoxMesh.new(); q.size = Vector3(2.1, .4, 2.1)
 		parts.append([q, Shape.at(5, cos(a) * 17, sin(a) * 17), glow])
-	ruin = Node3D.new()
+	var ruin := Node3D.new()
 	var mi := MeshInstance3D.new()
 	mi.mesh = Shape.merge(parts)
 	ruin.add_child(mi)
@@ -667,4 +666,7 @@ func _make_ruin() -> void:
 	ruin.add_child(beam)
 	var x := dir.cross(Vector3(.3, .8, .5)).normalized()
 	ruin.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
-	add_child(ruin)
+	add_child(ruin); ruins.append(ruin)
+
+# pos (星の座標) から r 以内に遺構があるか
+func ruin_near(pos: Vector3, r: float) -> bool: return ruins.any(func(n): return n.position.distance_to(pos) < r)

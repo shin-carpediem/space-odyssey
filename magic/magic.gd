@@ -84,7 +84,7 @@ func _meteor() -> Variant:
 		var ahead := _look().slide(up); var d := (eye + (ahead.normalized() if ahead.length() > .05 else -g.cam.basis.y.slide(up).normalized()) * AWAY).normalized()
 		at = d * (p.R + p.ground(d))
 	const FALL := 8.0 / Fx.PACE   # 落ちてくるまでの秒数
-	if p.ruin and at.distance_to(p.ruin.position) < RADIUS * 2.5: return "古代遺構の結界に阻まれた"
+	if p.ruin_near(at, RADIUS * 2.5): return "古代遺構の結界に阻まれた"
 	return func():
 		const k := 2.2
 		up = at.normalized()

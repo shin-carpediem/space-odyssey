@@ -266,6 +266,15 @@ func relic() -> void:
 	title = "遺構"
 	await boarded()
 	var moon := planet("月")
-	await land(moon, moon.ruin.position + Vector3(0, 0, 60))
-	await stand(moon.ruin.position)
-	check(not g.prompt().contains("古代遺構"), "遺構は景色。調べるものではない " + g.prompt())
+	check(moon.ruins.size() >= 3 and planet("地球").ruins.size() >= 3, "どの星にも遺構がいくつかある %d" % moon.ruins.size())
+	var at: Vector3 = moon.ruins[0].position; var side: Vector3 = moon.ruins[0].basis.z
+	await land(moon, at + side * 120)
+	await stand(at + side * 100); await frames(3)
+	var w: Array = g.monsters.list.filter(func(f): return f.ward != "")
+	check(w.size() == 1 and w[0].asleep and w[0].big() > 4 and w[0].pos.distance_to(at) < 3, "遺構の中心に、大きな番人が眠っている")
+	if w.is_empty(): return
+	var was: Vector3 = w[0].pos; await secs(1); check(w[0].asleep and w[0].pos.distance_to(was) < .01, "離れているあいだは動かない")
+	await stand(at + side * 30); await frames(3)
+	check(not w[0].asleep and said("目を覚ました"), "近づくと目を覚ます")
+	g.monsters._hit(w[0], 1e6); await secs(1.5)
+	check(said("番人を倒した") and g.monsters.list.all(func(f): return f.ward == ""), "倒すと、その遺構にはもう現れない")

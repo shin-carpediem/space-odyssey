@@ -43,6 +43,8 @@ class Foe extends Node3D:
 	var found := false        # 弱点を突かれたことがある
 	var broke := false        # 巨体は体力が7割を切ると外殻が砕ける
 	var rage := false         # 巨体は追い詰められると怒り狂う: 速く動き、大技の間が詰まる
+	var ward := ""            # 遺構の番人なら、その遺構の鍵。ふつうの敵は空
+	var asleep := false       # 番人は、近づかれるか打たれるまで、像のように動かない
 	var poise := 0.0; var down := 0.0   # 巨体は、続けて大きく打たれると体勢を崩す。その残り秒
 	var _skel: Skeleton3D
 	var _moves := []          # [骨, 回転軸, 位相, 振れ幅, 型]
@@ -102,6 +104,8 @@ var wait := 18.0              # 次の出現まで
 var pack := .2               # 小さな敵が群れで現れる割合
 var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
 static var _made := {}
+const WARDS := ["石番兵", "氷晶兵", "鋼球兵"]   # 遺構の番人の姿。番兵と同じ形で、見上げる大きさ
+var beaten := {}             # 倒した番人の遺構。ponytail: 遊んでいる間だけ覚える。再開すると番人は戻る。残したくなったら Scars に入れて保存する
 
 func _init(game: Game) -> void: g = game
 
@@ -122,6 +126,15 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 			g.shake = maxf(g.shake, 1.2)).set_delay(EMERGE)
 	return f
 
+# 遺構の輪の中心に、番人が像のように眠っている。近づくか打つと目を覚ます
+func _wards(p: Planet, me: Vector3) -> void:
+	for i in p.ruins.size():
+		var n := p.ruins[i]; var key := "%d:%d:%d" % [p.sys_id, p.body.index, i]
+		if n.position.distance_to(me) > 260 or beaten.has(key) or list.any(func(f): return f.ward == key): continue
+		var f := Foe.new(WARDS[(p.body.seed + i) % WARDS.size()], n.position, n.basis.z)
+		f.row = f.row.duplicate(); f.row[4] = 6.0; f.row[5] = 2600.0; f.hp = 2600; f.ward = key; f.asleep = true; f.born = 9; f.slam = 6
+		p.add_child(f); list.append(f); f.tick(p, n.position + n.basis.z, 0)
+
 # 時空の歪み: 縦に裂け目が開き、その奥から抜け出てくる。出きると閉じる
 static func rift(to: Node3D, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, glow: Color, dust := true) -> void:
 	var col := glow.lerp(Arcana.VOID, .5)
@@ -134,7 +147,7 @@ static func rift(to: Node3D, at: Vector3, up: Vector3, fwd: Vector3, high: float
 # me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸の敵は陸に、星の獣は海の上にだけ出る
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if planet != p: clear(); planet = p
-	wait -= dt
+	wait -= dt; _wards(p, me)
 	if wait < 0 and list.size() < MAX and g.on_foot() and not p.in_city(me.normalized()):
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れ、群れやすい
 		wait = randf_range(15, 33) * (.6 if night else 1.0)
@@ -143,7 +156,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
 		var god := k == BOSS; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (280.0 if god else (130.0 if astral or KINDS[k][1] == "shroud" else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ。衣の影と星の獣は見上げる高さなので、離れて現れる
 		if astral != (p.height(dir) < p.sea - 1): wait = 1.0   # 陸か海かが合わなければ、すぐ選び直す
-		elif (astral or p.height(dir) > p.sea + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + (120 if god else 30)) and not (p.ruin and (dir * p.R).distance_to(p.ruin.position) < (400 if god else 150)):
+		elif (astral or p.height(dir) > p.sea + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + (120 if god else 30)) and not p.ruin_near(dir * p.R, 400 if god else 150):
 			spawn(p, k, dir * (p.R + p.ground(dir)), -side)
 			if astral: g.hud.say("海の上に、星をかたどる巨きな影が現れた", 5)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
@@ -170,6 +183,9 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 					f.pos = d * (p.R + p.height(d)); f.fwd = (me - f.pos).slide(d).normalized(); f.held = .45; f.bite = maxf(f.bite, .45)   # 現れてから斬るまでに一拍ある。その間にかわせる
 					rift(p, f.pos + d * f.big() * f.tall * .55 - f.fwd * f.big() * .7, d, f.fwd, f.big() * f.tall * 1.3, f.big() * 1.6, col, false)
 		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
+		elif f.asleep:
+			if f.pos.distance_to(me) > 40 and f.hp >= f.row[5]: continue
+			f.asleep = false; g.hud.say("遺構の番人が目を覚ました", 4); g.shake = maxf(g.shake, 1.2); Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, f.pos.normalized())
 		elif f.tick(p, me, dt): g.struck()
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
 	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.big() > 15 and f.dying < 0) else 0.0, minf(dt * .7, 1))
@@ -235,6 +251,7 @@ func _hit(f: Foe, dmg: float) -> void:
 	var chip := Color(f.row[2]); chip.v = minf(chip.v, .7); Shape.spray(planet, f.heart(), chip, 10, f.big() * 5, .6, f.pos.normalized())   # 当たると、光ではなく体のかけらが飛ぶ
 	if f.hp > 0: return
 	f.dying = 0
+	if f.ward != "": beaten[f.ward] = true; g.hud.say("遺構の番人を倒した", 5)
 	var sz := f.big()   # 倒れるときは、光ではなく体が砕けて散る
 	Shape.spray(planet, f.heart(), chip, 70, sz * 9, 1.8, f.pos.normalized()); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, sz * 6, 1.6, f.pos.normalized())
 	g.shake = maxf(g.shake, minf(sz * .5, 3))
