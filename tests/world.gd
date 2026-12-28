@@ -165,6 +165,7 @@ func run() -> void:
 	check(p.chunks[key].things.size() == plot.tree.size() + plot.rock.size() and not plot.wild.is_empty(), "倒木は飾りで、壊せるものには数えない")
 	var big: Array = plot.tree.filter(func(x): return x.basis.y.length() > 1.4 and p.ecotope(x.origin.normalized()) == Planet.Eco.FOREST and p.normal_at(x.origin.normalized()).dot(x.origin.normalized()) > .85)
 	check(big.size() > 0 and big.all(func(x): return plot.wild.litter.any(func(q): return q.origin.distance_to(x.origin) < 1.5)) and plot.wild.fern.any(func(q): return q.origin.distance_to(big[0].origin) < 8), "落ち葉と下草は、大きな木の根もとに集まる")
+	check(p.tree_forms.all(func(l): return l.all(func(m): return range(m.get_surface_count()).all(func(i): return m.surface_get_array_len(i) < m.surface_get_array_index_len(i)))), "木は頂点を共有して軽く描く")
 	p._drop(key)
 	title = "生き物"
 	# 生き物: 全種が組み立てられ、陸の種は水や街に、海の種は陸に入らないこと

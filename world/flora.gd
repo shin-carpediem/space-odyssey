@@ -12,6 +12,12 @@ static func _cards(list: Array, ma: Material) -> Array:
 			st.add_vertex(c[0] + c[1] * q[0] + c[2] * q[1])
 	return [st.commit(), Transform3D(), ma]
 
+# 同じ頂点を一つにまとめる。板は6点が4点、管はおよそ6点が1点になり、見た目は変わらない
+static func tight(m: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in m.get_surface_count(): var st := SurfaceTool.new(); st.create_from(m, i); st.index(); st.optimize_indices_for_cache(); st.set_material(m.surface_get_material(i)); st.commit(out)
+	return out
+
 static func leaf(c: Color, mode := 0) -> ShaderMaterial:
 	return Shape.shader("leaf", {"col": c, "mode": mode, "twig": load("res://world/leaf.png")})
 
@@ -76,7 +82,7 @@ static func grass(c: Color) -> ArrayMesh:
 		st.set_normal((Vector3.UP + lean * .8).normalized())
 		for v in [o - w, m - w * .8, o + w, o + w, m - w * .8, m + w * .8, m - w * .8, t, m + w * .8]: st.add_vertex(v)
 	st.set_material(leaf(c, 2))
-	return st.commit()
+	return tight(st.commit())
 
 static func flower(c: Color) -> ArrayMesh:
 	var pe := Themes.mat(c, 0, 0, .6, 9); var ye := Themes.mat(Color(1, .8, .2), 0, 0, .6, 9); var gr := Themes.mat(Color(.2, .38, .1), 0, 0, .8, 9)
@@ -224,9 +230,10 @@ static func grown(c: Color, sd: int, o: Dictionary, far := false, small := false
 			var out := (ce - mid) / ext; cards.append([ce, x * s, y * s, (out.normalized() + Vector3(0, .35, 0)).normalized(), Color(1, clampf(out.length() * .75 + out.y * .35 + .12, .12, 1) * (.7 if big and not far else 1.0), .5 if big else 1.0)])
 	wood.generate_normals()
 	var leaves := woodland(c); var lv := _cards(cards, leaves)
+	if far: leaves.set_shader_parameter("wind", 0.0)   # 遠くの揺れは見えない。その計算を頂点ごとに省く
 	if one:
-		var all := SurfaceTool.new(); all.append_from(wood.commit(), 0, Transform3D()); all.append_from(lv[0], 0, Transform3D()); all.set_material(leaves); return all.commit()
-	return Shape.merge([[wood.commit(), Transform3D(), bark(o.moss)], lv])
+		var all := SurfaceTool.new(); all.append_from(wood.commit(), 0, Transform3D()); all.append_from(lv[0], 0, Transform3D()); all.set_material(leaves); return tight(all.commit())
+	return tight(Shape.merge([[wood.commit(), Transform3D(), bark(o.moss)], lv]))
 
 static func woods(b: Body, far: bool) -> Array: return range(FORMS.size()).map(func(i): return grown(b.leaf, b.seed + i, FORMS[i], far))
 
@@ -238,7 +245,7 @@ static func fern(c: Color) -> ArrayMesh:
 		for k in 4:
 			var p: Vector3 = at.call(k / 4.0); var q: Vector3 = at.call((k + 1) / 4.0); var nor := (q - p).cross(z).normalized(); st.set_normal((nor * signf(nor.y) + Vector3.UP * .4).normalized())
 			for v in [[p, -1], [q, -1], [p, 1], [p, 1], [q, -1], [q, 1]]: st.set_uv(Vector2((k if v[0] == p else k + 1) / 4.0 * .996 + .002, v[1] * .498 + .5)); st.add_vertex(v[0] + z * w * v[1])
-	st.set_material(leaf(c.lerp(Color(.22, .36, .1), .4), 5)); return st.commit()
+	st.set_material(leaf(c.lerp(Color(.22, .36, .1), .4), 5)); return tight(st.commit())
 
 # 倒れた幹と、折れて残った幹。どちらも苔に覆われる。根こそぎ倒れた方は、土の付いた根が立ち上がる
 static func fallen(kind: int) -> ArrayMesh:
@@ -255,7 +262,7 @@ static func fallen(kind: int) -> ArrayMesh:
 			var at: Vector3 = Vector3(q[0] - 3.4, .22, 0); var d := Vector3(.55, sin(q[1]), cos(q[1])).normalized(); var e: Vector3 = at + d * (q[2] + .25); tube(st, [at, at + d * .3, e, e, e - d * .05], [.16, .12, .08, .06, .01], 6, 0, .05)   # 折れ残った枝
 	else:
 		tube(st, [Vector3(0, -.5, 0), Vector3(0, .1, 0), Vector3(.02, .6, 0), Vector3(.05, 1.3, .03), Vector3(.1, 2.1, .06), Vector3(.1, 1.95, .06), Vector3(.1, 1.0, .06)], [.75, .56, .44, .4, .37, .24, .03], 12, .5, .42)
-	st.generate_normals(); return Shape.merge([[st.commit(), Transform3D(), bark(.8)]])
+	st.generate_normals(); return tight(Shape.merge([[st.commit(), Transform3D(), bark(.8)]]))
 
 # 下草・若木・低木・倒木。飾りだけで、当たりも壊れもせず、記録にも番号にも関わらない。木や岩の並びを決める乱数とは別の乱数を使う
 const WILD := {"fern": 30, "shrub": 8, "sprout": 6, "log": 9, "snag": 5}
@@ -293,7 +300,7 @@ static func litter() -> ArrayMesh:
 	for i in 46:
 		var a := i * 2.4; var d := .5 + 2.3 * pow(i / 46.0, .8); var n := Vector3(r.randfn() * .1, 1, r.randfn() * .1).normalized(); var x := n.cross(Vector3(cos(a * 3), 0, sin(a * 3))).normalized() * r.randf_range(.3, .46)
 		cards.append([Vector3(cos(a) * d, lerpf(.2, .06, d / 2.8) + r.randf() * .03, sin(a) * d), x, x.cross(n), n, Color(1, r.randf(), r.randf())])
-	var m: ArrayMesh = _cards(cards, null)[0]; m.surface_set_material(0, Shape.shader("leaf", {"mode": 6, "twig": load("res://world/ground.png")})); return m
+	var m: ArrayMesh = _cards(cards, null)[0]; m.surface_set_material(0, Shape.shader("leaf", {"mode": 6, "twig": load("res://world/ground.png")})); return tight(m)
 
 # 遺構と自然遺産の中には植えない。節の場所を読むので、地形を計算する裏の糸ではなく、載せる時に確かめる
 static func clear_of(p: Planet, wilds: Dictionary, mid: Vector3, size: float) -> Dictionary:
