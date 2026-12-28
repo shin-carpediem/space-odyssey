@@ -67,6 +67,9 @@ func outside() -> void:
 	await stand(wood * earth.R); await frames(60); g.sound._t = 0
 	var leaf := 0.0
 	for i in 60: g.sound._t = i * 7.3; await frames(5); leaf = maxf(leaf, want("leaves"))
+	earth.wreck(wood * earth.R, 60); await frames(60); var bare := 0.0
+	for i in 60: g.sound._t = i * 7.3; await frames(5); bare = maxf(bare, want("leaves"))
+	check(bare < leaf * .55, "木をなぎ倒した跡では、葉ずれが減る %.3f → %.3f" % [leaf, bare]); earth.mend(wood * earth.R, 60)
 	check(leaf > .05, "森で葉が鳴る %.3f" % leaf); check(want("insects") < .001, "昼に虫は鳴かない")
 	jump = 0.0
 	await stand(shore * earth.R); jump = await settle(3)

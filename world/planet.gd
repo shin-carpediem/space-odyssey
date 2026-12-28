@@ -741,6 +741,10 @@ func wreck(pos: Vector3, r: float) -> void:
 	if a.size() > Scars.MAX_CRATERS: a.pop_front()   # 古いものから風化する
 	_tell_wrecks()
 
+# dir が、壊した跡かえぐれた穴の中か。木はもう立っていない
+func razed(dir: Vector3) -> bool:
+	return in_crater(dir) or scars.wrecks.get(_crater_key(), []).any(func(w): return Vector3(w[0], w[1], w[2]).distance_to(dir) * R < w[3])
+
 # pos から r 以内の壊した跡を消す
 func mend(pos: Vector3, r: float) -> void:
 	var a: Array = scars.wrecks.get(_crater_key(), [])
