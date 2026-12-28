@@ -5,6 +5,7 @@ render_mode cull_back,fog_disabled; // 遠くで盛り上がる山も、霞で�
 #include "bump.gdshaderinc"
 // 大地から引きはがした岩。地層の縞が走り、割れたばかりの面は明るく、もとの地表だった側は土ぼこりをかぶる
 uniform vec4 tint:source_color=vec4(0.0); // 色を指定すると、その色の石や土くれになる
+uniform vec3 ember=vec3(0.0); // 光る体から剝がれたかけらは、割れ口にその光が残る
 varying vec3 p; varying vec3 n;
 void vertex(){ p=VERTEX*length(MODEL_MATRIX[0].xyz); n=NORMAL; } // 模様は実寸で。大岩で模様が引き伸びない
 void fragment(){
@@ -21,6 +22,7 @@ void fragment(){
 	c*=1.0-0.55*max(cr,seam*0.7)*mid;
 	c=mix(c,vec3(0.11,0.08,0.05)*(0.6+0.8*fg),smoothstep(0.25,0.8,n.y+(ff-0.5)*0.9)*0.75); // 土
 	if(tint.a>0.0) c=dec(tint.rgb)*c/0.12;
+	EMISSION=ember*(0.10+0.9*smoothstep(0.55,0.75,ff)+cr);
 	ALBEDO=enc(c); ROUGHNESS=0.93-0.25*smoothstep(0.78,0.86,vnoise(p*70.0))*near; SPECULAR=0.3;
 	NORMAL=bump(NORMAL,VERTEX,(f*0.16+ff*0.06-cr*0.05-seam*0.05)*mid+fg*0.014*near);
 }

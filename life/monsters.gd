@@ -42,6 +42,7 @@ class Foe extends Node3D:
 	var found := false        # 弱点を突かれたことがある
 	var worn := 0             # 外から見える弱り具合の段。0 無傷 〜 3 倒れる寸前
 	var skin: ShaderMaterial  # 傷ついた体の肌。傷ついた一体だけ複製する
+	var glint: ShaderMaterial # 透ける体の、光る所
 	var broke := false        # 巨体は体力が7割を切ると外殻が砕ける
 	var rage := false         # 巨体は追い詰められると怒り狂う: 速く動き、大技の間が詰まる
 	var ward := ""            # 遺構の番人なら、その遺構の鍵。ふつうの敵は空
@@ -294,42 +295,50 @@ func _hit(f: Foe, dmg: float) -> void:
 		var lamp := OmniLight3D.new(); lamp.light_color = Color(1, .25, .1); lamp.omni_range = 5; lamp.light_energy = 6; lamp.position.y = f.tall * .6; f.add_child(lamp)   # 赤く燃え立つ (親の大きさぶん広がる)
 	if f.big() > 4 and not f.broke and f.hp > 0 and f.hp < f.row[5] * .7:
 		f.broke = true; g.hud.say("外殻を砕いた", 3); g.shake = maxf(g.shake, 1.2)
-		Shape.spray(planet, f.heart(), Color(f.row[2]), 40, f.big() * 4, 1.6, f.pos.normalized())
+		Shape.spray(planet, f.heart(), _chip(f), 40, f.big() * 4, 1.6, f.pos.normalized(), 1, Color(f.row[3]))
 	if up_before and f.down > 0 and f.hp > 0:
 		g.hud.say("体勢を崩した! 今が好機", 3); g.shake = maxf(g.shake, 1.5); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, f.big() * 5, 1.2, f.pos.normalized())
 	g.shake = maxf(g.shake, .35)
-	var chip := Color(f.row[2]); chip.v = minf(chip.v, .7); Shape.spray(planet, f.heart(), chip, 10, f.big() * 5, .6, f.pos.normalized())   # 当たると、光ではなく体のかけらが飛ぶ
+	var chip := _chip(f); Shape.spray(planet, f.heart(), chip, 10, f.big() * 5, .6, f.pos.normalized(), 1, Color(f.row[3]))   # 当たると、光ではなく体のかけらが飛ぶ
 	if keen and fresh: _keen(f, chip)
 	if f.hp > 0: return
 	f.dying = 0
 	if f.ward != "": planet.scars.wards[f.ward] = true; g.progress.save_soon(); g.hud.say("遺構の番人を倒した", 5)
 	var sz := f.big()   # 倒れるときは、光ではなく体が砕けて散る
-	Shape.spray(planet, f.heart(), chip, 70, sz * 9, 1.8, f.pos.normalized()); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, sz * 6, 1.6, f.pos.normalized())
+	Shape.spray(planet, f.heart(), chip, 70, sz * 9, 1.8, f.pos.normalized(), 1, Color(f.row[3])); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, sz * 6, 1.6, f.pos.normalized())
 	g.shake = maxf(g.shake, minf(sz * .5, 3))
 	Engine.time_scale = .12; g.get_tree().create_timer(.3 if sz > 4 else .1, true, false, true).timeout.connect(func(): Engine.time_scale = 1)   # 仕留めた一瞬、時が止まる
 	if sz > 15:   # 巨神の最期: 鎧が崩れ落ち、岩と土ぼこりが高く舞う
 		var up := f.pos.normalized()
-		for i in 5: Shape.spray(planet, f.pos + up * i * sz * .55, chip, 60, 90, 3.0, up, 3)
+		for i in 5: Shape.spray(planet, f.pos + up * i * sz * .55, chip, 60, 90, 3.0, up, 3, Color(f.row[3]))
 		Shape.spray(planet, f.pos, Color(.4, .36, .32), 120, 140, 3.5, up, 2)
 		g.shake = 3; g.hud.say("巨神を討ち取った" if f.kind == BOSS else "山のような巨体が崩れ落ちた", 6)
 	g.hud.say("モンスターを討伐", 3)
+
+# 飛び散るかけらの色。体が黒に近い巨体のかけらは、そのままだと空に黒い穴があいたように見えるので、割れたての石の明るさまで上げる
+func _chip(f: Foe) -> Color:
+	var c := Color(f.row[2])
+	if c.v < .45: c.s *= .55; c.v = .5
+	c.v = minf(c.v, .7); return c
 
 # 弱り具合を体に出す。残りの体力が減るほど、ひびの光が増し、段が進むたびに殻が一度に剝がれ落ちる (描き方は fur.gdshader の wear)
 const STAGES := [1.0, .7, .4, .15, 0.0]   # 段の境。一段目は「外殻が砕ける」、二段目は「怒り狂う」と同じ
 func _wear(f: Foe) -> void:
 	var left := clampf(f.hp / f.row[5], 0, 1); var n := STAGES.slice(1, 4).filter(func(k): return left < k).size()
-	if not f.skin:
+	if not f.skin:   # 透ける体は、光る輪や粒まで一緒に欠けていくので、同じ肌で描く
 		var mi: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]
 		f.skin = mi.get_surface_override_material(0).duplicate(); mi.set_surface_override_material(0, f.skin)
-	f.skin.set_shader_parameter("wear", minf(n + inverse_lerp(STAGES[n], STAGES[n + 1], left), 3.99))
-	if n > f.worn: Shape.spray(planet, f.heart(), Color(f.row[2]).darkened(.2), 26 + n * 12, f.big() * 6, 1.8, f.pos.normalized(), 2.2)   # 剝がれた殻
+		if f.row[1] in ASTRAL: f.glint = f.skin.duplicate(); f.glint.set_shader_parameter("lit", true); mi.set_surface_override_material(1, f.glint)
+	for m in [f.skin, f.glint]: if m: m.set_shader_parameter("wear", minf(n + inverse_lerp(STAGES[n], STAGES[n + 1], left), 3.99))
+	if n > f.worn: Shape.spray(planet, f.heart(), _chip(f), 26 + n * 12, f.big() * 6, 1.8, f.pos.normalized(), 2.2, Color(f.row[3]))   # 剝がれた殻
 	f.worn = n
 
 # 弱点に入った一撃: 大きなかけらが何倍も飛び散り、傷口から光がほとばしる
 func _keen(f: Foe, chip: Color) -> void:
 	var r := f.big(); var up := f.pos.normalized(); var at := f.heart() + (g.cam.position - planet.position - f.heart()).normalized() * r * 1.1   # こちらを向いた側の傷口
-	Shape.spray(planet, at, chip, 60, r * 9, 1.4, up, 2.0)
-	Fx.burst(planet, at, Color(f.row[3]), r * (1.3 if r > 4 else .7), .9); Fx.motes(planet, at, Color(f.row[3]), 60, r * 2.4, 1.1, 0, r * .07)
+	Shape.spray(planet, at, chip, 60, r * 9, 1.4, up, 2.0, Color(f.row[3]))
+	var k := lerpf(.3, 1, Settings.flash)   # 閃光の強さを下げている人には、光を小さく少なく
+	Fx.burst(planet, at, Color(f.row[3]), r * (.9 if r > 4 else .4) * lerpf(.6, 1, Settings.flash), .9); Fx.motes(planet, at, Color(f.row[3]), int((40 if r > 4 else 16) * k), r * 2.4, 1.1, 0, r * .045 * k)
 
 # at から r 以内の敵を打つ。打った数を返す
 func hit_near(at: Vector3, r: float, dmg: float) -> int:
@@ -356,7 +365,7 @@ static func sculpt(k: String) -> Node3D:
 		if k == VAST:   # 山ほどの体は、霞に溶けて青い影になってしまう。この一体だけ霞をかけない
 			var sh := Shader.new(); sh.code = _made[k][0].shader.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode fog_disabled;").replace("#include \"", "#include \"res://shaders/"); _made[k][0].shader = sh   # ponytail: 肌のシェーダーを文字で差し替えている。霞を弱めてかけたくなったら、fur に強さの値を足す
 		if row[1] in ASTRAL:   # 星の獣は硝子のように透ける。正面は向こうの空がうっすら見え、輪郭ほど濃い
-			var sh := Shader.new(); sh.code = _made[k][0].shader.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_prepass_alpha;").replace("#include \"", "#include \"res://shaders/").replace("NORMAL=bump(NORMAL,VERTEX,h*near);", "NORMAL=bump(NORMAL,VERTEX,h*near); ALPHA=clamp(0.65+0.35*fr+length(em)*0.5,0.0,1.0); ROUGHNESS=min(ro,0.3); SPECULAR=0.65;"); _made[k][0].shader = sh; _made[k][1] = Themes.mat(Color(row[3]).darkened(.12), 1.8)   # 透けて見える芯は、白く飛ばない明るさに。 ponytail: 上と同じ文字の差し替え。透ける体が増えたら、fur に透け具合の値を足す
+			var sh := Shader.new(); sh.code = _made[k][0].shader.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_prepass_alpha;").replace("#include \"", "#include \"res://shaders/").replace("NORMAL=bump(NORMAL,VERTEX,h*near);", "NORMAL=bump(NORMAL,VERTEX,h*near); ALPHA=clamp(0.65+0.35*fr+length(em)*0.5,0.0,1.0); ROUGHNESS=min(ro,0.3); SPECULAR=0.65; if(lit){ ALBEDO=vein.rgb; EMISSION=vein.rgb*3.5; ALPHA=1.0; } if(hole>0.5) discard;").replace("uniform float wear", "uniform bool lit=false; uniform float wear"); _made[k][0].shader = sh; _made[k][1] = Themes.mat(Color(row[3]).darkened(.12), 1.8)   # 透けて見える芯は、白く飛ばない明るさに。 ponytail: 上と同じ文字の差し替え。透ける体が増えたら、fur に透け具合の値を足す
 	var n: Node3D = load("res://creatures/%s.glb" % row[1]).instantiate()
 	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, _made[k][i])
