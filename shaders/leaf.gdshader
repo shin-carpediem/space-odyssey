@@ -34,7 +34,7 @@ void fragment(){
 		if(mode==4){
 			vec2 px=max(abs(dFdx(UV)),abs(dFdy(UV))); float mip=log2(max(max(px.x,px.y)*(crown.y>0.75?512.0:256.0),1.0));
 			vec4 lf=crown.y>0.75?textureGrad(twig,UV*0.5,dFdx(UV)*0.5,dFdy(UV)*0.5):textureGrad(clump,UV*0.5,dFdx(UV)*0.5,dFdy(UV)*0.5);
-			al=lf.a*(1.0+mip*(crown.y>0.75?0.42:0.12)); shade=(0.3+1.0*lf.r)*mix(0.28,1.15,crown.x); // 縮んだ絵は薄くなるので、そのぶん濃く戻す。樹冠の奥は葉どうしの陰で暗い
+			al=lf.a*(1.0+mip*(crown.y>0.75?0.42:0.12)); shade=(0.3+1.0*lf.r)*mix(0.28,1.15,crown.x)*(crown.y>0.75?1.0:0.72); // 大きな板は葉どうしの陰を持たないので、近くの木に合わせて暗くする // 縮んだ絵は薄くなるので、そのぶん濃く戻す。樹冠の奥は葉どうしの陰で暗い
 			if(IN_SHADOW_PASS&&crown.y<0.75) al*=step(0.24,lf.r); // 影には、葉のすき間からこぼれる日を残す
 			if(crown.y<0.25){ al=1.0; shade=1.0; c=mix(vec3(0.072,0.056,0.043)*(0.6+0.8*vnoise(vec3(top*7.0,ny*5.0,tone*30.0))),vec3(0.045,0.058,0.020),smoothstep(2.6,0.2,top)*0.65); } // 遠くの幹も、根もとは苔むす
 		}else if(mode==5){ // 羊歯: 葉軸から両側へ並ぶ小葉
