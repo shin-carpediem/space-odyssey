@@ -55,7 +55,7 @@ func trees() -> void:
 	check(await until(func(): return broken(tree), 3), "当たり判定のない木にも当たる")
 	check(not earth.falling.is_empty() and earth.danger(earth.falling[-1][0] * earth.R) != Vector3.ZERO, "技を放った所からは、生き物も住人も離れる")   # 的は木の先になることがあるので、木の位置では確かめない
 	check(not earth.scars.wrecks.get("1:2", []).is_empty(), "壊した所に、地面の汚れた跡が残る")
-	await secs(1)   # 遠くのものは数コマに分けて壊れる。それが済んでから
+	await secs(2.5)   # 大刃はゆっくり振り抜き、遠くのものは数コマに分けて壊れる。それが済んでから
 	await cast("万象再生"); check(not broken(tree))
 	check(await until(func(): return earth.scars.wrecks.get("1:2", []).is_empty(), 10), "再生で跡も消える")
 	await cast("万象再生"); check(said("壊れたものはない"), "壊れていなければ何もしない")

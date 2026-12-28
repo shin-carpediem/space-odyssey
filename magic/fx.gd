@@ -277,6 +277,29 @@ static func sword() -> ArrayMesh:
 		st.generate_normals()
 		return Shape.merge([[st.commit(), Transform3D.IDENTITY, steel], Themes.B(.22, .028, .05, 0, .18, 0, brass), Themes.C(.017, .02, .15, 0, .04, 0, grip, 8), Themes.S(.03, .06, 0, 0, 0, brass, 8)]))
 
+# 薙ぎ払う大刃: 片刃で、峰はまっすぐ厚く、鎬から刃先へ薄く研ぎ下ろしてある。ゆるく反り、切っ先は峰へ向かってすぼまる。
+# 峰は黒ずんだ鋼、平地は鈍い鋼、研いだ刃だけが明るい。長さ 1
+static func greatblade() -> ArrayMesh:
+	return _keep("greatblade", func():
+		var mats := [Themes.mat(Color(.32, .33, .36), 0, .3, .5), Themes.mat(Color(.46, .48, .52), 0, .35, .35), Themes.mat(Color(.8, .82, .86), 0, .35, .18)]
+		var sts := []
+		for i in 3: var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1); sts.append(st)
+		var ring := func(q: float) -> Array:   # 断面の五点: 峰の表裏、鎬の表裏、刃先
+			var y := q * q * (3 - 2 * q) if q > .86 else q; var w := .11 * (1 - .2 * q) * smoothstep(-.05, .1, q) * (1.0 if q < .86 else sqrt(maxf(1 - pow((q - .86) / .14, 2), 0))); var t := .013 * (1 - .4 * q) * (w / .11 + .1); var sx := -.05 - .07 * q * q
+			return [Vector3(sx, q, t), Vector3(sx, q, -t), Vector3(sx + w * .38, q, t), Vector3(sx + w * .38, q, -t), Vector3(sx + w, q, 0)]
+		for j in 14:
+			var a: Array = ring.call(j / 14.0); var b: Array = ring.call((j + 1) / 14.0)
+			for f in [[0, 0, 1], [1, 0, 2], [1, 1, 3], [2, 2, 4], [2, 3, 4]]:   # [素材, 断面の辺]
+				for t in [[a[f[1]], b[f[1]], a[f[2]]], [a[f[2]], b[f[1]], b[f[2]]]]:   # 面は外向きに (表は時計回り)
+					var mid: Vector3 = (t[0] + t[1] + t[2]) / 3; var out := mid - Vector3((a[0].x + a[4].x) / 2, mid.y, 0)
+					if (t[1] - t[0]).cross(t[2] - t[0]).dot(out) > 0: t = [t[0], t[2], t[1]]
+					for v in t: sts[f[0]].add_vertex(v)
+		var e: Array = ring.call(0.0)
+		for i in [0, 1, 2, 1, 3, 2, 2, 3, 4]: sts[0].add_vertex(e[i])   # 根もとの切り口をふさぐ
+		var parts := []
+		for i in 3: sts[i].generate_normals(); parts.append([sts[i].commit(), Transform3D.IDENTITY, mats[i]])
+		return Shape.merge(parts))
+
 # 柄のない、刃だけの鋼
 static func blade() -> ArrayMesh:
 	return _keep("blade", func(): var m := ArrayMesh.new(); var sw := sword(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sw.surface_get_arrays(0)); m.surface_set_material(0, sw.surface_get_material(0)); return m)

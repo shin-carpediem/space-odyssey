@@ -221,23 +221,25 @@ func blades() -> void:
 		_shake(2.4); _smite(s, Vector3.ZERO, r); if s.p: _hit(s.position, r * BIG, 100 * k)
 		_crater(s, 16 * k)]])
 
-# 天断大刃: 身の丈をはるかに超える鋼の大刃で、見渡すかぎりを横一文字に薙ぐ
+# 天断大刃: 身の丈をはるかに超える反りのある片刃の大刃で、目の前を横一文字に、重くゆっくり薙ぐ
 func sweep() -> void:
-	var s := _stage(3.0); s.burn = 0; var k := s.k; var from := s.to_local(g.cam.position); var eye := from.y; from.y = 3
+	var s := _stage(3.6); s.burn = 0; var k := s.k; var from := s.to_local(g.cam.position); var eye := from.y; from.y = 3
 	var way := (-from).normalized() if Vector2(from.x, from.z).length() > 1 else Vector3.FORWARD; way.y = 0; way = way.normalized()
-	var r := maxf(Vector2(from.x, from.z).length() * 1.25, 45.0) * minf(k, 2.5) / 2
-	var blade := MeshInstance3D.new(); blade.mesh = Fx.blade(); blade.visible = false; s.add_child(blade)   # 柄は付けない。手元で振ると柄が画面をふさぐ
-	var rise := atan2(2.5 - (eye - .4), maxf(Vector2(from.x, from.z).length(), 1))   # 刃は目の少し下から、的の上をかすめる向きへ。水平に振ると、途中の地面の起伏に埋もれて見えない
-	Fx.flow(blade, func(q):   # 刃を寝かせて振り抜く。当たりの進みと同じ速さで。現れぎわと消えぎわは短く伸び縮みする
-		var flat := way.rotated(Vector3.UP, lerpf(1.3, -1.3, q)); var d := (flat * cos(rise) + Vector3.UP * sin(rise)).normalized(); var side := flat.cross(Vector3.UP).normalized(); var grow := minf(minf(q, 1 - q) * 8, 1)
-		blade.visible = true; blade.transform = Transform3D(Basis(side, d, side.cross(d)).rotated(d, .5).scaled_local(Vector3(r * 1.6, r * grow, r * 1.6)), Vector3(from.x, eye - .4, from.z) + d * 3), .65)
+	# 柄もとは術者の右わき。刃は左前から目の前を横切って、的の上を通り、右へ抜ける。真正面へ突き出すと、刃が縮んで見えて長さが伝わらない
+	var hilt := from + way.cross(Vector3.UP) * maxf(Vector2(from.x, from.z).length(), 24.0) * .35; hilt.y = eye - 1.1
+	var aim := Vector3(-hilt.x, 0, -hilt.z); var r := aim.length() * 1.12; aim = aim.normalized()
+	var blade := MeshInstance3D.new(); blade.mesh = Fx.greatblade(); blade.visible = false; s.add_child(blade)   # 柄は付けない。手元で振ると柄が画面をふさぐ
+	var rise := atan2(2.5 - hilt.y, r)   # 刃は目の少し下から、的の上をかすめる向きへ。水平に振ると、途中の地面の起伏に埋もれて見えない
+	Fx.flow(blade, func(q):   # 刃を寝かせて、重く振り抜く。当たりの進みと同じ速さで。現れぎわと消えぎわは短く伸び縮みする
+		var flat := aim.rotated(Vector3.UP, lerpf(.8, -.45, q * q * (3 - 2 * q))); var d := (flat * cos(rise) + Vector3.UP * sin(rise)).normalized(); var side := flat.cross(Vector3.UP).normalized(); var grow := minf(minf(q, 1 - q) * 8, 1)
+		blade.visible = true; blade.transform = Transform3D(Basis(side, d, side.cross(d)).rotated(d, 1.0).scaled_local(Vector3(r * .8, r * grow, r * .8)), hilt), 1.7)
 	_launch(s); _shake(1.4)
 	var steps := []
 	for i in 9:
-		steps.append([.05, func():
-			var at := from + way.rotated(Vector3.UP, lerpf(1.2, -1.2, i / 8.0)) * r * .85; at.y = 0
+		steps.append([.17, func():
+			var q := i / 8.0; var dir := aim.rotated(Vector3.UP, lerpf(.8, -.45, q * q * (3 - 2 * q))); var at := Vector3(hilt.x, 0, hilt.z) + dir * r * .9
 			if s.p and i % 2 == 0: m._dust(s.p, s.position + s.basis * _floor(s, at), Color(.4, .36, .32), 20, 10 * k, 1.2)
-			_smite(s, at, 13 * k, false); _smite(s, from.lerp(at, .5) * Vector3(1, 0, 1), 11 * k, false)])
+			_smite(s, at, 9 * k, false); _smite(s, Vector3(hilt.x, 0, hilt.z) + dir * r * .55, 7 * k, false)])
 	steps.append([.35, blade.queue_free]); steps.append([.01, g.progress.save])
 	Fx.script(s, steps)
 
