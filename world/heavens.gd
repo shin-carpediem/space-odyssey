@@ -112,6 +112,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	if near and near.landable and alt < near.R * .5:
 		block = smoothstep(-.12, .05, (eye - near.position).normalized().dot(sdir))
 	sun.light_energy = 1.15 * block
+	RenderingServer.global_shader_parameter_set("sun_block", 1.0 - block)   # 夜の側でも、空の別の星には日が当たっている
 	sun.light_color = star_col.lerp(Color.WHITE, .5).lerp(Color(1, .5, .25), a * smoothstep(.35, 0, e) * .7)
 	for k in [["atmo", a], ["atmo_col", Shape.v3(col)], ["up", up], ["sun", sdir]]:
 		_sky.set_shader_parameter(k[0], k[1])

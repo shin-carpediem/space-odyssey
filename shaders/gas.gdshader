@@ -2,7 +2,7 @@ shader_type spatial;
 global uniform float game_time;
 #include "noise.gdshaderinc"
 #include "fog.gdshaderinc"
-uniform vec3 ca; uniform vec3 cb; uniform vec3 cc; uniform float seed;
+uniform vec3 ca; uniform vec3 cb; uniform vec3 cc; uniform float seed; uniform vec3 sun;
 varying vec3 p;
 void vertex(){ p=normalize(VERTEX); }
 void fragment(){
@@ -13,6 +13,7 @@ void fragment(){
 	vec3 col=mix(ca,cb,smoothstep(0.25,0.75,s)); col=mix(col,cc,s2*0.5);
 	ALBEDO=col*(0.7+0.5*w2); ROUGHNESS=1.0; SPECULAR=0.0;
 	EMISSION=ALBEDO*pow(1.0-max(dot(NORMAL,VIEW),0.0),3.0)*0.05;
+	EMISSION+=far_sun(ALBEDO,p,sun,length(VERTEX));
 	FOG=haze(length(VERTEX));
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }

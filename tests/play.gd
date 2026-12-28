@@ -90,10 +90,15 @@ func said(t: String) -> bool:
 
 # 平らで乾いた街の外の場所
 func meadow(p: Planet, from: Vector3) -> Vector3:
-	var dir := from.normalized()
-	for i in 500:
-		if p.height(dir) > p.sea + 8 and p.normal_at(dir).dot(dir) > .985 and not p.in_city(dir, 450): return dir
+	var dir := from.normalized(); var ok := func(d: Vector3, flat: float) -> bool: return p.height(d) > p.sea + 8 and p.normal_at(d).dot(d) > flat and not p.in_city(d, 450)
+	for i in 500:   # まず近くをさまよって探す(試験の立ち位置はこの結果に合わせてある)
+		if ok.call(dir, .985): return dir
 		dir = (dir + Vector3(sin(i * 1.7), cos(i * 2.3), sin(i * 3.1)) * .03).normalized()
+	dir = from.normalized(); var u := dir.cross(Vector3(.3, .8, .5)).normalized(); var v := dir.cross(u)
+	for flat in [.985, .95]:   # 見つからなければ渦を巻いて広げる。起伏の激しい星では、ゆるい斜面でもよしとする
+		for i in 3000:
+			var a := i * 2.39996; var d := (dir + (u * cos(a) + v * sin(a)) * 1.2 * sqrt(i / 3000.0)).normalized()
+			if ok.call(d, flat): return d
 	check(false, "平地がない"); return dir
 
 func ocean(p: Planet) -> Vector3: return Planet.latlon(5, -140)

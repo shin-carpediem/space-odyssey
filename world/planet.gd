@@ -85,7 +85,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		add_child(halo)
 		return
 	if body.type == "gas":
-		sphere(R, Shape.shader("gas", {"ca": Shape.v3(body.cols[0]), "cb": Shape.v3(body.cols[1]), "cc": Shape.v3(body.cols[2]), "seed": float(body.seed % 100)}))
+		sphere(R, Shape.shader("gas", {"ca": Shape.v3(body.cols[0]), "cb": Shape.v3(body.cols[1]), "cc": Shape.v3(body.cols[2]), "seed": float(body.seed % 100), "sun": sun}))
 		if body.ring:
 			var ring := MeshInstance3D.new()
 			ring.mesh = PlaneMesh.new(); ring.mesh.size = Vector2.ONE
@@ -119,7 +119,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if body.theme != "":
 		_plan_cities()
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
-		"R": R, "amp": amp, "sea": sea, "lava": 1.0 if body.type == "lava" else 0.0, "dunes": 1.0 if body.type == "desert" else 0.0, "frost": 1.0 if body.type == "ice" else 0.0, "tex": detail_tex})
+		"R": R, "amp": amp, "sea": sea, "lava": 1.0 if body.type == "lava" else 0.0, "dunes": 1.0 if body.type == "desert" else 0.0, "frost": 1.0 if body.type == "ice" else 0.0, "tex": detail_tex, "sun_l": sun})
 	if not cities.is_empty():
 		var th: Dictionary = Themes.INFO[body.theme]
 		mat.set_shader_parameter("earth", 1.0 if body.map else 0.0)

@@ -3,7 +3,7 @@ shader_type spatial;
 #include "bump.gdshaderinc"
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9; uniform float lava=0.0;
-uniform float earth=0.0; uniform float dunes=0.0; uniform float frost=0.0;
+uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform float frost=0.0;
 uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24];
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
@@ -96,5 +96,6 @@ void fragment(){
 	}
 	ALBEDO*=1.0-0.3*wetness; ROUGHNESS=mix(ROUGHNESS,0.3,wetness*0.8); // 雨に濡れた地面は暗く、光る
 	FOG=haze(dist);
+	EMISSION+=far_sun(ALBEDO,up,sun_l,dist);
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }
