@@ -258,8 +258,8 @@ static func fallen(kind: int) -> ArrayMesh:
 	st.generate_normals(); return Shape.merge([[st.commit(), Transform3D(), bark(.8)]])
 
 # 下草・若木・低木・倒木。飾りだけで、当たりも壊れもせず、記録にも番号にも関わらない。木や岩の並びを決める乱数とは別の乱数を使う
-const WILD := {"fern": 44, "shrub": 11, "sprout": 6, "log": 9, "snag": 5}
-static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float) -> Dictionary:
+const WILD := {"fern": 30, "shrub": 8, "sprout": 6, "log": 9, "snag": 5}
+static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float, trees: Array) -> Dictionary:
 	var out := {}
 	if not p.body.map: return out
 	var r := RandomNumberGenerator.new(); r.seed = hash([p.body.seed, k, "wild"])
@@ -276,7 +276,24 @@ static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float) -> D
 			var z: float = {"fern": lerpf(.6, 1.35, s), "shrub": lerpf(.5, 1.2, s), "sprout": lerpf(.12, .3, s * s), "log": lerpf(.55, 1.25, s), "snag": lerpf(.5, 1.2, s)}[kind]
 			list.append(Transform3D((Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)).scaled_local(Vector3.ONE * z), d * (p.R + h - .04)))
 		if not list.is_empty(): out[kind] = list
+	for t: Transform3D in trees:   # 落ち葉と下草は、木の根もとに寄り集まる
+		var at := t.origin.normalized(); var h := p.natural_height(at); var s := t.basis.y.length(); var e := p.ecotope(at, h)
+		if s < .5 or not e in [Planet.Eco.FOREST, Planet.Eco.EDGE]: continue
+		for i in 1 + roundi(s * 2):
+			var kind := "litter" if i == 0 else "shrub" if r.randf() < .2 else "fern"; var side := at.cross(Vector3(.31, .8, .52)).normalized().rotated(at, r.randf() * TAU)
+			var d := at if i == 0 else (at * p.R + side * s * r.randf_range(.9, 2.2)).normalized(); var up := p.normal_at(d); var x := up.cross(side).normalized(); var z := s * .95 if i == 0 else r.randf_range(.55, 1.1)
+			if up.dot(d) < .8: continue
+			if not out.has(kind): out[kind] = []
+			out[kind].append(Transform3D(Basis(x, up, x.cross(up)).scaled_local(Vector3.ONE * z), d * (p.R + p.natural_height(d) - .04)))
 	return out
+
+# 根もとに積もった落ち葉。幹に近いほど厚く、外へ行くほどまばらな、小さな板の重なり
+static func litter() -> ArrayMesh:
+	var r := RandomNumberGenerator.new(); r.seed = 8; var cards := []
+	for i in 46:
+		var a := i * 2.4; var d := .5 + 2.3 * pow(i / 46.0, .8); var n := Vector3(r.randfn() * .1, 1, r.randfn() * .1).normalized(); var x := n.cross(Vector3(cos(a * 3), 0, sin(a * 3))).normalized() * r.randf_range(.3, .46)
+		cards.append([Vector3(cos(a) * d, lerpf(.2, .06, d / 2.8) + r.randf() * .03, sin(a) * d), x, x.cross(n), n, Color(1, r.randf(), r.randf())])
+	var m: ArrayMesh = _cards(cards, null)[0]; m.surface_set_material(0, Shape.shader("leaf", {"mode": 6, "twig": load("res://world/ground.png")})); return m
 
 # 遺構と自然遺産の中には植えない。節の場所を読むので、地形を計算する裏の糸ではなく、載せる時に確かめる
 static func clear_of(p: Planet, wilds: Dictionary, mid: Vector3, size: float) -> Dictionary:
@@ -287,25 +304,28 @@ static func clear_of(p: Planet, wilds: Dictionary, mid: Vector3, size: float) ->
 	for kind in wilds: out[kind] = wilds[kind].filter(func(x): return keep_out.all(func(q): return x.origin.distance_to(q[0]) > q[1]))
 	return out
 
-const REACH := {"fern": 42.0, "shrub": 52.0, "sprout": 60.0, "log": 130.0, "snag": 130.0}   # 描く距離
+const REACH := {"litter": 45.0, "fern": 42.0, "shrub": 52.0, "sprout": 60.0, "log": 130.0, "snag": 130.0}   # 描く距離
 static var _wild := {}
 static func plant(p: Planet, root: Node3D, c: Color, wilds: Dictionary) -> void:
 	for kind in wilds:
 		if wilds[kind].is_empty(): continue
 		if not _wild.has(kind):
 			match kind:
+				"litter": _wild[kind] = litter()
 				"fern": _wild[kind] = fern(c)
 				"shrub": _wild[kind] = grown(c, 31, {"w": .05, "h": .7, "bend": .06, "lean": 0.0, "limbs": 7, "low": .1, "out": .95, "rise": .7, "puff": .2, "leaf": .3, "n": 3, "flute": 0.0, "dead": 0, "moss": 0.0}, false, true)
 				"sprout": _wild[kind] = grown(c, 32, {"w": .1, "h": 6.2, "bend": .22, "lean": .15, "limbs": 11, "low": .22, "out": 2.3, "rise": .62, "puff": .5, "leaf": 1.15, "n": 1, "flute": 0.0, "dead": 0, "moss": 0.0}, false, true)
 				_: _wild[kind] = fallen(0 if kind == "log" else 1)
 			_wild[kind].surface_get_material(0).set_shader_parameter("reach", REACH[kind])
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = _wild[kind]; mm.instance_count = wilds[kind].size()
-		for i in mm.instance_count: mm.set_instance_transform(i, wilds[kind][i])
-		var mid := mm.get_aabb().get_center()   # 描くかどうかを決める中心。ここから測って、小さな芽から育てる (emerge.gdshaderinc)
-		for i in mm.instance_count: var to: Vector3 = mid - wilds[kind][i].origin; mm.set_instance_custom_data(i, Color(to.x, to.y, to.z, fposmod(i * .618, 1))); mm.set_instance_color(i, Color.WHITE)   # Web版では、色を省くと黒が掛かる
-		p.adopt(_wild[kind])
-		var n := MultiMeshInstance3D.new(); n.name = kind; n.multimesh = mm; n.visibility_range_end = REACH[kind]; root.add_child(n)
-		if kind in ["fern", "shrub", "sprout"]: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.adopt(_wild[kind]); var plots := {}   # 広い区画に散る根もとのものは、近い所だけ描けるよう小分けにする
+		for x: Transform3D in wilds[kind]: plots.get_or_add((x.origin / 32).floor() if wilds.has("litter") and REACH[kind] < 100 else Vector3.ZERO, []).append(x)
+		for list: Array in plots.values():
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = _wild[kind]; mm.instance_count = list.size()
+			for i in mm.instance_count: mm.set_instance_transform(i, list[i])
+			var mid := mm.get_aabb().get_center()   # 描くかどうかを決める中心。ここから測って、小さな芽から育てる (emerge.gdshaderinc)
+			for i in mm.instance_count: var to: Vector3 = mid - list[i].origin; mm.set_instance_custom_data(i, Color(to.x, to.y, to.z, fposmod(i * .618, 1))); mm.set_instance_color(i, Color.WHITE)   # Web版では、色を省くと黒が掛かる
+			var n := MultiMeshInstance3D.new(); n.name = kind; n.multimesh = mm; n.visibility_range_end = REACH[kind]; root.add_child(n)
+			if REACH[kind] < 100: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # 木は齢と枝ぶりごとに形が違うので、形ごとに分けて描く。場所も大きさも番号も、分けない時と同じ
 static func plant_trees(p: Planet, root: Node3D, list: Array, k: Vector4i, things: Array) -> void:

@@ -41,7 +41,7 @@ void fragment(){
 	float blur=style>0?1.6*smoothstep(3.0,40.0,dist):0.0; // 地球でない星の岩肌は明暗が強く、動くと離れた所で細かな粒が明滅する。離れるほど模様をぼかす
 	vec4 g1=tri4(lp*0.52,ws,blur), g2=tri4(lp.yzx*0.117+0.3,ws.yzx,blur), g3=tri4(lp*0.019,ws,blur); // 1.9m・8.5m・53m ごとに並ぶ質感。大きさの違う型を重ねて、繰り返しを隠す
 	float wv=(eco.r-0.5)*2.0; float known=1.0-eco.b; // 湿り気
-	float patch_n=dot(tri(lp*0.055),w); float snow=0.0;
+	float patch_n=dot(tri(lp*0.055),w); float snow=0.0, woods=0.0;
 	vec3 col=mix(lin(c_low),lin(c_mid),max(smoothstep(0.02,0.14,t),earth*known*smoothstep(-0.42,-0.12,wv+(mid-0.5)*0.2)*0.9)); // 地球の平野は砂の色ではない。乾いた所にだけ土がのぞく
 	float peaky=smoothstep(0.55,0.8,t+gully.x*0.22); // 谷には雪が吹きだまり、尾根より低い所まで残る
 	col=mix(col,lin(c_high),peaky);
@@ -65,7 +65,7 @@ void fragment(){
 	}
 	if(sea>-1e8&&lava<0.5){ // エコトープ (world/planet.gd の ecotope と同じ境目): 森の床は暗く、湿地は濡れた深い色、乾いた地は枯れ色
 		wv+=(patch_n-0.5)*0.05; float soft=(1.0-rocky)*(1.0-snow)*(1.0-eco.b)*smoothstep(0.0,0.15,eco.g);
-		col=mix(col,col*vec3(0.4,0.52,0.34),soft*smoothstep(-0.08,0.06,wv)*0.85);
+		woods=soft*smoothstep(-0.08,0.06,wv); col=mix(col,col*vec3(0.4,0.52,0.34),woods*0.85);
 		col=mix(col,col*vec3(0.5,0.62,0.6),soft*smoothstep(0.24,0.32,wv)*smoothstep(0.74,0.84,eco.g)*0.8);
 		col=mix(col,vec3(0.33,0.255,0.14)*(0.6+0.8*patch_n),soft*smoothstep(-0.26,-0.50,wv+(g3.g-0.35)*0.25)*0.7);
 	}
@@ -79,8 +79,9 @@ void fragment(){
 		turf=bare*smoothstep(0.0,0.22,g1.r-g1.g*0.75-(1.0-green)*0.95+0.12)*(1.0-litter*0.75);
 		vec3 dirt=mix(col,vec3(dot(col,vec3(0.4,0.4,0.2)))*mix(vec3(1.0),vec3(1.35,1.0,0.68),step(-1e8,sea)),0.75)*(0.55+0.85*g1.g+0.35*g2.g); dirt=mix(dirt,vec3(0.21,0.2,0.185)*(0.55+0.9*g1.g),smoothstep(0.42,0.6,g1.g)*0.7); // 石は灰色
 		vec3 blade=mix(col,vec3(dot(col,vec3(0.3,0.6,0.1)))*vec3(0.92,1.06,0.52),0.35)*0.8*mix(vec3(0.36,0.42,0.40),vec3(1.62,1.46,1.12),smoothstep(0.1,0.95,g1.r))*(0.78+0.44*g2.r);
-		vec3 leaves=mix(vec3(0.045,0.030,0.018),mix(vec3(0.21,0.115,0.05),vec3(0.27,0.19,0.075),g2.a),smoothstep(0.1,0.9,g1.a));
-		vec3 cover=mix(mix(dirt,blade,turf),leaves,litter*0.8);
+		vec3 leaves=mix(vec3(0.016,0.012,0.008),mix(vec3(0.082,0.047,0.025),vec3(0.108,0.078,0.040),g2.a),smoothstep(0.1,0.9,g1.a)); // 朽ちかけて湿った茶
+		dirt*=1.0-0.6*woods; blade*=1.0-0.35*woods; // 森の土は湿った腐葉土
+		vec3 cover=mix(mix(dirt,blade,turf),leaves,litter*0.85);
 		col=mix(col,cover,bare*mix(1.0,smoothstep(1500.0,250.0,dist),step(-1e8,sea))); relief=(mix(g1.g*0.045,0.03+g1.r*0.035,turf)*(1.0-litter)+g1.a*0.03*litter+g2.g*0.05)*bare;
 	}
 	col*=mix(plain?0.62+0.4*mid+0.25*(big-0.5)+0.1*fine:(0.35+0.75*fine+0.55*mid+0.25*(big-0.5))*(0.55+0.9*grain),0.5+0.16*fine+0.22*mid+0.12*grain,smoothstep(0.0,0.3,snow)*(1.0-0.6*rocky)); // 雪はむらが淡い

@@ -163,6 +163,8 @@ func run() -> void:
 	check(trees.size() > 20 and ids.size() == plot.tree.size() and range(plot.tree.size()).all(func(i): return ids[i].xf == plot.tree[i]), "木の形を分けても、番号と場所と大きさは置いた時のまま %d本" % trees.size())
 	check(trees.all(func(t): return t.slots.size() == 2 and t.slots.all(func(m): return t.index < m.instance_count)) and plot.tree.map(Flora.form_of).any(func(v): return v == 0) and plot.tree.map(Flora.form_of).any(func(v): return v == 4), "森には若木も老木もある")
 	check(p.chunks[key].things.size() == plot.tree.size() + plot.rock.size() and not plot.wild.is_empty(), "倒木は飾りで、壊せるものには数えない")
+	var big: Array = plot.tree.filter(func(x): return x.basis.y.length() > 1.4 and p.ecotope(x.origin.normalized()) == Planet.Eco.FOREST and p.normal_at(x.origin.normalized()).dot(x.origin.normalized()) > .85)
+	check(big.size() > 0 and big.all(func(x): return plot.wild.litter.any(func(q): return q.origin.distance_to(x.origin) < 1.5)) and plot.wild.fern.any(func(q): return q.origin.distance_to(big[0].origin) < 8), "落ち葉と下草は、大きな木の根もとに集まる")
 	p._drop(key)
 	title = "生き物"
 	# 生き物: 全種が組み立てられ、陸の種は水や街に、海の種は陸に入らないこと

@@ -539,7 +539,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var form := Vector3.ONE if kind != "tree" else Vector3(1 + .28 * sin(s * 91.7), 1 + .3 * sin(s * 57.3), 1 + .28 * sin(s * 91.7))   # 木は一本ずつ、背丈と枝張りが違う
 			list.append(Transform3D(b.scaled_local(form * s), dir * (R + h - sink)))
 		out[kind] = list
-	out["wild"] = Flora.wild(self, k, a0, b0, step)   # 地球の森の下草と倒木 (飾りだけ)
+	out["wild"] = Flora.wild(self, k, a0, b0, step, out.get("tree", []))   # 地球の森の下草と倒木 (飾りだけ)
 
 func _install(k: Vector4i, r: Dictionary) -> void:
 	var arr := []

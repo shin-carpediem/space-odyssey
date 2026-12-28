@@ -5,7 +5,7 @@ global uniform float game_time;
 #include "noise.gdshaderinc"
 #include "emerge.gdshaderinc"
 #include "dent.gdshaderinc"
-uniform vec4 col:source_color; uniform int mode=0; // 0広葉 1針葉 2草 4地球の森の木 5羊歯
+uniform vec4 col:source_color; uniform int mode=0; // 0広葉 1針葉 2草 4地球の森の木 5羊歯 6落ち葉
 uniform float wind=1.0; uniform sampler2D twig:filter_linear_mipmap_anisotropic,repeat_disable; // 小枝と葉 (world/ground.py が作る)
 uniform sampler2D clump:filter_linear_mipmap_anisotropic,repeat_disable; // 遠くの葉むら。mode 4 の色: g 樹冠の奥ほど暗い / b 1小枝 0.5葉むら 0木肌
 varying vec2 crown;
@@ -13,12 +13,16 @@ varying float arid; varying float tone; varying float top; varying float dry; va
 void vertex(){
 	vec3 o=MODEL_MATRIX[3].xyz; tone=hash13(floor(MODEL_MATRIX[0].xyz*400.0)); top=VERTEX.y;
 	float k=mode==2?VERTEX.y*VERTEX.y*0.35:max(VERTEX.y-1.0,0.0)*0.014+fract(UV.x)*0.03;
-	crown=COLOR.gb; if(mode==5) k=VERTEX.y*0.05;
+	crown=COLOR.gb; if(mode==5) k=VERTEX.y*0.05; if(mode==6) k=0.0;
 	arid=mode==2?1.0-COLOR.r:0.0; ny=NORMAL.y; dry=vnoise(o*0.035); gust=0.6+0.8*vnoise(vec3(o.xz*0.02+game_time*0.25,o.y*0.02)); // 風は波になって草原を渡る
 	float ph=game_time*1.7+tone*6.0+VERTEX.x*0.7;
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+(mode==2?gust*2.0:0.0))*k*wind*gust; VERTEX.z+=cos(ph*0.8)*k*wind*gust;
 	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_lift(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
-	if(dent_n>0) VERTEX+=dent_local(MODEL_MATRIX);
+	if(dent_n>0){
+		vec3 d=normalize(o-dent_at);
+		if(mode==6) VERTEX*=smoothstep(0.3,0.05,length(dented(d).xyz)); // 地面が傾いた所では、積もった落ち葉は滑り落ちる
+		VERTEX+=dent_local(MODEL_MATRIX);
+	}
 }
 void fragment(){
 	vec3 c=dec(col.rgb)*(0.72+0.5*tone); c=mix(c,vec3(dot(c,vec3(0.3,0.6,0.1)))*vec3(1.1,1.0,0.6),0.3); // 生の緑は鮮やかすぎる。くすんだ草色へ寄せる
@@ -35,6 +39,8 @@ void fragment(){
 			float x=uv.x, y=abs(uv.y-0.5)*2.0; float len=sin(3.1416*pow(clamp(x,0.0,1.0),0.62))*0.92+0.02; float q=x*19.0-y*1.6; float s=abs(fract(q)-0.5);
 			float fine=clamp(1.4-fwidth(q)*2.2,0.0,1.0); al=step(y,len)*mix(1.0,step(s,0.40*(1.0-0.75*y/len)+0.02),fine); al=max(al,step(y,0.03)); shade=(0.55+0.6*x)*mix(0.8,1.15,1.0-s*2.0); // 遠くでは小葉を分けない(ちらつく)
 			c=mix(c,vec3(0.10,0.062,0.028),step(0.9,tone)*0.85); c*=0.72*mix(0.4,1.0,smoothstep(0.0,0.45,top))*(0.75+0.5*vnoise(vec3(uv.x*9.0,floor(q),tone*9.0))); // 所々に枯れた株。株の中ほどは暗い
+		}else if(mode==6){ // 木の根もとに吹きだまった落ち葉。twig には地面の質感 (world/ground.png) を渡す
+			vec2 g=UV*0.85; vec4 lf=textureGrad(twig,fract(uv*0.85+crown),dFdx(g),dFdy(g)); vec2 e=abs(uv-0.5)*2.0; al=smoothstep(0.42,0.62,lf.a+0.25-0.45*dot(e,e)); c=mix(vec3(0.034,0.021,0.013),vec3(0.088,0.060,0.032),fract(lf.a*7.0+tone+top*9.0))*(0.35+0.9*lf.a);
 		}else if(mode==0){
 			vec4 lf=texture(twig,UV*0.5); al=lf.a; shade=0.35+0.95*lf.r;
 			vec2 fc=uv-0.5; float fa=atan(fc.y,fc.x)+tone*40.0; float fill=smoothstep(22.0,60.0,length(VERTEX))*step(length(fc),0.34+0.07*sin(fa*5.0)+0.04*sin(fa*11.0+1.7)); // 遠くの葉むらは一枚ずつ抜かず、丸い塊にまとめる(細かな抜きは遠目にちらつく)
@@ -44,7 +50,7 @@ void fragment(){
 			float s=fract((x-abs(y)*0.7)*26.0); al=max(step(abs(y),len)*step(0.42,s)*step(0.02,x),step(abs(y),0.018)); shade=0.65+0.6*abs(y)/len+0.3*x;
 		}
 		ALPHA=al; ALPHA_SCISSOR_THRESHOLD=0.35; ALPHA_ANTIALIASING_EDGE=0.6; c*=shade;
-		c*=mix(vec3(0.72,0.9,0.86),vec3(1.0),smoothstep(0.0,0.3,tone))*mix(vec3(1.0),vec3(1.22,1.02,0.6),smoothstep(0.6,1.0,tone)*0.6); // 一本ごとに、暗い青緑から黄みの緑まで
+		if(mode!=6) c*=mix(vec3(0.72,0.9,0.86),vec3(1.0),smoothstep(0.0,0.3,tone))*mix(vec3(1.0),vec3(1.22,1.02,0.6),smoothstep(0.6,1.0,tone)*0.6); // 一本ごとに、暗い青緑から黄みの緑まで
 		c*=mix(0.5,1.15,smoothstep(-0.5,0.7,ny)); c=mix(c,c*vec3(1.3,1.08,0.5),smoothstep(0.55,0.85,dry)*0.55); c=mix(c,c*vec3(0.7,0.85,0.75),smoothstep(0.45,0.15,dry)*0.5); // 樹冠の下は暗く、木立ごとに色が違う
 	}
 	if(!FRONT_FACING) NORMAL=-NORMAL;
