@@ -35,8 +35,8 @@ void fragment(){
 	float sky=step(20000.0,-h.z); float wet=step(length(h-core),sea)*(1.0-sky);
 	vec3 c=texture(view,at).rgb; px.y=-px.y; vec3 near=max(texture(view,at+px).rgb,texture(view,at-px).rgb); c=min(c,near*1.3+0.01); // 透ける体のふちは、奥行きには出ずに色の写しにだけ白く残る。まわりより明るい一点を抑える
 	c=mix(c,water,wet); // 海は画面の写しに入っていないので、色で補う
-	// 夜の星は、地平から上へ長い光の筋になる。筋ごとに高さも明るさも違う。遠いほど細くなって見えにくいので、近くでは控えめに
-	float tip=foot+(loft-foot)*(0.35+0.65*strand(x,0.0,17.0)); vec3 star=dark*sky*pull*vec3(0.62,0.72,0.82)*pow(smoothstep(0.5,0.85,strand(x+0.31,y*0.3,27.0)),2.0)*smoothstep(tip,tip*0.3,y)*mix(0.55,1.0,smoothstep(90.0,230.0,-VERTEX.z))*smoothstep(0.0,0.2,y)*smoothstep(span,0.2,abs(x));
+	// 夜の星は、地平から上へ長い光の筋になる。昼は淡い空の筋。筋ごとに高さも明るさも違う。遠いほど細くなって見えにくいので、近くでは控えめに
+	float tip=foot+(loft-foot)*(0.35+0.65*strand(x,0.0,17.0)); vec3 star=mix(vec3(0.22),vec3(0.62,0.72,0.82),dark)*sky*pull*pow(smoothstep(0.5,0.85,strand(x+0.31,y*0.3,27.0)),2.0)*smoothstep(tip,tip*0.3,y)*mix(0.5,1.0,smoothstep(130.0,260.0,-VERTEX.z))*smoothstep(0.0,0.2,y)*smoothstep(span,0.2,abs(x));
 	float g=dot(c,vec3(0.3,0.59,0.11)); float drain=exp(-d*0.8)*frame; // 色と光の抜け。広く、薄く
 	c=mix(c,vec3(g),drain*mix(mix(0.75,0.5,sky),0.35,dark));
 	// 昼: 引かれた空と雲の筋。 夜: 星雲の色が濃い筋になり、星は長い光の筋になる
