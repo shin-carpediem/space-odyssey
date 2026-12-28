@@ -74,7 +74,7 @@ func spells() -> void:
 	var m: Magic = g.magic
 	m.current = m.spells[0]
 	await push(JOY_BUTTON_DPAD_DOWN); eq(m.current.name, "暗黒太陽崩壊", "十字キー下で次の呪文")
-	await push(JOY_BUTTON_DPAD_UP); await push(JOY_BUTTON_DPAD_UP); eq(m.current.name, "灼天落日", "上で前の呪文(端からは反対の端へ)")
+	await push(JOY_BUTTON_DPAD_UP); await push(JOY_BUTTON_DPAD_UP); eq(m.current.name, "鎧神断岳", "上で前の呪文(端からは反対の端へ)")
 	await push(JOY_BUTTON_DPAD_LEFT); eq(m.current.name, "天断大刃", "左で前の系統(端からは反対の端へ)"); await push(JOY_BUTTON_DPAD_RIGHT); eq(m.current.name, "巨星隕墜", "右で次の系統")
 	m.current = m.spells.filter(func(s): return s.name == "天断大刃")[0]; var n0 := m.casts
 	await push(JOY_BUTTON_RIGHT_SHOULDER); eq(m.casts, n0 + 1, "RBで唱える")

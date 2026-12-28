@@ -189,19 +189,36 @@ func _lift(s: Stage, things: Array, c: Vector3) -> void:
 			var out: Vector3 = (at.origin - Vector3(0, at.origin.y, 0)).rotated(Vector3.UP, q * q * 4) * (1 - q * q)
 			n.transform = Transform3D(Basis(spin, q * q * turn) * at.basis * maxf(1 - q * q * .97, .03), out + Vector3.UP * lerpf(at.origin.y, c.y, q * q)), randf_range(.9, 1.4)).tween_callback(n.queue_free)
 
-# 灼天落日: 頭上で育てた溶岩の塊を投げ落とす。黒く冷えた殻の割れ目だけが赤く、落ちると溶けた岩が飛び散る
-func sunfall() -> void:
-	var s := _stage(6.0); var k := s.k; var r := minf(clampf(s.dist / BIG * .16, 3, 7.0 * k), s.cap / 3.4); var from := s.grip().lerp(Vector3.ZERO, .45) + Vector3.UP * r * 2.2   # 塊は的との間の空に育てる
+# 鎧神断岳: 術者の背後の地面から、黒鉄の鎧の巨人が立ち上がり、頭上を越えて、白金色の光の大剣を遠くの的へ振り下ろす
+func guardian() -> void:
+	var s := _stage(6.0); s.burn = 0; var k := s.k; var H := minf(clampf(s.dist / BIG * .45, 16, 9.0 * k), s.cap * .9); var sc := H / 2.6   # 巨人の背丈と、体の倍率
 	_launch(s)
-	var ball := MeshInstance3D.new(); ball.mesh = Fx._keep("asteroid", Magic._asteroid); ball.material_override = Shape.shader("meteor", {"fall": Vector3.DOWN}); ball.position = from; ball.scale = Vector3.ONE * .01; s.add_child(ball)
+	var mats := [Fx._keep("guardian", func(): return Shape.shader("fur", {"skin": Color("1b1c21"), "accent": Color("7a5c30"), "coat": 10, "seed": 31.0, "vein": Color.BLACK, "veins": 0.0, "size": 22.0})), Fx._keep("guardian_eye", func(): return Themes.mat(Color(.6, .42, .18), .5, .7, .4))]
+	var hilt: Mesh = Fx._keep("guardian_hilt", func(): return Shape.merge([Themes.B(.2, .12, 1.0, 0, -1.72, 0, Themes.mat(Color(.48, .36, .18), 0, .7, .45)), Themes.C(.07, .07, .6, 0, -1.6, 0, Themes.mat(Color(.1, .09, .08)))]))
+	var edge: Mesh = Fx._keep("guardian_edge", func(): return Shape.merge([Themes.pyr(.34, 1, 0, 0, 0, Themes.mat(Color.WHITE))]))   # 根もとが広く、切っ先へ細る刃。長さ 1 で作り、的に届く長さへ伸ばす
+	var body: Node3D = load("res://creatures/titan.glb").instantiate(); var mi: MeshInstance3D = body.find_children("*", "MeshInstance3D", true, false)[0]; var sk: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
+	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, mats[i])
+	var me := s.grip(); var foot := _floor(s, Vector3(0, 0, me.z + H * .32)); var gi := Node3D.new(); gi.scale = Vector3.ONE * sc; gi.position = foot + Vector3.DOWN * H * 1.05; gi.add_child(body); s.add_child(gi)   # 術者のすぐ後ろに、同じ向きで立つ
+	var grip := Node3D.new(); grip.position = Vector3(0, 2.3, -.35); gi.add_child(grip); var hm := MeshInstance3D.new(); hm.mesh = hilt; grip.add_child(hm)   # 剣は肩を軸に、腕と一緒に回る
+	var far := absf(foot.z - .35 * sc); var drop := foot.y + 2.3 * sc; var reach := Vector2(far, drop).length() / sc; var down := atan2(far, drop)   # 肩から的までの長さ(体の寸法で)と、的を打つときの腕の角度
+	var core := Magic._glow(edge, Color(1, .96, .85), .95); var halo := Magic._glow(edge, GOLD, .3)   # 刃は白金色の光。芯と、まわりのにじみ
+	for n in [core, halo]: n.rotation.x = PI; n.position.y = -1.75; n.scale = Vector3(1.0 if n == core else 2.4, .01, .2 if n == core else .6); grip.add_child(n)
+	var earth := Color(.36, .32, .27)
+	if s.p: m._dust(s.p, s.position + s.basis * foot, earth, 90, 16 * BIG, 2.2)
 	Fx.flow(s, func(q):
-		var grow := minf(q / .5, 1); var fly := smoothstep(.55, 1, q)
-		ball.position = from.lerp(Vector3.UP * r * .6, fly * fly); ball.scale = Vector3.ONE * r * maxf(grow, .01); ball.rotation = Vector3(q * 2.2, q * 1.3, 0); g.shake = maxf(g.shake, q * .3), 2.4).tween_callback(func():
-			ball.queue_free()
-			Shape.spray(s, Vector3.UP * 2, Color(.07, .06, .055), 70, r * 5, 1.8, Vector3.UP, 1.5)   # 砕けた殻
-			Shape.spray(s, Vector3.UP * 2, Color(1, .32, .06), 26, r * 4, 1.2, Vector3.UP, .5)   # 溶けたしずく。小さく、すぐ冷える
-			if s.p: m._dust(s.p, s.position, Color(.3, .25, .22), 120, 40 * k * BIG, 3.0)
-			_shake(2.6); _smite(s, Vector3.ZERO, 34 * k); _crater(s, 30 * k))
+		var t: float = q * 5.8
+		gi.position = foot + Vector3.DOWN * H * 1.05 * (1 - smoothstep(0, 1.1, t) + smoothstep(4.4, 5.7, t))   # 地面からせり上がり、済んだら沈む
+		var a: float = lerpf(.5, 2.9, smoothstep(.9, 1.7, t)) - (2.9 - down) * pow(clampf((t - 2.0) / .28, 0, 1), 2)   # 大上段に構え、頭上を越えて一気に振り下ろす
+		grip.rotation.x = a
+		for b in ["arm_L", "arm_R"]: sk.set_bone_pose_rotation(sk.find_bone(b), Quaternion(Vector3.RIGHT, a))
+		var grow := smoothstep(1.2, 1.9, t) * (1 - smoothstep(3.0, 3.8, t))   # 構えるうちに刃が伸び、打ったあと消える
+		for n in [core, halo]: n.scale.y = maxf((reach - 1.75) * grow, .01)
+		if t < 1.1 or t > 4.4: g.shake = maxf(g.shake, .22), 5.8)
+	Fx.script(s, [[2.28, func():   # 刃が地を打つ。岩が割れて飛び、土ぼこりが立つ
+		for i in 4: Shape.spray(s, _floor(s, Vector3(0, 0, me.z * .2 * i)) + Vector3.UP, Color(.3, .28, .26), 26, H * .5, 1.6, Vector3.UP, 1.5)
+		if s.p: m._dust(s.p, s.position, earth, 130, 40 * k * BIG, 3.0)
+		_shake(2.6); _smite(s, Vector3.ZERO, 34 * k); _crater(s, 30 * k)], [2.2, func():
+		if s.p: m._dust(s.p, s.position + s.basis * foot, earth, 70, 14 * BIG, 2.0)]])
 
 # 万雷天墜: 的の上に黒雲が湧き、細い雷が一瞬だけ落ちて、大地を焼く
 func judgment() -> void:

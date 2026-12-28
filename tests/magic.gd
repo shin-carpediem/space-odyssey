@@ -163,7 +163,7 @@ func foes() -> void:
 		mo.wait = minf(mo.wait, 0)
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
 	mo.wait = 1e9
-	for n in ["次元断裂", "暗黒太陽崩壊", "万雷天墜", "灼天落日", "天断大刃", "千樹縛鎖", "時空断層", "万剣降臨", "岩塊崩落"]:
+	for n in ["次元断裂", "暗黒太陽崩壊", "万雷天墜", "鎧神断岳", "天断大刃", "千樹縛鎖", "時空断層", "万剣降臨", "岩塊崩落"]:
 		var f := await foe("石番兵", 24)
 		await cast(n)
 		check(await until(func(): return f.hp < 1e6, 9), n + " が敵に当たる")
@@ -236,7 +236,7 @@ func foes() -> void:
 	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
 	check(big.slam < 11, "怒ると大技の間が詰まる %s" % big.slam); g.monsters.clear(); await secs(2)
-	m.imbue = 0; await cast("灼天落日"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力がしばらく残る")
+	m.imbue = 0; await cast("鎧神断岳"); check(m.imbue > 11 and m._tint == Arcana.GOLD, "放った技の力がしばらく残る")
 	g.monsters.clear(); await secs(2.5)
 	await frames(2); var fog0: float = g.heavens.env.fog_density; g.heavens.gale = 1.0; await frames(2)
 	check(g.heavens.env.fog_density > fog0 * 5, "砂嵐・吹雪のあいだは、すぐ先も霞む"); g.heavens.gale = 0; await frames(2)
