@@ -100,7 +100,7 @@ void fragment(){
 	}
 	NORMAL=bump(NORMAL,VERTEX,bh);
 	float facing=dot(n,sun_l); vec3 sv=normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*sun_l,0.0)).xyz); // 日に背を向けた斜面では、細かな凹凸も日を拾わない。拾うと、陰の岩山に橙の点が散る
-	NORMAL=normalize(NORMAL-sv*max(dot(NORMAL,sv)-smoothstep(-0.02,0.14,facing),0.0)*step(-0.12,dot(up,sun_l)));
+	NORMAL=normalize(NORMAL-sv*max(dot(NORMAL,sv)-smoothstep(-0.02,0.14,facing),0.0)*step(-0.12,dot(up,sun_l))*earthly); // 地球だけ。ほかの星では、低い日が拾う割れ目が岩肌の見どころ
 	EMISSION=glow+vec3(1.0,0.25,0.04)*lava*smoothstep(0.06,-0.02,t)*3.0*mid;
 	vec3 wild=ALBEDO; float orbit=smoothstep(1100.0,2600.0,dist); // 宇宙から見る街は、真円の色面ではなく、縁のほつれた淡い染み
 	for(int i=0;i<city_n;i++){
