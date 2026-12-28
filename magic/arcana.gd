@@ -125,7 +125,7 @@ func sever() -> void:
 			if s.p: m._dust(s.p, s.position, Color(.4, .36, .32), 90, half * BIG * .5, 2.4)
 			_shake(1.6 * k); g.progress.save_soon()]])
 
-# 大地を引きはがし、宙で巨大な岩塊に固めてから、砕いて降らせる。光は出さない
+# 大地を引きはがし、宙で巨大な岩塊に固める。岩塊はそのまま消える。光は出さない
 func boulder() -> void:
 	var s := _stage(7.0); s.burn = 0; var k := s.k; var r := minf(clampf(s.dist / BIG * .16, 3, 4.0 * k), s.cap / 3.2); var c := Vector3.UP * r * 2.0   # 岩塊が空ごと画面に収まる大きさと高さ
 	_launch(s)
@@ -134,22 +134,17 @@ func boulder() -> void:
 	var fly := func(from: Vector3, to: Vector3, size: float, sec: float, wait: float, arc: float) -> void:   # 岩くれが回りながら飛ぶ
 		var n := MeshInstance3D.new(); n.mesh = chunk; n.visible = false; s.add_child(n); var spin := Vector3(randf() - .5, randf() - .5, randf() - .5).normalized(); var turn := randf_range(2, 6)
 		Fx.flow(n, func(q): n.visible = true; n.transform = Transform3D(Basis(spin, q * turn).scaled(Vector3.ONE * size), from.lerp(to, q) + Vector3.UP * arc * sin(q * PI)), sec, wait).tween_callback(n.queue_free)
-	for i in 46:   # 地面のあちこちから、岩と土がはがれて集まる
-		var from := _floor(s, _disk(r * 4.5)); var wait := randf() * 1.5
+	for i in 150:   # 地面のあちこちから、岩と土が次々にはがれて集まる
+		var from := _floor(s, _disk(r * 6)); var wait := randf() * 2.7
 		fly.call(from, c + _disk(r * .5), randf_range(.1, .3) * r, randf_range(.7, 1.1), wait, r * randf_range(.2, .8))
-		if s.p and i % 6 == 0: Fx.script(s, [[wait + .01, func(): m._dust(s.p, s.position + s.basis * from, Color(.36, .32, .27), 22, 9, 1.2)]])
-	Fx.flow(s, func(q): core.scale = Vector3.ONE * r * maxf(smoothstep(.1, 1, q), .01); core.rotation = Vector3(q * .9, q * 1.6, 0); g.shake = maxf(g.shake, q * .3), 2.4)
+		if s.p and i % 12 == 0: Fx.script(s, [[wait + .01, func(): m._dust(s.p, s.position + s.basis * from, Color(.36, .32, .27), 22, 9, 1.2)]])
+	Fx.flow(s, func(q): core.scale = Vector3.ONE * r * maxf(smoothstep(.1, 1, q), .01); core.rotation = Vector3(q * .9, q * 1.6, 0); g.shake = maxf(g.shake, q * .3), 3.4)
 	if s.p:
 		var things := s.p.things_near(s.position, minf(26 * k * BIG * AREA, REACH)).filter(func(f): return not s.p.scars.has(f.id))
 		Fx.script(s, [[.7, func(): _lift(s, things, c)]])
-	Fx.script(s, [[2.9, func():   # 岩塊が砕け、かけらが降りそそぐ
-		core.queue_free()
-		for i in 30:
-			var out := _disk(r * 3); fly.call(c + out * .15, _floor(s, out), randf_range(.12, .42) * r, randf_range(.7, 1.3), 0, r * randf_range(.3, 1.2))
-		Shape.spray(s, c, Color(.34, .31, .28), 90, r * 2.2, 1.6)
-		if s.p: m._dust(s.p, s.position, Color(.36, .32, .27), 130, 34 * k * BIG, 3.0)
-		_shake(2.2 * k)
-		_smite(s, Vector3.ZERO, 28 * k); _crater(s, 26 * k)]])
+	Fx.script(s, [[4.0, func():   # 岩塊は砕けず、そのまま縮んで消える。かけらも降らず、穴も残らない
+		_smite(s, Vector3.ZERO, 28 * k)
+		Fx.flow(core, func(q): core.scale = Vector3.ONE * r * (1 - q) * (1 - q), .7).tween_callback(core.queue_free)]])
 
 # 黒陽: 光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる
 func black_sun() -> void:
