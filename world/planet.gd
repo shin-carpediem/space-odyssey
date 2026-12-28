@@ -161,6 +161,9 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if landable: _make_doors()
 	carved = body.map and not ridge_at.is_empty()
 	if body.theme == "earth": _free_doors()
+	if not body.map:
+		for n in ruins: _sites.append(n.transform)
+		for n in doors: n.position = n.position.normalized() * (R + natural_height(n.position.normalized()))
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
 		_install(k, _build(k))
@@ -201,7 +204,7 @@ func natural_height(dir: Vector3) -> float: return _plain_height(dir) - cut(dir)
 # 水が山を削った深さ。頂と平野と街では 0。升のあいだは、角の立たない重み (二次のBスプライン) でならす
 const RIDGE_W := 18   # 札の一辺 (16 と、両脇の重なり)
 func cut(dir: Vector3) -> float:
-	if not carved: return 0.0
+	if not carved: return _clear(dir)
 	var u := (atan2(-dir.z, dir.x) / TAU + .5) * 4096 - .5; var v := (.5 - asin(clampf(dir.y, -1, 1)) / PI) * 2048 - .5
 	var i := roundi(u); var j := clampi(roundi(v), 0, 2047)
 	var o := ridge_at[(j >> 4) * 256 + ((i >> 4) & 255)]
@@ -210,6 +213,16 @@ func cut(dir: Vector3) -> float:
 	var x := u - i; var y := v - j
 	var a := .5 * (.5 - x) * (.5 - x); var b := .75 - x * x; var c := .5 * (.5 + x) * (.5 + x)
 	return (ridge[o] * a + ridge[o + 1] * b + ridge[o + 2] * c) * .5 * (.5 - y) * (.5 - y) + (ridge[o + 18] * a + ridge[o + 19] * b + ridge[o + 20] * c) * (.75 - y * y) + (ridge[o + 36] * a + ridge[o + 37] * b + ridge[o + 38] * c) * .5 * (.5 + y) * (.5 + y)
+
+# 地球のほかの星では、遺構の床を突き抜ける地面を削り、参道の足もとを埋めて、一つの平らな面にのせる。周りはなだらかに元の地面へ戻す
+var _sites: Array[Transform3D] = []   # 遺構の置き場所。遺構と扉を置き終えてから入れる
+func _clear(dir: Vector3) -> float:
+	for at in _sites:
+		if dir.distance_squared_to(at.basis.y) * R * R > 36000: continue
+		var l := (dir * at.origin.length() - at.origin) * at.basis   # 遺構から見た位置。+Z が参道
+		var q := minf(Vector2(l.x, l.z).length() - HALL - 18, Vector2(l.x, l.z - clampf(l.z, 0, 111)).length() - 14)
+		if q < 60: return (_plain_height(dir) - ((at.origin.length() - .1) / dir.dot(at.basis.y) - R)) * smoothstep(60, 0, q)
+	return 0.0
 
 const ROCK_WIDE := 3.6   # 大きさ 1 の岩の幅 (Flora.rock)
 # 立っている尾根の幅: 両側とも 3m 下がるまでの差し渡しの、いちばん狭い向き。片側でも下がらない向きは尾根ではない (広いとみなす)
@@ -514,7 +527,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			if nor.dot(dir) < .86:
 				continue
 			var sink := .15
-			if fixed and carved and cut(dir) > 0:   # 刻まれた地面に据え直す。切り立った所の木は小さく、斜面の低い側が浮かない深さまで埋める
+			if fixed and cut(dir) != 0:   # 刻まれた地面に据え直す。切り立った所の木は小さく、斜面の低い側が浮かない深さまで埋める
 				h -= cut(dir); nor = normal_at(dir)
 				if kind == "tree": s *= lerpf(.35, 1.0, smoothstep(.68, .84, nor.dot(dir))); sink += .4 * s * sqrt(1 - pow(minf(nor.dot(dir), 1), 2)) / nor.dot(dir)
 			if kind == "rock" and s > 2 and carved:   # 大岩は、立つ尾根の幅の半分までの大きさにして、深めに腰を据える。広い所では元のまま
