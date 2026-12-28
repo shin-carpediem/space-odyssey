@@ -250,3 +250,32 @@ static func slash(to: Node3D, at: Vector3, b: Basis, r: float, col: Color, sec: 
 	n.position = at; n.basis = b.scaled(Vector3.ONE * r)
 	flow(n, func(k): put(n, "k", k), sec).tween_callback(n.queue_free)
 	return n
+
+# 鋼の剣。柄頭が原点、切っ先が +Y、長さ 1
+static func sword() -> ArrayMesh:
+	return _keep("sword", func():
+		# 金属の度合いを上げすぎると、空を映せないこの描画では真っ黒になる
+		var steel := Themes.mat(Color(.6, .62, .66), 0, .35, .3); var grip := Themes.mat(Color(.2, .17, .14), 0, 0, .8); var brass := Themes.mat(Color(.62, .5, .26), 0, .35, .4)
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)   # 刃は菱形の断面で、切っ先へすぼまる。面ごとに光を返す
+		var rows := [[.2, .055, .013], [.8, .045, .011], [1.0, 0.0, 0.0]]
+		for j in 2:
+			var a: Array = rows[j]; var b: Array = rows[j + 1]
+			for i in 4:
+				var u := func(row: Array, n: int) -> Vector3: var t := n * PI / 2; return Vector3(cos(t) * row[1], row[0], sin(t) * row[2])
+				for v in [u.call(a, i), u.call(b, i), u.call(a, i + 1), u.call(a, i + 1), u.call(b, i), u.call(b, i + 1)]: st.add_vertex(v)
+		st.generate_normals()
+		return Shape.merge([[st.commit(), Transform3D.IDENTITY, steel], Themes.B(.22, .028, .05, 0, .18, 0, brass), Themes.C(.017, .02, .15, 0, .04, 0, grip, 8), Themes.S(.03, .06, 0, 0, 0, brass, 8)]))
+
+# 波の形。x が幅(-1〜1)、y が高さ(0〜1)、-Z へ進む。波頭が前へ巻きこむ
+static func wave() -> ArrayMesh:
+	return _keep("wave", func():
+		var prof := [Vector2(1.15, 0), Vector2(.8, .3), Vector2(.35, .72), Vector2(0, .96), Vector2(-.3, 1), Vector2(-.58, .86), Vector2(-.66, .66), Vector2(-.5, .52), Vector2(-.3, .3), Vector2(-.42, .1), Vector2(-.75, 0)]
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); const N := 40
+		for i in N + 1:
+			for j in prof.size(): st.set_uv(Vector2(i / float(N), j / float(prof.size() - 1))); st.add_vertex(Vector3(i * 2.0 / N - 1, prof[j].y, prof[j].x))
+		for i in N:
+			for j in prof.size() - 1:
+				var a := i * prof.size() + j; var b := a + prof.size()
+				for v in [a, b, a + 1, a + 1, b, b + 1]: st.add_index(v)
+		st.generate_normals()
+		return st.commit())

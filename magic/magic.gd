@@ -32,9 +32,9 @@ func _init(game: Game) -> void:
 	var a := func(f: Callable) -> Callable: return func(): return f
 	spells = [
 		Spell.new(0, "巨星隕墜", 1, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
-		Spell.new(0, "暗黒太陽崩壊", 1.5, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
+		Spell.new(0, "暗黒太陽崩壊", 1.5, "大地を引きはがして巨大な岩塊に固め、砕いて降らせる", a.call(arcana.black_sun), Arcana.DUSK),
 		Spell.new(0, "灼天落日", 1.5, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
-		Spell.new(0, "天河瀑流", 1.75, "光の滝が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
+		Spell.new(0, "天河瀑流", 1.75, "水の大波が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
 		Spell.new(1, "万象再生", 1, "周囲の木・建物・大地を元に戻す", _regrow),
 		Spell.new(1, "幻獣召喚", 1, "その土地の生き物を友として呼ぶ", _summon),
 		Spell.new(1, "千樹縛鎖", 1, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
@@ -43,7 +43,7 @@ func _init(game: Game) -> void:
 		Spell.new(3, "天断大刃", 1, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
 		Spell.new(3, "万雷天墜", 1.125, "巨大な雷を撃ち放ち、遠くの的を貫く", a.call(arcana.judgment), Arcana.THUNDER),
 		Spell.new(3, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
-		Spell.new(3, "万剣降臨", 1.125, "光の剣を次々に撃ち出して突き立て、まとめて爆ぜさせる", a.call(arcana.blades), Arcana.THUNDER)]
+		Spell.new(3, "万剣降臨", 1.125, "巨大な鋼の剣が次々に降って突き立ち、まとめて砕け散る", a.call(arcana.blades), Arcana.THUNDER)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ

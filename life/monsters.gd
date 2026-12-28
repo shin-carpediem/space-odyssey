@@ -236,7 +236,7 @@ func _hit(f: Foe, dmg: float) -> void:
 		g.hud.say("体勢を崩した! 今が好機", 3); g.shake = maxf(g.shake, 1.5); Magic._ring(planet, f.pos + f.pos.normalized(), Color(f.row[3]), f.big() * 8, .9)
 	pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)
 	combo += 1; combo_t = 4.0; g.magic.gain(dmg * (1 + minf(combo, 30) * .1))   # 続けて当てるほど、解放が早くたまる
-	Fx.burst(planet, f.heart(), Color(f.row[3]), f.big() * 1.5, .4)
+	var chip := Color(f.row[2]); chip.v = minf(chip.v, .7); Shape.spray(planet, f.heart(), chip, 10, f.big() * 5, .6, f.pos.normalized())   # 当たると、光ではなく体のかけらが飛ぶ
 	if f.hp > 0: return
 	f.dying = 0
 	var sz := f.big(); var col := Color(f.row[3])   # 倒れるときは光になって散る
