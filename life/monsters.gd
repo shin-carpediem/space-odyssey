@@ -34,6 +34,7 @@ class Foe extends Node3D:
 	var bite := 1.0           # 次に噛みつけるまで
 	var hurt := 0.0           # 打たれてのけぞっている残り秒
 	var dying := -1.0         # 倒れてからの秒
+	var gone := .6            # 倒れてから消えるまでの秒
 	var held := 0.0           # 封じられて動けない残り秒
 	var born := 0.0           # 現れてからの秒。はじめは時空の歪みから抜け出てくる
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
@@ -89,7 +90,7 @@ class Foe extends Node3D:
 		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
 		if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO): dir = up   # 街にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
-		pos = dir * (p.R + maxf(p.height(dir), p.sea - (sz * .5 if rise > 0 else 0.0)) + row[8])   # 規格外の巨体は、海の底を踏んで歩く
+		pos = dir * (p.R + (p.wade(dir) if ward != "" else maxf(p.height(dir), p.sea - (sz * .5 if rise > 0 else 0.0))) + row[8])   # 規格外の巨体は、海の底を踏んで歩く
 		lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
 		var lunge := maxf(0, bite - 4.4) * 2.5   # 噛みついた直後に前へ出る
@@ -145,14 +146,15 @@ func _swell(p: Planet, f: Foe) -> void:
 	g.hud.say("海が山のように盛り上がり、途方もない巨体が立ち上がる" if wet else "大地が山のように盛り上がり、途方もない巨体が立ち上がる", 6)
 
 # 遺構の輪の中心に、番人が像のように眠っている。近づくか打つと目を覚ます
-func _wards(p: Planet, me: Vector3) -> void:
+func _wards(p: Planet, me: Vector3, dt: float) -> void:
 	var beside := false
 	for i in p.ruins.size():
 		var n := p.ruins[i]; var key := "%d:%d:%d" % [p.sys_id, p.body.index, i]
-		if n.position.distance_to(me) < 260: beside = true; Crypt.tell(n)   # 石室の明かりを、その中で飛び散る土くれへも
-		if n.position.distance_to(me) > 260 or p.scars.wards.has(key) or list.any(func(f): return f.ward == key): continue
-		var f := Foe.new(WARDS[(p.body.seed + i) % WARDS.size()], n.position, n.basis.z)
-		f.row = f.row.duplicate(); f.row[4] = 6.0; f.row[5] = 2600.0; f.hp = 2600; f.ward = key; f.home = n.position; f.asleep = true; f.born = 9; f.slam = 6
+		if n.position.distance_to(me) > 260: continue
+		var here := list.any(func(f): return f.ward == key and (f.dying < 0 or p.scars.wards.has(key)))
+		beside = true; if p.scars.wards.has(key) and not here: Crypt.tell(n, Vector4.ZERO, Vector3.ZERO, move_toward(Crypt.lines, 1.9, dt * .7))   # 番人のいなくなった石室は、壁の光の筋が静かに明るくともる
+		if p.scars.wards.has(key) or here: continue
+		var f := Ward.new(g, p, n, WARDS[(p.body.seed + i) % WARDS.size()], key)
 		p.add_child(f); list.append(f); f.tick(p, n.position + n.basis.z, 0)
 	if not beside: Crypt.leave()
 
@@ -179,7 +181,7 @@ static func _hush(to: Node3D, at: Vector3, up: Vector3, wide: float) -> void:
 # me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸の敵は陸に、星の獣は海の上にだけ出る
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if planet != p: clear(); planet = p
-	wait -= dt; _wards(p, me)
+	wait -= dt; _wards(p, me, dt)
 	if wait < 0 and list.size() < MAX and g.on_foot() and not p.in_city(me.normalized()):
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
 		wait = randf_range(15, 33) * (.6 if night else 1.0)
@@ -200,14 +202,12 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			g.shake = maxf(g.shake, .35 * clampf(1 - f.pos.distance_to(me) / (20.0 * f.big()), 0, 1))
 			g.magic._break(p, p.things_near(f.pos, minf(f.big() * 1.3, 150)).filter(func(t): return t.kind != Fragile.BUILDING and not p.scars.has(t.id)), false)   # 巨体は、行く手の木や岩を踏み倒して進む
 		f.foot = foot
-		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
+		if f.dying > f.gone or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.asleep:
-			if f.pos.distance_to(me) > 24 and f.hp >= f.row[5]: continue
+			if f.pos.distance_to(me) > 24 and f.hp >= f.row[5]: f.tick(p, f.pos + f.fwd, 0); continue
 			f.asleep = false; g.hud.say("遺構の番人が目を覚ました", 4); g.shake = maxf(g.shake, 1.2); Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, f.pos.normalized())
 		elif f.tick(p, me, dt): g.struck()
-		if f.ward != "" and f.pos.distance_to(f.home) > 24:   # 番人は石室を出ない
-			var d: Vector3 = (f.home + (f.pos - f.home).limit_length(24)).normalized(); f.pos = d * (p.R + p.height(d))
-		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
+		if f.ward == "" and f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
 	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.big() > 15 and f.rise <= 0 and f.dying < 0) else 0.0, minf(dt * .7, 1))
 
 const GAPS := [Vector3(.1, 3.2, -.85), Vector3(.85, 4.05, -.5), Vector3(.35, .9, -.75)]   # 垂れる岩の層の、正面から見えるすきま (姿の座標)
@@ -218,21 +218,6 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
 	if f.slam > 0 or not huge or far > (3000.0 if f.rise > 0 else 420.0 if f.big() > 15 or f.row[1] == "shroud" else 240.0): return
 	f.slam = randf_range(15, 24) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
-	if f.ward != "" and far < 60 and randf() < .65:   # 番人だけの大技。姿ごとに違うものが床を破る
-		f.slam *= .6; var up := me.normalized(); var to := (me - f.pos).slide(up).normalized(); var spots := []
-		match f.row[1]:
-			"sentinel":   # 岩の柱が、番人から足もとへ一列に突き上がる
-				for i in 8: spots.append(me + to * (i - 5) * 5.0)
-				_thrust(p, spots, Fx._keep("pillar", func(): return Flora.rock(Color(.3, .28, .25), 5)), Vector3(2.4, 9, 2.4), Color(.34, .31, .28), false)
-			"prism":   # 氷の棘が、まわりを囲んでから足もとを貫く
-				for i in 9: spots.append(me + to.rotated(up, i * TAU / 9) * 7.0)
-				spots.append(me)
-				_thrust(p, spots, Fx._keep("spike", func(): var c := Shape.cyl(0, 1, 1, 6); c.material = Themes.mat(Color(.62, .82, .92), 0, .1, .2); return c), Vector3(1.3, 8, 1.3), Color(.68, .86, .94), false)
-			_:   # 鋼の刃が、天井から降って突き立つ
-				spots.append(me)
-				for i in 9: spots.append(me + (to * randf_range(-10, 10) + to.cross(up) * randf_range(-10, 10)))
-				_thrust(p, spots, Fx.blade(), Vector3(6, 6, 6), Color(.62, .64, .68), true)
-		return
 	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神のひとにらみと、垂れる岩の層のすきまからもれる光: 地を焼く。光の当たる所から逃げる
 		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .32 if f.rise > 0 else 1.7); var r := 24.0
 		var from: Array = GAPS.map(func(v): return f.transform * v) if f.row[1] == "shroud" else [eye]   # 光の出どころ。垂れる岩の層は、層のすきまの三か所からもれて一点に集まる
@@ -264,31 +249,21 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 			Magic._ring(p, at, col, r * 1.1, .7); Shape.spray(p, at, Color(.4, .36, .32), 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
 			if g.on_foot() and g.walker.grounded and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
 
-# 番人の大技: spots(星の座標) に、土ぼこりの予兆から .7 秒で突き出て、しばらく残り、砕ける。そのとき 3.5m 以内にいると当たる。fall なら上から降って突き立つ
-func _thrust(p: Planet, spots: Array, mesh: Mesh, size: Vector3, chip: Color, fall: bool) -> void:
-	for i in spots.size():
-		var d: Vector3 = spots[i].normalized(); var at := d * (p.R + p.wade(d)); var wait := i * .09
-		var n := MeshInstance3D.new(); n.mesh = mesh; n.visible = false; p.add_child(n)
-		var b := Fx.toward(-d if fall else d).rotated(d, randf() * TAU)
-		Fx.script(n, [[wait + .01, func(): Shape.spray(p, at, Color(.4, .36, .32), 10, 6, .7, d)],
-			[.7, func():
-				g.shake = maxf(g.shake, .5)
-				if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < 3.5: g.struck()],
-			[1.6, func(): Shape.spray(p, at + d * size.y * .4, chip, 12, size.y * 1.4, 1.0, d); n.queue_free()]])
-		Fx.flow(n, func(q: float):
-			n.visible = true; var k := minf(q * 7, 1)
-			if fall: n.transform = Transform3D(b.scaled_local(size), at + d * (size.y * .75 + 26 * (1 - k)))   # 刃は切っ先を下に。三割ほど埋まる
-			else: n.transform = Transform3D(b.scaled_local(Vector3(size.x, size.y * maxf(k, .02), size.z)), at + d * (size.y * k * .5 - .4)), 1.6, wait + .7)
-
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
 const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "titan": Arcana.VOID, "massif": Arcana.MOON, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "shroud": Arcana.GOLD}
 
-func _hit(f: Foe, dmg: float) -> void:
+# by は何回目に唱えた技か、crush は番人の殻を一度の当たりで砕く重い技か (どちらも番人だけが使う)
+func _hit(f: Foe, dmg: float, by := -1, crush := false) -> void:
 	if f.dying >= 0: return
 	var keen := false; var fresh := f.hurt <= 0   # 弱点に入ったか / 続けざまの当たりではないか
 	if g.magic.imbue > 0 and WEAK.get(f.row[1]) == g.magic._tint:
 		dmg *= 1.5; keen = true
 		if not f.found: f.found = true; g.hud.say("弱点を突いた ・ この力がよく効く", 3)
+	if f is Ward:
+		if f.strike(dmg, by, crush):   # 殻の段と奥の光は ward.gdshader が受け持つ。ここでは当たりのかけらだけを飛ばし、ほかの敵の弱り方 (_wear) は重ねない
+			g.shake = maxf(g.shake, .35); Shape.spray(planet, f.heart(), Ward.CHIP[f.row[1]], 10, f.big() * 5, .6, f.pos.normalized(), 1, Color(f.row[3]))
+			if keen and fresh: _keen(f, Ward.CHIP[f.row[1]])
+		return
 	var up_before := f.down <= 0
 	if not up_before: dmg *= 1.5   # 崩れている間は、よく効く
 	f.take(dmg); _wear(f)
@@ -306,7 +281,6 @@ func _hit(f: Foe, dmg: float) -> void:
 	if keen and fresh: _keen(f, chip)
 	if f.hp > 0: return
 	f.dying = 0
-	if f.ward != "": planet.scars.wards[f.ward] = true; g.progress.save_soon(); g.hud.say("遺構の番人を倒した", 5)
 	var sz := f.big()   # 倒れるときは、光ではなく体が砕けて散る
 	Shape.spray(planet, f.heart(), chip, 70, sz * 9, 1.8, f.pos.normalized(), 1, Color(f.row[3])); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, sz * 6, 1.6, f.pos.normalized())
 	g.shake = maxf(g.shake, minf(sz * .5, 3))
@@ -344,9 +318,9 @@ func _keen(f: Foe, chip: Color) -> void:
 	Fx.burst(planet, at, Color(f.row[3]), r * (.9 if r > 4 else .4) * lerpf(.6, 1, Settings.flash), .9); Fx.motes(planet, at, Color(f.row[3]), int((40 if r > 4 else 16) * k), r * 2.4, 1.1, 0, r * .045 * k)
 
 # at から r 以内の敵を打つ。打った数を返す
-func hit_near(at: Vector3, r: float, dmg: float) -> int:
+func hit_near(at: Vector3, r: float, dmg: float, by := -1, crush := false) -> int:
 	var hits := list.filter(func(f): return f.dying < 0 and f.pos.distance_to(at) < r + f.big() + f.row[8])
-	for f in hits: _hit(f, dmg)
+	for f in hits: _hit(f, dmg, by, crush)
 	return hits.size()
 
 # 視線の先の敵(少しそれていても狙いが吸いつく)

@@ -24,6 +24,8 @@ class Stage extends Node3D:
 	var hand: Node3D         # 術者の手元
 	var dist: float
 	var cap := INF           # 石室の中なら屋根までの高さ。技はこれより上から始めない
+	var cast := 0            # 何回目に唱えた技か。遅い技が何発も宙にあっても、当たりを取り違えない
+	var crush := false       # 番人の殻を、一度の当たりで一段砕く重い技
 	var burn := -1.0         # 壊したものが燃える割合。0 以上なら、技の色によらずこの値 (水・岩・鋼は燃やさない)
 	func grip() -> Vector3: return to_local(hand.global_position)
 	func _process(_dt: float) -> void:
@@ -32,7 +34,7 @@ class Stage extends Node3D:
 func _init(game: Game, magic: Magic) -> void: g = game; m = magic
 
 func _stage(sec: float) -> Stage:
-	var s := Stage.new(); s.k = m.power; s.add_to_group("spell")
+	var s := Stage.new(); s.k = m.power; s.cast = m.casts; s.add_to_group("spell")
 	var look := m._look(); var up := g.ship.basis.y
 	s.foe = g.combat.pirate_ahead(look, 2500) if g.mode == Game.Mode.FLY else null
 	if g.near and g.near.landable and g.alt < FAR and not s.foe:
@@ -67,13 +69,13 @@ func _stage(sec: float) -> Stage:
 
 # at(s の中の位置)から r 以内を壊す。海賊にも当たる
 const HIT := 1.5   # 技の威力の倍率
-func _hit(at: Vector3, r: float, dmg: float) -> void: g.monsters.hit_near(at, r, dmg * HIT)
+func _hit(s: Stage, at: Vector3, r: float, dmg: float) -> void: g.monsters.hit_near(at, r, dmg * HIT, s.cast, s.crush)
 
 func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
 	var w := s.position + s.basis * at; r = minf(r * BIG * AREA, REACH)
 	if s.p:
 		m._break(s.p, s.p.things_near(w, r).filter(func(f): return not s.p.scars.has(f.id)), save, w, r, s.burn if s.burn >= 0 else {FIRE: .9, THUNDER: .5}.get(m._tint, .25))   # 火の技はよく燃え、雷も火を呼ぶ
-		g.fauna.scatter(w, r * 4); _hit(w, r, 70 * s.k)
+		g.fauna.scatter(w, r * 4); _hit(s, w, r, 70 * s.k)
 	else:
 		for e in g.combat.pirates.duplicate():
 			if e == s.foe or e.position.distance_to(w) < r + e.r + 4: g.combat.strike(e, 90 * s.k * HIT)
@@ -127,7 +129,7 @@ func sever() -> void:
 
 # 大地を引きはがし、宙で巨大な岩塊に固める。岩塊はそのまま消える。光は出さない
 func boulder() -> void:
-	var s := _stage(7.0); s.burn = 0; var k := s.k; var r := minf(clampf(s.dist / BIG * .16, 3, 4.0 * k), s.cap / 3.2); var c := Vector3.UP * r * 2.0   # 岩塊が空ごと画面に収まる大きさと高さ
+	var s := _stage(7.0); s.burn = 0; s.crush = true; var k := s.k; var r := minf(clampf(s.dist / BIG * .16, 3, 4.0 * k), s.cap / 3.2); var c := Vector3.UP * r * 2.0   # 岩塊が空ごと画面に収まる大きさと高さ
 	_launch(s)
 	var chunk: Mesh = Fx._keep("chunk", func(): return Flora.rock(Color(.33, .3, .27), 3))
 	var core := MeshInstance3D.new(); core.mesh = Fx._keep("asteroid", Magic._asteroid); core.material_override = Fx._keep("rubble", func(): return Shape.shader("rubble")); core.position = c; core.scale = Vector3.ONE * .01; s.add_child(core)
@@ -148,7 +150,7 @@ func boulder() -> void:
 
 # 黒陽: 光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる
 func black_sun() -> void:
-	var s := _stage(6.0); var k := s.k; var r := minf(minf(5.0 * k, maxf(s.dist / BIG * .3, 8)), s.cap / 2.5); var c := Vector3.UP * r * 1.3   # 地面すれすれに浮かぶ。水平線の上に見える
+	var s := _stage(6.0); s.crush = true; var k := s.k; var r := minf(minf(5.0 * k, maxf(s.dist / BIG * .3, 8)), s.cap / 2.5); var c := Vector3.UP * r * 1.3   # 地面すれすれに浮かぶ。水平線の上に見える
 	_launch(s)
 	var hole := MeshInstance3D.new(); hole.mesh = Fx._keep("ball", func(): return Shape.ball(1, 2, 64))
 	var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
@@ -222,14 +224,14 @@ func blades() -> void:
 		if from.y > s.cap: from = at + (from - at) * (s.cap / from.y)   # 石室の中では、屋根の下から
 		var way := Fx.toward(at - from).rotated(( at - from).normalized(), randf() * TAU).scaled_local(Vector3.ONE * long)
 		Fx.flow(b, func(q): b.visible = true; b.transform = Transform3D(way, from.lerp(at - way.y * .72, q * q)), .45, .3 + i * .03).tween_callback(func():   # 刃の三割ほどが地に埋まる
-			_shake(.6); if s.p: _hit(s.position, r * BIG, 4 * k))
+			_shake(.6); if s.p: _hit(s, s.position, r * BIG, 4 * k))
 	Fx.script(s, [[2.9, func():
 		var ash := Shape.shader("steel")   # 剣は柄頭から塵芥になって崩れ、風に散って消える。穴も残さない
 		for b: MeshInstance3D in swords:
 			b.material_override = ash
 			for j in 2: Shape.spray(s, b.position + b.basis.y * (.2 + .3 * j), Color(.42, .43, .45), 10, long * .3, 1.4, Vector3.UP)
 		Fx.flow(s, func(q): ash.set_shader_parameter("gone", q), 1.1).tween_callback(func(): for b in swords: b.queue_free())
-		_smite(s, Vector3.ZERO, r); if s.p: _hit(s.position, r * BIG, 100 * k)]])
+		_smite(s, Vector3.ZERO, r); if s.p: _hit(s, s.position, r * BIG, 100 * k)]])
 
 # 天断大刃: 身の丈をはるかに超える反りのある片刃の大刃で、目の前を横一文字に、重くゆっくり薙ぐ
 func sweep() -> void:
@@ -266,8 +268,8 @@ func roots() -> void:
 	var steps := [[.3, func():
 		_shake(1.6); _smite(s, Vector3.ZERO, r)
 		for f in g.monsters.list: if s.p and f.pos.distance_to(s.position) < r * BIG + f.big(): f.held = 5.0]]
-	for i in 6: steps.append([.6, func(): _shake(.5); if s.p: _hit(s.position, r * BIG, 45 * k)])   # 締め上げる
-	steps.append([.3, func(): _shake(1.8); if s.p: m._dust(s.p, s.position, Color(.3, .26, .2), 120, r * BIG * 1.5, 2.0); _hit(s.position, r * BIG, 120 * k)])   # 締め切る。光は出さず、土だけが舞う
+	for i in 6: steps.append([.6, func(): _shake(.5); if s.p: _hit(s, s.position, r * BIG, 45 * k)])   # 締め上げる
+	steps.append([.3, func(): _shake(1.8); if s.p: m._dust(s.p, s.position, Color(.3, .26, .2), 120, r * BIG * 1.5, 2.0); _hit(s, s.position, r * BIG, 120 * k)])   # 締め切る。光は出さず、土だけが舞う
 	steps.append([.2, g.progress.save])
 	Fx.script(s, steps)
 
