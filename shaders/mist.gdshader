@@ -21,11 +21,11 @@ void fragment(){
 	float mu=dot(d,sky_up); float bow=(1.0-mu*mu)/(2.0*r); // 地面は丸いので、水平に見ても視線は靄の上へ抜けていく
 	float di=mu*mu-4.0*bow*(eye_h-sea_h); if(mu<0.0&&di>0.0) len=min(len,2.0*(eye_h-sea_h)/(sqrt(di)-mu)); // 海は水面まで
 	float thing=smoothstep(3500.0,3000.0,len); float l=min(len,2600.0);
-	float sum=0.0, t0=0.0, h0=eye_h;
-	for(int i=1;i<=5;i++){ // 高さが直線で変わるとみなした区間ごとに、指数で薄れる濃さを解く
-		float k=float(i)/5.0; float t1=l*k*k; float h1=eye_h+mu*t1+bow*t1*t1; float dh=(h1-h0)/H; float a=exp(-max(h0,-6.0)/H), b=exp(-max(h1,-6.0)/H);
-		vec3 p=(eye+d*(t0+t1)*0.5)*0.011; float n=vnoise(p+vec3(game_time*0.012,0.0,game_time*0.007)); // 靄はむらになって、ゆっくり流れる
-		sum+=(abs(dh)<0.02?(a+b)*0.5:abs((a-b)/dh))*(t1-t0)*(0.35+1.3*n); t0=t1; h0=h1;
+	vec3 flow=vec3(game_time*0.012,0.0,game_time*0.007); vec2 n=vec2(vnoise((eye+d*l*0.12)*0.011+flow),vnoise((eye+d*l*0.6)*0.011+flow)); // 靄はむらになって、ゆっくり流れる。手前と奥の二か所だけ調べる
+	float sum=0.0, t0=0.0, h0=eye_h, a=exp(-max(eye_h,-6.0)/H);
+	for(int i=1;i<=4;i++){ // 高さが直線で変わるとみなした区間ごとに、指数で薄れる濃さを解く
+		float k=float(i)*0.25; float t1=l*k*k; float h1=eye_h+mu*t1+bow*t1*t1; float dh=(h1-h0)/H; float b=exp(-max(h1,-6.0)/H);
+		sum+=(abs(dh)<0.02?(a+b)*0.5:abs((a-b)/dh))*(t1-t0)*(0.35+1.3*(i<3?n.x:n.y)); t0=t1; h0=h1; a=b;
 	}
 	float m=1.0-exp(-sum*low); float f=(1.0-exp(-len*far))*thing;
 	vec3 hd=normalize(d-sky_up*mu+sky_up*0.05); vec3 c=earth_air(hd); float al=1.0-(1.0-m)*(1.0-f);
