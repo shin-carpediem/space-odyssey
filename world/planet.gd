@@ -219,6 +219,8 @@ enum Eco {WATER, SHORE, WETLAND, GRASS, EDGE, FOREST, DRY, ALPINE, SNOW}
 const ECO_FLORA := {Eco.WATER: [0, 1, 0, 0, .3], Eco.SHORE: [0, 1, .3, 0, .7], Eco.WETLAND: [.25, .6, 1, 1, .2], Eco.GRASS: [.04, 1.1, 1, .7, .4], Eco.EDGE: [.45, .5, 1, 1, .4],
 	Eco.FOREST: [1, 1, .6, .25, .5], Eco.DRY: [.03, .7, .25, 0, 1], Eco.ALPINE: [.08, .4, .35, .2, 1], Eco.SNOW: [0, 1, 0, 0, .6]}
 const ECO_COL := {"tree": 0, "grass": 2, "flower": 3, "rock": 4}
+func lowness(h: float) -> float: return 1 - (h - sea) / maxf(amp * .55 - sea, 1)   # 海辺で1、森林限界で0。低い土地ほど水が集まって湿る
+func moisture(dir: Vector3, low: float) -> float: return n_det.get_noise_3dv(dir * R * .25) + .25 * low - .12 - (.35 if body.type in ["desert", "barren", "lava"] else 0.0)
 func ecotope(dir: Vector3, h := NAN) -> Eco:
 	if is_nan(h): h = natural_height(dir)
 	if h < sea: return Eco.WATER
@@ -226,8 +228,7 @@ func ecotope(dir: Vector3, h := NAN) -> Eco:
 	var top := amp * .55   # 森林限界
 	if h > top * 1.3 or (body.map and absf(dir.y) > .85 + .04 * n_det.get_noise_3dv(dir * R * .1)): return Eco.SNOW   # 高い峰と、地球の極地
 	if h > top: return Eco.ALPINE
-	var low := 1 - (h - sea) / maxf(top - sea, 1)   # 低い土地ほど水が集まって湿る
-	var wet := n_det.get_noise_3dv(dir * R * .25) + .25 * low - .12 - (.35 if body.type in ["desert", "barren", "lava"] else 0.0)
+	var low := lowness(h); var wet := moisture(dir, low)
 	if wet > .28 and low > .8: return Eco.WETLAND
 	if wet > 0: return Eco.FOREST
 	if wet > -.08: return Eco.EDGE
@@ -385,6 +386,7 @@ func _build(k: Vector4i) -> Dictionary:
 			pts[j * W + i] = dir * (R + height(dir))
 	var verts := PackedVector3Array(); verts.resize(W * W)
 	var norms := PackedVector3Array(); norms.resize(W * W)
+	var tint := PackedColorArray(); tint.resize(W * W)   # 地面の色をエコトープに合わせるための、湿り気と低さ (terrain.gdshader が読む)
 	var skirt := 1.0 - step * .03
 	for j in W:
 		for i in W:
@@ -394,7 +396,9 @@ func _build(k: Vector4i) -> Dictionary:
 			var c := cj * W + ci
 			verts[j * W + i] = pts[c] if ci == i and cj == j else pts[c] * skirt
 			norms[j * W + i] = (pts[c + 1] - pts[c - 1]).cross(pts[c + W] - pts[c - W]).normalized()
-	var out := {"center": pts[(W * W) / 2], "size": R * 1.57 / (1 << k.y), "v": verts, "n": norms}
+			var low := lowness(pts[c].length() - R)
+			tint[j * W + i] = Color(clampf(moisture(pts[c].normalized(), low) * .5 + .5, 0, 1), clampf(low, 0, 1), 0)
+	var out := {"center": pts[(W * W) / 2], "size": R * 1.57 / (1 << k.y), "v": verts, "n": norms, "c": tint}
 	if k.y == max_depth - 2 or k.y == max_depth:
 		_scatter(k, a0, b0, step, out)
 	return out
@@ -442,6 +446,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = r.v
 	arr[Mesh.ARRAY_NORMAL] = r.n
+	arr[Mesh.ARRAY_COLOR] = r.c
 	arr[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)

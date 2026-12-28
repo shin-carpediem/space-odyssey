@@ -10,8 +10,8 @@ uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
 uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16];
 global uniform float game_time; global uniform float wetness;
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
-varying vec3 lp; varying vec3 ln;
-void vertex(){ lp=VERTEX; ln=NORMAL;
+varying vec3 lp; varying vec3 ln; varying vec3 eco; // eco: 湿り気(0.5が境) / 低さ / 0なら値あり (色のない網は白=値なし)
+void vertex(){ lp=VERTEX; ln=NORMAL; eco=COLOR.rgb;
 	// 宇宙から見る星は丸い。離れるほど起伏を海面(なければ基準の半径)へ寄せ、山は陰影としてだけ残す
 	float far=smoothstep(R*1.25,R*3.0,length(CAMERA_POSITION_WORLD-MODEL_MATRIX[3].xyz));
 	float base=R+(sea>-1e8?sea:0.0); float l=length(VERTEX); VERTEX*=(base+(l-base)*mix(1.0,0.3,far))/l;
@@ -47,6 +47,12 @@ void fragment(){
 		float dry=smoothstep(0.2,0.3,lat)*smoothstep(0.56,0.46,lat)*smoothstep(0.44,0.56,texture(tex,lp.xz*0.00021).r+(big-0.5)*0.3);
 		col=mix(col,vec3(0.55,0.36,0.17),dry*smoothstep(0.7,0.4,t));
 		float cap=smoothstep(0.86,0.93,lat); snow=max(snow,cap); col=mix(col,vec3(0.8,0.84,0.9),snow); rocky*=1.0-cap; // 極地の雪は岩肌も覆う。岩の凹凸を残すと、低い日でまだらに光る
+	}
+	if(sea>-1e8&&lava<0.5){ // エコトープ (world/planet.gd の ecotope と同じ境目): 森の床は暗く、湿地は濡れた深い色、乾いた地は枯れ色
+		float wv=(eco.r-0.5)*2.0+(patch_n-0.5)*0.05; float soft=(1.0-rocky)*(1.0-snow)*(1.0-eco.b)*smoothstep(0.0,0.15,eco.g);
+		col=mix(col,col*vec3(0.4,0.52,0.34),soft*smoothstep(-0.08,0.06,wv)*0.85);
+		col=mix(col,col*vec3(0.5,0.62,0.6),soft*smoothstep(0.24,0.32,wv)*smoothstep(0.74,0.84,eco.g)*0.8);
+		col=mix(col,vec3(0.5,0.38,0.2)*(0.6+0.8*patch_n),soft*smoothstep(-0.32,-0.46,wv)*0.7);
 	}
 	float beach=0.0;
 	if(sea>-1e8&&lava<0.5&&earth>0.5){ beach=smoothstep(sea+3.6,sea+1.4,h+(mid-0.5)*2.5)*(1.0-rocky); col=mix(col,vec3(0.34,0.28,0.18),beach); } // 波打ち際の砂浜
