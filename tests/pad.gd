@@ -49,7 +49,7 @@ func flying() -> void:
 	var q: Quaternion = g.ship.quaternion
 	await lean(JOY_AXIS_RIGHT_X, .1, .5); check(g.ship.quaternion.angle_to(q) < .01, "微かな傾きでは曲がらない")
 	await lean(JOY_AXIS_RIGHT_X, 1, .5); check(g.ship.quaternion.angle_to(q) > .3, "右スティックで旋回")
-	tilt(JOY_AXIS_TRIGGER_RIGHT, 1); await frames(5); check(not g.combat.bolts.is_empty(), "RTでレーザー"); tilt(JOY_AXIS_TRIGGER_RIGHT, 0)
+	tilt(JOY_AXIS_TRIGGER_RIGHT, 1); await frames(5); check(g.combat.bolts.is_empty(), "船はレーザーを撃たない"); tilt(JOY_AXIS_TRIGGER_RIGHT, 0)
 	await push(JOY_BUTTON_Y); check(not g.ship.cockpit, "Yで視点"); await push(JOY_BUTTON_Y)
 
 func walking() -> void:
@@ -151,7 +151,6 @@ func touching() -> void:
 	g.magic.current = g.magic.spells[0]; var cast0: int = g.magic.casts   # 向きや地形によらず撃てる技で
 	await finger(2, at.call("cast"), true); await finger(2, at.call("cast"), false)
 	eq(g.magic.casts, cast0 + 1, "「技」で唱える")
-	check(pads._buttons().all(func(b): return b[0] != "fire"), "歩いているときは「攻」を出さない")
 	await finger(2, at.call("jump"), true); await frames(5); check(not g.walker.grounded, "「跳」で跳ぶ"); await finger(2, at.call("jump"), false)
 	await finger(2, at.call("pause"), true); await finger(2, at.call("pause"), false)
 	check(g.hud.menu.visible, "「≡」で設定を開く"); g.hud.menu.close()

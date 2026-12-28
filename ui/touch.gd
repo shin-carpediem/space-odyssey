@@ -5,7 +5,7 @@ class_name Touch extends Control
 const STICK := 95.0          # スティックを倒しきる距離
 # [動作, ラベル, 右下からの位置, 半径, 押している間ずっと効くか]。上段は右上からの位置
 const PADS := [
-	["fire", "攻", Vector2(-150, -150), 82.0], ["jump", "跳", Vector2(-330, -105), 60.0], ["cast", "技", Vector2(-125, -335), 60.0],
+	["jump", "跳", Vector2(-330, -105), 60.0], ["cast", "技", Vector2(-150, -150), 82.0],
 	["dodge", "避", Vector2(-300, -265), 50.0], ["interact", "F", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
 const TOP := [["pause", "≡", Vector2(-60, 60)], ["map", "図", Vector2(-155, 60)], ["view", "視", Vector2(-250, 60)], ["help", "説", Vector2(-345, 60)]]
 var g: Game
@@ -23,7 +23,7 @@ func _buttons() -> Array:    # [動作, ラベル, 中心, 半径]
 	var o := []
 	var fly: bool = g.mode == Game.Mode.FLY
 	for b in PADS:   # 船では使わないものは出さない
-		if not (fly and b[0] in ["jump", "dodge"]) and not (not fly and b[0] == "fire"): o.append([b[0], b[1], size + b[2], b[3]])
+		if not (fly and b[0] in ["jump", "dodge"]): o.append([b[0], b[1], size + b[2], b[3]])
 	for b in TOP: o.append([b[0], "船" if b[0] == "view" and not fly else b[1], Vector2(size.x + b[2].x, b[2].y), 42.0])   # 船の外では、視点の代わりに「船に乗る」
 	return o
 
@@ -43,7 +43,6 @@ func _move(v: Vector2) -> void:
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch and not Controls.touch:
 		Controls.touch = true; visible = true
-		for e in InputMap.action_get_events("fire"): if e is InputEventMouseButton: InputMap.action_erase_event("fire", e)   # 触れるたびに届く、にせのクリックで撃たないように
 		g._fit_scale(); g.hud.help = false   # 説明は「説」で出す。小さな画面をふさがない
 	if not Controls.touch: return
 	if g.hud.menu.visible:

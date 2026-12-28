@@ -17,7 +17,6 @@ var g: Game
 var pirates: Array[Pirate] = []
 var bolts: Array[Bolt] = []
 var next_raid := 180.0
-var _cooldown := 0.0
 var _bolt_mesh := {}
 
 func _init(game: Game) -> void: g = game
@@ -33,8 +32,6 @@ func enter_system() -> void:
 	next_raid = randf_range(135, 270)
 
 func tick(dt: float) -> void:
-	_cooldown -= dt
-	if Controls.on("fire") and _cooldown <= 0: _shoot()
 	for b in bolts.duplicate():
 		_advance(b, dt)
 	var sys := g.progress.sys_id
@@ -47,13 +44,6 @@ func tick(dt: float) -> void:
 				for i in randi_range(1, 3): spawn()
 				g.hud.say("警告: 宇宙海賊が接近中!", 5)
 	for e in pirates.duplicate(): _hunt(e, dt)
-
-func _shoot() -> void:
-	_cooldown = .13
-	var ship := g.ship
-	for x in [-3.2, 3.2]:
-		var from: Vector3 = ship.position + ship.basis * Vector3(x, -.2, -3)
-		fire(from, (ship.position - ship.basis.z * 700 - from).normalized() * 1400 + ship.vel, true)
 
 const SCALE := 3.0   # 宇宙の星の獣は、地上のものよりさらに大きい
 # shape を渡すと、海賊の代わりに、その姿の星の獣が時空の歪みから現れる
