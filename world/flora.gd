@@ -167,9 +167,10 @@ static func bark(moss: float) -> ShaderMaterial:
 static func woodland(c: Color) -> ShaderMaterial:
 	var m := leaf(c, 4); m.set_shader_parameter("clump", load("res://world/clump.png")); return m
 
-# 点の列に沿って伸びる一本の管。継ぎ目がなく、根もとは flute の分だけひだになって張り出す。jag は折れ口のぎざぎざ (終わりの三つの輪)
+# 点の列に沿って伸びる一本の管。継ぎ目がなく、根もとは flute の分だけひだになって張り出す。木肌の筋が太さによらず軸に沿うよう、中心からの向き・付け根からの長さ (UV2) と太さの半分 (色の r) も持たせる。jag は折れ口のぎざぎざ (終わりの三つの輪)
 static func tube(st: SurfaceTool, pts: Array, rad: Array, seg: int, flute := 0.0, jag := 0.0) -> void:
-	var rings := []; var x := Vector3(.93, .2, .3); var n := pts.size()
+	var rings := []; var x := Vector3(.93, .2, .3); var n := pts.size(); var along := [0.0]
+	for i in n - 1: along.append(along[i] + pts[i].distance_to(pts[i + 1]))
 	for i in n:
 		var y: Vector3 = (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized() if i < n - 1 or jag == 0 else (pts[1] - pts[0]).normalized()
 		x = (x - y * x.dot(y)).normalized(); var z := y.cross(x); var ring := []
@@ -179,13 +180,13 @@ static func tube(st: SurfaceTool, pts: Array, rad: Array, seg: int, flute := 0.0
 		rings.append(ring)
 	for i in n - 1:
 		for k in seg:
-			var q := (k + 1) % seg
-			for v in [rings[i][k], rings[i + 1][k], rings[i][q], rings[i][q], rings[i + 1][k], rings[i + 1][q]]: st.add_vertex(v)
+			for v in [[i, k], [i + 1, k], [i, k + 1], [i, k + 1], [i + 1, k], [i + 1, k + 1]]:
+				var at: Vector3 = rings[v[0]][v[1] % seg]; st.set_color(Color(at.distance_to(pts[v[0]]) / 2, .8, 0)); st.set_uv2(Vector2(v[1] * TAU / seg, along[v[0]])); st.add_vertex(at)
 
 # 近景 (幹は木肌、葉は小枝の絵) と、遠景 (葉むらの絵の大きな板。幹も同じ材質で一枚にまとめる) を、同じ骨組みから作る。small は若木の茂み用に、近くの絵のまま一枚にまとめる
 static func grown(c: Color, sd: int, o: Dictionary, far := false, small := false) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = sd
-	var wood := SurfaceTool.new(); wood.begin(Mesh.PRIMITIVE_TRIANGLES); wood.set_color(Color(1, .8, 0)); wood.set_uv(Vector2.ZERO)
+	var wood := SurfaceTool.new(); wood.begin(Mesh.PRIMITIVE_TRIANGLES); wood.set_uv(Vector2.ZERO)
 	var one := far or small; var seg := 5 if one else (13 if o.flute > .3 else 9 if o.w > .15 else 6)
 	var pts := [Vector3(0, -.6, 0), Vector3(0, .1, 0)]; var rad := [o.w * 1.75, o.w * 1.35]; var tilt: Vector3 = Vector3(cos(sd), 0, sin(sd)) * o.lean / 6.0 * o.h * .5
 	for i in 6: pts.append(pts[-1] + Vector3(r.randfn() * o.bend, o.h / 6, r.randfn() * o.bend) + tilt * (1.6 - i * .25)); rad.append(o.w * lerpf(1, .42 if o.low > .45 else .2, i / 5.0))

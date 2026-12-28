@@ -1,6 +1,6 @@
 extends RefCounted
 # 決まったカメラから世界の見た目を撮り、そのつどコマ時間も測る。変える前と後で同じ画を見比べるために。
-# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花を、同じ所の昼と夕で) か SET=light (同じ場所の朝・昼・夕・夜) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
+# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花を、同じ所の昼と夕で) か SET=light (同じ場所の朝・昼・夕・夜) か SET=walk (森と参道を歩く連写と、老木の幹の間近) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
 var t: ShotStage; var g: Game; var only: PackedStringArray
 
 func run(stage: ShotStage) -> void:
@@ -11,6 +11,7 @@ func run(stage: ShotStage) -> void:
 		"aged": await aged()
 		"move": await move()
 		"light": await light()
+		"walk": await walk()
 		_: await worlds()
 
 # p の dir の上 up_m に置いたカメラを、向き yaw・見下ろし pitch (度) で構え、地形がそろうまで待って撮る
@@ -162,3 +163,29 @@ func light() -> void:
 		var to: Vector3 = (t.planet(c[0]).position - p.position).normalized(); await view("昼空の" + c[0], p, c[1], 1.75, yaw_to(c[1], to), rad_to_deg(asin(c[1].normalized().dot(to))) * .7, 60)
 
 func yaw_to(d: Vector3, to: Vector3) -> float: d = d.normalized(); return rad_to_deg(d.cross(Vector3.UP).normalized().signed_angle_to(to.slide(d).normalized(), d))
+
+# 地球の森を歩く連写 (下草や倒木が急に現れないか) と、老木の幹・枝の付け根の間近、参道を踏んで歩く足もと
+func walk() -> void:
+	var p := t.planet("地球"); var s := sun_of(p); var wood := find(p, func(d): return d.dot(s) > .5 and d.dot(s) < .8 and p.ecotope(d) == Planet.Eco.FOREST and p.normal_at(d).dot(d) > .97)
+	sun_at(p, wood, 48, 60)
+	for i in 24: await view("歩き+%02d" % i, p, (wood + wood.cross(Vector3.UP).normalized() * i * float(t.arg("STEP", "1.5")) / p.R).normalized(), 1.75, 0, -6)
+	await view("幹を探す", p, wood, 1.75, 0, 0)
+	var old := []
+	for c in p.chunks.values(): for q in c.things: if q.kind == Fragile.TREE and Flora.form_of(q.xf) == 4: old.append(q.xf)
+	old.sort_custom(func(a, b): return a.origin.distance_to(wood * p.R) < b.origin.distance_to(wood * p.R))
+	for i in 2:
+		var x: Transform3D = old[i]; var up := x.origin.normalized(); var out := up.cross(Vector3.UP).normalized(); var k := x.basis.y.length()
+		await frame("老木%d根" % i, p, x.origin + out * 2.6 * k + up * 1.75, (up * .6 - out * 2.6 * k + up * -1.75).normalized(), up, 1.75)
+		await frame("老木%d幹" % i, p, x.origin + out * 1.9 * k + up * 1.75, (up * .5 - out * 1.9 * k).normalized(), up, 1.75)
+		await frame("老木%d枝" % i, p, x.origin + out * 2.0 * k + up * 2.2 * k, (up * 1.1 * k - out * 1.9 * k).normalized(), up, 1.75)
+	for kind in ["fern", "shrub", "sprout", "log"]:   # 描く範囲に入る瞬間の前後。中心までの距離で決まるので、中心へ向かって歩く
+		var best: MultiMeshInstance3D
+		for c in p.chunks.values(): if c.props: for n in c.props.get_children(): if n.name == kind and (best == null or n.multimesh.instance_count > best.multimesh.instance_count): best = n
+		if best == null: continue
+		var mid := best.multimesh.get_aabb().get_center(); var end := best.visibility_range_end; var side := mid.normalized().cross(Vector3.UP).normalized()
+		for q: float in [.5, -.5, -.08 * end, -.16 * end, -.24 * end, -.32 * end]:
+			var d := (mid + side * (end + q)).normalized(); var at := d * (p.R + p.ground(d) + 1.75); at = mid + (at - mid).normalized() * (end + q)
+			await frame("現れる%s%+05.1f" % [kind, q], p, at, (mid - at).normalized(), mid.normalized(), 1.75, 40)
+	for i in p.ruins.size():
+		var n := p.ruins[i]; sun_at(p, n.basis.y, 48, 200)
+		for j in 5: var w: Vector3 = n.transform * Vector3(1.5, 0, 108 - j * 13); await frame("参道%d+%d" % [i, j], p, w.normalized() * (p.R + p.wade(w.normalized()) + 1.75), (n.basis * Vector3(0, -.55, -1)).normalized(), n.basis.y, 1.75)
