@@ -180,7 +180,7 @@ M 星図 / ESC 一時停止と設定 / H 説明の表示
 | | `heavens.gd` / `flora.gd` / `shape.gd` | 空と光 / 植物・岩・結晶 / 形の部品 |
 | | `wonders.gd` | 地球の自然遺産 (場所の一覧と、種類ごとの形) |
 | | `oddity.gd` | 地球でない星の「岩」 |
-| | `ground.py` | 地面と葉の質感の絵 (`ground.png`、`leaf.png`) を作る道具 (`uv run --with numpy --with scipy --with pillow python world/ground.py`) |
+| | `ground.py` | 地面と葉の質感の絵 (`ground.png`、`leaf.png`、`clump.png`) を作る道具 (`uv run --with numpy --with scipy --with pillow python world/ground.py`) |
 | | `scars.gd` / `fragile.gd` | 傷跡の記録 / 壊せるもの |
 | | `earth.bin` | 地球の海岸線 |
 | `life/` | `species.gd` / `creature.gd` / `fauna.gd` | 種の表と体 / 1体の動きと騎乗 / 出現と視線の判定 |

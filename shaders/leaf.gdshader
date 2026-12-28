@@ -3,12 +3,15 @@ render_mode cull_disabled,alpha_to_coverage;
 #include "screen.gdshaderinc"
 global uniform float game_time;
 #include "noise.gdshaderinc"
-uniform vec4 col:source_color; uniform int mode=0; // 0広葉 1針葉 2草
+uniform vec4 col:source_color; uniform int mode=0; // 0広葉 1針葉 2草 4地球の森の木 5羊歯
 uniform float wind=1.0; uniform sampler2D twig:filter_linear_mipmap_anisotropic,repeat_disable; // 小枝と葉 (world/ground.py が作る)
+uniform sampler2D clump:filter_linear_mipmap_anisotropic,repeat_disable; // 遠くの葉むら。mode 4 の色: g 樹冠の奥ほど暗い / b 1小枝 0.5葉むら 0木肌
+varying vec2 crown;
 varying float arid; varying float tone; varying float top; varying float dry; varying float gust; varying float ny;
 void vertex(){
 	vec3 o=MODEL_MATRIX[3].xyz; tone=hash13(floor(MODEL_MATRIX[0].xyz*400.0)); top=VERTEX.y;
 	float k=mode==2?VERTEX.y*VERTEX.y*0.35:max(VERTEX.y-1.0,0.0)*0.014+fract(UV.x)*0.03;
+	crown=COLOR.gb; if(mode==5) k=VERTEX.y*0.05;
 	arid=mode==2?1.0-COLOR.r:0.0; ny=NORMAL.y; dry=vnoise(o*0.035); gust=0.6+0.8*vnoise(vec3(o.xz*0.02+game_time*0.25,o.y*0.02)); // 風は波になって草原を渡る
 	float ph=game_time*1.7+tone*6.0+VERTEX.x*0.7;
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+(mode==2?gust*2.0:0.0))*k*wind*gust; VERTEX.z+=cos(ph*0.8)*k*wind*gust;
@@ -18,7 +21,17 @@ void fragment(){
 	if(mode==2){ c=mix(c,vec3(0.38,0.33,0.15)*(0.7+0.5*tone),clamp(smoothstep(0.45,0.75,dry)*0.75+arid*0.8,0.0,0.9)); c*=mix(0.5,1.3,clamp(top*1.4,0.0,1.0)); c=mix(c,c*vec3(1.25,1.2,0.7),smoothstep(0.45,0.75,top)*0.5); } // 根元は暗く、穂先は黄ばむ。所々に枯れ草
 	else{
 		float al=0.0; float shade=1.0; vec2 uv=fract(UV);
-		if(mode==0){
+		if(mode==4){
+			vec2 px=max(abs(dFdx(UV)),abs(dFdy(UV))); float mip=log2(max(max(px.x,px.y)*(crown.y>0.75?512.0:256.0),1.0));
+			vec4 lf=crown.y>0.75?textureGrad(twig,UV*0.5,dFdx(UV)*0.5,dFdy(UV)*0.5):textureGrad(clump,UV*0.5,dFdx(UV)*0.5,dFdy(UV)*0.5);
+			al=lf.a*(1.0+mip*(crown.y>0.75?0.42:0.12)); shade=(0.3+1.0*lf.r)*mix(0.28,1.15,crown.x); // 縮んだ絵は薄くなるので、そのぶん濃く戻す。樹冠の奥は葉どうしの陰で暗い
+			if(IN_SHADOW_PASS&&crown.y<0.75) al*=step(0.24,lf.r); // 影には、葉のすき間からこぼれる日を残す
+			if(crown.y<0.25){ al=1.0; shade=1.0; c=mix(vec3(0.072,0.056,0.043)*(0.6+0.8*vnoise(vec3(top*7.0,ny*5.0,tone*30.0))),vec3(0.045,0.058,0.020),smoothstep(2.6,0.2,top)*0.65); } // 遠くの幹も、根もとは苔むす
+		}else if(mode==5){ // 羊歯: 葉軸から両側へ並ぶ小葉
+			float x=uv.x, y=abs(uv.y-0.5)*2.0; float len=sin(3.1416*pow(clamp(x,0.0,1.0),0.62))*0.92+0.02; float q=x*19.0-y*1.6; float s=abs(fract(q)-0.5);
+			float fine=clamp(1.4-fwidth(q)*2.2,0.0,1.0); al=step(y,len)*mix(1.0,step(s,0.40*(1.0-0.75*y/len)+0.02),fine); al=max(al,step(y,0.03)); shade=(0.55+0.6*x)*mix(0.8,1.15,1.0-s*2.0); // 遠くでは小葉を分けない(ちらつく)
+			c=mix(c,vec3(0.10,0.062,0.028),step(0.9,tone)*0.85); c*=0.72*mix(0.4,1.0,smoothstep(0.0,0.45,top))*(0.75+0.5*vnoise(vec3(uv.x*9.0,floor(q),tone*9.0))); // 所々に枯れた株。株の中ほどは暗い
+		}else if(mode==0){
 			vec4 lf=texture(twig,UV*0.5); al=lf.a; shade=0.35+0.95*lf.r;
 			vec2 fc=uv-0.5; float fa=atan(fc.y,fc.x)+tone*40.0; float fill=smoothstep(22.0,60.0,length(VERTEX))*step(length(fc),0.34+0.07*sin(fa*5.0)+0.04*sin(fa*11.0+1.7)); // 遠くの葉むらは一枚ずつ抜かず、丸い塊にまとめる(細かな抜きは遠目にちらつく)
 			if(al<0.5&&fill>0.5){ al=1.0; shade=0.5+0.3*uv.y; } // 葉むらの縁は不ぞろいに。まん丸だと円盤に見える。近くの木は葉が互いに影を落とすので、そのぶん暗くして合わせる

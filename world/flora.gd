@@ -1,11 +1,12 @@
 class_name Flora
 # 木・草・岩の形。葉は葉柄ごとの小さな板を球状の法線で照らす。
 static func _cards(list: Array, ma: Material) -> Array:
-	# list: [中心, 右ベクトル, 上ベクトル, 法線]
+	# list: [中心, 右ベクトル, 上ベクトル, 法線, 色 (なくてもよい)]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in list.size():   # UV の整数部は、葉むらの絵の四通りのどれか (leaf.gdshader)
 		var c: Array = list[k]
+		if c.size() > 4: st.set_color(c[4])
 		for q in [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]:
 			st.set_normal(c[3]); st.set_uv(Vector2(q[0] * .498 + .5 + k % 2, q[1] * .498 + .5 + k / 2 % 2))
 			st.add_vertex(c[0] + c[1] * q[0] + c[2] * q[1])
@@ -142,3 +143,171 @@ static func tree(b: Body, far := false) -> ArrayMesh:
 					for j in 6: ribs.append(Shape.bone(Vector3(c[0], lerpf(c[1], c[2], j / 6.0), 0) + q, Vector3(c[0], lerpf(c[1], c[2], j / 6.0) + .05, 0) + q * 1.4, .008, .001, th))
 			return Shape.merge(ribs)
 	return null
+
+# --- 地球の森 ---
+# 木の齢は大きさで決まる (置き場所と大きさは planet.gd のまま)。若木はひょろりと真っすぐ、盛りの木は三通りの枝ぶり、老木は根が張り、幹がねじれ、枯れ枝が残って苔むす。
+# w 幹の太さ / h 幹の高さ / bend 曲がり / lean 傾き / limbs 枝の数 / low 枝の付きはじめ / out 枝張り / rise 枝の上向き / puff 葉むらの広がり / leaf 小枝の大きさ / n 葉むら一つの小枝の数 / flute 根の張り / dead 枯れ枝 / moss 苔
+const FORMS := [
+	{"w": .1, "h": 6.6, "bend": .1, "lean": 0.0, "limbs": 10, "low": .28, "out": 1.25, "rise": .7, "puff": .34, "leaf": .72, "n": 5, "flute": 0.0, "dead": 0, "moss": .15},
+	{"w": .27, "h": 4.2, "bend": .13, "lean": .1, "limbs": 8, "low": .55, "out": 2.5, "rise": .75, "puff": .52, "leaf": .6, "n": 11, "flute": .16, "dead": 1, "moss": .55},
+	{"w": .24, "h": 6.6, "bend": .12, "lean": .05, "limbs": 11, "low": .4, "out": 1.9, "rise": .55, "puff": .5, "leaf": .6, "n": 9, "flute": .14, "dead": 1, "moss": .5},
+	{"w": .28, "h": 3.9, "bend": .3, "lean": .5, "limbs": 7, "low": .5, "out": 2.9, "rise": .5, "puff": .55, "leaf": .6, "n": 12, "flute": .2, "dead": 2, "moss": .7},
+	{"w": .56, "h": 3.5, "bend": .26, "lean": .2, "limbs": 8, "low": .5, "out": 3.6, "rise": .62, "puff": .6, "leaf": .44, "n": 17, "flute": .5, "dead": 4, "moss": .85}]
+static func form_of(at: Transform3D) -> int:
+	var s := pow(absf(at.basis.determinant()), 1 / 3.0)
+	return 0 if s < .5 else 4 if s > 1.4 else 1 + absi(hash(at.origin.snapped(Vector3.ONE * .01))) % 3
+
+static func bark(moss: float) -> ShaderMaterial:
+	var m := Themes.mat(Color(.36, .3, .25), 0, 0, .9, 6); m.set_shader_parameter("lush", moss); return m
+
+static func woodland(c: Color) -> ShaderMaterial:
+	var m := leaf(c, 4); m.set_shader_parameter("clump", load("res://world/clump.png")); return m
+
+# 点の列に沿って伸びる一本の管。継ぎ目がなく、根もとは flute の分だけひだになって張り出す。jag は折れ口のぎざぎざ (終わりの三つの輪)
+static func tube(st: SurfaceTool, pts: Array, rad: Array, seg: int, flute := 0.0, jag := 0.0) -> void:
+	var rings := []; var x := Vector3(.93, .2, .3); var n := pts.size()
+	for i in n:
+		var y: Vector3 = (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized() if i < n - 1 or jag == 0 else (pts[1] - pts[0]).normalized()
+		x = (x - y * x.dot(y)).normalized(); var z := y.cross(x); var ring := []
+		for k in seg:
+			var a := k * TAU / seg; var d := x * cos(a) + z * sin(a)
+			ring.append(pts[i] + d * rad[i] * (1 + flute * pow(1 - i / float(n), 3) * (cos(a * 5 + 1) + .5 * cos(a * 3))) + y * (jag * (sin(k * 2.7) * .5 + sin(k * 4.9) * .5) if i >= n - 3 and i < n - 1 else 0.0))
+		rings.append(ring)
+	for i in n - 1:
+		for k in seg:
+			var q := (k + 1) % seg
+			for v in [rings[i][k], rings[i + 1][k], rings[i][q], rings[i][q], rings[i + 1][k], rings[i + 1][q]]: st.add_vertex(v)
+
+# 近景 (幹は木肌、葉は小枝の絵) と、遠景 (葉むらの絵の大きな板。幹も同じ材質で一枚にまとめる) を、同じ骨組みから作る。small は若木の茂み用に、近くの絵のまま一枚にまとめる
+static func grown(c: Color, sd: int, o: Dictionary, far := false, small := false) -> ArrayMesh:
+	var r := RandomNumberGenerator.new(); r.seed = sd
+	var wood := SurfaceTool.new(); wood.begin(Mesh.PRIMITIVE_TRIANGLES); wood.set_color(Color(1, .8, 0)); wood.set_uv(Vector2.ZERO)
+	var one := far or small; var seg := 5 if one else (13 if o.flute > .3 else 9 if o.w > .15 else 6)
+	var pts := [Vector3(0, -.6, 0), Vector3(0, .1, 0)]; var rad := [o.w * 1.75, o.w * 1.35]; var tilt: Vector3 = Vector3(cos(sd), 0, sin(sd)) * o.lean / 6.0 * o.h * .5
+	for i in 6: pts.append(pts[-1] + Vector3(r.randfn() * o.bend, o.h / 6, r.randfn() * o.bend) + tilt * (1.6 - i * .25)); rad.append(o.w * lerpf(1, .42 if o.low > .45 else .2, i / 5.0))
+	tube(wood, pts, rad, seg, o.flute)
+	var tips := []; var up := func(t: float) -> Vector3: var q := t * 5 + 2; return pts[int(q)].lerp(pts[mini(int(q) + 1, 7)], fmod(q, 1))
+	tips.append(pts[-1] + Vector3(0, .3, 0))
+	for i in o.limbs + o.dead:
+		var dead: bool = i >= o.limbs; var t: float = lerpf(o.low, 1, (i + r.randf() * .7) / o.limbs) if not dead else r.randf_range(o.low * .5, .8)
+		t = minf(t, 1); var from: Vector3 = up.call(t); var a: float = i * 2.4 + r.randf() * .7
+		var L: float = o.out * r.randf_range(.72, 1.15) * (lerpf(1.1, .45, (t - o.low) / (1.01 - o.low)) if o.low < .45 else 1.0) * (.55 if dead else 1.0)
+		var d := Vector3(cos(a), 0, sin(a)); var lift: float = o.rise * L * r.randf_range(.6, 1.25); var w0: float = o.w * lerpf(.55, .3, t)
+		var side := Vector3(-d.z, 0, d.x) * r.randfn() * .14 * L
+		var p := [from, from + d * L * .32 + Vector3(0, lift * .2, 0) + side, from + d * L * .68 + Vector3(0, lift * .62, 0) - side * .6, from + d * L + Vector3(0, lift, 0)]
+		if dead and far: continue
+		tube(wood, p, [w0, w0 * .72, w0 * .45, w0 * .16], 4 if one else 6 if o.w > .15 else 5)
+		if dead: tube(wood, [p[2], p[2] + side * 1.5 + Vector3(0, .25 * L, 0) + d * .15 * L, p[2] + side * 2.6 + Vector3(0, .3 * L, 0) + d * .4 * L], [w0 * .4, w0 * .25, w0 * .06], 4); continue
+		tips.append(p[3])
+		for j in 2 if not small else 1:   # 枝の途中から分かれる小枝
+			var e: Vector3 = p[1 + j] + (d.rotated(Vector3.UP, (j * 2 - 1) * r.randf_range(.6, 1.1)) * .5 + Vector3(0, r.randf_range(.1, .55), 0)) * L * .75
+			if not far: tube(wood, [p[1 + j], p[1 + j].lerp(e, .5) + Vector3(0, .08 * L, 0), e], [w0 * .4, w0 * .25, w0 * .07], 4)
+			tips.append(e)
+	var mid := Vector3.ZERO; var ext := .1
+	for q in tips: mid += q / tips.size()
+	for q in tips: ext = maxf(ext, (q - mid).length())
+	mid.y -= ext * .15; ext += o.puff
+	var cards := []
+	for q in tips:
+		if far: r.seed = hash(q)
+		for j in (2 if o.n > 6 else 1) if far else o.n + (1 if o.n > 6 else 0):
+			var big: bool = far or (j == o.n)   # 葉むらの奥には、込み合った葉の塊を一枚だけ置いて厚みを出す
+			var ce: Vector3 = q + Vector3(r.randfn(), r.randfn() * .7, r.randfn()).limit_length(1.5) * o.puff * (.45 if big else 1.0)
+			var x := Vector3(r.randfn(), r.randfn() * .6, r.randfn()).normalized(); var y := x.cross(Vector3(r.randfn(), r.randfn(), r.randfn())).normalized()
+			if y.y < 0: y = -y   # 絵の上側が明るい
+			var s: float = (o.puff * 1.9 + .25 if far else o.puff * 1.25) if big else o.leaf * r.randf_range(.75, 1.15)
+			var out := (ce - mid) / ext; cards.append([ce, x * s, y * s, (out.normalized() + Vector3(0, .35, 0)).normalized(), Color(1, clampf(out.length() * .75 + out.y * .35 + .12, .12, 1) * (.7 if big and not far else 1.0), .5 if big else 1.0)])
+	wood.generate_normals()
+	var leaves := woodland(c); var lv := _cards(cards, leaves)
+	if one:
+		var all := SurfaceTool.new(); all.append_from(wood.commit(), 0, Transform3D()); all.append_from(lv[0], 0, Transform3D()); all.set_material(leaves); return all.commit()
+	return Shape.merge([[wood.commit(), Transform3D(), bark(o.moss)], lv])
+
+static func woods(b: Body, far: bool) -> Array: return range(FORMS.size()).map(func(i): return grown(b.leaf, b.seed + i, FORMS[i], far))
+
+# 弓なりに広がる羊歯の株。裂けた葉の形は leaf.gdshader が抜く
+static func fern(c: Color) -> ArrayMesh:
+	var r := RandomNumberGenerator.new(); r.seed = 4; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 11:
+		var a := i * 2.4 + r.randf() * .5; var d := Vector3(cos(a), 0, sin(a)); var z := Vector3(-d.z, 0, d.x); var L := r.randf_range(.6, 1.0); var hi := r.randf_range(.5, .85); var w := L * .24; var at := func(t: float) -> Vector3: return d * L * t + Vector3(0, L * hi * (2.5 * t - 2.35 * t * t) - .03, 0)
+		for k in 4:
+			var p: Vector3 = at.call(k / 4.0); var q: Vector3 = at.call((k + 1) / 4.0); var nor := (q - p).cross(z).normalized(); st.set_normal((nor * signf(nor.y) + Vector3.UP * .4).normalized())
+			for v in [[p, -1], [q, -1], [p, 1], [p, 1], [q, -1], [q, 1]]: st.set_uv(Vector2((k if v[0] == p else k + 1) / 4.0 * .996 + .002, v[1] * .498 + .5)); st.add_vertex(v[0] + z * w * v[1])
+	st.set_material(leaf(c.lerp(Color(.22, .36, .1), .4), 5)); return st.commit()
+
+# 倒れた幹と、折れて残った幹。どちらも苔に覆われる。根こそぎ倒れた方は、土の付いた根が立ち上がる
+static func fallen(kind: int) -> ArrayMesh:
+	var r := RandomNumberGenerator.new(); r.seed = 21 + kind; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if kind == 0:
+		var pts := []; var rad := []
+		for i in 9: pts.append(Vector3(i * 1.05 - 4.2, .2 + sin(i * 1.1) * .05, sin(i * .7) * .22)); rad.append(lerpf(.44, .25, i / 8.0))
+		pts.append_array([pts[-1] + Vector3(-.12, 0, 0), pts[-1] + Vector3(-.5, 0, 0)]); rad.append_array([.17, .02]); tube(st, pts, rad, 11, .12, .16)
+		for i in 9:   # 土を抱いた根。太いまま折れて、短く途切れる
+			var a := i * TAU / 9 + r.randf() * .4; var d := Vector3(0, sin(a), cos(a)); var L := r.randf_range(.45, .85); var bend := Vector3(-r.randf_range(.1, .35), r.randfn() * .12, r.randfn() * .12)
+			tube(st, [Vector3(-3.9, .2, 0), Vector3(-4.2, .2, 0) + d * .3, Vector3(-4.25, .2, 0) + d * L + bend, Vector3(-4.2, .15, 0) + d * (L + .25) + bend * 2], [.3, .24, .12, .05], 6)
+		tube(st, [Vector3(-4.55, .15, 0), Vector3(-4.4, .18, 0), Vector3(-4.15, .2, 0), Vector3(-3.85, .2, 0)], [.05, .5, .62, .4], 9, .25)   # 根に付いた土の塊
+		for q in [[2.0, .9, .45], [3.6, 2.2, 1.3], [5.2, .5, .3], [6.4, 2.6, .9]]:
+			var at: Vector3 = Vector3(q[0] - 3.4, .22, 0); var d := Vector3(.55, sin(q[1]), cos(q[1])).normalized(); var e: Vector3 = at + d * (q[2] + .25); tube(st, [at, at + d * .3, e, e, e - d * .05], [.16, .12, .08, .06, .01], 6, 0, .05)   # 折れ残った枝
+	else:
+		tube(st, [Vector3(0, -.5, 0), Vector3(0, .1, 0), Vector3(.02, .6, 0), Vector3(.05, 1.3, .03), Vector3(.1, 2.1, .06), Vector3(.1, 1.95, .06), Vector3(.1, 1.0, .06)], [.75, .56, .44, .4, .37, .24, .03], 12, .5, .42)
+	st.generate_normals(); return Shape.merge([[st.commit(), Transform3D(), bark(.8)]])
+
+# 下草・若木・低木・倒木。飾りだけで、当たりも壊れもせず、記録にも番号にも関わらない。木や岩の並びを決める乱数とは別の乱数を使う
+const WILD := {"fern": 44, "shrub": 11, "sprout": 6, "log": 9, "snag": 5}
+static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float) -> Dictionary:
+	var out := {}
+	if not p.body.map: return out
+	var r := RandomNumberGenerator.new(); r.seed = hash([p.body.seed, k, "wild"])
+	for kind in (["fern", "shrub", "sprout"] if k.y == p.max_depth else ["log", "snag"]):
+		var list := []
+		for i in WILD[kind]:
+			var d := Planet.face_dir(k.x, a0 + r.randf() * step, b0 + r.randf() * step); var yaw := r.randf() * TAU; var s := r.randf(); var luck := r.randf()
+			var h := p.natural_height(d); var e := p.ecotope(d, h); var shade := p.n_det.get_noise_3dv(d * p.R * 4.1 + Vector3.ONE * 9)   # 下草は、所々に寄り集まる
+			var keep := (1.0 if e == Planet.Eco.FOREST else .55 if e == Planet.Eco.EDGE else 0.0) * (clampf(.45 + shade * 2.6, .05, 1) if kind in ["fern", "shrub"] else .8)
+			if luck > keep or h < p.sea + 3 or p.in_city(d): continue
+			var nor := p.normal_at(d)
+			if nor.dot(d) < .88: continue
+			var up := d if kind in ["sprout", "snag"] else nor; var x := up.cross(Vector3(.31, .8, .52)).normalized()
+			var z: float = {"fern": lerpf(.6, 1.35, s), "shrub": lerpf(.5, 1.2, s), "sprout": lerpf(.12, .3, s * s), "log": lerpf(.55, 1.25, s), "snag": lerpf(.5, 1.2, s)}[kind]
+			list.append(Transform3D((Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)).scaled_local(Vector3.ONE * z), d * (p.R + h + p.dip(d) - .04)))
+		if not list.is_empty(): out[kind] = list
+	return out
+
+# 遺構と自然遺産の中には植えない。節の場所を読むので、地形を計算する裏の糸ではなく、載せる時に確かめる
+static func clear_of(p: Planet, wilds: Dictionary, mid: Vector3, size: float) -> Dictionary:
+	var keep_out := p.ruins.map(func(n): return [n.position, Planet.HALL + 20]) + p.wonders.map(func(n): return [n.position, n.get_meta("r")])
+	keep_out = keep_out.filter(func(q): return mid.distance_to(q[0]) < size + q[1])
+	if keep_out.is_empty(): return wilds
+	var out := {}
+	for kind in wilds: out[kind] = wilds[kind].filter(func(x): return keep_out.all(func(q): return x.origin.distance_to(q[0]) > q[1]))
+	return out
+
+static var _wild := {}
+static func plant(root: Node3D, c: Color, wilds: Dictionary) -> void:
+	for kind in wilds:
+		if wilds[kind].is_empty(): continue
+		if not _wild.has(kind):
+			match kind:
+				"fern": _wild[kind] = fern(c)
+				"shrub": _wild[kind] = grown(c, 31, {"w": .05, "h": .7, "bend": .06, "lean": 0.0, "limbs": 7, "low": .1, "out": .95, "rise": .7, "puff": .2, "leaf": .3, "n": 3, "flute": 0.0, "dead": 0, "moss": 0.0}, false, true)
+				"sprout": _wild[kind] = grown(c, 32, {"w": .1, "h": 6.2, "bend": .22, "lean": .15, "limbs": 11, "low": .22, "out": 2.3, "rise": .62, "puff": .5, "leaf": 1.15, "n": 1, "flute": 0.0, "dead": 0, "moss": 0.0}, false, true)
+				_: _wild[kind] = fallen(0 if kind == "log" else 1)
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _wild[kind]; mm.instance_count = wilds[kind].size()
+		for i in mm.instance_count: mm.set_instance_transform(i, wilds[kind][i])
+		var n := MultiMeshInstance3D.new(); n.name = kind; n.multimesh = mm; n.visibility_range_end = {"fern": 42.0, "shrub": 52.0, "sprout": 60.0}.get(kind, 130.0); root.add_child(n)
+		if kind in ["fern", "shrub", "sprout"]: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# 木は齢と枝ぶりごとに形が違うので、形ごとに分けて描く。場所も大きさも番号も、分けない時と同じ
+static func plant_trees(p: Planet, root: Node3D, list: Array, k: Vector4i, things: Array) -> void:
+	for v in FORMS.size():
+		var own := range(list.size()).filter(func(i): return form_of(list[i]) == v); var slots := []
+		if own.is_empty(): continue
+		for far in 2:
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = p.tree_forms[far][v]; mm.instance_count = own.size()
+			for j in own.size(): mm.set_instance_transform(j, list[own[j]])
+			var n := MultiMeshInstance3D.new(); n.multimesh = mm; root.add_child(n); slots.append(mm)
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if not far: n.visibility_range_end = Planet.NEAR; continue
+			n.visibility_range_begin = Planet.NEAR
+			var dark := n.duplicate(); dark.visibility_range_begin = 0; dark.visibility_range_end = Planet.NEAR; dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; root.add_child(dark)   # 近くの木の影は、面の少ない遠景の形で落とす
+		for j in own.size(): p._add_thing(things, "tree", k, own[j], list[own[j]], slots, j)

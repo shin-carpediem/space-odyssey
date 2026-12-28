@@ -1,6 +1,6 @@
 """地面の質感の型 (world/ground.png) を作る。どの面も継ぎ目なく並ぶ高さの絵で、terrain.gdshader が色と凹凸の両方に使う。
 R 芝 (重なり合う葉) / G 小石と土 / B 割れて面の立った岩 / A 落ち葉
-作り直す: uv run --with numpy --with scipy --with pillow python world/ground.py"""
+作り直す (葉の leaf.png・clump.png も): uv run --with numpy --with scipy --with pillow python world/ground.py"""
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
@@ -73,3 +73,15 @@ for quad in range(4):
         lum[m] = np.clip(r.uniform(.3, .85) + .08 * np.sign(v[m]) + .12 * u[m] - .2 * np.exp(-(v[m] / .025) ** 2), .05, 1); al[m] = 1
     sheet[quad // 2 * M:quad // 2 * M + M, quad % 2 * M:quad % 2 * M + M] = np.stack([lum, al], -1)
 Image.fromarray((sheet * 255).astype(np.uint8), "LA").resize((1024, 1024)).save(__file__.replace("ground.py", "leaf.png"), optimize=True)
+
+# 遠くの木の葉むら (world/clump.png): 2x2 に四通り。奥の葉は暗く、手前の葉は明るい。縁はほつれ、ところどころに穴があく。L 明るさ / A 抜き型
+M = 256; gy, gx = np.mgrid[0:M, 0:M] / M; sheet = np.zeros((M * 2, M * 2, 2))
+for quad in range(4):
+    lum = np.zeros((M, M)); al = np.zeros((M, M)); lobes = [(.5 + .21 * np.cos(k * 1.26 + quad) * r.uniform(.6, 1.2), .5 + .21 * np.sin(k * 1.26 + quad) * r.uniform(.6, 1.2), r.uniform(.12, .19)) for k in range(5)] + [(.5, .5, .15)]
+    for i in range(560):
+        cx, cy, cr = lobes[r.integers(6)]; a, d = r.uniform(0, 2 * np.pi), cr * r.random() ** .5 * r.uniform(.8, 1.15); x, y = cx + d * np.cos(a), cy + d * np.sin(a)
+        b = np.arctan2(y - .5, x - .5) + r.normal() * .8; L = r.uniform(.055, .095); u = ((gx - x) * np.cos(b) + (gy - y) * np.sin(b)) / L; v = (-(gx - x) * np.sin(b) + (gy - y) * np.cos(b)) / L
+        m = (u > 0) & (u < 1) & (np.abs(v) < r.uniform(.16, .3) * np.sin(np.pi * np.clip(u, 0, 1) ** .8) ** .9)
+        lum[m] = np.clip((.12 + .62 * i / 560) * r.uniform(.75, 1.25) + .1 * (cy - y) / cr, .03, 1); al[m] = 1   # 絵の上側が明るい
+    sheet[quad // 2 * M:quad // 2 * M + M, quad % 2 * M:quad % 2 * M + M] = np.stack([lum, al], -1)
+Image.fromarray((sheet * 255).astype(np.uint8), "LA").save(__file__.replace("ground.py", "clump.png"), optimize=True)

@@ -31,6 +31,7 @@ var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
 var tree_mesh: Mesh
+var tree_forms := []         # 地球の木: [近景の形たち, 遠景の形たち]。ほかの星は空
 var rock_mesh: Mesh
 var rock_far: Mesh           # 遠くの岩(粗い版)
 var grass_mesh: Mesh
@@ -488,12 +489,16 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 				root.add_child(mmi)
 				if kind in ["tree", "rock"]:
 					for i in r[kind].size():
-						var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], r[kind][i], slots, i)
-						c.things.append(f)
-						if scars.has(f.id) or in_crater(f.pos()) or ruin_near(f.pos(), HALL + 20) or wonders.any(func(n): return n.position.distance_to(f.pos()) < n.get_meta("r")): f.draw(false)   # ponytail: 石室の中の木や岩は描かないだけ。壊す・戻すの対象には残る
+						_add_thing(c.things, kind, k, i, r[kind][i], slots, i)
 		add_child(root)
 		c.props = root
 	chunks[k] = c
+
+# 壊せる木や岩を一つ載せる。i はその地形の中の通し番号 (記録に残る)、slot は描く側の番号
+func _add_thing(things: Array, kind: String, k: Vector4i, i: int, at: Transform3D, slots: Array, slot: int) -> void:
+	var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], at, slots, slot)
+	things.append(f)
+	if scars.has(f.id) or in_crater(f.pos()) or ruin_near(f.pos(), HALL + 20) or wonders.any(func(n): return n.position.distance_to(f.pos()) < n.get_meta("r")): f.draw(false)   # ponytail: 石室の中の木や岩は描かないだけ。壊す・戻すの対象には残る
 
 # t は魔法で止まるゲーム内の時計
 func update_lod(cam: Vector3, t: float) -> void:
@@ -697,6 +702,7 @@ func raycast(from: Vector3, dir: Vector3, far: float) -> Vector3:
 # --- 小物メッシュ ---
 func _make_props() -> void:
 	tree_mesh = Flora.tree(body); tree_far = Flora.tree(body, true)
+	if body.map: tree_forms = [Flora.woods(body, false), Flora.woods(body, true)]
 	rock_mesh = Oddity.rock(body, false); rock_far = Oddity.rock(body, true)
 	grass_mesh = Flora.grass(body.cols[1].lerp(body.leaf, .35))
 	flower_mesh = Flora.flower(Color.from_hsv(fposmod(body.seed * .37, 1), .55, .95))
