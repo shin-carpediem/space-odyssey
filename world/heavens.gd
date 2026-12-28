@@ -9,6 +9,7 @@ var _star_mat := Shape.shader("stars")
 # 地表の空気に舞うもの。星の種類ごとに [色, 上向きの加速, 風の速さ, 粒の大きさ]: 綿毛と葉、光の胞子、雪、砂、火の粉
 const AIR := {"terra": [Color(.9, .95, .6, .75), -.15, 1.6, .05], "exotic": [Color(.6, .95, 1, .9), .25, .7, .06], "ice": [Color(1, 1, 1, .9), -1.6, 2.5, .06], "desert": [Color(.85, .7, .45, .6), -.1, 8.0, .04], "lava": [Color(1, .5, .12, 1), 1.8, 1.2, .05]}
 var air := CPUParticles3D.new()
+const HAZE_H := 220.0       # 靄の濃さが 1/e になる高さ
 static var weather := true   # 雨を降らせるか (テストでは切る)
 var _bolt := 0.0             # 稲光の残り
 var shoot := .002             # 1コマあたり、流れ星が流れる確率
@@ -118,6 +119,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	haze.a = 1
 	var dens := a * (.00045 if near and near.body.clouds > .1 else .0003)
 	if near and near.body.type in ["terra", "exotic"]: dens *= 1 + 1.5 * smoothstep(.3, .02, absf(e))   # 朝夕は靄が立ち、遠くが光に溶ける
+	if near and near.landable: var up_h := maxf(eye.distance_to(near.position) - near.R - maxf(near.sea, 0), 1.0) / HAZE_H; dens *= (1 - exp(-up_h)) / up_h   # 靄は低い所ほど濃い。見下ろす道のりの大半は澄んだ空気なので、上空からは地面の色が抜けて見える
 	env.fog_light_color = haze; env.fog_density = dens
 	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .7), a * day)
 	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える

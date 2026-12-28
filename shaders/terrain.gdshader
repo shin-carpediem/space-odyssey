@@ -69,7 +69,7 @@ void fragment(){
 	}
 	NORMAL=bump(NORMAL,VERTEX,bh);
 	EMISSION=vec3(1.0,0.25,0.04)*lava*smoothstep(0.06,-0.02,t)*3.0*mid;
-	vec3 wild=ALBEDO; float orbit=smoothstep(1500.0,6000.0,dist); // 宇宙から見る街は、真円の色面ではなく、縁のほつれた淡い染み
+	vec3 wild=ALBEDO; float orbit=smoothstep(1100.0,2600.0,dist); // 宇宙から見る街は、真円の色面ではなく、縁のほつれた淡い染み
 	for(int i=0;i<city_n;i++){
 		float cd=distance(up,city_c[i])*R;
 		float cr=city_r[i]+12.0;
@@ -110,7 +110,12 @@ void fragment(){
 			vec2 sl=abs(fract(g/1.2)-0.5); float sj=smoothstep(0.45,0.49,max(sl.x,sl.y))*smoothstep(70.0,12.0,dist);
 			ALBEDO=mix(ALBEDO,min(lin(road)*0.5+0.14,vec3(0.27))*(0.72+0.3*grain+0.25*fine)*(1.0-0.35*sj)*(1.0-0.22*smoothstep(0.55,0.8,patch_n)),yard); // 明るい道の文明でも、敷石は白飛びさせない
 			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(d+0.2))*in_c*seen;
-			ALBEDO=mix(ALBEDO,wild,orbit*0.5);
+			ALBEDO=mix(ALBEDO,wild,orbit*0.86);
+			if(orbit>0.0&&city_m[i]>-0.5){ // 夜の側では、街の灯が道の網の形に浮かぶ
+				vec2 ts=vec2(textureSize(streets,0))/256.0; vec2 tuv=(vec2(mod(city_m[i],ts.x),floor(city_m[i]/ts.x))+clamp(vec2(g.x*city_f[i],g.y)/680.0+0.5,0.002,0.998))/ts;
+				float lamp_d=length((textureLod(streets,tuv,0.0).rg-0.5)*32.0); float core=exp(-cd*cd/(cr*cr*0.16));
+				EMISSION+=mix(vec3(1.0,0.55,0.2),road_line,step(0.01,road_glow)*0.7)*(smoothstep(9.0,1.0,lamp_d)*0.9+core*0.8)*smoothstep(1.0,0.35,cd/cr)*smoothstep(0.06,-0.14,dot(up,sun_l))*orbit;
+			}
 		}
 	}
 	for(int i=0;i<wreck_n;i++){ // 壊した跡: 道も地面も砕けて粉をかぶり、かすれる
