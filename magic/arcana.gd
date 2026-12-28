@@ -259,13 +259,12 @@ func roots() -> void:
 		for i in 41: var q := i / 40.0; var a := a0 + q * turn; pts.append(Vector3(cos(a), 0, sin(a)) * r0 * (1 - q * .8) * (1 + .12 * sin(q * 17 + j)) + Vector3.UP * top * (q - .04))   # うねりながら的へ巻きつく。根元は地中から
 		var rb := Fx.root(s, pts, randf_range(.9, 1.4) * thick, .12 * thick)
 		Fx.flow(rb, func(q): Fx.put(rb, "k", minf(q * 3.5, 1.2)); Fx.put(rb, "fade", 1 - smoothstep(.8, 1, q)), 4.5, j * .07).tween_callback(rb.queue_free)
-	Fx.motes(s, Vector3.UP, JADE, 160, r, 4.0, high * .5, .22 * k); Fx.light(s, Vector3.UP * 12, JADE, 140 * k, 6, 4.0)
 	if s.p: m._dust(s.p, s.position, Color(.3, .26, .2), 80, r * BIG, 2.0)
 	var steps := [[.3, func():
 		_shake(1.6); _smite(s, Vector3.ZERO, r)
 		for f in g.monsters.list: if s.p and f.pos.distance_to(s.position) < r * BIG + f.big(): f.held = 5.0]]
 	for i in 6: steps.append([.6, func(): _shake(.5); if s.p: _hit(s.position, r * BIG, 45 * k)])   # 締め上げる
-	steps.append([.3, func(): _burst(s, Vector3.UP * 6, JADE, r * 1.2, 1.4); _shake(1.8); if s.p: _hit(s.position, r * BIG, 120 * k)])
+	steps.append([.3, func(): _shake(1.8); if s.p: m._dust(s.p, s.position, Color(.3, .26, .2), 120, r * BIG * 1.5, 2.0); _hit(s.position, r * BIG, 120 * k)])   # 締め切る。光は出さず、土だけが舞う
 	steps.append([.2, g.progress.save])
 	Fx.script(s, steps)
 
