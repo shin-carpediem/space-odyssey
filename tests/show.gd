@@ -1,0 +1,109 @@
+extends "res://tests/play.gd"
+# 画面の見せ方: 敵・名札・船に数字を出さない。名札は視線の近くだけで、重ならない。説明はひとりでに消え、地図データの表示は消えない
+var digit := RegEx.create_from_string("[0-9０-９]")
+
+func run() -> void:
+	names()
+	await boot(false, false)
+	await helping()
+	var earth := planet("地球"); await boarded(); await land(earth, meadow(earth, Planet.latlon(50, 60)))
+	await fighting(earth)
+	await marking(earth)
+	await flying(earth)
+	await touching()
+
+# n コマのあいだに画面へ書かれた文。押すキーの名 (技の系統と操作の説明) だけは数字でよい
+func texts(n := 3) -> Array:
+	g.hud.drawn.clear(); g.hud.listening = true; await frames(n); g.hud.listening = false
+	var keys := []
+	for i in Magic.SCHOOLS.size(): keys.append_array(["▶ %d %s" % [i + 1, Magic.SCHOOLS[i]], "    %d %s" % [i + 1, Magic.SCHOOLS[i]]])
+	for q in [[true, false], [true, true], [false, false]]: keys.append_array(Controls.guide(q[0], q[1], false))
+	return g.hud.drawn.filter(func(t): return t not in keys)
+
+func quiet(what: String) -> Array:
+	var all := await texts(); var bad := all.filter(func(t): return digit.search(t))
+	check(not all.is_empty() and bad.is_empty(), "%sに数字が出ない %s" % [what, bad]); return all
+
+func names() -> void:
+	title = "名"
+	var s := Galaxy.systems(); var seen := {}
+	for o in s: seen[o.name] = true; check(not digit.search(o.name), o.name)
+	eq(seen.size(), s.size(), "星系の名は重ならない")
+	seen.clear()
+	for k in Themes.CITY:
+		for i in 16: var n := Themes.city_name(k, i, Galaxy.START); check(not digit.search(n) and not seen.has(n), "街の名が重なる " + n); seen[n] = true
+	check(Themes.INFO.keys().all(func(k): return k == "earth" or Themes.CITY.has(k)), "どの文明にも街の名がある")
+
+func helping() -> void:
+	title = "説明"
+	check(g.hud.help and g.hud.help_t > 20, "はじめは出ている"); g.hud.help_t = .1; await secs(.3)
+	var shown := func(all: Array) -> bool: return all.has(Controls.guide(true, false, false)[0])
+	g.hud.listening = true; g.hud.drawn.clear(); await frames(2); check(not shown.call(g.hud.drawn), "しばらくすると、ひとりでに消える")
+	await tap(KEY_H); g.hud.drawn.clear(); await frames(2); check(shown.call(g.hud.drawn), "Hで戻る")
+	await tap(KEY_H); g.hud.drawn.clear(); await frames(2); check(not shown.call(g.hud.drawn), "もう一度Hで消える"); g.hud.listening = false
+	await tap(KEY_H); credit("歩いているとき")
+
+func credit(what: String) -> void:
+	var l: Label = g.hud.credit
+	check(l.is_visible_in_tree() and l.text.contains("© OpenStreetMap contributors") and g.hud.c.get_rect().encloses(l.get_rect()) and l.get_theme_font_size("font_size") >= Hud.SMALL and l.get_index() == g.hud.get_child_count() - 1, "地図データの表示が、いつも読める: " + what)
+
+func fighting(earth: Planet) -> void:
+	title = "敵"
+	for k in ["巨神", "懸層岩", "石番兵"]:
+		g.monsters.clear(); var here := g.walker.pos - earth.position
+		var f := g.monsters.spawn(earth, k, (here + g.walker.facing * 90).normalized() * earth.R, -g.walker.facing); f.slam = 1e9; f.held = 1e9; await secs(2); await look(f.heart())
+		var wear := [-1.0]
+		for n in 4:
+			f.hp = f.row[5] * [.9, .6, .3, .1][n] + 1; f.poise = -1e9; g.monsters._hit(f, 1.0); eq(f.worn, n, k + "の弱り具合の段")
+			var w: float = f.skin.get_shader_parameter("wear"); check(w > wear[-1] and int(w) == n, "弱るほど、ひびと光が増す"); wear.append(w)
+			await quiet("戦っているとき")
+	title = "弱点"
+	var f: Monsters.Foe = g.monsters.list[0]; f.poise = -1e9; f.down = 0
+	var bits := func() -> int: return earth.get_children().filter(func(q): return q is CPUParticles3D).reduce(func(a, q): return a + q.amount, 0)
+	f.hp = 90; await secs(3); var b0: int = bits.call(); g.monsters._hit(f, 1); var plain: int = bits.call() - b0
+	await secs(3); b0 = bits.call(); g.magic.imbue = 5; g.magic._tint = Monsters.WEAK[f.row[1]]; g.monsters._hit(f, 1); g.magic.imbue = 0; f.poise = -1e9
+	var keen: int = bits.call() - b0; check(plain > 0 and keen > plain * 4, "弱点に入ると、かけらと光がずっと多い %d → %d" % [plain, keen]); g.monsters.clear()
+
+# 名札どうし、名札と板・ボタンが重ならない
+func apart() -> void:
+	var t: Array = g.hud.taken; var n: int = g.hud._seen.size()
+	for i in range(t.size() - n, t.size()): for j in i: check(not t[i].intersects(t[j]), "名札が重なる %s %s" % [t[i], t[j]])
+
+func marking(earth: Planet) -> void:
+	title = "名札"
+	var id := g.ship.get_instance_id(); g.ship.position = g.walker.pos + g.walker.facing * 90
+	await look(g.ship.position - earth.position); await secs(.5); check(g.hud._seen.has(id), "見ている先の船には名札が出る"); check((await quiet("名札")).has("宇宙船"), "名は残る")
+	var near: Color = g.hud.marks.filter(func(m): return m[0] == id)[0][3]; check(near.a > 0, "色がある")
+	g.walker.facing = g.walker.facing.rotated((g.walker.pos - earth.position).normalized(), PI / 4); await secs(.3); check(not g.hud._seen.has(id), "視線から離れた名札は消える")
+	var up := (g.walker.pos - earth.position).normalized()
+	for i in 12: g.walker.facing = g.walker.facing.rotated(up, TAU / 12); await quiet("歩いているとき"); apart()
+
+func flying(earth: Planet) -> void:
+	title = "船"
+	g.settle_ship(); await boarded(); var sun: Vector3 = (g.star.global_position - earth.global_position).normalized()
+	await ship_at(earth, sun, 9000); var most := 0
+	for inside in [true, false]:
+		g.ship.cockpit = inside; await frames(3)
+		for i in 10:
+			var f := sun.rotated(sun.cross(Vector3.UP).normalized(), sin(i) * .3).rotated(Vector3.UP, i * TAU / 10); g.ship.basis = Basis.looking_at(f); g.ship.speed = 300 * i
+			g.ship.cam_rot = g.ship.quaternion; var all := await quiet("船"); apart(); most = maxi(most, g.hud._seen.size())
+			check(all.has("速度") and all.has("高度") and not all.any(func(t): return t.contains("訪れた")), "速さと高さは目盛りで出る")
+	check(most > 0, "宇宙でも、視線の先の星の名は出る"); credit("船")
+	check(Hud.speed_k(9000) == 1 and Hud.speed_k(400) > Hud.speed_k(100) and Hud.alt_k(20000) == 1 and Hud.alt_k(500) > Hud.alt_k(50), "目盛りは速さと高さで伸びる")
+	g.set_map(true); g.hud.sel = 3; g.hud._refresh(); await frames(2); check(not digit.search(g.hud.info.text) and not digit.search(g.hud.jump_btn.text), "星図に数字が出ない " + g.hud.info.text); await quiet("星図"); credit("星図"); g.set_map(false)
+	g.hud.menu.open(); await frames(2); credit("設定")
+	for l in g.hud.menu.find_children("*", "Label", true, false): check(not digit.search(l.text), "設定に数字が出ない " + l.text)
+	g.hud.menu.close()
+
+func touching() -> void:
+	title = "触る操作"
+	Controls.touch = true; root.size = Vector2i(844, 390); root.content_scale_factor = 1.5; var pads: Touch = g.hud.get_children().filter(func(n): return n is Touch)[0]; pads.visible = true; await frames(3)
+	g.hud.help = false; g.hud.toggle_help(); await frames(3)
+	var bs := g.hud._pads(); check(bs.size() > 5, "ボタンがある")
+	for r in g.hud.taken.filter(func(r): return r not in bs and r.size.x < 1000): check(bs.all(func(b): return not b.intersects(r)), "ボタンに何も重ならない %s" % r)
+	apart(); credit("スマホ")
+	g.set_map(true); await frames(2); check(g.hud.info.text.contains("触れて") and not g.hud.info.text.contains("クリック") and not g.hud.info.text.contains("ホイール"), "星図の説明も、触る操作のもの")
+	var z: float = g.hud.zoom
+	for q in [[0, Vector2(300, 200)], [1, Vector2(400, 200)]]: var e := InputEventScreenTouch.new(); e.index = q[0]; e.position = q[1]; e.pressed = true; pads._input(e)
+	var d := InputEventScreenDrag.new(); d.index = 1; d.position = Vector2(500, 200); pads._input(d); near_eq(g.hud.zoom / z, 2, .01, "二本の指を広げると拡大")
+	g.set_map(false); Controls.touch = false
