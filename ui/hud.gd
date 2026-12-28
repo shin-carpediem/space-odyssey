@@ -231,7 +231,6 @@ func _draw_magic() -> void:
 			var w := minf(c.size.x * .5, 760.0); var k := clampf(f.hp / f.row[5], 0, 1); var at := Vector2((c.size.x - w) / 2, c.size.y - 70)
 			c.draw_rect(Rect2(at - Vector2(3, 3), Vector2(w + 6, 20)), Color(0, 0, 0, .6)); c.draw_rect(Rect2(at, Vector2(w * k, 14)), Color(1, .25, .1) if f.rage else Color(1, .5, .2))
 			text(c, at + Vector2(w / 2, -10), "%d / %d" % [ceil(f.hp), f.row[5]], 14, Color(1, .85, .7), true)
-	if g.magic.chain > 0: caption(Vector2(c.size.x * .78, c.size.y * .4 + 52), "連携 ×%.2f" % (1 + .15 * g.magic.chain), 20, Color(.7, .95, 1))
 
 # --- 星図 ---
 func set_map(on: bool) -> void:

@@ -123,6 +123,17 @@ static func _puff() -> GradientTexture2D:
 	t.fill_from = Vector2(.5, .5); t.fill_to = Vector2(.5, 0); t.width = 64; t.height = 64
 	return t
 
+# 黒雲。半径 r に平たく広がり、sec 秒で湧いて薄れる
+static func cloud(to: Node3D, at: Vector3, r: float, sec: float) -> void:
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = _keep("puff", _puff); m.albedo_color = Color(.1, .1, .12, .8); m.disable_fog = true; m.render_priority = 3
+	var p := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = m; p.mesh = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.one_shot = true; p.amount = 60; p.explosiveness = .7; p.lifetime = sec; p.local_coords = true; p.position = at
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(r, r * .12, r); p.gravity = Vector3.ZERO; p.spread = 180; p.initial_velocity_min = r * .02; p.initial_velocity_max = r * .08
+	p.scale_amount_min = r * .5; p.scale_amount_max = r * .9
+	var thin := Gradient.new(); thin.colors = [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]; thin.offsets = [0.0, .25, .7, 1.0]; p.color_ramp = thin
+	to.add_child(p); p.emitting = true; p.finished.connect(p.queue_free)
+
 static func _spark() -> GradientTexture2D:
 	var g := Gradient.new(); g.colors = [Color.WHITE, Color(1, 1, 1, .35), Color(1, 1, 1, 0)]; g.offsets = [0.0, .25, 1.0]
 	var t := GradientTexture2D.new(); t.gradient = g; t.fill = GradientTexture2D.FILL_RADIAL
@@ -279,3 +290,7 @@ static func wave() -> ArrayMesh:
 				for v in [a, b, a + 1, a + 1, b, b + 1]: st.add_index(v)
 		st.generate_normals()
 		return st.commit())
+
+# 柄のない、刃だけの鋼
+static func blade() -> ArrayMesh:
+	return _keep("blade", func(): var m := ArrayMesh.new(); var sw := sword(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sw.surface_get_arrays(0)); m.surface_set_material(0, sw.surface_get_material(0)); return m)

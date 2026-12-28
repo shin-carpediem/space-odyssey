@@ -33,15 +33,15 @@ func _init(game: Game) -> void:
 	spells = [
 		Spell.new(0, "巨星隕墜", 1, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
 		Spell.new(0, "暗黒太陽崩壊", 1.5, "大地を引きはがして巨大な岩塊に固め、砕いて降らせる", a.call(arcana.black_sun), Arcana.DUSK),
-		Spell.new(0, "灼天落日", 1.5, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
+		Spell.new(0, "灼天落日", 1.5, "頭上で育てた溶岩の塊を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
 		Spell.new(0, "天河瀑流", 1.75, "水の大波が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
 		Spell.new(1, "万象再生", 1, "周囲の木・建物・大地を元に戻す", _regrow),
 		Spell.new(1, "幻獣召喚", 1, "その土地の生き物を友として呼ぶ", _summon),
 		Spell.new(1, "千樹縛鎖", 1, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
-		Spell.new(2, "時空断層", 1.125, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも風化する", a.call(arcana.rift), Arcana.MOON),
+		Spell.new(2, "時空断層", 1.125, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも砂になって崩れる", a.call(arcana.rift), Arcana.MOON),
 		Spell.new(2, "瞬間転移", 1, "視線の先へ跳ぶ", _blink),
-		Spell.new(3, "天断大刃", 1, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
-		Spell.new(3, "万雷天墜", 1.125, "巨大な雷を撃ち放ち、遠くの的を貫く", a.call(arcana.judgment), Arcana.THUNDER),
+		Spell.new(3, "天断大刃", 1, "鋼の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
+		Spell.new(3, "万雷天墜", 1.125, "的の上に黒雲を呼び、雷を落として大地を焼く", a.call(arcana.judgment), Arcana.THUNDER),
 		Spell.new(3, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
 		Spell.new(3, "万剣降臨", 1.125, "巨大な鋼の剣が次々に降って突き立ち、まとめて砕け散る", a.call(arcana.blades), Arcana.THUNDER)]
 	current = spells[0]
@@ -76,28 +76,27 @@ func release() -> void:
 	if surge < 1: g.hud.say("解放の力がまだたまっていない (敵に技を当てるとたまる)", 2); return
 	surge = 0; awake = AWAKE_SECONDS
 	var p := g.near; var at := g.walker.pos - p.position
-	Fx.motes(p, at, Arcana.GOLD, 120, 8, 1.6, 30, .08); Fx.light(p, at + at.normalized() * 3, Arcana.GOLD, 80, 8, 1.2); _ring(p, at, Arcana.GOLD, 90, 1.2)   # 足元の爆発は視界をふさぐので、輪と立ちのぼる粒で; _ring(p, at, Color.WHITE, 50, .8)
-	g.monsters.hit_near(at, 70, 120); g.shake = 1.2; g.hud.flash = .8
+	_dust(p, at, Color(.4, .36, .32), 70, 26, 1.5)   # 足もとの土が輪になって噴き上がる。光は出さない
+	g.monsters.hit_near(at, 70, 120); g.shake = 1.2
 	g.hud.say("解放! %d 秒のあいだ、すべての技が桁外れになる ・ もう一度押すと奥義" % AWAKE_SECONDS, 4)
 
 # 奥義: 解放の残りをすべて注ぎ、色を失った世界ごと、見渡すかぎりの敵を斬り刻む
 func _finisher() -> void:
 	var p := g.near; var at := g.walker.pos - p.position; var up := at.normalized(); var k := .5 + awake / AWAKE_SECONDS   # 早く放つほど強い
-	awake = 0; g.hud.say("奥義", 2.5); g.hud.flash = .6; g.heavens.set_frozen(true)
+	awake = 0; g.hud.say("奥義", 2.5); g.heavens.set_frozen(true)
 	var foes: Array = g.monsters.list.filter(func(f): return f.dying < 0 and f.pos.distance_to(at) < 320)
 	var steps := []
 	for i in 14:
 		steps.append([.07, func():
 			var live := foes.filter(func(f): return is_instance_valid(f) and f.dying < 0)
 			var to: Vector3 = live.pick_random().heart() if not live.is_empty() else at + (_look().slide(up).normalized() * randf_range(20, 120)).rotated(up, randf_range(-1, 1)) + up * randf_range(3, 25)
-			Fx.slash(p, to, Basis.from_euler(Vector3(randf_range(-1.3, 1.3), randf() * TAU, randf_range(-1.5, 1.5))), randf_range(25, 55), [Color.WHITE, Arcana.MOON, Arcana.GOLD].pick_random(), .5, .6)
+			Shape.spray(p, to, Color(.6, .62, .66), 14, 26, .5, up)   # 見えない刃が走ったあとに、鋼色のかけらが散る
 			g.shake = maxf(g.shake, .4)])
 	steps.append([.35, func():
 		g.heavens.set_frozen(false)
-		g.hud.flash = 1; g.shake = 1.5
-		for i in 4: _ring(p, at + up * (1 + i), Arcana.GOLD if i % 2 == 0 else Color.WHITE, 120 + i * 70, 1.0 + i * .25)
-		Fx.light(p, at + up * 20, Arcana.GOLD, 600, 12, 1.2)
-		for f in foes: if is_instance_valid(f): Fx.burst(p, f.heart(), Arcana.GOLD, f.big() * 4, 1.0)
+		g.shake = 1.5
+		_dust(p, at, Color(.4, .36, .32), 120, 60, 2.4)
+		for f in foes: if is_instance_valid(f): Shape.spray(p, f.heart(), Color(.3, .28, .26), 16, f.big() * 6, .9, up)
 		g.monsters.hit_near(at, 320, 1500 * k)])
 	Fx.script(p, steps)
 
@@ -109,8 +108,8 @@ func tick(dt: float) -> void:
 	if _chain_t <= 0: chain = 0
 	if awake > 0:
 		awake = maxf(0, awake - dt); _aura -= dt
-		if _aura < 0 and g.on_foot():   # 足元から立ちのぼる光
-			_aura = .25; Fx.motes(g.near, g.walker.pos - g.near.position, Arcana.GOLD, 18, 6, .9, 9, .02)   # 小さな粒。視界をふさがない
+		if _aura < 0 and g.on_foot():   # 足もとの土
+			_aura = .5; _dust(g.near, g.walker.pos - g.near.position, Color(.4, .36, .32), 5, 3, .7)   # 力があふれて、足もとの土が小さくはねる
 	g.walker.boost = 1.7 if awake > 0 else 1.0
 
 # --- 狙い ---
@@ -153,8 +152,7 @@ func _meteor() -> Variant:
 		t.tween_callback(func(): p.falling.erase(zone); rock.queue_free(); heat.queue_free(); trail[0].queue_free(); trail[1].queue_free(); _impact(p, at, RADIUS * k))
 
 func _impact(p: Planet, at: Vector3, r: float) -> void:
-	Fx.burst(p, at, Arcana.FIRE, r * .8, 1.6); _ring(p, at, Color(1, .7, .4), r * 3, 1.3)
-	_dust(p, at, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, at, Color(3, .9, .2), 60, r * 1.5, 1.5)
+	_dust(p, at, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, at, Color(1, .32, .06), 30, r * 1.5, 1.2, .4)   # 赤熱した小さなかけら
 	g.shake = 1.0
 	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)), true, at, r * 1.15, 1.0)
 	p.dig(at, r, r * .3)   # 広さに見合う深さ
@@ -285,14 +283,13 @@ func _regrow() -> String:
 		var n := MeshInstance3D.new()
 		n.mesh = f.mesh(); n.transform = f.xf.scaled_local(Vector3.ONE * .01)
 		p.add_child(n)
-		_dust(p, f.pos(), Color(.5, 2.2, 1.0), 14, 5, 1.2)
+		_dust(p, f.pos(), Color(.24, .42, .16), 14, 5, 1.2)   # 若葉が舞う
 		var t := n.create_tween()
 		t.tween_method(func(k): n.basis = f.xf.basis.scaled_local(Vector3.ONE * k), .01, 1.0, 1.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 		t.tween_callback(func():
 			if not p.scars.has(f.id): f.draw(true)
 			n.queue_free())
 	if g.on_foot(): g.settle_ship()
-	_ring(p, at, Color(.4, 1, .6), REACH, 1.4)
 	g.hud.say("時を忘れた大地が、息を吹き返す", 3)
 	g.progress.save()
 	return ""
@@ -311,13 +308,10 @@ func _blink() -> String:
 		if at == Vector3.INF: at = _eye() + _look() * 70
 		at = p.push_out(at, 1.2)
 		var up := at.normalized()
-		_dust(p, g.walker.pos - p.position, Color(1.2, .7, 3), 24, 6, .8)
-		_mark(p, g.walker.pos - p.position, Arcana.VOID, 1.5)
+		_dust(p, g.walker.pos - p.position, Color(.42, .38, .33), 24, 6, .8)   # 消えた跡に、土ぼこりだけが残る
 		g.walker.pos = p.position + up * maxf(at.length(), p.R + p.wade(up))
 		g.walker.vel = Vector3.ZERO; g.walker.rise = 0; g.walker.grounded = false; g.walker.soft = true
-		_dust(p, at, Color(1.2, .7, 3), 24, 6, .8)
-		_mark(p, up * (at.length() - 1.5), Arcana.VOID, 2.5); g.hud.flash = maxf(g.hud.flash, .3)
-	g.hud.flash = .6
+		_dust(p, at, Color(.42, .38, .33), 24, 6, .8)
 	return ""
 
 func _clear_space(at: Vector3) -> bool:
@@ -332,8 +326,7 @@ func _summon() -> String:
 	var up := (g.walker.pos - g.near.position).normalized()
 	var c := g.fauna.summon(g.near, (up + g.walker.facing * 7 / g.near.R).normalized(), -g.walker.facing)
 	if not c: return "ここに来られる生き物がいない"
-	_dust(g.near, c.pos + up, Color(2.5, 2, .6), 40, 7, 1.2)
-	_mark(g.near, c.pos, Arcana.GOLD, 3.0)
+	_dust(g.near, c.pos + up, Color(.42, .38, .33), 40, 7, 1.2); _dust(g.near, c.pos + up, Color(.24, .42, .16), 20, 9, 1.6)   # 土ぼこりと木の葉の中から現れる
 	g.hud.say("%sが呼びかけに応えた" % c.species.name, 3)
 	return ""
 
@@ -350,11 +343,6 @@ static func _asteroid() -> ArrayMesh:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
 
 # 補助の技の合図: 足もとに陣が開き、輪が広がり、光の粒が散って、あたりを照らす
-static func _mark(p: Node3D, at: Vector3, col: Color, r: float) -> void:
-	var up := at.normalized()
-	Fx.circle(p, at + up * .15, up, r, col, .25, .5); Fx.motes(p, at + up, col, 60, r * 1.8, 1.1)
-	_ring(p, at + up * .3, col, r * 3, .7); Fx.light(p, at + up * 2, col, r * 8, 5, .9)
-
 # --- 光と煙 --- 位置は親のローカル座標
 static func _glow(mesh: Mesh, col: Color, alpha: float) -> MeshInstance3D:
 	var m := StandardMaterial3D.new()
