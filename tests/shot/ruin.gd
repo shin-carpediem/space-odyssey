@@ -8,3 +8,7 @@ func run(t: ShotStage) -> void:
 		await t.stand(n.position + n.basis.z * 110); await t.look(n.position + up * 14); await t.secs(2); await t.shot("遺構%d_外" % i)
 		await t.stand(n.position + n.basis.z * 33); await t.look(n.position + up * 8); await t.secs(2); await t.shot("遺構%d_入口" % i)
 		await t.stand(n.position + n.basis.z * 20); await t.look(n.position + up * 8); await t.secs(2.5); await t.shot("遺構%d_中" % i)
+		var w: Array = g.monsters.list.filter(func(f): return f.ward != "" and f.home.distance_to(n.position) < 1)
+		if w.is_empty(): continue
+		for j in 8: w[0].slam = 0; await t.secs(.1)   # 番人だけの大技が出るまで促す
+		await t.secs(.9); await t.shot("遺構%d_大技" % i)

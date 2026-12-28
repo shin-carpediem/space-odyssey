@@ -106,7 +106,6 @@ var pack := .2               # 小さな敵が群れで現れる割合
 var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
 static var _made := {}
 const WARDS := ["石番兵", "氷晶兵", "鋼球兵"]   # 遺構の番人の姿。番兵と同じ形で、見上げる大きさ
-var beaten := {}             # 倒した番人の遺構。ponytail: 遊んでいる間だけ覚える。再開すると番人は戻る。残したくなったら Scars に入れて保存する
 
 func _init(game: Game) -> void: g = game
 
@@ -131,7 +130,7 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 func _wards(p: Planet, me: Vector3) -> void:
 	for i in p.ruins.size():
 		var n := p.ruins[i]; var key := "%d:%d:%d" % [p.sys_id, p.body.index, i]
-		if n.position.distance_to(me) > 260 or beaten.has(key) or list.any(func(f): return f.ward == key): continue
+		if n.position.distance_to(me) > 260 or p.scars.wards.has(key) or list.any(func(f): return f.ward == key): continue
 		var f := Foe.new(WARDS[(p.body.seed + i) % WARDS.size()], n.position, n.basis.z)
 		f.row = f.row.duplicate(); f.row[4] = 6.0; f.row[5] = 2600.0; f.hp = 2600; f.ward = key; f.home = n.position; f.asleep = true; f.born = 9; f.slam = 6
 		p.add_child(f); list.append(f); f.tick(p, n.position + n.basis.z, 0)
@@ -201,6 +200,21 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
 	if f.slam > 0 or not huge or far > (420.0 if f.big() > 15 or f.row[1] == "shroud" else 240.0): return
 	f.slam = randf_range(15, 24) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
+	if f.ward != "" and far < 60 and randf() < .65:   # 番人だけの大技。姿ごとに違うものが床を破る
+		f.slam *= .6; var up := me.normalized(); var to := (me - f.pos).slide(up).normalized(); var spots := []
+		match f.row[1]:
+			"sentinel":   # 岩の柱が、番人から足もとへ一列に突き上がる
+				for i in 8: spots.append(me + to * (i - 5) * 5.0)
+				_thrust(p, spots, Fx._keep("pillar", func(): return Flora.rock(Color(.3, .28, .25), 5)), Vector3(2.4, 9, 2.4), Color(.34, .31, .28), false)
+			"prism":   # 氷の棘が、まわりを囲んでから足もとを貫く
+				for i in 9: spots.append(me + to.rotated(up, i * TAU / 9) * 7.0)
+				spots.append(me)
+				_thrust(p, spots, Fx._keep("spike", func(): var c := Shape.cyl(0, 1, 1, 6); c.material = Themes.mat(Color(.62, .82, .92), 0, .1, .2); return c), Vector3(1.3, 8, 1.3), Color(.68, .86, .94), false)
+			_:   # 鋼の刃が、天井から降って突き立つ
+				spots.append(me)
+				for i in 9: spots.append(me + (to * randf_range(-10, 10) + to.cross(up) * randf_range(-10, 10)))
+				_thrust(p, spots, Fx.blade(), Vector3(6, 6, 6), Color(.62, .64, .68), true)
+		return
 	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神と衣の影のひとにらみ: 目から地を焼く光。輪の外へ逃げる
 		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .87 if f.row[1] == "shroud" else 1.7); var r := 24.0
 		Fx.circle(p, at, d, r, col, 1.4, .3, 8)
@@ -228,6 +242,22 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 			Magic._ring(p, at, col, r * 1.1, .7); Shape.spray(p, at, Color(.4, .36, .32), 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
 			if g.on_foot() and g.walker.grounded and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
 
+# 番人の大技: spots(星の座標) に、土ぼこりの予兆から .7 秒で突き出て、しばらく残り、砕ける。そのとき 3.5m 以内にいると当たる。fall なら上から降って突き立つ
+func _thrust(p: Planet, spots: Array, mesh: Mesh, size: Vector3, chip: Color, fall: bool) -> void:
+	for i in spots.size():
+		var d: Vector3 = spots[i].normalized(); var at := d * (p.R + p.wade(d)); var wait := i * .09
+		var n := MeshInstance3D.new(); n.mesh = mesh; n.visible = false; p.add_child(n)
+		var b := Fx.toward(-d if fall else d).rotated(d, randf() * TAU)
+		Fx.script(n, [[wait + .01, func(): Shape.spray(p, at, Color(.4, .36, .32), 10, 6, .7, d)],
+			[.7, func():
+				g.shake = maxf(g.shake, .5)
+				if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < 3.5: g.struck()],
+			[1.6, func(): Shape.spray(p, at + d * size.y * .4, chip, 12, size.y * 1.4, 1.0, d); n.queue_free()]])
+		Fx.flow(n, func(q: float):
+			n.visible = true; var k := minf(q * 7, 1)
+			if fall: n.transform = Transform3D(b.scaled_local(size), at + d * (size.y * .75 + 26 * (1 - k)))   # 刃は切っ先を下に。三割ほど埋まる
+			else: n.transform = Transform3D(b.scaled_local(Vector3(size.x, size.y * maxf(k, .02), size.z)), at + d * (size.y * k * .5 - .4)), 1.6, wait + .7)
+
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
 const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
 
@@ -254,7 +284,7 @@ func _hit(f: Foe, dmg: float) -> void:
 	var chip := Color(f.row[2]); chip.v = minf(chip.v, .7); Shape.spray(planet, f.heart(), chip, 10, f.big() * 5, .6, f.pos.normalized())   # 当たると、光ではなく体のかけらが飛ぶ
 	if f.hp > 0: return
 	f.dying = 0
-	if f.ward != "": beaten[f.ward] = true; g.hud.say("遺構の番人を倒した", 5)
+	if f.ward != "": planet.scars.wards[f.ward] = true; g.progress.save(); g.hud.say("遺構の番人を倒した", 5)
 	var sz := f.big()   # 倒れるときは、光ではなく体が砕けて散る
 	Shape.spray(planet, f.heart(), chip, 70, sz * 9, 1.8, f.pos.normalized()); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, sz * 6, 1.6, f.pos.normalized())
 	g.shake = maxf(g.shake, minf(sz * .5, 3))

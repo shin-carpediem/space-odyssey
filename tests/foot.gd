@@ -281,5 +281,12 @@ func relic() -> void:
 	await stand(at + side * 18); await frames(3)
 	check(not w[0].asleep and said("目を覚ました"), "奥へ進むと目を覚ます")
 	await secs(4); check(w[0].pos.distance_to(at) < 25, "番人は石室を出ない %s" % w[0].pos.distance_to(at))
+	var own := func() -> int: return moon.get_children().filter(func(c): return c is MeshInstance3D).size()
+	var n0: int = own.call()
+	for i in 10:
+		if own.call() >= n0 + 8: break
+		w[0].slam = 0; w[0].held = 0; await frames(3)
+	check(own.call() >= n0 + 8, "番人だけの大技: 床を破って突き出る %d" % (own.call() - n0))
 	g.monsters._hit(w[0], 1e6); await secs(1.5)
+	check(g.progress.scars.wards.size() == 1, "倒した番人は記録に残る")
 	check(said("番人を倒した") and g.monsters.list.all(func(f): return f.home.distance_to(at) > 1), "倒すと、その遺構にはもう現れない")
