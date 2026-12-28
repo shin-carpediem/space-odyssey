@@ -27,6 +27,8 @@ var combat := Combat.new(self)
 var magic := Magic.new(self)
 var clock := 0.0             # 世界の時計
 var shake := 0.0             # 画面の揺れ
+var perch: Node3D            # 技で呼び出した巨人の目。重み perch_w だけ、そこから perch_aim を見る
+var perch_w := 0.0; var perch_aim := Vector3.ZERO
 var mount: Creature          # 乗っている生き物
 var room: Room               # 入っている部屋
 var near: Planet             # いちばん近い天体
@@ -299,6 +301,7 @@ func _walk(dt: float) -> void:
 	alt = 0
 	walker.step(near, mouse, Controls.move(), Controls.on("boost"), Controls.on("jump"), dt)
 	cam.transform = walker.eye(near)
+	if is_instance_valid(perch) and perch_w > 0: cam.global_transform = cam.global_transform.interpolate_with(Transform3D(Basis.looking_at(perch_aim - perch.global_position, cam.global_basis.y), perch.global_position), perch_w)   # ponytail: 徒歩のときだけ。乗っているときと船では、いつもの視点のまま
 	cam.fov = lerpf(cam.fov, 75 + 16 * clampf((walker.vel.length() - 12) / 40, 0, 1), 1 - exp(-8 * dt))   # 駆け抜けるとき、視界が広がって速さが出る
 
 # --- 騎乗 ---
