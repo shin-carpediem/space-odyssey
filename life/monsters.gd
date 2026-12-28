@@ -16,7 +16,7 @@ const KINDS := {
 	"虚星渦": ["きょせいか", "abyss", "1a1626", "c07aff", 12.0, 800.0, 2.6, 12.0, 6.0],
 	# 地平に立つ、山のような一体
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0],
-	# 規格外。山並みを背負った、背丈570mほどの一体 (地球の山の倍)。大地や海が山のように盛り上がって、その中から立ち上がる
+	# 規格外。山そのものの姿をした、高さ570mほどの一体 (地球の山の倍)。手も足もなく、山のまま地を割って進む。大地や海が山のように盛り上がって、その中から立ち上がる
 	"山嶽": ["さんがく", "massif", "6a6d5e", "ffb45a", 125.0, 9000.0, 14.0, 18.0, 0.0]}
 const BOSS := "巨神"
 const VAST := "山嶽"
@@ -129,7 +129,7 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 
 # 規格外の巨体は、裂け目からではない。大地や海が山のように盛り上がり、それを割って立ち上がる
 func _swell(p: Planet, f: Foe) -> void:
-	var up := f.pos.normalized(); var wet := p.height(up) < p.sea; var r := f.big() * 2.4; var high := f.big() * f.tall * .5; var base := up * (p.R + p.ground(up) - 2)
+	var up := f.pos.normalized(); var wet := p.height(up) < p.sea; var r := f.big() * 3.3; var high := f.big() * f.tall * .4; var base := up * (p.R + p.ground(up) - 2)
 	var dome := MeshInstance3D.new(); dome.mesh = Fx._keep("asteroid", Magic._asteroid); p.add_child(dome)   # でこぼこの山なりに
 	dome.material_override = Themes.mat(Color(.16, .36, .46), 0, 0, .12) if wet else Shape.shader("rubble", {"tint": Color(.3, .27, .22)})
 	var b := Fx.toward(up); var chip := Color(.6, .68, .72) if wet else Color(.4, .36, .32); var side := up.cross(f.fwd); var speed := f.big() * .8
@@ -223,7 +223,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 				_thrust(p, spots, Fx.blade(), Vector3(6, 6, 6), Color(.62, .64, .68), true)
 		return
 	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神と衣の影のひとにらみ: 目から地を焼く光。光の当たる所から逃げる
-		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .87 if f.row[1] == "shroud" else f.tall * .45 if f.rise > 0 else 1.7); var r := 60.0 if f.rise > 0 else 24.0
+		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .87 if f.row[1] == "shroud" else f.tall * .32 if f.rise > 0 else 1.7); var r := 24.0
 		var b := Fx.beam(p, col)
 		Fx.flow(b[0], func(q): Fx.span(b, eye, at, .5 if q < .6 else 7 * (1 - pow((q - .6) / .4, 3))), 2.5).tween_callback(func(): for n in b: n.queue_free())
 		Fx.script(f, [[1.5, func():
@@ -317,7 +317,7 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "titan": 10, "massif": 9, "sentinel": 9, "prism": 7, "orb": 10, "colossus": 9, "shroud": 11}   # 姿ごと: 石・氷・鋼板・布・なめらか
+const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "titan": 10, "massif": 12, "sentinel": 9, "prism": 7, "orb": 10, "colossus": 9, "shroud": 11}   # 姿ごと: 石・氷・鋼板・布・なめらか・山
 const VEINS := {"titan": .5, "dusk": .7, "abyss": .7, "shroud": .15, "colossus": .06}   # 肌を光のひびが走る姿と、その強さ。ほかは素材の肌理だけで見せる
 const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "titan": "8a6a3a", "massif": "e4e8ec", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:

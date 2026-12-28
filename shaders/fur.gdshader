@@ -6,7 +6,7 @@ shader_type spatial;
 #include "screen.gdshaderinc"
 uniform vec4 skin:source_color; uniform vec4 accent:source_color; uniform float glow=0.0; uniform float seed=0.0;
 uniform vec4 vein:source_color; uniform float veins=0.0; global uniform float game_time; // 巨体の肌を走る、脈打つ光のひび
-uniform int coat=0; // 0短い毛 1網目模様 2鱗 3羊毛 4厚い皮・甲羅 5なめらか 6羽 7氷 8樹皮と葉 9石 10鋼板 11布
+uniform int coat=0; // 0短い毛 1網目模様 2鱗 3羊毛 4厚い皮・甲羅 5なめらか 6羽 7氷 8樹皮と葉 9石 10鋼板 11布 12山
 uniform float size=1.0; // 体の大きさ(m)。巨体ほど模様を細かく刻み、遠くからも肌理が見えるようにする。でないと小さな像を引き伸ばしたように見える
 varying vec3 p; varying float up;
 void vertex(){ p=vec3(UV,UV2.x); up=NORMAL.y; }
@@ -40,6 +40,13 @@ void fragment(){
 	}else if(coat==9){ // 石: 横に走る地層、欠けた角、細いひび
 		float st=fbm(vec3(p.x*2.0,p.y*14.0*k+fbm(p*3.0)*2.0,p.z*2.0)); float chip=fbm(p*22.0*k); float cr=smoothstep(0.06,0.0,abs(fbm(p*5.0*k+3.0)-0.5));
 		tex=(0.7+0.55*st)*(0.82+0.36*chip)*(1.0-0.5*cr); h=(chip*0.012+st*0.006-cr*0.012)/k; ro=0.95; spec=0.15;
+	}else if(coat==12){ // 山: 遠くからも見える太い地層と深い裂け目、上を向いた面の森。近くでは岩の肌理も
+		float st=fbm(vec3(p.x*1.5,p.y*9.0+fbm(p*2.0)*1.5,p.z*1.5)); float cr=smoothstep(0.05,0.0,abs(fbm(p*2.2+3.0)-0.5)); float chip=fbm(p*60.0); float fine=fbm(p*420.0);
+		c*=(0.55+0.8*st)*(1.0-0.55*cr)*(0.82+0.36*chip)*mix(1.0,0.75+0.5*fine,smoothstep(300.0,30.0,length(VERTEX)));
+		c=mix(c,c*vec3(1.3,1.05,0.8),smoothstep(0.5,0.7,fbm(p*1.3+seed))); // 赤みのある層
+		float wood=smoothstep(0.3,0.75,up)*smoothstep(0.3,0.55,fbm(p*5.0+seed))*(1.0-COLOR.r);
+		c=mix(c,vec3(0.045,0.085,0.03)*(0.6+0.8*fbm(p*90.0)),wood*0.9);
+		h=(st*0.016+chip*0.006-cr*0.03)*size; ro=0.95; spec=0.15; near=1.0;
 	}else if(coat==10){ // 鋼板: 継ぎ目で区切られた板、擦り傷、継ぎ目から垂れる錆
 		vec3 q=p*3.0*k; vec3 f=abs(fract(q)-0.5); float seam=smoothstep(0.465,0.495,max(f.x,max(f.y,f.z)));
 		float scr=vnoise(vec3(p.x*9.0*k,p.y*150.0*k,p.z*9.0*k)); float rust=smoothstep(0.5,0.8,fbm(vec3(p.x*6.0,p.y*1.5,p.z*6.0)*k+seed))*smoothstep(0.2,0.5,max(f.x,max(f.y,f.z)));
