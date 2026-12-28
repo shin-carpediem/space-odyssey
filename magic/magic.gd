@@ -124,7 +124,8 @@ func _impact(p: Planet, at: Vector3, r: float) -> void:
 func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach := 1.0, burn := 0.0) -> void:
 	if things.is_empty(): return
 	var blast := from != Vector3.INF; var me := g.cam.position - p.position
-	if not blast: from = me
+	if blast: p.wreck(from, reach)
+	else: from = me
 	things.sort_custom(func(a, b): return a.pos().distance_squared_to(me) < b.pos().distance_squared_to(me))   # 目の前のものから手をかける
 	var rest := things.slice(30)   # 遠いものは見た目を付けずに消すだけ。一コマに 60 個ずつ、数コマに分ける (一度に消すと画面が止まる)
 	if not rest.is_empty():
@@ -245,7 +246,7 @@ func _regrow() -> String:
 	const RING := 140.0   # 陣の半径。そこから外は、見えないうちに戻す
 	var seed := randf_range(1, 400); p.mat.set_shader_parameter("sig_c", at)   # 大地を覆う陣。描かれ、回復が終わるまで残り、薄れて消える
 	var ring := p.create_tween(); ring.tween_method(func(k: float): p.mat.set_shader_parameter("sig", Vector4(RING, k, 1, seed)), 0.0, 1.0, 1.6)
-	ring.tween_interval(6.0); ring.tween_method(func(k: float): p.mat.set_shader_parameter("sig", Vector4(RING, 1, k, seed)), 1.0, 0.0, 1.2)
+	ring.tween_interval(6.0); ring.tween_callback(func(): p.mend(at, REACH); g.progress.save_soon()); ring.tween_method(func(k: float): p.mat.set_shader_parameter("sig", Vector4(RING, 1, k, seed)), 1.0, 0.0, 1.2)
 	ring.tween_callback(func(): p.mat.set_shader_parameter("sig", Vector4.ZERO))
 	back.sort_custom(func(a, b): return a.pos().distance_squared_to(at) < b.pos().distance_squared_to(at))
 	for i in back.size():

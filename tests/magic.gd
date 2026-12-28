@@ -51,12 +51,16 @@ func trees() -> void:
 	await look(tree.pos() + tree.pos().normalized() * 3)
 	await cast("天断大刃")
 	check(await until(func(): return broken(tree), 3), "当たり判定のない木にも当たる")
+	check(earth.danger(tree.pos()) != Vector3.ZERO, "技を放った所からは、生き物も住人も離れる")
+	check(not earth.scars.wrecks.get("1:2", []).is_empty(), "壊した所に、地面の汚れた跡が残る")
 	await secs(1)   # 遠くのものは数コマに分けて壊れる。それが済んでから
 	await cast("万象再生"); check(not broken(tree))
+	check(await until(func(): return earth.scars.wrecks.get("1:2", []).is_empty(), 10), "再生で跡も消える")
 	await cast("万象再生"); check(said("壊れたものはない"), "壊れていなければ何もしない")
 
 func meteor() -> void:
 	title = "隕石"
+	earth.falling.clear()   # 前の技の、離れるべき所が残っている
 	await stand(spot * earth.R)
 	var at := (here() + here().normalized().cross(Vector3.UP).normalized() * 1100).normalized() * earth.R
 	at = at.normalized() * (earth.R + earth.ground(at.normalized()))

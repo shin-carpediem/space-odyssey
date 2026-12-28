@@ -46,7 +46,7 @@ var scars: Scars
 class Crater:
 	var dir: Vector3; var r: float; var depth: float
 var craters: Array[Crater] = []
-var falling := []            # 落ちてくる隕石: [落ちる向き, 逃げるべき半径]
+var falling := []            # 落ちてくる隕石や、放たれた技: [その向き, 逃げるべき半径]
 
 func sphere(radius: float, m: Material, seg := 128) -> MeshInstance3D:
 	var s := SphereMesh.new()
@@ -130,7 +130,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		cl.material_override.render_priority = 1  # 海(同じ中心の半透明)より後に描く
 	if body.atmo != Color.BLACK:
 		_atmosphere(sun)
-	_tell_craters()
+	_tell_craters(); _tell_wrecks()
 	_make_props()
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
@@ -546,6 +546,27 @@ func _tell_craters() -> void:
 	mat.set_shader_parameter("crater_c", PackedVector3Array(craters.map(func(c): return c.dir)))
 	mat.set_shader_parameter("crater_r", PackedFloat32Array(craters.map(func(c): return c.r)))
 
+# 壊した跡を残す。同じ所なら広げるだけ
+func wreck(pos: Vector3, r: float) -> void:
+	var a: Array = scars.wrecks.get_or_add(_crater_key(), []); var d := pos.normalized()
+	var near := a.filter(func(w): return Vector3(w[0], w[1], w[2]).distance_to(d) * R < w[3] * .5)
+	if near.is_empty(): a.append([d.x, d.y, d.z, r])
+	else: near[0][3] = maxf(near[0][3], r)
+	if a.size() > Scars.MAX_CRATERS: a.pop_front()   # 古いものから風化する
+	_tell_wrecks()
+
+# pos から r 以内の壊した跡を消す
+func mend(pos: Vector3, r: float) -> void:
+	var a: Array = scars.wrecks.get(_crater_key(), [])
+	scars.wrecks[_crater_key()] = a.filter(func(w): return Vector3(w[0], w[1], w[2]).distance_to(pos.normalized()) * R > r)
+	_tell_wrecks()
+
+func _tell_wrecks() -> void:
+	var a: Array = scars.wrecks.get(_crater_key(), [])
+	mat.set_shader_parameter("wreck_n", a.size())
+	mat.set_shader_parameter("wreck_c", PackedVector3Array(a.map(func(w): return Vector3(w[0], w[1], w[2]))))
+	mat.set_shader_parameter("wreck_r", PackedFloat32Array(a.map(func(w): return w[3])))
+
 # 誰も寄りつかない所: [向き, 半径, 落下中か]。隕石が落ちてくる一帯と、えぐれた跡
 func zones() -> Array:
 	return falling.map(func(f): return [f[0], f[1], true]) + craters.map(func(c): return [c.dir, c.r * 1.15, false])
@@ -589,7 +610,7 @@ func _reshape(spots: Array) -> void:
 
 func _reshape_now() -> void:
 	var spots := _late; _late = []
-	_read_craters(); _tell_craters()
+	_read_craters(); _tell_craters(); _tell_wrecks()
 	var near := func(pos: Vector3) -> bool: return spots.any(func(q): return q[0].distance_to(pos.normalized()) * R < q[1] * 1.7)   # 変わった所のそばだけ直す
 	for d in doors: if near.call(d.position): d.position = d.basis.y * (R + height(d.basis.y))   # 扉は、えぐれた地面に合わせて立ち直る
 	for c in cities:

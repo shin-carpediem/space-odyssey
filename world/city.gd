@@ -21,7 +21,8 @@ class Passerby extends Person:
 	var swap: bool           # 東西に歩く
 	var stopped := false
 	var at := Vector2.INF     # いまいる所(街の平面座標)
-	var run := 0.0            # 隕石から逃げて走った距離
+	var run := 0.0            # 技や隕石から逃げて走った距離
+	var away := Vector2.ZERO  # 逃げた向き
 
 class Vehicle:
 	var node := MeshInstance3D.new()
@@ -34,7 +35,8 @@ class Ride:   # 通りを走る車や自転車
 	var at := Vector2.INF     # いまいる所(街の平面座標)。見えていなければ INF
 	var who: Person           # 自転車の乗り手、または荷車を引く生き物
 	var size := 1.6           # 当たりの半径
-	var run := 0.0            # 隕石から逃げて走った距離
+	var run := 0.0            # 技や隕石から逃げて走った距離
+	var away := Vector2.ZERO  # 逃げた向き
 
 var rides: Array[Ride] = []
 var crowd := Node3D.new()   # 住人と乗り物。近くにいるときだけ描く
@@ -297,10 +299,11 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		var px := along if r.swap else across; var pz := across if r.swap else along
 		r.node.visible = Vector2(px, pz).length() < RADIUS - 12
 		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO
-		if z.is_empty(): r.run = 0
-		elif not z[2]: r.node.visible = false   # えぐれた跡には誰も入らない
-		else:   # 隕石が落ちてくる。道を外れてでも、中心から遠ざかる向きへ全速で走る
-			r.run += (16.0 if r.who else 30.0) * dt; out = (Vector2(px, pz) - z[0]).normalized(); px += out.x * r.run; pz += out.y * r.run
+		var fast := 16.0 if r.who else 30.0
+		if not z.is_empty() and not z[2]: r.node.visible = false; r.run = 0   # えぐれた跡には誰も入らない
+		elif not z.is_empty(): r.away = (Vector2(px, pz) - z[0]).normalized(); r.run += fast * dt; out = r.away   # 技や隕石が来る。道を外れてでも、中心から遠ざかる向きへ全速で走る
+		elif r.run > 0: r.run = maxf(r.run - fast * dt, 0); out = -r.away   # 収まったら、もとの道へ戻る
+		px += r.away.x * r.run; pz += r.away.y * r.run
 		r.at = Vector2(px, pz) if r.node.visible else Vector2.INF
 		# 行く手に住人やこちら、先に走る乗り物がいれば止まって待つ(番号の若い乗り物が先。にらみ合いにならない)
 		var ahead := Vector2(1 if r.swap else 0, 0 if r.swap else 1) * signf(r.speed); var gap := r.size * 2.5 + 2.5 + (3.4 if r.who and r.size > 1 else 0.0)
@@ -319,9 +322,10 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		var px := me.x + wrapf((s if p.swap else p.x) - me.x, -WRAP, WRAP); var pz := me.y + wrapf((p.x if p.swap else s) - me.y, -WRAP, WRAP)
 		if Vector2(px, pz).length() > RADIUS - 12: p.node.visible = false; p.at = Vector2.INF; continue
 		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO
-		if z.is_empty(): p.run = 0
-		elif not z[2]: p.node.visible = false; p.at = Vector2.INF; continue   # えぐれた跡には誰も入らない
-		else: p.run += 13 * dt; out = (Vector2(px, pz) - z[0]).normalized(); px += out.x * p.run; pz += out.y * p.run   # 隕石から走って逃げる
+		if not z.is_empty() and not z[2]: p.node.visible = false; p.at = Vector2.INF; p.run = 0; continue   # えぐれた跡には誰も入らない
+		if not z.is_empty(): p.away = (Vector2(px, pz) - z[0]).normalized(); p.run += 13 * dt; out = p.away   # 技や隕石から走って逃げる
+		elif p.run > 0: p.run = maxf(p.run - 13 * dt, 0); out = -p.away   # 収まったら、もとの道へ戻る
+		px += p.away.x * p.run; pz += p.away.y * p.run
 		for r in rides:   # 乗り物には重ならず、脇へよけて回りこむ
 			var d := Vector2(px, pz) - r.at; var keep := r.size + .8
 			if d.length() < keep: var o := r.at + (d / maxf(d.length(), .01)) * keep; px = o.x; pz = o.y

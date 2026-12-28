@@ -46,6 +46,8 @@ func _stage(sec: float) -> Stage:
 		s.position = at; up = at.normalized(); s.dist = eye.distance_to(at)
 		if s.p.gloom_at(at + up) > 0: s.cap = Planet.HALL_H - 4
 		s.p.add_child(s)
+		var p := s.p; var zone := [up, 60.0]; p.falling.append(zone)   # あたりの生き物も住人も乗り物も、その場から離れる。技が済んでもしばらくは戻らない
+		p.create_tween().tween_callback(func(): p.falling.erase(zone)).set_delay(sec + 8)
 	else:
 		s.position = s.foe.position if s.foe else g.cam.position + look * 220 * BIG * maxf(s.k / Magic.POWER, 1)   # 大きな技ほど遠くで起こす。画面が光で埋まらない
 		s.dist = g.cam.position.distance_to(s.position)

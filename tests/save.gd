@@ -1,7 +1,7 @@
 extends "res://tests/play.gd"
 # セーブ: 往復・古い形式・壊れたファイル。保存形式を変えると既存の記録が読めなくなる
 const PATH := "user://save.json"
-const KEYS := ["version", "sys", "visited", "broken", "wards", "craters"]
+const KEYS := ["version", "sys", "visited", "broken", "wards", "craters", "wrecks"]
 
 func run() -> void:
 	var home := OS.get_environment("SO_TEST_HOME")

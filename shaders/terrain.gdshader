@@ -8,6 +8,7 @@ uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform fl
 uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24];
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
+uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16];
 global uniform float game_time; global uniform float wetness;
 uniform vec3 sig_c; uniform vec4 sig=vec4(0.0); // 地面に描く魔法陣。中心(星の座標)と (半径, 描かれ具合, 濃さ, 模様の種)。半径 0 で出さない
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
@@ -86,6 +87,11 @@ void fragment(){
 			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(m-3.4))*in_c*seen;
 			ALBEDO=mix(ALBEDO,wild,orbit*0.5);
 		}
+	}
+	for(int i=0;i<wreck_n;i++){ // 壊した跡: 道も地面も砕けて粉をかぶり、かすれる
+		float s=smoothstep(1.1,0.5,distance(up,wreck_c[i])*R/wreck_r[i]+(mid-0.5)*0.5);
+		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(0.03,0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist);
+		ALBEDO=mix(ALBEDO,vec3(0.2,0.185,0.17)*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
 	}
 	for(int i=0;i<crater_n;i++){ // 焼け跡
 		float q=distance(up,crater_c[i])*R/crater_r[i]+(mid-0.5)*0.5;

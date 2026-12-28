@@ -164,7 +164,7 @@ func town() -> void:
 	check(c.rides.filter(func(r): return r.node.visible).all(func(r): return r.run > 15), "乗り物も全速で離れる")
 	check(c.vehicles.filter(func(v): return v.radius < 600).all(func(v): return v.run > 30), "街を巡る乗り物も外へ離れる")
 	earth.falling.erase(zone); await frames(3)
-	check(c.people.all(func(p): return p.run == 0), "去れば元の通りへ戻る")
+	check(c.people.any(func(p): return p.run > 0) and await until(func(): return c.people.all(func(p): return p.run == 0), 6), "去れば、歩いて元の通りへ戻る")
 	earth.dig(c.center * earth.R, 300, 2); await until(func(): return earth._late.is_empty(), 10); await frames(3)
 	check(c.people.all(func(p): return not p.node.visible) and c.rides.all(func(r): return not r.node.visible), "えぐれた跡には、住人も乗り物も入らない")
 	check(c.vehicles.filter(func(v): return v.radius < 250).all(func(v): return not v.node.visible), "街を巡る乗り物も、跡の上には来ない")
