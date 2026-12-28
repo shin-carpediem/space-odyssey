@@ -195,7 +195,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 - Web版の確認: `tests/web/run.sh` で書き出して本物のブラウザ (Chrome) で動かし、PCとスマホ横持ちの画面・エラー・フレームレートを調べます (`tests/web/run.sh <URL>` で公開中のものも)
 - セーブの形: 変えたら `core/progress.gd` の `VERSION` を上げます。ひとつ前の記録は `save.json.bak` に残ります
 - 生き物の追加: `life/species.gd` の `TABLE` に1行
-- 音を録る: `SCENE=forest OUT=/tmp godot --headless --path . -s tests/shot/sound.gd` で、その場面の音を wav に書きます (音量のつまみの手前の大きさ)
+- 音を録る: `SCENE=forest OUT=/tmp godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd` で、その場面の音を wav に書きます (音量のつまみの手前の大きさ)
 - 音を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]`。環境音と足音それぞれの全体の大きさは `sound/sound.gd` の先頭の `AROUND` と `STEPS` (dB)、場面ごとの音量は `_listen`
 - 操作の割り当て: `core/controls.gd` の `MAP`
 - 魔法の追加: `magic/magic.gd` の `spells` に1行と、効果の関数を1つ (見た目の部品は `magic/fx.gd`)

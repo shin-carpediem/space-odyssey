@@ -1,6 +1,7 @@
 extends "res://tests/play.gd"
 # 音の録り: 場面ごとに全体の出口を録って wav に書く。画面は要らず、ブラウザも使わない (実時間で進む)。
-# 使い方: SCENE=meadow OUT=/置き場 godot --headless --path . -s tests/shot/sound.gd
+# 使い方: SCENE=meadow OUT=/置き場 godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd
+#   --headless だけだと音が約 0.09 秒刻みでしか出始めず、足音の間が狂って録れるので、本物の出力 (Mac は CoreAudio) を使う。スピーカーには出ない
 #   SCENE: meadow forest shore rain night gale step_grass step_soil step_stone step_snow step_water hall world_<文明> space transit
 var out := OS.get_environment("OUT")
 var earth: Planet
@@ -31,8 +32,9 @@ func down(p: Planet, d: Vector3) -> void:   # 船を遠くに置いて、地面�
 
 func run() -> void:
 	var scene := OS.get_environment("SCENE"); Settings.volume = float(OS.get_environment("VOL")) if OS.has_environment("VOL") else .5
-	await boot(); g.sound._t = 0.0; g.fauna.wait = 1e9; earth = planet("地球")
 	AudioServer.add_bus_effect(0, rec)   # 抑えのあとを録る。音量のつまみは録りのあとに効くので、書くときに掛ける
+	var hush := AudioEffectAmplify.new(); hush.volume_db = -80; for i in 2: AudioServer.add_bus_effect(0, hush)   # 録ったあとは消して、スピーカーには出さない
+	await boot(); g.sound._t = 0.0; g.fauna.wait = 1e9; earth = planet("地球")
 	var sun: Vector3 = (g.star.position - earth.position).normalized(); var len := 16.0
 	var flat := func(d: Vector3) -> bool: return earth.height(d) > earth.sea + 3 and not earth.in_city(d, 250) and earth.normal_at(d).dot(d) > .985
 	var eco := func(e: Planet.Eco, lit: float) -> Vector3: return find(func(d): return d.dot(sun) * signf(lit) > absf(lit) and absf(d.y) < .7 and earth.ecotope(d) == e and flat.call(d))
