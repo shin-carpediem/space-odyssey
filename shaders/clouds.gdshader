@@ -18,7 +18,7 @@ void fragment(){
 	float thin=1.0;
 	if(!FRONT_FACING){ // 地上から見上げる雲: 薄い雲は空の光を通すので、底も煤けた黒にはならない
 		vec3 low=mix(vec3(1.0,0.62,0.42),vec3(1.0),smoothstep(0.02,0.35,e)); float up_lit=smoothstep(-0.2,0.25,e);
-		ALBEDO=tint*(vec3(0.30,0.35,0.44)*mix(1.0,0.72,smoothstep(0.3,1.0,a))+low*0.50*lit*mix(1.0,0.6,smoothstep(0.3,1.0,a)))*up_lit*(0.85+0.3*fine)+vec3(0.005,0.007,0.015);
+		ALBEDO=tint*(mix(vec3(0.40,0.31,0.36),vec3(0.30,0.35,0.44),smoothstep(0.05,0.35,e))*mix(1.0,0.72,smoothstep(0.3,1.0,a))+low*0.50*lit*mix(1.0,0.6,smoothstep(0.3,1.0,a)))*up_lit*(0.85+0.3*fine)+vec3(0.005,0.007,0.015);
 		thin=mix(1.0,mix(0.35,1.0,up_lit),earthly); // 地球の夜は雲も薄れ、星が透ける
 	}
 	ALPHA=a*0.85*thin*smoothstep(30.0,350.0,length(VERTEX));
