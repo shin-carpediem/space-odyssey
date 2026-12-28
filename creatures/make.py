@@ -1,4 +1,4 @@
-"""生き物の体を彫る。 python make.py <出力先> [体型...]   (numpy scikit-image が必要)
+"""生き物の体を彫る。 python make.py <出力先> [体型...]   (numpy scikit-image fast-simplification が必要)
 丸みのある部品(球と丸い棒)をなめらかに溶け合わせて一体の形にし、骨と重みを付けて 体型.glb に書き出す。
 骨の動かし方は moves.json にまとめる。動物も敵も同じ作り(敵は目の面が光る)。色は付けず、頂点の色に「差し色の所」「黒い所」「奥まって陰になる所」だけを記す(塗るのは shaders/fur.gdshader)。
 どの体も、Blender (入っていれば) で奥まった所の陰を焼く。ROUGH にある岩の体は、表面も彫る (shade.py)。
@@ -6,6 +6,7 @@
 import json, shutil, struct, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
+import fast_simplification
 from skimage import measure
 
 OUT = Path(sys.argv[1])
@@ -15,7 +16,7 @@ SKIN, ACCENT, DARK = 0, 1, 2
 
 class Body:
     def __init__(self, h=.03, k=.05):
-        self.h, self.k = h, k; self.bones = {"root": (None, (0, 0, 0))}; self.parts = []; self.eyes = []; self.moves = {}
+        self.h, self.k = h, k; self.bones = {"root": (None, (0, 0, 0))}; self.parts = []; self.eyes = []; self.moves = {}; self.reduce = .6
 
     def bone(self, name, parent, at, move=None):
         self.bones[name] = (parent, at)
@@ -57,6 +58,7 @@ class Body:
         g = np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3)
         vol = np.concatenate([self.field(c) for c in np.array_split(g, max(1, len(g) // 200000))]).reshape([len(a) for a in ax])
         v, f, _, _ = measure.marching_cubes(vol, 0, spacing=(self.h,) * 3); v = v + lo
+        if self.reduce: v, f = fast_simplification.simplify(v.astype("f4"), f.astype("i4"), self.reduce); v = v.astype(float)   # なめらかな面の余分な頂点を間引く。形は変えずに、データを軽くする
         e = self.h * .5; n = np.stack([self.field(v + np.eye(3)[i] * e) - self.field(v - np.eye(3)[i] * e) for i in range(3)], 1)
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         if (np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]) * n[f[:, 0]]).sum() < 0: f = f[:, ::-1]
@@ -76,6 +78,7 @@ def ball_mesh(c, r, rows=8, cols=12):
 ROUGH = {"sentinel": .03, "crag": .03, "colossus": .03, "dusk": .012}   # 岩の体に彫る凹凸の深さ。細い部品のある体や、毛・氷・金属・布の体には彫らない
 
 def write(name, body):
+    body.reduce = .35 if name in ROUGH else .6   # 表面を彫る岩の体は、彫るぶんの細かさを残す
     v, n, f, W, tint = body.mesh(); names = list(body.bones)
     blob, views, acc = bytearray(), [], []
     def push(a, kind, comp, target=None, box=False, norm=False):

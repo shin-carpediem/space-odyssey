@@ -176,7 +176,7 @@ M 星図 / ESC 一時停止と設定 / H 説明の表示
 | `player/` | `ship.gd` / `cockpit.gd` / `walker.gd` / `combat.gd` | 操縦と船体 / 操縦席 / 徒歩 / 海賊戦 |
 | `magic/` | `magic.gd` / `arcana.gd` / `fx.gd` | 呪文 / 岩・水・鋼・雷などの大技 / 技の部品 |
 | `ui/` | `hud.gd` / `menu.gd` / `touch.gd` | 画面表示と星図 / 一時停止の画面 / 画面のボタン |
-| `creatures/` | `*.glb` / `moves.json` / `make.py` | 生き物の体と動き / それを彫って骨を入れる道具 (`uv run --with numpy --with scikit-image python creatures/make.py creatures` で作り直せる) |
+| `creatures/` | `*.glb` / `moves.json` / `make.py` | 生き物の体と動き / それを彫って骨を入れる道具 (`uv run --with numpy --with scikit-image --with fast-simplification python creatures/make.py creatures` で作り直せる) |
 | `shaders/` / `fonts/` | | 地形・光・毛並みなどの描き方 / 文字 |
 | `tests/` | `run.sh` と各スイート | 実際の画面をキー入力で動かすテスト |
 
