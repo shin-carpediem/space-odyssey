@@ -73,8 +73,8 @@ func enter_system(systems: Array[Galaxy.System], s: Galaxy.System) -> void:
 	_stars.mesh = mesh
 
 var crypt := 0.0   # 石室の奥にいる度合い 0〜1。main が毎コマ入れる
-# eye: カメラの位置、light: 恒星の位置、sealed: 閉じた部屋の中か。戻り値は、灯りが要る暗さか
-func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Color, planets: Array[Planet], sealed: bool) -> bool:
+# eye: カメラの位置、light: 恒星の位置 。戻り値は、灯りが要る暗さか
+func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Color, planets: Array[Planet]) -> bool:
 	var a := 0.0                 # 大気の濃さ
 	var col := Color.BLACK
 	var up := Vector3.UP
@@ -87,7 +87,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	sun.look_at_from_position(Vector3.ZERO, -sdir, Vector3.UP if absf(sdir.y) < .95 else Vector3.RIGHT)
 	var e := up.dot(sdir)
 	var day := smoothstep(-.2, .25, e)
-	var kind: String = near.body.type if near and near.landable and alt < 80 and not sealed else ""
+	var kind: String = near.body.type if near and near.landable and alt < 80 else ""
 	if kind == "terra" and near.body.map and absf(up.y) > .86: kind = "ice"   # 地球の極地には、綿毛でなく雪が舞う
 	var storm := smoothstep(.72, .86, .5 + .5 * sin(Time.get_ticks_msec() * .00002 + up.dot(Vector3(13, 7, 5)) * 9)) if weather and near and near.landable and a > .9 else 0.0
 	var wet_sky: bool = near != null and near.body.type in ["terra", "exotic"]   # 雨が降る星。砂漠と氷の星では、代わりに砂嵐と吹雪が吹く
@@ -140,12 +140,8 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		var from := le + (up * randf_range(.45, 1) + t).normalized() * 900; var d := (t.rotated(up, randf_range(1, 2)) - up * .35).normalized() * 380
 		var b := Fx.beam(near, Color(.9, .95, 1))
 		Fx.flow(b[0], func(q): Fx.span(b, from + d * maxf(0, q - .35), from + d * q, .8 * sin(q * PI)), .7).tween_callback(func(): for n in b: n.queue_free())
-	if sealed:  # 閉じた部屋には外の光も霧も入れない
-		sun.light_energy = 0
-		env.fog_density = 0; dens = 0
-		env.ambient_light_color = Color(1, .95, .9); env.ambient_light_energy = .2
 	sun.light_energy *= 1 - crypt * .97; env.ambient_light_energy *= 1 - crypt * .9   # 石室の中は暗い
-	var lit := 0.0 if sealed else a * day   # 晴れた昼は日なたと日かげの差をはっきり付ける
+	var lit := a * day   # 晴れた昼は日なたと日かげの差をはっきり付ける
 	sun.light_energy *= lerpf(.55, .64, lit); env.ambient_light_energy = pow(env.ambient_light_energy, .4545) * lerpf(.88, .62, lit)   # 軽い描画(Compatibility)に合わせた明るさ
 	RenderingServer.global_shader_parameter_set("haze_col", Shape.v3(haze))
 	RenderingServer.global_shader_parameter_set("haze_density", dens)

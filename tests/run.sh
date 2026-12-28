@@ -6,7 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 godot --headless --path . --import > "$tmp/import" 2>&1
 grep -E "SCRIPT ERROR|Parse Error" "$tmp/import"
-[ $# -eq 0 ] && set -- data rooms world fly foot magic pad save
+[ $# -eq 0 ] && set -- data world fly foot magic pad save
 one() {
 	mkdir -p "$tmp/$1.home"
 	# 構文エラーなどで止まったまま終わらないことがあるので、時間切れを設ける

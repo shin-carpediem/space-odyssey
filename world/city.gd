@@ -10,9 +10,6 @@ class Building:
 	var x: float; var z: float
 	var radius: float; var top: float   # 円柱とみなした当たり判定
 	var broken := false
-	func enterable() -> bool: return radius > 4   # 像や塔など細いものには入れない
-	func big() -> bool: return radius > 12
-	func tall() -> bool: return top > 25
 
 class Passerby extends Person:
 	var x: float; var z: float
@@ -504,15 +501,6 @@ func person_near(pos: Vector3) -> Passerby:
 	if pos.distance_to(origin()) > 400: return null
 	for p in people:
 		if p.node.position.distance_to(pos) < 4: return p
-	return null
-
-# 壁ぎわにいるとき、その建物を返す
-func building_near(pos: Vector3) -> Building:
-	var up := pos.normalized()
-	if distance(up) > REACH or pos.length() - R - h > 3: return null
-	var q := _flat(up)
-	for b in buildings:
-		if not b.broken and b.enterable() and q.distance_to(Vector2(b.x, b.z)) < b.radius + 2.2: return b
 	return null
 
 # 建物を円柱とみなして押し戻す

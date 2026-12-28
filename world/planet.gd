@@ -329,12 +329,6 @@ func person_near(pos: Vector3) -> Person:
 		if p: return p
 	return null
 
-func building_near(pos: Vector3) -> City.Building:
-	for c in cities:
-		var b := c.building_near(pos)
-		if b: return b
-	return null
-
 # 建物から押し戻す。pos は惑星ローカル
 func push_out(pos: Vector3, margin: float) -> Vector3:
 	for c in cities:

@@ -1,6 +1,6 @@
 class_name Game extends Node3D
 # 司令塔。場面(Mode)の切り替えと、船・歩行者・生き物・部屋の橋渡しをする。
-enum Mode { FLY, TWEEN, WALK, WARP, ROOM, RIDE }
+enum Mode { FLY, TWEEN, WALK, WARP, RIDE }
 
 # 目の前でできること。run がなければ案内だけ
 class Action:
@@ -28,7 +28,6 @@ var magic := Magic.new(self)
 var clock := 0.0             # 世界の時計
 var shake := 0.0             # 画面の揺れ
 var mount: Creature          # 乗っている生き物
-var room: Room               # 入っている部屋
 var near: Planet             # いちばん近い天体
 var alt := 1e9               # その地表からの高さ
 var mouse := Vector2.ZERO    # このフレームの視点の動き。マウスと右スティックの合計
@@ -165,7 +164,6 @@ func _process(dt: float) -> void:
 		match mode:
 			Mode.FLY: _fly(dt)
 			Mode.WALK: _walk(dt)
-			Mode.ROOM: _room(dt)
 			Mode.RIDE: _ride(dt)
 		if mode == Mode.FLY: combat.tick(dt)
 		magic.tick(dt); progress.tick(dt)
@@ -176,17 +174,17 @@ func _process(dt: float) -> void:
 		cam.h_offset = (sin(k * 71) + sin(k * 113)) * .09 * shake * Settings.shake; cam.v_offset = (sin(k * 83) + sin(k * 97)) * .09 * shake * Settings.shake
 	RenderingServer.global_shader_parameter_set("game_time", fmod(clock, 3600))
 	mouse = Vector2.ZERO
-	var me := walker.pos if on_foot() or room else ship.position
+	var me := walker.pos if on_foot() else ship.position
 	if me.length() > 800: shift_origin(me)
 	heavens.crypt = maxf(near.gloom_at(cam.position - near.position), near.dusk_at(cam.position - near.position) * .4) if near and near.landable else 0.0   # 石室の中は暗く、神殿のまわりも薄暗い
-	var dark := heavens.update(cam.position, near, alt, star.position if star else planets[0].position, progress.here().col, planets, room != null and not room.view)
+	var dark := heavens.update(cam.position, near, alt, star.position if star else planets[0].position, progress.here().col, planets)
 	lamp.visible = on_foot() and dark
 	for p in planets: p.update_lod(cam.position - p.position, clock)
 	ship.pit.tick(dt)
 	hud.tick(dt)
 
 func _wildlife(dt: float) -> void:
-	if room or not mode in [Mode.FLY, Mode.WALK, Mode.TWEEN, Mode.RIDE]: return
+	if not mode in [Mode.FLY, Mode.WALK, Mode.TWEEN, Mode.RIDE]: return
 	var me := walker.pos if on_foot() else ship.position
 	if near and near.landable and (alt < 260 or mode == Mode.RIDE): fauna.tick(near, me - near.position, dt, not on_foot() or Controls.on("boost")); monsters.tick(near, me - near.position, dt)
 	elif fauna.planet and alt > 400: fauna.clear(); monsters.clear()
@@ -284,9 +282,8 @@ func _board() -> void:
 		ship.aim_camera(cam, near, alt, true, get_process_delta_time()), 0.0, 22.0, 1.3).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(func(): mode = Mode.FLY; ship.speed = 15)
 
-# どこにいても船に乗れる: 船が足もとへ来て、そのまま飛び立つ。建物の中や生き物の背からでもよい
+# どこにいても船に乗れる: 船が足もとへ来て、そのまま飛び立つ。生き物の背からでもよい
 func call_ship() -> void:
-	if mode == Mode.ROOM: room.free(); room = null; mode = Mode.WALK
 	if mode == Mode.RIDE: dismount()
 	if mode != Mode.WALK: return
 	var up := (walker.pos - near.position).normalized(); var face := walker.facing.slide(up)
@@ -333,50 +330,12 @@ func _ride(dt: float) -> void:
 	cam.position = near.lift_above(head + cam.basis.z * (3.6 + mount.sc * 1.8) + up * (.4 + (mount.sc - 1) * .6), .6)
 	cam.fov = lerpf(cam.fov, 70 + 14 * clampf(speed() / 40, 0, 1), 1 - exp(-3 * dt))
 
-# --- 屋内 ---
-func _room(dt: float) -> void:
-	room.yaw -= mouse.x * .0025
-	walker.look(mouse)
-	room.walk(Vector3(Controls.move().x, 0, -Controls.move().y), 6.5 if Controls.on("boost") else 3.8, Controls.on("jump"), dt)
-	cam.transform = room.eye(walker.pitch)
-	cam.fov = 75
-
-# 画面を暗くして場面を切り替える
-func _through_door(change: Callable) -> void:
-	mode = Mode.TWEEN
-	var t := create_tween()
-	t.tween_property(hud, "fade", 1.0, .25)
-	t.tween_callback(func():
-		if room: room.free()
-		room = null
-		change.call())
-	t.tween_property(hud, "fade", 0.0, .3)
-
-func _enter_room(b: City.Building, view := false, from_lift := false) -> void:
-	_through_door(func():
-		room = Interiors.build(near.body.theme, b.big(), b.tall(), view, hash(b.id))
-		room.building = b
-		# 展望室は建物の真上、それ以外は街の上空に隠して置く(閉じた部屋なので外は見えない)
-		room.transform = b.city.at(b.x, b.z, b.top + 1.5 if view else 700.0).translated(near.position)
-		world.add_child(room)
-		room.enter(from_lift)
-		walker.halt()
-		mode = Mode.ROOM
-		_room(0))
-
-func _leave_room() -> void:
-	var b := room.building
-	_through_door(func():
-		walker.place(walker.pos, (walker.pos - near.position - b.city.at(b.x, b.z).origin).normalized())  # 建物を背にして出る
-		mode = Mode.WALK)
-
 # --- 目の前でできること ---
 func action() -> Action:
 	match mode:
 		Mode.FLY: return _flying_action()
 		Mode.WALK: return _walking_action()
 		Mode.RIDE: return _riding_action()
-		Mode.ROOM: return _room_action()
 	return null
 
 func prompt() -> String:
@@ -439,20 +398,11 @@ func _walking_action() -> Action:
 	var who := near.person_near(me)
 	if who: return Action.new("[F] 話しかける", _talk.bind(who, Themes.INFO[near.body.theme].lines))
 	if walker.pos.distance_to(ship.position) < 12: return Action.new("[F] 宇宙船に乗る", _board)
-	var b := near.building_near(me)
-	if b: return Action.new("[F] 建物に入る", _enter_room.bind(b))
 	var c := fauna.in_reach(me)
 	if c and c.follow > 0: return Action.new("[F] %sに乗る" % c.species.name, _mount.bind(c))
 	if c: return Action.new("[F] なでる", _befriend.bind(c, "%sは うれしそう。もう一度[F]で背中に乗れる"))
 	c = fauna.callable_in_sight(eye, -cam.basis.z)
 	if c: return Action.new("[F] %sを呼び寄せる" % c.species.name, _befriend.bind(c, "%sが こちらへ向かってくる"))
-	return null
-
-func _room_action() -> Action:
-	var who := room.person_near()
-	if who: return Action.new("[F] 話しかける", _talk.bind(who, room.lines))
-	if room.has_lift and room.pos.distance_to(room.lift) < 2: return Action.new("[F] 1階へ降りる" if room.view else "[F] 展望室へ上がる", _enter_room.bind(room.building, not room.view, true))
-	if room.pos.distance_to(room.door) < 2: return Action.new("[F] 外に出る", _leave_room)
 	return null
 
 func _talk(who: Person, lines: Array) -> void:
@@ -479,7 +429,7 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev.is_action_pressed("pause") and not hud.map_open: hud.menu.open()
 	elif ev.is_action_pressed("map"):
-		if mode in [Mode.FLY, Mode.WALK, Mode.ROOM, Mode.RIDE]: set_map(not hud.map_open)
+		if mode in [Mode.FLY, Mode.WALK, Mode.RIDE]: set_map(not hud.map_open)
 	elif hud.map_open:
 		if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("pause"): set_map(false)
 	elif ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: magic.step(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1)   # ホイールで技を前後へ

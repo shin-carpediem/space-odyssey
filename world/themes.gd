@@ -301,12 +301,23 @@ static func build(t: String) -> Dictionary:
 				[[B(2, 23, 2, 0, -1, 0, dk), B(3.4, 3, 3.4, 0, 21, 0, wh), S(1.6, 3.2, 0, 23.2, 0, li, 12)] + range(8).map(func(i): return B(.3, 3, .3, cos(i * PI / 4) * 9, -1, sin(i * PI / 4) * 9, dk)) + range(8).map(func(i): return B(3.6, .2, 3.6, cos(i * PI / 4) * 9, 2, sin(i * PI / 4) * 9, so, Vector3(.5, -i * PI / 4 - PI / 2, 0))), 3, 27, true]]   # 日を集める塔
 	return {"centers": ce, "kinds": k, "movers": mv}
 
-# 街角の小物(Interiors の家具を流用)
+# 街角の小物: 街灯のほか、文明によって たいまつ / 灯籠 / 棒つき飴 / 結晶
 const STREET := {"earth": "lamp", "future": "lamp", "cyber": "lamp", "ancient": "torch", "wafu": "lantern", "steam": "lamp", "candy": "lolli", "machine": "lamp", "crystal": "crystal", "colony": "lamp"}
 static func street(t: String) -> ArrayMesh:
 	var i: Dictionary = INFO[t]
 	if STREET[t] == "lamp":
 		var me := mat(Color(.16, .17, .19), 0, .6, .45); var li := mat(i.get("line", Color(1, .85, .6)), 2.5)
 		return Shape.merge([C(.16, .26, .5, 0, 0, 0, me), C(.07, .1, 5, 0, .4, 0, me), B(.09, .09, 1.5, 0, 5.3, -.6, me), B(.3, .12, .75, 0, 5.2, -1.2, me), B(.22, .04, .62, 0, 5.17, -1.2, li), C(.13, .13, .08, 0, 1.4, 0, me)])
-	var r := RandomNumberGenerator.new()
-	return Shape.merge(Interiors.furniture(STREET[t], t, r))
+	var parts := []
+	match STREET[t]:
+		"torch": parts = [C(.05, .08, 1.5, 0, 0, 0, mat(Color(.1, .1, .12))), C(.22, .08, .22, 0, 1.5, 0, mat(Color(.95, .7, .25), .1, .7, .3)), C(0, .16, .5, 0, 1.68, 0, mat(Color(1, .45, .1), 3))]
+		"lantern":
+			var tr := mat(Color(.33, .21, .12))
+			parts = [B(.4, .06, .4, 0, 0, 0, tr), B(.34, .9, .34, 0, .06, 0, mat(Color(1, .82, .55), 1.5)), B(.42, .06, .42, 0, .96, 0, tr)]
+		"lolli":
+			var wh := mat(Color(.93, .92, .88))
+			parts = [C(.05, .05, 1.6, 0, 0, 0, wh), C(.5, .5, .14, 0, 1.4, 0, mat(Color(.92, .15, .25), 0, 0, .85, 5), 20, Vector3(PI / 2, 0, 0)), ring(.28, .06, 0, 1.47, .08, wh, Vector3(PI / 2, 0, 0))]
+		"crystal":
+			var ae := mat(Color(.95, .5, .9), 1.6); var li := mat(Color(.75, .7, 1), 1.5)
+			parts = range(5).map(func(k): return C(0, .28, 1.9 - k * .25, sin(k * 1.7) * .3 * minf(k, 1.5), -.05, cos(k * 1.7) * .3 * minf(k, 1.5), ae if k % 2 else li, 6, Vector3(cos(k * 1.7) * .25 * minf(k, 1), 0, -sin(k * 1.7) * .25 * minf(k, 1))))
+	return Shape.merge(parts.map(func(p): return [p[0], Transform3D(Basis.from_scale(Vector3.ONE * 1.5)) * p[1], p[2]]))

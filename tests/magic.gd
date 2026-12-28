@@ -125,7 +125,7 @@ func town() -> void:
 	check(earth.push_out(f.pos(), .5) != f.pos(), "建物には当たり判定がある")
 	await cast("天断大刃")
 	check(await until(func(): return b.broken and broken(f), 3), "技で建物が崩れる")
-	check(earth.push_out(f.pos(), .5) == f.pos() and earth.building_near(f.pos()) != b, "跡地は歩けて、中には入れない")
+	check(earth.push_out(f.pos(), .5) == f.pos(), "跡地は歩ける")
 	check(c._rubble.size() >= 1, "瓦礫が残る")
 	await secs(2)   # 光の輪が止むまで
 	await cast("万象再生")

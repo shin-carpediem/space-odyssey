@@ -12,7 +12,6 @@ func run() -> void:
 	await walking()
 	await creatures()
 	await town()
-	await rooms()
 	await map()
 	await relic()
 	await boarded()
@@ -34,11 +33,6 @@ func calling() -> void:
 	check(await until(func(): return g.mode == g.Mode.FLY, 4), "どこからでも船に乗れる")
 	check(g.ship.position.distance_to(me) < 60, "船は足もとから飛び立つ %.0f" % g.ship.position.distance_to(me))
 	await land(earth, spot)
-	var b := await at_door(func(q): return not q.tall())
-	if b:
-		await enter()
-		await tap(KEY_V)
-		check(await until(func(): return g.mode == g.Mode.FLY, 4) and g.room == null, "建物の中からでも乗れる")
 
 func height_error() -> float:
 	var me: Vector3 = g.walker.pos - g.near.position
@@ -202,57 +196,6 @@ func town() -> void:
 	await hold([KEY_W, KEY_SHIFT], 4)
 	var me: Vector3 = g.walker.pos - earth.position
 	check(earth.push_out(me, .5).distance_to(me) < .01, "壁で止まる")
-
-# 条件に合う建物の前に立つ。戻り値は建物
-func at_door(cond: Callable) -> City.Building:
-	for c in earth.cities.slice(0, 1):
-		for b in c.buildings:
-			if not b.enterable(): continue
-			await stand(c.at(b.x + b.radius + 1, b.z).origin)
-			if cond.call(b) and g.prompt().contains("建物に入る"): return b
-	return null
-
-func enter() -> void:
-	await tap(KEY_F)
-	check(await until(func(): return g.mode == g.Mode.ROOM, 3), "入る")
-
-func rooms() -> void:
-	title = "屋内"
-	var b := await at_door(func(b): return not b.tall())
-	check(b != null, "低い建物"); if not b: return
-	var outside: Vector3 = g.walker.pos - earth.position
-	await enter()
-	check(g.prompt().contains("外に出る"), "入口に立っている")
-	await hold([KEY_W, KEY_A], 6)
-	var feet := Vector3(g.room.pos.x, 0, g.room.pos.z)
-	check(g.room.clamp_to(feet, .34).distance_to(feet) < .05, "壁と家具を抜けない")
-	var who: Person = g.room.people[0]
-	g.room.pos = who.node.position + Vector3(.5, 0, 0)
-	if g.prompt().contains("話しかける"):
-		await tap(KEY_F)
-		check(g.hud.msgs[-1][0].begins_with("「"), "住人と話す")
-	g.room.pos = g.room.door - Vector3(0, 0, 1)
-	for w in g.room.people: w.node.position = Vector3(0, 0, -100)
-	await tap(KEY_F)
-	check(await until(func(): return g.mode == g.Mode.WALK, 3), "外に出る")
-	check(g.room == null and (g.walker.pos - earth.position).distance_to(outside) < 1, "入った場所に戻る")
-	b = await at_door(func(b): return b.tall())
-	check(b != null, "高い建物"); if not b: return
-	await enter()
-	check(not g.room.view, "1階")
-	for goal in [true, false]:
-		for w in g.room.people: w.node.position = Vector3(0, 0, -100)
-		g.room.pos = g.room.lift + Vector3(0, 0, 1)
-		check(g.prompt().contains("展望室へ" if goal else "1階へ"), "エレベーターの案内")
-		var old: int = g.room.get_instance_id()
-		await tap(KEY_F)
-		await until(func(): return g.mode == g.Mode.ROOM and g.room.get_instance_id() != old, 3)
-		eq(g.room.view, goal, "展望室と1階の行き来")
-		if goal: near_eq((g.cam.position - earth.position).length() - earth.R - b.city.h, b.top + 1.5 + 1.65, .5, "展望室は屋上の高さ")
-	for w in g.room.people: w.node.position = Vector3(0, 0, -100)
-	g.room.pos = g.room.door - Vector3(0, 0, 1)
-	await tap(KEY_F)
-	await until(func(): return g.mode == g.Mode.WALK, 3)
 
 func map() -> void:
 	title = "星図"

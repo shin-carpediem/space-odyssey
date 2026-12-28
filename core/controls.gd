@@ -67,7 +67,7 @@ static func guide(walking: bool, riding: bool, flier: bool) -> Array:
 	var o := []
 	if touch: return ["左側をなぞる 移動 / 右側をなぞる 視点 ・ 走 走る・ブースト", "技 唱える ・ 跳 ジャンプ/噴射 ・ 避 回避", "F 話す・乗る・着陸 ・ 左上の絵に触れる 魔法を選ぶ", "図 星図 ・ ≡ 設定 ・ 説 説明を隠す" + (" ・ 船 どこからでも船に乗る" if walking or riding else " ・ 視 視点"), "街の道: © OpenStreetMap contributors"]
 	if riding: o = ["左スティック 進む・向き / 右スティック 視点", a[4] + " 全速力 ・ " + a[0] + (" 上昇(視線の向きに飛ぶ)" if flier else " ジャンプ"), "[F] 降りる ・ " + a[1] + " どこからでも船に乗る"] if pad else ["W S・↑ ↓ 進む・下がる / A D・← →・マウス 向き", "Shift 全速力 ・ " + ("Space 上昇(視線の向きに飛ぶ)" if flier else "Space ジャンプ"), "F 降りる ・ V どこからでも船に乗る"]
-	elif walking: o = ["左スティック 移動 / 右スティック 視点", a[4] + " 走る(水の上も) ・ " + a[0] + " ジャンプ/噴射 ・ " + ("○" if sony else "B") + " 回避", "[F] 話す・乗る・建物に入る ・ " + a[1] + " どこからでも船に乗る"] if pad else ["WASD・矢印キー 移動 / マウス 視点", "Shift 走る(水の上も) ・ Space ジャンプ/噴射 ・ E 回避", "F 話す・乗る・建物に入る ・ V どこからでも船に乗る"]
+	elif walking: o = ["左スティック 移動 / 右スティック 視点", a[4] + " 走る(水の上も) ・ " + a[0] + " ジャンプ/噴射 ・ " + ("○" if sony else "B") + " 回避", "[F] 話す・乗る ・ " + a[1] + " どこからでも船に乗る"] if pad else ["WASD・矢印キー 移動 / マウス 視点", "Shift 走る(水の上も) ・ Space ジャンプ/噴射 ・ E 回避", "F 話す・乗る ・ V どこからでも船に乗る"]
 	else: o = ["右スティック 旋回 / 左スティック 左右 ロール", "左スティック 上 前進 ・ 下 減速 ・ %s ブースト" % a[4], "[F] 着陸", a[1] + " 操縦席 / 外からの視点"] if pad else ["マウス 旋回 / A D・← → ロール", "W・↑ 前進 ・ S・↓ 減速 ・ Shift ブースト", "F 着陸", "V 操縦席 / 外からの視点"]
 	o.append_array(["十字キー 魔法を選ぶ ・ %s 唱える" % a[3], "[M] 星図 ・ %s 設定 ・ %s 説明を隠す" % [a[6], a[2]]] if pad else ["1〜3 / ホイール 魔法を選ぶ ・ Q / 右クリック 唱える", "M 星図 ・ ESC 設定 ・ H 説明を隠す"])
 	o.append("街の道: © OpenStreetMap contributors")

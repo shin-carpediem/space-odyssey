@@ -130,11 +130,10 @@ func _draw_hud() -> void:
 		text(c, Vector2(sz.x / 2, sz.y / 2), "画面をクリックして操作を始める", 28, Color.WHITE, true)
 	if g.mode == Game.Mode.WARP or map_open: return
 	var me: Vector3 = g.cam.position
-	var inside: bool = g.room != null
 	var riding: bool = g.mode == Game.Mode.RIDE
-	var walking: bool = g.on_foot() or inside
+	var walking: bool = g.on_foot()
 	var pit: bool = g.ship.pit.visible
-	for p in g.planets if not inside else []:
+	for p in g.planets:
 		var here: bool = p == g.near and p.landable and me.distance_to(p.position) < p.R * 2.2
 		if here:
 			var best: City
@@ -151,11 +150,11 @@ func _draw_hud() -> void:
 			marker(p.position, "%s  %s  %s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R)], Color(CY, .75), 6, false)
 	for w in g.wormholes if not walking else []:   # 近くのワームホールだけ
 		if is_instance_valid(w.node) and is_instance_valid(w.to) and me.distance_to(w.node.global_position) < 40000: marker(w.node.global_position, "ワームホール ── %sへ  %s" % [w.to.body.name, dist_str(me.distance_to(w.node.global_position))], Color(.8, .6, 1), 6)
-	if g.near and g.near.landable and g.alt < 500 and not inside:
+	if g.near and g.near.landable and g.alt < 500:
 		for d in g.near.doors:
 			var dd := me.distance_to(g.near.position + d.position)
 			if dd < 800 and dd > 12: marker(g.near.position + d.position + d.basis.y * 5, "扉  " + dist_str(dd), Color(1, .8, .5, .9), 5)
-	if walking and not inside: marker(g.ship.position, "宇宙船  " + dist_str(me.distance_to(g.ship.position)), Color(.7, 1, .7), 7, true)
+	if walking: marker(g.ship.position, "宇宙船  " + dist_str(me.distance_to(g.ship.position)), Color(.7, 1, .7), 7, true)
 	if g.near:
 		for f in g.monsters.list:
 			if f.dying < 0 and not f.asleep: marker(g.near.position + f.crown(), "%s  %d / %d" % ["■".repeat(clampi(ceili(10 * f.hp / f.row[5]), 0, 10)) + "□".repeat(10 - clampi(ceili(10 * f.hp / f.row[5]), 0, 10)), ceil(f.hp), f.row[5]], Color(1, .45, .35), 9, true)
@@ -180,7 +179,7 @@ func _draw_hud() -> void:
 	if riding or not walking and not pit:
 		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed(), 20)
 		if g.alt < 20000: text(c, Vector2(sz.x - 230, b + 6), "高度  " + dist_str(maxf(0, g.alt)), 16, Color(1, 1, 1, .8))
-	if not inside: _draw_magic()
+	_draw_magic()
 	var pr: String = g.prompt()
 	if pr != "": caption(Vector2(sz.x / 2, sz.y * (.55 if pit else .88)), pr, 22)
 	var y := 70.0 if sz.x > 1500 else 190.0   # 文字を大きくすると左右の欄にぶつかるので下げる
