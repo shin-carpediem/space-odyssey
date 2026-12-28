@@ -27,6 +27,7 @@ var sel := -1
 var jump_btn := Button.new()
 var info := Label.new()
 const HELP := 25.0
+const FAINT := .8            # いちばん遠い名札の濃さ。これより淡いと、昼の空で読めない
 const CY := Color(.55, .88, 1)
 const PLATE := Color(.02, .02, .08, .5)   # 文字の下に敷く板。明るい空の上でも読めるように
 const SMALL := 15            # これより小さい文字は使わない(1080pで18px相当)
@@ -134,17 +135,20 @@ func _draw_marks() -> void:
 	for m in marks:
 		if g.cam.is_position_behind(m[1]): continue
 		var s := g.cam.unproject_position(m[1]); var off := s.distance_to(mid) / (c.size.y * .5)
-		var a := (1 - smoothstep(.42, .7, off)) * lerpf(1, .65, m[4])
-		if a > .04 and Rect2(Vector2.ZERO, c.size).has_point(s): o.append([off + m[4] * .3 - (.15 if was.has(m[0]) else 0.0), m, s, a])   # 見えている名札を優先し、入れ替わりでちらつかせない
+		var a := lerpf(1, FAINT, m[4])   # 遠くても、昼の空で字が読める濃さまで
+		var held := was.has(m[0]); var way := 1 if off < (.62 if held else .55) else -1   # 視線に入れば現れ、外れれば消えていく
+		if (held or way > 0) and Rect2(Vector2.ZERO, c.size).has_point(s): o.append([off + m[4] * .3 - (.15 if held else 0.0) + (0.0 if way > 0 else 9.0), m, s, a, way])   # 見えている名札を優先し、入れ替わりでちらつかせない
 	o.sort_custom(func(x, y): return x[0] < y[0])
 	for q in o:
 		var m: Array = q[1]; var s: Vector2 = q[2]; var w := width(m[2], SMALL) + 24
 		var box := Rect2(s.x - w / 2, s.y - 38, w, 46)
 		if taken.any(func(t): return t.intersects(box)): continue
-		taken.append(box); _seen[m[0]] = minf(was.get(m[0], 0.0) + _dt * 4, 1)
-		var col := Color(m[3], q[3] * _seen[m[0]])
+		var now := minf(was.get(m[0], 0.0) + _dt * 5 * q[4], 1)
+		if now <= 0: continue
+		taken.append(box); _seen[m[0]] = now
+		var col := Color(m[3], q[3] * _seen[m[0]])   # 薄めるのは、現れるときと消えるときの短い間だけ
 		_diamond(s, 7, col)
-		c.draw_rect(Rect2(box.position, Vector2(w, 23)), Color(PLATE, .6 * col.a)); text(c, s + Vector2(0, -21), m[2], SMALL, col.lerp(Color(1, 1, 1, col.a), .35), true, -1, false)   # 淡いとき、縁取りは字をつぶすので付けない
+		c.draw_rect(Rect2(box.position, Vector2(w, 23)), Color(PLATE, .7 * col.a)); text(c, s + Vector2(0, -21), m[2], SMALL, col.lerp(Color(1, 1, 1, col.a), .35), true, -1, false)   # 淡いとき、縁取りは字をつぶすので付けない
 
 func _diamond(s: Vector2, r: float, col: Color) -> void:
 	c.draw_polyline(PackedVector2Array([s + Vector2(0, -r), s + Vector2(r, 0), s + Vector2(0, r), s + Vector2(-r, 0), s + Vector2(0, -r)]), col, 1.5, true)
