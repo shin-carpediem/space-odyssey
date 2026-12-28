@@ -3,6 +3,10 @@ class_name Sound extends Node
 # どの音も 0 から満ち、0 へ引いてから止まる。鳴りっぱなしにはせず、黙っている間を挟む。
 # 出口 (default_bus_layout.tres): Out = 外の音 (船の中ではこもる)、Step = 足音 (石室では響く)、Master = 全体。山は抑える
 
+# 全体の大きさ (dB)。環境音と足音の釣り合いは、この二つだけで決める
+const AROUND := 8.0
+const STEPS := 5.0
+
 # 一つの鳴りつづける音
 class Voice:
 	var player := AudioStreamPlayer.new()
@@ -24,7 +28,7 @@ class Voice:
 		level = move_toward(lerpf(level, to, 1 - exp(-dt / pace)), to, dt * .002)
 		if level > .0005:
 			if not player.playing: player.play(1 + randf() * (player.stream.get_length() - 2.5))   # 毎回同じ所からは始めない
-			player.volume_linear = level
+			player.volume_linear = level * db_to_linear(AROUND)
 		elif player.playing: player.stop()
 
 const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "insects"]
@@ -178,7 +182,7 @@ func _walk(dt: float) -> void:
 func _step(at: Vector3, force: float) -> void:
 	_since = 0
 	var p: AudioStreamPlayer = steps[surface(g.near, at)]
-	p.volume_linear = .3 * force; p.play()
+	p.volume_linear = .3 * force * db_to_linear(STEPS); p.play()
 
 # 足もとの地面: grass / soil / stone / snow / water。at は星の座標
 static func surface(p: Planet, at: Vector3) -> String:
