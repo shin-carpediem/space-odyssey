@@ -75,7 +75,7 @@ def ball_mesh(c, r, rows=8, cols=12):
     i = (np.arange(rows)[:, None] * (cols + 1) + np.arange(cols)[None, :]).ravel()
     return c + n * r, n, np.concatenate([np.stack([i, i + 1, i + cols + 1], 1), np.stack([i + 1, i + cols + 2, i + cols + 1], 1)])
 
-ROUGH = {"sentinel": .03, "crag": .03, "colossus": .03, "dusk": .012}   # 岩の体に彫る凹凸の深さ。細い部品のある体や、毛・氷・金属・布の体には彫らない
+ROUGH = {"sentinel": .03, "colossus": .03, "dusk": .012}   # 岩の体に彫る凹凸の深さ。細い部品のある体や、毛・氷・金属・布の体には彫らない
 
 def write(name, body):
     body.reduce = .35 if name in ROUGH else .6   # 表面を彫る岩の体は、彫るぶんの細かさを残す
@@ -473,39 +473,6 @@ def ray():   # エイ。平たい体の両側に広い翼、細く長い尾
     return b
 
 # ---------------------------------------------------------------- 敵。b.eye() で置いた所が光る
-def crag():    # 岩山が四つ足で歩き出した岩獣。背に峰が並び、裂け目の奥が燃える
-    b = Body(.036, .025); rng = np.random.default_rng(11)
-    b.box("root", (0, 1.05, 0), (.62, .4, .9)); b.box("root", (0, 1.5, .1), (.45, .25, .6), ACCENT)
-    for i in range(18):
-        c = (rng.uniform(-.55, .55), rng.uniform(1.35, 1.95), rng.uniform(-.75, .85)); b.box("root", c, rng.uniform(.1, .26, 3), ACCENT if i % 3 == 0 else SKIN)
-    for i in range(7):   # 峰
-        x, z = rng.uniform(-.4, .4), rng.uniform(-.5, .7); b.rod("root", (x, 1.7, z), (x + rng.uniform(-.15, .15), rng.uniform(2.3, 3.0), z + rng.uniform(-.1, .2)), .2, .03, DARK if i % 2 else SKIN)
-    h = b.bone("head", "root", (0, 1.1, -.9), (X, .5, .07, 2)); b.box(h, (0, 1.05, -1.2), (.36, .3, .34)); b.box(h, (0, 1.34, -1.15), (.32, .1, .32), ACCENT)
-    j = b.bone("jaw", h, (0, .85, -1.0), (X, 0, .12, 2)); b.box(j, (0, .7, -1.25), (.3, .09, .32), ACCENT); b.eye((0, .84, -1.3), np.array((.26, .05, .3)), j)
-    for s in (-1, 1):
-        b.eye((s * .2, 1.12, -1.55), np.array((.09, .04, .06)), h); b.rod(h, (s * .3, 1.3, -1.3), (s * .52, 1.6, -1.62), .09, .03, DARK)
-        b.eye((s * .64, 1.1, .1), np.array((.06, .07, .6)), "root")   # 脇腹の裂け目
-    for name, z, s, ph in (("FL", -.6, -1, 0), ("FR", -.6, 1, np.pi), ("BL", .62, -1, np.pi), ("BR", .62, 1, 0)):
-        leg = b.bone("leg_" + name, "root", (s * .55, .9, z), (X, ph, .35, 0))
-        b.box(leg, (s * .58, .5, z), (.22, .42, .25)); b.box(leg, (s * .6, .12, z - .05), (.28, .12, .32), ACCENT); b.eye((s * .58, .5, z), np.array((.275, .035, .3)), leg)
-    return b
-
-def berg():    # 浮かぶ氷山。尖った峰が上にも下にも伸び、裂け目の奥が光る。まわりを氷のかけらが巡る
-    b = Body(.034, .012); rng = np.random.default_rng(3)
-    b.ball("root", (0, 1.25, 0), (.8, .26, .85))
-    for i in range(12):   # 上の峰。中ほど高く
-        a = i * 2.4; rr = .08 + .55 * rng.random(); x, z = np.cos(a) * rr, np.sin(a) * rr + .12
-        b.rod("root", (x, 1.25, z), (x * 1.1 + rng.uniform(-.08, .08), 3.1 - rr * 2.3 + rng.uniform(-.15, .15), z * 1.1), .32 - rr * .2, .02, ACCENT if i % 3 == 0 else SKIN)
-    for i in range(8):    # 下の氷柱
-        a = i * 1.9; rr = .08 + .45 * rng.random(); x, z = np.cos(a) * rr, np.sin(a) * rr
-        b.rod("root", (x, 1.2, z), (x * .8, .1 + rr * 1.4, z * .8), .26 - rr * .22, .02, ACCENT if i % 2 else SKIN)
-    b.eye((0, 1.72, -.33), np.array((.13, .34, .16)), "root"); b.eye((0, 1.25, 0), np.array((.83, .05, .88)), "root")   # 芯と、棚を一周する光の筋
-    for i in range(5):    # 巡るかけら
-        a = i * 2 * np.pi / 5 + .4; c = np.array((np.cos(a) * 1.25, 1.5 + .35 * np.sin(i * 2.2), np.sin(a) * 1.25))
-        sh = b.bone("shard%d" % i, "root", (0, 1.4, 0), (Y, i * 1.3, .3, 2))
-        b.rod(sh, c, c + (0, .5, 0), .13, .015, ACCENT); b.rod(sh, c, c - (0, .38, 0), .13, .015)
-    return b
-
 def titan():   # 鎧の巨人。顔はなく、兜の奥に一つ目が光る
     b = Body(.034, .05)
     b.ball("root", (0, 1.25, .02), (.34, .26, .25)); b.rod("root", (0, 1.35, .03), (0, 1.95, -.02), .3, .42)
@@ -666,7 +633,7 @@ PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sh
     "penguin": lambda: crane("penguin"), "ostrich": lambda: crane("ostrich"), "bat": lambda: bird("bat"), "drake": lambda: bird("drake"), "moth": lambda: bird("moth"), "shark": lambda: swimmer("shark"), "ray": ray,
     "lizard": lizard, "frog": frog, "kanga": kanga, "spider": spider, "beetle": beetle, "octo": lambda: jelly("octo"),
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
-    "crag": crag, "berg": berg, "titan": titan,
+    "titan": titan,
     "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "shroud": shroud,
     "dusk": dusk, "frost": frost, "nova": nova, "abyss": abyss}
 
