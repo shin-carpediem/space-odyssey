@@ -55,7 +55,7 @@ void fragment(){
 	float glass=w*(1.0-frame); float rev=1.0-0.65*smoothstep(0.84,0.97,in_f.y); // 窓は壁より奥にあり、上の縁に影が落ちる
 	vec3 fc=mix(wall_c*0.35+0.05,vec3(0.10,0.06,0.04),door);
 	ALBEDO=mix(mix(wall,fc,frame),mix(inn*0.2*rev*(1.0-0.6*fr*day),vec3(0.12,0.07,0.04),door*step(in_f.y,0.7)),glass);
-	EMISSION=glass*(inn*on*energy*mix(1.3,0.12,day)+sky*1.5*rev)*(1.0-door*step(in_f.y,0.7));   // 昼は部屋の明かりより空の映り込みが勝つ
+	EMISSION=glass*(inn*on*energy*mix(mix(vec3(1.3),vec3(2.4,1.5,0.7),earthly),vec3(0.12),day)+sky*1.5*rev)*(1.0-door*step(in_f.y,0.7));   // 昼は部屋の明かりより空の映り込みが勝つ
 	ROUGHNESS=mix(ro,0.08,glass); METALLIC=metal*(1.0-glass)*0.5; SPECULAR=mix(0.35,0.7,glass);
 	h-=w*0.09*mid; h+=frame*0.05*mid;
 	NORMAL=bump(NORMAL,VERTEX,h*mid);
