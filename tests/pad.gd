@@ -76,8 +76,8 @@ func spells() -> void:
 	await push(JOY_BUTTON_DPAD_DOWN); eq(m.current.name, "暗黒太陽崩壊", "十字キー下で次の呪文")
 	await push(JOY_BUTTON_DPAD_UP); await push(JOY_BUTTON_DPAD_UP); eq(m.current.name, "天河瀑流", "上で前の呪文(端からは反対の端へ)")
 	await push(JOY_BUTTON_DPAD_LEFT); eq(m.current.name, "天断大刃", "左で前の系統(端からは反対の端へ)"); await push(JOY_BUTTON_DPAD_RIGHT); eq(m.current.name, "巨星隕墜", "右で次の系統")
-	m.current = m.spells.filter(func(s): return s.name == "瞬間転移")[0]; m.mp = 100
-	await push(JOY_BUTTON_RIGHT_SHOULDER); check(m.mp < 100, "RBで唱える")
+	m.current = m.spells.filter(func(s): return s.name == "瞬間転移")[0]; var n0 := m.casts
+	await push(JOY_BUTTON_RIGHT_SHOULDER); eq(m.casts, n0 + 1, "RBで唱える")
 
 func star_map() -> void:
 	title = "パッドで星図"
@@ -148,9 +148,9 @@ func touching() -> void:
 	d = InputEventScreenDrag.new(); d.index = 1; d.position = root.get_final_transform() * Vector2(sz.x * .6 + 200, 400); d.relative = root.get_final_transform().basis_xform(Vector2(200, 0)); Input.parse_input_event(d); Input.flush_buffered_events(); await frames(3)
 	check(g.walker.facing.angle_to(face) > .2, "右側をなぞると向きが変わる"); await finger(1, Vector2(sz.x * .6 + 200, 400), false)
 	var at := func(a: String) -> Vector2: return pads._buttons().filter(func(b): return b[0] == a)[0][2]
-	g.magic.current = g.magic.spells[0]; g.magic.mp = Magic.MP   # 向きや地形によらず撃てる技で
+	g.magic.current = g.magic.spells[0]; var cast0: int = g.magic.casts   # 向きや地形によらず撃てる技で
 	await finger(2, at.call("cast"), true); await finger(2, at.call("cast"), false)
-	check(g.magic.mp < Magic.MP, "「技」で唱える")
+	eq(g.magic.casts, cast0 + 1, "「技」で唱える")
 	check(pads._buttons().all(func(b): return b[0] != "fire"), "歩いているときは「攻」を出さない")
 	await finger(2, at.call("jump"), true); await frames(5); check(not g.walker.grounded, "「跳」で跳ぶ"); await finger(2, at.call("jump"), false)
 	await finger(2, at.call("pause"), true); await finger(2, at.call("pause"), false)

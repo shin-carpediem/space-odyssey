@@ -20,9 +20,8 @@ func run() -> void:
 	await foes()
 	await planets()
 
-func cast(n: String, full := true) -> void:
+func cast(n: String) -> void:
 	m.current = m.spells.filter(func(s): return s.name == n)[0]
-	if full: m.mp = Magic.MP
 	g.hud.msgs.clear()
 	await tap(KEY_Q)
 
@@ -35,12 +34,7 @@ func choosing() -> void:
 	await tap(KEY_3); eq(m.current.name, "瞬間転移", "同じ系統で次の呪文")
 	await tap(KEY_3); eq(m.current.name, "時空断層", "一周する")
 	for i in Magic.SCHOOLS.size(): check(m.spells.any(func(s): return s.school == i), "空の系統がない")
-	m.mp = 5.0
-	var at: Vector3 = g.ship.position
-	await cast("瞬間転移", false)
-	check(said("魔力が足りない") and g.ship.position.distance_to(at) < 50, "魔力が足りないと唱えられない")
-	await secs(2); check(m.mp > 14 and m.mp < 19, "魔力は時間で戻る")
-	await cast("巨星隕墜"); near_eq(m.mp, Magic.MP, .3, "失敗では魔力が減らない")
+	var n0 := m.casts; await cast("巨星隕墜"); eq(m.casts, n0, "失敗は唱えた数に入らない")
 	check(said("大地"), "失敗の理由が出る")
 
 func trees() -> void:
@@ -49,7 +43,7 @@ func trees() -> void:
 	var tree: Fragile = earth.things_near(spot * earth.R, 300).filter(func(f): return f.kind == Fragile.TREE)[0]
 	await stand(tree.pos() + tree.pos().cross(Vector3.UP).normalized() * 12)
 	await look(tree.pos() + tree.pos().normalized() * 2)
-	await cast("天断大刃"); near_eq(m.mp, 60, .5, "消費 40")
+	var n1 := m.casts; await cast("天断大刃"); await cast("天断大刃"); await cast("天断大刃"); eq(m.casts, n1 + 3, "何度でも続けて唱えられる")
 	check(await until(func(): return broken(tree), 3), "技で木が倒れる")
 	await secs(3)
 	await cast("万象再生")
@@ -236,7 +230,7 @@ func foes() -> void:
 	check(big.down > 0 and big.held > 0 and said("体勢を崩した"), "巨体は、大きく打たれると体勢を崩して動けなくなる")
 	m.imbue = 0; var h2: float = big.hp; g.monsters._hit(big, 10); near_eq(h2 - big.hp, 15, .01, "崩れている間は 1.5 倍効く")
 	m.chain = 0; m._chain_t = 0; await cast("天断大刃"); eq(m.chain, 0, "一発目は連携なし")
-	await cast("万雷天墜"); eq(m.chain, 1, "違う技を続けると連携"); near_eq(m.power, Magic.POWER * 1.15 * 45 / 40, .01, "連携で威力が増す")
+	await cast("万雷天墜"); eq(m.chain, 1, "違う技を続けると連携"); near_eq(m.power, Magic.POWER * 1.15 * 1.125, .01, "連携で威力が増す")
 	await cast("万雷天墜"); eq(m.chain, 0, "同じ技を続けると連携は切れる")
 	m._chain_t = 0; await frames(2)
 	var trees := earth.things_near(here(), 300).filter(func(t): return t.kind == Fragile.TREE and not earth.scars.has(t.id) and t.pos().distance_to(here()) > 60)

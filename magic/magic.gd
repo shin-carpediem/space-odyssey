@@ -2,29 +2,26 @@ class_name Magic
 # 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。見栄えのする大技は arcana.gd。
 const SCHOOLS := ["破壊", "生命", "時空", "光刃"]
 const POWER := 5.0           # 技の倍率。範囲も見た目もこの倍
-const BASE := 40.0            # いちばん軽い技の消費。これより重い技は、その比だけ大きい
 const AWAKE := 1.5           # 解放中は、さらにこの倍
-const MP := 100.0
-const REGEN := 6.0           # 1秒あたり
 const AWAKE_SECONDS := 20.0   # 解放が続く秒数
 
 class Spell:
 	var school: int
 	var name: String         # 内部の呼び名。画面には出さない(出すのは note)
-	var cost: float
+	var big: float           # 規模と威力の比。大技ほど大きい
 	var note: String
 	var run: Callable        # 失敗したら理由を返す。成功なら ""。攻撃の魔法は、狙いが定まったら放つ関数を返す
 	var col: Color           # 技の力の色
-	func _init(s: int, n: String, c: float, about: String, f: Callable, tint := Color.WHITE) -> void: school = s; name = n; cost = c; note = about; run = f; col = tint
+	func _init(s: int, n: String, size: float, about: String, f: Callable, tint := Color.WHITE) -> void: school = s; name = n; big = size; note = about; run = f; col = tint
 
 var g: Game
 var spells: Array[Spell]
 var current: Spell
-var mp := MP
+var casts := 0               # 唱えた回数
 var power := POWER           # いま放つ魔法の倍率
 var arcana: Arcana
 var surge := 0.0             # 解放のゲージ 0〜1。敵に当てるとたまる
-var awake := 0.0             # 解放の残り秒。その間は、どの技も威力が増し、魔力がすぐ戻り、足も速い
+var awake := 0.0             # 解放の残り秒。その間は、どの技も威力が増し、足も速い
 
 var _aura := 0.0
 
@@ -34,19 +31,19 @@ func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
 	var a := func(f: Callable) -> Callable: return func(): return f
 	spells = [
-		Spell.new(0, "巨星隕墜", 40, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
-		Spell.new(0, "暗黒太陽崩壊", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
-		Spell.new(0, "灼天落日", 60, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
-		Spell.new(0, "天河瀑流", 70, "光の滝が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
-		Spell.new(1, "万象再生", 40, "周囲の木・建物・大地を元に戻す", _regrow),
-		Spell.new(1, "幻獣召喚", 40, "その土地の生き物を友として呼ぶ", _summon),
-		Spell.new(1, "千樹縛鎖", 40, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
-		Spell.new(2, "時空断層", 45, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも風化する", a.call(arcana.rift), Arcana.MOON),
-		Spell.new(2, "瞬間転移", 40, "視線の先へ跳ぶ", _blink),
-		Spell.new(3, "天断大刃", 40, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
-		Spell.new(3, "万雷天墜", 45, "巨大な雷を撃ち放ち、遠くの的を貫く", a.call(arcana.judgment), Arcana.THUNDER),
-		Spell.new(3, "次元断裂", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
-		Spell.new(3, "万剣降臨", 45, "光の剣を次々に撃ち出して突き立て、まとめて爆ぜさせる", a.call(arcana.blades), Arcana.THUNDER)]
+		Spell.new(0, "巨星隕墜", 1, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
+		Spell.new(0, "暗黒太陽崩壊", 1.5, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
+		Spell.new(0, "灼天落日", 1.5, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
+		Spell.new(0, "天河瀑流", 1.75, "光の滝が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
+		Spell.new(1, "万象再生", 1, "周囲の木・建物・大地を元に戻す", _regrow),
+		Spell.new(1, "幻獣召喚", 1, "その土地の生き物を友として呼ぶ", _summon),
+		Spell.new(1, "千樹縛鎖", 1, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
+		Spell.new(2, "時空断層", 1.125, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも風化する", a.call(arcana.rift), Arcana.MOON),
+		Spell.new(2, "瞬間転移", 1, "視線の先へ跳ぶ", _blink),
+		Spell.new(3, "天断大刃", 1, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
+		Spell.new(3, "万雷天墜", 1.125, "巨大な雷を撃ち放ち、遠くの的を貫く", a.call(arcana.judgment), Arcana.THUNDER),
+		Spell.new(3, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
+		Spell.new(3, "万剣降臨", 1.125, "光の剣を次々に撃ち出して突き立て、まとめて爆ぜさせる", a.call(arcana.blades), Arcana.THUNDER)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ
@@ -57,15 +54,14 @@ func choose(school: int, step := 1) -> void:
 func cast() -> void:
 	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK, Game.Mode.RIDE]:
 		_fizzle("ここでは魔法を使えない"); return
-	if mp < current.cost: _fizzle("魔力が足りない (%d 必要)" % current.cost); return
 	var out: Variant = current.run.call()
 	if out is String and out != "": _fizzle(out); return
-	mp -= current.cost
+	casts += 1
 	if not out is Callable: return
 	chain = mini(chain + 1, 4) if _chain_t > 0 and current != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
 	_last = current; _chain_t = 5.0
 	if current.col != Color.WHITE: _tint = current.col; imbue = 12.0   # 放った技の力が、しばらく残る
-	power = POWER * maxf(current.cost / BASE, 1) * (AWAKE if awake > 0 else 1.0) * (1 + .15 * chain)   # 消費が重い技ほど、規模も威力も大きい
+	power = POWER * current.big * (AWAKE if awake > 0 else 1.0) * (1 + .15 * chain)
 	if g.heavens.rain > .5 and current.col in [Arcana.THUNDER, Arcana.AZURE]: power *= 1.3; g.hud.say("雨が、雷と水の技に力を与える", 2)
 	out.call()
 
@@ -78,7 +74,7 @@ func release() -> void:
 	if not g.on_foot(): return
 	if awake > 0: _finisher(); return
 	if surge < 1: g.hud.say("解放の力がまだたまっていない (敵に技を当てるとたまる)", 2); return
-	surge = 0; awake = AWAKE_SECONDS; mp = MP
+	surge = 0; awake = AWAKE_SECONDS
 	var p := g.near; var at := g.walker.pos - p.position
 	Fx.motes(p, at, Arcana.GOLD, 120, 8, 1.6, 30, .08); Fx.light(p, at + at.normalized() * 3, Arcana.GOLD, 80, 8, 1.2); _ring(p, at, Arcana.GOLD, 90, 1.2)   # 足元の爆発は視界をふさぐので、輪と立ちのぼる粒で; _ring(p, at, Color.WHITE, 50, .8)
 	g.monsters.hit_near(at, 70, 120); g.shake = 1.2; g.hud.flash = .8
@@ -109,7 +105,6 @@ func _fizzle(why: String) -> void:
 	g.hud.say(why, 2)
 
 func tick(dt: float) -> void:
-	mp = minf(MP, mp + REGEN * dt * (5.0 if awake > 0 else 1.0))
 	_chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
 	if awake > 0:
