@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled,alpha_to_coverage;
+render_mode cull_disabled,alpha_to_coverage,specular_disabled; // 照り返しは付けない。低い日が葉をかすめると、葉の色を失って白く光る
 #include "screen.gdshaderinc"
 global uniform float game_time;
 #include "noise.gdshaderinc"
@@ -54,6 +54,6 @@ void fragment(){
 		c*=mix(0.5,1.15,smoothstep(-0.5,0.7,ny)); c=mix(c,c*vec3(1.3,1.08,0.5),smoothstep(0.55,0.85,dry)*0.55); c=mix(c,c*vec3(0.7,0.85,0.75),smoothstep(0.45,0.15,dry)*0.5); // 樹冠の下は暗く、木立ごとに色が違う
 	}
 	if(!FRONT_FACING) NORMAL=-NORMAL;
-	ALBEDO=c; ROUGHNESS=0.75; SPECULAR=0.25; BACKLIGHT=c*0.7;
+	ALBEDO=c; BACKLIGHT=c*0.7;
 	ALBEDO=enc(ALBEDO); BACKLIGHT=enc(BACKLIGHT);
 }

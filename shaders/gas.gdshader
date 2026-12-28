@@ -13,7 +13,7 @@ void fragment(){
 	vec3 col=mix(ca,cb,smoothstep(0.25,0.75,s)); col=mix(col,cc,s2*0.5);
 	ALBEDO=col*(0.7+0.5*w2); ROUGHNESS=1.0; SPECULAR=0.0;
 	EMISSION=ALBEDO*pow(1.0-max(dot(NORMAL,VIEW),0.0),3.0)*0.05;
-	EMISSION+=far_sun(ALBEDO,p,sun,length(VERTEX));
+	EMISSION+=far_sun(ALBEDO,p,sun,length(VERTEX)); ALBEDO*=1.0-0.8*sun_block*smoothstep(3500.0,7000.0,length(VERTEX)); // 地上の月明かりは、空の星までは照らさない
 	FOG=haze_to(length(VERTEX),normalize((INV_VIEW_MATRIX*vec4(-VIEW,0.0)).xyz));
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }
