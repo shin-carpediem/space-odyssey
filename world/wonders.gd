@@ -76,20 +76,20 @@ static func mesh(kind: String) -> ArrayMesh:
 			parts[0][1] = Transform3D(Basis.from_scale(Vector3(1, 1, .6)), Vector3.ZERO)
 		"卓状台地":   # 頂が平らで、壁の切り立つ赤い岩山がいくつも立つ
 			for i in 6:
-				var at: Vector3 = spot.call(70); var w := r.randf_range(22, 42); var h := r.randf_range(55, 105)
-				parts.append(_mound(w * 1.45, func(u, n): return h * .5 * pow(1 - u, .8) + 30 * u * u - 20 * u, red, i, at, 1.0, 14)); parts.append(_mound(w, func(u, n): return h * smoothstep(1.0, .8, u) * (1 + .03 * n), red, i + 9, at, 1.0, 16))   # 崩れた岩のすそと、その上の台地
+				var at: Vector3 = spot.call(70); var w := r.randf_range(26, 52) if i < 4 else r.randf_range(10, 15); var h := r.randf_range(45, 70)   # 広い台地が四つと、細い岩塔が二つ
+				parts.append(_mound(w * 1.45, func(u, n): return h * .5 * pow(1 - u, .8) + 30 * u * u - 20 * u, red, i, at, 1.0, 14)); parts.append(_mound(w, func(u, n): return (h * (1 + .03 * n) + 30 * u * u) * smoothstep(1.0, .9, u), red, i + 9, at, 1.0, 16))   # 崩れた岩のすそと、その上の台地
 		"石柱林", "海の奇岩":   # 細く高い岩の柱が林のように立つ。海のものは頂に木が茂る
 			for i in 16:
 				var isle := kind == "海の奇岩"; var at: Vector3 = spot.call(62); var w := r.randf_range(13, 22) if isle else r.randf_range(8, 14); var h := r.randf_range(30, 75) if isle else r.randf_range(50, 115)
 				parts.append(_mound(w, func(u, n): return h * pow(1 - u, .3) * (1 + .12 * n) + 30 * u * u - 25 * u, grey, i, at, 1.0, 12))   # 根もとまで切り立つ
 				if isle: parts.append(Shape.blob(w * .6, w * .3, w * .6, at.x, h * .97, at.z, leaf))
 		"滝":   # 切り立った台地の上を川が流れ、縁から幾筋もの水が落ちる。足もとに滝つぼ
-			var water := Themes.mat(Color(.78, .88, .94), .08, 0, .25, 9)
-			parts.append(_mound(100, func(u, w): return 70 * smoothstep(1.0, .8, u) * (1 + .04 * w), grey, 4))
+			var water := Shape.shader("falls")
+			parts.append(_mound(100, func(u, w): return (70 * (1 + .02 * w) + 30 * u * u) * smoothstep(1.0, .88, u), grey, 4))
 			parts.append(Themes.B(46, 1.2, 84, 0, 69.6, 42, pool))   # 台地の上の川
 			for i in 13:
-				var a := (i - 6) * .11 + r.randfn() * .02; var d := Vector3(sin(a), 0, cos(a))
-				parts.append(Themes.B(r.randf_range(3, 8), 76, 1.6, d.x * 90.5, -3, d.z * 90.5, water, Vector3(-.26, a, 0)))
+				var a := (i - 6) * .11; var d := Vector3(sin(a), 0, cos(a))
+				parts.append(Themes.B(11, 76, 1.2, d.x * 94.5, -3, d.z * 94.5, water, Vector3(-.13, a, 0)))
 			parts.append(Themes.C(58, 62, 18, 0, -16.5, 118, pool, 28))
 		"石灰棚":   # 白い石灰の棚が段々に重なり、棚ごとに青い湯をたたえる
 			var lime := Themes.mat(Color(.9, .89, .84), 0, 0, .7, 0)
@@ -97,10 +97,8 @@ static func mesh(kind: String) -> ArrayMesh:
 			for i in 7:
 				var w := 60.0 - i * 7.5
 				parts.append(Themes.C(w, w + 3, 9, i * 5.0, i * 5.0 - 8, 0, lime, 26)); parts.append(Themes.C(w - 2.5, w - 2.5, .4, i * 5.0, i * 5.0 + .9, 0, pool, 26))
-		"熱水泉":   # 中心は深い青、縁へ緑・黄・橙と色の輪が広がる泉
-			parts.append(Themes.C(62, 72, 20, 0, -19.5, 0, Themes.mat(Color(.8, .77, .7), 0, 0, .8, 0), 30))
-			var rings := [[50, Color(.8, .36, .1)], [42, Color(.85, .68, .18)], [34, Color(.3, .6, .28)], [27, Color(.12, .58, .68)], [17, Color(.04, .2, .5)]]
-			for i in rings.size(): parts.append(Themes.C(rings[i][0], rings[i][0], .3, 0, .5 + i * .08, 0, Themes.mat(rings[i][1], 0, 0, .15, 9), 30))
+		"熱水泉":   # 中心は深い青、縁へ緑・黄・橙と色の帯が乱れながら広がる泉。まわりは白く乾いた湯の華の、低い丘
+			parts.append(_mound(72, func(u, w): return 2.5 * smoothstep(.45, .8, u) * (1 + .3 * w) + 30 * u * u * smoothstep(1.0, .86, u), Shape.shader("spring"), 6, Vector3.ZERO, 1.0, 40))
 		"氷河":   # 青白い氷の盛り上がりに、砕けた氷の塔が立ち並ぶ
 			var ice := Themes.mat(Color(.72, .86, .94), 0, .1, .15, 9)
 			parts.append(_mound(85, func(u, w): return 16 * (1 - u * u) * (1 + .3 * w), snow, 2))
