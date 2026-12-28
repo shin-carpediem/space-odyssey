@@ -252,6 +252,14 @@ func foes() -> void:
 	check(nb.scale.x < .3 and nb.held > 0, "時空の歪みから出きるまでは、小さく、動かない %s" % nb.scale.x)
 	var still := g.clock; await secs(.3); check(g.clock - still < .05, "敵が抜け出てくるあいだ、草も塵も止まる %s" % (g.clock - still))
 	await secs(Monsters.EMERGE); still = g.clock; await secs(.3); check(g.clock - still > .2, "出きると、また動きだす %s" % (g.clock - still)); check(nb.scale.x > 2.5 and nb.held <= 0, "出きると元の大きさで動き出す %s" % nb.scale.x)
+	for k in Monsters.KINDS:   # 透ける体は、後から描かれる裂け目に塗りつぶされる
+		if k == Monsters.VAST: continue
+		mo.clear(); for n in earth.get_children(): if n is MeshInstance3D and n.material_override and n.material_override.shader.resource_path.ends_with("still.gdshader"): n.free()
+		var out := g.monsters.spawn(earth, k, (here() + g.walker.facing * 130).normalized() * earth.R, -g.walker.facing); out.bite = 1e9
+		var gate := earth.get_children().filter(func(n): return n is MeshInstance3D and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("still.gdshader"))
+		var body: MeshInstance3D = out.find_children("*", "MeshInstance3D", true, false)[0]
+		check(gate.size() == 1 and range(body.mesh.get_surface_count()).all(func(i): return body.get_surface_override_material(i).render_priority > gate[0].material_override.render_priority), "%sの体は、裂け目より後に描かれて隠れない" % k)
+	mo.clear(); await secs(2.2)
 	wolf = await foe("石番兵", 12)
 	wolf.hp = 1; wolf.bite = 1e9
 	await look(wolf.heart()); await cast("天断大刃")
