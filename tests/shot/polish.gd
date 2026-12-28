@@ -1,12 +1,13 @@
 extends RefCounted
 # 決まったカメラから世界の見た目を撮り、そのつどコマ時間も測る。変える前と後で同じ画を見比べるために。
-# ARGS='SET=earth' (既定) か SET=worlds。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
+# ARGS='SET=earth' (既定) か SET=worlds か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
 var t: ShotStage; var g: Game; var only: PackedStringArray
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, false); g = t.g; g.hud.visible = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	only = t.arg("ONLY", "").split(",", false); g.set_process(false); g.ship.visible = false; g.ship.pit.visible = false
 	if t.arg("SET", "earth") == "earth": await earth()
+	elif t.arg("SET") == "move": await move()
 	else: await worlds()
 
 # p の dir の上 up_m に置いたカメラを、向き yaw・見下ろし pitch (度) で構え、地形がそろうまで待って撮る
@@ -24,10 +25,10 @@ func view(n: String, p: Planet, dir: Vector3, up_m: float, yaw: float, pitch: fl
 		if calm > (12 if t.arg("QUICK") != "" else 40) and i > (30 if t.arg("QUICK") != "" else 90): break
 	if t.arg("QUICK") != "": print("PERF %s まで %.1f 秒" % [n, Time.get_ticks_msec() / 1000.0]); await t.shot(n); return   # 見た目だけ
 	var ms := []; var last := Time.get_ticks_usec()
-	for i in 150:
+	for i in 500:
 		tick(p, up_m); await t.process_frame
 		var now := Time.get_ticks_usec(); ms.append((now - last) / 1000.0); last = now
-	ms.sort(); print("PERF [%.0f秒] %s: 中央 %.2f ms / 遅い1割 %.2f ms / 計 1 秒" % [Time.get_ticks_msec() / 1000.0, n, ms[75], ms[135]])
+	ms.sort(); print("PERF [%.0f秒] %s: 速い1割 %.2f ms / 中央 %.2f ms / 遅い1割 %.2f ms / 計 1 秒" % [Time.get_ticks_msec() / 1000.0, n, ms[50], ms[250], ms[450]])   # ほかの仕事で混んでいるときは、速い1割で比べる
 	await t.shot(n)
 
 func tick(p: Planet, alt: float) -> void:
@@ -81,3 +82,15 @@ func worlds() -> void:
 		var side := d.cross(Vector3.UP).normalized(); var yaw := rad_to_deg(side.signed_angle_to(s.slide(d).normalized(), d))
 		await view(n + "4空", p, d, 1.75, yaw + 12, 38, 85)   # 日のある側の空
 		await view(n + "2上空", p, d, 220, 60, -14)
+
+# 歩き (1.5cmずつ) と低空の飛行 (15cmずつ) を、時計を止めて連写する。動くのはカメラだけなので、細かな明滅はすべて模様のちらつき
+func move() -> void:
+	for n in ["水星", "金星", "月", "火星", "エウロパ", "ガニメデ", "チタニア", "トリトン", "地球"]:
+		var p := t.planet(n); var s := sun_of(p)
+		var d := find(p, func(q): return q.dot(s) > .4 and q.dot(s) < .75 and p.height(q) > p.sea + 8 and p.normal_at(q).dot(q) > .96)
+		for m in [["歩き", 1.75, .015, -6.0], ["低空", 45.0, .15, -16.0]]:
+			await view(n + m[0], p, d, m[1], 60, m[3])
+			if not only.is_empty() and not Array(only).any(func(o): return (n + m[0]).contains(o)): continue
+			var from := g.cam.position; var fwd := (-g.cam.basis.z).slide(d).normalized()
+			for i in 8:
+				g.cam.position = from + fwd * m[2] * (i + 1); tick(p, m[1]); await t.process_frame; await t.shot("%s%s+%d" % [n, m[0], i])

@@ -21,7 +21,7 @@ void vertex(){ lp=VERTEX; ln=NORMAL; eco=COLOR.rgb;
 }
 vec3 lin(vec3 c){ return pow(c,vec3(1.75)); } // 画面で見える色 → 計算用の色
 vec3 tri(vec3 p){ return vec3(texture(tex,p.yz).r,texture(tex,p.zx).r,texture(tex,p.xy).r); }
-vec4 tri4(vec3 p,vec3 w){ return texture(ground,p.yz)*w.x+texture(ground,p.zx)*w.y+texture(ground,p.xy)*w.z; }
+vec4 tri4(vec3 p,vec3 w,float soft){ return texture(ground,p.yz,soft)*w.x+texture(ground,p.zx,soft)*w.y+texture(ground,p.xy,soft)*w.z; }
 void fragment(){
 	vec3 up=normalize(lp); vec3 n=normalize(ln);
 	vec3 w=pow(abs(n),vec3(4.0)); w/=w.x+w.y+w.z;
@@ -33,7 +33,8 @@ void fragment(){
 	float slope=1.0-dot(n,up);
 	float grain=mix(dot(tri(lp*1.7),w),0.5,smoothstep(6.0,40.0,dist));
 	vec3 ws=pow(abs(n),vec3(10.0)); ws/=ws.x+ws.y+ws.z;
-	vec4 g1=tri4(lp*0.52,ws), g2=tri4(lp.yzx*0.117+0.3,ws.yzx), g3=tri4(lp*0.019,ws); // 1.9m・8.5m・53m ごとに並ぶ質感。大きさの違う型を重ねて、繰り返しを隠す
+	float blur=style>0?1.6*smoothstep(3.0,40.0,dist):0.0; // 地球でない星の岩肌は明暗が強く、動くと離れた所で細かな粒が明滅する。離れるほど模様をぼかす
+	vec4 g1=tri4(lp*0.52,ws,blur), g2=tri4(lp.yzx*0.117+0.3,ws.yzx,blur), g3=tri4(lp*0.019,ws,blur); // 1.9m・8.5m・53m ごとに並ぶ質感。大きさの違う型を重ねて、繰り返しを隠す
 	float wv=(eco.r-0.5)*2.0; float known=1.0-eco.b; // 湿り気
 	float patch_n=dot(tri(lp*0.055),w); float snow=0.0;
 	vec3 col=mix(lin(c_low),lin(c_mid),max(smoothstep(0.02,0.14,t),earth*known*smoothstep(-0.42,-0.12,wv+(mid-0.5)*0.2)*0.9)); // 地球の平野は砂の色ではない。乾いた所にだけ土がのぞく
@@ -82,10 +83,11 @@ void fragment(){
 	float top=max(col.r,max(col.g,col.b)); col*=1.0/(1.0+mix(1.2,2.2,snow)*top*top); // 明るい土や枯れ草も、日なたで白く飛ばない明るさに収める
 	float ab=0.0; if(style>0) alien(style,up,VIEW,R,h,dist,rocky,big,mid,patch_n,g1,g2,g3,game_time,col,ab,ro,metal,glow);
 	if(style>0) col*=(style==5?0.8:0.62)/(1.0+0.9*dot(col,vec3(0.3,0.6,0.1))); // 日なたで飛ばず、色が残る明るさに
+	if(style>0) ro=mix(ro,max(ro,0.52),smoothstep(8.0,120.0,dist)); // 凹凸をぼかした分だけ荒らす。面がそろって日を返し、白く飛ぶのを防ぐ
 	ro=mix(ro,0.92,smoothstep(150.0,1200.0,dist)); // 磨かれた地面も、離れれば荒れた面。宇宙から見て日の照り返しが点々と飛ぶのを防ぐ
 	ALBEDO=col; METALLIC=metal; ROUGHNESS=mix(ro,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=mix(0.2,0.5,step(ro,0.7)); // 濡れた砂は光る
 	float bh=(fine*mix(0.02,0.05,rocky)+relief+g1.b*0.07*rocky+grain*0.004)*smoothstep(70.0,8.0,dist)+mid*mix(0.35,1.1,rocky)*smoothstep(700.0,100.0,dist)*smoothstep(15.0,100.0,dist)+rocky*(g2.b*0.55*smoothstep(260.0,30.0,dist)+g3.b*3.2*smoothstep(1500.0,250.0,dist)*smoothstep(12.0,60.0,dist)); // 大きな起伏は近くで消す。模様の画素が引き伸ばされて、斜めの日で黒い角ばった斑点になる
-	bh+=ab;
+	bh+=ab; if(style>0) bh*=1.0-0.6*smoothstep(8.0,120.0,dist);
 	bh*=1.0-0.9*smoothstep(0.0,0.25,max(snow,frost))*(1.0-0.6*rocky); // 雪面はなめらか。細かな凹凸を付けると斜めの日でざらつく
 	if(dunes>0.5){ // 砂漠: 風紋と、砂丘の明暗
 		float rp=sin(dot(lp,vec3(0.9,0.3,0.5))*3.2+mid*9.0+big*30.0); float flat_k=(1.0-rocky)*smoothstep(160.0,12.0,dist);
