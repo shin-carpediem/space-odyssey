@@ -1,7 +1,7 @@
 """地球の山に、水が刻んだ谷と尾根を作る。山の並び (world/planet.gd の _plain_height) の上に雨を流し、削れた深さだけを書き出す。
   uv run --with numpy --with scipy --with numba python -I world/ridges.py
   world/ridges.bin   削れた深さの地図 (緯度経度。world/planet.gd の cut が読む)
-頂の高さ・海辺・平野・街・遺構・扉・自然遺産の地面は削らない。谷は必ず外へ下るように刻むので、出口のない穴は増えない。
+頂のまわり・海辺・平野・街・遺構・扉・自然遺産の地面は削らない (頂のまわりだけは、浅くなら削る)。谷は外へ下るように刻み、水の抜けなくなった所は埋め戻すので、出口のない穴は増えない。
 _plain_height か、街・遺構・扉・自然遺産の場所が変わったら、作り直す。"""
 import heapq, json, subprocess, tempfile, zlib
 from pathlib import Path
@@ -17,7 +17,8 @@ TILE = 16              # 升をこの大きさの札に分け、削れた札だ�
 UNIT = 1 / 16          # 深さの刻み (m)
 FOOT = 34.0            # この高さより下は平野。削らない
 STEP = 5.5             # 水を流す点の間隔 (m)
-SOFT, ROUNDS, TALUS, CREST, HEAD = .35, 40, 1.15, 1.0, 20   # 一回に削れる強さ / 回数 / 谷の壁の、いちばん急な傾き / 頂から伸びる尾根の傾き / 谷が始まるのに要る広さ (点の数)
+SOFT, ROUNDS, TALUS, SHOULDER, HEAD = .35, 40, 1.15, 7.0, 20   # 一回に削れる強さ / 回数 / 谷の壁の、いちばん急な傾き / 頂のまわり (およそ70m) で削ってよい深さ (m) / 谷が始まるのに要る広さ (点の数)
+UNEVEN = .25           # 壁の急さのむら (割合)
 ROUGH = 7.0            # 斜面のでこぼこの深さ (m)
 
 # ゲームの中の、削る前の高さと、削ってはいけない所を聞く
@@ -70,7 +71,7 @@ def drain(h, fixed, near, far, steep=True):
         for k in range(near.shape[1]):
             j = near[i, k]
             if j >= 0 and fill[j] < fill[i] and (fill[i] - fill[j]) / far[i, k] > best: best = (fill[i] - fill[j]) / far[i, k]; to[i] = j
-    return to, order[:m]
+    return to, order[:m], fill
 
 # 高い所から順に水を抜いていき、別の山とつながる鞍部からどれだけ高いか (頂の際立ち) を点ごとに出す
 @njit
@@ -97,7 +98,7 @@ def carve(h, fixed, low, soft, to, order, xyz, talus):
         j = to[i]
         if fixed[i] or j < 0 or h[i] <= h[j]: continue
         d = np.sqrt(((xyz[i] - xyz[j]) ** 2).sum()); f = soft[i] * max(area[i] - HEAD, 0) ** .5 / d
-        v = min((h[i] + f * h[j]) / (1 + f), h[j] + d * talus)   # 流れの多い谷ほど深く掘れ、急になりすぎた壁は崩れる
+        v = min((h[i] + f * h[j]) / (1 + f), h[j] + d * talus[i])   # 流れの多い谷ほど深く掘れ、急になりすぎた壁は崩れる
         h[i] = min(h[i], max(v, low[i], h[j]))
     return area
 
@@ -122,16 +123,15 @@ def gather():
 def erode(xyz, h0, peak, ph, keep):
     tree = cKDTree(xyz)
     far, near = links(tree, xyz)
-    # 削ってよい深さ: 頂は鋭く残し、街や遺構のまわりはなだらかにつなぐ
-    low = np.full(len(xyz), -1e9)
-    dice = np.random.default_rng(3)
-    for c, hh, q in zip(peak, ph, tree.query_ball_point(peak, 200, workers=-1)):   # 頂からは三〜五本の尾根が伸び、間は切れ落ちる
-        d = xyz[q] - c; u = np.cross(c, [.3, .8, .5]); u /= np.linalg.norm(u); far_c = np.linalg.norm(d, axis=1); az = np.arctan2(d @ np.cross(c / R, u), d @ u); arms = dice.integers(3, 6); turn, sway = dice.random(2) * 6.28
-        bend = .45 * np.sin(d @ dice.normal(0, .035, 3) + sway) + .3 * np.sin(d @ dice.normal(0, .07, 3) + turn)   # 尾根はまっすぐでも渦でもなく、うねる
-        fall = CREST + .8 * np.abs(np.sin(arms / 2 * (az + bend * smooth(0, 60, far_c)) + turn)) ** .7 + .35 * np.abs(np.sin(arms * 1.5 * az + 2 * bend + sway))
-        low[q] = np.maximum(low[q], hh - fall * 110 * np.log1p(np.maximum(far_c - 7, 0) / 80))   # 頂に近いほど急で、裾へなだらかに反る
+    # 削ってよい深さ: 頂のまわりは元の肩や段を残し、谷はその下から始まる。街や遺構のまわりはなだらかにつなぐ
+    low = np.full(len(xyz), -1e9); dice = np.random.default_rng(3)
+    chief = np.array([hh >= ph[q].max() for hh, q in zip(ph, cKDTree(peak).query_ball_point(peak, 260))])   # 山なみの主な頂。脇の小さな頂では、守る所を狭くして、尾根と谷を残す
+    for c, hh, main, q in zip(peak, ph, chief, tree.query_ball_point(peak, 200, workers=-1)):   # 谷の始まる所は向きごとに違い、左右はそろわない
+        d = xyz[q] - c; u = np.cross(c, [.3, .8, .5]); u /= np.linalg.norm(u); far_c = np.linalg.norm(d, axis=1); az = np.arctan2(d @ np.cross(c / R, u), d @ u); turn, sway = dice.random(2) * 6.28
+        head = (66 + 14 * np.sin(az + turn) + 8 * np.sin(2 * az + sway)) * (.4 + .6 * smooth(50, 130, hh)) * (1 if main else .5)   # 低い丘ほど狭く
+        low[q] = np.maximum(low[q], h0[q] - np.where(far_c < head + 70, SHOULDER * smooth(6, head, far_c) + 60 * smooth(head - 10, head + 70, far_c), 1e9))
     # 稜線: 頂から頂へ、鞍部を越えていちばん高い所をたどる道は、少したわむだけで切れずに残る
-    seat = tree.query(peak)[1]; to, _ = drain(-h0, stand(h0, near) == h0, near, far, False)   # 山のかたまりごとに、いちばん高い頂へ向かう道 (上下を逆にした drain)
+    seat = tree.query(peak)[1]; to, _, _ = drain(-h0, stand(h0, near) == h0, near, far, False)   # 山のかたまりごとに、いちばん高い頂へ向かう道 (上下を逆にした drain)
     crest = np.zeros(len(xyz), bool); crest[seat] = True
     for k in seat:
         while to[k] >= 0 and h0[k] > FOOT and not crest[to[k]]: k = to[k]; crest[k] = True
@@ -144,11 +144,13 @@ def erode(xyz, h0, peak, ph, keep):
     wave = dice.normal(size=(40, 3)); wave *= (6.283 / dice.uniform(22, 70, 40) / np.linalg.norm(wave, axis=1))[:, None]; rough = np.zeros(len(xyz))
     for k in wave: rough += np.sin(xyz @ k + dice.random() * 6.283)
     h = np.where(fixed, h0, np.maximum(np.minimum(h0, low), h0 - ROUGH * np.abs(rough / 40 ** .5) * smooth(FOOT + 6, 110, h0)))   # 崩れやすさのむら。斜面が一枚の板にならず、細い沢と岩の出っぱりができる
-    hard = SOFT * smooth(FOOT, FOOT + 22, h0)
-    keep_on = ~fixed; keep_on[near[~fixed][near[~fixed] >= 0]] = True; at = np.cumsum(keep_on) - 1; near = np.where((near >= 0) & keep_on[near], at[near], -1)[keep_on]; far = far[keep_on]; whole = h; h, fixed, low, hard, xyz = [np.ascontiguousarray(q[keep_on]) for q in (h, fixed, low, hard, xyz)]   # 平野の中ほどの点は、流れに関わらないので外す
+    wall = np.zeros(len(xyz)); wave = dice.normal(size=(12, 3)); wave *= (6.283 / dice.uniform(110, 260, 12) / np.linalg.norm(wave, axis=1))[:, None]   # 壁の急さも、所によって違う
+    for k in wave: wall += np.sin(xyz @ k + dice.random() * 6.283)
+    wall = TALUS * (1 + UNEVEN * np.clip(wall / 6 ** .5, -1.5, 1.5)); hard = SOFT * smooth(FOOT, FOOT + 22, h0)
+    keep_on = ~fixed; keep_on[near[~fixed][near[~fixed] >= 0]] = True; at = np.cumsum(keep_on) - 1; near = np.where((near >= 0) & keep_on[near], at[near], -1)[keep_on]; far = far[keep_on]; whole = h; h, fixed, low, hard, wall, xyz = [np.ascontiguousarray(q[keep_on]) for q in (h, fixed, low, hard, wall, xyz)]   # 平野の中ほどの点は、流れに関わらないので外す
     for n in range(ROUNDS):
-        if n % 2 == 0: to, order = drain(h, fixed, near, far)
-        area = carve(h, fixed, low, hard, to, order, xyz, TALUS)
+        if n % 2 == 0: to, order, _ = drain(h, fixed, near, far)
+        area = carve(h, fixed, low, hard, to, order, xyz, wall)
     whole[keep_on] = h; return h0 - whole, area
 
 # 点の上の深さを升に移す。高い所の尾根は鋭いまま、低い所の谷はならして広い底にする
@@ -164,6 +166,10 @@ def paint(xyz, h0, cut, peak, keep):
         for b in (-1, 0, 1): img[np.clip(np.round(la).astype(int) + a, 0, H - 1), (np.round(lo).astype(int) + b) % W] = 0
     v = img[j, i]   # 頂と、守る所のまわりは、升のあいだをならしても 0 のまま
     for x, yy, z, rr in keep: c = np.array([x, yy, z]); v[np.linalg.norm(g - c / np.linalg.norm(c) * R, axis=1) < rr + 14] = 0
+    # 升に移すと細い谷底がふさがり、頂のまわりを浅く残した所では水が抜けない。元より深くなったくぼみは、元の深さまで埋め戻す
+    at = np.full((H, W), -1); at[j, i] = np.arange(len(j)); near = np.stack([np.where((j + a >= 0) & (j + a < H), at[np.clip(j + a, 0, H - 1), (i + b) % W], -1) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b], 1)
+    was = ask(g / R)[0]; edge = (near < 0).any(1) | (was < FOOT)
+    for _ in range(2): now = was - v; full, pool = [drain(q, edge, near, near, False)[2] - q for q in (now, was)]; v = np.maximum(v - np.maximum(full - pool, 0), 0)
     img[j, i] = np.round(v / UNIT) * UNIT; return img
 
 # 札の表 (経度 256 × 緯度 128、無い所は -1) のあとに、札ごとの深さ。札は隣の升を一つずつ重ねて持ち、継ぎ目をまたがずに読める

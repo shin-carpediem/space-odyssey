@@ -44,7 +44,7 @@ func run() -> void:
 	var fuji_mt: Node3D = w.filter(func(n): return n.get_meta("name") == "富士山")[0]; var skirt := fuji_mt.position + fuji_mt.basis.x * 20
 	check(p.push_out(skirt, .5).distance_to(fuji_mt.position) > 90, "山には登れず、すそで押し返される")
 	title = "山の谷と尾根"
-	# 街・遺構・扉・自然遺産の足もとと、山の頂の高さは、谷を刻む前と同じ
+	# 街・遺構・扉・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない
 	var still_ground := func(at: Vector3, r: float) -> bool: return range(9).all(func(q): var d := (at.normalized() + at.normalized().cross(Vector3(.3, .8, .5)).normalized().rotated(at.normalized(), q * TAU / 8) * (r if q else 0.0) / p.R).normalized(); return p.natural_height(d) == p._plain_height(d))
 	check(p.cities.all(func(c): return still_ground.call(c.center, c.radius)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない")
 	check(p.doors.all(func(n): return absf(n.position.length() - p.R - p.height(n.position.normalized())) < .01), "扉は地面に立つ")
@@ -64,9 +64,9 @@ func run() -> void:
 		var spot := func(r: float, q: int, n: int) -> Vector3: return (peak + (a * cos(q * 2.4) + b * sin(q * 2.4)) * r * sqrt(q / float(n)) / p.R).normalized()
 		for q in 300: var e: Vector3 = spot.call(10.0, q, 300); if p._plain_height(e) > p._plain_height(peak): peak = e
 		if range(10, 1500).any(func(q): return p._plain_height(spot.call(105.0, q, 1500)) > p._plain_height(peak) - (1.0 if q > 40 else 0.0)): continue   # まわり 100m でいちばん高い所を頂とする
-		tops += 1; fell = maxf(fell, p.cut(peak))
+		tops += 1; fell = maxf(fell, p._plain_height(peak) - range(300).reduce(func(m, q): return maxf(m, p.natural_height(spot.call(10.0, q, 300))), 0.0))   # 10m 以内で、いちばん高い所
 	check(wrong == 0, "平野と海辺は元のまま (外れ %d)" % wrong); check(carved_n > high * .4, "高い山には谷が刻まれている (%d / %d)" % [carved_n, high])
-	check(tops > 20 and fell < .1, "頂の高さは元のまま (%d 座, 最大の差 %.3f m)" % [tops, fell])
+	check(tops > 20 and fell < 5, "頂は、元の頂から 10m 以内に、5m 以上は下がらずに残る (%d 座, 最大の差 %.3f m)" % [tops, fell])
 	var seam := 0.0; var floats := 0; var stood := 0   # 見える網と当たりの高さが、刻まれた山でも一致し、木と岩は地面に根を張る
 	for i in 60000:
 		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized()
