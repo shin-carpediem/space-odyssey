@@ -29,6 +29,7 @@ void fragment(){
 	}
 	float m=1.0-exp(-sum*low); float f=(1.0-exp(-len*far))*thing;
 	vec3 hd=normalize(d-sky_up*mu+sky_up*0.05); vec3 c=earth_air(hd); float al=1.0-(1.0-m)*(1.0-f);
+	c+=vec3(0.0118,0.0172,0.0225)*smoothstep(0.05,-0.25,dot(sky_up,air_sun))*m*(1.0-f)/max(al,1e-4)*smoothstep(9e4,3e3,len); // 夜の谷の靄は、月明かりを受けて空より白い
 	vec3 add=vec3(0.0);
 	for(int i=0;i<2;i++) if(town[i].w>0.0){ // 街の灯が、街の上の空気をほのかに照らす。手前の山は影になる
 		float g=dot(d,town[i].xyz); add+=vec3(1.0,0.60,0.30)*town[i].w*(0.65*exp((g-1.0)*60.0)+0.35*exp((g-1.0)*9.0))*exp(-max(mu,0.0)*7.0)*smoothstep(town_d[i]*1.1,town_d[i]*1.6,len); }

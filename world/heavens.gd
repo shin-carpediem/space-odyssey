@@ -149,6 +149,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .7), a * day)
 	if earth: env.ambient_light_color = env.ambient_light_color.lerp(Color(.37, .45, .60), dim); env.adjustment_saturation = lerpf(.9, .62, dim)   # 月明かりの下では色が見分けにくい
 	else: env.adjustment_saturation = .9
+	RenderingServer.global_shader_parameter_set("sky_vivid", .9 / env.adjustment_saturation)   # 彩度を落とすのは地面だけ。空の色は残す
 	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える
 	_sky.set_shader_parameter("aurora", 1.0 if near and near.landable and near.body.type in ["ice", "exotic"] else 0.0)
 	var gloom := maxf(rain, dread)   # 雨雲か、巨神の気配で空が暗む

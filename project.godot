@@ -67,6 +67,10 @@ earthly={
 "type": "float",
 "value": 0.0
 }
+sky_vivid={
+"type": "float",
+"value": 1.0
+}
 atmo_amount={
 "type": "float",
 "value": 0.0

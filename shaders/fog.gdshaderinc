@@ -18,4 +18,4 @@ vec4 haze_to(float dist,vec3 dir){
 }
 // 夜の側では足もとの星が日をさえぎるので光源を消している。空に見える別の天体には、その分の日なたを足す(n・sun はその天体の座標で)
 global uniform float sun_block;
-vec3 far_sun(vec3 albedo,vec3 n,vec3 sun,float dist){ return albedo*max(dot(n,sun),0.0)*0.6*sun_block*smoothstep(3500.0,7000.0,dist); }
+vec3 far_sun(vec3 albedo,vec3 n,vec3 sun,float dist){ return vivid(albedo)*max(dot(n,sun),0.0)*0.6*sun_block*smoothstep(3500.0,7000.0,dist); }
