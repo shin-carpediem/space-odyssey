@@ -104,10 +104,10 @@ func seat() -> float: return SEAT[plan]
 # 野生でいられる場所か
 func lives_at(p: Planet, dir: Vector3) -> bool:
 	if p.danger(dir) != Vector3.ZERO: return false   # 隕石の落ちる所と、えぐれた跡には寄りつかない
-	if flies(): return not p.in_city(dir, 200)
+	if flies(): return not p.in_city(dir, -50)
 	var h := p.height(dir)
 	if move == "swim": return p.body.has_sea() and p.body.type != "lava" and h < p.sea - 2.5 - size * 1.5
-	return h > p.sea + 1.2 and not p.in_city(dir, City.RADIUS + 5)
+	return h > p.sea + 1.2 and not p.in_city(dir, 5)
 
 # --- 体の組み立て(正面は -Z、足元が y=0、大きさ1で体高およそ1.5m) ---
 # 骨つきの体を1体ぶん作る。形は creatures/make.py が彫ったもの、肌は shaders/fur.gdshader が描く

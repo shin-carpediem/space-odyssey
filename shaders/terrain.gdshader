@@ -4,7 +4,7 @@ shader_type spatial;
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9; uniform float lava=0.0;
 uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform float frost=0.0;
-uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24];
+uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24]; uniform float city_r[24];
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
 uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16];
@@ -66,11 +66,12 @@ void fragment(){
 	vec3 wild=ALBEDO; float orbit=smoothstep(1500.0,6000.0,dist); // 宇宙から見る街は、真円の色面ではなく、縁のほつれた淡い染み
 	for(int i=0;i<city_n;i++){
 		float cd=distance(up,city_c[i])*R;
-		if(cd<262.0){ // 街区グリッドの道路(CELL=34m)
+		float cr=city_r[i]+12.0;
+		if(cd<cr){ // 街区グリッドの道路(CELL=34m)
 			vec3 bt=cross(city_t[i],city_c[i]); float k=R/dot(up,city_c[i]);
 			vec2 g=vec2(dot(up,city_t[i]),dot(up,bt))*k;
 			vec2 e=abs(fract(g/34.0)-0.5)*34.0; float m=min(e.x,e.y);
-			float aa=max(0.15,dist*0.0015); float in_c=smoothstep(262.0,246.0-120.0*orbit,cd+(big-0.5)*260.0*orbit);
+			float aa=max(0.15,dist*0.0015); float in_c=smoothstep(cr,cr-16.0-120.0*orbit,cd+(big-0.5)*260.0*orbit);
 			float seen=smoothstep(2500.0,800.0,dist); float marks=smoothstep(500.0,150.0,dist); // 遠くでは道の網目が点々に化けるので、ならした色にする
 			float rd=mix(0.3,smoothstep(3.6+aa,3.6-aa,m),seen)*in_c;
 			vec3 rl=lin(road); rl*=1.0/(1.0+1.6*dot(rl,rl)); vec3 rc=rl*(0.55+0.45*fine+0.6*grain); // 白い道も、日なたで飛ばない明るさに収める

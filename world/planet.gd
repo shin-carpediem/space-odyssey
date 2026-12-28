@@ -119,6 +119,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		mat.set_shader_parameter("city_n", cities.size())
 		mat.set_shader_parameter("city_c", PackedVector3Array(cities.map(func(c): return c.center)))
 		mat.set_shader_parameter("city_t", PackedVector3Array(cities.map(func(c): return c.east)))
+		mat.set_shader_parameter("city_r", PackedFloat32Array(cities.map(func(c): return c.radius)))
 		mat.set_shader_parameter("road", Shape.v3(th.road))
 		mat.set_shader_parameter("road_line", Shape.v3(th.get("line", Color.BLACK)))
 		mat.set_shader_parameter("road_glow", th.glow)
@@ -175,8 +176,9 @@ func natural_height(dir: Vector3) -> float:
 	var h := _raw_height(dir)
 	for c in cities:  # 都市の敷地は平らにならす
 		var q: float = dir.distance_squared_to(c.center) * R * R
-		if q < 184900.0:
-			h = lerpf(c.h, h, smoothstep(City.RADIUS + 10, 430.0, sqrt(q)))
+		var far: float = c.radius + 180
+		if q < far * far:
+			h = lerpf(c.h, h, smoothstep(c.radius + 10, far, sqrt(q)))
 	return h
 
 func _raw_height(dir: Vector3) -> float:
@@ -223,14 +225,16 @@ func _plan_cities() -> void:
 				if h > sea + 6 and h < amp * .4 and (i % 4 == 3 or dir.dot(-body.pos.normalized()) > .25) and plan.all(func(o): return o.distance(dir) > 950):
 					found = true; break
 		if not found and i >= 4: continue   # 小さな星には、入るだけ
-		var c := City.new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R)
+		var sz := RandomNumberGenerator.new(); sz.seed = body.seed + 177 + i   # 街の広さは大小さまざま。最初の街だけは決まった広さ
+		var c := City.new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R, 250.0 if i == 0 else sz.randf_range(110, 320))
 		c.title = EARTH_CITIES[i][0] if earth else Themes.INFO[body.theme].jp + " 第%d都市" % (plan.size() + 1)
 		add_child(c); plan.append(c)
 	cities = plan
 
-func in_city(dir: Vector3, r := City.RADIUS + 15) -> bool:
+# 街の敷地、またはその縁から margin 以内か
+func in_city(dir: Vector3, margin := 15.0) -> bool:
 	for c in cities:
-		if c.distance(dir) < r: return true
+		if c.distance(dir) < c.radius + margin: return true
 	return false
 
 var _city_style := {}
@@ -283,7 +287,7 @@ func _make_doors() -> void:
 		var j := i * 131 % (DOORS * 8)   # 飛び飛びに選んで、星じゅうへ散らす
 		var y := 1.0 - (j + .5) * 2.0 / (DOORS * 8); var a := j * 2.399963 + body.seed % 7
 		var dir := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))
-		if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_city(dir, City.RADIUS + 60): continue
+		if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_city(dir, 60): continue
 		var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized()
 		var n := MeshInstance3D.new(); n.mesh = mesh; n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
 		n.visibility_range_end = 3000; add_child(n); doors.append(n)
@@ -656,7 +660,7 @@ func raycast(from: Vector3, dir: Vector3, far: float) -> Vector3:
 		var p := from + dir * t
 		var h := p.length() - R - ground(p.normalized())
 		if h < .15 or push_out(p, 0) != p: return p
-		t += clampf(h * .4, .4, 2.5 if h < 180 and in_city(p.normalized(), City.REACH) else 60.0)
+		t += clampf(h * .4, .4, 2.5 if h < 180 and in_city(p.normalized(), 50) else 60.0)
 	return Vector3.INF
 
 # --- 小物メッシュ ---
@@ -675,7 +679,7 @@ func _make_ruin(dir: Vector3) -> void:
 	for i in 1500:   # 元の場所から渦を巻いて外へ探す
 		dir = (from + t.rotated(from, i * 2.4) * sqrt(i) * 90 / R).normalized()
 		var h := natural_height(dir)
-		if h < sea + 5 or in_city(dir, 500) or normal_at(dir).dot(dir) < .97: continue
+		if h < sea + 5 or in_city(dir, 250) or normal_at(dir).dot(dir) < .97: continue
 		var d := dir   # 下の無名関数に渡すため
 		if range(6).all(func(q): return absf(natural_height((d + t.rotated(d, q * TAU / 6) * 32 / R).normalized()) - h) < 1.3): break
 	var stone := Themes.mat(Color(.15, .15, .17), 0, .25, .55, 3)

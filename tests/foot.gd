@@ -21,7 +21,7 @@ func run() -> void:
 	await boot(false, false)
 	var tokyo: City = planet("地球").cities[0]
 	check(g.mode == g.Mode.WALK and tokyo.title == "東京" and g.walker.pos.distance_to(g.near.position + tokyo.origin()) < 60, "東京の街なかに立って始まる")
-	check(g.walker.pos.distance_to(g.ship.position) < 15 and g.prompt().contains("宇宙船に乗る"), "船はそばに停めてある " + g.prompt())
+	check(g.walker.pos.distance_to(g.ship.position) < 15 and (g.prompt().contains("宇宙船に乗る") or g.prompt().contains("話しかける")), "船はそばに停めてある " + g.prompt())   # 住人が通りかかっていれば、案内はそちらが先
 
 func calling() -> void:
 	title = "船を呼ぶ"
@@ -181,7 +181,7 @@ func town() -> void:
 		var to: City = earth.gate_near((g.walker.pos - g.near.position))[0]; ends[to] = true
 		check(g.prompt().contains("扉をくぐる") and to != c, "扉の案内 " + g.prompt())
 		await tap(KEY_F); await frames(3)
-		check(to.distance((g.walker.pos - g.near.position).normalized()) < City.RADIUS and said("扉を抜けた"), "扉をくぐると別の街に出る %s" % to.title)
+		check(to.distance((g.walker.pos - g.near.position).normalized()) < to.radius and said("扉を抜けた"), "扉をくぐると別の街に出る %s" % to.title)
 		check(earth.gate_near((g.walker.pos - g.near.position)).is_empty(), "出た先で、すぐまた扉に入らない")
 	eq(ends.size(), 4, "扉ごとに行き先が違う")
 	await stand(c.at(17, 60).origin)

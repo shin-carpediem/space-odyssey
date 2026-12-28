@@ -152,7 +152,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
 		var god := k == BOSS; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (280.0 if god else (130.0 if astral or KINDS[k][1] == "shroud" else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ。衣の影と星の獣は見上げる高さなので、離れて現れる
 		if astral != (p.height(dir) < p.sea - 1): wait = 1.0   # 陸か海かが合わなければ、すぐ選び直す
-		elif (astral or p.height(dir) > p.sea + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, City.RADIUS + (120 if god else 30)) and not p.ruin_near(dir * p.R, 400 if god else 150):
+		elif (astral or p.height(dir) > p.sea + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 120 if god else 30) and not p.ruin_near(dir * p.R, 400 if god else 150):
 			spawn(p, k, dir * (p.R + p.ground(dir)), -side)
 			if astral: g.hud.say("海の上に、星をかたどる巨きな影が現れた", 5)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)

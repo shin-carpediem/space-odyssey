@@ -1,6 +1,5 @@
 class_name City extends Node3D
 # 都市。惑星の子として原点に置き、中心の接平面座標 (x, z) で街並みを並べる。
-const RADIUS := 250.0        # 平らにならす敷地
 const REACH := 300.0         # 建物の当たり判定を調べる範囲
 const WRAP := Themes.CELL * 2   # 住人を寄せる範囲の半分
 const MODERN := ["earth", "future", "cyber", "steam", "colony", "machine", "ruins"]   # 車が走る文明。ほかは荷車
@@ -48,6 +47,7 @@ var center: Vector3          # 惑星中心からの向き
 var east: Vector3; var south: Vector3
 var h: float                 # 敷地の高さ
 var R: float
+var radius := 250.0        # 平らにならす敷地。街ごとに違う
 var buildings: Array[Building] = []
 var people: Array[Passerby] = []
 var vehicles: Array[Vehicle] = []
@@ -55,8 +55,8 @@ var things: Array[Fragile] = []
 var _rubble := {}            # 壊れた建物の id -> 瓦礫
 static var _rubble_mesh: Mesh
 
-func _init(dir: Vector3, height: float, planet_r: float) -> void:
-	center = dir; h = height; R = planet_r
+func _init(dir: Vector3, height: float, planet_r: float, size := 250.0) -> void:
+	center = dir; h = height; R = planet_r; radius = size
 	east = Vector3.UP.cross(dir).normalized(); south = east.cross(dir)
 
 func origin() -> Vector3: return center * (R + h)
@@ -125,11 +125,13 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	_attach(_place(Shape.merge(landmark[0]), [at(0, 0)], Fragile.BUILDING, prefix)[0], _add_building(prefix, 0, 0, landmark[1], landmark[2]), landmark[1], landmark[2])
 	var place := []; var owner := []
 	for k in style.kinds: place.append([]); owner.append([])
-	for ix in range(-7, 8):
-		for iz in range(-7, 8):
+	var n := int(radius / Themes.CELL) + 1
+	for ix in range(-n, n + 1):
+		for iz in range(-n, n + 1):
 			var x := ix * Themes.CELL; var z := iz * Themes.CELL
-			if maxi(absi(ix), absi(iz)) <= 1 or Vector2(x, z).length() > RADIUS - 18 or rng.randf() < .12: continue
-			var k: int = rng.randi() % place.size()
+			if maxi(absi(ix), absi(iz)) <= 1 or Vector2(x, z).length() > radius - 18 or rng.randf() < .12: continue
+			var k: int = rng.randi() % place.size(); var k2: int = rng.randi() % place.size()   # 二つ引いて、中心に近ければ高いほう、外れなら低いほう。街の輪郭が中心で高くなる
+			if (style.size[k2][1] > style.size[k][1]) == (Vector2(x, z).length() < radius * .55): k = k2
 			var sc := rng.randf_range(.7, 1.4); var top: float = style.size[k][1] * sc
 			place[k].append(at(x, z, 0, (rng.randi() % 4) * PI / 2).scaled_local(Vector3(1, sc, 1)))
 			owner[k].append([_add_building(prefix, x, z, style.size[k][0], top), style.size[k][0], top])
@@ -138,17 +140,17 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		for i in made.size(): _attach(made[i], owner[k][i][0], owner[k][i][1], owner[k][i][2])
 	# 街灯など: 交差点の角
 	var spots := []
-	for ix in range(-7, 7):
-		for iz in range(-7, 7):
+	for ix in range(-n, n):
+		for iz in range(-n, n):
 			var x := (ix + .5) * Themes.CELL + 4.3; var z := (iz + .5) * Themes.CELL + 6.5
-			if Vector2(x, z).length() < RADIUS - 14: spots.append(at(x, z, 0, -PI / 2 if (ix + iz) % 2 else PI))
+			if Vector2(x, z).length() < radius - 14: spots.append(at(x, z, 0, -PI / 2 if (ix + iz) % 2 else PI))
 	_place(style.street, spots, Fragile.LAMP, prefix)
 	if style.has("tree"):   # 並木: 通りの縁に、ところどころ若木が立つ
 		var tr := RandomNumberGenerator.new(); tr.seed = sd + index * 77; var rows := []
-		for ix in range(-7, 7):
-			for iz in range(-7, 8):
+		for ix in range(-n, n):
+			for iz in range(-n, n + 1):
 				var x := (ix + .5) * Themes.CELL - 4.8; var z := iz * Themes.CELL + tr.randf_range(-9, 9)
-				if Vector2(x, z).length() < RADIUS - 16 and tr.randf() < .55: rows.append(at(x, z, 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
+				if Vector2(x, z).length() < radius - 16 and tr.randf() < .55: rows.append(at(x, z, 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
 		_place(style.tree, rows, Fragile.TREE, prefix)
 	for i in 60:   # 通りを、その土地の生き物が行き交う
 		var p := Passerby.new(style.theme, rng.randi())
@@ -205,6 +207,17 @@ static func meshes(theme: String) -> Dictionary:
 			forms.append(sq.call(.6, 1.2, -.3, -.3) + sq.call(.6, .7, .3, -.3, 0, PI / 2) + sq.call(.6, .5, -.3, .3, 0, PI)); tops.append(top * 1.2)
 			forms.append(sq.call(.45, 1.3, -.4, -.4) + sq.call(.45, .9, .4, -.4, 0, PI / 2) + sq.call(.45, .7, -.4, .4, 0, PI) + sq.call(.45, 1.05, .4, .4, 0, -PI / 2)); tops.append(top * 1.3)
 			forms.append(sq.call(1, .35, 0, 0) + sq.call(.55, 1.1, .2, -.2, .3)); tops.append(top * 1.4)
+			forms.append(sq.call(.55, 1.9, 0, 0)); tops.append(top * 1.9)   # 細く高い塔
+			forms.append(sq.call(1, .3, 0, 0) + sq.call(.8, .3, 0, 0, .28) + sq.call(.6, .3, 0, 0, .56) + sq.call(.4, .5, 0, 0, .84)); tops.append(top * 1.34)   # 四段に細る
+			forms.append(sq.call(1, .25, 0, 0) + sq.call(.6, 1.5, 0, 0, .22, PI / 4)); tops.append(top * 1.72)   # 基壇の上に、斜めに据えた塔
+			forms.append(sq.call(.42, .6, -.5, 0) + sq.call(.42, 1.0, 0, 0) + sq.call(.42, 1.45, .5, 0)); tops.append(top * 1.45)   # 階段のように並ぶ三棟
+			forms.append(sq.call(.4, .8, -.5, 0) + sq.call(.4, .8, .5, 0) + sq.call(.4, .55, 0, .5, 0, PI / 2) + sq.call(.3, .25, 0, -.1, .5)); tops.append(top * .8)   # 中庭を囲む
+			forms.append(sq.call(.5, 1.6, -.38, 0) + sq.call(.5, 1.6, .38, 0) + sq.call(.3, .2, 0, 0, 1.0)); tops.append(top * 1.6)   # 渡りでつながる双塔
+		elif r > 4:   # 低い家は積まずに、寄せて並べる
+			var sq := func(sx: float, sy: float, x: float, z: float, yaw := 0.0) -> Array: return moved.call(k[0], Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sx, sy, sx)), Vector3(x * r, 0, z * r)))
+			forms.append(sq.call(.55, 1, -.42, 0) + sq.call(.55, .9, .42, 0, PI / 2)); tops.append(top)
+			forms.append(sq.call(.5, 1, -.42, -.4) + sq.call(.5, .85, .42, -.4, PI / 2) + sq.call(.5, .9, 0, .45, PI)); tops.append(top)
+			forms.append(sq.call(.8, 1, -.1, 0) + sq.call(.4, .7, .62, .5, PI / 2)); tops.append(top)
 		for i in forms.size(): kinds.append(Shape.merge(forms[i])); size.append([r, tops[i]])
 	return {"theme": theme, "plan": plan, "kinds": kinds, "size": size, "movers": plan.movers.map(merged), "street": Themes.street(theme)}
 
@@ -277,7 +290,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 	visible = dist < 9000
 	if dist > 2200: return
 	var dt := clampf(t - _t, 0, .1); _t = t
-	var zs := zones.filter(func(z): return z[0].distance_to(center) * R < z[1] + RADIUS + 400).map(func(z): return [_flat(z[0]), z[1], z[2]])
+	var zs := zones.filter(func(z): return z[0].distance_to(center) * R < z[1] + radius + 400).map(func(z): return [_flat(z[0]), z[1], z[2]])
 	for v in vehicles:   # 街を巡る乗り物も、隕石が来れば外へ離れ、えぐれた跡には入らない
 		var a := v.angle + t * v.speed / v.radius
 		var z := _zone(Vector2(cos(a), sin(a)) * v.radius, zs)
@@ -297,7 +310,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		var along: float = (me.x if r.swap else me.y); var across: float = (me.y if r.swap else me.x)
 		along += wrapf(r.s - along, -WRAP * 1.5, WRAP * 1.5); across += wrapf(r.lane - across, -WRAP, WRAP) + r.side
 		var px := along if r.swap else across; var pz := across if r.swap else along
-		r.node.visible = Vector2(px, pz).length() < RADIUS - 12
+		r.node.visible = Vector2(px, pz).length() < radius - 12
 		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO
 		var fast := 16.0 if r.who else 30.0
 		if not z.is_empty() and not z[2]: r.node.visible = false; r.run = 0   # えぐれた跡には誰も入らない
@@ -320,7 +333,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		var fw := cos(ph) > 0
 		# 住人は、こちらのまわり4街区ぶんに寄せて歩かせる。どこを歩いても通りがにぎやか(街区の幅で折り返すので、通りからは外れない)
 		var px := me.x + wrapf((s if p.swap else p.x) - me.x, -WRAP, WRAP); var pz := me.y + wrapf((p.x if p.swap else s) - me.y, -WRAP, WRAP)
-		if Vector2(px, pz).length() > RADIUS - 12: p.node.visible = false; p.at = Vector2.INF; continue
+		if Vector2(px, pz).length() > radius - 12: p.node.visible = false; p.at = Vector2.INF; continue
 		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO
 		if not z.is_empty() and not z[2]: p.node.visible = false; p.at = Vector2.INF; p.run = 0; continue   # えぐれた跡には誰も入らない
 		if not z.is_empty(): p.away = (Vector2(px, pz) - z[0]).normalized(); p.run += 13 * dt; out = p.away   # 技や隕石から走って逃げる

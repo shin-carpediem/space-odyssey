@@ -90,7 +90,7 @@ func said(t: String) -> bool:
 
 # 平らで乾いた街の外の場所
 func meadow(p: Planet, from: Vector3) -> Vector3:
-	var dir := from.normalized(); var ok := func(d: Vector3, flat: float) -> bool: return p.height(d) > p.sea + 8 and p.normal_at(d).dot(d) > flat and not p.in_city(d, 450)
+	var dir := from.normalized(); var ok := func(d: Vector3, flat: float) -> bool: return p.height(d) > p.sea + 8 and p.normal_at(d).dot(d) > flat and not p.in_city(d, 200)
 	for i in 500:   # まず近くをさまよって探す(試験の立ち位置はこの結果に合わせてある)
 		if ok.call(dir, .985): return dir
 		dir = (dir + Vector3(sin(i * 1.7), cos(i * 2.3), sin(i * 3.1)) * .03).normalized()

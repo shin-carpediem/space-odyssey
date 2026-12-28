@@ -14,8 +14,9 @@ func run() -> void:
 	check(p._raw_height(Planet.latlon(45, 90)) > 0 and p._raw_height(Planet.latlon(0, -150)) < 0, "大陸の位置")
 	p.build_cities()
 	for c in p.cities:
-		var e: Vector3 = c.at(150, 90).origin
+		var e: Vector3 = c.at(c.radius * .6, c.radius * .36).origin   # 街の広さはまちまち
 		check(absf(e.length() - p.R - p.height(e.normalized())) < .1 and c.h > p.sea + 5, "都市の敷地")
+	check(p.cities.map(func(c): return c.radius).max() > p.cities.map(func(c): return c.radius).min() * 1.5, "街の広さは大小さまざま")
 	var c0: City = p.cities[0]
 	var inside: Vector3 = c0.at(3, 4).origin
 	check(p.push_out(inside, 1).distance_to(inside) > 5 and p.push_out(c0.at(17, 60).origin, .6) == c0.at(17, 60).origin, "建物の当たり判定")
