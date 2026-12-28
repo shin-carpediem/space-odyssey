@@ -19,15 +19,28 @@ if (!/^https?:/.test(src)) {   // スレッドを使う書き出しなので、�
 	}).listen(0, "127.0.0.1");
 	await new Promise(ok => server.once("listening", ok)); url = `http://127.0.0.1:${server.address().port}/`;
 }
-const browser = await chromium.launch({ channel: "chrome", headless: process.env.HEADED ? false : true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", ...(process.env.UNCAP ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"] : [])] });
+const browser = await chromium.launch({ channel: "chrome", headless: process.env.HEADED ? false : true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=document-user-activation-required", ...(process.env.UNCAP ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"] : [])] });
 let bad = 0;
 async function play(name, opts, drive) {
 	const ctx = await browser.newContext(opts); const page = await ctx.newPage(); const errors = [];
+	await page.addInitScript(() => {   // 出口へ流れる音の大きさを 0.1 秒ごとに測る
+		// 触れるまでは page.evaluate を使わない。操作があったものと数えられ、ブラウザが音を通してしまう
+		addEventListener("pointerdown", () => { window.__touched ??= window.__loud.length; }, true);
+		const up = setInterval(() => { const s = document.getElementById("status"); if (document.readyState === "complete" && (!s || getComputedStyle(s).display === "none" || s.style.visibility === "hidden")) { clearInterval(up); console.log("UP"); } }, 100);
+		window.__loud = []; const join = AudioNode.prototype.connect;
+		AudioNode.prototype.connect = function (to, ...a) {
+			if (to === this.context.destination && !window.__ear) {
+				const ear = window.__ear = this.context.createAnalyser(); ear.fftSize = 8192; const b = new Float32Array(8192);
+				setInterval(() => { ear.getFloatTimeDomainData(b); window.__loud.push([ear.context.state, 20 * Math.log10(Math.max(1e-6, ...b.map(Math.abs)))]); }, 100);
+			}
+			if (to === this.context.destination) join.call(this, window.__ear);   // 出口へつながるものは、いくつもある
+			return join.call(this, to, ...a);
+		};
+	});
 	page.on("pageerror", e => errors.push(String(e)));
 	page.on("console", m => { if (m.type() === "error" || /SCRIPT ERROR|USER ERROR/.test(m.text())) errors.push(m.text()); });
-	const t0 = Date.now(); await page.goto(url, { waitUntil: "load" });
-	// 読み込みの表示が消えるまで (エンジンが動き出すまで) 待つ
-	await page.waitForFunction(() => { const s = document.getElementById("status"); return !s || getComputedStyle(s).display === "none" || s.style.visibility === "hidden"; }, null, { timeout: 180000 });
+	const up = page.waitForEvent("console", { predicate: m => m.text() === "UP", timeout: 180000 });
+	const t0 = Date.now(); await page.goto(url, { waitUntil: "load" }); await up;   // 読み込みの表示が消えるまで (エンジンが動き出すまで) 待つ
 	const loaded = (Date.now() - t0) / 1000; await page.waitForTimeout(12000);
 	await page.screenshot({ path: `${out}_${name}_1.png` });
 	await drive(page); await page.waitForTimeout(1500);
@@ -35,6 +48,9 @@ async function play(name, opts, drive) {
 	await page.screenshot({ path: `${out}_${name}_2.png` });
 	const gl = await page.evaluate(() => { const c = document.createElement("canvas").getContext("webgl2"); const e = c && c.getExtension("WEBGL_debug_renderer_info"); return c ? (e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : "webgl2") : "なし"; });
 	console.log(`${name}: 読み込み ${loaded.toFixed(1)} 秒 / 毎秒 ${fps.toFixed(0)} コマ / 描画 ${gl} / エラー ${errors.length} 件`);
+	const [loud, still] = await page.evaluate(() => [window.__loud, window.__touched ?? 0]), top = a => a.length ? Math.max(...a.map(x => x[1])).toFixed(0) : "なし";
+	console.log(`${name}: 音 触れる前 最大 ${top(loud.slice(0, still))} dB (${loud[still - 1]?.[0]}) / 触れた後 1 秒 ${top(loud.slice(still, still + 10))} dB、その後 ${top(loud.slice(still + 10))} dB (${loud.at(-1)?.[0]})`);
+	if (loud.at(-1)?.[0] !== "running" || loud.slice(0, still).some(x => x[1] > -119)) errors.push("音: 触れる前は黙り、触れたら通ること");
 	for (const e of errors.slice(0, 8)) console.log("  NG " + e.slice(0, 300));
 	bad += errors.length; await ctx.close();
 }
