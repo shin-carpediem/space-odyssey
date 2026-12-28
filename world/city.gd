@@ -33,6 +33,7 @@ class Ride:   # 通りを走る車や自転車
 	var route: Array = []     # 実在の道の街では、道筋に沿って走る (s が道のり、side が中心からのずれ)
 	var who: Person           # 自転車の乗り手、または荷車を引く生き物
 	var size := 1.6           # 当たりの半径
+	var held := 0.0           # 住人に道をふさがれて待っている秒数
 	var run := 0.0            # 技や隕石から逃げて走った距離
 	var away := Vector2.ZERO  # 逃げた向き
 
@@ -447,7 +448,8 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		# 歩く者は、車の幅の中にいるときだけ道をふさぐ (歩道を歩く住人で止まらない)。乗り物どうしは、同じ車線なら止まる
 		var blocked := func(o: Vector2, wide: float, more := 0.0) -> bool: var d := o - r.at; var f := d.dot(ahead); return f > 0 and f < gap + more and absf(d.dot(Vector2(-ahead.y, ahead.x))) < wide
 		var body := minf(r.size * .5 + .5, room)
-		var wait: bool = r.node.visible and out == Vector2.ZERO and (blocked.call(me, body) or walkers.any(func(o): return blocked.call(o, minf(body, .7))) or rides.slice(0, i).any(func(o): return blocked.call(o.at, 1.5, (o.size - 1.6) * 1.4)))   # 対向の車線 (3.4m 隣) の車では止まらない。前が長い車なら、その後ろ半分のぶん手前で止まる
+		r.held = r.held + dt if walkers.any(func(o): return blocked.call(o, minf(body, .7))) else 0.0   # 住人を待つのは3秒まで。向かい合って動けなくなる前に、ゆっくり出る (住人は脇へよける)
+		var wait: bool = r.node.visible and out == Vector2.ZERO and (blocked.call(me, body) or (r.held > 0 and r.held < 3) or rides.slice(0, i).any(func(o): return blocked.call(o.at, 1.2, (o.size - 1.6) * 1.4)))   # 対向の車線 (3.4m 隣) の車では止まらない。前が長い車なら、その後ろ半分のぶん手前で止まる
 		if not wait: r.s += r.speed * dt
 		if r.who: r.who.move(t, 0.0 if wait else 1.0, .6)   # ゆっくり走るぶん、足もゆっくり
 		if not r.node.visible: continue
