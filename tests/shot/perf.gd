@@ -12,10 +12,11 @@ func run(t: ShotStage) -> void:
 	for sp in t.arg("SPELL", "万雷天墜").split(","):
 		if not city: var f := await t.foe("石番兵", float(t.arg("FAR", "30"))); f.held = 1e9
 		await t.secs(1); var b0 := t.g.progress.scars.broken.size(); await t.cast(sp)
-		var ms := []; var t0 := Time.get_ticks_usec(); var last := t0
+		var ms := []; var worst := 0.0; var when := 0.0; var t0 := Time.get_ticks_usec(); var last := t0
 		while Time.get_ticks_usec() - t0 < 8e6:
 			await t.g.get_tree().process_frame
-			var now := Time.get_ticks_usec(); ms.append((now - last) / 1000.0); last = now
+			var now := Time.get_ticks_usec(); var d := (now - last) / 1000.0; ms.append(d); last = now
+			if d > worst: worst = d; when = (now - t0) / 1e6
 		ms.sort()
-		print("PERF %s: 壊した数 %d / コマ数 %d / 中央 %.1f ms / 33ms超 %d / 遅い上位 %s / 計 8 秒" % [sp, t.g.progress.scars.broken.size() - b0, ms.size(), ms[ms.size() / 2], ms.filter(func(x): return x > 33).size(), ms.slice(-5).map(func(x): return int(x))])
+		print("PERF %s: 壊した数 %d / コマ数 %d / 中央 %.1f ms / 33ms超 %d / 遅い上位 %s / 最長は %.2f 秒後 / 計 8 秒" % [sp, t.g.progress.scars.broken.size() - b0, ms.size(), ms[ms.size() / 2], ms.filter(func(x): return x > 33).size(), ms.slice(-5).map(func(x): return int(x)), when])
 		await t.secs(3)
