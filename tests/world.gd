@@ -96,6 +96,21 @@ func run() -> void:
 				if not ends[0].is_empty() and not ends[1].is_empty() and ends[0][0] + ends[1][0] < wide * 2 - 2: caps += 1; break
 		if boulders > 60: break
 	check(boulders > 60 and caps == 0, "大岩の幅は、立つ尾根の幅の半分まで (%d / %d)" % [caps, boulders])
+	title = "山の壁"
+	var walls := p.wonders.filter(func(n): return n.get_meta("wall") > 0); var all_w := p.wonders.duplicate(); var stuck := []; var loose := []
+	for n in walls:
+		var r: float = n.get_meta("wall"); var back: Vector3 = -n.position.normalized(); var side: Vector3 = n.basis.x
+		for q in 8:
+			var a: Vector3 = side.rotated(n.basis.y, q * TAU / 8)
+			for f in [.05, .5, .95]:
+				for y in [2.0, -15.0, -80.0]:   # 地面の上、水の中、深くえぐれた穴の底
+					var at: Vector3 = n.position + a * r * f + n.basis.y * y; var to: Vector3 = p.push_out(at, .6) - n.position
+					if absf(to.slide(n.basis.y).length() - r - .6) > .01 or absf(to.dot(n.basis.y) - y) > .01 and n.get_meta("name") not in loose: loose.append(n.get_meta("name"))
+				var d: Vector3 = (back * p.R + a * r * f).normalized(); var far := d * (p.R + p.ground(d)); var got: Vector3 = p.push_out(far, .6)
+				p.wonders.clear(); var bare: Vector3 = p.push_out(far, .6); p.wonders.assign(all_w)   # 街の建物が押す分は除く
+				if got != bare and n.get_meta("name") not in stuck: stuck.append(n.get_meta("name"))
+	check(walls.size() == 19 and loose.is_empty(), "山の表側では、穴の中でも水の中でも押し返される %s" % [loose])
+	check(stuck.is_empty(), "山の星の真裏には、見えない壁がない %s" % [stuck])
 	title = "エコトープ"
 	eq(p.ecotope(Planet.latlon(-85, 60)), Planet.Eco.SNOW, "極地は雪"); eq(p.ecotope(Planet.latlon(0, -150)), Planet.Eco.WATER, "海は水")
 	var seen := {}

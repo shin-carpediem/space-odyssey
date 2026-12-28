@@ -393,9 +393,9 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	for c in cities:
 		var q := c.push_out(pos, margin)
 		if q != pos: return q
-	for n in wonders:   # ponytail: 山と一枚岩は円柱の壁として押し返すだけで、登れない。登らせるなら、形を地形の高さに足す
+	for n in wonders:   # ponytail: 山と一枚岩は円柱の壁として押し返すだけで、登れない。登らせるなら、形を地形の高さに足す。円柱は下へ限りなく延びるので、星の裏側 (dot が負) は除く
 		var w: float = n.get_meta("wall"); var l := n.basis.inverse() * (pos - n.position); var d := Vector2(l.x, l.z).length()
-		if w > 0 and d < w + margin and l.y < n.get_meta("top"): return n.position + n.basis * Vector3(l.x, 0, l.z).normalized() * (w + margin) + n.basis.y * l.y
+		if w > 0 and d < w + margin and l.y < n.get_meta("top") and pos.dot(n.position) > 0: return n.position + n.basis * Vector3(l.x, 0, l.z).normalized() * (w + margin) + n.basis.y * l.y
 	var h := _in_hall(pos)   # 石室の壁。入口だけ通れる
 	if not h.is_empty() and h[1].y < HALL_H + 4 and h[1].y > -6 and h[2] > HALL - margin and h[2] < HALL + 4 + margin and not (h[1].z > 0 and absf(h[1].x) < GATE - margin):
 		var l: Vector3 = h[1]; var to: float = (HALL - margin if h[2] < HALL + 2 else HALL + 4 + margin) / h[2]

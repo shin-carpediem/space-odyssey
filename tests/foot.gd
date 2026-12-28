@@ -151,6 +151,18 @@ func town() -> void:
 		await tap(KEY_F); await frames(3)
 		check((g.walker.pos - g.near.position).distance_to(earth.doors[i ^ 1].position) < 12 and earth.gate_near(g.walker.pos - g.near.position).is_empty(), "野の扉は相方の前へ出る")
 		check(g.alt < 6, "地面の上に出る %.1f" % g.alt)
+	var hid := earth.doors[5]   # 高い山の真裏にある扉。前は見えない壁で近づけなかった
+	await stand(hid.position + hid.basis.z * 40)
+	for i in 14:
+		if g.prompt().contains("扉をくぐる"): break
+		await look(hid.position); await hold([KEY_W], .7)
+	check(g.prompt().contains("扉をくぐる"), "山の真裏の扉へ歩いて着ける %.1f m" % (g.walker.pos - g.near.position).distance_to(hid.position))
+	var sangay: Vector3 = -earth.wonders.filter(func(n): return n.get_meta("name") == "サンガイ")[0].position.normalized(); var by: City = earth.cities.filter(func(q): return q.distance(sangay) < q.radius)[0]
+	var rim := (sangay - by.center * sangay.dot(by.center)).normalized(); await stand((by.center + rim * (by.distance(sangay) + 150) / earth.R).normalized() * earth.R)
+	for i in 30:
+		await look(sangay * (earth.R + earth.ground(sangay))); await hold([KEY_W], .7)
+	var left: float = (g.walker.pos - g.near.position).normalized().distance_to(sangay) * earth.R
+	check(left < 60, "山の真裏にあたる街の端へ、外から歩いて入れる (%s, 残り %.0f m)" % [by.title, left])
 	await stand(c.at(17, 60).origin); await secs(1)
 	var zone := [c.center, 700.0]; earth.falling.append(zone); await secs(1.5)
 	var seen: Array = c.people.filter(func(p): return p.node.visible)
