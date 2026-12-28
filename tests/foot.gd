@@ -112,7 +112,7 @@ func creatures() -> void:
 	await tap(KEY_F)
 	eq(g.mode, g.Mode.WALK, "降りる"); check(g.mount == null and dog.follow > 50, "降りてもついてくる")
 	check(height_error() < .1, "地面に降りる")
-	var bird = await creature("bird", 30)
+	var bird = await creature("bird", 30, "earth", "カモメ")
 	bird.pos += bird.pos.normalized() * 12
 	await look(bird.pos)
 	check(g.prompt().contains("呼び寄せる"), "鳥を呼べる " + g.prompt())

@@ -124,6 +124,17 @@ static func total() -> int:
 func flies() -> bool: return move in ["fly", "float"]
 func seat() -> float: return SEAT.get(model(), SEAT[plan])
 
+# どのエコトープに暮らすか (体つきごと)。載っていない体は、陸ならどこにでもいる
+const NICHE := {"deer": [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.FOREST], "quad": [Planet.Eco.EDGE, Planet.Eco.FOREST, Planet.Eco.GRASS], "bear": [Planet.Eco.FOREST, Planet.Eco.EDGE], "boar": [Planet.Eco.FOREST, Planet.Eco.EDGE],
+	"hopper": [Planet.Eco.GRASS, Planet.Eco.EDGE], "frog": [Planet.Eco.WETLAND, Planet.Eco.SHORE], "crane": [Planet.Eco.WETLAND, Planet.Eco.SHORE, Planet.Eco.GRASS], "turtle": [Planet.Eco.WETLAND, Planet.Eco.SHORE],
+	"sheep": [Planet.Eco.ALPINE, Planet.Eco.GRASS], "camel": [Planet.Eco.DRY], "lizard": [Planet.Eco.DRY, Planet.Eco.SHORE], "beetle": [Planet.Eco.DRY, Planet.Eco.GRASS], "spider": [Planet.Eco.FOREST, Planet.Eco.EDGE], "crab": [Planet.Eco.SHORE],
+	"penguin": [Planet.Eco.SNOW, Planet.Eco.SHORE], "mammoth": [Planet.Eco.SNOW, Planet.Eco.ALPINE, Planet.Eco.GRASS], "ostrich": [Planet.Eco.DRY, Planet.Eco.GRASS], "lion": [Planet.Eco.GRASS, Planet.Eco.DRY], "kanga": [Planet.Eco.GRASS, Planet.Eco.DRY],
+	"horse": [Planet.Eco.GRASS, Planet.Eco.EDGE], "bison": [Planet.Eco.GRASS, Planet.Eco.EDGE], "giraffe": [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.DRY], "elephant": [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.DRY]}
+func suits(eco: int) -> bool:
+	if move == "swim": return eco == Planet.Eco.WATER
+	if flies(): return true
+	return eco != Planet.Eco.WATER and (NICHE.get(model(), NICHE.get(plan, [eco])) as Array).has(eco)
+
 # 野生でいられる場所か
 func lives_at(p: Planet, dir: Vector3) -> bool:
 	if p.danger(dir) != Vector3.ZERO: return false   # 隕石の落ちる所と、えぐれた跡には寄りつかない

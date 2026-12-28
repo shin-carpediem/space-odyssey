@@ -21,6 +21,13 @@ func run() -> void:
 	var inside: Vector3 = c0.at(3, 4).origin
 	check(p.push_out(inside, 1).distance_to(inside) > 5 and p.push_out(c0.at(17, 60).origin, .6) == c0.at(17, 60).origin, "建物の当たり判定")
 	check(not c0.routes.is_empty() and c0.buildings.all(func(b): return c0.routes.all(func(rt): return range(rt[0].size() - 1).all(func(i): return Geometry2D.get_closest_point_to_segment(Vector2(b.x, b.z), rt[0][i], rt[0][i + 1]).distance_to(Vector2(b.x, b.z)) > rt[2][i] + b.radius * .5))), "地球の街の建物は、実在の道の上に建たない")
+	title = "エコトープ"
+	eq(p.ecotope(Planet.latlon(-85, 60)), Planet.Eco.SNOW, "極地は雪"); eq(p.ecotope(Planet.latlon(0, -150)), Planet.Eco.WATER, "海は水")
+	var seen := {}
+	for i in 4000: seen[p.ecotope(Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized())] = true
+	check(seen.size() >= 7, "地球には、ほとんどの区分がそろう %s" % [seen.keys()])
+	var camel: Species = Species.of("earth").filter(func(s): return s.plan == "camel")[0]; var gull: Species = Species.of("earth").filter(func(s): return s.plan == "bird")[0]
+	check(camel.suits(Planet.Eco.DRY) and not camel.suits(Planet.Eco.FOREST) and gull.suits(Planet.Eco.SNOW), "ラクダは乾いた地にだけ、鳥はどこにでも")
 	title = "生き物"
 	# 生き物: 全種が組み立てられ、陸の種は水や街に、海の種は陸に入らないこと
 	var names := {}

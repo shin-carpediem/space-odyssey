@@ -12,12 +12,14 @@ func clear() -> void:
 	planet = null
 
 func _spawn(p: Planet, me: Vector3) -> void:
-	var kinds := Species.of(p.body.habitat())
-	var sp: Species = kinds[randi() % kinds.size()]
-	if list.filter(func(c): return c.species == sp).size() > MAX / 3: return
 	var up := me.normalized()
 	var t := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 	var at := (up + t * randf_range(28, 150) / p.R).normalized()
+	var kinds := Species.of(p.body.habitat()); var eco := p.ecotope(at)   # まず場所を決め、そこのエコトープに暮らす種から選ぶ。合う種がいない星では、どの種でも
+	var fit := kinds.filter(func(s): return s.suits(eco))
+	if not fit.is_empty() and randf() < .92: kinds = fit   # たまに、はぐれ者が迷いこむ
+	var sp: Species = kinds[randi() % kinds.size()]
+	if list.filter(func(c): return c.species == sp).size() > MAX / 3: return
 	for n in 1 if sp.size > 3 else randi_range(1, 4):
 		var dir: Vector3 = (at + Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * (3 + 2 * sp.size) / p.R).normalized()
 		if not sp.lives_at(p, dir): continue

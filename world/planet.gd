@@ -211,6 +211,28 @@ func _land(dir: Vector3) -> float:
 	var x1 := (x + 1) % 360; var y1 := mini(y + 1, 179)
 	return lerpf(lerpf(earth_mask[y * 360 + x], earth_mask[y * 360 + x1], u - x), lerpf(earth_mask[y1 * 360 + x], earth_mask[y1 * 360 + x1], u - x), v - y) / 255.0
 
+# --- エコトープ ---
+# その場所の高さ・寒さ・湿り気で決まる、いちばん小さな生態の区分。草木も岩も生き物も、区分ごとの規則で住み分ける。
+# 水 / 浜 / 湿地 / 草原 / 林縁 (森と草原の境。低木と花が多い) / 森 / 乾いた地 / 高山 (森林限界の上) / 雪
+enum Eco {WATER, SHORE, WETLAND, GRASS, EDGE, FOREST, DRY, ALPINE, SNOW}
+# 区分ごとの草木の規則: [木の残る割合, 木の背丈, 草, 花, 岩]
+const ECO_FLORA := {Eco.WATER: [0, 1, 0, 0, .3], Eco.SHORE: [0, 1, .3, 0, .7], Eco.WETLAND: [.25, .6, 1, 1, .2], Eco.GRASS: [.04, 1.1, 1, .7, .4], Eco.EDGE: [.45, .5, 1, 1, .4],
+	Eco.FOREST: [1, 1, .6, .25, .5], Eco.DRY: [.03, .7, .25, 0, 1], Eco.ALPINE: [.08, .4, .35, .2, 1], Eco.SNOW: [0, 1, 0, 0, .6]}
+const ECO_COL := {"tree": 0, "grass": 2, "flower": 3, "rock": 4}
+func ecotope(dir: Vector3, h := NAN) -> Eco:
+	if is_nan(h): h = natural_height(dir)
+	if h < sea: return Eco.WATER
+	if h < sea + 6: return Eco.SHORE
+	var top := amp * .55   # 森林限界
+	if h > top * 1.3 or (body.map and absf(dir.y) > .85 + .04 * n_det.get_noise_3dv(dir * R * .1)): return Eco.SNOW   # 高い峰と、地球の極地
+	if h > top: return Eco.ALPINE
+	var low := 1 - (h - sea) / maxf(top - sea, 1)   # 低い土地ほど水が集まって湿る
+	var wet := n_det.get_noise_3dv(dir * R * .25) + .25 * low - .12 - (.35 if body.type in ["desert", "barren", "lava"] else 0.0)
+	if wet > .28 and low > .8: return Eco.WETLAND
+	if wet > 0: return Eco.FOREST
+	if wet > -.08: return Eco.EDGE
+	return Eco.DRY if wet < -.4 else Eco.GRASS
+
 # --- 都市 ---
 func _plan_cities() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -400,13 +422,11 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			if kind == "rock" and s > 1.38: s *= 3.2   # ときどき大岩
 			if in_city(dir):
 				continue
-			if body.map and kind != "rock" and absf(dir.y) > .85 + .04 * n_det.get_noise_3dv(dir * R * .1):
-				continue  # 雪に覆われた極地には、草も木も生えない
 			var h := natural_height(dir)
-			if h < sea + 2.5 or (kind in ["tree", "grass", "flower"] and h > amp * .55):
+			var rule: Array = ECO_FLORA[ecotope(dir, h)]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる
+			if h < sea + 2.5 or rng.randf() >= rule[ECO_COL[kind]]:
 				continue
-			if kind == "tree" and n_det.get_noise_3dv(dir * R * .25) < -.05:
-				continue  # 森と草原の濃淡
+			if kind == "tree": s *= rule[1]
 			var nor := normal_at(dir)
 			if nor.dot(dir) < .86:
 				continue
