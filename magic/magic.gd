@@ -255,12 +255,13 @@ func _regrow() -> String:
 		if i >= 60 or f.pos().distance_to(at) > RING: continue
 		f.draw(false)
 		var n := MeshInstance3D.new()
-		n.mesh = f.mesh(); n.transform = f.xf.scaled_local(Vector3.ONE * .01)
+		n.mesh = f.mesh(); n.transform = f.xf.scaled_local(Vector3.ONE * .01); n.visible = false
 		p.add_child(n)
 		var t := n.create_tween()
 		t.tween_interval(1.6 + f.pos().distance_to(at) / RING * 3.0)   # 陣が描かれてから、中心から外へ順に、ゆっくり育つ
-		t.tween_callback(func(): _dust(p, f.pos(), Color(.24, .42, .16), 14, 5, 1.2))   # 若葉が舞う
-		t.tween_method(func(k): n.basis = f.xf.basis.scaled_local(Vector3.ONE * k), .01, 1.0, 3.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+		var tree := f.kind == Fragile.TREE   # 木は若木から育つ。建物や岩がふくらむのは風船に見えるので、幅はそのままに地面からせり上がる
+		t.tween_callback(func(): n.visible = true; _dust(p, f.pos(), Color(.24, .42, .16) if tree else Color(.5, .47, .43), 14, 5, 1.2))   # 若葉、または土ぼこりが舞う
+		t.tween_method(func(k): n.basis = f.xf.basis.scaled_local(Vector3.ONE * k if tree else Vector3(1, k, 1)), .01, 1.0, 3.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 		t.tween_callback(func():
 			if not p.scars.has(f.id): f.draw(true)
 			n.queue_free())
