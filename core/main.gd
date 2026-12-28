@@ -181,6 +181,7 @@ func _process(dt: float) -> void:
 	heavens.crypt = maxf(near.gloom_at(cam.position - near.position), near.dusk_at(cam.position - near.position) * .4) if near and near.landable else 0.0   # 石室の中は暗く、神殿のまわりも薄暗い
 	var dark := heavens.update(cam.position, near, alt, star.position if star else planets[0].position, progress.here().col, planets)
 	lamp.visible = on_foot() and dark
+	_pale_holes()
 	for p in planets: p.update_lod(cam.position - p.position, clock)
 	ship.pit.tick(dt)
 	hud.tick(dt)
@@ -381,6 +382,16 @@ func _make_wormholes() -> void:
 			var o := Magic._glow(ring, Arcana.VOID, 1); o.basis = Fx.toward(n.position.normalized()); n.add_child(o)
 			Fx.orb(n, Vector3.ZERO, Arcana.MOON, 1.0).scale = Vector3.ONE * 150; Fx.halo(n, Vector3.ZERO, Arcana.VOID, 260)
 			p.add_child(n); wormholes.append({"node": n, "from": p, "to": q})
+
+# 昼の空では、ワームホールは淡く透ける。近づくか、画面の真ん中にとらえると、はっきり見える。夜と宇宙ではいつもはっきり
+func _pale_holes() -> void:
+	for w in wormholes:
+		if not is_instance_valid(w.node): continue
+		var to: Vector3 = w.node.global_position - cam.global_position
+		var k := lerpf(1, maxf(smoothstep(.988, .998, (-cam.global_basis.z).dot(to.normalized())), smoothstep(6000, 2500, to.length())), heavens.bright)
+		if absf(k - w.get("k", 1.0)) < .004: continue
+		w.k = k; var c: Array = w.node.get_children(); c[0].material_override.albedo_color.a = lerpf(.12, 1, k)
+		for i in [1, 2]: Fx.put(c[i], "fade", lerpf(.16, 1, k))
 
 func _wormhole(dt: float, was: Vector3) -> void:
 	_hole_wait -= dt
