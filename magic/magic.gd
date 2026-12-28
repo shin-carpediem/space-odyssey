@@ -247,10 +247,10 @@ func _regrow() -> String:
 	for f in p.get_tree().get_nodes_in_group("fire"):   # 元に戻した木が燃えつづけないよう、火も消す
 		if f.get_parent() == p and f.position.distance_to(at) < REACH: f.queue_free()
 	const RING := 140.0   # 陣の半径。そこから外は、見えないうちに戻す
-	var seed := randf_range(1, 400); p.mat.set_shader_parameter("sig_c", at)   # 大地を覆う陣。描かれ、回復が終わるまで残り、薄れて消える
-	var ring := p.create_tween(); ring.tween_method(func(k: float): p.mat.set_shader_parameter("sig", Vector4(RING, k, 1, seed)), 0.0, 1.0, 1.6)
-	ring.tween_interval(6.0); ring.tween_callback(func(): p.mend(at, REACH); g.progress.save_soon()); ring.tween_method(func(k: float): p.mat.set_shader_parameter("sig", Vector4(RING, 1, k, seed)), 1.0, 0.0, 1.2)
-	ring.tween_callback(func(): p.mat.set_shader_parameter("sig", Vector4.ZERO))
+	# 陣は地面に沿わせず、平らな円のまま少し浮かせる (沿わせると起伏ででこぼこに歪む)。地面や物に隠されずに描くので、丘があっても円が欠けない
+	var low := minf(at.length(), (g.walker.pos - p.position).length()) if g.on_foot() else at.length()   # 足もとが低ければそこへ合わせる。目より上に来ると、円ではなく空を横切る線に見える
+	Fx.circle(p, at.normalized() * (low + .5), at.normalized(), RING, Color(.3, 1, .65), 1.6, 7.2, 8).material_override.shader = load("res://shaders/halo.gdshader")
+	p.create_tween().tween_callback(func(): p.mend(at, REACH); g.progress.save_soon()).set_delay(7.6)
 	back.sort_custom(func(a, b): return a.pos().distance_squared_to(at) < b.pos().distance_squared_to(at))
 	for i in back.size():
 		var f: Fragile = back[i]

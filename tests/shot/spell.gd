@@ -8,6 +8,11 @@ func run(t: ShotStage) -> void:
 	if t.arg("PRE", "") != "": await t.cast(t.arg("PRE", "")); await t.secs(7)   # 先に壊しておく。再生の技を撮るとき
 	var t0 := Time.get_ticks_msec(); Engine.time_scale = float(t.arg("SLOW", "1")); await t.cast(t.arg("SPELL", "万雷天墜"))   # 短い技は SLOW=.2 でゆっくり進めて撮る
 	for i in int(t.arg("N", "5")): await t.secs(float(t.arg("STEP", ".7"))); await t.shot("%d" % i)
+	if t.arg("HIGH", "") != "":   # 上から見下ろして撮る。HIGH=高さ(m)
+		var st: Array = t.earth.get_children().filter(func(c): return c is MeshInstance3D and c.material_override is ShaderMaterial and c.material_override.shader.resource_path.contains("halo"))
+		var up := (t.g.walker.pos - t.earth.position).normalized(); t.g.walker.pos += up * float(t.arg("HIGH")); t.g.walker.vel = Vector3.ZERO
+		if not st.is_empty(): await t.look(st[0].position)
+		await t.shot("上")
 	Engine.time_scale = 1
 	var ws: Array = t.earth.scars.wrecks.get(t.earth._crater_key(), [])
 	if t.arg("CITY", "") != "" and not ws.is_empty():   # 壊した跡の道を、そばまで行って撮る

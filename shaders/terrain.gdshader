@@ -1,7 +1,6 @@
 shader_type spatial;
 #include "fog.gdshaderinc"
 #include "bump.gdshaderinc"
-#include "sigil.gdshaderinc"
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9; uniform float lava=0.0;
 uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform float frost=0.0;
@@ -10,7 +9,6 @@ uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec
 uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
 uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16];
 global uniform float game_time; global uniform float wetness;
-uniform vec3 sig_c; uniform vec4 sig=vec4(0.0); // 地面に描く魔法陣。中心(星の座標)と (半径, 描かれ具合, 濃さ, 模様の種)。半径 0 で出さない
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 lp; varying vec3 ln;
 void vertex(){ lp=VERTEX; ln=NORMAL;
@@ -106,10 +104,6 @@ void fragment(){
 	}
 	ALBEDO*=1.0-0.3*wetness; ROUGHNESS=mix(ROUGHNESS,0.3,wetness*0.8); // 雨に濡れた地面は暗く、光る
 	FOG=haze(dist);
-	if(sig.x>0.0){ // 再生の陣。板ではなく地面そのものに描くので、起伏に沿い、空を覆わない
-		vec3 n0=normalize(sig_c),ax=normalize(cross(n0,vec3(0.3,1.0,0.2))),d=lp-sig_c; vec2 q=vec2(dot(d,ax),dot(d,cross(n0,ax)))/sig.x;
-		vec2 g=sigil(q,8,sig.w,sig.y,TIME); EMISSION+=vec3(0.3,1.0,0.65)*(g.x*1.5+g.y*0.15)*sig.z*step(length(q),1.05);
-	}
 	EMISSION+=far_sun(ALBEDO,up,sun_l,dist);
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }
