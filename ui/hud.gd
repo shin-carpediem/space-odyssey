@@ -183,9 +183,6 @@ func _draw_hud() -> void:
 			c.draw_circle(s, 1.8, CY)
 	# 計器
 	var b := sz.y - 40
-	c.draw_rect(Rect2(28, 24, 268, 66), PLATE)
-	text(c, Vector2(40, 50), "◆ 刻印 %d / %d" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 20, GOLD)
-	text(c, Vector2(40, 78), g.progress.here().name, 15, Color(1, 1, 1, .7))
 	if riding or not walking and not pit:
 		text(c, Vector2(sz.x - 230, b - 22), "速度  %.0f m/s" % g.speed(), 20)
 		if g.alt < 20000: text(c, Vector2(sz.x - 230, b + 6), "高度  " + dist_str(maxf(0, g.alt)), 16, Color(1, 1, 1, .8))
@@ -213,8 +210,8 @@ func _draw_hud() -> void:
 const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
 	var m := g.magic
-	var y := 122.0
-	c.draw_rect(Rect2(28, 100, 268, 91 + Magic.SCHOOLS.size() * 21), PLATE)
+	var y := 46.0
+	c.draw_rect(Rect2(28, 24, 268, 56 + Magic.SCHOOLS.size() * 21), PLATE)
 	for i in Magic.SCHOOLS.size():
 		var on := m.current.school == i
 		var own := m.spells.filter(func(s): return s.school == i)
@@ -222,7 +219,6 @@ func _draw_magic() -> void:
 		y += 25 if on else 21
 	text(c, Vector2(40, y + 2), m.current.note, 13, Color(1, 1, 1, .75), false, 244); y += 18   # 説明は二行ぶん
 	var gold := Color(1, .78, .3)
-	bar(Vector2(40, y + 32), 240, m.awake / Magic.AWAKE_SECONDS if m.awake > 0 else m.surge, gold, "解放中  あと %d 秒" % ceil(m.awake) if m.awake > 0 else ("解放できる  [R]" if m.surge >= 1 else "解放  %d%%" % (m.surge * 100)))
 	if m.awake > 0:   # 画面のふちが脈打つ
 		for i in 5: c.draw_rect(Rect2(Vector2.ONE * i * 7, c.size - Vector2.ONE * i * 14), Color(gold, (.22 - i * .04) * (.7 + .3 * sin(g.clock * 9))), false, 8)
 	for f in g.monsters.list:   # 巨神がいる間は、画面の下に大きな体力の帯
