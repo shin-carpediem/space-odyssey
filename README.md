@@ -28,6 +28,8 @@ Godot 4 製の3Dオープンワールド宇宙探査ゲーム。地球から宇�
 
 氷の星と幻想の星の夜空には、オーロラがかかります。
 
+地球のほかの文明の星では、地面も石も空も、その星だけの理屈でできています (`shaders/alien.gdshaderinc`、`shaders/sky.gdshader` の `omen`、`world/oddity.gd`)。機械の星は鋼板と回路の大地を骨組みの空が覆い、蒸気の星では歯車の化石が眠る大地の空に大歯車が回り、水晶の星では虹の暈の下に結晶が生えます。
+
 草原の星と幻想の星では、ときどき雨が降り、日が陰って遠くが白く煙ります。強い雨では遠くに雷が落ちます。砂漠の星では砂嵐、氷の星では吹雪が吹き、すぐ先も霞みます。
 
 地表では、星ごとに違うものが風に舞います: 綿毛 (夜は蛍)、光の胞子、雪、砂、火の粉。
@@ -177,6 +179,8 @@ M 星図 / ESC 一時停止と設定 / H 説明の表示
 | | `themes.gd` | 文明ごとの見た目 |
 | | `heavens.gd` / `flora.gd` / `shape.gd` | 空と光 / 植物・岩・結晶 / 形の部品 |
 | | `wonders.gd` | 地球の自然遺産 (場所の一覧と、種類ごとの形) |
+| | `oddity.gd` | 地球でない星の「岩」 |
+| | `ground.py` | 地面と葉の質感の絵 (`ground.png`、`leaf.png`) を作る道具 (`uv run --with numpy --with scipy --with pillow python world/ground.py`) |
 | | `scars.gd` / `fragile.gd` | 傷跡の記録 / 壊せるもの |
 | | `earth.bin` | 地球の海岸線 |
 | `life/` | `species.gd` / `creature.gd` / `fauna.gd` | 種の表と体 / 1体の動きと騎乗 / 出現と視線の判定 |

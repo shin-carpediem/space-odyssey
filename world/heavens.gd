@@ -112,7 +112,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	sun.light_energy = 1.15 * block
 	RenderingServer.global_shader_parameter_set("sun_block", 1.0 - block)   # 夜の側でも、空の別の星には日が当たっている
 	sun.light_color = star_col.lerp(Color.WHITE, .5).lerp(Color(1, .5, .25), a * smoothstep(.35, 0, e) * .7)
-	for k in [["atmo", a], ["atmo_col", Shape.v3(col)], ["up", up], ["sun", sdir]]:
+	for k in [["atmo", a], ["atmo_col", Shape.v3(col)], ["up", up], ["sun", sdir], ["style", Themes.LOOK.get(near.body.theme, 0) if a > 0 else 0]]:
 		_sky.set_shader_parameter(k[0], k[1])
 	_star_mat.set_shader_parameter("fade", 1 - a * day)
 	var haze := (col * .75).lerp(Color(.9, .5, .3), .35 * smoothstep(.35, 0, e)) * day

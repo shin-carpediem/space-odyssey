@@ -1,8 +1,40 @@
 shader_type sky;
+global uniform float game_time;
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 uniform vec3 neb_a; uniform vec3 neb_b; uniform float seed;
 uniform float atmo; uniform vec3 atmo_col; uniform vec3 up=vec3(0,1,0); uniform vec3 sun=vec3(1,0,0); uniform float overcast=0.0; uniform float aurora=0.0;
+uniform int style=0; // 地表の理屈 (alien.gdshaderinc) と対になる、星ごとの空の現象。番号は Themes.LOOK
+float arc(float x,float w){ return smoothstep(w,0.0,abs(x)); }
+vec3 omen(vec3 d,vec3 air,float day,out float bright){
+	bright=0.0; float s=dot(d,sun); float a=acos(clamp(s,-1.0,1.0)); float hh=clamp(dot(d,up),0.0,1.0); float clear=smoothstep(0.02,0.22,hh);
+	vec3 ex=normalize(cross(sun,vec3(0.31,0.8,0.52))), ey=cross(sun,ex); float an=atan(dot(d,ey),dot(d,ex)); vec3 zx=normalize(cross(up,vec3(0.31,0.8,0.52))), zy=cross(up,zx); vec2 z=vec2(dot(d,zx),dot(d,zy))/(hh+0.22); float t=game_time;
+	if(style==1){ // 日を中心に、規則正しい光の輪が幾重にも並び、目盛りが巡る
+		for(int i=0;i<4;i++){ float r=0.30+0.21*float(i); float seg=step(0.22+0.13*float(i),fract((an/6.2832+t*0.0015*(float(i)-1.5))*float(5+i*4))); air+=vec3(0.25,0.95,1.0)*(arc(a-r,0.0045)*0.8+arc(a-r-0.012,0.018)*0.12)*seg*(0.35+0.65*clear)*0.8; }
+	}else if(style==2){ // 天を覆う六角の網を、信号が渡っていく
+		vec2 q=z*3.2; const vec2 k=vec2(1.0,1.7320508); vec4 c=floor(vec4(q,q-vec2(0.5,1.0))/k.xyxy)+0.5; vec4 h=vec4(q-c.xy*k,q-(c.zw+0.5)*k); vec2 o=dot(h.xy,h.xy)<dot(h.zw,h.zw)?h.xy:h.zw; vec2 id=dot(h.xy,h.xy)<dot(h.zw,h.zw)?c.xy:c.zw+0.5; o=abs(o);
+		float e=0.5-max(dot(o,k*0.5),o.x); float hot=pow(0.5+0.5*sin(t*0.7+hash13(vec3(id,1.0))*40.0),6.0); vec3 neon=mix(vec3(1.0,0.08,0.6),vec3(0.1,0.75,1.0),hash13(vec3(id,4.0)));
+		air=air*vec3(0.42,0.30,0.55)+neon*(smoothstep(0.022,0.0,e)*(0.16+0.9*hot)+hot*0.07)*clear; air+=vec3(1.0,0.08,0.55)*pow(1.0-hh,9.0)*0.32;
+	}else if(style==3){ // 昼も消えない天球儀: 金の大円と、刻まれた目盛り
+		air*=0.72; for(int i=0;i<4;i++){ float fi=float(i); vec3 ax=normalize(vec3(sin(fi*2.4+0.4),0.55+0.4*cos(fi*1.7),cos(fi*2.4))); vec3 px=normalize(cross(ax,vec3(0.1,0.2,0.97))); float lat=dot(d,ax)-(i==3?0.38:0.0); float lon=atan(dot(d,cross(ax,px)),dot(d,px))/6.2832+t*0.0006*(fi-1.5);
+			float tick=step(0.86,fract(lon*72.0))*step(abs(lat+0.007),0.007)+step(0.965,fract(lon*12.0))*step(abs(lat+0.014),0.014); float g=max(arc(lat,0.0045),tick*0.7)*clear; air=mix(air,vec3(0.95,0.56,0.13)*(0.25+0.75*day),g*0.9)+vec3(1.0,0.6,0.2)*arc(lat,0.03)*0.05*clear; }
+		vec3 p=d*46.0; vec3 ip=floor(p); if(hash13(ip+5.0)>0.955) bright=smoothstep(0.16,0.0,length(fract(p)-0.5))*clear*0.8;
+	}else if(style==4){ // 煙の層の向こうで、空より大きな歯車が回る
+		float smoke=fbm(vec3(z*1.3,t*0.01)); air*=mix(vec3(0.55,0.44,0.34),vec3(1.0,0.9,0.72),smoke);
+		for(int i=0;i<3;i++){ float fi=float(i); vec2 c=vec2(cos(fi*2.2+0.6),sin(fi*2.2+0.6))*(1.0+0.35*fi); float r=0.95-0.22*fi; vec2 q=z-c; float l=length(q); float b=atan(q.y,q.x)+t*0.02*(mod(fi,2.0)*2.0-1.0)/r; float n=floor(r*30.0);
+			float g=smoothstep(0.012,-0.012,l-r-0.05*smoothstep(-0.3,0.3,sin(b*n)))*smoothstep(-0.012,0.012,l-r*0.80); g=max(g,smoothstep(0.012,-0.012,l-r*0.80)*step(l,r*0.81)*smoothstep(0.06,0.04,abs(sin(b*2.5))*l)); g=max(g,smoothstep(0.012,-0.012,l-r*0.2)); air*=1.0-g*clear*(0.85-0.15*fi)*(1.2-0.7*smoke); }
+	}else if(style==5){ // 綿あめの渦と、縞の虹
+		float l=length(z-vec2(0.5,0.3)); float b=atan(z.y-0.3,z.x-0.5); float sw=fbm(vec3(cos(b*2.0+l*2.6-t*0.01)*1.4,sin(b*2.0+l*2.6-t*0.01)*1.4,l*1.1)); vec3 cot=mix(vec3(0.95,0.42,0.62),vec3(0.42,0.80,0.86),smoothstep(0.38,0.62,sw)); air=mix(air,cot*(0.35+0.75*sw)*day*0.85,smoothstep(0.36,0.60,sw+0.12*sin(b*3.0+l*5.0))*clear*0.85);
+		float bow=(acos(clamp(-s,-1.0,1.0))-0.66)/0.17; if(bow>0.0&&bow<1.0){ float k=floor(bow*6.0); vec3 rb=k<1.0?vec3(0.85,0.10,0.2):(k<2.0?vec3(1.0,0.5,0.12):(k<3.0?vec3(0.98,0.85,0.35):(k<4.0?vec3(0.2,0.75,0.5):(k<5.0?vec3(0.25,0.5,0.95):vec3(0.62,0.3,0.8))))); air=mix(air,rb*day*0.8,0.62*smoothstep(0.0,0.10,hh)); }
+	}else if(style==6){ // 星ごと覆う骨組み。節に灯がともる
+		air*=0.55; vec2 q=z*2.1; vec2 g=abs(fract(q)-0.5); vec2 id=floor(q); float beam=max(smoothstep(0.045,0.035,0.5-g.x),smoothstep(0.045,0.035,0.5-g.y)); float dia=abs(fract(q.x)-fract(q.y)); float brace=smoothstep(0.030,0.020,dia)*step(0.45,hash13(vec3(id,2.0))); float pane=step(0.80,hash13(vec3(id,6.0)));
+		vec3 frame=vec3(0.035,0.04,0.05)*(0.4+day); air=mix(air,frame*1.7,pane*clear*0.72); air=mix(air,frame,max(beam,brace)*clear*0.92); vec2 n=abs(fract(q+0.5)-0.5); air+=vec3(1.0,0.42,0.1)*smoothstep(0.075,0.0,length(n))*(0.35+0.65*step(0.5,fract(t*0.2+hash13(vec3(floor(q+0.5),3.0)))))*clear*1.3;
+	}else if(style==7){ // 空気の中の結晶が日を割る: 二重の虹の暈、横切る光の弧、幻の日
+		air*=0.80; for(int i=0;i<3;i++){ float r=i==0?0.38:(i==1?0.80:1.32); float x=(a-r)/(i==0?0.075:0.11); if(x>0.0&&x<1.0) air+=(0.5+0.5*cos(6.2832*(x*0.85+vec3(0.0,-0.33,-0.67))))*sin(x*3.1416)*(i==0?0.42:0.24)*clear; }
+		float he=dot(up,sun); air+=vec3(0.95,0.9,1.0)*arc(dot(d,up)-he,0.008)*0.42; float dogs=exp(-pow((a-0.43)*16.0,2.0))*arc(dot(d,up)-he,0.09); air+=vec3(1.0,0.85,1.0)*dogs*0.9; float shard=abs(sin(an*3.0)); air+=vec3(0.7,0.6,1.0)*smoothstep(0.035,0.0,shard)*smoothstep(1.4,0.2,a)*0.28;
+	}
+	return air;
+}
 void sky(){
 	vec3 d=EYEDIR; vec3 q=d*2.2+seed;
 	float w=fbm(q); float n=fbm(q+w*1.8); float m=fbm(q*2.1+n*2.0+40.0);
@@ -18,6 +50,7 @@ void sky(){
 	float dusk=smoothstep(0.45,0.0,abs(e-0.05));
 	air+=vec3(1.0,0.38,0.12)*dusk*hz*pow(max(dot(d,sun),0.0),3.0)*0.9;
 	air+=vec3(1.0,0.9,0.7)*pow(max(dot(d,sun),0.0),60.0)*day*0.35;
+	float gleam=0.0; if(style>0){ air=pow(air,vec3(1.18))*0.96; air=omen(d,air,day,gleam); } // 地球でない星では、地平まで白く抜けず色が残る
 	if(aurora>0.0){ // 夜空にかかる光の帳
 		float hh=clamp(dot(d,up),0.0,1.0); vec3 q2=(d-up*dot(d,up))/(hh+0.3);
 		float band=fbm(q2*1.6+seed+fbm(q2*4.0)*0.5); float cur=pow(smoothstep(0.42,0.7,band),2.0)*smoothstep(0.04,0.3,hh)*smoothstep(1.0,0.55,hh);
@@ -25,6 +58,6 @@ void sky(){
 		air+=mix(vec3(0.1,1.0,0.45),vec3(0.55,0.3,1.0),smoothstep(0.2,0.8,hh))*cur*ray*aurora*(1.0-day)*1.2;
 	}
 	air=mix(air,vec3(0.36,0.39,0.43)*day*(0.75+0.25*hz),overcast); // 雨雲に覆われた空
-	COLOR=c*(1.0-atmo*max(day,0.45))+air*atmo; // 大気の底から見る夜空は、宇宙で見るより淡い
+	COLOR=c*(1.0-atmo*max(day,0.45))+(air+gleam)*atmo; // 大気の底から見る夜空は、宇宙で見るより淡い
 	COLOR=enc(COLOR);
 }
