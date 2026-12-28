@@ -54,8 +54,12 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	pos = p.position + p.push_out(up * rad, .6)
 	return impact
 
+# 歩くときの頭の揺れの進み。底に来たときが、足の着く瞬間 (sound.gd の足音もこれに合わせる)
+static var clock := Time.get_ticks_msec   # 揺れの時計 (ミリ秒)。テストではコマ数で進める
+static func sway() -> float: return clock.call() * .011
+
 # 溶岩や水に浸かっているか
 func eye(p: Planet) -> Transform3D:
 	var up := (pos - p.position).normalized()
-	var bob := sin(Time.get_ticks_msec() * .011) * .05 * clampf(vel.length() / 7, 0, 1.5) * float(grounded)
+	var bob := sin(sway()) * .05 * clampf(vel.length() / 7, 0, 1.5) * float(grounded)
 	return Transform3D(Basis.looking_at(facing.slide(up).normalized(), up) * Basis(Vector3.RIGHT, pitch), pos + up * (EYE + bob))

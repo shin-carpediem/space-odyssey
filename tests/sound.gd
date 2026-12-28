@@ -95,20 +95,24 @@ func grounds() -> void:
 		for i in r.streams_count: all[hash((r.get_stream(i) as AudioStreamWAV).data)] = 1
 		eq([all.size(), r.playback_mode], [6, AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS], s + " は 6 通りで、続けて同じものは出ない")
 
-func pacing() -> void:
-	title = "歩調"
+func pacing() -> void:   # 揺れの時計をコマ数で進め、混んだパソコンでも同じ結果にする
+	title = "歩調"; Walker.clock = func() -> float: return Engine.get_process_frames() * 1000 / 60.0
 	await boarded(); await land(earth, meadow(earth, Planet.latlon(50, 60)))
+	var off := []   # 足の着く所 (揺れの底か頂) からのずれ
 	var count := func(keys: Array) -> int:
-		await stand(meadow(earth, Planet.latlon(50, 60))); var n := 0; var was: float = g.sound._gone; g.walker.facing = Vector3.UP.slide((g.walker.pos - earth.position).normalized()).normalized()
+		await stand(meadow(earth, Planet.latlon(50, 60))); var n := 0; g.walker.facing = Vector3.UP.slide((g.walker.pos - earth.position).normalized()).normalized()
 		for k in keys: press(k, true)
-		for i in 180:
+		await secs(.5); var was: float = g.sound._since
+		for i in 240:
 			await process_frame
-			if g.sound._gone < was: n += 1
-			was = g.sound._gone
+			if g.sound._since < was and g.sound._since == 0: n += 1; off.append(absf(cos(Walker.sway())) if keys.size() > 1 else 1 + sin(Walker.sway()))
+			was = g.sound._since
 		for k in keys: press(k, false)
 		return n
-	var walk: int = await count.call([KEY_W]); var run: int = await count.call([KEY_W, KEY_SHIFT]); var still: int = await count.call([])
-	check(walk >= 8 and walk <= 13, "3 秒の歩数 %d" % walk); check(run > walk and run <= 16, "走ると増える %d" % run); eq(still, 0, "立っていれば鳴らない")
+	var walk: int = await count.call([KEY_W]); off.sort(); var gap: float = off[off.size() / 2]; off.clear(); var run: int = await count.call([KEY_W, KEY_SHIFT]); var still: int = await count.call([])
+	check(walk >= 5 and walk <= 8, "歩けば 4 秒に 7 歩ほど %d" % walk); check(run >= 11 and run <= 15, "走れば 14 歩ほど %d" % run); eq(still, 0, "立っていれば鳴らない")
+	Walker.clock = Time.get_ticks_msec
+	off.sort(); check(gap < .15 and off[off.size() / 2] < .4, "頭の揺れの底で足が着く %.2f %.2f" % [gap, off[off.size() / 2]])
 
 func settings() -> void:
 	title = "音の設定"

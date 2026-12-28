@@ -38,7 +38,8 @@ var _t := randf() * 100
 var _field := []             # 点ごとの [水か, 森の濃さ]
 var _at := 0
 var _was := Vector3.INF      # ひとコマ前の足の位置 (星の座標)
-var _gone := 0.0             # 前の一歩から進んだ長さ
+var _beat := 0               # 頭の揺れの、いくつめの底と頂か。偶数が底
+var _since := 1.0            # 前の一歩からの秒数
 var _air := 0.0              # 宙にいる秒数
 var _hall := 0.0             # 石室の奥にいる度合い
 var _deep := 0.0             # それが向かう先
@@ -164,16 +165,18 @@ func _probe(p: Planet, up: Vector3) -> void:
 func _walk(dt: float) -> void:
 	if g.mode != Game.Mode.WALK or not g.near.landable: _was = Vector3.INF; return
 	var w := g.walker; var at := w.pos - g.near.position; var moved := at.distance_to(_was); _was = at
-	if moved > 4: _gone = 0; _air = 0; return   # 扉をくぐったなど
-	if not w.grounded: _air += dt; return
-	if _air > .2: _air = 0; _gone = 0; _step(at, 1.4); return   # 着地
-	_air = 0
-	if w.dodging > 0: return
-	_gone += moved
+	_since += dt
 	var pace := moved / maxf(dt, .001)
-	if _gone > lerpf(2.0, 3.7, clampf((pace - 7) / 8, 0, 1)): _gone = randf_range(-.15, .15); _step(at, lerpf(.75, 1.15, clampf((pace - 4) / 11, 0, 1)))
+	# 頭の揺れ (約 0.57 秒で一往復) の底で足が着く。歩幅は約 4m なので、走る速さでは昇りきった所でも、もう一方の足が着く
+	var beat := floori((Walker.sway() + PI / 2) / PI); var lands := beat != _beat if pace > 10 else beat >> 1 != _beat >> 1; _beat = beat
+	if moved > 4: _air = 0; return   # 扉をくぐったなど
+	if not w.grounded: _air += dt; return
+	if _air > .2: _air = 0; _step(at, 1.4); return   # 着地
+	_air = 0
+	if lands and pace > 1 and w.dodging <= 0 and _since > .1: _step(at, lerpf(.75, 1.15, clampf((pace - 4) / 11, 0, 1)))
 
 func _step(at: Vector3, force: float) -> void:
+	_since = 0
 	var p: AudioStreamPlayer = steps[surface(g.near, at)]
 	p.volume_linear = .3 * force; p.play()
 
