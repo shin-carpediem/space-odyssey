@@ -59,16 +59,15 @@ func _check(t: String, v: bool, run: Callable) -> CheckButton:
 	return b
 
 func _slider(t: String, key: String, lo: float, hi: float, step := .1) -> void:
-	var row := HBoxContainer.new(); var name_l := Label.new(); var s := HSlider.new(); var val := Label.new()
+	var row := HBoxContainer.new(); var name_l := Label.new(); var s := HSlider.new()
 	var me := Settings.new()
-	name_l.custom_minimum_size.x = 190; val.custom_minimum_size.x = 70
-	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	name_l.custom_minimum_size.x = 190
 	s.min_value = lo; s.max_value = hi; s.step = step; s.value = me.get(key)
 	s.size_flags_horizontal = SIZE_EXPAND_FILL; s.size_flags_vertical = SIZE_SHRINK_CENTER
-	var show_it := func(): name_l.text = ("▶ " if s.has_focus() else "    ") + t; val.text = "%d%%" % roundi(s.value * 100)
+	var show_it := func(): name_l.text = ("▶ " if s.has_focus() else "    ") + t
 	show_it.call()
 	s.focus_entered.connect(show_it); s.focus_exited.connect(show_it)
 	s.value_changed.connect(func(v):
-		me.set(key, v); Settings.apply(); show_it.call())
-	for n in [name_l, s, val]: row.add_child(n)
+		me.set(key, v); Settings.apply())
+	for n in [name_l, s]: row.add_child(n)
 	box.add_child(row)

@@ -30,6 +30,15 @@ const INFO := {
 # 地球と違う理屈でできた大地と空の番号 (shaders/alien.gdshaderinc、sky.gdshader の omen)。ここにない星は、土と石のまま
 const LOOK := {"future": 1, "cyber": 2, "ancient": 3, "steam": 4, "candy": 5, "machine": 6, "crystal": 7}
 
+# 街の名。文明ごとの頭と尾を組み合わせる。一つの星の中では重ならず、星系が違えば組み合わせがずれる
+const CITY := {
+	"future": ["白澄翔蒼風暁遥清", "環原台橋園帆路庭"], "cyber": ["紫宵影玻燐黒桃霓", "街線溝窓塔巷灯層"],
+	"ancient": ["金穂陽碑鷹泉祈麗", "段柱門宮野壇廊陵"], "steam": ["煤錆釜鉄銅霧鋲汽", "坂町谷丘埠辻場堀"],
+	"candy": ["飴蜜桃苺餡栗杏糖", "坂畑野湖郷森橋浜"], "machine": ["鋼鉛刻錫螺鍛響磁", "盤区軸床炉槽環列"],
+	"crystal": ["虹晶透瑠霜玲雫燦", "針庭谷洞滝原嶺苑"], "colony": ["灰静塵影兎凪望淡", "海窪原基丘浜港舎"]}
+static func city_name(theme: String, i: int, sys_id: int) -> String:
+	return CITY[theme][0][i % 8] + CITY[theme][1][(i * 3 + i / 8 + sys_id) % 8]
+
 static func key(id: int, i: int) -> String:
 	# 地球と基地は太陽系側で指定し、それ以外の星へ偏りなく割り振る
 	var ks := INFO.keys().filter(func(k): return k != "earth")

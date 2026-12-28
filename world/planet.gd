@@ -311,7 +311,7 @@ func _plan_cities() -> void:
 		var c := City.new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R, 250.0 if i == 0 else sz.randf_range(110, 320), 0.0 if earth else sz.randf() * TAU)
 		c.flip = not earth and sz.randf() < .5
 		c.map = City.laid(City.streets().get(EARTH_CITIES[i][0] if earth else "%s#%d" % [body.theme, (body.seed + i) % 3], {}), c.flip); c.tile = c.map.get("tile", -1)
-		c.title = EARTH_CITIES[i][0] if earth else Themes.INFO[body.theme].jp + " 第%d都市" % (plan.size() + 1)
+		c.title = EARTH_CITIES[i][0] if earth else Themes.city_name(body.theme, plan.size(), sys_id)
 		add_child(c); plan.append(c)
 	cities = plan
 	for c in cities: _city_c.append(c.center); _city_near = maxf(_city_near, pow((c.radius + 181) / R, 2))

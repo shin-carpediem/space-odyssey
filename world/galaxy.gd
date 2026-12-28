@@ -19,7 +19,9 @@ static func _rng(s: int) -> RandomNumberGenerator:
 static func make_name(r: RandomNumberGenerator) -> String:
 	var a := ["アル", "ベガ", "シリ", "オル", "ケル", "ノヴァ", "ゼフ", "イオ", "タウ", "リゲ", "ミラ", "セレ", "ヴェ", "カペ", "ドラ"]
 	var b := ["タイル", "ディア", "ウス", "リス", "ノス", "ラン", "メダ", "ティカ", "ロン", "シア", "グラ", "ネア"]
-	return a[r.randi() % a.size()] + b[r.randi() % b.size()] + "-%d" % r.randi_range(10, 999)
+	var n: String = a[r.randi() % a.size()] + b[r.randi() % b.size()]
+	r.randi_range(10, 999)   # 名に番号は付けない。引くのをやめると、この後の星の位置と色が変わる
+	return n
 
 static func systems() -> Array[System]:
 	var out: Array[System] = []
