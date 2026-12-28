@@ -143,6 +143,10 @@ func _draw_hud() -> void:
 			for ct in p.cities:
 				var cp: Vector3 = p.position + ct.center * (p.R + ct.h + 60)
 				if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 1500): marker(cp, "%s  %s" % [ct.title, dist_str(me.distance_to(cp))], Color(1, .85, .95), 7, ct == best)
+			var lair: Node3D   # 番人がまだ眠っている遺構のうち、いちばん近いものだけ。画面の外なら縁に向きを出す
+			for i in p.ruins.size():
+				if not p.scars.wards.has("%d:%d:%d" % [p.sys_id, p.body.index, i]) and (lair == null or me.distance_to(p.position + p.ruins[i].position) < me.distance_to(p.position + lair.position)): lair = p.ruins[i]
+			if lair and me.distance_to(p.position + lair.position) > 60: marker(p.position + lair.position * (1 + 50 / p.R), "遺構  " + dist_str(me.distance_to(p.position + lair.position)), Color(.75, .85, .95), 7, true)
 		elif not walking and not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない。歩いているときは景色を優先して出さない
 			marker(p.position, "%s  %s  %s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R)], Color(CY, .75), 6, false)
 	for w in g.wormholes if not walking else []:   # 近くのワームホールだけ
@@ -154,7 +158,7 @@ func _draw_hud() -> void:
 	if walking and not inside: marker(g.ship.position, "宇宙船  " + dist_str(me.distance_to(g.ship.position)), Color(.7, 1, .7), 7, true)
 	if g.near:
 		for f in g.monsters.list:
-			if f.dying < 0: marker(g.near.position + f.crown(), "%s  %d / %d" % ["■".repeat(clampi(ceili(10 * f.hp / f.row[5]), 0, 10)) + "□".repeat(10 - clampi(ceili(10 * f.hp / f.row[5]), 0, 10)), ceil(f.hp), f.row[5]], Color(1, .45, .35), 9, true)
+			if f.dying < 0 and not f.asleep: marker(g.near.position + f.crown(), "%s  %d / %d" % ["■".repeat(clampi(ceili(10 * f.hp / f.row[5]), 0, 10)) + "□".repeat(10 - clampi(ceili(10 * f.hp / f.row[5]), 0, 10)), ceil(f.hp), f.row[5]], Color(1, .45, .35), 9, true)
 		var aim: Monsters.Foe = g.monsters.ahead(g.magic._eye(), g.magic._look(), Arcana.FAR) if g.on_foot() else null
 		if aim and not g.cam.is_position_behind(g.near.position + aim.heart()):   # 技が狙う敵に、四隅の照準の印
 			var at := g.cam.unproject_position(g.near.position + aim.heart())
