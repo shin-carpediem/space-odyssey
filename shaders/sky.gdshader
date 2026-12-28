@@ -45,7 +45,7 @@ void sky(){
 	if(earthly>0.5&&atmo>0.0) c=mix(c,dot(c,vec3(0.3,0.5,0.2))*vec3(0.62,0.72,1.0)*0.8*smoothstep(-0.02,0.35,dot(d,up)),atmo); // 地球の夜空の星雲は、色の薄い天の川ほどに。地平の近くは厚い空気に沈む
 	vec3 p=d*170.0; vec3 ip=floor(p); float r=hash13(ip+3.0);
 	if(r>0.9){ vec3 o=vec3(hash13(ip+7.0),hash13(ip+13.0),hash13(ip+29.0))*0.6+0.2;
-		c+=smoothstep(0.17,0.0,length(fract(p)-o))*pow((r-0.9)*10.0,4.0)*1.3*mix(vec3(1.0,0.8,0.6),vec3(0.7,0.85,1.0),hash13(ip+51.0)); }
+		c+=smoothstep(0.17,0.0,length(fract(p)-o))*pow((r-0.9)*10.0,4.0)*(1.3+2.2*earthly*atmo*smoothstep(0.05,-0.2,dot(up,sun)))*mix(vec3(1.0,0.8,0.6),vec3(0.7,0.85,1.0),hash13(ip+51.0)); }
 	float e=dot(up,sun); float day=smoothstep(-0.2,0.25,e);
 	float hz=pow(1.0-clamp(dot(d,up),0.0,1.0),3.0);
 	vec3 air=mix(atmo_col*atmo_col*0.4,mix(atmo_col,vec3(0.8),0.3)*0.7,hz)*day;
