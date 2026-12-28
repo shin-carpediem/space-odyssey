@@ -464,7 +464,7 @@ func _input(ev: InputEvent) -> void:
 	elif ev.is_action_pressed("view"):
 		if mode == Mode.FLY: ship.cockpit = not ship.cockpit
 		else: call_ship()
-	elif ev.is_action_pressed("help"): hud.help = not hud.help
+	elif ev.is_action_pressed("help"): hud.toggle_help()
 	elif ev.is_action_pressed("spell_next"): magic.choose(magic.current.school)
 	elif ev.is_action_pressed("spell_prev"): magic.choose(magic.current.school, -1)
 	elif ev.is_action_pressed("school_next"): magic.choose((magic.current.school + 1) % Magic.SCHOOLS.size())

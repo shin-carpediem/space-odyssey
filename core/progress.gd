@@ -13,7 +13,6 @@ var scars := Scars.new()    # 魔法で壊したもの
 func here() -> Galaxy.System: return systems[sys_id]
 
 # --- 航路 ---
-func distance(id: int) -> float: return here().pos.distance_to(systems[id].pos)
 func has_visited(id: int) -> bool: return visited.has(str(id))
 
 func jump_error(id: int) -> String:

@@ -88,6 +88,7 @@ func tick(dt: float) -> void:
 
 # --- 計器の描画(1500x340 を3面に分けて使う) ---
 func _t(p: Vector2, s: String, size: int, col := CY) -> void:
+	if g.hud.listening: g.hud.drawn.append(s)
 	ui.draw_string(g.hud.font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 func _tc(p: Vector2, s: String, size: int, col := CY) -> void:
 	_t(p - Vector2(g.hud.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2, 0), s, size, col)
@@ -117,9 +118,10 @@ func _draw_ui() -> void:
 		if absf(y) < 92: ui.draw_line(c + down * y - across * w, c + down * y + across * w, Color(1, 1, 1, .8), 2, true)
 	ui.draw_arc(c, RR, 0, TAU, 64, CY, 3, true)
 	ui.draw_polyline(PackedVector2Array([c + Vector2(-48, 0), c + Vector2(-16, 0), c + Vector2(0, 13), c + Vector2(16, 0), c + Vector2(48, 0)]), Color(1, .75, .2), 5, true)
-	_t(Vector2(24, 44), "速度", 20, dim); _t(Vector2(24, 84), "%d" % g.ship.speed, 38, Color.WHITE); _t(Vector2(24, 108), "m/s", 18, dim)
-	_t(Vector2(390, 44), "高度", 20, dim); _t(Vector2(390, 84), "%d" % g.alt if g.alt < 1000 else ("%.1f" % (g.alt / 1000) if g.alt < 1e6 else "---"), 34, Color.WHITE); _t(Vector2(390, 108), "m" if g.alt < 1000 else "km", 18, dim)
-	for i in 14: ui.draw_rect(Rect2(28, 305 - i * 13, 46, 9), (Color(1, .5, .15) if i > 10 else CY) if g.ship.speed / 9000.0 > pow(i / 14.0, 2.2) and g.ship.speed > 2 else Color(CY, .12))
+	# 速さと高さは、数字ではなく目盛りの伸びで見せる
+	for q in [["速度", 28.0, Hud.speed_k(ship.speed)], ["高度", 426.0, Hud.alt_k(g.alt)]]:
+		_t(Vector2(q[1] - 4, 44), q[0], 20, dim)
+		for i in 18: ui.draw_rect(Rect2(q[1], 305 - i * 14, 46, 10), (Color(1, .5, .15) if i > 14 and q[0] == "速度" else CY) if q[2] > i / 18.0 else Color(CY, .12))
 	# 中央: レーダー(上が前方)
 	c = Vector2(750, 176)
 	for i in 3: ui.draw_arc(c, 45.0 * (i + 1), 0, TAU, 48, Color(CY, .3), 1.5, true)
@@ -138,8 +140,7 @@ func _draw_ui() -> void:
 	_t(Vector2(524, 44), "航法", 20, dim)
 	if g.near: _tc(Vector2(750, 36), g.near.body.name, 24, Color.WHITE)
 	if g.combat.active() and fmod(Time.get_ticks_msec() * .001, .6) < .35: _tc(Vector2(750, 326), "敵機接近", 26, Color(1, .3, .2))
-	# 右: 旅の記録
+	# 右: いまいる所
 	_t(Vector2(1024, 44), "現在地", 20, dim); _t(Vector2(1024, 90), g.progress.here().name, 36, Color.WHITE)
-	_t(Vector2(1024, 150), "訪れた星系", 20, dim); _t(Vector2(1024, 200), "%d" % g.progress.visited.size(), 38, Color(1, .76, .35))
 	var st := "着陸可能" if g.can_act() else ("大気圏内" if land and g.alt < 900 else "巡航中")
 	ui.draw_rect(Rect2(1024, 282, 450, 36), Color(CY, .14)); _tc(Vector2(1249, 309), st, 24, Color.WHITE)

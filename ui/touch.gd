@@ -13,6 +13,7 @@ var font: Font
 var _roles := {}             # 指の番号 → "stick" / "look" / ボタンの動作名
 var _from := Vector2.ZERO    # スティックの中心
 var _tilt := Vector2.ZERO
+var _pinch := {}            # 星図に触れている指の番号 → 場所。二本の間を広げると拡大
 var _run := false            # 「走」は押すたびに切り替わる
 
 func _ready() -> void:
@@ -48,6 +49,14 @@ func _input(ev: InputEvent) -> void:
 	if g.hud.menu.visible:
 		if not _roles.is_empty(): _drop()
 		return
+	if not g.hud.map_open: _pinch.clear()
+	elif ev is InputEventScreenTouch and not ev.pressed: _pinch.erase(ev.index)
+	elif ev is InputEventScreenTouch: _pinch[ev.index] = ev.position
+	elif ev is InputEventScreenDrag and _pinch.has(ev.index):
+		var gap := func() -> float: var at := _pinch.values(); return maxf(at[0].distance_to(at[1]), 1)
+		var two := _pinch.size() == 2; var was: float = gap.call() if two else 1.0
+		_pinch[ev.index] = ev.position
+		if two: g.hud.zoom = clampf(g.hud.zoom * gap.call() / was, .35, 8)
 	if ev is InputEventScreenTouch and ev.pressed:
 		var hit := _buttons().filter(func(b): return ev.position.distance_to(b[2]) < b[3] * 1.15)
 		if g.hud.map_open and (hit.is_empty() or not hit[0][0] in ["map", "pause"]): return   # 星図は星図の操作にまかせる
