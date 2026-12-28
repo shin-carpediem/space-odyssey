@@ -202,9 +202,6 @@ func _draw_hud() -> void:
 		c.draw_rect(Rect2(sz.x - w - 44, 24 + top, w + 28, ls.size() * 25 + 16), PLATE)
 		for i in ls.size(): text(c, Vector2(sz.x - w - 30, 50 + top + i * 25), ls[i], 15)
 	if flash > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(.85, .8, 1, flash * .7 * Settings.flash))
-	if g.magic.awake > 0:   # 解放の間は、画面の縁が金色に燃える
-		var glow := (.2 + .07 * sin(Time.get_ticks_msec() * .006)) * minf(g.magic.awake, 1)
-		for i in 7: c.draw_rect(Rect2(Vector2.ONE * (i * 7 + 3.5), sz - Vector2.ONE * (i * 14 + 7)), Color(1, .72, .25, glow * (1 - i / 7.0)), false, 7)
 	if fade > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, fade))
 
 const VIOLET := Color(.8, .7, 1)
@@ -218,9 +215,6 @@ func _draw_magic() -> void:
 		text(c, Vector2(40, y), "%s%d %s%s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i], "   %d / %d" % [own.find(m.current) + 1, own.size()] if on else ""], 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))
 		y += 25 if on else 21
 	text(c, Vector2(40, y + 2), m.current.note, 13, Color(1, 1, 1, .75), false, 244); y += 18   # 説明は二行ぶん
-	var gold := Color(1, .78, .3)
-	if m.awake > 0:   # 画面のふちが脈打つ
-		for i in 5: c.draw_rect(Rect2(Vector2.ONE * i * 7, c.size - Vector2.ONE * i * 14), Color(gold, (.22 - i * .04) * (.7 + .3 * sin(g.clock * 9))), false, 8)
 	for f in g.monsters.list:   # 巨神がいる間は、画面の下に大きな体力の帯
 		if f.big() > 15 and f.dying < 0:
 			var w := minf(c.size.x * .5, 760.0); var k := clampf(f.hp / f.row[5], 0, 1); var at := Vector2((c.size.x - w) / 2, c.size.y - 70)

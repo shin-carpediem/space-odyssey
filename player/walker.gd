@@ -7,7 +7,6 @@ var pitch := 0.0
 var vel := Vector3.ZERO      # 接平面方向
 var rise := 0.0              # 上向きの速さ
 var grounded := true
-var boost := 1.0             # 解放中は足が速く、高く跳べる
 var dodging := 0.0           # 回避で駆け抜けている残り秒。その間は傷を受けない
 var dodge_wait := 0.0
 var soft := false            # 魔法で宙に出た。次の着地では傷つかない
@@ -36,11 +35,11 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	var rad := lp.length()
 	facing = facing.slide(up).normalized().rotated(up, -mouse.x * .0025)
 	look(mouse)
-	var wish := (facing * move.y + facing.cross(up) * move.x).limit_length(1) * (15.0 if run else 7.0) * boost
+	var wish := (facing * move.y + facing.cross(up) * move.x).limit_length(1) * (15.0 if run else 7.0)
 	dodging -= dt; dodge_wait -= dt
 	vel = vel.slide(up) if dodging > 0 else vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
 	if jump and grounded:
-		rise = 8 * boost * boost; grounded = false
+		rise = 8; grounded = false
 	rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
 	up = (lp + vel * dt).normalized()
 	rad += rise * dt

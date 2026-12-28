@@ -472,11 +472,11 @@ func _befriend(c: Creature, msg: String) -> void:
 	hud.say("%s\n%s" % [c.species.name, c.species.note], 6, true)   # なついた生き物の、ひとこと紹介
 
 # --- 敵の攻撃と結末 ---
-# 敵の攻撃が届いた。体力はないので倒れない。回避でぎりぎりかわすと「見切り」: 時がゆるみ、解放がたまる
+# 敵の攻撃が届いた。体力はないので倒れない。回避でぎりぎりかわすと「見切り」: 一瞬、時がゆるむ
 func struck() -> void:
 	if mode != Mode.WALK or walker.dodging <= 0 or Engine.time_scale != 1: return
 	Engine.time_scale = .3; get_tree().create_timer(.45, true, false, true).timeout.connect(func(): Engine.time_scale = 1)
-	magic.surge = minf(1, magic.surge + .2); hud.flash = maxf(hud.flash, .25); hud.say("見切り", 1.5)
+	hud.flash = maxf(hud.flash, .25); hud.say("見切り", 1.5)
 
 func _ending() -> void:
 	mode = Mode.ENDED
@@ -506,7 +506,6 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseButton and ev.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Controls.touch and ev.device != InputEvent.DEVICE_ID_EMULATION: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif ev.is_action_pressed("interact"): interact()
 	elif ev.is_action_pressed("cast"): magic.cast()
-	elif ev.is_action_pressed("release"): magic.release()
 	elif ev.is_action_pressed("dodge") and mode == Mode.WALK and walker.dash(Controls.move(), (walker.pos - near.position).normalized()):
 		Fx.motes(near, walker.pos - near.position, Color(.8, .9, 1), 30, 3, .5)
 	elif ev.is_action_pressed("view"):

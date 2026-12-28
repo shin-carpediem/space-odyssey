@@ -32,7 +32,7 @@ func _ready() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.ssao_enabled = true
 	env.ssao_radius = 1.6; env.ssao_intensity = 2.2
-	env.adjustment_enabled = true; set_frozen(false)
+	env.adjustment_enabled = true; env.adjustment_saturation = .9; env.adjustment_contrast = 1.07   # 少しだけ彩度を抑えて、写真のような落ち着きに
 	sun.light_angular_distance = .6   # 影のふちが遠いほどぼける
 	env.fog_enabled = true
 	env.fog_sky_affect = 0
@@ -71,10 +71,6 @@ func enter_system(systems: Array[Galaxy.System], s: Galaxy.System) -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, arr)
 	_stars.mesh = mesh
-
-# 時が止まった世界は色を失う
-func set_frozen(on: bool) -> void:
-	env.adjustment_saturation = .12 if on else .9; env.adjustment_contrast = 1.15 if on else 1.07   # ふだんも少しだけ彩度を抑えて、写真のような落ち着きに
 
 # eye: カメラの位置、light: 恒星の位置、sealed: 閉じた部屋の中か。戻り値は、灯りが要る暗さか
 func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Color, planets: Array[Planet], sealed: bool) -> bool:

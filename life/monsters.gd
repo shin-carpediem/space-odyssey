@@ -100,7 +100,6 @@ var planet: Planet
 var wait := 18.0              # 次の出現まで
 
 var pack := .2               # 小さな敵が群れで現れる割合
-var combo := 0; var combo_t := 0.0   # 続けて当てた数。途切れると 0 に戻る
 var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
 static var _made := {}
 
@@ -174,8 +173,6 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		elif f.tick(p, me, dt): g.struck()
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
 	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.big() > 15 and f.dying < 0) else 0.0, minf(dt * .7, 1))
-	combo_t -= dt
-	if combo_t < 0: combo = 0
 	for q in pops: q[2] += dt
 	pops = pops.filter(func(q): return q[2] < 1.0)
 
@@ -235,7 +232,6 @@ func _hit(f: Foe, dmg: float) -> void:
 	if up_before and f.down > 0 and f.hp > 0:
 		g.hud.say("体勢を崩した! 今が好機", 3); g.shake = maxf(g.shake, 1.5); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, f.big() * 5, 1.2, f.pos.normalized())
 	pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)
-	combo += 1; combo_t = 4.0; g.magic.gain(dmg * (1 + minf(combo, 30) * .1))   # 続けて当てるほど、解放が早くたまる
 	var chip := Color(f.row[2]); chip.v = minf(chip.v, .7); Shape.spray(planet, f.heart(), chip, 10, f.big() * 5, .6, f.pos.normalized())   # 当たると、光ではなく体のかけらが飛ぶ
 	if f.hp > 0: return
 	f.dying = 0

@@ -6,7 +6,7 @@ const STICK := 95.0          # スティックを倒しきる距離
 # [動作, ラベル, 右下からの位置, 半径, 押している間ずっと効くか]。上段は右上からの位置
 const PADS := [
 	["fire", "攻", Vector2(-150, -150), 82.0], ["jump", "跳", Vector2(-330, -105), 60.0], ["cast", "技", Vector2(-125, -335), 60.0],
-	["dodge", "避", Vector2(-300, -265), 50.0], ["release", "放", Vector2(-450, -215), 44.0], ["interact", "F", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
+	["dodge", "避", Vector2(-300, -265), 50.0], ["interact", "F", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
 const TOP := [["pause", "≡", Vector2(-60, 60)], ["map", "図", Vector2(-155, 60)], ["view", "視", Vector2(-250, 60)], ["help", "説", Vector2(-345, 60)]]
 # 魔法を選ぶボタンは、左上の魔法の一覧の横に (左上からの位置)
 const PICK := [["school_prev", "系▲", Vector2(340, 145)], ["school_next", "系▼", Vector2(340, 222)], ["spell_prev", "技▲", Vector2(417, 145)], ["spell_next", "技▼", Vector2(417, 222)]]
@@ -24,8 +24,8 @@ func _ready() -> void:
 func _buttons() -> Array:    # [動作, ラベル, 中心, 半径]
 	var o := []
 	var fly: bool = g.mode == Game.Mode.FLY
-	for b in PADS:   # 船では使わないものと、まだたまっていない解放は出さない
-		if not (fly and b[0] in ["jump", "dodge", "release"]) and not (not fly and b[0] == "fire") and not (b[0] == "release" and g.magic.surge < 1): o.append([b[0], b[1], size + b[2], b[3]])
+	for b in PADS:   # 船では使わないものは出さない
+		if not (fly and b[0] in ["jump", "dodge"]) and not (not fly and b[0] == "fire"): o.append([b[0], b[1], size + b[2], b[3]])
 	for b in TOP: o.append([b[0], "船" if b[0] == "view" and not fly else b[1], Vector2(size.x + b[2].x, b[2].y), 42.0])   # 船の外では、視点の代わりに「船に乗る」
 	for b in PICK: o.append([b[0], b[1], b[2], 34.0])
 	return o
@@ -72,14 +72,14 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventScreenDrag and _roles.get(ev.index) == "look": g.mouse += Controls._tune(ev.relative * 1.3)
 
 func _process(_dt: float) -> void:
-	if visible: queue_redraw()   # 解放のたまり具合や乗り降りで、出るボタンが変わる
+	if visible: queue_redraw()   # 乗り降りで、出るボタンが変わる
 
 func _draw() -> void:
 	if g.hud.menu.visible: return
 	var map: bool = g.hud.map_open
 	for b in _buttons():
 		if map and not b[0] in ["map", "pause"]: continue
-		var on: bool = b[0] in _roles.values() or (b[0] == "boost" and _run) or (b[0] == "release" and g.magic.surge >= 1)
+		var on: bool = b[0] in _roles.values() or (b[0] == "boost" and _run)
 		draw_circle(b[2], b[3], Color(1, 1, 1, .3 if on else .1)); draw_arc(b[2], b[3], 0, TAU, 40, Color(1, 1, 1, .9 if on else .45), 3 if on else 2, true)
 		var fs := int(b[3] * (.75 if b[1].length() == 1 else .42)); var w := font.get_string_size(b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string(font, b[2] + Vector2(-w / 2, fs * .36), b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, .85))

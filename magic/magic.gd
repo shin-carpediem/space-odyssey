@@ -2,8 +2,6 @@ class_name Magic
 # 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。見栄えのする大技は arcana.gd。
 const SCHOOLS := ["破壊", "生命", "時空", "光刃"]
 const POWER := 5.0           # 技の倍率。範囲も見た目もこの倍
-const AWAKE := 1.5           # 解放中は、さらにこの倍
-const AWAKE_SECONDS := 20.0   # 解放が続く秒数
 
 class Spell:
 	var school: int
@@ -20,10 +18,7 @@ var current: Spell
 var casts := 0               # 唱えた回数
 var power := POWER           # いま放つ魔法の倍率
 var arcana: Arcana
-var surge := 0.0             # 解放のゲージ 0〜1。敵に当てるとたまる
-var awake := 0.0             # 解放の残り秒。その間は、どの技も威力が増し、足も速い
 
-var _aura := 0.0
 
 var imbue := 0.0; var _tint := Arcana.MOON   # 放った技の力が残っている秒と、その色。弱点の敵によく効く
 var chain := 0; var _chain_t := 0.0; var _last: Spell   # 連携の段、切れるまでの秒、直前の技
@@ -59,44 +54,9 @@ func cast() -> void:
 	chain = mini(chain + 1, 4) if _chain_t > 0 and current != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
 	_last = current; _chain_t = 5.0
 	if current.col != Color.WHITE: _tint = current.col; imbue = 12.0   # 放った技の力が、しばらく残る
-	power = POWER * current.big * (AWAKE if awake > 0 else 1.0) * (1 + .15 * chain)
+	power = POWER * current.big * (1 + .15 * chain)
 	if g.heavens.rain > .5 and current.col == Arcana.THUNDER: power *= 1.3; g.hud.say("雨が、雷の技に力を与える", 2)
 	out.call()
-
-# 敵に与えた傷で、解放のゲージがたまる
-func gain(dmg: float) -> void:
-	if awake <= 0: surge = minf(1, surge + dmg / 900)
-
-# 解放: たまった力を解き放つ。まわりの敵を吹き飛ばし、しばらく桁外れの力で戦える
-func release() -> void:
-	if not g.on_foot(): return
-	if awake > 0: _finisher(); return
-	if surge < 1: g.hud.say("解放の力がまだたまっていない (敵に技を当てるとたまる)", 2); return
-	surge = 0; awake = AWAKE_SECONDS
-	var p := g.near; var at := g.walker.pos - p.position
-	_dust(p, at, Color(.4, .36, .32), 70, 26, 1.5)   # 足もとの土が輪になって噴き上がる。光は出さない
-	g.monsters.hit_near(at, 70, 120); g.shake = 1.2
-	g.hud.say("解放! %d 秒のあいだ、すべての技が桁外れになる ・ もう一度押すと奥義" % AWAKE_SECONDS, 4)
-
-# 奥義: 解放の残りをすべて注ぎ、色を失った世界ごと、見渡すかぎりの敵を斬り刻む
-func _finisher() -> void:
-	var p := g.near; var at := g.walker.pos - p.position; var up := at.normalized(); var k := .5 + awake / AWAKE_SECONDS   # 早く放つほど強い
-	awake = 0; g.hud.say("奥義", 2.5); g.heavens.set_frozen(true)
-	var foes: Array = g.monsters.list.filter(func(f): return f.dying < 0 and f.pos.distance_to(at) < 320)
-	var steps := []
-	for i in 14:
-		steps.append([.07, func():
-			var live := foes.filter(func(f): return is_instance_valid(f) and f.dying < 0)
-			var to: Vector3 = live.pick_random().heart() if not live.is_empty() else at + (_look().slide(up).normalized() * randf_range(20, 120)).rotated(up, randf_range(-1, 1)) + up * randf_range(3, 25)
-			Shape.spray(p, to, Color(.6, .62, .66), 14, 26, .5, up)   # 見えない刃が走ったあとに、鋼色のかけらが散る
-			g.shake = maxf(g.shake, .4)])
-	steps.append([.35, func():
-		g.heavens.set_frozen(false)
-		g.shake = 1.5
-		_dust(p, at, Color(.4, .36, .32), 120, 60, 2.4)
-		for f in foes: if is_instance_valid(f): Shape.spray(p, f.heart(), Color(.3, .28, .26), 16, f.big() * 6, .9, up)
-		g.monsters.hit_near(at, 320, 1500 * k)])
-	Fx.script(p, steps)
 
 func _fizzle(why: String) -> void:
 	g.hud.say(why, 2)
@@ -104,11 +64,6 @@ func _fizzle(why: String) -> void:
 func tick(dt: float) -> void:
 	_chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
-	if awake > 0:
-		awake = maxf(0, awake - dt); _aura -= dt
-		if _aura < 0 and g.on_foot():   # 足もとの土
-			_aura = .5; _dust(g.near, g.walker.pos - g.near.position, Color(.4, .36, .32), 5, 3, .7)   # 力があふれて、足もとの土が小さくはねる
-	g.walker.boost = 1.7 if awake > 0 else 1.0
 
 # --- 狙い ---
 func _look() -> Vector3: return -g.cam.basis.z

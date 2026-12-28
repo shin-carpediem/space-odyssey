@@ -214,8 +214,6 @@ func foes() -> void:
 	await secs(1.5); check(g.heavens.dread > .5, "巨神がいる間は空が暗む %s" % g.heavens.dread)
 	god.hp = 1; g.monsters._hit(god, 10); check(god.dying >= 0 and said("巨神を討ち取った"), "巨神を倒すと、光の柱が天へ抜ける")
 	Engine.time_scale = 1; await secs(1); mo.clear()
-	big = await foe("石番兵", 20); m._chain_t = 0; await cast("天断大刃"); await secs(1.5); check(mo.combo >= 3, "続けて当てると連撃が数えられる")
-	await secs(4.2); eq(mo.combo, 0, "間があくと連撃は途切れる")
 	big = await foe("古巨像", 40); big.hp = 1e6; await cast("天断大刃"); await secs(.5)
 	check(big.down > 0 and big.held > 0 and said("体勢を崩した"), "巨体は、大きく打たれると体勢を崩して動けなくなる")
 	m.imbue = 0; var h2: float = big.hp; g.monsters._hit(big, 10); near_eq(h2 - big.hp, 15, .01, "崩れている間は 1.5 倍効く")
@@ -240,18 +238,6 @@ func foes() -> void:
 	m.chain = 0; m._chain_t = 0; g.heavens.rain = 1.0; await cast("万雷天墜"); near_eq(m.power, Magic.POWER * 45 / 40 * 1.3, .01, "雨の中では、雷の技が強くなる"); g.heavens.rain = 0
 	g.monsters.clear(); await secs(3); m._chain_t = 0; await frames(2)
 	g.monsters.clear(); await secs(2)
-	title = "解放"
-	big = await foe("古巨像", 150); m.awake = 20; var h1: float = big.hp; await tap(KEY_R); await secs(1.6)
-	check(m.awake == 0 and h1 - big.hp >= 1500 and said("奥義"), "解放中にもう一度押すと奥義。見渡すかぎりの敵を斬る %s" % (h1 - big.hp))
-	await secs(.5)
-	m.surge = 0; await tap(KEY_R); check(m.awake == 0 and said("たまっていない"), "たまるまで解放できない")
-	big = await foe("石番兵", 20); await cast("天断大刃"); await secs(.5); check(m.surge > .2, "当てるとゲージがたまる %s" % m.surge)
-	m.surge = 1; var hp0 := big.hp; await tap(KEY_R)
-	check(m.awake > 19 and big.hp < hp0 and m.surge == 0, "解放でまわりの敵を吹き飛ばす")
-	big.hp = 1e6; await cast("天断大刃"); await frames(2)
-	check(m.power == Magic.POWER * Magic.AWAKE and 1e6 - big.hp > 700, "解放中は威力が増す %s" % (1e6 - big.hp))
-	var was := here(); await hold([KEY_W], 1); check(here().distance_to(was) > 9, "足が速くなる")
-	m.awake = .1; await secs(.3); eq([m.awake, g.walker.boost], [0.0, 1.0], "時間が来ると元に戻る")
 	title = "敵"
 	var nb := g.monsters.spawn(earth, "石番兵", (here() + g.walker.facing * 30).normalized() * earth.R, -g.walker.facing); nb.bite = 1e9; await frames(3)
 	check(nb.scale.x < .3 and nb.held > 0, "時空の歪みから出きるまでは、小さく、動かない %s" % nb.scale.x)
