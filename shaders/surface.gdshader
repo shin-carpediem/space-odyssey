@@ -7,7 +7,7 @@ render_mode cull_back;
 uniform vec4 base:source_color=vec4(1.0);
 global uniform float game_time;
 uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大きく揺れる
-uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0;
+uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0;
 varying vec3 p; varying vec3 n;
 void vertex(){ p=VERTEX; n=NORMAL;
 	if(kind==7) p*=length(MODEL_MATRIX[0].xyz); // 岩の模様は実寸で。大岩で模様が引き伸びない
@@ -56,7 +56,7 @@ void fragment(){
 	}else if(kind==7){
 		float f=fbm(p*2.4), ff=fbm(p*9.0), fg=fbm(p*38.0); float cr=smoothstep(0.025,0.0,abs(fbm(p*1.7+5.0)+(ff-0.5)*0.12-0.5)); // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
 		c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*mix(1.0,0.7+0.6*fg,near)*(1.0-0.4*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid+fg*0.012*near;
-		c=mix(c,vec3(0.10,0.14,0.04),smoothstep(0.55,0.75,f)*smoothstep(0.3,0.9,n.y)*0.5); // 苔
+		c=mix(c,vec3(0.10,0.14,0.04),smoothstep(0.55,0.75,f)*smoothstep(0.3,0.9,n.y)*0.5*moss); // 苔
 	}else if(kind==8){
 		float sc=vnoise(vec3(q.x*4.0,q.y*120.0,2.0)); ro=clamp(rough+(g-0.45)*0.35+(sc-0.5)*0.1*near,0.05,1.0); c*=mix(0.8,1.1,g);
 	}else{ c*=mix(0.93,1.05,g); }

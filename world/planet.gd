@@ -697,7 +697,7 @@ func raycast(from: Vector3, dir: Vector3, far: float) -> Vector3:
 # --- 小物メッシュ ---
 func _make_props() -> void:
 	tree_mesh = Flora.tree(body); tree_far = Flora.tree(body, true)
-	rock_mesh = Flora.rock(body.cols[3].lightened(.12), body.seed); rock_far = Flora.rock(body.cols[3].lightened(.12), body.seed, true)
+	rock_mesh = Oddity.rock(body, false); rock_far = Oddity.rock(body, true)
 	grass_mesh = Flora.grass(body.cols[1].lerp(body.leaf, .35))
 	flower_mesh = Flora.flower(Color.from_hsv(fposmod(body.seed * .37, 1), .55, .95))
 	flower_mesh2 = Flora.flower(Color.from_hsv(fposmod(body.seed * .37 + .42, 1), .4, 1))

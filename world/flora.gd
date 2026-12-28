@@ -88,7 +88,7 @@ static func flower(c: Color) -> ArrayMesh:
 	return Shape.merge(o)
 
 # far は遠景用の粗い版
-static func rock(c: Color, sd: int, far := false) -> ArrayMesh:
+static func rock(c: Color, sd: int, far := false, moss := true) -> ArrayMesh:
 	var n := FastNoiseLite.new()
 	n.seed = sd; n.frequency = .55; n.fractal_octaves = 3
 	var out := []
@@ -108,7 +108,7 @@ static func rock(c: Color, sd: int, far := false) -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.create_from(m, 0); st.generate_normals()
 		out.append([st.commit(), Transform3D(Basis(Vector3.UP, k * 2.0).scaled(Vector3.ONE * [1.15, .55, .32][k]), [Vector3(0, .3, 0), Vector3(1.4, .1, .5), Vector3(-1.1, .05, .9)][k]), null])
-	var ma := Themes.mat(c, 0, 0, .95, 7)
+	var ma := Themes.mat(c, 0, 0, .95, 7); ma.set_shader_parameter("moss", 1.0 if moss else 0.0)   # 苔は地球の岩にだけ
 	for p in out: p[2] = ma
 	return Shape.merge(out)
 
