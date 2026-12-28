@@ -267,12 +267,5 @@ func relic() -> void:
 	await boarded()
 	var moon := planet("月")
 	await land(moon, moon.ruin.position + Vector3(0, 0, 60))
-	var r: Array = ["x:1", "x:2", "x:3", "x:4"]
-	g.progress.relics = r
 	await stand(moon.ruin.position)
-	check(g.prompt().contains("古代遺構"), "遺構の案内 " + g.prompt())
-	await tap(KEY_F)
-	eq(g.progress.relics[-1], "1:3", "刻印を得る")
-	check(said("銀河中心核"), "5つ目で航路が開く")
-	check(not g.prompt().contains("古代遺構"), "同じ遺構は1度だけ")
-	check(g.jump_error(0) != "座標が不明(遺構 5/5)", "中心核が見える")
+	check(not g.prompt().contains("古代遺構"), "遺構は景色。調べるものではない " + g.prompt())

@@ -10,13 +10,6 @@ const SEED := 20261226
 const COUNT := 1500
 const RADIUS := 1000.0
 const START := 1
-const RELICS := 5
-const LORE := [
-	"「我らは星を渡る者。汝が最初の一歩を祝福する」\n石碑は、訪れる者を数億年待ち続けていた。",
-	"「海は空の記憶、空は海の夢」\n彼らの故郷もまた、青い星だったらしい。",
-	"「銀河の中心で、すべての光が一つの歌になる」\n中心核へ向かう航路の断片が刻まれている。",
-	"「滅びではない。我らは旅立ったのだ」\n文明は消えたのではなく、どこかへ渡った。",
-	"「扉は開かれた。中心へ来たれ、次の旅人よ」\n五つの刻印が共鳴し、銀河中心への座標が浮かび上がる。"]
 
 static func _rng(s: int) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()

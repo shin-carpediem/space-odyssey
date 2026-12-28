@@ -1,6 +1,6 @@
 class_name Game extends Node3D
 # 司令塔。場面(Mode)の切り替えと、船・歩行者・生き物・部屋の橋渡しをする。
-enum Mode { FLY, TWEEN, WALK, WARP, ENDED, ROOM, RIDE }
+enum Mode { FLY, TWEEN, WALK, WARP, ROOM, RIDE }
 
 # 目の前でできること。run がなければ案内だけ
 class Action:
@@ -56,8 +56,7 @@ func _ready() -> void:
 	if progress.sys_id == Galaxy.START: _start_in_city()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if progress.visited.size() > 1: hud.say(progress.here().name + " に帰還", 6)
-	if not progress.core_open():
-		hud.say("橙色の光を放つ【古代遺構】を %d か所見つけ、銀河の中心を目指せ" % Galaxy.RELICS, 9)
+
 
 # 旅のはじまりは、地球の東京の街なか。船はそばに停めてある
 func _start_in_city() -> void:
@@ -219,7 +218,7 @@ func _fly(dt: float) -> void:
 	if near.body.type == "hole":
 		var hd := ship.position.distance_to(near.position)
 		ship.vel -= up * minf(900, 6e10 / (hd * hd)) * dt
-		if hd < near.R * 1.15: _ending(); return
+		if hd < near.R * 1.15: ship.position = near.position + up * near.R * 1.15; ship.vel = ship.vel.slide(up)   # 事象の地平の手前で押し返される。中へは入れない
 	var was := ship.position
 	ship.position += ship.vel * dt
 	_wormhole(dt, was)
@@ -437,7 +436,6 @@ func _walking_action() -> Action:
 	if not gate.is_empty(): return Action.new("[F] 扉をくぐる ── %sへ" % (gate[0].title if gate[0] else "遠い地"), _pass_gate.bind(gate))
 	var who := near.person_near(me)
 	if who: return Action.new("[F] 話しかける", _talk.bind(who, Themes.INFO[near.body.theme].lines))
-	if near.ruin and not progress.has_relic(near.body) and me.distance_to(near.ruin.position) < 16: return Action.new("[F] 古代遺構を調べる", _read_ruin)
 	if walker.pos.distance_to(ship.position) < 12: return Action.new("[F] 宇宙船に乗る", _board)
 	var b := near.building_near(me)
 	if b: return Action.new("[F] 建物に入る", _enter_room.bind(b))
@@ -459,36 +457,17 @@ func _talk(who: Person, lines: Array) -> void:
 	hud.msgs.clear()
 	hud.say("「%s」" % who.speak(lines), 6, true)
 
-func _read_ruin() -> void:
-	progress.read_relic(near.body)
-	var n := progress.relics.size()
-	hud.say(Galaxy.LORE[mini(n, Galaxy.LORE.size()) - 1], 14, true)
-	hud.say("古代の刻印 %d / %d" % [mini(n, Galaxy.RELICS), Galaxy.RELICS], 7)
-	if n == Galaxy.RELICS: hud.say("星図[M]に【銀河中心核】への航路が開かれた", 12)
-
 func _befriend(c: Creature, msg: String) -> void:
 	c.follow = 60.0
 	hud.say(msg % c.species.name, 4)
 	hud.say("%s\n%s" % [c.species.name, c.species.note], 6, true)   # なついた生き物の、ひとこと紹介
 
-# --- 敵の攻撃と結末 ---
+# --- 敵の攻撃 ---
 # 敵の攻撃が届いた。体力はないので倒れない。回避でぎりぎりかわすと「見切り」: 一瞬、時がゆるむ
 func struck() -> void:
 	if mode != Mode.WALK or walker.dodging <= 0 or Engine.time_scale != 1: return
 	Engine.time_scale = .3; get_tree().create_timer(.45, true, false, true).timeout.connect(func(): Engine.time_scale = 1)
 	hud.flash = maxf(hud.flash, .25); hud.say("見切り", 1.5)
-
-func _ending() -> void:
-	mode = Mode.ENDED
-	var t := create_tween()
-	t.tween_method(func(w): hud.set_warp(1.0, w), 0.0, 1.0, 3.0)
-	t.tween_callback(func(): hud.ending = true)
-
-func after_ending() -> void:
-	hud.ending = false
-	load_system(Galaxy.START); _start_in_city()
-	hud.set_warp(0, 0)
-	hud.say("旅は続く。銀河にはまだ %d の未踏の星系がある" % (progress.systems.size() - progress.visited.size()), 8)
 
 # --- 入力 --- 割り当ては controls.gd
 func _input(ev: InputEvent) -> void:
@@ -497,8 +476,6 @@ func _input(ev: InputEvent) -> void:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: mouse += Controls.turn(ev)
 		return
 	if ev.is_action_pressed("pause") and not hud.map_open: hud.menu.open()
-	elif hud.ending:
-		if ["interact", "jump", "confirm"].any(func(a): return ev.is_action_pressed(a)): after_ending()
 	elif ev.is_action_pressed("map"):
 		if mode in [Mode.FLY, Mode.WALK, Mode.ROOM, Mode.RIDE]: set_map(not hud.map_open)
 	elif hud.map_open:

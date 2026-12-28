@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 宇宙船: 飛行・着陸・事故・ワープ・戦闘・結末
+# 宇宙船: 飛行・着陸・事故・ワープ・戦闘
 
 func run() -> void:
 	await boot()
@@ -9,7 +9,7 @@ func run() -> void:
 	await wormholes()
 	await combat()
 	await warp()
-	await ending()
+	await core()
 
 func flying() -> void:
 	title = "飛行"
@@ -155,9 +155,8 @@ func warp() -> void:
 	by.sort_custom(func(a, b): return g.progress.systems[a].pos.distance_to(here) < g.progress.systems[b].pos.distance_to(here))
 	var close: int = by[0]
 	var edge: int = by[-1]
-	g.progress.relics.clear()
 	eq(g.jump_error(1), "現在地"); eq(g.jump_error(edge), "", "どんなに遠い星系へも跳べる")
-	check(g.jump_error(0).contains("座標が不明"), "中心核は隠されている")
+	eq(g.jump_error(0), "", "中心核へもはじめから行ける")
 	var old: Planet = g.planets[0]
 	g.jump(close)
 	eq(g.mode, g.Mode.WARP)
@@ -177,19 +176,13 @@ func warp() -> void:
 	await secs(1)
 	check(not g.combat.active(), "太陽系には海賊が出ない")
 
-func ending() -> void:
-	title = "結末"
-	g.progress.relics = ["1:3", "1:7", "a", "b", "c"]
-	eq(g.jump_error(0), "", "遺構5つで中心核へ行ける")
+func core() -> void:
+	title = "中心核"
 	g.jump(0)
 	await until(func(): return g.mode == g.Mode.FLY, 8)
 	await frames(2)
 	var hole: Planet = g.planets[0]
 	g.ship.position = hole.position + (g.ship.position - hole.position).normalized() * hole.R * 1.1
 	await frames(3)
-	eq(g.mode, g.Mode.ENDED, "光の輪に飛び込む")
-	check(await until(func(): return g.hud.ending, 6), "結末の画面")
-	await tap(KEY_ENTER)
-	await frames(3)
-	eq([g.mode, g.progress.sys_id, g.hud.ending], [g.Mode.WALK, 1, false], "東京に戻って、旅を続けられる")
-	eq(g.progress.relics.size(), 5, "成果は残る")
+	check(g.mode == g.Mode.FLY and g.ship.position.distance_to(hole.position) >= hole.R * 1.14, "黒い穴の中へは入れず、押し返される。結末はない")
+	g.jump(1); await until(func(): return g.mode == g.Mode.FLY, 8)

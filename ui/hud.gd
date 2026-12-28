@@ -11,7 +11,6 @@ var touched := false         # ブラウザで一度でもクリックしたか
 var fade := 0.0              # 1で暗転
 var help := true
 var map_open := false
-var ending := false
 var menu := Menu.new()
 var map_c := Vector2.ZERO
 var zoom := 2.2
@@ -129,32 +128,23 @@ func _draw_hud() -> void:
 	if OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_open and not (Controls.pad and touched) and not Controls.touch:   # ブラウザはクリックするまでマウスを使わせてくれない
 		c.draw_rect(Rect2(0, sz.y / 2 - 50, sz.x, 84), Color(.02, .02, .08, .7))
 		text(c, Vector2(sz.x / 2, sz.y / 2), "画面をクリックして操作を始める", 28, Color.WHITE, true)
-	if ending:
-		var y := sz.y / 2 - 150
-		for l in [["Astral Civilizations", 46], ["", 20], ["光の輪の向こうで、あなたは彼らの歌を聴いた。", 22], ["古代の旅人たちは滅びてなどいなかった。", 22], ["次の銀河で、ずっとあなたを待っていたのだ。", 22], ["", 20], ["訪れた星系  %d    刻印  %d" % [g.progress.visited.size(), g.progress.relics.size()], 18], ["[Enter] 旅を続ける", 18]]:
-			var w := font.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[1]).x
-			c.draw_string(font, Vector2(sz.x / 2 - w / 2, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[1], Color(.08, .1, .2))
-			y += l[1] * 1.9
-		return
-	if g.mode == Game.Mode.WARP or g.mode == Game.Mode.ENDED or map_open: return
+	if g.mode == Game.Mode.WARP or map_open: return
 	var me: Vector3 = g.cam.position
 	var inside: bool = g.room != null
 	var riding: bool = g.mode == Game.Mode.RIDE
 	var walking: bool = g.on_foot() or inside
 	var pit: bool = g.ship.pit.visible
 	for p in g.planets if not inside else []:
-		var relic: bool = p.body.ruin and not g.progress.has_relic(p.body)
 		var here: bool = p == g.near and p.landable and me.distance_to(p.position) < p.R * 2.2
 		if here:
-			if relic: marker(p.position + p.ruin.position + p.ruin.basis.y * 20, "古代遺構  " + dist_str(me.distance_to(p.position + p.ruin.position)), GOLD, 9, true)
 			var best: City
 			for ct in p.cities:
 				if best == null or me.distance_to(p.position + ct.origin()) < me.distance_to(p.position + best.origin()): best = ct
 			for ct in p.cities:
 				var cp: Vector3 = p.position + ct.center * (p.R + ct.h + 60)
 				if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 1500): marker(cp, "%s  %s" % [ct.title, dist_str(me.distance_to(cp))], Color(1, .85, .95), 7, ct == best)
-		elif (not walking or relic) and not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない。歩いているときは景色を優先して、遺構のある星だけ
-			marker(p.position, "%s  %s  %s%s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R), "  ◆遺構反応" if relic else ""], GOLD if relic else Color(CY, .75), 6, false)
+		elif not walking and not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない。歩いているときは景色を優先して出さない
+			marker(p.position, "%s  %s  %s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R)], Color(CY, .75), 6, false)
 	for w in g.wormholes if not walking else []:   # 近くのワームホールだけ
 		if is_instance_valid(w.node) and is_instance_valid(w.to) and me.distance_to(w.node.global_position) < 40000: marker(w.node.global_position, "ワームホール ── %sへ  %s" % [w.to.body.name, dist_str(me.distance_to(w.node.global_position))], Color(.8, .6, 1), 6)
 	if g.near and g.near.landable and g.alt < 500 and not inside:
@@ -289,9 +279,8 @@ func _draw_map() -> void:
 		if not Rect2(Vector2.ZERO, map.size).has_point(p): continue
 		map.draw_circle(p, 2.2 * clampf(zoom, .8, 2), s.col)
 		if g.progress.has_visited(s.id): map.draw_arc(p, 6 * clampf(zoom, .8, 1.6), 0, TAU, 20, Color(.5, 1, .6, .7), 1, true)
-	var opened: bool = g.progress.core_open()
-	map.draw_arc(core, 14 + sin(Time.get_ticks_msec() * .004) * 3, 0, TAU, 32, GOLD if opened else Color(GOLD, .35), 2, true)
-	text(map, core + Vector2(0, -24), "銀河中心核" if opened else "???", 15, GOLD, true)
+	map.draw_arc(core, 14 + sin(Time.get_ticks_msec() * .004) * 3, 0, TAU, 32, GOLD, 2, true)
+	text(map, core + Vector2(0, -24), "銀河中心核", 15, GOLD, true)
 	text(map, hp + Vector2(0, -14), here.name + "(現在地)", 14, CY, true)
 	if sel >= 0:
 		var p := _scr(g.progress.systems[sel].pos)

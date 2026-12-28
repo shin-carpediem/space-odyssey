@@ -33,7 +33,7 @@ func bindings() -> void:
 	for a in Controls.MAP:
 		for e in InputMap.action_get_events(a):
 			var k: String = e.as_text()
-			if a != "confirm": check(not seen.has(k), "%s と %s が同じ %s" % [a, seen.get(k), k]); seen[k] = a   # confirm は結末の画面だけ
+			check(not seen.has(k), "%s と %s が同じ %s" % [a, seen.get(k), k]); seen[k] = a
 		if not a.begins_with("school_"):
 			check(InputMap.action_get_events(a).any(func(e): return e is InputEventJoypadButton or e is InputEventJoypadMotion), a + " をパッドで操作できる")
 
