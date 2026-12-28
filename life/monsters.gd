@@ -146,12 +146,15 @@ func _swell(p: Planet, f: Foe) -> void:
 
 # 遺構の輪の中心に、番人が像のように眠っている。近づくか打つと目を覚ます
 func _wards(p: Planet, me: Vector3) -> void:
+	var beside := false
 	for i in p.ruins.size():
 		var n := p.ruins[i]; var key := "%d:%d:%d" % [p.sys_id, p.body.index, i]
+		if n.position.distance_to(me) < 260: beside = true; Crypt.tell(n)   # 石室の明かりを、その中で飛び散る土くれへも
 		if n.position.distance_to(me) > 260 or p.scars.wards.has(key) or list.any(func(f): return f.ward == key): continue
 		var f := Foe.new(WARDS[(p.body.seed + i) % WARDS.size()], n.position, n.basis.z)
 		f.row = f.row.duplicate(); f.row[4] = 6.0; f.row[5] = 2600.0; f.hp = 2600; f.ward = key; f.home = n.position; f.asleep = true; f.born = 9; f.slam = 6
 		p.add_child(f); list.append(f); f.tick(p, n.position + n.basis.z, 0)
+	if not beside: Crypt.leave()
 
 # 時空の歪み: 景色が縦に引き伸ばされて色と光を失い、足もとから細い暗がりが立ちのぼる。敵はその奥から抜け出てくる。出きると、暗がりは上から消え、景色が戻る
 static func rift(to: Planet, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, dark: float) -> void:

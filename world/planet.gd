@@ -425,8 +425,9 @@ func ground(dir: Vector3) -> float:
 
 # 人が立てる高さ。水には胸まで浸かる
 func wade(dir: Vector3) -> float:
-	var h := _in_hall(dir * (R + height(dir)))   # 石室の中では、石の床に立つ
-	return maxf(height(dir), sea - .7) if h.is_empty() or h[2] > HALL + 4 else maxf(height(dir), h[0].position.length() - R + 1.5)
+	var h := _in_hall(dir * (R + height(dir)))   # 石室の中と基壇の上では、石の床に立つ
+	var low := maxf(height(dir), sea - .7)
+	return low if h.is_empty() else lerpf(low, maxf(height(dir), h[0].position.length() - R + 1.5), smoothstep(HALL + 16, HALL + 10.5, h[2]))   # 基壇の段は、なだらかに上る
 
 # カメラなどが地面に潜らないよう、地表から margin 以上に持ち上げる。pos は world 座標
 func lift_above(pos: Vector3, margin: float) -> Vector3:
@@ -548,6 +549,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 		if r.has("flower"): var half: int = r.flower.size() / 2; r["flower2"] = r.flower.slice(half); r.flower = r.flower.slice(0, half)
 		Flora.plant(self, root, body.leaf, Flora.clear_of(self, r.wild, r.center, r.size))
 		if r.has("tree") and not tree_forms.is_empty(): Flora.plant_trees(self, root, r.tree, k, c.things)
+		if ruin_near(r.center, HALL + 15 + r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not ruin_near(x.origin, HALL + 15))   # 石の床から草花を生やさない
 		for kind in ["tree", "rock", "grass", "flower", "flower2"]:
 			if r.has(kind) and not r[kind].is_empty() and not (kind == "tree" and not tree_forms.is_empty()):
 				var mm := MultiMesh.new()
@@ -588,13 +590,14 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 # 壊せる木や岩を一つ載せる。i はその地形の中の通し番号 (記録に残る)、slot は描く側の番号
 func _add_thing(things: Array, kind: String, k: Vector4i, i: int, at: Transform3D, slots: Array, slot: int) -> void:
 	var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], at, slots, slot); f.land = self
+	if ruin_near(at.origin, HALL + 20): f.draw(false); return   # 石室の中と基壇の上の木や岩は、はじめから無い。壊す・戻すの対象にも入れない (入れると、技のたびに中へ現れる)
 	things.append(f)
-	if not stands(f): f.draw(false)   # ponytail: 石室の中の木や岩は描かないだけ。壊す・戻すの対象には残る
+	if not stands(f): f.draw(false)
 
-# 立っていて見えるか。壊れたもの、えぐれた跡・石室・自然遺産の中のものは描かない
+# 立っていて見えるか。壊れたもの、えぐれた跡・自然遺産の中のものは描かない
 func stands(f: Fragile) -> bool:
 	if scars.has(f.id): return false
-	return f.land == null or not (in_crater(f.at.origin) or ruin_near(f.at.origin, HALL + 20) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")))
+	return f.land == null or not (in_crater(f.at.origin) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")))
 
 # t は魔法で止まるゲーム内の時計
 func update_lod(cam: Vector3, t: float) -> void:
@@ -891,14 +894,11 @@ func _make_ruin(dir: Vector3) -> void:
 		var d := dir   # 下の無名関数に渡すため
 		if range(6).all(func(q): return absf(natural_height((d + t.rotated(d, q * TAU / 6) * 32 / R).normalized()) - h) < 1.3): break
 	var stone := Themes.mat(Color(.15, .15, .17), 0, .1, .9, 3)   # つやを消す。敷石が日を照り返すと、暗い神殿に見えない
-	var glow := _flat(Color(.5, .68, .8), .9)   # 冷たく、かすかな光の筋
 	var parts := []
 	const N := 20
 	for i in range(1, N):   # 0 番は +Z。そこだけ壁がなく、入口になる
 		var a := i * TAU / N; var at := Transform3D(Basis(Vector3.UP, a), Vector3(sin(a), 0, cos(a)) * (HALL + 2) + Vector3.UP * (HALL_H - 8) / 2)
 		var wall := BoxMesh.new(); wall.size = Vector3(12.6, HALL_H + 8, 4); parts.append([wall, at, stone])
-		if i % 2 == 0:
-			var slit := BoxMesh.new(); slit.size = Vector3(.25, 12, .3); parts.append([slit, at.translated_local(Vector3(0, -3, -2.1)), glow])
 	# 神殿の構え。石室を列柱がぐるりと囲み、深い軒がその上を覆う。三段の基壇、入口の上の楣、列柱の参道。動くものも灯りもない
 	parts.append([Shape.cyl(HALL + 11.5, HALL + 11.5, 3, N * 2), Shape.at(HALL_H + 1.5), stone])   # 屋根。軒が列柱の外まで張り出し、足もとを陰にする
 	for i in 3: parts.append([Shape.cyl(HALL + 10.5 + i * 2.6, HALL + 10.5 + i * 2.6, 8.5, N * 2), Shape.at(-2.75 - i * .5), stone])   # 基壇。いちばん上の面が地面より 1.5 高く、起伏と草を覆う
@@ -907,8 +907,6 @@ func _make_ruin(dir: Vector3) -> void:
 		parts.append([Shape.cyl(1.5, 1.9, 23, 10), Shape.at(13, c.x, c.z), stone])
 		var cap := BoxMesh.new(); cap.size = Vector3(4.4, 1.5, 4.4); parts.append([cap, Transform3D(Basis(Vector3.UP, a), c + Vector3.UP * 25.25), stone])
 	var lintel := BoxMesh.new(); lintel.size = Vector3(12.6, HALL_H - 9, 4); parts.append([lintel, Shape.at((HALL_H + 17) / 2.0, 0, HALL + 2), stone])   # 入口の上をふさぐ楣。口は高さ 13 に狭まる
-	var veil := QuadMesh.new(); veil.size = Vector2(12.6, 14); var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
-	parts.append([veil, Shape.at(8, 0, HALL + .5), black])   # 入口の闇。外からは中が見えない (中からは外が見える)
 	var way := BoxMesh.new(); way.size = Vector3(15, 9, 60); parts.append([way, Shape.at(-4.2, 0, HALL + 15 + 30), stone])   # 参道の敷石
 	var old := RandomNumberGenerator.new(); old.seed = body.seed * 13 + ruins.size()
 	for j in 12:   # 参道の両脇の柱。いくつかは折れ、胴が転がっている
@@ -916,15 +914,13 @@ func _make_ruin(dir: Vector3) -> void:
 		parts.append([Shape.cyl(1.2, 1.5, tall + 8, 10), Shape.at(tall / 2 - 4, x, z), stone])
 		if tall > 15: var cap := BoxMesh.new(); cap.size = Vector3(3.4, 1.2, 3.4); parts.append([cap, Shape.at(tall + .6, x, z), stone])
 		else: parts.append([Shape.cyl(1.2, 1.3, 5, 10), Transform3D(Basis(Vector3(1, 0, .3).normalized(), PI / 2).rotated(Vector3.UP, old.randf() * TAU), Vector3(x * 1.45, 1.0, z + old.randf_range(-2, 2))), stone])
-	var slab := BoxMesh.new(); slab.size = Vector3(5, 22, 5); parts.append([slab, Shape.at(11, 0, -26), stone])   # 奥の石柱
-	var line := BoxMesh.new(); line.size = Vector3(.4, 16, 5.2); parts.append([line, Shape.at(11, 0, -26), glow])
 	var spire := BoxMesh.new(); spire.size = Vector3(4, 44, 4); parts.append([spire, Shape.at(HALL_H + 25), stone])   # 屋根の上の黒い尖塔。遠くからの目印
 	var ruin := Node3D.new()
 	var x := dir.cross(Vector3(.3, .8, .5)).normalized()
 	ruin.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
 	var mi := MeshInstance3D.new()
 	mi.mesh = Relic.weathered(self, ruin, parts, stone) if body.map else Shape.merge(parts)   # 地球の遺構だけ、長い時を重ねる
-	ruin.add_child(mi)
+	Crypt.line(ruin); ruin.add_child(mi)
 	add_child(ruin); ruins.append(ruin)
 
 # pos (星の座標) を、いちばん近い石室から見た位置にする: [遺構, 石室の中の座標, 中心軸からの距離]。近くになければ空
@@ -935,10 +931,28 @@ func _in_hall(pos: Vector3) -> Array:
 		return [n, l, Vector2(l.x, l.z).length()]
 	return []
 
+# eye から見て、pos が石室の壁の向こうにあるか (どちらも星の座標)。中にいるなら、外のものはすべて壁の向こう
+func walled(eye: Vector3, pos: Vector3) -> bool:
+	var h := _in_hall(eye)
+	if h.is_empty() or h[1].y > HALL_H: return false
+	if h[2] < HALL + 2: return true
+	var to: Vector3 = h[0].basis.inverse() * (pos - h[0].position); var a := Vector2(h[1].x, h[1].z); var d := Vector2(to.x, to.z) - a
+	if Vector2(to.x, to.z).length() < HALL + 2: return false   # 遺構そのものの印
+	var k := clampf(-a.dot(d) / d.length_squared(), 0, 1)
+	return (a + d * k).length() < HALL + 2 and lerpf(h[1].y, to.y, k) < HALL_H + 3
+
 # 石室の奥へ入るほど 1 に近づく。外は 0
 func gloom_at(pos: Vector3) -> float:
 	var h := _in_hall(pos)
 	return 0.0 if h.is_empty() or h[1].y > HALL_H else smoothstep(HALL + 2, HALL - 12, h[2])
+
+# 雨や綿毛を出す箱の [置き場所, 奥行きの半幅]。遺構のそばでは箱を薄くして軒の外に収め、軒先ぎりぎりまで降らせる。石室の中にいるなら、入口の先に降らせる
+func open_air(pos: Vector3) -> Array:
+	var h := _in_hall(pos)
+	if h.is_empty() or h[1].y > HALL_H + 14: return [Transform3D(Basis(), pos), 22.0]
+	var b: Basis = h[0].basis; var l: Vector3 = h[1]; var out: float = h[2] if h[2] > HALL + 2 else 0.0; var d := Vector3(l.x, 0, l.z).normalized() if out > 0 else Vector3.BACK
+	var eave := HALL + 12.5; var half := clampf(out - eave, 7, 22)
+	return [Transform3D(b * Basis(Vector3.UP, atan2(d.x, d.z)), h[0].position + b * (d * maxf(out, eave + half) + Vector3.UP * l.y)), half]
 
 # 遺構のまわりは、外でも薄暗い。近づくほど 1 に近づく
 func dusk_at(pos: Vector3) -> float:

@@ -94,7 +94,8 @@ func _moonlight(eye: Vector3, light: Vector3, up: Vector3, near: Planet, planets
 	sun.light_color = Color(.62, .77, 1); sun.light_energy = lerpf(.20, .31, moon) * dim
 	RenderingServer.global_shader_parameter_set("air_moon", Vector4(dir.x, dir.y, dir.z, moon * dim))
 
-var crypt := 0.0   # 石室の奥にいる度合い 0〜1。main が毎コマ入れる
+var crypt := 0.0   # 神殿のまわりの薄暗さ 0〜1。main が毎コマ入れる
+var shelter := 0.0   # 石室の奥にいる度合い 0〜1。同上。中の暗さは石の側 (shaders/crypt.gdshaderinc) が作るので、ここでは外の景色を変えない
 # eye: カメラの位置、light: 恒星の位置 。戻り値は、灯りが要る暗さか
 func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Color, planets: Array[Planet]) -> bool:
 	var a := 0.0                 # 大気の濃さ
@@ -127,6 +128,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		var wind := up.cross(Vector3(.3, .8, .52)).normalized()
 		air.position = eye + up * 5 - wind * c[2] * 2; air.color = c[0]; air.gravity = up * c[1]; air.direction = wind
 		air.initial_velocity_min = c[2] * .5; air.initial_velocity_max = c[2] * 1.4; air.scale_amount_min = c[3]; air.scale_amount_max = c[3] * 2.6
+		var open := near.open_air(air.position - near.position); var out: Transform3D = open[0]; air.emission_box_extents.z = open[1]; air.basis = out.basis; air.direction = out.basis.inverse() * wind; air.position = near.position + out.origin   # 石室の屋根の下には、雨も綿毛も降らせない
 	# 夜側では惑星自身が太陽を遮る
 	var block := 1.0
 	if near and near.landable and alt < near.R * .5:
@@ -172,10 +174,10 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		var from := le + (up * randf_range(.45, 1) + t).normalized() * 900; var d := (t.rotated(up, randf_range(1, 2)) - up * .35).normalized() * 380
 		var b := Fx.beam(near, Color(.9, .95, 1))
 		Fx.flow(b[0], func(q): Fx.span(b, from + d * maxf(0, q - .35), from + d * q, .8 * sin(q * PI)), .7).tween_callback(func(): for n in b: n.queue_free())
-	sun.light_energy *= 1 - crypt * .97; env.ambient_light_energy *= 1 - crypt * .9   # 石室の中は暗い
+	sun.light_energy *= 1 - crypt * .97; env.ambient_light_energy *= 1 - crypt * .9
 	var lit := a * day   # 晴れた昼は日なたと日かげの差をはっきり付ける
 	sun.light_energy *= lerpf(.55, .64, lit); env.ambient_light_energy = pow(env.ambient_light_energy, .4545) * lerpf(.88, .62, lit)   # 軽い描画(Compatibility)に合わせた明るさ
-	_settle(eye, near, up, e, dim, a * (1 - gloom) * (1 - gale) * (1 - crypt), earth)
+	_settle(eye, near, up, e, dim, a * (1 - gloom) * (1 - gale) * (1 - maxf(crypt, shelter)), earth)
 	RenderingServer.global_shader_parameter_set("air_col", Shape.v3(col)); RenderingServer.global_shader_parameter_set("air_sun", sdir); RenderingServer.global_shader_parameter_set("earthly", 1.0 if earth else 0.0)
 	RenderingServer.global_shader_parameter_set("haze_col", Shape.v3(haze))
 	RenderingServer.global_shader_parameter_set("sky_up", up); RenderingServer.global_shader_parameter_set("sky_col", Shape.v3(env.ambient_light_color * env.ambient_light_energy))   # 鋼に映り込む空
@@ -184,7 +186,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	env.fog_light_color = Color(pow(haze.r, .2066), pow(haze.g, .2066), pow(haze.b, .2066))   # 木や岩にかかる標準の霧も、地面の霧 (haze) と同じ色に。軽い描画では色が一度余計に暗く直されるので、その分を戻しておく
 	for p in planets:
 		if p.atmo_mat: p.atmo_mat.set_shader_parameter("fade", 1.0 - (a if p == near else a * .6))
-	return block * maxf(day, 1 - a) < .4 or crypt > .4
+	return block * maxf(day, 1 - a) < .4 or shelter > .4
 
 # 靄の濃さと、たまる高さ。日が高い間は出さない (ほとんど見えない薄さでも、画面全体に重ねる分だけ重い)
 func _settle(eye: Vector3, near: Planet, up: Vector3, e: float, dim: float, clear: float, earth: bool) -> void:

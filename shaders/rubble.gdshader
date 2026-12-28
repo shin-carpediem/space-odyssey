@@ -3,11 +3,12 @@ render_mode cull_back,fog_disabled; // 遠くで盛り上がる山も、霞で�
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
+#include "crypt.gdshaderinc"
 // 大地から引きはがした岩。地層の縞が走り、割れたばかりの面は明るく、もとの地表だった側は土ぼこりをかぶる
 uniform vec4 tint:source_color=vec4(0.0); // 色を指定すると、その色の石や土くれになる
 uniform vec3 ember=vec3(0.0); // 光る体から剝がれたかけらは、割れ口にその光が残る
-varying vec3 p; varying vec3 n;
-void vertex(){ p=VERTEX*length(MODEL_MATRIX[0].xyz); n=NORMAL; } // 模様は実寸で。大岩で模様が引き伸びない
+varying vec3 p; varying vec3 n; varying vec3 q; varying vec3 qn; // q, qn は石室から見た位置と向き
+void vertex(){ p=VERTEX*length(MODEL_MATRIX[0].xyz); n=NORMAL; mat4 m=crypt_to*MODEL_MATRIX; q=(m*vec4(VERTEX,1.0)).xyz; qn=mat3(m)*NORMAL; } // 模様は実寸で。大岩で模様が引き伸びない
 void fragment(){
 	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist), mid=smoothstep(260.0,30.0,dist);
 	float f=fbm(p*0.6), ff=fbm(p*4.5), fg=fbm(p*30.0);
@@ -24,5 +25,6 @@ void fragment(){
 	if(tint.a>0.0) c=dec(tint.rgb)*c/0.12;
 	EMISSION=ember*(0.10+0.9*smoothstep(0.55,0.75,ff)+cr);
 	ALBEDO=enc(c); ROUGHNESS=0.93-0.25*smoothstep(0.78,0.86,vnoise(p*70.0))*near; SPECULAR=0.3;
+	if(in_crypt(q)){ AO=0.0; AO_LIGHT_AFFECT=0.0; EMISSION+=enc(c*crypt_light(q,normalize(qn))*3.2); } // 石室の中では、空の光を受けず、床や番人と同じ明かりで照らされる
 	NORMAL=bump(NORMAL,VERTEX,(f*0.16+ff*0.06-cr*0.05-seam*0.05)*mid+fg*0.014*near);
 }

@@ -42,7 +42,7 @@ static func weathered(p: Planet, ruin: Node3D, parts: Array, stone: Material) ->
 	var to := ruin.transform.affine_inverse(); var up := ruin.basis.y
 	var land := func(x: float, z: float) -> float: var d := (ruin.transform * Vector3(x, 0, z)).normalized(); return (to * (d * (p.R + p.natural_height(d)))).y   # 遺構から見た地面の高さ
 	var wet := clampf(p.moisture(up, p.lowness(p.natural_height(up))) + .45, 0, 1)
-	var old := Shape.shader("relic", {"base": stone.get_shader_parameter("base"), "hall": H, "roof": Planet.HALL_H, "north": ruin.basis.inverse() * Vector3.UP, "wet": wet, "ground": load("res://world/ground.png")})
+	var old := Shape.shader("relic", {"hall": H, "roof": Planet.HALL_H, "north": ruin.basis.inverse() * Vector3.UP, "wet": wet, "ground": load("res://world/ground.png")})
 	var out := []; var shafts := []; var kept := {}
 	for q in parts:
 		var m: Mesh = q[0]; var at: Transform3D = q[1]
@@ -62,7 +62,6 @@ static func weathered(p: Planet, ruin: Node3D, parts: Array, stone: Material) ->
 			out.append([kept[key], at, old])
 		elif m.size.z > 50: _pave(out, r, m.size, at.origin, land, old)
 		elif m.size.y > Planet.HALL_H: out.append([m if m.size.y < 40 else block(m.size, 1.0, .5, at.origin), at, old])   # 石室の壁はそのまま。尖塔の角は丸くなる
-		elif at.origin.z < 0 and at.origin.y < 12 and m.size.x < 6 and m.size.z == 5: out.append([m, at, stone])   # 奥の石柱は石室の中
 		else: out.append([block(m.size, .85, .55, at.origin), at, old])
 	_overgrow(p, ruin, r, land, shafts)
 	return Shape.merge(out)

@@ -126,6 +126,7 @@ func caption(p: Vector2, t: String, size: int, col := Color.WHITE) -> void:
 
 # 名札をひとつ頼む。far はこれより遠いといちばん淡くなる距離。出すかどうかは _draw_marks がまとめて決める
 func mark(key: Object, pos: Vector3, label: String, col: Color, far: float) -> void:
+	if g.near and g.near.landable and g.near.walled(g.cam.position - g.near.position, pos - g.near.position): return
 	marks.append([key.get_instance_id(), pos, label, col, clampf(g.cam.position.distance_to(pos) / far, 0, 1)])
 
 # 印と名は、視線の近くにあるものだけ。近いほど濃く、遠いほど淡い。板やボタンや、先に置いた名札には重ねない

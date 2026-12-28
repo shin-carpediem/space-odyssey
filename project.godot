@@ -23,6 +23,22 @@ renderer/rendering_method.mobile="gl_compatibility"
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 
 [shader_globals]
+crypt_to={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1e+06, 0, 0, 1)
+}
+crypt_core={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+crypt_col={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+crypt_lines={
+"type": "float",
+"value": 0.75
+}
 haze_col={
 "type": "vec3",
 "value": Vector3(0, 0, 0)

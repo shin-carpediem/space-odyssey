@@ -43,7 +43,7 @@ func frame(n: String, p: Planet, at: Vector3, fwd: Vector3, head: Vector3, up_m:
 
 func tick(p: Planet, alt: float) -> void:
 	g.near = p; g.alt = alt; g.clock = 100.0; RenderingServer.global_shader_parameter_set("game_time", 100.0)
-	g.heavens.crypt = maxf(p.gloom_at(g.cam.position - p.position), p.dusk_at(g.cam.position - p.position) * .4) if p.landable else 0.0   # main.gd と同じ
+	g.heavens.crypt = p.dusk_at(g.cam.position - p.position) * .4 if p.landable else 0.0; g.heavens.shelter = p.gloom_at(g.cam.position - p.position) if p.landable else 0.0   # main.gd と同じ
 	g.heavens.shoot = 0; g.heavens.update(g.cam.position, p, alt, g.star.position, g.progress.here().col, g.planets)
 	for q in g.planets: q.update_lod(g.cam.position - q.position, 100.0)
 	if g.has_method("_pale_holes"): g._pale_holes()
