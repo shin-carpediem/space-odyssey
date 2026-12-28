@@ -118,7 +118,7 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	p.add_child(f); list.append(f); f.held = maxf(EMERGE, f.rise); f.tick(p, at + face, 0)
 	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[8]
 	if k == VAST: _swell(p, f)
-	else: rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, Color(KINDS[k][3]))
+	else: g.hush = EMERGE; rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, Color(KINDS[k][3]))
 	if f.big() > 4:   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
 		f.create_tween().tween_callback(func():   # 歪みから出きってから吠える
 			Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, up)   # 足もとの土が吹き飛ぶ
@@ -149,14 +149,24 @@ func _wards(p: Planet, me: Vector3) -> void:
 		f.row = f.row.duplicate(); f.row[4] = 6.0; f.row[5] = 2600.0; f.hp = 2600; f.ward = key; f.home = n.position; f.asleep = true; f.born = 9; f.slam = 6
 		p.add_child(f); list.append(f); f.tick(p, n.position + n.basis.z, 0)
 
-# 時空の歪み: 縦に裂け目が開き、その奥から抜け出てくる。出きると閉じる
-static func rift(to: Node3D, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, glow: Color, dust := true) -> void:
-	var col := glow.lerp(Arcana.VOID, .5)
-	var r := Fx.part(to, Fx._keep("quad", func(): return QuadMesh.new()), "rift", col, {"aspect": high / wide * 2})
+# 時空の歪み: 景色が縦に引き伸ばされて色と光を失い、足もとから細い暗がりが立ちのぼる。敵はその奥から抜け出てくる。出きると、暗がりは上から消え、景色が戻る
+static func rift(to: Node3D, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, glow: Color) -> void:
+	var r := Fx.part(to, Fx._keep("quad", func(): return QuadMesh.new()), "still", glow, {"aspect": high / wide * 2, "seed": fposmod(at.x + at.z, TAU)})
 	r.basis = Basis(up, fwd.cross(up).normalized(), fwd) * Basis.from_scale(Vector3(high, wide, 1)); r.position = at
-	Fx.put(r, "fade", 0.0)
-	Fx.flow(r, func(q): Fx.put(r, "fade", minf(q * 8, 1)); Fx.put(r, "wide", .8 * (smoothstep(0, .2, q) - smoothstep(.75, 1, q))), EMERGE + .7).tween_callback(r.queue_free)
-	if dust: Fx.motes(to, at, col, 40, -wide * 1.15, EMERGE, 0, wide * .023); Fx.light(to, at, col, wide * 3, 5, EMERGE + .5)   # 目の前に開く小さな裂け目では、光の粒が姿を隠してしまうので出さない
+	r.material_override.render_priority = 3   # 雲と大気(1, 2)より後に描く
+	Fx.flow(r, func(q): Fx.put(r, "pull", smoothstep(0, .2, q) - smoothstep(.75, 1, q)); Fx.put(r, "rise", smoothstep(.08, .4, q) - smoothstep(.68, .95, q)), EMERGE + .7).tween_callback(r.queue_free)
+	_hush(to, at - up * high * .4, up, wide)
+
+# 裂け目の足もとの土ぼこり。宙に止まったまま現れ、敵が出きるころ、思い出したように流れだす
+static func _hush(to: Node3D, at: Vector3, up: Vector3, wide: float) -> void:
+	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true
+	m.albedo_texture = Fx._keep("puff", Fx._puff); m.albedo_color = Color(.42, .39, .35, 0); m.render_priority = 3
+	var p := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = m; p.mesh = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.amount = 60; p.lifetime = 4; p.preprocess = 2; p.local_coords = true; p.basis = Fx.toward(up); p.position = at
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(wide * .7, wide * .16, wide * .7)
+	p.direction = Vector3(1, .25, 0); p.spread = 25; p.gravity = Vector3.ZERO; p.initial_velocity_min = wide * .05; p.initial_velocity_max = wide * .16; p.scale_amount_min = wide * .012; p.scale_amount_max = wide * .06
+	to.add_child(p); p.speed_scale = 0
+	Fx.flow(p, func(k): m.albedo_color.a = .34 * smoothstep(0, .1, k) * (1 - smoothstep(.6, 1, k)); p.speed_scale = smoothstep(.36, .55, k), EMERGE * 2.4).tween_callback(p.queue_free)
 
 # me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸の敵は陸に、星の獣は海の上にだけ出る
 func tick(p: Planet, me: Vector3, dt: float) -> void:

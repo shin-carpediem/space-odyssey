@@ -26,6 +26,7 @@ var monsters := Monsters.new(self)
 var combat := Combat.new(self)
 var magic := Magic.new(self)
 var clock := 0.0             # 世界の時計
+var hush := 0.0              # 風が止む残り秒。敵の裂け目が開くと、草も塵もしばらく止まり、また動きだす
 var shake := 0.0             # 画面の揺れ
 var mount: Creature          # 乗っている生き物
 var near: Planet             # いちばん近い天体
@@ -167,7 +168,7 @@ func _process(dt: float) -> void:
 			Mode.RIDE: _ride(dt)
 		if mode == Mode.FLY: combat.tick(dt)
 		magic.tick(dt); progress.tick(dt)
-		clock += dt
+		hush = maxf(0, hush - dt); var stir := 1 - smoothstep(0, .4, hush); clock += dt * stir; heavens.air.speed_scale = stir
 		_wildlife(dt)
 		shake = maxf(0, shake - shake * 2.5 * dt - .05 * dt)
 		var k := Time.get_ticks_msec() * .001   # 描画の速さが違っても同じ揺れになる
