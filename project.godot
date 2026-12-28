@@ -3,6 +3,7 @@ config_version=5
 [application]
 config/name="Astral Civilizations"
 run/main_scene="res://main.tscn"
+config/icon="res://ui/icon.png"
 run/main_loop_type.shot="ShotStage"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
