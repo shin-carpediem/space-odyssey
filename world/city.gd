@@ -214,7 +214,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		if not bike: r.size = maxf(1.6, mi.mesh.get_aabb().size.z * .36)   # 長い車は、長さに見合う間合いを取る
 		r.lane = (rng.randi_range(-6, 5) + .5) * Themes.CELL; r.side = way * (3.0 if bike else 1.8); r.s = rng.randf_range(-200, 200)
 		r.speed = way * (rng.randf_range(2.5, 4) if bike else rng.randf_range(5, 8)); r.swap = rng.randf() < .5
-		if not routes.is_empty(): r.route = routes[rng.randi() % routes.size()]; r.speed = absf(r.speed); r.side = 2.3 if bike else 1.7; r.s = rng.randf() * r.route[1][-1]
+		if not routes.is_empty(): r.route = routes[rng.randi() % routes.size()]; r.speed = absf(r.speed); r.side = 2.3 if bike else 1.7; r.s = rng.randf() * r.route[1][-1] * 2
 		crowd.add_child(r.node); rides.append(r)
 	for mk in plan.movers.size():
 		var m: Array = plan.movers[mk]
@@ -225,7 +225,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			v.speed = m[5] * rng.randf_range(.7, 1.2) * (1 if rng.randf() < .5 else -1); v.angle = rng.randf() * TAU
 			add_child(v.node); vehicles.append(v)
 
-# 道の網を、行き止まりや街の縁から、なるべくまっすぐにたどって道筋にする。行きと帰りの両方を持つ
+# 道の網を、行き止まりや街の縁から、なるべくまっすぐにたどって道筋にする
 func _plan_routes(rng: RandomNumberGenerator) -> void:
 	var N: Array = map.n; var E: Array = map.e; var adj := {}; var wide := {}
 	var pos := func(k: int) -> Vector2: return Vector2(N[k * 2], N[k * 2 + 1])
@@ -255,9 +255,6 @@ func _plan_routes(rng: RandomNumberGenerator) -> void:
 			pts.append(pos.call(cur)); cum.append(cum[-1] + pts[-1].distance_to(pts[-2]))
 		if cum[-1] < 60: continue
 		half.append(half[-1]); routes.append([pts, cum, half])
-		var back := pts.duplicate(); back.reverse(); var hb := half.duplicate(); hb.remove_at(hb.size() - 1); hb.reverse(); hb.append(hb[-1])
-		var cb := PackedFloat32Array(); for c in cum: cb.append(cum[-1] - c)
-		cb.reverse(); routes.append([back, cb, hb])
 
 # 道筋の、道のり s の所: [位置, 進む向き, 道の半分の幅]
 static func _on(rt: Array, s: float) -> Array:
@@ -421,9 +418,13 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		along += wrapf(r.s - along, -WRAP * 1.5, WRAP * 1.5); across += wrapf(r.lane - across, -WRAP, WRAP) + r.side
 		var px := along if r.swap else across; var pz := across if r.swap else along
 		var ahead := Vector2(1 if r.swap else 0, 0 if r.swap else 1) * signf(r.speed)
-		if not r.route.is_empty():   # 道筋に沿って走り、端まで行ったら始まりへ戻る。向きは少し先を見て決めるので、曲がり角でなめらかに回る
-			var len: float = r.route[1][-1]; r.s = fposmod(r.s, len); var q: Array = _on(r.route, r.s)
-			ahead = (_on(r.route, minf(r.s + 2, len))[0] - _on(r.route, maxf(r.s - 2, 0))[0]).normalized()
+		if not r.route.is_empty():   # 道筋を行って帰る (s が道のりを超えたら帰り)。向きは少し先を見て決めるので、曲がり角でなめらかに回る。端では半円を描いて折り返す
+			var len: float = r.route[1][-1]; r.s = fposmod(r.s, len * 2); var u := r.s if r.s < len else len * 2 - r.s; var q: Array = _on(r.route, u)
+			var th := 0.0 if r.s < len else PI   # 進む向きを、道の向きから何度回すか。行きは 0、帰りは半回転。折り返す点の前後 3m で半円ぶん回す
+			if absf(r.s - len) < 3: th = PI * (r.s - len + 3) / 6
+			elif r.s < 3: th = PI + PI * (r.s + 3) / 6
+			elif r.s > len * 2 - 3: th = PI + PI * (r.s - len * 2 + 3) / 6
+			ahead = (_on(r.route, minf(u + 2, len))[0] - _on(r.route, maxf(u - 2, 0))[0]).normalized().rotated(th)
 			px = q[0].x + ahead.y * r.side; pz = q[0].y - ahead.x * r.side
 		r.node.visible = Vector2(px, pz).length() < radius - 12
 		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO

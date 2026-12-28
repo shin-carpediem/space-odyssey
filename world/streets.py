@@ -73,10 +73,13 @@ def near(P, A, D, H):
 def bake(i, name, lat, lon, atlas):
     pos, edges = graph(fetch(i, lat, lon), lat, lon); rng = np.random.default_rng(i)
     A = pos[[e[0] for e in edges]]; D = pos[[e[1] for e in edges]] - A; H = np.array([e[2] for e in edges]); ang = np.arctan2(D[:, 1], D[:, 0])
-    # 道の地図: R・G 中心線のいちばん近い点へのずれ (x, z。±16m。なめらかに補間して読む), B 道の向き (0〜180度), A 道の半分の幅 (0〜8m)。B と A は補間せずに読む
+    # 道の地図: R・G 中心線のいちばん近い点へのずれ (x, z。±16m。なめらかに補間して読む), B いちばん近い交差点までの距離 (0〜32m), A 道の幅の種類 (上位2ビット) と道の向き (下位6ビット。0〜180度を64等分)。A は補間せずに読む
     c = (np.arange(TILE) + .5) / TILE * SPAN - SPAN / 2; gx, gz = np.meshgrid(c, c); e, m, k = near(np.stack([gx.ravel(), gz.ravel()], 1), A, D, H)
-    px = np.stack([m[:, 0] / 32 + .5, m[:, 1] / 32 + .5, (ang[k] % math.pi) / math.pi, H[k] / 8], 1)
-    atlas[(i // COLS) * TILE:(i // COLS + 1) * TILE, (i % COLS) * TILE:(i % COLS + 1) * TILE] = (np.clip(px, 0, 1) * 255 + .5).astype("u1").reshape(TILE, TILE, 4)
+    deg = np.bincount(np.array([e_[:2] for e_ in edges]).ravel(), minlength=len(pos)); J = pos[deg >= 3]; G = np.stack([gx.ravel(), gz.ravel()], 1)   # 三つ以上の道が集まる所が交差点
+    jd = np.min([np.hypot(G[:, 0] - q[0], G[:, 1] - q[1]) for q in J], 0) if len(J) else np.full(len(G), 99.0)
+    px = np.stack([m[:, 0] / 32 + .5, m[:, 1] / 32 + .5, jd / 32], 1); code = np.searchsorted([3.2, 4.3], H[k]) * 64 + np.floor((ang[k] % math.pi) / math.pi * 64).astype(int) % 64
+    atlas[(i // COLS) * TILE:(i // COLS + 1) * TILE, (i % COLS) * TILE:(i % COLS + 1) * TILE, :3] = (np.clip(px, 0, 1) * 255 + .5).astype("u1").reshape(TILE, TILE, 3)
+    atlas[(i // COLS) * TILE:(i // COLS + 1) * TILE, (i % COLS) * TILE:(i % COLS + 1) * TILE, 3] = code.astype("u1").reshape(TILE, TILE)
     yaw = lambda j: math.atan2(-D[j, 1], D[j, 0])   # 建物の辺を、道の向きにそろえる回転
     # 扉: 中心を囲む四隅の、道ばたの歩道に立てる
     c = np.arange(-90, 90.1, 1.5); gx, gz = np.meshgrid(c, c); W = np.stack([gx.ravel(), gz.ravel()], 1); e, m, k = near(W, A, D, H); ok = (np.abs(e - 1.0) < .35) & (np.hypot(W[:, 0], W[:, 1]) > PLAZA + 8)

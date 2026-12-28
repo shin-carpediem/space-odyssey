@@ -78,11 +78,11 @@ void fragment(){
 			float plain=(1.0-lanes)*step(road_glow,0.01); float dirt=plain*step(0.67,st); float cob=plain*step(0.34,st)*step(st,0.67); float slab=lanes*step(0.5,st);
 			vec2 ev=e-mix(vec2(3.6),vec2(3.0),step(0.72,cls)); bool xs=ev.x<ev.y; float c1=xs?cls.x:cls.y; float along=xs?g.y:g.x; float cross_d=max(e.x,e.y);
 			float d=min(ev.x,ev.y)+dirt*((patch_n-0.5)*3.0+(fine-0.5)*0.8); float wd=m-5.0; // wd: 歩道の外の縁までの距離
-			if(city_m[i]>-0.5){ // 実在の街の道の形 (world/streets.png): 中心線へのずれ、道の向き、道の幅
+			if(city_m[i]>-0.5){ // 実在の街の道の形 (world/streets.png): 中心線へのずれ、交差点までの距離、道の向きと幅
 				vec2 tuv=(vec2(mod(city_m[i],5.0),floor(city_m[i]/5.0))+clamp(g/680.0+0.5,0.002,0.998))/5.0;
-				vec2 off=(textureLod(streets,tuv,0.0).rg-0.5)*32.0; vec4 sn=texelFetch(streets,ivec2(tuv*1280.0),0); // ずれはなめらかに、向きと幅は補間せずに読む
-				float hw=sn.a*8.0; m=length(off); d=m-hw; wd=d-1.4; c1=hw>4.3?0.1:(hw<3.2?0.9:0.5);
-				float a2=sn.b*3.14159265; along=dot(g,vec2(cos(a2),sin(a2))); cross_d=20.0;
+				vec3 sm=textureLod(streets,tuv,0.0).rgb; vec2 off=(sm.rg-0.5)*32.0; float code=floor(texelFetch(streets,ivec2(tuv*1280.0),0).a*255.0+0.5); // ずれと交差点までの距離はなめらかに、向きと幅は補間せずに読む
+				float kind=floor(code/64.0); float hw=kind<0.5?2.8:(kind<1.5?3.6:5.0); m=length(off); d=m-hw; wd=d-1.4; c1=kind>1.5?0.1:(kind<0.5?0.9:0.5);
+				float a2=(mod(code,64.0)+0.5)/64.0*3.14159265; along=dot(g,vec2(cos(a2),sin(a2))); cross_d=sm.b*32.0-1.4; // 交差点の手前に横断歩道
 			}
 			float rd=mix(0.3,smoothstep(aa,-aa,d),seen)*in_c;
 			vec3 rl=lin(road); rl*=1.0/(1.0+1.6*dot(rl,rl)); vec3 rc=rl*(0.55+0.45*fine+0.6*grain); // 白い道も、日なたで飛ばない明るさに収める
