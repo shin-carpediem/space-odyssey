@@ -1,6 +1,8 @@
 class_name Arcana
 # 見栄えのする破壊の大技。魔法の追加は magic.gd の spells に1行と、ここに振り付けの関数を1つ。
 const FAR := 900.0
+const REACH := 160.0        # 一撃で壊す半径の上限。これより広いと、数百のものを一度に壊して画面が止まる
+const PIT := 80.0           # えぐる半径の上限。広いほど、作り直す地形が増える
 const BIG := 2.2            # 舞台ごと拡大する倍率。陣も光も当たりも、すべてこの倍
 const GOLD := Color(1, .72, .25)
 const FIRE := Color(1, .27, .05)
@@ -65,7 +67,7 @@ const HIT := 1.5   # 技の威力の倍率
 func _hit(at: Vector3, r: float, dmg: float) -> void: g.monsters.hit_near(at, r, dmg * HIT)
 
 func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
-	var w := s.position + s.basis * at; r *= BIG
+	var w := s.position + s.basis * at; r = minf(r * BIG, REACH)
 	if s.p:
 		m._break(s.p, s.p.things_near(w, r).filter(func(f): return not s.p.scars.has(f.id)), save, w, r, s.burn if s.burn >= 0 else {FIRE: .9, THUNDER: .5}.get(m._tint, .25))   # 火の技はよく燃え、雷も火を呼ぶ
 		g.fauna.scatter(w, r * 4); _hit(w, r, 70 * s.k)
@@ -76,12 +78,12 @@ func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
 # 大地をえぐる。遺構のそばと空中では何も起きない
 func _crater(s: Stage, r: float) -> void:
 	if not s.p or s.p != g.near: return
-	r = minf(r * BIG, s.dist * .8)   # 術者の足もとまではえぐらない
+	r = minf(minf(r * BIG, s.dist * .8), PIT)   # 術者の足もとまではえぐらない
 	var up := s.position.normalized()
 	if absf(s.position.length() - s.p.R - s.p.ground(up)) > 4 or s.p.ruin_near(s.position, r * 3): return
 	s.p.dig(s.position, r, r * .28)
 	if g.on_foot(): g.settle_ship()
-	g.progress.save()
+	g.progress.save_soon()
 
 # 技を放つ合図。陣も光も出さず、足もとの土が舞うだけ
 func _launch(s: Stage) -> void:
@@ -118,7 +120,7 @@ func sever() -> void:
 				if i % 3 == 0: Shape.spray(s, c + at, Color(.1, .1, .13), 14, half * .25, 1.3)   # 欠け落ちる、黒いかけら
 				_smite(s, Vector3(at.x, 0, at.z), 9 * k, false)
 			if s.p: m._dust(s.p, s.position, Color(.4, .36, .32), 90, half * BIG * .5, 2.4)
-			_shake(1.6 * k); g.progress.save()]])
+			_shake(1.6 * k); g.progress.save_soon()]])
 
 # 大地を引きはがし、宙で巨大な岩塊に固めてから、砕いて降らせる。光は出さない
 func boulder() -> void:

@@ -167,7 +167,7 @@ func _process(dt: float) -> void:
 			Mode.ROOM: _room(dt)
 			Mode.RIDE: _ride(dt)
 		if mode == Mode.FLY: combat.tick(dt)
-		magic.tick(dt)
+		magic.tick(dt); progress.tick(dt)
 		clock += dt
 		_wildlife(dt)
 		shake = maxf(0, shake - shake * 2.5 * dt - .05 * dt)

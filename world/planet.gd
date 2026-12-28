@@ -467,14 +467,15 @@ func update_lod(cam: Vector3, t: float) -> void:
 	update_cities(cam, t)
 	frame += 1
 	mutex.lock()
-	var ready := done.slice(0, 5)
-	done = done.slice(5)
+	var ready := done.slice(0, 2)   # 一コマに載せる地形は二枚まで。まとめて載せると、技のたびに画面が引っかかる
+	done = done.slice(2)
 	mutex.unlock()
 	for r in ready:
 		WorkerThreadPool.wait_for_task_completion(pending[r[0]])
 		pending.erase(r[0])
 		if chunks.has(r[0]): _drop(r[0])   # 地形が変わって作り直したもの
 		_install(r[0], r[1])
+	if not _late.is_empty() and pending.is_empty(): _reshape_now()
 	next_shown = {}
 	for f in 6:
 		_visit(Vector4i(f, 0, 0, 0), cam)
@@ -510,7 +511,7 @@ func _visit(k: Vector4i, cam: Vector3) -> void:
 				chunks[q].seen = frame
 			else:
 				all = false
-				if not pending.has(q) and pending.size() < MAX_PENDING:
+				if not pending.has(q) and pending.size() < MAX_PENDING and _late.is_empty():   # 作り直しを待たせているあいだは、新しい地形を頼まない
 					pending[q] = WorkerThreadPool.add_task(_job.bind(q))
 		if all:
 			for q in kids:
@@ -563,32 +564,39 @@ func dig(pos: Vector3, r: float, depth: float) -> void:
 	var a: Array = scars.craters.get_or_add(_crater_key(), [])
 	var dir := pos.normalized()
 	a.append([dir.x, dir.y, dir.z, r, depth])
-	var old := craters
-	if a.size() > Scars.MAX_CRATERS: a.pop_front()   # 古いものから風化する
-	_reshape(old)
+	var spots := [[dir, r]]
+	if a.size() > Scars.MAX_CRATERS: var o: Array = a.pop_front(); spots.append([Vector3(o[0], o[1], o[2]), o[3]])   # 古いものから風化する
+	_reshape(spots)
 
 # pos から r 以内のクレーターを埋める。keep > 0 なら消さずに、深さをその割合まで浅くする(少しずつ埋めるとき)
 func fill(pos: Vector3, r: float, keep := 0.0) -> bool:
 	var a: Array = scars.craters.get(_crater_key(), [])
 	var hit := func(c) -> bool: return Vector3(c[0], c[1], c[2]).distance_to(pos.normalized()) * R <= r + c[3]
 	if not a.any(hit): return false
+	var spots := a.filter(hit).map(func(c): return [Vector3(c[0], c[1], c[2]), c[3]])
 	if keep > 0:
 		for c in a: if hit.call(c): c[4] *= keep
 	else: scars.craters[_crater_key()] = a.filter(func(c): return not hit.call(c))
-	_reshape(craters)
+	_reshape(spots)
 	return true
 
-# クレーターの増減に合わせて、かかる地形だけ作り直す。古い地形は新しいものが届くまで見せておく
-func _reshape(old: Array[Crater]) -> void:
-	for k in pending: WorkerThreadPool.wait_for_task_completion(pending[k])   # 計算中の高さを途中で変えない
-	pending.clear(); done.clear()
+# クレーターが増減した所 [向き, 半径] にかかる地形だけ作り直す。古い地形は新しいものが届くまで見せておく。
+# 計算中の地形があるうちは高さを変えられないので、それが済むまで待つ(止まって待つと画面が固まる)
+var _late := []
+func _reshape(spots: Array) -> void:
+	_late.append_array(spots)
+	if pending.is_empty(): _reshape_now()
+
+func _reshape_now() -> void:
+	var spots := _late; _late = []
 	_read_craters(); _tell_craters()
-	for d in doors: d.position = d.basis.y * (R + height(d.basis.y))   # 扉は、えぐれた地面に合わせて立ち直る
-	_seat_rubble()
-	var changed := old + craters
+	var near := func(pos: Vector3) -> bool: return spots.any(func(q): return q[0].distance_to(pos.normalized()) * R < q[1] * 1.7)   # 変わった所のそばだけ直す
+	for d in doors: if near.call(d.position): d.position = d.basis.y * (R + height(d.basis.y))   # 扉は、えぐれた地面に合わせて立ち直る
+	for c in cities:
+		for n in c._rubble.values(): if near.call(n.position): _seat(n)
 	for k in chunks:
 		var c: Dictionary = chunks[k]
-		if changed.any(func(q): return q.dir.distance_to(c.center.normalized()) * R < c.size * .8 + q.r * 1.7):
+		if spots.any(func(q): return q[0].distance_to(c.center.normalized()) * R < c.size * .8 + q[1] * 1.7):
 			pending[k] = WorkerThreadPool.add_task(_job.bind(k))
 
 # pos から r 以内にある壊せるもの(すでに壊れたものも含む)。近い順
@@ -607,15 +615,18 @@ func set_broken(f: Fragile, on: bool) -> void:
 	scars.mark(f.id, on)
 	f.draw(not on)
 	if f.kind in [Fragile.LAMP, Fragile.BUILDING]:
-		for c in cities: if f in c.things: c.set_broken(f, on)
-		_seat_rubble()
+		for c in cities:
+			if f in c.things:
+				c.set_broken(f, on)
+				if c._rubble.has(f.id): _seat(c._rubble[f.id])   # いま出来た瓦礫だけ。全部を置き直すと、まとめて壊したときに画面が止まる
 
 # 瓦礫は、えぐれた地面まで下ろす。水に沈んだものは見せない
+func _seat(n: Node3D) -> void:
+	var d := n.position.normalized(); var h := height(d)
+	n.position = d * (R + h); n.visible = h > sea - 1
 func _seat_rubble() -> void:
 	for c in cities:
-		for n in c._rubble.values():
-			var d: Vector3 = n.position.normalized()
-			n.position = d * (R + height(d)); n.visible = height(d) > sea - 1
+		for n in c._rubble.values(): _seat(n)
 
 # 視線が地面か建物に当たる点(惑星ローカル)。届かなければ INF
 func raycast(from: Vector3, dir: Vector3, far: float) -> Vector3:

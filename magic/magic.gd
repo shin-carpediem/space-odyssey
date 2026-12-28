@@ -116,7 +116,7 @@ func _impact(p: Planet, at: Vector3, r: float) -> void:
 	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
 	if p == g.near and g.on_foot():
 		g.settle_ship()
-	g.progress.save()
+	g.progress.save_soon()
 
 # 近いものほど派手に壊す。数が多いときは残りを静かに消す。
 # from(爆心)があれば、建物は塊に割れて吹き飛び、木は根こそぎ飛ぶか、爆心から外へなぎ倒される。なければ自分から離れる向きに倒れる。
@@ -126,10 +126,15 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 	var blast := from != Vector3.INF; var me := g.cam.position - p.position
 	if not blast: from = me
 	things.sort_custom(func(a, b): return a.pos().distance_squared_to(me) < b.pos().distance_squared_to(me))   # 目の前のものから手をかける
-	for i in things.size():
+	var rest := things.slice(30)   # 遠いものは見た目を付けずに消すだけ。一コマに 60 個ずつ、数コマに分ける (一度に消すと画面が止まる)
+	if not rest.is_empty():
+		var later := p.create_tween()
+		for i in range(0, rest.size(), 60):
+			later.tween_callback(func(): for f in rest.slice(i, i + 60): p.set_broken(f, true))
+			later.tween_interval(.02)
+	for i in mini(things.size(), 30):
 		var f: Fragile = things[i]
 		p.set_broken(f, true)
-		if i >= 30: continue
 		if f.kind == Fragile.ROCK:
 			_dust(p, f.pos(), Color(.4, .38, .35), 16, 8, 1.0); continue
 		var up := f.pos().normalized(); var far := clampf(f.pos().distance_to(from) / maxf(reach, 1), 0, 1)
@@ -141,8 +146,8 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 			else: Fx.fire(p, f.pos(), randf_range(1.2, 2.4), randf_range(8, 14), far * .3 + randf() * 1.5)
 		if f.kind == Fragile.BUILDING:
 			_dust(p, f.pos(), Color(.5, .47, .43), 60, 14, 2.8, 7)
-			if i < 10: Shape.spray(p, f.pos() + up * f.top * .4, Color(.45, .42, .38), 40, 20 + f.top, 1.8, up)   # 砕けた壁のかけら
-			for c in (_pieces(f.mesh()) if i < 10 else [[f.mesh(), Vector3.ZERO]]):   # 遠いものは割らずに丸ごと飛ばす
+			if i < 5: Shape.spray(p, f.pos() + up * f.top * .4, Color(.45, .42, .38), 40, 20 + f.top, 1.8, up)   # 砕けた壁のかけら
+			for c in (_pieces(f.mesh()) if i < 5 else [[f.mesh(), Vector3.ZERO]]):   # 遠いものは割らずに丸ごと飛ばす
 				_fling(p, c[0], f.xf * Transform3D(Basis(), c[1]), from, far, (f.xf.basis * c[1]).dot(up), randf() < .3)
 		elif blast and far < .7: _fling(p, f.mesh(), f.xf, from, far, 0, false)
 		else:
@@ -156,7 +161,7 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 			t.tween_interval(.7)
 			t.tween_property(n, "scale", Vector3.ONE * .01, .5)
 			t.tween_callback(n.queue_free)
-	if save: g.progress.save()
+	if save: g.progress.save_soon()
 
 # 爆風で飛ばす。爆心から外へ、回りながら弧を描いて落ち、地面で消える。high は足もとからの高さ
 func _fling(p: Planet, mesh: Mesh, xf: Transform3D, from: Vector3, far: float, high: float, puff: bool) -> void:
@@ -228,12 +233,12 @@ func _regrow() -> String:
 	for i in p.ruins.size():
 		var key := "%d:%d:%d" % [p.sys_id, p.body.index, i]
 		if p.ruins[i].position.distance_to(at) < REACH and p.scars.wards.erase(key): woke += 1
-	const STEPS := 6   # 穴は一度に埋めず、陣が描かれてから少しずつ浅くする
+	const STEPS := 4   # 穴は一度に埋めず、陣が描かれてから少しずつ浅くする
 	var filled := p.fill(at, REACH, 1 - 1.0 / STEPS)
 	if filled:
 		var soil := p.create_tween(); soil.tween_interval(1.6)
 		for i in range(1, STEPS):
-			soil.tween_interval(.8); soil.tween_callback(func(): p.fill(at, REACH, 1 - 1.0 / (STEPS - i) if i < STEPS - 1 else 0.0); if i == STEPS - 1: g.progress.save())
+			soil.tween_interval(1.2); soil.tween_callback(func(): p.fill(at, REACH, 1 - 1.0 / (STEPS - i) if i < STEPS - 1 else 0.0); if i == STEPS - 1: g.progress.save_soon())
 	if back.is_empty() and not filled and woke == 0: return "このあたりに壊れたものはない"
 	for f in p.get_tree().get_nodes_in_group("fire"):   # 元に戻した木が燃えつづけないよう、火も消す
 		if f.get_parent() == p and f.position.distance_to(at) < REACH: f.queue_free()
@@ -260,7 +265,7 @@ func _regrow() -> String:
 			n.queue_free())
 	if g.on_foot(): g.settle_ship()
 	g.hud.say("時を忘れた大地が、息を吹き返す", 3)
-	g.progress.save()
+	g.progress.save_soon()
 	return ""
 
 # 隕石の形。球を大きなうねりと細かな凹凸で崩す。地面の岩の形を拡大すると、平らな面と直線の縁が見えてしまう

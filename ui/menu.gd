@@ -25,6 +25,7 @@ func _ready() -> void:
 	_check("視点の上下を逆にする", Settings.invert, func(v): Settings.invert = v)
 
 func open() -> void:
+	if g.progress._due >= 0: g.progress.save()   # 待たせていた保存を、止まる前に済ませる (画面を離れたときもここを通る)
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

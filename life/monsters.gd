@@ -284,7 +284,7 @@ func _hit(f: Foe, dmg: float) -> void:
 	var chip := Color(f.row[2]); chip.v = minf(chip.v, .7); Shape.spray(planet, f.heart(), chip, 10, f.big() * 5, .6, f.pos.normalized())   # 当たると、光ではなく体のかけらが飛ぶ
 	if f.hp > 0: return
 	f.dying = 0
-	if f.ward != "": planet.scars.wards[f.ward] = true; g.progress.save(); g.hud.say("遺構の番人を倒した", 5)
+	if f.ward != "": planet.scars.wards[f.ward] = true; g.progress.save_soon(); g.hud.say("遺構の番人を倒した", 5)
 	var sz := f.big()   # 倒れるときは、光ではなく体が砕けて散る
 	Shape.spray(planet, f.heart(), chip, 70, sz * 9, 1.8, f.pos.normalized()); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, sz * 6, 1.6, f.pos.normalized())
 	g.shake = maxf(g.shake, minf(sz * .5, 3))

@@ -25,7 +25,17 @@ func arrive(id: int) -> void:
 	visited[str(id)] = true
 
 # --- セーブ --- 鍵の名前を変えると既存の記録が読めなくなる
+# 技のたびに書くと、壊したものが増えるほど一コマが長く止まる。少し待って、まとめて一度だけ書く
+var _due := -1.0
+func save_soon() -> void:
+	if _due < 0: _due = 2.0
+func tick(dt: float) -> void:
+	if _due < 0: return
+	_due -= dt
+	if _due < 0: save()
+
 func save() -> void:
+	_due = -1.0
 	if not save_enabled: return
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
 	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "visited": visited, "broken": scars.broken, "wards": scars.wards, "craters": scars.craters}))

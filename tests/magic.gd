@@ -51,6 +51,7 @@ func trees() -> void:
 	await look(tree.pos() + tree.pos().normalized() * 3)
 	await cast("天断大刃")
 	check(await until(func(): return broken(tree), 3), "当たり判定のない木にも当たる")
+	await secs(1)   # 遠くのものは数コマに分けて壊れる。それが済んでから
 	await cast("万象再生"); check(not broken(tree))
 	await cast("万象再生"); check(said("壊れたものはない"), "壊れていなければ何もしない")
 
@@ -100,7 +101,7 @@ func meteor() -> void:
 	await land(earth, spot)
 	g.fauna.wait = 1e9
 	await stand(earth.craters[0].dir * earth.R)
-	var deep := earth.dip(c.dir); await cast("万象再生")
+	var deep := earth.dip(c.dir); await cast("万象再生"); await until(func(): return earth._late.is_empty(), 10)
 	check(not earth.craters.is_empty() and earth.dip(c.dir) > deep * .9, "穴はすぐには埋まらず、少し浅くなるだけ")
 	check(await until(func(): return earth.craters.is_empty(), 9) and absf(earth.dip(c.dir)) < .01, "再生で大地がゆっくり戻る")
 	await secs(1)

@@ -164,7 +164,7 @@ static func fire(to: Node3D, at: Vector3, size: float, sec: float, wait := 0.0) 
 	var swell := Curve.new(); swell.add_point(Vector2(0, .35)); swell.add_point(Vector2(1, 1)); smoke.scale_amount_curve = swell
 	var thin := Gradient.new(); thin.colors = [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]; thin.offsets = [0.0, .2, 1.0]; smoke.color_ramp = thin
 	var lamp: OmniLight3D
-	if fires <= 8:   # 照り返しは近いものだけ。灯りは重い
+	if fires <= 3:   # 照り返しは近いものだけ。灯りは重い
 		lamp = OmniLight3D.new(); lamp.light_color = Color(1, .5, .2); lamp.omni_range = size * 9; lamp.light_energy = 0; lamp.position.y = size; n.add_child(lamp)
 	var t := n.create_tween()
 	t.tween_interval(wait + .01)
