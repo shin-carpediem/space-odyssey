@@ -197,19 +197,58 @@ func _draw_hud() -> void:
 const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
 	var m := g.magic
-	var y := 46.0
-	c.draw_rect(Rect2(28, 24, 268, 56 + Magic.SCHOOLS.size() * 21), PLATE)
-	for i in Magic.SCHOOLS.size():
-		var on := m.current.school == i
+	const ROW := 42.0; const BOX := 36.0
+	c.draw_rect(Rect2(28, 24, 290, 18 + Magic.SCHOOLS.size() * ROW + 44), PLATE)
+	for i in Magic.SCHOOLS.size():   # 系統ごとに一段。技は名前ではなく絵で並べ、選んでいるものを枠と地で示す
+		var on := m.current.school == i; var y := 34.0 + i * ROW
+		text(c, Vector2(40, y + 24), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]], 15, VIOLET if on else Color(1, 1, 1, .75))
 		var own := m.spells.filter(func(s): return s.school == i)
-		text(c, Vector2(40, y), "%s%d %s%s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i], "   %d / %d" % [own.find(m.current) + 1, own.size()] if on else ""], 17 if on else 14, VIOLET if on else Color(1, 1, 1, .8))
-		y += 25 if on else 21
-	text(c, Vector2(40, y + 2), m.current.note, 13, Color(1, 1, 1, .75), false, 244); y += 18   # 説明は二行ぶん
+		for k in own.size():
+			var r := Rect2(132 + k * (BOX + 8), y, BOX, BOX); var pick: bool = own[k] == m.current
+			if pick: c.draw_rect(r.grow(3), Color(.8, .7, 1, .4)); c.draw_rect(r.grow(3), Color.WHITE, false, 2)
+			else: c.draw_rect(r, Color(1, 1, 1, .08))
+			_icon(own[k].name, r.get_center(), BOX * .36, Color.WHITE if pick else Color(1, 1, 1, .6))
+	text(c, Vector2(40, 34 + Magic.SCHOOLS.size() * ROW + 16), m.current.note, 13, Color(1, 1, 1, .75), false, 266)   # 説明は二行ぶん
 	for f in g.monsters.list:   # 巨神がいる間は、画面の下に大きな体力の帯
 		if f.big() > 15 and f.dying < 0:
 			var w := minf(c.size.x * .5, 760.0); var k := clampf(f.hp / f.row[5], 0, 1); var at := Vector2((c.size.x - w) / 2, c.size.y - 70)
 			c.draw_rect(Rect2(at - Vector2(3, 3), Vector2(w + 6, 20)), Color(0, 0, 0, .6)); c.draw_rect(Rect2(at, Vector2(w * k, 14)), Color(1, .25, .1) if f.rage else Color(1, .5, .2))
 			text(c, at + Vector2(w / 2, -10), "%d / %d" % [ceil(f.hp), f.row[5]], 14, Color(1, .85, .7), true)
+
+# 技の絵。p を中心に、半径 r の中へ描く。色ではなく形で見分ける
+func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
+	var L := func(pts: Array, w := 2.0): c.draw_polyline(PackedVector2Array(pts.map(func(q): return p + q * r)), col, w)
+	var F := func(pts: Array): c.draw_colored_polygon(PackedVector2Array(pts.map(func(q): return p + q * r)), col)
+	match id:
+		"巨星隕墜":   # 尾を引いて落ちる隕石
+			c.draw_circle(p + Vector2(-.3, .35) * r, r * .55, col)
+			for k in 3: L.call([Vector2(.1 + k * .3, -.05 + k * .12), Vector2(.75 + k * .12, -.95 + k * .3)])
+		"暗黒太陽崩壊":   # 輪だけの黒い太陽と、吸いこまれる筋
+			c.draw_arc(p, r * .55, 0, TAU, 24, col, 2.5)
+			for k in 8: var d := Vector2.RIGHT.rotated(k * TAU / 8); L.call([d * .8, d * 1.1])
+		"岩塊崩落":   # 角ばった岩と、こぼれるかけら
+			F.call([Vector2(-.8, -.1), Vector2(-.35, -.85), Vector2(.5, -.8), Vector2(.9, -.15), Vector2(.4, .4), Vector2(-.45, .35)])
+			F.call([Vector2(-.6, .65), Vector2(-.3, .6), Vector2(-.45, .95)]); F.call([Vector2(.2, .7), Vector2(.55, .65), Vector2(.4, 1)])
+		"灼天落日":   # 頭上の塊と、落ちる向きの矢
+			c.draw_circle(p + Vector2(0, -.45) * r, r * .5, col)
+			L.call([Vector2(0, .2), Vector2(0, 1)]); L.call([Vector2(-.35, .65), Vector2(0, 1), Vector2(.35, .65)])
+		"万象再生":   # 陣の輪と、芽
+			c.draw_arc(p, r * .95, 0, TAU, 24, col, 1.5)
+			L.call([Vector2(0, .6), Vector2(0, -.1)]); L.call([Vector2(0, .1), Vector2(-.5, -.4)]); L.call([Vector2(0, -.1), Vector2(.5, -.6)])
+		"千樹縛鎖":   # 地面から噴き上がる根
+			L.call([Vector2(-1, .9), Vector2(1, .9)], 1.5)
+			for k in 3: var x := (k - 1) * .6; L.call([Vector2(x, .9), Vector2(x + .25, .3), Vector2(x - .2, -.3), Vector2(x + .1, -.9 + absf(x) * .6)], 2.5)
+		"時空断層":   # 砂時計
+			F.call([Vector2(-.7, -.9), Vector2(.7, -.9), Vector2(0, 0)]); L.call([Vector2(-.7, .9), Vector2(.7, .9), Vector2(0, 0), Vector2(-.7, .9)])
+		"次元断裂":   # 斜めに断たれてずれた面
+			F.call([Vector2(-.9, -.75), Vector2(.35, -.75), Vector2(-.9, .5)]); F.call([Vector2(.9, .75), Vector2(-.35, .75), Vector2(.9, -.5)])
+		"天断大刃":   # 横一文字の弧
+			c.draw_arc(p + Vector2(0, .9) * r, r * 1.3, PI * 1.2, PI * 1.8, 16, col, 4)
+			L.call([Vector2(-.9, .55), Vector2(.9, .55)], 1.5)
+		"万雷天墜":   # 稲妻
+			F.call([Vector2(.3, -1), Vector2(-.55, .1), Vector2(-.05, .1), Vector2(-.3, 1), Vector2(.55, -.2), Vector2(.05, -.2)])
+		"万剣降臨":   # 切っ先を下に降る三本の剣
+			for k in 3: var x := (k - 1) * .65; var y := absf(k - 1) * -.25; L.call([Vector2(x, y - .7), Vector2(x, y + .9)], 2.5); L.call([Vector2(x - .22, y - .35), Vector2(x + .22, y - .35)])
 
 # --- 星図 ---
 func set_map(on: bool) -> void:

@@ -482,6 +482,7 @@ func _input(ev: InputEvent) -> void:
 		if mode in [Mode.FLY, Mode.WALK, Mode.ROOM, Mode.RIDE]: set_map(not hud.map_open)
 	elif hud.map_open:
 		if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("pause"): set_map(false)
+	elif ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: magic.step(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1)   # ホイールで技を前後へ
 	elif ev is InputEventMouseButton and ev.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Controls.touch and ev.device != InputEvent.DEVICE_ID_EMULATION: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif ev.is_action_pressed("interact"): interact()
 	elif ev.is_action_pressed("cast"): magic.cast()

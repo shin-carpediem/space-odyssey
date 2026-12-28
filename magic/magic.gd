@@ -33,9 +33,9 @@ func _init(game: Game) -> void:
 		Spell.new(1, "万象再生", 1, "周囲の木・建物・大地を元に戻す", _regrow),
 		Spell.new(1, "千樹縛鎖", 1, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
 		Spell.new(2, "時空断層", 1.125, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも砂になって崩れる", a.call(arcana.rift), Arcana.MOON),
+		Spell.new(2, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
 		Spell.new(3, "天断大刃", 1, "鋼の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
 		Spell.new(3, "万雷天墜", 1.125, "的の上に黒雲を呼び、雷を落として大地を焼く", a.call(arcana.judgment), Arcana.THUNDER),
-		Spell.new(2, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
 		Spell.new(3, "万剣降臨", 1.125, "巨大な鋼の剣が次々に降って突き立ち、まとめて砕け散る", a.call(arcana.blades), Arcana.THUNDER)]
 	current = spells[0]
 
@@ -43,6 +43,9 @@ func _init(game: Game) -> void:
 func choose(school: int, step := 1) -> void:
 	var own := spells.filter(func(s): return s.school == school)
 	current = own[posmod(own.find(current) + step, own.size())]
+
+# 並び順に、前後の技へ(系統をまたぐ)
+func step(by: int) -> void: current = spells[posmod(spells.find(current) + by, spells.size())]
 
 func cast() -> void:
 	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK, Game.Mode.RIDE]:
