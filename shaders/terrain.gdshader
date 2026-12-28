@@ -1,6 +1,8 @@
 shader_type spatial;
 #include "fog.gdshaderinc"
 #include "bump.gdshaderinc"
+#include "noise.gdshaderinc"
+#include "alien.gdshaderinc"
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9; uniform float lava=0.0;
 uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform float frost=0.0;
@@ -10,7 +12,7 @@ uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
 uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16];
 global uniform float game_time; global uniform float wetness;
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
-uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; // 質感の型 (world/ground.py) と
+uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; uniform int style=0; // 質感の型 (world/ground.py) と、星ごとの地表の理屈 (alien.gdshaderinc)
 varying vec3 lp; varying vec3 ln; varying vec3 eco; // eco: 湿り気(0.5が境) / 低さ / 0なら値あり (色のない網は白=値なし)
 void vertex(){ lp=VERTEX; ln=NORMAL; eco=COLOR.rgb;
 	// 宇宙から見る星は丸い。離れるほど起伏を海面(なければ基準の半径)へ寄せ、山は陰影としてだけ残す
@@ -63,7 +65,7 @@ void fragment(){
 	float beach=0.0;
 	if(sea>-1e8&&lava<0.5&&earth>0.5){ beach=smoothstep(sea+3.6,sea+1.4,h+(mid-0.5)*2.5)*(1.0-rocky); col=mix(col,vec3(0.34,0.28,0.18),beach); } // 波打ち際の砂浜
 	float turf=0.0, litter=0.0, relief=0.0; float ro=0.95, metal=0.0; vec3 glow=vec3(0.0);
-	bool plain=true;
+	bool plain=style==0||style==3;
 	if(plain){ // 遠くからは一帯の色 (森は樹冠の緑) に戻す。土の上に、芝と落ち葉と小石。高さを比べて混ぜるので、葉のすき間から土がのぞき、石は芝から頭を出す
 		float bare=(1.0-rocky)*(1.0-snow)*(1.0-beach); float green=sea>-1e8&&lava<0.5?smoothstep(-0.5,-0.1,wv*known+(patch_n-0.5)*0.9):0.0;
 		litter=bare*known*step(-1e8,sea)*smoothstep(0.02,0.16,wv+(patch_n-0.5)*0.5)*smoothstep(0.35,0.75,g1.a+(g2.a-0.5)*0.5+0.25);
@@ -78,9 +80,12 @@ void fragment(){
 	if(sea>-1e8) col*=mix(0.5,1.0,smoothstep(sea-3.0,sea+1.5,h));
 	if(sea>-1e8&&lava<0.5) col*=mix(0.72,1.06,smoothstep(0.42,0.6,texture(tex,(lp.xz+lp.y*0.37)*0.00045+game_time*0.0012).r)); // 流れる雲の影
 	float top=max(col.r,max(col.g,col.b)); col*=1.0/(1.0+mix(1.2,2.2,snow)*top*top); // 明るい土や枯れ草も、日なたで白く飛ばない明るさに収める
+	float ab=0.0; if(style>0) alien(style,up,VIEW,R,h,dist,rocky,big,mid,patch_n,g1,g2,g3,game_time,col,ab,ro,metal,glow);
+	if(style>0) col*=(style==5?0.8:0.62)/(1.0+0.9*dot(col,vec3(0.3,0.6,0.1))); // 日なたで飛ばず、色が残る明るさに
 	ro=mix(ro,0.92,smoothstep(150.0,1200.0,dist)); // 磨かれた地面も、離れれば荒れた面。宇宙から見て日の照り返しが点々と飛ぶのを防ぐ
 	ALBEDO=col; METALLIC=metal; ROUGHNESS=mix(ro,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=mix(0.2,0.5,step(ro,0.7)); // 濡れた砂は光る
 	float bh=(fine*mix(0.02,0.05,rocky)+relief+g1.b*0.07*rocky+grain*0.004)*smoothstep(70.0,8.0,dist)+mid*mix(0.35,1.1,rocky)*smoothstep(700.0,100.0,dist)*smoothstep(15.0,100.0,dist)+rocky*(g2.b*0.55*smoothstep(260.0,30.0,dist)+g3.b*3.2*smoothstep(1500.0,250.0,dist)*smoothstep(12.0,60.0,dist)); // 大きな起伏は近くで消す。模様の画素が引き伸ばされて、斜めの日で黒い角ばった斑点になる
+	bh+=ab;
 	bh*=1.0-0.9*smoothstep(0.0,0.25,max(snow,frost))*(1.0-0.6*rocky); // 雪面はなめらか。細かな凹凸を付けると斜めの日でざらつく
 	if(dunes>0.5){ // 砂漠: 風紋と、砂丘の明暗
 		float rp=sin(dot(lp,vec3(0.9,0.3,0.5))*3.2+mid*9.0+big*30.0); float flat_k=(1.0-rocky)*smoothstep(160.0,12.0,dist);

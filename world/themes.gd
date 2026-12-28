@@ -10,6 +10,7 @@ const INFO := {
 		"over": {"cols": [Color(.12, .11, .18), Color(.16, .13, .24), Color(.3, .22, .4), Color(.1, .09, .14)], "atmo": Color(.42, .2, .7), "clouds": .45, "tree": -1},
 		"lines": ["……見ない顔だな。その船、いい改造してやがる。", "ここじゃ記憶だって売り物さ。", "ネオンが消えた夜は一度もない。だから誰も星を知らない。"]},
 	"ancient": {"jp": "古代神殿文明", "type": "terra", "road": Color(.72, .66, .54), "glow": 0.0, "skin": Color(.75, .55, .4), "cloth": Color(.95, .93, .85),
+		"over": {"cols": [Color(.86, .8, .66), Color(.6, .5, .22), Color(.98, .96, .92), Color(.66, .63, .58)], "atmo": Color(.42, .74, .72), "water": Color(.2, .03, .09), "tree": 2, "leaf": Color(.62, .42, .08)},
 		"lines": ["おお、天より降りし方よ。神殿はあなたを待っていました。", "石碑の光は、星渡りの民が残したものと伝わります。", "神々は去ったのではない。旅に出たのです。"]},
 	"steam": {"jp": "蒸気機関の街", "type": "desert", "road": Color(.25, .2, .17), "glow": 0.0, "skin": Color(.85, .66, .52), "cloth": Color(.35, .22, .12),
 		"over": {"cols": [Color(.42, .36, .27), Color(.34, .33, .2), Color(.6, .55, .48), Color(.3, .25, .21)], "atmo": Color(.75, .6, .42), "clouds": .6, "tree": 2, "leaf": Color(.35, .33, .13)},
@@ -25,6 +26,9 @@ const INFO := {
 		"lines": ["……聴こえますか。水晶が、あなたの名を歌っています。", "わたしたちは光を食べ、音で話すのです。", "あなたの集める結晶は、星の涙なのですよ。"]},
 	"colony": {"jp": "開拓ドーム基地", "type": "barren", "road": Color(.45, .45, .47), "glow": .5, "line": Color(1, .8, .3), "skin": Color(1, .8, .3), "cloth": Color(.92, .92, .95),
 		"lines": ["こちら開拓基地。補給船……じゃないのか、残念!", "ここから見る地球は最高だよ。", "掘削中に光る石碑を見つけたんだ。気味が悪くてね。"]}}
+
+# 地球と違う理屈でできた大地と空の番号 (shaders/alien.gdshaderinc、sky.gdshader の omen)。ここにない星は、土と石のまま
+const LOOK := {"future": 1, "cyber": 2, "ancient": 3, "steam": 4, "candy": 5, "machine": 6, "crystal": 7}
 
 static func key(id: int, i: int) -> String:
 	# 地球と基地は太陽系側で指定し、それ以外の星へ偏りなく割り振る
