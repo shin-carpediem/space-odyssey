@@ -50,6 +50,19 @@ func run() -> void:
 	check(seen.size() >= 7, "地球には、ほとんどの区分がそろう %s" % [seen.keys()])
 	var camel: Species = Species.of("earth").filter(func(s): return s.plan == "camel")[0]; var gull: Species = Species.of("earth").filter(func(s): return s.plan == "bird")[0]
 	check(camel.suits(Planet.Eco.DRY) and not camel.suits(Planet.Eco.FOREST) and gull.suits(Planet.Eco.SNOW), "ラクダは乾いた地にだけ、鳥はどこにでも")
+	title = "森"
+	var wood := Vector3.ZERO
+	for i in 20000:
+		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized()
+		if p.ecotope(d) == Planet.Eco.FOREST and not p.in_city(d, 400): wood = d; break
+	var key := Vector4i.ZERO; var best := INF; var wide := 1 << (p.max_depth - 2)   # その森を含む、木の載る地形
+	for f in 6: for x in wide: for y in wide: var q := p.face_dir(f, -1 + (x + .5) * 2.0 / wide, -1 + (y + .5) * 2.0 / wide).distance_to(wood); if q < best: best = q; key = Vector4i(f, p.max_depth - 2, x, y)
+	var plot := p._build(key); p._install(key, plot); var trees: Array = p.chunks[key].things.filter(func(t): return t.kind == Fragile.TREE); var ids := {}
+	for t in trees: ids[int(t.id.get_slice(":", 6))] = t
+	check(trees.size() > 20 and ids.size() == plot.tree.size() and range(plot.tree.size()).all(func(i): return ids[i].xf == plot.tree[i]), "木の形を分けても、番号と場所と大きさは置いた時のまま %d本" % trees.size())
+	check(trees.all(func(t): return t.slots.size() == 2 and t.slots.all(func(m): return t.index < m.instance_count)) and plot.tree.map(Flora.form_of).any(func(v): return v == 0) and plot.tree.map(Flora.form_of).any(func(v): return v == 4), "森には若木も老木もある")
+	check(p.chunks[key].things.size() == plot.tree.size() + plot.rock.size() and not plot.wild.is_empty(), "倒木は飾りで、壊せるものには数えない")
+	p._drop(key)
 	title = "生き物"
 	# 生き物: 全種が組み立てられ、陸の種は水や街に、海の種は陸に入らないこと
 	var names := {}

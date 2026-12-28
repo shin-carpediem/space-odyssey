@@ -440,6 +440,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var form := Vector3.ONE if kind != "tree" else Vector3(1 + .28 * sin(s * 91.7), 1 + .3 * sin(s * 57.3), 1 + .28 * sin(s * 91.7))   # 木は一本ずつ、背丈と枝張りが違う
 			list.append(Transform3D(b.scaled_local(form * s), dir * (R + h + dip(dir) - .15)))
 		out[kind] = list
+	out["wild"] = Flora.wild(self, k, a0, b0, step)   # 地球の森の下草と倒木 (飾りだけ)
 
 func _install(k: Vector4i, r: Dictionary) -> void:
 	var arr := []
@@ -460,8 +461,10 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 		var root := Node3D.new()
 		root.visible = false
 		if r.has("flower"): var half: int = r.flower.size() / 2; r["flower2"] = r.flower.slice(half); r.flower = r.flower.slice(0, half)
+		Flora.plant(root, body.leaf, Flora.clear_of(self, r.wild, r.center, r.size))
+		if r.has("tree") and not tree_forms.is_empty(): Flora.plant_trees(self, root, r.tree, k, c.things)
 		for kind in ["tree", "rock", "grass", "flower", "flower2"]:
-			if r.has(kind) and not r[kind].is_empty():
+			if r.has(kind) and not r[kind].is_empty() and not (kind == "tree" and not tree_forms.is_empty()):
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.mesh = {"tree": tree_mesh, "rock": rock_mesh, "grass": grass_mesh, "flower": flower_mesh, "flower2": flower_mesh2}[kind]
