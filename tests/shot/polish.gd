@@ -1,6 +1,6 @@
 extends RefCounted
 # 決まったカメラから世界の見た目を撮り、そのつどコマ時間も測る。変える前と後で同じ画を見比べるために。
-# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花を、同じ所の昼と夕で) か SET=light (同じ場所の朝・昼・夕・夜) か SET=walk (森と参道を歩く連写と、老木の幹の間近) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
+# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花を、同じ所の昼と夕で) か SET=light (同じ場所の朝・昼・夕・夜) か SET=small (夕の岩山・薄明の星・赤い岩・遠くの海・昼のワームホール) か SET=walk (森と参道を歩く連写と、老木の幹の間近) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
 var t: ShotStage; var g: Game; var only: PackedStringArray
 
 func run(stage: ShotStage) -> void:
@@ -12,6 +12,7 @@ func run(stage: ShotStage) -> void:
 		"move": await move()
 		"light": await light()
 		"walk": await walk()
+		"small": await small()
 		_: await worlds()
 
 # p の dir の上 up_m に置いたカメラを、向き yaw・見下ろし pitch (度) で構え、地形がそろうまで待って撮る
@@ -45,6 +46,7 @@ func tick(p: Planet, alt: float) -> void:
 	g.heavens.crypt = maxf(p.gloom_at(g.cam.position - p.position), p.dusk_at(g.cam.position - p.position) * .4) if p.landable else 0.0   # main.gd と同じ
 	g.heavens.shoot = 0; g.heavens.update(g.cam.position, p, alt, g.star.position, g.progress.here().col, g.planets)
 	for q in g.planets: q.update_lod(g.cam.position - q.position, 100.0)
+	if g.has_method("_pale_holes"): g._pale_holes()
 
 func sun_of(p: Planet) -> Vector3: return (g.star.position - p.position).normalized()
 
@@ -189,3 +191,19 @@ func walk() -> void:
 	for i in p.ruins.size():
 		var n := p.ruins[i]; sun_at(p, n.basis.y, 48, 200)
 		for j in 5: var w: Vector3 = n.transform * Vector3(1.5, 0, 108 - j * 13); await frame("参道%d+%d" % [i, j], p, w.normalized() * (p.R + p.wade(w.normalized()) + 1.75), (n.basis * Vector3(0, -.55, -1)).normalized(), n.basis.y, 1.75)
+
+# 小さな直しを見比べる。どれも同じカメラで、日だけを動かす
+func small() -> void:
+	var p := t.planet("地球"); var home := g.star.position - p.position; var grass := Vector3(.56226, .595681, -.573609); var vale := Vector3(.540729, .665566, -.514426)
+	hour(p, grass, 30, 3, 28); await view("1夕の岩山", p, grass, 1.75, 38, 6, 35)
+	hour(p, grass, 30, 5, 150); await view("1朝日の当たる岩山", p, grass, 1.75, 38, 6, 35)
+	for el in [6, 0, -4, -8, -12, -20]: hour(p, vale, 90, el, 28); await view("2星%+03d度" % el, p, vale, 6, 90, 24, 85)
+	var red: Node3D = p.wonders.filter(func(w): return w.get_meta("name") == "ウルル")[0]; var up := red.position.normalized(); var side := up.cross(Vector3.UP).normalized(); var at := (red.position + side * 420).normalized(); at *= p.R + p.ground(at) + 40
+	for h in [["夕", 4, 40], ["朝もや", 5, 200], ["夜", -45, 0]]: hour(p, up, 180, h[1], h[2]); await frame("3赤い岩_" + h[0], p, at, (red.position + up * 20 - at).normalized(), up, 40)
+	g.star.position = p.position + home; relight(p)
+	await view("4海岸の上", p, find(p, func(d): return d.dot(sun_of(p)) > .5 and p.ecotope(d) == Planet.Eco.SHORE), 1200, 0, -35)
+	await view("4軌道の海", p, (sun_of(p) + sun_of(p).cross(Vector3.UP) * .6 + Vector3(0, .35, 0)).normalized(), 7000, 0, -90, 55)
+	var m := t.planet("水星"); var to := (p.position - m.position).normalized(); await frame("4水星から見た地球", m, to * (m.R + 60), to, Vector3.UP, 60, 14)
+	var moon: Vector3 = (t.planet("月").position - p.position).normalized(); await view("5昼のワームホール", p, grass, 1.75, yaw_to(grass, moon), rad_to_deg(asin(grass.normalized().dot(moon))) * .7, 60)
+	var eye: Vector3 = p.position + grass.normalized() * (p.R + p.ground(grass.normalized()) + 1.75); var holes := g.wormholes.filter(func(w): return w.from == p); holes.sort_custom(func(a, b): return (a.node.global_position - eye).normalized().dot(grass) > (b.node.global_position - eye).normalized().dot(grass))
+	await frame("5ねらったとき", p, eye - p.position, (holes[0].node.global_position - eye).normalized(), grass.normalized(), 1.75, 60)
