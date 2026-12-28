@@ -217,16 +217,20 @@ func blades() -> void:
 	var s := _stage(5.0); s.burn = 0; var k := s.k; var z := minf(k, maxf(s.dist / BIG / 55, 1)); var r := minf(22.0 * z, s.dist / BIG * .45); var long := minf(minf(15.0 * z, s.dist / BIG * .4), s.cap * .6)   # 剣の大きさと散る広さは、的までの距離に収める。自分のそばには降らせない
 	_launch(s)
 	var swords := []; var back := s.grip() * Vector3(1, 0, 1); back = back.normalized() if back.length() > .1 else Vector3.BACK
-	for i in 14:
-		var a := i * 2.4; var at := _floor(s, Vector3(cos(a), 0, sin(a)) * r * sqrt((i + .5) / 14.0))   # 渦に並べると、円の中にむらなく散る
+	for i in 42:
+		var a := i * 2.4; var at := _floor(s, Vector3(cos(a), 0, sin(a)) * r * sqrt((i + .5) / 42.0))   # 渦に並べると、円の中にむらなく散る
 		var b := MeshInstance3D.new(); b.mesh = Fx.sword(); b.visible = false; s.add_child(b); swords.append(b)
 		var from := at + (back * randf_range(.6, 1.6) + Vector3(randf() - .5, 0, randf() - .5) * .5 + Vector3.UP * 3).normalized() * long * 4   # 術者の側の空から、斜めに降る
 		if from.y > s.cap: from = at + (from - at) * (s.cap / from.y)   # 石室の中では、屋根の下から
 		var way := Fx.toward(at - from).rotated(( at - from).normalized(), randf() * TAU).scaled_local(Vector3.ONE * long)
-		Fx.flow(b, func(q): b.visible = true; b.transform = Transform3D(way, from.lerp(at - way.y * .72, q * q)), .45, .3 + i * .09).tween_callback(func():   # 刃の三割ほどが地に埋まる
-			_shake(.6); if s.p: _hit(s.position, r * BIG, 12 * k))
+		Fx.flow(b, func(q): b.visible = true; b.transform = Transform3D(way, from.lerp(at - way.y * .72, q * q)), .45, .3 + i * .03).tween_callback(func():   # 刃の三割ほどが地に埋まる
+			_shake(.6); if s.p: _hit(s.position, r * BIG, 4 * k))
 	Fx.script(s, [[2.9, func():
-		for b: MeshInstance3D in swords: var p0 := b.position; Fx.flow(b, func(q): b.position = p0 + b.basis.y * q * q, .9).tween_callback(b.queue_free)   # 剣は砕けも弾けもせず、そのまま地に沈んで消える。穴も残さない
+		var ash := Shape.shader("steel")   # 剣は柄頭から塵芥になって崩れ、風に散って消える。穴も残さない
+		for b: MeshInstance3D in swords:
+			b.material_override = ash
+			for j in 2: Shape.spray(s, b.position + b.basis.y * (.2 + .3 * j), Color(.42, .43, .45), 10, long * .3, 1.4, Vector3.UP)
+		Fx.flow(s, func(q): ash.set_shader_parameter("gone", q), 1.1).tween_callback(func(): for b in swords: b.queue_free())
 		_smite(s, Vector3.ZERO, r); if s.p: _hit(s.position, r * BIG, 100 * k)]])
 
 # 天断大刃: 身の丈をはるかに超える反りのある片刃の大刃で、目の前を横一文字に、重くゆっくり薙ぐ

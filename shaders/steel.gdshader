@@ -5,10 +5,12 @@ render_mode cull_back;
 #include "bump.gdshaderinc"
 // 鋼の刃。UV.x が鎬(0)から刃先(1)。空を映せない描画なので、空・地平・地面の映り込みを式で作る
 global uniform vec3 sky_up; global uniform vec3 sky_col;
+uniform float gone=0.0; // 1 へ向けて、根もとの側から塵芥になって崩れる
 uniform float dark=0.0; // 鎬より峰の側に残す、黒い鍛え肌
 varying vec3 p; varying float size;
 void vertex(){ p=VERTEX; size=length(MODEL_MATRIX[1].xyz); }
 void fragment(){
+	float left=fbm(p*vec3(60.0,18.0,60.0))*0.5+p.y*0.6-gone*1.15; if(gone>0.0&&left<0.0) discard;
 	float e=UV.x; float near=clamp(1.0-fwidth(p.x)*500.0,0.0,1.0); // 研ぎ目が画素より細かくなる距離では消す。ちらつかない
 	float wave=fbm(p*vec3(18.0,5.0,18.0)); // 手で鍛えた面のゆるいうねり。平らな面にも映り込みの濃淡が出る
 	float grind=vnoise(vec3(p.x*700.0,p.y*0.8,p.z*700.0))*0.6+vnoise(vec3(p.x*260.0,p.y*2.6,p.z*260.0))*0.4; // 研ぎ目は刃の長さに沿う
@@ -27,6 +29,7 @@ void fragment(){
 	vec3 env=mix(sky*vec3(0.5,0.62,0.9),sky*1.5,smoothstep(w*2.0+0.5,0.0,t)); // 頭上は青く、地平は白い
 	env=mix(env,sky*vec3(0.13,0.115,0.09),smoothstep(w*0.5,-w,t)); // 地面は暗い
 	float f=mix(0.5,1.0,pow(1.0-clamp(dot(n,VIEW),0.0,1.0),5.0));
+	float ashy=gone>0.0?smoothstep(0.12,0.0,left):0.0; c=mix(c,vec3(0.05,0.05,0.055),ashy); ro=mix(ro,0.95,ashy); // 崩れる縁は、灰の色にくすむ
 	ALBEDO=enc(c); METALLIC=0.35; ROUGHNESS=clamp(ro,0.08,1.0); SPECULAR=0.5; NORMAL=n;
-	EMISSION=enc(env*f*mix(1.0,0.12,scale)*(1.0-ro*0.6));
+	EMISSION=enc(env*f*mix(1.0,0.12,scale)*(1.0-ro*0.6)*(1.0-ashy));
 }
