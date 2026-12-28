@@ -232,7 +232,6 @@ func _draw_magic() -> void:
 			c.draw_rect(Rect2(at - Vector2(3, 3), Vector2(w + 6, 20)), Color(0, 0, 0, .6)); c.draw_rect(Rect2(at, Vector2(w * k, 14)), Color(1, .25, .1) if f.rage else Color(1, .5, .2))
 			text(c, at + Vector2(w / 2, -10), "%d / %d" % [ceil(f.hp), f.row[5]], 14, Color(1, .85, .7), true)
 	if g.magic.chain > 0: caption(Vector2(c.size.x * .78, c.size.y * .4 + 52), "連携 ×%.2f" % (1 + .15 * g.magic.chain), 20, Color(.7, .95, 1))
-	if g.monsters.combo > 1: caption(Vector2(c.size.x * .78, c.size.y * .4), "%d 連撃" % g.monsters.combo, 26 + mini(g.monsters.combo, 30), gold.lerp(Color.WHITE, .3))
 
 # --- 星図 ---
 func set_map(on: bool) -> void:
