@@ -22,6 +22,7 @@ func _ready() -> void:
 	_slider("視点の速さ", "look", .2, 3)
 	_slider("画面の揺れ", "shake", 0, 1); _slider("閃光の強さ", "flash", 0, 1)
 	_slider("文字の大きさ", "text", 1, 1.25, .05)
+	_slider("音の大きさ", "volume", 0, 1, .05); _check("音を消す", Settings.mute, func(v): Settings.mute = v)
 	_check("視点の上下を逆にする", Settings.invert, func(v): Settings.invert = v)
 
 func open() -> void:

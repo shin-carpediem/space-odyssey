@@ -19,6 +19,7 @@ var cam := Camera3D.new()
 var lamp := SpotLight3D.new()
 var heavens := Heavens.new()
 var hud: Hud
+var sound: Sound
 var ship := Ship.new()
 var walker := Walker.new()
 var fauna := Fauna.new()
@@ -46,6 +47,7 @@ func _ready() -> void:
 	ship.pit.g = self
 	for n in [world, heavens, hud]: add_child(n)
 	var pads := Touch.new(); pads.g = self; pads.font = hud.font; hud.add_child(pads); hud.move_child(pads, hud.menu.get_index())   # 設定画面より奥に置く
+	sound = Sound.new(self); add_child(sound)
 	world.add_child(ship)
 	world.add_child(cam)
 	cam.near = .15; cam.far = 600000; cam.fov = 70

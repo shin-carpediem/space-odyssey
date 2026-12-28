@@ -6,7 +6,9 @@ static var invert := false   # 視点の上下を逆に
 static var shake := 1.0
 static var flash := 1.0      # 閃光の強さ
 static var text := 1.0       # 文字の大きさ
-const KEYS := ["look", "invert", "shake", "flash", "text"]
+static var volume := .5      # 音の大きさ
+static var mute := false
+const KEYS := ["look", "invert", "shake", "flash", "text", "volume", "mute"]
 
 static func restore() -> void:
 	var f := ConfigFile.new()
