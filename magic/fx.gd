@@ -277,20 +277,6 @@ static func sword() -> ArrayMesh:
 		st.generate_normals()
 		return Shape.merge([[st.commit(), Transform3D.IDENTITY, steel], Themes.B(.22, .028, .05, 0, .18, 0, brass), Themes.C(.017, .02, .15, 0, .04, 0, grip, 8), Themes.S(.03, .06, 0, 0, 0, brass, 8)]))
 
-# 波の形。x が幅(-1〜1)、y が高さ(0〜1)、-Z へ進む。波頭が前へ巻きこむ
-static func wave() -> ArrayMesh:
-	return _keep("wave", func():
-		var prof := [Vector2(1.15, 0), Vector2(.8, .3), Vector2(.35, .72), Vector2(0, .96), Vector2(-.3, 1), Vector2(-.58, .86), Vector2(-.66, .66), Vector2(-.5, .52), Vector2(-.3, .3), Vector2(-.42, .1), Vector2(-.75, 0)]
-		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); const N := 40
-		for i in N + 1:
-			for j in prof.size(): st.set_uv(Vector2(i / float(N), j / float(prof.size() - 1))); st.add_vertex(Vector3(i * 2.0 / N - 1, prof[j].y, prof[j].x))
-		for i in N:
-			for j in prof.size() - 1:
-				var a := i * prof.size() + j; var b := a + prof.size()
-				for v in [a, b, a + 1, a + 1, b, b + 1]: st.add_index(v)
-		st.generate_normals()
-		return st.commit())
-
 # 柄のない、刃だけの鋼
 static func blade() -> ArrayMesh:
 	return _keep("blade", func(): var m := ArrayMesh.new(); var sw := sword(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sw.surface_get_arrays(0)); m.surface_set_material(0, sw.surface_get_material(0)); return m)

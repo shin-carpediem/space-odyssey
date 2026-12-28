@@ -119,7 +119,7 @@ func sever() -> void:
 			_shake(1.6 * k); g.progress.save()]])
 
 # 大地を引きはがし、宙で巨大な岩塊に固めてから、砕いて降らせる。光は出さない
-func black_sun() -> void:
+func boulder() -> void:
 	var s := _stage(7.0); s.burn = 0; var k := s.k; var r := clampf(s.dist / BIG * .16, 3, 4.0 * k); var c := Vector3.UP * r * 2.0   # 岩塊が空ごと画面に収まる大きさと高さ
 	_launch(s)
 	var chunk: Mesh = Fx._keep("chunk", func(): return Flora.rock(Color(.33, .3, .27), 3))
@@ -141,6 +141,32 @@ func black_sun() -> void:
 			var out := _disk(r * 3); fly.call(c + out * .15, _floor(s, out), randf_range(.12, .42) * r, randf_range(.7, 1.3), 0, r * randf_range(.3, 1.2))
 		Shape.spray(s, c, Color(.34, .31, .28), 90, r * 2.2, 1.6)
 		if s.p: m._dust(s.p, s.position, Color(.36, .32, .27), 130, 34 * k * BIG, 3.0)
+		_shake(2.2 * k)
+		_smite(s, Vector3.ZERO, 28 * k); _crater(s, 26 * k)]])
+
+# 黒陽: 光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる
+func black_sun() -> void:
+	var s := _stage(6.0); var k := s.k; var r := minf(5.0 * k, maxf(s.dist / BIG * .3, 8)); var c := Vector3.UP * r * 1.3   # 地面すれすれに浮かぶ。水平線の上に見える
+	_launch(s)
+	var hole := MeshInstance3D.new(); hole.mesh = Fx._keep("ball", func(): return Shape.ball(1, 2, 64))
+	var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
+	hole.material_override = black; hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hole.position = c; s.add_child(hole)
+	var rim := Fx.orb(s, c, DUSK, 1.0); var glow := Fx.halo(s, c, DUSK, r * 3.2)
+	var disk := MeshInstance3D.new(); disk.mesh = Fx._keep("plate", func(): var q := PlaneMesh.new(); q.size = Vector2.ONE; return q)
+	disk.material_override = Shape.shader("disk"); disk.cast_shadow = hole.cast_shadow; disk.position = c; s.add_child(disk)
+	for i in 3: Fx.script(s, [[i * .55 + .01, func(): Fx.motes(s, c, DUSK, 90, -r * 5, 1.1, 0, .35 * k)]])
+	Fx.flow(s, func(q):
+		var f := smoothstep(0, .3, q); var at := s.grip().lerp(c, f)   # 黒い太陽は手元から的へ飛んでいく
+		for n in [hole, rim, disk, glow]: n.position = at
+		var size := r * (1 - pow(1 - minf(q * 2.2, 1), 3)) * (1.0 if q < .9 else maxf((1 - q) * 10, .02)) * lerpf(.08, 1, f)
+		hole.scale = Vector3.ONE * size; rim.scale = Vector3.ONE * size * 1.14; disk.basis = Basis(Vector3(1, 0, .3).normalized(), .38) * Basis(Vector3.UP, q * 5) * Basis.from_scale(Vector3.ONE * size * 6)
+		glow.scale = Vector3.ONE * maxf(size, .01) * 6; g.shake = maxf(g.shake, q * .25), 2.2)
+	if s.p:
+		var things := s.p.things_near(s.position, 26 * k * BIG).filter(func(f): return not s.p.scars.has(f.id))
+		Fx.script(s, [[.7, func(): _lift(s, things, c)]])
+	Fx.script(s, [[2.25, func():
+		for n in [hole, rim, disk, glow]: n.queue_free()
+		Fx.burst(s, c * .5, DUSK, 26 * k, 2.0); Fx.burst(s, c * .5, Color(1, .75, .5), 14 * k, 1.1); Magic._ring(s, Vector3.UP, DUSK, 70 * k, 1.4)
 		_shake(2.2 * k)
 		_smite(s, Vector3.ZERO, 28 * k); _crater(s, 26 * k)]])
 
@@ -256,20 +282,4 @@ func rift() -> void:
 	steps.append([.3, func():
 		if s.p: m._dust(s.p, s.position, Color(.55, .47, .33), 120, r * BIG, 2.6)
 		_shake(2.2); _smite(s, Vector3.ZERO, r); if s.p: _hit(s.position, r * BIG, 160 * k)])
-	Fx.script(s, steps)
-
-# 天河瀑流: 水の大波が手前から奥へ押し寄せて、行く手をまとめて洗い流す
-func cascade() -> void:
-	var s := _stage(7.0); s.burn = 0; var k := s.k; var steps := []; var near := s.grip().z * .6; var far := -50.0 * k; var wide := 16.0 * k
-	_launch(s)
-	var w := MeshInstance3D.new(); w.mesh = Fx.wave(); w.material_override = Shape.shader("wave"); w.visible = false; s.add_child(w)
-	var spot := func(q: float) -> Array:   # 波のいる所と、その高さ。術者のそばでは低く、進むほど高くなり、最後に崩れる
-		var z := lerpf(near, far, q); return [z, clampf((near - z) * .3 + 1.5, 1.5, 5.0 * k) * (1 - smoothstep(.85, 1, q))]
-	Fx.flow(w, func(q): var at: Array = spot.call(q); w.visible = true; w.transform = Transform3D(Basis.from_scale(Vector3(wide, at[1], at[1] * 1.5)), _floor(s, Vector3(0, 0, at[0])) - Vector3.UP * at[1] * .12), 3.8, .5)
-	for i in 10:
-		steps.append([.5 if i == 0 else .4, func():
-			var at: Array = spot.call(i / 9.0)
-			for x in [-.7, 0, .7]: Shape.spray(s, _floor(s, Vector3(x * wide, 0, at[0] - at[1])) + Vector3.UP * at[1] * .5, Color(.68, .73, .74), 30, at[1] * 3.5, 1.1, Vector3.UP, 1.6)   # 波頭のしぶき
-			_shake(1.2); _smite(s, Vector3(0, 0, at[0]), 20 * k, false)])
-	steps.append([.6, g.progress.save])
 	Fx.script(s, steps)

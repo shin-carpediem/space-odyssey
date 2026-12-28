@@ -15,7 +15,6 @@ func run() -> void:
 	await trees()
 	await meteor()
 	await town()
-	await moving()
 	await living()
 	await foes()
 	await planets()
@@ -31,8 +30,8 @@ func here() -> Vector3: return g.walker.pos - g.near.position
 func choosing() -> void:
 	title = "選ぶ"
 	await tap(KEY_3); eq(m.current.name, "時空断層")
-	await tap(KEY_3); eq(m.current.name, "瞬間転移", "同じ系統で次の呪文")
-	await tap(KEY_3); eq(m.current.name, "時空断層", "一周する")
+	await tap(KEY_1); await tap(KEY_1); eq(m.current.name, "暗黒太陽崩壊", "同じ系統で次の呪文")
+	await tap(KEY_1); await tap(KEY_1); await tap(KEY_1); eq(m.current.name, "巨星隕墜", "一周する")
 	for i in Magic.SCHOOLS.size(): check(m.spells.any(func(s): return s.school == i), "空の系統がない")
 	var n0 := m.casts; await cast("巨星隕墜"); eq(m.casts, n0, "失敗は唱えた数に入らない")
 	check(said("大地"), "失敗の理由が出る")
@@ -125,21 +124,11 @@ func town() -> void:
 	check(not b.broken and c._rubble.is_empty() and earth.push_out(f.pos(), .5) != f.pos(), "再生で建物が戻る")
 	await secs(2)
 
-func moving() -> void:
-	title = "空間"
-	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 40)
-	var me := here()
-	g.walker.pitch = .6
-	await frames(2)
-	await cast("瞬間転移")
-	check(here().distance_to(me) > 55 and here().length() > me.length() + 20, "視線の先の空へ跳ぶ")
-	await until(func(): return g.walker.grounded, 15)
-
 func living() -> void:
 	title = "生命"
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)
 	g.fauna.clear(); g.fauna.wait = 1e9
-	await cast("幻獣召喚")
+	g.fauna.summon(earth, (here().normalized() + g.walker.facing * 7 / earth.R).normalized(), -g.walker.facing); await frames(2)
 	eq(g.fauna.list.size(), 1, "生き物が来る")
 	if g.fauna.list.is_empty(): return
 	var c := g.fauna.list[0]
@@ -166,7 +155,7 @@ func foes() -> void:
 		mo.wait = minf(mo.wait, 0)
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
 	mo.wait = 1e9
-	for n in ["次元断裂", "暗黒太陽崩壊", "万雷天墜", "灼天落日", "天断大刃", "千樹縛鎖", "時空断層", "万剣降臨", "天河瀑流"]:
+	for n in ["次元断裂", "暗黒太陽崩壊", "万雷天墜", "灼天落日", "天断大刃", "千樹縛鎖", "時空断層", "万剣降臨", "岩塊崩落"]:
 		var f := await foe("石番兵", 24)
 		await cast(n)
 		check(await until(func(): return f.hp < 1e6, 9), n + " が敵に当たる")
@@ -286,8 +275,6 @@ func planets() -> void:
 	g.ship.position = planet("火星").position + (g.ship.position - planet("火星").position).normalized() * planet("火星").R * 1.7; g.ship.stop()
 	var from: Vector3 = g.ship.position - planet("火星").position
 	g.ship.basis = Basis.looking_at(from.normalized()); await frames(3)
-	await cast("瞬間転移")
-	check((g.ship.position - planet("火星").position).distance_to(from) > 500, "船ごと跳ぶ")
 	g.combat.spawn()
 	g.combat.pirates[0].position = g.ship.position - g.ship.basis.z * 600
 	await cast("万雷天墜"); check(await until(func(): return not g.combat.active(), 4), "技で海賊を倒す")

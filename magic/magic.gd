@@ -32,14 +32,12 @@ func _init(game: Game) -> void:
 	var a := func(f: Callable) -> Callable: return func(): return f
 	spells = [
 		Spell.new(0, "巨星隕墜", 1, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
-		Spell.new(0, "暗黒太陽崩壊", 1.5, "大地を引きはがして巨大な岩塊に固め、砕いて降らせる", a.call(arcana.black_sun), Arcana.DUSK),
+		Spell.new(0, "暗黒太陽崩壊", 1.5, "光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
+		Spell.new(0, "岩塊崩落", 1.5, "大地を引きはがして巨大な岩塊に固め、砕いて降らせる", a.call(arcana.boulder), Arcana.DUSK),
 		Spell.new(0, "灼天落日", 1.5, "頭上で育てた溶岩の塊を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
-		Spell.new(0, "天河瀑流", 1.75, "水の大波が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
 		Spell.new(1, "万象再生", 1, "周囲の木・建物・大地を元に戻す", _regrow),
-		Spell.new(1, "幻獣召喚", 1, "その土地の生き物を友として呼ぶ", _summon),
 		Spell.new(1, "千樹縛鎖", 1, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
 		Spell.new(2, "時空断層", 1.125, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも砂になって崩れる", a.call(arcana.rift), Arcana.MOON),
-		Spell.new(2, "瞬間転移", 1, "視線の先へ跳ぶ", _blink),
 		Spell.new(3, "天断大刃", 1, "鋼の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
 		Spell.new(3, "万雷天墜", 1.125, "的の上に黒雲を呼び、雷を落として大地を焼く", a.call(arcana.judgment), Arcana.THUNDER),
 		Spell.new(3, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
@@ -62,7 +60,7 @@ func cast() -> void:
 	_last = current; _chain_t = 5.0
 	if current.col != Color.WHITE: _tint = current.col; imbue = 12.0   # 放った技の力が、しばらく残る
 	power = POWER * current.big * (AWAKE if awake > 0 else 1.0) * (1 + .15 * chain)
-	if g.heavens.rain > .5 and current.col in [Arcana.THUNDER, Arcana.AZURE]: power *= 1.3; g.hud.say("雨が、雷と水の技に力を与える", 2)
+	if g.heavens.rain > .5 and current.col == Arcana.THUNDER: power *= 1.3; g.hud.say("雨が、雷の技に力を与える", 2)
 	out.call()
 
 # 敵に与えた傷で、解放のゲージがたまる
@@ -275,59 +273,30 @@ func _regrow() -> String:
 	if back.is_empty() and not filled: return "このあたりに壊れたものはない"
 	for f in p.get_tree().get_nodes_in_group("fire"):   # 元に戻した木が燃えつづけないよう、火も消す
 		if f.get_parent() == p and f.position.distance_to(at) < REACH: f.queue_free()
+	const RING := 260.0   # 陣の半径。そこから外は、見えないうちに戻す
+	var seed := randf_range(1, 400); p.mat.set_shader_parameter("sig_c", at)   # 大地を覆う陣。描かれ、回復が終わるまで残り、薄れて消える
+	var ring := p.create_tween(); ring.tween_method(func(k: float): p.mat.set_shader_parameter("sig", Vector4(RING, k, 1, seed)), 0.0, 1.0, 1.6)
+	ring.tween_interval(6.0); ring.tween_method(func(k: float): p.mat.set_shader_parameter("sig", Vector4(RING, 1, k, seed)), 1.0, 0.0, 1.2)
+	ring.tween_callback(func(): p.mat.set_shader_parameter("sig", Vector4.ZERO))
+	back.sort_custom(func(a, b): return a.pos().distance_squared_to(at) < b.pos().distance_squared_to(at))
 	for i in back.size():
 		var f: Fragile = back[i]
 		p.set_broken(f, false)
-		if i >= 24: continue
+		if i >= 60 or f.pos().distance_to(at) > RING: continue
 		f.draw(false)
 		var n := MeshInstance3D.new()
 		n.mesh = f.mesh(); n.transform = f.xf.scaled_local(Vector3.ONE * .01)
 		p.add_child(n)
-		_dust(p, f.pos(), Color(.24, .42, .16), 14, 5, 1.2)   # 若葉が舞う
 		var t := n.create_tween()
-		t.tween_method(func(k): n.basis = f.xf.basis.scaled_local(Vector3.ONE * k), .01, 1.0, 1.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		t.tween_interval(1.6 + f.pos().distance_to(at) / RING * 3.0)   # 陣が描かれてから、中心から外へ順に、ゆっくり育つ
+		t.tween_callback(func(): _dust(p, f.pos(), Color(.24, .42, .16), 14, 5, 1.2))   # 若葉が舞う
+		t.tween_method(func(k): n.basis = f.xf.basis.scaled_local(Vector3.ONE * k), .01, 1.0, 3.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 		t.tween_callback(func():
 			if not p.scars.has(f.id): f.draw(true)
 			n.queue_free())
 	if g.on_foot(): g.settle_ship()
 	g.hud.say("時を忘れた大地が、息を吹き返す", 3)
 	g.progress.save()
-	return ""
-
-# --- 時空 ---
-func _blink() -> String:
-	if g.mode == Game.Mode.RIDE: return "生き物から降りて使う"
-	if g.mode == Game.Mode.FLY:
-		var d := 8000.0
-		while d > 100 and not _clear_space(g.ship.position + _look() * d): d *= .7
-		if d <= 100: return "行く手がふさがっている"
-		g.ship.position += _look() * d
-	else:
-		var p := g.near
-		var at := p.raycast(_eye(), _look(), 70)
-		if at == Vector3.INF: at = _eye() + _look() * 70
-		at = p.push_out(at, 1.2)
-		var up := at.normalized()
-		_dust(p, g.walker.pos - p.position, Color(.42, .38, .33), 24, 6, .8)   # 消えた跡に、土ぼこりだけが残る
-		g.walker.pos = p.position + up * maxf(at.length(), p.R + p.wade(up))
-		g.walker.vel = Vector3.ZERO; g.walker.rise = 0; g.walker.grounded = false; g.walker.soft = true
-		_dust(p, at, Color(.42, .38, .33), 24, 6, .8)
-	return ""
-
-func _clear_space(at: Vector3) -> bool:
-	if g.star and at.distance_to(g.star.position) < 12000: return false
-	for p in g.planets:
-		if at.distance_to(p.position) < p.R * (1.5 if p.body.type == "hole" else 1.0) + p.amp + 400: return false
-	return true
-
-# --- 生命 ---
-func _summon() -> String:
-	if g.mode != Game.Mode.WALK: return "地上に立って使う"
-	var up := (g.walker.pos - g.near.position).normalized()
-	var c := g.fauna.summon(g.near, (up + g.walker.facing * 7 / g.near.R).normalized(), -g.walker.facing)
-	if not c: return "ここに来られる生き物がいない"
-	_dust(g.near, c.pos + up, Color(.42, .38, .33), 40, 7, 1.2); _dust(g.near, c.pos + up, Color(.24, .42, .16), 20, 9, 1.6)   # 土ぼこりと木の葉の中から現れる
-	g.hud.say("%sが呼びかけに応えた" % c.species.name, 3)
 	return ""
 
 # 隕石の形。球を大きなうねりと細かな凹凸で崩す。地面の岩の形を拡大すると、平らな面と直線の縁が見えてしまう
