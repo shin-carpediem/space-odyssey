@@ -4,7 +4,7 @@ func run(t: ShotStage) -> void:
 	await t.start(); var g := t.g; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	var me: Vector3 = g.walker.pos - t.earth.position; var up := me.normalized(); var fw: Vector3 = g.walker.facing.slide(up).normalized(); var side := fw.cross(up)
 	var home: Vector3 = g.walker.pos
-	for th in t.arg("TH", "earth,steam,future,medieval").split(","):
+	for th in t.arg("TH", "earth,steam,future,wafu").split(","):
 		var ks: Array = City.traffic(th); var made := []
 		for i in ks.size():
 			var mi := MeshInstance3D.new(); mi.mesh = ks[i]

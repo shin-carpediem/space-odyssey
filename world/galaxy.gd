@@ -7,8 +7,8 @@ class System:
 	var col: Color           # 恒星の色
 
 const SEED := 20261226
-const COUNT := 1500
-const RADIUS := 1000.0
+const COUNT := 16          # 太陽系と中心核を入れた数。少なくして、一つずつ作り込む
+const RADIUS := 200.0
 const START := 1
 
 static func _rng(s: int) -> RandomNumberGenerator:
@@ -26,15 +26,15 @@ static func systems() -> Array[System]:
 	var r := _rng(0)
 	var cols := [Color(1, .55, .35), Color(1, .78, .5), Color(1, .95, .8), Color(.8, .88, 1), Color(.55, .7, 1)]
 	for i in COUNT:
-		var d := 40.0 + (RADIUS - 40.0) * sqrt(r.randf())
-		var a := (r.randi() % 4) * PI / 2 + d * 0.0048 + r.randfn() * 0.33
+		var d := RADIUS * (.2 + .8 * sqrt(r.randf()))
+		var a := (r.randi() % 4) * PI / 2 + d / RADIUS * 4.8 + r.randfn() * 0.33
 		var p := Vector3(cos(a) * d, r.randfn() * 14.0, sin(a) * d)
 		var n := make_name(r)
 		var c: Color = cols[r.randi() % 5]
 		if i == 0:
 			p = Vector3.ZERO; n = "銀河中心核"; c = Color(1, .6, .25)
 		elif i == START:
-			p = Vector3(760, 0, 420); n = "太陽系"; c = Color(1, .93, .78)
+			p = Vector3(150, 0, 85); n = "太陽系"; c = Color(1, .93, .78)
 		var s := System.new()
 		s.id = i; s.name = n; s.pos = p; s.col = c
 		out.append(s)

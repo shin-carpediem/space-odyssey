@@ -6,16 +6,11 @@ const ST := {
 	"future": [Color(.8, .84, .88), Color(.93, .95, .98), Color(.97, .98, 1), Color(.65, .72, .8), Color(.2, .8, 1), Color(.8, .93, 1), true, true, ["capsule", "console", "plant", "sofa", "screen"], "holo", "holo", ["室温も重力も、お好みに調整できますよ。", "このホログラムは今この瞬間の銀河です。"]],
 	"cyber": [Color(.08, .08, .11), Color(.13, .11, .19), Color(.07, .07, .1), Color(.2, .2, .26), Color(1, .1, .65), Color(.85, .35, 1), false, false, ["server", "neon", "sofa", "console", "bar", "server"], "holo", "holo", ["扉を閉めろ。監視ドローンに見つかる。", "合成ラーメンならあるぜ。味は保証しない。"]],
 	"ancient": [Color(.74, .68, .56), Color(.85, .8, .69), Color(.7, .63, .5), Color(.8, .74, .6), Color(.65, .25, .15), Color(1, .8, .5), false, false, ["column", "statue", "torch", "jar", "column", "jar"], "altar", "altar", ["ここは祈りの間。声は星まで届きます。", "火を絶やしたことは、千年のあいだ一度もありません。"]],
-	"egypt": [Color(.7, .54, .32), Color(.8, .62, .38), Color(.6, .45, .27), Color(.55, .38, .2), Color(.1, .3, .65), Color(1, .68, .32), false, false, ["torch", "jar", "statue", "jar", "column", "shelf"], "sarcophagus", "sarcophagus", ["しっ……王が眠っておられる。", "壁の絵は、空から来た舟を描いたものだ。"]],
 	"wafu": [Color(.68, .66, .4), Color(.93, .9, .82), Color(.45, .31, .19), Color(.33, .21, .12), Color(.75, .15, .12), Color(1, .82, .55), false, true, ["shoji", "bonsai", "shoji", "chestdrawer", "lantern", "shoji"], "kotatsu", "zen", ["お上がりやす。お茶が入りましたえ。", "この掛け軸は、星渡りのお方が残さはったもの。"]],
-	"medieval": [Color(.36, .25, .16), Color(.72, .65, .52), Color(.3, .2, .12), Color(.3, .19, .11), Color(.6, .12, .12), Color(1, .72, .4), false, true, ["bed", "barrel", "shelf", "hearth", "barrel", "armor"], "table", "throne", ["旅の方、暖炉のそばへどうぞ。", "その服……もしや異国の騎士様ですか?"]],
 	"steam": [Color(.27, .19, .13), Color(.42, .24, .17), Color(.22, .17, .14), Color(.75, .52, .22), Color(.8, .55, .22), Color(1, .75, .42), false, true, ["boiler", "gears", "desk", "shelf", "boiler", "console"], "table", "engine", ["そのバルブに触るな!街じゅうの湯が止まる!", "この機関は祖父の代から一度も止まっとらん。"]],
-	"ruins": [Color(.29, .28, .25), Color(.4, .39, .35), Color(.3, .29, .27), Color(.35, .22, .14), Color(.25, .4, .15), Color(.95, .8, .55), false, true, ["rubble", "shelf", "rubble", "barrel", "bed", "plant"], "campfire", "bigtree", ["雨風がしのげる。それで十分さ。", "この本だけは燃やせなかった。星の本なんだ。"]],
 	"candy": [Color(.93, .75, .5), Color(1, .75, .84), Color(1, .96, .88), Color(.4, .2, .11), Color(.92, .15, .25), Color(1, .9, .85), true, true, ["lolli", "cake", "cookie", "lolli", "cake", "sofa"], "table", "bigcake", ["壁はなめてもいいけど、柱はだめだよ!", "オーブンはぼくらのゆりかごなの。"]],
 	"machine": [Color(.17, .18, .2), Color(.3, .32, .35), Color(.15, .16, .18), Color(.42, .45, .5), Color(1, .45, .1), Color(1, .75, .5), false, false, ["server", "gears", "capsule", "server", "console", "boiler"], "core", "core", ["充電所ヘ ヨウコソ。電圧ハ イカガデスカ。", "コノ部屋ノ 塵ハ 0粒デス。誇リデス。"]],
 	"crystal": [Color(.4, .42, .65), Color(.55, .52, .85), Color(.35, .32, .6), Color(.7, .75, 1), Color(.95, .5, .9), Color(.75, .7, 1), true, false, ["crystal", "crystal", "jar", "crystal", "console"], "core", "core", ["耳をすませて。この部屋は、もう三千年歌っています。", "わたしたちは眠るとき、壁に溶けるのです。"]],
-	"fungus": [Color(.4, .3, .2), Color(.9, .83, .68), Color(.7, .3, .24), Color(.38, .25, .15), Color(.8, .2, .15), Color(1, .85, .5), true, true, ["mush", "bed", "shelf", "mush", "jar", "barrel"], "mushtable", "bigmush", ["この家もね、まだ育ってるんだよ。", "きのこのスープ、飲んでいく?"]],
-	"primeval": [Color(.42, .32, .2), Color(.58, .45, .26), Color(.5, .38, .2), Color(.35, .23, .13), Color(.6, .25, .12), Color(1, .62, .3), true, false, ["fur", "bones", "jar", "fur", "spears", "bones"], "campfire", "campfire", ["ニク、ヤケタ。オマエモ クエ。", "カベノ エ、オレ カイタ。ソラノ フネ。"]],
 	"colony": [Color(.5, .52, .55), Color(.88, .9, .92), Color(.8, .82, .85), Color(.3, .32, .36), Color(.95, .45, .1), Color(.92, .96, 1), true, true, ["hydro", "capsule", "console", "hydro", "server", "barrel"], "table", "holo", ["エアロックよし。ヘルメットを取っても大丈夫だよ。", "この野菜、月の砂で育てたんだ。"]]}
 
 static func _item(n: String, m: Dictionary, r: RandomNumberGenerator) -> Array:
@@ -50,7 +45,6 @@ static func _item(n: String, m: Dictionary, r: RandomNumberGenerator) -> Array:
 		"torch": return [[t.C(.05, .08, 1.5, 0, 0, 0, m.dk), t.C(.22, .08, .22, 0, 1.5, 0, m.au), t.C(0, .16, .5, 0, 1.68, 0, m.fi)], .35]
 		"jar": return [[t.S(.35, .7, 0, 0, 0, m.ac), t.C(.18, .14, .2, 0, .62, 0, m.ac), t.S(.25, .5, .6, 0, .2, m.tr), t.C(.13, .1, .15, .6, .45, .2, m.tr)], .7]
 		"altar": return [[t.B(3, .3, 2.2, 0, 0, 0, m.tr), t.B(2, .9, 1.1, 0, .3, 0, m.wh), t.B(2.2, .12, 1.3, 0, 1.2, 0, m.au), t.S(.28, .56, 0, 1.4, 0, m.li)] + [-1, 1].map(func(s): return t.C(0, .1, .35, s * .8, 1.32, 0, m.fi)), 1.75]
-		"sarcophagus": return [[t.B(2, .35, 3.4, 0, 0, 0, m.tr), t.B(1.3, .8, 2.7, 0, .35, 0, m.au), t.B(1.1, .2, 2.3, 0, 1.15, 0, m.ac), t.S(.35, .4, 0, 1.2, -.9, m.au), t.B(1.32, .08, .2, 0, .8, .4, m.ac), t.B(1.32, .08, .2, 0, .8, 1, m.ac)], 1.9]
 		"shoji":
 			var o := [t.B(2.2, 2.3, .04, 0, 0, -.4, m.pa)]
 			for i in 5: o.append(t.B(.05, 2.3, .07, -1.08 + i * .54, 0, -.38, m.tr))
@@ -62,9 +56,6 @@ static func _item(n: String, m: Dictionary, r: RandomNumberGenerator) -> Array:
 		"kotatsu": return [[t.B(1.9, .1, 1.9, 0, .42, 0, m.tr), t.B(2.3, .3, 2.3, 0, .1, 0, m.ac), t.C(.07, .05, .12, .4, .52, .2, m.wh), t.C(.07, .05, .12, -.4, .52, -.2, m.wh), t.S(.1, .18, 0, .52, .1, m.li)] + range(4).map(func(i): return t.B(.7, .1, .7, [1.6, -1.6, 0, 0][i], 0, [0, 0, 1.6, -1.6][i], m.ac)), 1.7]
 		"zen": return [[t.B(6, .15, 6, 0, 0, 0, m.wh), t.S(1, 1.4, -1.4, -.3, .8, m.dk), t.S(.6, 1, 1.3, -.2, -1, m.dk), t.C(.12, .25, 2, 1.2, 0, 1.3, m.tr), t.S(1.3, 1.6, 1.2, 1.7, 1.3, m.gr)] + range(4).map(func(i): return t.ring(1.4 + i * .3, .03, -1.4, .16, .8, m.pa)), 4.3]
 		"barrel": return [[t.C(.38, .38, .9, 0, 0, 0, m.tr), t.C(.4, .4, .06, 0, .2, 0, m.dk), t.C(.4, .4, .06, 0, .65, 0, m.dk), t.B(.7, .6, .6, .8, 0, 0, m.tr), t.B(.72, .05, .62, .8, .28, 0, m.dk)], .8]
-		"hearth": return [[t.B(2, 1.4, .7, 0, 0, -.1, m.st), t.B(1.2, .85, .1, 0, .1, .22, m.dk), t.C(0, .3, .6, 0, .12, .3, m.fi), t.B(2.3, .15, .9, 0, 1.4, -.05, m.tr), t.B(1.1, m.h - 1.5, .5, 0, 1.5, -.2, m.st)], 1.1]
-		"armor": return [[t.B(.7, .2, .7, 0, 0, 0, m.tr), t.C(.09, .09, .8, .13, .2, 0, m.me), t.C(.09, .09, .8, -.13, .2, 0, m.me), t.C(.3, .2, .7, 0, .95, 0, m.me), t.S(.17, .36, 0, 1.68, 0, m.me), t.C(0, .05, .2, 0, 2, 0, m.ac), t.B(.06, 1.8, .03, .45, .2, .1, m.me)], .55]
-		"throne": return [[t.B(5, .3, 4, 0, 0, 0, m.st), t.B(4, .3, 3, 0, .3, -.3, m.st), t.B(1.4, .6, 1.2, 0, .6, -.6, m.au), t.B(1.4, 2.6, .25, 0, .6, -1.2, m.au), t.B(1, 1.8, .06, 0, 1.1, -1.05, m.ac), t.B(.2, 1, 1.2, .7, .6, -.6, m.au), t.B(.2, 1, 1.2, -.7, .6, -.6, m.au), t.C(0, .3, .7, 0, 3.2, -1.2, m.au)], 3.3]
 		"boiler": return [[t.C(.6, .6, 1.8, 0, .2, 0, m.tr, 16), t.S(.6, .7, 0, 1.65, 0, m.tr), t.C(.12, .12, maxf(.5, m.h - 2.1), 0, 2.1, 0, m.dk), t.C(.2, .2, .06, 0, 1.2, .62, m.wh, 16, Vector3(PI / 2, 0, 0)), t.B(.5, .3, .06, 0, .45, .6, m.fi), t.C(.07, .07, 1.2, .75, .3, 0, m.tr)], .85]
 		"gears":
 			var o := [t.B(2, 2.2, .1, 0, 0, -.4, m.dk)]
@@ -73,9 +64,6 @@ static func _item(n: String, m: Dictionary, r: RandomNumberGenerator) -> Array:
 				for i in 8: o.append(t.B(.12, .16, .14, g[1] + cos(i * PI / 4) * g[0] * 1.2, g[2] + sin(i * PI / 4) * g[0] * 1.2 - .08, -.25, m.tr, Vector3(0, 0, i * PI / 4 - PI / 2)))
 			return [o, .5]
 		"engine": return [[t.B(5, .4, 3, 0, 0, 0, m.dk), t.C(1, 1, 3.6, -.3, .3, 0, m.tr, 20, Vector3(0, 0, PI / 2)), t.ring(1.7, .16, 0, 2, 1.5, m.tr, Vector3(PI / 2, 0, 0)), t.B(3.3, .14, .14, 0, 1.93, 1.5, m.tr), t.B(.14, 3.3, .14, 0, .35, 1.5, m.tr), t.C(.35, .35, 3.2, 1.7, 1.5, 0, m.dk), t.C(.3, .3, .1, -.8, 2.2, 1.05, m.wh, 16, Vector3(PI / 2, 0, 0))], 3.2]
-		"rubble": return [[t.B(1.2, .5, .8, 0, 0, 0, m.st, Vector3(.2, .4, .1)), t.B(.7, .4, .6, .7, 0, .3, m.st, Vector3(.1, 1.2, .3)), t.B(.5, .8, .4, -.6, 0, -.1, m.st, Vector3(.3, .2, .4)), t.C(.03, .03, 1.4, .2, .2, 0, m.tr, 6, Vector3(.4, 0, .5)), t.S(.3, .4, -.2, .4, .2, m.gr)], .95]
-		"campfire": return [[t.C(0, .4, .9, 0, .05, 0, m.fi, 8), t.C(0, .22, .6, .2, .05, .1, m.li, 7)] + range(3).map(func(i): return t.B(1.2, .16, .16, 0, .04, 0, m.tr, Vector3(0, i * 1.05, 0))) + range(8).map(func(i): return t.S(.18, .28, cos(i * PI / 4) * .8, -.04, sin(i * PI / 4) * .8, m.st)), 1.05]
-		"bigtree": return [[t.C(.5, 1, 6, 0, 0, 0, m.tr), t.S(2.8, 3.4, 0, 4.6, 0, m.gr), t.S(1.8, 2.4, 1.7, 4, .8, m.gr), t.S(1.7, 2.2, -1.5, 4.2, -.9, m.gr), t.B(3.4, .3, 3.4, 0, -.1, 0, m.gr)], 1.9]
 		"lolli": return [[t.C(.05, .05, 1.6, 0, 0, 0, m.wh), t.C(.5, .5, .14, 0, 1.4, 0, m.ac, 20, Vector3(PI / 2, 0, 0)), t.ring(.28, .06, 0, 1.47, .08, m.wh, Vector3(PI / 2, 0, 0))], .4]
 		"cake", "bigcake":
 			var k := 1.0 if n == "cake" else 3.2
@@ -85,18 +73,12 @@ static func _item(n: String, m: Dictionary, r: RandomNumberGenerator) -> Array:
 		"cookie": return [[t.C(.8, .8, .2, 0, 0, -.35, m.tr, 20, Vector3(PI / 2 - .15, 0, 0))].map(func(p): return [p[0], Transform3D(p[1].basis, Vector3(0, .85, -.3)), p[2]]) + range(6).map(func(i): return t.S(.09, .16, cos(i * 1.05) * .5, .78 + sin(i * 1.05) * .5, -.17, m.dk)), .7]
 		"core": return [[t.C(1.2, 1.5, .5, 0, 0, 0, m.tr, 8), t.C(0, .5, 1.1, 0, 1.9, 0, m.ae, 6), t.C(.5, 0, 1.1, 0, .8, 0, m.ae, 6), t.ring(1, .06, 0, 1.9, 0, m.tr, Vector3(.3, 0, 0)), t.ring(1.25, .05, 0, 1.9, 0, m.tr, Vector3(0, 0, .6))], 1.6]
 		"crystal": return [range(5).map(func(i): return t.C(0, .28, 1.9 - i * .25, sin(i * 1.7) * .3 * minf(i, 1.5), -.05, cos(i * 1.7) * .3 * minf(i, 1.5), m.ae if i % 2 else m.li, 6, Vector3(cos(i * 1.7) * .25 * minf(i, 1), 0, -sin(i * 1.7) * .25 * minf(i, 1)))), .75]
-		"mush", "mushtable", "bigmush":
-			var k: float = {"mush": 1.0, "mushtable": 1.5, "bigmush": 4.0}[n]
-			return [[t.C(.14 * k, .22 * k, .7 * k, 0, 0, 0, m.wh, 12), t.S(.55 * k, .55 * k, 0, .5 * k, 0, m.ac, 18)] + range(5).map(func(i): return t.S(.07 * k, .06 * k, cos(i * 1.26) * .33 * k, .93 * k, sin(i * 1.26) * .33 * k, m.li, 8)) + ([] if n != "mushtable" else range(4).map(func(i): return t.S(.35, .45, cos(i * PI / 2) * 1.4, 0, sin(i * PI / 2) * 1.4, m.ac))), {"mush": .6, "mushtable": 1.7, "bigmush": 2.3}[n]]
-		"fur": return [[t.S(1, .2, 0, -.05, 0, m.ac, 14), t.S(.35, .3, 0, 0, -.8, m.tr), t.S(.25, .3, .5, .05, .2, m.wh)], .5]
-		"bones": return [range(4).map(func(i): return t.C(.05, .05, 1.1, 0, .05 + i * .08, 0, m.wh, 7, Vector3(PI / 2, i * .8, 0))) + [t.S(.32, .5, 0, .35, 0, m.wh), t.S(.08, .12, .12, .55, .27, m.dk), t.S(.08, .12, -.12, .55, .27, m.dk)], .65]
-		"spears": return [range(4).map(func(i): return t.C(.025, .025, 2.2, -.45 + i * .3, 0, -.2, m.tr, 6, Vector3(-.15, 0, 0))) + range(4).map(func(i): return t.C(0, .07, .3, -.45 + i * .3, 2.17, -.37, m.st, 5, Vector3(-.15, 0, 0))), .6]
 		"hydro": return [[t.B(2, .5, .7, 0, 0, 0, m.tr), t.B(1.9, .06, .6, 0, .5, 0, m.dk), t.B(2, .05, .7, 0, 1.7, 0, m.tr), t.B(1.8, .03, .4, 0, 1.66, 0, m.li), t.B(.05, 1.2, .05, -.95, .5, -.3, m.tr), t.B(.05, 1.2, .05, .95, .5, -.3, m.tr)] + range(6).map(func(i): return t.S(.17, .4, -.75 + i * .3, .52, 0, m.gr, 7)), 1.05]
 	push_error("未定義の家具: " + n)
 	return [[], 0.0]
 
 # 床と壁の質感 [床, 壁](番号は surface.gdshader の kind)
-const FINISH := {"earth": [1, 10], "wafu": [1, 10], "medieval": [3, 3], "steam": [1, 1], "ancient": [3, 10], "egypt": [3, 3], "future": [4, 4], "cyber": [4, 4], "machine": [4, 4], "colony": [4, 4], "ruins": [3, 10]}
+const FINISH := {"earth": [1, 10], "wafu": [1, 10], "steam": [1, 1], "ancient": [3, 10], "future": [4, 4], "cyber": [4, 4], "machine": [4, 4], "colony": [4, 4]}
 static func palette(theme: String, h: float) -> Dictionary:
 	var t := Themes
 	var s: Array = ST[theme]

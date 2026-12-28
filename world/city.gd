@@ -2,7 +2,7 @@ class_name City extends Node3D
 # 都市。惑星の子として原点に置き、中心の接平面座標 (x, z) で街並みを並べる。
 const REACH := 300.0         # 建物の当たり判定を調べる範囲
 const WRAP := Themes.CELL * 2   # 住人を寄せる範囲の半分
-const MODERN := ["earth", "future", "cyber", "steam", "colony", "machine", "ruins"]   # 車が走る文明。ほかは荷車
+const MODERN := ["earth", "future", "cyber", "steam", "colony", "machine"]   # 車が走る文明。ほかは荷車
 
 class Building:
 	var city: City
@@ -326,10 +326,9 @@ static func traffic(theme: String) -> Array:
 			Shape.loft(w * .43, [[hl * (cz - .42), belt, belt + .04, .8], [hl * (cz - .12), belt, t, 1], [hl * (cz + .3), belt, t + .02, 1], [hl * (cz + .62), belt, belt + .08, .85]], glass),
 			Shape.loft(w * .4, [[hl * (cz - .16), t - .06, t, .9], [hl * (cz - .1), t - .06, t + .03, 1], [hl * (cz + .3), t - .04, t + .05, 1], [hl * (cz + .36), t - .04, t + .02, .9]], m)]
 	var out := []
-	if theme in ["earth", "ruins"]:   # 廃都では、同じ車が錆びている
-		var tone := func(col: Color) -> Color: return col if theme == "earth" else col.lerp(Color(.36, .22, .14), .7)
-		var red: Material = paint.call(tone.call(Color(.8, .12, .1))); var white: Material = paint.call(tone.call(Color(.9, .9, .92))); var blue: Material = paint.call(tone.call(Color(.12, .3, .7)))
-		var yellow: Material = paint.call(tone.call(Color(.95, .75, .1))); var green: Material = paint.call(tone.call(Color(.15, .45, .3))); var grey: Material = paint.call(tone.call(Color(.6, .62, .66)))
+	if theme == "earth":
+		var red: Material = paint.call(Color(.8, .12, .1)); var white: Material = paint.call(Color(.9, .9, .92)); var blue: Material = paint.call(Color(.12, .3, .7))
+		var yellow: Material = paint.call(Color(.95, .75, .1)); var green: Material = paint.call(Color(.15, .45, .3)); var grey: Material = paint.call(Color(.6, .62, .66))
 		out.append(Shape.merge(car.call(1.9, 4.4, red) + axles.call(.95, [1.45, -1.45], .36)))   # セダン
 		out.append(Shape.merge(car.call(1.7, 3.1, yellow, 1.1, .05) + axles.call(.85, [.95, -.95], .32)))   # 小さな車
 		out.append(Shape.merge([Shape.loft(1.0, [[-2.9, .45, 1.0, .85], [-2.7, .4, 1.15, .97], [-2.1, .4, 1.3, 1], [-1.5, .4, 1.9, 1], [2.4, .4, 1.9, 1], [2.5, .5, 1.85, .95]], white),
@@ -339,7 +338,7 @@ static func traffic(theme: String) -> Array:
 			Shape.loft(.9, [[-1.9, 1.2, 1.24, .85], [-1.5, 1.2, 1.95, 1], [-.4, 1.2, 1.97, 1], [-.2, 1.2, 1.9, .95]], glass), Shape.loft(.86, [[-1.55, 1.9, 1.98, .9], [-1.45, 1.9, 2.02, 1], [-.4, 1.92, 2.04, 1], [-.3, 1.92, 2.0, .9]], green),
 			Themes.B(.1, .5, 2.4, .95, 1.2, 1.3, green), Themes.B(.1, .5, 2.4, -.95, 1.2, 1.3, green), Themes.B(2.0, .5, .1, 0, 1.2, 2.55, green)] + axles.call(1.0, [1.8, -1.8], .42)))   # 荷台つき
 		out.append(Shape.merge(car.call(1.95, 4.4, grey, .75, .2) + [Themes.B(1.9, .08, .5, 0, 1.0, 2.0, grey)] + axles.call(.98, [1.4, -1.4], .34, .3)))   # 低く速い車
-		var black: Material = paint.call(tone.call(Color(.07, .07, .08))); var silver: Material = paint.call(tone.call(Color(.75, .77, .8))); var orange: Material = paint.call(tone.call(Color(.9, .45, .1))); var teal: Material = paint.call(tone.call(Color(.1, .5, .5)))
+		var black: Material = paint.call(Color(.07, .07, .08)); var silver: Material = paint.call(Color(.75, .77, .8)); var orange: Material = paint.call(Color(.9, .45, .1)); var teal: Material = paint.call(Color(.1, .5, .5))
 		var cab := func(z: float, m: Material, top := 2.3) -> Array: return [Shape.loft(1.05, [[z - 1.7, .55, top - .5, .9], [z - 1.5, .5, top, 1], [z - .2, .5, top, 1], [z, .55, top - .05, .96]], m), Shape.loft(1.0, [[z - 1.72, 1.35, top - .45, .9], [z - 1.5, 1.35, top - .12, 1]], glass), Shape.loft(1.07, [[z - 1.35, 1.4, top - .15, 1], [z - .5, 1.4, top - .15, 1]], glass)]
 		out.append(Shape.merge(car.call(2.0, 4.6, black, 1.35, .15) + [Themes.B(1.3, .06, 1.8, 0, 2.06, .5, silver)] + axles.call(1.0, [1.5, -1.5], .44, .3)))   # 背の高い四駆
 		out.append(Shape.merge(car.call(1.85, 4.7, silver, 1.0, .32) + axles.call(.93, [1.5, -1.5], .36)))   # 荷室の長い車

@@ -288,32 +288,6 @@ def hopper():   # ウサギ
         b.rod("root", (s * .13, .42, -.3), (s * .13, .06, -.38), .065, .05); b.ball("root", (s * .13, .05, -.42), (.06, .05, .08), ACCENT)
     return b
 
-def frog():   # カエル。平たい体に大きな口、頭の上に出た目、折りたたんだ後ろ脚
-    b = Body(.024, .045)
-    b.ball("root", (0, .36, .05), (.36, .27, .44)); b.ball("root", (0, .26, .02), (.3, .16, .38), ACCENT)
-    b.bone("neck", "root", (0, .45, -.25)); h = b.bone("head", "neck", (0, .45, -.3), (X, .6, .05, 2))
-    b.ball(h, (0, .47, -.4), (.32, .2, .27)); b.ball(h, (0, .38, -.44), (.28, .1, .24), ACCENT)
-    for s, n in ((-1, "L"), (1, "R")):
-        b.ball(h, (s * .18, .66, -.36), .1); b.eye((s * .2, .69, -.42), .065)
-        f = b.bone("leg_" + n, "root", (s * .3, .3, .3), (X, 0, .55, 0))
-        b.ball(f, (s * .4, .3, .25), (.13, .2, .26)); b.rod(f, (s * .42, .4, .05), (s * .5, .08, .4), .09, .07); b.rod(f, (s * .5, .07, .4), (s * .56, .05, -.05), .065, .05); b.ball(f, (s * .58, .04, -.12), (.12, .035, .14), ACCENT)
-        b.rod("root", (s * .26, .3, -.3), (s * .34, .06, -.46), .07, .05); b.ball("root", (s * .36, .04, -.52), (.09, .035, .1), ACCENT)
-    return b
-
-def kanga():   # 立ち上がって跳ねる獣。太い尾で体を支え、前脚は短い
-    b = Body(.026, .05)
-    b.ball("root", (0, .7, .2), (.3, .36, .42)); b.rod("root", (0, .8, .1), (0, 1.3, -.25), .28, .19); b.ball("root", (0, .85, -.12), (.18, .3, .14), ACCENT)
-    t = b.bone("tail", "root", (0, .55, .5), (X, 0, .12, 2)); b.chain(t, [(0, .55, .5), (0, .2, 1.0), (0, .08, 1.6)], [.17, .1, .04])
-    b.bone("neck", "root", (0, 1.35, -.3)); h = b.bone("head", "neck", (0, 1.42, -.34), (X, .6, .06, 2)); b.rod("root", (0, 1.3, -.25), (0, 1.45, -.36), .15, .12)
-    b.ball(h, (0, 1.52, -.4), (.14, .15, .17)); b.rod(h, (0, 1.5, -.5), (0, 1.44, -.74), .1, .06); b.ball(h, (0, 1.44, -.78), .04, DARK)
-    for s, n in ((-1, "L"), (1, "R")):
-        b.eye((s * .11, 1.57, -.5), .035)
-        e = b.bone("ear_" + n, h, (s * .08, 1.64, -.36), (X, 1 + s, .14, 2)); b.rod(e, (s * .08, 1.64, -.36), (s * .17, 1.95, -.3), .06, .035)
-        f = b.bone("leg_" + n, "root", (s * .24, .6, .25), (X, 0, .55, 0))
-        b.ball(f, (s * .27, .55, .25), (.14, .26, .28)); b.rod(f, (s * .28, .45, .1), (s * .28, .1, .3), .09, .06); b.rod(f, (s * .28, .07, .3), (s * .28, .05, -.25), .07, .055)
-        b.rod("root", (s * .22, 1.15, -.3), (s * .22, .85, -.5), .06, .04)
-    return b
-
 def crane(v=""):   # ツル・ニワトリ・小型の恐竜。v: ostrich 首と脚の長い走る鳥 / penguin 立って歩く海鳥
     b = Body(.02, .04)
     if v == "penguin":
@@ -375,17 +349,6 @@ def spider():   # 八本脚。小さな頭胸と、後ろへふくらんだ腹�
         for i in range(4):
             a = -.9 + i * .6; dx, dz = np.cos(a), np.sin(a); l = b.bone("leg.%s%d" % (n, i), "root", (s * .2, .5, -.15), (Y, i * 1.6 + (0 if s > 0 else np.pi), .3, 0))
             knee = (s * (.2 + dx * .7), 1.0, -.15 + dz * .7); b.rod(l, (s * .2, .5, -.15), knee, .05, .04); b.rod(l, knee, (s * (.2 + dx * 1.25), .02, -.15 + dz * 1.25), .04, .018, ACCENT)
-    return b
-
-def beetle():   # 甲虫。丸く盛り上がった鞘羽と、先が二股の長い角
-    b = Body(.024, .035)
-    b.ball("root", (0, .5, .12), (.46, .34, .6)); b.ball("root", (0, .44, -.5), (.34, .22, .24), ACCENT); b.rod("root", (0, .84, -.3), (0, .8, .6), .025, .02, DARK)
-    h = b.bone("horn", "root", (0, .42, -.7), (X, 0, .08, 2)); b.ball(h, (0, .38, -.74), (.16, .12, .14), DARK); b.chain(h, [(0, .4, -.8), (0, .5, -1.15), (0, .85, -1.3)], [.07, .05, .035], ACCENT)
-    for s, n in ((-1, "L"), (1, "R")):
-        b.rod(h, (0, .85, -1.3), (s * .12, .98, -1.36), .035, .015, ACCENT); b.eye((s * .14, .42, -.82), .04, h)
-        for i in range(3):
-            z = -.3 + i * .35; l = b.bone("leg.%s%d" % (n, i), "root", (s * .4, .36, z), (Y, i * 2.0 + (0 if s > 0 else np.pi), .35, 0))
-            b.rod(l, (s * .4, .36, z), (s * .72, .46, z + (i - 1) * .12), .05, .04); b.rod(l, (s * .72, .46, z + (i - 1) * .12), (s * .86, .02, z + (i - 1) * .25), .04, .02, DARK)
     return b
 
 def crab():
@@ -462,17 +425,6 @@ def swimmer(kind):   # 魚・イルカ・クジラ。体の中心が原点。尾
         b.eye((s * wide * .8, .04, -.56), .035 if kind != "fish" else .05, "root")
     return b
 
-def ray():   # エイ。平たい体の両側に広い翼、細く長い尾
-    b = Body(.02, .05)
-    b.ball("root", (0, 0, -.05), (.34, .11, .6)); b.ball("root", (0, -.05, -.05), (.26, .07, .48), ACCENT)
-    s1 = b.bone("spine", "root", (0, 0, .45), (X, 0, .15, 2)); s2 = b.bone("spine2", s1, (0, 0, 1.0), (X, -1.0, .25, 2))
-    b.rod(s1, (0, 0, .4), (0, 0, 1.0), .07, .035); b.rod(s2, (0, 0, 1.0), (0, 0, 1.7), .035, .012)
-    for s, n in ((-1, "L"), (1, "R")):
-        f = b.bone("fin_" + n, "root", (s * .25, 0, -.05), (Z, 1 + s, .35 * s, 2)); b.ball(f, (s * .62, 0, -.02), (.55, .04, .42)); b.ball(f, (s * .95, 0, .1), (.3, .034, .2))
-        b.rod("root", (s * .1, 0, -.55), (s * .14, -.02, -.82), .05, .03); b.eye((s * .14, .1, -.4), .04, "root")
-    return b
-
-# ---------------------------------------------------------------- 敵。b.eye() で置いた所が光る
 def titan():   # 鎧の巨人。顔はなく、兜の奥に一つ目が光る
     b = Body(.034, .05)
     b.ball("root", (0, 1.25, .02), (.34, .26, .25)); b.rod("root", (0, 1.35, .03), (0, 1.95, -.02), .3, .42)
@@ -628,10 +580,10 @@ def abyss():   # 虚ろな星。光を呑む黒い球を、輝く円盤と岩の
     for s in (-1, 1): b.rod("root", C + (0, s * .45, 0), C + (0, s * 1.75, 0), .07, .008, ACCENT)
     return b
 
-PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "tri": lambda: elephant("tri"), "hopper": hopper, "crane": crane, "turtle": turtle,
-    "bear": lambda: quad("bear"), "lion": lambda: quad("lion"), "boar": lambda: quad("boar"), "bison": lambda: deer("bison"), "mammoth": lambda: elephant("mammoth"), "stego": lambda: elephant("stego"), "sauro": lambda: giraffe("sauro"),
-    "penguin": lambda: crane("penguin"), "ostrich": lambda: crane("ostrich"), "bat": lambda: bird("bat"), "drake": lambda: bird("drake"), "moth": lambda: bird("moth"), "shark": lambda: swimmer("shark"), "ray": ray,
-    "lizard": lizard, "frog": frog, "kanga": kanga, "spider": spider, "beetle": beetle, "octo": lambda: jelly("octo"),
+PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "hopper": hopper, "crane": crane, "turtle": turtle,
+    "bear": lambda: quad("bear"), "mammoth": lambda: elephant("mammoth"),
+    "penguin": lambda: crane("penguin"),
+    "lizard": lizard, "spider": spider,
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
     "titan": titan,
     "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "shroud": shroud,

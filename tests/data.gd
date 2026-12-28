@@ -21,7 +21,7 @@ func run() -> void:
 		check(bs[0].type in Body.LANDABLE, "燃料を採れる惑星が必ずある")
 		for b in bs: ruins += int(b.ruin)
 	print("到達可能 %d/%d 星系, 中心核まで %s 回, 遺構 %d" % [seen.size(), s.size(), seen.get(0), ruins])
-	check(seen.has(0) and ruins > 50)
+	check(seen.has(0) and ruins > 8)
 	# 全文明が太陽系とその隣(初期航続)だけで揃うこと
 	var ts := {}
 	for o in s:
