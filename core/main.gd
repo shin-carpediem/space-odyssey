@@ -55,7 +55,7 @@ func _ready() -> void:
 	var warm := OmniLight3D.new(); warm.omni_range = 220; warm.light_energy = .0001; cam.add_child(warm)   # 見えない灯り。技の灯りが初めて点く瞬間に、見えている物すべての描き方を作り直して画面が止まるのを防ぐ
 	load_system(progress.sys_id)
 	if progress.sys_id == Galaxy.START: _start_in_city()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not OS.has_feature("web"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # ブラウザは、クリックされる前にマウスを捕まえようとすると断ってエラーを出す。クリックは _input が受ける
 	if progress.visited.size() > 1: hud.say(progress.here().name + " に帰還", 6)
 
 
