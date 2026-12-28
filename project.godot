@@ -51,6 +51,22 @@ sky_col={
 "type": "vec3",
 "value": Vector3(0.5, 0.5, 0.5)
 }
+air_col={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+air_sun={
+"type": "vec3",
+"value": Vector3(1, 0, 0)
+}
+air_moon={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+earthly={
+"type": "float",
+"value": 0.0
+}
 atmo_amount={
 "type": "float",
 "value": 0.0

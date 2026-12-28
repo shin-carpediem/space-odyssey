@@ -1,4 +1,5 @@
 #include "screen.gdshaderinc"
+#include "air.gdshaderinc"
 global uniform vec3 haze_col;
 global uniform float haze_density;
 global uniform float atmo_amount;

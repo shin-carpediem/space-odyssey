@@ -115,10 +115,13 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	for k in [["atmo", a], ["atmo_col", Shape.v3(col)], ["up", up], ["sun", sdir], ["style", Themes.LOOK.get(near.body.theme, 0) if a > 0 else 0]]:
 		_sky.set_shader_parameter(k[0], k[1])
 	_star_mat.set_shader_parameter("fade", 1 - a * day)
+	var earth := near != null and near.body.map
+	var dim := smoothstep(-.12, -.3, e) * a if earth else 0.0   # 地球の夜の深さ
 	var haze := (col * .75).lerp(Color(.9, .5, .3), .35 * smoothstep(.35, 0, e)) * day
+	if earth: haze = (col * .75).lerp(Color(.075, .06, .075), .85 * smoothstep(.42, .06, e)) * day + Color(.0002, .0004, .0011) * dim   # shaders/air.gdshaderinc の地平の色に合わせる
 	haze.a = 1
 	var dens := a * (.00045 if near and near.body.clouds > .1 else .0003)
-	if near and near.body.type in ["terra", "exotic"]: dens *= 1 + 1.5 * smoothstep(.3, .02, absf(e))   # 朝夕は靄が立ち、遠くが光に溶ける
+	if near and near.body.type in ["terra", "exotic"] and not earth: dens *= 1 + 1.5 * smoothstep(.3, .02, absf(e))   # 朝夕は靄が立ち、遠くが光に溶ける
 	if near and near.landable: var up_h := maxf(eye.distance_to(near.position) - near.R - maxf(near.sea, 0), 1.0) / HAZE_H; dens *= (1 - exp(-up_h)) / up_h   # 靄は低い所ほど濃い。見下ろす道のりの大半は澄んだ空気なので、上空からは地面の色が抜けて見える
 	env.fog_light_color = haze; env.fog_density = dens
 	env.ambient_light_color = Color(.35, .4, .55).lerp(col.lerp(Color.WHITE, .7), a * day)
@@ -145,6 +148,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	sun.light_energy *= 1 - crypt * .97; env.ambient_light_energy *= 1 - crypt * .9   # 石室の中は暗い
 	var lit := a * day   # 晴れた昼は日なたと日かげの差をはっきり付ける
 	sun.light_energy *= lerpf(.55, .64, lit); env.ambient_light_energy = pow(env.ambient_light_energy, .4545) * lerpf(.88, .62, lit)   # 軽い描画(Compatibility)に合わせた明るさ
+	RenderingServer.global_shader_parameter_set("air_col", Shape.v3(col)); RenderingServer.global_shader_parameter_set("air_sun", sdir); RenderingServer.global_shader_parameter_set("earthly", 1.0 if earth else 0.0)
 	RenderingServer.global_shader_parameter_set("haze_col", Shape.v3(haze))
 	RenderingServer.global_shader_parameter_set("sky_up", up); RenderingServer.global_shader_parameter_set("sky_col", Shape.v3(env.ambient_light_color * env.ambient_light_energy))   # 鋼に映り込む空
 	RenderingServer.global_shader_parameter_set("haze_density", dens)
