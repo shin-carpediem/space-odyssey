@@ -190,10 +190,10 @@ func lance() -> void:
 	var s := _stage(3.6); var k := s.k
 	var from := s.to_local(g.cam.global_position + g.cam.global_basis * Vector3(1.5, -.9, -2.6)) if g.on_foot() else s.grip()   # 歩いているときは、腰の高さの右わきから放つ。正面からだと、自分には光の玉にしか見えない
 	var dir := (Vector3.UP * 1.2 - from).normalized()
-	var near := from.length(); var far := near + 45; var r := clampf(near * .02, .35, 1.1)   # 的の先 100m ほどまで届く。太さは的までの距離に合わせる
+	var near := from.length(); var far := near + 45; var r := clampf(near * .026, .5, 1.4)   # 的の先 100m ほどまで届く。太さは的までの距離に合わせる
 	_launch(s)
 	var ball := Fx.orb(s, from, AZURE); var b := Fx.beam(s, AZURE)
-	for n in b: n.visible = false
+	for n in b: n.visible = false; Fx.put(n, "solid", 1.0)
 	Fx.flow(ball, func(q): ball.scale = Vector3.ONE * r * .5 * q, .5)
 	var hits: Array = range(int(maxf(near * .4, 4)), int(far), 6).map(func(d): return from + dir * d)   # 光条が地面に近いところだけ壊す。足もとは壊さない
 	var burn := func(pts: Array) -> void:
