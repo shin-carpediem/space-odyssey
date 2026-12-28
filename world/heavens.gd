@@ -72,6 +72,7 @@ func enter_system(systems: Array[Galaxy.System], s: Galaxy.System) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, arr)
 	_stars.mesh = mesh
 
+var crypt := 0.0   # 石室の奥にいる度合い 0〜1。main が毎コマ入れる
 # eye: カメラの位置、light: 恒星の位置、sealed: 閉じた部屋の中か。戻り値は、灯りが要る暗さか
 func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Color, planets: Array[Planet], sealed: bool) -> bool:
 	var a := 0.0                 # 大気の濃さ
@@ -143,6 +144,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		sun.light_energy = 0
 		env.fog_density = 0; dens = 0
 		env.ambient_light_color = Color(1, .95, .9); env.ambient_light_energy = .2
+	sun.light_energy *= 1 - crypt * .97; env.ambient_light_energy *= 1 - crypt * .9   # 石室の中は暗い
 	var lit := 0.0 if sealed else a * day   # 晴れた昼は日なたと日かげの差をはっきり付ける
 	sun.light_energy *= lerpf(.55, .64, lit); env.ambient_light_energy = pow(env.ambient_light_energy, .4545) * lerpf(.88, .62, lit)   # 軽い描画(Compatibility)に合わせた明るさ
 	RenderingServer.global_shader_parameter_set("haze_col", Shape.v3(haze))
@@ -150,4 +152,4 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	RenderingServer.global_shader_parameter_set("atmo_amount", a)
 	for p in planets:
 		if p.atmo_mat: p.atmo_mat.set_shader_parameter("fade", 1.0 - (a if p == near else a * .6))
-	return block * maxf(day, 1 - a) < .4
+	return block * maxf(day, 1 - a) < .4 or crypt > .4

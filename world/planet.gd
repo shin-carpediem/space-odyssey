@@ -306,6 +306,10 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	for c in cities:
 		var q := c.push_out(pos, margin)
 		if q != pos: return q
+	var h := _in_hall(pos)   # 石室の壁。入口だけ通れる
+	if not h.is_empty() and h[1].y < HALL_H + 4 and h[1].y > -6 and h[2] > HALL - margin and h[2] < HALL + 4 + margin and not (h[1].z > 0 and absf(h[1].x) < GATE - margin):
+		var l: Vector3 = h[1]; var to: float = (HALL - margin if h[2] < HALL + 2 else HALL + 4 + margin) / h[2]
+		return h[0].position + h[0].basis * Vector3(l.x * to, l.y, l.z * to)
 	return pos
 
 func ground(dir: Vector3) -> float:
@@ -313,7 +317,8 @@ func ground(dir: Vector3) -> float:
 
 # 人が立てる高さ。水には胸まで浸かる
 func wade(dir: Vector3) -> float:
-	return maxf(height(dir), sea - .7)
+	var h := _in_hall(dir * (R + height(dir)))   # 石室の中では、石の床に立つ
+	return maxf(height(dir), sea - .7) if h.is_empty() or h[2] > HALL + 4 else maxf(height(dir), h[0].position.length() - R + 1.5)
 
 # カメラなどが地面に潜らないよう、地表から margin 以上に持ち上げる。pos は world 座標
 func lift_above(pos: Vector3, margin: float) -> Vector3:
@@ -450,7 +455,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 					for i in r[kind].size():
 						var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], r[kind][i], slots, i)
 						c.things.append(f)
-						if scars.has(f.id) or in_crater(f.pos()): f.draw(false)
+						if scars.has(f.id) or in_crater(f.pos()) or ruin_near(f.pos(), HALL + 6): f.draw(false)   # ponytail: 石室の中の木や岩は描かないだけ。壊す・戻すの対象には残る
 		add_child(root)
 		c.props = root
 	chunks[k] = c
@@ -630,43 +635,51 @@ func _make_props() -> void:
 	flower_mesh = Flora.flower(Color.from_hsv(fposmod(body.seed * .37, 1), .55, .95))
 	flower_mesh2 = Flora.flower(Color.from_hsv(fposmod(body.seed * .37 + .42, 1), .4, 1))
 
+const HALL := 36.0; const HALL_H := 26.0; const GATE := 5.0   # 石室の内のりの半径と高さ、入口の半幅
+# 古代遺構: 窓のない円い石室。入口は一つ。中は暗く、奥に石柱が立ち、中心に番人が眠る
 func _make_ruin(dir: Vector3) -> void:
-	# 水没しない場所まで決定的にずらす
-	for i in 400:
-		if natural_height(dir) > sea + 5 and normal_at(dir).dot(dir) > .95 and not in_city(dir, 450):
-			break
-		dir = (dir + Vector3(sin(i * 1.7), cos(i * 2.3), sin(i * 3.1)) * .08).normalized()
-	var stone := Themes.mat(Color(.17, .17, .2), 0, .5, .4, 3)
-	var glow := _flat(Color(1, .72, .25), 4)
+	# 水没せず、石室が載るだけの平らな場所まで、決定的にずらす
+	var from := dir; var t := from.cross(Vector3(.3, .8, .5)).normalized()
+	for i in 1500:   # 元の場所から渦を巻いて外へ探す
+		dir = (from + t.rotated(from, i * 2.4) * sqrt(i) * 90 / R).normalized()
+		var h := natural_height(dir)
+		if h < sea + 5 or in_city(dir, 500) or normal_at(dir).dot(dir) < .97: continue
+		var d := dir   # 下の無名関数に渡すため
+		if range(6).all(func(q): return absf(natural_height((d + t.rotated(d, q * TAU / 6) * 32 / R).normalized()) - h) < 1.3): break
+	var stone := Themes.mat(Color(.15, .15, .17), 0, .25, .55, 3)
+	var glow := _flat(Color(.5, .68, .8), .9)   # 冷たく、かすかな光の筋
 	var parts := []
-	var slab := BoxMesh.new(); slab.size = Vector3(5, 50, 5)
-	parts.append([slab, Shape.at(13, 0, -11), stone])   # 石柱は奥に立つ。輪の中心には番人が眠る
-	var line := BoxMesh.new(); line.size = Vector3(.5, 34, 5.2)
-	parts.append([line, Shape.at(19, 0, -11), glow])
-	for i in 8:
-		var a := i * TAU / 8
-		var p := BoxMesh.new(); p.size = Vector3(2, 10 + 3 * (i % 3), 2)
-		parts.append([p, Shape.at(3, cos(a) * 17, sin(a) * 17), stone])
-		var q := BoxMesh.new(); q.size = Vector3(2.1, .4, 2.1)
-		parts.append([q, Shape.at(5, cos(a) * 17, sin(a) * 17), glow])
+	const N := 20
+	for i in range(1, N):   # 0 番は +Z。そこだけ壁がなく、入口になる
+		var a := i * TAU / N; var at := Transform3D(Basis(Vector3.UP, a), Vector3(sin(a), 0, cos(a)) * (HALL + 2) + Vector3.UP * (HALL_H - 8) / 2)
+		var wall := BoxMesh.new(); wall.size = Vector3(12.6, HALL_H + 8, 4); parts.append([wall, at, stone])
+		if i % 2 == 0:
+			var slit := BoxMesh.new(); slit.size = Vector3(.25, 12, .3); parts.append([slit, at.translated_local(Vector3(0, -3, -2.1)), glow])
+	parts.append([Shape.cyl(HALL + 5, HALL + 5, 3, N), Shape.at(HALL_H + 1.5), stone])   # 屋根
+	parts.append([Shape.cyl(HALL + 4.5, HALL + 4.5, 8.5, N), Shape.at(-2.75), stone])   # 床。上の面が地面より 1.5 高く、起伏と草を覆う
+	var slab := BoxMesh.new(); slab.size = Vector3(5, 22, 5); parts.append([slab, Shape.at(11, 0, -26), stone])   # 奥の石柱
+	var line := BoxMesh.new(); line.size = Vector3(.4, 16, 5.2); parts.append([line, Shape.at(11, 0, -26), glow])
+	var spire := BoxMesh.new(); spire.size = Vector3(4, 44, 4); parts.append([spire, Shape.at(HALL_H + 25), stone])   # 屋根の上の黒い尖塔。遠くからの目印
 	var ruin := Node3D.new()
 	var mi := MeshInstance3D.new()
 	mi.mesh = Shape.merge(parts)
 	ruin.add_child(mi)
-	var beam := MeshInstance3D.new()
-	beam.mesh = Shape.cyl(1.5, 1.5, 900, 12)
-	beam.position.y = 480
-	var bm := StandardMaterial3D.new()
-	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	bm.albedo_color = Color(1, .7, .3, .35); bm.disable_fog = true
-	beam.material_override = bm
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ruin.add_child(beam)
 	var x := dir.cross(Vector3(.3, .8, .5)).normalized()
 	ruin.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
 	add_child(ruin); ruins.append(ruin)
+
+# pos (星の座標) を、いちばん近い石室から見た位置にする: [遺構, 石室の中の座標, 中心軸からの距離]。近くになければ空
+func _in_hall(pos: Vector3) -> Array:
+	for n in ruins:
+		if n.position.distance_squared_to(pos) > 6400: continue
+		var l := n.basis.inverse() * (pos - n.position)
+		return [n, l, Vector2(l.x, l.z).length()]
+	return []
+
+# 石室の奥へ入るほど 1 に近づく。外は 0
+func gloom_at(pos: Vector3) -> float:
+	var h := _in_hall(pos)
+	return 0.0 if h.is_empty() or h[1].y > HALL_H else smoothstep(HALL + 2, HALL - 12, h[2])
 
 # pos (星の座標) から r 以内に遺構があるか
 func ruin_near(pos: Vector3, r: float) -> bool: return ruins.any(func(n): return n.position.distance_to(pos) < r)
