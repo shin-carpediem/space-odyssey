@@ -9,7 +9,7 @@ const KINDS := {
 	# ここから下は見上げるほどの巨体
 	"古巨像": ["こきょぞう", "colossus", "3f5a58", "ffd24a", 8.0, 420.0, 3.0, 10.0, 0.0],
 	"冥衣影": ["めいいえい", "shroud", "14121c", "b06aff", 13.0, 900.0, 2.6, 12.0, 0.0],
-	# 星の獣。天体をかたどった宙に浮く巨体で、海の上と宇宙にだけ現れる
+	# 星の獣。天体をかたどった宙に浮く巨体。ほかの敵と同じく陸にだけ現れる
 	"冥星鎌": ["めいせいれん", "dusk", "2a2430", "ff4a6a", 11.0, 700.0, 2.8, 11.0, 6.0],
 	"氷星嵐": ["ひょうせいらん", "frost", "9cd0ea", "7af0ff", 10.0, 650.0, 3.0, 10.0, 6.0],
 	"創星輪": ["そうせいりん", "nova", "6a5a3a", "ffe07a", 12.0, 800.0, 2.6, 12.0, 6.0],
@@ -80,7 +80,6 @@ class Foe extends Node3D:
 		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
 		if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO): dir = up   # 街にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
-		if row[1] in ASTRAL and p.height(dir) > p.sea: dir = up   # 星の獣は海の上を離れない
 		pos = dir * (p.R + maxf(p.height(dir), p.sea) + row[8])
 		lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
@@ -149,10 +148,9 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var k: String = KINDS.keys().pick_random()   # どの敵も、どの星でも、同じ割合で出る
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
 		var god := k == BOSS; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (280.0 if god else (130.0 if astral or KINDS[k][1] == "shroud" else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ。衣の影と星の獣は見上げる高さなので、離れて現れる
-		if astral != (p.height(dir) < p.sea - 1): wait = 1.0   # 陸か海かが合わなければ、すぐ選び直す
-		elif (astral or p.height(dir) > p.sea + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 120 if god else 30) and not p.ruin_near(dir * p.R, 400 if god else 150):
+		if p.height(dir) > p.sea + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 120 if god else 30) and not p.ruin_near(dir * p.R, 400 if god else 150):
 			spawn(p, k, dir * (p.R + p.ground(dir)), -side)
-			if astral: g.hud.say("海の上に、星をかたどる巨きな影が現れた", 5)
+			if astral: g.hud.say("星をかたどる巨きな影が現れた", 5)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 			if KINDS[k][4] < 4 and KINDS[k][5] < 1000 and randf() < pack * (2.5 if night else 1.0):   # ときどき群れで来る。まとめて薙ぎ払える
 				for i in 5:

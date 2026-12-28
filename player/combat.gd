@@ -1,12 +1,11 @@
 class_name Combat
-# 宇宙海賊と、宇宙に現れる星の獣との戦い。敵も弾も world の直下に置き、浮動原点と一緒に動かす。
+# 宇宙海賊との戦い。敵も弾も world の直下に置き、浮動原点と一緒に動かす。
 class Pirate extends Node3D:
 	var hp: float
 	var reload := 2.0
 	var rethink := 0.0       # 次に狙う位置を変えるまで
 	var drift := Vector3.ZERO
-	var r := 8.0             # 当たりの半径。星の獣は大きい
-	var body: Monsters.Foe   # 星の獣の体。海賊には無い
+	var r := 8.0             # 当たりの半径
 
 class Bolt extends MeshInstance3D:
 	var vel: Vector3
@@ -39,31 +38,20 @@ func tick(dt: float) -> void:
 		next_raid -= dt
 		if next_raid < 0:
 			next_raid = randf_range(210, 390)
-			if randf() < .5: spawn(Monsters.ASTRAL.pick_random()); g.hud.say("時空が裂け、星をかたどる巨きな影が現れた", 5)
-			else:
-				for i in randi_range(1, 3): spawn()
-				g.hud.say("警告: 宇宙海賊が接近中!", 5)
+			for i in randi_range(1, 3): spawn()
+			g.hud.say("警告: 宇宙海賊が接近中!", 5)
 	for e in pirates.duplicate(): _hunt(e, dt)
 
-const SCALE := 3.0   # 宇宙の星の獣は、地上のものよりさらに大きい
-# shape を渡すと、海賊の代わりに、その姿の星の獣が時空の歪みから現れる
-func spawn(shape := "") -> void:
+func spawn() -> void:
 	var e := Pirate.new()
 	e.position = g.ship.position - g.ship.basis.z * 1500 + _jitter() * 200
 	e.hp = 40 + 60 * (1.0 - g.progress.here().pos.length() / Galaxy.RADIUS)   # 中心に近いほど手ごわい
-	if shape == "": Ship.model(e, Color(.2, .18, .2), Color(.75, .06, .06), Color(1, .3, .1))
-	else:
-		var k: String = Monsters.KINDS.keys().filter(func(n): return Monsters.KINDS[n][1] == shape)[0]; var row: Array = Monsters.KINDS[k]; var big: float = row[4] * SCALE
-		var m := Monsters.Foe.new(k, Vector3.ZERO, Vector3.FORWARD); m.scale = Vector3.ONE * big; m.position.y = -1.9 * big; e.add_child(m); e.body = m   # 体の芯を中心に据える
-		e.r = big * 1.5; e.hp = row[5] * 3; e.look_at_from_position(e.position, g.ship.position, g.ship.basis.y)
-		Monsters.rift(g.world, e.position, e.basis.y, -e.basis.z, big * 4.5, big * 3.5, Color(row[3]))
-		m.scale *= .01; m.create_tween().tween_property(m, "scale", Vector3.ONE * big, Monsters.EMERGE)
+	Ship.model(e, Color(.2, .18, .2), Color(.75, .06, .06), Color(1, .3, .1))
 	g.world.add_child(e); pirates.append(e)
 
 static func _jitter() -> Vector3: return Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1))
 
 func _hunt(e: Pirate, dt: float) -> void:
-	if e.body: e.body.phase += dt * 2.5; e.body.sway()   # 宇宙でも腕や輪を揺らす
 	var to := g.ship.position + e.drift - e.position
 	var dist := g.ship.position.distance_to(e.position)
 	e.rethink -= dt
@@ -115,7 +103,7 @@ func strike(e: Pirate, power: float) -> void:
 	e.hp -= power
 	if e.hp > 0: return
 	explode(e.position); e.queue_free(); pirates.erase(e)
-	g.hud.say("海賊を撃破" if e.r <= 8 else "星の獣を討ち取った", 3)
+	g.hud.say("海賊を撃破", 3)
 
 func pirate_ahead(look: Vector3, far: float) -> Pirate:
 	var best: Pirate; var ba := .12
