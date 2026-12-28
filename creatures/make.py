@@ -75,7 +75,7 @@ def ball_mesh(c, r, rows=8, cols=12):
     i = (np.arange(rows)[:, None] * (cols + 1) + np.arange(cols)[None, :]).ravel()
     return c + n * r, n, np.concatenate([np.stack([i, i + 1, i + cols + 1], 1), np.stack([i + 1, i + cols + 2, i + cols + 1], 1)])
 
-ROUGH = {"sentinel": .03, "colossus": .03, "dusk": .012}   # 岩の体に彫る凹凸の深さ。細い部品のある体や、毛・氷・金属・布の体には彫らない
+ROUGH = {"sentinel": .03, "colossus": .03, "massif": .035, "dusk": .012}   # 岩の体に彫る凹凸の深さ。細い部品のある体や、毛・氷・金属・布の体には彫らない
 
 def write(name, body):
     body.reduce = .35 if name in ROUGH else .6   # 表面を彫る岩の体は、彫るぶんの細かさを残す
@@ -499,6 +499,20 @@ def colossus():   # 古の巨像。山のような肩と地に届く腕、柱の
         leg = b.bone("leg_" + n, "root", (s * .38, 1.1, 0), (X, ph + np.pi, .4, 0)); b.rod(leg, (s * .38, 1.1, 0), (s * .42, .3, 0), .3, .34); b.box(leg, (s * .42, .14, -.05), (.38, .14, .42), ACCENT)
     return b
 
+def massif():   # 山を背負う巨体。背に峰が連なり、肩は尾根、腕は地に届く。頭は肩の間に低く沈み、横一筋の光だけがある
+    b = Body(.036, .03)
+    b.box("root", (0, 1.75, 0), (.9, .6, .6)); b.ball("root", (0, 2.35, .3), (1.25, .6, .95)); b.box("root", (0, 1.1, 0), (.5, .25, .4))
+    for x, z, top, r in ((0, .3, 4.6, .6), (-.62, .1, 3.95, .5), (.66, .25, 3.8, .48), (-1.1, .4, 3.35, .4), (1.15, .1, 3.3, .38), (.25, .85, 3.6, .46), (-.35, -.25, 3.5, .34)):   # 峰。頂は雪の色
+        b.rod("root", (x, 2.4, z), (x * 1.05, top - .4, z), r, r * .4); b.rod("root", (x * 1.05, top - .4, z), (x * 1.05, top, z), r * .4, .02, ACCENT)
+    head = b.bone("head", "root", (0, 2.05, -.6), (Y, 0, .1, 2)); b.ball(head, (0, 2.05, -.72), (.34, .26, .3)); b.eye((0, 2.08, -.99), np.array((.24, .035, .06)), head)
+    for s, n in ((-1, "L"), (1, "R")):
+        ph = 0 if s > 0 else np.pi
+        b.ball("root", (s * 1.15, 2.4, 0), (.5, .4, .5))
+        arm = b.bone("arm_" + n, "root", (s * 1.25, 2.25, 0), (X, ph, .4, 0)); fore = b.bone("fore_" + n, arm, (s * 1.35, 1.35, -.05), (X, ph + .6, .35, 1))
+        b.rod(arm, (s * 1.25, 2.25, 0), (s * 1.35, 1.35, -.05), .3, .26); b.rod(fore, (s * 1.35, 1.35, -.05), (s * 1.38, .55, -.15), .28, .4); b.box(fore, (s * 1.38, .3, -.18), (.38, .22, .38))
+        leg = b.bone("leg_" + n, "root", (s * .45, 1.1, 0), (X, ph + np.pi, .35, 0)); b.rod(leg, (s * .45, 1.1, 0), (s * .5, .3, 0), .36, .42); b.box(leg, (s * .5, .15, -.05), (.46, .15, .5))
+    return b
+
 def shroud():   # 衣をまとった、雲に届くほど細長い影。裾へ広がる長い衣、地に届く細い腕と長い指。頭巾の前に骨の色の面をつけ、面には縦に一筋の光だけがある
     T = 1.5   # 背を伸ばしたぶん
     b = Body(.04, .05)
@@ -586,7 +600,7 @@ PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sh
     "lizard": lizard, "spider": spider,
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
     "titan": titan,
-    "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "shroud": shroud,
+    "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "shroud": shroud, "massif": massif,
     "dusk": dusk, "frost": frost, "nova": nova, "abyss": abyss}
 
 moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}

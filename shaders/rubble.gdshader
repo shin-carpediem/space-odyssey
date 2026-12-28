@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back;
+render_mode cull_back,fog_disabled; // 遠くで盛り上がる山も、霞で青い影にしない
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
@@ -20,7 +20,7 @@ void fragment(){
 	c+=vec3(0.5,0.48,0.42)*smoothstep(0.78,0.86,vnoise(p*70.0))*0.12*near; // 鉱物の粒がきらつく
 	c*=1.0-0.55*max(cr,seam*0.7)*mid;
 	c=mix(c,vec3(0.11,0.08,0.05)*(0.6+0.8*fg),smoothstep(0.25,0.8,n.y+(ff-0.5)*0.9)*0.75); // 土
-	if(tint.a>0.0) c=dec(tint.rgb)*c/0.09;
+	if(tint.a>0.0) c=dec(tint.rgb)*c/0.12;
 	ALBEDO=enc(c); ROUGHNESS=0.93-0.25*smoothstep(0.78,0.86,vnoise(p*70.0))*near; SPECULAR=0.3;
 	NORMAL=bump(NORMAL,VERTEX,(f*0.16+ff*0.06-cr*0.05-seam*0.05)*mid+fg*0.014*near);
 }

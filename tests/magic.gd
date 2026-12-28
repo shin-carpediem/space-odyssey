@@ -190,19 +190,26 @@ func foes() -> void:
 	mo.clear()
 	var seen := {}; var god_far := 0.0; var alone := true
 	for i in 1500:   # どの敵も同じ割合で出る
-		mo.clear(); mo.wait = -1; mo.pack = 0; mo.tick(earth, here(), 0.0)
+		mo.clear(); mo.wait = -1; mo.pack = 0; mo.rare = 0; mo.tick(earth, here(), 0.0)
 		if mo.list.is_empty(): continue
 		var f := mo.list[0]; seen[f.kind] = seen.get(f.kind, 0) + 1
 		if f.kind == Monsters.BOSS: god_far = f.pos.distance_to(here())
 		if mo.list.size() > 1: alone = false
-	var land: Array = Monsters.KINDS.keys()
+	var land: Array = Monsters.KINDS.keys().filter(func(k): return k != Monsters.VAST)
 	check(seen.size() == land.size(), "星の獣も含めて、どの敵も陸に出る %s" % [seen.keys()])
 	var share: Array = land.map(func(k): return seen.get(k, 0)); var mean: float = share.reduce(func(a, b): return a + b) / float(share.size())
 	check(share.all(func(n): return n > mean * .6 and n < mean * 1.4), "どの敵も同じ割合で出る %s" % [share]); check(god_far > 200, "巨神は地平に現れる"); check(alone, "群れを切ってあれば、どの敵も一体ずつ現れる")
 	mo.clear()
 	var back := here(); await stand(Planet.latlon(0, -150) * earth.R)   # 太平洋のまんなかで
 	for i in 100: mo.clear(); mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
-	check(mo.list.is_empty(), "海の上には何も出ない")
+	check(mo.list.is_empty(), "海の上には、ふつうの敵は出ない")
+	mo.rare = 1.0
+	for i in 100: mo.clear(); mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
+	var vast: Monsters.Foe = mo.list[0] if not mo.list.is_empty() else null
+	check(vast and vast.kind == Monsters.VAST and vast.big() * vast.tall > 300 and vast.pos.distance_to(here()) > 500 and said("海が山のように"), "規格外の巨体は、海を盛り上げて遠くに立ち上がる")
+	if vast:
+		var low := vast.position.length(); vast.tick(earth, here(), Monsters.RISE * .6); check(vast.position.length() > low + 100 and vast.held > 0, "立ち上がる間は、せり上がるだけで動かない")
+	mo.rare = 0; mo.clear()
 	mo.clear(); await stand(back)
 	mo.clear(); mo.pack = 1.0; var packed := false
 	for i in 80:   # 巨体を引くこともあるので、群れが出るまで何度か

@@ -15,8 +15,12 @@ const KINDS := {
 	"創星輪": ["そうせいりん", "nova", "6a5a3a", "ffe07a", 12.0, 800.0, 2.6, 12.0, 6.0],
 	"虚星渦": ["きょせいか", "abyss", "1a1626", "c07aff", 12.0, 800.0, 2.6, 12.0, 6.0],
 	# 地平に立つ、山のような一体
-	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0]}
+	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0],
+	# 規格外。山並みを背負った、背丈570mほどの一体 (地球の山の倍)。大地や海が山のように盛り上がって、その中から立ち上がる
+	"山嶽": ["さんがく", "massif", "6a6d5e", "ffb45a", 125.0, 9000.0, 14.0, 18.0, 0.0]}
 const BOSS := "巨神"
+const VAST := "山嶽"
+const RISE := 10.0             # 規格外の巨体が立ち上がりきるまでの秒
 const ASTRAL := ["dusk", "frost", "nova", "abyss"]   # 星の獣の姿
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
 const HUGE := 3               # KINDS の先頭から、ふつうの大きさの敵の数
@@ -39,6 +43,7 @@ class Foe extends Node3D:
 	var rage := false         # 巨体は追い詰められると怒り狂う: 速く動き、大技の間が詰まる
 	var ward := ""            # 遺構の番人なら、その遺構の鍵。ふつうの敵は空
 	var home := Vector3.ZERO  # 番人のいる石室の中心。そこから出ない
+	var rise := 0.0           # 地の底から立ち上がる巨体なら、立ち上がりきるまでの秒
 	var asleep := false       # 番人は、近づかれるか打たれるまで、像のように動かない
 	var poise := 0.0; var down := 0.0   # 巨体は、続けて大きく打たれると体勢を崩す。その残り秒
 	var _skel: Skeleton3D
@@ -80,11 +85,11 @@ class Foe extends Node3D:
 		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
 		if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO): dir = up   # 街にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
-		pos = dir * (p.R + maxf(p.height(dir), p.sea) + row[8])
+		pos = dir * (p.R + maxf(p.height(dir), p.sea - (sz * .5 if rise > 0 else 0.0)) + row[8])   # 規格外の巨体は、海の底を踏んで歩く
 		lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
 		var lunge := maxf(0, bite - 4.4) * 2.5   # 噛みついた直後に前へ出る
-		transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, -lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * smoothstep(.25, EMERGE, born)), pos + dir * (lift + absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4) - lean * row[8] * .8) + fwd * lunge)
+		transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, -lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * (smoothstep(.25, EMERGE, born) if rise <= 0 else 1.0)), pos + dir * (lift - (sz * tall * (1 - smoothstep(0, rise, born)) if rise > 0 else 0.0) + absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4) - lean * row[8] * .8) + fwd * lunge)
 		sway()
 		if to.length() > reach + .6 or bite > 0 or held > 0 or absf(me.length() - pos.length()) > sz * 2 + 3: return false
 		bite = 4.8
@@ -95,6 +100,7 @@ var list: Array[Foe] = []
 var planet: Planet
 var wait := 18.0              # 次の出現まで
 
+var rare := .06              # 規格外の巨体が現れる割合
 var pack := .2               # 小さな敵が群れで現れる割合
 var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
 static var _made := {}
@@ -110,14 +116,31 @@ func clear() -> void:
 func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	if planet != p: clear(); planet = p
 	var f := Foe.new(k, at, face)
-	p.add_child(f); list.append(f); f.held = EMERGE; f.tick(p, at + face, 0)
+	if k == VAST: f.rise = RISE
+	p.add_child(f); list.append(f); f.held = maxf(EMERGE, f.rise); f.tick(p, at + face, 0)
 	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[8]
-	rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, Color(KINDS[k][3]))
+	if k == VAST: _swell(p, f)
+	else: rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, Color(KINDS[k][3]))
 	if f.big() > 4:   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
 		f.create_tween().tween_callback(func():   # 歪みから出きってから吠える
 			Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, up)   # 足もとの土が吹き飛ぶ
-			g.shake = maxf(g.shake, 1.2)).set_delay(EMERGE)
+			g.shake = maxf(g.shake, 1.2)).set_delay(f.held)
 	return f
+
+# 規格外の巨体は、裂け目からではない。大地や海が山のように盛り上がり、それを割って立ち上がる
+func _swell(p: Planet, f: Foe) -> void:
+	var up := f.pos.normalized(); var wet := p.height(up) < p.sea; var r := f.big() * 2.4; var high := f.big() * f.tall * .5; var base := up * (p.R + p.ground(up) - 2)
+	var dome := MeshInstance3D.new(); dome.mesh = Fx._keep("asteroid", Magic._asteroid); p.add_child(dome)   # でこぼこの山なりに
+	dome.material_override = Themes.mat(Color(.16, .36, .46), 0, 0, .12) if wet else Shape.shader("rubble", {"tint": Color(.3, .27, .22)})
+	var b := Fx.toward(up); var chip := Color(.6, .68, .72) if wet else Color(.4, .36, .32); var side := up.cross(f.fwd); var speed := f.big() * .8
+	f.tree_exiting.connect(dome.queue_free)   # 巨体が消えたら、盛り上がりも残さない
+	Fx.flow(dome, func(q): dome.transform = Transform3D(b.scaled_local(Vector3(r * (.6 + .4 * q), maxf(high * pow(sin(PI * q), .7), .01), r * (.6 + .4 * q))), base), RISE).tween_callback(dome.queue_free)
+	var steps := []
+	for i in int(RISE): steps.append([1.0 if i else .05, func():   # 盛り上がる間じゅう、土砂か水しぶきが噴き、地が揺れる
+		g.shake = maxf(g.shake, 2.2)
+		for j in 3: Shape.spray(p, base + up * high * .3 + side.rotated(up, randf() * TAU) * r * randf_range(.2, .8), chip, 50, speed, 3.0, up, 2)])
+	Fx.script(dome, steps)
+	g.hud.say("海が山のように盛り上がり、途方もない巨体が立ち上がる" if wet else "大地が山のように盛り上がり、途方もない巨体が立ち上がる", 6)
 
 # 遺構の輪の中心に、番人が像のように眠っている。近づくか打つと目を覚ます
 func _wards(p: Planet, me: Vector3) -> void:
@@ -145,10 +168,11 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れ、群れやすい
 		wait = randf_range(15, 33) * (.6 if night else 1.0)
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
-		var k: String = KINDS.keys().pick_random()   # どの敵も、どの星でも、同じ割合で出る
+		var k: String = KINDS.keys().filter(func(n): return n != VAST).pick_random()   # どの敵も、どの星でも、同じ割合で出る
+		if randf() < rare and not list.any(func(f): return f.kind == VAST): k = VAST   # 規格外の巨体だけは、まれに。陸にも海にも現れる
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
-		var god := k == BOSS; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (280.0 if god else (130.0 if astral or KINDS[k][1] == "shroud" else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ。衣の影と星の獣は見上げる高さなので、離れて現れる
-		if p.height(dir) > p.sea + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 120 if god else 30) and not p.ruin_near(dir * p.R, 400 if god else 150):
+		var god := k == BOSS; var vast := k == VAST; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (800.0 if vast else 280.0 if god else (130.0 if astral or KINDS[k][1] == "shroud" else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ。衣の影と星の獣は見上げる高さなので、離れて現れる
+		if (vast or p.height(dir) > p.sea + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 450 if vast else 120 if god else 30) and not p.ruin_near(dir * p.R, 700 if vast else 400 if god else 150):
 			spawn(p, k, dir * (p.R + p.ground(dir)), -side)
 			if astral: g.hud.say("星をかたどる巨きな影が現れた", 5)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
@@ -158,12 +182,12 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 					if p.height(d2) > p.sea + 1: spawn(p, k, d2 * (p.R + p.height(d2)), -side)
 				g.hud.say("モンスターの群れが現れた", 3)
 	for f in list.duplicate():
-		if f.big() > 15: g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * clampf(1 - f.pos.distance_to(me) / 400, 0, 1))   # 一歩ごとに地が揺れる
+		if f.big() > 15: g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * clampf(1 - f.pos.distance_to(me) / (3000.0 if f.rise > 0 else 400.0), 0, 1))   # 一歩ごとに地が揺れる
 		var foot := signf(sin(f.phase))
 		if f.big() > 4 and f.row[8] < 3 and f.dying < 0 and f.held <= 0 and foot != f.foot and f.pos.distance_to(me) > 2 + f.big() * 2.6:   # 巨体の一歩ごとに土煙
 			Shape.spray(p, f.pos + f.fwd.cross(f.pos.normalized()) * foot * f.big() * .5, Color(.42, .38, .33), 14, f.big() * 2.2, 1.0, f.pos.normalized())
 			g.shake = maxf(g.shake, .35 * clampf(1 - f.pos.distance_to(me) / (20.0 * f.big()), 0, 1))
-			g.magic._break(p, p.things_near(f.pos, f.big() * 1.3).filter(func(t): return t.kind != Fragile.BUILDING and not p.scars.has(t.id)), false)   # 巨体は、行く手の木や岩を踏み倒して進む
+			g.magic._break(p, p.things_near(f.pos, minf(f.big() * 1.3, 150)).filter(func(t): return t.kind != Fragile.BUILDING and not p.scars.has(t.id)), false)   # 巨体は、行く手の木や岩を踏み倒して進む
 		f.foot = foot
 		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.asleep:
@@ -173,7 +197,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		if f.ward != "" and f.pos.distance_to(f.home) > 24:   # 番人は石室を出ない
 			var d: Vector3 = (f.home + (f.pos - f.home).limit_length(24)).normalized(); f.pos = d * (p.R + p.height(d))
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
-	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.big() > 15 and f.dying < 0) else 0.0, minf(dt * .7, 1))
+	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.big() > 15 and f.rise <= 0 and f.dying < 0) else 0.0, minf(dt * .7, 1))
 	for q in pops: q[2] += dt
 	pops = pops.filter(func(q): return q[2] < 1.0)
 
@@ -181,7 +205,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	f.slam -= dt
 	var far := f.pos.distance_to(me); var huge := f.big() > 4
-	if f.slam > 0 or not huge or far > (420.0 if f.big() > 15 or f.row[1] == "shroud" else 240.0): return
+	if f.slam > 0 or not huge or far > (3000.0 if f.rise > 0 else 420.0 if f.big() > 15 or f.row[1] == "shroud" else 240.0): return
 	f.slam = randf_range(15, 24) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
 	if f.ward != "" and far < 60 and randf() < .65:   # 番人だけの大技。姿ごとに違うものが床を破る
 		f.slam *= .6; var up := me.normalized(); var to := (me - f.pos).slide(up).normalized(); var spots := []
@@ -199,7 +223,7 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 				_thrust(p, spots, Fx.blade(), Vector3(6, 6, 6), Color(.62, .64, .68), true)
 		return
 	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神と衣の影のひとにらみ: 目から地を焼く光。光の当たる所から逃げる
-		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .87 if f.row[1] == "shroud" else 1.7); var r := 24.0
+		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .87 if f.row[1] == "shroud" else f.tall * .45 if f.rise > 0 else 1.7); var r := 60.0 if f.rise > 0 else 24.0
 		var b := Fx.beam(p, col)
 		Fx.flow(b[0], func(q): Fx.span(b, eye, at, .5 if q < .6 else 7 * (1 - pow((q - .6) / .4, 3))), 2.5).tween_callback(func(): for n in b: n.queue_free())
 		Fx.script(f, [[1.5, func():
@@ -241,7 +265,7 @@ func _thrust(p: Planet, spots: Array, mesh: Mesh, size: Vector3, chip: Color, fa
 			else: n.transform = Transform3D(b.scaled_local(Vector3(size.x, size.y * maxf(k, .02), size.z)), at + d * (size.y * k * .5 - .4)), 1.6, wait + .7)
 
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
-const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "shroud": Arcana.GOLD}
+const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "titan": Arcana.VOID, "massif": Arcana.MOON, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "shroud": Arcana.GOLD}
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
@@ -273,9 +297,9 @@ func _hit(f: Foe, dmg: float) -> void:
 	Engine.time_scale = .12; g.get_tree().create_timer(.3 if sz > 4 else .1, true, false, true).timeout.connect(func(): Engine.time_scale = 1)   # 仕留めた一瞬、時が止まる
 	if sz > 15:   # 巨神の最期: 鎧が崩れ落ち、岩と土ぼこりが高く舞う
 		var up := f.pos.normalized()
-		for i in 5: Shape.spray(planet, f.pos + up * i * 12, chip, 60, 90, 3.0, up, 3)
+		for i in 5: Shape.spray(planet, f.pos + up * i * sz * .55, chip, 60, 90, 3.0, up, 3)
 		Shape.spray(planet, f.pos, Color(.4, .36, .32), 120, 140, 3.5, up, 2)
-		g.shake = 3; g.hud.say("巨神を討ち取った", 6)
+		g.shake = 3; g.hud.say("巨神を討ち取った" if f.kind == BOSS else "山のような巨体が崩れ落ちた", 6)
 	g.hud.say("モンスターを討伐", 3)
 
 # at から r 以内の敵を打つ。打った数を返す
@@ -293,12 +317,15 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "titan": 10, "sentinel": 9, "prism": 7, "orb": 10, "colossus": 9, "shroud": 11}   # 姿ごと: 石・氷・鋼板・布・なめらか
+const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "titan": 10, "massif": 9, "sentinel": 9, "prism": 7, "orb": 10, "colossus": 9, "shroud": 11}   # 姿ごと: 石・氷・鋼板・布・なめらか
 const VEINS := {"titan": .5, "dusk": .7, "abyss": .7, "shroud": .15, "colossus": .06}   # 肌を光のひびが走る姿と、その強さ。ほかは素材の肌理だけで見せる
-const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
+const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "titan": "8a6a3a", "massif": "e4e8ec", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
-	if not _made.has(k): _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": VEINS.get(row[1], 0.0), "size": row[4]}), Themes.mat(Color(row[3]), 3.5)]
+	if not _made.has(k):
+		_made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": VEINS.get(row[1], 0.0), "size": row[4]}), Themes.mat(Color(row[3]), 3.5)]
+		if k == VAST:   # 山ほどの体は、霞に溶けて青い影になってしまう。この一体だけ霞をかけない
+			var sh := Shader.new(); sh.code = _made[k][0].shader.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode fog_disabled;").replace("#include \"", "#include \"res://shaders/"); _made[k][0].shader = sh   # ponytail: 肌のシェーダーを文字で差し替えている。霞を弱めてかけたくなったら、fur に強さの値を足す
 	var n: Node3D = load("res://creatures/%s.glb" % row[1]).instantiate()
 	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, _made[k][i])
