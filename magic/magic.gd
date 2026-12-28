@@ -224,13 +224,17 @@ func _regrow() -> String:
 	var at := _ground_ahead(80 + maxf(g.alt, 0))
 	if at == Vector3.INF: at = _eye() + _look() * 40   # 視線が遠くへ抜けても、目の前を中心にする
 	var back := p.things_near(at, REACH).filter(func(f): return p.scars.has(f.id))
+	var woke := 0   # 倒した遺構の番人も、石室の中に戻る
+	for i in p.ruins.size():
+		var key := "%d:%d:%d" % [p.sys_id, p.body.index, i]
+		if p.ruins[i].position.distance_to(at) < REACH and p.scars.wards.erase(key): woke += 1
 	const STEPS := 6   # 穴は一度に埋めず、陣が描かれてから少しずつ浅くする
 	var filled := p.fill(at, REACH, 1 - 1.0 / STEPS)
 	if filled:
 		var soil := p.create_tween(); soil.tween_interval(1.6)
 		for i in range(1, STEPS):
 			soil.tween_interval(.8); soil.tween_callback(func(): p.fill(at, REACH, 1 - 1.0 / (STEPS - i) if i < STEPS - 1 else 0.0); if i == STEPS - 1: g.progress.save())
-	if back.is_empty() and not filled: return "このあたりに壊れたものはない"
+	if back.is_empty() and not filled and woke == 0: return "このあたりに壊れたものはない"
 	for f in p.get_tree().get_nodes_in_group("fire"):   # 元に戻した木が燃えつづけないよう、火も消す
 		if f.get_parent() == p and f.position.distance_to(at) < REACH: f.queue_free()
 	const RING := 140.0   # 陣の半径。そこから外は、見えないうちに戻す

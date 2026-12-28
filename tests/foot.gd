@@ -290,3 +290,5 @@ func relic() -> void:
 	g.monsters._hit(w[0], 1e6); await secs(1.5)
 	check(g.progress.scars.wards.size() == 1, "倒した番人は記録に残る")
 	check(said("番人を倒した") and g.monsters.list.all(func(f): return f.home.distance_to(at) > 1), "倒すと、その遺構にはもう現れない")
+	g.magic.current = g.magic.spells.filter(func(q): return q.name == "万象再生")[0]; g.magic.cast(); await secs(.5)
+	check(g.progress.scars.wards.is_empty() and g.monsters.list.any(func(f): return f.home.distance_to(at) < 1 and f.dying < 0), "再生の技で、番人も石室に戻る")
