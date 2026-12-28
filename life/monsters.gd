@@ -326,6 +326,8 @@ static func sculpt(k: String) -> Node3D:
 		_made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": VEINS.get(row[1], 0.0), "size": row[4]}), Themes.mat(Color(row[3]), 3.5)]
 		if k == VAST:   # 山ほどの体は、霞に溶けて青い影になってしまう。この一体だけ霞をかけない
 			var sh := Shader.new(); sh.code = _made[k][0].shader.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode fog_disabled;").replace("#include \"", "#include \"res://shaders/"); _made[k][0].shader = sh   # ponytail: 肌のシェーダーを文字で差し替えている。霞を弱めてかけたくなったら、fur に強さの値を足す
+		if row[1] in ASTRAL:   # 星の獣は硝子のように透ける。正面は向こうの空がうっすら見え、輪郭ほど濃い
+			var sh := Shader.new(); sh.code = _made[k][0].shader.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_prepass_alpha;").replace("#include \"", "#include \"res://shaders/").replace("NORMAL=bump(NORMAL,VERTEX,h*near);", "NORMAL=bump(NORMAL,VERTEX,h*near); ALPHA=clamp(0.65+0.35*fr+length(em)*0.5,0.0,1.0); ROUGHNESS=min(ro,0.3); SPECULAR=0.65;"); _made[k][0].shader = sh; _made[k][1] = Themes.mat(Color(row[3]).darkened(.12), 1.8)   # 透けて見える芯は、白く飛ばない明るさに。 ponytail: 上と同じ文字の差し替え。透ける体が増えたら、fur に透け具合の値を足す
 	var n: Node3D = load("res://creatures/%s.glb" % row[1]).instantiate()
 	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, _made[k][i])
