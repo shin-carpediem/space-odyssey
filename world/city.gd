@@ -40,10 +40,22 @@ class Ride:   # 通りを走る車や自転車
 	var away := Vector2.ZERO  # 逃げた向き
 
 var rides: Array[Ride] = []
-var map := {}                # 実在の街の道 (地球の街だけ。world/streets.json の一項目)。空なら碁盤の目
+var map := {}                # 実在の街の道 (world/streets.json の一項目)。空なら碁盤の目
+var flip := false            # 地図を東西に裏返して使う
 var tile := -1               # world/streets.png の何番目の地図か
 var routes: Array = []       # 道の網をたどる道筋 [点の列, 道のり, 道の半分の幅]
 static var _streets := {}
+# 地図を東西に裏返した写し。位置は x を、向きは角度を逆にする
+static func laid(src: Dictionary, mirror: bool) -> Dictionary:
+	if not mirror or src.is_empty(): return src
+	var out := src.duplicate()
+	for k: Array in [["n", 2, [0]], ["trees", 2, [0]], ["lots", 4, [0, 3]], ["lamps", 3, [0, 2]], ["gates", 3, [0, 2]]]:
+		var a: Array = src[k[0]].duplicate()
+		for j in range(0, a.size(), k[1]):
+			for o: int in k[2]: a[j + o] = -a[j + o]
+		out[k[0]] = a
+	return out
+
 static func streets() -> Dictionary:
 	if _streets.is_empty(): _streets = JSON.parse_string(FileAccess.get_file_as_string("res://world/streets.json"))
 	return _streets
@@ -64,9 +76,9 @@ var things: Array[Fragile] = []
 var _rubble := {}            # 壊れた建物の id -> 瓦礫
 static var _rubble_mesh: Mesh
 
-func _init(dir: Vector3, height: float, planet_r: float, size := 250.0) -> void:
+func _init(dir: Vector3, height: float, planet_r: float, size := 250.0, turn := 0.0) -> void:
 	center = dir; h = height; R = planet_r; radius = size
-	east = Vector3.UP.cross(dir).normalized(); south = east.cross(dir)
+	east = Vector3.UP.cross(dir).normalized().rotated(dir, turn); south = east.cross(dir)
 
 func origin() -> Vector3: return center * (R + h)
 func distance(dir: Vector3) -> float: return dir.distance_to(center) * R

@@ -4,7 +4,7 @@ shader_type spatial;
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9; uniform float lava=0.0;
 uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform float frost=0.0;
-uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24]; uniform float city_r[24]; uniform float city_k[24]; uniform float city_m[24]; uniform sampler2D streets: filter_linear,repeat_disable;
+uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24]; uniform float city_r[24]; uniform float city_k[24]; uniform float city_m[24]; uniform float city_f[24]; uniform sampler2D streets: filter_linear,repeat_disable;
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
 uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16];
@@ -79,10 +79,11 @@ void fragment(){
 			vec2 ev=e-mix(vec2(3.6),vec2(3.0),step(0.72,cls)); bool xs=ev.x<ev.y; float c1=xs?cls.x:cls.y; float along=xs?g.y:g.x; float cross_d=max(e.x,e.y);
 			float d=min(ev.x,ev.y)+dirt*((patch_n-0.5)*3.0+(fine-0.5)*0.8); float wd=m-5.0; // wd: 歩道の外の縁までの距離
 			if(city_m[i]>-0.5){ // 実在の街の道の形 (world/streets.png): 中心線へのずれ、交差点までの距離、道の向きと幅
-				vec2 tuv=(vec2(mod(city_m[i],5.0),floor(city_m[i]/5.0))+clamp(g/680.0+0.5,0.002,0.998))/5.0;
-				vec3 sm=textureLod(streets,tuv,0.0).rgb; vec2 off=(sm.rg-0.5)*32.0; float code=floor(texelFetch(streets,ivec2(tuv*1280.0),0).a*255.0+0.5); // ずれと交差点までの距離はなめらかに、向きと幅は補間せずに読む
-				float kind=floor(code/64.0); float hw=kind<0.5?2.8:(kind<1.5?3.6:5.0); m=length(off); d=m-hw; wd=d-1.4; c1=kind>1.5?0.1:(kind<0.5?0.9:0.5);
-				float a2=(mod(code,64.0)+0.5)/64.0*3.14159265; along=dot(g,vec2(cos(a2),sin(a2))); cross_d=sm.b*32.0-1.4; // 交差点の手前に横断歩道
+				vec2 ts=vec2(textureSize(streets,0))/256.0; vec2 gm=vec2(g.x*city_f[i],g.y); // 地図は256pxの升を並べた一枚。街によっては裏返して使う
+				vec2 tuv=(vec2(mod(city_m[i],ts.x),floor(city_m[i]/ts.x))+clamp(gm/680.0+0.5,0.002,0.998))/ts;
+				vec3 sm=textureLod(streets,tuv,0.0).rgb; vec2 off=(sm.rg-0.5)*32.0; float code=floor(texelFetch(streets,ivec2(tuv*ts*256.0),0).a*255.0+0.5); // ずれと交差点までの距離はなめらかに、向きと幅は補間せずに読む
+				float kind=floor(code/64.0); float hw=kind<0.5?2.8:(kind<1.5?3.6:5.0); m=length(off); d=m-hw+dirt*((patch_n-0.5)*2.0+(fine-0.5)*0.8); wd=d-1.4; c1=kind>1.5?0.1:(kind<0.5?0.9:0.5);
+				float a2=(mod(code,64.0)+0.5)/64.0*3.14159265; along=dot(gm,vec2(cos(a2),sin(a2))); cross_d=sm.b*32.0-1.4; // 交差点の手前に横断歩道
 			}
 			float rd=mix(0.3,smoothstep(aa,-aa,d),seen)*in_c;
 			vec3 rl=lin(road); rl*=1.0/(1.0+1.6*dot(rl,rl)); vec3 rc=rl*(0.55+0.45*fine+0.6*grain); // 白い道も、日なたで飛ばない明るさに収める

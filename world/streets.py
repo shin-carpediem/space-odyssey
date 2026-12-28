@@ -1,4 +1,4 @@
-"""地球の街の道を、実在の街の道の形から作る。
+"""街の道を、実在の街の道の形から作る (地球の街はその街、ほかの星の街は文明ごとに雰囲気の合う町)。
   uv run --with numpy --with pillow python -I world/streets.py <取得したデータを置く空のフォルダ>
 街の中心から 345m ぶんの道を取り、街の平面座標 (x 東, z 南, m) に直して、次の二つを書き出す。
   world/streets.png   道の地図 (街ごとに 256 画素角。描くのは shaders/terrain.gdshader)
@@ -14,7 +14,16 @@ CITIES = [("東京", 35.6595, 139.7005), ("ニューヨーク", 40.7580, -73.985
     ("モスクワ", 55.7600, 37.6250), ("デリー", 28.6315, 77.2167), ("北京", 39.8950, 116.3930), ("ロサンゼルス", 34.0522, -118.2437), ("ケープタウン", -33.9249, 18.4241), ("メキシコシティ", 19.4326, -99.1332),
     ("シンガポール", 1.2840, 103.8510), ("ナイロビ", -1.2864, 36.8172), ("ブエノスアイレス", -34.6037, -58.3816), ("バンクーバー", 49.2827, -123.1207), ("リマ", -12.0464, -77.0428), ("ラゴス", 6.4541, 3.3947),
     ("オークランド", -36.8485, 174.7633), ("パース", -31.9523, 115.8613), ("アンカレッジ", 61.2181, -149.9003), ("ノヴォシビルスク", 55.0302, 82.9204), ("ドバイ", 25.2700, 55.3075), ("レイキャビク", 64.1466, -21.9426)]
-R, PLAZA, TILE, SPAN, COLS = 345.0, 40.0, 256, 680.0, 5   # 取る半径 / 中心の広場を巡る道の半径 / 地図の画素 / 地図の一辺(m) / 地図を並べる列
+# ほかの星の街: 文明ごとに、雰囲気の合う実在の町を三つ。街ごとに回して裏返して使うので、そのままの写しにはならない (world/city.gd の laid)
+POOL = {"future": [(-15.7942, -47.8822), (-35.2809, 149.1300), (37.3925, 126.6390)], "cyber": [(22.3193, 114.1694), (34.6687, 135.5013), (37.5636, 126.9850)],
+    "ancient": [(37.9725, 23.7300), (41.8986, 12.4769), (37.0600, 15.2930)], "egypt": [(25.6989, 32.6396), (24.0889, 32.8998), (30.0459, 31.2625)],
+    "wafu": [(35.0037, 135.7750), (36.5724, 136.6667), (36.1410, 137.2595)], "medieval": [(43.2061, 2.3640), (49.3770, 10.1790), (43.3188, 11.3317)],
+    "steam": [(53.4840, -2.2340), (52.4870, -1.9120), (55.8609, -4.2514)], "ruins": [(35.1150, 33.9560), (40.8040, -76.3405), (38.2122, -119.0120)],
+    "candy": [(33.6000, -112.2800), (45.9054, 13.3100), (37.2147, 14.6360)], "machine": [(35.5180, 139.7870), (51.4500, 6.7400), (51.2800, 4.3400)],
+    "crystal": [(49.0135, 8.4044), (12.0070, 79.8107), (38.9096, -77.0434)], "fungus": [(36.2570, 136.9060), (40.7840, 17.2370), (47.5622, 13.6493)],
+    "primeval": [(-29.0135, 134.7544), (42.9170, 43.0150), (-27.1500, -109.4300)], "colony": [(-77.8460, 166.6760), (78.2232, 15.6267), (70.2000, -148.4600)]}
+CITIES += [("%s#%d" % (th, j), la, lo) for th, places in POOL.items() for j, (la, lo) in enumerate(places)]
+R, PLAZA, TILE, SPAN, COLS = 345.0, 40.0, 256, 680.0, 9   # 取る半径 / 中心の広場を巡る道の半径 / 地図の画素 / 地図の一辺(m) / 地図を並べる列
 WIDE = {"motorway": 5.0, "trunk": 5.0, "primary": 5.0, "secondary": 3.6, "tertiary": 3.6}   # 道の半分の幅。ほかは 2.8
 KINDS = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian"
 CACHE = Path(sys.argv[1]); OUT = Path(__file__).parent
@@ -107,10 +116,10 @@ def bake(i, name, lat, lon, atlas):
         Q = np.array(items); e, m, k = near(Q[:, :2], A, D, H); r = np.hypot(Q[:, 0], Q[:, 1])
         return [q for q, d, c in zip(items, e, r) if d > lo and PLAZA + 4 < c < R - 10 and all(math.hypot(q[0] - g[0], q[1] - g[1]) > 3 for g in gates)]
     flat = lambda rows, n: [round(float(v), 2 if c >= n else 1) for row in rows for c, v in enumerate(row)]
-    return {"n": flat(pos, 9), "e": [v for a, b, h in edges for v in (a, b, h)], "lots": flat(lots, 3), "lamps": flat(clear(lamps, .5), 2), "trees": flat([t[:2] for t in clear(trees, .8)], 9), "gates": flat(gates, 2)}
+    return {"tile": i, "n": flat(pos, 9), "e": [v for a, b, h in edges for v in (a, b, h)], "lots": flat(lots, 3), "lamps": flat(clear(lamps, .5), 2), "trees": flat([t[:2] for t in clear(trees, .8)], 9), "gates": flat(gates, 2)}
 
 atlas = np.zeros((math.ceil(len(CITIES) / COLS) * TILE, COLS * TILE, 4), "u1"); atlas[..., :2] = 255; data = {}
 for i, (name, lat, lon) in enumerate(CITIES):
-    data[name] = bake(i, name, lat, lon, atlas); print(name, "交差点", len(data[name]["n"]) // 2, "区間", len(data[name]["e"]) // 3, "空き地", len(data[name]["lots"]) // 4, "街灯", len(data[name]["lamps"]) // 3)
+    data[name] = bake(i, name, lat, lon, atlas); print(i, name, "交差点", len(data[name]["n"]) // 2, "区間", len(data[name]["e"]) // 3, "空き地", len(data[name]["lots"]) // 4, "街灯", len(data[name]["lamps"]) // 3)
 Image.fromarray(atlas, "RGBA").save(OUT / "streets.png", optimize=True)
 (OUT / "streets.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
