@@ -179,7 +179,7 @@ func foes() -> void:
 	big.queue_free(); g.monsters.list.erase(big); big = await foe("懸層岩", 130); big.slam = 0
 	check(await until(func(): return big.slam > 1, 4), "遠い巨体は、足もとから噴き上がる連弾で狙う")
 	big.queue_free(); g.monsters.list.erase(big)
-	big = await foe("石番兵", 20); await cast("天断大刃"); await secs(.5); check(g.monsters.pops.size() > 0 and big.lift > 0, "当てると数字が出て、敵が跳ね上がる")
+	big = await foe("石番兵", 20); await cast("天断大刃"); await secs(.5); check(big.skin and big.lift > 0, "当てると体に傷みが出て、敵が跳ね上がる")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
 	mo.clear()
 	var seen := {}; var god_far := 0.0; var alone := true
@@ -232,7 +232,7 @@ func foes() -> void:
 	for s in g.get_tree().get_nodes_in_group("spell"): s.free()   # 降りつづける技が次の検査に混ざらないように
 	big = await foe("懸層岩", 40); big.hp = 300; g.monsters._hit(big, 200)
 	check(big.broke and said("外殻を砕いた"), "巨体を削ると外殻が砕ける")
-	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
+	check(big.worn == 3 and big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("wear") > 3, "砕けた体は、殻が抜けて奥が光る %s" % big.worn)
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
 	check(big.slam < 11, "怒ると大技の間が詰まる %s" % big.slam); g.monsters.clear(); await secs(2)
 	m.imbue = 0; await cast("岩塊崩落"); check(m.imbue > 11, "放った技の力がしばらく残る")

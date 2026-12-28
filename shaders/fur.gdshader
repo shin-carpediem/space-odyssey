@@ -6,10 +6,17 @@ shader_type spatial;
 #include "screen.gdshaderinc"
 uniform vec4 skin:source_color; uniform vec4 accent:source_color; uniform float glow=0.0; uniform float seed=0.0;
 uniform vec4 vein:source_color; uniform float veins=0.0; global uniform float game_time; // 巨体の肌を走る、脈打つ光のひび
+uniform float wear=0.0; // 傷み。整数の部分が砕けた段 0〜3、小数が次の段までの傷み
 uniform int coat=0; // 0短い毛 1網目模様 2鱗 3羊毛 4厚い皮・甲羅 5なめらか 6羽 7氷 8樹皮と葉 9石 10鋼板 12山 13垂れて重なる岩の層(黒い所の代わりに、奥からもれる光)
 uniform float size=1.0; // 体の大きさ(m)。巨体ほど模様を細かく刻み、遠くからも肌理が見えるようにする。でないと小さな像を引き伸ばしたように見える
 varying vec3 p; varying float up;
 void vertex(){ p=vec3(UV,UV2.x); up=NORMAL.y; }
+// いちばん近い殻のひと欠けの [境までの近さ, 固有の数]
+vec2 plate(vec3 x){
+	x+=(vec3(vnoise(x*1.7),vnoise(x*1.7+9.0),vnoise(x*1.7+19.0))-0.5)*0.6; vec3 i=floor(x),b=vec3(0.0); float f1=9.0,f2=9.0;
+	for(int k=0;k<27;k++){ vec3 g=i+vec3(float(k%3)-1.0,float((k/3)%3)-1.0,float(k/9)-1.0); vec3 s=g+vec3(hash13(g),hash13(g+7.0),hash13(g+13.0)); float d=distance(x,s); if(d<f1){ f2=f1; f1=d; b=g; } else if(d<f2) f2=d; }
+	return vec2(f2-f1,hash13(b+31.0));
+}
 vec2 rows(vec2 e){ e.x+=0.5*mod(floor(e.y),2.0); return fract(e)-0.5; }
 void fragment(){
 	vec3 sk=dec(skin.rgb), ac=dec(accent.rgb);
@@ -82,6 +89,14 @@ void fragment(){
 		float l=COLOR.g*(0.7+0.6*vnoise(p*vec3(6.0,2.0,6.0)+vec3(0.0,-game_time*0.35,seed))); em+=dec(vein.rgb)*(l*l*0.9+pow(l,4.0)*5.0)*(0.35+tex*0.9)*(0.85+0.15*sin(game_time*1.3-p.y*1.5))+vec3(0.35)*pow(l,8.0); } // 岩肌の凹凸を残して照らす
 	if(veins>0.0){ float w=abs(fbm(p*vec3(4.0,3.0,4.0)+seed*1.3)-0.5)*2.0; float cr=smoothstep(0.045,0.0,w)*(1.0-COLOR.g);
 		em+=dec(vein.rgb)*cr*veins*(2.2+1.6*sin(game_time*2.2-p.y*5.0)); c*=1.0-0.5*cr; }
+	if(wear>0.0){ // 傷ついた体: 細いひびから光がもれ、段が進むごとに殻がまとまって抜ける。中は暗い岩で、弱るほど奥の光が満ちる
+		float n=floor(wear), s=fract(wear); vec2 q=plate(p*3.4+seed); vec3 hot=dec(vein.rgb); float beat=0.75+0.25*sin(game_time*(1.4+n*2.0)-p.y*3.0);
+		float key=q.y*0.4+vnoise(p*1.5+seed+5.0)*0.6; float lost=n<0.5?0.0:0.25+0.10*n; float gone=step(key,lost); // 抜けた殻は、あちこちに散らず、かたまって広がる
+		float w=0.018+0.008*n; float cr=smoothstep(w,w*0.3,q.x)*smoothstep(lost+0.17+0.12*s,lost+0.05,key)*(1.0-gone); // ひびは、次に抜ける所のまわりへ伸びていく
+		float raw=fbm(p*9.0+seed); float seam=exp(-abs(raw-0.5)*26.0); float lip=smoothstep(0.10,0.02,q.x);
+		c=mix(c,vec3(0.02,0.018,0.018)*(0.6+raw),gone); c*=1.0-0.6*cr; h-=gone*0.05*size/k*(1.0-lip);
+		em=mix(em,vec3(0.0),gone); em+=hot*beat*(cr*(0.5+0.35*n)+gone*(1.0-lip)*(seam*(0.3+0.5*n)+smoothstep(0.05,0.6,q.x)*(0.4+raw)*0.055*n*n*n)); ro=mix(ro,0.8,gone);
+	}
 	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い毛も、日なたで陰影が残る明るさに収める
 	ALBEDO=enc(c); EMISSION=enc(em); ROUGHNESS=ro; SPECULAR=spec; METALLIC=me;
 	NORMAL=bump(NORMAL,VERTEX,h*near);

@@ -40,6 +40,8 @@ class Foe extends Node3D:
 	var slam := 12.0           # 次の大技(踏みつけ)まで
 	var foot := 0.0           # どちらの足を踏み出しているか
 	var found := false        # 弱点を突かれたことがある
+	var worn := 0             # 外から見える弱り具合の段。0 無傷 〜 3 倒れる寸前
+	var skin: ShaderMaterial  # 傷ついた体の肌。傷ついた一体だけ複製する
 	var broke := false        # 巨体は体力が7割を切ると外殻が砕ける
 	var rage := false         # 巨体は追い詰められると怒り狂う: 速く動き、大技の間が詰まる
 	var ward := ""            # 遺構の番人なら、その遺構の鍵。ふつうの敵は空
@@ -102,7 +104,6 @@ var planet: Planet
 var wait := 18.0              # 次の出現まで
 
 var rare := .06              # 規格外の巨体が現れる割合
-var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
 static var _made := {}
 const WARDS := ["石番兵", "氷晶兵", "鋼球兵"]   # 遺構の番人の姿。番兵と同じ形で、見上げる大きさ
 
@@ -111,7 +112,7 @@ func _init(game: Game) -> void: g = game
 func clear() -> void:
 	for f in list:
 		if is_instance_valid(f): f.free()
-	list.clear(); pops.clear(); planet = null
+	list.clear(); planet = null
 
 func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	if planet != p: clear(); planet = p
@@ -204,8 +205,6 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			var d: Vector3 = (f.home + (f.pos - f.home).limit_length(24)).normalized(); f.pos = d * (p.R + p.height(d))
 		elif f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
 	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.big() > 15 and f.rise <= 0 and f.dying < 0) else 0.0, minf(dt * .7, 1))
-	for q in pops: q[2] += dt
-	pops = pops.filter(func(q): return q[2] < 1.0)
 
 const GAPS := [Vector3(.1, 3.2, -.85), Vector3(.85, 4.05, -.5), Vector3(.35, .9, -.75)]   # 垂れる岩の層の、正面から見えるすきま (姿の座標)
 
@@ -282,12 +281,13 @@ const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
+	var keen := false; var fresh := f.hurt <= 0   # 弱点に入ったか / 続けざまの当たりではないか
 	if g.magic.imbue > 0 and WEAK.get(f.row[1]) == g.magic._tint:
-		dmg *= 1.5
+		dmg *= 1.5; keen = true
 		if not f.found: f.found = true; g.hud.say("弱点を突いた ・ この力がよく効く", 3)
 	var up_before := f.down <= 0
 	if not up_before: dmg *= 1.5   # 崩れている間は、よく効く
-	f.take(dmg)
+	f.take(dmg); _wear(f)
 	if f.big() > 4 and not f.rage and f.hp > 0 and f.hp < f.row[5] * .4:
 		f.rage = true; g.hud.say("巨体が怒り狂った", 3); g.shake = maxf(g.shake, 1.8)
 		Shape.spray(planet, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, f.pos.normalized())
@@ -295,12 +295,11 @@ func _hit(f: Foe, dmg: float) -> void:
 	if f.big() > 4 and not f.broke and f.hp > 0 and f.hp < f.row[5] * .7:
 		f.broke = true; g.hud.say("外殻を砕いた", 3); g.shake = maxf(g.shake, 1.2)
 		Shape.spray(planet, f.heart(), Color(f.row[2]), 40, f.big() * 4, 1.6, f.pos.normalized())
-		var mi: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]   # 砕けた体は、ひびが強く光る。その一体だけ肌を複製する
-		var skin: ShaderMaterial = mi.get_surface_override_material(0).duplicate(); skin.set_shader_parameter("veins", 2.6); mi.set_surface_override_material(0, skin)
 	if up_before and f.down > 0 and f.hp > 0:
 		g.hud.say("体勢を崩した! 今が好機", 3); g.shake = maxf(g.shake, 1.5); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, f.big() * 5, 1.2, f.pos.normalized())
-	pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)
+	g.shake = maxf(g.shake, .35)
 	var chip := Color(f.row[2]); chip.v = minf(chip.v, .7); Shape.spray(planet, f.heart(), chip, 10, f.big() * 5, .6, f.pos.normalized())   # 当たると、光ではなく体のかけらが飛ぶ
+	if keen and fresh: _keen(f, chip)
 	if f.hp > 0: return
 	f.dying = 0
 	if f.ward != "": planet.scars.wards[f.ward] = true; g.progress.save_soon(); g.hud.say("遺構の番人を倒した", 5)
@@ -314,6 +313,23 @@ func _hit(f: Foe, dmg: float) -> void:
 		Shape.spray(planet, f.pos, Color(.4, .36, .32), 120, 140, 3.5, up, 2)
 		g.shake = 3; g.hud.say("巨神を討ち取った" if f.kind == BOSS else "山のような巨体が崩れ落ちた", 6)
 	g.hud.say("モンスターを討伐", 3)
+
+# 弱り具合を体に出す。残りの体力が減るほど、ひびの光が増し、段が進むたびに殻が一度に剝がれ落ちる (描き方は fur.gdshader の wear)
+const STAGES := [1.0, .7, .4, .15, 0.0]   # 段の境。一段目は「外殻が砕ける」、二段目は「怒り狂う」と同じ
+func _wear(f: Foe) -> void:
+	var left := clampf(f.hp / f.row[5], 0, 1); var n := STAGES.slice(1, 4).filter(func(k): return left < k).size()
+	if not f.skin:
+		var mi: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]
+		f.skin = mi.get_surface_override_material(0).duplicate(); mi.set_surface_override_material(0, f.skin)
+	f.skin.set_shader_parameter("wear", minf(n + inverse_lerp(STAGES[n], STAGES[n + 1], left), 3.99))
+	if n > f.worn: Shape.spray(planet, f.heart(), Color(f.row[2]).darkened(.2), 26 + n * 12, f.big() * 6, 1.8, f.pos.normalized(), 2.2)   # 剝がれた殻
+	f.worn = n
+
+# 弱点に入った一撃: 大きなかけらが何倍も飛び散り、傷口から光がほとばしる
+func _keen(f: Foe, chip: Color) -> void:
+	var r := f.big(); var up := f.pos.normalized(); var at := f.heart() + (g.cam.position - planet.position - f.heart()).normalized() * r * 1.1   # こちらを向いた側の傷口
+	Shape.spray(planet, at, chip, 60, r * 9, 1.4, up, 2.0)
+	Fx.burst(planet, at, Color(f.row[3]), r * (1.3 if r > 4 else .7), .9); Fx.motes(planet, at, Color(f.row[3]), 60, r * 2.4, 1.1, 0, r * .07)
 
 # at から r 以内の敵を打つ。打った数を返す
 func hit_near(at: Vector3, r: float, dmg: float) -> int:
