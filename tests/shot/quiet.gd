@@ -17,12 +17,12 @@ func run(t: ShotStage) -> void:
 
 func fight(t: ShotStage, k: String) -> void:
 	var g := t.g
-	if k == "巨神": await t.secs(4); g.magic._break(t.earth, t.earth.things_near(t.here(), 200).filter(func(q): return q.kind != Fragile.BUILDING), false); await t.secs(4)   # 木で隠れないように
-	var f: Monsters.Foe = await t.pose(k, {"巨神": 95.0, "懸層岩": 75.0, "石番兵": 9.0}.get(k, 60.0)); await t.shot("0")
+	if k != "石番兵": await t.secs(4); g.magic._break(t.earth, t.earth.things_near(t.here(), 260).filter(func(q): return q.kind != Fragile.BUILDING), false); await t.secs(4)   # 木で隠れないように
+	var f: Monsters.Foe = await t.pose(k, {"巨神": 95.0, "懸層岩": 75.0, "石番兵": 9.0, "山嶽": 800.0}.get(k, 45.0)); f.born = maxf(f.born, f.rise); await t.secs(1); await t.look(f.pos + f.pos.normalized() * f.big() * f.tall * .5); await t.shot("0")
 	for n in [6, 3, 1]:
 		f.hp = f.row[5] * n * .1 + 5; f.poise = -1e9; g.monsters._hit(f, 5); await t.frames(5); await t.shot("%d砕ける" % (10 - n)); await t.secs(2); await t.shot("%d弱る" % (10 - n))
 	for weak in [false, true]:
-		f.hp = f.row[5] * .5; f.poise = -1e9; g.magic.imbue = 5 if weak else 0; g.magic._tint = Monsters.WEAK[f.row[1]]; g.monsters._hit(f, f.row[5] * .02); await t.frames(8); await t.shot("w弱点" if weak else "wふつう"); await t.secs(2)
+		f.hp = f.row[5] * .5; f.poise = -1e9; Settings.flash = float(t.arg("FLASH", "1")); g.magic.imbue = 5 if weak else 0; g.magic._tint = Monsters.WEAK[f.row[1]]; g.monsters._hit(f, f.row[5] * .02); await t.frames(8); await t.shot("w弱点" if weak else "wふつう"); await t.secs(2)
 
 func town(t: ShotStage) -> void:
 	var g := t.g; g.hud.help = false; var up: Vector3 = t.here().normalized(); var f0: Vector3 = g.walker.facing

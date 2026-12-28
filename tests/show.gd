@@ -49,13 +49,14 @@ func credit(what: String) -> void:
 
 func fighting(earth: Planet) -> void:
 	title = "敵"
-	for k in ["巨神", "懸層岩", "石番兵"]:
+	for k in ["巨神", "懸層岩", "石番兵", "氷星嵐"]:
 		g.monsters.clear(); var here := g.walker.pos - earth.position
 		var f := g.monsters.spawn(earth, k, (here + g.walker.facing * 90).normalized() * earth.R, -g.walker.facing); f.slam = 1e9; f.held = 1e9; await secs(2); await look(f.heart())
 		var wear := [-1.0]
 		for n in 4:
 			f.hp = f.row[5] * [.9, .6, .3, .1][n] + 1; f.poise = -1e9; g.monsters._hit(f, 1.0); eq(f.worn, n, k + "の弱り具合の段")
 			var w: float = f.skin.get_shader_parameter("wear"); check(w > wear[-1] and int(w) == n, "弱るほど、ひびと光が増す"); wear.append(w)
+			check((f.row[1] in Monsters.ASTRAL) == (f.glint != null and f.glint.get_shader_parameter("wear") == w), k + "の光る輪や粒も、透ける体なら一緒に欠ける")
 			await quiet("戦っているとき")
 	title = "弱点"
 	var f: Monsters.Foe = g.monsters.list[0]; f.poise = -1e9; f.down = 0
@@ -75,6 +76,7 @@ func marking(earth: Planet) -> void:
 	await look(g.ship.position - earth.position); await secs(.5); check(g.hud._seen.has(id), "見ている先の船には名札が出る"); check((await quiet("名札")).has("宇宙船"), "名は残る")
 	var near: Color = g.hud.marks.filter(func(m): return m[0] == id)[0][3]; check(near.a > 0, "色がある")
 	g.walker.facing = g.walker.facing.rotated((g.walker.pos - earth.position).normalized(), PI / 4); await secs(.3); check(not g.hud._seen.has(id), "視線から離れた名札は消える")
+	check(Hud.FAINT >= .75, "遠い名札も、読める濃さより淡くしない")
 	var up := (g.walker.pos - earth.position).normalized()
 	for i in 12: g.walker.facing = g.walker.facing.rotated(up, TAU / 12); await quiet("歩いているとき"); apart()
 
