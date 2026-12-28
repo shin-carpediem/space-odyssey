@@ -20,7 +20,17 @@ func run() -> void:
 	var c0: City = p.cities[0]
 	var inside: Vector3 = c0.at(3, 4).origin
 	check(p.push_out(inside, 1).distance_to(inside) > 5 and p.push_out(c0.at(17, 60).origin, .6) == c0.at(17, 60).origin, "建物の当たり判定")
-	check(not c0.routes.is_empty() and c0.buildings.all(func(b): return c0.routes.all(func(rt): return range(rt[0].size() - 1).all(func(i): return Geometry2D.get_closest_point_to_segment(Vector2(b.x, b.z), rt[0][i], rt[0][i + 1]).distance_to(Vector2(b.x, b.z)) > rt[2][i] + b.radius * .5))), "地球の街の建物は、実在の道の上に建たない")
+	for c in p.cities:   # どの街でも、建物は道の上に建たない
+		var N: Array = c.map.n; var E: Array = c.map.e   # 車の通る道筋だけでなく、地図のすべての道で確かめる
+		var bad := c.buildings.filter(func(b): return range(0, E.size(), 3).any(func(j): var q := Vector2(b.x, b.z); return Geometry2D.get_closest_point_to_segment(q, Vector2(N[E[j] * 2], N[E[j] * 2 + 1]), Vector2(N[E[j + 1] * 2], N[E[j + 1] * 2 + 1])).distance_to(q) <= E[j + 2] + b.radius * .5))
+		check(not c.routes.is_empty() and bad.is_empty(), "%s の建物は、実在の道の上に建たない (道 %d本, はみ出し %d/%d)" % [c.title, c.routes.size(), bad.size(), c.buildings.size()])
+	var tk: City = p.cities[0]; var still := 0; var moving := 0; var last: Array = tk.rides.map(func(r): return r.s)   # 東京の乗り物は、歩道の住人や対向車で止まり続けない
+	for f in 900:
+		tk.animate(tk.at(0, 60).origin + tk.center * 30, f / 30.0, p.ground, p.dip, [])
+		for i in tk.rides.size():
+			if tk.rides[i].node.visible: moving += 1; still += int(tk.rides[i].s == last[i])
+			last[i] = tk.rides[i].s
+	check(moving > 0 and still < moving * .3, "街の乗り物は、ほとんどの時間走っている (止まっていた割合 %d%%)" % (still * 100 / maxi(moving, 1)))
 	title = "エコトープ"
 	eq(p.ecotope(Planet.latlon(-85, 60)), Planet.Eco.SNOW, "極地は雪"); eq(p.ecotope(Planet.latlon(0, -150)), Planet.Eco.WATER, "海は水")
 	var seen := {}
