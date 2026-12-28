@@ -20,6 +20,7 @@ class Stage extends Node3D:
 	var k := 1.0             # 威力。範囲と見た目の倍率
 	var hand: Node3D         # 術者の手元
 	var dist: float
+	var cap := INF           # 石室の中なら屋根までの高さ。技はこれより上から始めない
 	var burn := -1.0         # 壊したものが燃える割合。0 以上なら、技の色によらずこの値 (水・岩・鋼は燃やさない)
 	func grip() -> Vector3: return to_local(hand.global_position)
 	func _process(_dt: float) -> void:
@@ -41,6 +42,7 @@ func _stage(sec: float) -> Stage:
 			var d := (eye + g.walker.facing.slide(up).normalized() * 16 * BIG).normalized()
 			at = d * (s.p.R + s.p.ground(d))
 		s.position = at; up = at.normalized(); s.dist = eye.distance_to(at)
+		if s.p.gloom_at(at + up) > 0: s.cap = Planet.HALL_H - 4
 		s.p.add_child(s)
 	else:
 		s.position = s.foe.position if s.foe else g.cam.position + look * 220 * BIG * maxf(s.k / Magic.POWER, 1)   # 大きな技ほど遠くで起こす。画面が光で埋まらない
@@ -120,7 +122,7 @@ func sever() -> void:
 
 # 大地を引きはがし、宙で巨大な岩塊に固めてから、砕いて降らせる。光は出さない
 func boulder() -> void:
-	var s := _stage(7.0); s.burn = 0; var k := s.k; var r := clampf(s.dist / BIG * .16, 3, 4.0 * k); var c := Vector3.UP * r * 2.0   # 岩塊が空ごと画面に収まる大きさと高さ
+	var s := _stage(7.0); s.burn = 0; var k := s.k; var r := minf(clampf(s.dist / BIG * .16, 3, 4.0 * k), s.cap / 3.2); var c := Vector3.UP * r * 2.0   # 岩塊が空ごと画面に収まる大きさと高さ
 	_launch(s)
 	var chunk: Mesh = Fx._keep("chunk", func(): return Flora.rock(Color(.33, .3, .27), 3))
 	var core := MeshInstance3D.new(); core.mesh = Fx._keep("asteroid", Magic._asteroid); core.material_override = Themes.mat(Color(.3, .27, .24), 0, 0, .95, 7); core.position = c; core.scale = Vector3.ONE * .01; s.add_child(core)
@@ -146,7 +148,7 @@ func boulder() -> void:
 
 # 黒陽: 光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる
 func black_sun() -> void:
-	var s := _stage(6.0); var k := s.k; var r := minf(5.0 * k, maxf(s.dist / BIG * .3, 8)); var c := Vector3.UP * r * 1.3   # 地面すれすれに浮かぶ。水平線の上に見える
+	var s := _stage(6.0); var k := s.k; var r := minf(minf(5.0 * k, maxf(s.dist / BIG * .3, 8)), s.cap / 2.5); var c := Vector3.UP * r * 1.3   # 地面すれすれに浮かぶ。水平線の上に見える
 	_launch(s)
 	var hole := MeshInstance3D.new(); hole.mesh = Fx._keep("ball", func(): return Shape.ball(1, 2, 64))
 	var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
@@ -185,7 +187,7 @@ func _lift(s: Stage, things: Array, c: Vector3) -> void:
 
 # 灼天落日: 頭上で育てた溶岩の塊を投げ落とす。黒く冷えた殻の割れ目だけが赤く、落ちると溶けた岩が飛び散る
 func sunfall() -> void:
-	var s := _stage(6.0); var k := s.k; var r := clampf(s.dist / BIG * .16, 3, 7.0 * k); var from := s.grip().lerp(Vector3.ZERO, .45) + Vector3.UP * r * 2.2   # 塊は的との間の空に育てる
+	var s := _stage(6.0); var k := s.k; var r := minf(clampf(s.dist / BIG * .16, 3, 7.0 * k), s.cap / 3.4); var from := s.grip().lerp(Vector3.ZERO, .45) + Vector3.UP * r * 2.2   # 塊は的との間の空に育てる
 	_launch(s)
 	var ball := MeshInstance3D.new(); ball.mesh = Fx._keep("asteroid", Magic._asteroid); ball.material_override = Shape.shader("meteor", {"fall": Vector3.DOWN}); ball.position = from; ball.scale = Vector3.ONE * .01; s.add_child(ball)
 	Fx.flow(s, func(q):
@@ -199,7 +201,7 @@ func sunfall() -> void:
 
 # 万雷天墜: 的の上に黒雲が湧き、細い雷が一瞬だけ落ちて、大地を焼く
 func judgment() -> void:
-	var s := _stage(5.0); var k := s.k; var top := Vector3.UP * clampf(s.dist / BIG * .5, 12, 40)
+	var s := _stage(5.0); var k := s.k; var top := Vector3.UP * minf(clampf(s.dist / BIG * .5, 12, 40), s.cap)
 	_launch(s)
 	Fx.cloud(s, top, top.y * .7, 3.2)
 	Fx.script(s, [[1.1, func():
@@ -211,13 +213,14 @@ func judgment() -> void:
 
 # 万剣降臨: 身の丈をはるかに超える鋼の剣が次々に降って突き立ち、最後にまとめて砕け散る
 func blades() -> void:
-	var s := _stage(5.0); s.burn = 0; var k := s.k; var z := minf(k, maxf(s.dist / BIG / 55, 1)); var r := minf(22.0 * z, s.dist / BIG * .45); var long := minf(15.0 * z, s.dist / BIG * .4)   # 剣の大きさと散る広さは、的までの距離に収める。自分のそばには降らせない
+	var s := _stage(5.0); s.burn = 0; var k := s.k; var z := minf(k, maxf(s.dist / BIG / 55, 1)); var r := minf(22.0 * z, s.dist / BIG * .45); var long := minf(minf(15.0 * z, s.dist / BIG * .4), s.cap * .6)   # 剣の大きさと散る広さは、的までの距離に収める。自分のそばには降らせない
 	_launch(s)
 	var swords := []; var back := s.grip() * Vector3(1, 0, 1); back = back.normalized() if back.length() > .1 else Vector3.BACK
 	for i in 14:
 		var a := i * 2.4; var at := _floor(s, Vector3(cos(a), 0, sin(a)) * r * sqrt((i + .5) / 14.0))   # 渦に並べると、円の中にむらなく散る
 		var b := MeshInstance3D.new(); b.mesh = Fx.sword(); b.visible = false; s.add_child(b); swords.append(b)
 		var from := at + (back * randf_range(.6, 1.6) + Vector3(randf() - .5, 0, randf() - .5) * .5 + Vector3.UP * 3).normalized() * long * 4   # 術者の側の空から、斜めに降る
+		if from.y > s.cap: from = at + (from - at) * (s.cap / from.y)   # 石室の中では、屋根の下から
 		var way := Fx.toward(at - from).rotated(( at - from).normalized(), randf() * TAU).scaled_local(Vector3.ONE * long)
 		Fx.flow(b, func(q): b.visible = true; b.transform = Transform3D(way, from.lerp(at - way.y * .72, q * q)), .45, .3 + i * .09).tween_callback(func():   # 刃の三割ほどが地に埋まる
 			if s.p: m._dust(s.p, s.position + s.basis * at, Color(.4, .36, .32), 18, 8 * k, .9)

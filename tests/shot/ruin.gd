@@ -10,5 +10,9 @@ func run(t: ShotStage) -> void:
 		await t.stand(n.position + n.basis.z * 20); await t.look(n.position + up * 8); await t.secs(2.5); await t.shot("遺構%d_中" % i)
 		var w: Array = g.monsters.list.filter(func(f): return f.ward != "" and f.home.distance_to(n.position) < 1)
 		if w.is_empty(): continue
+		if t.arg("SPELL", "") != "":   # 石室の中で技を撃つ。SPELL=万雷天墜 など
+			t.m = g.magic; w[0].held = 1e9; await t.look(w[0].heart()); await t.cast(t.arg("SPELL", ""))
+			for j in 3: await t.secs(.9); await t.shot("遺構%d_技%d" % [i, j])
+			continue
 		for j in 8: w[0].slam = 0; await t.secs(.1)   # 番人だけの大技が出るまで促す
 		await t.secs(.9); await t.shot("遺構%d_大技" % i)
