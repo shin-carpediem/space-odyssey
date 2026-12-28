@@ -4,7 +4,7 @@ shader_type spatial;
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9; uniform float lava=0.0;
 uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform float frost=0.0;
-uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24]; uniform float city_r[24];
+uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24]; uniform float city_r[24]; uniform float city_k[24]; uniform float city_m[24]; uniform sampler2D streets: filter_linear,repeat_disable;
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
 uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16];
@@ -73,17 +73,36 @@ void fragment(){
 			vec2 e=abs(fract(g/34.0)-0.5)*34.0; float m=min(e.x,e.y);
 			float aa=max(0.15,dist*0.0015); float in_c=smoothstep(cr,cr-16.0-120.0*orbit,cd+(big-0.5)*260.0*orbit);
 			float seen=smoothstep(2500.0,800.0,dist); float marks=smoothstep(500.0,150.0,dist); // 遠くでは道の網目が点々に化けるので、ならした色にする
-			float rd=mix(0.3,smoothstep(3.6+aa,3.6-aa,m),seen)*in_c;
+			// 道の作りは街ごと・通りごとに違う: 大通り(中央に帯) / ふつうの通り / 路地(細い)。街によって、版を継いだ道・石畳・土の道
+			float st=city_k[i]; vec2 cls=fract(sin(vec2(floor(g.x/34.0),floor(g.y/34.0)+57.0)*12.9898+st*311.7)*43758.5453);
+			float plain=(1.0-lanes)*step(road_glow,0.01); float dirt=plain*step(0.67,st); float cob=plain*step(0.34,st)*step(st,0.67); float slab=lanes*step(0.5,st);
+			vec2 ev=e-mix(vec2(3.6),vec2(3.0),step(0.72,cls)); bool xs=ev.x<ev.y; float c1=xs?cls.x:cls.y; float along=xs?g.y:g.x; float cross_d=max(e.x,e.y);
+			float d=min(ev.x,ev.y)+dirt*((patch_n-0.5)*3.0+(fine-0.5)*0.8); float wd=m-5.0; // wd: 歩道の外の縁までの距離
+			if(city_m[i]>-0.5){ // 実在の街の道の形 (world/streets.png): 中心線へのずれ、道の向き、道の幅
+				vec2 tuv=(vec2(mod(city_m[i],5.0),floor(city_m[i]/5.0))+clamp(g/680.0+0.5,0.002,0.998))/5.0;
+				vec2 off=(textureLod(streets,tuv,0.0).rg-0.5)*32.0; vec4 sn=texelFetch(streets,ivec2(tuv*1280.0),0); // ずれはなめらかに、向きと幅は補間せずに読む
+				float hw=sn.a*8.0; m=length(off); d=m-hw; wd=d-1.4; c1=hw>4.3?0.1:(hw<3.2?0.9:0.5);
+				float a2=sn.b*3.14159265; along=dot(g,vec2(cos(a2),sin(a2))); cross_d=20.0;
+			}
+			float rd=mix(0.3,smoothstep(aa,-aa,d),seen)*in_c;
 			vec3 rl=lin(road); rl*=1.0/(1.0+1.6*dot(rl,rl)); vec3 rc=rl*(0.55+0.45*fine+0.6*grain); // 白い道も、日なたで飛ばない明るさに収める
-			rc=mix(rc,vec3(0.62),marks*lanes*step(abs(m),0.09)*step(0.45,fract((e.x<e.y?g.y:g.x)*0.22))*step(6.0,max(e.x,e.y)));
-			float zb=marks*lanes*step(4.6,max(e.x,e.y))*step(max(e.x,e.y),7.4)*step(m,3.0); rc=mix(rc,vec3(0.6),zb*step(0.5,fract(m*0.95)));
+			float near_k=smoothstep(60.0,10.0,dist);
+			rc=mix(rc,rc*1.9+0.03,slab); rc*=1.0-0.45*slab*near_k*smoothstep(0.485,0.5,abs(fract(along/5.0)-0.5));
+			vec2 cq=vec2(along,m)/0.55; cq.x+=0.5*floor(cq.y); vec2 cf=abs(fract(cq)-0.5);
+			rc*=mix(1.0,(0.78+0.44*fract(sin(dot(floor(cq),vec2(12.9,78.2)))*43758.5))*(1.0-0.5*smoothstep(0.36,0.48,max(cf.x,cf.y))),cob*near_k);
+			rc=mix(rc,rl*vec3(0.85,0.72,0.55)*(0.5+0.5*fine+0.5*grain)*(1.0-0.35*smoothstep(0.45,0.15,abs(m-1.6))),dirt);
+			rc=mix(rc,vec3(0.62),marks*lanes*step(abs(m),0.09)*step(0.45,fract(along*0.22))*step(6.0,cross_d)*step(0.22,c1));
+			float ave=step(c1,0.22)*marks*step(9.0,cross_d)*(1.0-dirt); // 大通り: 中央に植え込み(古い文明では色の違う敷石)の帯
+			rc=mix(rc,mix(rl*0.5,vec3(0.07,0.11,0.05)*(0.6+0.8*grain),lanes),ave*smoothstep(0.6,0.5,m)); rc=mix(rc,vec3(0.62),ave*lanes*step(abs(m-0.85),0.06));
+			rc=mix(rc,vec3(0.3,0.13,0.1)*(0.7+0.5*grain),marks*lanes*step(0.22,c1)*step(c1,0.45)*step(8.0,cross_d)*smoothstep(2.5,2.6,m)*step(m,3.45)); // 自転車の通る帯
+			float zb=marks*lanes*step(4.6,cross_d)*step(cross_d,7.4)*step(d,-0.6); rc=mix(rc,vec3(0.6),zb*step(0.5,fract(m*0.95)));
 			ALBEDO=mix(ALBEDO,rc,rd); NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),rd*0.7));
 			vec2 pv=abs(fract(g/0.6)-0.5); float pj=smoothstep(0.44,0.48,max(pv.x,pv.y))*smoothstep(50.0,10.0,dist);
-			ALBEDO=mix(ALBEDO,(rl*0.9+0.08)*(0.7+0.5*grain)*(1.0-0.45*pj)*(1.0-0.5*smoothstep(0.25,0.05,abs(m-3.75))),smoothstep(5.0+aa,5.0-aa,m)*(1.0-rd)*in_c*seen);
-			float yard=in_c*(1.0-rd)*mix(0.7,smoothstep(5.0-aa,5.0+aa,m),seen); // 街区の中は敷石の広場。芝を残すと、枯れ草の帯ではペンキをこぼしたように見える
+			ALBEDO=mix(ALBEDO,(rl*0.9+0.08)*(0.7+0.5*grain)*(1.0-0.45*pj)*(1.0-0.5*smoothstep(0.25,0.05,abs(d-0.15))),smoothstep(aa,-aa,wd)*(1.0-rd)*(1.0-dirt)*in_c*seen);
+			float yard=in_c*(1.0-rd)*mix(0.7,max(smoothstep(-aa,aa,wd),dirt),seen); // 街区の中は敷石の広場。芝を残すと、枯れ草の帯ではペンキをこぼしたように見える
 			vec2 sl=abs(fract(g/1.2)-0.5); float sj=smoothstep(0.45,0.49,max(sl.x,sl.y))*smoothstep(70.0,12.0,dist);
 			ALBEDO=mix(ALBEDO,min(lin(road)*0.5+0.14,vec3(0.27))*(0.72+0.3*grain+0.25*fine)*(1.0-0.35*sj)*(1.0-0.22*smoothstep(0.55,0.8,patch_n)),yard); // 明るい道の文明でも、敷石は白飛びさせない
-			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(m-3.4))*in_c*seen;
+			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(d+0.2))*in_c*seen;
 			ALBEDO=mix(ALBEDO,wild,orbit*0.5);
 		}
 	}

@@ -120,6 +120,9 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		mat.set_shader_parameter("city_c", PackedVector3Array(cities.map(func(c): return c.center)))
 		mat.set_shader_parameter("city_t", PackedVector3Array(cities.map(func(c): return c.east)))
 		mat.set_shader_parameter("city_r", PackedFloat32Array(cities.map(func(c): return c.radius)))
+		mat.set_shader_parameter("city_k", PackedFloat32Array(cities.map(func(c): return fmod(c.radius * .618 + cities.find(c) * .381, 1.0))))
+		mat.set_shader_parameter("city_m", PackedFloat32Array(cities.map(func(c): return float(c.tile))))
+		if body.map: mat.set_shader_parameter("streets", load("res://world/streets.png"))
 		mat.set_shader_parameter("road", Shape.v3(th.road))
 		mat.set_shader_parameter("road_line", Shape.v3(th.get("line", Color.BLACK)))
 		mat.set_shader_parameter("road_glow", th.glow)
@@ -227,6 +230,7 @@ func _plan_cities() -> void:
 		if not found and i >= 4: continue   # 小さな星には、入るだけ
 		var sz := RandomNumberGenerator.new(); sz.seed = body.seed + 177 + i   # 街の広さは大小さまざま。最初の街だけは決まった広さ
 		var c := City.new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R, 250.0 if i == 0 else sz.randf_range(110, 320))
+		if earth: c.map = City.streets().get(EARTH_CITIES[i][0], {}); c.tile = i if not c.map.is_empty() else -1
 		c.title = EARTH_CITIES[i][0] if earth else Themes.INFO[body.theme].jp + " 第%d都市" % (plan.size() + 1)
 		add_child(c); plan.append(c)
 	cities = plan

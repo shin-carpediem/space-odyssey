@@ -161,6 +161,14 @@ def tail(b, at, to, r0, r1, tint=SKIN, swing=.35):
     t = b.bone("tail", "root", at, (Y, 0, swing, 2)); b.rod(t, at, to, r0, r1, tint)
 
 def deer(variant=""):
+    if variant == "bison":   # 肩の盛り上がった野牛。頭は低く、短い角と胸の長い毛
+        b = Body(.026); trunk_body(b, .36, 1.3, -.55, .55); legs(b, .2, -.4, .44, .72, .065)
+        b.ball("root", (0, 1.34, -.38), (.34, .36, .42)); b.ball("root", (0, 1.0, -.52), (.38, .42, .3), ACCENT, .03)
+        b.bone("neck", "root", (0, 1.05, -.6), (X, .3, .05, 0)); b.rod("neck", (0, 1.05, -.6), (0, .92, -.92), .3, .24)
+        head(b, (0, .92, -.92), .19, .16, .7); ears(b, (.17, 1.1, -.94), .1, 1.2)
+        for s in (-1, 1): b.chain("head", [(s * .15, 1.14, -1.0), (s * .32, 1.2, -1.0), (s * .37, 1.4, -1.04)], [.05, .04, .015], ACCENT)
+        b.ball("head", (0, .7, -1.0), (.1, .17, .1), ACCENT); tail(b, (0, 1.1, .7), (0, .6, .8), .035, .03); b.ball("tail", (0, .56, .8), .06, ACCENT)
+        return b
     b = Body(.024); trunk_body(b, .27, 1.28, -.5, .52); legs(b, .16, -.36, .42, .88, .05)
     b.bone("neck", "root", (0, 1.12, -.5), (X, .3, .06, 0)); b.rod("neck", (0, 1.08, -.48), (0, 1.6, -.8), .21 if variant else .17, .13 if variant else .1)
     if variant: head(b, (0, 1.6, -.8), .125, .3, .45); ears(b, (.07, 1.8, -.82), .11, .2)
@@ -174,12 +182,25 @@ def deer(variant=""):
             b.rod("head", (s * .2, 2.02, -.8), (s * .17, 2.26, -.98), .024, .02, ACCENT)
     return b
 
-def quad():   # 犬・猫・狐
-    b = Body(.024, .04); trunk_body(b, .25, .95, -.42, .42); legs(b, .15, -.3, .34, .6, .055, toes=True, hoof=SKIN)
-    b.bone("neck", "root", (0, .8, -.42), (X, .3, .05, 0)); b.rod("neck", (0, .78, -.4), (0, .98, -.58), .19, .15)
-    tip = head(b, (0, .98, -.58), .2, .2, .2); ears(b, (.13, 1.2, -.62), .22, .25)
+def quad(v=""):   # 犬・猫・狐。v: bear クマ / lion たてがみの大ネコ / boar イノシシ
+    w, top, lx, lt, r = {"bear": (.36, 1.05, .22, .62, .09), "lion": (.26, 1.0, .16, .64, .065), "boar": (.31, .88, .17, .46, .06)}.get(v, (.25, .95, .15, .6, .055))
+    at = {"bear": (0, 1.06, -.62), "lion": (0, 1.1, -.6), "boar": (0, .74, -.64)}.get(v, (0, .98, -.58)); hs, sn, dr = {"bear": (.25, .15, .3), "lion": (.21, .13, .25), "boar": (.2, .28, .4)}.get(v, (.2, .2, .2))
+    b = Body(.024, .04); trunk_body(b, w, top, -.42, .42); legs(b, lx, -.3, .34, lt, r, toes=v != "boar", hoof=DARK if v == "boar" else SKIN)
+    b.bone("neck", "root", (0, top - .17, -.42), (X, .3, .05, 0)); b.rod("neck", (0, top - .17, -.4), at, w * .76, w * .6)
+    tip = head(b, at, hs, sn, dr)
+    if v in ("bear", "lion"):   # 丸い耳
+        for s, n in ((-1, "L"), (1, "R")): e = b.bone("ear_" + n, "head", (s * hs * .7, at[1] + hs * 1.1, at[2] - hs * .3), (Z, 1.0 + s, .12, 2)); b.ball(e, (s * hs * .75, at[1] + hs * 1.15, at[2] - hs * .3), hs * .36)
+    else: ears(b, (.13, at[1] + .22, at[2] - .04), .14 if v else .22, .25)
     b.ball("head", (0, tip[1] - .02, tip[2] + .1), (.1, .07, .14), ACCENT)
-    t = b.bone("tail", "root", (0, .82, .5), (Y, 0, .6, 2)); b.chain(t, [(0, .82, .5), (0, 1.0, .78), (0, 1.14, .92)], [.07, .1, .05]); b.ball(t, (0, 1.14, .93), .06, ACCENT)
+    t = b.bone("tail", "root", (0, top - .13, .5), (Y, 0, .6, 2))
+    if v == "bear": b.ball(t, (0, top - .2, .62), .1); b.ball("root", (0, top - .1, -.3), (.3, .24, .3))
+    elif v == "lion":   # たてがみと、先に房のある長い尾
+        b.chain(t, [(0, .86, .5), (0, .55, .85), (0, .5, 1.15)], [.05, .04, .035]); b.ball(t, (0, .5, 1.2), .08, ACCENT)
+        b.ball("neck", (0, 1.02, -.42), (.33, .38, .24), ACCENT, .03); b.ball("head", (0, at[1] + .12, at[2] + .08), (.3, .32, .14), ACCENT, .03)
+    elif v == "boar":   # 背の剛毛と牙
+        b.rod(t, (0, .76, .5), (0, .6, .68), .03, .02); b.chain("root", [(0, top + .02, -.5), (0, top + .1, -.1), (0, top + .02, .35)], [.04, .05, .03], ACCENT)
+        for s in (-1, 1): b.rod("head", (s * .1, tip[1], tip[2] + .12), (s * .15, tip[1] + .16, tip[2] + .02), .035, .012, ACCENT)
+    else: b.chain(t, [(0, .82, .5), (0, 1.0, .78), (0, 1.14, .92)], [.07, .1, .05]); b.ball(t, (0, 1.14, .93), .06, ACCENT)
     return b
 
 def sheep():
@@ -201,7 +222,13 @@ def camel():
     head(b, (0, 1.76, -1.2), .12, .2, .3); ears(b, (.08, 1.9, -1.2), .1); tail(b, (0, 1.3, .74), (0, .8, .86), .045, .03, ACCENT)
     return b
 
-def giraffe():
+def giraffe(v=""):
+    if v == "sauro":   # 首の長い竜。柱の脚、太く長い尾
+        b = Body(.036, .06); trunk_body(b, .46, 1.55, -.62, .66, False); legs(b, .28, -.44, .5, .85, .12, toes=True)
+        b.bone("neck", "root", (0, 1.4, -.6), (X, .3, .04, 0)); b.chain("neck", [(0, 1.3, -.55), (0, 2.1, -1.2), (0, 2.9, -1.55)], [.3, .17, .12])
+        head(b, (0, 2.9, -1.55), .13, .14, .3)
+        t = b.bone("tail", "root", (0, 1.25, .7), (Y, 0, .3, 2)); b.chain(t, [(0, 1.25, .7), (0, .8, 1.6), (0, .35, 2.6)], [.33, .16, .04])
+        return b
     b = Body(.028); trunk_body(b, .3, 1.62, -.44, .46); legs(b, .17, -.32, .36, 1.2, .055)
     b.bone("neck", "root", (0, 1.45, -.4), (X, .3, .05, 0)); b.rod("neck", (0, 1.42, -.38), (0, 2.75, -.95), .2, .095)
     b.chain("neck", [(0, 1.62, -.38), (0, 2.2, -.63), (0, 2.78, -.88)], [.06, .05, .04], ACCENT)   # たてがみ
@@ -211,22 +238,37 @@ def giraffe():
     return b
 
 def elephant(variant=""):
+    if variant == "stego":   # 背に板が並ぶ竜。頭は低く小さく、尾の先に棘
+        b = Body(.032, .06); trunk_body(b, .5, 1.6, -.7, .75, False); legs(b, .3, -.5, .55, .8, .13, toes=True)
+        b.bone("neck", "root", (0, 1.0, -.8), (X, .3, .05, 0)); b.rod("neck", (0, 1.05, -.75), (0, .6, -1.35), .3, .15)
+        h = b.bone("head", "neck", (0, .6, -1.35), (X, .6, .04, 2)); b.ball(h, (0, .6, -1.45), (.14, .13, .22)); b.ball(h, (0, .55, -1.66), (.07, .06, .06), DARK)
+        for s in (-1, 1): b.eye((s * .12, .66, -1.5), .035)
+        t = b.bone("tail", "root", (0, 1.2, .85), (Y, 0, .3, 2)); b.chain(t, [(0, 1.2, .8), (0, .8, 1.6), (0, .55, 2.3)], [.34, .18, .05])
+        for s in (-1, 1):
+            for z in (1.9, 2.15): b.rod(t, (0, .65, z), (s * .4, .95, z + .1), .05, .012, ACCENT)
+        for i in range(9):
+            z = -.95 + i * .3; hgt = .46 - abs(i - 4) * .07; y = 1.62 - .9 * max(0, abs(z - .1) - .5)
+            b.ball("root" if z < .85 else t, (.07 * (-1) ** i, y + hgt * .55, z), (.06, hgt, .17), ACCENT, .015)
+        return b
+    wool = variant == "mammoth"
     b = Body(.04, .09); trunk_body(b, .55, 1.72, -.72, .74, False); legs(b, .33, -.48, .5, .85, .15, toes=True)
     b.bone("neck", "root", (0, 1.35, -.8)); h = b.bone("head", "neck", (0, 1.4, -.9), (X, .6, .04, 2))
     b.ball(h, (0, 1.46, -1.0), (.4, .46, .42)); tail(b, (0, 1.3, .85), (0, .8, .98), .05, .035)
     for s in (-1, 1): b.eye((s * .31, 1.54, -1.24), .045)
-    if variant:   # 三本角の竜: えり飾り、くちばし、太い尾
+    if variant == "tri":   # 三本角の竜: えり飾り、くちばし、太い尾
         b.ball(h, (0, 1.62, -.74), (.62, .54, .11), ACCENT); b.rod(h, (0, 1.36, -1.2), (0, 1.14, -1.52), .24, .13); b.ball(h, (0, 1.08, -1.58), (.09, .1, .1), DARK)
         b.rod(h, (0, 1.36, -1.3), (0, 1.62, -1.48), .08, .03, ACCENT)
         for s in (-1, 1): b.rod(h, (s * .2, 1.66, -1.1), (s * .28, 2.02, -1.66), .075, .03, ACCENT)
         b.rod("tail", (0, 1.25, .8), (0, .5, 1.5), .3, .06)
     else:
-        b.ball(h, (0, 1.74, -.96), (.3, .24, .3))   # 盛り上がった額
+        b.ball(h, (0, 1.9 if wool else 1.74, -.96), (.3, .3 if wool else .24, .3))   # 盛り上がった額
+        if wool: b.ball("root", (0, 1.84, -.42), (.42, .3, .4)); b.ball("root", (0, .98, 0), (.6, .36, .86))   # 肩のこぶと、垂れた長い毛
         t1 = b.bone("trunk", h, (0, 1.36, -1.32), (X, 0, .22, 2)); t2 = b.bone("trunk2", t1, (0, .82, -1.56), (X, 1.2, .3, 2))
         b.rod(t1, (0, 1.4, -1.3), (0, .82, -1.56), .19, .115); b.rod(t2, (0, .82, -1.56), (0, .3, -1.46), .115, .07)
         for s, n in ((-1, "L"), (1, "R")):
             e = b.bone("ear_" + n, h, (s * .36, 1.6, -.95), (Y, 0, .3 * s, 2)); b.ball(e, (s * .5, 1.45, -.66), (.07, .46, .36), k=.03)   # 耳は首の横に寝ている
-            b.rod(h, (s * .2, 1.2, -1.28), (s * .27, .98, -1.76), .06, .03, ACCENT)   # 牙
+            if wool: b.chain(h, [(s * .2, 1.2, -1.28), (s * .42, .62, -1.7), (s * .34, .5, -2.15), (s * .12, .82, -2.4)], [.075, .07, .055, .02], ACCENT)   # 大きく巻いた牙
+            else: b.rod(h, (s * .2, 1.2, -1.28), (s * .27, .98, -1.76), .06, .03, ACCENT)   # 牙
     return b
 
 # ---------------------------------------------------------------- そのほか
@@ -243,17 +285,56 @@ def hopper():   # ウサギ
         b.rod("root", (s * .13, .42, -.3), (s * .13, .06, -.38), .065, .05); b.ball("root", (s * .13, .05, -.42), (.06, .05, .08), ACCENT)
     return b
 
-def crane():   # ツル・ニワトリ・小型の恐竜
-    b = Body(.02, .04)
-    b.ball("root", (0, .92, 0), (.24, .27, .44)); b.rod("root", (0, .96, .36), (0, .86, .72), .13, .04)
+def frog():   # カエル。平たい体に大きな口、頭の上に出た目、折りたたんだ後ろ脚
+    b = Body(.024, .045)
+    b.ball("root", (0, .36, .05), (.36, .27, .44)); b.ball("root", (0, .26, .02), (.3, .16, .38), ACCENT)
+    b.bone("neck", "root", (0, .45, -.25)); h = b.bone("head", "neck", (0, .45, -.3), (X, .6, .05, 2))
+    b.ball(h, (0, .47, -.4), (.32, .2, .27)); b.ball(h, (0, .38, -.44), (.28, .1, .24), ACCENT)
     for s, n in ((-1, "L"), (1, "R")):
-        b.ball("root", (s * .2, .95, .06), (.07, .2, .38), k=.02)   # たたんだ翼
+        b.ball(h, (s * .18, .66, -.36), .1); b.eye((s * .2, .69, -.42), .065)
+        f = b.bone("leg_" + n, "root", (s * .3, .3, .3), (X, 0, .55, 0))
+        b.ball(f, (s * .4, .3, .25), (.13, .2, .26)); b.rod(f, (s * .42, .4, .05), (s * .5, .08, .4), .09, .07); b.rod(f, (s * .5, .07, .4), (s * .56, .05, -.05), .065, .05); b.ball(f, (s * .58, .04, -.12), (.12, .035, .14), ACCENT)
+        b.rod("root", (s * .26, .3, -.3), (s * .34, .06, -.46), .07, .05); b.ball("root", (s * .36, .04, -.52), (.09, .035, .1), ACCENT)
+    return b
+
+def kanga():   # 立ち上がって跳ねる獣。太い尾で体を支え、前脚は短い
+    b = Body(.026, .05)
+    b.ball("root", (0, .7, .2), (.3, .36, .42)); b.rod("root", (0, .8, .1), (0, 1.3, -.25), .28, .19); b.ball("root", (0, .85, -.12), (.18, .3, .14), ACCENT)
+    t = b.bone("tail", "root", (0, .55, .5), (X, 0, .12, 2)); b.chain(t, [(0, .55, .5), (0, .2, 1.0), (0, .08, 1.6)], [.17, .1, .04])
+    b.bone("neck", "root", (0, 1.35, -.3)); h = b.bone("head", "neck", (0, 1.42, -.34), (X, .6, .06, 2)); b.rod("root", (0, 1.3, -.25), (0, 1.45, -.36), .15, .12)
+    b.ball(h, (0, 1.52, -.4), (.14, .15, .17)); b.rod(h, (0, 1.5, -.5), (0, 1.44, -.74), .1, .06); b.ball(h, (0, 1.44, -.78), .04, DARK)
+    for s, n in ((-1, "L"), (1, "R")):
+        b.eye((s * .11, 1.57, -.5), .035)
+        e = b.bone("ear_" + n, h, (s * .08, 1.64, -.36), (X, 1 + s, .14, 2)); b.rod(e, (s * .08, 1.64, -.36), (s * .17, 1.95, -.3), .06, .035)
+        f = b.bone("leg_" + n, "root", (s * .24, .6, .25), (X, 0, .55, 0))
+        b.ball(f, (s * .27, .55, .25), (.14, .26, .28)); b.rod(f, (s * .28, .45, .1), (s * .28, .1, .3), .09, .06); b.rod(f, (s * .28, .07, .3), (s * .28, .05, -.25), .07, .055)
+        b.rod("root", (s * .22, 1.15, -.3), (s * .22, .85, -.5), .06, .04)
+    return b
+
+def crane(v=""):   # ツル・ニワトリ・小型の恐竜。v: ostrich 首と脚の長い走る鳥 / penguin 立って歩く海鳥
+    b = Body(.02, .04)
+    if v == "penguin":
+        b.ball("root", (0, .62, 0), (.27, .5, .25)); b.ball("root", (0, .56, -.1), (.2, .4, .17), ACCENT); b.rod("root", (0, .25, .15), (0, .1, .3), .1, .04)
+        for s, n in ((-1, "L"), (1, "R")):
+            f = b.bone("leg_" + n, "root", (s * .12, .14, 0), (X, 0 if s < 0 else np.pi, .35, 0)); b.ball(f, (s * .13, .04, -.1), (.1, .04, .16), DARK)
+            w = b.bone("wing_" + n, "root", (s * .25, .85, 0), (Z, 0, .2 * s, 2)); b.ball(w, (s * .3, .55, .02), (.05, .34, .13), k=.02)
+            b.eye((s * .13, 1.24, -.1), .028)
+        b.bone("neck", "root", (0, 1.0, 0), (X, 0, .05, 0)); h = b.bone("head", "neck", (0, 1.08, 0), (X, .6, .06, 2)); b.ball(h, (0, 1.2, -.02), (.17, .17, .18)); b.rod(h, (0, 1.18, -.16), (0, 1.14, -.38), .05, .02, DARK)
+        return b
+    o = v == "ostrich"; H = (0, 2.0, -.45) if o else (0, 1.52, -.42)
+    b.ball("root", (0, .92, 0), (.3, .3, .44) if o else (.24, .27, .44))
+    if o: b.ball("root", (0, 1.05, .5), (.2, .22, .2), ACCENT)
+    else: b.rod("root", (0, .96, .36), (0, .86, .72), .13, .04)
+    for s, n in ((-1, "L"), (1, "R")):
+        b.ball("root", (s * (.26 if o else .2), .95, .06), (.08 if o else .07, .2, .38), ACCENT if o else SKIN, k=.02)   # たたんだ翼
         up = b.bone("leg_" + n, "root", (s * .12, .72, 0), (X, 0 if s < 0 else np.pi, .5, 0)); low = b.bone("shin_" + n, up, (s * .12, .38, .05), (X, (0 if s < 0 else np.pi) + 1.2, -.8, 1))
-        b.rod(up, (s * .12, .74, 0), (s * .12, .38, .05), .07, .035); b.rod(low, (s * .12, .38, .05), (s * .12, .03, 0), .03, .028, DARK)
+        b.rod(up, (s * .12, .74, 0), (s * .12, .38, .05), .1 if o else .07, .045 if o else .035); b.rod(low, (s * .12, .38, .05), (s * .12, .03, 0), .04 if o else .03, .034 if o else .028, DARK)
         for t in (-1, 0, 1): b.rod(low, (s * .12, .03, 0), (s * .12 + t * .07, .025, -.13), .026, .02, DARK)
-    b.bone("neck", "root", (0, 1.0, -.3), (X, 0, .08, 0)); b.chain("neck", [(0, 1.0, -.3), (0, 1.3, -.42), (0, 1.52, -.42)], [.12, .075, .07])
-    h = b.bone("head", "neck", (0, 1.52, -.42), (X, .6, .06, 2)); b.ball(h, (0, 1.58, -.46), (.12, .12, .15)); b.rod(h, (0, 1.57, -.58), (0, 1.53, -.86), .05, .022, DARK); b.ball(h, (0, 1.7, -.45), (.08, .055, .1), ACCENT)
-    for s in (-1, 1): b.eye((s * .1, 1.61, -.52), .028)
+        b.eye((s * (.08 if o else .1), H[1] + .09, H[2] - .1), .028)
+    b.bone("neck", "root", (0, 1.0, -.3), (X, 0, .08, 0)); b.chain("neck", [(0, 1.05, -.3), (0, 1.5, -.5), H] if o else [(0, 1.0, -.3), (0, 1.3, -.42), H], [.11, .06, .055] if o else [.12, .075, .07])
+    h = b.bone("head", "neck", H, (X, .6, .06, 2))
+    if o: b.ball(h, (0, 2.06, -.5), (.1, .09, .13)); b.rod(h, (0, 2.04, -.6), (0, 2.01, -.76), .05, .03, DARK)
+    else: b.ball(h, (0, 1.58, -.46), (.12, .12, .15)); b.rod(h, (0, 1.57, -.58), (0, 1.53, -.86), .05, .022, DARK); b.ball(h, (0, 1.7, -.45), (.08, .055, .1), ACCENT)
     return b
 
 def turtle():
@@ -269,6 +350,41 @@ def turtle():
     tail(b, (0, .36, .66), (0, .22, .96), .08, .025, ACCENT)
     return b
 
+def lizard():   # ワニ・大トカゲ。低く長い体を横に張った脚で運ぶ。長い口と、背から尾へ並ぶ突起
+    b = Body(.026, .04)
+    b.ball("root", (0, .34, 0), (.34, .24, .75)); b.ball("root", (0, .24, 0), (.28, .12, .66), ACCENT)
+    for i in range(9): b.ball("root", (0, .58 - abs(i - 4) * .012, -.56 + i * .14), (.05, .06, .06), ACCENT, .015)
+    for name, s, z, ph in (("FL", -1, -.45, 0), ("FR", 1, -.45, np.pi), ("BL", -1, .45, np.pi), ("BR", 1, .45, 0)):
+        l = b.bone("leg_" + name, "root", (s * .3, .3, z), (Y, ph, .45 * s, 0)); b.rod(l, (s * .3, .3, z), (s * .56, .12, z * 1.15), .1, .08); b.ball(l, (s * .58, .06, z * 1.15 - .06), (.12, .06, .15))
+    b.bone("neck", "root", (0, .36, -.65), (X, 0, .06, 2)); b.rod("neck", (0, .36, -.6), (0, .4, -.95), .2, .17)
+    h = b.bone("head", "neck", (0, .4, -.95)); b.ball(h, (0, .42, -1.05), (.19, .14, .2)); b.rod(h, (0, .38, -1.1), (0, .34, -1.62), .13, .075); b.ball(h, (0, .39, -1.64), .04, DARK)
+    for s in (-1, 1): b.ball(h, (s * .12, .52, -1.02), .07); b.eye((s * .13, .55, -1.05), .04)
+    t = b.bone("tail", "root", (0, .34, .7), (Y, 0, .4, 2)); b.chain(t, [(0, .34, .65), (0, .26, 1.3), (0, .14, 2.0)], [.2, .1, .025])
+    for i in range(5): b.ball(t, (0, .5 - i * .06, .8 + i * .2), (.035, .05, .05), ACCENT, .015)
+    return b
+
+def spider():   # 八本脚。小さな頭胸と、後ろへふくらんだ腹。脚は高く折れて体を吊る
+    b = Body(.024, .035)
+    b.ball("root", (0, .62, .45), (.42, .36, .5)); b.ball("root", (0, .52, -.15), (.26, .2, .28)); b.ball("root", (0, .82, .5), (.22, .12, .28), ACCENT)
+    for s, n in ((-1, "L"), (1, "R")):
+        for i in range(2): b.eye((s * (.07 + .1 * i), .6 + .04 * i, -.4 + .03 * i), .045, "root")
+        b.rod("root", (s * .08, .45, -.38), (s * .1, .3, -.5), .04, .02, ACCENT)
+        for i in range(4):
+            a = -.9 + i * .6; dx, dz = np.cos(a), np.sin(a); l = b.bone("leg.%s%d" % (n, i), "root", (s * .2, .5, -.15), (Y, i * 1.6 + (0 if s > 0 else np.pi), .3, 0))
+            knee = (s * (.2 + dx * .7), 1.0, -.15 + dz * .7); b.rod(l, (s * .2, .5, -.15), knee, .05, .04); b.rod(l, knee, (s * (.2 + dx * 1.25), .02, -.15 + dz * 1.25), .04, .018, ACCENT)
+    return b
+
+def beetle():   # 甲虫。丸く盛り上がった鞘羽と、先が二股の長い角
+    b = Body(.024, .035)
+    b.ball("root", (0, .5, .12), (.46, .34, .6)); b.ball("root", (0, .44, -.5), (.34, .22, .24), ACCENT); b.rod("root", (0, .84, -.3), (0, .8, .6), .025, .02, DARK)
+    h = b.bone("horn", "root", (0, .42, -.7), (X, 0, .08, 2)); b.ball(h, (0, .38, -.74), (.16, .12, .14), DARK); b.chain(h, [(0, .4, -.8), (0, .5, -1.15), (0, .85, -1.3)], [.07, .05, .035], ACCENT)
+    for s, n in ((-1, "L"), (1, "R")):
+        b.rod(h, (0, .85, -1.3), (s * .12, .98, -1.36), .035, .015, ACCENT); b.eye((s * .14, .42, -.82), .04, h)
+        for i in range(3):
+            z = -.3 + i * .35; l = b.bone("leg.%s%d" % (n, i), "root", (s * .4, .36, z), (Y, i * 2.0 + (0 if s > 0 else np.pi), .35, 0))
+            b.rod(l, (s * .4, .36, z), (s * .72, .46, z + (i - 1) * .12), .05, .04); b.rod(l, (s * .72, .46, z + (i - 1) * .12), (s * .86, .02, z + (i - 1) * .25), .04, .02, DARK)
+    return b
+
 def crab():
     b = Body(.024, .035)
     b.ball("root", (0, .48, 0), (.55, .25, .42)); b.ball("root", (0, .63, .02), (.4, .15, .3), ACCENT)
@@ -280,19 +396,45 @@ def crab():
             b.rod(l, (s * .42, .43, z), (s * .82, .57, z), .055, .045); b.rod(l, (s * .82, .57, z), (s * .98, .02, z), .045, .022, ACCENT)
     return b
 
-def bird():   # 飛ぶ鳥。体の中心が原点
-    b = Body(.02, .03)
-    b.ball("root", (0, 0, 0), (.17, .16, .42)); b.ball("root", (0, -.06, 0), (.13, .1, .34), ACCENT); b.ball("root", (0, 0, .52), (.15, .034, .24), ACCENT)
-    b.bone("neck", "root", (0, .05, -.36)); h = b.bone("head", "neck", (0, .08, -.42), (X, .6, .05, 2))
-    b.ball(h, (0, .1, -.45), (.13, .13, .15)); b.rod(h, (0, .08, -.57), (0, .04, -.8), .05, .018, DARK)
-    for s in (-1, 1): b.eye((s * .11, .13, -.5), .028)
+def bird(v=""):   # 飛ぶ鳥。体の中心が原点。v: bat コウモリ / drake 小さな竜 / moth 蝶
+    b = Body(.02, .03); thin = .45 if v == "moth" else 1; hy, hz = (.28, -.8) if v == "drake" else (.08, -.42)
+    b.ball("root", (0, 0, 0), (.17 * thin, .16 * thin, .42)); b.ball("root", (0, -.06, 0), (.13 * thin, .1 * thin, .34), ACCENT)
+    if not v: b.ball("root", (0, 0, .52), (.15, .034, .24), ACCENT)
+    b.bone("neck", "root", (0, .05, -.36)); h = b.bone("head", "neck", (0, hy, hz), (X, .6, .05, 2))
+    b.ball(h, (0, hy + .02, hz - .03), np.array((.13, .13, .15)) * (.65 if v == "moth" else 1))
+    for s in (-1, 1): b.eye((s * (.07 if v == "moth" else .11), hy + .05, hz - .08), .028)
+    if not v: b.rod(h, (0, .08, -.57), (0, .04, -.8), .05, .018, DARK)
+    elif v == "bat":   # 短い鼻と、立った大きな耳
+        b.rod(h, (0, hy, hz - .12), (0, hy - .02, hz - .22), .06, .04)
+        for s in (-1, 1): b.rod(h, (s * .08, hy + .1, hz), (s * .14, hy + .34, hz + .02), .05, .015)
+    elif v == "moth":
+        for s in (-1, 1): b.rod(h, (s * .03, hy + .06, hz - .08), (s * .16, hy + .2, hz - .4), .014, .012, DARK)
+    else:   # 竜: 長い首、角、長い尾、ぶら下げた脚
+        b.chain("neck", [(0, .03, -.3), (0, .2, -.62), (0, .3, -.82)], [.11, .07, .065]); b.rod(h, (0, hy, hz - .1), (0, hy - .04, hz - .36), .085, .05)
+        t2 = b.bone("tail", "root", (0, 0, .38), (Y, 0, .3, 2)); b.chain(t2, [(0, 0, .35), (0, -.04, .9), (0, -.02, 1.35)], [.11, .05, .03]); b.ball(t2, (0, -.02, 1.42), (.1, .025, .1), ACCENT)
+        for s in (-1, 1):
+            b.rod(h, (s * .07, hy + .1, hz), (s * .12, hy + .26, hz + .2), .03, .01, ACCENT)
+            for z in (-.18, .2): b.rod("root", (s * .1, -.08, z), (s * .12, -.3, z + .08), .05, .03)
     for s, n in ((-1, "L"), (1, "R")):
-        w = b.bone("wing_" + n, "root", (s * .1, .06, -.05), (Z, 0, .75 * s, 2)); t = b.bone("tip_" + n, w, (s * .78, .06, 0), (Z, -.9, .45 * s, 2))
-        b.rod(w, (s * .1, .06, -.14), (s * .78, .06, -.14), .045, .03); b.ball(w, (s * .46, .05, .02), (.42, .034, .22)); b.ball(t, (s * 1.14, .05, .06), (.4, .032, .14), ACCENT); b.rod(t, (s * .78, .06, -.14), (s * 1.5, .05, -.02), .03, .018)
+        w = b.bone("wing_" + n, "root", (s * .1, .06, -.05), (Z, 0, .75 * s, 2))
+        if v == "moth": b.ball(w, (s * .5, .05, -.16), (.46, .03, .34)); b.ball(w, (s * .38, .05, .3), (.34, .03, .26), ACCENT); continue
+        t = b.bone("tip_" + n, w, (s * .78, .06, 0), (Z, -.9, .45 * s, 2)); k = 1.3 if v else 1
+        b.rod(w, (s * .1, .06, -.14), (s * .78, .06, -.14), .045, .03); b.ball(w, (s * .46, .05, .02 + .1 * (k - 1)), (.42, .034, .22 * k), ACCENT if v else SKIN)
+        b.ball(t, (s * 1.14, .05, .06 + .1 * (k - 1)), (.4, .032, .14 * k * 1.2), ACCENT); b.rod(t, (s * .78, .06, -.14), (s * 1.5, .05, -.02), .03, .018)
+        if v:   # 膜を張る指の骨。後ろの縁が尖って波打つ
+            b.rod(w, (s * .3, .06, -.14), (s * .34, .05, .5), .03, .012); b.rod(w, (s * .74, .06, -.14), (s * .72, .05, .56), .03, .012); b.rod(t, (s * .8, .06, -.14), (s * 1.12, .05, .5), .03, .012); b.rod(t, (s * .8, .06, -.14), (s * 1.42, .05, .3), .03, .012)
     return b
 
-def jelly():   # 傘と触手。芯は別の面にして光らせる
+def jelly(v=""):   # 傘と触手。芯は別の面にして光らせる。v: octo 丸い頭と太い八本の腕
     b = Body(.026, .05)
+    if v == "octo":
+        b.ball("root", (0, .35, .1), (.42, .5, .48)); b.ball("root", (0, -.05, -.05), (.36, .24, .36))
+        for s in (-1, 1): b.ball("root", (s * .26, .05, -.28), .1); b.eye((s * .3, .06, -.34), .07, "root")
+        for i in range(8):
+            a = i * 2 * np.pi / 8 + .39; c, s = np.cos(a), np.sin(a)
+            t1 = b.bone("tent%d" % i, "root", (c * .26, -.2, s * .26), ((-s, 0, c), a, .3, 2)); t2 = b.bone("tent%db" % i, t1, (c * .6, -.7, s * .6), ((-s, 0, c), a + 1.2, .4, 2))
+            b.rod(t1, (c * .26, -.18, s * .26), (c * .6, -.7, s * .6), .1, .07, ACCENT); b.rod(t2, (c * .6, -.7, s * .6), (c * .8, -1.3, s * .8), .07, .02, ACCENT)
+        return b
     b.ball("root", (0, .05, 0), (.6, .42, .6)); b.ball("root", (0, -.14, 0), (.52, .1, .52), ACCENT); b.eye((0, .04, 0), .27, "root")
     for i in range(8):
         a = i * 2 * np.pi / 8; c, s = np.cos(a), np.sin(a)
@@ -301,18 +443,30 @@ def jelly():   # 傘と触手。芯は別の面にして光らせる
     return b
 
 def swimmer(kind):   # 魚・イルカ・クジラ。体の中心が原点。尾は魚が左右、ほかは上下に振る
-    b = Body(.02 if kind != "whale" else .024, .05); up = kind == "fish"; ax = Y if up else X
-    deep = {"fish": .28, "dolphin": .2, "whale": .3}[kind]; wide = {"fish": .14, "dolphin": .19, "whale": .28}[kind]
+    b = Body(.02 if kind != "whale" else .024, .05); up = kind in ("fish", "shark"); ax = Y if up else X
+    deep = {"fish": .28, "dolphin": .2, "whale": .3, "shark": .21}[kind]; wide = {"fish": .14, "dolphin": .19, "whale": .28, "shark": .19}[kind]
     b.ball("root", (0, 0, -.1), (wide, deep, .7)); b.ball("root", (0, -deep * .45, -.12), (wide * .8, deep * .55, .5), ACCENT)
     s1 = b.bone("spine", "root", (0, 0, .3), (ax, 0, .22, 2)); s2 = b.bone("spine2", s1, (0, 0, .62), (ax, -1.0, .35, 2))
     b.rod(s1, (0, 0, .2), (0, 0, .62), max(wide, deep) * .72, .09); b.rod(s2, (0, 0, .62), (0, 0, .82), .09, .06)
-    if up: b.ball(s2, (0, 0, .98), (.028, .34, .17), ACCENT); b.ball("root", (0, deep + .05, .0), (.028, .16, .3), ACCENT)
+    if kind == "shark":   # 上が長い尾びれ、高い背びれ、尖った鼻先
+        b.chain(s2, [(0, .44, 1.14), (0, 0, .84), (0, -.24, 1.04)], [.02, .07, .02]); b.rod("root", (0, deep * .7, -.12), (0, deep + .36, .16), .1, .02); b.rod("root", (0, 0, -.6), (0, -.03, -1.0), .15, .05)
+    elif up: b.ball(s2, (0, 0, .98), (.028, .34, .17), ACCENT); b.ball("root", (0, deep + .05, .0), (.028, .16, .3), ACCENT)
     else: b.ball(s2, (0, 0, .98), (.42, .034, .15)); b.rod("root", (0, deep * .8, .05), (0, deep + (.2 if kind == "dolphin" else .08), .26), .09, .03)
     if kind == "dolphin": b.ball("root", (0, .03, -.58), (.16, .16, .2)); b.rod("root", (0, -.05, -.7), (0, -.08, -1.06), .085, .045)
     if kind == "whale": b.ball("root", (0, -.02, -.56), (wide * .95, deep * .9, .34))
     for s, n in ((-1, "L"), (1, "R")):
-        f = b.bone("fin_" + n, "root", (s * wide * .9, -.1, -.22), (Z, 1 + s, .25 * s, 2)); b.ball(f, (s * (wide + .2), -.14, -.16), (.25 if kind != "whale" else .4, .034, .11), ACCENT if up else SKIN)
+        f = b.bone("fin_" + n, "root", (s * wide * .9, -.1, -.22), (Z, 1 + s, .25 * s, 2)); b.ball(f, (s * (wide + .2), -.14, -.16), (.25 if kind != "whale" else .4, .034, .11), ACCENT if kind == "fish" else SKIN)
         b.eye((s * wide * .8, .04, -.56), .035 if kind != "fish" else .05, "root")
+    return b
+
+def ray():   # エイ。平たい体の両側に広い翼、細く長い尾
+    b = Body(.02, .05)
+    b.ball("root", (0, 0, -.05), (.34, .11, .6)); b.ball("root", (0, -.05, -.05), (.26, .07, .48), ACCENT)
+    s1 = b.bone("spine", "root", (0, 0, .45), (X, 0, .15, 2)); s2 = b.bone("spine2", s1, (0, 0, 1.0), (X, -1.0, .25, 2))
+    b.rod(s1, (0, 0, .4), (0, 0, 1.0), .07, .035); b.rod(s2, (0, 0, 1.0), (0, 0, 1.7), .035, .012)
+    for s, n in ((-1, "L"), (1, "R")):
+        f = b.bone("fin_" + n, "root", (s * .25, 0, -.05), (Z, 1 + s, .35 * s, 2)); b.ball(f, (s * .62, 0, -.02), (.55, .04, .42)); b.ball(f, (s * .95, 0, .1), (.3, .034, .2))
+        b.rod("root", (s * .1, 0, -.55), (s * .14, -.02, -.82), .05, .03); b.eye((s * .14, .1, -.4), .04, "root")
     return b
 
 # ---------------------------------------------------------------- 敵。b.eye() で置いた所が光る
@@ -505,6 +659,9 @@ def abyss():   # 虚ろな星。光を呑む黒い球を、輝く円盤と岩の
     return b
 
 PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "tri": lambda: elephant("tri"), "hopper": hopper, "crane": crane, "turtle": turtle,
+    "bear": lambda: quad("bear"), "lion": lambda: quad("lion"), "boar": lambda: quad("boar"), "bison": lambda: deer("bison"), "mammoth": lambda: elephant("mammoth"), "stego": lambda: elephant("stego"), "sauro": lambda: giraffe("sauro"),
+    "penguin": lambda: crane("penguin"), "ostrich": lambda: crane("ostrich"), "bat": lambda: bird("bat"), "drake": lambda: bird("drake"), "moth": lambda: bird("moth"), "shark": lambda: swimmer("shark"), "ray": ray,
+    "lizard": lizard, "frog": frog, "kanga": kanga, "spider": spider, "beetle": beetle, "octo": lambda: jelly("octo"),
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
     "crag": crag, "berg": berg, "titan": titan,
     "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "shroud": shroud,
