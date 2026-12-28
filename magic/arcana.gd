@@ -1,8 +1,9 @@
 class_name Arcana
 # 見栄えのする破壊の大技。魔法の追加は magic.gd の spells に1行と、ここに振り付けの関数を1つ。
 const FAR := 900.0
-const REACH := 160.0        # 一撃で壊す半径の上限。これより広いと、数百のものを一度に壊して画面が止まる
-const PIT := 80.0           # えぐる半径の上限。広いほど、作り直す地形が増える
+const REACH := 105.0        # 一撃で壊す半径の上限。これより広いと、数百のものを一度に壊して画面が止まる
+const PIT := 50.0           # えぐる半径の上限。広いほど、作り直す地形が増える
+const AREA := .65           # 壊す・えぐる・巻き上げる範囲の倍率。見た目より狭い。地形や建物が簡単に失われない
 const BIG := 2.2            # 舞台ごと拡大する倍率。陣も光も当たりも、すべてこの倍
 const GOLD := Color(1, .72, .25)
 const FIRE := Color(1, .27, .05)
@@ -69,7 +70,7 @@ const HIT := 1.5   # 技の威力の倍率
 func _hit(at: Vector3, r: float, dmg: float) -> void: g.monsters.hit_near(at, r, dmg * HIT)
 
 func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
-	var w := s.position + s.basis * at; r = minf(r * BIG, REACH)
+	var w := s.position + s.basis * at; r = minf(r * BIG * AREA, REACH)
 	if s.p:
 		m._break(s.p, s.p.things_near(w, r).filter(func(f): return not s.p.scars.has(f.id)), save, w, r, s.burn if s.burn >= 0 else {FIRE: .9, THUNDER: .5}.get(m._tint, .25))   # 火の技はよく燃え、雷も火を呼ぶ
 		g.fauna.scatter(w, r * 4); _hit(w, r, 70 * s.k)
@@ -80,7 +81,7 @@ func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
 # 大地をえぐる。遺構のそばと空中では何も起きない
 func _crater(s: Stage, r: float) -> void:
 	if not s.p or s.p != g.near: return
-	r = minf(minf(r * BIG, s.dist * .8), PIT)   # 術者の足もとまではえぐらない
+	r = minf(minf(r * BIG * AREA, s.dist * .8), PIT)   # 術者の足もとまではえぐらない
 	var up := s.position.normalized()
 	if absf(s.position.length() - s.p.R - s.p.ground(up)) > 4 or s.p.ruin_near(s.position, r * 3): return
 	s.p.dig(s.position, r, r * .28)
@@ -139,7 +140,7 @@ func boulder() -> void:
 		if s.p and i % 6 == 0: Fx.script(s, [[wait + .01, func(): m._dust(s.p, s.position + s.basis * from, Color(.36, .32, .27), 22, 9, 1.2)]])
 	Fx.flow(s, func(q): core.scale = Vector3.ONE * r * maxf(smoothstep(.1, 1, q), .01); core.rotation = Vector3(q * .9, q * 1.6, 0); g.shake = maxf(g.shake, q * .3), 2.4)
 	if s.p:
-		var things := s.p.things_near(s.position, 26 * k * BIG).filter(func(f): return not s.p.scars.has(f.id))
+		var things := s.p.things_near(s.position, minf(26 * k * BIG * AREA, REACH)).filter(func(f): return not s.p.scars.has(f.id))
 		Fx.script(s, [[.7, func(): _lift(s, things, c)]])
 	Fx.script(s, [[2.9, func():   # 岩塊が砕け、かけらが降りそそぐ
 		core.queue_free()
@@ -168,7 +169,7 @@ func black_sun() -> void:
 		hole.scale = Vector3.ONE * size; rim.scale = Vector3.ONE * size * 1.14; disk.basis = Basis(Vector3(1, 0, .3).normalized(), .38) * Basis(Vector3.UP, q * 5) * Basis.from_scale(Vector3.ONE * size * 6)
 		glow.scale = Vector3.ONE * maxf(size, .01) * 6; g.shake = maxf(g.shake, q * .25), 2.2)
 	if s.p:
-		var things := s.p.things_near(s.position, 26 * k * BIG).filter(func(f): return not s.p.scars.has(f.id))
+		var things := s.p.things_near(s.position, minf(26 * k * BIG * AREA, REACH)).filter(func(f): return not s.p.scars.has(f.id))
 		Fx.script(s, [[.7, func(): _lift(s, things, c)]])
 	Fx.script(s, [[2.25, func():
 		for n in [hole, rim, disk, glow]: n.queue_free()
