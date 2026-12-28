@@ -80,6 +80,22 @@ func run() -> void:
 			if gap > -.1 or gap < -3: floats += 1
 		if stood > 60: break
 	check(seam < .05, "刻まれた山でも、見える地形と当たりの高さが一致する (最大の差 %.3f m)" % seam); check(stood > 60 and floats == 0, "山の木と岩は浮かず、沈みこまない (%d / %d)" % [floats, stood])
+	var boulders := 0; var caps := 0; var step := 2.0 / (1 << (p.max_depth - 2))   # 大岩は、立つ尾根の幅の半分より広くならない
+	for i in 60000:
+		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized()
+		if p.cut(d) < 8: continue
+		var f: int = range(6).reduce(func(m, q): return q if d.dot(Planet.AXES[q]) > d.dot(Planet.AXES[m]) else m); var ax: Vector3 = Planet.AXES[f]; var ay := Vector3(ax.y, ax.z, ax.x)
+		var key := Vector4i(f, p.max_depth - 2, int((atan(d.dot(ay) / d.dot(ax)) * 4 / PI + 1) / step), int((atan(d.dot(ax.cross(ay)) / d.dot(ax)) * 4 / PI + 1) / step))
+		var o := {}; p._scatter(key, -1 + key.z * step, -1 + key.w * step, step, o)
+		for x: Transform3D in o.rock:
+			var up := x.origin.normalized(); var wide := x.basis.x.length() * 3.6; var ground := p.natural_height(up)
+			if wide < 6: continue
+			boulders += 1; var a := up.cross(Vector3(.31, .8, .52)).normalized()
+			for q in 4:
+				var ends := [1, -1].map(func(way): return range(1, 36).filter(func(r): return ground - p.natural_height((up + a.rotated(up, q * PI / 4) * way * r / p.R).normalized()) >= 3))
+				if not ends[0].is_empty() and not ends[1].is_empty() and ends[0][0] + ends[1][0] < wide * 2 - 2: caps += 1; break
+		if boulders > 60: break
+	check(boulders > 60 and caps == 0, "大岩の幅は、立つ尾根の幅の半分まで (%d / %d)" % [caps, boulders])
 	title = "エコトープ"
 	eq(p.ecotope(Planet.latlon(-85, 60)), Planet.Eco.SNOW, "極地は雪"); eq(p.ecotope(Planet.latlon(0, -150)), Planet.Eco.WATER, "海は水")
 	var seen := {}

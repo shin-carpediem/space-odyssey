@@ -210,6 +210,23 @@ func cut(dir: Vector3) -> float:
 	var a := .5 * (.5 - x) * (.5 - x); var b := .75 - x * x; var c := .5 * (.5 + x) * (.5 + x)
 	return (ridge[o] * a + ridge[o + 1] * b + ridge[o + 2] * c) * .5 * (.5 - y) * (.5 - y) + (ridge[o + 18] * a + ridge[o + 19] * b + ridge[o + 20] * c) * (.75 - y * y) + (ridge[o + 36] * a + ridge[o + 37] * b + ridge[o + 38] * c) * .5 * (.5 + y) * (.5 + y)
 
+const ROCK_WIDE := 3.6   # 大きさ 1 の岩の幅 (Flora.rock)
+# 立っている尾根の幅: 両側とも 3m 下がるまでの差し渡しの、いちばん狭い向き。片側でも下がらない向きは尾根ではない (広いとみなす)
+func ridge_width(dir: Vector3, h: float) -> float:
+	var side := dir.cross(Vector3(.31, .8, .52)).normalized(); var narrow := 1e9
+	for q in 4:
+		var wide := 0.0
+		for e: Vector3 in [side.rotated(dir, q * PI / 4), -side.rotated(dir, q * PI / 4)]:
+			var last := 0.0; var was := 0.0; var reach := 1e9
+			for r: float in [2, 4, 6, 8, 11, 14, 18, 23, 29, 35]:
+				var drop := h - natural_height((dir + e * r / R).normalized())
+				if drop >= 3: reach = lerpf(last, r, (3 - was) / (drop - was)); break
+				last = r; was = drop
+			wide += reach
+			if wide >= narrow: break
+		narrow = minf(narrow, wide)
+	return narrow
+
 # 谷を刻む前の高さ。木や岩の並びは常にこれで決める(番号がずれると記録と合わなくなる)
 func _plain_height(dir: Vector3) -> float:
 	var h := _raw_height(dir)
@@ -478,10 +495,9 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			if fixed and carved and cut(dir) > 0:   # 刻まれた地面に据え直す。切り立った所の木は小さく、斜面の低い側が浮かない深さまで埋める
 				h -= cut(dir); nor = normal_at(dir)
 				if kind == "tree": s *= lerpf(.35, 1.0, smoothstep(.68, .84, nor.dot(dir))); sink += .4 * s * sqrt(1 - pow(minf(nor.dot(dir), 1), 2)) / nor.dot(dir)
-			if kind == "rock" and s > 2 and carved:   # 大岩は、まわりが削れてやせた尾根では、その分だけ深く腰を据える
-				var side := dir.cross(Vector3(.31, .8, .52)).normalized(); var gone := 0.0
-				for q in 4: gone = maxf(gone, cut((dir + side.rotated(dir, q * PI / 2) * s * 1.5 / R).normalized()) - cut(dir))
-				sink += minf(gone * .5, s * .4)
+			if kind == "rock" and s > 2 and carved:   # 大岩は、立つ尾根の幅の半分までの大きさにして、深めに腰を据える。広い所では元のまま
+				var fit := ridge_width(dir, h) / (2 * ROCK_WIDE)
+				if fit < s: s = fit; sink += .3 * s
 			var up := nor if kind != "tree" else dir
 			var x := up.cross(Vector3(.31, .8, .52)).normalized()
 			var b := Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)
