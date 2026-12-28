@@ -118,8 +118,8 @@ static func _body(r: RandomNumberGenerator, type: String, radius: float, pos: Ve
 	b.ruin_dir = Vector3(r.randfn(), r.randfn() * .5, r.randfn()).normalized()
 	match type:
 		"terra":
-			b.with({"cols": [Color(.76, .68, .48), Color(.2, .42, .14).lerp(Color(.42, .45, .13), h), Color(.95, .97, 1), Color(.36, .32, .29)],
-				"sea": 0.0, "atmo": Color(.32, .58, 1), "clouds": .5, "water": Color(.02, .16, .28), "tree": r.randi() % 3, "leaf": Color(.13, .38, .1).lerp(Color(.65, .33, .08), h * h)})
+			b.with({"cols": [Color(.76, .68, .48), Color(.25, .3, .15).lerp(Color(.34, .33, .16), h), Color(.95, .97, 1), Color(.36, .32, .29)],
+				"sea": 0.0, "atmo": Color(.32, .58, 1), "clouds": .5, "water": Color(.02, .16, .28), "tree": r.randi() % 3, "leaf": Color(.14, .33, .11).lerp(Color(.65, .33, .08), h * h)})
 		"desert":
 			b.with({"cols": [Color(.85, .6, .34), Color(.78, .46, .24), Color(.62, .32, .18), Color(.5, .27, .17)], "atmo": Color(.95, .66, .42), "clouds": .2, "tree": 3, "leaf": Color(.35, .45, .22)})
 		"ice":

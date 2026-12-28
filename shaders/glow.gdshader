@@ -3,7 +3,8 @@ render_mode unshaded,blend_add,depth_draw_never,cull_disabled,fog_disabled;
 #include "screen.gdshaderinc"
 uniform vec3 col; uniform float inner=0.2; uniform float sky=0.0; uniform float rays=0.0; global uniform float atmo_amount;
 void vertex(){
-	MODELVIEW_MATRIX=VIEW_MATRIX*mat4(INV_VIEW_MATRIX[0]*length(MODEL_MATRIX[0]),INV_VIEW_MATRIX[1]*length(MODEL_MATRIX[1]),INV_VIEW_MATRIX[2],MODEL_MATRIX[3]);
+	float z=1.0-0.5*sky*atmo_amount;
+	MODELVIEW_MATRIX=VIEW_MATRIX*mat4(INV_VIEW_MATRIX[0]*length(MODEL_MATRIX[0])*z,INV_VIEW_MATRIX[1]*length(MODEL_MATRIX[1])*z,INV_VIEW_MATRIX[2],MODEL_MATRIX[3]);
 }
 void fragment(){
 	float r=length(UV-0.5)*2.0;
