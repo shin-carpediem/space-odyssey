@@ -80,7 +80,7 @@ func _meteor() -> Variant:
 	if not g.near or not g.near.landable or g.alt > 3000: return "隕石を落とす大地が見えない"
 	var p := g.near
 	const RADIUS := 480.0
-	const AWAY := 950.0   # 真上には落とさない。自分が巻き込まれない奥へ
+	const AWAY := 720.0   # 真上には落とさない。自分が巻き込まれない奥へ
 	var at := _ground_ahead(3000); var eye := _eye(); var up := eye.normalized()
 	if at == Vector3.INF or (at - eye).slide(up).length() < AWAY:
 		var ahead := _look().slide(up); var d := (eye + (ahead.normalized() if ahead.length() > .05 else -g.cam.basis.y.slide(up).normalized()) * AWAY).normalized()
@@ -88,7 +88,7 @@ func _meteor() -> Variant:
 	const FALL := 8.0 / Fx.PACE   # 落ちてくるまでの秒数
 	if p.ruin_near(at, RADIUS * 2.5): return "古代遺構の結界に阻まれた"
 	return func():
-		const k := 1.6   # 落ちる岩と、えぐれる範囲の大きさ
+		const k := 1.2   # 落ちる岩と、えぐれる範囲の大きさ
 		up = at.normalized()
 		var rock := MeshInstance3D.new()
 		var big := 300.0 * k   # 天を覆う大きさ
