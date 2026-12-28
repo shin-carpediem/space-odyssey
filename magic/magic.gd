@@ -29,7 +29,7 @@ func _init(game: Game) -> void:
 		Spell.new(0, "巨星隕墜", 1, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
 		Spell.new(0, "暗黒太陽崩壊", 1.5, "光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
 		Spell.new(0, "岩塊崩落", 1.5, "大地を引きはがして巨大な岩塊に固め、砕いて降らせる", a.call(arcana.boulder), Arcana.DUSK),
-		Spell.new(0, "鎧神断岳", 1.5, "鎧の巨人となって立ち上がり、光の大剣を遠くへ振り下ろす", a.call(arcana.guardian), Arcana.GOLD),
+		Spell.new(0, "鎧神断岳", 1.5, "星をつないだ光の巨人となって立ち上がり、光の大剣を遠くへ振り下ろす", a.call(arcana.guardian), Arcana.GOLD),
 		Spell.new(1, "万象再生", 1, "周囲の木・建物・大地を元に戻す", _regrow),
 		Spell.new(1, "千樹縛鎖", 1, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
 		Spell.new(1, "時空断層", 1.125, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも砂になって崩れる", a.call(arcana.rift), Arcana.MOON),

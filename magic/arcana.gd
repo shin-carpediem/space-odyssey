@@ -189,18 +189,33 @@ func _lift(s: Stage, things: Array, c: Vector3) -> void:
 			var out: Vector3 = (at.origin - Vector3(0, at.origin.y, 0)).rotated(Vector3.UP, q * q * 4) * (1 - q * q)
 			n.transform = Transform3D(Basis(spin, q * q * turn) * at.basis * maxf(1 - q * q * .97, .03), out + Vector3.UP * lerpf(at.origin.y, c.y, q * q)), randf_range(.9, 1.4)).tween_callback(n.queue_free)
 
-# 鎧神断岳: 術者の足もとから黒鉄の鎧の巨人が立ち上がり、白金色の光の大剣を遠くの的へ振り下ろす。そのあいだ、巨人の目の高さから見る
+# 鎧神断岳: 術者の足もとから、星を光の線でつないだ星座の巨人が立ち上がり、白金色の光の大剣を遠くの的へ振り下ろす。そのあいだ、巨人の目の高さから見る
 func guardian() -> void:
 	var s := _stage(6.0); s.burn = 0; var k := s.k; var H := minf(clampf(s.dist / BIG * .3, 10, 9.0 * k), s.cap * .9); var sc := H / 2.6   # 巨人の背丈と、体の倍率
 	_launch(s)
-	var mats := [Fx._keep("guardian", func(): return Shape.shader("fur", {"skin": Color("1b1c21"), "accent": Color("7a5c30"), "coat": 10, "seed": 31.0, "vein": Color.BLACK, "veins": 0.0, "size": 22.0})), Fx._keep("guardian_eye", func(): return Themes.mat(Color(.6, .42, .18), .5, .7, .4))]
-	var hilt: Mesh = Fx._keep("guardian_hilt", func(): return Shape.merge([Themes.B(.2, .12, 1.0, 0, -1.72, 0, Themes.mat(Color(.48, .36, .18), 0, .7, .45)), Themes.C(.07, .07, .6, 0, -1.6, 0, Themes.mat(Color(.1, .09, .08)))]))
 	var edge: Mesh = Fx._keep("guardian_edge", func(): return Shape.merge([Themes.pyr(.34, 1, 0, 0, 0, Themes.mat(Color.WHITE))]))   # 根もとが広く、切っ先へ細る刃。長さ 1 で作り、的に届く長さへ伸ばす
-	var body: Node3D = load("res://creatures/titan.glb").instantiate(); var mi: MeshInstance3D = body.find_children("*", "MeshInstance3D", true, false)[0]; var sk: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
-	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, mats[i])
+	var body: Node3D = load("res://creatures/titan.glb").instantiate(); var sk: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
+	body.find_children("*", "MeshInstance3D", true, false)[0].visible = false   # 体は描かず、骨の動きだけを借りる。姿は、関節にともる星と、それをつなぐ光の線
+	var ball: Mesh = Fx._keep("guardian_star", func(): var q := SphereMesh.new(); q.radius = .5; q.height = 1; q.radial_segments = 10; q.rings = 5; return q)
+	var rod: Mesh = Fx._keep("guardian_rod", func(): var q := CylinderMesh.new(); q.top_radius = .5; q.bottom_radius = .5; q.height = 1; q.radial_segments = 6; q.rings = 1; return q)
+	var pale := Color(1, .95, .82); var frames := {}
+	var on := func(bone: String) -> Node3D:   # その骨と一緒に動く枠
+		if not frames.has(bone): var at := BoneAttachment3D.new(); at.bone_name = bone; sk.add_child(at); frames[bone] = at
+		return frames[bone]
+	var star := func(bone: String, at: Vector3, r := .07) -> void:
+		for q in [[r, pale, .95], [r * 1.7, GOLD, .14]]: var n := Magic._glow(ball, q[1], q[2]); n.position = at; n.scale = Vector3.ONE * q[0] * 2; on.call(bone).add_child(n)
+	var line := func(bone: String, from: Vector3, to: Vector3, w := .09) -> void:
+		var y := to - from; var x := y.cross(Vector3(.3, .2, .9)).normalized()
+		for q in [[w, pale, .9], [w * 2.2, GOLD, .16]]: var n := Magic._glow(rod, q[1], q[2]); n.transform = Transform3D(Basis(x * q[0], y, x.cross(y.normalized()) * q[0]), (from + to) / 2); on.call(bone).add_child(n)
+	var hip := Vector3(0, 1.15, 0); var chest := Vector3(0, 2.05, 0)
+	line.call("root", hip, chest, .07); star.call("root", hip, .12); star.call("root", chest, .16); line.call("root", chest, Vector3(0, 2.25, -.05)); line.call("neck", Vector3.ZERO, Vector3(0, .13, -.03)); star.call("head", Vector3(0, .2, 0), .14)
+	for sd in [-1.0, 1.0]:
+		var n: String = "L" if sd < 0 else "R"
+		line.call("root", chest, Vector3(sd * .7, 2.05, 0)); star.call("arm_" + n, Vector3.ZERO); line.call("arm_" + n, Vector3.ZERO, Vector3(sd * .1, -.63, .02)); star.call("fore_" + n, Vector3.ZERO, .06); line.call("fore_" + n, Vector3.ZERO, Vector3(0, -.75, -.05)); star.call("fore_" + n, Vector3(0, -.75, -.05), .06)
+		line.call("root", hip, Vector3(sd * .22, 1.15, 0)); star.call("leg_" + n, Vector3.ZERO, .09); line.call("leg_" + n, Vector3.ZERO, Vector3(sd * .03, -.53, -.03), .06); star.call("shin_" + n, Vector3.ZERO, .08); line.call("shin_" + n, Vector3.ZERO, Vector3(0, -.62, -.1), .06); star.call("shin_" + n, Vector3(0, -.62, -.1), .1)
 	var me := s.grip(); var foot := _floor(s, Vector3(0, 0, me.z + .5 * sc)); var gi := Node3D.new(); gi.scale = Vector3.ONE * sc; gi.position = foot + Vector3.DOWN * H * 1.05; gi.add_child(body); s.add_child(gi)   # 術者を包む位置に、同じ向きで立つ。兜の少し上から見下ろすので、振り下ろした刃の面が見える
 	var see := Node3D.new(); see.position = foot + Vector3(0, 3.1 * sc, -.5 * sc); s.add_child(see); g.perch = see; g.perch_aim = s.global_position; s.tree_exited.connect(func(): g.perch_w = 0.0)
-	var grip := Node3D.new(); grip.position = Vector3(0, 2.3, -.35); gi.add_child(grip); var hm := MeshInstance3D.new(); hm.mesh = hilt; grip.add_child(hm)   # 剣は肩を軸に、腕と一緒に回る
+	var grip := Node3D.new(); grip.position = Vector3(0, 2.3, -.35); gi.add_child(grip)   # 剣は肩を軸に、腕と一緒に回る
 	var far := absf(foot.z - .35 * sc); var drop := foot.y + 2.3 * sc; var reach := Vector2(far, drop).length() / sc; var down := atan2(far, drop)   # 肩から的までの長さ(体の寸法で)と、的を打つときの腕の角度
 	var core := Magic._glow(edge, Color(1, .96, .85), .95); var halo := Magic._glow(edge, GOLD, .3)   # 刃は白金色の光。芯と、まわりのにじみ
 	for n in [core, halo]: n.rotation.x = PI; n.position.y = -1.75; n.scale = Vector3(1.0 if n == core else 2.2, .01, .5 if n == core else 1.1); grip.add_child(n)
