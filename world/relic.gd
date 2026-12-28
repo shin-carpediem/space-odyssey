@@ -67,16 +67,16 @@ static func weathered(p: Planet, ruin: Node3D, parts: Array, stone: Material) ->
 	_overgrow(p, ruin, r, land, shafts)
 	return Shape.merge(out)
 
-# 参道: 一枚の板をやめ、敷石を一枚ずつ地面に沿って置く。沈み、傾き、欠けて、抜けた所からは土がのぞく
+# 参道: 一枚の板をやめ、敷石を一枚ずつ地面に沿って置く。沈み、傾き、欠けて、抜けた所からは土がのぞく。人は地面の高さを歩くので、上の面は地面とほぼ同じ高さにそろえる (高いと足が石にめり込む)
 static func _pave(out: Array, r: RandomNumberGenerator, size: Vector3, mid: Vector3, land: Callable, old: Material) -> void:
-	var kinds := range(5).map(func(i): return block(Vector3(2.36, .6, 1.86), .6, .34, Vector3(i * 17, 0, 0)))
+	var kinds := range(5).map(func(i): return block(Vector3(2.36, .6, 1.86), .6, .16, Vector3(i * 17, 0, 0)))
 	for j in int(size.z / 1.95):
 		for i in range(-1, 6):
 			var x := (i - 2.5 + .5 * (j % 2)) * 2.48; var z := mid.z - size.z / 2 + (j + .5) * 1.95; var edge := absf(x) > 5.8
 			if absf(x) > 7.3 or r.randf() < (.4 if edge else .09): continue
-			x += r.randfn() * .07; z += r.randfn() * .06; var y: float = land.call(x, z); var sx: float = land.call(x + 1, z) - y; var sz: float = land.call(x, z + 1) - y
-			var n := (Vector3(-sx, 1, -sz) + Vector3(r.randfn(), 0, r.randfn()) * (.07 if edge else .035)).normalized(); var a := Vector3.RIGHT.slide(n).normalized()
-			out.append([kinds[r.randi() % 5], Transform3D(Basis(a, n, a.cross(n)) * Basis(Vector3.UP, r.randfn() * .025 + PI * (r.randi() % 2)), Vector3(x, y - .19 - absf(r.randfn()) * .05, z)), old])
+			x += r.randfn() * .07; z += r.randfn() * .06; var y: float = land.call(x, z); var sx: float = (land.call(x + 1, z) - land.call(x - 1, z)) / 2; var sz: float = (land.call(x, z + 1) - land.call(x, z - 1)) / 2
+			var n := (Vector3(-sx, 1, -sz) + Vector3(r.randfn(), 0, r.randfn()) * (.02 if edge else .01)).normalized(); var a := Vector3.RIGHT.slide(n).normalized()
+			out.append([kinds[r.randi() % 5], Transform3D(Basis(a, n, a.cross(n)) * Basis(Vector3.UP, r.randfn() * .025 + PI * (r.randi() % 2)), Vector3(x, y - .27 - absf(r.randfn()) * .01, z)), old])
 
 static func _overgrow(p: Planet, ruin: Node3D, r: RandomNumberGenerator, land: Callable, shafts: Array) -> void:
 	var H := Planet.HALL; var tufts := []; var ferns := []

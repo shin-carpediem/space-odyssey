@@ -50,6 +50,14 @@ func run() -> void:
 	check(seen.size() >= 7, "地球には、ほとんどの区分がそろう %s" % [seen.keys()])
 	var camel: Species = Species.of("earth").filter(func(s): return s.plan == "camel")[0]; var gull: Species = Species.of("earth").filter(func(s): return s.plan == "bird")[0]
 	check(camel.suits(Planet.Eco.DRY) and not camel.suits(Planet.Eco.FOREST) and gull.suits(Planet.Eco.SNOW), "ラクダは乾いた地にだけ、鳥はどこにでも")
+	title = "参道"
+	for n in p.ruins:   # 敷石を踏む足が、石にめり込みも浮きもしない
+		var stones: TriangleMesh = n.get_child(-1).mesh.generate_triangle_mesh(); var rise := []
+		for i in 900:
+			var d := (n.transform * Vector3(i % 13 - 6, 0, Planet.HALL + 16 + i * .06)).normalized(); var foot := n.transform.affine_inverse() * (d * (p.R + p.wade(d)))
+			var hit := stones.intersect_ray(foot + Vector3(0, 1.5, 0), Vector3.DOWN)
+			if not hit.is_empty() and hit.position.y > foot.y: rise.append(hit.position.y - foot.y)   # 石が低い所には、足と同じ高さの地面が見える
+		rise.sort(); check(rise.size() > 200 and rise[rise.size() * 9 / 10] < .06, "敷石の上の面は、歩く高さにそろう (%d 点、上から一割で %.3f m)" % [rise.size(), rise[rise.size() * 9 / 10] if rise.size() else -1.0])
 	title = "森"
 	var wood := Vector3.ZERO
 	for i in 20000:
