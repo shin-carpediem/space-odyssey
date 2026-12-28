@@ -347,7 +347,7 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
 const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "titan": 10, "massif": 12, "sentinel": 9, "prism": 7, "orb": 10, "shroud": 13}   # 姿ごと: 石・氷・鋼板・なめらか・山・垂れる岩の層
-const VEINS := {"titan": .5, "dusk": .7, "abyss": .7}   # 肌を光のひびが走る姿と、その強さ。ほかは素材の肌理だけで見せる
+const VEINS := {"titan": .1, "dusk": .2, "abyss": .2}   # 肌を光のひびが走る姿と、その強さ。無傷のうちはほのかに。傷みの光 (wear) と見分けがつくように。ほかは素材の肌理だけで見せる
 const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "titan": "8a6a3a", "massif": "e4e8ec", "prism": "e6f8ff", "orb": "c8ccd4", "shroud": "71675c"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
