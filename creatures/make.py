@@ -97,7 +97,7 @@ def write(name, body):
     shade = np.zeros(len(v))
     if shutil.which("blender"):
         with tempfile.TemporaryDirectory() as tmp:
-            np.savez(tmp + "/in.npz", v=v, f=f, lamps=np.array(body.lamps, float).reshape(-1, 3))
+            np.savez(tmp + "/in.npz", v=v, f=f, lamps=np.array(body.lamps, float).reshape(-1, 4))
             subprocess.run(["blender", "-b", "--python-exit-code", "1", "-P", str(Path(__file__).with_name("shade.py")), "--", tmp + "/in.npz", tmp + "/out.npz", str(ROUGH.get(name, 0))], check=True, capture_output=True)
             d = np.load(tmp + "/out.npz"); shade = d["shade"]; keep = np.zeros(len(v))   # 光る所のまわりは彫らない。くぼむと、光る面がはみ出して太って見える
             for c, r, _ in body.eyes: keep = np.maximum(keep, np.clip(1.5 - np.linalg.norm((v - c) / (np.array(r if np.ndim(r) else (r, r, r)) + .08), axis=1), 0, 1))
@@ -507,7 +507,7 @@ def massif():   # 山そのもの。主峰のまわりに峰が連なり、尾�
     return b
 
 def shroud():   # 岩の層が、布を掛けたように垂れて重なる巨体。顔も手足もない。層は頂で折れて垂れ、襞を寄せ、欠けた裾の奥から光がもれる。裾の岩の幕が前後に振れて進む
-    b = Body(.034, .012); sheets = []
+    b = Body(.034, .012)
     smooth = lambda a, c, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (c - a), 0, 1))
     away = lambda a, d: np.angle(np.exp(1j * (a - d)))
     def bend(p): y = p[:, 1] / 5.5; return p[:, 0] / .87 - .62 * y ** 3 + .34 * np.sin(y * 3.3), p[:, 2] / .87 + .5 * y ** 3 - .22 * np.sin(y * 3.2)   # 芯はまっすぐ立たず、うねって前へのしかかる
@@ -530,15 +530,8 @@ def shroud():   # 岩の層が、布を掛けたように垂れて重なる巨�
         def f(p):
             solid, over, side = parts(p); t = thick + 3 * smooth(.55, .95, over)   # 奥は詰まっている
             return np.maximum(np.maximum(solid, -(solid + t)), np.maximum(-over, side)) * .62
-        b.form(bone, (0, (top + hem) / 2 - .2, 0), (1.75, (top - hem) / 2 + 1.0, 1.75), f, tint); sheets.append((parts, thick))
+        b.form(bone, (0, (top + hem) / 2 - .2, 0), (1.75, (top - hem) / 2 + 1.0, 1.75), f, tint)
     b.tall = 5.5272   # 背丈は技の出る高さと名札の高さを決めるので、きっちり合わせる
-    def embers():   # 層のすきまの、いちばん奥の空いた所に、灯りを間をあけて置く。灯りは点なので、近くの岩だけが照り、離れると闇に沈む
-        p = np.random.default_rng(5).uniform((-1.2, .2, -1.2), (1.2, 5.2, 1.2), (60000, 3)); free = b.field(p) > .075; p = p[free]; deep = np.zeros(len(p))
-        for parts, t in sheets: s, over, side = parts(p); deep = np.maximum(deep, np.where((s < -t) & (side < -.05), np.clip(over, 0, 1), 0))
-        out = []; p, deep = p[deep > .3], deep[deep > .3]
-        for at in ((.05, 2.85, -.5), (.4, 1.2, -.45), (-.45, 1.0, -.45)): deep[np.linalg.norm(p - at, axis=1).argmin()] = 9   # 正面の腰と裾は、必ず灯す。上だけが光ると、顔に見える
-        while len(p): i = deep.argmax(); out.append(p[i]); keep = np.linalg.norm(p - p[i], axis=1) > .95; p, deep = p[keep], deep[keep]
-        return out
     top = b.bone("crest", "root", (0, 5.0, 0), (Z, 0, .012, 2)); up = b.bone("fall_a", "root", (0, 4.6, 0), (X, .7, .016, 2)); mid = b.bone("fall_b", "root", (0, 3.6, 0), (Z, 1.5, .02, 2)); low = b.bone("fall_c", "root", (0, 2.6, 0), (X, 2.2, .022, 2))
     def slab(bone, c, e, turn, lean, tint):   # 折れて突き出た岩板。turn は横の向き、lean は傾き
         ct, st, cl, sl = np.cos(turn), np.sin(turn), np.cos(lean), np.sin(lean)
@@ -559,7 +552,9 @@ def shroud():   # 岩の層が、布を掛けたように垂れて重なる巨�
     sheet(up, 4.35, 3.75, .8, 1.06, 7, .8, (-.08, -.04), (-.22, -.06), ((5.4, .4, .8), (2.4, .4, .75)), tint=ACCENT)
     sheet(up, 4.85, 4.35, .86, 1.12, 6, 3.7, (.14, .04), (.24, .1), ((1.7, .45, 1.15), (4.2, .35, .45)))
     sheet(top, 5.2, 4.92, .82, 1.0, 5, 3.0, (-.18, -.1), (-.3, -.12), ((4.9, .4, .6), (.5, .3, .28)), .1, tint=ACCENT)
-    b.lamps = embers(); print("灯り", np.round(b.lamps, 2).tolist())
+    # 層の奥の灯り (位置, 強さ)。灯りは点なので、近くの岩だけが照り、離れると闇に沈む。頂の近くに二つ並べると目に見えるので、上は左の小さな一つだけにし、腰をいちばん広く明るく、裾へ散らす
+    b.lamps = [(.71, 4.34, -.24, .3), (.22, 2.97, -.47, 1.3), (.47, 2.8, -.28, .4), (.54, 1.48, -.43, .6), (-.78, 1.4, -.48, .2), (.31, .61, -.56, 1), (-.37, .23, -.46, .8),
+        (.05, .52, .53, 1), (-.66, 2.55, .21, 1), (.27, 3.49, .51, .25), (.17, 4.54, .52, .5), (-.58, 1.24, .44, .6)]
     return b
 
 # ---------------------------------------------------------------- 星の獣。天体をかたどった宙に浮く巨体。海の上と宇宙にだけ現れる

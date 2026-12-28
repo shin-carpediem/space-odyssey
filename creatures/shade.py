@@ -1,6 +1,6 @@
 """Blender で体の表面を仕上げる。make.py から呼ばれる:  blender -b --python-exit-code 1 -P shade.py -- 入力.npz 出力.npz 荒さ
 入力は v(頂点) f(三角形)。荒さ > 0 なら岩の欠けた面のような凹凸を彫り込み、そのうえで光の届きにくさ(くぼみ・脇・重なりの陰)を頂点ごとに焼く。
-lamps(光の点) が一つでもあれば、体の奥に置いた灯りとして、岩肌に落ちる光と影も焼く。
+lamps(光の点と強さ) が一つでもあれば、体の奥に置いた灯りとして、岩肌に落ちる光と影も焼く。
 出力は v(彫ったあとの頂点) n(法線) shade(0 開けている 〜 1 奥まっている) lit(灯りの当たる強さ)。頂点の数と順は変えない。"""
 import sys
 import bpy, numpy as np
@@ -31,8 +31,8 @@ if len(lamps):
     if sc.world.node_tree:
         for q in sc.world.node_tree.nodes:
             if q.type == "BACKGROUND": q.inputs["Strength"].default_value = 0   # 空の明るみは混ぜない
-    for i, at in enumerate(lamps):
-        l = bpy.data.lights.new("l%d" % i, "POINT"); l.energy = 10; l.shadow_soft_size = .03; o = bpy.data.objects.new("l%d" % i, l); o.location = at; sc.collection.objects.link(o)
+    for i, (*at, power) in enumerate(lamps):
+        l = bpy.data.lights.new("l%d" % i, "POINT"); l.energy = 10 * power; l.shadow_soft_size = .03; o = bpy.data.objects.new("l%d" % i, l); o.location = at; sc.collection.objects.link(o)
     bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, target="VERTEX_COLORS")
     buf = np.empty(n * 4, "f4"); me.color_attributes["lit"].data.foreach_get("color", buf); lit = buf.reshape(-1, 4)[:, 0]; print("LIT", np.percentile(lit, [5, 25, 50, 75, 90, 97, 100]).round(3))
 np.savez(dst, v=out.reshape(-1, 3), n=nor.reshape(-1, 3), shade=1 - ao.reshape(-1, 4)[:, 0], lit=lit)

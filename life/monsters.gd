@@ -207,7 +207,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	for q in pops: q[2] += dt
 	pops = pops.filter(func(q): return q[2] < 1.0)
 
-const GAPS := [Vector3(.3, 4.81, -1.0), Vector3(.85, 4.05, -.5), Vector3(.1, 3.25, -.85)]   # 垂れる岩の層の、正面から見えるすきま (姿の座標)
+const GAPS := [Vector3(.1, 3.2, -.85), Vector3(.85, 4.05, -.5), Vector3(.35, .9, -.75)]   # 垂れる岩の層の、正面から見えるすきま (姿の座標)
 
 # 巨体は踏みつけて衝撃の輪を広げる(跳べばかわせる)
 func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
