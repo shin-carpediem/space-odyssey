@@ -11,9 +11,6 @@ const INFO := {
 		"lines": ["……見ない顔だな。その船、いい改造してやがる。", "ここじゃ記憶だって売り物さ。", "ネオンが消えた夜は一度もない。だから誰も星を知らない。"]},
 	"ancient": {"jp": "古代神殿文明", "type": "terra", "road": Color(.72, .66, .54), "glow": 0.0, "skin": Color(.75, .55, .4), "cloth": Color(.95, .93, .85),
 		"lines": ["おお、天より降りし方よ。神殿はあなたを待っていました。", "石碑の光は、星渡りの民が残したものと伝わります。", "神々は去ったのではない。旅に出たのです。"]},
-	"wafu": {"jp": "和の都", "type": "terra", "road": Color(.6, .57, .5), "glow": 0.0, "skin": Color(.9, .72, .58), "cloth": Color(.6, .12, .2),
-		"over": {"tree": 2, "leaf": Color(1, .55, .7), "atmo": Color(.5, .62, .95)},
-		"lines": ["ようお越しやす。桜は一年中、散っては咲きますえ。", "鳥居の先は、別の星につながっていると申します。", "急がずとも、星は逃げませぬ。お茶でもいかがです?"]},
 	"steam": {"jp": "蒸気機関の街", "type": "desert", "road": Color(.25, .2, .17), "glow": 0.0, "skin": Color(.85, .66, .52), "cloth": Color(.35, .22, .12),
 		"over": {"cols": [Color(.42, .36, .27), Color(.34, .33, .2), Color(.6, .55, .48), Color(.3, .25, .21)], "atmo": Color(.75, .6, .42), "clouds": .6, "tree": 2, "leaf": Color(.35, .33, .13)},
 		"lines": ["圧力よし、歯車よし!今日も街は動いとる!", "あんたの船、石炭はどこにくべるんだ?", "飛行船の終点は雲の上。その先は、あんたらの領分だ。"]},
@@ -188,29 +185,6 @@ static func build(t: String) -> Dictionary:
 				[[B(9, 10, 9, 0, -1, 0, st), B(10, .8, 10, 0, 9, 0, rd), B(6, 10, 6, 0, 9.8, 0, st, Vector3(0, PI / 4, 0)), C(2.2, 2.6, 6, 0, 19.8, 0, st, 10), C(3.4, 2.2, 1.6, 0, 25.8, 0, gold, 12), S(2, 4, 0, 26.6, 0, fire, 12)], 6, 30, true],   # 火をともす高い塔
 				[range(6).map(func(i): return C(.6, .75, 7, 3.4, -.2, -10 + i * 4, st, 10)) + [B(9.6, 1.2, 23, 0, -1, 0, st), B(.9, 7, 22, -3.6, -.2, 0, st), B(9, .9, 23, 0, 6.8, 0, st), roof(10, 2.8, 24, 0, 7.7, 0, rd)] + range(3).map(func(i): return C(.7, .5, 1.3, -1.5, -.2, -7 + i * 7, rd, 10)), 5, 11, true],   # 市の立つ柱廊
 				[[C(10, 10, 1.2, 0, -1, 0, st, 24), C(7, 7, .2, 0, .1, 0, rd, 24), B(.5, 9, .5, 0, -2, 0, gold, Vector3(.7, 0, 0)), B(1.6, 1.2, 1.6, 0, -.4, -2.6, st)] + range(12).map(func(i): return B(.8, 1.4 + (i % 3) * .5, .8, cos(i * TAU / 12) * 8.6, -.4, sin(i * TAU / 12) * 8.6, st)), 0, 6, true]]   # 日時計の広場
-		"wafu":
-			var rd := mat(Color(.78, .13, .08)); var wh := mat(Color(.94, .92, .86)); var ti := mat(Color(.2, .23, .28)); var wd := mat(Color(.32, .2, .12)); var gold := mat(Color(1, .72, .25), .2, .7, .3); var pinkt := mat(Color(1, .6, .74)); var lan := mat(Color(1, .5, .15), 2.2)
-			var pag := []
-			for i in 5:
-				var w := 20.0 - i * 2.4
-				pag.append_array([B(w * .7, 9, w * .7, 0, i * 10 - 1, 0, wh if i % 2 else rd), pyr(w * 1.5, 4, 0, i * 10 + 7.5, 0, ti, w * .7)])
-			ce = [[pag + [C(.2, .5, 14, 0, 51, 0, gold)], 12, 60], [[B(44, 14, 36, 0, -1, 0, mat(Color(.5, .5, .48))), B(32, 9, 26, 0, 13, 0, wh), pyr(42, 6, 0, 21, 0, ti, 24), B(22, 8, 18, 0, 26, 0, wh), pyr(30, 6, 0, 33, 0, ti, 14), roof(14, 7, 13, 0, 38, 0, ti), S(1, 3, -6, 44, 0, gold), S(1, 3, 6, 44, 0, gold)], 26, 45]]
-			k = [[[B(12, 5, 9, 0, -.5, 0, wh), B(12.3, .6, 9.3, 0, 1.5, 0, wd), roof(16, 5, 12, 0, 4.5, 0, ti), S(.6, 1.4, 5, 2.4, 5.2, lan), S(.6, 1.4, -5, 2.4, 5.2, lan)], 7, 9],
-				[[C(.6, .7, 11, -5, -1, 0, rd), C(.6, .7, 11, 5, -1, 0, rd), B(16, 1.3, 1.5, 0, 9.8, 0, rd), B(12, .9, 1, 0, 7.2, 0, rd), B(17, .5, 2, 0, 11.1, 0, ti)], 0, 12],
-				[[B(1, 2, 1, 1, 0, 0, ti), S(.6, 1, 1, 2, 0, lan)] + Flora.at(Flora.broad(Color(1, .55, .7), 3), -5, 4) + Flora.at(Flora.broad(Color(1, .66, .78), 4), 6, -5), 0, 8],
-				[[B(11, 9, 11, 0, -1, 0, wd), pyr(17, 4, 0, 7.5, 0, ti, 8), B(8, 6, 8, 0, 11, 0, wh), pyr(14, 5, 0, 16.5, 0, ti)], 7, 21]]
-			mv = [[[S(.9, 2.2, 0, 0, 0, lan)], 60, 20, 280, 28, 1.6]]
-			var pond := mat(Color(.15, .35, .4), 0, .3, .15)
-			k += [[[C(10, 10, .4, 0, -.2, 0, pond, 24), ring(9, .35, 0, -4, 1.7, rd, Vector3(PI / 2, 0, 0)), ring(9, .35, 0, -4, -1.7, rd, Vector3(PI / 2, 0, 0))] + range(13).map(func(i): return B(1.7, .3, 3.6, sin((i - 6) * .18) * 8.6, -4 + cos((i - 6) * .18) * 8.6, 0, wd, Vector3(0, 0, -(i - 6) * .18))), 0, 6, true],   # 太鼓橋
-				[range(4).map(func(i): return B(.5, 16, .5, (i % 2 * 2 - 1) * 2.6, -1, (i / 2 * 2 - 1) * 2.6, wd)) + [B(6.4, .4, 6.4, 0, 12, 0, wd), B(5.6, .3, .3, 0, 6, 2.6, wd), B(5.6, .3, .3, 0, 6, -2.6, wd), B(.3, .3, 5.6, 2.6, 6, 0, wd), B(.3, .3, 5.6, -2.6, 6, 0, wd), pyr(8.5, 3, 0, 15, 0, ti), S(.7, 1.4, 0, 13.2, 0, gold)], 3, 18, true],   # 火の見櫓
-				[range(5).map(func(i): return [C(.35, .42, 7, -3, -1, -8 + i * 4, rd), C(.35, .42, 7, 3, -1, -8 + i * 4, rd), B(8.6, .7, .8, 0, 5.7, -8 + i * 4, rd), B(7, .5, .6, 0, 4.3, -8 + i * 4, rd)]).reduce(func(acc, v): return acc + v, []), 0, 7, true],   # 連なる鳥居
-				[[B(9, 8, 7, 0, -1, 0, wh), B(9.3, 2.6, 7.3, 0, -1, 0, ti), roof(11.5, 4, 9, 0, 7, 0, ti), B(2, 3.2, .3, 0, 0, 3.7, wd), B(1.2, 1.2, .3, 0, 4.6, 3.6, wd)], 6, 11]]   # 蔵
-			var stn := mat(Color(.5, .5, .48)); var brz := mat(Color(.3, .36, .3), 0, .6, .5); var pine := mat(Color(.15, .35, .15))
-			k += [[[B(7, 5.5, 6, -2.5, -1, 0, wh), B(7.3, 1.6, 6.3, -2.5, -1, 0, wd), roof(9, 3.6, 8, -2.5, 4.5, 0, ti), ring(4.4, .3, 3.4, 3.6, 0, wd, Vector3(0, 0, PI / 2)), C(.4, .4, 2.6, 2.4, 2.3, 0, wd, 8, Vector3(0, 0, PI / 2)), B(11, .4, 3, 5, -.2, 0, pond)] + range(4).map(func(i): return B(.25, 8.6, .25, 3.4, -.7, 0, wd, Vector3(i * PI / 4, 0, 0))) + range(8).map(func(i): return B(1.3, .2, 1.5, 3.4, 3.5 + sin(i * PI / 4) * 4.4, cos(i * PI / 4) * 4.4, wd, Vector3(i * PI / 4, 0, 0))), 6, 9, true],   # 水車小屋
-				[[pyr(9, 3, 0, -1, 0, stn, 7)] + range(4).map(func(i): return B(.6, 7.5, .6, (i % 2 * 2 - 1) * 2.6, 2, (i / 2 * 2 - 1) * 2.6, wd)) + [B(6.4, .5, .5, 0, 8.6, 2.5, wd), B(6.4, .5, .5, 0, 8.6, -2.5, wd), pyr(11.5, 3.6, 0, 9.4, 0, ti, 2), S(.5, 1, 0, 13, 0, gold, 8), C(1.0, 1.5, 2.8, 0, 4.6, 0, brz, 14), C(.15, .15, 2, 0, 7.4, 0, wd), C(.3, .3, 5, 3.5, 5.2, 0, wd, 8, Vector3(PI / 2, 0, 0))], 4, 14, true],   # 鐘つき堂
-				[[B(11, 1.6, 11, 0, -1, 0, wd), B(11.6, .3, 11.6, 0, .6, 0, wh)] + range(4).map(func(i): return B(.5, 6, .5, (i % 2 * 2 - 1) * 5, .6, (i / 2 * 2 - 1) * 5, wd)) + [roof(14, 4.6, 13.5, 0, 6.6, 0, ti), B(10.5, 5.4, .3, 0, .9, -5.1, wh), S(2.4, 2.6, 0, 2.6, -4.9, pine, 10), B(.3, 2, .3, 0, .9, -4.9, wd), B(3, .4, 9, -7, .2, 2, wd, Vector3(0, .25, 0)), B(.2, 1.2, 9, -8.4, .6, 2.3, rd, Vector3(0, .25, 0))], 8, 11, true],   # 舞の舞台
-				[[pyr(7, 6, -7, -1, 0, stn, 5.6), pyr(7, 6, 7, -1, 0, stn, 5.6), B(21, 4.6, 7.4, 0, 5, 0, wh), B(21.3, .5, 7.7, 0, 5, 0, wd), roof(24, 4.4, 10, 0, 9.6, 0, ti), S(.8, 2, 0, 13.4, 4.4, gold, 8), S(.8, 2, 0, 13.4, -4.4, gold, 8)], 0, 15, true],   # 櫓のある門
-				[[B(20, .3, 16, 0, -.15, 0, wh), B(20.6, 1.6, .6, 0, -1, -8.2, stn), B(.6, 1.6, 17, -10.2, -1, 0, stn), B(21, .4, 1, 0, .6, -8.2, ti), S(2.2, 2.6, -5, -1, -2, stn, 7), S(1.3, 1.5, -2.6, -.9, -3, stn, 6), S(1.7, 3.2, 5, -1, 2.5, stn, 7), S(1, 1, 6.6, -.8, 4, stn, 6), S(1.4, 1.2, 1, -.8, -5, stn, 6), ring(3.6, .12, -4.4, .15, -2.4, stn), ring(3.2, .12, 5.4, .15, 3, stn)], 0, 3, true]]   # 石の庭
 		"steam":
 			var br := win(Color(.45, .22, .15), Color(1, .6, .2), .5, 1.2, Vector2(2.6, 4)); var bs := mat(Color(.8, .55, .22), 0, .85, .3); var ir := mat(Color(.17, .16, .16), 0, .6, .5); var cv := mat(Color(.75, .62, .42)); var sm := mat(Color(.6, .57, .53))
 			var gear := func(r: float, x: float, y: float, z: float) -> Array:
@@ -301,8 +275,8 @@ static func build(t: String) -> Dictionary:
 				[[B(2, 23, 2, 0, -1, 0, dk), B(3.4, 3, 3.4, 0, 21, 0, wh), S(1.6, 3.2, 0, 23.2, 0, li, 12)] + range(8).map(func(i): return B(.3, 3, .3, cos(i * PI / 4) * 9, -1, sin(i * PI / 4) * 9, dk)) + range(8).map(func(i): return B(3.6, .2, 3.6, cos(i * PI / 4) * 9, 2, sin(i * PI / 4) * 9, so, Vector3(.5, -i * PI / 4 - PI / 2, 0))), 3, 27, true]]   # 日を集める塔
 	return {"centers": ce, "kinds": k, "movers": mv}
 
-# 街角の小物: 街灯のほか、文明によって たいまつ / 灯籠 / 棒つき飴 / 結晶
-const STREET := {"earth": "lamp", "future": "lamp", "cyber": "lamp", "ancient": "torch", "wafu": "lantern", "steam": "lamp", "candy": "lolli", "machine": "lamp", "crystal": "crystal", "colony": "lamp"}
+# 街角の小物: 街灯のほか、文明によって たいまつ / 棒つき飴 / 結晶
+const STREET := {"earth": "lamp", "future": "lamp", "cyber": "lamp", "ancient": "torch", "steam": "lamp", "candy": "lolli", "machine": "lamp", "crystal": "crystal", "colony": "lamp"}
 static func street(t: String) -> ArrayMesh:
 	var i: Dictionary = INFO[t]
 	if STREET[t] == "lamp":
@@ -311,9 +285,6 @@ static func street(t: String) -> ArrayMesh:
 	var parts := []
 	match STREET[t]:
 		"torch": parts = [C(.05, .08, 1.5, 0, 0, 0, mat(Color(.1, .1, .12))), C(.22, .08, .22, 0, 1.5, 0, mat(Color(.95, .7, .25), .1, .7, .3)), C(0, .16, .5, 0, 1.68, 0, mat(Color(1, .45, .1), 3))]
-		"lantern":
-			var tr := mat(Color(.33, .21, .12))
-			parts = [B(.4, .06, .4, 0, 0, 0, tr), B(.34, .9, .34, 0, .06, 0, mat(Color(1, .82, .55), 1.5)), B(.42, .06, .42, 0, .96, 0, tr)]
 		"lolli":
 			var wh := mat(Color(.93, .92, .88))
 			parts = [C(.05, .05, 1.6, 0, 0, 0, wh), C(.5, .5, .14, 0, 1.4, 0, mat(Color(.92, .15, .25), 0, 0, .85, 5), 20, Vector3(PI / 2, 0, 0)), ring(.28, .06, 0, 1.47, .08, wh, Vector3(PI / 2, 0, 0))]

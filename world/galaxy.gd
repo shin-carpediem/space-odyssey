@@ -93,7 +93,6 @@ static func _solar() -> Array[Body]:
 	world.call("ガニメデ", "ancient", 1700.0, j + Vector3(-17000, -1500, 14000), {"ruin": true})
 	var s: Vector3 = at.call(158000, 300)
 	gas.call("土星", 6500.0, s, [Color(.9, .78, .55), Color(.75, .6, .4), Color(.97, .92, .78)], true)
-	world.call("タイタン", "wafu", 1700.0, s + Vector3(-9000, 5000, -19000))
 	var u: Vector3 = at.call(195000, 150)
 	gas.call("天王星", 4200.0, u, [Color(.6, .87, .9), Color(.5, .78, .85), Color(.85, .97, .98)], false)
 	world.call("チタニア", "candy", 1500.0, u + Vector3(9000, 2500, 9000))
