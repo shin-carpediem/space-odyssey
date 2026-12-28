@@ -243,9 +243,6 @@ func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
 		"岩塊崩落":   # 角ばった岩と、こぼれるかけら
 			F.call([Vector2(-.8, -.1), Vector2(-.35, -.85), Vector2(.5, -.8), Vector2(.9, -.15), Vector2(.4, .4), Vector2(-.45, .35)])
 			F.call([Vector2(-.6, .65), Vector2(-.3, .6), Vector2(-.45, .95)]); F.call([Vector2(.2, .7), Vector2(.55, .65), Vector2(.4, 1)])
-		"鎧神断岳":   # 兜と、振り下ろす大剣
-			F.call([Vector2(-.9, .1), Vector2(-.9, -.55), Vector2(-.55, -.9), Vector2(-.2, -.55), Vector2(-.2, .1)])
-			L.call([Vector2(.9, -.95), Vector2(-.1, .95)]); L.call([Vector2(.25, -.35), Vector2(.85, -.05)])
 		"万象再生":   # 陣の輪と、芽
 			c.draw_arc(p, r * .95, 0, TAU, 24, col, 1.5)
 			L.call([Vector2(0, .6), Vector2(0, -.1)]); L.call([Vector2(0, .1), Vector2(-.5, -.4)]); L.call([Vector2(0, -.1), Vector2(.5, -.6)])
