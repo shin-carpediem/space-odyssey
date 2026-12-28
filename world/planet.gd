@@ -176,9 +176,9 @@ func height(dir: Vector3) -> float:
 	return natural_height(dir) + dip(dir)
 
 # クレーターによる上げ下げ
-func dip(dir: Vector3) -> float:
+func dip(dir: Vector3, some := craters) -> float:
 	var h := 0.0
-	for c in craters:
+	for c in some:
 		var q := dir.distance_to(c.dir) * R / c.r
 		if q < 1.7: h += c.depth * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q))
 	return h
@@ -293,6 +293,7 @@ func _build_city(style: Dictionary, i: int) -> void:
 	for f in c.things:
 		if scars.has(f.id): f.draw(false); c.set_broken(f, true)
 	_seat_rubble()
+	for n in c._rubble.values(): _ride(n)
 
 func update_cities(cam: Vector3, t: float) -> void:
 	if cities.is_empty() or cam.length() > R * 5: return
@@ -501,7 +502,9 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 		add_child(root)
 		c.props = root
 	chunks[k] = c
-	if not craters.is_empty(): _follow(c)
+	if not craters.is_empty():
+		_follow(c)
+		if not still() and _over(c, _moving, 1.7): _under.append(k)
 
 # 壊せる木や岩を一つ載せる。i はその地形の中の通し番号 (記録に残る)、slot は描く側の番号
 func _add_thing(things: Array, kind: String, k: Vector4i, i: int, at: Transform3D, slots: Array, slot: int) -> void:
@@ -522,6 +525,7 @@ func update_lod(cam: Vector3, t: float) -> void:
 	if _told != position:   # 原点が動いたら、草木に星の中心を伝え直す
 		_told = position
 		for m in plants: m.set_shader_parameter("dent_at", _told)
+	if craters or _close: _pick_close(cam)
 	frame += 1
 	mutex.lock()
 	var ready := done.slice(0, 2)   # 一コマに載せる地形は二枚まで
@@ -599,19 +603,28 @@ func _read_craters() -> void:
 	for c in old: c.aim(0.0)
 	craters.append_array(old.slice(0, DENTS - craters.size()))   # ponytail: 埋まりかけが五つ以上重なったら、余りはその場で消す。二秒に五つ埋める技はない
 
-func _tell_craters() -> void:
-	for m in [mat] + plants: _tell_dents(m)
-func _tell_dents(m: ShaderMaterial) -> void:
-	m.set_shader_parameter("dent_n", craters.size())
-	m.set_shader_parameter("dent", PackedVector4Array(craters.map(func(c): return Vector4(c.dir.x, c.dir.y, c.dir.z, c.r))))
-	m.set_shader_parameter("dent_d", PackedFloat32Array(craters.map(func(c): return c.depth)))
+func _tell_craters() -> void: _tell_dents([mat], craters); _tell_dents(plants, _close)
+func _tell_dents(to: Array, list: Array) -> void:
+	var at := PackedVector4Array(list.map(func(c): return Vector4(c.dir.x, c.dir.y, c.dir.z, c.r)))
+	for m in to: m.set_shader_parameter("dent_n", list.size()); m.set_shader_parameter("dent", at)
+	_tell_depth(to, list)
+func _tell_depth(to: Array, list: Array) -> void:
+	var deep := PackedFloat32Array(list.map(func(c): return c.depth))
+	for m in to: m.set_shader_parameter("dent_d", deep)
+
+# 草木に伝える穴は、カメラのまわりに描く草木へ届くものだけ。頂点ごとに全部の穴を調べるので、遠い穴まで渡すとスマホで重い
+var _close: Array[Crater] = []
+func _pick_close(cam: Vector3) -> void:
+	var up := cam.normalized(); var reach := R * 1.57 / (1 << maxi(max_depth - 3, 0)) * 2.8   # 草木を載せるいちばん粗い地形は、親が大きさの 1.9 倍に入ると出る (_visit)。その親の隅まで
+	var now := craters.filter(func(c): return c.dir.distance_to(up) * R < c.r * 1.7 + reach)
+	if now != _close: _close = now; _tell_dents(plants, _close)
 
 # 地面と一緒に上げ下げする形。その材質に、えぐれた跡を伝える
 func adopt(mesh: Mesh) -> void:
 	for i in (mesh.get_surface_count() if mesh else 0):
 		var m := mesh.surface_get_material(i) as ShaderMaterial
 		if m == null or m in plants: continue
-		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_at", _told); _tell_dents(m)
+		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_at", _told); _tell_dents([m], _close)
 
 # 壊した跡を残す。同じ所なら広げるだけ
 func wreck(pos: Vector3, r: float) -> void:
@@ -673,12 +686,31 @@ func still() -> bool: return craters.all(func(c): return c.t >= 1)
 
 func _reshape() -> void:
 	_read_craters()
-	var moved := craters.filter(func(c): return c.t < 1)
+	_moving = craters.filter(func(c): return c.t < 1); _under = []
 	for k in chunks:
 		var c: Dictionary = chunks[k]
-		if not _over(c, moved, 1.7): continue
-		_margin(c)
-		if not c.things.is_empty() and not k in _redraw and _over(c, moved, 1.15): _redraw.append(k)
+		if not _over(c, _moving, 1.7): continue
+		_margin(c); _under.append(k)
+		if not c.things.is_empty() and not k in _redraw and _over(c, _moving, 1.15): _redraw.append(k)
+	_riding = []
+	for d in doors: _ride(d, false)
+	for c in cities:
+		for n in c._rubble.values(): _ride(n)
+	_tell_craters()
+
+# 動く穴のそばの扉と瓦礫を、一緒に運ぶものとして控える。動かない分の高さ (元の地面と、動いていない穴) は変わらないので、ここで一度だけ求める
+var _moving: Array[Crater] = []   # いま動いている穴。全部が止まるまで減らさない
+var _under := []                  # 動く穴にかかる地形
+var _riding := []                 # [物, 向き, 動かない分の高さ, 水に沈めば隠すか]
+func _ride(n: Node3D, hides := true) -> void:
+	if still(): return
+	var d := n.position.normalized()
+	if _moving.any(func(q): return q.dir.distance_to(d) * R < q.r * 1.7): _riding.append([n, d, _bare(n) + dip(d) - dip(d, _moving), hides])
+
+# 扉や瓦礫の下の、えぐれる前の地面の高さ。向きは変わらないので、一度だけ求めて覚えておく
+func _bare(n: Node3D) -> float:
+	if not n.has_meta("bare"): n.set_meta("bare", natural_height(n.position.normalized()))
+	return n.get_meta("bare")
 
 func _over(c: Dictionary, list: Array, reach: float) -> bool:
 	var d: Vector3 = c.base.normalized()
@@ -691,20 +723,20 @@ func stir(dt: float) -> bool:
 	_redraw = _redraw.slice(4)
 	for k in _trail.slice(0, 12): if chunks.has(k): _follow(chunks[k])
 	_trail = _trail.slice(12)
-	var moved := craters.filter(func(c): return c.t < 1)
-	if moved.is_empty(): return false
-	var near := func(n: Node3D) -> bool: return moved.any(func(q): return q.dir.distance_to(n.position.normalized()) * R < q.r * 1.7)
-	var fires := get_tree().get_nodes_in_group("fire").filter(func(n): return n.get_parent() == self and near.call(n))
-	var was := fires.map(func(n): return dip(n.position.normalized()))
-	for c in moved:
+	if still(): return false
+	var fires := get_tree().get_nodes_in_group("fire").filter(func(n): return n.get_parent() == self)
+	var was := fires.map(func(n): return dip(n.position.normalized(), _moving))
+	for c in _moving:
 		c.t = minf(c.t + dt / SINK, 1); c.depth = c.goal if c.t >= 1 else lerpf(c.from, c.goal, smoothstep(0, 1, c.t))
-	craters.assign(craters.filter(func(c): return c.goal > 0 or c.t < 1))
-	_tell_craters()
-	for i in fires.size(): var up: Vector3 = fires[i].position.normalized(); fires[i].position += up * (dip(up) - was[i])   # 火も、扉も瓦礫も、地面と一緒に動く
-	for d in doors: if near.call(d): d.position = d.basis.y * (R + height(d.basis.y))
-	for c in cities:
-		for n in c._rubble.values(): if near.call(n): _seat(n)
-	if _trail.is_empty() or still(): _trail = chunks.keys().filter(func(k): return _over(chunks[k], moved, 1.7))   # 動き終わったら、もう一巡して合わせきる
+	var left := craters.filter(func(c): return c.goal > 0 or c.t < 1)
+	if left.size() < craters.size(): craters = left; _tell_craters()   # 埋まりきった
+	else: _tell_depth([mat], craters); _tell_depth(plants, _close)
+	for i in fires.size(): var up: Vector3 = fires[i].position.normalized(); fires[i].position += up * (dip(up, _moving) - was[i])   # 火も、扉も瓦礫も、地面と一緒に動く
+	for q in _riding:
+		if not is_instance_valid(q[0]): continue
+		var h: float = q[2] + dip(q[1], _moving); q[0].position = q[1] * (R + h)
+		if q[3]: q[0].visible = h > sea - 1
+	if _trail.is_empty() or still(): _trail = _under.duplicate()   # 動き終わったら、もう一巡して合わせきる
 	return true
 
 # 描くときの上げ下げは描画の側の当たりに入らないので、細かさを決める中心と、画面の外かどうかを見る箱を、地面に合わせて動かす。余裕を持たせてあるので、一コマに少しずつでよい
@@ -737,11 +769,11 @@ func set_broken(f: Fragile, on: bool) -> void:
 		for c in cities:
 			if f in c.things:
 				c.set_broken(f, on)
-				if c._rubble.has(f.id): _seat(c._rubble[f.id])   # いま出来た瓦礫だけ。全部を置き直すと、まとめて壊したときに画面が止まる
+				if c._rubble.has(f.id): _seat(c._rubble[f.id]); _ride(c._rubble[f.id])   # いま出来た瓦礫だけ。全部を置き直すと、まとめて壊したときに画面が止まる
 
 # 瓦礫は、えぐれた地面まで下ろす。水に沈んだものは見せない
 func _seat(n: Node3D) -> void:
-	var d := n.position.normalized(); var h := height(d)
+	var d := n.position.normalized(); var h := _bare(n) + dip(d)
 	n.position = d * (R + h); n.visible = h > sea - 1
 func _seat_rubble() -> void:
 	for c in cities:

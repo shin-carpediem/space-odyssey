@@ -18,7 +18,42 @@ func run() -> void:
 		check(earth.scars.craters["1:2"].size() >= 2, "地面がえぐれている %d" % earth.scars.craters["1:2"].size())
 		await watch(["万象再生"], 12.0 / slow * 60, slow)
 		check(earth.scars.craters["1:2"].is_empty() and absf(earth.dip(spot)) < .001, "再生で元の高さに戻る")
-	Engine.time_scale = 1
+	Engine.time_scale = 1; g.dismount()
+	await rubble()
+	await far()
+
+# 遠くの穴は草木に伝えず、近づけば伝わる
+func far() -> void:
+	title = "遠くの穴"
+	var up := (g.walker.pos - earth.position).normalized(); var side := up.cross(Vector3.UP).normalized()
+	for i in 16: earth.dig(up.rotated(side, .5 + i * .15) * earth.R, 200, 40)
+	await until(earth.still, 5); await frames(2)
+	check(earth._close.is_empty() and earth.plants.all(func(m): return m.get_shader_parameter("dent_n") == 0) and earth.mat.get_shader_parameter("dent_n") == 16, "離れた穴は、地面にだけ伝わる %d" % earth._close.size())
+	var worst := 0.0
+	for i in 60: await stand(up.rotated(side, i * .02) * earth.R); worst = maxf(worst, mismatch())   # 穴の間を 80 m ずつ飛び移る
+	check(not earth._close.is_empty() and worst < .05, "近づけば草木にも伝わる %d (ずれ 最大 %.3f m)" % [earth._close.size(), worst])
+	earth.fill(up * earth.R, 20000); await until(earth.still, 5); await frames(2)
+	check(earth.craters.is_empty() and earth._close.is_empty() and earth.plants.all(func(m): return m.get_shader_parameter("dent_n") == 0), "埋めれば、伝える穴もなくなる")
+
+# 瓦礫は、動く間も済んだ後も、その場の高さをじかに計算した所にある。動いている間に崩れた建物の瓦礫も
+func rubble() -> void:
+	title = "瓦礫"
+	var c := earth.cities[0]; await stand(c.at(100, 17).origin); await until(func(): return not c.people.is_empty(), 5)
+	var all: Array = c.things.filter(func(f): return f.kind == Fragile.BUILDING); var at := c.at(c.radius + 200, 0).origin.normalized() * earth.R
+	for f in all.slice(0, 60): earth.set_broken(f, true)
+	var low := func() -> float: return c._rubble.values().map(func(n): var d: Vector3 = n.position.normalized(); return absf(n.position.length() - earth.R - earth.natural_height(d) - earth.dip(d)) if n.visible == (earth.height(d) > earth.sea - 1) else 1e9).max()
+	var was: Array = c._rubble.values().map(func(n): return n.position.length()); var worst := 0.0
+	earth.dig(at, 200, 60); earth.dig(c.center * earth.R, 90, 20)
+	for i in 180:
+		if i == 40: for f in all.slice(60, 90): earth.set_broken(f, true)
+		if i == 70: earth.dig(at, 200, 30)   # 動いている途中で、もう一つ
+		await process_frame; worst = maxf(worst, low.call())
+	await until(earth.still, 5); await frames(2)
+	check(c._rubble.size() >= 80 and worst < .005 and low.call() < .005, "地面と一緒に動く %d 個 (ずれ 最大 %.4f m)" % [c._rubble.size(), worst])
+	check(range(was.size()).any(func(i): return absf(c._rubble.values()[i].position.length() - was[i]) > 5), "えぐれた分だけ動いている")
+	earth.fill(at, 2000); await until(earth.still, 5); await frames(2)
+	check(range(was.size()).all(func(i): return absf(c._rubble.values()[i].position.length() - was[i]) < .005), "埋まれば元の高さに戻る")
+	for f in all.slice(0, 90): earth.set_broken(f, false)
 
 # 技を続けて放ち、1コマずつ、見える地面・足もと・まわりのものを比べる
 func watch(names: Array, n: float, slow: float) -> void:
@@ -52,6 +87,8 @@ var _seen := {}
 func mismatch() -> float:
 	var me := g.walker.pos - earth.position; var most := 0.0
 	var n = earth.mat.get_shader_parameter("dent_n"); var at = earth.mat.get_shader_parameter("dent"); var deep = earth.mat.get_shader_parameter("dent_d")
+	for c in earth.chunks.values():   # 描いている草木には、そこへ届く穴がすべて伝わっている
+		if c.props and c.props.visible: for w in [Vector3.ZERO, Vector3.ONE, -Vector3.ONE]: var u: Vector3 = (c.base + w * c.size * .5).normalized(); most = maxf(most, absf(earth.dip(u) - earth.dip(u, earth._close)))
 	for c in earth.chunks.values():
 		if not c.mi.visible or c.center.distance_to(me) > 1500: continue
 		var id: int = c.mi.get_instance_id()
