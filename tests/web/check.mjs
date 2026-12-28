@@ -19,7 +19,7 @@ if (!/^https?:/.test(src)) {   // スレッドを使う書き出しなので、�
 	}).listen(0, "127.0.0.1");
 	await new Promise(ok => server.once("listening", ok)); url = `http://127.0.0.1:${server.address().port}/`;
 }
-const browser = await chromium.launch({ channel: "chrome", headless: process.env.HEADED ? false : true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ channel: "chrome", headless: process.env.HEADED ? false : true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", ...(process.env.UNCAP ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"] : [])] });
 let bad = 0;
 async function play(name, opts, drive) {
 	const ctx = await browser.newContext(opts); const page = await ctx.newPage(); const errors = [];
@@ -57,7 +57,7 @@ if (scene) {   // 撮影: スクリプトが「SHOT:名前」と言ったら撮�
 	await page.waitForTimeout(1500); await page.mouse.click(640, 360);   // 本物のクリックでマウスを渡す。「クリックして始める」の帯が消える
 	await end.catch(e => { console.log("  NG " + e.message); bad++; });
 	console.log(`${scene}: ${n} 枚 / エラー ${bad} 件`);
-	await browser.close(); server?.close(); process.exit(bad ? 1 : 0);
+	await Promise.race([browser.close(), new Promise(ok => setTimeout(ok, 5000))]); process.exit(bad ? 1 : 0);   // まれにブラウザが閉じきらない
 }
 await play("pc", PC, async p => {   // クリックで始め、少し歩いて、見回す
 	await p.mouse.click(640, 360); await p.waitForTimeout(500);
