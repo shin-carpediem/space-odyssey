@@ -32,7 +32,7 @@ func outlet() -> void:
 	eq(Array(range(1, AudioServer.bus_count)).map(func(i): return String(AudioServer.get_bus_name(i))), ["Out", "Step"], "出口の名")
 	eq(ProjectSettings.get_setting("audio/general/default_playback_type.web"), 0, "ブラウザでも、響きと抑えが効く鳴らし方")
 	for n in Sound.SHARED + ["cabin"]:
-		var a := Sound.loop(n); check(a.loop_mode == AudioStreamWAV.LOOP_FORWARD if a is AudioStreamWAV else a.loop and a.beat_count > 0, n + " は繰り返す")
+		var a := Sound.loop(n); check(a.loop_mode == AudioStreamWAV.LOOP_FORWARD and a.loop_begin % 5120 != 0 and a.loop_end < a.get_length() * a.mix_rate - 1 if a is AudioStreamWAV else a.loop and a.beat_count > 0, n + " は繰り返す")
 
 func space() -> void:
 	title = "宇宙"

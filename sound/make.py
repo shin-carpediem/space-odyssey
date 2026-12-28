@@ -296,6 +296,15 @@ LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, cabin, future, terra
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
 
 
+def tune(name, **keys):
+    """Godot の取り込み設定に、繰り返す範囲を書く (初めて作ったときは、一度 Godot に取り込ませてからもう一度)"""
+    cfg = HERE / (name + ".import")
+    if not cfg.exists(): return
+    t = cfg.read_text()
+    for k, v in keys.items(): t = re.sub(rf"^((?:edit/)?{k})=.*$", rf"\1={v}", t, flags=re.M)
+    cfg.write_text(t)
+
+
 def loud(x): return pyloudnorm.Meter(SR).integrated_loudness(np.concatenate([x, x]))
 
 
@@ -308,16 +317,14 @@ for i, f in enumerate(LOOPS + STEPS):
         x *= 10 ** ((-26 - loud(x)) / 20)
         x = np.tanh(x / .5) * .5   # 飛び抜けた山だけを丸める
         if f in (cabin, wind_low):   # 途切れない低い音は、圧縮のわずかな粗でも、つなぎ目が鳴る。低い音しかないので、粗い目の wav で正確に回す
-            q = np.fft.rfft(x, axis=0)[:len(x) // 8 + 1]
-            sf.write(HERE / f"{f.__name__}.wav", np.fft.irfft(q, len(x) // 4, axis=0) / 4, SR // 4, subtype="PCM_16"); print(f.__name__); continue
+            q = np.fft.rfft(x, axis=0)[:len(x) // 8 + 1]; y = np.fft.irfft(q, len(x) // 4, axis=0) / 4
+            # wav の圧縮 (QOA) は、頭では予測が空から始まってざらつく。ひと塊 (5120 個) の助走を付けて、温まった所へ戻る。
+            # 塊の境目や音の終わりでちょうど回ると 1 個だけ跳ねるので、1000 個ずらす (助走は終わりと同じ波なので、どこで回っても同じ)
+            sf.write(HERE / f"{f.__name__}.wav", np.concatenate([y[-5120:], y]), SR // 4, subtype="PCM_16"); tune(f"{f.__name__}.wav", loop_mode=2, loop_begin=4120, loop_end=len(y) + 4120); print(f.__name__); continue
         x = np.concatenate([x[-SR:], x, x[:SR // 2]])   # 圧縮は音の端を崩すので、前に 1 秒、後ろに半秒の余白を付け、内側だけを繰り返す (.import の loop_offset と beat_count)
         k = np.arange(-256, 256) / 256   # Godot は回るとき、終わりの続きの 256 個を引かせながら頭に重ねる。頭を同じだけ満ちさせておくと、足して元の波に戻る
         x[SR - 256:SR + 256] *= np.abs(k)[:, None]
-        cfg = HERE / f"{f.__name__}.ogg.import"
-        if cfg.exists():
-            t = cfg.read_text()
-            for k, v in [("loop", "true"), ("loop_offset", "1.0"), ("bpm", "60.0"), ("beat_count", str((len(x) - SR // 2) // SR))]: t = re.sub(rf"^{k}=.*$", f"{k}={v}", t, flags=re.M)
-            cfg.write_text(t)
+        tune(f"{f.__name__}.ogg", loop="true", loop_offset=1.0, bpm=60.0, beat_count=(len(x) - SR // 2) // SR)
         with sf.SoundFile(HERE / f"{f.__name__}.ogg", "w", SR, 2, format="OGG", subtype="VORBIS", compression_level=.97) as o:
             for j in range(0, len(x), SR): o.write(x[j:j + SR])
     else:
