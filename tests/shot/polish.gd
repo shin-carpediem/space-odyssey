@@ -1,6 +1,6 @@
 extends RefCounted
 # 決まったカメラから世界の見た目を撮り、そのつどコマ時間も測る。変える前と後で同じ画を見比べるために。
-# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花を、同じ所の昼と夕で) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
+# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花を、同じ所の昼と夕で) か SET=light (同じ場所の朝・昼・夕・夜) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
 var t: ShotStage; var g: Game; var only: PackedStringArray
 
 func run(stage: ShotStage) -> void:
@@ -10,6 +10,7 @@ func run(stage: ShotStage) -> void:
 		"earth": await earth()
 		"aged": await aged()
 		"move": await move()
+		"light": await light()
 		_: await worlds()
 
 # p の dir の上 up_m に置いたカメラを、向き yaw・見下ろし pitch (度) で構え、地形がそろうまで待って撮る
@@ -84,7 +85,7 @@ func earth() -> void:
 # 日を動かして、dir の地平から deg 度の高さに置く。az は dir のまわりの向き (度)
 func sun_at(p: Planet, dir: Vector3, deg: float, az: float) -> void:
 	var side := dir.cross(Vector3.UP).normalized().rotated(dir, deg_to_rad(az))
-	g.star.position = p.position + (side * cos(deg_to_rad(deg)) + dir * sin(deg_to_rad(deg))) * g.star.position.distance_to(p.position)
+	g.star.position = p.position + (side * cos(deg_to_rad(deg)) + dir * sin(deg_to_rad(deg))) * g.star.position.distance_to(p.position); relight(p)
 
 # 長い時がたった跡。遺構と森と草花を、同じカメラで昼と夕に撮る
 func aged() -> void:
@@ -118,7 +119,7 @@ func worlds() -> void:
 	for n in ["水星", "金星", "月", "火星", "エウロパ", "ガニメデ", "チタニア", "トリトン"]:
 		var p := t.planet(n); var s := sun_of(p)
 		await view(n + "3宇宙", p, (s + Vector3(.5, .4, .3)).normalized(), p.R * 1.9, 0, -90, 55)
-		var d := find(p, func(q): return q.dot(s) > .4 and q.dot(s) < .75 and p.height(q) > p.sea + 8 and p.normal_at(q).dot(q) > .96)
+		var d: Vector3 = find(p, func(q): return q.dot(s) > .4 and q.dot(s) < .75 and p.height(q) > p.sea + 8 and p.normal_at(q).dot(q) > .96)
 		await view(n + "1地表", p, d, 1.75, 60, 0)
 		var side := d.cross(Vector3.UP).normalized(); var yaw := rad_to_deg(side.signed_angle_to(s.slide(d).normalized(), d))
 		await view(n + "4空", p, d, 1.75, yaw + 12, 38, 85)   # 日のある側の空
@@ -135,3 +136,29 @@ func move() -> void:
 			var from := g.cam.position; var fwd := (-g.cam.basis.z).slide(d).normalized()
 			for i in 8:
 				g.cam.position = from + fwd * m[2] * (i + 1); tick(p, m[1]); await t.process_frame; await t.shot("%s%s+%d" % [n, m[0], i])
+
+# 恒星を動かして、p の dir に立つ人から見た時刻を変える。el: 日の高さ、az: カメラの向き yaw から見た日の方角 (度。左が正)
+func hour(p: Planet, dir: Vector3, yaw: float, el: float, az: float) -> void:
+	dir = dir.normalized(); var f := dir.cross(Vector3.UP).normalized().rotated(dir, deg_to_rad(yaw + az))
+	g.star.position = p.position + (f * cos(deg_to_rad(el)) + dir * sin(deg_to_rad(el))) * 60000; relight(p)
+
+func relight(p: Planet) -> void:
+	for q in g.planets:
+		if q == p or q.landable: for m in q.find_children("*", "MeshInstance3D", false, false): if m.material_override is ShaderMaterial: m.material_override.set_shader_parameter("sun", sun_of(q))
+		if q.mat: q.mat.set_shader_parameter("sun_l", sun_of(q))
+
+func light() -> void:
+	var p := t.planet("地球"); var home := g.star.position - p.position;
+	var grass := Vector3(.56226, .595681, -.573609); var wood := Vector3(.834692, -.224606, -.502833)   # 場所は決め打ち。探すと1枚ごとに10秒かかる
+	for c in [["谷", Vector3(.540729, .665566, -.514426), 6, 90, -3], ["山裾", Vector3(-.192243, .5886, .785234), 4, 270, -2], ["草原", grass, 1.75, 30, -2], ["森", wood, 1.75, 0, 0]]:
+		for h in [["1朝", 5, 150], ["2昼", 42, -70], ["3夕", 3, 28], ["4夜", -45, 0]]:
+			hour(p, c[1], c[3], h[1], h[2]); await view(c[0] + h[0], p, c[1], c[2], c[3], c[4])
+	g.star.position = p.position + home; relight(p)   # ここからは、ゲームの中のほんとうの日の向き
+	for c in [["ニューヨーク", Vector3(-.104961, .684458, .721457)], ["リオ", Vector3(.662088, -.148914, .734482)], ["リマ", Vector3(.352812, -.307445, .883743)]]:   # 夜の街を、離れた高みから
+		var d: Vector3 = c[1]; var to: Vector3 = p.cities.reduce(func(a, b): return a if a.center.distance_to(d) < b.center.distance_to(d) else b).center
+		await view("街の灯" + c[0], p, d, 4, yaw_to(d, to), -3)
+	await view("本当の夜の草原", p, Vector3(.6184, -.224058, .753246), 1.75, yaw_to(Vector3(.6184, -.224058, .753246), t.planet("土星").position - p.position) + 50, 6)
+	for c in [["土星", Vector3(.961766, -.097789, -.255821)], ["木星", Vector3(.311974, .834869, -.453505)], ["月", grass]]:   # 昼の空の、ほかの星
+		var to: Vector3 = (t.planet(c[0]).position - p.position).normalized(); await view("昼空の" + c[0], p, c[1], 1.75, yaw_to(c[1], to), rad_to_deg(asin(c[1].normalized().dot(to))) * .7, 60)
+
+func yaw_to(d: Vector3, to: Vector3) -> float: d = d.normalized(); return rad_to_deg(d.cross(Vector3.UP).normalized().signed_angle_to(to.slide(d).normalized(), d))
