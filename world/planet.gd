@@ -47,6 +47,8 @@ const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75
 	["シンガポール", 1.3, 103.8], ["ナイロビ", -1.3, 36.8], ["ブエノスアイレス", -34.6, -58.4], ["バンクーバー", 50.5, -122.0], ["リマ", -12.0, -76.5], ["ラゴス", 7.0, 4.0],
 	["オークランド", -37.0, 174.8], ["パース", -32.0, 116.5], ["アンカレッジ", 61.5, -150.0], ["ノヴォシビルスク", 55.0, 83.0], ["ドバイ", 24.5, 54.5], ["レイキャビク", 64.5, -21.0]]   # terrain.gdshader の city_c は24まで
 var cities: Array[City] = []
+var _city_c := PackedVector3Array()   # 街の中心と、敷地のならしが届く距離 (割合の二乗)。高さを調べるたびに全部の街を見るので、速く飛ばすため
+var _city_near := 0.0
 var scars: Scars
 class Crater:
 	var dir: Vector3; var r: float; var depth := 0.0   # depth はいまの深さ。from から goal へ、少しずつ移る
@@ -211,7 +213,9 @@ func cut(dir: Vector3) -> float:
 # 谷を刻む前の高さ。木や岩の並びは常にこれで決める(番号がずれると記録と合わなくなる)
 func _plain_height(dir: Vector3) -> float:
 	var h := _raw_height(dir)
-	for c in cities:  # 都市の敷地は平らにならす
+	for i in _city_c.size():  # 都市の敷地は平らにならす
+		if dir.distance_squared_to(_city_c[i]) > _city_near: continue
+		var c := cities[i]
 		var q: float = dir.distance_squared_to(c.center) * R * R
 		var far: float = c.radius + 180
 		if q < far * far:
@@ -293,6 +297,7 @@ func _plan_cities() -> void:
 		c.title = EARTH_CITIES[i][0] if earth else Themes.INFO[body.theme].jp + " 第%d都市" % (plan.size() + 1)
 		add_child(c); plan.append(c)
 	cities = plan
+	for c in cities: _city_c.append(c.center); _city_near = maxf(_city_near, pow((c.radius + 181) / R, 2))
 
 # 街の敷地、またはその縁から margin 以内か
 func in_city(dir: Vector3, margin := 15.0) -> bool:
