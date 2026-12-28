@@ -212,6 +212,11 @@ func foes() -> void:
 	mo.rare = 0; mo.clear()
 	mo.clear(); await stand(back)
 	mo.wait = 1e9; mo.clear()
+	var beams := func() -> Array: return earth.get_children().filter(func(n): return n is MeshInstance3D and n.mesh == Fx._kept.get("tube"))
+	mo.clear(); await secs(3); var rock := await foe(Monsters.KINDS.keys().filter(func(n): return Monsters.KINDS[n][1] == "shroud")[0], 260); near_eq(rock.tall, 5.527, .01, "垂れる岩の層の背丈は変わらない"); rock.slam = 0; rock.bite = 1   # bite が大きいままだと、描かれる位置が前へ飛ぶ
+	await until(func(): return beams.call().size() > 0, 4); await frames(3)
+	check(beams.call().size() == 6 and beams.call().all(func(n): return absf(n.position.distance_to(rock.pos) / rock.big() - 4) < 1.5), "垂れる岩の層は、体のすきまの三か所から光を出す")
+	mo.clear(); await secs(3)
 	var god := await foe(Monsters.BOSS, 300); god.slam = 0
 	check(await until(func(): return god.slam > 1, 4), "巨神は遠くから、目の光で地を焼く")
 	m.imbue = 5; m._tint = Arcana.VOID; var g0: float = god.hp; g.monsters._hit(god, 10); m.imbue = 0

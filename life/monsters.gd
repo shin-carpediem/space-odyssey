@@ -194,6 +194,8 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	for q in pops: q[2] += dt
 	pops = pops.filter(func(q): return q[2] < 1.0)
 
+const GAPS := [Vector3(.3, 4.81, -1.0), Vector3(-.4, 4.0, -.75), Vector3(.35, 3.3, -.6)]   # 垂れる岩の層の、正面から見えるすきま (姿の座標)
+
 # 巨体は踏みつけて衝撃の輪を広げる(跳べばかわせる)
 func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	f.slam -= dt
@@ -215,10 +217,15 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 				for i in 9: spots.append(me + (to * randf_range(-10, 10) + to.cross(up) * randf_range(-10, 10)))
 				_thrust(p, spots, Fx.blade(), Vector3(6, 6, 6), Color(.62, .64, .68), true)
 		return
-	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神と衣の影のひとにらみ: 目から地を焼く光。光の当たる所から逃げる
-		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .87 if f.row[1] == "shroud" else f.tall * .32 if f.rise > 0 else 1.7); var r := 24.0
-		var b := Fx.beam(p, col)
-		Fx.flow(b[0], func(q): Fx.span(b, eye, at, .5 if q < .6 else 7 * (1 - pow((q - .6) / .4, 3))), 2.5).tween_callback(func(): for n in b: n.queue_free())
+	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神のひとにらみと、垂れる岩の層のすきまからもれる光: 地を焼く。光の当たる所から逃げる
+		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .32 if f.rise > 0 else 1.7); var r := 24.0
+		var from: Array = GAPS.map(func(v): return f.transform * v) if f.row[1] == "shroud" else [eye]   # 光の出どころ。垂れる岩の層は、層のすきまの三か所からもれて一点に集まる
+		for i in from.size():
+			var b := Fx.beam(p, col); var k := 1.0 if i == 0 else .4
+			if from.size() > 1: b.append(Fx.halo(p, from[i], col, 1))
+			Fx.flow(b[0], func(q):
+				Fx.span(b, from[i], at, k * (.5 if q < .6 else 7 * (1 - pow((q - .6) / .4, 3))))
+				if b.size() > 2: b[2].scale = Vector3.ONE * k * 34 * (q / .6 if q < .6 else 1 - (q - .6) / .4), 2.5).tween_callback(func(): for n in b: n.queue_free())
 		Fx.script(f, [[1.5, func():
 			Fx.burst(p, at + d * 5, col, r * 1.3, 1.0); Fx.light(p, at + d * 8, col, r * 6, 9, .8); Shape.spray(p, at, Color(.4, .36, .32), 70, r * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
 			if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
