@@ -161,7 +161,7 @@ void fragment(){
 		EMISSION+=vec3(0.75,0.88,1.0)*tw*0.9*smoothstep(45.0,4.0,dist)*(1.0-rocky);
 	}
 	ALBEDO*=1.0-0.3*wetness; ROUGHNESS=mix(ROUGHNESS,0.3,wetness*0.8); // 雨に濡れた地面は暗く、光る
-	FOG=haze(dist);
+	FOG=haze_to(dist,normalize((INV_VIEW_MATRIX*vec4(-VIEW,0.0)).xyz));
 	EMISSION+=far_sun(ALBEDO,up,sun_l,dist);
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }

@@ -14,6 +14,6 @@ void fragment(){
 	ALBEDO=col*(0.7+0.5*w2); ROUGHNESS=1.0; SPECULAR=0.0;
 	EMISSION=ALBEDO*pow(1.0-max(dot(NORMAL,VIEW),0.0),3.0)*0.05;
 	EMISSION+=far_sun(ALBEDO,p,sun,length(VERTEX));
-	FOG=haze(length(VERTEX));
+	FOG=haze_to(length(VERTEX),normalize((INV_VIEW_MATRIX*vec4(-VIEW,0.0)).xyz));
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }
