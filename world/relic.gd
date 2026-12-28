@@ -79,20 +79,20 @@ static func _pave(out: Array, r: RandomNumberGenerator, size: Vector3, mid: Vect
 			out.append([kinds[r.randi() % 5], Transform3D(Basis(a, n, a.cross(n)) * Basis(Vector3.UP, r.randfn() * .025 + PI * (r.randi() % 2)), Vector3(x, y - .27 - absf(r.randfn()) * .01, z)), old])
 
 static func _overgrow(p: Planet, ruin: Node3D, r: RandomNumberGenerator, land: Callable, shafts: Array) -> void:
-	var H := Planet.HALL; var tufts := []; var ferns := []
+	var H := Planet.HALL; var tufts := []
 	var put := func(list: Array, at: Vector3, s: float) -> void: list.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled_local(Vector3(s, s * r.randf_range(.8, 1.2), s)), at))
 	var around := func(a: float, d: float, y := NAN) -> Vector3: var x := sin(a) * d; var z := cos(a) * d; return Vector3(x, land.call(x, z) if is_nan(y) else y, z)
 	for i in 120:   # 基壇の根もと。土がたまる所ほどよく茂る
 		var a := r.randf() * TAU
 		if absf(wrapf(a, -PI, PI)) < .18 or _n.get_noise_2d(a * 300, 7) < -.12: continue
 		put.call(tufts, around.call(a, H + 15.9 + r.randf() * .9), r.randf_range(.7, 1.35))
-		if i % 2: put.call(ferns, around.call(a + .02, H + 16.2 + r.randf() * 1.2), r.randf_range(.6, 1.3))
+		if i % 2: for k in 4: r.randf()   # 後の草木の並びを変えないために、乱数だけ進める
 	for i in 150:   # 段の隅と、敷石の目地
 		var k := i % 3; var a := r.randf() * TAU
 		if _n.get_noise_2d(a * 260, k * 50) > -.05: put.call(tufts, around.call(a, [H + 8.6 + r.randf() * 1.8, H + 10.75 + r.randf() * .4, H + 13.35 + r.randf() * .4][k], [1.45, 1.0, .5][k] - .02), r.randf_range(.35, .8))
 	for i in 90: var x := (r.randi_range(-3, 3) + .5) * 2.48; var z := H + 15.5 + r.randf() * 60; put.call(tufts, Vector3(x, land.call(x, z) - .02, z), r.randf_range(.4, .9))
 	for i in 70: var a := r.randf() * TAU; if _n.get_noise_2d(a * 200, 90) > -.1: put.call(tufts, around.call(a, H + r.randf_range(7, 10.6), Planet.HALL_H + 2.95), r.randf_range(.7, 1.5))   # 軒の上
-	var wood := Color(.1, .24, .08); Flora.plant(ruin, p.body.leaf, {"fern": ferns})
+	var wood := Color(.1, .24, .08)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = p.grass_mesh; mm.instance_count = tufts.size()
 	for i in tufts.size(): mm.set_instance_transform(i, tufts[i]); mm.set_instance_color(i, Color(r.randf_range(.55, 1), 1, 1))
 	var g := MultiMeshInstance3D.new(); g.multimesh = mm; g.visibility_range_end = 190; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ruin.add_child(g)

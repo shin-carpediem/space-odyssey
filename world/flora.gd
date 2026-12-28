@@ -287,6 +287,7 @@ static func clear_of(p: Planet, wilds: Dictionary, mid: Vector3, size: float) ->
 	for kind in wilds: out[kind] = wilds[kind].filter(func(x): return keep_out.all(func(q): return x.origin.distance_to(q[0]) > q[1]))
 	return out
 
+const REACH := {"fern": 42.0, "shrub": 52.0, "sprout": 60.0, "log": 130.0, "snag": 130.0}   # 描く距離
 static var _wild := {}
 static func plant(root: Node3D, c: Color, wilds: Dictionary) -> void:
 	for kind in wilds:
@@ -297,9 +298,12 @@ static func plant(root: Node3D, c: Color, wilds: Dictionary) -> void:
 				"shrub": _wild[kind] = grown(c, 31, {"w": .05, "h": .7, "bend": .06, "lean": 0.0, "limbs": 7, "low": .1, "out": .95, "rise": .7, "puff": .2, "leaf": .3, "n": 3, "flute": 0.0, "dead": 0, "moss": 0.0}, false, true)
 				"sprout": _wild[kind] = grown(c, 32, {"w": .1, "h": 6.2, "bend": .22, "lean": .15, "limbs": 11, "low": .22, "out": 2.3, "rise": .62, "puff": .5, "leaf": 1.15, "n": 1, "flute": 0.0, "dead": 0, "moss": 0.0}, false, true)
 				_: _wild[kind] = fallen(0 if kind == "log" else 1)
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _wild[kind]; mm.instance_count = wilds[kind].size()
+			_wild[kind].surface_get_material(0).set_shader_parameter("reach", REACH[kind])
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = _wild[kind]; mm.instance_count = wilds[kind].size()
 		for i in mm.instance_count: mm.set_instance_transform(i, wilds[kind][i])
-		var n := MultiMeshInstance3D.new(); n.name = kind; n.multimesh = mm; n.visibility_range_end = {"fern": 42.0, "shrub": 52.0, "sprout": 60.0}.get(kind, 130.0); root.add_child(n)
+		var mid := mm.get_aabb().get_center()   # 描くかどうかを決める中心。ここから測って、小さな芽から育てる (emerge.gdshaderinc)
+		for i in mm.instance_count: var to: Vector3 = mid - wilds[kind][i].origin; mm.set_instance_custom_data(i, Color(to.x, to.y, to.z, fposmod(i * .618, 1))); mm.set_instance_color(i, Color.WHITE)   # Web版では、色を省くと黒が掛かる
+		var n := MultiMeshInstance3D.new(); n.name = kind; n.multimesh = mm; n.visibility_range_end = REACH[kind]; root.add_child(n)
 		if kind in ["fern", "shrub", "sprout"]: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # 木は齢と枝ぶりごとに形が違うので、形ごとに分けて描く。場所も大きさも番号も、分けない時と同じ
