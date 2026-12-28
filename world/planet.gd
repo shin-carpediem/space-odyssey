@@ -752,11 +752,11 @@ func _make_ruin(dir: Vector3) -> void:
 	var line := BoxMesh.new(); line.size = Vector3(.4, 16, 5.2); parts.append([line, Shape.at(11, 0, -26), glow])
 	var spire := BoxMesh.new(); spire.size = Vector3(4, 44, 4); parts.append([spire, Shape.at(HALL_H + 25), stone])   # 屋根の上の黒い尖塔。遠くからの目印
 	var ruin := Node3D.new()
-	var mi := MeshInstance3D.new()
-	mi.mesh = Shape.merge(parts)
-	ruin.add_child(mi)
 	var x := dir.cross(Vector3(.3, .8, .5)).normalized()
 	ruin.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
+	var mi := MeshInstance3D.new()
+	mi.mesh = Relic.weathered(self, ruin, parts, stone) if body.map else Shape.merge(parts)   # 地球の遺構だけ、長い時を重ねる
+	ruin.add_child(mi)
 	add_child(ruin); ruins.append(ruin)
 
 # pos (星の座標) を、いちばん近い石室から見た位置にする: [遺構, 石室の中の座標, 中心軸からの距離]。近くになければ空
