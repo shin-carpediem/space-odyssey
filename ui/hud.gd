@@ -142,6 +142,10 @@ func _draw_hud() -> void:
 			for ct in p.cities:
 				var cp: Vector3 = p.position + ct.center * (p.R + ct.h + 60)
 				if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 1500): marker(cp, "%s  %s" % [ct.title, dist_str(me.distance_to(cp))], Color(1, .85, .95), 7, ct == best)
+			var sight: Node3D   # いちばん近い自然遺産の名前
+			for n in p.wonders:
+				if sight == null or me.distance_to(p.position + n.position) < me.distance_to(p.position + sight.position): sight = n
+			if sight and me.distance_to(p.position + sight.position) < 2500: marker(p.position + sight.position + sight.basis.y * (sight.get_meta("top") + 15.0), "%s  %s" % [sight.get_meta("name"), dist_str(me.distance_to(p.position + sight.position))], Color(.8, 1, .85), 7, false)
 			var lair: Node3D   # 番人がまだ眠っている遺構のうち、いちばん近いものだけ。画面の外なら縁に向きを出す
 			for i in p.ruins.size():
 				if not p.scars.wards.has("%d:%d:%d" % [p.sys_id, p.body.index, i]) and (lair == null or me.distance_to(p.position + p.ruins[i].position) < me.distance_to(p.position + lair.position)): lair = p.ruins[i]

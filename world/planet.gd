@@ -27,6 +27,7 @@ var n_det := FastNoiseLite.new()
 var n_crater := FastNoiseLite.new()
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
+var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
 var tree_mesh: Mesh
@@ -143,6 +144,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if landable:   # 遺構はどの星にもいくつかある。場所は星ごとに決まっている
 		var rr := RandomNumberGenerator.new(); rr.seed = body.seed * 31 + 7
 		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
+	if body.theme == "earth": Wonders.build(self)
 	if landable: _make_doors()
 
 func _flat(c: Color, emit := 0.0) -> StandardMaterial3D:
@@ -334,6 +336,9 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	for c in cities:
 		var q := c.push_out(pos, margin)
 		if q != pos: return q
+	for n in wonders:   # ponytail: 山と一枚岩は円柱の壁として押し返すだけで、登れない。登らせるなら、形を地形の高さに足す
+		var w: float = n.get_meta("wall"); var l := n.basis.inverse() * (pos - n.position); var d := Vector2(l.x, l.z).length()
+		if w > 0 and d < w + margin and l.y < n.get_meta("top"): return n.position + n.basis * Vector3(l.x, 0, l.z).normalized() * (w + margin) + n.basis.y * l.y
 	var h := _in_hall(pos)   # 石室の壁。入口だけ通れる
 	if not h.is_empty() and h[1].y < HALL_H + 4 and h[1].y > -6 and h[2] > HALL - margin and h[2] < HALL + 4 + margin and not (h[1].z > 0 and absf(h[1].x) < GATE - margin):
 		var l: Vector3 = h[1]; var to: float = (HALL - margin if h[2] < HALL + 2 else HALL + 4 + margin) / h[2]
@@ -485,7 +490,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 					for i in r[kind].size():
 						var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], r[kind][i], slots, i)
 						c.things.append(f)
-						if scars.has(f.id) or in_crater(f.pos()) or ruin_near(f.pos(), HALL + 20): f.draw(false)   # ponytail: 石室の中の木や岩は描かないだけ。壊す・戻すの対象には残る
+						if scars.has(f.id) or in_crater(f.pos()) or ruin_near(f.pos(), HALL + 20) or wonders.any(func(n): return n.position.distance_to(f.pos()) < n.get_meta("r")): f.draw(false)   # ponytail: 石室の中の木や岩は描かないだけ。壊す・戻すの対象には残る
 		add_child(root)
 		c.props = root
 	chunks[k] = c

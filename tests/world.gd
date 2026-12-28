@@ -31,6 +31,18 @@ func run() -> void:
 			if tk.rides[i].node.visible: moving += 1; still += int(tk.rides[i].s == last[i])
 			last[i] = tk.rides[i].s
 	check(moving > 0 and still < moving * .3, "街の乗り物は、ほとんどの時間走っている (止まっていた割合 %d%%)" % (still * 100 / maxi(moving, 1)))
+	title = "自然遺産"
+	var w := p.wonders; var wn := {}
+	for n in w: wn[n.get_meta("name")] = true
+	check(w.size() == Wonders.SITES.size() and wn.size() == w.size(), "地球の自然遺産は、すべて置ける (%d / %d)" % [w.size(), Wonders.SITES.size()])
+	check(w.all(func(n): return not p.in_city(n.position.normalized(), n.get_meta("r")) and not p.ruin_near(n.position, n.get_meta("r") + 100)), "街や遺構とは重ならない")
+	check(w.all(func(n): var k: Array = Wonders.KINDS[Wonders.SITES.filter(func(s): return s[0] == n.get_meta("name"))[0][3]]; var h := p.natural_height(n.position.normalized()); return k[0] == 0 or (k[0] > 0) == (h > p.sea)), "陸のものは陸に、海のものは海にある")
+	var off := 0.0
+	for s in Wonders.SITES:
+		for n in w: if n.get_meta("name") == s[0]: off = maxf(off, n.position.normalized().angle_to(Planet.latlon(s[1], s[2])) * p.R)
+	check(off < 650, "実在の場所から遠くへずれない (最大 %d m)" % off)
+	var fuji_mt: Node3D = w.filter(func(n): return n.get_meta("name") == "富士山")[0]; var skirt := fuji_mt.position + fuji_mt.basis.x * 20
+	check(p.push_out(skirt, .5).distance_to(fuji_mt.position) > 90, "山には登れず、すそで押し返される")
 	title = "エコトープ"
 	eq(p.ecotope(Planet.latlon(-85, 60)), Planet.Eco.SNOW, "極地は雪"); eq(p.ecotope(Planet.latlon(0, -150)), Planet.Eco.WATER, "海は水")
 	var seen := {}

@@ -1,0 +1,133 @@
+class_name Wonders
+# 地球の自然遺産と、名高い自然の景観。実在の場所の緯度経度に、種類ごとの形を据える。街や遺構と重なるときは、近くの空いた所へずらす。
+# [名前, 緯度, 経度, 種類]
+const SITES := [
+	["富士山", 35.4, 138.7, "火山"], ["キリマンジャロ", -3.1, 37.4, "火山"], ["ハワイの火山", 19.4, -155.3, "火山"], ["カムチャツカの火山群", 56.0, 160.6, "火山"], ["エトナ山", 37.7, 15.0, "火山"],
+	["トンガリロ", -39.3, 175.6, "火山"], ["サンガイ", -2.0, -78.3, "火山"], ["テイデ", 28.3, -16.6, "火山"], ["ガラパゴス諸島", -0.7, -90.5, "火山"], ["ケニア山", 0.5, 38.5, "火山"],
+	["サガルマータ", 28.0, 86.9, "高峰"], ["デナリ", 63.1, -152.5, "高峰"], ["アコンカグア", -32.7, -70.0, "高峰"], ["アオラキ", -43.6, 170.1, "高峰"], ["ユングフラウ", 46.5, 8.0, "高峰"], ["ナンダ・デヴィ", 30.4, 79.9, "高峰"],
+	["ウルル", -25.3, 131.0, "一枚岩"], ["ヨセミテ", 37.7, -119.6, "一枚岩"], ["シュガーローフ", -23.5, -42.0, "一枚岩"],
+	["グランドキャニオン", 36.1, -112.1, "卓状台地"], ["モニュメントバレー", 37.0, -110.1, "卓状台地"], ["ロライマ山", 5.1, -60.8, "卓状台地"], ["テーブルマウンテン", -34.3, 20.5, "卓状台地"],
+	["ワディ・ラム", 29.6, 35.4, "卓状台地"], ["パーヌルル", -17.5, 128.4, "卓状台地"], ["タッシリ・ナジェール", 25.5, 9.0, "卓状台地"],
+	["武陵源", 29.3, 110.5, "石柱林"], ["石林", 24.8, 103.3, "石柱林"], ["ツィンギ", -18.7, 44.7, "石柱林"], ["カッパドキア", 38.6, 34.8, "石柱林"], ["メテオラ", 39.7, 21.6, "石柱林"],
+	["ドロミテ", 46.4, 11.8, "石柱林"], ["レナ石柱", 61.1, 127.3, "石柱林"],
+	["ハロン湾", 20.5, 108.0, "海の奇岩"], ["パラオの岩の島々", 7.3, 134.4, "海の奇岩"], ["パンガー湾", 8.0, 98.0, "海の奇岩"],
+	["イグアスの滝", -25.7, -54.4, "滝"], ["ヴィクトリアの滝", -17.9, 25.9, "滝"], ["エンジェルフォール", 5.9, -62.5, "滝"], ["ナイアガラの滝", 43.1, -79.1, "滝"], ["プリトヴィツェ", 44.9, 15.6, "滝"],
+	["カイエトゥールの滝", 5.2, -59.5, "滝"], ["グトルフォス", 64.3, -19.0, "滝"],
+	["パムッカレ", 37.9, 29.1, "石灰棚"], ["黄龍", 32.7, 103.8, "石灰棚"], ["九寨溝", 33.5, 105.0, "石灰棚"],
+	["イエローストーン", 44.5, -110.8, "熱水泉"], ["エル・タティオ", -22.3, -68.0, "熱水泉"], ["ダロル", 14.2, 40.3, "熱水泉"],
+	["イルリサット", 69.2, -51.1, "氷河"], ["ロス・グラシアレス", -50.0, -73.2, "氷河"], ["ヴァトナヨークトル", 64.4, -16.8, "氷河"], ["グレーシャー湾", 58.7, -136.9, "氷河"], ["フィヨルドランド", -45.4, 167.7, "氷河"],
+	["グレートバリアリーフ", -18.3, 148.5, "珊瑚礁"], ["ベリーズ珊瑚礁", 17.3, -87.0, "珊瑚礁"], ["アルダブラ環礁", -9.4, 46.4, "珊瑚礁"], ["トゥバタハ岩礁", 8.9, 119.9, "珊瑚礁"], ["ニンガルー", -22.6, 112.5, "珊瑚礁"],
+	["小笠原諸島", 27.1, 142.2, "珊瑚礁"],
+	["レッドウッド", 41.3, -123.5, "巨木の森"], ["屋久島", 30.3, 130.5, "巨木の森"], ["セコイア", 36.5, -118.6, "巨木の森"], ["バオバブの並木", -20.2, 45.5, "巨木の森"], ["白神山地", 40.5, 140.1, "巨木の森"],
+	["ビャウォヴィエジャの森", 52.7, 23.9, "巨木の森"],
+	["ジャイアンツ・コーズウェー", 55.2, -6.5, "柱状節理"], ["済州の溶岩", 33.4, 126.5, "柱状節理"], ["デビルスタワー", 44.6, -104.7, "柱状節理"],
+	["ナミブ砂海", -24.7, 15.3, "砂丘"], ["ルート砂漠", 30.2, 58.8, "砂丘"], ["タクラマカン", 38.9, 82.0, "砂丘"]]
+# 種類: [置ける所 (1 陸 / -1 海 / 0 どちらでも), 足もとの半径 (草木を生やさない), 通れない半径 (0 なら通り抜けられる), 高さ (目印を出す所)]
+const KINDS := {"火山": [0, 135, 95, 160], "高峰": [1, 120, 85, 230], "一枚岩": [1, 110, 80, 50], "卓状台地": [1, 110, 0, 110], "石柱林": [1, 75, 0, 120], "海の奇岩": [-1, 75, 0, 90],
+	"滝": [1, 125, 0, 75], "石灰棚": [1, 70, 0, 40], "熱水泉": [1, 65, 0, 12], "氷河": [0, 85, 0, 60], "珊瑚礁": [-1, 75, 0, 8], "巨木の森": [1, 70, 0, 110], "柱状節理": [1, 55, 0, 30], "砂丘": [1, 130, 0, 30]}
+static var _made := {}
+
+static func build(p: Planet) -> void:
+	for i in SITES.size():
+		var s: Array = SITES[i]; var k: Array = KINDS[s[3]]; var from := Planet.latlon(s[1], s[2]); var t := from.cross(Vector3(.3, .8, .5)).normalized(); var dir := from; var ok := false
+		for j in 900:   # 実在の場所から渦を巻いて、置ける所を探す
+			dir = (from + t.rotated(from, j * 2.4) * sqrt(j) * 25 / p.R).normalized()
+			var h := p.natural_height(dir); var at := dir * (p.R + h)
+			if (k[0] > 0 and h < p.sea + 3) or (k[0] < 0 and h > p.sea - 4) or p.in_city(dir, k[1] + 40) or p.ruin_near(at, k[1] + 150): continue
+			if k[0] > 0 and not range(6).all(func(q): return absf(p.natural_height((dir + t.rotated(dir, q * TAU / 6) * k[1] * .6 / p.R).normalized()) - h) < 14): continue   # 斜面には据えない。端が宙に浮く
+			if p.wonders.all(func(n): return n.position.distance_to(at) > k[1] + n.get_meta("r") + 30): ok = true; break
+		if not ok: continue
+		var n := MeshInstance3D.new(); n.mesh = mesh(s[3]); var x := dir.cross(Vector3(.3, .8, .5)).normalized().rotated(dir, i * 1.7)
+		n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (p.R + maxf(p.natural_height(dir), p.sea)))
+		n.set_meta("name", s[0]); n.set_meta("r", k[1]); n.set_meta("wall", k[2]); n.set_meta("top", k[3])
+		p.add_child(n); p.wonders.append(n)
+
+# 中心が高く、縁へ下がる山なりの面。f(中心からの割合 0〜1, その場所のゆらぎ -1〜1) が高さ。縁は地面の下へ沈めて、斜面でも浮かない
+static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZERO, zoom := 1.0, RINGS := 26) -> Array:   # zoom: 大きな山の頂だけを重ねるとき、ゆらぎを下の山と揃える
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var SEGS := RINGS * 5 / 3
+	var n := FastNoiseLite.new(); n.seed = sd; n.frequency = 1.3; n.fractal_octaves = 4
+	var v := func(i: int, j: int) -> Vector3:
+		var u := float(i) / RINGS; var a := TAU * (j % SEGS) / SEGS; var q := Vector3(cos(a), 0, sin(a)) * u
+		return q * r + Vector3.UP * (f.call(u, n.get_noise_3dv(q * 1.6 * zoom) * 2) - 30 * u * u)
+	for i in RINGS: for j in SEGS:
+		for t in [[v.call(i, j), v.call(i + 1, j), v.call(i, j + 1)], [v.call(i, j + 1), v.call(i + 1, j), v.call(i + 1, j + 1)]]:
+			if (t[1] - t[0]).cross(t[2] - t[0]).y > 0: t = [t[0], t[2], t[1]]   # 面は上向きに (表は時計回り)
+			for q in t: st.add_vertex(q)
+	st.generate_normals()
+	return [st.commit(), Transform3D(Basis(), at), m]
+
+static func mesh(kind: String) -> ArrayMesh:
+	if _made.has(kind): return _made[kind]
+	var rock := func(c: Color) -> Material: return Themes.mat(c, 0, 0, .95, 7)
+	var grey: Material = rock.call(Color(.33, .31, .29)); var red: Material = rock.call(Color(.5, .25, .14)); var snow := Themes.mat(Color(.92, .95, 1), 0, 0, .6, 9)
+	var leaf := Themes.mat(Color(.13, .33, .1), 0, 0, .8, 5); var pool := Themes.mat(Color(.16, .6, .66), 0, 0, .1, 9)
+	var r := RandomNumberGenerator.new(); r.seed = kind.hash()
+	var spot := func(far: float) -> Vector3: var a := r.randf() * TAU; return Vector3(cos(a), 0, sin(a)) * sqrt(r.randf()) * far
+	var parts := []
+	match kind:
+		"火山":   # すそを長く引く円錐。頂に火口、上のほうは雪
+			var f := func(u: float, w: float) -> float: return 150 * pow(1 - u, 1.6) * (1 + .1 * w) - 28 * smoothstep(.09, 0.0, u)
+			parts = [_mound(140, f, rock.call(Color(.2, .18, .17)), 3), _mound(140 * .3, func(u, w): return f.call(u * .3, w) + .7 + 30 * u * u * .91, snow, 3, Vector3.ZERO, .3)]
+		"高峰":   # 鋭く切り立つ岩峰。上の半分は雪
+			var f := func(u: float, w: float) -> float: return 225 * pow(1 - u, 1.15) * (1 + .4 * w * u)
+			parts = [_mound(125, f, grey, 5), _mound(125 * .45, func(u, w): return f.call(u * .45, w) + .8 + 30 * u * u * .8, snow, 5, Vector3.ZERO, .45)]
+		"一枚岩":   # 平原にただ一つ盛り上がる、赤い岩
+			parts = [_mound(110, func(u, w): return 46 * smoothstep(1.0, .7, u) * (1 + .12 * w), red, 7)]
+			parts[0][1] = Transform3D(Basis.from_scale(Vector3(1, 1, .6)), Vector3.ZERO)
+		"卓状台地":   # 頂が平らで、壁の切り立つ赤い岩山がいくつも立つ
+			for i in 6:
+				var at: Vector3 = spot.call(70); var w := r.randf_range(22, 42); var h := r.randf_range(55, 105)
+				parts.append(_mound(w * 1.45, func(u, n): return h * .5 * pow(1 - u, .8) + 30 * u * u - 20 * u, red, i, at, 1.0, 14)); parts.append(_mound(w, func(u, n): return h * smoothstep(1.0, .8, u) * (1 + .03 * n), red, i + 9, at, 1.0, 16))   # 崩れた岩のすそと、その上の台地
+		"石柱林", "海の奇岩":   # 細く高い岩の柱が林のように立つ。海のものは頂に木が茂る
+			for i in 16:
+				var isle := kind == "海の奇岩"; var at: Vector3 = spot.call(62); var w := r.randf_range(13, 22) if isle else r.randf_range(8, 14); var h := r.randf_range(30, 75) if isle else r.randf_range(50, 115)
+				parts.append(_mound(w, func(u, n): return h * pow(1 - u, .3) * (1 + .12 * n) + 30 * u * u - 25 * u, grey, i, at, 1.0, 12))   # 根もとまで切り立つ
+				if isle: parts.append(Shape.blob(w * .6, w * .3, w * .6, at.x, h * .97, at.z, leaf))
+		"滝":   # 切り立った台地の上を川が流れ、縁から幾筋もの水が落ちる。足もとに滝つぼ
+			var water := Themes.mat(Color(.78, .88, .94), .08, 0, .25, 9)
+			parts.append(_mound(100, func(u, w): return 70 * smoothstep(1.0, .8, u) * (1 + .04 * w), grey, 4))
+			parts.append(Themes.B(46, 1.2, 84, 0, 69.6, 42, pool))   # 台地の上の川
+			for i in 13:
+				var a := (i - 6) * .11 + r.randfn() * .02; var d := Vector3(sin(a), 0, cos(a))
+				parts.append(Themes.B(r.randf_range(3, 8), 76, 1.6, d.x * 90.5, -3, d.z * 90.5, water, Vector3(-.26, a, 0)))
+			parts.append(Themes.C(58, 62, 18, 0, -16.5, 118, pool, 28))
+		"石灰棚":   # 白い石灰の棚が段々に重なり、棚ごとに青い湯をたたえる
+			var lime := Themes.mat(Color(.9, .89, .84), 0, 0, .7, 0)
+			parts.append(Themes.C(62, 70, 16, 0, -22, 0, lime, 26))
+			for i in 7:
+				var w := 60.0 - i * 7.5
+				parts.append(Themes.C(w, w + 3, 9, i * 5.0, i * 5.0 - 8, 0, lime, 26)); parts.append(Themes.C(w - 2.5, w - 2.5, .4, i * 5.0, i * 5.0 + .9, 0, pool, 26))
+		"熱水泉":   # 中心は深い青、縁へ緑・黄・橙と色の輪が広がる泉
+			parts.append(Themes.C(62, 72, 20, 0, -19.5, 0, Themes.mat(Color(.8, .77, .7), 0, 0, .8, 0), 30))
+			var rings := [[50, Color(.8, .36, .1)], [42, Color(.85, .68, .18)], [34, Color(.3, .6, .28)], [27, Color(.12, .58, .68)], [17, Color(.04, .2, .5)]]
+			for i in rings.size(): parts.append(Themes.C(rings[i][0], rings[i][0], .3, 0, .5 + i * .08, 0, Themes.mat(rings[i][1], 0, 0, .15, 9), 30))
+		"氷河":   # 青白い氷の盛り上がりに、砕けた氷の塔が立ち並ぶ
+			var ice := Themes.mat(Color(.72, .86, .94), 0, .1, .15, 9)
+			parts.append(_mound(85, func(u, w): return 16 * (1 - u * u) * (1 + .3 * w), snow, 2))
+			for i in 18:
+				var at: Vector3 = spot.call(66); var h := r.randf_range(18, 55)
+				parts.append(Themes.C(.3, r.randf_range(5, 11), h + 8, at.x, 2, at.z, ice, 5, Vector3(r.randfn() * .2, r.randf() * 3, r.randfn() * .2)))
+		"珊瑚礁":   # 浅い海に、色とりどりの珊瑚が輪になって水面へ顔を出す。輪の中は明るい礁湖
+			parts.append(Themes.C(70, 82, 6, 0, -7, 0, Themes.mat(Color(.78, .8, .68), 0, 0, .8, 0), 30)); parts.append(Themes.C(46, 46, .5, 0, -.9, 0, Themes.mat(Color(.3, .8, .78), 0, 0, .1, 9), 30))
+			var cols := [Color(.9, .45, .5), Color(.95, .6, .25), Color(.6, .35, .75), Color(.92, .88, .8), Color(.3, .7, .6)]
+			for i in 34:
+				var a := i * TAU / 34 + r.randfn() * .05; var d := r.randf_range(47, 66); var w := r.randf_range(3, 7)
+				parts.append(Shape.blob(w, w * r.randf_range(.4, .8), w, cos(a) * d, r.randf_range(-1.6, .2), sin(a) * d, Themes.mat(cols[i % cols.size()], 0, 0, .7, 0)))
+		"巨木の森":   # 雲に届くような巨木が、間をあけて立つ
+			var bark := Themes.mat(Color(.33, .2, .13), 0, 0, .9, 6)
+			for i in 10:
+				var at: Vector3 = spot.call(56); var h := r.randf_range(65, 100)
+				parts.append(Themes.C(1.6, 4.6, h * .8 + 8, at.x, -8, at.z, bark, 12))   # まっすぐな太い幹の上に、この星の針葉樹を大きくした梢を載せる
+				for q in Flora.conifer(Color(.1, .28, .1), i): parts.append([q[0], Transform3D(Basis.from_scale(Vector3.ONE * h * .09), at + Vector3.UP * h * .35) * q[1], q[2]])
+		"柱状節理":   # 六角の黒い石柱が、段々に敷きつめられている
+			var basalt: Material = rock.call(Color(.13, .13, .14))
+			for q in range(-9, 10): for s in range(-9, 10):
+				var at := Vector3(q * 5.2 + s * 2.6, 0, s * 4.5)
+				if at.length() < 46: parts.append(Themes.C(2.9, 2.9, 22 + 20 * smoothstep(40.0, -30.0, at.x) + r.randf() * 3, at.x, -22, at.z, basalt, 6))
+		"砂丘":   # 風に削られた、稜の立つ大きな砂の山が連なる
+			var sand := Themes.mat(Color(.86, .7, .45), 0, 0, .9, 9)
+			for i in 6:
+				var at: Vector3 = spot.call(85)
+				parts.append(_mound(r.randf_range(50, 75), func(u, w): return 26 * pow(1 - u, .9) * (1 + .15 * w), sand, i, at))
+	_made[kind] = Shape.merge(parts)
+	return _made[kind]
