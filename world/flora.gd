@@ -312,8 +312,9 @@ static func plant_trees(p: Planet, root: Node3D, list: Array, k: Vector4i, thing
 	for v in FORMS.size():
 		var own := range(list.size()).filter(func(i): return form_of(list[i]) == v); var slots := []
 		if own.is_empty(): continue
+		var box := Planet.same_box(own.map(func(i): return list[i]), p.tree_forms[0][v], p.tree_forms[1][v])
 		for far in 2:
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = p.tree_forms[far][v]; mm.instance_count = own.size()
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = p.tree_forms[far][v]; mm.instance_count = own.size(); mm.custom_aabb = box
 			for j in own.size(): mm.set_instance_transform(j, list[own[j]])
 			var n := MultiMeshInstance3D.new(); n.multimesh = mm; root.add_child(n); slots.append(mm)
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -115,6 +115,6 @@ static func _overgrow(p: Planet, ruin: Node3D, r: RandomNumberGenerator, land: C
 	var ma := Flora.woodland(wood); ma.set_shader_parameter("wind", .12); var ivy := MeshInstance3D.new(); ivy.mesh = Flora._cards(cards, ma)[0]; ivy.material_override = ma; ivy.visibility_range_end = 700; ruin.add_child(ivy)
 	for q in [[r.randf_range(1.0, 2.2), H + 8.5, Planet.HALL_H + 2.9, .62, 1], [r.randf_range(-2.4, -1.0), H + 9.6, Planet.HALL_H + 2.9, .42, 3], [r.randf_range(.5, 1.1), H + 12.0, .9, .55, 2], [r.randf_range(3.4, 4.2), H + 14.6, .4, .8, 3]]:   # 種が落ちて根づいた木。軒の上と、段のすき間に
 		for far in 2:
-			var n := MeshInstance3D.new(); n.mesh = p.tree_forms[far][q[4]]; n.transform = Transform3D(Basis(Vector3.UP, q[0] * 9).scaled(Vector3.ONE * q[3]), around.call(q[0], q[1], q[2])); ruin.add_child(n)
+			var n := MeshInstance3D.new(); n.mesh = p.tree_forms[far][q[4]]; n.custom_aabb = Planet.same_box([Transform3D()], p.tree_forms[0][q[4]], p.tree_forms[1][q[4]]); n.transform = Transform3D(Basis(Vector3.UP, q[0] * 9).scaled(Vector3.ONE * q[3]), around.call(q[0], q[1], q[2])); ruin.add_child(n)
 			if far: n.visibility_range_begin = Planet.NEAR
 			else: n.visibility_range_end = Planet.NEAR

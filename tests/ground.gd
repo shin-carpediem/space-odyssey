@@ -21,6 +21,37 @@ func run() -> void:
 	Engine.time_scale = 1; g.dismount()
 	await rubble()
 	await far()
+	await swap()
+
+# 近景と遠景は、同じ中心から同じ距離で切り替わる。穴が動く間も、木が消えた後も
+func swap() -> void:
+	title = "近景と遠景"
+	var up := meadow(earth, Planet.latlon(50, 60)); var side := up.cross(Vector3.UP).normalized()
+	await stand(up * earth.R); await frames(5); await until(func(): return earth.pending.is_empty() and earth.done.is_empty(), 60)
+	check(swaps() == "", "どの木と岩も、同じ所で切り替わる %s" % swaps())
+	for c in earth.chunks.values(): for n in (c.props.get_children() if c.props else []): n.set_meta("box", n.multimesh.custom_aabb)   # 描画のない試験では get_aabb() が空なので、本物と同じ箱を渡しておく
+	earth.dig((up * earth.R + side * 260).normalized() * earth.R, 200, 60); var bad := ""; var moved := false
+	for i in 150: await process_frame; bad = bad if bad else swaps(); moved = moved or _shifted > 0
+	check(moved and bad == "", "地面が動く間も、同じ所で切り替わる %s" % bad)
+	earth.fill(up * earth.R, 2000); await until(earth.still, 5)
+
+# 揃っていない組があれば、その様子。描く側に渡した箱を、近景・遠景・近くの影で比べる
+var _shifted := 0
+func swaps() -> String:
+	var pairs := {"tree": 0, "rock": 0}; _shifted = 0
+	for c in earth.chunks.values():
+		if not c.props: continue
+		var by := {}   # MultiMesh → それを描くもの
+		for n in c.props.get_children(): by.get_or_add(n.multimesh, []).append(n)
+		var seen := {}
+		for f in c.things:
+			if seen.has(f.slots[0]): continue
+			seen[f.slots[0]] = true; pairs["tree" if f.kind == Fragile.TREE else "rock"] += 1
+			var near: MultiMeshInstance3D = by[f.slots[0]][0]; var all: Array = by[f.slots[1]]; var box := func(n) -> AABB: return n.custom_aabb if n.custom_aabb.has_volume() else n.multimesh.custom_aabb
+			var mid: Vector3 = box.call(near).get_center(); _shifted += int(near.custom_aabb.has_volume())
+			for n in all:
+				if not box.call(near).has_volume() or not box.call(n).get_center().is_equal_approx(mid) or near.visibility_range_end != maxf(n.visibility_range_begin, n.visibility_range_end): return "%s %s %s" % [f.id, box.call(near), box.call(n)]
+	return "" if pairs.tree > 20 and pairs.rock > 20 else "組が足りない %s" % pairs
 
 # 遠くの穴は草木に伝えず、近づけば伝わる
 func far() -> void:

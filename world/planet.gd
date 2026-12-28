@@ -366,6 +366,9 @@ func gate_near(pos: Vector3) -> Array:
 # 街の外の扉: 星じゅうの陸に散らばり、二つ一組でつながる
 const DOORS := 48
 const NEAR := 90.0   # ここより遠い木と岩は粗い版
+# 描き分ける距離は箱の中心から測られるので、近景と遠景に同じ箱を持たせる。形ごとの箱では中心がずれ、どちらも描かない所や、両方描く所ができる
+static func same_box(at: Array, near: Mesh, far: Mesh) -> AABB:
+	var one := near.get_aabb().merge(far.get_aabb()); return at.map(func(t): return t * one).reduce(func(a, b): return a.merge(b))
 func _make_doors() -> void:
 	var mesh := City.door_mesh(Color(1, .7, .35))
 	for i in DOORS * 8:   # 海・急斜面・街は飛ばす
@@ -546,7 +549,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 					mmi.visibility_range_end = 170.0 if kind == "grass" else 80.0   # 小さな草花は、遠くでは描かない(花は形が細かいので、より近くだけ)
 				var far: Mesh = {"tree": tree_far, "rock": rock_far}.get(kind)
 				if far:   # 遠くの木と岩は粗い版に替える
-					mmi.visibility_range_end = NEAR
+					mmi.visibility_range_end = NEAR; mm.custom_aabb = same_box(r[kind], mm.mesh, far)
 					var fm := mm.duplicate()
 					fm.mesh = far
 					var fi := MultiMeshInstance3D.new()
