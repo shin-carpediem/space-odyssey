@@ -6,6 +6,7 @@ render_mode cull_back;
 // 0漆喰 1木材 2瓦 3石積み 4金属パネル 5布・毛 6樹皮 7岩 8磨いた金属 9なめらか 10屋内の壁
 uniform vec4 base:source_color=vec4(1.0);
 global uniform float game_time;
+uniform bool vivid=false; // 色を頂点から取る (花)
 uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大きく揺れる
 uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; // 木肌の苔 (地球の森)
 varying vec3 p; varying vec3 n; varying float mossy; // 苔の付きやすさ: 北を向く面と、上を向く面
@@ -16,7 +17,7 @@ void vertex(){ p=VERTEX; n=NORMAL; mossy=0.0;
 }
 float seam(float x,float w){ return smoothstep(w,w*0.35,0.5-abs(fract(x)-0.5)); }
 void fragment(){
-	vec3 base_c=dec(base.rgb);
+	vec3 base_c=dec(vivid?COLOR.rgb:base.rgb);
 	vec3 a=abs(n); vec2 q=a.y>max(a.x,a.z)?p.xz:(a.x>a.z?p.zy:p.xy);
 	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist); float mid=smoothstep(260.0,30.0,dist);
 	vec3 c=base_c; float ro=rough; float h=0.0; float me=metal;

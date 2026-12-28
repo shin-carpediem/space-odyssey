@@ -86,7 +86,11 @@ static func flower(c: Color) -> ArrayMesh:
 		var b := Vector3(cos(f * 2.1) * .22, 0, sin(f * 2.1) * .22); var h := .38 + f * .09
 		o.append_array([Shape.bone(b, b + Vector3(.02, h, .02), .009, .006, gr), Shape.blob(.022, .014, .022, b.x + .02, h + .008, b.z + .02, ye)])
 		for i in 6: o.append(Shape.blob(.034, .006, .034, b.x + .02 + cos(i * TAU / 6) * .045, h, b.z + .02 + sin(i * TAU / 6) * .045, pe))
-	return Shape.merge(o)
+	var three := Shape.merge(o); var st := SurfaceTool.new(); pe.set_shader_parameter("vivid", true)   # 花びら・芯・茎を一枚にまとめ、色は頂点に持たせる。花は数が多いので、描く回数が三分の一で済む
+	for k in three.get_surface_count():
+		var a := three.surface_get_arrays(k); var dye := PackedColorArray(); dye.resize(a[Mesh.ARRAY_VERTEX].size()); dye.fill(three.surface_get_material(k).get_shader_parameter("base")); a[Mesh.ARRAY_COLOR] = dye
+		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); st.append_from(m, 0, Transform3D())
+	st.set_material(pe); return st.commit()
 
 # far は遠景用の粗い版
 static func rock(c: Color, sd: int, far := false, moss := true) -> ArrayMesh:
