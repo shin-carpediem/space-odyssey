@@ -7,7 +7,7 @@ uniform vec3 col; uniform float len=20.0; uniform float fade=1.0; uniform float 
 varying float y;
 void vertex(){
 	y=VERTEX.y; float a=UV.x*6.2831853;
-	VERTEX.xz*=(1.0+0.09*sin(y*len*0.5-TIME*34.0+a*2.0)+0.05*sin(y*len*1.3-TIME*51.0+a*3.0))*mix(smoothstep(0.0,0.05,y)*0.75+0.25,1.0+flare*y*y,step(0.001,flare));
+	VERTEX.xz*=(1.0+0.09*sin(y*len*0.5-TIME*34.0+a*2.0)+0.05*sin(y*len*1.3-TIME*51.0+a*3.0))*mix(smoothstep(0.0,0.05,y)*0.75+0.25,1.0+flare*y*y,step(0.001,flare))*mix(1.0,0.03+0.97*pow(y,0.6),step(0.001,solid)); // solid は手もとの一点から先へ広がる
 }
 void fragment(){
 	if(y>head) discard;

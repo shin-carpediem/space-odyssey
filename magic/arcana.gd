@@ -185,16 +185,15 @@ func _lift(s: Stage, things: Array, c: Vector3) -> void:
 			var out: Vector3 = (at.origin - Vector3(0, at.origin.y, 0)).rotated(Vector3.UP, q * q * 4) * (1 - q * q)
 			n.transform = Transform3D(Basis(spin, q * q * turn) * at.basis * maxf(1 - q * q * .97, .03), out + Vector3.UP * lerpf(at.origin.y, c.y, q * q)), randf_range(.9, 1.4)).tween_callback(n.queue_free)
 
-# 蒼穹貫光: 手もとに光をためてから、手前から遠くへ伸びる太い光条を放つ。通り道のものをなぎ払い、的の先まで貫く
+# 蒼穹貫光: 手もとの一点から、遠くへ行くほど広がる太い光条を放つ。通り道のものをなぎ払い、的の先まで貫く
 func lance() -> void:
 	var s := _stage(3.6); var k := s.k
 	var from := s.to_local(g.cam.global_position + g.cam.global_basis * Vector3(1.5, -.9, -2.6)) if g.on_foot() else s.grip()   # 歩いているときは、腰の高さの右わきから放つ。正面からだと、自分には光の玉にしか見えない
 	var dir := (Vector3.UP * 1.2 - from).normalized()
-	var near := from.length(); var far := near + 45; var r := clampf(near * .026, .5, 1.4)   # 的の先 100m ほどまで届く。太さは的までの距離に合わせる
+	var near := from.length(); var far := near + 45; var r := clampf(near * .09, 2.0, 4.0)   # 的の先まで届く。手もとの一点から、先へ行くほど放射状に広がる。太さは先端の値で、的までの距離に合わせる
 	_launch(s)
-	var ball := Fx.orb(s, from, AZURE); var b := Fx.beam(s, AZURE)
+	var b := Fx.beam(s, AZURE)
 	for n in b: n.visible = false; Fx.put(n, "solid", 1.0)
-	Fx.flow(ball, func(q): ball.scale = Vector3.ONE * r * .5 * q, .5)
 	var hits: Array = range(int(maxf(near * .4, 4)), int(far), 6).map(func(d): return from + dir * d)   # 光条が地面に近いところだけ壊す。足もとは壊さない
 	var burn := func(pts: Array) -> void:
 		for at in pts: _smite(s, Vector3(at.x, 0, at.z), 2.4 * k, false)
@@ -208,8 +207,7 @@ func lance() -> void:
 		[.35, func(): burn.call(hits.filter(func(at): return at.distance_to(from) > near)); _shake(1.0)],
 		[.7, func():   # 細って消える
 			g.progress.save_soon()
-			Fx.flow(s, func(q): Fx.span(b, from, from + dir * far, r * (1 - q)); ball.scale = Vector3.ONE * r * .5 * (1 - q), .3).tween_callback(func():
-				ball.queue_free()
+			Fx.flow(s, func(q): Fx.span(b, from, from + dir * far, r * (1 - q)), .3).tween_callback(func():
 				for n in b: n.queue_free())]])
 
 # 万剣降臨: 身の丈をはるかに超える鋼の剣が次々に降って突き立つ。土も石も舞わず、穴も残さず、剣は地に沈んで消える

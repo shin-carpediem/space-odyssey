@@ -7,6 +7,8 @@ func run(t: ShotStage) -> void:
 		var f := await t.foe("石番兵", float(t.arg("FAR", "30"))); f.held = 1e9
 	if t.arg("PRE", "") != "": await t.cast(t.arg("PRE", "")); await t.secs(7)   # 先に壊しておく。再生の技を撮るとき
 	var t0 := Time.get_ticks_msec(); Engine.time_scale = float(t.arg("SLOW", "1")); await t.cast(t.arg("SPELL", "蒼穹貫光"))   # 短い技は SLOW=.2 でゆっくり進めて撮る
+	if t.arg("SIDE", "") != "":   # SIDE=40 : 撃ったあと横へ 40m 離れて、技を真横から撮る
+		var me := t.here(); var aim: Vector3 = me + t.g.walker.facing * float(t.arg("FAR", "30")) * .6; await t.stand(me + t.g.walker.facing.cross(me.normalized()) * float(t.arg("SIDE"))); await t.look(aim)
 	for i in int(t.arg("N", "5")): await t.secs(float(t.arg("STEP", ".7"))); await t.shot("%d" % i)
 	if t.arg("HIGH", "") != "":   # 上から見下ろして撮る。HIGH=高さ(m)
 		var st: Array = t.earth.get_children().filter(func(c): return c is MeshInstance3D and c.material_override is ShaderMaterial and c.material_override.shader.resource_path.contains("halo"))
