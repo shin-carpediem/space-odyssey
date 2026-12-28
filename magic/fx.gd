@@ -254,15 +254,14 @@ static func slash(to: Node3D, at: Vector3, b: Basis, r: float, col: Color, sec: 
 # 鋼の剣。柄頭が原点、切っ先が +Y、長さ 1
 static func sword() -> ArrayMesh:
 	return _keep("sword", func():
-		# 金属の度合いを上げすぎると、空を映せないこの描画では真っ黒になる
-		var steel := Themes.mat(Color(.6, .62, .66), 0, .35, .3); var grip := Themes.mat(Color(.2, .17, .14), 0, 0, .8); var brass := Themes.mat(Color(.62, .5, .26), 0, .35, .4)
+		var steel := Shape.shader("steel"); var grip := Themes.mat(Color(.2, .17, .14), 0, 0, .8); var brass := Themes.mat(Color(.62, .5, .26), 0, .35, .4)
 		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)   # 刃は菱形の断面で、切っ先へすぼまる。面ごとに光を返す
 		var rows := [[.2, .055, .013], [.8, .045, .011], [1.0, 0.0, 0.0]]
 		for j in 2:
 			var a: Array = rows[j]; var b: Array = rows[j + 1]
 			for i in 4:
 				var u := func(row: Array, n: int) -> Vector3: var t := n * PI / 2; return Vector3(cos(t) * row[1], row[0], sin(t) * row[2])
-				for v in [u.call(a, i), u.call(b, i), u.call(a, i + 1), u.call(a, i + 1), u.call(b, i), u.call(b, i + 1)]: st.add_vertex(v)
+				for v in [[a, i], [b, i], [a, i + 1], [a, i + 1], [b, i], [b, i + 1]]: st.set_uv(Vector2(1 - v[1] % 2, 0)); st.add_vertex(u.call(v[0], v[1]))   # 偶数番が刃先、奇数番が鎬
 		st.generate_normals()
 		return Shape.merge([[st.commit(), Transform3D.IDENTITY, steel], Themes.B(.22, .028, .05, 0, .18, 0, brass), Themes.C(.017, .02, .15, 0, .04, 0, grip, 8), Themes.S(.03, .06, 0, 0, 0, brass, 8)]))
 
@@ -270,24 +269,23 @@ static func sword() -> ArrayMesh:
 # 峰は黒ずんだ鋼、平地は鈍い鋼、研いだ刃だけが明るい。長さ 1
 static func greatblade() -> ArrayMesh:
 	return _keep("greatblade", func():
-		var mats := [Themes.mat(Color(.32, .33, .36), 0, .3, .5), Themes.mat(Color(.46, .48, .52), 0, .35, .35), Themes.mat(Color(.8, .82, .86), 0, .35, .18)]
-		var sts := []
-		for i in 3: var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1); sts.append(st)
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)
+		const U := [0, 0, .5, .5, 1]   # 断面の各点が、峰(0)から刃先(1)のどこか
 		var ring := func(q: float) -> Array:   # 断面の五点: 峰の表裏、鎬の表裏、刃先
 			var y := q * q * (3 - 2 * q) if q > .86 else q; var w := .11 * (1 - .2 * q) * smoothstep(-.05, .1, q) * (1.0 if q < .86 else sqrt(maxf(1 - pow((q - .86) / .14, 2), 0))); var t := .013 * (1 - .4 * q) * (w / .11 + .1); var sx := -.05 - .07 * q * q
 			return [Vector3(sx, q, t), Vector3(sx, q, -t), Vector3(sx + w * .38, q, t), Vector3(sx + w * .38, q, -t), Vector3(sx + w, q, 0)]
 		for j in 14:
 			var a: Array = ring.call(j / 14.0); var b: Array = ring.call((j + 1) / 14.0)
-			for f in [[0, 0, 1], [1, 0, 2], [1, 1, 3], [2, 2, 4], [2, 3, 4]]:   # [素材, 断面の辺]
-				for t in [[a[f[1]], b[f[1]], a[f[2]]], [a[f[2]], b[f[1]], b[f[2]]]]:   # 面は外向きに (表は時計回り)
-					var mid: Vector3 = (t[0] + t[1] + t[2]) / 3; var out := mid - Vector3((a[0].x + a[4].x) / 2, mid.y, 0)
-					if (t[1] - t[0]).cross(t[2] - t[0]).dot(out) > 0: t = [t[0], t[2], t[1]]
-					for v in t: sts[f[0]].add_vertex(v)
+			for f in [[0, 1], [0, 2], [1, 3], [2, 4], [3, 4]]:   # 断面の辺
+				for t in [[[a, f[0]], [b, f[0]], [a, f[1]]], [[a, f[1]], [b, f[0]], [b, f[1]]]]:   # 面は外向きに (表は時計回り)
+					var q: Array = t.map(func(v): return v[0][v[1]])
+					var mid: Vector3 = (q[0] + q[1] + q[2]) / 3; var out := mid - Vector3((a[0].x + a[4].x) / 2, mid.y, 0)
+					if (q[1] - q[0]).cross(q[2] - q[0]).dot(out) > 0: t = [t[0], t[2], t[1]]
+					for v in t: st.set_uv(Vector2(U[v[1]], 0)); st.add_vertex(v[0][v[1]])
 		var e: Array = ring.call(0.0)
-		for i in [0, 1, 2, 1, 3, 2, 2, 3, 4]: sts[0].add_vertex(e[i])   # 根もとの切り口をふさぐ
-		var parts := []
-		for i in 3: sts[i].generate_normals(); parts.append([sts[i].commit(), Transform3D.IDENTITY, mats[i]])
-		return Shape.merge(parts))
+		for i in [0, 1, 2, 1, 3, 2, 2, 3, 4]: st.set_uv(Vector2.ZERO); st.add_vertex(e[i])   # 根もとの切り口をふさぐ
+		st.generate_normals(); st.set_material(Shape.shader("steel", {"dark": 1.0}))
+		return st.commit())
 
 # 柄のない、刃だけの鋼
 static func blade() -> ArrayMesh:

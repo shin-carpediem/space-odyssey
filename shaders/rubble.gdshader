@@ -1,0 +1,26 @@
+shader_type spatial;
+render_mode cull_back;
+#include "screen.gdshaderinc"
+#include "noise.gdshaderinc"
+#include "bump.gdshaderinc"
+// 大地から引きはがした岩。地層の縞が走り、割れたばかりの面は明るく、もとの地表だった側は土ぼこりをかぶる
+uniform vec4 tint:source_color=vec4(0.0); // 色を指定すると、その色の石や土くれになる
+varying vec3 p; varying vec3 n;
+void vertex(){ p=VERTEX*length(MODEL_MATRIX[0].xyz); n=NORMAL; } // 模様は実寸で。大岩で模様が引き伸びない
+void fragment(){
+	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist), mid=smoothstep(260.0,30.0,dist);
+	float f=fbm(p*0.6), ff=fbm(p*4.5), fg=fbm(p*30.0);
+	float s=(p.y*0.9+p.x*0.3+(fbm(p*0.3)-0.5)*3.0)*1.6; float id=floor(s), fs=fract(s); // 傾いて波打つ地層
+	float tone=mix(hash13(vec3(id,3.0,7.0)),hash13(vec3(id+1.0,3.0,7.0)),smoothstep(0.8,1.0,fs));
+	float seam=smoothstep(0.1,0.0,fs)*(0.4+0.6*ff); // 層の境は風化してへこむ
+	float cr=smoothstep(0.03,0.0,abs(fbm(p*1.3+5.0)+(ff-0.5)*0.14-0.5));
+	vec3 c=mix(vec3(0.045,0.045,0.05),vec3(0.2,0.14,0.095),tone*0.85+f*0.15); // 冷たい灰の層と、赤みのある砂岩の層
+	c*=mix(0.6,1.3,f)*mix(1.0,0.72+0.56*ff,mid)*mix(1.0,0.75+0.5*fg,near);
+	c=mix(c,vec3(0.2,0.19,0.175),smoothstep(0.62,0.75,fbm(p*0.9+9.0))*0.45); // 割れたての明るい面
+	c+=vec3(0.5,0.48,0.42)*smoothstep(0.78,0.86,vnoise(p*70.0))*0.12*near; // 鉱物の粒がきらつく
+	c*=1.0-0.55*max(cr,seam*0.7)*mid;
+	c=mix(c,vec3(0.11,0.08,0.05)*(0.6+0.8*fg),smoothstep(0.25,0.8,n.y+(ff-0.5)*0.9)*0.75); // 土
+	if(tint.a>0.0) c=dec(tint.rgb)*c/0.09;
+	ALBEDO=enc(c); ROUGHNESS=0.93-0.25*smoothstep(0.78,0.86,vnoise(p*70.0))*near; SPECULAR=0.3;
+	NORMAL=bump(NORMAL,VERTEX,(f*0.16+ff*0.06-cr*0.05-seam*0.05)*mid+fg*0.014*near);
+}

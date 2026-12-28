@@ -130,9 +130,9 @@ func boulder() -> void:
 	var s := _stage(7.0); s.burn = 0; var k := s.k; var r := minf(clampf(s.dist / BIG * .16, 3, 4.0 * k), s.cap / 3.2); var c := Vector3.UP * r * 2.0   # 岩塊が空ごと画面に収まる大きさと高さ
 	_launch(s)
 	var chunk: Mesh = Fx._keep("chunk", func(): return Flora.rock(Color(.33, .3, .27), 3))
-	var core := MeshInstance3D.new(); core.mesh = Fx._keep("asteroid", Magic._asteroid); core.material_override = Themes.mat(Color(.3, .27, .24), 0, 0, .95, 7); core.position = c; core.scale = Vector3.ONE * .01; s.add_child(core)
+	var core := MeshInstance3D.new(); core.mesh = Fx._keep("asteroid", Magic._asteroid); core.material_override = Fx._keep("rubble", func(): return Shape.shader("rubble")); core.position = c; core.scale = Vector3.ONE * .01; s.add_child(core)
 	var fly := func(from: Vector3, to: Vector3, size: float, sec: float, wait: float, arc: float) -> void:   # 岩くれが回りながら飛ぶ
-		var n := MeshInstance3D.new(); n.mesh = chunk; n.visible = false; s.add_child(n); var spin := Vector3(randf() - .5, randf() - .5, randf() - .5).normalized(); var turn := randf_range(2, 6)
+		var n := MeshInstance3D.new(); n.mesh = chunk; n.material_override = core.material_override; n.visible = false; s.add_child(n); var spin := Vector3(randf() - .5, randf() - .5, randf() - .5).normalized(); var turn := randf_range(2, 6)
 		Fx.flow(n, func(q): n.visible = true; n.transform = Transform3D(Basis(spin, q * turn).scaled(Vector3.ONE * size), from.lerp(to, q) + Vector3.UP * arc * sin(q * PI)), sec, wait).tween_callback(n.queue_free)
 	for i in 150:   # 地面のあちこちから、岩と土が次々にはがれて集まる
 		var from := _floor(s, _disk(r * 6)); var wait := randf() * 2.7

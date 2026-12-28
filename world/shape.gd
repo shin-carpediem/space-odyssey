@@ -70,9 +70,8 @@ static func bone(a: Vector3, b: Vector3, r0: float, r1: float, m: Material) -> A
 # 四方に散って消える粒。明るい色(1を超える値)は光って見える
 static func spray(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec: float, up := Vector3.ZERO, big := 1.0) -> void:
 	var p := CPUParticles3D.new()
-	var m := StandardMaterial3D.new()
-	if col.v > .75: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # 火花は光り、土くれや岩は日に照らされる
-	m.albedo_color = col; m.roughness = 1
+	var m: Material = shader("rubble", {"tint": col})   # 土くれや岩は、石の肌で日に照らされる
+	if col.v > .75: var lit := StandardMaterial3D.new(); lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lit.albedo_color = col; m = lit   # 火花は光る
 	var chip := PrismMesh.new(); chip.size = Vector3(1.7, 1.2, .8); chip.left_to_right = .3; p.mesh = chip; chip.material = m   # 角ばったかけら。丸い粒だと近くで平たい六角形に見える
 	p.particle_flag_align_y = true   # 飛ぶ向きに寝かせる。でないと全部が同じ向きに並ぶ
 	p.one_shot = true; p.amount = n; p.explosiveness = 1; p.lifetime = sec; p.local_coords = true
