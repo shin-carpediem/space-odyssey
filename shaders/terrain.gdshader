@@ -13,8 +13,8 @@ uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16];
 global uniform float game_time; global uniform float wetness;
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; uniform int style=0; // 質感の型 (world/ground.py) と、星ごとの地表の理屈 (alien.gdshaderinc)
-varying vec3 lp; varying vec3 ln; varying vec3 eco; // eco: 湿り気(0.5が境) / 低さ / 0なら値あり (色のない網は白=値なし)
-void vertex(){ eco=COLOR.rgb;
+varying vec3 lp; varying vec3 ln; varying vec3 eco; varying float gully; // gully: 谷の深さ (尾根で0) / eco: 湿り気(0.5が境) / 低さ / 0なら値あり (色のない網は白=値なし)
+void vertex(){ eco=COLOR.rgb; gully=1.0-COLOR.a;
 	if(dent_n>0){ // えぐれた分だけ上げ下げし、面の向きと、低い土地の湿り気も合わせる
 		vec3 d=normalize(VERTEX); vec4 o=dented(d); float low=-o.w/max(amp*0.55-sea,1.0);
 		VERTEX+=d*o.w; NORMAL=normalize(NORMAL/max(dot(NORMAL,d),0.05)-(o.xyz-d*dot(o.xyz,d))); eco.rg=clamp(eco.rg+vec2(0.125,1.0)*low,0.0,1.0);
@@ -43,11 +43,12 @@ void fragment(){
 	float wv=(eco.r-0.5)*2.0; float known=1.0-eco.b; // 湿り気
 	float patch_n=dot(tri(lp*0.055),w); float snow=0.0;
 	vec3 col=mix(lin(c_low),lin(c_mid),max(smoothstep(0.02,0.14,t),earth*known*smoothstep(-0.42,-0.12,wv+(mid-0.5)*0.2)*0.9)); // 地球の平野は砂の色ではない。乾いた所にだけ土がのぞく
-	col=mix(col,lin(c_high),smoothstep(0.55,0.8,t));
-	snow=smoothstep(0.55,0.8,t)*step(0.8,min(c_high.r,min(c_high.g,c_high.b))); // 高みの色が白い星では、そこは雪。むらも凹凸も淡くする
+	float hold=earth*smoothstep(0.1,0.7,gully); // 谷には雪が吹きだまり、尾根より低い所まで残る
+	col=mix(col,lin(c_high),smoothstep(0.55,0.8,t+hold*0.22));
+	snow=smoothstep(0.55,0.8,t+hold*0.22)*step(0.8,min(c_high.r,min(c_high.g,c_high.b))); // 高みの色が白い星では、そこは雪。むらも凹凸も淡くする
 	float rocky=smoothstep(0.1,0.32,slope+(mid-0.5)*0.2+(g2.b-0.5)*0.16+(g3.b-0.5)*0.22); // 境目は広くぼかす。細かな模様で切ると、斜面に岩の色がごま塩に散る
 	float strata=mix(texture(tex,vec2(h*0.045+(mid-0.5)*0.14,0.3)).r,fine,0.35); // 地層の帯。うねらせすぎると木目に見える
-	snow*=smoothstep(0.42,0.2,slope+(g3.b-0.5)*0.35+(g2.b-0.5)*0.2); // 雪は棚に積もり、切り立った面からは落ちる
+	snow*=smoothstep(0.42,0.2,slope+earth*(0.1-0.2*hold)+(g3.b-0.5)*0.35+(g2.b-0.5)*0.2); // 雪は棚に積もり、切り立った面からは落ちる
 	col=mix(col,lin(c_rock)*mix(1.0,0.45+1.1*strata,0.45)*(0.35+0.75*g3.b+0.65*g2.b),rocky);
 	col=mix(col,col*mix(vec3(0.62,0.66,0.74),vec3(1.25,1.1,0.9),smoothstep(0.3,0.7,big+(patch_n-0.5)*0.6)),rocky*0.75); // 岩肌の色むら: 冷たい陰の色から、日に焼けた色まで
 	col=mix(col,col*(sea>-1e8?vec3(0.62,0.72,0.5):vec3(0.72)),smoothstep(0.42,0.78,patch_n)*(1.0-rocky)*(sea>-1e8?0.7:0.45)); // 植生や湿りのむら
@@ -84,6 +85,7 @@ void fragment(){
 	}
 	col*=mix(plain?0.62+0.4*mid+0.25*(big-0.5)+0.1*fine:(0.35+0.75*fine+0.55*mid+0.25*(big-0.5))*(0.55+0.9*grain),0.5+0.16*fine+0.22*mid+0.12*grain,smoothstep(0.0,0.3,snow)*(1.0-0.6*rocky)); // 雪はむらが淡い
 	if(sea>-1e8) col*=mix(0.5,1.0,smoothstep(sea-3.0,sea+1.5,h));
+	col*=1.0-0.3*earth*smoothstep(0.15,0.8,gully)*(1.0-0.6*snow); // 谷の底は空が狭く、ほの暗い
 	if(sea>-1e8&&lava<0.5) col*=mix(0.72,1.06,smoothstep(0.42,0.6,texture(tex,(lp.xz+lp.y*0.37)*0.00045+game_time*0.0012).r)); // 流れる雲の影
 	float top=max(col.r,max(col.g,col.b)); col*=1.0/(1.0+mix(1.2,2.2,snow)*top*top); // 明るい土や枯れ草も、日なたで白く飛ばない明るさに収める
 	float ab=0.0; if(style>0) alien(style,up,VIEW,R,h,dist,rocky,big,mid,patch_n,g1,g2,g3,game_time,col,ab,ro,metal,glow);
