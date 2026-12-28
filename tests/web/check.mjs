@@ -65,6 +65,7 @@ await play("pc", PC, async p => {   // クリックで始め、少し歩いて�
 });
 await play("phone", PHONE, async p => {   // スマホ横持ち。画面を触って始める
 	await p.touchscreen.tap(422, 195); await p.waitForTimeout(500); await p.touchscreen.tap(600, 200);
+	await p.waitForTimeout(500); await p.touchscreen.tap(206, 62);   // 技の一覧の、2段目の4つ目の絵に触れて選ぶ (2枚目の写真で枠が移っていること)
 });
 await browser.close(); server?.close();
 process.exit(bad ? 1 : 0);

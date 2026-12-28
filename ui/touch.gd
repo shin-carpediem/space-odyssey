@@ -8,8 +8,6 @@ const PADS := [
 	["fire", "攻", Vector2(-150, -150), 82.0], ["jump", "跳", Vector2(-330, -105), 60.0], ["cast", "技", Vector2(-125, -335), 60.0],
 	["dodge", "避", Vector2(-300, -265), 50.0], ["interact", "F", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
 const TOP := [["pause", "≡", Vector2(-60, 60)], ["map", "図", Vector2(-155, 60)], ["view", "視", Vector2(-250, 60)], ["help", "説", Vector2(-345, 60)]]
-# 魔法を選ぶボタンは、左上の魔法の一覧の横に (左上からの位置)
-const PICK := [["school_prev", "系▲", Vector2(340, 145)], ["school_next", "系▼", Vector2(340, 222)], ["spell_prev", "技▲", Vector2(417, 145)], ["spell_next", "技▼", Vector2(417, 222)]]
 var g: Game
 var font: Font
 var _roles := {}             # 指の番号 → "stick" / "look" / ボタンの動作名
@@ -27,7 +25,6 @@ func _buttons() -> Array:    # [動作, ラベル, 中心, 半径]
 	for b in PADS:   # 船では使わないものは出さない
 		if not (fly and b[0] in ["jump", "dodge"]) and not (not fly and b[0] == "fire"): o.append([b[0], b[1], size + b[2], b[3]])
 	for b in TOP: o.append([b[0], "船" if b[0] == "view" and not fly else b[1], Vector2(size.x + b[2].x, b[2].y), 42.0])   # 船の外では、視点の代わりに「船に乗る」
-	for b in PICK: o.append([b[0], b[1], b[2], 34.0])
 	return o
 
 func _send(a: String, on: bool) -> void:
@@ -55,7 +52,9 @@ func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch and ev.pressed:
 		var hit := _buttons().filter(func(b): return ev.position.distance_to(b[2]) < b[3] * 1.15)
 		if g.hud.map_open and (hit.is_empty() or not hit[0][0] in ["map", "pause"]): return   # 星図は星図の操作にまかせる
-		if not hit.is_empty():
+		var spell := g.hud.spell_at(ev.position) if not g.hud.map_open else null   # 魔法は、左上の一覧の絵をじかに触って選ぶ
+		if spell: g.magic.current = spell
+		elif not hit.is_empty():
 			var a: String = hit[0][0]
 			if a == "boost": _run = not _run; _send(a, _run)
 			else: _send(a, true)

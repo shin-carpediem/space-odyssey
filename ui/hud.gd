@@ -208,7 +208,7 @@ func _draw_magic() -> void:
 		text(c, Vector2(40, y + 24), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]], 15, VIOLET if on else Color(1, 1, 1, .75))
 		var own := m.spells.filter(func(s): return s.school == i)
 		for k in own.size():
-			var r := Rect2(160 + k * (BOX + 8), y, BOX, BOX); var pick: bool = own[k] == m.current
+			var r := spell_rect(i, k); var pick: bool = own[k] == m.current
 			if pick: c.draw_rect(r.grow(3), Color(.8, .7, 1, .4)); c.draw_rect(r.grow(3), Color.WHITE, false, 2)
 			else: c.draw_rect(r, Color(1, 1, 1, .08))
 			_icon(own[k].name, r.get_center(), BOX * .36, Color.WHITE if pick else Color(1, 1, 1, .6))
@@ -218,6 +218,16 @@ func _draw_magic() -> void:
 			var w := minf(c.size.x * .5, 760.0); var k := clampf(f.hp / f.row[5], 0, 1); var at := Vector2((c.size.x - w) / 2, c.size.y - 70)
 			c.draw_rect(Rect2(at - Vector2(3, 3), Vector2(w + 6, 20)), Color(0, 0, 0, .6)); c.draw_rect(Rect2(at, Vector2(w * k, 14)), Color(1, .25, .1) if f.rage else Color(1, .5, .2))
 			text(c, at + Vector2(w / 2, -10), "%d / %d" % [ceil(f.hp), f.row[5]], 14, Color(1, .85, .7), true)
+
+# 技の一覧の、i 段目 k 番目の絵の枠
+func spell_rect(i: int, k: int) -> Rect2: return Rect2(160 + k * 44, 34 + i * 42, 36, 36)
+
+# 画面の p にある技。なければ null (触る操作で、絵をじかに選ぶ)
+func spell_at(p: Vector2) -> Magic.Spell:
+	for i in Magic.SCHOOLS.size():
+		var own := g.magic.spells.filter(func(s): return s.school == i)
+		for k in own.size(): if spell_rect(i, k).grow(4).has_point(p): return own[k]
+	return null
 
 # 技の絵。p を中心に、半径 r の中へ描く。色ではなく形で見分ける
 func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
