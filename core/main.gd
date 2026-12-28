@@ -162,6 +162,7 @@ func _process(dt: float) -> void:
 		held = now
 	if progress.notice != "": hud.say(progress.notice, 10); progress.notice = ""
 	if not hud.map_open:
+		_stir(dt)   # 誰かが動く前に、えぐれていく地面を進める
 		match mode:
 			Mode.FLY: _fly(dt)
 			Mode.WALK: _walk(dt)
@@ -230,6 +231,16 @@ func _fly(dt: float) -> void:
 	ship.burn()
 	ship.aim_camera(cam, near, alt, false, dt)
 
+# えぐれていく地面を一コマ分進め、立っている人と、乗っている生き物と、停めた船を一緒に運ぶ。落ちるのに任せると、コマの遅い機械で宙に浮く
+func _stir(dt: float) -> void:
+	for p in planets:
+		var up := (mount.pos if mount else walker.pos - p.position).normalized(); var was := p.wade(up) if p == near and on_foot() and not p.still() else 0.0
+		if not p.stir(dt) or p != near or not on_foot(): continue
+		var by := up * (p.wade(up) - was)
+		if mount and mount.landed: mount.pos += by
+		elif not mount and walker.grounded: walker.pos += by
+		settle_ship()
+
 # 建物・地表にぶつかったら、押し戻して速さを落とす
 func _bump() -> void:
 	var lp := ship.position - near.position
@@ -259,7 +270,7 @@ func _land() -> void:
 		ship.quaternion = q0.slerp(q1, minf(k * 1.5, 1))
 		ship.aim_camera(cam, near, alt, true, get_process_delta_time()), 0.0, 1.0, 1.8).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(func():
-		mode = Mode.WALK
+		mode = Mode.WALK; settle_ship()   # 降りるあいだに地面が変わっていても、船は地面に立つ
 		ship.show_outside()
 		var out := p.push_out(goal + ship.basis.x * 7, 1).normalized()
 		walker.place(p.position + out * (p.R + p.ground(out)), -ship.basis.z)

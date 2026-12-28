@@ -150,9 +150,9 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 			if i < 5: Shape.spray(p, f.pos() + up * f.top * .4, Color(.45, .42, .38), 40, 20 + f.top, 1.8, up)   # 砕けた壁のかけら
 			for c in (_pieces(f.mesh()) if i < 5 else [[f.mesh(), Vector3.ZERO]]):   # 遠いものは割らずに丸ごと飛ばす
 				_fling(p, c[0], f.xf * Transform3D(Basis(), c[1]), from, far, (f.xf.basis * c[1]).dot(up), randf() < .3)
-		elif blast and far < .7: _fling(p, f.mesh(), f.xf, from, far, 0, false)
+		elif blast and far < .7: _fling(p, f.mesh(), f.at, from, far, 0, false)
 		else:
-			var n := MeshInstance3D.new(); n.mesh = f.mesh(); n.transform = f.xf; p.add_child(n)
+			var n := MeshInstance3D.new(); n.mesh = f.mesh(); n.transform = f.at; p.add_child(n)   # 地面と一緒の上げ下げは、描くときに付く
 			var axis := up.cross((f.pos() - from).slide(up)).normalized()
 			if axis == Vector3.ZERO: axis = f.xf.basis.x.normalized()
 			var t := n.create_tween(); var lean := randf_range(1.35, 1.6)
@@ -255,7 +255,7 @@ func _regrow() -> String:
 		if i >= 60 or f.pos().distance_to(at) > RING: continue
 		f.draw(false)
 		var n := MeshInstance3D.new()
-		n.mesh = f.mesh(); n.transform = f.xf.scaled_local(Vector3.ONE * .01); n.visible = false
+		n.mesh = f.mesh(); n.transform = f.at.scaled_local(Vector3.ONE * .01); n.visible = false
 		p.add_child(n)
 		var t := n.create_tween()
 		t.tween_interval(1.6 + f.pos().distance_to(at) / RING * 3.0)   # 陣が描かれてから、中心から外へ順に、ゆっくり育つ
@@ -263,7 +263,7 @@ func _regrow() -> String:
 		t.tween_callback(func(): n.visible = true; _dust(p, f.pos(), Color(.24, .42, .16) if tree else Color(.5, .47, .43), 14, 5, 1.2))   # 若葉、または土ぼこりが舞う
 		t.tween_method(func(k): n.basis = f.xf.basis.scaled_local(Vector3.ONE * k if tree else Vector3(1, k, 1)), .01, 1.0, 3.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 		t.tween_callback(func():
-			if not p.scars.has(f.id): f.draw(true)
+			if p.stands(f): f.draw(true)
 			n.queue_free())
 	if g.on_foot(): g.settle_ship()
 	g.hud.say("時を忘れた大地が、息を吹き返す", 3)

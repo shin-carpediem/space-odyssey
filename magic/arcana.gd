@@ -180,7 +180,7 @@ func _lift(s: Stage, things: Array, c: Vector3) -> void:
 		s.p.set_broken(f, true)
 		if i >= 28: continue
 		var n := MeshInstance3D.new(); n.mesh = f.mesh(); s.add_child(n)
-		var at := s.transform.affine_inverse() * f.xf; var spin := Vector3(randf(), randf(), randf()).normalized(); var turn := randf_range(3, 7)
+		var at := s.transform.affine_inverse() * f.at; var spin := Vector3(randf(), randf(), randf()).normalized(); var turn := randf_range(3, 7)
 		Fx.flow(n, func(q):
 			var out: Vector3 = (at.origin - Vector3(0, at.origin.y, 0)).rotated(Vector3.UP, q * q * 4) * (1 - q * q)
 			n.transform = Transform3D(Basis(spin, q * q * turn) * at.basis * maxf(1 - q * q * .97, .03), out + Vector3.UP * lerpf(at.origin.y, c.y, q * q)), randf_range(.9, 1.4)).tween_callback(n.queue_free)

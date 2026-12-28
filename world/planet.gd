@@ -46,8 +46,12 @@ const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75
 var cities: Array[City] = []
 var scars: Scars
 class Crater:
-	var dir: Vector3; var r: float; var depth: float
-var craters: Array[Crater] = []
+	var dir: Vector3; var r: float; var depth := 0.0   # depth はいまの深さ。from から goal へ、少しずつ移る
+	var from := 0.0; var goal := 0.0; var t := 1.0
+	func aim(to: float) -> void: if to != goal: from = depth; goal = to; t = 0.0
+var craters: Array[Crater] = []   # 記録 (scars.craters) にあるものと、消えて埋まりかけているもの
+var plants: Array[ShaderMaterial] = []   # 草木と岩の材質。地面と一緒に上げ下げする
+var _told := Vector3.INF      # 草木に伝えてある、星の中心
 var falling := []            # 落ちてくる隕石や、放たれた技: [その向き, 逃げるべき半径]
 
 func sphere(radius: float, m: Material, seg := 128) -> MeshInstance3D:
@@ -66,6 +70,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	sea = body.sea
 	amp = body.amp
 	_read_craters()
+	for c in craters: c.depth = c.goal; c.t = 1.0
 	var sun: Vector3 = -body.pos.normalized()
 	if body.type == "hole":
 		sphere(R, _flat(Color.BLACK))
@@ -114,7 +119,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if body.theme != "":
 		_plan_cities()
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
-		"R": R, "amp": amp, "sea": sea, "lava": 1.0 if body.type == "lava" else 0.0, "dunes": 1.0 if body.type == "desert" else 0.0, "frost": 1.0 if body.type == "ice" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
+		"R": R, "dent_R": R, "amp": amp, "sea": sea, "lava": 1.0 if body.type == "lava" else 0.0, "dunes": 1.0 if body.type == "desert" else 0.0, "frost": 1.0 if body.type == "ice" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
 	if not cities.is_empty():
 		var th: Dictionary = Themes.INFO[body.theme]
 		mat.set_shader_parameter("earth", 1.0 if body.map else 0.0)
@@ -137,8 +142,8 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		cl.material_override.render_priority = 1  # 海(同じ中心の半透明)より後に描く
 	if body.atmo != Color.BLACK:
 		_atmosphere(sun)
-	_tell_craters(); _tell_wrecks()
-	_make_props()
+	_tell_wrecks()
+	_make_props(); _tell_craters()
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
 		_install(k, _build(k))
@@ -383,7 +388,7 @@ func _build(k: Vector4i) -> Dictionary:
 	for j in W:
 		for i in W:
 			var dir := face_dir(k.x, a0 + (i - 1) * step / RES, b0 + (j - 1) * step / RES)
-			pts[j * W + i] = dir * (R + height(dir))
+			pts[j * W + i] = dir * (R + natural_height(dir))   # えぐれた分は、描くときに足す (dent.gdshaderinc)
 	var verts := PackedVector3Array(); verts.resize(W * W)
 	var norms := PackedVector3Array(); norms.resize(W * W)
 	var tint := PackedColorArray(); tint.resize(W * W)   # 地面の色をエコトープに合わせるための、湿り気と低さ (terrain.gdshader が読む)
@@ -438,7 +443,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var x := up.cross(Vector3(.31, .8, .52)).normalized()
 			var b := Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)
 			var form := Vector3.ONE if kind != "tree" else Vector3(1 + .28 * sin(s * 91.7), 1 + .3 * sin(s * 57.3), 1 + .28 * sin(s * 91.7))   # 木は一本ずつ、背丈と枝張りが違う
-			list.append(Transform3D(b.scaled_local(form * s), dir * (R + h + dip(dir) - .15)))
+			list.append(Transform3D(b.scaled_local(form * s), dir * (R + h - .15)))
 		out[kind] = list
 	out["wild"] = Flora.wild(self, k, a0, b0, step)   # 地球の森の下草と倒木 (飾りだけ)
 
@@ -456,12 +461,12 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 	if k.y < max_depth - 3:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-	var c := {"mi": mi, "center": r.center, "size": r.size, "seen": frame, "props": null, "things": []}
+	var c := {"mi": mi, "base": r.center, "center": r.center, "size": r.size, "seen": frame, "props": null, "things": []}
 	if r.has("rock") or r.has("grass"):
 		var root := Node3D.new()
 		root.visible = false
 		if r.has("flower"): var half: int = r.flower.size() / 2; r["flower2"] = r.flower.slice(half); r.flower = r.flower.slice(0, half)
-		Flora.plant(root, body.leaf, Flora.clear_of(self, r.wild, r.center, r.size))
+		Flora.plant(self, root, body.leaf, Flora.clear_of(self, r.wild, r.center, r.size))
 		if r.has("tree") and not tree_forms.is_empty(): Flora.plant_trees(self, root, r.tree, k, c.things)
 		for kind in ["tree", "rock", "grass", "flower", "flower2"]:
 			if r.has(kind) and not r[kind].is_empty() and not (kind == "tree" and not tree_forms.is_empty()):
@@ -496,29 +501,36 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 		add_child(root)
 		c.props = root
 	chunks[k] = c
+	if not craters.is_empty(): _follow(c)
 
 # 壊せる木や岩を一つ載せる。i はその地形の中の通し番号 (記録に残る)、slot は描く側の番号
 func _add_thing(things: Array, kind: String, k: Vector4i, i: int, at: Transform3D, slots: Array, slot: int) -> void:
-	var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], at, slots, slot)
+	var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], at, slots, slot); f.land = self
 	things.append(f)
-	if scars.has(f.id) or in_crater(f.pos()) or ruin_near(f.pos(), HALL + 20) or wonders.any(func(n): return n.position.distance_to(f.pos()) < n.get_meta("r")): f.draw(false)   # ponytail: 石室の中の木や岩は描かないだけ。壊す・戻すの対象には残る
+	if not stands(f): f.draw(false)   # ponytail: 石室の中の木や岩は描かないだけ。壊す・戻すの対象には残る
+
+# 立っていて見えるか。壊れたもの、えぐれた跡・石室・自然遺産の中のものは描かない
+func stands(f: Fragile) -> bool:
+	if scars.has(f.id): return false
+	return f.land == null or not (in_crater(f.at.origin) or ruin_near(f.at.origin, HALL + 20) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")))
 
 # t は魔法で止まるゲーム内の時計
 func update_lod(cam: Vector3, t: float) -> void:
 	if not landable:
 		return
 	update_cities(cam, t)
+	if _told != position:   # 原点が動いたら、草木に星の中心を伝え直す
+		_told = position
+		for m in plants: m.set_shader_parameter("dent_at", _told)
 	frame += 1
 	mutex.lock()
-	var ready := done.slice(0, 2)   # 一コマに載せる地形は二枚まで。まとめて載せると、技のたびに画面が引っかかる
+	var ready := done.slice(0, 2)   # 一コマに載せる地形は二枚まで
 	done = done.slice(2)
 	mutex.unlock()
 	for r in ready:
 		WorkerThreadPool.wait_for_task_completion(pending[r[0]])
 		pending.erase(r[0])
-		if chunks.has(r[0]): _drop(r[0])   # 地形が変わって作り直したもの
 		_install(r[0], r[1])
-	if not _late.is_empty() and pending.is_empty(): _reshape_now()
 	next_shown = {}
 	for f in 6:
 		_visit(Vector4i(f, 0, 0, 0), cam)
@@ -554,7 +566,7 @@ func _visit(k: Vector4i, cam: Vector3) -> void:
 				chunks[q].seen = frame
 			else:
 				all = false
-				if not pending.has(q) and pending.size() < MAX_PENDING and _late.is_empty():   # 作り直しを待たせているあいだは、新しい地形を頼まない
+				if not pending.has(q) and pending.size() < MAX_PENDING:
 					pending[q] = WorkerThreadPool.add_task(_job.bind(q))
 		if all:
 			for q in kids:
@@ -576,18 +588,30 @@ func _exit_tree() -> void:
 # --- 傷跡 ---
 func _crater_key() -> String: return "%d:%d" % [sys_id, body.index]
 
+# 記録に合わせて、それぞれの穴の行き先の深さを決める。新しい穴は 0 から深くなり、記録から消えた穴は 0 まで埋まる
+const DENTS := 20   # 一度に動かせる穴の数。dent.gdshaderinc の配列の長さと一致させること
 func _read_craters() -> void:
-	var list: Array[Crater] = []
+	var old := craters; craters = []
 	for a in scars.craters.get(_crater_key(), []):
-		var c := Crater.new()
-		c.dir = Vector3(a[0], a[1], a[2]).normalized(); c.r = a[3]; c.depth = a[4]
-		list.append(c)
-	craters = list
+		var d := Vector3(a[0], a[1], a[2]).normalized(); var i := old.find_custom(func(c): return c.dir.is_equal_approx(d) and is_equal_approx(c.r, a[3]))
+		var c: Crater = old.pop_at(i) if i >= 0 else Crater.new()
+		c.dir = d; c.r = a[3]; c.aim(a[4]); craters.append(c)
+	for c in old: c.aim(0.0)
+	craters.append_array(old.slice(0, DENTS - craters.size()))   # ponytail: 埋まりかけが五つ以上重なったら、余りはその場で消す。二秒に五つ埋める技はない
 
 func _tell_craters() -> void:
-	mat.set_shader_parameter("crater_n", craters.size())
-	mat.set_shader_parameter("crater_c", PackedVector3Array(craters.map(func(c): return c.dir)))
-	mat.set_shader_parameter("crater_r", PackedFloat32Array(craters.map(func(c): return c.r)))
+	for m in [mat] + plants: _tell_dents(m)
+func _tell_dents(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("dent_n", craters.size())
+	m.set_shader_parameter("dent", PackedVector4Array(craters.map(func(c): return Vector4(c.dir.x, c.dir.y, c.dir.z, c.r))))
+	m.set_shader_parameter("dent_d", PackedFloat32Array(craters.map(func(c): return c.depth)))
+
+# 地面と一緒に上げ下げする形。その材質に、えぐれた跡を伝える
+func adopt(mesh: Mesh) -> void:
+	for i in (mesh.get_surface_count() if mesh else 0):
+		var m := mesh.surface_get_material(i) as ShaderMaterial
+		if m == null or m in plants: continue
+		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_at", _told); _tell_dents(m)
 
 # 壊した跡を残す。同じ所なら広げるだけ
 func wreck(pos: Vector3, r: float) -> void:
@@ -612,7 +636,7 @@ func _tell_wrecks() -> void:
 
 # 誰も寄りつかない所: [向き, 半径, 落下中か]。隕石が落ちてくる一帯と、えぐれた跡
 func zones() -> Array:
-	return falling.map(func(f): return [f[0], f[1], true]) + craters.map(func(c): return [c.dir, c.r * 1.15, false])
+	return falling.map(func(f): return [f[0], f[1], true]) + craters.filter(func(c): return c.goal > 0).map(func(c): return [c.dir, c.r * 1.15, false])
 
 # pos が危ない所なら、その中心(惑星ローカル)。安全なら ZERO
 func danger(pos: Vector3) -> Vector3:
@@ -622,46 +646,77 @@ func danger(pos: Vector3) -> Vector3:
 	return Vector3.ZERO
 
 func in_crater(pos: Vector3) -> bool:
-	return craters.any(func(c): return pos.normalized().distance_to(c.dir) * R < c.r * 1.15)
+	return craters.any(func(c): return c.goal > 0 and pos.normalized().distance_to(c.dir) * R < c.r * 1.15)
 
 func dig(pos: Vector3, r: float, depth: float) -> void:
 	var a: Array = scars.craters.get_or_add(_crater_key(), [])
 	var dir := pos.normalized()
 	a.append([dir.x, dir.y, dir.z, r, depth])
-	var spots := [[dir, r]]
-	if a.size() > Scars.MAX_CRATERS: var o: Array = a.pop_front(); spots.append([Vector3(o[0], o[1], o[2]), o[3]])   # 古いものから風化する
-	_reshape(spots)
+	if a.size() > Scars.MAX_CRATERS: a.pop_front()   # 古いものから風化する
+	_reshape()
 
 # pos から r 以内のクレーターを埋める。keep > 0 なら消さずに、深さをその割合まで浅くする(少しずつ埋めるとき)
 func fill(pos: Vector3, r: float, keep := 0.0) -> bool:
 	var a: Array = scars.craters.get(_crater_key(), [])
 	var hit := func(c) -> bool: return Vector3(c[0], c[1], c[2]).distance_to(pos.normalized()) * R <= r + c[3]
 	if not a.any(hit): return false
-	var spots := a.filter(hit).map(func(c): return [Vector3(c[0], c[1], c[2]), c[3]])
 	if keep > 0:
 		for c in a: if hit.call(c): c[4] *= keep
 	else: scars.craters[_crater_key()] = a.filter(func(c): return not hit.call(c))
-	_reshape(spots)
+	_reshape()
 	return true
 
-# クレーターが増減した所 [向き, 半径] にかかる地形だけ作り直す。古い地形は新しいものが届くまで見せておく。
-# 計算中の地形があるうちは高さを変えられないので、それが済むまで待つ(止まって待つと画面が固まる)
-var _late := []
-func _reshape(spots: Array) -> void:
-	_late.append_array(spots)
-	if pending.is_empty(): _reshape_now()
+# えぐれた跡は、地形を作り直さず、深さだけを毎コマ少しずつ動かす。見える地面 (dent.gdshaderinc) も立つ高さ (dip) も同じ深さから出すので、機械が重くても食い違わない
+const SINK := 2.0      # 深さが行き先に届くまでの秒
+var _redraw := []      # 木と岩を隠すか現すか、確かめ直す地形。一コマに少しずつ
+func still() -> bool: return craters.all(func(c): return c.t >= 1)
 
-func _reshape_now() -> void:
-	var spots := _late; _late = []
-	_read_craters(); _tell_craters(); _tell_wrecks()
-	var near := func(pos: Vector3) -> bool: return spots.any(func(q): return q[0].distance_to(pos.normalized()) * R < q[1] * 1.7)   # 変わった所のそばだけ直す
-	for d in doors: if near.call(d.position): d.position = d.basis.y * (R + height(d.basis.y))   # 扉は、えぐれた地面に合わせて立ち直る
-	for c in cities:
-		for n in c._rubble.values(): if near.call(n.position): _seat(n)
+func _reshape() -> void:
+	_read_craters()
+	var moved := craters.filter(func(c): return c.t < 1)
 	for k in chunks:
 		var c: Dictionary = chunks[k]
-		if spots.any(func(q): return q[0].distance_to(c.center.normalized()) * R < c.size * .8 + q[1] * 1.7):
-			pending[k] = WorkerThreadPool.add_task(_job.bind(k))
+		if not _over(c, moved, 1.7): continue
+		_margin(c)
+		if not c.things.is_empty() and not k in _redraw and _over(c, moved, 1.15): _redraw.append(k)
+
+func _over(c: Dictionary, list: Array, reach: float) -> bool:
+	var d: Vector3 = c.base.normalized()
+	return list.any(func(q): return q.dir.distance_to(d) * R < c.size * .8 + q.r * reach)
+
+# 穴の深さを一コマ分進める。地面が動いたら true。誰かが地面の高さを使う前に呼ぶ
+func stir(dt: float) -> bool:
+	for k in _redraw.slice(0, 4):
+		if chunks.has(k): for f in chunks[k].things: f.draw(not in_crater(f.at.origin) and (f.shown or stands(f)))   # 重い確かめは、隠れていたものだけ
+	_redraw = _redraw.slice(4)
+	for k in _trail.slice(0, 12): if chunks.has(k): _follow(chunks[k])
+	_trail = _trail.slice(12)
+	var moved := craters.filter(func(c): return c.t < 1)
+	if moved.is_empty(): return false
+	var near := func(n: Node3D) -> bool: return moved.any(func(q): return q.dir.distance_to(n.position.normalized()) * R < q.r * 1.7)
+	var fires := get_tree().get_nodes_in_group("fire").filter(func(n): return n.get_parent() == self and near.call(n))
+	var was := fires.map(func(n): return dip(n.position.normalized()))
+	for c in moved:
+		c.t = minf(c.t + dt / SINK, 1); c.depth = c.goal if c.t >= 1 else lerpf(c.from, c.goal, smoothstep(0, 1, c.t))
+	craters.assign(craters.filter(func(c): return c.goal > 0 or c.t < 1))
+	_tell_craters()
+	for i in fires.size(): var up: Vector3 = fires[i].position.normalized(); fires[i].position += up * (dip(up) - was[i])   # 火も、扉も瓦礫も、地面と一緒に動く
+	for d in doors: if near.call(d): d.position = d.basis.y * (R + height(d.basis.y))
+	for c in cities:
+		for n in c._rubble.values(): if near.call(n): _seat(n)
+	if _trail.is_empty() or still(): _trail = chunks.keys().filter(func(k): return _over(chunks[k], moved, 1.7))   # 動き終わったら、もう一巡して合わせきる
+	return true
+
+# 描くときの上げ下げは描画の側の当たりに入らないので、細かさを決める中心と、画面の外かどうかを見る箱を、地面に合わせて動かす。余裕を持たせてあるので、一コマに少しずつでよい
+var _trail := []
+func _margin(c: Dictionary) -> void: c.mi.extra_cull_margin = craters.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) if _over(c, [q], 1.7) else 0.0), 0.0)
+func _follow(c: Dictionary) -> void:
+	c.center = c.base + c.base.normalized() * dip(c.base.normalized())
+	_margin(c)
+	for n in (c.props.get_children() if c.props else []):
+		if not n.has_meta("box"): n.set_meta("box", n.multimesh.get_aabb())
+		var box: AABB = n.get_meta("box"); var up := box.get_center().normalized(); var by := dip(up)
+		n.custom_aabb = AABB(box.position + up * by, box.size).grow(c.size * .3) if by != 0 else AABB()   # 中心は葉の芽吹き (emerge.gdshaderinc) が測る所と同じ
 
 # pos から r 以内にある壊せるもの(すでに壊れたものも含む)。近い順
 func things_near(pos: Vector3, r: float) -> Array[Fragile]:
@@ -677,7 +732,7 @@ func things_near(pos: Vector3, r: float) -> Array[Fragile]:
 
 func set_broken(f: Fragile, on: bool) -> void:
 	scars.mark(f.id, on)
-	f.draw(not on)
+	f.draw(stands(f))
 	if f.kind in [Fragile.LAMP, Fragile.BUILDING]:
 		for c in cities:
 			if f in c.things:
@@ -710,6 +765,8 @@ func _make_props() -> void:
 	grass_mesh = Flora.grass(body.cols[1].lerp(body.leaf, .35))
 	flower_mesh = Flora.flower(Color.from_hsv(fposmod(body.seed * .37, 1), .55, .95))
 	flower_mesh2 = Flora.flower(Color.from_hsv(fposmod(body.seed * .37 + .42, 1), .4, 1))
+	for m in [tree_mesh, tree_far, rock_mesh, rock_far, grass_mesh, flower_mesh, flower_mesh2]: adopt(m)
+	for list in tree_forms: for m in list: adopt(m)
 
 const HALL := 36.0; const HALL_H := 26.0; const GATE := 5.0   # 石室の内のりの半径と高さ、入口の半幅
 # 古代遺構: 窓のない円い石室。入口は一つ。中は暗く、奥に石柱が立ち、中心に番人が眠る

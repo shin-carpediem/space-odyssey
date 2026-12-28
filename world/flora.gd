@@ -274,7 +274,7 @@ static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float) -> D
 			if nor.dot(d) < .88: continue
 			var up := d if kind in ["sprout", "snag"] else nor; var x := up.cross(Vector3(.31, .8, .52)).normalized()
 			var z: float = {"fern": lerpf(.6, 1.35, s), "shrub": lerpf(.5, 1.2, s), "sprout": lerpf(.12, .3, s * s), "log": lerpf(.55, 1.25, s), "snag": lerpf(.5, 1.2, s)}[kind]
-			list.append(Transform3D((Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)).scaled_local(Vector3.ONE * z), d * (p.R + h + p.dip(d) - .04)))
+			list.append(Transform3D((Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)).scaled_local(Vector3.ONE * z), d * (p.R + h - .04)))
 		if not list.is_empty(): out[kind] = list
 	return out
 
@@ -289,7 +289,7 @@ static func clear_of(p: Planet, wilds: Dictionary, mid: Vector3, size: float) ->
 
 const REACH := {"fern": 42.0, "shrub": 52.0, "sprout": 60.0, "log": 130.0, "snag": 130.0}   # 描く距離
 static var _wild := {}
-static func plant(root: Node3D, c: Color, wilds: Dictionary) -> void:
+static func plant(p: Planet, root: Node3D, c: Color, wilds: Dictionary) -> void:
 	for kind in wilds:
 		if wilds[kind].is_empty(): continue
 		if not _wild.has(kind):
@@ -303,6 +303,7 @@ static func plant(root: Node3D, c: Color, wilds: Dictionary) -> void:
 		for i in mm.instance_count: mm.set_instance_transform(i, wilds[kind][i])
 		var mid := mm.get_aabb().get_center()   # 描くかどうかを決める中心。ここから測って、小さな芽から育てる (emerge.gdshaderinc)
 		for i in mm.instance_count: var to: Vector3 = mid - wilds[kind][i].origin; mm.set_instance_custom_data(i, Color(to.x, to.y, to.z, fposmod(i * .618, 1))); mm.set_instance_color(i, Color.WHITE)   # Web版では、色を省くと黒が掛かる
+		p.adopt(_wild[kind])
 		var n := MultiMeshInstance3D.new(); n.name = kind; n.multimesh = mm; n.visibility_range_end = REACH[kind]; root.add_child(n)
 		if kind in ["fern", "shrub", "sprout"]: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

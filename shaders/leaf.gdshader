@@ -4,6 +4,7 @@ render_mode cull_disabled,alpha_to_coverage;
 global uniform float game_time;
 #include "noise.gdshaderinc"
 #include "emerge.gdshaderinc"
+#include "dent.gdshaderinc"
 uniform vec4 col:source_color; uniform int mode=0; // 0広葉 1針葉 2草 4地球の森の木 5羊歯
 uniform float wind=1.0; uniform sampler2D twig:filter_linear_mipmap_anisotropic,repeat_disable; // 小枝と葉 (world/ground.py が作る)
 uniform sampler2D clump:filter_linear_mipmap_anisotropic,repeat_disable; // 遠くの葉むら。mode 4 の色: g 樹冠の奥ほど暗い / b 1小枝 0.5葉むら 0木肌
@@ -16,7 +17,8 @@ void vertex(){
 	arid=mode==2?1.0-COLOR.r:0.0; ny=NORMAL.y; dry=vnoise(o*0.035); gust=0.6+0.8*vnoise(vec3(o.xz*0.02+game_time*0.25,o.y*0.02)); // 風は波になって草原を渡る
 	float ph=game_time*1.7+tone*6.0+VERTEX.x*0.7;
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+(mode==2?gust*2.0:0.0))*k*wind*gust; VERTEX.z+=cos(ph*0.8)*k*wind*gust;
-	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz,MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
+	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_lift(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
+	if(dent_n>0) VERTEX+=dent_local(MODEL_MATRIX);
 }
 void fragment(){
 	vec3 c=dec(col.rgb)*(0.72+0.5*tone); c=mix(c,vec3(dot(c,vec3(0.3,0.6,0.1)))*vec3(1.1,1.0,0.6),0.3); // 生の緑は鮮やかすぎる。くすんだ草色へ寄せる

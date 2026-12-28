@@ -8,13 +8,18 @@ uniform float R; uniform float amp; uniform float sea=-1e9; uniform float lava=0
 uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform float frost=0.0;
 uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24]; uniform float city_r[24]; uniform float city_k[24]; uniform float city_m[24]; uniform float city_f[24]; uniform sampler2D streets: filter_linear,repeat_disable;
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
-uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
+#include "dent.gdshaderinc"
 uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16];
 global uniform float game_time; global uniform float wetness;
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; uniform int style=0; // 質感の型 (world/ground.py) と、星ごとの地表の理屈 (alien.gdshaderinc)
 varying vec3 lp; varying vec3 ln; varying vec3 eco; // eco: 湿り気(0.5が境) / 低さ / 0なら値あり (色のない網は白=値なし)
-void vertex(){ lp=VERTEX; ln=NORMAL; eco=COLOR.rgb;
+void vertex(){ eco=COLOR.rgb;
+	if(dent_n>0){ // えぐれた分だけ上げ下げし、面の向きと、低い土地の湿り気も合わせる
+		vec3 d=normalize(VERTEX); vec4 o=dented(d); float low=-o.w/max(amp*0.55-sea,1.0);
+		VERTEX+=d*o.w; NORMAL=normalize(NORMAL/max(dot(NORMAL,d),0.05)-(o.xyz-d*dot(o.xyz,d))); eco.rg=clamp(eco.rg+vec2(0.125,1.0)*low,0.0,1.0);
+	}
+	lp=VERTEX; ln=NORMAL;
 	// 宇宙から見る星は丸い。離れるほど起伏を海面(なければ基準の半径)へ寄せ、山は陰影としてだけ残す
 	float far=smoothstep(R*1.25,R*3.0,length(CAMERA_POSITION_WORLD-MODEL_MATRIX[3].xyz));
 	float base=R+(sea>-1e8?sea:0.0); float l=length(VERTEX); VERTEX*=(base+(l-base)*mix(1.0,0.3,far))/l;
@@ -149,9 +154,9 @@ void fragment(){
 		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(0.03,0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist);
 		ALBEDO=mix(ALBEDO,vec3(0.2,0.185,0.17)*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
 	}
-	for(int i=0;i<crater_n;i++){ // 焼け跡
-		float q=distance(up,crater_c[i])*R/crater_r[i]+(mid-0.5)*0.5;
-		float s=smoothstep(1.7,0.75,q);
+	for(int i=0;i<dent_n;i++){ // 焼け跡
+		float q=distance(up,dent[i].xyz)*R/dent[i].w+(mid-0.5)*0.5;
+		float s=smoothstep(1.7,0.75,q)*smoothstep(0.0,0.05,dent_d[i]/dent[i].w); // 穴ができる間に焦げ、埋まりきる間に消える
 		ALBEDO=mix(ALBEDO,vec3(0.055,0.045,0.04)*(0.6+fine*0.5+grain*0.3),s*0.94); EMISSION*=1.0-s;
 	}
 	if(frost>0.5){ // 雪面のきらめき: 歩くと粒がまたたく

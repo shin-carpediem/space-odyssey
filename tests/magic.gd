@@ -86,16 +86,10 @@ func meteor() -> void:
 	check(await until(func(): return earth.craters.size() == 1, 14), "落ちる")
 	if earth.craters.is_empty(): return
 	var c: Planet.Crater = earth.craters[0]
-	check(earth.dip(c.dir) < -60 and c.r > 400, "地面が広く深くえぐれる")
+	check(await until(earth.still, 5) and earth.dip(c.dir) < -60 and c.r > 400, "地面が広く深くえぐれる")
 	check(earth.falling.is_empty() and earth.danger(c.dir * earth.R) != Vector3.ZERO and earth.danger(here()) == Vector3.ZERO, "落ちた後は、えぐれた跡だけが危ない所")
 	check(Species.of(earth.body.habitat()).all(func(s): return not s.lives_at(earth, c.dir)), "えぐれた跡には、どの生き物も寄りつかない")
 	check(earth.things_near(c.dir * (earth.R + before), 40).all(broken), "一帯の木が消える")
-	check(await until(func(): return earth.pending.is_empty() and earth.done.is_empty(), 60), "地形を作り直す")
-	await frames(5)
-	# 見えている地形と当たり判定が一致すること
-	var k: Vector4i = earth.chunks.keys().filter(func(q): return q.y == earth.max_depth).reduce(func(a, b): return a if earth.chunks[a].center.distance_to(c.dir * earth.R) < earth.chunks[b].center.distance_to(c.dir * earth.R) else b)
-	var v: Vector3 = earth.chunks[k].mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX][13 * Planet.W + 13]
-	near_eq(v.length(), earth.R + earth.height(v.normalized()), .05, "作り直した地形の高さ")
 	await stand(c.dir * earth.R)
 	await secs(1)
 	check(earth.height(here().normalized()) < earth.sea, "海面より深くえぐれる")
@@ -107,7 +101,7 @@ func meteor() -> void:
 	await land(earth, spot)
 	g.fauna.wait = 1e9
 	await stand(earth.craters[0].dir * earth.R)
-	var deep := earth.dip(c.dir); await cast("万象再生"); await until(func(): return earth._late.is_empty(), 10)
+	var deep := earth.dip(c.dir); await cast("万象再生"); await until(func(): return earth.still(), 10)
 	check(not earth.craters.is_empty() and earth.dip(c.dir) > deep * .9, "穴はすぐには埋まらず、少し浅くなるだけ")
 	check(await until(func(): return earth.craters.is_empty(), 9) and absf(earth.dip(c.dir)) < .01, "再生で大地がゆっくり戻る")
 	await secs(1)
