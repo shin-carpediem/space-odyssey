@@ -16,7 +16,7 @@ SKIN, ACCENT, DARK = 0, 1, 2
 
 class Body:
     def __init__(self, h=.03, k=.05):
-        self.h, self.k = h, k; self.bones = {"root": (None, (0, 0, 0))}; self.parts = []; self.eyes = []; self.moves = {}; self.reduce = .6; self.lit = None; self.tall = None
+        self.h, self.k = h, k; self.bones = {"root": (None, (0, 0, 0))}; self.parts = []; self.eyes = []; self.moves = {}; self.reduce = .6; self.lamps = []; self.tall = None
 
     def bone(self, name, parent, at, move=None):
         self.bones[name] = (parent, at)
@@ -71,7 +71,6 @@ class Body:
             d = np.abs(self.dist(part, v))   # その部品の表面に近いほど、その部品の色と骨に従う
             W[:, names.index(part[3])] += np.exp(-d / .05); tint[:, part[4]] += np.exp(-d / .02)
         tint /= tint.sum(1, keepdims=True)
-        if self.lit: tint[:, DARK] = self.lit(v)
         return v, n, f, W, tint
 
 def ball_mesh(c, r, rows=8, cols=12):
@@ -98,12 +97,13 @@ def write(name, body):
     shade = np.zeros(len(v))
     if shutil.which("blender"):
         with tempfile.TemporaryDirectory() as tmp:
-            np.savez(tmp + "/in.npz", v=v, f=f)
+            np.savez(tmp + "/in.npz", v=v, f=f, lamps=np.array(body.lamps, float).reshape(-1, 3))
             subprocess.run(["blender", "-b", "--python-exit-code", "1", "-P", str(Path(__file__).with_name("shade.py")), "--", tmp + "/in.npz", tmp + "/out.npz", str(ROUGH.get(name, 0))], check=True, capture_output=True)
             d = np.load(tmp + "/out.npz"); shade = d["shade"]; keep = np.zeros(len(v))   # 光る所のまわりは彫らない。くぼむと、光る面がはみ出して太って見える
             for c, r, _ in body.eyes: keep = np.maximum(keep, np.clip(1.5 - np.linalg.norm((v - c) / (np.array(r if np.ndim(r) else (r, r, r)) + .08), axis=1), 0, 1))
             v, n = v * keep[:, None] + d["v"] * (1 - keep[:, None]), n * keep[:, None] + d["n"] * (1 - keep[:, None]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         base = np.percentile(shade, 30); shade = np.clip((shade - base) / (1 - base), 0, 1)   # 開けた面は暗くしない。奥まった所だけ落とす
+        if len(body.lamps): tint[:, DARK] = 1 - np.exp(-d["lit"] * .28)   # 黒い所の代わりに、奥の灯りが岩肌に落ちる強さを記す
     if body.tall: v[:, 1] *= body.tall / v[:, 1].max()
     col = np.concatenate([tint[:, [ACCENT]], tint[:, [DARK]], shade[:, None], np.ones((len(v), 1))], 1)
     prims = [prim(v, n, f, W, (col * 255).astype("u1"))]
@@ -511,8 +511,8 @@ def shroud():   # 岩の層が、布を掛けたように垂れて重なる巨�
     smooth = lambda a, c, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (c - a), 0, 1))
     away = lambda a, d: np.angle(np.exp(1j * (a - d)))
     def bend(p): y = p[:, 1] / 5.5; return p[:, 0] / .87 - .62 * y ** 3 + .34 * np.sin(y * 3.3), p[:, 2] / .87 + .5 * y ** 3 - .22 * np.sin(y * 3.2)   # 芯はまっすぐ立たず、うねって前へのしかかる
-    def sheet(bone, top, hem, r0, r1, folds, seed, at=(0, 0), tilt=(0, 0), drop=(), deep=.13, thick=.16, span=None, tint=SKIN):
-        """一枚の層。top で折れて hem まで垂れる。drop: 裾が長く垂れる所の (向き, 幅, 長さ)。span: (向き, 半分の幅) だけの幕"""
+    def sheet(bone, top, hem, r0, r1, folds, seed, at=(0, 0), tilt=(0, 0), drop=(), deep=.13, thick=.16, span=None, tint=SKIN, fault=None):
+        """一枚の層。top で折れて hem まで垂れる。drop: 裾が長く垂れる所の (向き, 幅, 長さ)。span: (向き, 半分の幅) だけの幕。fault: (高さ, 傾き, ずれ) の断層から下が外へずれる"""
         def parts(p):
             x, z = bend(p); x, z, y = x - at[0], z - at[1], p[:, 1]; a = np.arctan2(x, -z); r = np.hypot(x, z)
             edge = hem + .05 * np.sin(a * 5 + seed) + .05 * np.floor(1.7 * np.sin(a * 7 + seed * 2) + 1.2 * np.sin(a * 17 + seed))   # 段に欠けた裾
@@ -522,6 +522,7 @@ def shroud():   # 岩の層が、布を掛けたように垂れて重なる巨�
             pleat = np.abs(np.sin(wave)) ** .8 - .6 + .3 * np.abs(np.sin(wave * 1.7 + 1))   # 大小の丸い襞と、鋭い谷
             crack = lambda q, k, s: (q / k + s + .35 * np.floor(2 * np.sin(q / k * .37 + s))) % 1
             R = r0 + (r1 - r0) * u ** .6 + deep * np.minimum(u * 1.5, 1) * pleat + .09 * crack(bed, .58, seed) ** 2 + .035 * crack(bed, .19, seed)   # 厚さの違う地層が、庇のように張り出す
+            if fault: slip = y < fault[0] + fault[1] * away(a, span[0] if span else 0); R = R + fault[2] * slip; bed = bed + slip * .3
             q0, q1 = r - R + .1, y - (top + tilt[0] * x + tilt[1] * z) + .1
             solid = np.minimum(np.maximum(q0, q1), 0) + np.hypot(np.maximum(q0, 0), np.maximum(q1, 0)) - .1
             side = np.full(len(p), -9.) if span is None else (np.abs(away(a, span[0] + .14 * np.sin(y * 3 + seed))) - span[1]) * np.maximum(r, .3)
@@ -530,30 +531,35 @@ def shroud():   # 岩の層が、布を掛けたように垂れて重なる巨�
             solid, over, side = parts(p); t = thick + 3 * smooth(.55, .95, over)   # 奥は詰まっている
             return np.maximum(np.maximum(solid, -(solid + t)), np.maximum(-over, side)) * .62
         b.form(bone, (0, (top + hem) / 2 - .2, 0), (1.75, (top - hem) / 2 + 1.0, 1.75), f, tint); sheets.append((parts, thick))
-    def lit(p):   # 層の内側の、奥ほど明るい
-        out = np.zeros(len(p))
-        for parts, t in sheets: s, over, side = parts(p); out = np.maximum(out, smooth(-t * .7, -t * 1.05, s) * smooth(.3, .95, over) * smooth(.1, -.1, side))
+    b.tall = 5.5272   # 背丈は技の出る高さと名札の高さを決めるので、きっちり合わせる
+    def embers():   # 層のすきまの、いちばん奥の空いた所に、灯りを間をあけて置く。灯りは点なので、近くの岩だけが照り、離れると闇に沈む
+        p = np.random.default_rng(5).uniform((-1.2, .2, -1.2), (1.2, 5.2, 1.2), (60000, 3)); free = b.field(p) > .075; p = p[free]; deep = np.zeros(len(p))
+        for parts, t in sheets: s, over, side = parts(p); deep = np.maximum(deep, np.where((s < -t) & (side < -.05), np.clip(over, 0, 1), 0))
+        out = []; p, deep = p[deep > .3], deep[deep > .3]
+        for at in ((.05, 2.85, -.5), (.4, 1.2, -.45), (-.45, 1.0, -.45)): deep[np.linalg.norm(p - at, axis=1).argmin()] = 9   # 正面の腰と裾は、必ず灯す。上だけが光ると、顔に見える
+        while len(p): i = deep.argmax(); out.append(p[i]); keep = np.linalg.norm(p - p[i], axis=1) > .95; p, deep = p[keep], deep[keep]
         return out
-    b.lit = lit; b.tall = 5.5272   # 背丈は技の出る高さと名札の高さを決めるので、きっちり合わせる
     top = b.bone("crest", "root", (0, 5.0, 0), (Z, 0, .012, 2)); up = b.bone("fall_a", "root", (0, 4.6, 0), (X, .7, .016, 2)); mid = b.bone("fall_b", "root", (0, 3.6, 0), (Z, 1.5, .02, 2)); low = b.bone("fall_c", "root", (0, 2.6, 0), (X, 2.2, .022, 2))
     def slab(bone, c, e, turn, lean, tint):   # 折れて突き出た岩板。turn は横の向き、lean は傾き
         ct, st, cl, sl = np.cos(turn), np.sin(turn), np.cos(lean), np.sin(lean)
         def f(p):
             x, y, z = (p - c).T; x, z = x * ct + z * st, z * ct - x * st; x, y = x * cl + y * sl, y * cl - x * sl
-            chip = .06 * np.floor(1.5 * np.sin(z * 9 + turn * 5) + np.sin(z * 23)) + .04 * np.sin(y * 40 + turn)
+            chip = .06 * np.floor(1.5 * np.sin(z * 9 + turn * 5) + np.sin(z * 23)) + .04 * np.sin(y * (40 if e[1] < .2 else 6) + turn)
             q = np.abs(np.stack([x + chip, y, z + .05 * np.floor(2 * np.sin(x * 8 + lean))], 1)) - e; return (np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - .015) * .8
         m = np.full(3, float(np.linalg.norm(e))); b.form(bone, c, m, f, tint)
     slab(top, (-.3, 5.2, -.2), (.62, .07, .42), .3, -.42, SKIN); slab(top, (-.05, 5.12, .1), (.7, .08, .5), 1.0, -.3, ACCENT); slab(top, (-.42, 5.38, -.1), (.42, .06, .3), -.25, -.6, ACCENT)   # 頂は、割れて斜めに突き出た岩板の束
     slab(up, (.75, 4.55, .1), (.45, .07, .38), .2, -.22, ACCENT); slab(mid, (-.72, 3.45, -.05), (.42, .06, .4), -.15, .25, SKIN); slab(low, (.55, 2.65, .2), (.4, .06, .35), -.5, -.2, ACCENT)   # 脇にのぞく板
-    b.rod("root", (-.1, .7, 0), (-.2, 2.2, 0), .4, .45)
-    for i, (a, w, h) in enumerate(((.1, .54, -.16), (1.4, .56, -.02), (2.7, .58, -.12), (3.95, .55, .0), (5.15, .54, -.14))):   # 地に触れる幕。一枚ずつ振れて進む
-        leg = b.bone("hem_%d" % i, "root", (np.sin(a) * .5, 1.9, -np.cos(a) * .5), (X, i * 4 * np.pi / 5, .1, 0)); sheet(leg, 1.95, h, .6, .92 + .14 * (i % 2), 7, i * 1.7, span=(a, w), tint=ACCENT if i % 2 else SKIN)
+    b.rod("root", (-.08, .3, 0), (-.2, 2.2, 0), .46, .46)   # 芯。欠けた裾の向こうの景色が透けないように
+    for i, (a, w, h, fault, chip) in enumerate(((.1, .5, -.16, (1.05, -.75, .15), ((.5, .3, -1.25),)), (1.4, .56, -.02, None, ()), (2.7, .58, -.12, (.7, .5, .14), ()), (3.95, .55, .75, None, ()), (5.15, .5, -.14, None, ()))):   # 地に触れる幕。一枚ずつ振れて進む。正面の一枚は、角が大きく欠け落ちている
+        leg = b.bone("hem_%d" % i, "root", (np.sin(a) * .5, 1.9, -np.cos(a) * .5), (X, i * 4 * np.pi / 5, .1, 0)); sheet(leg, 1.95, h, .6, .92 + .14 * (i % 2), 7, i * 1.7, span=(a, w), tint=ACCENT if i % 2 else SKIN, fault=fault, drop=chip)
+    slab("hem_3", (-.68, .36, .74), (.24, .44, .16), -.75, .22, ACCENT)   # 裏の一枚は途中で折れ、落ちた塊が足もとに立てかかる
     sheet(low, 2.45, 1.6, .6, .8, 6, 2.1, (.05, .02), (.12, -.1), ((2.0, .4, .6), (6.05, .5, .62), (4.4, .3, .3)))   # 正面は長く垂らす。裾の欠けが二つ並ぶと、目に見える
     sheet(low, 3.05, 2.3, .68, .92, 7, 5.2, (-.06, .04), (-.2, .05), ((5.0, .4, .7), (.95, .5, .5), (5.75, .3, .28)), tint=ACCENT)
-    sheet(mid, 3.75, 3.05, .74, .98, 6, 4.4, (.08, .0), (.2, .1), ((1.2, .42, .95), (3.6, .35, .5)))
+    sheet(mid, 3.75, 3.05, .74, .98, 6, 4.4, (.08, .0), (.2, .1), ((1.2, .42, .95), (3.6, .35, -.42)))   # 裏は大きく欠けて、奥がのぞく
     sheet(up, 4.35, 3.75, .8, 1.06, 7, .8, (-.08, -.04), (-.22, -.06), ((5.4, .4, .8), (2.4, .4, .75)), tint=ACCENT)
     sheet(up, 4.85, 4.35, .86, 1.12, 6, 3.7, (.14, .04), (.24, .1), ((1.7, .45, 1.15), (4.2, .35, .45)))
     sheet(top, 5.2, 4.92, .82, 1.0, 5, 3.0, (-.18, -.1), (-.3, -.12), ((4.9, .4, .6), (.5, .3, .28)), .1, tint=ACCENT)
+    b.lamps = embers(); print("灯り", np.round(b.lamps, 2).tolist())
     return b
 
 # ---------------------------------------------------------------- 星の獣。天体をかたどった宙に浮く巨体。海の上と宇宙にだけ現れる
