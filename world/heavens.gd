@@ -184,9 +184,9 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		if p.atmo_mat: p.atmo_mat.set_shader_parameter("fade", 1.0 - (a if p == near else a * .6))
 	return block * maxf(day, 1 - a) < .4 or crypt > .4
 
-# 靄の濃さと、たまる高さ。日が高い間は出さない
+# 靄の濃さと、たまる高さ。日が高い間は出さない (ほとんど見えない薄さでも、画面全体に重ねる分だけ重い)
 func _settle(eye: Vector3, near: Planet, up: Vector3, e: float, dim: float, clear: float, earth: bool) -> void:
-	var low := smoothstep(.36, .08, e) * clear if earth else 0.0
+	var low := smoothstep(.26, .08, e) * clear if earth else 0.0
 	_veil.visible = low > .01
 	if not _veil.visible: return
 	var side := up.cross(Vector3(.3, .8, .52)).normalized(); var n := 14; var fresh := _vale.is_empty() or _vale_at.distance_to(up) * near.R > 400
