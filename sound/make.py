@@ -271,11 +271,12 @@ def step_soil(): return thud(105, 38, .9) + bits(18, 300, 1500, (.01, .035), .00
 
 
 def step_stone():
-    t = t_of(SLOT); out = thud(120, 60, .45)
-    for at, a in [(0, 1), (rng.uniform(.06, .09), .45)]:   # かかと、つま先
+    t = t_of(SLOT); lo = rng.uniform(70, 240)   # 石は、低い響きが一歩ごとに揃うと同じ音に聞こえる。高さも長さも強さも散らす
+    out = noise(len(t), band(lo, lo * rng.uniform(1.4, 2.4))) * np.minimum(t / rng.uniform(.002, .008), 1) * np.exp(-t * rng.uniform(35, 90)) * rng.uniform(.12, .3)
+    for at, a in [(0, 1), (rng.uniform(.05, .11), rng.uniform(.3, .75))]:   # かかと、つま先
         u = np.maximum(t - at, 0); on = (t >= at) * np.minimum(u / .002, 1)
-        out += a * on * sum(g * rng.uniform(.4, 1.3) * np.sin(TAU * f * rng.uniform(.78, 1.25) * u) * np.exp(-u * d) for f, g, d in [(620, .3, 90), (1150, .22, 130), (1900, .1, 190)])
-        out += a * on * noise(len(t), band(900, 4200)) * .13 * np.exp(-u * 160)
+        out += a * on * sum(g * rng.uniform(.2, 1.3) * np.sin(TAU * f * rng.uniform(.72, 1.35) * u) * np.exp(-u * d) for f, g, d in [(620, .26, 90), (1150, .22, 130), (1900, .1, 190)])
+        out += a * on * noise(len(t), band(900, 4200)) * .15 * np.exp(-u * 160)
     return out + bits(6, 1500, 4500, (.004, .012), .03, .05, .04)
 
 
@@ -324,7 +325,7 @@ for i, f in enumerate(LOOPS + STEPS):
         for _ in range(6):
             x = f(); x *= np.minimum((n - np.arange(n)) / (.05 * SR), 1); x -= np.linspace(x[0], 0, n)
             out.append(x / np.sqrt(np.mean(np.sort(x ** 2)[-n // 6:])) * .1)   # 鳴っているあいだの強さをそろえる
-        x = np.concatenate(out); q = np.fft.rfft(x)[:len(x) * 3 // 8 + 1]   # 足音は圧縮せずに持つので、24kHz に落として軽くする
+        x = np.tanh(np.concatenate(out) / .5) * .5; q = np.fft.rfft(x)[:len(x) * 3 // 8 + 1]   # 足音は圧縮せずに持つので、24kHz に落として軽くする
         x = np.fft.irfft(q, len(x) * 3 // 4) * .75
         sf.write(HERE / f"{f.__name__}.wav", x, SR * 3 // 4, subtype="PCM_16")
     print(f"{f.__name__:10} {len(x) / SR:5.1f} 秒  {loud(x) if x.ndim > 1 else np.nan:6.1f} LUFS  最大 {20 * np.log10(abs(x).max()):6.1f} dB")
