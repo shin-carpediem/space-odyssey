@@ -86,6 +86,7 @@ static func mesh(kind: String) -> ArrayMesh:
 		"滝":   # 切り立った台地の上を川が流れ、縁から幾筋もの水が落ちる。足もとに滝つぼ
 			var water := Shape.shader("falls")
 			parts.append(_mound(100, func(u, w): return (70 * (1 + .02 * w) + 30 * u * u) * smoothstep(1.0, .88, u), grey, 4))
+			for q in [[-62, -38, 62, 52], [58, -46, 66, 60], [0, -72, 70, 84]]: parts.append(_mound(q[2], func(u, w): return (q[3] * (1 + .03 * w) + 30 * u * u) * smoothstep(1.0, .86, u), grey, q[2], Vector3(q[0], 0, q[1])))   # 高さの違う岩の段が左右と奥に連なり、円い台に見せない
 			parts.append(Themes.B(46, 1.2, 84, 0, 69.6, 42, pool))   # 台地の上の川
 			for i in 13:
 				var a := (i - 6) * .11; var d := Vector3(sin(a), 0, cos(a))
