@@ -10,6 +10,7 @@ uniform int crater_n=0; uniform vec3 crater_c[16]; uniform float crater_r[16];
 uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16];
 global uniform float game_time; global uniform float wetness;
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; // 質感の型 (world/ground.py) と
 varying vec3 lp; varying vec3 ln; varying vec3 eco; // eco: 湿り気(0.5が境) / 低さ / 0なら値あり (色のない網は白=値なし)
 void vertex(){ lp=VERTEX; ln=NORMAL; eco=COLOR.rgb;
 	// 宇宙から見る星は丸い。離れるほど起伏を海面(なければ基準の半径)へ寄せ、山は陰影としてだけ残す
@@ -18,6 +19,7 @@ void vertex(){ lp=VERTEX; ln=NORMAL; eco=COLOR.rgb;
 }
 vec3 lin(vec3 c){ return pow(c,vec3(1.75)); } // 画面で見える色 → 計算用の色
 vec3 tri(vec3 p){ return vec3(texture(tex,p.yz).r,texture(tex,p.zx).r,texture(tex,p.xy).r); }
+vec4 tri4(vec3 p,vec3 w){ return texture(ground,p.yz)*w.x+texture(ground,p.zx)*w.y+texture(ground,p.xy)*w.z; }
 void fragment(){
 	vec3 up=normalize(lp); vec3 n=normalize(ln);
 	vec3 w=pow(abs(n),vec3(4.0)); w/=w.x+w.y+w.z;
@@ -28,13 +30,17 @@ void fragment(){
 	float h=length(lp)-R; float t=h/amp+(mid-0.5)*0.12+(big-0.5)*0.35;
 	float slope=1.0-dot(n,up);
 	float grain=mix(dot(tri(lp*1.7),w),0.5,smoothstep(6.0,40.0,dist));
+	vec3 ws=pow(abs(n),vec3(10.0)); ws/=ws.x+ws.y+ws.z;
+	vec4 g1=tri4(lp*0.52,ws), g2=tri4(lp.yzx*0.117+0.3,ws.yzx), g3=tri4(lp*0.019,ws); // 1.9m・8.5m・53m ごとに並ぶ質感。大きさの違う型を重ねて、繰り返しを隠す
+	float wv=(eco.r-0.5)*2.0; float known=1.0-eco.b; // 湿り気
 	float patch_n=dot(tri(lp*0.055),w); float snow=0.0;
-	vec3 col=mix(lin(c_low),lin(c_mid),smoothstep(0.02,0.14,t));
+	vec3 col=mix(lin(c_low),lin(c_mid),max(smoothstep(0.02,0.14,t),earth*known*smoothstep(-0.42,-0.12,wv+(mid-0.5)*0.2)*0.9)); // 地球の平野は砂の色ではない。乾いた所にだけ土がのぞく
 	col=mix(col,lin(c_high),smoothstep(0.55,0.8,t));
 	snow=smoothstep(0.55,0.8,t)*step(0.8,min(c_high.r,min(c_high.g,c_high.b))); // 高みの色が白い星では、そこは雪。むらも凹凸も淡くする
-	float rocky=smoothstep(0.1,0.32,slope+(mid-0.5)*0.2+(fine-0.5)*0.05); // 境目は広くぼかす。細かな模様で切ると、斜面に岩の色がごま塩に散る
+	float rocky=smoothstep(0.1,0.32,slope+(mid-0.5)*0.2+(g2.b-0.5)*0.16+(g3.b-0.5)*0.22); // 境目は広くぼかす。細かな模様で切ると、斜面に岩の色がごま塩に散る
 	float strata=mix(texture(tex,vec2(h*0.045+(mid-0.5)*0.14,0.3)).r,fine,0.35); // 地層の帯。うねらせすぎると木目に見える
-	col=mix(col,lin(c_rock)*mix(1.0,0.45+1.1*strata,0.8),rocky);
+	snow*=smoothstep(0.42,0.2,slope+(g3.b-0.5)*0.35+(g2.b-0.5)*0.2); // 雪は棚に積もり、切り立った面からは落ちる
+	col=mix(col,lin(c_rock)*mix(1.0,0.45+1.1*strata,0.45)*(0.35+0.75*g3.b+0.65*g2.b),rocky);
 	col=mix(col,col*mix(vec3(0.62,0.66,0.74),vec3(1.25,1.1,0.9),smoothstep(0.3,0.7,big+(patch_n-0.5)*0.6)),rocky*0.75); // 岩肌の色むら: 冷たい陰の色から、日に焼けた色まで
 	col=mix(col,col*(sea>-1e8?vec3(0.62,0.72,0.5):vec3(0.72)),smoothstep(0.42,0.78,patch_n)*(1.0-rocky)*(sea>-1e8?0.7:0.45)); // 植生や湿りのむら
 	if(sea>-1e8&&lava<0.5){ // 草地の色むら: 枯れ色の帯と、濃い緑の茂み
@@ -45,30 +51,43 @@ void fragment(){
 	if(earth>0.5){ // 緯度による気候帯
 		float lat=abs(up.y)+(big-0.5)*0.25;
 		float dry=smoothstep(0.2,0.3,lat)*smoothstep(0.56,0.46,lat)*smoothstep(0.44,0.56,texture(tex,lp.xz*0.00021).r+(big-0.5)*0.3);
-		col=mix(col,vec3(0.55,0.36,0.17),dry*smoothstep(0.7,0.4,t));
-		float cap=smoothstep(0.86,0.93,lat); snow=max(snow,cap); col=mix(col,vec3(0.8,0.84,0.9),snow); rocky*=1.0-cap; // 極地の雪は岩肌も覆う。岩の凹凸を残すと、低い日でまだらに光る
+		col=mix(col,vec3(0.50,0.34,0.165),dry*smoothstep(0.7,0.4,t));
+		float cap=smoothstep(0.86,0.93,lat); snow=max(snow,cap); col=mix(col,vec3(0.62,0.68,0.78),snow); rocky*=1.0-cap; // 極地の雪は岩肌も覆う。岩の凹凸を残すと、低い日でまだらに光る
 	}
 	if(sea>-1e8&&lava<0.5){ // エコトープ (world/planet.gd の ecotope と同じ境目): 森の床は暗く、湿地は濡れた深い色、乾いた地は枯れ色
-		float wv=(eco.r-0.5)*2.0+(patch_n-0.5)*0.05; float soft=(1.0-rocky)*(1.0-snow)*(1.0-eco.b)*smoothstep(0.0,0.15,eco.g);
+		wv+=(patch_n-0.5)*0.05; float soft=(1.0-rocky)*(1.0-snow)*(1.0-eco.b)*smoothstep(0.0,0.15,eco.g);
 		col=mix(col,col*vec3(0.4,0.52,0.34),soft*smoothstep(-0.08,0.06,wv)*0.85);
 		col=mix(col,col*vec3(0.5,0.62,0.6),soft*smoothstep(0.24,0.32,wv)*smoothstep(0.74,0.84,eco.g)*0.8);
-		col=mix(col,vec3(0.5,0.38,0.2)*(0.6+0.8*patch_n),soft*smoothstep(-0.32,-0.46,wv)*0.7);
+		col=mix(col,vec3(0.33,0.255,0.14)*(0.6+0.8*patch_n),soft*smoothstep(-0.26,-0.50,wv+(g3.g-0.35)*0.25)*0.7);
 	}
 	float beach=0.0;
 	if(sea>-1e8&&lava<0.5&&earth>0.5){ beach=smoothstep(sea+3.6,sea+1.4,h+(mid-0.5)*2.5)*(1.0-rocky); col=mix(col,vec3(0.34,0.28,0.18),beach); } // 波打ち際の砂浜
-	col*=mix((0.35+0.75*fine+0.55*mid+0.25*(big-0.5))*(0.55+0.9*grain),0.5+0.16*fine+0.22*mid+0.12*grain,smoothstep(0.0,0.3,snow)*(1.0-0.6*rocky)); // 雪はむらが淡い
+	float turf=0.0, litter=0.0, relief=0.0; float ro=0.95, metal=0.0; vec3 glow=vec3(0.0);
+	bool plain=true;
+	if(plain){ // 遠くからは一帯の色 (森は樹冠の緑) に戻す。土の上に、芝と落ち葉と小石。高さを比べて混ぜるので、葉のすき間から土がのぞき、石は芝から頭を出す
+		float bare=(1.0-rocky)*(1.0-snow)*(1.0-beach); float green=sea>-1e8&&lava<0.5?smoothstep(-0.5,-0.1,wv*known+(patch_n-0.5)*0.9):0.0;
+		litter=bare*known*step(-1e8,sea)*smoothstep(0.02,0.16,wv+(patch_n-0.5)*0.5)*smoothstep(0.35,0.75,g1.a+(g2.a-0.5)*0.5+0.25);
+		turf=bare*smoothstep(0.0,0.22,g1.r-g1.g*0.75-(1.0-green)*0.95+0.12)*(1.0-litter*0.75);
+		vec3 dirt=mix(col,vec3(dot(col,vec3(0.4,0.4,0.2)))*mix(vec3(1.0),vec3(1.35,1.0,0.68),step(-1e8,sea)),0.75)*(0.55+0.85*g1.g+0.35*g2.g); dirt=mix(dirt,vec3(0.21,0.2,0.185)*(0.55+0.9*g1.g),smoothstep(0.42,0.6,g1.g)*0.7); // 石は灰色
+		vec3 blade=mix(col,vec3(dot(col,vec3(0.3,0.6,0.1)))*vec3(0.92,1.06,0.52),0.35)*0.8*mix(vec3(0.36,0.42,0.40),vec3(1.62,1.46,1.12),smoothstep(0.1,0.95,g1.r))*(0.78+0.44*g2.r);
+		vec3 leaves=mix(vec3(0.045,0.030,0.018),mix(vec3(0.21,0.115,0.05),vec3(0.27,0.19,0.075),g2.a),smoothstep(0.1,0.9,g1.a));
+		vec3 cover=mix(mix(dirt,blade,turf),leaves,litter*0.8);
+		col=mix(col,cover,bare*mix(1.0,smoothstep(1500.0,250.0,dist),step(-1e8,sea))); relief=(mix(g1.g*0.045,0.03+g1.r*0.035,turf)*(1.0-litter)+g1.a*0.03*litter+g2.g*0.05)*bare;
+	}
+	col*=mix(plain?0.62+0.4*mid+0.25*(big-0.5)+0.1*fine:(0.35+0.75*fine+0.55*mid+0.25*(big-0.5))*(0.55+0.9*grain),0.5+0.16*fine+0.22*mid+0.12*grain,smoothstep(0.0,0.3,snow)*(1.0-0.6*rocky)); // 雪はむらが淡い
 	if(sea>-1e8) col*=mix(0.5,1.0,smoothstep(sea-3.0,sea+1.5,h));
 	if(sea>-1e8&&lava<0.5) col*=mix(0.72,1.06,smoothstep(0.42,0.6,texture(tex,(lp.xz+lp.y*0.37)*0.00045+game_time*0.0012).r)); // 流れる雲の影
 	float top=max(col.r,max(col.g,col.b)); col*=1.0/(1.0+mix(1.2,2.2,snow)*top*top); // 明るい土や枯れ草も、日なたで白く飛ばない明るさに収める
-	ALBEDO=col; ROUGHNESS=mix(0.95,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=0.2; // 濡れた砂は光る
-	float bh=(fine*mix(0.035,0.09,rocky)+grain*0.012)*smoothstep(70.0,8.0,dist)+mid*mix(0.35,1.1,rocky)*smoothstep(700.0,100.0,dist)*smoothstep(15.0,100.0,dist)+strata*rocky*0.4*smoothstep(400.0,50.0,dist)*smoothstep(8.0,50.0,dist); // 大きな起伏は近くで消す。模様の画素が引き伸ばされて、斜めの日で黒い角ばった斑点になる
+	ro=mix(ro,0.92,smoothstep(150.0,1200.0,dist)); // 磨かれた地面も、離れれば荒れた面。宇宙から見て日の照り返しが点々と飛ぶのを防ぐ
+	ALBEDO=col; METALLIC=metal; ROUGHNESS=mix(ro,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=mix(0.2,0.5,step(ro,0.7)); // 濡れた砂は光る
+	float bh=(fine*mix(0.02,0.05,rocky)+relief+g1.b*0.07*rocky+grain*0.004)*smoothstep(70.0,8.0,dist)+mid*mix(0.35,1.1,rocky)*smoothstep(700.0,100.0,dist)*smoothstep(15.0,100.0,dist)+rocky*(g2.b*0.55*smoothstep(260.0,30.0,dist)+g3.b*3.2*smoothstep(1500.0,250.0,dist)*smoothstep(12.0,60.0,dist)); // 大きな起伏は近くで消す。模様の画素が引き伸ばされて、斜めの日で黒い角ばった斑点になる
 	bh*=1.0-0.9*smoothstep(0.0,0.25,max(snow,frost))*(1.0-0.6*rocky); // 雪面はなめらか。細かな凹凸を付けると斜めの日でざらつく
 	if(dunes>0.5){ // 砂漠: 風紋と、砂丘の明暗
 		float rp=sin(dot(lp,vec3(0.9,0.3,0.5))*3.2+mid*9.0+big*30.0); float flat_k=(1.0-rocky)*smoothstep(160.0,12.0,dist);
 		bh+=rp*0.13*flat_k; ALBEDO*=1.0+0.13*rp*flat_k; ALBEDO*=mix(0.82,1.12,smoothstep(0.35,0.65,dot(tri(lp*0.004),w)));
 	}
 	NORMAL=bump(NORMAL,VERTEX,bh);
-	EMISSION=vec3(1.0,0.25,0.04)*lava*smoothstep(0.06,-0.02,t)*3.0*mid;
+	EMISSION=glow+vec3(1.0,0.25,0.04)*lava*smoothstep(0.06,-0.02,t)*3.0*mid;
 	vec3 wild=ALBEDO; float orbit=smoothstep(1100.0,2600.0,dist); // 宇宙から見る街は、真円の色面ではなく、縁のほつれた淡い染み
 	for(int i=0;i<city_n;i++){
 		float cd=distance(up,city_c[i])*R;
@@ -103,7 +122,7 @@ void fragment(){
 			rc=mix(rc,mix(rl*0.5,vec3(0.07,0.11,0.05)*(0.6+0.8*grain),lanes),ave*smoothstep(0.6,0.5,m)); rc=mix(rc,vec3(0.62),ave*lanes*step(abs(m-0.85),0.06));
 			rc=mix(rc,vec3(0.3,0.13,0.1)*(0.7+0.5*grain),marks*lanes*step(0.22,c1)*step(c1,0.45)*step(8.0,cross_d)*smoothstep(2.5,2.6,m)*step(m,3.45)); // 自転車の通る帯
 			float zb=marks*lanes*step(4.6,cross_d)*step(cross_d,7.4)*step(d,-0.6); rc=mix(rc,vec3(0.6),zb*step(0.5,fract(m*0.95)));
-			ALBEDO=mix(ALBEDO,rc,rd); NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),rd*0.7));
+			ALBEDO=mix(ALBEDO,rc,rd); NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),max(rd*0.7,in_c*0.85))); // 街の中は平らな敷石。下の芝や小石の凹凸を出さない
 			vec2 pv=abs(fract(g/0.6)-0.5); float pj=smoothstep(0.44,0.48,max(pv.x,pv.y))*smoothstep(50.0,10.0,dist);
 			ALBEDO=mix(ALBEDO,(rl*0.9+0.08)*(0.7+0.5*grain)*(1.0-0.45*pj)*(1.0-0.5*smoothstep(0.25,0.05,abs(d-0.15))),smoothstep(aa,-aa,wd)*(1.0-rd)*(1.0-dirt)*in_c*seen);
 			float yard=in_c*(1.0-rd)*mix(0.7,max(smoothstep(-aa,aa,wd),dirt),seen); // 街区の中は敷石の広場。芝を残すと、枯れ草の帯ではペンキをこぼしたように見える
