@@ -15,6 +15,9 @@ var _bolt := 0.0             # 稲光の残り
 var shoot := .002             # 1コマあたり、流れ星が流れる確率
 var dread := 0.0             # 巨神が近くにいる気配 0〜1。空が暗み、雷が鳴る
 var gale := 0.0              # 砂嵐・吹雪の強さ 0〜1
+var _mist := Shape.shader("mist")   # 地球の朝・夕・夜の靄。奥行きを読んで画面全体に一度だけ重ねる
+var _veil := MeshInstance3D.new()
+var _vale := PackedFloat32Array(); var _vale_at := Vector3.ZERO; var _vale_h := 0.0; var _vale_i := 0   # あたりの地面の高さ (低い所に靄がたまる)
 var rain := 0.0              # 雨の強さ 0〜1。場所と時刻でゆっくり移ろう
 
 func _ready() -> void:
@@ -48,6 +51,9 @@ func _ready() -> void:
 	air.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; air.emission_box_extents = Vector3(22, 9, 22); air.spread = 25
 	air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(air)
+	var full := QuadMesh.new(); full.size = Vector2.ONE * 2; _mist.render_priority = -1
+	_veil.mesh = full; _veil.material_override = _mist; _veil.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6); _veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _veil.visible = false
+	add_child(_veil)
 	_stars.material_override = _star_mat
 	_stars.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	add_child(_stars)
@@ -166,6 +172,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	sun.light_energy *= 1 - crypt * .97; env.ambient_light_energy *= 1 - crypt * .9   # 石室の中は暗い
 	var lit := a * day   # 晴れた昼は日なたと日かげの差をはっきり付ける
 	sun.light_energy *= lerpf(.55, .64, lit); env.ambient_light_energy = pow(env.ambient_light_energy, .4545) * lerpf(.88, .62, lit)   # 軽い描画(Compatibility)に合わせた明るさ
+	_settle(eye, near, up, e, dim, a * (1 - gloom) * (1 - gale) * (1 - crypt), earth)
 	RenderingServer.global_shader_parameter_set("air_col", Shape.v3(col)); RenderingServer.global_shader_parameter_set("air_sun", sdir); RenderingServer.global_shader_parameter_set("earthly", 1.0 if earth else 0.0)
 	RenderingServer.global_shader_parameter_set("haze_col", Shape.v3(haze))
 	RenderingServer.global_shader_parameter_set("sky_up", up); RenderingServer.global_shader_parameter_set("sky_col", Shape.v3(env.ambient_light_color * env.ambient_light_energy))   # 鋼に映り込む空
@@ -175,3 +182,23 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	for p in planets:
 		if p.atmo_mat: p.atmo_mat.set_shader_parameter("fade", 1.0 - (a if p == near else a * .6))
 	return block * maxf(day, 1 - a) < .4 or crypt > .4
+
+# 靄の濃さと、たまる高さ。日が高い間は出さない
+func _settle(eye: Vector3, near: Planet, up: Vector3, e: float, dim: float, clear: float, earth: bool) -> void:
+	var low := smoothstep(.36, .08, e) * clear if earth else 0.0
+	_veil.visible = low > .01
+	if not _veil.visible: return
+	var side := up.cross(Vector3(.3, .8, .52)).normalized(); var n := 14; var fresh := _vale.is_empty() or _vale_at.distance_to(up) * near.R > 400
+	if fresh: _vale.resize(n); _vale_at = up
+	for k in (n if fresh else 1):   # あたり 14 か所の地面を、1コマに1か所ずつ測り直す
+		_vale_i = (_vale_i + 1) % n; _vale[_vale_i] = maxf(near.natural_height((up + side.rotated(up, _vale_i * 2.4) * (120 + 45.0 * _vale_i) / near.R).normalized()), near.sea)
+	_vale_at = up; var hs := _vale.duplicate(); hs.sort(); var base := (hs[1] + hs[2] + hs[3]) / 3
+	_vale_h = base if fresh else lerpf(_vale_h, base, .01)
+	var at := eye - near.position; var hi := maxf(at.length() - near.R - near.sea, 1) / HAZE_H   # 高みから見下ろすときは、間の空気が薄い
+	var damp := clampf(1.0 + near.moisture(up, near.lowness(_vale_h)) * 1.6, .3, 1.3)   # 乾いた土地には、ほとんど出ない
+	var towns := near.cities.map(func(c): return [c.origin().distance_to(at), c]); towns.sort_custom(func(p, q): return p[0] < q[0])
+	var town: Array[Vector4] = []; var town_d := PackedFloat32Array()
+	for t in towns.slice(0, 2):
+		var d: Vector3 = (t[1].origin() + t[1].center * 25 - at).normalized(); town.append(Vector4(d.x, d.y, d.z, dim * clear * .24 * smoothstep(5000, 1200, t[0]) * smoothstep(t[1].radius * .6, t[1].radius * 2.5, t[0]))); town_d.append(t[0])
+	for k in [["r", near.R], ["eye", at], ["eye_h", at.length() - near.R - _vale_h], ["sea_h", near.sea - _vale_h], ["low", low * damp * lerpf(.0095, .0045, dim)], ["far", low * lerpf(.0010, .0006, dim) * (1 - exp(-hi)) / hi], ["town", town], ["town_d", town_d]]:
+		_mist.set_shader_parameter(k[0], k[1])

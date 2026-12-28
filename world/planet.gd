@@ -131,7 +131,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		mat.set_shader_parameter("road_glow", th.glow)
 		mat.set_shader_parameter("lanes", 1.0 if body.theme in ["earth", "cyber", "future"] else 0.0)
 	if body.has_sea():
-		sphere(R + sea, Shape.shader("water", {"col": Shape.v3(body.water), "lava": 1.0 if body.type == "lava" else 0.0}), 256)
+		sphere(R + sea, Shape.shader("water", {"col": Shape.v3(body.water), "lava": 1.0 if body.type == "lava" else 0.0}), 256).material_override.render_priority = -2   # 地球の靄 (shaders/mist.gdshader) を水面にも重ねるため、先に描く
 	if body.clouds > 0:
 		var cl := sphere(R + amp * 1.9, Shape.shader("clouds", {"sun": sun, "cover": body.clouds, "seed": float(body.seed % 50), "tint": Shape.v3(body.atmo.lerp(Color.WHITE, .75))}), 96)
 		cl.material_override.render_priority = 1  # 海(同じ中心の半透明)より後に描く
