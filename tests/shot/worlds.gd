@@ -3,7 +3,7 @@ extends RefCounted
 func run(t: ShotStage) -> void:
 	await t.boot(false, true); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	var i := 0
-	for p: Planet in g.planets.filter(func(q): return q.landable).slice(int(t.arg("FROM", "0")), int(t.arg("FROM", "0")) + 5):
+	for p: Planet in g.planets.filter(func(q): return q.landable).slice(int(t.arg("FROM", "0")), int(t.arg("FROM", "0")) + int(t.arg("N", "5"))):
 		var sun: Vector3 = (g.star.global_position - p.global_position).normalized()
 		await t.ship_at(p, (sun + Vector3(.3, .2, .1)).normalized(), p.R * 2.5, true); await t.secs(2); g.ship.pit.visible = false; await t.shot("%d宇宙から_%s" % [i, p.body.name])
 		var d := t.meadow(p, (sun + Vector3(.2, .3, .1)).normalized())
