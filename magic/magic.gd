@@ -34,7 +34,7 @@ func _init(game: Game) -> void:
 		Spell.new(1, "時空断層", 1.125, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも砂になって崩れる", a.call(arcana.rift), Arcana.MOON),
 		Spell.new(1, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
 		Spell.new(2, "天断大刃", 1, "反りのある鋼の大刃で、目の前を横一文字に重く薙ぐ", a.call(arcana.sweep), Arcana.MOON),
-		Spell.new(2, "万雷天墜", 1.125, "的の上に黒雲を呼び、雷を落として大地を焼く", a.call(arcana.judgment), Arcana.THUNDER),
+		Spell.new(2, "蒼穹貫光", 1.125, "手もとから遠くまで伸びる光条が、通り道をなぎ払って貫く", a.call(arcana.lance), Arcana.AZURE),
 		Spell.new(2, "万剣降臨", 1.125, "巨大な鋼の剣が次々に降って突き立つ", a.call(arcana.blades), Arcana.THUNDER)]
 	current = spells[0]
 
@@ -57,7 +57,6 @@ func cast() -> void:
 	_last = current; _chain_t = 5.0
 	if current.col != Color.WHITE: _tint = current.col; imbue = 12.0   # 放った技の力が、しばらく残る
 	power = POWER * current.big * (1 + .15 * chain)
-	if g.heavens.rain > .5 and current.col == Arcana.THUNDER: power *= 1.3; g.hud.say("雨が、雷の技に力を与える", 2)
 	out.call()
 
 func _fizzle(why: String) -> void:

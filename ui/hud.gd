@@ -255,8 +255,8 @@ func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
 		"天断大刃":   # 横一文字の弧
 			c.draw_arc(p + Vector2(0, .9) * r, r * 1.3, PI * 1.2, PI * 1.8, 16, col, 4)
 			L.call([Vector2(-.9, .55), Vector2(.9, .55)], 1.5)
-		"万雷天墜":   # 稲妻
-			F.call([Vector2(.3, -1), Vector2(-.55, .1), Vector2(-.05, .1), Vector2(-.3, 1), Vector2(.55, -.2), Vector2(.05, -.2)])
+		"蒼穹貫光":   # 手もとの玉から、先へ広がって伸びる光条
+			c.draw_circle(p + Vector2(-.7, .55) * r, r * .28, col); F.call([Vector2(-.6, .35), Vector2(.95, -.95), Vector2(.95, -.3), Vector2(-.45, .65)])
 		"万剣降臨":   # 切っ先を下に降る三本の剣
 			for k in 3: var x := (k - 1) * .65; var y := absf(k - 1) * -.25; L.call([Vector2(x, y - .7), Vector2(x, y + .9)], 2.5); L.call([Vector2(x - .22, y - .35), Vector2(x + .22, y - .35)])
 

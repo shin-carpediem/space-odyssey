@@ -190,17 +190,32 @@ func _lift(s: Stage, things: Array, c: Vector3) -> void:
 			var out: Vector3 = (at.origin - Vector3(0, at.origin.y, 0)).rotated(Vector3.UP, q * q * 4) * (1 - q * q)
 			n.transform = Transform3D(Basis(spin, q * q * turn) * at.basis * maxf(1 - q * q * .97, .03), out + Vector3.UP * lerpf(at.origin.y, c.y, q * q)), randf_range(.9, 1.4)).tween_callback(n.queue_free)
 
-# 万雷天墜: 的の上に黒雲が湧き、細い雷が一瞬だけ落ちて、大地を焼く
-func judgment() -> void:
-	var s := _stage(5.0); var k := s.k; var top := Vector3.UP * minf(clampf(s.dist / BIG * .5, 12, 40), s.cap)
+# 蒼穹貫光: 手もとに光をためてから、手前から遠くへ伸びる太い光条を放つ。通り道のものをなぎ払い、的の先まで貫く
+func lance() -> void:
+	var s := _stage(3.6); var k := s.k
+	var from := s.to_local(g.cam.global_position + g.cam.global_basis * Vector3(1.5, -.9, -2.6)) if g.on_foot() else s.grip()   # 歩いているときは、腰の高さの右わきから放つ。正面からだと、自分には光の玉にしか見えない
+	var dir := (Vector3.UP * 1.2 - from).normalized()
+	var near := from.length(); var far := near + 45; var r := clampf(near * .02, .35, 1.1)   # 的の先 100m ほどまで届く。太さは的までの距離に合わせる
 	_launch(s)
-	Fx.cloud(s, top, top.y * .7, 3.2)
-	Fx.script(s, [[1.1, func():
-		Fx.bolt(s, top, Vector3.ZERO, clampf(s.dist / BIG * .012, .25, 1.2), THUNDER, .22, 2)
-		for i in 2: Fx.bolt(s, top + _disk(top.y * .3), _floor(s, _disk(14 * k)), clampf(s.dist / BIG * .006, .15, .6), THUNDER, .16, 1)
-		Fx.light(s, Vector3.UP * 6, THUNDER, 60 * k, 6, .2)   # 光るのは一瞬だけ
-		if s.p: m._dust(s.p, s.position, Color(.18, .16, .15), 100, 30 * k * BIG, 2.6)   # 焼けた土
-		_shake(2.4); _smite(s, Vector3.ZERO, 28 * k); _crater(s, 16 * k)]])
+	var ball := Fx.orb(s, from, AZURE); var b := Fx.beam(s, AZURE)
+	for n in b: n.visible = false
+	Fx.flow(ball, func(q): ball.scale = Vector3.ONE * r * .5 * q, .5)
+	var hits: Array = range(int(maxf(near * .4, 4)), int(far), 6).map(func(d): return from + dir * d)   # 光条が地面に近いところだけ壊す。足もとは壊さない
+	var burn := func(pts: Array) -> void:
+		for at in pts: _smite(s, Vector3(at.x, 0, at.z), 2.4 * k, false)
+	Fx.script(s, [[.5, func():
+			for n in b: n.visible = true
+			Fx.light(s, from, AZURE, 40, 5, 1.4); _shake(1.2)
+			Fx.flow(s, func(q): Fx.span(b, from, from + dir * far * maxf(q, .02), r), .3)],   # 手前から奥へ伸びる
+		[.3, func():
+			_smite(s, Vector3.ZERO, 3.2 * k, false); burn.call(hits.filter(func(at): return at.distance_to(from) <= near))
+			if s.p: m._dust(s.p, s.position, Color(.3, .3, .34), 60, 8 * BIG, 1.6)],
+		[.35, func(): burn.call(hits.filter(func(at): return at.distance_to(from) > near)); _shake(1.0)],
+		[.7, func():   # 細って消える
+			g.progress.save_soon()
+			Fx.flow(s, func(q): Fx.span(b, from, from + dir * far, r * (1 - q)); ball.scale = Vector3.ONE * r * .5 * (1 - q), .3).tween_callback(func():
+				ball.queue_free()
+				for n in b: n.queue_free())]])
 
 # 万剣降臨: 身の丈をはるかに超える鋼の剣が次々に降って突き立つ。土も石も舞わず、穴も残さず、剣は地に沈んで消える
 func blades() -> void:

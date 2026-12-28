@@ -163,13 +163,13 @@ func foes() -> void:
 		mo.wait = minf(mo.wait, 0)
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
 	mo.wait = 1e9
-	for n in ["次元断裂", "暗黒太陽崩壊", "万雷天墜", "天断大刃", "千樹縛鎖", "時空断層", "万剣降臨", "岩塊崩落"]:
+	for n in ["次元断裂", "暗黒太陽崩壊", "蒼穹貫光", "天断大刃", "千樹縛鎖", "時空断層", "万剣降臨", "岩塊崩落"]:
 		var f := await foe("石番兵", 24)
 		await cast(n)
 		check(await until(func(): return f.hp < 1e6, 9), n + " が敵に当たる")
 		await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
 	for k in Monsters.KINDS.keys().slice(Monsters.HUGE):   # 巨体にも、出てくる距離から当たる
-		for n in ["万雷天墜", "万剣降臨"]:
+		for n in ["蒼穹貫光", "万剣降臨"]:
 			var f := await foe(k, 110)
 			await cast(n)
 			check(await until(func(): return f.hp < 1e6, 9), "%s が %s に当たる" % [n, k])
@@ -223,8 +223,8 @@ func foes() -> void:
 	check(big.down > 0 and big.held > 0 and said("体勢を崩した"), "巨体は、大きく打たれると体勢を崩して動けなくなる")
 	m.imbue = 0; var h2: float = big.hp; g.monsters._hit(big, 10); near_eq(h2 - big.hp, 15, .01, "崩れている間は 1.5 倍効く")
 	m.chain = 0; m._chain_t = 0; await cast("天断大刃"); eq(m.chain, 0, "一発目は連携なし")
-	await cast("万雷天墜"); eq(m.chain, 1, "違う技を続けると連携"); near_eq(m.power, Magic.POWER * 1.15 * 1.125, .01, "連携で威力が増す")
-	await cast("万雷天墜"); eq(m.chain, 0, "同じ技を続けると連携は切れる")
+	await cast("蒼穹貫光"); eq(m.chain, 1, "違う技を続けると連携"); near_eq(m.power, Magic.POWER * 1.15 * 1.125, .01, "連携で威力が増す")
+	await cast("蒼穹貫光"); eq(m.chain, 0, "同じ技を続けると連携は切れる")
 	m._chain_t = 0; await frames(2)
 	var trees := earth.things_near(here(), 300).filter(func(t): return t.kind == Fragile.TREE and not earth.scars.has(t.id) and t.pos().distance_to(here()) > 60)
 	if not trees.is_empty():
@@ -240,7 +240,6 @@ func foes() -> void:
 	g.monsters.clear(); await secs(2.5)
 	await frames(2); var fog0: float = g.heavens.env.fog_density; g.heavens.gale = 1.0; await frames(2)
 	check(g.heavens.env.fog_density > fog0 * 5, "砂嵐・吹雪のあいだは、すぐ先も霞む"); g.heavens.gale = 0; await frames(2)
-	m.chain = 0; m._chain_t = 0; g.heavens.rain = 1.0; await cast("万雷天墜"); near_eq(m.power, Magic.POWER * 45 / 40 * 1.3, .01, "雨の中では、雷の技が強くなる"); g.heavens.rain = 0
 	g.monsters.clear(); await secs(3); m._chain_t = 0; await frames(2)
 	g.monsters.clear(); await secs(2)
 	title = "敵"
@@ -269,7 +268,7 @@ func planets() -> void:
 	g.ship.basis = Basis.looking_at(from.normalized()); await frames(3)
 	g.combat.spawn()
 	g.combat.pirates[0].position = g.ship.position - g.ship.basis.z * 600
-	await cast("万雷天墜"); check(await until(func(): return not g.combat.active(), 4), "技で海賊を倒す")
+	await cast("蒼穹貫光"); check(await until(func(): return not g.combat.active(), 4), "技で海賊を倒す")
 	Fx.fires = 0
 	for i in Fx.FIRES + 5: Fx.fire(g, Vector3.UP * i, 1.0, 1.0)
 	eq(Fx.fires, Fx.FIRES, "火事の数には上限がある")
