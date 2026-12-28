@@ -11,7 +11,7 @@ float seam(float x,float w){ return smoothstep(w,w*0.35,0.5-abs(fract(x)-0.5)); 
 void fragment(){
 	vec3 a=abs(n); vec2 q=a.y>max(a.x,a.z)?p.xz:(a.x>a.z?p.zy:p.xy);
 	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist), mid=smoothstep(260.0,30.0,dist);
-	vec4 t1=texture(ground,q*0.41), t2=texture(ground,q.yx*0.083+0.37); // 割れた岩と土の質感 (world/ground.py)
+	vec4 t1=texture(ground,q*0.41+vec2(0.31,0.55)), t2=texture(ground,q.yx*0.083+0.37); t1.b=min(t1.b,0.6); // とびぬけて明るい割れ石は抑える。切り口に一つだけ出ると、立つ人に見える
 	float r=length(p.xz);
 	vec2 qw=q+(t2.bg-0.45)*0.14; // 目地は長い年月で波打つ
 	float v=qw.y/0.8; float row=floor(v); float u=qw.x/1.7+0.5*mod(row,2.0)+hash13(vec3(row,2.0,1.0))*0.2; float id=hash13(vec3(floor(u),row,9.0));
@@ -27,8 +27,8 @@ void fragment(){
 		// 雨だれ: 上の角から下へ伝う黒ずみと、にじんだ石灰
 		float run=vnoise(vec3(p.x*2.1,p.y*0.06,p.z*2.1))*0.55+vnoise(vec3(p.x*8.0,p.y*0.16,p.z*8.0))*0.45; float fade=smoothstep(0.2,0.7,vnoise(vec3(p.x*0.6,p.y*0.22,p.z*0.6)));
 		w=mix(w,w*0.20,smoothstep(0.47,0.68,run+(grit-0.45)*0.16)*wall*(0.35+0.65*fade)*(1.0-0.45*eave)); w=mix(w,vec3(0.20,0.195,0.175)*(0.4+1.1*grit),smoothstep(0.36,0.20,run-(grit-0.45)*0.22)*wall*0.42*(1.0-fade));
-		// 地衣: 粒の寄り集まった淡い染み。まれに橙
-		float li=vnoise(p*2.3+11.0)*0.45+grit*0.55; w=mix(w,mix(vec3(0.175,0.185,0.14),vec3(0.20,0.12,0.035),smoothstep(0.68,0.78,vnoise(p*0.7+5.0)))*(0.35+1.1*t1.g),smoothstep(0.56,0.74,li)*0.6*mix(1.0,0.3,eave));
+		// 地衣: 粒の寄り集まった淡い染み。まれに橙。一つずつは手のひらほど。大きいと、寄り集まりが人の形に見える
+		float li=vnoise(p*6.1+3.0)*0.45+grit*0.55; w=mix(w,mix(vec3(0.175,0.185,0.14),vec3(0.20,0.12,0.035),smoothstep(0.68,0.78,vnoise(p*0.7+5.0)))*(0.35+1.1*t1.g),smoothstep(0.56,0.74,li)*0.45*mix(1.0,0.3,eave));
 		// 苔: 上を向く面、北、足もと、目地。湿った土地ほど厚い
 		float low=smoothstep(8.0,-0.5,p.y)*wall; float cover=flat_up*(0.20+0.42*smoothstep(0.40,0.0,em))+max(dot(n,north),0.0)*0.45+low*0.52+gap*0.34+wet*0.42-eave*0.42+(big-0.5)*1.5+(vnoise(p*2.1+4.0)-0.5)*0.8+(vnoise(p*6.5)-0.5)*0.5+(grit-0.45)*0.45-0.72;
 		float m=smoothstep(0.0,0.3,cover); float tuft=vnoise(p*31.0)*0.5*near+t1.r*0.5+0.25*(1.0-near);
