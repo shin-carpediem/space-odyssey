@@ -43,6 +43,43 @@ func run() -> void:
 	check(off < 650, "実在の場所から遠くへずれない (最大 %d m)" % off)
 	var fuji_mt: Node3D = w.filter(func(n): return n.get_meta("name") == "富士山")[0]; var skirt := fuji_mt.position + fuji_mt.basis.x * 20
 	check(p.push_out(skirt, .5).distance_to(fuji_mt.position) > 90, "山には登れず、すそで押し返される")
+	title = "山の谷と尾根"
+	# 街・遺構・扉・自然遺産の足もとと、山の頂の高さは、谷を刻む前と同じ
+	var still_ground := func(at: Vector3, r: float) -> bool: return range(9).all(func(q): var d := (at.normalized() + at.normalized().cross(Vector3(.3, .8, .5)).normalized().rotated(at.normalized(), q * TAU / 8) * (r if q else 0.0) / p.R).normalized(); return p.natural_height(d) == p._plain_height(d))
+	check(p.cities.all(func(c): return still_ground.call(c.center, c.radius)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない")
+	check(p.doors.all(func(n): return absf(n.position.length() - p.R - p.height(n.position.normalized())) < .01), "扉は地面に立つ")
+	var carved_n := 0; var high := 0; var wrong := 0; var tops := 0; var fell := 0.0
+	for i in 60000:
+		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var was := p._plain_height(d); var deep := p.cut(d)
+		if was < 30 and deep > .5 or deep < 0 or was - deep < 28 and deep > .5: wrong += 1   # 平野と海辺は元のまま
+		if was < 110: continue
+		high += 1; carved_n += int(deep > 5)
+		if high % 12: continue
+		var a := d.cross(Vector3(.3, .8, .5)).normalized(); var b := d.cross(a); var peak := d
+		for step in [40.0, 10.0, 3.0, 1.0]:   # 山を登って、頂を見つける
+			for n in 60:
+				var from := peak
+				for q in 8: var e: Vector3 = (from + (a * cos(q * TAU / 8) + b * sin(q * TAU / 8)) * step / p.R).normalized(); if p._plain_height(e) > p._plain_height(peak): peak = e
+				if peak == from: break
+		var spot := func(r: float, q: int, n: int) -> Vector3: return (peak + (a * cos(q * 2.4) + b * sin(q * 2.4)) * r * sqrt(q / float(n)) / p.R).normalized()
+		for q in 300: var e: Vector3 = spot.call(10.0, q, 300); if p._plain_height(e) > p._plain_height(peak): peak = e
+		if range(10, 1500).any(func(q): return p._plain_height(spot.call(105.0, q, 1500)) > p._plain_height(peak) - (1.0 if q > 40 else 0.0)): continue   # まわり 100m でいちばん高い所を頂とする
+		tops += 1; fell = maxf(fell, p.cut(peak))
+	check(wrong == 0, "平野と海辺は元のまま (外れ %d)" % wrong); check(carved_n > high * .4, "高い山には谷が刻まれている (%d / %d)" % [carved_n, high])
+	check(tops > 20 and fell < .1, "頂の高さは元のまま (%d 座, 最大の差 %.3f m)" % [tops, fell])
+	var seam := 0.0; var floats := 0; var stood := 0   # 見える網と当たりの高さが、刻まれた山でも一致し、木と岩は地面に根を張る
+	for i in 60000:
+		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized()
+		if p.cut(d) < 25 or p._plain_height(d) > 125: continue
+		var f: int = range(6).reduce(func(m, q): return q if d.dot(Planet.AXES[q]) > d.dot(Planet.AXES[m]) else m); var ax: Vector3 = Planet.AXES[f]; var ay := Vector3(ax.y, ax.z, ax.x); var wide := 1 << (p.max_depth - 2)   # その場所を含む、木の載る地形
+		var key := Vector4i(f, p.max_depth - 2, int((atan(d.dot(ay) / d.dot(ax)) * 4 / PI + 1) / 2 * wide), int((atan(d.dot(ax.cross(ay)) / d.dot(ax)) * 4 / PI + 1) / 2 * wide))
+		var plot := p._build(key)
+		for j in range(1, Planet.W - 1): for x in range(1, Planet.W - 1): var at: Vector3 = plot.v[j * Planet.W + x]; seam = maxf(seam, absf(at.length() - p.R - p.height(at.normalized())))
+		for x: Transform3D in plot.tree + plot.rock:
+			var gap := x.origin.length() - p.R - p.height(x.origin.normalized()); stood += 1
+			if gap > -.1 or gap < -3: floats += 1
+		if stood > 60: break
+	check(seam < .05, "刻まれた山でも、見える地形と当たりの高さが一致する (最大の差 %.3f m)" % seam); check(stood > 60 and floats == 0, "山の木と岩は浮かず、沈みこまない (%d / %d)" % [floats, stood])
 	title = "エコトープ"
 	eq(p.ecotope(Planet.latlon(-85, 60)), Planet.Eco.SNOW, "極地は雪"); eq(p.ecotope(Planet.latlon(0, -150)), Planet.Eco.WATER, "海は水")
 	var seen := {}

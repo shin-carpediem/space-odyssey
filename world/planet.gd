@@ -39,6 +39,9 @@ var tree_far: Mesh           # 遠くの木(板の少ない版)
 var flower_mesh: Mesh
 var flower_mesh2: Mesh       # 色違いの花。半分ずつ咲く
 static var earth_mask := PackedByteArray()   # 360x180 の陸地マスク(Natural Earth, パブリックドメイン)
+static var ridge_at := PackedInt32Array()   # 地球の山を水が削った深さ (world/ridges.py が作る): 札の表と、札ごとの深さ
+static var ridge := PackedFloat32Array()
+var carved := false          # 街・遺構・扉・自然遺産の場所は、谷を刻む前の地形で決める。置き終えたら刻む
 const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75.0], ["カイロ", 29.5, 31.0], ["パリ", 48.0, 2.5], ["リオデジャネイロ", -21.5, -44.5], ["シドニー", -33.0, 149.5],
 	["モスクワ", 55.7, 37.6], ["デリー", 28.6, 77.2], ["北京", 39.9, 116.4], ["ロサンゼルス", 34.0, -118.2], ["ケープタウン", -33.5, 19.0], ["メキシコシティ", 19.4, -99.1],
 	["シンガポール", 1.3, 103.8], ["ナイロビ", -1.3, 36.8], ["ブエノスアイレス", -34.6, -58.4], ["バンクーバー", 50.5, -122.0], ["リマ", -12.0, -76.5], ["ラゴス", 7.0, 4.0],
@@ -116,6 +119,11 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		detail_tex = ImageTexture.create_from_image(img)
 	if body.map and earth_mask.is_empty():
 		earth_mask = FileAccess.get_file_as_bytes("res://world/earth.bin")
+		var raw := FileAccess.get_file_as_bytes("res://world/ridges.bin")
+		if not raw.is_empty():
+			raw = raw.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE)
+			ridge_at = raw.slice(0, 131072).to_int32_array(); raw = raw.slice(131072)
+			var im := Image.create_from_data(RIDGE_W * RIDGE_W, raw.size() / (2 * RIDGE_W * RIDGE_W), false, Image.FORMAT_RH, raw); im.convert(Image.FORMAT_RF); ridge = im.get_data().to_float32_array()
 	if body.theme != "":
 		_plan_cities()
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
@@ -144,14 +152,15 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		_atmosphere(sun)
 	_tell_wrecks()
 	_make_props(); _tell_craters()
-	for f in 6:
-		var k := Vector4i(f, 0, 0, 0)
-		_install(k, _build(k))
 	if landable:   # 遺構はどの星にもいくつかある。場所は星ごとに決まっている
 		var rr := RandomNumberGenerator.new(); rr.seed = body.seed * 31 + 7
 		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
 	if body.theme == "earth": Wonders.build(self)
 	if landable: _make_doors()
+	carved = body.map and not ridge_at.is_empty()
+	for f in 6:
+		var k := Vector4i(f, 0, 0, 0)
+		_install(k, _build(k))
 
 func _flat(c: Color, emit := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -183,8 +192,24 @@ func dip(dir: Vector3, some := craters) -> float:
 		if q < 1.7: h += c.depth * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q))
 	return h
 
-# 魔法で変わる前の高さ。木や結晶の並びは常にこれで決める(番号がずれると記録と合わなくなる)
-func natural_height(dir: Vector3) -> float:
+# 魔法で変わる前の高さ
+func natural_height(dir: Vector3) -> float: return _plain_height(dir) - cut(dir)
+
+# 水が山を削った深さ。頂と平野と街では 0。升のあいだは、角の立たない重み (二次のBスプライン) でならす
+const RIDGE_W := 18   # 札の一辺 (16 と、両脇の重なり)
+func cut(dir: Vector3) -> float:
+	if not carved: return 0.0
+	var u := (atan2(-dir.z, dir.x) / TAU + .5) * 4096 - .5; var v := (.5 - asin(clampf(dir.y, -1, 1)) / PI) * 2048 - .5
+	var i := roundi(u); var j := clampi(roundi(v), 0, 2047)
+	var o := ridge_at[(j >> 4) * 256 + ((i >> 4) & 255)]
+	if o < 0: return 0.0
+	o += (j & 15) * RIDGE_W + (i & 15)
+	var x := u - i; var y := v - j
+	var a := .5 * (.5 - x) * (.5 - x); var b := .75 - x * x; var c := .5 * (.5 + x) * (.5 + x)
+	return (ridge[o] * a + ridge[o + 1] * b + ridge[o + 2] * c) * .5 * (.5 - y) * (.5 - y) + (ridge[o + 18] * a + ridge[o + 19] * b + ridge[o + 20] * c) * (.75 - y * y) + (ridge[o + 36] * a + ridge[o + 37] * b + ridge[o + 38] * c) * .5 * (.5 + y) * (.5 + y)
+
+# 谷を刻む前の高さ。木や岩の並びは常にこれで決める(番号がずれると記録と合わなくなる)
+func _plain_height(dir: Vector3) -> float:
 	var h := _raw_height(dir)
 	for c in cities:  # 都市の敷地は平らにならす
 		var q: float = dir.distance_squared_to(c.center) * R * R
@@ -366,14 +391,15 @@ func lift_above(pos: Vector3, margin: float) -> Vector3:
 	var r := R + ground(dir) + margin
 	return position + dir * r if pos.distance_to(position) < r else pos
 
-func normal_at(dir: Vector3) -> Vector3:
+func normal_at(dir: Vector3, plain := false) -> Vector3:   # plain: 谷を刻む前の地面の向き
+	var at := func(d: Vector3) -> Vector3: return d * (R + (_plain_height(d) if plain else natural_height(d)))
 	var t := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized()
 	var b := dir.cross(t)
 	var e := 2.0 / R
-	var p0 := dir * (R + natural_height(dir))
+	var p0: Vector3 = at.call(dir)
 	var d1 := (dir + t * e).normalized()
 	var d2 := (dir + b * e).normalized()
-	var n := (d1 * (R + natural_height(d1)) - p0).cross(d2 * (R + natural_height(d2)) - p0).normalized()
+	var n: Vector3 = (at.call(d1) - p0).cross(at.call(d2) - p0).normalized()
 	return n if n.dot(dir) > 0 else -n
 
 static func face_dir(face: int, a: float, b: float) -> Vector3:
@@ -386,13 +412,15 @@ func _build(k: Vector4i) -> Dictionary:
 	var a0 := -1.0 + k.z * step
 	var b0 := -1.0 + k.w * step
 	var pts := PackedVector3Array(); pts.resize(W * W)
+	var cuts := PackedFloat32Array(); cuts.resize(W * W)
 	for j in W:
 		for i in W:
 			var dir := face_dir(k.x, a0 + (i - 1) * step / RES, b0 + (j - 1) * step / RES)
-			pts[j * W + i] = dir * (R + natural_height(dir))   # えぐれた分は、描くときに足す (dent.gdshaderinc)
+			cuts[j * W + i] = cut(dir)
+			pts[j * W + i] = dir * (R + _plain_height(dir) - cuts[j * W + i])   # natural_height(dir) と同じ値。えぐれた分は、描くときに足す (dent.gdshaderinc)
 	var verts := PackedVector3Array(); verts.resize(W * W)
 	var norms := PackedVector3Array(); norms.resize(W * W)
-	var tint := PackedColorArray(); tint.resize(W * W)   # 地面の色をエコトープに合わせるための、湿り気と低さ (terrain.gdshader が読む)
+	var tint := PackedColorArray(); tint.resize(W * W)   # 地面の色をエコトープに合わせるための、湿り気と低さと、谷の深さ (terrain.gdshader が読む)
 	var skirt := 1.0 - step * .03
 	for j in W:
 		for i in W:
@@ -403,7 +431,7 @@ func _build(k: Vector4i) -> Dictionary:
 			verts[j * W + i] = pts[c] if ci == i and cj == j else pts[c] * skirt
 			norms[j * W + i] = (pts[c + 1] - pts[c - 1]).cross(pts[c + W] - pts[c - W]).normalized()
 			var low := lowness(pts[c].length() - R)
-			tint[j * W + i] = Color(clampf(moisture(pts[c].normalized(), low) * .5 + .5, 0, 1), clampf(low, 0, 1), 0)
+			tint[j * W + i] = Color(clampf(moisture(pts[c].normalized(), low) * .5 + .5, 0, 1), clampf(low, 0, 1), 0, 1 - clampf(cuts[c] / 40, 0, 1))
 	var out := {"center": pts[(W * W) / 2], "size": R * 1.57 / (1 << k.y), "v": verts, "n": norms, "c": tint}
 	if k.y == max_depth - 2 or k.y == max_depth:
 		_scatter(k, a0, b0, step, out)
@@ -432,19 +460,28 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			if kind == "rock" and s > 1.38: s *= 3.2   # ときどき大岩
 			if in_city(dir):
 				continue
-			var h := natural_height(dir)
+			var fixed: bool = kind in ["tree", "rock"]   # 壊せるものの並びは、谷を刻む前の地面で決める。番号がずれると記録と合わなくなる
+			var h := _plain_height(dir) if fixed else natural_height(dir)
 			var rule: Array = ECO_FLORA[ecotope(dir, h)]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる
 			if h < sea + 2.5 or rng.randf() >= rule[ECO_COL[kind]]:
 				continue
 			if kind == "tree": s *= rule[1]
-			var nor := normal_at(dir)
+			var nor := normal_at(dir, fixed)
 			if nor.dot(dir) < .86:
 				continue
+			var sink := .15
+			if fixed and carved and cut(dir) > 0:   # 刻まれた地面に据え直す。切り立った所の木は小さく、斜面の低い側が浮かない深さまで埋める
+				h -= cut(dir); nor = normal_at(dir)
+				if kind == "tree": s *= lerpf(.35, 1.0, smoothstep(.68, .84, nor.dot(dir))); sink += .4 * s * sqrt(1 - pow(minf(nor.dot(dir), 1), 2)) / nor.dot(dir)
+			if kind == "rock" and s > 2 and carved:   # 大岩は、まわりが削れてやせた尾根では、その分だけ深く腰を据える
+				var side := dir.cross(Vector3(.31, .8, .52)).normalized(); var gone := 0.0
+				for q in 4: gone = maxf(gone, cut((dir + side.rotated(dir, q * PI / 2) * s * 1.5 / R).normalized()) - cut(dir))
+				sink += minf(gone * .5, s * .4)
 			var up := nor if kind != "tree" else dir
 			var x := up.cross(Vector3(.31, .8, .52)).normalized()
 			var b := Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)
 			var form := Vector3.ONE if kind != "tree" else Vector3(1 + .28 * sin(s * 91.7), 1 + .3 * sin(s * 57.3), 1 + .28 * sin(s * 91.7))   # 木は一本ずつ、背丈と枝張りが違う
-			list.append(Transform3D(b.scaled_local(form * s), dir * (R + h - .15)))
+			list.append(Transform3D(b.scaled_local(form * s), dir * (R + h - sink)))
 		out[kind] = list
 	out["wild"] = Flora.wild(self, k, a0, b0, step)   # 地球の森の下草と倒木 (飾りだけ)
 
