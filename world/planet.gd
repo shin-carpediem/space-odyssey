@@ -160,6 +160,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if body.theme == "earth": Wonders.build(self)
 	if landable: _make_doors()
 	carved = body.map and not ridge_at.is_empty()
+	if body.theme == "earth": _free_doors()
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
 		_install(k, _build(k))
@@ -381,6 +382,23 @@ func _make_doors() -> void:
 		var n := MeshInstance3D.new(); n.mesh = mesh; n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
 		n.visibility_range_end = 3000; add_child(n); doors.append(n)
 	if doors.size() & 1: doors.pop_back().queue_free()
+
+# 自然遺産の岩や、押し返す所に重なる扉だけを、中心から外へまっすぐ出す。番号と組は変えない (選び直すと、後の扉がみなずれる)
+func _free_doors() -> void:
+	for o in doors:
+		for n in wonders:
+			if o.position.distance_to(n.position) > n.get_meta("r"): continue
+			var rock: TriangleMesh = n.mesh.generate_triangle_mesh(); var up: Vector3 = n.basis.y; var out: Vector3 = (o.position - n.position).slide(up).normalized()
+			if not _in_rock(o.position, n, rock): break
+			for i in 72:   # 出した先に置けなければ、まわりを五度ずつ、左右交互に探す
+				var dir: Vector3 = (n.position + out.rotated(up, deg_to_rad(5) * (i + 1 >> 1) * (1 if i & 1 else -1)) * (n.get_meta("r") + 15)).normalized(); var at := dir * (R + natural_height(dir))
+				if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_city(dir, 60) or cut(dir) > 0 or _in_rock(at, n, rock) or wonders.any(func(q): return q != n and q.position.distance_to(at) < q.get_meta("r") + 15): continue
+				var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized(); o.transform = Transform3D(Basis(x, dir, x.cross(dir)), at); break
+			break
+func _in_rock(at: Vector3, n: Node3D, rock: TriangleMesh) -> bool:   # 扉とその前後が、押し返す所か、岩や滝つぼの下にあるか
+	return range(9).any(func(q):
+		var l: Vector3 = n.basis.inverse() * (at - n.position) + (Vector3(cos(q * TAU / 8), 0, sin(q * TAU / 8)) * 6 if q else Vector3.ZERO); var hit := rock.intersect_ray(Vector3(l.x, 1000, l.z), Vector3.DOWN)
+		return Vector2(l.x, l.z).length() < n.get_meta("wall") + 1 or not hit.is_empty() and hit.position.y > l.y - 1)
 
 func person_near(pos: Vector3) -> Person:
 	for c in cities:

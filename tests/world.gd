@@ -55,6 +55,16 @@ func run() -> void:
 	var still_ground := func(at: Vector3, r: float) -> bool: return range(9).all(func(q): var d := (at.normalized() + at.normalized().cross(Vector3(.3, .8, .5)).normalized().rotated(at.normalized(), q * TAU / 8) * (r if q else 0.0) / p.R).normalized(); return p.natural_height(d) == p._plain_height(d))
 	check(p.cities.all(func(c): return still_ground.call(c.center, c.radius)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない")
 	check(p.doors.all(func(n): return absf(n.position.length() - p.R - p.height(n.position.normalized())) < .01), "扉は地面に立つ")
+	var hidden := []
+	for n in p.wonders:   # 扉の足もと・まん中・まわりの真上に、岩も水もない
+		var rock: TriangleMesh = n.mesh.generate_triangle_mesh()
+		for i in p.doors.size():
+			var o: Node3D = p.doors[i]; if o.position.distance_to(n.position) > 300: continue
+			for q in [Vector3.ZERO, Vector3(2, 0, 0), Vector3(-2, 0, 0), Vector3(0, 0, 4.5), Vector3(0, 0, -3)]:
+				var at: Vector3 = n.basis.inverse() * (o.transform * q - n.position); var hit := rock.intersect_ray(Vector3(at.x, 1000, at.z), Vector3.DOWN)
+				if not hit.is_empty() and hit.position.y > at.y or Vector2(at.x, at.z).length() < n.get_meta("wall") + .6: hidden.append([i, n.get_meta("name")]); break
+	check(hidden.is_empty(), "扉は、自然遺産の岩や水に埋まらず、押し返す所にも入らない %s" % [hidden])
+	check([[0, Vector3(1044.09, 1075.86, -3720.28)], [15, Vector3(-898.43, 3284.29, -2154.40)], [17, Vector3(999.17, -2397.40, 3068.44)], [28, Vector3(-2586.16, -1437.64, -2735.44)], [30, Vector3(1349.44, 3492.62, -1483.77)], [47, Vector3(2388.32, 1623.26, -2798.82)]].all(func(q): return p.doors[q[0]].position.distance_to(q[1]) < .1), "扉を外へ出しても、ほかの扉の場所と番号は変わらない")
 	var carved_n := 0; var high := 0; var wrong := 0; var tops := 0; var fell := 0.0
 	for i in 60000:
 		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var was := p._plain_height(d); var deep := p.cut(d)

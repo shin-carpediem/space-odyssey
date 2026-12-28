@@ -151,6 +151,16 @@ func town() -> void:
 		await tap(KEY_F); await frames(3)
 		check((g.walker.pos - g.near.position).distance_to(earth.doors[i ^ 1].position) < 12 and earth.gate_near(g.walker.pos - g.near.position).is_empty(), "野の扉は相方の前へ出る")
 		check(g.alt < 6, "地面の上に出る %.1f" % g.alt)
+	var shut := []; var astray := []
+	for i in earth.doors.size():   # どの扉にも、少し離れた所から歩いて入れ、相方の前へ出る
+		var d := earth.doors[i]; await stand(d.position + d.basis.z * 20)
+		for k in 8:
+			if g.prompt().contains("扉をくぐる"): break
+			await look(d.position); await hold([KEY_W, KEY_SHIFT], .3)
+		if not g.prompt().contains("扉をくぐる"): shut.append(i); continue
+		await tap(KEY_F); await frames(2)
+		if (g.walker.pos - g.near.position).distance_to(earth.doors[i ^ 1].position) > 6: astray.append(i)
+	check(shut.is_empty() and astray.is_empty(), "すべての扉に歩いて入れ、相方のすぐ前へ出る (入れない %s / それる %s)" % [shut, astray])
 	var hid := earth.doors[5]   # 高い山の真裏にある扉。前は見えない壁で近づけなかった
 	await stand(hid.position + hid.basis.z * 40)
 	for i in 14:
