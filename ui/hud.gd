@@ -265,8 +265,8 @@ func set_map(on: bool) -> void:
 	map_open = on
 	map.visible = on
 	if on:
-		var p: Vector3 = g.progress.here().pos
-		map_c = Vector2(p.x, p.z)
+		zoom = minf(map.size.x - 400, map.size.y) / (Galaxy.RADIUS * 2.3)   # 星系は16。銀河がまるごと、左の説明の右に収まるように開く
+		map_c = Vector2(-200 / zoom, 0)
 		sel = -1
 		_refresh()
 		panel.get_child(2).grab_focus()   # パッドの十字キーで選べるように
@@ -326,7 +326,7 @@ func _draw_map() -> void:
 	for s in g.progress.systems:
 		var p := _scr(s.pos)
 		if not Rect2(Vector2.ZERO, map.size).has_point(p): continue
-		map.draw_circle(p, 2.2 * clampf(zoom, .8, 2), s.col)
+		map.draw_circle(p, 3.2 * clampf(zoom, .8, 2), s.col)
 		if g.progress.has_visited(s.id): map.draw_arc(p, 6 * clampf(zoom, .8, 1.6), 0, TAU, 20, Color(.5, 1, .6, .7), 1, true)
 	map.draw_arc(core, 14 + sin(Time.get_ticks_msec() * .004) * 3, 0, TAU, 32, GOLD, 2, true)
 	text(map, core + Vector2(0, -24), "銀河中心核", 15, GOLD, true)
