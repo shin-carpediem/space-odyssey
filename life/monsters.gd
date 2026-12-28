@@ -6,8 +6,7 @@ const KINDS := {
 	"石番兵": ["いしばんぺい", "sentinel", "8a7a66", "ffb040", 2.6, 140.0, 3.0, 8.0, 0.0],
 	"氷晶兵": ["ひょうしょうへい", "prism", "a8dcf0", "6ae8ff", 2.4, 110.0, 3.6, 7.0, 0.0],
 	"鋼球兵": ["こうきゅうへい", "orb", "8c93a0", "ff5050", 2.2, 160.0, 3.2, 8.0, 0.0],
-	# ここから下は見上げるほどの巨体
-	"古巨像": ["こきょぞう", "colossus", "3f5a58", "ffd24a", 8.0, 420.0, 3.0, 10.0, 0.0],
+	# ここまでの三つは遺構の番人だけの姿で、外を歩いていても現れない。ここから下は見上げるほどの巨体
 	"冥衣影": ["めいいえい", "shroud", "14121c", "b06aff", 13.0, 900.0, 2.6, 12.0, 0.0],
 	# 星の獣。天体をかたどった宙に浮く巨体。ほかの敵と同じく陸にだけ現れる
 	"冥星鎌": ["めいせいれん", "dusk", "2a2430", "ff4a6a", 11.0, 700.0, 2.8, 11.0, 6.0],
@@ -23,7 +22,7 @@ const VAST := "山嶽"
 const RISE := 10.0             # 規格外の巨体が立ち上がりきるまでの秒
 const ASTRAL := ["dusk", "frost", "nova", "abyss"]   # 星の獣の姿
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
-const HUGE := 3               # KINDS の先頭から、ふつうの大きさの敵の数
+const HUGE := 3               # KINDS の先頭から、番人だけの姿の数
 
 
 class Foe extends Node3D:
@@ -101,7 +100,6 @@ var planet: Planet
 var wait := 18.0              # 次の出現まで
 
 var rare := .06              # 規格外の巨体が現れる割合
-var pack := .2               # 小さな敵が群れで現れる割合
 var pops := []               # 浮かび上がる与えた傷の数字 [場所, 量, 経った秒]
 static var _made := {}
 const WARDS := ["石番兵", "氷晶兵", "鋼球兵"]   # 遺構の番人の姿。番兵と同じ形で、見上げる大きさ
@@ -165,10 +163,10 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if planet != p: clear(); planet = p
 	wait -= dt; _wards(p, me)
 	if wait < 0 and list.size() < MAX and g.on_foot() and not p.in_city(me.normalized()):
-		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れ、群れやすい
+		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
 		wait = randf_range(15, 33) * (.6 if night else 1.0)
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
-		var k: String = KINDS.keys().filter(func(n): return n != VAST).pick_random()   # どの敵も、どの星でも、同じ割合で出る
+		var k: String = KINDS.keys().filter(func(n): return n != VAST and n not in WARDS).pick_random()   # どの敵も、どの星でも、同じ割合で出る
 		if randf() < rare and not list.any(func(f): return f.kind == VAST): k = VAST   # 規格外の巨体だけは、まれに。陸にも海にも現れる
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
 		var god := k == BOSS; var vast := k == VAST; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (800.0 if vast else 280.0 if god else (130.0 if astral or KINDS[k][1] == "shroud" else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ。衣の影と星の獣は見上げる高さなので、離れて現れる
@@ -176,11 +174,6 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			spawn(p, k, dir * (p.R + p.ground(dir)), -side)
 			if astral: g.hud.say("星をかたどる巨きな影が現れた", 5)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
-			if KINDS[k][4] < 4 and KINDS[k][5] < 1000 and randf() < pack * (2.5 if night else 1.0):   # ときどき群れで来る。まとめて薙ぎ払える
-				for i in 5:
-					var d2 := (dir + (side.rotated(up, randf() * TAU) * randf_range(5, 16)) / p.R).normalized()
-					if p.height(d2) > p.sea + 1: spawn(p, k, d2 * (p.R + p.height(d2)), -side)
-				g.hud.say("モンスターの群れが現れた", 3)
 	for f in list.duplicate():
 		if f.big() > 15: g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * clampf(1 - f.pos.distance_to(me) / (3000.0 if f.rise > 0 else 400.0), 0, 1))   # 一歩ごとに地が揺れる
 		var foot := signf(sin(f.phase))
@@ -265,7 +258,7 @@ func _thrust(p: Planet, spots: Array, mesh: Mesh, size: Vector3, chip: Color, fa
 			else: n.transform = Transform3D(b.scaled_local(Vector3(size.x, size.y * maxf(k, .02), size.z)), at + d * (size.y * k * .5 - .4)), 1.6, wait + .7)
 
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
-const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "titan": Arcana.VOID, "massif": Arcana.MOON, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "shroud": Arcana.GOLD}
+const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "titan": Arcana.VOID, "massif": Arcana.MOON, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "shroud": Arcana.GOLD}
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
@@ -317,9 +310,9 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "titan": 10, "massif": 12, "sentinel": 9, "prism": 7, "orb": 10, "colossus": 9, "shroud": 11}   # 姿ごと: 石・氷・鋼板・布・なめらか・山
-const VEINS := {"titan": .5, "dusk": .7, "abyss": .7, "shroud": .15, "colossus": .06}   # 肌を光のひびが走る姿と、その強さ。ほかは素材の肌理だけで見せる
-const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "titan": "8a6a3a", "massif": "e4e8ec", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
+const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "titan": 10, "massif": 12, "sentinel": 9, "prism": 7, "orb": 10, "shroud": 11}   # 姿ごと: 石・氷・鋼板・布・なめらか・山
+const VEINS := {"titan": .5, "dusk": .7, "abyss": .7, "shroud": .15}   # 肌を光のひびが走る姿と、その強さ。ほかは素材の肌理だけで見せる
+const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "titan": "8a6a3a", "massif": "e4e8ec", "prism": "e6f8ff", "orb": "c8ccd4", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
 	if not _made.has(k):

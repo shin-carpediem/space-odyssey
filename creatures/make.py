@@ -75,7 +75,7 @@ def ball_mesh(c, r, rows=8, cols=12):
     i = (np.arange(rows)[:, None] * (cols + 1) + np.arange(cols)[None, :]).ravel()
     return c + n * r, n, np.concatenate([np.stack([i, i + 1, i + cols + 1], 1), np.stack([i + 1, i + cols + 2, i + cols + 1], 1)])
 
-ROUGH = {"sentinel": .03, "colossus": .03, "massif": .05, "dusk": .012}   # 岩の体に彫る凹凸の深さ。細い部品のある体や、毛・氷・金属・布の体には彫らない
+ROUGH = {"sentinel": .03, "massif": .05, "dusk": .012}   # 岩の体に彫る凹凸の深さ。細い部品のある体や、毛・氷・金属・布の体には彫らない
 
 def write(name, body):
     body.reduce = .35 if name in ROUGH else .6   # 表面を彫る岩の体は、彫るぶんの細かさを残す
@@ -486,19 +486,6 @@ def orb():   # 鋼球の番兵。磨かれた球の胴に短い脚、三本爪�
         leg = b.bone("leg_" + n, "root", (s * .32, .6, 0), (X, ph + np.pi, .4, 0)); b.rod(leg, (s * .32, .65, 0), (s * .36, .16, 0), .17, .2); b.ball(leg, (s * .36, .1, -.06), (.24, .1, .3), DARK)
     return b
 
-def colossus():   # 古の巨像。山のような肩と地に届く腕、柱の脚。首はなく、胸を縦に貫く光と、肩の光の筋
-    b = Body(.034, .03)
-    b.box("root", (0, 1.9, 0), (.75, .55, .45)); b.ball("root", (0, 2.5, .05), (.95, .4, .5)); b.box("root", (0, 1.2, 0), (.42, .22, .32), ACCENT); b.ball("root", (0, 2.85, 0), (.3, .16, .3), ACCENT)
-    b.eye((0, 1.95, -.44), np.array((.05, .5, .08)), "root")
-    for s, n in ((-1, "L"), (1, "R")):
-        ph = 0 if s > 0 else np.pi
-        b.ball("root", (s * 1.0, 2.45, 0), (.42, .36, .42), ACCENT); b.eye((s * 1.0, 2.5, -.38), np.array((.26, .04, .08)), "root")
-        arm = b.bone("arm_" + n, "root", (s * 1.05, 2.3, 0), (X, ph, .45, 0)); fore = b.bone("fore_" + n, arm, (s * 1.12, 1.4, 0), (X, ph + .6, .4, 1))
-        b.rod(arm, (s * 1.05, 2.3, 0), (s * 1.12, 1.4, 0), .26, .22); b.rod(fore, (s * 1.12, 1.4, 0), (s * 1.15, .6, -.08), .24, .34); b.box(fore, (s * 1.15, .32, -.1), (.32, .2, .32), ACCENT)
-        b.eye((s * 1.12, 1.4, 0), np.array((.27, .05, .27)), fore)
-        leg = b.bone("leg_" + n, "root", (s * .38, 1.1, 0), (X, ph + np.pi, .4, 0)); b.rod(leg, (s * .38, 1.1, 0), (s * .42, .3, 0), .3, .34); b.box(leg, (s * .42, .14, -.05), (.38, .14, .42), ACCENT)
-    return b
-
 def massif():   # 山そのもの。主峰のまわりに峰が連なり、尾根が裾へ伸びる。頂は雪。手も足も顔もなく、正面の岩肌に横一筋の裂け目が光るだけ
     b = Body(.06, .16)
     b.rod("root", (0, -.2, 0), (0, 3.6, 0), 2.3, .45); b.rod("root", (0, 3.6, 0), (0, 4.6, 0), .45, .03, ACCENT)
@@ -600,7 +587,7 @@ PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sh
     "lizard": lizard, "spider": spider,
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
     "titan": titan,
-    "sentinel": sentinel, "prism": prism, "orb": orb, "colossus": colossus, "shroud": shroud, "massif": massif,
+    "sentinel": sentinel, "prism": prism, "orb": orb, "shroud": shroud, "massif": massif,
     "dusk": dusk, "frost": frost, "nova": nova, "abyss": abyss}
 
 moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}
