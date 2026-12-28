@@ -5,7 +5,10 @@ func run(t: ShotStage) -> void:
 	var earth := t.planet("地球")
 	for i in mini(int(t.arg("N", "2")), earth.ruins.size()):
 		var n: Node3D = earth.ruins[i]; var up := n.position.normalized()
+		await t.stand(n.position + n.basis.z * 150 + n.basis.x * 40); await t.look(n.position + up * 14); await t.secs(2); await t.shot("遺構%d_遠く" % i)
 		await t.stand(n.position + n.basis.z * 110); await t.look(n.position + up * 14); await t.secs(2); await t.shot("遺構%d_外" % i)
+		await t.stand(n.position + n.basis.z * 60 + n.basis.x * 2); await t.look(n.position + up * 10); await t.secs(2); await t.shot("遺構%d_参道" % i)
+		await t.stand(n.position + n.basis.x * 43 + n.basis.z * 20); await t.look(n.position + n.basis.z * 46 + up * 8); await t.secs(2); await t.shot("遺構%d_列柱" % i)
 		await t.stand(n.position + n.basis.z * 33); await t.look(n.position + up * 8); await t.secs(2); await t.shot("遺構%d_入口" % i)
 		await t.stand(n.position + n.basis.z * 20); await t.look(n.position + up * 8); await t.secs(2.5); await t.shot("遺構%d_中" % i)
 		var w: Array = g.monsters.list.filter(func(f): return f.ward != "" and f.home.distance_to(n.position) < 1)

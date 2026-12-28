@@ -459,7 +459,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 					for i in r[kind].size():
 						var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], r[kind][i], slots, i)
 						c.things.append(f)
-						if scars.has(f.id) or in_crater(f.pos()) or ruin_near(f.pos(), HALL + 6): f.draw(false)   # ponytail: 石室の中の木や岩は描かないだけ。壊す・戻すの対象には残る
+						if scars.has(f.id) or in_crater(f.pos()) or ruin_near(f.pos(), HALL + 20): f.draw(false)   # ponytail: 石室の中の木や岩は描かないだけ。壊す・戻すの対象には残る
 		add_child(root)
 		c.props = root
 	chunks[k] = c
@@ -682,7 +682,7 @@ func _make_ruin(dir: Vector3) -> void:
 		if h < sea + 5 or in_city(dir, 250) or normal_at(dir).dot(dir) < .97: continue
 		var d := dir   # 下の無名関数に渡すため
 		if range(6).all(func(q): return absf(natural_height((d + t.rotated(d, q * TAU / 6) * 32 / R).normalized()) - h) < 1.3): break
-	var stone := Themes.mat(Color(.15, .15, .17), 0, .25, .55, 3)
+	var stone := Themes.mat(Color(.15, .15, .17), 0, .1, .9, 3)   # つやを消す。敷石が日を照り返すと、暗い神殿に見えない
 	var glow := _flat(Color(.5, .68, .8), .9)   # 冷たく、かすかな光の筋
 	var parts := []
 	const N := 20
@@ -691,8 +691,23 @@ func _make_ruin(dir: Vector3) -> void:
 		var wall := BoxMesh.new(); wall.size = Vector3(12.6, HALL_H + 8, 4); parts.append([wall, at, stone])
 		if i % 2 == 0:
 			var slit := BoxMesh.new(); slit.size = Vector3(.25, 12, .3); parts.append([slit, at.translated_local(Vector3(0, -3, -2.1)), glow])
-	parts.append([Shape.cyl(HALL + 5, HALL + 5, 3, N), Shape.at(HALL_H + 1.5), stone])   # 屋根
-	parts.append([Shape.cyl(HALL + 4.5, HALL + 4.5, 8.5, N), Shape.at(-2.75), stone])   # 床。上の面が地面より 1.5 高く、起伏と草を覆う
+	# 神殿の構え。石室を列柱がぐるりと囲み、深い軒がその上を覆う。三段の基壇、入口の上の楣、列柱の参道。動くものも灯りもない
+	parts.append([Shape.cyl(HALL + 11.5, HALL + 11.5, 3, N * 2), Shape.at(HALL_H + 1.5), stone])   # 屋根。軒が列柱の外まで張り出し、足もとを陰にする
+	for i in 3: parts.append([Shape.cyl(HALL + 10.5 + i * 2.6, HALL + 10.5 + i * 2.6, 8.5, N * 2), Shape.at(-2.75 - i * .5), stone])   # 基壇。いちばん上の面が地面より 1.5 高く、起伏と草を覆う
+	for i in N:   # 壁の外を巡る列柱。入口は柱と柱のあいだ
+		var a := (i + .5) * TAU / N; var c := Vector3(sin(a), 0, cos(a)) * (HALL + 8)
+		parts.append([Shape.cyl(1.5, 1.9, 23, 10), Shape.at(13, c.x, c.z), stone])
+		var cap := BoxMesh.new(); cap.size = Vector3(4.4, 1.5, 4.4); parts.append([cap, Transform3D(Basis(Vector3.UP, a), c + Vector3.UP * 25.25), stone])
+	var lintel := BoxMesh.new(); lintel.size = Vector3(12.6, HALL_H - 9, 4); parts.append([lintel, Shape.at((HALL_H + 17) / 2.0, 0, HALL + 2), stone])   # 入口の上をふさぐ楣。口は高さ 13 に狭まる
+	var veil := QuadMesh.new(); veil.size = Vector2(12.6, 14); var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
+	parts.append([veil, Shape.at(8, 0, HALL + .5), black])   # 入口の闇。外からは中が見えない (中からは外が見える)
+	var way := BoxMesh.new(); way.size = Vector3(15, 9, 60); parts.append([way, Shape.at(-4.2, 0, HALL + 15 + 30), stone])   # 参道の敷石
+	var old := RandomNumberGenerator.new(); old.seed = body.seed * 13 + ruins.size()
+	for j in 12:   # 参道の両脇の柱。いくつかは折れ、胴が転がっている
+		var x := (j % 2 * 2 - 1) * 9.5; var z := HALL + 22 + (j / 2) * 9.5; var tall := 16.0 if old.randf() < .55 else old.randf_range(3, 9)
+		parts.append([Shape.cyl(1.2, 1.5, tall + 8, 10), Shape.at(tall / 2 - 4, x, z), stone])
+		if tall > 15: var cap := BoxMesh.new(); cap.size = Vector3(3.4, 1.2, 3.4); parts.append([cap, Shape.at(tall + .6, x, z), stone])
+		else: parts.append([Shape.cyl(1.2, 1.3, 5, 10), Transform3D(Basis(Vector3(1, 0, .3).normalized(), PI / 2).rotated(Vector3.UP, old.randf() * TAU), Vector3(x * 1.45, 1.0, z + old.randf_range(-2, 2))), stone])
 	var slab := BoxMesh.new(); slab.size = Vector3(5, 22, 5); parts.append([slab, Shape.at(11, 0, -26), stone])   # 奥の石柱
 	var line := BoxMesh.new(); line.size = Vector3(.4, 16, 5.2); parts.append([line, Shape.at(11, 0, -26), glow])
 	var spire := BoxMesh.new(); spire.size = Vector3(4, 44, 4); parts.append([spire, Shape.at(HALL_H + 25), stone])   # 屋根の上の黒い尖塔。遠くからの目印
@@ -716,6 +731,12 @@ func _in_hall(pos: Vector3) -> Array:
 func gloom_at(pos: Vector3) -> float:
 	var h := _in_hall(pos)
 	return 0.0 if h.is_empty() or h[1].y > HALL_H else smoothstep(HALL + 2, HALL - 12, h[2])
+
+# 遺構のまわりは、外でも薄暗い。近づくほど 1 に近づく
+func dusk_at(pos: Vector3) -> float:
+	var k := 0.0
+	for n in ruins: k = maxf(k, smoothstep(130.0, HALL + 12, n.position.distance_to(pos)))
+	return k
 
 # pos (星の座標) から r 以内に遺構があるか
 func ruin_near(pos: Vector3, r: float) -> bool: return ruins.any(func(n): return n.position.distance_to(pos) < r)

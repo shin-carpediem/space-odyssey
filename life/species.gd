@@ -104,6 +104,7 @@ func seat() -> float: return SEAT[plan]
 # 野生でいられる場所か
 func lives_at(p: Planet, dir: Vector3) -> bool:
 	if p.danger(dir) != Vector3.ZERO: return false   # 隕石の落ちる所と、えぐれた跡には寄りつかない
+	if p.ruin_near(dir * p.R, 150): return false   # 神殿のまわりには、鳥も獣も寄りつかない。静まりかえっている
 	if flies(): return not p.in_city(dir, -50)
 	var h := p.height(dir)
 	if move == "swim": return p.body.has_sea() and p.body.type != "lava" and h < p.sea - 2.5 - size * 1.5

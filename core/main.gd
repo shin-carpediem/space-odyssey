@@ -178,7 +178,7 @@ func _process(dt: float) -> void:
 	mouse = Vector2.ZERO
 	var me := walker.pos if on_foot() or room else ship.position
 	if me.length() > 800: shift_origin(me)
-	heavens.crypt = near.gloom_at(cam.position - near.position) if near and near.landable else 0.0
+	heavens.crypt = maxf(near.gloom_at(cam.position - near.position), near.dusk_at(cam.position - near.position) * .4) if near and near.landable else 0.0   # 石室の中は暗く、神殿のまわりも薄暗い
 	var dark := heavens.update(cam.position, near, alt, star.position if star else planets[0].position, progress.here().col, planets, room != null and not room.view)
 	lamp.visible = on_foot() and dark
 	for p in planets: p.update_lod(cam.position - p.position, clock)
