@@ -71,7 +71,7 @@ func _start_in_city() -> void:
 	ship.idle(); ship.transform = Transform3D(xf.basis, p.position + xf.origin); ship.cam_rot = ship.quaternion; ship.show_outside()
 	var out := (xf.origin - ship.basis.z * 11).normalized()   # 船の鼻先の路上に、通りを向いて立つ
 	walker.place(p.position + out * (p.R + p.ground(out)), -ship.basis.z)
-	walker.jet = 1; cam.fov = 75; near = p; mode = Mode.WALK
+	cam.fov = 75; near = p; mode = Mode.WALK
 	settle_ship()   # 街が技でえぐれていても、船は地面に立つ
 	shift_origin(walker.pos)
 	hud.say("%s ── %s" % [c.title, p.body.label()], 5)
@@ -263,7 +263,6 @@ func _land() -> void:
 		ship.show_outside()
 		var out := p.push_out(goal + ship.basis.x * 7, 1).normalized()
 		walker.place(p.position + out * (p.R + p.ground(out)), -ship.basis.z)
-		walker.jet = 1
 		cam.fov = 75
 		hud.say("%s ── %s" % [p.body.name, p.body.label()], 5)
 		progress.save())

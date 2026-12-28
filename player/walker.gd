@@ -6,7 +6,6 @@ var facing := Vector3.FORWARD
 var pitch := 0.0
 var vel := Vector3.ZERO      # 接平面方向
 var rise := 0.0              # 上向きの速さ
-var jet := 1.0               # ジェットパックの残量
 var grounded := true
 var boost := 1.0             # 解放中は足が速く、高く跳べる
 var dodging := 0.0           # 回避で駆け抜けている残り秒。その間は傷を受けない
@@ -31,7 +30,6 @@ func look(mouse: Vector2) -> void:
 	pitch = clampf(pitch - mouse.y * .0025, -1.45, 1.45)
 
 # move: x=右 y=前 の入力。戻り値は着地したときの落下速度(空中や歩行中は0)
-const JET := 4.4            # ジェットパックで噴き続けられる秒数
 func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: float) -> float:
 	var lp := pos - p.position
 	var up := lp.normalized()
@@ -43,10 +41,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	vel = vel.slide(up) if dodging > 0 else vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
 	if jump and grounded:
 		rise = 8 * boost * boost; grounded = false
-	elif jump and jet > 0:
-		rise = maxf(rise, minf(rise + 26 * dt, 14)); jet -= dt / JET
 	rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
-	if grounded: jet = minf(1, jet + dt * .7)
 	up = (lp + vel * dt).normalized()
 	rad += rise * dt
 	var floor_r := p.R + p.wade(up)

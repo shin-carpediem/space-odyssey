@@ -64,11 +64,9 @@ func walking() -> void:
 	await tap(KEY_SPACE)
 	check(not g.walker.grounded, "跳ぶ")
 	check(await until(func(): return g.walker.grounded, 3), "着地する")
-	await hold([KEY_SPACE], 1.5)
-	check(g.walker.jet < .8 and height_error() > 5, "ジェットパックで上がる")
-	await until(func(): return g.walker.grounded, 15)
-	await secs(3)
-	near_eq(g.walker.jet, 1, .01, "燃料は地上で戻る")
+	await tap(KEY_SPACE); await hold([KEY_SPACE], 1.5)
+	check(height_error() < 4, "押し続けても飛ばない。跳んで落ちるだけ %s" % height_error())
+	await until(func(): return g.walker.grounded, 5)
 	g.walker.rise = -60.0; g.walker.grounded = false
 	g.walker.pos += g.walker.pos.direction_to(earth.position) * -2
 	await secs(.5)
