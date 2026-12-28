@@ -1,14 +1,16 @@
 extends RefCounted
 # 決まったカメラから世界の見た目を撮り、そのつどコマ時間も測る。変える前と後で同じ画を見比べるために。
-# ARGS='SET=earth' (既定) か SET=worlds か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
+# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花を、同じ所の昼と夕で) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
 var t: ShotStage; var g: Game; var only: PackedStringArray
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, false); g = t.g; g.hud.visible = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	only = t.arg("ONLY", "").split(",", false); g.set_process(false); g.ship.visible = false; g.ship.pit.visible = false
-	if t.arg("SET", "earth") == "earth": await earth()
-	elif t.arg("SET") == "move": await move()
-	else: await worlds()
+	match t.arg("SET", "earth"):
+		"earth": await earth()
+		"aged": await aged()
+		"move": await move()
+		_: await worlds()
 
 # p の dir の上 up_m に置いたカメラを、向き yaw・見下ろし pitch (度) で構え、地形がそろうまで待って撮る
 func view(n: String, p: Planet, dir: Vector3, up_m: float, yaw: float, pitch: float, fov := 70.0) -> void:
@@ -16,8 +18,13 @@ func view(n: String, p: Planet, dir: Vector3, up_m: float, yaw: float, pitch: fl
 	dir = dir.normalized(); var at := dir * (p.R + (p.ground(dir) if p.landable else 0.0) + up_m)
 	var fwd := dir.cross(Vector3.UP if absf(dir.y) < .95 else Vector3.RIGHT).normalized().rotated(dir, deg_to_rad(yaw))
 	fwd = fwd.rotated(fwd.cross(dir).normalized(), deg_to_rad(pitch))
+	await frame(n, p, at, fwd, dir if absf(pitch) < 89 else Vector3.UP.slide(dir).normalized(), up_m, fov)
+
+# 星の座標 at から fwd を向いて撮る
+func frame(n: String, p: Planet, at: Vector3, fwd: Vector3, head: Vector3, up_m: float, fov := 70.0) -> void:
+	if not only.is_empty() and not Array(only).any(func(o): return n.contains(o)): return
 	g.shift_origin(p.position + at); g.cam.fov = fov; g.cam.h_offset = 0; g.cam.v_offset = 0; g.lamp.visible = false
-	g.cam.transform = Transform3D(Basis.looking_at(fwd, dir if absf(pitch) < 89 else Vector3.UP.slide(dir).normalized()), p.position + at)
+	g.cam.transform = Transform3D(Basis.looking_at(fwd, head), p.position + at)
 	var calm := 0
 	for i in 1500:   # 地形の作りかけがなくなるまで
 		tick(p, up_m); await t.process_frame
@@ -33,6 +40,7 @@ func view(n: String, p: Planet, dir: Vector3, up_m: float, yaw: float, pitch: fl
 
 func tick(p: Planet, alt: float) -> void:
 	g.near = p; g.alt = alt; g.clock = 100.0; RenderingServer.global_shader_parameter_set("game_time", 100.0)
+	g.heavens.crypt = maxf(p.gloom_at(g.cam.position - p.position), p.dusk_at(g.cam.position - p.position) * .4) if p.landable else 0.0   # main.gd と同じ
 	g.heavens.shoot = 0; g.heavens.update(g.cam.position, p, alt, g.star.position, g.progress.here().col, g.planets)
 	for q in g.planets: q.update_lod(g.cam.position - q.position, 100.0)
 
@@ -72,6 +80,39 @@ func earth() -> void:
 	await view("18軌道の明暗境", p, (s * .1 + s.cross(Vector3.UP) + Vector3(0, .3, 0)).normalized(), 7000, 0, -90, 55)
 	await view("19軌道の夜", p, (-s + s.cross(Vector3.UP) * .9 + Vector3(0, .5, 0)).normalized(), 5000, 0, -90, 55)
 	await view("20街", p, p.cities[0].at(6, Themes.CELL * 1.5).origin, 1.75, 90, -8)
+
+# 日を動かして、dir の地平から deg 度の高さに置く。az は dir のまわりの向き (度)
+func sun_at(p: Planet, dir: Vector3, deg: float, az: float) -> void:
+	var side := dir.cross(Vector3.UP).normalized().rotated(dir, deg_to_rad(az))
+	g.star.position = p.position + (side * cos(deg_to_rad(deg)) + dir * sin(deg_to_rad(deg))) * g.star.position.distance_to(p.position)
+
+# 長い時がたった跡。遺構と森と草花を、同じカメラで昼と夕に撮る
+func aged() -> void:
+	var p := t.planet("地球"); var s := sun_of(p); var E := Planet.Eco
+	var land := func(e: int) -> Vector3: return find(p, func(d): return d.dot(s) > .5 and d.dot(s) < .8 and p.ecotope(d) == e and p.normal_at(d).dot(d) > .97)
+	var wood: Vector3 = land.call(E.FOREST); var field: Vector3 = land.call(E.GRASS); var edge: Vector3 = land.call(E.EDGE)
+	for q in [["昼", 48.0, 60.0], ["夕", 7.0, 60.0]]:
+		for i in p.ruins.size():   # [名前, 立つ所 (遺構の座標), 見る所]
+			var n := p.ruins[i]; var up := n.basis.y; sun_at(p, up, q[1], q[2] if i == 0 else 200.0)
+			for c in [["遠く", Vector3(70, 1.75, 150), Vector3(0, 16, 0)], ["参道", Vector3(3, 1.75, 104), Vector3(-2, 11, 0)], ["折れ柱", Vector3(19, 1.75, 76), Vector3(4, 3, 58)], ["基壇", Vector3(58, 1.75, 22), Vector3(38, 3, 2)], ["列柱", Vector3(41.5, 3.2, 14), Vector3(20, 9, 48)], ["壁", Vector3(-46, 3.2, 14), Vector3(-39, 6, -2)], ["奥", Vector3(0, 3.2, 26), Vector3(0, 9, -20)]]:
+				if c[0] == "奥" and q[0] == "夕": continue
+				var at: Vector3 = n.position + n.basis * Vector3(c[1].x, 0, c[1].z); var d := at.normalized(); var high: float = maxf(p.R + p.ground(d) + 1.75, n.position.length() + c[1].y if c[1].y > 2 else 0.0)
+				await frame("遺構%d%s_%s" % [i, c[0], q[0]], p, d * high, (n.position + n.basis * c[2] - d * high).normalized(), up, 1.75)
+		sun_at(p, wood, q[1], q[2])
+		for a in 3: await view("森%d_%s" % [a, q[0]], p, wood, 1.75, a * 120.0, 0)
+		await view("森4上_%s" % q[0], p, wood, 45, 0, -12)
+		await view("森5遠く_%s" % q[0], p, wood, 14, 200, 0, 28)
+		await view("森6足もと_%s" % q[0], p, wood, 1.5, 60, -40)
+		var logs := []   # いちばん近い倒木を、三方から
+		for c in p.chunks.values(): if c.props: for n in c.props.get_children(): if n.name == "log": for i in n.multimesh.instance_count: logs.append(n.multimesh.get_instance_transform(i))
+		logs.sort_custom(func(a, b): return a.origin.distance_to(wood * p.R) < b.origin.distance_to(wood * p.R))
+		for i in mini(3, logs.size()):
+			var l: Transform3D = logs[i]; var at: Vector3 = l.origin + l.basis.z.normalized() * 5.5 + l.basis.x.normalized() * (i * 4 - 4); at = at.normalized() * (p.R + p.ground(at.normalized()) + 1.75)
+			await frame("倒木%d_%s" % [i, q[0]], p, at, (l.origin - at).normalized(), l.origin.normalized(), 1.75)
+		sun_at(p, edge, q[1], q[2])
+		await view("林縁_%s" % q[0], p, edge, 1.75, 40, -6); await view("林縁2_%s" % q[0], p, edge, 1.75, 220, -6)
+		sun_at(p, field, q[1], q[2])
+		await view("草0原_%s" % q[0], p, field, 1.75, 30, -4); await view("草1足もと_%s" % q[0], p, field, 1.75, 30, -50); await view("草2花_%s" % q[0], p, field, .6, 30, -12)
 
 func worlds() -> void:
 	for n in ["水星", "金星", "月", "火星", "エウロパ", "ガニメデ", "チタニア", "トリトン"]:
