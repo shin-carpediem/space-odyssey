@@ -40,7 +40,7 @@ func _init(game: Game) -> void:
 		Spell.new(2, "時空断層", 1.125, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも砂になって崩れる", a.call(arcana.rift), Arcana.MOON),
 		Spell.new(3, "天断大刃", 1, "鋼の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
 		Spell.new(3, "万雷天墜", 1.125, "的の上に黒雲を呼び、雷を落として大地を焼く", a.call(arcana.judgment), Arcana.THUNDER),
-		Spell.new(3, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
+		Spell.new(2, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
 		Spell.new(3, "万剣降臨", 1.125, "巨大な鋼の剣が次々に降って突き立ち、まとめて砕け散る", a.call(arcana.blades), Arcana.THUNDER)]
 	current = spells[0]
 
@@ -278,7 +278,7 @@ func _regrow() -> String:
 	if back.is_empty() and not filled: return "このあたりに壊れたものはない"
 	for f in p.get_tree().get_nodes_in_group("fire"):   # 元に戻した木が燃えつづけないよう、火も消す
 		if f.get_parent() == p and f.position.distance_to(at) < REACH: f.queue_free()
-	const RING := 260.0   # 陣の半径。そこから外は、見えないうちに戻す
+	const RING := 140.0   # 陣の半径。そこから外は、見えないうちに戻す
 	var seed := randf_range(1, 400); p.mat.set_shader_parameter("sig_c", at)   # 大地を覆う陣。描かれ、回復が終わるまで残り、薄れて消える
 	var ring := p.create_tween(); ring.tween_method(func(k: float): p.mat.set_shader_parameter("sig", Vector4(RING, k, 1, seed)), 0.0, 1.0, 1.6)
 	ring.tween_interval(6.0); ring.tween_method(func(k: float): p.mat.set_shader_parameter("sig", Vector4(RING, 1, k, seed)), 1.0, 0.0, 1.2)

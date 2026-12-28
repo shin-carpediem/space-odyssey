@@ -119,7 +119,7 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, Color(KINDS[k][3]))
 	if f.big() > 4:   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
 		f.create_tween().tween_callback(func():   # 歪みから出きってから吠える
-			for i in 3: Magic._ring(p, f.heart(), Color(KINDS[k][3]), f.big() * (10 + i * 8), .8 + i * .3)
+			Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, up)   # 足もとの土が吹き飛ぶ
 			g.shake = maxf(g.shake, 1.2)).set_delay(EMERGE)
 	return f
 
@@ -167,7 +167,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 				f.blink = randf_range(4, 7); var up := me.normalized()
 				var d := (me + up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU) * randf_range(4.5, 6.5)).normalized()
 				if p.height(d) > p.sea and not p.in_city(d) and p.danger(d) == Vector3.ZERO:   # 立てない所へは跳ばない。次の機会を待つ
-					var col := Color(f.row[3]); Fx.burst(p, f.heart(), col, f.big() * 2, .4); Fx.motes(p, f.heart(), col, 24, f.big() * 2, .6)
+					var col := Color(f.row[3]); Shape.spray(p, f.pos, Color(.4, .36, .32), 20, f.big() * 4, .8, f.pos.normalized())
 					f.pos = d * (p.R + p.height(d)); f.fwd = (me - f.pos).slide(d).normalized(); f.held = .45; f.bite = maxf(f.bite, .45)   # 現れてから斬るまでに一拍ある。その間にかわせる
 					rift(p, f.pos + d * f.big() * f.tall * .55 - f.fwd * f.big() * .7, d, f.fwd, f.big() * f.tall * 1.3, f.big() * 1.6, col, false)
 		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
@@ -225,30 +225,29 @@ func _hit(f: Foe, dmg: float) -> void:
 	f.take(dmg)
 	if f.big() > 4 and not f.rage and f.hp > 0 and f.hp < f.row[5] * .4:
 		f.rage = true; g.hud.say("巨体が怒り狂った", 3); g.shake = maxf(g.shake, 1.8)
-		for i in 3: Magic._ring(planet, f.heart(), Color(1, .2, .1), f.big() * (8 + i * 8), .7 + i * .3)
+		Shape.spray(planet, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, f.pos.normalized())
 		var lamp := OmniLight3D.new(); lamp.light_color = Color(1, .25, .1); lamp.omni_range = 5; lamp.light_energy = 6; lamp.position.y = f.tall * .6; f.add_child(lamp)   # 赤く燃え立つ (親の大きさぶん広がる)
 	if f.big() > 4 and not f.broke and f.hp > 0 and f.hp < f.row[5] * .7:
 		f.broke = true; g.hud.say("外殻を砕いた", 3); g.shake = maxf(g.shake, 1.2)
-		Shape.spray(planet, f.heart(), Color(f.row[2]), 40, f.big() * 4, 1.6, f.pos.normalized()); Fx.motes(planet, f.heart(), Color(f.row[3]), 40, f.big() * 3, 1.2)
+		Shape.spray(planet, f.heart(), Color(f.row[2]), 40, f.big() * 4, 1.6, f.pos.normalized())
 		var mi: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]   # 砕けた体は、ひびが強く光る。その一体だけ肌を複製する
 		var skin: ShaderMaterial = mi.get_surface_override_material(0).duplicate(); skin.set_shader_parameter("veins", 2.6); mi.set_surface_override_material(0, skin)
 	if up_before and f.down > 0 and f.hp > 0:
-		g.hud.say("体勢を崩した! 今が好機", 3); g.shake = maxf(g.shake, 1.5); Magic._ring(planet, f.pos + f.pos.normalized(), Color(f.row[3]), f.big() * 8, .9)
+		g.hud.say("体勢を崩した! 今が好機", 3); g.shake = maxf(g.shake, 1.5); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, f.big() * 5, 1.2, f.pos.normalized())
 	pops.append([f.heart() + Vector3(randf() - .5, randf() - .5, randf() - .5) * f.big(), dmg, 0.0]); g.shake = maxf(g.shake, .35)
 	combo += 1; combo_t = 4.0; g.magic.gain(dmg * (1 + minf(combo, 30) * .1))   # 続けて当てるほど、解放が早くたまる
 	var chip := Color(f.row[2]); chip.v = minf(chip.v, .7); Shape.spray(planet, f.heart(), chip, 10, f.big() * 5, .6, f.pos.normalized())   # 当たると、光ではなく体のかけらが飛ぶ
 	if f.hp > 0: return
 	f.dying = 0
-	var sz := f.big(); var col := Color(f.row[3])   # 倒れるときは光になって散る
-	Fx.burst(planet, f.heart(), col, sz * 5, 1.4); Fx.motes(planet, f.heart(), col, 140, sz * 9, 2.2, 0, sz * .12); Magic._ring(planet, f.heart(), col, sz * 14, 1.1)
-	g.shake = maxf(g.shake, minf(sz * .5, 3)); if sz > 4: g.hud.flash = maxf(g.hud.flash, .35)
+	var sz := f.big()   # 倒れるときは、光ではなく体が砕けて散る
+	Shape.spray(planet, f.heart(), chip, 70, sz * 9, 1.8, f.pos.normalized()); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, sz * 6, 1.6, f.pos.normalized())
+	g.shake = maxf(g.shake, minf(sz * .5, 3))
 	Engine.time_scale = .12; g.get_tree().create_timer(.3 if sz > 4 else .1, true, false, true).timeout.connect(func(): Engine.time_scale = 1)   # 仕留めた一瞬、時が止まる
-	if sz > 15:   # 巨神の最期: 天へ抜ける光の柱と、幾重もの輪
-		var up := f.pos.normalized(); var b := Fx.beam(planet, col); var base := f.pos
-		Fx.flow(b[0], func(q): Fx.span(b, base, base + up * 900 * minf(q * 4, 1), 40 * (1 - pow(q, 3))), 3.0).tween_callback(func(): for n in b: n.queue_free())
-		for i in 6: Magic._ring(planet, base + up * (2 + i), col if i % 2 == 0 else Color.WHITE, 150 + i * 90, 1.2 + i * .35)
-		Fx.motes(planet, base + up * 40, col, 300, 220, 4.0, 60, .5); Fx.light(planet, base + up * 60, col, 900, 14, 2.5)
-		g.hud.flash = 1; g.shake = 3; g.hud.say("巨神を討ち取った", 6)
+	if sz > 15:   # 巨神の最期: 鎧が崩れ落ち、岩と土ぼこりが高く舞う
+		var up := f.pos.normalized()
+		for i in 5: Shape.spray(planet, f.pos + up * i * 12, chip, 60, 90, 3.0, up, 3)
+		Shape.spray(planet, f.pos, Color(.4, .36, .32), 120, 140, 3.5, up, 2)
+		g.shake = 3; g.hud.say("巨神を討ち取った", 6)
 	g.hud.say("モンスターを討伐", 3)
 
 # at から r 以内の敵を打つ。打った数を返す
