@@ -149,6 +149,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	RenderingServer.global_shader_parameter_set("sky_up", up); RenderingServer.global_shader_parameter_set("sky_col", Shape.v3(env.ambient_light_color * env.ambient_light_energy))   # 鋼に映り込む空
 	RenderingServer.global_shader_parameter_set("haze_density", dens)
 	RenderingServer.global_shader_parameter_set("atmo_amount", a)
+	env.fog_light_color = Color(pow(haze.r, .2066), pow(haze.g, .2066), pow(haze.b, .2066))   # 木や岩にかかる標準の霧も、地面の霧 (haze) と同じ色に。軽い描画では色が一度余計に暗く直されるので、その分を戻しておく
 	for p in planets:
 		if p.atmo_mat: p.atmo_mat.set_shader_parameter("fade", 1.0 - (a if p == near else a * .6))
 	return block * maxf(day, 1 - a) < .4 or crypt > .4
