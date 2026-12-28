@@ -37,7 +37,7 @@ vec3 omen(vec3 d,vec3 air,float day,out float bright){
 	return air;
 }
 void sky(){
-	vec3 d=EYEDIR; vec3 c=vec3(0.0); float e=dot(up,sun); float day=smoothstep(-0.2,0.25,e);
+	vec3 d=EYEDIR; vec3 c=vec3(0.0); vec3 st=vec3(0.0); float e=dot(up,sun); float day=smoothstep(-0.2,0.25,e);
 	if(atmo*day<0.999){ // 星雲と星。昼の空の底では空の光に消えるので、調べない
 		vec3 q=d*2.2+seed;
 		float w=fbm(q); float n=fbm(q+w*1.8); float m=fbm(q*2.1+n*2.0+40.0);
@@ -47,18 +47,18 @@ void sky(){
 		float night=earthly*atmo*smoothstep(0.05,-0.2,dot(up,sun)); c*=1.0-night*(1.0-0.56*smoothstep(-0.02,0.18,dot(d,up))); // 地球の夜空の星雲は、色はそのままに半分の強さで。地平の近くは厚い空気に沈む
 		vec3 p=d*170.0; vec3 ip=floor(p); float r=hash13(ip+3.0);
 		if(r>0.9){ vec3 o=vec3(hash13(ip+7.0),hash13(ip+13.0),hash13(ip+29.0))*0.6+0.2;
-			c+=smoothstep(0.17+0.05*night,0.0,length(fract(p)-o))*pow((r-0.9)*10.0,4.0-1.2*night)*(1.3+3.7*night)*mix(vec3(1.0,0.8,0.6),vec3(0.7,0.85,1.0),hash13(ip+51.0)); }
+			st=smoothstep(0.17+0.05*night,0.0,length(fract(p)-o))*pow((r-0.9)*10.0,4.0-1.2*night)*(1.3+3.7*night)*mix(vec3(1.0,0.8,0.6),vec3(0.7,0.85,1.0),hash13(ip+51.0)); }
 	}
 	float hz=pow(1.0-clamp(dot(d,up),0.0,1.0),3.0);
 	vec3 air;
-	if(earthly>0.5) air=earth_air(d);
+	if(earthly>0.5){ air=earth_air(d); st*=mix(1.0,starlit(air),atmo); }
 	else{
 		air=mix(atmo_col*atmo_col*0.4,mix(atmo_col,vec3(0.8),0.3)*0.7,hz)*day;
 		float dusk=smoothstep(0.45,0.0,abs(e-0.05));
 		air+=vec3(1.0,0.38,0.12)*dusk*hz*pow(max(dot(d,sun),0.0),3.0)*0.9;
 		air+=vec3(1.0,0.9,0.7)*pow(max(dot(d,sun),0.0),60.0)*day*0.35;
 	}
-	float gleam=0.0; if(style>0){ air=pow(air,vec3(1.18))*0.96; air=omen(d,air,day,gleam); } // 地球でない星では、地平まで白く抜けず色が残る
+	c+=st; float gleam=0.0; if(style>0){ air=pow(air,vec3(1.18))*0.96; air=omen(d,air,day,gleam); } // 地球でない星では、地平まで白く抜けず色が残る
 	if(aurora>0.0){ // 夜空にかかる光の帳
 		float hh=clamp(dot(d,up),0.0,1.0); vec3 q2=(d-up*dot(d,up))/(hh+0.3);
 		float band=fbm(q2*1.6+seed+fbm(q2*4.0)*0.5); float cur=pow(smoothstep(0.42,0.7,band),2.0)*smoothstep(0.04,0.3,hh)*smoothstep(1.0,0.55,hh);
