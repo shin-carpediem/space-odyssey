@@ -22,6 +22,8 @@ const VAST := "山嶽"
 const RISE := 10.0             # 規格外の巨体が立ち上がりきるまでの秒
 const ASTRAL := ["dusk", "frost", "nova", "abyss"]   # 星の獣の姿
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
+const SPAN := 2.6              # 裂け目のまわりで景色が乱れる幅。暗がりのまわりの幅の何倍か
+const LOFT := 2.4              # 同じく、上へ何倍まで乱れるか
 const HUGE := 3               # KINDS の先頭から、番人だけの姿の数
 
 
@@ -118,7 +120,7 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	p.add_child(f); list.append(f); f.held = maxf(EMERGE, f.rise); f.tick(p, at + face, 0)
 	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[8]
 	if k == VAST: _swell(p, f)
-	else: g.hush = EMERGE; rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, Color(KINDS[k][3]))
+	else: g.hush = EMERGE; rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, smoothstep(.1, -.15, (g.star.position - p.position).normalized().dot(up)))
 	if f.big() > 4:   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
 		f.create_tween().tween_callback(func():   # 歪みから出きってから吠える
 			Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, up)   # 足もとの土が吹き飛ぶ
@@ -150,9 +152,10 @@ func _wards(p: Planet, me: Vector3) -> void:
 		p.add_child(f); list.append(f); f.tick(p, n.position + n.basis.z, 0)
 
 # 時空の歪み: 景色が縦に引き伸ばされて色と光を失い、足もとから細い暗がりが立ちのぼる。敵はその奥から抜け出てくる。出きると、暗がりは上から消え、景色が戻る
-static func rift(to: Node3D, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, glow: Color) -> void:
-	var r := Fx.part(to, Fx._keep("quad", func(): return QuadMesh.new()), "still", glow, {"aspect": high / wide * 2, "seed": fposmod(at.x + at.z, TAU)})
-	r.basis = Basis(up, fwd.cross(up).normalized(), fwd) * Basis.from_scale(Vector3(high, wide, 1)); r.position = at
+static func rift(to: Planet, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, dark: float) -> void:
+	var r := Fx.part(to, Fx._keep("quad", func(): return QuadMesh.new()), "still", Color.WHITE, {"aspect": high / wide * 2, "seed": fposmod(at.x + at.z, TAU), "span": SPAN, "loft": LOFT, "dark": dark, "water": Shape.v3((to.body.water * lerpf(.7, .015, dark)).linear_to_srgb())})
+	r.basis = Basis(up, fwd.cross(up).normalized(), fwd) * Basis.from_scale(Vector3(high * LOFT, wide * SPAN, 1)); r.position = at + up * high * (LOFT - 1) / 2
+	Fx.put(r, "hub", r.transform.affine_inverse() * Vector3.ZERO); Fx.put(r, "sea", to.R + to.sea if to.body.has_sea() and to.body.type != "lava" else 0.0)
 	r.material_override.render_priority = 3   # 雲と大気(1, 2)より後に描く
 	Fx.flow(r, func(q): Fx.put(r, "pull", smoothstep(0, .2, q) - smoothstep(.75, 1, q)); Fx.put(r, "rise", smoothstep(.08, .4, q) - smoothstep(.68, .95, q)), EMERGE + .7).tween_callback(r.queue_free)
 	_hush(to, at - up * high * .4, up, wide)
