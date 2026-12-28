@@ -561,12 +561,14 @@ func dig(pos: Vector3, r: float, depth: float) -> void:
 	if a.size() > Scars.MAX_CRATERS: a.pop_front()   # 古いものから風化する
 	_reshape(old)
 
-# pos から r 以内のクレーターを埋める
-func fill(pos: Vector3, r: float) -> bool:
+# pos から r 以内のクレーターを埋める。keep > 0 なら消さずに、深さをその割合まで浅くする(少しずつ埋めるとき)
+func fill(pos: Vector3, r: float, keep := 0.0) -> bool:
 	var a: Array = scars.craters.get(_crater_key(), [])
-	var left := a.filter(func(c): return Vector3(c[0], c[1], c[2]).distance_to(pos.normalized()) * R > r + c[3])
-	if left.size() == a.size(): return false
-	scars.craters[_crater_key()] = left
+	var hit := func(c) -> bool: return Vector3(c[0], c[1], c[2]).distance_to(pos.normalized()) * R <= r + c[3]
+	if not a.any(hit): return false
+	if keep > 0:
+		for c in a: if hit.call(c): c[4] *= keep
+	else: scars.craters[_crater_key()] = a.filter(func(c): return not hit.call(c))
 	_reshape(craters)
 	return true
 

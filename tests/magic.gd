@@ -100,8 +100,9 @@ func meteor() -> void:
 	await land(earth, spot)
 	g.fauna.wait = 1e9
 	await stand(earth.craters[0].dir * earth.R)
-	await cast("万象再生")
-	check(earth.craters.is_empty() and absf(earth.dip(c.dir)) < .01, "再生で大地が戻る")
+	var deep := earth.dip(c.dir); await cast("万象再生")
+	check(not earth.craters.is_empty() and earth.dip(c.dir) > deep * .9, "穴はすぐには埋まらず、少し浅くなるだけ")
+	check(await until(func(): return earth.craters.is_empty(), 9) and absf(earth.dip(c.dir)) < .01, "再生で大地がゆっくり戻る")
 	await secs(1)
 
 func town() -> void:
