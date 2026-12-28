@@ -75,7 +75,7 @@ func flies() -> bool: return move in ["fly", "float"]
 func seat() -> float: return SEAT.get(model(), SEAT[plan])
 
 # どのエコトープに暮らすか (体つきごと)。載っていない体は、陸ならどこにでもいる
-const NICHE := {"deer": [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.FOREST], "quad": [Planet.Eco.EDGE, Planet.Eco.FOREST, Planet.Eco.GRASS], "bear": [Planet.Eco.FOREST, Planet.Eco.EDGE],
+const NICHE := {"deer": [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.FOREST], "quad": [Planet.Eco.EDGE, Planet.Eco.FOREST, Planet.Eco.GRASS, Planet.Eco.SNOW], "bear": [Planet.Eco.FOREST, Planet.Eco.EDGE, Planet.Eco.SNOW],
 	"hopper": [Planet.Eco.GRASS, Planet.Eco.EDGE], "crane": [Planet.Eco.WETLAND, Planet.Eco.SHORE, Planet.Eco.GRASS], "turtle": [Planet.Eco.WETLAND, Planet.Eco.SHORE],
 	"sheep": [Planet.Eco.ALPINE, Planet.Eco.GRASS], "camel": [Planet.Eco.DRY], "lizard": [Planet.Eco.DRY, Planet.Eco.SHORE], "spider": [Planet.Eco.FOREST, Planet.Eco.EDGE], "crab": [Planet.Eco.SHORE],
 	"penguin": [Planet.Eco.SNOW, Planet.Eco.SHORE], "mammoth": [Planet.Eco.SNOW, Planet.Eco.ALPINE, Planet.Eco.GRASS],
