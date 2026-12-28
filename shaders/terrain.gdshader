@@ -62,13 +62,14 @@ void fragment(){
 	}
 	NORMAL=bump(NORMAL,VERTEX,bh);
 	EMISSION=vec3(1.0,0.25,0.04)*lava*smoothstep(0.06,-0.02,t)*3.0*mid;
+	vec3 wild=ALBEDO; float orbit=smoothstep(1500.0,6000.0,dist); // 宇宙から見る街は、真円の色面ではなく、縁のほつれた淡い染み
 	for(int i=0;i<city_n;i++){
 		float cd=distance(up,city_c[i])*R;
 		if(cd<262.0){ // 街区グリッドの道路(CELL=34m)
 			vec3 bt=cross(city_t[i],city_c[i]); float k=R/dot(up,city_c[i]);
 			vec2 g=vec2(dot(up,city_t[i]),dot(up,bt))*k;
 			vec2 e=abs(fract(g/34.0)-0.5)*34.0; float m=min(e.x,e.y);
-			float aa=max(0.15,dist*0.0015); float in_c=smoothstep(262.0,246.0,cd);
+			float aa=max(0.15,dist*0.0015); float in_c=smoothstep(262.0,246.0-120.0*orbit,cd+(big-0.5)*260.0*orbit);
 			float seen=smoothstep(2500.0,800.0,dist); float marks=smoothstep(500.0,150.0,dist); // 遠くでは道の網目が点々に化けるので、ならした色にする
 			float rd=mix(0.3,smoothstep(3.6+aa,3.6-aa,m),seen)*in_c;
 			vec3 rl=lin(road); rl*=1.0/(1.0+1.6*dot(rl,rl)); vec3 rc=rl*(0.55+0.45*fine+0.6*grain); // 白い道も、日なたで飛ばない明るさに収める
@@ -81,6 +82,7 @@ void fragment(){
 			vec2 sl=abs(fract(g/1.2)-0.5); float sj=smoothstep(0.45,0.49,max(sl.x,sl.y))*smoothstep(70.0,12.0,dist);
 			ALBEDO=mix(ALBEDO,min(lin(road)*0.5+0.14,vec3(0.27))*(0.72+0.3*grain+0.25*fine)*(1.0-0.35*sj)*(1.0-0.22*smoothstep(0.55,0.8,patch_n)),yard); // 明るい道の文明でも、敷石は白飛びさせない
 			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(m-3.4))*in_c*seen;
+			ALBEDO=mix(ALBEDO,wild,orbit*0.5);
 		}
 	}
 	for(int i=0;i<crater_n;i++){ // 焼け跡
