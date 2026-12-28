@@ -6,7 +6,7 @@ render_mode cull_back;
 // 0漆喰 1木材 2瓦 3石積み 4金属パネル 5布・毛 6樹皮 7岩 8磨いた金属 9なめらか 10屋内の壁
 uniform vec4 base:source_color=vec4(1.0);
 global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 air_sun; global uniform float earthly;
-uniform bool vivid=false; // 色を頂点から取る (花)
+uniform bool vivid=false; // 色を頂点から取る (花、名のある山)
 uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大きく揺れる
 uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; // 木肌の苔 (地球の森)
 #include "emerge.gdshaderinc"
@@ -68,6 +68,7 @@ void fragment(){
 		float f=fbm(p*2.4), ff=fbm(p*9.0), fg=fbm(p*38.0); float cr=smoothstep(0.025,0.0,abs(fbm(p*1.7+5.0)+(ff-0.5)*0.12-0.5)); // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
 		c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*mix(1.0,0.7+0.6*fg,near)*(1.0-0.4*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid+fg*0.012*near;
 		c=mix(c,vec3(0.10,0.14,0.04),smoothstep(0.55,0.75,f)*smoothstep(0.3,0.9,n.y)*0.5*moss); // 苔
+		if(vivid){ float s=smoothstep(0.4,0.6,COLOR.a+((f-0.5)*0.4+(ff-0.5)*0.25)*mid); c=mix(c,vec3(0.80,0.86,0.95)*mix(0.86,1.06,f),s); h*=1.0-0.75*s; ro=mix(ro,0.6,s); } // 名のある山の雪 (wonders.gd の _carved)。縁は岩の凹凸に沿ってちぎれる
 		float e=dot(sky_up,air_sun); float dark=smoothstep(0.05,-0.25,e); // 地球の月明かりと朝夕の靄の中では、赤い岩も色を失い、まわりの岩になじむ
 		c=mix(c,vec3(dot(c,vec3(0.25,0.55,0.2)))*mix(vec3(1.12,1.0,0.88),vec3(0.92,1.0,1.1),dark),earthly*(0.65*smoothstep(0.36,0.08,e)+0.15*dark));
 	}else if(kind==8){

@@ -42,7 +42,12 @@ func run() -> void:
 		for n in w: if n.get_meta("name") == s[0]: off = maxf(off, n.position.normalized().angle_to(Planet.latlon(s[1], s[2])) * p.R)
 	check(off < 650, "実在の場所から遠くへずれない (最大 %d m)" % off)
 	var fuji_mt: Node3D = w.filter(func(n): return n.get_meta("name") == "富士山")[0]; var skirt := fuji_mt.position + fuji_mt.basis.x * 20
-	check(p.push_out(skirt, .5).distance_to(fuji_mt.position) > 90, "山には登れず、すそで押し返される")
+	check(p.push_out(skirt, .5).distance_to(fuji_mt.position) > 110, "山には登れず、すそで押し返される")
+	var named := w.filter(func(n): return n.get_meta("top") >= 160); var shapes := {}   # 火山と高峰
+	for n in named: shapes[n.mesh] = true
+	check(named.size() == 16 and shapes.size() == 16, "名のある火山と高峰は、一つずつ形が違う (%d / %d)" % [shapes.size(), named.size()])
+	check(named.all(func(n): return absf(n.mesh.get_aabb().end.y - (140.3 if n.get_meta("top") == 160 else 225.8)) < .1 and n.mesh.get_aabb().position.y < -25), "頂の高さは種類ごとに決まっていて、すそは地面の下まで届く")
+	check(named.all(func(n): var a: Array = n.mesh.surface_get_arrays(0); return Array(a[Mesh.ARRAY_VERTEX]).all(func(q): return q.is_finite() and (Vector2(q.x, q.z).length() < n.get_meta("wall") + 25 or q.y < 3))), "見える山は、押し返される所の外へ、大きくはみ出さない")
 	title = "山の谷と尾根"
 	# 街・遺構・扉・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない
 	var still_ground := func(at: Vector3, r: float) -> bool: return range(9).all(func(q): var d := (at.normalized() + at.normalized().cross(Vector3(.3, .8, .5)).normalized().rotated(at.normalized(), q * TAU / 8) * (r if q else 0.0) / p.R).normalized(); return p.natural_height(d) == p._plain_height(d))
