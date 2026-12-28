@@ -33,7 +33,7 @@ func choosing() -> void:
 	title = "選ぶ"
 	await tap(KEY_3); eq(m.current.name, "時空断層")
 	await tap(KEY_3); eq(m.current.name, "瞬間転移", "同じ系統で次の呪文")
-	await tap(KEY_3); await tap(KEY_3); eq(m.current.name, "時空断層", "一周する")
+	await tap(KEY_3); eq(m.current.name, "時空断層", "一周する")
 	for i in Magic.SCHOOLS.size(): check(m.spells.any(func(s): return s.school == i), "空の系統がない")
 	m.mp = 5.0
 	var at: Vector3 = g.ship.position
@@ -140,12 +140,6 @@ func moving() -> void:
 	await cast("瞬間転移")
 	check(here().distance_to(me) > 55 and here().length() > me.length() + 20, "視線の先の空へ跳ぶ")
 	await until(func(): return g.walker.grounded, 15)
-	await cast("天翔浮遊")
-	g.walker.pitch = .5
-	await hold([KEY_W, KEY_SHIFT], 5)
-	check(here().length() - earth.R - earth.ground(here().normalized()) > 40, "視線の向きに飛べる")
-	g.walker.floating = .1
-	await until(func(): return g.walker.grounded, 20)
 
 func living() -> void:
 	title = "生命"
@@ -178,13 +172,13 @@ func foes() -> void:
 		mo.wait = minf(mo.wait, 0)
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
 	mo.wait = 1e9
-	for n in ["次元断裂", "暗黒太陽崩壊", "万雷天墜", "灼天落日", "天断大刃", "千樹縛鎖", "時空断層", "万剣降臨", "紅蓮流星群", "九天雷獄", "天河瀑流", "天地開闢"]:
+	for n in ["次元断裂", "暗黒太陽崩壊", "万雷天墜", "灼天落日", "天断大刃", "千樹縛鎖", "時空断層", "万剣降臨", "天河瀑流"]:
 		var f := await foe("石番兵", 24)
 		await cast(n)
 		check(await until(func(): return f.hp < 1e6, 9), n + " が敵に当たる")
 		await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
 	for k in Monsters.KINDS.keys().slice(Monsters.HUGE):   # 巨体にも、出てくる距離から当たる
-		for n in ["紅蓮流星群", "万雷天墜", "万剣降臨"]:
+		for n in ["万雷天墜", "万剣降臨"]:
 			var f := await foe(k, 110)
 			await cast(n)
 			check(await until(func(): return f.hp < 1e6, 9), "%s が %s に当たる" % [n, k])
@@ -242,8 +236,8 @@ func foes() -> void:
 	check(big.down > 0 and big.held > 0 and said("体勢を崩した"), "巨体は、大きく打たれると体勢を崩して動けなくなる")
 	m.imbue = 0; var h2: float = big.hp; g.monsters._hit(big, 10); near_eq(h2 - big.hp, 15, .01, "崩れている間は 1.5 倍効く")
 	m.chain = 0; m._chain_t = 0; await cast("天断大刃"); eq(m.chain, 0, "一発目は連携なし")
-	await cast("紅蓮流星群"); eq([m.chain, m.power], [1, Magic.POWER * 1.15], "違う技を続けると連携: 威力が増す")
-	await cast("紅蓮流星群"); eq(m.chain, 0, "同じ技を続けると連携は切れる")
+	await cast("万雷天墜"); eq(m.chain, 1, "違う技を続けると連携"); near_eq(m.power, Magic.POWER * 1.15 * 45 / 40, .01, "連携で威力が増す")
+	await cast("万雷天墜"); eq(m.chain, 0, "同じ技を続けると連携は切れる")
 	m._chain_t = 0; await frames(2)
 	var trees := earth.things_near(here(), 300).filter(func(t): return t.kind == Fragile.TREE and not earth.scars.has(t.id) and t.pos().distance_to(here()) > 60)
 	if not trees.is_empty():
@@ -255,7 +249,7 @@ func foes() -> void:
 	eq(big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("veins"), 2.6, "砕けた体は、ひびが強く光る")
 	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
 	check(big.slam < 11, "怒ると大技の間が詰まる %s" % big.slam); g.monsters.clear(); await secs(2)
-	m.imbue = 0; await cast("紅蓮流星群"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力がしばらく残る")
+	m.imbue = 0; await cast("灼天落日"); check(m.imbue > 11 and m._tint == Arcana.FIRE, "放った技の力がしばらく残る")
 	g.monsters.clear(); await secs(2.5)
 	await frames(2); var fog0: float = g.heavens.env.fog_density; g.heavens.gale = 1.0; await frames(2)
 	check(g.heavens.env.fog_density > fog0 * 5, "砂嵐・吹雪のあいだは、すぐ先も霞む"); g.heavens.gale = 0; await frames(2)
@@ -287,37 +281,13 @@ func foes() -> void:
 func planets() -> void:
 	title = "惑星"
 	earth.fill(here(), 3000)   # 大技の跡を埋めて、あとでまた降りられるように
-	await cast("星核粉砕"); check(said("宇宙船で"), "地上では唱えられない")
 	await boarded()
-	await cast("星核粉砕"); check(not g.progress.scars.has("planet:1:2"), "近すぎると唱えられない")
 	var aim := func(p: Planet, far: float) -> void:
 		var dir := Vector3(-1, .3, .2).normalized()
 		g.ship.position = p.position + dir * p.R * far
 		g.ship.basis = Basis.looking_at(-dir)
 		g.ship.stop(); g.ship.turn = Vector2.ZERO
 		await frames(3)
-	await aim.call(earth, 4)
-	await cast("星核粉砕")
-	check(m.mp < 2, "魔力をすべて使う")
-	check(await until(func(): return planet("地球").shattered, 5), "砕ける")
-	var q := planet("地球")
-	check(not q.landable and q.debris and g.planets[2] == q and g.planets.size() == Galaxy.bodies(1, "").size(), "同じ場所にかけらが残る")
-	await secs(3)
-	g.ship.position = q.position + Vector3(q.R * .5, 0, 0)
-	await secs(1)
-	eq([g.mode, g.prompt()], [g.Mode.FLY, ""], "かけらの間を飛べるが着陸はできない")
-	g.load_system(1); await frames(3)
-	check(planet("地球").shattered, "出入りしても砕けたまま")
-	await aim.call(planet("地球"), 4)
-	await cast("星辰再誕")
-	check(await until(func(): return not planet("地球").shattered, 8), "よみがえる")
-	earth = planet("地球")
-	check(earth.landable and earth.cities.size() == 24 and not g.progress.scars.has("planet:1:2"), "街も元どおり")
-	await land(earth, spot)
-	await boarded()
-	await aim.call(planet("木星"), 4)
-	await cast("星核粉砕")
-	check(await until(func(): return planet("木星").shattered, 5), "ガス惑星も砕ける")
 	await aim.call(planet("火星"), 9)
 	g.ship.position = planet("火星").position + (g.ship.position - planet("火星").position).normalized() * planet("火星").R * 1.7; g.ship.stop()
 	var from: Vector3 = g.ship.position - planet("火星").position
@@ -327,9 +297,6 @@ func planets() -> void:
 	g.combat.spawn()
 	g.combat.pirates[0].position = g.ship.position - g.ship.basis.z * 600
 	await cast("万雷天墜"); check(await until(func(): return not g.combat.active(), 4), "技で海賊を倒す")
-	g.load_system(0); await frames(3)
-	await aim.call(g.planets[0], 3)
-	await cast("星核粉砕"); check(said("魔法さえ飲み込む") and not g.planets[0].shattered, "中心核は壊せない")
 	Fx.fires = 0
 	for i in Fx.FIRES + 5: Fx.fire(g, Vector3.UP * i, 1.0, 1.0)
 	eq(Fx.fires, Fx.FIRES, "火事の数には上限がある")

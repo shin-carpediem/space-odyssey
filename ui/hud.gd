@@ -154,7 +154,7 @@ func _draw_hud() -> void:
 				var cp: Vector3 = p.position + ct.center * (p.R + ct.h + 60)
 				if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 1500): marker(cp, "%s  %s" % [ct.title, dist_str(me.distance_to(cp))], Color(1, .85, .95), 7, ct == best)
 		elif (not walking or relic) and not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない。歩いているときは景色を優先して、遺構のある星だけ
-			marker(p.position, "%s  %s  %s%s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R), "  ×崩壊" if p.shattered else ("  ◆遺構反応" if relic else "")], GOLD if relic and not p.shattered else Color(CY, .75), 6, false)
+			marker(p.position, "%s  %s  %s%s" % [p.body.name, p.body.label(), dist_str(me.distance_to(p.position) - p.R), "  ◆遺構反応" if relic else ""], GOLD if relic else Color(CY, .75), 6, false)
 	for w in g.wormholes if not walking else []:   # 近くのワームホールだけ
 		if is_instance_valid(w.node) and is_instance_valid(w.to) and me.distance_to(w.node.global_position) < 40000: marker(w.node.global_position, "ワームホール ── %sへ  %s" % [w.to.body.name, dist_str(me.distance_to(w.node.global_position))], Color(.8, .6, 1), 6)
 	if g.near and g.near.landable and g.alt < 500 and not inside:
@@ -193,7 +193,7 @@ func _draw_hud() -> void:
 	if not inside: _draw_magic()
 	var pr: String = g.prompt()
 	if pr != "": caption(Vector2(sz.x / 2, sz.y * (.55 if pit else .88)), pr, 22)
-	var y := 70.0 if sz.x > 1500 else (310.0 if g.walker.floating > 0 else 190.0)   # 文字を大きくすると左右の欄にぶつかるので下げる
+	var y := 70.0 if sz.x > 1500 else 190.0   # 文字を大きくすると左右の欄にぶつかるので下げる
 	for m in msgs.filter(func(m): return m[2]):
 		for l in m[0].split("\n"):
 			caption(Vector2(sz.x / 2, y), l, 20, Color(1, 1, 1, minf(1, m[1])))
@@ -236,7 +236,6 @@ func _draw_magic() -> void:
 			text(c, at + Vector2(w / 2, -10), "%d / %d" % [ceil(f.hp), f.row[5]], 14, Color(1, .85, .7), true)
 	if g.magic.chain > 0: caption(Vector2(c.size.x * .78, c.size.y * .4 + 52), "連携 ×%.2f" % (1 + .15 * g.magic.chain), 20, Color(.7, .95, 1))
 	if g.monsters.combo > 1: caption(Vector2(c.size.x * .78, c.size.y * .4), "%d 連撃" % g.monsters.combo, 26 + mini(g.monsters.combo, 30), gold.lerp(Color.WHITE, .3))
-	if g.walker.floating > 0 and g.mode == Game.Mode.WALK: caption(Vector2(c.size.x / 2, 276), "浮遊  あと %d 秒" % ceil(g.walker.floating), 18, VIOLET)
 
 # --- 星図 ---
 func set_map(on: bool) -> void:

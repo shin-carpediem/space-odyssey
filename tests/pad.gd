@@ -73,11 +73,11 @@ func spells() -> void:
 	title = "パッドで魔法"
 	var m: Magic = g.magic
 	m.current = m.spells[0]
-	await push(JOY_BUTTON_DPAD_DOWN); eq(m.current.name, "紅蓮流星群", "十字キー下で次の呪文")
-	await push(JOY_BUTTON_DPAD_UP); await push(JOY_BUTTON_DPAD_UP); eq(m.current.name, "星核粉砕", "上で前の呪文(端からは反対の端へ)")
+	await push(JOY_BUTTON_DPAD_DOWN); eq(m.current.name, "暗黒太陽崩壊", "十字キー下で次の呪文")
+	await push(JOY_BUTTON_DPAD_UP); await push(JOY_BUTTON_DPAD_UP); eq(m.current.name, "天河瀑流", "上で前の呪文(端からは反対の端へ)")
 	await push(JOY_BUTTON_DPAD_LEFT); eq(m.current.name, "天断大刃", "左で前の系統(端からは反対の端へ)"); await push(JOY_BUTTON_DPAD_RIGHT); eq(m.current.name, "巨星隕墜", "右で次の系統")
-	m.current = m.spells.filter(func(s): return s.name == "天翔浮遊")[0]; m.mp = 100
-	await push(JOY_BUTTON_RIGHT_SHOULDER); check(g.walker.floating > 0, "RBで唱える"); g.walker.floating = 0
+	m.current = m.spells.filter(func(s): return s.name == "瞬間転移")[0]; m.mp = 100
+	await push(JOY_BUTTON_RIGHT_SHOULDER); check(m.mp < 100, "RBで唱える")
 
 func star_map() -> void:
 	title = "パッドで星図"

@@ -120,10 +120,6 @@ func _burst(s: Stage, at: Vector3, col: Color, r: float, sec := 1.0) -> void: Fx
 func _shake(v: float) -> void: g.shake = maxf(g.shake, minf(v * .5, .9))   # 揺れは控えめに。大きく長く揺れると目が疲れる
 static func _disk(r: float) -> Vector3: return Vector3(0, 0, sqrt(randf()) * r).rotated(Vector3.UP, randf() * TAU)
 
-# 的へ向けて、陣と光だけを撃ち出す(惑星を砕く技の合図)
-func flare(col: Color) -> void:
-	var s := _stage(2.4); _launch(s, col); _shot(s, Vector3.UP * 2, 6 * s.k, 1.8, col)
-
 # --- 技の振り付け ---
 # 空断ち: 遠くまで空間ごと断ち切る。裂け目が閉じるとき、すべてが砕ける
 func sever() -> void:
@@ -292,21 +288,6 @@ func rift() -> void:
 	steps.append([.3, func(): _burst(s, Vector3.UP * 3, Color.WHITE, r * 1.5, 1.2); _shake(2.2); _smite(s, Vector3.ZERO, r); if s.p: _hit(s.position, r * BIG, 160 * k)])
 	Fx.script(s, steps)
 
-# 紅蓮流星群: 手元から燃える星を次々に撃ち出し、最後の大きな一つが大地をえぐる
-func shower() -> void:
-	var s := _stage(6.0); var k := s.k; var steps := []
-	_launch(s, FIRE)
-	for i in 14:
-		var last := i == 13; var to := Vector3.ZERO if last else _floor(s, _disk(28 * k)); var big := 2.4 if last else 1.0
-		steps.append([.5 if i == 0 else .14, func():
-			var from := s.grip() + Vector3(randf_range(-2, 2), randf_range(0, 2), 0); var b := Fx.beam(s, FIRE); var head := Fx.orb(s, from, GOLD); head.scale = Vector3.ONE * 3 * k * big
-			Fx.flow(head, func(q): head.position = from.lerp(to, q); Fx.span(b, head.position, head.position.lerp(from, .35), 2.2 * k * big), .45).tween_callback(func():
-				head.queue_free()
-				for n in b: n.queue_free()
-				_burst(s, to, FIRE, 12 * k * big, 1.0); _shake(.8 * big); _smite(s, to, 12 * k * big, false)
-				if last: _ring(s, _normal(s) * 1.5, FIRE, 70 * k, 1.4); _crater(s, 20 * k))])
-	Fx.script(s, steps)
-
 # 手元から的へ撃ち出す光。術者が光に埋もれないよう、太さは距離で抑え、少し先から伸ばす
 func _shot(s: Stage, to: Vector3, w: float, sec: float, col: Color) -> void:
 	var a := s.grip(); var r := clampf(a.distance_to(to) * .012, .3, w); var from := a + (to - a).normalized() * maxf(r * 12, 4)
@@ -314,24 +295,6 @@ func _shot(s: Stage, to: Vector3, w: float, sec: float, col: Color) -> void:
 	Fx.flow(s, func(q):
 		Fx.span(b, from, from.lerp(to, minf(q * 6, 1)), r * (1 + .1 * sin(q * 80)) * (1 - pow(q, 4)))
 		for n in b: Fx.put(n, "fade", 1 - pow(q, 4)), sec).tween_callback(func(): for n in b: n.queue_free())
-
-# 九天雷獄: 九本の雷の柱が檻のように的を囲み、最後に中心へ特大の一本が落ちる
-func cage() -> void:
-	var s := _stage(6.0); var k := s.k; var r := minf(26.0 * k, maxf(s.dist / BIG * .45, 20)); var steps := []   # 檻は的のまわりに。自分まで囲まない
-	_launch(s, THUNDER)
-	for i in 9:
-		var at := _floor(s, Vector3(r, 0, 0).rotated(Vector3.UP, i * TAU / 9))
-		steps.append([.8 if i == 0 else .16, func():
-			_shot(s, at, 3.5 * k, 2.6 - i * .16, THUNDER); _strike(s, at, 1.0, 2.6 - i * .16, 5)
-			_burst(s, at, THUNDER, 9 * k, 1.0); _shake(1.0); _smite(s, at, 9 * k, false)])
-	steps.append([.5, func():
-		_strike(s, Vector3.UP, 2.4, 1.6, 4)
-		_shot(s, Vector3.UP * 2, 14 * k, 1.6, THUNDER); _burst(s, Vector3.UP, THUNDER, 34 * k, 1.8); Fx.light(s, Vector3.UP * 20, THUNDER, 300 * k, 12, 1.6)
-		if s.p:
-			for f in g.monsters.list:
-				if f.pos.distance_to(s.position) < r * BIG + f.big(): f.held = maxf(f.held, 3.0)
-		_shake(2.8); _smite(s, Vector3.ZERO, 34 * k); _crater(s, 18 * k)])
-	Fx.script(s, steps)
 
 # 天河瀑流: 光の滝が三筋、手前から奥へ押し寄せて、行く手をまとめて洗い流す
 func cascade() -> void:
@@ -347,13 +310,3 @@ func cascade() -> void:
 	steps.append([.6, g.progress.save])
 	Fx.script(s, steps)
 
-# 天地開闢: 手元から遠くの一点へ極太の光を撃ち続け、脈打つたびに一帯を打ち、最後に白く爆ぜる
-func genesis() -> void:
-	var s := _stage(8.0); var k := s.k; var w := 16.0 * k
-	_launch(s, MOON)
-	Fx.script(s, [[1.0, func():
-		_shot(s, Vector3.UP * 2, w, 3.6, MOON); Fx.light(s, Vector3.UP * 30, MOON, 400 * k, 14, 3.6)
-		for i in 6: Fx.script(s, [[i * .55 + .01, func():
-			_ring(s, _normal(s) * (1.2 + i), MOON.lerp(Color.WHITE, .4), w * (2.5 + i), 1.3); _burst(s, Vector3.UP * 2, MOON, w * 1.5, 1.0); _shake(1.6); _smite(s, Vector3.ZERO, w * 2, false)
-			if s.p: _hit(s.position, w * 2 * BIG, 60 * k)]])
-		Fx.script(s, [[3.5, func(): _burst(s, Vector3.UP * 3, Color.WHITE, w * 3, 2.2); _shake(3.0); _smite(s, Vector3.ZERO, w * 3); _crater(s, w * 1.6)]])]])

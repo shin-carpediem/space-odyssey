@@ -35,24 +35,18 @@ func _init(game: Game) -> void:
 	var a := func(f: Callable) -> Callable: return func(): return f
 	spells = [
 		Spell.new(0, "巨星隕墜", 40, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
-		Spell.new(0, "紅蓮流星群", 40, "燃える星を次々に撃ち出し、最後の一つが大地をえぐる", a.call(arcana.shower), Arcana.FIRE),
 		Spell.new(0, "暗黒太陽崩壊", 60, "黒い太陽が吸い上げ、爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
 		Spell.new(0, "灼天落日", 60, "頭上に育てた火の太陽を投げ落とす", a.call(arcana.sunfall), Arcana.FIRE),
 		Spell.new(0, "天河瀑流", 70, "光の滝が手前から奥へ押し寄せ、行く手を洗い流す", a.call(arcana.cascade), Arcana.AZURE),
-		Spell.new(0, "星核粉砕", 100, "宇宙から狙った惑星を砕く", _shatter),
 		Spell.new(1, "万象再生", 40, "周囲の木・建物・大地を元に戻す", _regrow),
-		Spell.new(1, "星辰再誕", 80, "砕けた惑星をよみがえらせる", _rebirth),
 		Spell.new(1, "幻獣召喚", 40, "その土地の生き物を友として呼ぶ", _summon),
 		Spell.new(1, "千樹縛鎖", 40, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
 		Spell.new(2, "時空断層", 45, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも風化する", a.call(arcana.rift), Arcana.MOON),
 		Spell.new(2, "瞬間転移", 40, "視線の先へ跳ぶ", _blink),
-		Spell.new(2, "天翔浮遊", 40, "20秒間、視線の向きに飛ぶ", _levitate),
 		Spell.new(3, "天断大刃", 40, "光の大刃で、見渡すかぎりを横一文字に薙ぐ", a.call(arcana.sweep), Arcana.MOON),
 		Spell.new(3, "万雷天墜", 45, "巨大な雷を撃ち放ち、遠くの的を貫く", a.call(arcana.judgment), Arcana.THUNDER),
 		Spell.new(3, "次元断裂", 45, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
-		Spell.new(3, "万剣降臨", 45, "光の剣を次々に撃ち出して突き立て、まとめて爆ぜさせる", a.call(arcana.blades), Arcana.THUNDER),
-		Spell.new(3, "九天雷獄", 70, "九本の雷の柱が的を囲み、中心へ特大の一本が落ちる", a.call(arcana.cage), Arcana.THUNDER),
-		Spell.new(3, "天地開闢", 100, "遠くの一点へ極太の光を撃ち続け、最後に白く爆ぜる", a.call(arcana.genesis), Arcana.MOON)]
+		Spell.new(3, "万剣降臨", 45, "光の剣を次々に撃ち出して突き立て、まとめて爆ぜさせる", a.call(arcana.blades), Arcana.THUNDER)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ
@@ -132,16 +126,6 @@ func _ground_ahead(far: float) -> Vector3:
 	if not g.near or not g.near.landable or g.alt > far: return Vector3.INF
 	return g.near.raycast(_eye(), _look(), far)
 
-# 視線の先の天体
-func _planet_ahead(wanted: Callable) -> Planet:
-	var best: Planet; var bs := 1.0
-	for p in g.planets:
-		if not wanted.call(p): continue
-		var to := p.position - g.cam.position
-		var off := _look().angle_to(to) / (asin(minf(1, p.R / maxf(to.length(), 1))) * 1.3 + .05)
-		if off < bs: bs = off; best = p
-	return best
-
 # --- 破壊 ---
 func _meteor() -> Variant:
 	if not g.near or not g.near.landable or g.alt > 3000: return "隕石を落とす大地が見えない"
@@ -186,35 +170,6 @@ func _impact(p: Planet, at: Vector3, r: float) -> void:
 	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
 	if p == g.near and g.on_foot():
 		g.settle_ship()
-	g.progress.save()
-
-func _shatter() -> String:
-	if g.mode != Game.Mode.FLY: return "宇宙船で宇宙に出てから唱える"
-	var p := _planet_ahead(func(q): return not q.shattered)
-	if not p: return "砕く惑星が視線の先にない"
-	if p.body.type == "hole": return "銀河の中心は、魔法さえ飲み込む"
-	var dist := g.ship.position.distance_to(p.position)
-	if dist < p.R * 1.35: return "近すぎる。もっと宇宙へ離れて"
-	if dist > p.R * 14: return "遠すぎる。もっと近づいて"
-	var heat := _glow(Shape.ball(p.R * 1.03, p.R * 2.06, 64), Color(1, .3, .05), 0.0)
-	p.add_child(heat)
-	g.shake = .6
-	g.hud.say("%sが、裂けていく……" % p.body.name, 3); arcana.flare(Arcana.FIRE)
-	var t := p.create_tween()
-	t.tween_method(func(k): _fade(heat, k), 0.0, 1.0, 1.8).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	t.tween_callback(func(): _fall_apart(p))
-	return ""
-
-func _fall_apart(p: Planet) -> void:
-	p.scars.mark(p.id(), true)
-	var q := g.replace_planet(p)
-	_flash(q, Vector3.ZERO, Color(1, .75, .5), q.R * 4, 2.2)
-	_ring(q, Vector3.ZERO, Color(1, .6, .35), q.R * 6, 4.0)
-	var star := Fx.halo(q, Vector3.ZERO, Color(1, .85, .6), q.R * 7); Fx.put(star, "rays", 1.0)   # 砕ける瞬間、光条が四方へ走る
-	Fx.flow(star, func(k): Fx.put(star, "col", Fx.tone(Color(1, .85, .6)) * pow(1 - k, 2) * 2.2 * lerpf(.35, 1, Settings.flash)), 1.8).tween_callback(star.queue_free)
-	g.shake = 1.5
-	g.hud.say("%sは砕け散った。生き物たちは時の狭間へ逃れ、再誕を待っている" % q.body.name, 8)
-	q.create_tween().tween_method(q.debris.spread, 0.0, 1.0, 9.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
 	g.progress.save()
 
 # 近いものほど派手に壊す。数が多いときは残りを静かに消す。
@@ -347,23 +302,6 @@ func _regrow() -> String:
 	g.progress.save()
 	return ""
 
-func _rebirth() -> String:
-	if g.mode != Game.Mode.FLY: return "宇宙船から唱える"
-	var p := _planet_ahead(func(q): return q.shattered)
-	if not p: return "砕けた惑星が視線の先にない"
-	if g.ship.position.distance_to(p.position) < p.R * 1.35: return "近すぎる。もっと離れて"
-	g.hud.say("散った星のかけらが、呼び戻される……", 3)
-	var t := p.create_tween()
-	t.tween_method(p.debris.spread, 1.0, 0.0, 3.5).set_trans(Tween.TRANS_CUBIC)
-	t.tween_callback(func():
-		p.scars.mark(p.id(), false)
-		var q := g.replace_planet(p)
-		_flash(q, Vector3.ZERO, Color(.6, 1, .8), q.R * 2, 2.0)
-		if g.ship.position.distance_to(q.position) < q.R * 1.1: g.ship.position = q.position + (g.ship.position - q.position).normalized() * q.R * 1.3
-		g.hud.say("%sがよみがえった" % q.body.name, 5)
-		g.progress.save())
-	return ""
-
 # --- 時空 ---
 func _blink() -> String:
 	if g.mode == Game.Mode.RIDE: return "生き物から降りて使う"
@@ -390,16 +328,8 @@ func _blink() -> String:
 func _clear_space(at: Vector3) -> bool:
 	if g.star and at.distance_to(g.star.position) < 12000: return false
 	for p in g.planets:
-		if not p.shattered and at.distance_to(p.position) < p.R * (1.5 if p.body.type == "hole" else 1.0) + p.amp + 400: return false
+		if at.distance_to(p.position) < p.R * (1.5 if p.body.type == "hole" else 1.0) + p.amp + 400: return false
 	return true
-
-func _levitate() -> String:
-	if g.mode != Game.Mode.WALK: return "自分の足で立って使う"
-	g.walker.floating = 20.0
-	_mark(g.near, g.walker.pos - g.near.position, Arcana.MOON, 2.5)
-	g.walker.rise = 6; g.walker.grounded = false
-	g.hud.say("体が浮かぶ。W で視線の向きへ、Space で上昇", 4)
-	return ""
 
 # --- 生命 ---
 func _summon() -> String:

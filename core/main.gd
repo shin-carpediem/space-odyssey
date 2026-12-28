@@ -62,7 +62,6 @@ func _ready() -> void:
 # 旅のはじまりは、地球の東京の街なか。船はそばに停めてある
 func _start_in_city() -> void:
 	var p: Planet = planets[2]
-	if not p.landable: return   # 地球が砕かれていたら、宇宙から
 	var dry := p.cities.filter(func(q): return p.height(q.at(0, Themes.CELL * 1.5).origin.normalized()) > p.sea + 1)   # 東京がえぐれて水の底なら、次の街から
 	if dry.is_empty(): return
 	var sun := (star.position - p.position).normalized()
@@ -112,19 +111,6 @@ func load_system(id: int) -> void:
 	shift_origin(ship.position)
 	near = null
 	progress.save()
-
-# 砕けたり、よみがえったりした惑星を作り直す
-func replace_planet(p: Planet) -> Planet:
-	var q := Planet.new()
-	world.add_child(q)
-	q.setup(p.body, p.sys_id, progress.scars)
-	q.position = p.position
-	planets[planets.find(p)] = q
-	if fauna.planet == p: fauna.clear(); monsters.clear()
-	if near == p: near = q
-	world.remove_child(p)
-	p.queue_free()
-	return q
 
 func _make_star(col: Color) -> void:
 	star = Node3D.new()
@@ -221,7 +207,6 @@ func _find_near(pos: Vector3) -> void:
 	near = null; alt = 1e9
 	for p in planets:
 		var a := pos.distance_to(p.position) - p.R
-		if p.shattered: a = maxf(a, 2000)   # かけらの間は飛び抜けられる
 		if a < alt: near = p; alt = a
 	if near.landable and alt < near.R:
 		alt -= near.ground((pos - near.position).normalized())
@@ -278,7 +263,7 @@ func _land() -> void:
 		ship.show_outside()
 		var out := p.push_out(goal + ship.basis.x * 7, 1).normalized()
 		walker.place(p.position + out * (p.R + p.ground(out)), -ship.basis.z)
-		walker.jet = 1; walker.floating = 0
+		walker.jet = 1
 		cam.fov = 75
 		hud.say("%s ── %s" % [p.body.name, p.body.label()], 5)
 		progress.save())
@@ -428,7 +413,7 @@ func _make_wormholes() -> void:
 
 func _wormhole(dt: float, was: Vector3) -> void:
 	_hole_wait -= dt
-	wormholes = wormholes.filter(func(w): return is_instance_valid(w.node) and is_instance_valid(w.to))   # 星が砕かれたら、その口も消える
+	wormholes = wormholes.filter(func(w): return is_instance_valid(w.node) and is_instance_valid(w.to))
 	for w in wormholes:
 		var at: Vector3 = w.node.global_position
 		if _hole_wait > 0 or Geometry3D.get_closest_point_to_segment(at, was, ship.position).distance_to(at) > 150: continue   # 速くても通りぬけない

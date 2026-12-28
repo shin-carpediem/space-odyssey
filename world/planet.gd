@@ -47,8 +47,6 @@ class Crater:
 	var dir: Vector3; var r: float; var depth: float
 var craters: Array[Crater] = []
 var falling := []            # 落ちてくる隕石: [落ちる向き, 逃げるべき半径]
-var shattered := false       # 惑星ごと砕けている
-var debris: Debris
 
 func sphere(radius: float, m: Material, seg := 128) -> MeshInstance3D:
 	var s := SphereMesh.new()
@@ -65,11 +63,6 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	landable = body.landable()
 	sea = body.sea
 	amp = body.amp
-	if scars.has(id()):
-		shattered = true; landable = false
-		debris = Debris.new(body)
-		add_child(debris)
-		return
 	_read_craters()
 	var sun: Vector3 = -body.pos.normalized()
 	if body.type == "hole":
@@ -463,7 +456,6 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 
 # t は魔法で止まるゲーム内の時計
 func update_lod(cam: Vector3, t: float) -> void:
-	if debris: debris.rotation.y = t * .004
 	if not landable:
 		return
 	update_cities(cam, t)
@@ -532,7 +524,6 @@ func _exit_tree() -> void:
 	pending.clear()
 
 # --- 傷跡 ---
-func id() -> String: return "planet:%d:%d" % [sys_id, body.index]
 func _crater_key() -> String: return "%d:%d" % [sys_id, body.index]
 
 func _read_craters() -> void:
