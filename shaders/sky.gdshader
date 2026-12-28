@@ -9,8 +9,8 @@ float arc(float x,float w){ return smoothstep(w,0.0,abs(x)); }
 vec3 omen(vec3 d,vec3 air,float day,out float bright){
 	bright=0.0; float s=dot(d,sun); float a=acos(clamp(s,-1.0,1.0)); float hh=clamp(dot(d,up),0.0,1.0); float clear=smoothstep(0.02,0.22,hh);
 	vec3 ex=normalize(cross(sun,vec3(0.31,0.8,0.52))), ey=cross(sun,ex); float an=atan(dot(d,ey),dot(d,ex)); vec3 zx=normalize(cross(up,vec3(0.31,0.8,0.52))), zy=cross(up,zx); vec2 z=vec2(dot(d,zx),dot(d,zy))/(hh+0.22); float t=game_time;
-	if(style==1){ // 日を中心に、規則正しい光の輪が幾重にも並び、目盛りが巡る
-		for(int i=0;i<4;i++){ float r=0.30+0.21*float(i); float seg=step(0.22+0.13*float(i),fract((an/6.2832+t*0.0015*(float(i)-1.5))*float(5+i*4))); air+=vec3(0.25,0.95,1.0)*(arc(a-r,0.0045)*0.8+arc(a-r-0.012,0.018)*0.12)*seg*(0.35+0.65*clear)*0.8; }
+	if(style==1){ // 軌道に架かった一本の光の弧。日とは関わりなく、空を斜めに横切る
+		vec3 ax=normalize(vec3(0.62,0.21,-0.76)); float lat=dot(d,ax)-0.16; air+=vec3(0.45,0.95,1.0)*(arc(lat,0.0035)*0.75+arc(lat,0.03)*0.07)*clear;
 	}else if(style==2){ // 天を覆う六角の網を、信号が渡っていく
 		vec2 q=z*3.2; const vec2 k=vec2(1.0,1.7320508); vec4 c=floor(vec4(q,q-vec2(0.5,1.0))/k.xyxy)+0.5; vec4 h=vec4(q-c.xy*k,q-(c.zw+0.5)*k); vec2 o=dot(h.xy,h.xy)<dot(h.zw,h.zw)?h.xy:h.zw; vec2 id=dot(h.xy,h.xy)<dot(h.zw,h.zw)?c.xy:c.zw+0.5; o=abs(o);
 		float e=0.5-max(dot(o,k*0.5),o.x); float hot=pow(0.5+0.5*sin(t*0.7+hash13(vec3(id,1.0))*40.0),6.0); vec3 neon=mix(vec3(1.0,0.08,0.6),vec3(0.1,0.75,1.0),hash13(vec3(id,4.0)));
