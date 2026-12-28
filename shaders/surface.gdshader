@@ -54,8 +54,8 @@ void fragment(){
 		float an=atan(p.z,p.x)*3.0; float r=vnoise(vec3(an*2.6,p.y*1.3,1.0))*0.6+vnoise(vec3(an*7.0,p.y*4.0,4.0))*0.4;
 		c*=mix(0.45,1.3,r)*mix(0.8,1.15,g); h=r*0.05*mid; ro=0.95;
 	}else if(kind==7){
-		float f=fbm(p*2.4), ff=fbm(p*9.0); float cr=smoothstep(0.06,0.0,abs(fbm(p*1.7+5.0)-0.5));
-		c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*(1.0-0.45*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid;
+		float f=fbm(p*2.4), ff=fbm(p*9.0), fg=fbm(p*38.0); float cr=smoothstep(0.025,0.0,abs(fbm(p*1.7+5.0)+(ff-0.5)*0.12-0.5)); // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
+		c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*mix(1.0,0.7+0.6*fg,near)*(1.0-0.4*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid+fg*0.012*near;
 		c=mix(c,vec3(0.10,0.14,0.04),smoothstep(0.55,0.75,f)*smoothstep(0.3,0.9,n.y)*0.5); // 苔
 	}else if(kind==8){
 		float sc=vnoise(vec3(q.x*4.0,q.y*120.0,2.0)); ro=clamp(rough+(g-0.45)*0.35+(sc-0.5)*0.1*near,0.05,1.0); c*=mix(0.8,1.1,g);
