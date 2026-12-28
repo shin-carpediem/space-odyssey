@@ -35,7 +35,7 @@ func _init(game: Game) -> void:
 		Spell.new(1, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
 		Spell.new(2, "天断大刃", 1, "反りのある鋼の大刃で、目の前を横一文字に重く薙ぐ", a.call(arcana.sweep), Arcana.MOON),
 		Spell.new(2, "万雷天墜", 1.125, "的の上に黒雲を呼び、雷を落として大地を焼く", a.call(arcana.judgment), Arcana.THUNDER),
-		Spell.new(2, "万剣降臨", 1.125, "巨大な鋼の剣が次々に降って突き立ち、まとめて砕け散る", a.call(arcana.blades), Arcana.THUNDER)]
+		Spell.new(2, "万剣降臨", 1.125, "巨大な鋼の剣が次々に降って突き立つ", a.call(arcana.blades), Arcana.THUNDER)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ

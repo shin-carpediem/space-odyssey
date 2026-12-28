@@ -201,7 +201,7 @@ func judgment() -> void:
 		if s.p: m._dust(s.p, s.position, Color(.18, .16, .15), 100, 30 * k * BIG, 2.6)   # 焼けた土
 		_shake(2.4); _smite(s, Vector3.ZERO, 28 * k); _crater(s, 16 * k)]])
 
-# 万剣降臨: 身の丈をはるかに超える鋼の剣が次々に降って突き立ち、最後にまとめて砕け散る
+# 万剣降臨: 身の丈をはるかに超える鋼の剣が次々に降って突き立つ。土も石も舞わず、穴も残さず、剣は地に沈んで消える
 func blades() -> void:
 	var s := _stage(5.0); s.burn = 0; var k := s.k; var z := minf(k, maxf(s.dist / BIG / 55, 1)); var r := minf(22.0 * z, s.dist / BIG * .45); var long := minf(minf(15.0 * z, s.dist / BIG * .4), s.cap * .6)   # 剣の大きさと散る広さは、的までの距離に収める。自分のそばには降らせない
 	_launch(s)
@@ -213,13 +213,10 @@ func blades() -> void:
 		if from.y > s.cap: from = at + (from - at) * (s.cap / from.y)   # 石室の中では、屋根の下から
 		var way := Fx.toward(at - from).rotated(( at - from).normalized(), randf() * TAU).scaled_local(Vector3.ONE * long)
 		Fx.flow(b, func(q): b.visible = true; b.transform = Transform3D(way, from.lerp(at - way.y * .72, q * q)), .45, .3 + i * .09).tween_callback(func():   # 刃の三割ほどが地に埋まる
-			if s.p: m._dust(s.p, s.position + s.basis * at, Color(.4, .36, .32), 18, 8 * k, .9)
 			_shake(.6); if s.p: _hit(s.position, r * BIG, 12 * k))
 	Fx.script(s, [[2.9, func():
-		for b in swords: Shape.spray(s, b.position + b.basis.y * .6, Color(.62, .64, .68), 12, long * 1.4, 1.1); b.queue_free()   # 砕けた鋼のかけら
-		if s.p: m._dust(s.p, s.position, Color(.4, .36, .32), 110, 36 * k * BIG, 2.6)
-		_shake(2.4); _smite(s, Vector3.ZERO, r); if s.p: _hit(s.position, r * BIG, 100 * k)
-		_crater(s, 16 * k)]])
+		for b: MeshInstance3D in swords: var p0 := b.position; Fx.flow(b, func(q): b.position = p0 + b.basis.y * q * q, .9).tween_callback(b.queue_free)   # 剣は砕けも弾けもせず、そのまま地に沈んで消える。穴も残さない
+		_smite(s, Vector3.ZERO, r); if s.p: _hit(s.position, r * BIG, 100 * k)]])
 
 # 天断大刃: 身の丈をはるかに超える反りのある片刃の大刃で、目の前を横一文字に、重くゆっくり薙ぐ
 func sweep() -> void:

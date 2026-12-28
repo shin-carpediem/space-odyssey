@@ -19,7 +19,7 @@ const KINDS := {
 const BOSS := "巨神"
 const ASTRAL := ["dusk", "frost", "nova", "abyss"]   # 星の獣の姿
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
-const HUGE := 5               # KINDS の先頭から、ふつうの大きさの敵の数
+const HUGE := 3               # KINDS の先頭から、ふつうの大きさの敵の数
 
 
 class Foe extends Node3D:
