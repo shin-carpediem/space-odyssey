@@ -1,0 +1,74 @@
+extends "res://tests/play.gd"
+# 音の録り: 場面ごとに全体の出口を録って wav に書く。画面は要らず、ブラウザも使わない (実時間で進む)。
+# 使い方: SCENE=meadow OUT=/置き場 godot --headless --path . -s tests/shot/sound.gd
+#   SCENE: meadow forest shore rain night gale step_grass step_soil step_stone step_snow step_water hall world_<文明> space transit
+var out := OS.get_environment("OUT")
+var earth: Planet
+var rec := AudioEffectRecord.new()
+var clock := 0
+
+func frames(n: int) -> void:   # 実時間で待つ
+	for i in n: await process_frame
+
+func secs(s: float) -> void:
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < s * 1000: await process_frame
+
+func tape(sec: float) -> void:
+	rec.set_recording_active(true); clock = Time.get_ticks_msec(); await secs(sec)
+
+func mark(what: String) -> void: print("MARK %.2f %s" % [(Time.get_ticks_msec() - clock) / 1000.0, what])
+
+# 条件に合う地球の場所を、一面に散らした点から探す
+func find(ok: Callable) -> Vector3:
+	for i in 30000:
+		var y := 1 - (i + .5) / 15000.0; var d := Vector3(cos(i * 2.39996) * sqrt(1 - y * y), y, sin(i * 2.39996) * sqrt(1 - y * y))
+		if ok.call(d): return d
+	check(false, "場所がない"); return Vector3.UP
+
+func down(p: Planet, d: Vector3) -> void:   # 船を遠くに置いて、地面に立つ
+	g.mode = g.Mode.FLY; await ship_at(p, d, 30); g.ship.show_outside(); g.mode = g.Mode.WALK; await stand(d * p.R); g.sound._open = 1
+
+func run() -> void:
+	var scene := OS.get_environment("SCENE"); Settings.volume = float(OS.get_environment("VOL")) if OS.has_environment("VOL") else .5
+	await boot(); g.sound._t = 0.0; g.fauna.wait = 1e9; earth = planet("地球")
+	AudioServer.add_bus_effect(0, rec)   # 抑えのあとを録る。音量のつまみは録りのあとに効くので、書くときに掛ける
+	var sun: Vector3 = (g.star.position - earth.position).normalized(); var len := 16.0
+	var flat := func(d: Vector3) -> bool: return earth.height(d) > earth.sea + 3 and not earth.in_city(d, 250) and earth.normal_at(d).dot(d) > .985
+	var eco := func(e: Planet.Eco, lit: float) -> Vector3: return find(func(d): return d.dot(sun) * signf(lit) > absf(lit) and absf(d.y) < .7 and earth.ecotope(d) == e and flat.call(d))
+	if scene == "meadow": await down(earth, eco.call(Planet.Eco.GRASS, .4))
+	elif scene == "forest": await down(earth, eco.call(Planet.Eco.FOREST, .4))
+	elif scene == "shore": await down(earth, find(func(d): return d.dot(sun) > .4 and absf(d.y) < .7 and earth.height(d) > earth.sea and earth.height(d) < earth.sea + 1.2 and not earth.in_city(d, 100)))
+	elif scene == "night": await down(earth, eco.call(Planet.Eco.GRASS, -.4))
+	elif scene == "rain" or scene == "gale": await down(earth, eco.call(Planet.Eco.GRASS, .4))
+	elif scene.begins_with("step_"):
+		var s := scene.trim_prefix("step_")
+		var d := find(func(d): return Sound.surface(earth, d * (earth.R + earth.wade(d))) == s and Sound.surface(earth, (d + Vector3.UP.slide(d).normalized() * .006).normalized() * earth.R) == s and (s in ["water", "snow"] or flat.call(d))) if s != "stone" else earth.ruins[0].position.normalized()
+		await down(earth, d)
+		if s == "stone": var n: Node3D = earth.ruins[0]; await stand(n.position + n.basis.z * 78); g.walker.facing = -n.basis.z
+		else: g.walker.facing = Vector3.UP.slide(d).normalized()
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Out"), true)   # 足音だけを測る
+	elif scene == "hall": var n: Node3D = earth.ruins[0]; await down(earth, n.position.normalized()); await stand(n.position + n.basis.z * 90); g.walker.facing = -n.basis.z
+	elif scene.begins_with("world_"):
+		for p in g.planets: if p.body.theme == scene.trim_prefix("world_"): await down(p, Vector3(.3, .4, .8).normalized() if p.body.atmo == Color.BLACK else meadow(p, (g.star.position - p.position).normalized()))
+	elif scene == "space": await ship_at(earth, Vector3(-1, .2, .3), earth.R * 2)
+	elif scene == "transit": await land(earth, eco.call(Planet.Eco.FOREST, .4))
+	if scene == "rain": g.heavens.weather = false; g.heavens.rain = 1
+	if scene in ["rain", "gale"]:
+		process_frame.connect(func(): g.heavens.set("rain" if scene == "rain" else "gale", 1.0))
+	if scene != "transit": for i in 40: g.sound._listen(); g.sound._open = 0.0 if scene == "space" else 1.0; for v in g.sound.voices.values(): v.tick(.05, 1)
+	g.sound.voices.own.awake = true; g.sound.voices.own.wait = 99; g.sound.voices.insects.awake = true; g.sound.voices.insects.wait = 99
+	await secs(3)
+	match scene:
+		"hall":
+			tape(0); mark("参道を歩く"); press(KEY_W, true); await secs(8.5); mark("石室の中"); await secs(3); press(KEY_W, false); mark("立ち止まる"); await secs(4)
+		"transit":
+			tape(0); mark("森に立つ"); await secs(6); mark("船に乗る"); await stand(g.ship.position - earth.position + g.ship.basis.x * 6); g._board(); await secs(6)
+			mark("宇宙へ"); await ship_at(earth, (g.ship.position - earth.position).normalized(), earth.R); await secs(6)
+			mark("森へ降りる"); await land(earth, eco.call(Planet.Eco.FOREST, .4)); await secs(8)
+		_:
+			tape(0); if scene.begins_with("step_"): press(KEY_W, true)
+			await secs(8 if scene.begins_with("step_") else len)
+			if scene.begins_with("step_"): mark("走る"); press(KEY_SHIFT, true); await secs(6)
+	rec.set_recording_active(false)
+	rec.get_recording().save_to_wav("%s/%s.wav" % [out, scene]); print("SAVED ", scene)
