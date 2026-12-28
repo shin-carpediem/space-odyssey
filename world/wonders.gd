@@ -91,8 +91,7 @@ static func mesh(kind: String, name := "") -> ArrayMesh:   # name: 火山と高�
 	var parts := []
 	match kind:
 		"一枚岩":   # 平原にただ一つ盛り上がる、赤い岩
-			parts = [_mound(110, func(u, w): return 46 * smoothstep(1.0, .7, u) * (1 + .12 * w), red, 7)]
-			parts[0][1] = Transform3D(Basis.from_scale(Vector3(1, 1, .6)), Vector3.ZERO)
+			parts = [_monolith()]
 		"卓状台地":   # 頂が平らで、壁の切り立つ赤い岩山がいくつも立つ
 			for i in 6:
 				var at: Vector3 = spot.call(70); var w := r.randf_range(26, 52) if i < 4 else r.randf_range(10, 15); var h := r.randf_range(45, 70)   # 広い台地が四つと、細い岩塔が二つ
@@ -149,3 +148,20 @@ static func mesh(kind: String, name := "") -> ArrayMesh:   # name: 火山と高�
 				parts.append(_mound(r.randf_range(50, 75), func(u, w): return 26 * pow(1 - u, .9) * (1 + .15 * w), sand, i, at))
 	_made[kind] = Shape.merge(parts)
 	return _made[kind]
+
+# 赤い一枚岩。なだらかな頂から壁へ、雨の流れた浅い溝が縦に下りる。溝は内へだけ彫り、外まわりと高さは変えない。地層の帯は surface.gdshader の strata
+static func _monolith() -> Array:
+	const RINGS := 26; const SEGS := 215
+	var n := FastNoiseLite.new(); n.seed = 7; n.frequency = 1.3; n.fractal_octaves = 4; var cut := FastNoiseLite.new(); cut.seed = 3; cut.frequency = 1; cut.fractal_octaves = 2
+	var v := PackedVector3Array(); var c := PackedColorArray(); var at := PackedInt32Array()
+	for i in RINGS + 1:
+		var u := float(i) / RINGS; var wall := smoothstep(.5, .78, u)
+		for j in SEGS:
+			var q := Vector3(cos(TAU * j / SEGS), 0, sin(TAU * j / SEGS)); var y := 46 * smoothstep(1.0, .7, u) * (1 + .24 * n.get_noise_3dv(q * u * 1.6)) - 30 * u * u
+			var g := pow(1 - minf(absf(cut.get_noise_3dv(q * 7 + Vector3.UP * u * .5)) * 3.2, 1), 1.5) * wall   # 溝の底で 1
+			v.append(q * Vector3(1, 1, .6) * (110 * u - 5.5 * g) + Vector3.UP * y); c.append(Color(Color(.5, .25, .14) * (1 - .45 * g), 0))
+			if i == RINGS: continue
+			var k := i * SEGS + j; var w := i * SEGS + (j + 1) % SEGS; at.append_array([k, k + SEGS, w, w, k + SEGS, w + SEGS])
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = at
+	var st := SurfaceTool.new(); st.create_from_arrays(a); st.generate_normals()
+	var m := Themes.mat(Color(.5, .25, .14), 0, 0, .95, 7); m.set_shader_parameter("vivid", true); m.set_shader_parameter("strata", 1.0); return [st.commit(), Transform3D(), m]

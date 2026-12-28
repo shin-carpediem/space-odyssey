@@ -37,6 +37,8 @@ func run() -> void:
 	check(w.size() == Wonders.SITES.size() and wn.size() == w.size(), "地球の自然遺産は、すべて置ける (%d / %d)" % [w.size(), Wonders.SITES.size()])
 	check(w.all(func(n): return not p.in_city(n.position.normalized(), n.get_meta("r")) and not p.ruin_near(n.position, n.get_meta("r") + 100)), "街や遺構とは重ならない")
 	check(w.all(func(n): var k: Array = Wonders.KINDS[Wonders.SITES.filter(func(s): return s[0] == n.get_meta("name"))[0][3]]; var h := p.natural_height(n.position.normalized()); return k[0] == 0 or (k[0] > 0) == (h > p.sea)), "陸のものは陸に、海のものは海にある")
+	var red_box: AABB = w.filter(func(n): return n.get_meta("name") == "ウルル")[0].mesh.get_aabb()
+	check(absf(red_box.end.y - 51.97) < .1 and red_box.end.x < 110.1 and red_box.position.x > -110.1 and red_box.end.z < 66.1 and red_box.position.z > -66.1, "赤い一枚岩は、溝を彫っても高さが変わらず、外へふくらまない")
 	var off := 0.0
 	for s in Wonders.SITES:
 		for n in w: if n.get_meta("name") == s[0]: off = maxf(off, n.position.normalized().angle_to(Planet.latlon(s[1], s[2])) * p.R)
