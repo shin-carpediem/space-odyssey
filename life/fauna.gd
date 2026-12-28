@@ -17,7 +17,7 @@ func _spawn(p: Planet, me: Vector3) -> void:
 	var at := (up + t * randf_range(28, 150) / p.R).normalized()
 	var kinds := Species.of(p.body.habitat()); var eco := p.ecotope(at)   # まず場所を決め、そこのエコトープに暮らす種から選ぶ。合う種がいない星では、どの種でも
 	var fit := kinds.filter(func(s): return s.suits(eco))
-	if not fit.is_empty() and randf() < .92: kinds = fit   # たまに、はぐれ者が迷いこむ
+	if fit.any(func(s): return not s.flies()) and randf() < .92: kinds = fit   # たまに、はぐれ者が迷いこむ。地を行く種が合わない土地 (荒れ地や雪原しかない星) は、鳥だけにせず、どの種でも
 	var sp: Species = kinds[randi() % kinds.size()]
 	if list.filter(func(c): return c.species == sp).size() > MAX / 3: return
 	for n in 1 if sp.size > 3 else randi_range(1, 4):
