@@ -199,6 +199,24 @@ static func ribbon(to: Node3D, pts: PackedVector3Array, wide: float, col: Color,
 		base += pts.size() * 2
 	return part(to, st.commit(), "ribbon", col, {"tail": tail})
 
+# 根や幹。道すじに沿った管で、根元 r0 から先 r1 へ細る。樹皮の質感で、影も落とす
+static func root(to: Node3D, pts: PackedVector3Array, r0: float, r1: float) -> MeshInstance3D:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); const N := 16
+	var last := pts.size() - 1; var far := 0.0; var x := toward(pts[1] - pts[0]).x
+	for i in pts.size():
+		var t := (pts[mini(i + 1, last)] - pts[maxi(i - 1, 0)]).normalized(); x = (x - t * x.dot(t)).normalized(); var z := t.cross(x)   # 向きを前の輪から引き継ぐ。でないと樹皮がねじれて切れる
+		if i > 0: far += pts[i].distance_to(pts[i - 1])
+		var r := lerpf(r0, r1, pow(float(i) / last, .7)) * (1 + .16 * sin(i * .9 + r0 * 40))   # 節くれ立つ
+		for j in N + 1:
+			var a := TAU * j / N; var n := x * cos(a) + z * sin(a)
+			st.set_normal(n); st.set_uv(Vector2(float(j) / N, far)); st.set_uv2(Vector2(r, float(i) / last)); st.add_vertex(pts[i] + n * r)
+	for i in last:
+		for j in N:
+			var q := i * (N + 1) + j
+			for v in [q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2]: st.add_index(v)
+	var n := MeshInstance3D.new(); n.mesh = st.commit(); n.material_override = Shape.shader("root"); to.add_child(n)
+	return n
+
 # 稲妻。枝分かれしながら a から b へ
 static func bolt(to: Node3D, a: Vector3, b: Vector3, wide: float, col: Color, sec: float, branches := 4) -> void:
 	var far := a.distance_to(b); var n := clampi(int(far / 4), 18, 48); var j := sqrt(18.0 / n); var pts := PackedVector3Array([a]); var side := toward(b - a)   # 長い稲妻ほど細かく折る。一区切りが長いと、近くでは直線に見える

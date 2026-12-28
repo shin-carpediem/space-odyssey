@@ -250,14 +250,14 @@ func sweep() -> void:
 	steps.append([.3, g.progress.save])
 	Fx.script(s, steps)
 
-# 千樹縛鎖: 大地から光る巨木の根が噴き上がり、一帯の敵を絡め取って締め上げる
+# 千樹縛鎖: 大地から巨木の根が噴き上がり、一帯の敵を絡め取って締め上げる
 func roots() -> void:
-	var s := _stage(5.5); var k := s.k; var z := minf(k, maxf(s.dist / BIG / 50, 1)); var high := 55.0 * z; var r := 24.0 * z   # 根の広がりは的までの距離に収める。自分の頭上まで覆わない
+	var s := _stage(5.5); var k := s.k; var z := minf(k, maxf(s.dist / BIG / 50, 1)); var r := minf(24.0 * z, maxf(s.dist / BIG * .6, 6)); var high := r * 1.4; var thick := r / 24   # 根の広がりは的までの距離に収める。自分の頭上まで覆わない
 	_launch(s, JADE); 
 	for j in 10:
-		var a0 := j * TAU / 10 + randf() * .4; var r0 := randf_range(.3, 1) * r; var turn := randf_range(1.5, 3.2) * (1 if j % 2 == 0 else -1); var top := randf_range(.6, 1) * high; var pts := PackedVector3Array()
-		for i in 41: var q := i / 40.0; var a := a0 + q * turn; pts.append(Vector3(cos(a), 0, sin(a)) * r0 * (1 - q * .8) + Vector3.UP * top * q)
-		var rb := Fx.ribbon(s, pts, 3.4 * z, JADE.lerp(Color(.9, .75, .35), j % 3 * .3), 2.0)
+		var a0 := j * TAU / 10 + randf() * .4; var r0 := randf_range(.3, .85) * r; var turn := randf_range(3.0, 5.5) * (1 if j % 2 == 0 else -1); var top := randf_range(.6, 1) * high; var pts := PackedVector3Array()
+		for i in 41: var q := i / 40.0; var a := a0 + q * turn; pts.append(Vector3(cos(a), 0, sin(a)) * r0 * (1 - q * .8) * (1 + .12 * sin(q * 17 + j)) + Vector3.UP * top * (q - .04))   # うねりながら的へ巻きつく。根元は地中から
+		var rb := Fx.root(s, pts, randf_range(.9, 1.4) * thick, .12 * thick)
 		Fx.flow(rb, func(q): Fx.put(rb, "k", minf(q * 3.5, 1.2)); Fx.put(rb, "fade", 1 - smoothstep(.8, 1, q)), 4.5, j * .07).tween_callback(rb.queue_free)
 	Fx.motes(s, Vector3.UP, JADE, 160, r, 4.0, high * .5, .5 * k); Fx.light(s, Vector3.UP * 12, JADE, 140 * k, 6, 4.0)
 	if s.p: m._dust(s.p, s.position, Color(.3, .26, .2), 80, r * BIG, 2.0)

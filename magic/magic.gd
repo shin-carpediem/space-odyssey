@@ -43,7 +43,7 @@ func _init(game: Game) -> void:
 		Spell.new(1, "万象再生", 40, "周囲の木・建物・大地を元に戻す", _regrow),
 		Spell.new(1, "星辰再誕", 80, "砕けた惑星をよみがえらせる", _rebirth),
 		Spell.new(1, "幻獣召喚", 40, "その土地の生き物を友として呼ぶ", _summon),
-		Spell.new(1, "千樹縛鎖", 40, "光る巨木の根が噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
+		Spell.new(1, "千樹縛鎖", 40, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
 		Spell.new(2, "時空断層", 45, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも風化する", a.call(arcana.rift), Arcana.MOON),
 		Spell.new(2, "瞬間転移", 40, "視線の先へ跳ぶ", _blink),
 		Spell.new(2, "天翔浮遊", 40, "20秒間、視線の向きに飛ぶ", _levitate),
