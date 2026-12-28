@@ -183,7 +183,6 @@ func _draw_hud() -> void:
 			c.draw_circle(s, 1.8, CY)
 	# 計器
 	var b := sz.y - 40
-	if g.mode == Game.Mode.WALK: bar(Vector2(40, b), 240, g.walker.jet, GOLD, "ジェットパック")
 	c.draw_rect(Rect2(28, 24, 268, 66), PLATE)
 	text(c, Vector2(40, 50), "◆ 刻印 %d / %d" % [mini(g.progress.relics.size(), Galaxy.RELICS), Galaxy.RELICS], 20, GOLD)
 	text(c, Vector2(40, 78), g.progress.here().name, 15, Color(1, 1, 1, .7))
