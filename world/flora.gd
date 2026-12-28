@@ -4,25 +4,26 @@ static func _cards(list: Array, ma: Material) -> Array:
 	# list: [中心, 右ベクトル, 上ベクトル, 法線]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for c in list:
+	for k in list.size():   # UV の整数部は、葉むらの絵の四通りのどれか (leaf.gdshader)
+		var c: Array = list[k]
 		for q in [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]:
-			st.set_normal(c[3]); st.set_uv(Vector2(q[0] * .5 + .5, q[1] * .5 + .5))
+			st.set_normal(c[3]); st.set_uv(Vector2(q[0] * .498 + .5 + k % 2, q[1] * .498 + .5 + k / 2 % 2))
 			st.add_vertex(c[0] + c[1] * q[0] + c[2] * q[1])
 	return [st.commit(), Transform3D(), ma]
 
 static func leaf(c: Color, mode := 0) -> ShaderMaterial:
-	return Shape.shader("leaf", {"col": c, "mode": mode})
+	return Shape.shader("leaf", {"col": c, "mode": mode, "twig": load("res://world/leaf.png")})
 
 static func broad(c: Color, sd: int, far := false) -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = sd
 	var bark := Themes.mat(Color(.36, .3, .25), 0, 0, .9, 6)
 	var parts := []; var cards := []
-	var p := Vector3(0, -.6, 0); var w := .42
+	var p := Vector3(0, -.6, 0); var w := .3
 	for i in 4:  # 少しずつ曲がる幹
 		var q := p + Vector3(r.randfn() * .16, 1.25, r.randfn() * .16)
 		parts.append(Shape.bone(p, q, w, w * .84, bark)); p = q; w *= .84
-	for i in 5: parts.append(Shape.bone(Vector3(0, .25, 0), Vector3(cos(i * 1.26) * .75, -.35, sin(i * 1.26) * .75), .2, .05, bark))
+	for i in 5: parts.append(Shape.bone(Vector3(0, .25, 0), Vector3(cos(i * 1.26) * .7, -.35, sin(i * 1.26) * .7), .16, .04, bark))
 	var mid := p + Vector3(0, 1.1, 0)
 	for i in 9:
 		var a := i * 2.4 + r.randf() * .5
@@ -35,7 +36,7 @@ static func broad(c: Color, sd: int, far := false) -> Array:
 			var ce := tip + o
 			var x := Vector3(r.randfn(), r.randfn(), r.randfn()).normalized()
 			var y := x.cross(Vector3(r.randfn(), r.randfn(), r.randfn())).normalized()
-			var s := r.randf_range(.4, .62) * (2.0 if far else 1.0)
+			var s := r.randf_range(.5, .74) * (2.0 if far else 1.0)
 			cards.append([ce, x * s, y * s, ((ce - mid).normalized() + Vector3(0, .35, 0)).normalized()])
 	parts.append(_cards(cards, leaf(c)))
 	return parts

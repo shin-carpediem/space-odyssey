@@ -49,3 +49,27 @@ rock = norm(rock + .05 * noise(.6), .3, 99.7)
 
 out = np.stack([turf, soil, rock, .04 + .96 * litter], -1)
 Image.fromarray((out * 255).astype(np.uint8), "RGBA").save(__file__.replace(".py", ".png"), optimize=True)
+
+# 葉むら (world/leaf.png): 2x2 に四通り。不ぞろいに枝分かれした小枝に小さな葉がまばらに付き、すき間から空が抜ける。L 葉ごとの明るさと葉脈 / A 抜き型
+M = 512; gy, gx = np.mgrid[0:M, 0:M] / M; sheet = np.zeros((M * 2, M * 2, 2))
+for quad in range(4):
+    lum = np.zeros((M, M)); al = np.zeros((M, M)); tips = []
+    def twig(a, ang, L, w, deep):   # 曲がりながら伸び、途中で枝を分ける
+        for k in range(6):
+            b = a + L / 6 * np.array([np.cos(ang), np.sin(ang)]); d = b - a; u = np.clip(((gx - a[0]) * d[0] + (gy - a[1]) * d[1]) / (d @ d), 0, 1)
+            m = np.hypot(gx - a[0] - u * d[0], gy - a[1] - u * d[1]) < w; lum[m] = .2; al[m] = 1
+            if deep or k > 1:
+                for s in (-1, 1):
+                    if r.random() < .8: tips.append((*b, ang + s * r.uniform(.4, 1.3), r.uniform(.05, .088)))
+            if not deep and k in (1, 2, 3, 4): twig(b, ang + (1 if k % 2 else -1) * r.uniform(.5, 1.1), L * r.uniform(.3, .55), w * .6, 1)
+            a = b; ang += r.normal() * .16
+        tips.append((*a, ang, .08))
+    for k in range(3): ang = k * 2.09 + r.uniform(-.5, .5); twig(np.array([.5, .5]) - .06 * np.array([np.cos(ang), np.sin(ang)]), ang, r.uniform(.34, .43), .0035, 0)
+    r.shuffle(tips)
+    for x, y, a, L in tips:
+        if not (.1 < x < .9 and .1 < y < .9): continue
+        u = ((gx - x) * np.cos(a) + (gy - y) * np.sin(a)) / L; v = (-(gx - x) * np.sin(a) + (gy - y) * np.cos(a)) / L; f = r.uniform(.12, .27)   # f: 傾いた葉は細く見える
+        m = (u > 0) & (u < 1) & (np.abs(v) < f * np.sin(np.pi * np.clip(u, 0, 1) ** .8) ** .9)
+        lum[m] = np.clip(r.uniform(.3, .85) + .08 * np.sign(v[m]) + .12 * u[m] - .2 * np.exp(-(v[m] / .025) ** 2), .05, 1); al[m] = 1
+    sheet[quad // 2 * M:quad // 2 * M + M, quad % 2 * M:quad % 2 * M + M] = np.stack([lum, al], -1)
+Image.fromarray((sheet * 255).astype(np.uint8), "LA").resize((1024, 1024)).save(__file__.replace("ground.py", "leaf.png"), optimize=True)
