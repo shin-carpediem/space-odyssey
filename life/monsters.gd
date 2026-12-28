@@ -202,29 +202,28 @@ func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 				for i in 9: spots.append(me + (to * randf_range(-10, 10) + to.cross(up) * randf_range(-10, 10)))
 				_thrust(p, spots, Fx.blade(), Vector3(6, 6, 6), Color(.62, .64, .68), true)
 		return
-	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神と衣の影のひとにらみ: 目から地を焼く光。輪の外へ逃げる
+	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神と衣の影のひとにらみ: 目から地を焼く光。光の当たる所から逃げる
 		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .87 if f.row[1] == "shroud" else 1.7); var r := 24.0
-		Fx.circle(p, at, d, r, col, 1.4, .3, 8)
 		var b := Fx.beam(p, col)
 		Fx.flow(b[0], func(q): Fx.span(b, eye, at, .5 if q < .6 else 7 * (1 - pow((q - .6) / .4, 3))), 2.5).tween_callback(func(): for n in b: n.queue_free())
 		Fx.script(f, [[1.5, func():
 			Fx.burst(p, at + d * 5, col, r * 1.3, 1.0); Fx.light(p, at + d * 8, col, r * 6, 9, .8); Shape.spray(p, at, Color(.4, .36, .32), 70, r * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
 			if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
 		return
-	if far > 45 + f.big() * 2:   # 遠くの相手には、足もとから噴き上がる連弾。輪の外へ走って避ける
+	if far > 45 + f.big() * 2:   # 遠くの相手には、足もとから噴き上がる連弾。土が舞いはじめた所から走って離れる
 		var mu := me.normalized(); var side := mu.cross(f.pos - me).normalized()
 		var steps := []
 		for i in 3:
 			var d := (me + (side * randf_range(-22, 22) + side.cross(mu) * randf_range(-22, 22)) * (0.0 if i == 0 else 1.0)).normalized()
 			var at := d * (p.R + p.ground(d) + .6); var r := 13.0
-			Fx.circle(p, at, d, r, col, 1.3 + i * .25, .15, 6)
+			Shape.spray(p, at, Color(.4, .36, .32), 10, r * .5, 1.0, d)   # 予兆は魔法陣ではなく、足もとから舞いはじめる土
 			steps.append([1.3 if i == 0 else .25, func():
 				Fx.burst(p, at + d * 4, col, r * 1.2, .7); Fx.light(p, at + d * 6, col, r * 4, 6, .5); Shape.spray(p, at, Color(.4, .36, .32), 30, r * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
 				if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.struck()])
 		Fx.script(f, steps)
 	else:
 		var r := 30.0 + f.big() * 2; var up := f.pos.normalized(); var at := up * (p.R + p.ground(up) + .6)
-		Fx.circle(p, at, up, r, col, 1.0, .15, 8)   # 予兆の輪
+		Shape.spray(p, at, Color(.4, .36, .32), 10, r * .5, 1.0, up)   # 予兆は魔法陣ではなく、足もとから舞いはじめる土
 		Fx.script(f, [[1.15, func():
 			Magic._ring(p, at, col, r * 1.1, .7); Shape.spray(p, at, Color(.4, .36, .32), 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
 			if g.on_foot() and g.walker.grounded and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
