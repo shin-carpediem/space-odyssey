@@ -4,7 +4,7 @@ func run(t: ShotStage) -> void:
 	await t.boot(false, false); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9
 	await t.secs(3)
 	var done := {}
-	for c in g.near.cities:
+	for c in g.near.cities.filter(func(c): return c.crowd.visible):   # 遠い街の乗り物は描かれないので、いまいる街だけ
 		for i in mini(12, c.rides.size()):
 			var r = c.rides[i]; var k: int = r.node.get_child(0).mesh.get_rid().get_id() % 100000
 			if done.has(k) or not r.node.visible: continue
