@@ -6,9 +6,6 @@ const KINDS := {
 	"石番兵": ["いしばんぺい", "sentinel", "8a7a66", "ffb040", 2.6, 140.0, 3.0, 8.0, 0.0],
 	"氷晶兵": ["ひょうしょうへい", "prism", "a8dcf0", "6ae8ff", 2.4, 110.0, 3.6, 7.0, 0.0],
 	"鋼球兵": ["こうきゅうへい", "orb", "8c93a0", "ff5050", 2.2, 160.0, 3.2, 8.0, 0.0],
-	# 人の姿をした将。武器は持たず、手足が欠けている。体は小さいが、どの敵よりも強い
-	"紅刃将": ["こうじんしょう", "duelist2", "2a1416", "ff3a4a", 1.3, 3000.0, 9.0, 18.0, 0.0],
-	"金刃将": ["きんじんしょう", "duelist3", "20241a", "ffd24a", 1.3, 3000.0, 9.0, 18.0, 0.0],
 	# ここから下は見上げるほどの巨体
 	"岩山獣": ["がんざんじゅう", "crag", "5a544c", "ff7a1a", 5.0, 260.0, 2.4, 9.0, 0.0],
 	"氷山塊": ["ひょうざんかい", "berg", "8fc4e0", "5ae0ff", 5.0, 230.0, 2.6, 8.0, 2.0],
@@ -35,7 +32,6 @@ class Foe extends Node3D:
 	var hurt := 0.0           # 打たれてのけぞっている残り秒
 	var dying := -1.0         # 倒れてからの秒
 	var held := 0.0           # 封じられて動けない残り秒
-	var blink := randf_range(2, 5)   # 将が次に瞬間移動するまで
 	var born := 0.0           # 現れてからの秒。はじめは時空の歪みから抜け出てくる
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
 	var slam := 12.0           # 次の大技(踏みつけ)まで
@@ -81,7 +77,7 @@ class Foe extends Node3D:
 			return false
 		var to := (me - pos).slide(up); var reach := 1.6 + sz * 1.3
 		if to.length() > .1: fwd = (fwd + to.normalized() * dt * 4).slide(up).normalized()
-		var spd: float = (row[6] if to.length() > reach and held <= 0 else 0.0) * (-.8 if hurt > 0 else 1.0) * (1.5 if rage else 1.0) * (2.0 if row[1].begins_with("duelist") and to.length() < 28 else 1.0)   # 将は、間合いに入ると一気に飛びかかる
+		var spd: float = (row[6] if to.length() > reach and held <= 0 else 0.0) * (-.8 if hurt > 0 else 1.0) * (1.5 if rage else 1.0)
 		held -= dt; down -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
 		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
@@ -173,15 +169,6 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			g.shake = maxf(g.shake, .35 * clampf(1 - f.pos.distance_to(me) / (20.0 * f.big()), 0, 1))
 			g.magic._break(p, p.things_near(f.pos, f.big() * 1.3).filter(func(t): return t.kind != Fragile.BUILDING and not p.scars.has(t.id)), false)   # 巨体は、行く手の木や岩を踏み倒して進む
 		f.foot = foot
-		if f.row[1].begins_with("duelist") and f.dying < 0 and f.held <= 0 and g.on_foot():   # 将は、離れていると時空を裂いて目の前や背後へ跳んでくる
-			f.blink -= dt
-			if f.blink < 0 and f.pos.distance_to(me) > 9:
-				f.blink = randf_range(4, 7); var up := me.normalized()
-				var d := (me + up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU) * randf_range(4.5, 6.5)).normalized()
-				if p.height(d) > p.sea and not p.in_city(d) and p.danger(d) == Vector3.ZERO:   # 立てない所へは跳ばない。次の機会を待つ
-					var col := Color(f.row[3]); Shape.spray(p, f.pos, Color(.4, .36, .32), 20, f.big() * 4, .8, f.pos.normalized())
-					f.pos = d * (p.R + p.height(d)); f.fwd = (me - f.pos).slide(d).normalized(); f.held = .45; f.bite = maxf(f.bite, .45)   # 現れてから斬るまでに一拍ある。その間にかわせる
-					rift(p, f.pos + d * f.big() * f.tall * .55 - f.fwd * f.big() * .7, d, f.fwd, f.big() * f.tall * 1.3, f.big() * 1.6, col, false)
 		if f.dying > .6 or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.asleep:
 			if f.pos.distance_to(me) > 24 and f.hp >= f.row[5]: continue
@@ -259,7 +246,7 @@ func _thrust(p: Planet, spots: Array, mesh: Mesh, size: Vector3, chip: Color, fa
 			else: n.transform = Transform3D(b.scaled_local(Vector3(size.x, size.y * maxf(k, .02), size.z)), at + d * (size.y * k * .5 - .4)), 1.6, wait + .7)
 
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
-const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "duelist2": Arcana.AZURE, "duelist3": Arcana.VOID, "shroud": Arcana.GOLD}
+const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "crag": Arcana.JADE, "berg": Arcana.FIRE, "titan": Arcana.VOID, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "colossus": Arcana.MOON, "shroud": Arcana.GOLD}
 
 func _hit(f: Foe, dmg: float) -> void:
 	if f.dying >= 0: return
@@ -311,9 +298,9 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "crag": 9, "berg": 7, "titan": 10, "sentinel": 9, "prism": 7, "orb": 10, "colossus": 9, "duelist2": 11, "duelist3": 11, "shroud": 11}   # 姿ごと: 石・氷・鋼板・布・なめらか
+const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "crag": 9, "berg": 7, "titan": 10, "sentinel": 9, "prism": 7, "orb": 10, "colossus": 9, "shroud": 11}   # 姿ごと: 石・氷・鋼板・布・なめらか
 const VEINS := {"crag": .6, "titan": .5, "dusk": .7, "abyss": .7, "shroud": .15, "colossus": .06}   # 肌を光のひびが走る姿と、その強さ。ほかは素材の肌理だけで見せる
-const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "berg": "e6f8ff", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "duelist2": "d8d2c0", "duelist3": "d8d2c0", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
+const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "berg": "e6f8ff", "titan": "8a6a3a", "prism": "e6f8ff", "orb": "c8ccd4", "colossus": "b89a4a", "shroud": "cfc8b8"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
 	if not _made.has(k): _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": VEINS.get(row[1], 0.0), "size": row[4]}), Themes.mat(Color(row[3]), 3.5)]
