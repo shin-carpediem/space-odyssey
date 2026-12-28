@@ -9,6 +9,7 @@ global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 
 uniform bool vivid=false; // 色を頂点から取る (花、名のある山)
 uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大きく揺れる
 uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; uniform float strata=0.0; // 木肌の苔 (地球の森) / 水平の地層の帯 (赤い一枚岩)
+uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌に間近で重ねる質感 (world/ground.py)
 #include "emerge.gdshaderinc"
 #include "dent.gdshaderinc"
 varying vec3 p; varying vec3 n; varying float mossy; varying vec3 grain; // 苔の付きやすさ: 北を向く面と、上を向く面 / 幹や枝の軸から見た実寸の場所 (z が軸に沿う長さ)
@@ -63,7 +64,11 @@ void fragment(){
 			float cover=mossy+lush*0.9-0.75-max(p.y-0.4,0.0)*0.22/max(lush,0.2)+(g-0.5)*1.5+(vnoise(p*3.1)-0.5)*0.9-(r-0.5)*0.5; float m=smoothstep(0.0,0.28,cover);
 			float tuft=vnoise(p*46.0)*0.6+vnoise(p*17.0)*0.4; float fur=min(abs(vnoise(gr*vec3(13.0,13.0,1.7)+7.0)-0.5)*3.2,1.0)*0.6+vnoise(gr*vec3(55.0,55.0,9.0)+2.0)*0.4; c*=mix(1.0,mix(0.35,1.45,smoothstep(0.25,0.7,fur)),mid); h+=fur*0.022*mid*smoothstep(40.0,12.0,dist); // 老いた木の深い割れ目。細い溝が、軸に沿って網のようにつながる
 			c=mix(c,vec3(0.16,0.17,0.13),smoothstep(0.5,0.72,vnoise(p*4.3+3.0)*0.6+vnoise(p*11.0)*0.4)*0.4*(1.0-m)*min(lush,1.0));
-			c=mix(c,mix(vec3(0.018,0.030,0.008),vec3(0.085,0.115,0.026),tuft*mix(0.75,1.2,g)),m*0.93); h=mix(h,0.03+tuft*0.018,m*mid); }
+			c=mix(c,mix(vec3(0.018,0.030,0.008),vec3(0.085,0.115,0.026),tuft*mix(0.75,1.2,g)),m*0.93); h=mix(h,0.03+tuft*0.018,m*mid);
+			vec2 qx=vec2(grain.x*1.6,grain.z*0.45), qy=vec2(grain.y*1.6+0.37,grain.z*0.45); vec4 dx=vec4(dFdx(qx),dFdx(qy)), dy=vec4(dFdy(qx),dFdy(qy)); float by=smoothstep(0.35,0.65,abs(grain.x)/max(length(grain.xy),1e-3));
+			float close=smoothstep(6.0,2.5,dist); if(close>0.0){ // 間近では、軸に沿って伸びる割れと、苔の一本ずつを重ねる
+				vec4 t=mix(textureGrad(ground,qx,dx.xy,dy.xy),textureGrad(ground,qy,dx.zw,dy.zw),by), u=mix(textureGrad(ground,qx*3.1,dx.xy*3.1,dy.xy*3.1),textureGrad(ground,qy*3.1,dx.zw*3.1,dy.zw*3.1),by);
+				float crack=t.b*0.6+u.b*0.4, hair=t.r*0.4+u.r*0.6; c*=mix(1.0,mix(0.12+2.1*crack,0.15+1.5*hair,m),close); h+=mix(crack*0.045,hair*0.02,m)*close; } }
 	}else if(kind==7){
 		float f=fbm(p*2.4), ff=fbm(p*9.0), fg=fbm(p*38.0); float cr=smoothstep(0.025,0.0,abs(fbm(p*1.7+5.0)+(ff-0.5)*0.12-0.5)); // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
 		c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*mix(1.0,0.7+0.6*fg,near)*(1.0-0.4*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid+fg*0.012*near;

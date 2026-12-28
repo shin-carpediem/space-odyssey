@@ -168,7 +168,7 @@ static func form_of(at: Transform3D) -> int:
 	return 0 if s < .5 else 4 if s > 1.4 else 1 + absi(hash(at.origin.snapped(Vector3.ONE * .01))) % 3
 
 static func bark(moss: float) -> ShaderMaterial:
-	var m := Themes.mat(Color(.36, .3, .25), 0, 0, .9, 6); m.set_shader_parameter("lush", moss); return m
+	var m := Themes.mat(Color(.36, .3, .25), 0, 0, .9, 6); m.set_shader_parameter("lush", moss); m.set_shader_parameter("ground", load("res://world/ground.png")); return m
 
 static func woodland(c: Color) -> ShaderMaterial:
 	var m := leaf(c, 4); m.set_shader_parameter("clump", load("res://world/clump.png")); return m
