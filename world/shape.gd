@@ -73,7 +73,8 @@ static func spray(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec
 	var m := StandardMaterial3D.new()
 	if col.v > .75: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # 火花は光り、土くれや岩は日に照らされる
 	m.albedo_color = col; m.roughness = 1
-	p.mesh = ball(1, 2, 6); p.mesh.material = m
+	var chip := PrismMesh.new(); chip.size = Vector3(1.7, 1.2, .8); chip.left_to_right = .3; p.mesh = chip; chip.material = m   # 角ばったかけら。丸い粒だと近くで平たい六角形に見える
+	p.particle_flag_align_y = true   # 飛ぶ向きに寝かせる。でないと全部が同じ向きに並ぶ
 	p.one_shot = true; p.amount = n; p.explosiveness = 1; p.lifetime = sec; p.local_coords = true
 	p.spread = 180 if up == Vector3.ZERO else 80; p.direction = Vector3.UP if up == Vector3.ZERO else up
 	p.gravity = -up * speed * .6
