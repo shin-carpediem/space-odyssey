@@ -29,7 +29,8 @@ func here() -> Vector3: return g.walker.pos - g.near.position
 
 func choosing() -> void:
 	title = "選ぶ"
-	await tap(KEY_3); eq(m.current.name, "時空断層")
+	await tap(KEY_3); eq(m.current.name, "天断大刃")
+	await tap(KEY_2); await tap(KEY_2); await tap(KEY_2); eq(m.current.name, "時空断層", "生命と時空は一つの段に並ぶ")
 	await tap(KEY_1); await tap(KEY_1); eq(m.current.name, "暗黒太陽崩壊", "同じ系統で次の呪文")
 	await tap(KEY_1); await tap(KEY_1); await tap(KEY_1); eq(m.current.name, "巨星隕墜", "一周する")
 	for i in Magic.SCHOOLS.size(): check(m.spells.any(func(s): return s.school == i), "空の系統がない")

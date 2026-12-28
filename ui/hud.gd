@@ -202,17 +202,17 @@ const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
 	var m := g.magic
 	const ROW := 42.0; const BOX := 36.0
-	c.draw_rect(Rect2(28, 24, 290, 18 + Magic.SCHOOLS.size() * ROW + 44), PLATE)
+	c.draw_rect(Rect2(28, 24, 310, 18 + Magic.SCHOOLS.size() * ROW + 44), PLATE)
 	for i in Magic.SCHOOLS.size():   # 系統ごとに一段。技は名前ではなく絵で並べ、選んでいるものを枠と地で示す
 		var on := m.current.school == i; var y := 34.0 + i * ROW
 		text(c, Vector2(40, y + 24), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]], 15, VIOLET if on else Color(1, 1, 1, .75))
 		var own := m.spells.filter(func(s): return s.school == i)
 		for k in own.size():
-			var r := Rect2(132 + k * (BOX + 8), y, BOX, BOX); var pick: bool = own[k] == m.current
+			var r := Rect2(160 + k * (BOX + 8), y, BOX, BOX); var pick: bool = own[k] == m.current
 			if pick: c.draw_rect(r.grow(3), Color(.8, .7, 1, .4)); c.draw_rect(r.grow(3), Color.WHITE, false, 2)
 			else: c.draw_rect(r, Color(1, 1, 1, .08))
 			_icon(own[k].name, r.get_center(), BOX * .36, Color.WHITE if pick else Color(1, 1, 1, .6))
-	text(c, Vector2(40, 34 + Magic.SCHOOLS.size() * ROW + 16), m.current.note, 13, Color(1, 1, 1, .75), false, 266)   # 説明は二行ぶん
+	text(c, Vector2(40, 34 + Magic.SCHOOLS.size() * ROW + 16), m.current.note, 13, Color(1, 1, 1, .75), false, 276)   # 説明は二行ぶん
 	for f in g.monsters.list:   # 巨神がいる間は、画面の下に大きな体力の帯
 		if f.big() > 15 and f.dying < 0:
 			var w := minf(c.size.x * .5, 760.0); var k := clampf(f.hp / f.row[5], 0, 1); var at := Vector2((c.size.x - w) / 2, c.size.y - 70)
