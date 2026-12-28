@@ -5,7 +5,7 @@ render_mode cull_back;
 #include "bump.gdshaderinc"
 // 0漆喰 1木材 2瓦 3石積み 4金属パネル 5布・毛 6樹皮 7岩 8磨いた金属 9なめらか 10屋内の壁
 uniform vec4 base:source_color=vec4(1.0);
-global uniform float game_time;
+global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 air_sun; global uniform float earthly;
 uniform bool vivid=false; // 色を頂点から取る (花)
 uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大きく揺れる
 uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; // 木肌の苔 (地球の森)
@@ -68,6 +68,8 @@ void fragment(){
 		float f=fbm(p*2.4), ff=fbm(p*9.0), fg=fbm(p*38.0); float cr=smoothstep(0.025,0.0,abs(fbm(p*1.7+5.0)+(ff-0.5)*0.12-0.5)); // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
 		c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*mix(1.0,0.7+0.6*fg,near)*(1.0-0.4*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid+fg*0.012*near;
 		c=mix(c,vec3(0.10,0.14,0.04),smoothstep(0.55,0.75,f)*smoothstep(0.3,0.9,n.y)*0.5*moss); // 苔
+		float e=dot(sky_up,air_sun); float dark=smoothstep(0.05,-0.25,e); // 地球の月明かりと朝夕の靄の中では、赤い岩も色を失い、まわりの岩になじむ
+		c=mix(c,vec3(dot(c,vec3(0.25,0.55,0.2)))*mix(vec3(1.12,1.0,0.88),vec3(0.92,1.0,1.1),dark),earthly*(0.65*smoothstep(0.36,0.08,e)+0.15*dark));
 	}else if(kind==8){
 		float sc=vnoise(vec3(q.x*4.0,q.y*120.0,2.0)); ro=clamp(rough+(g-0.45)*0.35+(sc-0.5)*0.1*near,0.05,1.0); c*=mix(0.8,1.1,g);
 	}else{ c*=mix(0.93,1.05,g); }
