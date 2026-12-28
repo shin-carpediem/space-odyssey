@@ -8,7 +8,7 @@ global uniform float game_time;
 uniform vec4 col:source_color; uniform int mode=0; // 0広葉 1針葉 2草 4地球の森の木 5羊歯 6落ち葉
 uniform float wind=1.0; uniform sampler2D twig:filter_linear_mipmap_anisotropic,repeat_disable; // 小枝と葉 (world/ground.py が作る)
 uniform sampler2D clump:filter_linear_mipmap_anisotropic,repeat_disable; // 遠くの葉むら。mode 4 の色: g 樹冠の奥ほど暗い / b 1小枝 0.5葉むら 0木肌
-varying vec2 crown;
+varying vec2 crown; varying float char_; // 焼け跡に立つ草は、地面 (terrain.gdshader) と一緒に焦げる
 varying float arid; varying float tone; varying float top; varying float dry; varying float gust; varying float ny;
 void vertex(){
 	vec3 o=MODEL_MATRIX[3].xyz; tone=hash13(floor(MODEL_MATRIX[0].xyz*400.0)); top=VERTEX.y;
@@ -18,15 +18,17 @@ void vertex(){
 	float ph=game_time*1.7+tone*6.0+VERTEX.x*0.7;
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+(mode==2?gust*2.0:0.0))*k*wind*gust; VERTEX.z+=cos(ph*0.8)*k*wind*gust;
 	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_lift(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
+	char_=0.0;
 	if(dent_n>0){
 		vec3 d=normalize(o-dent_at);
+		if(mode==2) for(int i=0;i<dent_n;i++) char_=max(char_,smoothstep(1.6,0.85,distance(d,dent[i].xyz)*dent_R/dent[i].w)*smoothstep(0.0,0.05,dent_d[i]/dent[i].w));
 		if(mode==6) VERTEX*=smoothstep(0.3,0.05,length(dented(d).xyz)); // 地面が傾いた所では、積もった落ち葉は滑り落ちる
 		VERTEX+=dent_local(MODEL_MATRIX);
 	}
 }
 void fragment(){
 	vec3 c=dec(col.rgb)*(0.72+0.5*tone); c=mix(c,vec3(dot(c,vec3(0.3,0.6,0.1)))*vec3(1.1,1.0,0.6),0.3); // 生の緑は鮮やかすぎる。くすんだ草色へ寄せる
-	if(mode==2){ c=mix(c,vec3(0.38,0.33,0.15)*(0.7+0.5*tone),clamp(smoothstep(0.45,0.75,dry)*0.75+arid*0.8,0.0,0.9)); c*=mix(0.5,1.3,clamp(top*1.4,0.0,1.0)); c=mix(c,c*vec3(1.25,1.2,0.7),smoothstep(0.45,0.75,top)*0.5); } // 根元は暗く、穂先は黄ばむ。所々に枯れ草
+	if(mode==2){ c=mix(c,vec3(0.38,0.33,0.15)*(0.7+0.5*tone),clamp(smoothstep(0.45,0.75,dry)*0.75+arid*0.8,0.0,0.9)); c*=mix(0.5,1.3,clamp(top*1.4,0.0,1.0)); c=mix(c,c*vec3(1.25,1.2,0.7),smoothstep(0.45,0.75,top)*0.5); c=mix(c,vec3(0.030,0.026,0.022),char_*0.85); } // 根元は暗く、穂先は黄ばむ。所々に枯れ草
 	else{
 		float al=0.0; float shade=1.0; vec2 uv=fract(UV);
 		if(mode==4){

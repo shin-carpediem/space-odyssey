@@ -161,8 +161,8 @@ void fragment(){
 	}
 	for(int i=0;i<dent_n;i++){ // 焼け跡
 		float q=distance(up,dent[i].xyz)*R/dent[i].w+(mid-0.5)*0.5;
-		float s=smoothstep(1.7,0.75,q)*smoothstep(0.0,0.05,dent_d[i]/dent[i].w); // 穴ができる間に焦げ、埋まりきる間に消える
-		ALBEDO=mix(ALBEDO,vec3(0.055,0.045,0.04)*(0.6+fine*0.5+grain*0.3),s*0.94); EMISSION*=1.0-s;
+		float s=max(smoothstep(1.7,0.75,q),rocky*smoothstep(1.45,1.15,q))*smoothstep(0.0,0.05,dent_d[i]/dent[i].w); // 穴ができる間に焦げ、埋まりきる間に消える
+		ALBEDO=mix(ALBEDO,vec3(0.034,0.029,0.026)*(0.6+fine*0.5+grain*0.3)*mix(1.0,0.45+0.8*g2.b,rocky),s*0.97); SPECULAR*=1.0-s; EMISSION*=1.0-s;
 	}
 	if(frost>0.5){ // 雪面のきらめき: 歩くと粒がまたたく
 		ALBEDO*=vec3(0.6,0.65,0.72); // 雪は白飛びしないよう抑え、陰に青みを残す
