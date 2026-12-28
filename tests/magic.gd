@@ -30,11 +30,11 @@ func here() -> Vector3: return g.walker.pos - g.near.position
 func choosing() -> void:
 	title = "選ぶ"
 	await tap(KEY_3); eq(m.current.name, "天断大刃")
-	await tap(KEY_2); await tap(KEY_2); await tap(KEY_2); eq(m.current.name, "時空断層", "生命と時空は一つの段に並ぶ")
+	await tap(KEY_2); await tap(KEY_2); await tap(KEY_2); eq(m.current.name, "次元断裂", "生命と時空は一つの段に並ぶ")
 	await tap(KEY_1); await tap(KEY_1); eq(m.current.name, "暗黒太陽崩壊", "同じ系統で次の呪文")
 	await tap(KEY_1); await tap(KEY_1); eq(m.current.name, "巨星隕墜", "一周する")
 	for i in Magic.SCHOOLS.size(): check(m.spells.any(func(s): return s.school == i), "空の系統がない")
-	check(g.hud.spell_at(g.hud.spell_rect(1, 3).get_center()).name == "次元断裂" and g.hud.spell_at(g.hud.spell_rect(2, 3).get_center()) == null, "一覧の絵の位置から技が分かる (触る操作で、絵をじかに選ぶ)")
+	check(g.hud.spell_at(g.hud.spell_rect(1, 2).get_center()).name == "次元断裂" and g.hud.spell_at(g.hud.spell_rect(1, 3).get_center()) == null, "一覧の絵の位置から技が分かる (触る操作で、絵をじかに選ぶ)")
 	var n0 := m.casts; await cast("巨星隕墜"); eq(m.casts, n0, "失敗は唱えた数に入らない")
 	check(said("大地"), "失敗の理由が出る")
 
@@ -163,7 +163,7 @@ func foes() -> void:
 		mo.wait = minf(mo.wait, 0)
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
 	mo.wait = 1e9
-	for n in ["次元断裂", "暗黒太陽崩壊", "蒼穹貫光", "天断大刃", "千樹縛鎖", "時空断層", "万剣降臨", "岩塊崩落"]:
+	for n in ["次元断裂", "暗黒太陽崩壊", "蒼穹貫光", "天断大刃", "千樹縛鎖", "万剣降臨", "岩塊崩落"]:
 		var f := await foe("石番兵", 24)
 		await cast(n)
 		check(await until(func(): return f.hp < 1e6, 9), n + " が敵に当たる")

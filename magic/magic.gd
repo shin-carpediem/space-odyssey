@@ -31,7 +31,6 @@ func _init(game: Game) -> void:
 		Spell.new(0, "岩塊崩落", 1.5, "大地を引きはがして巨大な岩塊に固め、そのまま消し去る", a.call(arcana.boulder), Arcana.DUSK),
 		Spell.new(1, "万象再生", 1, "周囲の木・建物・大地を元に戻す", _regrow),
 		Spell.new(1, "千樹縛鎖", 1, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
-		Spell.new(1, "時空断層", 1.125, "時の流れを裂く。裂け目の内側だけ時が千倍の速さで過ぎ、何もかも砂になって崩れる", a.call(arcana.rift), Arcana.MOON),
 		Spell.new(1, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
 		Spell.new(2, "天断大刃", 1, "反りのある鋼の大刃で、目の前を横一文字に重く薙ぐ", a.call(arcana.sweep), Arcana.MOON),
 		Spell.new(2, "蒼穹貫光", 1.125, "手もとから遠くまで伸びる光条が、通り道をなぎ払って貫く", a.call(arcana.lance), Arcana.AZURE),

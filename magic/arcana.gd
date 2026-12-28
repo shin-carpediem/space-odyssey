@@ -273,20 +273,3 @@ func roots() -> void:
 	steps.append([.2, g.progress.save])
 	Fx.script(s, steps)
 
-# 時空断層: 時の流れそのものを裂く。黒い裂け目の内側だけ時が千倍の速さで過ぎ、何もかもが砂になって崩れる
-func rift() -> void:
-	var s := _stage(4.5); s.burn = 0; var k := s.k; var r := 20.0 * k; var high := 70.0 * k
-	_launch(s)
-	var see := s.grip(); see.y = 0; see = see.normalized() if see.length() > .1 else Vector3.BACK
-	var tall := minf(high * .9, s.dist / BIG * 1.4)   # 大きさは的までの距離に収める。近くで開くと縁が画面の外へ出てしまう
-	var tear := Fx.part(s, Fx._keep("quad", func(): return QuadMesh.new()), "rift", Color(.03, .03, .04), {"aspect": 6.0, "dark": 1.0})
-	tear.basis = Basis.looking_at(-see, Vector3.UP) * Basis(Vector3.BACK, PI / 2 + .12) * Basis.from_scale(Vector3(tall, tall / 3, 1)); tear.position = Vector3.UP * tall * .45
-	Fx.flow(tear, func(q): Fx.put(tear, "wide", .6 * sqrt(sin(PI * minf(q * 1.05, 1)))), 3.6).tween_callback(tear.queue_free)
-	var steps := []
-	for i in 10: steps.append([.3, func():
-		_shake(.6); Shape.spray(s, Vector3.UP * 3 + _disk(r * .4), Color(.55, .47, .33), 30, r * .6, 1.2, Vector3.UP)   # 風化して舞う砂
-		_smite(s, Vector3.ZERO, r * (.4 + i * .06), false)])
-	steps.append([.3, func():
-		if s.p: m._dust(s.p, s.position, Color(.55, .47, .33), 120, r * BIG, 2.6)
-		_shake(2.2); _smite(s, Vector3.ZERO, r); if s.p: _hit(s.position, r * BIG, 160 * k)])
-	Fx.script(s, steps)

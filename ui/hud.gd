@@ -248,8 +248,6 @@ func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
 		"千樹縛鎖":   # 地面から噴き上がる根
 			L.call([Vector2(-1, .9), Vector2(1, .9)], 1.5)
 			for k in 3: var x := (k - 1) * .6; L.call([Vector2(x, .9), Vector2(x + .25, .3), Vector2(x - .2, -.3), Vector2(x + .1, -.9 + absf(x) * .6)], 2.5)
-		"時空断層":   # 砂時計
-			F.call([Vector2(-.7, -.9), Vector2(.7, -.9), Vector2(0, 0)]); L.call([Vector2(-.7, .9), Vector2(.7, .9), Vector2(0, 0), Vector2(-.7, .9)])
 		"次元断裂":   # 斜めに断たれてずれた面
 			F.call([Vector2(-.9, -.75), Vector2(.35, -.75), Vector2(-.9, .5)]); F.call([Vector2(.9, .75), Vector2(-.35, .75), Vector2(.9, -.5)])
 		"天断大刃":   # 横一文字の弧
