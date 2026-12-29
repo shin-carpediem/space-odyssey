@@ -253,7 +253,6 @@ func run() -> void:
 			var sk: Array = model.find_children("*", "Skeleton3D", true, false)
 			check(sk.size() == 1 and sp.moves().keys().all(func(b): return sk[0].find_bone(b) >= 0), "体型 " + sp.name)
 			model.free()
-			check(Species.SEAT.has(sp.plan), "座面がない " + sp.plan)
 	check(names.size() == Species.total(), "種名の重複")
 	for k in Themes.INFO.keys() + Body.LANDABLE: check(Species.TABLE.has(k), "生き物がいない: " + k)
 	var fa := Fauna.new()
@@ -267,22 +266,5 @@ func run() -> void:
 				check(false, "%s が入れない場所にいる" % c.species.name); break
 		check(fa.list.size() > 8 or p.in_city(spot), "生き物が少ない %d" % fa.list.size())
 	check(kinds.has("walk") and kinds.has("swim") and kinds.has("fly") and kinds.has("hop"), "動き方 %s" % kinds)
-	title = "騎乗"
-	# 騎乗: どの動き方の生き物も前へ進み、地形・海岸・建物を突き抜けないこと
-	for want in ["walk", "hop", "fly", "float", "swim"]:
-		var spot := Planet.latlon(5, -140) if want == "swim" else Planet.latlon(50, 60)
-		var sp: Species = {"walk": Species.of("earth")[0], "hop": Species.of("earth")[1], "fly": Species.of("earth")[5], "float": Species.of("future")[2], "swim": Species.of("earth")[6]}[want]
-		var side := spot.cross(Vector3.UP).normalized()
-		var c := Creature.new(sp, spot * (p.R + p.ground(spot) + 2), side, sp.size)
-		eq(sp.move, want, "動き方")
-		c.mount()
-		for i in 1200:
-			c.ride(p, side, .3 if i < 300 else -.2, 1.0, true, i % 90 == 0, .05)
-			side = side.slide(c.pos.normalized()).normalized()
-			var dir: Vector3 = c.pos.normalized()
-			if c.pos.length() < p.R + (p.height(dir) if want != "swim" else p.sea - 1) - .05 or not c.can_carry(p, dir) or p.push_out(c.pos, .5).distance_to(c.pos) > .01:
-				check(false, "騎乗中に地形へめり込む " + want); break
-		check(c.pos.distance_to(spot * p.R) > 60, "騎乗で進まない " + want)
-		c.free()
 	fa.clear()
 	p.free()

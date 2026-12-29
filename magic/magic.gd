@@ -46,7 +46,7 @@ func choose(school: int, step := 1) -> void:
 func step(by: int) -> void: current = spells[posmod(spells.find(current) + by, spells.size())]
 
 func cast() -> void:
-	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK, Game.Mode.RIDE]:
+	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK]:
 		_fizzle("ここでは魔法を使えない"); return
 	var out: Variant = current.run.call()
 	if out is String and out != "": _fizzle(out); return

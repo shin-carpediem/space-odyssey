@@ -155,4 +155,4 @@ func touching() -> void:
 	await finger(2, at.call("pause"), true); await finger(2, at.call("pause"), false)
 	check(g.hud.menu.visible, "「≡」で設定を開く"); g.hud.menu.close()
 	eq(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless", true, "触る操作ではマウスを捕まえない")
-	check(Controls.guide(true, false, false)[0].contains("なぞる"), "案内も触る操作のものになる")
+	check(Controls.guide(true)[0].contains("なぞる"), "案内も触る操作のものになる")

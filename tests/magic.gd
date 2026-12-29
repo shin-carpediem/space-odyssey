@@ -135,7 +135,6 @@ func meteor() -> void:
 	await cast("巨星隕墜")
 	var hits: Array = g.progress.scars.craters.get("1:2", [])
 	eq(hits.size(), 0, "落ちてくるまで間がある")
-	check(g.fauna.summon(earth, here().normalized(), Vector3.UP) == null, "危ない所には、呼んでも来ない")
 	var kind: Species = Species.of(earth.body.habitat()).filter(func(q): return q.move == "walk")[0]
 	var pet := Creature.new(kind, spot * earth.R, Vector3.UP.slide(spot).normalized(), 1.0); pet.cruise = 5
 	earth.add_child(pet); g.fauna.planet = earth; g.fauna.list.append(pet)
@@ -193,12 +192,8 @@ func living() -> void:
 	title = "生命"
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)
 	g.fauna.clear(); g.fauna.wait = 1e9
-	g.fauna.summon(earth, (here().normalized() + g.walker.facing * 7 / earth.R).normalized(), -g.walker.facing); await frames(2)
-	eq(g.fauna.list.size(), 1, "生き物が来る")
-	if g.fauna.list.is_empty(): return
-	var c := g.fauna.list[0]
-	check(c.follow > 50 and c.pos.distance_to(here()) < 14, "友としてそばに現れる")
-	check(await until(func(): return g.prompt().contains(c.species.name + "に乗る"), 15), "そのまま乗れる " + g.prompt())
+	var c := Creature.new(Species.of(earth.body.habitat()).filter(func(q): return q.move == "walk")[0], (here().normalized() + g.walker.facing * 7 / earth.R).normalized() * earth.R, -g.walker.facing, 1.0); c.follow = 60
+	earth.add_child(c); g.fauna.planet = earth; g.fauna.list.append(c); await frames(2)
 	g.fauna.scatter(here(), 50)
 	var d := c.pos.distance_to(here())
 	await secs(3); check(c.pos.distance_to(here()) > d, "爆発には驚いて逃げる")

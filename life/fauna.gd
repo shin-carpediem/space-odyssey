@@ -5,11 +5,10 @@ var list: Array[Creature] = []
 var planet: Planet
 var wait := 0.0              # 次の出現まで
 
-# 人を乗せている一体だけは残す
 func clear() -> void:
 	for c in list:
-		if is_instance_valid(c) and not c.rider: c.free()
-	list.assign(list.filter(func(c): return is_instance_valid(c)))
+		if is_instance_valid(c): c.free()
+	list.clear()
 	planet = null
 
 func _spawn(p: Planet, me: Vector3) -> void:
@@ -30,21 +29,10 @@ func _spawn(p: Planet, me: Vector3) -> void:
 		c.cruise = randf_range(9, 30) if sp.move == "fly" else randf_range(2.5, 9)
 		p.add_child(c); list.append(c)
 
-# 魔法で呼ぶ。そこで暮らせる種がいなければ null
-func summon(p: Planet, dir: Vector3, face: Vector3) -> Creature:
-	if planet != p: clear(); planet = p
-	var able := Species.of(p.body.habitat()).filter(func(s): return s.size < 3 and s.lives_at(p, dir))
-	if able.is_empty(): return null
-	var sp: Species = able[randi() % able.size()]
-	var c := Creature.new(sp, dir * (p.R + p.ground(dir) + (2.0 if sp.flies() else 0.0)), face.slide(dir).normalized(), maxf(sp.size, .6))
-	c.cruise = 6; c.placed = true; c.follow = 60
-	p.add_child(c); list.append(c)
-	return c
-
 # at から r 以内の生き物が驚いて逃げる
 func scatter(at: Vector3, r: float) -> void:
 	for c in list:
-		if not c.rider and c.pos.distance_to(at) < r: c.panic(at)
+		if c.pos.distance_to(at) < r: c.panic(at)
 
 func tick(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 	if planet != p:
@@ -54,22 +42,8 @@ func tick(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 		wait = .08
 		_spawn(p, me)
 	for c in list.duplicate():
-		if c.rider: continue
 		if c.pos.distance_to(me) > 260: c.queue_free(); list.erase(c)
 		else: c.roam(p, me, dt, loud)
-
-# 視線の先にいる、呼び寄せられる生き物(空・海の種)
-func callable_in_sight(eye: Vector3, look: Vector3) -> Creature:
-	return _in_sight(eye, look, 2, func(c): return not c.species.move in ["walk", "hop"] and c.follow <= 0)
-
-func _in_sight(eye: Vector3, look: Vector3, far: float, wanted: Callable) -> Creature:
-	var best: Creature; var bs := .985
-	for c in list:
-		var to := c.crown() - eye
-		if to.length() > (45.0 + c.sc * 10) * far or not wanted.call(c): continue
-		var s := to.normalized().dot(look) + minf(.05, c.sc * .5 / to.length())
-		if s > bs: bs = s; best = c
-	return best
 
 # 手の届く生き物
 func in_reach(me: Vector3) -> Creature:

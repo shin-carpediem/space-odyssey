@@ -17,7 +17,7 @@ func texts(n := 3) -> Array:
 	g.hud.drawn.clear(); g.hud.listening = true; await frames(n); g.hud.listening = false
 	var keys := []
 	for i in Magic.SCHOOLS.size(): keys.append_array(["▶ %d %s" % [i + 1, Magic.SCHOOLS[i]], "    %d %s" % [i + 1, Magic.SCHOOLS[i]]])
-	for q in [[true, false], [true, true], [false, false]]: keys.append_array(Controls.guide(q[0], q[1], false))
+	for q in [true, false]: keys.append_array(Controls.guide(q))
 	return g.hud.drawn.filter(func(t): return t not in keys)
 
 func quiet(what: String) -> Array:
@@ -37,7 +37,7 @@ func names() -> void:
 func helping() -> void:
 	title = "説明"
 	check(g.hud.help and g.hud.help_t > 20, "はじめは出ている"); g.hud.help_t = .1; await secs(.3)
-	var shown := func(all: Array) -> bool: return all.has(Controls.guide(true, false, false)[0])
+	var shown := func(all: Array) -> bool: return all.has(Controls.guide(true)[0])
 	g.hud.listening = true; g.hud.drawn.clear(); await frames(2); check(not shown.call(g.hud.drawn), "しばらくすると、ひとりでに消える")
 	await tap(KEY_H); g.hud.drawn.clear(); await frames(2); check(shown.call(g.hud.drawn), "Hで戻る")
 	await tap(KEY_H); g.hud.drawn.clear(); await frames(2); check(not shown.call(g.hud.drawn), "もう一度Hで消える"); g.hud.listening = false
