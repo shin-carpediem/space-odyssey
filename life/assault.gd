@@ -2,7 +2,8 @@ class_name Assault
 # 巨体の攻め。攻めるのは、ここに名のある種類だけで、ほかはだれも襲わない。攻めのありなしは、ここだけで決める
 # 当たっても倒れない。揺さぶられるだけで、回避でぎりぎりかわせば「見切り」になる (Game.struck)
 # 次に攻めるまでの秒 (短い, 長い)、届く距離、怒ったときに間が縮む割合
-const FIERCE := {"懸層岩": [15.0, 24.0, 420.0, .45]}
+const FIERCE := {"懸層岩": [15.0, 24.0, 420.0, .45],
+	"山嶽": [45.0, 70.0, 1400.0, .8]}   # 地形が変わるので、間は長い
 const GAPS := [Vector3(.1, 3.2, -.85), Vector3(.85, 4.05, -.5), Vector3(.35, .9, -.75)]   # 垂れる岩の層の、正面から見えるすきま (姿の座標)
 const DUST := Color(.4, .36, .32)
 
@@ -10,6 +11,7 @@ static func tick(g: Game, p: Planet, f: Monsters.Foe, me: Vector3, dt: float) ->
 	var q: Array = FIERCE[f.kind]; f.slam -= dt; var far := f.pos.distance_to(me)
 	if f.slam > 0 or far > q[2]: return
 	f.slam = randf_range(q[0], q[1]) * (q[3] if f.rage else 1.0)
+	if f.kind == Monsters.VAST: _cleave(g, p, f, me); return
 	if far > 240 or randf() < .5: _gaze(g, p, f, me)
 	elif far > 45 + f.big() * 2: _volley(g, p, f, me)
 	else: _stomp(g, p, f)
@@ -62,3 +64,81 @@ static func _stomp(g: Game, p: Planet, f: Monsters.Foe) -> void:
 	Fx.script(n, [[WARN, func():
 		Magic._ring(p, at, col, r * 1.1, .7); Shape.spray(p, at, DUST, 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
 		if g.walker.grounded and _near(g, p, at, r): g.struck()], [.1, n.queue_free]])
+
+# --- 山の巨体の一撃 --- 正面の裂け目に光を集め、地面に走る光の帯で通り道を見せてから、一直線に大地を断つ。通った跡は深い溝になる (trench.gd)
+const HALF := 26.0; const DEPTH := 18.0; const HIT := 18.0   # 溝の半幅と深さ / 当たる半幅。帯が見えてから歩いて (秒速 7m) 出られる広さ
+const CRACK := Vector3(0, 1.45, -2.1)    # 正面の裂け目 (姿の座標)
+const CHARGE := 4.0; const LOCK := .8; const CREEP := 2.0   # 予兆の長さ / 狙いを固めてから放つまで / それまで狙いが人を追う秒速。歩くより遅い
+const BEYOND := 450.0                    # 狙った人の、向こうまで届く長さ
+static func _cleave(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
+	var col := Color(f.row[3]); var up := f.pos.normalized(); var skirt := f.big() * f.girth * .9; var from: Vector3 = f.transform * CRACK; var aim := {"at": me.normalized(), "line": _lane(p, up, skirt, me.normalized())}
+	if aim.line.is_empty(): f.slam = 10; return   # 街や遺構がすぐそこなら、放たない
+	f.brace = CHARGE + 3; g.hud.say("裂け目に光が集まる ・ 光の帯の外へ逃げろ", 4)
+	var n := _stage(p, f); var h := Fx.halo(n, from, col, 1.3 * f.big()); var sight := Fx.beam(n, col); aim.show = Omen.lane(n, p, aim.line, HIT, col); aim.zones = []; _flee(p, aim)
+	n.tree_exiting.connect(func(): for z in aim.zones: p.falling.erase(z))
+	Fx.motes(f, CRACK, col, int(120 * lerpf(.35, 1, Settings.flash)), -2.6, CHARGE, 0, .02)
+	var was := [0.0, 0.0]   # 前のコマの秒 / 帯を敷き直した秒
+	Fx.flow(n, func(q: float):
+		var s := q * CHARGE; var dt: float = s - was[0]; was[0] = s; g.shake = maxf(g.shake, .3 + 1.5 * q * q)
+		if s < CHARGE - LOCK:
+			if g.on_foot(): var to := (g.walker.pos - p.position).normalized(); aim.at = aim.at.move_toward(to, CREEP * dt / p.R).normalized()
+			if s - was[1] > .5:
+				was[1] = s; var next := _lane(p, up, skirt, aim.at)
+				if not next.is_empty(): aim.line = next; aim.show.queue_free(); aim.show = Omen.lane(n, p, next, HIT, col); _flee(p, aim)
+		Fx.put(aim.show, "heat", q); Fx.put(aim.show, "spread", clampf(s / 1.2, 0, 1.05)); Fx.put(h, "fade", q * lerpf(.4, 1, Settings.flash))
+		Fx.span(sight, from, _ground(p, aim.line[0].slerp(aim.line[1], clampf(s / 1.2, .02, 1))), .8 + 1.2 * q), CHARGE).tween_callback(func():
+			h.queue_free(); aim.show.queue_free(); for b in sight: b.queue_free()
+			_sever(g, p, aim.line, n, from, col))
+
+# 巨体 (up の向き、裾の広さ skirt) から、狙った所 d を通って、その向こうまで。街や遺構や自然遺産の手前で止まる
+static func _lane(p: Planet, up: Vector3, skirt: float, d: Vector3) -> Array[Vector3]:
+	var to := (d * p.R - up * p.R).slide(up); var far := to.length(); to = to.normalized() if far > 1 else up.cross(Vector3.UP).normalized()
+	return Trench.fit(p, (up * p.R + to * minf(skirt, maxf(far - 150, 0))).normalized(), (up * p.R + to * (far + BEYOND)).normalized(), HALF)
+
+# 帯の上の生き物や住人が、放たれる前から逃げる
+static func _flee(p: Planet, aim: Dictionary) -> void:
+	for z in aim.zones: p.falling.erase(z)
+	var n := int(aim.line[0].distance_to(aim.line[1]) * p.R / HALF / 2) + 1; aim.zones = range(n + 1).map(func(i): return [aim.line[0].slerp(aim.line[1], float(i) / n), HALF * 1.5]); p.falling.append_array(aim.zones)
+
+static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Vector3, col: Color) -> void:
+	const SWEEP := Planet.SINK * Trench.RUN   # 溝が端まで走る秒と同じ
+	var long := line[0].distance_to(line[1]) * p.R; var mid := line[0].slerp(line[1], .5)
+	var loose := p.things_near(mid * (p.R + p.ground(mid)), long / 2 + HALF * 2).filter(func(t): return t.kind in [Fragile.TREE, Fragile.ROCK] and not p.scars.has(t.id)).map(func(t): var d: Vector3 = t.at.origin.normalized(); var k := _along(line, d); return [k, t, d.distance_to(line[0].slerp(line[1], k)) * p.R]).filter(func(q): return q[2] < HALF * 1.4)
+	loose.sort_custom(func(a, b): return a[0] < b[0])
+	Trench.carve(p, line, HALF, DEPTH); g.settle_ship(); g.progress.save_soon()
+	var b := Fx.beam(n, col); var h := Fx.halo(n, from, col, 260); _smoke(n, p, line); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
+	Fx.light(p, _ground(p, mid) + mid * 60, col, long, 5, SWEEP + 1)
+	Fx.flow(n, func(q: float):
+		var k := minf(q * 1.45, 1); var fade := clampf((1 - q) / .31, 0, 1); var at := _ground(p, line[0].slerp(line[1], k)); g.shake = maxf(g.shake, 5.0 * fade)
+		Fx.span(b, from, at, 13 * fade + .01); Fx.put(h, "fade", fade * bright)
+		while done[0] < loose.size() and loose[done[0]][0] <= k:
+			var t: Fragile = loose[done[0]][1]; p.set_broken(t, true); if done[0] < 40: g.magic._fling(p, t.mesh(), t.at, _ground(p, line[0].slerp(line[1], loose[done[0]][0])), 0.0, 0, false)
+			done[0] += 1
+		while done[1] <= steps and float(done[1]) / steps <= k:
+			var d := line[0].slerp(line[1], float(done[1]) / steps); var o := _ground(p, d); Shape.spray(p, o, DUST, 34, 58, 3.0, d, 1.6, col); if done[1] % 4 == 0: Fx.burst(p, o + d * 8, col, 34, 1.2)
+			done[1] += 1
+		if not done[2] and g.on_foot() and _over(p, line, g.walker.pos - p.position) and _along(line, (g.walker.pos - p.position).normalized()) <= k: done[2] = true; _hurl(g, p, line),
+		SWEEP * 1.45).tween_callback(func(): for q in b: q.queue_free(); h.queue_free())
+	n.create_tween().tween_callback(n.queue_free).set_delay(7)
+
+static func _along(line: Array[Vector3], d: Vector3) -> float: var ab := line[1] - line[0]; return clampf((d - line[0]).dot(ab) / ab.length_squared(), 0, 1)
+# at の人が、放たれた線の中にいるか。高く跳んでいれば届かない
+static func _over(p: Planet, line: Array[Vector3], at: Vector3) -> bool:
+	var d := at.normalized(); return d.distance_to(line[0].slerp(line[1], _along(line, d))) * p.R < HIT and at.length() - p.R - p.ground(d) < 40
+
+# 線の外へ、大きく吹き飛ばす。ほかの攻めとの差が体で分かるように。倒れはしない
+static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
+	if g.mode == Game.Mode.RIDE: g.dismount()
+	var w := g.walker
+	if w.dodging > 0: g.struck(); return
+	var at := w.pos - p.position; var d := at.normalized(); var out := (d - line[0].slerp(line[1], _along(line, d))).slide(d)
+	if out.length() * p.R < .5: out = d.cross(line[1] - line[0])
+	w.vel = (out.normalized() + (line[1] - line[0]).slide(d).normalized() * .4).normalized() * 60; w.rise = 24; w.grounded = false; w.soft = true; g.shake = maxf(g.shake, 7.0); g.hud.flash = maxf(g.hud.flash, .8 * lerpf(.3, 1, Settings.flash))
+
+# 溝に沿って低く湧き上がり、ゆっくり流れる土煙
+static func _smoke(to: Node3D, p: Planet, line: Array[Vector3]) -> void:
+	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = Fx._keep("puff", Fx._puff); m.albedo_color = Color(.40, .36, .31, .5); m.vertex_color_use_as_albedo = true
+	var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = m; s.mesh = q; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var mid := line[0].slerp(line[1], .5); var along := (line[1] - line[0]).slide(mid).normalized()
+	s.amount = 44; s.lifetime = 5.5; s.one_shot = true; s.explosiveness = .8; s.local_coords = true; s.basis = Basis(along, mid, along.cross(mid)); s.position = mid * (p.R + p.ground(mid) + 6)
+	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; s.emission_box_extents = Vector3(line[0].distance_to(line[1]) * p.R / 2, 4, HALF * .8); s.direction = Vector3.UP; s.spread = 50; s.gravity = Vector3.ZERO; s.initial_velocity_min = 4; s.initial_velocity_max = 14; s.damping_min = 2; s.damping_max = 3; s.scale_amount_min = 22; s.scale_amount_max = 46
+	var c := Gradient.new(); c.colors = [Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)]; c.offsets = [0.0, .12, 1.0]; s.color_ramp = c; to.add_child(s); s.emitting = true

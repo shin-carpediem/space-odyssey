@@ -24,7 +24,7 @@ func planted(base: Vector3) -> void:
 	went = f.pos.distance_to(from); check(went > 50 and slid < went * .2, "着いた足は滑らない 進み %.0f m のうち滑り %.1f m" % [went, slid]); check(low > -3 and high < 3, "足は、地から浮きも埋もれもしない %.1f〜%.1f m" % [low, high])
 
 func strolling(k: String, base: Vector3) -> void:
-	title = "歩いては立ち止まる " + k; var f := await put(k, base, 95); f.mood = 1e9
+	title = "歩いては立ち止まる " + k; var f := await put(k, base, 95); f.mood = 1e9; f.slam = 1e9
 	g.ship.position = earth.position + f.pos + f.fwd.cross(f.pos.normalized()) * 62; var parked: Vector3 = g.ship.position - earth.position   # 置いてある船にも踏み込まない
 	var walked := 0.0; var paused := 0.0; var bowed := 0.0; var near := 1e9; var by := 1e9; var step := 0.0; var was := f.pos
 	for i in 60 * 60:

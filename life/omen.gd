@@ -10,6 +10,16 @@ static func disc(to: Node3D, p: Planet, at: Vector3, r: float, col: Color, sec: 
 	_weave(st, N, RINGS); var n := _show(to, st, col)
 	Fx.flow(n, func(q): Fx.put(n, "heat", q), sec).tween_callback(n.queue_free)
 
+# 線 line (始点と終点の向き) に沿って、芯から half までの帯と、両の縁に立つ低い光の幕
+static func lane(to: Node3D, p: Planet, line: Array[Vector3], half: float, col: Color) -> MeshInstance3D:
+	var n := clampi(int(line[0].distance_to(line[1]) * p.R / 18), 4, 90); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var side := line[0].cross(line[1]).normalized() * half / p.R
+	for y in 5: for i in n + 1: _dot(st, p, (line[0].slerp(line[1], float(i) / n) + side * (y - 2) / 2.0).normalized(), Vector2(float(i) / n, absf(y - 2) / 2.0))
+	_weave(st, n, 4)
+	for e in 2:
+		for high in 2: for i in n + 1: _dot(st, p, (line[0].slerp(line[1], float(i) / n) + side * (e * 2 - 1)).normalized(), Vector2(float(i) / n, 1), high, 9.0)
+		_weave(st, n, 1, (5 + e * 2) * (n + 1))
+	return _show(to, st, col)
+
 static func _dot(st: SurfaceTool, p: Planet, d: Vector3, uv: Vector2, high := 0.0, tall := 0.0) -> void:
 	st.set_color(Color(high, 0, 0)); st.set_uv(uv); st.add_vertex(d * (p.R + p.ground(d) + .35 + high * tall))
 # 横に n 升、縦に m 升の網を張る

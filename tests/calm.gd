@@ -1,9 +1,9 @@
 extends "res://tests/magic.gd"
-# だれも攻めない: どの種類のものも、そばに長くいても、触れても、技を当てても、弱らせても、人・乗り物・宇宙船を傷つけず、押さず、はさまない。それでも技で倒せる。ここでは地を歩く巨体と、乗っているとき。星の獣と番兵は calm_star.gd、遺構の番人は calm_ward.gd (別に走らせて、早く済ませる)
+# 攻めない種類 (assault.gd の表に無いもの) は、そばに長くいても、触れても、技を当てても、弱らせても、人・乗り物・宇宙船を傷つけず、押さず、はさまない。それでも技で倒せる。ここでは巨神と、乗っているとき。星の獣と小さい番兵は calm_star.gd。攻める三種は assault.gd と assault_ward.gd (別に走らせて、早く済ませる)
 var _at: Vector3; var _ship: Transform3D; var _worst := 0.0; var _slow := false; var _flash := 0.0
 
 func run() -> void:
-	var base := await field(); for k in ["懸層岩", "巨神", "山嶽"]: await beside(k, base)
+	var base := await field(); await beside("巨神", base)
 	await riding(base)
 
 func field() -> Vector3:
@@ -33,7 +33,7 @@ func beside(k: String, base: Vector3) -> void:
 func riding(base: Vector3) -> void:
 	title = "攻めない 乗っているとき"; await stand(base); var deer := Creature.new(Species.of("earth").filter(func(q): return q.plan == "deer")[0], here(), g.walker.facing, 1.2)
 	earth.add_child(deer); g.mount = deer; deer.mount(); g.mode = g.Mode.RIDE
-	for k in ["懸層岩", "巨神", "氷星嵐"]:
+	for k in ["巨神", "氷星嵐"]:
 		await secs(1); g.monsters.clear(); var f := g.monsters.spawn(earth, k, (here() + g.walker.facing * 20).normalized() * earth.R, -g.walker.facing); f.held = 0; f.born = 9; var at := here(); g.hud.flash = 0
 		var most := 0.0
 		for i in 900: await frames(1); most = maxf(most, here().distance_to(at))

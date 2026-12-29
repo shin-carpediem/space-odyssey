@@ -1,5 +1,5 @@
 extends "res://tests/magic.gd"
-# 敵: 攻撃魔法が当たること、現れ方、倒れ方。道具は magic.gd のものを使い、検査は別に走る
+# 敵: 攻撃魔法が当たること、現れ方、攻め方、倒れ方。道具は magic.gd のものを使い、検査は別に走る
 
 func run() -> void:
 	await boot()
@@ -31,7 +31,7 @@ func foes() -> void:
 			await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
 	await stand(meadow(earth, Planet.latlon(45, 50)) * earth.R); await secs(1)   # 技でえぐれて段差だらけの土地を離れる
 	var wolf := await foe("石番兵", 30); var far := wolf.pos.distance_to(here())
-	await secs(20); check(wolf.pos.distance_to(here()) < far, "小さいものは、こちらへ近づく")   # だれも攻めないことは calm.gd が、種類ごとに調べる
+	await secs(20); check(wolf.pos.distance_to(here()) < far, "小さいものは、こちらへ近づく")   # 攻めないことは calm.gd、攻めるものは assault.gd が調べる
 	var big: Monsters.Foe
 	big = await foe("石番兵", 20); await cast("天断大刃"); await secs(.5); check(big.skin and big.lift > 0, "当てると体に傷みが出て、敵が跳ね上がる")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
@@ -77,13 +77,14 @@ func foes() -> void:
 	m._chain_t = 0; await frames(2)
 	var trees := earth.things_near(here(), 300).filter(func(t): return t.kind == Fragile.TREE and not earth.scars.has(t.id) and t.pos().distance_to(here()) > 60)
 	if not trees.is_empty():
-		g.monsters.clear(); var stomper := g.monsters.spawn(earth, "懸層岩", trees[0].pos(), -g.walker.facing); stomper.hp = 1e6;
+		g.monsters.clear(); var stomper := g.monsters.spawn(earth, "懸層岩", trees[0].pos(), -g.walker.facing); stomper.hp = 1e6; stomper.slam = 1e9
 		check(await until(func(): return earth.scars.has(trees[0].id), 5), "巨体は、行く手の木を踏み倒して進む")
 	for s in g.get_tree().get_nodes_in_group("spell"): s.free()   # 降りつづける技が次の検査に混ざらないように
 	big = await foe("懸層岩", 40); big.hp = 300; g.monsters._hit(big, 200)
 	check(big.broke and said("外殻を砕いた"), "巨体を削ると外殻が砕ける")
 	check(big.worn == 3 and big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("wear") > 3, "砕けた体は、殻が抜けて奥が光る %s" % big.worn)
-	check(not g.hud.msgs.any(func(q): return "怒" in q[0]), "体力が減っても、怒らない"); g.monsters.clear(); await secs(2)
+	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う")
+	g.monsters.clear(); await secs(2)
 	m.imbue = 0; await cast("岩塊崩落"); check(m.imbue > 11, "放った技の力がしばらく残る")
 	g.monsters.clear(); await secs(2.5)
 	var home := planet("地球"); var ringed := planet("土星"); var to := home.position.direction_to(ringed.position); g.heavens._moonlight(home.position + to * home.R, home.position - to * 60000, to, home, g.planets, 1.0)

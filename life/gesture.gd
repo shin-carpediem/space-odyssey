@@ -3,8 +3,7 @@ class_name Gesture
 # 光は体の子にして、体の座標に置く。歩けば付いて動き、体が消えれば一緒に消える
 const EYE := Vector3(0, 2.54, -.42)      # 鎧の巨神の、兜の奥の一つ目
 const CORE := Vector3(0, 1.9, 0)         # 星の獣の芯
-const CRACK := Vector3(0, 1.45, -2.2)    # 山の巨体の、正面の裂け目
-const LENGTH := {"titan": 6.0, "massif": 7.0, "dusk": 5.0, "frost": 5.0, "nova": 5.0, "abyss": 5.0}   # しぐさの長さ (秒)。無い姿は、しぐさをしない
+const LENGTH := {"titan": 6.0, "dusk": 5.0, "frost": 5.0, "nova": 5.0, "abyss": 5.0}   # しぐさの長さ (秒)。無い姿は、しぐさをしない
 
 static func play(f: Monsters.Foe) -> void:
 	var col := Color(f.row[3]); var sec: float = LENGTH.get(f.row[1], 0.0)
@@ -12,9 +11,6 @@ static func play(f: Monsters.Foe) -> void:
 		"titan":   # 天を仰ぐ。目の光が、細く空へ立ちのぼる
 			f.rear(sec); _skyward(f, EYE, col, 14, .14, sec, 0.0)
 			Shape.spray(f.get_parent(), f.pos, Color(.4, .36, .32), 30, f.big() * 2, 2.0, f.pos.normalized())
-		"massif":   # 裂け目が息をするようにともり、肩から岩がこぼれる
-			_glow(f, CRACK, col, 1.1, sec); var up := f.pos.normalized()
-			for a in [.6, 2.2, 3.9, 5.3]: Shape.spray(f.get_parent(), f.transform * Vector3(sin(a) * 1.4, 2.6, cos(a) * 1.4), Color(.42, .39, .34), 24, 40, 4.0, up, 3)
 		"dusk", "frost", "nova", "abyss":   # まわりの光を吸い込んで、静かに放つ
 			var k := lerpf(.35, 1, Settings.flash); _glow(f, CORE, col, 1.5, sec)
 			Fx.motes(f, CORE, col, int(60 * k), -2.6, sec * .5, 0, .035)
