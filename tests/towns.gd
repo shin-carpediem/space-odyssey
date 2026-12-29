@@ -22,6 +22,29 @@ func run() -> void:
 	check(not gems.is_empty(), "太陽系に水晶の星がある")
 	for b in gems: crystal(b)
 	await old_save()
+	kept()
+
+# 太陽系の外に残した星は、星を減らす前とひとつも変わらない: 性質・地形・遺構・扉の指紋を、減らす前のものと比べる。わざと姿を変えたときは、出た値に書きかえる
+const KEPT := {"3:4": "520124633b254564006c0862e57344a8", "9:4": "651db70d3368a7ba9586a8a3f2c726fd", "14:0": "5e3ae56c439c68f316742e60f0950679", "15:1": "d2e67174132837dd978699492156743e", "15:2": "839e69157af3025add33ef25bab24b6b"}
+func kept() -> void:
+	title = "残した星"
+	var found := []
+	for s in Galaxy.systems():
+		if s.id == Galaxy.START: continue
+		for b in Galaxy.bodies(s.id, s.name):
+			if not b.landable(): continue   # 銀河中心核
+			var key := "%d:%d" % [s.id, b.index]; var p := Planet.new(); root.add_child(p); p.setup(b, s.id); var got := mark(p); p.free(); found.append(key)
+			check(KEPT.get(key) == got, "%s は、減らす前と同じ (%s)" % [b.name, got])
+	check(found.size() == KEPT.size(), "太陽系の外の惑星は %d" % found.size())
+
+static func mark(p: Planet) -> String:   # 水晶の星は姿を作り直したので、性質と遺構だけ
+	var b := p.body; var gem := b.theme == "crystal"
+	var it := [b.name, b.index, b.type, b.theme, "%.0v" % b.pos, roundi(b.R), b.seed, b.sea, b.cols, b.water, b.ring, b.tree, b.leaf] + ([] if gem else [b.atmo, b.clouds])
+	for n in p.ruins: it.append("%.3v" % n.position.normalized())
+	if not gem:
+		for n in p.doors: it.append("%.1v" % n.position)
+		for i in 400: var y := 1.0 - (i + .5) / 200.0; var a := i * 2.399963; it.append("%.1f" % p.height(Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))))
+	return str(it).md5_text()
 
 func made(b: Body) -> Planet:
 	var p := Planet.new(); root.add_child(p); p.setup(b, 1); return p

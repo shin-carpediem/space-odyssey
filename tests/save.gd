@@ -18,9 +18,17 @@ func run() -> void:
 	check(g.progress.visited.has("42") and g.progress.visited.has("1"), "記録が戻る")
 	check(not FileAccess.file_exists(PATH + ".tmp"), "一時ファイルが残らない")
 	title = "以前の形式"   # クリスタルや図鑑があった頃の記録
-	write('{"sys":7,"crystals":31,"upg":{"range":1},"relics":["1:3"],"visited":{"1":true,"7":true},"collected":{},"fauna":{"earth:イヌ":true},"hunts":12}')
+	write('{"sys":14,"crystals":31,"upg":{"range":1},"relics":["1:3"],"visited":{"1":true,"14":true},"collected":{},"fauna":{"earth:イヌ":true},"hunts":12}')
 	await boot(true)
-	eq([g.progress.sys_id, g.progress.visited.has("7")], [7, true], "いまは使わない項目があっても読める")
+	eq([g.progress.sys_id, g.progress.visited.has("14")], [14, true], "いまは使わない項目があっても読める")
+	title = "なくなった星の記録"   # 星系ごとなくなった 7 と、惑星だけなくなった 14 の 1 番
+	var kept := {"tree:7:1:0:5:5:3": true, "b:14:1:0:4": true, "tree:1:2:0:5:5:3": true}
+	for id in [7, 2, 13]:
+		write(JSON.stringify({"version": 1, "sys": id, "visited": {"1": true, "7": true, "14": true}, "broken": kept, "wards": {"7:0:1": true, "1:3:0": true}, "craters": {"7:0": [[0, 1, 0, 20, 8]], "1:4": [[0, 1, 0, 20, 8]]}}))
+		await boot(true, false)
+		check(g.progress.sys_id == Galaxy.START and g.mode == g.Mode.WALK and g.near.body.name == "地球", "なくなった星系 %d の記録は、地球から始まる" % id)
+		var after: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+		check(after.broken.size() == 3 and after.broken.has_all(kept.keys()) and after.wards.size() == 2 and after.craters.has("1:4") and after.visited.size() == 3 and g.planets[4].craters.size() == 1, "ほかの記録は失われない")
 
 	write('{"sys":1,"visited":{"1":true},"broken":{"tree:1:2:0:5:5:3":true},"craters":{"1:2":[[0.1,0.7,0.7,20,8]]}}')   # 山に谷が刻まれる前の、地球での記録
 	await boot(true, false); var stood := true
@@ -30,10 +38,10 @@ func run() -> void:
 	title = "おかしな記録"
 	write('{"sys":99999,"relics":["a"]}')
 	await boot(true)
-	eq(g.progress.sys_id, Galaxy.COUNT - 1, "範囲外の星系は丸める")
-	write('{"sys":7,"relics":7,"visited":"x","music":3}')
+	eq(g.progress.sys_id, Galaxy.START, "ない番号の星系は、地球から")
+	write('{"sys":14,"relics":7,"visited":"x","music":3}')
 	await boot(true)
-	eq([g.progress.sys_id, g.progress.visited.keys()], [7, ["7"]], "種類の違う値だけ初期値にする")
+	eq([g.progress.sys_id, g.progress.visited.keys()], [14, ["14"]], "種類の違う値だけ初期値にする")
 
 	title = "控え"
 	g.progress.visited = {"a": true}; g.progress.save(); g.progress.visited["b"] = true; g.progress.save()

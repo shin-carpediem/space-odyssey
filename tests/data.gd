@@ -4,31 +4,15 @@ extends "res://tests/base.gd"
 func run() -> void:
 	title = "銀河"
 	var s := Galaxy.systems()
-	check(s.size() == Galaxy.COUNT and s[7].name == Galaxy.systems()[7].name, "決定的生成")
-	# 初期航続距離で到達できる範囲に、中心核と十分な数の遺構があること
-	var seen := {Galaxy.START: 0}
-	var q := [Galaxy.START]
-	while not q.is_empty():
-		var a: int = q.pop_front()
-		for o in s:
-			if not seen.has(o.id) and o.pos.distance_to(s[a].pos) <= 110:
-				seen[o.id] = seen[a] + 1
-				q.append(o.id)
-	var ruins := 0
-	for id in seen:
-		if id == 0: continue
-		var bs := Galaxy.bodies(id, "x")
-		check(bs[0].type in Body.LANDABLE, "燃料を採れる惑星が必ずある")
-		for b in bs: ruins += int(b.ruin)
-	print("到達可能 %d/%d 星系, 中心核まで %s 回, 遺構 %d" % [seen.size(), s.size(), seen.get(0), ruins])
-	check(seen.has(0) and ruins > 8)
-	# 全文明が太陽系とその隣(初期航続)だけで揃うこと
+	eq(s.map(func(o): return o.id), [0, 1, 3, 9, 14, 15], "残る星系の番号は、減らす前と同じ")
+	eq(s.map(func(o): return o.name), ["銀河中心核", "太陽系", "ミララン", "リゲタイル", "シリディア", "ケルノス"])
+	var far := []
+	for o in s.slice(2): for b in Galaxy.bodies(o.id, o.name): far.append([b.name, o.id, b.index, b.label()]); check(b.landable(), b.name + " に降りられる")
+	eq(far, [["ミララン V", 3, 4, "砂漠惑星"], ["リゲタイル V", 9, 4, "氷雪惑星"], ["シリディア I", 14, 0, "水晶の聖域"], ["ケルノス II", 15, 1, "溶岩惑星"], ["ケルノス III", 15, 2, "海洋惑星"]], "太陽系の外の星と、その番号")
+	for id in Galaxy.COUNT: check(s.any(func(o): return o.id == id) or Galaxy.bodies(id, "x").is_empty(), "外した星系 %d には何も残らない" % id)
 	var ts := {}
-	for o in s:
-		if o.id == 0 or o.pos.distance_to(s[Galaxy.START].pos) > 110: continue
-		for b in Galaxy.bodies(o.id, "x"): ts[b.theme] = true
-	ts.erase("")
-	check(ts.size() == Themes.INFO.size(), "近場の文明 %d" % ts.size())
+	for b in Galaxy.bodies(Galaxy.START, "x"): ts[b.theme] = true
+	ts.erase(""); eq(ts.size(), Themes.INFO.size(), "すべての文明が太陽系にある")
 	var solar := Galaxy.bodies(Galaxy.START, "")
 	check(solar[2].name == "地球")
 	title = "住人と敵"

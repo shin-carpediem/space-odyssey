@@ -7,7 +7,8 @@ class System:
 	var col: Color           # 恒星の色
 
 const SEED := 20261226
-const COUNT := 16          # 太陽系と中心核を入れた数。少なくして、一つずつ作り込む
+const COUNT := 16          # 乱数で作る星系の数。ここから、中心核と太陽系と KEEP の星だけを残す。数を変えると、残る星も別の星になる
+const KEEP := {3: [4], 9: [4], 14: [0], 15: [1, 2]}   # 星系の番号 -> 残す惑星の番号。太陽系にない姿の星だけ: ミララン V (砂漠)、リゲタイル V (氷)、シリディア I (水晶)、ケルノス II (溶岩)・III (街のない緑)
 const RADIUS := 200.0
 const START := 1
 
@@ -39,9 +40,10 @@ static func systems() -> Array[System]:
 			p = Vector3(150, 0, 85); n = "太陽系"; c = Color(1, .93, .78)
 		var s := System.new()
 		s.id = i; s.name = n; s.pos = p; s.col = c
-		out.append(s)
+		if i <= START or KEEP.has(i): out.append(s)
 	return out
 
+# 番号 (Body.index) は、残さない惑星も数えたもの。記録の鍵になるので詰めない
 static func bodies(id: int, sys_name: String) -> Array[Body]:
 	if id == 0:
 		return [Body.new("hole", 5000, Vector3.ZERO).with({"name": "銀河中心核"})]
@@ -68,7 +70,7 @@ static func bodies(id: int, sys_name: String) -> Array[Body]:
 	for i in out.size():
 		out[i].name = sys_name + " " + roman[i]
 		out[i].index = i
-	return out
+	return out.filter(func(b): return b.index in KEEP.get(id, []))
 
 # 文明のある星
 static func _world(r: RandomNumberGenerator, theme: String, radius: float, pos: Vector3) -> Body:

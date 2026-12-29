@@ -83,11 +83,12 @@ func star_map() -> void:
 	title = "パッドで星図"
 	await boarded()
 	await push(JOY_BUTTON_BACK); check(g.hud.map_open, "VIEWで開く")
-	g.hud.map_c = Vector2(g.progress.systems[7].pos.x, g.progress.systems[7].pos.z)
+	g.hud.map_c = Vector2(g.progress.systems[-1].pos.x, g.progress.systems[-1].pos.z)
 	await lean(JOY_AXIS_RIGHT_X, 1, .1); check(g.hud.sel > 0, "右スティックで星を選ぶ")
 	g.hud.sel = -1
-	for i in Galaxy.COUNT:
-		if g.jump_error(i) == "": g.hud.sel = i; break
+	for s in g.progress.systems:   # 星図に出る星は、どれも行ける
+		g.hud.sel = s.id; g.hud._refresh(); check(s.id == g.progress.sys_id or not g.hud.jump_btn.disabled and (s.id == 0 or g.hud.info.text.contains("・")), s.name + " へ行ける")
+	g.hud.sel = g.progress.systems[2].id
 	g.hud._refresh(); check(not g.hud.jump_btn.disabled, "行ける星を選んだ")
 	await push(JOY_BUTTON_DPAD_UP); eq(root.gui_get_focus_owner(), g.hud.jump_btn, "十字キーでワープを選べる")
 	var want: int = g.hud.sel

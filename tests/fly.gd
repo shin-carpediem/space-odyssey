@@ -108,7 +108,7 @@ func wormholes() -> void:
 	await frames(4)
 	check(g.ship.position.distance_to(back.to.position) < back.to.R * 4 + 3000, "全速でも通りぬけずに抜ける %s" % back.to.body.name)
 	g.ship.speed = 0; g.ship.vel = Vector3.ZERO
-	for id in [1, 5, 9]:   # ほかの星系でも、口は星にめりこまず、戻りの口と対になる
+	for id in g.progress.systems.slice(1).map(func(s): return s.id):   # どの星系でも、口は星にめりこまず、戻りの口と対になる
 		g.load_system(id); await frames(3)
 		var bad := 0
 		for o in g.wormholes:
@@ -146,11 +146,11 @@ func combat() -> void:
 
 func warp() -> void:
 	title = "ワープ"
-	var here: Vector3 = g.progress.systems[1].pos
-	var by: Array = range(2, Galaxy.COUNT)
-	by.sort_custom(func(a, b): return g.progress.systems[a].pos.distance_to(here) < g.progress.systems[b].pos.distance_to(here))
-	var close: int = by[0]
-	var edge: int = by[-1]
+	var here: Vector3 = g.progress.system(1).pos
+	var by: Array = g.progress.systems.slice(2)
+	by.sort_custom(func(a, b): return a.pos.distance_to(here) < b.pos.distance_to(here))
+	var close: int = by[0].id
+	var edge: int = by[-1].id
 	eq(g.jump_error(1), "現在地"); eq(g.jump_error(edge), "", "どんなに遠い星系へも跳べる")
 	eq(g.jump_error(0), "", "中心核へもはじめから行ける")
 	var old: Planet = g.planets[0]
