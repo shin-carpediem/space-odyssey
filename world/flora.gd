@@ -173,12 +173,12 @@ static func bark(moss: float) -> ShaderMaterial:
 static func woodland(c: Color) -> ShaderMaterial:
 	var m := leaf(c, 4); m.set_shader_parameter("clump", load("res://world/clump.png")); return m
 
-# 点の列に沿って伸びる一本の管。継ぎ目がなく、根もとは flute の分だけひだになって張り出す。木肌の筋が太さによらず軸に沿うよう、中心からの向き・付け根からの長さ (UV2) と太さの半分 (色の r) も持たせる。jag は折れ口のぎざぎざ (終わりの三つの輪)
-static func tube(st: SurfaceTool, pts: Array, rad: Array, seg: int, flute := 0.0, jag := 0.0) -> void:
+# 点の列に沿って伸びる一本の管。継ぎ目がなく、根もとは flute の分だけひだになって張り出す。木肌の筋が太さによらず軸に沿うよう、中心からの向き・付け根からの長さ (UV2) と太さの半分 (色の r) も持たせる。jag は折れ口のぎざぎざ (終わりの三つの輪)。step は輪の傾きを決める点の幅。細かく分けた曲線では広く取り、急な曲がりで輪どうしが重ならないようにする
+static func tube(st: SurfaceTool, pts: Array, rad: Array, seg: int, flute := 0.0, jag := 0.0, step := 1) -> void:
 	var rings := []; var x := Vector3(.93, .2, .3); var n := pts.size(); var along := [0.0]
 	for i in n - 1: along.append(along[i] + pts[i].distance_to(pts[i + 1]))
 	for i in n:
-		var y: Vector3 = (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized() if i < n - 1 or jag == 0 else (pts[1] - pts[0]).normalized()
+		var y: Vector3 = (pts[mini(i + step, n - 1)] - pts[maxi(i - step, 0)]).normalized() if i < n - 1 or jag == 0 else (pts[1] - pts[0]).normalized()
 		x = (x - y * x.dot(y)).normalized(); var z := y.cross(x); var ring := []
 		for k in seg:
 			var a := k * TAU / seg; var d := x * cos(a) + z * sin(a)
@@ -189,6 +189,12 @@ static func tube(st: SurfaceTool, pts: Array, rad: Array, seg: int, flute := 0.0
 			for v in [[i, k], [i + 1, k], [i, k + 1], [i, k + 1], [i + 1, k], [i + 1, k + 1]]:
 				var at: Vector3 = rings[v[0]][v[1] % seg]; st.set_color(Color(at.distance_to(pts[v[0]]) / 2, .8, 0)); st.set_uv2(Vector2(v[1] * TAU / seg, along[v[0]])); st.add_vertex(at)
 
+# 点の列の間を三つに分け、もとの点を通る曲線にする。[点, 太さの半分]
+static func smooth(pts: Array, rad: Array) -> Array:
+	var way := []; var thick := []; var n := pts.size() - 1
+	for i in n * 3 + 1: var k := mini(i / 3, n - 1); var t := i / 3.0 - k; way.append(pts[k].cubic_interpolate(pts[k + 1], pts[maxi(k - 1, 0)], pts[mini(k + 2, n)], t)); thick.append(cubic_interpolate(rad[k], rad[k + 1], rad[maxi(k - 1, 0)], rad[mini(k + 2, n)], t))
+	return [way, thick]
+
 # 近景 (幹は木肌、葉は小枝の絵) と、遠景 (葉むらの絵の大きな板。幹も同じ材質で一枚にまとめる) を、同じ骨組みから作る。small は若木の茂み用に、近くの絵のまま一枚にまとめる
 static func grown(c: Color, sd: int, o: Dictionary, far := false, small := false) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = sd
@@ -196,7 +202,9 @@ static func grown(c: Color, sd: int, o: Dictionary, far := false, small := false
 	var one := far or small; var seg := 5 if one else (13 if o.flute > .3 else 9 if o.w > .15 else 6)
 	var pts := [Vector3(0, -.6, 0), Vector3(0, .1, 0)]; var rad := [o.w * 1.75, o.w * 1.35]; var tilt: Vector3 = Vector3(cos(sd), 0, sin(sd)) * o.lean / 6.0 * o.h * .5
 	for i in 6: pts.append(pts[-1] + Vector3(r.randfn() * o.bend, o.h / 6, r.randfn() * o.bend) + tilt * (1.6 - i * .25)); rad.append(o.w * lerpf(1, .42 if o.low > .45 else .2, i / 5.0))
-	tube(wood, pts, rad, seg, o.flute)
+	if one: tube(wood, pts, rad, seg, o.flute)
+	else:   # 間近の幹は、節の間を曲線でつないで折れて見えないようにする。通る点は同じ
+		var way := smooth(pts, rad); tube(wood, way[0], way[1], seg, o.flute, 0.0, 3)
 	var tips := []; var up := func(t: float) -> Vector3: var q := t * 5 + 2; return pts[int(q)].lerp(pts[mini(int(q) + 1, 7)], fmod(q, 1))
 	tips.append(pts[-1] + Vector3(0, .3, 0))
 	for i in o.limbs + o.dead:
