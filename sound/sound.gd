@@ -64,7 +64,7 @@ func _init(game: Game) -> void:
 	_voice("own", &"Out", 36.0)
 	for h in Themes.INFO.keys() + Body.LANDABLE: if h != "earth": loop(h)   # 着いた瞬間に読み込んで画面が止まらないように
 	for s in ["grass", "soil", "stone", "snow", "water"]:
-		var p := AudioStreamPlayer.new(); p.stream = _cut(load("res://sound/step_%s.wav" % s)); p.bus = STEP_BUS; p.max_polyphony = 4
+		var p := AudioStreamPlayer.new(); p.stream = cut(load("res://sound/step_%s.wav" % s)); p.bus = STEP_BUS; p.max_polyphony = 4
 		add_child(p); steps[s] = p
 	for i in FIELD: _field.append([0.0, 0.0])
 	AudioServer.set_bus_volume_linear(0, 0)
@@ -85,11 +85,11 @@ func _voice(n: String, bus: StringName, rest := 0.0) -> Voice:
 	var v := Voice.new(bus, rest); voices[n] = v; add_child(v.player)
 	return v
 
-# 6 歩ぶん並んだ録りを切り分ける。続けて同じ一歩は出ず、高さと強さも毎回少し違う
-static func _cut(all: AudioStreamWAV) -> AudioStreamRandomizer:
+# count 個ぶん並んだ録りを切り分ける。続けて同じものは出ず、高さと強さも毎回少し違う
+static func cut(all: AudioStreamWAV, count := 6) -> AudioStreamRandomizer:
 	var out := AudioStreamRandomizer.new(); out.random_pitch = 1.09; out.random_volume_offset_db = 2.0
-	var size := all.data.size() / 6
-	for i in 6:
+	var size := all.data.size() / count / 2 * 2
+	for i in count:
 		var one := AudioStreamWAV.new(); one.format = all.format; one.mix_rate = all.mix_rate; one.data = all.data.slice(i * size, (i + 1) * size)
 		out.add_stream(-1, one)
 	return out
