@@ -192,10 +192,15 @@ func _plan_plot(p: Plot) -> void:
 # 湯気は、街ぶんを一度に描く
 func _steam() -> void:
 	if vents.is_empty(): return
-	var q := QuadMesh.new(); q.size = Vector2(2, 1); q.center_offset = Vector3(0, .5, 0); q.subdivide_depth = 5; q.material = Shape.shader("steam")
-	steam = MultiMesh.new(); steam.transform_format = MultiMesh.TRANSFORM_3D; steam.mesh = q; steam.instance_count = vents.size()
+	var n := _puffs(vents.size()); steam = n.multimesh
 	for i in vents.size(): steam.set_instance_transform(i, vents[i][0] if not land.scars.has(vents[i][1].id) else vents[i][0].scaled_local(Vector3.ONE * .01))
-	var n := MultiMeshInstance3D.new(); n.multimesh = steam; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visibility_range_end = wide + 900; add_child(n)
+	n.visibility_range_end = wide + 900; add_child(n)
+static func _puffs(many: int) -> MultiMeshInstance3D:
+	var q := QuadMesh.new(); q.size = Vector2(2, 1); q.center_offset = Vector3(0, .5, 0); q.subdivide_depth = 5; q.material = Shape.shader("steam")
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = q; mm.instance_count = many
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return n
+# 描き方の支度 (Fx.glimpse)。初めて蒸気の街へ近づく時に、画面が止まらないようにする
+static func warm(cam: Node3D) -> void: var n := _puffs(1); n.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO)); Fx.glimpse(cam).add_child(n)
 
 # 遠くの升: 一棟を箱一つか二つで描いた、一枚の形
 func _block(p: Plot) -> void:
