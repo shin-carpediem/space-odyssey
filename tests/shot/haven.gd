@@ -2,6 +2,7 @@ extends RefCounted
 # 守りの円を、走る・立つ・閉じる・受ける・消えるの順に撮る。 ARGS='SPELL=万剣降臨&FAR=90&HIGH=0' tests/shot/run.sh haven
 # WEIGHT=1 で重さ: UNCAP=1 PHONE=1 ARGS='TOUCH=1&WEIGHT=1&FAR=30' tests/shot/run.sh haven   円のない前の版でも、同じものを測れる
 # NIGHT=1 で夜、WORLD=火星 でほかの星、HIGH=400 で上空から、INSIDE=1 で円の中の住人 (番号) のそばから、AT=0.6,1.2 で技を放ってから撮る秒
+# HUSH=1 で、街の中で技を使おうとしたとき (ほどける光と、暗くなる印)
 var t: ShotStage; var g: Game; var p: Planet; var c: City; var pin := Vector3.ZERO; var goal := Vector3.ZERO
 
 func run(stage: ShotStage) -> void:
@@ -12,6 +13,7 @@ func run(stage: ShotStage) -> void:
 	g.ship.position = p.position - c.origin()   # 船を写さない
 	pin = off(c.span() + far) * p.R; pin = pin.normalized() * (p.R + p.ground(pin.normalized()) + high); goal = c.at(0, 0, float(t.arg("TALL", "30"))).origin
 	if t.arg("WEIGHT", "") != "": await weigh(); return
+	if t.arg("HUSH", "") != "": await hush(); return
 	await hold(6.0); await shot("0前")
 	g.magic.current = g.magic.spells.filter(func(s): return s.name == t.arg("SPELL", "万剣降臨"))[0]; g.magic.cast(); var r = g.magic.get("haven")._ring(c)
 	for q in [["1走る", .20], ["2つながる", .36], ["3立つ", .55], ["4閉じる", .745]]: await until(func(): return r.t >= q[1]); await shot(q[0])
@@ -34,6 +36,15 @@ func relight(deg: float) -> void:
 	var to := g.star.position - p.position; var up := c.center; g.star.position = p.position + (c.east.rotated(up, .9) * cos(deg_to_rad(deg)) + up * sin(deg_to_rad(deg))) * to.length(); var sun := (g.star.position - p.position).normalized()
 	for n in p.get_children(): if n is MeshInstance3D and n.material_override is ShaderMaterial: for k in ["sun", "sun_l"]: if n.material_override.get_shader_parameter(k) != null: n.material_override.set_shader_parameter(k, sun)
 	p.mat.set_shader_parameter("sun_l", sun)
+
+func hush() -> void:
+	if t.arg("TOUCH", "") != "":
+		Controls.touch = true
+		for n in g.hud.get_children(): if n is Touch: n.visible = true
+		g._fit_scale()
+	await hold(5.0); await shot("0外"); pin = c.at(100, 17, 0).origin; goal = c.at(40, 17, 6).origin; await hold(3.0); await shot("1街の中")
+	g.magic.cast(); var from := g.clock
+	for s in [.14, .28, .46, .6, .8, 1.1]: await until(func(): return g.clock - from >= s); await shot("2ほどける%s" % s)
 
 # --- 重さ --- 何もしないとき、技を使っているあいだ、円を同じ場面で出したり消したりしたとき
 func weigh() -> void:

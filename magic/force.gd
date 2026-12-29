@@ -5,14 +5,12 @@ const TAIL := 4.0            # 技が終わってから、飛び散ったもの�
 
 var p: Planet
 var kept: Array[City]        # この技から守られている街
-var home: City               # 術者が立っている街。ここは守られない
 var _from: Vector3           # 術者の所 (星の座標)
 var _felt: Callable          # 円に力が当たったと知らせる先: (街, 所, 強さ)
 var _left := 30.0            # おさまるまでの秒。技が終われば TAIL に縮む。どの技もこれより短い
 
 func _init(planet: Planet, cities: Array[City] = [], from := Vector3.ZERO, felt := Callable()) -> void:
 	p = planet; kept = cities; _from = from; _felt = felt
-	if p and from != Vector3.ZERO: for c in p.cities: if c.holds(from): home = c
 
 # --- おさまるまで ---
 func rest() -> void: _left = minf(_left, TAIL)

@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 守りの円: 街の外で使った技は、円が閉じてから放たれ、街には何も及ばない。街の中で使えば壊れる。円は力がおさまれば消える
+# 守りの円: 街の外で使った技は、円が閉じてから放たれ、街には何も及ばない。街の中では、どの技も出ない。円は力がおさまれば消える
 var earth: Planet
 var m: Magic
 var c: City                  # 調べる街
@@ -52,7 +52,7 @@ func borders() -> void:
 		check(not q.holds(q.center * (q.R + q.h + q.roof() + 5)), "円の頂より高い空は外")
 		check(q.buildings.all(func(b): return q.film(q.at(b.x, b.z).origin.normalized()) > b.top), "建物が円におさまる " + q.title)
 	check(m.haven.around(earth, off(c, c.span() + 1) * (c.R + c.h + 2), c.origin(), c.origin(), 1).has(c), "縁のすぐ外からなら囲む")
-	check(not m.haven.around(earth, off(c, c.span() - 1) * (c.R + c.h + 2), c.origin(), c.origin(), 1).has(c), "縁のすぐ中からなら囲まない")
+	check(m.haven.around(earth, off(c, c.span() - 1) * (c.R + c.h + 2), c.origin(), c.origin(), 1).has(c), "待つあいだに中へ入った街も囲む")
 
 # 縁から near m 離れて、手前の丘に狙いを遮られない方角
 func clear(near: float) -> float:
@@ -125,13 +125,36 @@ func above() -> void:
 	for i in 70: g.walker.pos = earth.position + up; g.walker.vel = Vector3.ZERO; g.walker.rise = 0; await frames(1)
 	check(m.haven._ring(c) != null, "頂より高い空からも囲む"); await until(func(): return stages() == 0, 15); await secs(1); same(earth, c, was, "上から"); await clean(earth)
 
+# どの街でも、縁のすぐ中では九つの技がどれも出ず、すぐ外では出る。街は無傷
 func within() -> void:
 	await until(func(): return m.haven._rings.is_empty(), 12)
-	for s in attacks():
-		title = "街の中で " + s.name
-		var b: City.Building = c.buildings.filter(func(q): return q.radius > 4 and Vector2(q.x - 100, q.z - 17).length() < 60)[0]; await stand(c.at(b.x + b.radius + 14, b.z).origin); await look(c.at(b.x, b.z, 4).origin)
-		m.current = s; m.cast(); check(m.haven._ring(c) == null, "自分のいる街は囲まない")
-		check(await until(func(): return c.things.any(func(f): return earth.scars.has(f.id)), 14), "今までどおり壊れる"); await until(func(): return stages() == 0 and earth.still(), 14); await clean(earth)
+	for p: Planet in g.planets.filter(func(q): return not q.cities.is_empty()):
+		title = "街の中 " + p.body.name; var bad := []; var deaf := []; g.near = p
+		for q: City in p.cities:
+			var gone := []
+			for d in [0.0, q.span() * .5, q.span() - 2]:
+				g.cam.position = p.position + off(q, d, 1.0) * (q.R + q.h + 1.7)
+				for s in m.spells: m.current = s; var n0 := m.casts; m.cast(); if m.casts != n0 or not m.haven._queue.is_empty() or stages() > 0: gone.append(s.name)
+			if not gone.is_empty(): bad.append([q.title, gone])
+			g.cam.position = p.position + off(q, q.span() + 2, 1.0) * (q.R + q.h + 1.7)
+			if m.hushed(): deaf.append(q.title)
+		eq(bad, [], "%d の街の中で、九つの技がどれも出ない" % p.cities.size()); eq(deaf, [], "縁のすぐ外なら使える"); check(m.haven._rings.is_empty() and p.scars.broken.is_empty(), "円も張られず、何も壊れない")
+	title = "街の中で"; g.near = earth
+	await stand(c.at(100, 17).origin); await look(c.at(40, 17, 4).origin); await secs(.6)
+	check(m.hush == 1, "技の印が鎮まる"); g.hud.msgs.clear(); var n0 := m.casts; var was := look_of(earth, c)
+	await tap(KEY_Q); check(m.casts == n0 and is_instance_valid(m._wisp), "手もとに集まりかけた光が出る"); eq(g.hud.msgs, [], "文字は出さない")
+	await secs(1.6); check(not is_instance_valid(m._wisp) and stages() == 0, "光はほどけて消える"); same(earth, c, was, "使おうとしても")
+	title = "唱えてから街へ入る"
+	await stand(off(c, c.span() + 4) * c.R); await look(c.origin()); await secs(.6); check(m.hush == 0, "外へ出れば、印は戻る")
+	was = look_of(earth, c); pick("天断大刃"); await tap(KEY_Q); await stand(off(c, c.span() - 12) * c.R); check(m.hushed() and m.casts == n0, "放たれる前に、街の中へ入った")
+	check(await until(func(): return m.casts == n0 + 1, 3), "始まった技は、最後まで続く"); check(m.haven._ring(c) != null, "街は囲まれている")
+	await until(func(): return stages() == 0 and earth.still(), 14); await secs(1); same(earth, c, was, "済んだあと"); await clean(earth)
+
+# 巨体が街を踏み歩いても、街のものは倒れない
+func giants() -> void:
+	title = "巨体"; await stand(c.at(100, 17).origin); g.monsters.wait = 1e9; var was := look_of(earth, c)
+	var tree: Fragile = c.things.filter(func(f): return f.kind == Fragile.TREE)[0]; var near := Force.new(earth, earth.cities).targets(tree.pos(), 30)
+	check(near.all(func(f): return not f in c.things) and not earth.things_near(tree.pos(), 30).is_empty(), "街路樹も街灯も、踏み倒す相手に入らない"); same(earth, c, was, "そのまま")
 
 func healing() -> void:
 	title = "回復"
@@ -147,8 +170,7 @@ func marks() -> void:
 	var back: Dictionary = JSON.parse_string(JSON.stringify({"c": earth.scars.craters, "w": earth.scars.wrecks})); earth.scars.craters = back.c; earth.scars.wrecks = back.w
 	earth._reshape(); earth._tell_wrecks(); await until(earth.still, 5); near_eq(earth.dip(off(c, c.span() + 160)), deep, .01, "書いて読んでも、外の穴は同じ"); eq(earth.dip(off(c, c.span() - 5)), 0.0, "街は守られたまま")
 	check(not earth.razed(off(c, c.span() - 5)) and earth.razed(off(c, c.span() + 60)), "汚れも縁で止まる")
-	await clean(earth); var d := c.center; earth.scars.craters["1:2"] = [[d.x, d.y, d.z, 60, 15]]; earth._reshape(); await until(earth.still, 5); near_eq(earth.dip(d), -15, .1, "前の記録の、街の中の穴は、えぐれたまま読める")
-	earth.fill(c.origin(), 200); await until(earth.still, 5); near_eq(earth.dip(d), 0, .01, "回復すれば戻る")
+	await clean(earth)
 
 func elsewhere() -> void:
 	title = "ほかの星"

@@ -29,10 +29,10 @@ func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
 	var a := func(f: Callable) -> Callable: return func(): return f
 	spells = [
-		Spell.new(0, "巨星隕墜", 1, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, _meteor_reach, Arcana.FIRE),
+		Spell.new(0, "巨星隕墜", 1, "天を覆う隕石が大地をえぐり、巨大なクレーターを残す", _meteor, _meteor_reach, Arcana.FIRE),
 		Spell.new(0, "暗黒太陽崩壊", 1.5, "光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる", a.call(arcana.black_sun), arcana.reach, Arcana.DUSK),
 		Spell.new(0, "岩塊崩落", 1.5, "大地を引きはがして巨大な岩塊に固め、そのまま消し去る", a.call(arcana.boulder), arcana.reach, Arcana.DUSK),
-		Spell.new(1, "万象再生", 1, "周囲の木・建物・大地を元に戻す", _regrow),
+		Spell.new(1, "万象再生", 1, "周囲の木と岩と、えぐれた大地を元に戻す", _regrow),
 		Spell.new(1, "千樹縛鎖", 1, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), arcana.reach, Arcana.JADE),
 		Spell.new(1, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), arcana.reach, Arcana.VOID),
 		Spell.new(2, "天断大刃", 1, "反りのある鋼の大刃で、目の前を横一文字に重く薙ぐ", a.call(arcana.sweep), arcana.reach, Arcana.MOON),
@@ -51,12 +51,32 @@ func step(by: int) -> void: current = spells[posmod(spells.find(current) + by, s
 func cast() -> void:
 	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK]:
 		_fizzle("ここでは魔法を使えない"); return
+	if hushed(): _unravel(); return
 	var out: Variant = current.run.call()
 	if out is String and out != "": _fizzle(out); return
 	if not out is Callable: casts += 1; return
 	var spell := current; var me := _eye() if g.near else Vector3.ZERO
 	var need := func() -> Array[City]: return _guarded(spell)
 	if haven.hold(me, need, func(cities, waited): _release(spell, out, cities, waited)): _brace()
+
+# 街の中では、どの技も使えない。始まっていた技は続く
+func hushed() -> bool: return is_instance_valid(g.near) and g.near.cities.any(func(c): return c.holds(_eye()))
+var hush := 0.0              # 技の印がどれだけ鎮まって見えるか (0〜1)。画面の印とボタンが読む
+
+# 街の中で技を使おうとしたとき: 手もとに集まりかけた光が、粒にほどけて消える
+var _wisp: Node3D
+func _unravel() -> void:
+	if is_instance_valid(_wisp): return
+	var walk := g.on_foot(); var big := .1 if walk else 1.4; var col := Color(.62, .8, 1)
+	_wisp = Node3D.new(); g.cam.add_child(_wisp); _wisp.position = Vector3(.55, -.5, -1.6) if walk else Vector3(0, -2.5, -16)
+	var t := _wisp.create_tween(); var core := Fx.halo(_wisp, Vector3.ZERO, col, big); var full := core.scale; core.scale = full * .01
+	t.tween_property(core, "scale", full, .28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(core, "scale", full * .01, .16); t.parallel().tween_callback(func():
+		for i in 9:
+			var bit := Fx.halo(_wisp, Vector3.ZERO, col, big * randf_range(.12, .24)); var way := Vector3.UP.rotated(Vector3.BACK, i * TAU / 9 + randf() * .5) * randf_range(1.2, 3.0) * big + Vector3.UP * big
+			var s := bit.create_tween().set_parallel(); var sec := randf_range(.5, .9)
+			s.tween_property(bit, "position", way, sec).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); s.tween_property(bit, "scale", bit.scale * .01, sec).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD))
+	t.tween_interval(.9); t.tween_callback(_wisp.queue_free)
 
 # 放つ前に円で囲むべき街
 func _guarded(spell: Spell) -> Array[City]:
@@ -77,6 +97,7 @@ func _release(spell: Spell, out: Callable, cities: Array[City], waited: bool) ->
 		if not again is Callable: _fizzle(again); return
 		out = again
 	casts += 1
+	if g.near and cities.is_empty() and g.near.gloom_at(_eye()) > 0: cities = g.near.cities   # 石室からの技は円を張らないが、街はやはり避ける
 	force = Force.new(g.near, cities, _eye() if g.near else Vector3.ZERO, haven.take); haven.keep(force)
 	chain = mini(chain + 1, 4) if _chain_t > 0 and spell != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
 	_last = spell; _chain_t = 5.0
@@ -90,7 +111,8 @@ func _fizzle(why: String) -> void:
 func tick(dt: float) -> void:
 	_chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
-	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK, Game.Mode.RIDE]: haven.forget()   # 待つあいだに、技を使えない場面へ移った
+	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK]: haven.forget()   # 待つあいだに、技を使えない場面へ移った
+	hush = move_toward(hush, 1.0 if hushed() else 0.0, dt * 2.5)
 	haven.tick(dt, g.heavens.bright, g.cam.position)
 
 # --- 狙い ---

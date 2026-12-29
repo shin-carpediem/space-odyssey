@@ -121,6 +121,7 @@ func _add_building(prefix: String, x: float, z: float, radius: float, top: float
 	buildings.append(b)
 	return b
 
+const MARK := "x"           # 街のものの id の頭。ほかの壊せるもの (tree: rock:) と見分ける
 # 同じ形を並べて描く。壊せるように1つずつ Fragile を付ける
 func _place(mesh: Mesh, places: Array, kind: int, prefix: String) -> Array[Fragile]:
 	var mm := MultiMesh.new()
@@ -129,7 +130,7 @@ func _place(mesh: Mesh, places: Array, kind: int, prefix: String) -> Array[Fragi
 	var out: Array[Fragile] = []
 	for i in places.size():
 		mm.set_instance_transform(i, places[i])
-		out.append(Fragile.new(kind, "x%s:%d" % [prefix, things.size() + i], places[i], [mm], i))
+		out.append(Fragile.new(kind, "%s%s:%d" % [MARK, prefix, things.size() + i], places[i], [mm], i))
 	things.append_array(out)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm; mi.visibility_range_end = 2500   # 宇宙からは建物の粒が点々の網に見えるので、遠くでは描かない(地面の色が街の跡を残す)

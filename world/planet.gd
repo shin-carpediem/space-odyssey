@@ -83,8 +83,6 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	landable = body.landable()
 	sea = body.sea
 	amp = body.amp
-	_read_craters()
-	for c in craters: c.depth = c.goal; c.t = 1.0
 	var sun: Vector3 = -body.pos.normalized()
 	if body.type == "hole":
 		sphere(R, _flat(Color.BLACK))
@@ -138,6 +136,8 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 			var im := Image.create_from_data(RIDGE_W * RIDGE_W, raw.size() / (2 * RIDGE_W * RIDGE_W), false, Image.FORMAT_RH, raw); im.convert(Image.FORMAT_RF); ridge = im.get_data().to_float32_array()
 	if body.theme != "":
 		_plan_cities()
+	_spare_towns(); _read_craters()   # 避ける街が決まってから読む
+	for c in craters: c.depth = c.goal; c.t = 1.0
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
 		"R": R, "dent_R": R, "amp": amp, "sea": sea, "lava": 1.0 if body.type == "lava" else 0.0, "dunes": 1.0 if body.type == "desert" else 0.0, "frost": 1.0 if body.type == "ice" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
 	if body.gem: Gem.dye(body, mat)
@@ -768,6 +768,19 @@ func _tell_depth(to: Array, list: Array) -> void:
 static func _marks(kept: Array) -> Array: return kept.map(func(c): return [c.center.x, c.center.y, c.center.z])
 func _named(list: Array) -> Array[City]:
 	return cities.filter(func(c): return list.any(func(q): return c.distance(Vector3(q[0], q[1], q[2])) < 40))
+# list のうち、dir を中心に半径 r の穴が、ふちの盛り上がりや土手まで含めて届く街。届かなかった街まで覚えない
+func _met(list: Array[City], dir: Vector3, r: float) -> Array[City]: return list.filter(func(c): return c.distance(dir) < c.span() + r * 1.7 + 4 + maxf(12, r * .2))
+
+# 街は壊れない。街が壊れえた頃の記録から、街の中の穴と跡を消す。縁にかかるものは、街を避けたものとして覚え直し、外の側だけを残す。何度通しても同じ
+func _spare_towns() -> void:
+	for q in [[scars.craters, 5], [scars.wrecks, 4]]:   # [記録, 避けた街を書く桁]
+		if not q[0].has(_crater_key()): continue
+		var left := []
+		for a in q[0][_crater_key()]:
+			var d := Vector3(a[0], a[1], a[2]).normalized(); var hit := _met(cities, d, a[3])
+			if hit.any(func(c): return c.distance(d) + a[3] * 1.7 <= c.span()): continue
+			left.append(a.slice(0, q[1]) + ([_marks(hit)] if hit else []))
+		q[0][_crater_key()] = left
 static func _mask(kept: Array, held: Array) -> int: return kept.reduce(func(m, c): return m | (1 << held.find(c)), 0)   # held の何番目かを、桁で表す。街は 24 まで (EARTH_CITIES)
 
 # 草木に伝える穴は、カメラのまわりに描く草木へ届くものだけ。頂点ごとに全部の穴を調べるので、遠い穴まで渡すとスマホで重い
@@ -787,7 +800,7 @@ func adopt(mesh: Mesh) -> void:
 # 壊した跡を残す。同じ所なら広げるだけ
 func wreck(pos: Vector3, r: float, kept: Array[City] = []) -> void:
 	var a: Array = scars.wrecks.get_or_add(_crater_key(), []); var d := pos.normalized()
-	kept = kept.filter(func(c): return c.distance(d) < c.span() + r * 1.7); var spare := _marks(kept)   # 届かなかった街まで覚えない
+	kept = _met(kept, d, r); var spare := _marks(kept)
 	var near := a.filter(func(w): return Vector3(w[0], w[1], w[2]).distance_to(d) * R < w[3] * .5 and _named(w[4] if w.size() > 4 else []) == kept)
 	if near.is_empty(): a.append([d.x, d.y, d.z, r] + ([spare] if spare else []))
 	else: near[0][3] = maxf(near[0][3], r)
@@ -828,7 +841,7 @@ func in_crater(pos: Vector3) -> bool:
 func dig(pos: Vector3, r: float, depth: float, kept: Array[City] = []) -> void:
 	var a: Array = scars.craters.get_or_add(_crater_key(), [])
 	var dir := pos.normalized()
-	kept = kept.filter(func(c): return c.distance(dir) < c.span() + r * 1.7 + 4 + maxf(12, r * .2))   # 届かなかった街まで覚えない
+	kept = _met(kept, dir, r)
 	a.append([dir.x, dir.y, dir.z, r, depth] + ([_marks(kept)] if kept else []))
 	if a.size() > Scars.MAX_CRATERS: a.pop_front()   # 古いものから風化する
 	_reshape()

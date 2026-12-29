@@ -72,6 +72,7 @@ func restore() -> void:
 	if systems.any(func(s): return s.id == at): sys_id = at   # なくなった星系での記録は、地球から始める。壊したものなどの記録は、そのまま持ちつづける
 	visited = pick.call("visited", {})
 	scars.broken = pick.call("broken", {})
+	for id in scars.broken.keys(): if id.begins_with(City.MARK): scars.broken.erase(id)   # 街は壊れない。街が壊れえた頃の記録は、元の姿に戻す
 	scars.wards = pick.call("wards", {})
 	scars.craters = pick.call("craters", {})
 	scars.wrecks = pick.call("wrecks", {})

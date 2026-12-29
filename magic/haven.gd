@@ -1,5 +1,5 @@
 class_name Haven
-# 守りの円: 街の外で技を使うとき、先に街を囲み、閉じきるまで技を待たせる。どの街を囲むか、いつ閉じ、いつ消えるかは、ここだけで決める。
+# 守りの円: 技を使うとき、先に街を囲み、閉じきるまで技を待たせる。どの街を囲むか、いつ閉じ、いつ消えるかは、ここだけで決める。
 # 描くのは dome.gd、届いた力を止めるのは force.gd、敷地の内か外かは City.holds。
 
 # 円の時刻 (秒)。音もここを読む。run: 光の円が縁を走りきる / rise: そこから膜が立ち上がり、頂で閉じる / linger: 力がおさまってから消えはじめるまで / fade: 消えきるまで
@@ -23,10 +23,10 @@ var _queue := []               # 円を待つ技: [術者の所, 囲むべき街
 var _gap := 0.0
 
 # --- どの街を囲むか ---
-# eye から放つ技の力が、from から to までの道すじの r 以内に届くとき、囲むべき街。eye がその敷地の中なら、囲まない
+# eye から放つ技の力が、from から to までの道すじの r 以内に届くとき、囲むべき街。待つあいだに術者が入った街も囲む
 func around(p: Planet, eye: Vector3, from: Vector3, to: Vector3, r: float) -> Array[City]:
 	var up := eye.normalized(); var see := minf(SIGHT, sqrt(2 * p.R * maxf(eye.length() - p.R - p.ground(up), 2)) + sqrt(2 * p.R * 40))   # 地平までの隔たりに、高さ 40m の街並みが頭を出す分を足す
-	return p.cities.filter(func(c): return not c.holds(eye) and (c.distance(up) < c.span() + see or Geometry3D.get_closest_point_to_segment(c.origin(), from, to).distance_to(c.origin()) < c.span() + r))
+	return p.cities.filter(func(c): return c.distance(up) < c.span() + see or Geometry3D.get_closest_point_to_segment(c.origin(), from, to).distance_to(c.origin()) < c.span() + r)
 
 # --- 技を待たせる ---
 # need() が返す街を囲み、閉じきってから go(囲んだ街, 待ったか) を呼ぶ。囲む街がないか、もう閉じていれば、その場で呼ぶ。from は術者の所。待たせたら true
@@ -46,7 +46,7 @@ func _serve() -> void:
 		_queue.pop_front(); _gap = STAGGER; q[2].call(cities, true)
 
 # 技が放たれた。避けた街の円は、おさまるまで保つ
-func keep(f: Force) -> void: if f.home or not f.kept.is_empty(): _live.append(f)
+func keep(f: Force) -> void: if not f.kept.is_empty(): _live.append(f)
 
 func _ring(c: City) -> Ring:
 	for r in _rings: if r.city == c: return r
@@ -88,7 +88,7 @@ func _burning(c: City) -> bool:
 
 # 技の見た目を円の縁で切るための値 (shaders/haven.gdshaderinc)。カメラに近い二つまで
 func _tell(eye: Vector3) -> void:
-	var near := _rings.filter(func(r): return r.closed() and not _live.any(func(f): return f.home == r.city))   # 街の中で放った技は、中でも見える
+	var near := _rings.filter(func(r): return r.closed())
 	near.sort_custom(func(a, b): return a.dome.global_position.distance_squared_to(eye) < b.dome.global_position.distance_squared_to(eye))
 	for i in 2:
 		var a := Vector4.ZERO; var b := Vector4.ZERO
