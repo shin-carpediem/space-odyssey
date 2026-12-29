@@ -5,10 +5,11 @@ var list: Array[Creature] = []
 var planet: Planet
 var wait := 0.0              # 次の出現まで
 
+# 人を乗せている一体だけは残す
 func clear() -> void:
 	for c in list:
-		if is_instance_valid(c): c.free()
-	list.clear()
+		if is_instance_valid(c) and not c.rider: c.free()
+	list.assign(list.filter(func(c): return is_instance_valid(c)))
 	planet = null
 
 func _spawn(p: Planet, me: Vector3) -> void:
