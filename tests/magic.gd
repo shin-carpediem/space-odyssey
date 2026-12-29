@@ -23,6 +23,7 @@ func cast(n: String) -> void:
 	m.current = m.spells.filter(func(s): return s.name == n)[0]
 	g.hud.msgs.clear()
 	await tap(KEY_Q)
+	await until(func(): return m.haven._queue.is_empty(), 2)   # 近くに街があれば、守りの円が閉じてから放たれる (haven.gd)
 
 func broken(f: Fragile) -> bool: return g.progress.scars.has(f.id)
 func here() -> Vector3: return g.walker.pos - g.near.position

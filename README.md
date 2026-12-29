@@ -97,6 +97,10 @@ Godot 4 製の3Dオープンワールド宇宙探査ゲーム。地球から宇�
 
 攻撃の魔法は、視線の近くにモンスターがいればそちらへ狙いが吸いつきます。
 
+**守りの円**: 街の外で技を使うと、先に光の円が街の縁を走り、つながると薄い膜が縁から立ち上がって頂で閉じます (0.74秒)。技は、閉じきってから放たれます。円に囲まれた街には、何も及びません。建物も道も乗り物も住人も街路樹も地面もそのままで、隕石の穴も、斬撃も、火も、円の縁で止まります。技の当たった所には、水面のような波紋と、年輪のような細い線が広がります。囲むのは、技の力が届きうる街と、近くに見えている街です。届く街がなければ、待たずに放たれます。住人と街の中の動物は逃げず、近くにいる者が空を見上げるだけです。街の外の動物は、今までどおり逃げます。続けて技を使うあいだ円は張ったままで、力がおさまると静かに消えます。円は歩いて通り抜けられます。
+
+街の中で技を使えば、その街は今までどおり壊れます (ほかの街は守られます)。円の頂より高い空は、街の上でも外とみなします。元に戻す技は、円に遮られません。
+
 違う技を5秒以内に続けて放つと**連携**になり、一段ごとに威力と規模が15%ずつ増します (最大 ×1.6)。同じ技を続けると切れます (画面には出ません)。
 
 技が当たると、建物は塊に割れて爆心から外へ吹き飛び、木は根こそぎ飛ぶか、外へなぎ倒されます。がれきや倒木は火がついて、しばらく黒い煙を上げて燃えます (炎の技ほどよく燃えます)。隕石が落ちると、当たった所から閃光と土煙が広がり (海なら水柱が立って、波の輪が走ります)、えぐれた穴のふちから外へ火が燃え広がります。地面は二秒ほどかけて沈み、ふちは盛り上がります。立っている人も、木も船も扉も、地面と一緒に動きます。壊したものはセーブに残ります。穴の中ほどの草花は焼けてなくなり、まわりのものは焦げます。穴が埋まれば、草花も戻ります。元に戻すには生命の魔法を使います。
@@ -190,6 +194,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 
 - テスト: `tests/run.sh` (一部だけなら `tests/run.sh fly foot`)。スイートの一覧は `tests/run.sh` の `all` だけにあり、GitHub ではそれを3つに分けて走らせます (`tests/run.sh 1/3`)。セーブデータは隔離するので、遊んだ記録には触れません
 - 画面に数字が出ないこと、名札が重ならないことは `tests/show.gd` が調べます (`tests/run.sh show`)。撮るなら `ARGS='PART=巨神' tests/shot/run.sh quiet`
+- 守りの円は `tests/run.sh haven haven_rim haven_near haven_walk haven_city haven_else` で調べます。撮るなら `ARGS='SPELL=万剣降臨' tests/shot/run.sh haven` (`NIGHT=1` 夜、`WORLD=火星` ほかの星、`HIGH=400` 上空、`FAR=90` 縁からの隔たり)。重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1&WEIGHT=1' tests/shot/run.sh haven`
 - 傷ついた巨体が画面をふさぐときの重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh weight` で測ります
 - 滝の見た目は `ARGS='QUICK=1&ONLY=昼岸,夕真下' tests/shot/run.sh falls 200` で撮ります (遠く・岸・真下・真上 × 昼・夕・夜。`AT=ナイアガラの滝` で滝を選び、`ALL=1` で五つすべてを、`WHEN=昼,夜` と `VIEW=岸,真上` で選んだ時刻と場所から)
 - 見た目の確認: `tests/shot/run.sh monsters` で、確認用に書き出したWeb版の中で場面を作り、ブラウザの画面を撮って `build/shot/` に一枚に並べます (撮る内容は `tests/shot/*.gd`)
@@ -200,7 +205,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 - 音を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]`。ほかの星の音の、鳴り出しのゆるやかさは `GENTLE`。環境音と足音それぞれの全体の大きさは `sound/sound.gd` の先頭の `AROUND` と `STEPS` (dB。両方を動かすときは `default_bus_layout.tres` の `ceiling_db` も同じだけ)、場面ごとの音量は `_listen`
 - 技の音: 素は `sound/make.py` の `SPELLS`、全体の大きさと同時に鳴る数は `sound/spells.gd` の `LEVEL` と `MOST`、鳴る時刻は `magic/arcana.gd` の各技の `_say` の行 (見た目と同じ時計で進む)、隕石と再生だけは、`magic/magic.gd` から `sound/spells.gd` の `meteor` と `mend` へ渡す時刻表 (陣が開く・押し出される・落ちる・当たる、塵が浮く・集まる・組み上がる・終わる)。録るときは `SCENE=spells` (全部の技を順に) か `SCENE=barrage` (嵐の岸で連発)
 - 操作の割り当て: `core/controls.gd` の `MAP`
-- 魔法の追加: `magic/magic.gd` の `spells` に1行と、効果の関数を1つ (見た目の部品は `magic/fx.gd`)
+- 魔法の追加: `magic/magic.gd` の `spells` に1行と、効果の関数を1つ (見た目の部品は `magic/fx.gd`)。大地や街に効かせるときは、必ず `magic/force.gd` を通します。守りの円に囲まれた街には、そこで止まります。円の時刻は `magic/haven.gd` の `BEAT` にあり、`beat` の合図で音などが知ることができます
 - モンスターの追加: `life/monsters.gd` の `KINDS` と `COAT` に1行ずつと、`creatures/make.py` に姿を1つ (Blender が入っていれば、どの体も奥まった所の陰を焼きます。`ROUGH` に載せた岩の体は表面も彫ります)
 - 世界の追加: `world/themes.gd` の `INFO` に1項目、`build()` に1分岐
 
@@ -224,7 +229,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | `life/` | `species.gd` / `creature.gd` / `fauna.gd` | 種の表と体 / 1体の動き / 出現と片づけ |
 | | `monsters.gd` / `person.gd` | 敵の姿・動き・当たり判定 / 住人 (その土地の生き物) |
 | `player/` | `ship.gd` / `cockpit.gd` / `walker.gd` | 操縦と船体 / 操縦席 / 徒歩 |
-| `magic/` | `magic.gd` / `arcana.gd` / `fx.gd` | 呪文 / 岩・水・鋼・光条などの大技 / 技の部品 |
+| `magic/` | `magic.gd` / `arcana.gd` / `fx.gd` / `force.gd` / `haven.gd` / `dome.gd` | 呪文 / 岩・水・鋼・光条などの大技 / 技の部品 / 技の力が大地へ届く出口 / 守りの円の決まり / 円の姿 |
 | `sound/` | `sound.gd` / `spells.gd` / `make.py` / `*.ogg`・`*.wav` | 場面に合わせた音の出し入れと足音 / 技の音 (左右、遠さ、重なり) / 音を式から作る道具 / その結果 |
 | `ui/` | `hud.gd` / `menu.gd` / `touch.gd` | 画面表示と星図 / 一時停止の画面 / 画面のボタン |
 | `creatures/` | `*.glb` / `moves.json` / `make.py` | 生き物の体と動き / それを彫って骨を入れる道具 (`uv run --with numpy --with scikit-image --with fast-simplification python creatures/make.py creatures` で作り直せる) |

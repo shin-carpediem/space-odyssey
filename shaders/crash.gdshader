@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled,depth_draw_never,skip_vertex_transform,shadows_disabled,specular_disabled,fog_disabled;
 #include "noise.gdshaderinc"
 #include "screen.gdshaderinc"
+#include "haven.gdshaderinc"
 // 大きな物が当たった所の土煙と土砂、海なら水しぶき (magic/crash.gd)。日に照らされる煙のかたまりを、こちらを向く板に描く
 uniform sampler2D depth_tex:hint_depth_texture,filter_nearest;
 uniform vec3 col; uniform float age=0.0; uniform float sea=0.0;
@@ -20,7 +21,7 @@ void vertex(){
 	VERTEX=v; NORMAL=-ahead;
 }
 void fragment(){
-	vec2 u=vec2(UV.x,1.0-UV.y)*2.0-1.0; float r=dot(u,u); if(r>1.0) discard;
+	vec2 u=vec2(UV.x,1.0-UV.y)*2.0-1.0; float r=dot(u,u); if(r>1.0) discard; if(sheltered((INV_VIEW_MATRIX*vec4(VERTEX,1.0)).xyz)) discard; // 守りの円の中には描かない
 	float n=vnoise(vec3(u*vec2(1.9*sqrt(tall),1.9)+seed,seed+age*0.25)), f=vnoise(vec3(u*vec2(4.7*sqrt(tall),4.7)-seed,age*0.45)), k=n*0.62+f*0.38;
 	float a=smoothstep(0.05,0.42,1.0-r-(1.0-k)*(0.75-0.35*sea)+0.12);
 	float z=texture(depth_tex,SCREEN_UV).r, ndc=z;

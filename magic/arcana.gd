@@ -42,12 +42,17 @@ func aim() -> Vector3:
 		at = d * (p.R + p.ground(d))
 	return at
 
+# いま放てば力が届く所: 術者から狙う点までの道すじと、そこからの隔たり。いちばん広い技 (横へ長い裂け目と、弧を描く大刃) に合わせる
+func reach() -> Array:
+	if not g.near or not g.near.landable or g.alt >= FAR: return []
+	var eye := m._eye(); var at := aim(); return [eye, at, maxf(400, eye.distance_to(at) * .75 + 100)]
+
 func _stage(sec: float) -> Stage:
 	var s := Stage.new(); s.k = m.power; s.cast = m.casts; s.add_to_group("spell")
 	var look := m._look(); var up := g.ship.basis.y
 	if g.near and g.near.landable and g.alt < FAR:
-		s.p = g.near; s.force = Force.new(s.p)
-		var eye := m._eye(); up = eye.normalized(); var at := aim()
+		s.p = g.near; s.force = m.force; s.tree_exited.connect(s.force.rest)
+		var eye := m._eye(); up = eye.normalized(); var at := s.force.aim(aim())
 		s.position = at; up = at.normalized(); s.dist = eye.distance_to(at)
 		if s.p.gloom_at(at + up) > 0: s.cap = Planet.HALL_H - 4
 		s.p.add_child(s)
@@ -71,7 +76,7 @@ func _stage(sec: float) -> Stage:
 
 # at(s の中の位置)から r 以内を壊す。宇宙では、光るだけで何も壊れない
 const HIT := 1.5   # 技の威力の倍率
-func _hit(s: Stage, at: Vector3, r: float, dmg: float) -> void: g.monsters.hit_near(at, r, dmg * HIT, s.cast, s.crush)
+func _hit(s: Stage, at: Vector3, r: float, dmg: float) -> void: s.force.press(at, r); g.monsters.hit_near(at, r, dmg * HIT, s.cast, s.crush)
 
 func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
 	if not s.p: return
@@ -180,8 +185,7 @@ func black_sun() -> void:
 		r = wide_r / BIG; c = (Vector3.UP * (Crypt.FLOOR + 1 + wide_r * 1.14 - s.p._in_hall(s.position)[1].y) + Vector3.FORWARD * back) / BIG; blast = c
 	_launch(s); _say(s, [[0, "cast", s.grip(), .35], [.02, "pull", c, .8], [2.25, "collapse", blast, 1.1, 1.0, true]])
 	var hole := MeshInstance3D.new(); hole.mesh = Fx._keep("ball", func(): return Shape.ball(1, 2, 64))
-	var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
-	hole.material_override = black; hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hole.position = c; s.add_child(hole)
+	hole.material_override = Shape.shader("pitch"); hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hole.position = c; s.add_child(hole)
 	var rim := Fx.orb(s, c, DUSK, 1.0); var glow := Fx.halo(s, c, DUSK, r * 3.2)
 	var disk := MeshInstance3D.new(); disk.mesh = Fx._keep("plate", func(): var q := PlaneMesh.new(); q.size = Vector2.ONE; return q)
 	disk.material_override = Shape.shader("disk"); disk.cast_shadow = hole.cast_shadow; disk.position = c; s.add_child(disk)
@@ -213,7 +217,8 @@ func _lift(s: Stage, things: Array, c: Vector3) -> void:
 		var at := s.transform.affine_inverse() * f.at; var spin := Vector3(randf(), randf(), randf()).normalized(); var turn := randf_range(3, 7)
 		Fx.flow(n, func(q):
 			var out: Vector3 = (at.origin - Vector3(0, at.origin.y, 0)).rotated(Vector3.UP, q * q * 4) * (1 - q * q)
-			n.transform = Transform3D(Basis(spin, q * q * turn) * at.basis * maxf(1 - q * q * .97, .03), out + Vector3.UP * lerpf(at.origin.y, c.y, q * q)), randf_range(.9, 1.4)).tween_callback(n.queue_free)
+			var to := out + Vector3.UP * lerpf(at.origin.y, c.y, q * q)
+			n.transform = Transform3D(Basis(spin, q * q * turn) * at.basis * maxf(1 - q * q * .97, .03), s.transform.affine_inverse() * s.force.outside(s.transform * to)), randf_range(.9, 1.4)).tween_callback(n.queue_free)
 
 # 蒼穹貫光: 手もとの一点から、遠くへ行くほど広がる太い光条を放つ。通り道のものをなぎ払い、的の先まで貫く
 func lance() -> void:

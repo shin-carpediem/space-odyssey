@@ -115,6 +115,7 @@ var _seen := {}
 func mismatch() -> float:
 	var me := g.walker.pos - earth.position; var most := 0.0
 	var n = earth.mat.get_shader_parameter("dent_n"); var at = earth.mat.get_shader_parameter("dent"); var deep = earth.mat.get_shader_parameter("dent_d")
+	var held = earth.mat.get_shader_parameter("held"); var kept = earth.mat.get_shader_parameter("dent_k")   # 穴が及ばなかった街 (守りの円)
 	for c in earth.chunks.values():   # 描いている草木には、そこへ届く穴がすべて伝わっている
 		if c.props and c.props.visible: for w in [Vector3.ZERO, Vector3.ONE, -Vector3.ONE]: var u: Vector3 = (c.base + w * c.size * .5).normalized(); most = maxf(most, absf(earth.dip(u) - earth.dip(u, earth._close)))
 	for c in earth.chunks.values():
@@ -126,6 +127,9 @@ func mismatch() -> float:
 			var d: Vector3 = v.normalized(); var h: float = v.length() - earth.R
 			for i in (n if n else 0):
 				var q: float = d.distance_to(Vector3(at[i].x, at[i].y, at[i].z)) * earth.R / at[i].w
-				if q < 1.7: h += deep[i] * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q))
+				if q >= 1.7: continue
+				var left := 1.0
+				for j in (held.size() if held and kept[i] else 0): if kept[i] & (1 << j): left *= smoothstep(0.0, 1.0, (d.distance_to(Vector3(held[j].x, held[j].y, held[j].z)) * earth.R - held[j].w - 4) / maxf(12, at[i].w * .2))
+				h += deep[i] * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q)) * left
 			most = maxf(most, absf(h - earth.height(d)))
 	return most
