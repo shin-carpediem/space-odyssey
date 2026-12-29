@@ -1,7 +1,7 @@
 // 地球でない星の地表。文明ごとに、地面そのものが見慣れない理屈でできている。模様は歩く目の高さから宇宙まで、同じものが続いて見える
 // style は Themes.LOOK の番号
 // 1近未来: 等高線に光を通した段丘  2電脳: 黒曜石の六角と走る信号  3古代: 金の筋の走る大理石  4蒸気: 緑青と錆に埋もれた歯車の化石
-// 5菓子: 渦を巻く飴と、重ね菓子の崖  6機械: 継ぎ合わせた鋼板と回路  7水晶: 面ごとに色の変わる結晶
+// 5菓子: 渦を巻く飴と、重ね菓子の崖  6機械: 継ぎ合わせた鋼板と回路  7水晶: gem_ground.gdshaderinc
 vec2 cube_uv(vec3 d){ vec3 a=abs(d); return a.y>=max(a.x,a.z)?d.xz/a.y:(a.x>=a.z?d.zy/a.x:d.xy/a.z); } // 面の境でしか途切れない平らな座標
 float hash2(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float line(float x,float w,float aa){ return smoothstep(w+aa,w,abs(x))*clamp(w*2.5/(w+aa),0.0,1.0); } // 遠くでは細らせず、淡くする
@@ -40,13 +40,6 @@ void alien(int style,vec3 up,vec3 view,float R,float h,float dist,float rocky,fl
 		col=mix(col,lay*(0.55+0.6*mix(g2.g,g2.b,rocky)+0.3*g1.g),mix(0.72,0.95,rocky)); col*=mix(1.0,0.62,smoothstep(0.25,0.0,band)); // 段の影
 		glow+=mix(vec3(0.05,0.75,0.95),vec3(0.4,1.0,1.0),main_k)*ring*(0.10+0.9*main_k*smoothstep(0.55,1.0,vnoise(vec3(q*0.02,t*0.4))))*smoothstep(0.7,0.2,aw);
 		bh+=smoothstep(0.1,0.6,band)*mix(0.1,0.7,rocky)*smoothstep(500.0,60.0,dist);
-	}else if(style==7){
-		float fa=g3.b, fb=g2.b; float ang=dot(view,normalize(vec3(fa-0.5,fb-0.5,0.6))); // 結晶の面は、見る向きで色が変わる
-		vec3 ir=rainbow(fa*1.6+fb*0.5+ang*0.9+big); ir=mix(vec3(dot(ir,vec3(0.33))),ir,0.8);
-		col=mix(col,vec3(0.10,0.09,0.30)+ir*vec3(0.42,0.34,0.62),mix(0.5,0.85,rocky)); col*=0.45+1.0*fb;
-		float v=abs(vnoise(vec3(q*0.045,1.0))+0.35*(patch_n-0.5)-0.5); float vein=line(v,0.006,aa*0.05); float beat=0.35+0.65*pow(0.5+0.5*sin(dot(q,vec2(0.021,0.017))-t*1.1),4.0);
-		glow+=mix(vec3(0.15,0.75,1.0),vec3(0.85,0.25,1.0),big)*(vein*0.7+smoothstep(0.05,0.0,v)*0.10)*beat;
-		bh+=(fb*0.55+g1.b*0.06*fine_k)*smoothstep(260.0,20.0,dist)+fa*2.2*smoothstep(15.0,60.0,dist)*smoothstep(900.0,200.0,dist); ro=mix(0.38,0.2,fb); 
 	}else if(style==3){
 		float m1=abs((vnoise(vec3(q*0.011,3.0))+0.6*(big-0.5))-0.5), m2=abs(vnoise(vec3(q*0.09,4.0))+0.5*(mid-0.5)-0.5);
 		vec3 marble=mix(vec3(0.56,0.53,0.48),vec3(0.30,0.31,0.34),smoothstep(0.16,0.0,m2)*0.55)*(0.6+0.55*g2.b); float gold=max(line(m1,0.010,aa*0.012),line(m2,0.012,aa*0.09)*0.6);

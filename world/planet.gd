@@ -25,6 +25,7 @@ var n_cont := FastNoiseLite.new()
 var n_mtn := FastNoiseLite.new()
 var n_det := FastNoiseLite.new()
 var n_crater := FastNoiseLite.new()
+var n_rift := FastNoiseLite.new()   # 水晶の星の、割れ目からの隔たり
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
 var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)
@@ -34,6 +35,8 @@ var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつな�
 var tree_mesh: Mesh
 var tree_forms := []         # 地球の木: [近景の形たち, 遠景の形たち]。ほかの星は空
 var rock_mesh: Mesh
+var ledge_mesh: Mesh         # 水晶の星の、稜線に突き出る割れた棚
+var rock_forms := []         # 水晶の星の、壊せる結晶の群れ: [近景の形たち, 遠景の形たち]
 var rock_far: Mesh           # 遠くの岩(粗い版)
 var grass_mesh: Mesh
 var tree_far: Mesh           # 遠くの木(板の少ない版)
@@ -57,6 +60,7 @@ class Crater:
 	var from := 0.0; var goal := 0.0; var t := 1.0
 	func aim(to: float) -> void: if to != goal: from = depth; goal = to; t = 0.0
 var craters: Array[Crater] = []   # 記録 (scars.craters) にあるものと、消えて埋まりかけているもの
+var gem: Gem                 # 水晶の星の、見上げる大きさの柱と峰
 var plants: Array[ShaderMaterial] = []   # 草木と岩の材質。地面と一緒に上げ下げする
 var _told := Vector3.INF      # 草木に伝えてある、星の中心
 var falling := []            # 落ちてくる隕石や、放たれた技: [その向き, 逃げるべき半径]
@@ -110,6 +114,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	n_crater.seed = body.seed; n_crater.frequency = 7.0 / R
 	n_crater.fractal_type = FastNoiseLite.FRACTAL_NONE
 	n_crater.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	if body.gem: n_crater.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE; n_crater.frequency = 1 / 150.0; n_rift = n_crater.duplicate(); n_rift.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
 	max_depth = int(ceil(log(R * 1.57 / 36.0) / log(2.0)))
 	if indices.is_empty():
 		for j in W - 1:
@@ -132,6 +137,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		_plan_cities()
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
 		"R": R, "dent_R": R, "amp": amp, "sea": sea, "lava": 1.0 if body.type == "lava" else 0.0, "dunes": 1.0 if body.type == "desert" else 0.0, "frost": 1.0 if body.type == "ice" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
+	if body.gem: Gem.dye(body, mat)
 	if not cities.is_empty():
 		var th: Dictionary = Themes.INFO[body.theme]
 		mat.set_shader_parameter("earth", 1.0 if body.map else 0.0)
@@ -147,7 +153,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		mat.set_shader_parameter("road_line", Shape.v3(th.get("line", Color.BLACK)))
 		mat.set_shader_parameter("road_glow", th.glow)
 		mat.set_shader_parameter("lanes", 1.0 if body.theme in ["earth", "cyber", "future"] else 0.0)
-	if body.has_sea():
+	if body.has_sea() and not body.gem:   # 水晶の星の海は、地形そのもの (Gem.land)
 		sphere(R + sea, Shape.shader("water", {"col": Shape.v3(body.water), "lava": 1.0 if body.type == "lava" else 0.0}), 256).material_override.render_priority = -2   # 地球の靄 (shaders/mist.gdshader) を水面にも重ねるため、先に描く
 	if body.clouds > 0:
 		var cl := sphere(R + amp * 1.9, Shape.shader("clouds", {"sun": sun, "cover": body.clouds, "seed": float(body.seed % 50), "tint": Shape.v3(body.atmo.lerp(Color.WHITE, .75))}), 96)
@@ -164,8 +170,10 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	carved = body.map and not ridge_at.is_empty()
 	if body.theme == "earth": _free_doors()
 	if not body.map:
+		if body.gem: for n in ruins: var d := n.position.normalized(); n.position = d * (R + maxf(Gem.land(self, d), sea + 6))
 		for n in ruins: _sites.append(n.transform)
 		for n in doors: _settle_door(n)
+	if body.gem: gem = Gem.new(self)
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
 		_install(k, _build(k))
@@ -222,7 +230,7 @@ func _gully(dir: Vector3) -> float:
 var _sites: Array[Transform3D] = []   # 遺構の置き場所。遺構と扉を置き終えてから入れる
 func _open_height(dir: Vector3) -> float:
 	if _sites.is_empty(): return _plain_height(dir)
-	var h := _graded(dir, cities.size())   # 街の建たない敷地は、ならさず、元の野山のまま
+	var h := Gem.land(self, dir) if body.gem else _graded(dir, cities.size())   # 街の建たない敷地は、ならさず、元の野山のまま
 	for at in _sites:
 		if dir.distance_squared_to(at.basis.y) * R * R > 36000: continue
 		var l := (dir * at.origin.length() - at.origin) * at.basis   # 遺構から見た位置。+Z が参道
@@ -443,6 +451,7 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	for c in cities:
 		var q := c.push_out(pos, margin)
 		if q != pos: return q
+	if gem: var q := gem.push_out(pos, margin); if q != pos: return q
 	for q in pools:
 		if pos.distance_squared_to(q[0].position) < 32400: var l: Vector3 = q[0].basis.inverse() * (pos - q[0].position); var to := Falls.push_out(l, margin); return q[0].position + q[0].basis * to if to != l else pos
 	for n in wonders:   # ponytail: 山と一枚岩は円柱の壁として押し返すだけで、登れない。登らせるなら、形を地形の高さに足す。円柱は下へ限りなく延びるので、星の裏側 (dot が負) は除く
@@ -460,7 +469,7 @@ func ground(dir: Vector3) -> float:
 # その場所の水面の高さ。海か、滝つぼ
 func water(dir: Vector3) -> float:
 	if pools: var q := Falls.pool_at(self, dir); if not q.is_empty() and q[0] < 5: return q[1]
-	return sea
+	return Body.NO_SEA if body.gem else sea   # 固まった海は、地面と同じ
 
 # 人が立てる高さ。水には胸まで浸かる
 func wade(dir: Vector3) -> float:
@@ -515,6 +524,7 @@ func _build(k: Vector4i) -> Dictionary:
 			norms[j * W + i] = (pts[c + 1] - pts[c - 1]).cross(pts[c + W] - pts[c - W]).normalized()
 			var low := lowness(pts[c].length() - R)
 			tint[j * W + i] = Color(clampf(moisture(pts[c].normalized(), low) * .5 + .5, 0, 1), clampf(low, 0, 1), 0, 1 - clampf(cuts[c] / 40, 0, 1))
+	if body.gem: for i in W * W: tint[i] = Color(Gem.glowing(self, verts[i].normalized()), 0, 0)
 	var out := {"center": pts[(W * W) / 2], "size": R * 1.57 / (1 << k.y), "v": verts, "n": norms, "c": tint}
 	if k.y == max_depth - 2 or k.y == max_depth:
 		_scatter(k, a0, b0, step, out)
@@ -528,7 +538,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 	var mid := face_dir(k.x, a0 + step / 2, b0 + step / 2); var vacant := lots.slice(cities.size()).any(func(c): return c.distance(mid) < c.radius + step * R)
 	for kind in kinds:
 		var list := []
-		var n: int = {"grass": 340, "flower": 16, "tree": 60, "rock": 20}[kind]
+		var n: int = {"grass": 700 if body.gem else 340, "flower": 16, "tree": 60, "rock": 60 if body.gem else 20}[kind]
 		if (kind == "tree" and body.tree < 0) or (kind in ["grass", "flower"] and not body.type in ["terra", "exotic"]):
 			n = 0
 		if n > 0 and kind == "tree" and body.type in ["desert", "ice"]:
@@ -549,7 +559,8 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 				continue
 			var h := _plain_height(dir) if fixed else natural_height(dir)
 			var rule: Array = ECO_FLORA[ecotope(dir, h)]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる
-			if h < sea + 2.5 or rng.randf() >= rule[ECO_COL[kind]]:
+			if body.gem and not fixed and n_det.get_noise_3dv(dir * R * 1.7) < (.02 if kind == "grass" else -.1) + .12 * rng.randf(): continue   # 足もとの細かな結晶は、寄り集まって床を覆う
+			if h < sea + 2.5 or rng.randf() >= (rule[ECO_COL[kind]] if fixed or not body.gem else 1.0):
 				continue
 			if kind == "tree": s *= rule[1]
 			var nor := normal_at(dir, fixed)
@@ -569,6 +580,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var form := Vector3.ONE if kind != "tree" else Vector3(1 + .28 * sin(s * 91.7), 1 + .3 * sin(s * 57.3), 1 + .28 * sin(s * 91.7))   # 木は一本ずつ、背丈と枝張りが違う
 			list.append(Transform3D(b.scaled_local(form * s), dir * (R + h - sink)))
 		out[kind] = list; rng = first
+	if body.gem and k.y == max_depth - 2: out["ledge"] = Gem.ledges(self, k, a0, b0, step)
 	out["wild"] = Flora.wild(self, k, a0, b0, step, out.get("tree", []))   # 地球の森の下草と倒木 (飾りだけ)
 
 func _install(k: Vector4i, r: Dictionary) -> void:
@@ -592,9 +604,16 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 		if r.has("flower"): var half: int = r.flower.size() / 2; r["flower2"] = r.flower.slice(half); r.flower = r.flower.slice(0, half)
 		Flora.plant(self, root, body.leaf, Flora.clear_of(self, r.wild, r.center, r.size, k))
 		if r.has("tree") and not tree_forms.is_empty(): Flora.plant_trees(self, root, r.tree, k, c.things)
+		if r.has("rock") and not rock_forms.is_empty(): Flora.plant_trees(self, root, r.rock, k, c.things, "rock", rock_forms)
+		if r.has("ledge"):   # 稜線の割れた棚。遺構と扉のまわりには出さない
+			var at: Array = r.ledge.filter(func(x): return not ruin_near(x.origin, HALL + 70) and doors.all(func(d): return d.position.distance_to(x.origin) > 24))
+			if not at.is_empty():
+				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = ledge_mesh; mm.instance_count = at.size()
+				for i in at.size(): mm.set_instance_transform(i, at[i])
+				var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(n)
 		if ruin_near(r.center, (HALL + 15 if body.map else 112.0) + r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not _paved(x.origin))   # 石の床から草花を生やさない
 		for kind in ["tree", "rock", "grass", "flower", "flower2"]:
-			if r.has(kind) and not r[kind].is_empty() and not (kind == "tree" and not tree_forms.is_empty()):
+			if r.has(kind) and not r[kind].is_empty() and not (kind == "tree" and not tree_forms.is_empty() or kind == "rock" and not rock_forms.is_empty()):
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.mesh = {"tree": tree_mesh, "rock": rock_mesh, "grass": grass_mesh, "flower": flower_mesh, "flower2": flower_mesh2}[kind]
@@ -922,6 +941,10 @@ func raycast(from: Vector3, dir: Vector3, far: float) -> Vector3:
 func _make_props() -> void:
 	tree_mesh = Flora.tree(body); tree_far = Flora.tree(body, true)
 	if body.map: tree_forms = [Flora.woods(body, false), Flora.woods(body, true)]
+	if body.gem:
+		rock_forms = [Gem.forms(body, false), Gem.forms(body, true)]; ledge_mesh = Gem.ledge(body); grass_mesh = Gem.floor_bits(body, 0, false); flower_mesh = Gem.floor_bits(body, 1, true); flower_mesh2 = Gem.floor_bits(body, 2, true)
+		for m in rock_forms[0] + rock_forms[1] + [ledge_mesh, grass_mesh, flower_mesh, flower_mesh2]: adopt(m)
+		return
 	rock_mesh = Oddity.rock(body, false); rock_far = Oddity.rock(body, true)
 	grass_mesh = Flora.grass(body.cols[1].lerp(body.leaf, .35))
 	flower_mesh = Flora.flower(Color.from_hsv(fposmod(body.seed * .37, 1), .55, .95))

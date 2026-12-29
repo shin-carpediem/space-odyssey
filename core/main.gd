@@ -410,7 +410,7 @@ func _wormhole(dt: float, was: Vector3) -> void:
 
 func _flying_action() -> Action:
 	if not near or not near.landable or alt >= 80: return null
-	if near.height((ship.position - near.position).normalized()) <= near.sea + 1: return Action.new("水面・溶岩には着陸できない")
+	if not near.body.gem and near.height((ship.position - near.position).normalized()) <= near.sea + 1: return Action.new("水面・溶岩には着陸できない")
 	return Action.new("[F] 着陸する", _land)
 
 func _riding_action() -> Action:

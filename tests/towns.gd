@@ -1,0 +1,68 @@
+extends "res://tests/play.gd"
+# 地球以外の星の街: 減らしたあとも、残る街・扉・遺構の番号がずれず、街のなくなった所に立てること。水晶の星 (Body.gem)
+var gems := []
+
+func run() -> void:
+	title = "街の数"
+	var solar := Galaxy.bodies(Galaxy.START, "x")
+	for b in solar:
+		if not b.landable(): continue
+		var p := made(b); var want: int = 24 if b.map else Themes.INFO[b.theme].get("towns", 16)
+		check(p.cities.size() <= want and (p.cities.size() == want or p.lots.size() < want), "%s の街 %d" % [b.name, p.cities.size()])
+		check(range(p.cities.size()).all(func(i): return p.cities[i] == p.lots[i] and p.cities[i].title == (Planet.EARTH_CITIES[i][0] if b.map else Themes.city_name(b.theme, i, 1))), b.name + ": 残る街の番号と名は、減らす前と同じ")
+		if b.map: p.free(); continue
+		check(p.doors.size() % 2 == 0 and p.doors.size() > 20 and p.doors.all(func(d): var up: Vector3 = d.basis.y; return absf(d.position.length() - p.R - p.height(up)) < .05 and p.height(up) >= p.sea + 8 and p.push_out(d.position + d.basis.z * 4.5, .6) == d.position + d.basis.z * 4.5), b.name + ": 扉は陸の地面に立ち、前がふさがれない")
+		var bad := 0   # 建たない敷地には、ならした跡も当たりも残らない
+		for c in p.lots.slice(p.cities.size()):
+			for q in 9: var at: Vector3 = c.at(cos(q * .7) * q * 20, sin(q * .7) * q * 20).origin.normalized(); bad += int(p.in_city(at) or not is_equal_approx(p.natural_height(at), Gem.land(p, at) if b.gem else p._raw_height(at)) and p._sites.all(func(s): return s.origin.distance_to(at * p.R) > 200) and p.cities.all(func(o): return o.distance(at) > o.radius + 180))
+		check(bad == 0, "%s: 街の建たない敷地は、元の野山に戻る (外れ %d)" % [b.name, bad])
+		if b.gem: gems.append(b)
+		p.free()
+	title = "水晶の星"
+	check(not gems.is_empty(), "太陽系に水晶の星がある")
+	for b in gems: crystal(b)
+	await old_save()
+
+func made(b: Body) -> Planet:
+	var p := Planet.new(); root.add_child(p); p.setup(b, 1); return p
+
+func crystal(b: Body) -> void:
+	var p := made(b)
+	check(p.cities.is_empty() and p.gem.pillars.size() > 200, "街がなく、大きな柱が立つ")
+	check(p.ruins.size() >= 3 and p.ruins.all(func(n): return range(30).all(func(i): var at: Vector3 = n.transform * Vector3(0, 0, 150 - i * 5); at = at.normalized() * (p.R + p.wade(at.normalized())); return p.push_out(at, .6).distance_to(at) < .01)), "遺構へは、参道から中心まで、何にも当たらずに歩ける")
+	var stuck := 0; var under := 0
+	for i in p.gem.pillars.size():   # どの柱のそばからでも、押し出された先はもう押されない
+		var q: Gem.Pillar = p.gem.pillars[i]; var t := q.foot.normalized().cross(Vector3(.3, .8, .5)).normalized()
+		for k in 6:
+			var d := (q.foot + t.rotated(q.foot.normalized(), k * 1.05) * q.w * (k % 3) * .5).normalized(); var at := d * (p.R + p.wade(d)); var to := p.push_out(at, .6)
+			stuck += int(p.push_out(to, .6).distance_to(to) > .01); under += int(to.length() < at.length() - .1)
+	check(stuck == 0 and under == 0, "柱の束に挟まれない (挟まる %d, 沈む %d)" % [stuck, under])
+	var shelf := []; var step := 2.0 / (1 << p.max_depth - 2); for k in 6: for i in 4: shelf += Gem.ledges(p, Vector4i(k, p.max_depth - 2, i, i), -1 + i * step, -1 + i * step, step)
+	check(shelf.size() > 5 and shelf.all(func(x): return absf(x.origin.length() - p.R - p.height(x.origin.normalized())) < .5 and x.origin.length() > p.R + p.sea + 5), "割れた棚は、陸の地面から突き出る (%d)" % shelf.size())
+	var sea := 0; var steep := 0
+	for i in 4000:
+		var y := 1.0 - (i + .5) / 2000.0; var a := i * 2.399963; var d := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)); var h := p.height(d)
+		if h <= p.sea: sea += 1; steep += int(absf(p.wade(d) - p.sea) > .01 or p.water(d) > -1e8)
+	check(sea > 200 and steep == 0, "海は固まった結晶で、その上を歩ける (%d)" % sea)
+	check(p.find_children("*", "MeshInstance3D", false, false).all(func(m): return not m.material_override is ShaderMaterial or not m.material_override.shader.resource_path.ends_with("water.gdshader")), "水の膜はない")
+	p.free()
+
+# 街を減らす前の記録: なくなった街の建物が壊れ、敷地がえぐれている
+func old_save() -> void:
+	title = "前の記録"
+	await boot(false, true); g.monsters.wait = 1e9; g.fauna.wait = 1e9
+	for b in Galaxy.bodies(Galaxy.START, "x"):
+		if not b.landable() or b.map: continue
+		var p := planet(b.name); if p == null: p = g.planets[b.index]
+		if p.lots.size() <= p.cities.size(): continue
+		var i := p.cities.size(); var c: City = p.lots[i]; var key := "%d:%d" % [1, b.index]
+		g.progress.scars.broken = {"b:%s:%d:0" % [key, i]: true, "b:%s:%d:12" % [key, i]: true, "xb:%s:%d:3" % [key, i]: true, "rock:%s:2:3:4:1" % key: true}
+		g.progress.scars.craters = {key: [[c.center.x, c.center.y, c.center.z, 40, 12]]}; g.progress.scars.wrecks = {key: [[c.center.x, c.center.y, c.center.z, 30]]}
+		g.load_system(1); await frames(3); p = g.planets[b.index]; c = p.lots[i]
+		await ship_at(p, c.center, 60); await frames(30)
+		check(g.ship.position.distance_to(p.position) - p.R > p.ground((g.ship.position - p.position).normalized()), p.body.name + ": なくなった街の上から飛べる")
+		var spot := c.center; var t := c.east
+		for k in 400: spot = (c.center + t.rotated(c.center, k * 2.4) * sqrt(k) * 8 / p.R).normalized(); if p.height(spot) > p.sea + 2 and p.normal_at(spot).dot(spot) > .9 and p.push_out(spot * (p.R + p.height(spot)), 12) == spot * (p.R + p.height(spot)): break
+		await land(p, spot); await hold([KEY_W], 1.5); var at: Vector3 = g.walker.pos - p.position
+		check(absf(at.length() - p.R - p.wade(at.normalized())) < .7 and p.push_out(at, .5).distance_to(at) < .05, p.body.name + ": なくなった街の敷地に降りて、歩ける")
+		await boarded()

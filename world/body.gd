@@ -21,6 +21,7 @@ var clouds := 0.0
 var ring := false
 var tree := -1               # 木の種類(Flora.tree)。-1 なら生えない
 var leaf := Color.WHITE
+var gem := 0                 # 星ぜんたいが水晶なら、その育ち方 (Gem.HABITS の番号+1)。0 はふつうの星
 var ruin := false
 var ruin_dir := Vector3.UP
 
