@@ -17,10 +17,16 @@ static func tick(g: Game, p: Planet, f: Monsters.Foe, me: Vector3, dt: float) ->
 static func _near(g: Game, p: Planet, at: Vector3, r: float) -> bool: return g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r
 static func _ground(p: Planet, d: Vector3) -> Vector3: return d * (p.R + p.ground(d) + .6)
 
+# 予兆: 体の光が、すきまへ吸い寄せられて集まり、みるみる明るくなる
+static func _gather(f: Monsters.Foe, col: Color, sec: float) -> void:
+	for at in GAPS:
+		var h := Fx.halo(f, at, col, .9); Fx.motes(f, at, col, int(40 * lerpf(.35, 1, Settings.flash)), -2.4, sec, 0, .03)
+		Fx.flow(h, func(q): Fx.put(h, "fade", q * q * lerpf(.5, 1, Settings.flash)), sec).tween_callback(h.queue_free)
+
 # 層のすきまの三か所から光がもれ、一点に集まって地を焼く。光の当たる所から逃げる
 static func _gaze(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
-	const WARN := 1.5; const SEC := WARN + 1.0; const R := 24.0
-	var col := Color(f.row[3]); var d := me.normalized(); var at := _ground(p, d); f.brace = SEC
+	const WARN := 2.0; const SEC := WARN + 1.0; const R := 24.0
+	var col := Color(f.row[3]); var d := me.normalized(); var at := _ground(p, d); f.brace = SEC; _gather(f, col, WARN); Omen.disc(p, at, R, col, WARN)
 	for i in GAPS.size():
 		var from: Vector3 = f.transform * GAPS[i]; var b := Fx.beam(p, col); var k := 1.0 if i == 0 else .4; b.append(Fx.halo(p, from, col, 1))
 		Fx.flow(b[0], func(t):
@@ -32,11 +38,11 @@ static func _gaze(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 
 # 足もとから噴き上がる連弾。土が舞いはじめた所から走って離れる
 static func _volley(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
-	const WARN := 1.3; const R := 13.0
-	var col := Color(f.row[3]); var up := me.normalized(); var side := up.cross(f.pos - me).normalized(); var steps := []; f.brace = WARN + .5
+	const WARN := 2.0; const R := 13.0
+	var col := Color(f.row[3]); var up := me.normalized(); var side := up.cross(f.pos - me).normalized(); var steps := []; f.brace = WARN + .5; _gather(f, col, WARN)
 	for i in 3:
 		var d := (me + (side * randf_range(-22, 22) + side.cross(up) * randf_range(-22, 22)) * (0.0 if i == 0 else 1.0)).normalized(); var at := _ground(p, d)
-		Shape.spray(p, at, DUST, 10, R * .5, WARN, d)   # 予兆は魔法陣ではなく、足もとから舞いはじめる土
+		Shape.spray(p, at, DUST, 14, R * .5, WARN, d); Omen.disc(p, at, R, col, WARN + i * .25)   # 予兆は魔法陣ではなく、足もとから舞いはじめる土と、地の底からにじむ光
 		steps.append([WARN if i == 0 else .25, func():
 			Fx.burst(p, at + d * 4, col, R * 1.2, .7); Fx.light(p, at + d * 6, col, R * 4, 6, .5); Shape.spray(p, at, DUST, 30, R * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
 			if _near(g, p, at, R): g.struck()])
@@ -44,9 +50,9 @@ static func _volley(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 
 # 踏みつけて、衝撃の輪を広げる。跳べばかわせる
 static func _stomp(g: Game, p: Planet, f: Monsters.Foe) -> void:
-	const WARN := 1.15
-	var r := 30.0 + f.big() * 2; var up := f.pos.normalized(); var at := _ground(p, up); f.brace = WARN + .5
-	Shape.spray(p, at, DUST, 10, r * .5, WARN, up)
+	const WARN := 1.8
+	var r := 30.0 + f.big() * 2; var up := f.pos.normalized(); var at := _ground(p, up); f.brace = WARN + .5; _gather(f, Color(f.row[3]), WARN); Omen.disc(p, at, r, Color(f.row[3]), WARN)
+	Shape.spray(p, at, DUST, 24, r * .5, WARN, up)
 	Fx.script(f, [[WARN, func():
 		Magic._ring(p, at, Color(f.row[3]), r * 1.1, .7); Shape.spray(p, at, DUST, 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
 		if g.walker.grounded and _near(g, p, at, r): g.struck()]])
