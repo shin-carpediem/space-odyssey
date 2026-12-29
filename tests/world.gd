@@ -44,6 +44,11 @@ func run() -> void:
 	check(hem.call("ハワイの火山").all(func(c): return c.s < .2 and c.v < .2) and hem.call("ケニア山").any(func(c): return c.s > .2 and c.v > .25), "海に立つ火山の水ぎわは黒い岩、陸の火山の裾は地面の色")
 	var red_box: AABB = w.filter(func(n): return n.get_meta("name") == "ウルル")[0].mesh.get_aabb()
 	check(absf(red_box.end.y - 51.97) < .1 and red_box.end.x < 110.1 and red_box.position.x > -110.1 and red_box.end.z < 66.1 and red_box.position.z > -66.1, "赤い一枚岩は、溝を彫っても高さが変わらず、外へふくらまない")
+	for who in ["ヨセミテ", "シュガーローフ"]:
+		var skin: ShaderMaterial = w.filter(func(n): return n.get_meta("name") == who)[0].mesh.surface_get_material(0)
+		check(skin.get_shader_parameter("crag") > 0 and skin.shader.code.contains("uniform float crag"), "%s の割れ目を、岩のシェーダーが描く" % who)   # 無い変数への値は、黙って捨てられる
+		var dome: Mesh = w.filter(func(n): return n.get_meta("name") == who)[0].mesh; var b := dome.get_aabb()
+		check(absf(b.end.y - 51.97) < .1 and b.end.x < 110.1 and b.position.x > -110.1 and b.end.z < 66.1 and b.position.z > -66.1 and dome.surface_get_material(0).get_shader_parameter("strata") == 0.0 and Array(dome.surface_get_arrays(0)[Mesh.ARRAY_COLOR]).all(func(c): return c.s < .1), "%s は灰色の花こう岩で、地層の帯がなく、高さと広さは元のまま" % who)
 	var off := 0.0
 	for s in Wonders.SITES:
 		for n in w: if n.get_meta("name") == s[0]: off = maxf(off, n.position.normalized().angle_to(Planet.latlon(s[1], s[2])) * p.R)

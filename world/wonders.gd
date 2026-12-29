@@ -99,6 +99,9 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 		if name == "": name = SITES.filter(func(s): return s[3] == kind)[0][0]
 		if not _made.has(name): _made[name] = _carved(kind, name, ground)
 		return _made[name]
+	if kind == "一枚岩" and name in ["ヨセミテ", "シュガーローフ"]:
+		if not _made.has(name): _made[name] = Shape.merge([_monolith(name)])
+		return _made[name]
 	if _made.has(kind): return _made[kind]
 	var rock := func(c: Color) -> Material: return Themes.mat(c, 0, 0, .95, 7)
 	var grey: Material = rock.call(Color(.33, .31, .29)); var red: Material = rock.call(Color(.5, .25, .14)); var snow := Themes.mat(Color(.92, .95, 1), 0, 0, .6, 9)
@@ -159,18 +162,21 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 	return _made[kind]
 
 # 赤い一枚岩。なだらかな頂から壁へ、雨の流れた浅い溝が縦に下りる。溝は内へだけ彫り、外まわりと高さは変えない。地層の帯は surface.gdshader の strata
-static func _monolith() -> Array:
+static func _monolith(granite := "") -> Array:   # granite: 灰色の花こう岩の名。頂を丸くし、溝を浅く、地層の帯をなくす
 	const RINGS := 26; const SEGS := 215
-	var n := FastNoiseLite.new(); n.seed = 7; n.frequency = 1.3; n.fractal_octaves = 4; var cut := FastNoiseLite.new(); cut.seed = 3; cut.frequency = 1; cut.fractal_octaves = 2
+	var n := FastNoiseLite.new(); n.seed = 7 + granite.length(); n.frequency = 1.3; n.fractal_octaves = 4; var cut := FastNoiseLite.new(); cut.seed = 3 + granite.length(); cut.frequency = 1; cut.fractal_octaves = 2
 	var v := PackedVector3Array(); var c := PackedColorArray(); var at := PackedInt32Array()
 	for i in RINGS + 1:
 		var u := float(i) / RINGS; var wall := smoothstep(.5, .78, u)
 		for j in SEGS:
 			var q := Vector3(cos(TAU * j / SEGS), 0, sin(TAU * j / SEGS)); var y := 46 * smoothstep(1.0, .7, u) * (1 + .24 * n.get_noise_3dv(q * u * 1.6)) - 30 * u * u
+			if granite != "": y = 81.97 * (1 - pow(u, 2.7)) - 30 + 7 * n.get_noise_3dv(q * u * 1.1) * smoothstep(.2, .6, u) * smoothstep(1.0, .8, u)
 			var g := pow(1 - minf(absf(cut.get_noise_3dv(q * 7 + Vector3.UP * u * .5)) * 3.2, 1), 1.5) * wall   # 溝の底で 1
-			v.append(q * Vector3(1, 1, .6) * (110 * u - 5.5 * g) + Vector3.UP * y); c.append(Color(Color(.5, .25, .14) * (1 - .45 * g), 0))
+			v.append(q * Vector3(1, 1, .6) * (110 * u - (1.5 if granite != "" else 5.5) * g) + Vector3.UP * y); c.append(Color((Color(.44, .43, .41) if granite != "" else Color(.5, .25, .14)) * (1 - (.22 if granite != "" else .45) * g), 0))
 			if i == RINGS: continue
 			var k := i * SEGS + j; var w := i * SEGS + (j + 1) % SEGS; at.append_array([k, k + SEGS, w, w, k + SEGS, w + SEGS])
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = at
 	var st := SurfaceTool.new(); st.create_from_arrays(a); st.generate_normals()
-	var m := Themes.mat(Color(.5, .25, .14), 0, 0, .95, 7); m.set_shader_parameter("vivid", true); m.set_shader_parameter("strata", 1.0); return [st.commit(), Transform3D(), m]
+	var m := Themes.mat(Color(.5, .25, .14), 0, 0, .95, 7); m.set_shader_parameter("vivid", true); m.set_shader_parameter("strata", 0.0 if granite != "" else 1.0)
+	if granite != "": m.set_shader_parameter("crag", .5); m.set_shader_parameter("ground", load("res://world/ground.png"))
+	return [st.commit(), Transform3D(), m]

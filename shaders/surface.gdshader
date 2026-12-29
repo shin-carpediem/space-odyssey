@@ -9,7 +9,8 @@ global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 
 uniform bool vivid=false; // 色を頂点から取る (花、名のある山)
 uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大きく揺れる
 uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; uniform float strata=0.0; // 木肌の苔 (地球の森) / 水平の地層の帯 (赤い一枚岩)
-uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌に間近で重ねる質感 (world/ground.py)
+uniform float crag=0.0; // 花こう岩の一枚岩 (wonders.gd) を、遠くからも割れた岩に見せる強さ
+uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌に間近で重ねる質感と、花こう岩の割れ。まわりの山 (terrain.gdshader) と同じ絵 (world/ground.py)
 #include "emerge.gdshaderinc"
 uniform float star=0.0; // star: 空気のない星の遺構。日かげでも、切り石の上の縁と、基壇の段だけが星明かりで読める
 #include "dent.gdshaderinc"
@@ -74,11 +75,17 @@ void fragment(){
 				vec4 t=mix(textureGrad(ground,qx,dx.xy,dy.xy),textureGrad(ground,qy,dx.zw,dy.zw),by), u=mix(textureGrad(ground,qx*3.1,dx.xy*3.1,dy.xy*3.1),textureGrad(ground,qy*3.1,dx.zw*3.1,dy.zw*3.1),by);
 				float crack=t.b*0.6+u.b*0.4, hair=t.r*0.4+u.r*0.6; c*=mix(1.0,mix(0.12+2.1*crack,0.15+1.5*hair,m),close); h+=mix(crack*0.045,hair*0.02,m)*close; } }
 	}else if(kind==7){
-		float f=fbm(p*2.4), ff=fbm(p*9.0), fg=fbm(p*38.0); float cr=smoothstep(0.025,0.0,abs(fbm(p*1.7+5.0)+(ff-0.5)*0.12-0.5)); // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
-		c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*mix(1.0,0.7+0.6*fg,near)*(1.0-0.4*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid+fg*0.012*near;
+		float f, ff, wall=0.0;
+		if(crag>0.0){
+			vec3 w=pow(a,vec3(6.0)); w/=w.x+w.y+w.z; vec3 u=p*0.021, v=p.yzx*0.12; ff=texture(ground,v.yz).b*w.y+texture(ground,v.zx).b*w.z+texture(ground,v.xy).b*w.x; f=texture(ground,u.yz).b*w.x+texture(ground,u.zx).b*w.y+texture(ground,u.xy).b*w.z;
+			c*=mix(1.0,0.52+0.48*f+0.56*ff,crag); if(near>0.0) c*=mix(1.0,0.7+0.6*vnoise(p*3.0),near); wall=(f*2.4*smoothstep(1500.0,250.0,dist)+ff*0.55*mid)*crag;
+		}else{
+			f=fbm(p*2.4); ff=fbm(p*9.0); float fg=fbm(p*38.0); float cr=smoothstep(0.025,0.0,abs(fbm(p*1.7+5.0)+(ff-0.5)*0.12-0.5)); // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
+			c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*mix(1.0,0.7+0.6*fg,near)*(1.0-0.4*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid+fg*0.012*near;
+		}
 		if(strata>0.0){ float y=p.y+(g-0.5)*2.0+vnoise(p*0.05)*5.0; c*=mix(1.0,mix(0.64,1.28,smoothstep(0.25,0.75,vnoise(vec3(y*0.33,3.0,1.0))*0.65+vnoise(vec3(y*1.1,7.0,1.0))*0.35)),strata*smoothstep(0.97,0.8,n.y)); } // 色の濃い層と薄い層が、壁に水平に重なる
 		c=mix(c,vec3(0.10,0.14,0.04),smoothstep(0.55,0.75,f)*smoothstep(0.3,0.9,n.y)*0.5*moss); // 苔
-		if(vivid){ float s=smoothstep(0.4,0.6,COLOR.a+((f-0.5)*0.4+(ff-0.5)*0.25)*mid); c=mix(c,vec3(0.80,0.86,0.95)*mix(0.86,1.06,f),s); h*=1.0-0.75*s; ro=mix(ro,0.6,s); } // 名のある山の雪 (wonders.gd の _carved)。縁は岩の凹凸に沿ってちぎれる
+		if(vivid){ float s=smoothstep(0.4,0.6,COLOR.a+((f-0.5)*0.4+(ff-0.5)*0.25)*mid); c=mix(c,vec3(0.80,0.86,0.95)*mix(0.86,1.06,f),s); h*=1.0-0.75*s; wall*=1.0-0.8*s; ro=mix(ro,0.6,s); } h+=wall; // 名のある山の雪 (wonders.gd の _carved)。縁は岩の凹凸に沿ってちぎれる
 		float e=dot(sky_up,air_sun); float dark=smoothstep(0.05,-0.25,e); // 地球の月明かりと朝夕の靄の中では、赤い岩も色を失い、まわりの岩になじむ
 		c=mix(c,vec3(dot(c,vec3(0.25,0.55,0.2)))*mix(vec3(1.12,1.0,0.88),vec3(0.92,1.0,1.1),dark),earthly*(0.65*smoothstep(0.36,0.08,e)+0.15*dark));
 	}else if(kind==8){
