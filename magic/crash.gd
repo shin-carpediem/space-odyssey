@@ -1,5 +1,5 @@
 class_name Crash extends Node3D
-# 空から落ちた大きな物が、地面や海に当たった瞬間。閃光、外へ走る土煙、噴き上がる煙の柱、弧を描いて飛ぶ土砂。海なら水柱と、広がる波の輪。
+# 空から落ちた大きな物が、地面や海に当たった瞬間。閃光、外へ走る土煙、噴き上がる煙の柱、弧を描いて飛ぶ土砂。海なら縦に伸びる水の筋と、上でほどけるしぶき、広がる波の輪。
 # 煙の一つ一つの道すじはシェーダー (shaders/crash.gdshader) が時計 age から出し、ここは並べて時計を進めるだけ。当たりの強さや範囲には関わらない
 const SEC := 9.0     # すべてが薄れて消えるまで
 const FRONT := 44; const COLUMN := 32; const SPLASH := 40   # 地を走る煙、柱、飛ぶ土砂の数
@@ -31,7 +31,8 @@ func _smoke(p: Planet, big: float, reach: float, sea: bool, col: Color) -> Multi
 				var d := (transform * (side * reach * randf_range(.8, 1.05))).normalized(); out = transform.affine_inverse() * (d * (p.R + p.ground(d)))   # 走りきる先の地面の高さに合わせる
 				rise = big * randf_range(.12, .5) * (.4 if sea else 1.0); size = big * randf_range(.65, 1.15) * (.5 if sea else 1.0); hot = .4
 			1:
-				var h := (i - FRONT + randf()) / COLUMN; out = side * big * (randf_range(.05, .42) * (1.7 - h) if sea else randf_range(.1, .6) * (.5 + h)); rise = big * (.4 + h * (3.4 if sea else 3.1)); size = big * randf_range(.7, 1.05) * (1.15 - h * .6 if sea else .75 + h * .6); wait = .05 + h * .12; hot = 1.0
+				var h := (i - FRONT + randf()) / COLUMN; out = side * big * (randf_range(.05, .85) * (1.3 - h) if sea else randf_range(.1, .6) * (.5 + h)); rise = big * (.4 + h * (3.4 if sea else 3.1)); size = big * (randf_range(.2, .42) if sea else randf_range(.7, 1.05) * (.75 + h * .6)); wait = .05 + h * .12; hot = 1.0
+			2 when sea: out = side * big * randf_range(.3, 1.5); rise = big * randf_range(1.6, 4.0); size = big * randf_range(.35, .75); wait = randf_range(.25, .8)   # 筋の上でほどける、細かいしぶき
 			2: out = side * big * randf_range(1.0, 2.6); rise = big * randf_range(1.2, 2.8); size = big * randf_range(.12, .3); hot = .8
 		mm.set_instance_transform(i, Transform3D(Basis(out, Vector3.UP * rise, Vector3.BACK * size), Vector3.ZERO)); mm.set_instance_custom_data(i, Color(wait, randf(), kind, 0.0 if sea else hot))
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-1, -.5, -1) * reach * 1.5, Vector3(3, 2, 3) * reach)
