@@ -1,6 +1,6 @@
 class_name Trench extends Planet.Crater
 # 地面を一直線にえぐった溝。底は丸く深く、縁は盛り上がる。穴 (Planet.Crater) と同じ列に並び、同じ時計で深くなり、復活の魔法で埋まり、記録に残る。
-# 使い方: var line := Trench.fit(p, 始点, 終点, 半幅) で、街・遺構・自然遺産の手前までに縮め、空でなければ Trench.carve(p, line, 半幅, 深さ)。始点と終点は、星の中心からの向き
+# 使い方: var line := Trench.fit(p, 始点, 終点, 半幅) で、街・遺構・自然遺産・水晶の柱の手前までに縮め、空でなければ Trench.carve(p, line, 半幅, 深さ)。始点と終点は、星の中心からの向き
 # 式は shaders/trench.gdshaderinc と同じ。片方だけを変えると、見える地面と立つ高さが食い違う
 const SHOWN := 8             # 一度に描ける数。shaders/trench.gdshaderinc の配列の長さと一致させること
 const RUN := .55             # 溝が端まで走りきるのは、深くなりきるまで (Planet.SINK) のこの割合
@@ -12,12 +12,14 @@ func _init(q: Array) -> void:
 
 # --- 刻む ---
 static func fit(p: Planet, from: Vector3, to: Vector3, half: float) -> Array[Vector3]:
-	var n := int(from.distance_to(to) * p.R / half * 2) + 1; var out: Array[Vector3] = []
+	var n := int(from.distance_to(to) * p.R / half * 2) + 1; var out: Array[Vector3] = []; var mid := from.slerp(to, .5) * p.R; var far := from.distance_to(to) * p.R / 2 + half * 2
+	var posts: Array = p.gem.pillars.filter(func(q): return q.foot.distance_to(mid) < far + q.foot.length() - p.R + q.w) if p.gem else []   # 水晶の星の、壊れない大きな柱
 	for i in n + 1:
 		var d := from.slerp(to, float(i) / n)
-		if _free(p, d, half * 1.7): out.append(d)
+		if _free(p, d, half * 1.7) and posts.all(func(q): return q.foot.normalized().distance_to(d) * p.R > half * 1.3 + q.w): out.append(d)
 		elif not out.is_empty(): break
-	return [out[0], out[-1]] as Array[Vector3] if out.size() > 6 else [] as Array[Vector3]   # 短い切れはしになるなら、刻まない
+	var line: Array[Vector3] = []; if out.size() > 6: line.assign([out[0], out[-1]])
+	return line   # 短い切れはしになるなら、刻まない
 
 # そこを中心に r まで崩れても、街にも、遺構と参道にも、自然遺産にも届かないか
 static func _free(p: Planet, d: Vector3, r: float) -> bool:

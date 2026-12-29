@@ -2,7 +2,7 @@ extends "res://tests/magic.gd"
 # 一直線の溝: 刻む、街と遺構と自然遺産の手前で止まる、立つ高さと見える高さが合う、草木が消える、記録に残る、復活の魔法で戻る
 func run() -> void:
 	await boot(); earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1)
-	await carving(); stopping(); await mending(); weathering()
+	await carving(); stopping(); await mending(); weathering(); crystal()
 
 func side() -> Vector3: return here().normalized().cross(Vector3.UP).normalized()
 func deep(d: Vector3) -> float: return earth.dip(d.normalized())
@@ -37,3 +37,11 @@ func weathering() -> void:
 	title = "溝の数"; var up := here().normalized(); var e := side()
 	for i in Scars.MAX_TRENCHES + 2: var n := up.rotated(e, .3 + i * .1); Trench.carve(earth, [n, (n * earth.R + e * 200).normalized()] as Array[Vector3], 26, 17)
 	eq((earth.scars.trenches["1:2"] as Array).size(), Scars.MAX_TRENCHES, "古いものから風化する"); earth.fill(up * earth.R, 1e5)
+
+func crystal() -> void:
+	title = "水晶の柱の手前で止まる"; var p := planet("エウロパ"); var cut := 0
+	for i in range(0, p.gem.pillars.size(), 9):
+		var q = p.gem.pillars[i]; var d: Vector3 = q.foot.normalized(); var e := d.cross(Vector3(.3, .7, .6)).normalized(); var line := Trench.fit(p, (d * p.R - e * 400).normalized(), (d * p.R + e * 300).normalized(), 26)
+		if line.is_empty(): continue
+		cut += 1; check(range(30).all(func(k): return line[0].slerp(line[1], k / 29.0).distance_to(d) * p.R > 26 + q.w), "柱の根もとをえぐらない")
+	check(cut > 3, "柱のあいだには刻める %d" % cut)

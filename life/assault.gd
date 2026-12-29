@@ -138,8 +138,8 @@ static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
 
 # 溝に沿って低く湧き上がり、ゆっくり流れる土煙
 static func _smoke(to: Node3D, p: Planet, line: Array[Vector3]) -> void:
-	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = Fx._keep("puff", Fx._puff); m.albedo_color = Color(.40, .36, .31, .5); m.vertex_color_use_as_albedo = true
+	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = Fx._keep("puff", Fx._puff); m.albedo_color = Color(.43, .36, .28, .85); m.vertex_color_use_as_albedo = true
 	var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = m; s.mesh = q; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var mid := line[0].slerp(line[1], .5); var along := (line[1] - line[0]).slide(mid).normalized()
-	s.amount = 44; s.lifetime = 5.5; s.one_shot = true; s.explosiveness = .8; s.local_coords = true; s.basis = Basis(along, mid, along.cross(mid)); s.position = mid * (p.R + p.ground(mid) + 6)
-	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; s.emission_box_extents = Vector3(line[0].distance_to(line[1]) * p.R / 2, 4, HALF * .8); s.direction = Vector3.UP; s.spread = 50; s.gravity = Vector3.ZERO; s.initial_velocity_min = 4; s.initial_velocity_max = 14; s.damping_min = 2; s.damping_max = 3; s.scale_amount_min = 22; s.scale_amount_max = 46
+	s.amount = 80; s.lifetime = 6.5; s.one_shot = true; s.explosiveness = .85; s.local_coords = true; s.basis = Basis(along, mid, along.cross(mid)); s.position = mid * (p.R + p.ground(mid) + 6)
+	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; s.emission_box_extents = Vector3(line[0].distance_to(line[1]) * p.R / 2, 4, HALF * .8); s.direction = Vector3.UP; s.spread = 50; s.gravity = Vector3.ZERO; s.initial_velocity_min = 8; s.initial_velocity_max = 30; s.damping_min = 3; s.damping_max = 5; s.scale_amount_min = 26; s.scale_amount_max = 70
 	var c := Gradient.new(); c.colors = [Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)]; c.offsets = [0.0, .12, 1.0]; s.color_ramp = c; to.add_child(s); s.emitting = true

@@ -1,6 +1,6 @@
 class_name Monsters
 # 魔法で倒せる巨きなもの。街の外を歩いていると現れ、歩き、立ち止まり、見つめる (動きは foe.gd)。攻めるのは assault.gd に名のある種類だけで、ほかはだれも襲わず、ときどき静かなしぐさを見せる (gesture.gd)。技を当てれば倒せる。
-const MAX := 2                 # 野に同時にいる数。遺構の番人は数えない
+const MAX := 3                 # 野に同時にいる数。遺構の番人は数えない
 # 名前: [読み, 姿, 体色, 光る色, 大きさ, 体力, 速さ, 浮く高さ]
 const KINDS := {
 	"石番兵": ["いしばんぺい", "sentinel", "8a7a66", "ffb040", 2.6, 140.0, 3.0, 0.0],
@@ -115,7 +115,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	wait -= dt; _wards(p, me, dt)
 	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and not p.in_city(me.normalized()):
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
-		wait = randf_range(30, 66) * (.6 if night else 1.0)
+		wait = randf_range(60, 132) * (.6 if night else 1.0)
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var k: String = KINDS.keys().filter(func(n): return n != VAST and n not in WARDS).pick_random()   # どの敵も、どの星でも、同じ割合で出る
 		if randf() < rare and not list.any(func(f): return f.kind == VAST): k = VAST   # 規格外の巨体だけは、まれに。陸にも海にも現れる
