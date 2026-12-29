@@ -110,9 +110,11 @@ func sever() -> void:
 	var s := _stage(5.0); s.burn = 0; var k := s.k; var half := clampf(s.dist / BIG * .6, 14, 70) * minf(k, 2); var tilt: float = randf_range(.12, .3) * [-1, 1].pick_random()
 	var quad: Mesh = Fx._keep("quad", func(): return QuadMesh.new())
 	var way := (s.to_local(g.cam.position) - Vector3.UP * half * .12).normalized()
-	var high := half * .36; var c := Vector3.UP * half * .14
-	var r := Fx.part(s, quad, "rift", Color(.03, .03, .04), {"aspect": half / high * 2, "dark": 1.0})
-	r.basis = Basis.looking_at(-way, Vector3.UP if absf(way.y) < .95 else Vector3.RIGHT) * Basis(Vector3.BACK, tilt) * Basis.from_scale(Vector3(half * 2, high, 1)); r.position = c
+	var long := half if s.cap == INF else minf(half, 29 / BIG)   # 石室の中では、両端が壁に切られない長さに見せる。当たりは変えない
+	var high := long * (.36 if s.cap == INF else .55); var c := Vector3.UP * half * .14
+	var r := Fx.part(s, quad, "rift", Color(.03, .03, .04), {"aspect": long / high * 2, "dark": 1.0})
+	r.basis = Basis.looking_at(-way, Vector3.UP if absf(way.y) < .95 else Vector3.RIGHT) * Basis(Vector3.BACK, tilt) * Basis.from_scale(Vector3(long * 2, high, 1)); r.position = c
+	if s.cap < INF: r.position = Vector3.UP * 8 / BIG - way * 9 / BIG   # 石室の中では番人の奥に開く。手前だと、番人の顔を隠す
 	var axis := r.basis.x.normalized()
 	Fx.put(r, "fade", 0.0); _shake(.2); _launch(s)
 	Fx.flow(r, func(q):
@@ -152,10 +154,13 @@ func boulder() -> void:
 func black_sun() -> void:
 	var s := _stage(6.0); s.crush = true; var k := s.k; var r := minf(minf(5.0 * k, maxf(s.dist / BIG * .3, 8)), s.cap / 2.5); var c := Vector3.UP * r * 1.3   # 地面すれすれに浮かぶ。水平線の上に見える
 	var room := s.cap < INF; var dim := .45 if room else 1.0; var lit := lerpf(.06, 1, Settings.flash) * dim; var wide := 3.5 if room else 6.0   # 石室の中では、光を部屋に収まる大きさと明るさにする。外と同じだと、部屋ごと白い光に入る
-	if room:   # 黒い太陽は番人の奥に浮かべる。手前だと番人を丸ごと隠す。壁に埋まる手前まで
-		var back := 26.0
-		while back > 0 and s.p._in_hall(s.position - s.basis.z.normalized() * back)[2] > 28: back -= 2
-		c += Vector3.FORWARD * back / BIG
+	var blast := c * .5
+	if room:   # 黒い太陽は番人のすぐ奥に浮かべ、玉とふちが天井にも壁にも触れない大きさにする。手前だと番人を丸ごと隠す
+		var back := 11.0; var off := func(b: float) -> float: return s.p._in_hall(s.position - s.basis.z.normalized() * b)[2]
+		while back > 0 and off.call(back) > 22: back -= 1
+		var d: float = off.call(back); var wide_r := minf(r * BIG, 10); var fits := func(q: float) -> bool: return range(13).all(func(i): return Crypt.FLOOR + 1 + q + q * sin(i * PI / 12) < Crypt.roof(d + q * cos(i * PI / 12)) - .3) and d + q < Crypt.APO - .5
+		while wide_r > 2 and not fits.call(wide_r * 1.14): wide_r -= .25
+		r = wide_r / BIG; c = (Vector3.UP * (Crypt.FLOOR + 1 + wide_r * 1.14 - s.p._in_hall(s.position)[1].y) + Vector3.FORWARD * back) / BIG; blast = c
 	_launch(s)
 	var hole := MeshInstance3D.new(); hole.mesh = Fx._keep("ball", func(): return Shape.ball(1, 2, 64))
 	var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
@@ -176,7 +181,7 @@ func black_sun() -> void:
 		Fx.script(s, [[.7, func(): _lift(s, things, c)]])
 	Fx.script(s, [[2.25, func():
 		for n in [hole, rim, disk, glow]: n.queue_free()
-		Fx.burst(s, c * .5, DUSK, 6.0 if room else 26 * k, 2.0, dim); Fx.burst(s, c * .5, Color(1, .75, .5), 3.5 if room else 14 * k, 1.1, dim); Magic._ring(s, Vector3.UP, DUSK * lit, 14.0 if room else 70 * k, 1.4)
+		Fx.burst(s, blast, DUSK, 6.0 if room else 26 * k, 2.0, dim); Fx.burst(s, blast, Color(1, .75, .5), 3.5 if room else 14 * k, 1.1, dim); Magic._ring(s, Vector3.UP, DUSK * lit, 14.0 if room else 70 * k, 1.4)
 		_shake(2.2 * k)
 		_smite(s, Vector3.ZERO, 28 * k); _crater(s, 26 * k)]])
 
