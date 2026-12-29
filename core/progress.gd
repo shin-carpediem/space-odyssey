@@ -37,7 +37,7 @@ func save() -> void:
 	_due = -1.0
 	if not save_enabled: return
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
-	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "visited": visited, "broken": scars.broken, "wards": scars.wards, "craters": scars.craters, "wrecks": scars.wrecks}))
+	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "visited": visited, "broken": scars.broken, "wards": scars.wards, "craters": scars.craters, "trenches": scars.trenches, "wrecks": scars.wrecks}))
 	if f: f.close()
 	if ok:   # 書き切れたものだけを本番にし、ひとつ前を控えに残す
 		if FileAccess.file_exists(SAVE): DirAccess.rename_absolute(SAVE, SAVE + ".bak")
@@ -72,4 +72,5 @@ func restore() -> void:
 	scars.broken = pick.call("broken", {})
 	scars.wards = pick.call("wards", {})
 	scars.craters = pick.call("craters", {})
+	scars.trenches = pick.call("trenches", {})
 	scars.wrecks = pick.call("wrecks", {})

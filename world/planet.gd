@@ -52,7 +52,7 @@ var _city_c := PackedVector3Array()   # 街の中心と、敷地のならしが�
 var _city_near := 0.0
 var scars: Scars
 class Crater:
-	var dir: Vector3; var r: float; var depth := 0.0   # depth はいまの深さ。from から goal へ、少しずつ移る
+	var dir: Vector3; var r: float; var span := 0.0; var depth := 0.0   # span は、横に長い溝 (trench.gd) の長さの半分。depth はいまの深さ。from から goal へ、少しずつ移る
 	var from := 0.0; var goal := 0.0; var t := 1.0
 	func aim(to: float) -> void: if to != goal: from = depth; goal = to; t = 0.0
 var craters: Array[Crater] = []   # 記録 (scars.craters) にあるものと、消えて埋まりかけているもの
@@ -195,6 +195,7 @@ func height(dir: Vector3) -> float:
 func dip(dir: Vector3, some := craters) -> float:
 	var h := 0.0
 	for c in some:
+		if c is Trench: h += c.lift(dir, R); continue
 		var q := dir.distance_to(c.dir) * R / c.r
 		if q < 1.7: h += c.depth * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q))
 	return h
@@ -701,20 +702,22 @@ func _crater_key() -> String: return "%d:%d" % [sys_id, body.index]
 # 記録に合わせて、それぞれの穴の行き先の深さを決める。新しい穴は 0 から深くなり、記録から消えた穴は 0 まで埋まる
 const DENTS := 20   # 一度に動かせる穴の数。dent.gdshaderinc の配列の長さと一致させること
 func _read_craters() -> void:
-	var old := craters; craters = []
+	var old := craters.duplicate(); var now := Trench.read(self, old)   # 地面を作る裏の糸も craters を読むので、出来上がってから差し替える
 	for a in scars.craters.get(_crater_key(), []):
 		var d := Vector3(a[0], a[1], a[2]).normalized(); var i := old.find_custom(func(c): return c.dir.is_equal_approx(d) and is_equal_approx(c.r, a[3]))
 		var c: Crater = old.pop_at(i) if i >= 0 else Crater.new()
-		c.dir = d; c.r = a[3]; c.aim(a[4]); craters.append(c)
+		c.dir = d; c.r = a[3]; c.aim(a[4]); now.append(c)
 	for c in old: c.aim(0.0)
-	craters.append_array(old.slice(0, DENTS - craters.size()))   # ponytail: 埋まりかけが五つ以上重なったら、余りはその場で消す。二秒に五つ埋める技はない
+	now.append_array(old.slice(0, DENTS - now.size())); craters = now   # ponytail: 埋まりかけが五つ以上重なったら、余りはその場で消す。二秒に五つ埋める技はない
 
 func _tell_craters() -> void: _tell_dents([mat], craters); _tell_dents(plants, _close)
 func _tell_dents(to: Array, list: Array) -> void:
+	list = Trench.tell(to, list)
 	var at := PackedVector4Array(list.map(func(c): return Vector4(c.dir.x, c.dir.y, c.dir.z, c.r)))
 	for m in to: m.set_shader_parameter("dent_n", list.size()); m.set_shader_parameter("dent", at)
 	_tell_depth(to, list)
 func _tell_depth(to: Array, list: Array) -> void:
+	list = Trench.tell_depth(to, list)
 	var deep := PackedFloat32Array(list.map(func(c): return c.depth))
 	for m in to: m.set_shader_parameter("dent_d", deep)
 
@@ -722,7 +725,7 @@ func _tell_depth(to: Array, list: Array) -> void:
 var _close: Array[Crater] = []
 func _pick_close(cam: Vector3) -> void:
 	var up := cam.normalized(); var reach := R * 1.57 / (1 << maxi(max_depth - 3, 0)) * 2.8   # 草木を載せるいちばん粗い地形は、親が大きさの 1.9 倍に入ると出る (_visit)。その親の隅まで
-	var now := craters.filter(func(c): return c.dir.distance_to(up) * R < c.r * 1.7 + reach)
+	var now := craters.filter(func(c): return c.dir.distance_to(up) * R < c.r * 1.7 + c.span + reach)
 	if now != _close: _close = now; _tell_dents(plants, _close)
 
 # 地面と一緒に上げ下げする形。その材質に、えぐれた跡を伝える
@@ -763,12 +766,14 @@ func zones() -> Array:
 
 # pos が危ない所なら、その中心(惑星ローカル)。安全なら ZERO
 func danger(pos: Vector3) -> Vector3:
-	var d := pos.normalized()
+	var d := pos.normalized(); var t := Trench.under(craters, d, R)
+	if t != Vector3.ZERO: return t * R
 	for z in zones():
 		if d.distance_to(z[0]) * R < z[1]: return z[0] * R
 	return Vector3.ZERO
 
 func in_crater(pos: Vector3) -> bool:
+	if Trench.under(craters, pos.normalized(), R) != Vector3.ZERO: return true
 	return craters.any(func(c): return c.goal > 0 and pos.normalized().distance_to(c.dir) * R < c.r * 1.15)
 
 func dig(pos: Vector3, r: float, depth: float) -> void:
@@ -782,7 +787,8 @@ func dig(pos: Vector3, r: float, depth: float) -> void:
 func fill(pos: Vector3, r: float, keep := 0.0) -> bool:
 	var a: Array = scars.craters.get(_crater_key(), [])
 	var hit := func(c) -> bool: return Vector3(c[0], c[1], c[2]).distance_to(pos.normalized()) * R <= r + c[3]
-	if not a.any(hit): return false
+	var line := Trench.fill(self, pos, r, keep)
+	if not a.any(hit) and not line: return false
 	if keep > 0:
 		for c in a: if hit.call(c): c[4] *= keep
 	else: scars.craters[_crater_key()] = a.filter(func(c): return not hit.call(c))
@@ -815,7 +821,7 @@ var _riding := []                 # [物, 向き, 動かない分の高さ, 水�
 func _ride(n: Node3D, hides := true) -> void:
 	if still(): return
 	var d := n.position.normalized()
-	if _moving.any(func(q): return q.dir.distance_to(d) * R < q.r * 1.7): _riding.append([n, d, _bare(n) + dip(d) - dip(d, _moving), hides])
+	if _moving.any(func(q): return q.dir.distance_to(d) * R < q.r * 1.7 + q.span): _riding.append([n, d, _bare(n) + dip(d) - dip(d, _moving), hides])
 
 # 扉や瓦礫の下の、えぐれる前の地面の高さ。向きは変わらないので、一度だけ求めて覚えておく
 func _bare(n: Node3D) -> float:
@@ -824,7 +830,7 @@ func _bare(n: Node3D) -> float:
 
 func _over(c: Dictionary, list: Array, reach: float) -> bool:
 	var d: Vector3 = c.base.normalized()
-	return list.any(func(q): return q.dir.distance_to(d) * R < c.size * .8 + q.r * reach)
+	return list.any(func(q): return q.dir.distance_to(d) * R < c.size * .8 + q.r * reach + q.span)
 
 # 穴の深さを一コマ分進める。地面が動いたら true。誰かが地面の高さを使う前に呼ぶ
 func stir(dt: float) -> bool:

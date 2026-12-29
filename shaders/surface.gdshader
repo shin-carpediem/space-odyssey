@@ -20,7 +20,7 @@ void vertex(){ p=VERTEX; n=NORMAL; mossy=0.0; if(reach>0.0) VERTEX*=emerge(MODEL
 	if(lush>0.0){ vec3 u=normalize(MODEL_MATRIX[1].xyz), w=normalize(mat3(MODEL_MATRIX)*NORMAL); grain=vec3(vec2(cos(UV2.x),sin(UV2.x))*COLOR.r*2.0,UV2.y)*length(MODEL_MATRIX[0].xyz); mossy=dot(w,normalize(vec3(0.0,1.0,0.0)-u*u.y+1e-4))*0.6+dot(w,u)*0.9; }
 	if(kind==7) p*=length(MODEL_MATRIX[0].xyz); // 岩の模様は実寸で。大岩で模様が引き伸びない
 	if(sway>0.0){ vec3 o=MODEL_MATRIX[3].xyz; float ph=game_time*1.7+o.x*0.9+o.z*0.7; float k=VERTEX.y*VERTEX.y*sway; VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+0.8)*k; VERTEX.z+=cos(ph*0.8)*k; }
-	char_=0.0; if(dent_n>0){ if(reach>0.0||sway>0.0) char_=charred(MODEL_MATRIX[3].xyz); if(sway>0.0) VERTEX*=burnt_off(MODEL_MATRIX[3].xyz); VERTEX+=dent_local(MODEL_MATRIX); }
+	char_=0.0; if(dent_n>0||trench_n>0){ vec3 to=normalize(MODEL_MATRIX[3].xyz-dent_at); if(reach>0.0||sway>0.0) char_=max(charred(MODEL_MATRIX[3].xyz),trench_burn(to,dent_R,0.0)); if(sway>0.0) VERTEX*=burnt_off(MODEL_MATRIX[3].xyz)*trench_left(to,dent_R); VERTEX+=dent_local(MODEL_MATRIX); }
 }
 float seam(float x,float w){ return smoothstep(w,w*0.35,0.5-abs(fract(x)-0.5)); }
 void fragment(){

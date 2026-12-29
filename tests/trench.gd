@@ -1,0 +1,39 @@
+extends "res://tests/magic.gd"
+# 一直線の溝: 刻む、街と遺構と自然遺産の手前で止まる、立つ高さと見える高さが合う、草木が消える、記録に残る、復活の魔法で戻る
+func run() -> void:
+	await boot(); earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1)
+	await carving(); stopping(); await mending(); weathering()
+
+func side() -> Vector3: return here().normalized().cross(Vector3.UP).normalized()
+func deep(d: Vector3) -> float: return earth.dip(d.normalized())
+
+func carving() -> void:
+	title = "溝を刻む"; var up := here().normalized(); var e := side(); var n := up.cross(e); var from := (up * earth.R + n * 60 - e * 300).normalized(); var to := (up * earth.R + n * 60 + e * 300).normalized()
+	var line := Trench.fit(earth, from, to, 26); check(line.size() == 2 and line[0].distance_to(from) < .001 and line[1].distance_to(to) < .001, "何もない所では、渡したとおりの線"); var trees := earth.things_near(from.slerp(to, .5) * (earth.R + earth.ground(up)), 300).filter(func(f): return f.kind == Fragile.TREE)
+	Trench.carve(earth, line, 26, 17); await frames(20); check(deep(from) < -.1 and absf(deep(to)) < .5, "始まりから終わりへ走る %.2f %.2f" % [deep(from), deep(to)])
+	check(await until(earth.still, 5), "やがて止まる"); await frames(10)
+	for k in [.05, .3, .5, .8, .95]: var d := from.slerp(to, k); check(deep(d) < -15 and deep(d) > -18, "どこでも深い %.1f m" % deep(d))
+	var rims := range(20).map(func(i): return range(20, 40).map(func(w): return deep(from.slerp(to, .1 + i * .04) * earth.R + n * w)).max()); check(rims.all(func(q): return q > 3), "縁が盛り上がる %.1f〜%.1f m" % [rims.min(), rims.max()])
+	check(absf(deep(up * earth.R - n * 20)) < .01 and absf(deep(to * earth.R + e * 60)) < .01, "線の外は変わらない")
+	check(earth.danger(from.slerp(to, .2) * earth.R) != Vector3.ZERO and earth.danger(here()) == Vector3.ZERO, "溝には、生き物も住人も寄りつかない"); check(trees.all(func(f): return not earth.in_crater(f.at.origin) or not earth.stands(f)), "溝の上の木は立っていない")
+	check(earth.mat.get_shader_parameter("trench_n") == 1 and is_equal_approx(earth.mat.get_shader_parameter("trench_b")[0].w, 17.0) and earth.plants.all(func(m): return m.get_shader_parameter("trench_n") == 1), "地面にも草木にも、同じ溝を伝える")
+	await stand(from.slerp(to, .5) * earth.R); check(absf(here().length() - earth.R - earth.natural_height(here().normalized()) + 17) < 2, "底に立てる"); await stand(up * earth.R)
+
+func stopping() -> void:
+	title = "溝は手前で止まる"; var c := earth.cities[0]; var e := c.center.cross(Vector3.UP).normalized()
+	for q in [["街", c.center, func(d): return c.distance(d) - c.radius], ["遺構", earth.ruins[0].position.normalized(), func(d): return earth.ruins[0].position.normalized().distance_to(d) * earth.R - Planet.HALL], ["自然遺産", earth.wonders[0].position.normalized(), func(d): return earth.wonders[0].position.normalized().distance_to(d) * earth.R - earth.wonders[0].get_meta("r")]]:
+		for turn in 6:
+			var way := e.slide(q[1]).normalized().rotated(q[1], turn * TAU / 6); var from: Vector3 = (q[1] * earth.R + way * 1500).normalized(); var line := Trench.fit(earth, from, (q[1] * earth.R - way * 900).normalized(), 26)
+			if not line.is_empty(): check(range(40).all(func(i): return q[2].call(line[0].slerp(line[1], i / 39.0)) > 26 * 1.7), "%sの足もとへは届かない" % q[0])
+	check(Trench.fit(earth, c.center, (c.center * earth.R + e * 60).normalized(), 26).is_empty(), "街の中では刻まない")
+
+func mending() -> void:
+	title = "溝の記録と復活"; var list: Array = g.progress.scars.trenches["1:2"]; eq(list.size(), 1, "記録に残る"); var kept = JSON.parse_string(JSON.stringify(list)); earth.scars.trenches["1:2"] = kept; earth._reshape(); check(earth.still() and earth.craters.size() == 1, "読み直しても、同じ溝のまま動かない")
+	var mid: Vector3 = earth.craters[0].dir; g.magic.current = g.magic.spells.filter(func(s): return s.name == "万象再生")[0]
+	await stand(mid * earth.R); g.magic.cast(); check(await until(func(): return earth.craters.is_empty(), 12), "復活の魔法で埋まる")
+	check(absf(deep(mid)) < .01 and earth.mat.get_shader_parameter("trench_n") == 0 and (g.progress.scars.trenches["1:2"] as Array).is_empty(), "元の高さに戻り、記録からも消える")
+
+func weathering() -> void:
+	title = "溝の数"; var up := here().normalized(); var e := side()
+	for i in Scars.MAX_TRENCHES + 2: var n := up.rotated(e, .3 + i * .1); Trench.carve(earth, [n, (n * earth.R + e * 200).normalized()] as Array[Vector3], 26, 17)
+	eq((earth.scars.trenches["1:2"] as Array).size(), Scars.MAX_TRENCHES, "古いものから風化する"); earth.fill(up * earth.R, 1e5)

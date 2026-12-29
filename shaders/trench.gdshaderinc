@@ -1,0 +1,21 @@
+// 一直線にえぐれた溝の上げ下げ。world/trench.gd と同じ式。dent.gdshaderinc (丸い穴) から呼ばれる
+uniform int trench_n=0; uniform vec4 trench_a[8]; uniform vec4 trench_b[8]; // 始点の向き (xyz) と半幅 (w) / いま届いている端の向き (xyz) と、いまの深さ (w)。長さは Trench.SHOWN と一致させること
+float trench_q(int i,vec3 d,float rad,out vec3 off,out float wide){ // 芯からの隔たりが、その場所の半幅の何倍か
+	vec3 a=trench_a[i].xyz, ab=trench_b[i].xyz-a; vec3 c=normalize(a+ab*clamp(dot(d-a,ab)/max(dot(ab,ab),1e-12),0.0,1.0));
+	float s=distance(a,c)*rad/trench_a[i].w; wide=trench_a[i].w*(1.0+0.12*sin(s*1.7)+0.07*sin(s*4.3+1.0)); off=d-c; return length(off)*rad/wide;
+}
+vec4 trenched(vec3 d,float rad){ // xyz: 傾き、w: 高さ
+	vec4 o=vec4(0.0);
+	for(int i=0;i<trench_n;i++){
+		vec3 a; float w; float q=trench_q(i,d,rad,a,w); if(q>=1.7) continue;
+		float x=(q-1.08)/0.22; float g=0.24*exp(-x*x); float deep=trench_b[i].w;
+		o.w+=deep*(g-max(0.0,1.0-q*q)); o.xyz+=a/max(length(a),1e-6)*deep/w*(g*-2.0*x/0.22+(q<1.0?2.0*q:0.0));
+	}
+	return o;
+}
+float trench_burn(vec3 d,float rad,float edge){ // 焼けて剝き出しになった度合い。edge は縁の乱れ
+	float o=0.0; vec3 a; float w; for(int i=0;i<trench_n;i++){ float q=trench_q(i,d,rad,a,w); o=max(o,smoothstep(1.6,0.85,q+edge)*smoothstep(0.0,0.05,trench_b[i].w/trench_a[i].w)); } return o;
+}
+float trench_left(vec3 d,float rad){ // 溝の中ほどでは、草花は残らない。残る割合
+	float o=1.0; vec3 a; float w; for(int i=0;i<trench_n;i++) o=min(o,mix(1.0,smoothstep(0.35,0.8,trench_q(i,d,rad,a,w)),smoothstep(0.0,0.05,trench_b[i].w/trench_a[i].w))); return o;
+}
