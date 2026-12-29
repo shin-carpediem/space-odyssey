@@ -53,7 +53,7 @@ class Solid:
 			return open[0] <= 0 and gap <= 0)
 		return out[0] if open[0] <= 0 else INF
 	# from から to へ進んで、はじめに当たる表面 [所, 外向き]。なければ []
-	func surface(from: Vector3, to: Vector3) -> Array:
+	func first_face(from: Vector3, to: Vector3) -> Array:
 		var out := []; var far := from.distance_to(to)
 		walk(from, (to - from).normalized(), func(at: Vector3, n: Vector3, way: int, _part: int) -> bool:
 			if way >= 0 or from.distance_to(at) > far: return false
@@ -107,7 +107,8 @@ static func carve(parts: Array, solid: Solid, c: Array[Plane], old: Array, cell:
 # 使われなくなった頂点を捨てる。削り終えた形を見せる前に、裏の糸で
 static func tidy(parts: Array) -> Array:
 	return parts.filter(func(q: Array) -> bool: var idx: PackedInt32Array = q[0][Mesh.ARRAY_INDEX]; return not idx.is_empty()).map(func(q: Array) -> Array:
-		var src: Array = q[0]; var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]; var v: PackedVector3Array = src[Mesh.ARRAY_VERTEX]; var at := PackedInt32Array(); at.resize(v.size()); at.fill(-1); var used := PackedInt32Array(); var to := PackedInt32Array(); to.resize(idx.size())
+		var src: Array = q[0]; var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]; var v: PackedVector3Array = src[Mesh.ARRAY_VERTEX]; var at := PackedInt32Array(); at.resize(v.size()); var used := PackedInt32Array(); var to := PackedInt32Array(); to.resize(idx.size())
+		for n in at.size(): at[n] = -1   # fill は Planet にも同じ名があり、型の検査がそちらまでたどる
 		for i in idx.size():
 			var k := idx[i]
 			if at[k] < 0: at[k] = used.size(); used.append(k)

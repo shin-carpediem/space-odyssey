@@ -114,7 +114,7 @@ func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
 		var from := at; var to := h.at * (box.position + box.size * Vector3(rng.randf(), rng.randf(), rng.randf()))   # 中心から物へ
 		if posmod(i, 2) == 0: var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(); from = at + (d if d.dot(up) > 0 else -d) * r; to = at   # 球の上の側から中心へ
 		elif to.distance_to(at) > r: to = at + (to - at).normalized() * r
-		var s := h.solid.surface(into * from, into * to)
+		var s := h.solid.first_face(into * from, into * to)
 		if s.is_empty(): continue
 		var p: Vector3 = s[0]; var n: Vector3 = s[1]; p = h.at * p; n = (into.basis.transposed() * n).normalized(); var land: float = ground.call(p.normalized())
 		if p.length() > land - .5: found.append([p, n, s[0], p.distance_to(at)])   # 土の中は欠けさせない
@@ -208,7 +208,7 @@ func ray(from: Vector3, dir: Vector3, far: float) -> Vector3:
 	for h: Host in hosts.values():
 		var t := (h.mid - from).dot(dir)
 		if h.solid == null or h.solid._tri == null or h.task >= 0 or t < -h.reach or t > far + h.reach or (h.mid - from - dir * t).length() > h.reach: continue
-		var into := h.at.affine_inverse(); var s := h.solid.surface(into * from, into * (from + dir * far))
+		var into := h.at.affine_inverse(); var s := h.solid.first_face(into * from, into * (from + dir * far))
 		if s.is_empty(): continue
 		var p: Vector3 = h.at * s[0]
 		for c in h.chunks:   # 欠けた所を通り抜けて、割れ口へ当たる

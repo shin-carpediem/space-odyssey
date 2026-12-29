@@ -39,9 +39,9 @@ func carving() -> void:
 	near_eq(s.thick(Vector3(0, 0, 5), Vector3.FORWARD), 10, .01, "厚み")
 	var pair := solid([[Shape.box(4, 4, 4), Shape.at(0), _skin], [Shape.box(4, 4, 4), Shape.at(0, 0, 4.5), _skin]])
 	near_eq(pair.thick(Vector3(.1, .2, 6.5), Vector3.FORWARD, 1), 8.5, .1, "狭いすき間は、詰まっているとみなす"); near_eq(pair.thick(Vector3(.1, .2, 6.5), Vector3.FORWARD, .2), 4, .1, "広いすき間は、向こう側")
-	var hit := s.surface(Vector3(0, 0, 20), Vector3.ZERO)
+	var hit := s.first_face(Vector3(0, 0, 20), Vector3.ZERO)
 	check(not hit.is_empty() and hit[0].distance_to(Vector3(0, 0, 5)) < .01 and hit[1].dot(Vector3.BACK) > .99, "表面の所と向き %s" % [hit])
-	check(s.surface(Vector3(0, 0, 20), Vector3(0, 0, 10)).is_empty(), "届かない表面は見つけない")
+	check(s.first_face(Vector3(0, 0, 20), Vector3(0, 0, 10)).is_empty(), "届かない表面は見つけない")
 	var at := Vector3(0, 0, 5); var c := Cut.chunk(at, 3, 7); var out := Cut.carve(s.parts, s, c, [], .43)
 	var gone := 1000 - volume(out)
 	check(gone > 10 and gone < 57, "球の半分ほどが欠ける %.1f" % gone)
@@ -69,7 +69,7 @@ func overlapping() -> void:
 	title = "重なった部品"
 	var s := solid([[Shape.box(4, 10, 4), Transform3D(), _skin], [Shape.ball(3, 6, 24), Transform3D(), _skin]])
 	check(s.inside(Vector3(0, 0, 0)) == 0 and s.inside(Vector3(2.5, 0, 0)) == 0 and s.inside(Vector3(2.5, 4, 0)) < 0, "重なり合った部品でも、中と外が分かる")
-	near_eq(s.thick(s.surface(Vector3(9, .1, .2), Vector3(0, .1, .2))[0], Vector3.LEFT), 6, .1, "重なった部品の厚み")
+	near_eq(s.thick(s.first_face(Vector3(9, .1, .2), Vector3(0, .1, .2))[0], Vector3.LEFT), 6, .1, "重なった部品の厚み")
 	var out := Cut.carve(s.parts, s, Cut.chunk(Vector3(3, 0, 0), 1.2, 3), [], .3); check(out.size() == 2 and area(out[1]) > 1, "割れ口がふさがる")
 	check(Cut.shard(3, _core).get_faces().size() > 60, "破片の形")
 
