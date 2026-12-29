@@ -6,7 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 godot --headless --path . --import > "$tmp/import" 2>&1
 grep -E "SCRIPT ERROR|Parse Error" "$tmp/import"
-[ $# -eq 0 ] && set -- data world fly foot magic ground pad save show towns ward sound worlds foes
+[ $# -eq 0 ] && set -- data world fly foot magic ground pad save show towns ward sound worlds foes spells
 # GDScript の実行時エラー、裏の糸から節に尋ねたエラー、消えた物の関数を演出が呼んだエラー (運が悪いとゲームごと落ちる) は終了コードに出ないので、ログからも拾う
 bad="SCRIPT ERROR|can only be accessed from either the main thread|lambda with an invalid instance"
 one() {

@@ -97,6 +97,23 @@ func _normal(s: Stage) -> Vector3: return (s.basis.inverse() * s.p.normal_at(s.p
 func _shake(v: float) -> void: g.shake = maxf(g.shake, minf(v * .5, .9))   # 揺れは控えめに。大きく長く揺れると目が疲れる
 static func _disk(r: float) -> Vector3: return Vector3(0, 0, sqrt(randf()) * r).rotated(Vector3.UP, randf() * TAU)
 
+# --- 技の音 --- 舞台の時計で鳴らすので、見た目と同じ速さで進む。cues は [秒, 音の名前, 舞台の中の位置, 強さ, 高さ, 遠くなら遅れて届くか]
+func _say(s: Stage, cues: Array) -> void:
+	for c in cues: Fx.script(s, [[c[0], func():
+		var pitch: float = (c[4] if c.size() > 4 else 1.0) * randf_range(.96, 1.04)
+		g.sound.spells.hit(c[1], s.position + s.basis * c[2] if s.p else s.to_global(c[2]), s.p, c[3], pitch, c.size() > 5 and c[5])]])
+
+# 降る剣の「ドドドド」。42 本は 0.04 秒おきに刺さり、すべて鳴らすと団子になるので、続く二〜四本からいちばん近い一本を選び、切っ先が地に触れる瞬間に鳴らす
+const TOUCH := .43   # 落ちはじめてから切っ先が触れるまで (落ちきるのは .45)
+func _volley(s: Stage, tips: Array) -> void:
+	var me := s.to_local(g.cam.global_position); var cues := []; var i := 0; var last := -9; var end := tips.size() - 1
+	while i < end - 2:
+		var group := range(i, mini(i + randi_range(2, 4), end - 2)).filter(func(j): return j > last + 1); i += maxi(group.size(), 1)
+		if group.is_empty(): continue
+		last = group.reduce(func(a, b): return a if tips[a].distance_to(me) < tips[b].distance_to(me) else b); i = maxi(i, last + 1)
+		cues.append([.3 + last * .03 + TOUCH, "stab", tips[last], randf_range(.8, 1.25), randf_range(.88, 1.14)])
+	cues.append([.3 + end * .03 + TOUCH, "last_stab", tips[end], 1.35]); _say(s, cues)
+
 # --- 技の振り付け ---
 # 空断ち: 遠くまで空間ごと断ち切る。光らない黒い裂け目が走り、閉じるとき、縁が欠け落ちてすべてが砕ける
 func sever() -> void:
@@ -110,6 +127,7 @@ func sever() -> void:
 	if s.cap < INF: r.position = Vector3.UP * 8 / BIG - way * 9 / BIG   # 石室の中では番人の奥に開く。手前だと、番人の顔を隠す
 	var axis := r.basis.x.normalized()
 	Fx.put(r, "fade", 0.0); _shake(.2); _launch(s)
+	_say(s, [[0, "cast", s.grip(), .35], [.45, "rift", r.position, .7], [2.1, "shatter", c, 1.0, 1.0, true]])
 	Fx.flow(r, func(q):
 		Fx.put(r, "fade", minf(q * 8, 1)); Fx.put(r, "wide", .5 * (smoothstep(0, .3, q) - smoothstep(.82, 1, q))), 1.7, .45).tween_callback(r.queue_free)
 	Fx.script(s, [[.5, func(): _shake(.5)],
@@ -125,7 +143,7 @@ func sever() -> void:
 # 大地を引きはがし、宙で巨大な岩塊に固める。岩塊はそのまま消える。光は出さない
 func boulder() -> void:
 	var s := _stage(7.0); s.burn = 0; s.crush = true; var k := s.k; var r := minf(clampf(s.dist / BIG * .16, 3, 4.0 * k), s.cap / 3.2); var c := Vector3.UP * r * 2.0   # 岩塊が空ごと画面に収まる大きさと高さ
-	_launch(s)
+	_launch(s); _say(s, [[0, "cast", s.grip(), .35], [.05, "gather", c, .8], [4.0, "crush", c, 1.0]])
 	var chunk: Mesh = Fx._keep("chunk", func(): return Flora.rock(Color(.33, .3, .27), 3))
 	var core := MeshInstance3D.new(); core.mesh = Fx._keep("asteroid", Magic._asteroid); core.material_override = Fx._keep("rubble", func(): return Shape.shader("rubble")); core.position = c; core.scale = Vector3.ONE * .01; s.add_child(core)
 	var fly := func(from: Vector3, to: Vector3, size: float, sec: float, wait: float, arc: float) -> void:   # 岩くれが回りながら飛ぶ
@@ -154,7 +172,7 @@ func black_sun() -> void:
 		var d: float = off.call(back); var wide_r := minf(r * BIG, 10); var fits := func(q: float) -> bool: return range(13).all(func(i): return Crypt.FLOOR + 1 + q + q * sin(i * PI / 12) < Crypt.roof(d + q * cos(i * PI / 12)) - .3) and d + q < Crypt.APO - .5
 		while wide_r > 2 and not fits.call(wide_r * 1.14): wide_r -= .25
 		r = wide_r / BIG; c = (Vector3.UP * (Crypt.FLOOR + 1 + wide_r * 1.14 - s.p._in_hall(s.position)[1].y) + Vector3.FORWARD * back) / BIG; blast = c
-	_launch(s)
+	_launch(s); _say(s, [[0, "cast", s.grip(), .35], [.02, "pull", c, .8], [2.25, "collapse", blast, 1.1, 1.0, true]])
 	var hole := MeshInstance3D.new(); hole.mesh = Fx._keep("ball", func(): return Shape.ball(1, 2, 64))
 	var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
 	hole.material_override = black; hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hole.position = c; s.add_child(hole)
@@ -197,7 +215,7 @@ func lance() -> void:
 	var from := s.to_local(g.cam.global_position + g.cam.global_basis * Vector3(1.5, -.9, -2.6)) if g.on_foot() else s.grip()   # 歩いているときは、腰の高さの右わきから放つ。正面からだと、自分には光の玉にしか見えない
 	var dir := (Vector3.UP * 1.2 - from).normalized()
 	var near := from.length(); var far := near + 45; var r := clampf(near * .09, 2.0, 4.0)   # 的の先まで届く。手もとの一点から、先へ行くほど放射状に広がる。太さは先端の値で、的までの距離に合わせる
-	_launch(s)
+	_launch(s); _say(s, [[.5, "laser", from, .42], [.8, "burst", Vector3.ZERO, .8], [1.15, "crumble", dir * far * .9 + from, .6]])
 	var b := Fx.beam(s, AZURE)
 	for n in b: n.visible = false; Fx.put(n, "solid", 1.0)
 	var hits: Array = range(int(maxf(near * .4, 4)), int(far), 6).map(func(d): return from + dir * d)   # 光条が地面に近いところだけ壊す。足もとは壊さない
@@ -219,16 +237,17 @@ func lance() -> void:
 # 万剣降臨: 身の丈をはるかに超える鋼の剣が次々に降って突き立つ。土も石も舞わず、穴も残さず、剣は地に沈んで消える
 func blades() -> void:
 	var s := _stage(5.0); s.burn = 0; var k := s.k; var z := minf(k, maxf(s.dist / BIG / 55, 1)); var r := minf(22.0 * z, s.dist / BIG * .45); var long := minf(minf(15.0 * z, s.dist / BIG * .4), s.cap * .6)   # 剣の大きさと散る広さは、的までの距離に収める。自分のそばには降らせない
-	_launch(s)
-	var swords := []; var back := s.grip() * Vector3(1, 0, 1); back = back.normalized() if back.length() > .1 else Vector3.BACK
+	_launch(s); _say(s, [[0, "cast", s.grip(), .35], [2.9, "crumble", Vector3.ZERO, .5, .85]])
+	var tips := []; var swords := []; var back := s.grip() * Vector3(1, 0, 1); back = back.normalized() if back.length() > .1 else Vector3.BACK
 	for i in 42:
 		var a := i * 2.4; var at := _floor(s, Vector3(cos(a), 0, sin(a)) * r * sqrt((i + .5) / 42.0))   # 渦に並べると、円の中にむらなく散る
-		var b := MeshInstance3D.new(); b.mesh = Fx.sword(); b.visible = false; s.add_child(b); swords.append(b)
+		var b := MeshInstance3D.new(); b.mesh = Fx.sword(); b.visible = false; s.add_child(b); swords.append(b); tips.append(at)
 		var from := at + (back * randf_range(.6, 1.6) + Vector3(randf() - .5, 0, randf() - .5) * .5 + Vector3.UP * 3).normalized() * long * 4   # 術者の側の空から、斜めに降る
 		if from.y > s.cap: from = at + (from - at) * (s.cap / from.y)   # 石室の中では、屋根の下から
 		var way := Fx.toward(at - from).rotated(( at - from).normalized(), randf() * TAU).scaled_local(Vector3.ONE * long)
 		Fx.flow(b, func(q): b.visible = true; b.transform = Transform3D(way, from.lerp(at - way.y * .72, q * q)), .45, .3 + i * .03).tween_callback(func():   # 刃の三割ほどが地に埋まる
 			_shake(.6); if s.p: _hit(s, s.position, r * BIG, 4 * k))
+	_volley(s, tips)
 	Fx.script(s, [[2.9, func():
 		var ash := Shape.shader("steel")   # 剣は柄頭から塵芥になって崩れ、風に散って消える。穴も残さない
 		for b: MeshInstance3D in swords:
@@ -257,6 +276,9 @@ func sweep(back := _back) -> void:
 		var flat: Vector3 = turned.call(q); var grow := minf(minf(q, 1 - q) * 8, 1)
 		blade.visible = true; blade.transform = Transform3D(leading(flat * r + drop, flat.cross(Vector3.UP) * to).scaled_local(Vector3(r, long * grow, r)), hilt), 1.7)
 	_launch(s); _shake(1.4)
+	var graze := func(q: float) -> Vector3: return Vector3(hilt.x, 0, hilt.z) + turned.call(q) * r * .9   # その時の切っ先
+	g.sound.spells.hit("swing", Vector3.UP, blade, .9, randf_range(.96, 1.04))   # 風切りは切っ先に乗せ、振る向きに左右へ動かす
+	_say(s, [[.51, "burst", graze.call(.25), .5, 1.1], [.85, "burst", graze.call(.5), .9, .9], [1.19, "burst", graze.call(.75), .6], [1.36, "crumble", graze.call(.875), .6]])
 	var steps := []
 	for i in 9:
 		steps.append([.17, func():
@@ -269,7 +291,7 @@ func sweep(back := _back) -> void:
 # 千樹縛鎖: 大地から巨木の根が噴き上がり、一帯の敵を絡め取って締め上げる
 func roots() -> void:
 	var s := _stage(5.5); var k := s.k; var z := minf(k, maxf(s.dist / BIG / 50, 1)); var r := minf(24.0 * z, maxf(s.dist / BIG * .6, 6)); var high := r * 1.4; var thick := r / 24   # 根の広がりは的までの距離に収める。自分の頭上まで覆わない
-	_launch(s)
+	_launch(s); _say(s, [[0, "cast", s.grip(), .35], [.3, "heave", Vector3.ZERO, .9], [4.2, "burst", Vector3.ZERO, 1.0, .8]] + range(1, 7).map(func(i): return [.3 + i * .6, "squeeze", _disk(r * .6), .55 + i * .05, 1.06 - i * .03]))
 	for j in 10:
 		var a0 := j * TAU / 10 + randf() * .4; var r0 := randf_range(.3, .85) * r; var turn := randf_range(3.0, 5.5) * (1 if j % 2 == 0 else -1); var top := randf_range(.6, 1) * high; var pts := PackedVector3Array()
 		for i in 41: var q := i / 40.0; var a := a0 + q * turn; pts.append(Vector3(cos(a), 0, sin(a)) * r0 * (1 - q * .8) * (1 + .12 * sin(q * 17 + j)) + Vector3.UP * top * (q - .04))   # うねりながら的へ巻きつく。根元は地中から

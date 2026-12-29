@@ -1,9 +1,9 @@
 class_name Sound extends Node
 # 音。まわりの様子を毎コマ読んで、それぞれの音の大きさをゆっくり動かす。音の素は sound/make.py が作る。
 # どの音も 0 から満ち、0 へ引いてから止まる。鳴りっぱなしにはせず、黙っている間を挟む。
-# 出口 (default_bus_layout.tres): Out = 外の音 (船の中ではこもる)、Step = 足音 (石室では響く)、Master = 全体。山は抑える
+# 出口 (default_bus_layout.tres): Out = 外の音 (船の中ではこもる)、Step = 足音 (石室では響く)、Spell = 技 (重なっても、ここで山を抑える)、Master = 全体。山は抑える
 
-# 全体の大きさ (dB)。環境音と足音の釣り合いは、この二つだけで決める。両方を上げ下げするときは、山の抑え (default_bus_layout.tres の ceiling_db) も同じだけ動かす
+# 全体の大きさ (dB)。環境音と足音の釣り合いは、この二つだけで決める (技は spells.gd の LEVEL)。上げ下げするときは、山の抑え (default_bus_layout.tres の二つの ceiling_db) も同じだけ動かす
 const AROUND := 12.0
 const STEPS := 9.0
 
@@ -35,6 +35,7 @@ const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "insects"]
 const FIELD := 24            # まわりの土地を見る点の数。一度に二点ずつ見る
 const STEP_BUS := &"Step"
 var g: Game
+var spells: SpellSound       # 技の音。外から呼ぶのは hit、meteor、mend だけ
 var voices := {}             # 名前 → Voice。own は、その星だけの音
 var steps := {}              # 地面 → AudioStreamPlayer
 var gain := 0.0              # 全体の大きさ
@@ -66,6 +67,7 @@ func _init(game: Game) -> void:
 	for s in ["grass", "soil", "stone", "snow", "water"]:
 		var p := AudioStreamPlayer.new(); p.stream = cut(load("res://sound/step_%s.wav" % s)); p.bus = STEP_BUS; p.max_polyphony = 4
 		add_child(p); steps[s] = p
+	spells = SpellSound.new(g); add_child(spells)
 	for i in FIELD: _field.append([0.0, 0.0])
 	AudioServer.set_bus_volume_linear(0, 0)
 
@@ -113,6 +115,7 @@ func _process(dt: float) -> void:
 	_hall = lerpf(_hall, _deep, 1 - exp(-dt / .6)); _open = move_toward(_open, float(g.on_foot()), dt / 1.5)
 	for n in voices: voices[n].tick(dt, 1.4 if n in ["wind_low", "own", "insects", "rain"] else .8)
 	_muffle(g.near.body.atmo == Color.BLACK)
+	spells.surround(g.near.body.atmo == Color.BLACK, _open, _hall)
 	if not get_tree().paused and not g.hud.map_open: _walk(dt)
 
 # --- まわりの音 ---

@@ -93,6 +93,7 @@ func _meteor() -> Variant:
 		var gate := Gate.make(p, at + up * high, up, big * _girth() / Gate.CORE, high, Color(1, .42, .12))
 		var trail := Fx.beam(p, Color(1, .5, .2))   # 尾は熱の筋。陣の面から岩まで
 		g.hud.say("隕石が来る! 離れろ!", 2)
+		g.sound.spells.meteor(at + up * high, p, {"circle": 0.0, "push": METEOR.push, "fall": METEOR.clear, "hit": METEOR.hit})
 		var zone := [up, RADIUS * k * 1.6]; p.falling.append(zone)   # 落ちる前から、あたりの生き物も乗り物も逃げだす
 		var heat := OmniLight3D.new(); heat.light_color = Color(1, .55, .3); heat.omni_range = RADIUS * k * 1.3; heat.omni_attenuation = .7; heat.position = at + up * 80; heat.light_energy = 0; p.add_child(heat)   # 陣が焼け、岩が迫るほど、赤熱が大地を照らす
 		var box: AABB = rock.mesh.get_aabb(); var from := high - box.position.y * big; var free := high - box.end.y * big; var end := big * .5   # 岩の中心の高さ: 先端が陣に触れる所、抜けきる所、地面に当たる所
@@ -127,7 +128,7 @@ static func _girth() -> float:
 
 func _impact(p: Planet, at: Vector3, r: float) -> void:
 	_dust(p, at, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, at, Color(1, .32, .06), 30, r * 1.5, 1.2, .4)   # 赤熱した小さなかけら
-	g.shake = 1.0
+	g.shake = 1.0; g.sound.spells.hit("impact", at, p, 2.4, 1.0, true)
 	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)), true, at, r * 1.15, 1.0)
 	p.dig(at, r, r * .3)   # 広さに見合う深さ
 	var top := at.normalized(); var side := top.cross(Vector3(.3, .8, .52)).normalized()
@@ -244,6 +245,7 @@ static func _pieces(mesh: Mesh) -> Array:
 	return out
 
 # --- 再生 ---
+const MEND := {"rise": .2, "flock": 1.2, "build": 1.8, "end": 7.6}   # 塵が浮く、集まる、組み上がる、終わる秒。音 (spells.gd の mend) もここを読む
 func _regrow() -> String:
 	if not g.near or not g.near.landable or g.alt > 300: return "地上の近くで使う魔法"
 	var p := g.near
@@ -268,7 +270,8 @@ func _regrow() -> String:
 	# 陣は地面に沿わせず、平らな円のまま少し浮かせる (沿わせると起伏ででこぼこに歪む)。地面や物に隠されずに描くので、丘があっても円が欠けない
 	var low := minf(at.length(), (g.walker.pos - p.position).length()) if g.on_foot() else at.length()   # 足もとが低ければそこへ合わせる。目より上に来ると、円ではなく空を横切る線に見える
 	Fx.circle(p, at.normalized() * (low + .5), at.normalized(), RING, Color(.3, 1, .65), 1.6, 7.2, 8).material_override.shader = load("res://shaders/halo.gdshader")
-	p.create_tween().tween_callback(func(): p.mend(at, REACH); g.progress.save_soon()).set_delay(7.6)
+	p.create_tween().tween_callback(func(): p.mend(at, REACH); g.progress.save_soon()).set_delay(MEND.end)
+	g.sound.spells.mend(at, p, MEND)
 	back.sort_custom(func(a, b): return a.pos().distance_squared_to(at) < b.pos().distance_squared_to(at))
 	for i in back.size():
 		var f: Fragile = back[i]

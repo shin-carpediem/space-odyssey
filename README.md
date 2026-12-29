@@ -44,13 +44,14 @@ Godot 4 製の3Dオープンワールド宇宙探査ゲーム。地球から宇�
 
 ## 音
 
-控えめな環境音と足音だけがあります。音楽はありません。鳴りっぱなしにはせず、風が止み、虫が黙り、何も聞こえない間があります。ブラウザ版では、最初に画面に触れてから、ゆっくり聞こえはじめます。
+控えめな環境音と足音と、技の音があります。音楽はありません。鳴りっぱなしにはせず、風が止み、虫が黙り、何も聞こえない間があります。ブラウザ版では、最初に画面に触れてから、ゆっくり聞こえはじめます。
 
 - 風 (高い所と荒れた天気ほど強い)、岸の波、森の葉ずれ、雨、夜の草むらの虫。空気のない星では、どれも聞こえません
 - 足音は、草・土・石・雪・水で違います。空気のない星では、こもって聞こえます
 - 遺構の石室では外の音が消え、足音だけが響きます
 - 地球のほかの星には、地球ではありえない音が一つずつあります。昇りつづけるのにどこへも着かない唸り (近未来)、鳴りながら沈んでいく石の鐘 (古代神殿)、遅くなりつづけるのに止まらない蒸気の拍 (蒸気機関)、素数だけを数える拍 (機械)、打つ音のない結晶の響き (水晶) など。同じ文明の星でも、星ごとに高さが少し違います
 - 船の中では外の音がこもり、宇宙では船の中のくぐもった音だけが残ります
+- 技の音は、低く鈍い当たりが基本です。降る剣は、切っ先が地に触れるたびに、高さも強さも間も少しずつ違う「ドドドド」。光条だけが高く、照射と同じ長さだけ張りつめて鳴り、当たった先は鈍く崩れます。遠くの大きな衝撃は、光より少し遅れて低く届きます
 
 ## エコトープ (土地の区分)
 
@@ -199,6 +200,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 - 生き物の追加: `life/species.gd` の `TABLE` に1行
 - 音を録る: `SCENE=forest OUT=/tmp godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd` で、その場面の音を wav に書きます (音量のつまみの手前の大きさ)
 - 音を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]`。ほかの星の音の、鳴り出しのゆるやかさは `GENTLE`。環境音と足音それぞれの全体の大きさは `sound/sound.gd` の先頭の `AROUND` と `STEPS` (dB。両方を動かすときは `default_bus_layout.tres` の `ceiling_db` も同じだけ)、場面ごとの音量は `_listen`
+- 技の音: 素は `sound/make.py` の `SPELLS`、全体の大きさと同時に鳴る数は `sound/spells.gd` の `LEVEL` と `MOST`、鳴る時刻は `magic/arcana.gd` の各技の `_say` の行 (見た目と同じ時計で進む)、隕石と再生だけは、`magic/magic.gd` から `sound/spells.gd` の `meteor` と `mend` へ渡す時刻表 (陣が開く・押し出される・落ちる・当たる、塵が浮く・集まる・組み上がる・終わる)。録るときは `SCENE=spells` (全部の技を順に) か `SCENE=barrage` (嵐の岸で連発)
 - 操作の割り当て: `core/controls.gd` の `MAP`
 - 魔法の追加: `magic/magic.gd` の `spells` に1行と、効果の関数を1つ (見た目の部品は `magic/fx.gd`)
 - モンスターの追加: `life/monsters.gd` の `KINDS` と `COAT` に1行ずつと、`creatures/make.py` に姿を1つ (Blender が入っていれば、どの体も奥まった所の陰を焼きます。`ROUGH` に載せた岩の体は表面も彫ります)
@@ -225,7 +227,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | | `monsters.gd` / `person.gd` | 敵の姿・動き・当たり判定 / 住人 (その土地の生き物) |
 | `player/` | `ship.gd` / `cockpit.gd` / `walker.gd` | 操縦と船体 / 操縦席 / 徒歩 |
 | `magic/` | `magic.gd` / `arcana.gd` / `fx.gd` | 呪文 / 岩・水・鋼・光条などの大技 / 技の部品 |
-| `sound/` | `sound.gd` / `make.py` / `*.ogg`・`*.wav` | 場面に合わせた音の出し入れと足音 / 音を式から作る道具 / その結果 |
+| `sound/` | `sound.gd` / `spells.gd` / `make.py` / `*.ogg`・`*.wav` | 場面に合わせた音の出し入れと足音 / 技の音 (左右、遠さ、重なり) / 音を式から作る道具 / その結果 |
 | `ui/` | `hud.gd` / `menu.gd` / `touch.gd` | 画面表示と星図 / 一時停止の画面 / 画面のボタン |
 | `creatures/` | `*.glb` / `moves.json` / `make.py` | 生き物の体と動き / それを彫って骨を入れる道具 (`uv run --with numpy --with scikit-image --with fast-simplification python creatures/make.py creatures` で作り直せる) |
 | `shaders/` / `fonts/` | | 地形・光・毛並みなどの描き方 / 文字 |
