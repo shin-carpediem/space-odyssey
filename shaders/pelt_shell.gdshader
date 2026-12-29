@@ -7,7 +7,7 @@ uniform float at=0.5; // この層の高さ (0 根もと 〜 1 毛先)
 uniform float fur=0.02; uniform float comb=0.8; uniform float fine=40.0; uniform float ends=9.0; // 毛の長さ (m)、寝かせ方、毛の細かさ、毛が見えなくなる距離 (m)
 varying float len;
 void vertex(){
-	gloss=0.0; leafy=0.0; way=(MODELVIEW_MATRIX*vec4(TANGENT,0.0)).xyz; float far=length((MODELVIEW_MATRIX*vec4(VERTEX,1.0)).xyz); len=COLOR.r*smoothstep(ends,ends*0.55,far);
+	gloss=0.0; leafy=0.0; way=(MODELVIEW_MATRIX*vec4(TANGENT,0.0)).xyz; float far=length((MODELVIEW_MATRIX*vec4(VERTEX,1.0)).xyz); len=COLOR.r*(1.0-COLOR.b)*smoothstep(ends,ends*0.55,far);
 	VERTEX+=(NORMAL*at+TANGENT*comb*at*at)*fur*len; NORMAL=normalize(NORMAL+TANGENT*comb*at*0.35);
 }
 void fragment(){

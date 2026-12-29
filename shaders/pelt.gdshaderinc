@@ -1,4 +1,4 @@
-// 地球の動物の肌。色と細かな凹凸は、体ごとに焼いた絵 (creatures/earth/*.png)。頂点の色は R=毛の長さ G=ぬれ・つや B=薄い葉 (たてがみ・羽)。接線は毛の流れる向き
+// 地球の動物の肌。色は、体ごとに焼いた絵 (creatures/earth/*.png)。凹凸はその濃淡から起こす。頂点の色は R=毛の長さ (葉では根もとから先までの位置) G=ぬれ・つや B=薄い葉 (たてがみ・羽)。接線は毛の流れる向き
 #include "bump.gdshaderinc"
 #include "screen.gdshaderinc"
 uniform sampler2D pelt:filter_linear_mipmap_anisotropic,repeat_disable;
