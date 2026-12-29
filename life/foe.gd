@@ -1,5 +1,5 @@
 extends Node3D
-# 敵一体の体と動き。だれも襲わない。どこに現れるか、技がどう効くか、どんな姿かは monsters.gd
+# 敵一体の体と動き。どの種類がどう攻めるかは assault.gd。どこに現れるか、技がどう効くか、どんな姿かは monsters.gd
 var kind: String; var row: Array   # 自分の寸法。大きさ・速さ・浮く高さには、倍率 (Monsters.GROW) が掛かっている
 var base: float           # 倍率を掛ける前の大きさ。巨体かどうかは、こちらで決める
 var hp: float; var pos: Vector3; var fwd: Vector3
@@ -10,6 +10,9 @@ var gone := .6            # 倒れてから消えるまでの秒
 var held := 0.0           # 封じられて動けない残り秒
 var born := 0.0           # 現れてからの秒。はじめは時空の歪みから抜け出てくる
 var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
+var slam := 12.0          # 攻める種類なら、次に攻めるまでの秒
+var brace := 0.0          # 攻めの構え。立ち止まり、狙う人へ向く残り秒
+var rage := false         # 攻める種類は、追い詰められると怒り狂い、攻めの間が詰まる
 var foot := 0.0           # どちらの足を踏み出しているか
 var stride := 0.0         # 0 立ち止まっている 〜 1 歩いている
 var _go := Vector3.ZERO   # いまの歩み。急には出ず、急には止まらない
@@ -48,6 +51,7 @@ func _init(k: String, at: Vector3, face: Vector3) -> void:
 	for b in mv: _moves.append([_skel.find_bone(b), Vector3(mv[b][0][0], mv[b][0][1], mv[b][0][2]), mv[b][1], mv[b][2], int(mv[b][3])])
 
 func big() -> float: return row[4]
+func fierce() -> bool: return Assault.FIERCE.has(kind)   # 攻める種類か
 func giant() -> bool: return base > 4       # 見上げる巨体か
 func towering() -> bool: return base > 15   # 地平に立つ、山のような体か
 func heart() -> Vector3: return pos + pos.normalized() * big() * .9    # 狙う所
@@ -78,6 +82,7 @@ func room() -> float: return big() * girth * 1.1 + 4   # 足もとの広さ。�
 # どちらを向き (want)、どちらへどの速さで進むか。to は me への水平な向きと隔たり
 func _will(to: Vector3, _me: Vector3, up: Vector3, dt: float) -> Vector3:
 	var far := to.length(); var toward := to / far if far > .5 else fwd; peer = false
+	if brace > 0: want = toward; peer = true; return Vector3.ZERO
 	if leaving: want = -toward; return fwd * row[6]   # 弱ると、怒らずに背を向けて離れていく
 	if not giant() or row[1] in Monsters.ASTRAL and far < 170:   # 星の獣は、向きを変えて見つめたまま、ついて来るか、間をあける。小さいものは、寄ってきて眺める
 		want = toward; peer = true
@@ -114,7 +119,7 @@ func tick(p: Planet, me: Vector3, dt: float, ship := me) -> void:
 	if _leg > 0:
 		rate = lerpf(3 / maxf(1, sz * .4), row[6] * PI / 2 / (_leg * _swing * sz), stride)
 		go = _go.normalized() * _leg * _swing * stride * sz * absf(cos(phase)) * cos(_swing * stride * sin(phase)) * rate
-	held -= dt; down -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
+	held -= dt; down -= dt; brace -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
 	var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 	var dir := (pos + go * dt).normalized()
 	if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or ward == "" and p.ruin_near(pos + go * dt, room() + 50) and not p.ruin_near(pos, room() + 50): dir = up; timer = minf(timer, 0) if not pause else timer; _go = Vector3.ZERO   # 街にも、遺構のそばにも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)

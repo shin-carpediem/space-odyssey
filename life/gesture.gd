@@ -1,17 +1,14 @@
 class_name Gesture
-# 巨体が、だれにも向けずに、ときどき見せる静かなしぐさ。光も土も見せるだけで、何にも触れない。
+# 攻めない巨体が、だれにも向けずに、ときどき見せる静かなしぐさ。光も土も見せるだけで、何にも触れない。
 # 光は体の子にして、体の座標に置く。歩けば付いて動き、体が消えれば一緒に消える
-const GAPS := [Vector3(.1, 3.2, -.85), Vector3(.85, 4.05, -.5), Vector3(.35, .9, -.75)]   # 垂れる岩の層の、正面から見えるすきま
 const EYE := Vector3(0, 2.54, -.42)      # 鎧の巨神の、兜の奥の一つ目
 const CORE := Vector3(0, 1.9, 0)         # 星の獣の芯
 const CRACK := Vector3(0, 1.45, -2.2)    # 山の巨体の、正面の裂け目
-const LENGTH := {"shroud": 7.0, "titan": 6.0, "massif": 7.0, "dusk": 5.0, "frost": 5.0, "nova": 5.0, "abyss": 5.0}   # しぐさの長さ (秒)。無い姿は、しぐさをしない
+const LENGTH := {"titan": 6.0, "massif": 7.0, "dusk": 5.0, "frost": 5.0, "nova": 5.0, "abyss": 5.0}   # しぐさの長さ (秒)。無い姿は、しぐさをしない
 
 static func play(f: Monsters.Foe) -> void:
 	var col := Color(f.row[3]); var sec: float = LENGTH.get(f.row[1], 0.0)
 	match f.row[1]:
-		"shroud":   # 層のすき間の光を、空へもらす。三か所が、少しずつ遅れてともる
-			_glow(f, GAPS[2], col, .9, sec); for i in 2: _skyward(f, GAPS[i], col, 16, .42 if i == 0 else .28, sec, i * .8 + .4)   # いちばん下は、ともるだけ。上の二つから空へ
 		"titan":   # 天を仰ぐ。目の光が、細く空へ立ちのぼる
 			f.rear(sec); _skyward(f, EYE, col, 14, .14, sec, 0.0)
 			Shape.spray(f.get_parent(), f.pos, Color(.4, .36, .32), 30, f.big() * 2, 2.0, f.pos.normalized())

@@ -7,7 +7,7 @@ var pitch := 0.0
 var vel := Vector3.ZERO      # 接平面方向
 var rise := 0.0              # 上向きの速さ
 var grounded := true
-var dodging := 0.0           # 一気に駆け抜けている残り秒
+var dodging := 0.0           # 回避で駆け抜けている残り秒。その間に攻めが届けば、見切りになる
 var dodge_wait := 0.0
 var soft := false            # 魔法で宙に出た。次の着地では傷つかない
 

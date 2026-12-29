@@ -440,6 +440,13 @@ func _befriend(c: Creature, msg: String) -> void:
 	hud.say(msg % c.species.name, 4)
 	hud.say("%s\n%s" % [c.species.name, c.species.note], 6, true)   # なついた生き物の、ひとこと紹介
 
+# --- 敵の攻撃 ---
+# 敵の攻撃が届いた。体力はないので倒れない。回避でぎりぎりかわすと「見切り」: 一瞬、時がゆるむ
+func struck() -> void:
+	if mode != Mode.WALK or walker.dodging <= 0 or Engine.time_scale != 1: return
+	Engine.time_scale = .3; get_tree().create_timer(.45, true, false, true).timeout.connect(func(): Engine.time_scale = 1)
+	hud.flash = maxf(hud.flash, .25); hud.say("見切り", 1.5)
+
 # --- 入力 --- 割り当ては controls.gd
 func _input(ev: InputEvent) -> void:
 	Controls.watch(ev)
