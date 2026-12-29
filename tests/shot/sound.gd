@@ -2,7 +2,7 @@ extends "res://tests/play.gd"
 # 音の録り: 場面ごとに全体の出口を録って wav に書く。画面は要らず、ブラウザも使わない (実時間で進む)。
 # 使い方: SCENE=meadow OUT=/置き場 godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd
 #   --headless だけだと音が約 0.09 秒刻みでしか出始めず、足音の間が狂って録れるので、本物の出力 (Mac は CoreAudio) を使う。スピーカーには出ない
-#   SCENE: meadow forest shore rain night gale step_grass step_soil step_stone step_snow step_water hall world_<文明> space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい)
+#   SCENE: meadow forest shore rain night gale step_grass step_soil step_stone step_snow step_water hall world_<文明> space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい) spells (九つの技を順に) barrage (嵐の岸を走りながら技を連発)
 var out := OS.get_environment("OUT")
 var earth: Planet
 var rec := AudioEffectRecord.new()
@@ -27,6 +27,12 @@ func find(ok: Callable) -> Vector3:
 		if ok.call(d): return d
 	check(false, "場所がない"); return Vector3.UP
 
+func gaze() -> void:   # 130m ほど先の地面を見る
+	var me: Vector3 = g.walker.pos - earth.position; var d: Vector3 = (me + g.walker.facing.slide(me.normalized()).normalized() * 130).normalized(); await look(d * (earth.R + earth.ground(d)))
+
+func cast(n: String) -> void:
+	g.magic.current = g.magic.spells.filter(func(s): return s.name == n)[0]; g.magic.cast()
+
 func down(p: Planet, d: Vector3) -> void:   # 船を遠くに置いて、地面に立つ
 	g.mode = g.Mode.FLY; await ship_at(p, d, 30); g.ship.show_outside(); g.mode = g.Mode.WALK; await stand(d * p.R); g.sound._open = 1
 
@@ -38,9 +44,9 @@ func run() -> void:
 	var sun: Vector3 = (g.star.position - earth.position).normalized(); var len := 16.0
 	var flat := func(d: Vector3) -> bool: return earth.height(d) > earth.sea + 3 and not earth.in_city(d, 250) and earth.normal_at(d).dot(d) > .985
 	var eco := func(e: Planet.Eco, lit: float) -> Vector3: return find(func(d): return d.dot(sun) * signf(lit) > absf(lit) and absf(d.y) < .7 and earth.ecotope(d) == e and flat.call(d))
-	if scene == "meadow": await down(earth, eco.call(Planet.Eco.GRASS, .4))
+	if scene in ["meadow", "spells"]: await down(earth, eco.call(Planet.Eco.GRASS, .4))
 	elif scene == "forest": await down(earth, eco.call(Planet.Eco.FOREST, .4))
-	elif scene in ["shore", "loud"]: await down(earth, find(func(d): return d.dot(sun) > .4 and absf(d.y) < .7 and earth.height(d) > earth.sea and earth.height(d) < earth.sea + 1.2 and not earth.in_city(d, 100)))
+	elif scene in ["shore", "loud", "barrage"]: await down(earth, find(func(d): return d.dot(sun) > .4 and absf(d.y) < .7 and earth.height(d) > earth.sea and earth.height(d) < earth.sea + 1.2 and not earth.in_city(d, 100)))
 	elif scene == "night": await down(earth, eco.call(Planet.Eco.GRASS, -.4))
 	elif scene == "rain" or scene == "gale": await down(earth, eco.call(Planet.Eco.GRASS, .4))
 	elif scene == "falls": await down(earth, earth.pools[0].dir); g.walker.facing = earth.pools[0].node.basis.x
@@ -57,12 +63,18 @@ func run() -> void:
 	elif scene == "space": await ship_at(earth, Vector3(-1, .2, .3), earth.R * 2)
 	elif scene == "transit": await land(earth, eco.call(Planet.Eco.FOREST, .4))
 	if scene == "rain": g.heavens.weather = false; g.heavens.rain = 1
-	if scene in ["rain", "gale", "loud"]:
-		process_frame.connect(func(): for k in ["rain", "gale"]: if scene in [k, "loud"]: g.heavens.set(k, 1.0))
+	if scene in ["rain", "gale", "loud", "barrage"]:
+		process_frame.connect(func(): for k in ["rain", "gale"]: if scene in [k, "loud", "barrage"]: g.heavens.set(k, 1.0))
 	if scene != "transit": for i in 40: g.sound._listen(); g.sound._open = 0.0 if scene == "space" else 1.0; for v in g.sound.voices.values(): v.tick(.05, 1)
 	g.sound.voices.own.awake = true; g.sound.voices.own.wait = 99; g.sound.voices.insects.awake = true; g.sound.voices.insects.wait = 99
 	await secs(3)
 	match scene:
+		"spells":   # 剣の雨と光条を初めに。最後に元へ戻す
+			await gaze(); tape(0); g.sound.spells.rang.connect(func(n, _at): print("RANG %.3f %s" % [(Time.get_ticks_msec() - clock) / 1000.0, n]))
+			for q in [["万剣降臨", 6], ["蒼穹貫光", 5], ["天断大刃", 4.5], ["次元断裂", 6], ["岩塊崩落", 7.5], ["暗黒太陽崩壊", 7.5], ["千樹縛鎖", 8], ["巨星隕墜", 10], ["万象再生", 11]]: mark(q[0]); cast(q[0]); await secs(q[1])
+		"barrage":
+			await gaze(); tape(0); press(KEY_W, true); press(KEY_SHIFT, true)
+			for i in 32: cast(["万剣降臨", "蒼穹貫光", "暗黒太陽崩壊", "次元断裂", "天断大刃", "千樹縛鎖", "岩塊崩落", "巨星隕墜"][i % 8]); await secs(.5)
 		"hall":
 			tape(0); mark("参道を歩く"); press(KEY_W, true); await secs(8.5); mark("石室の中"); await secs(3); press(KEY_W, false); mark("立ち止まる"); await secs(4)
 		"transit":
