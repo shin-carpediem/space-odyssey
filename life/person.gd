@@ -18,3 +18,6 @@ func speak(lines: Array) -> String:
 # 手足を動かす。go は歩く勢い(0 で立ち止まる)、pace は足の運びの速さ
 func move(t: float, go: float, pace := 1.0) -> void:
 	body.phase = (t + _off) * 7 * pace; body.sway(go)
+
+# 空を見上げる。move のあとに呼ぶ
+func look_up(k: float) -> void: body.crane(k)

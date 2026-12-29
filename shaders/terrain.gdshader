@@ -11,7 +11,7 @@ uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform fl
 uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24]; uniform float city_r[24]; uniform float city_k[24]; uniform float city_m[24]; uniform float city_f[24]; uniform sampler2D streets: filter_linear,repeat_disable;
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 #include "dent.gdshaderinc"
-uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16];
+uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16]; uniform int wreck_k[16]; // wreck_k: 守られていて、汚れなかった街 (city_c の番号の桁)
 global uniform float game_time; global uniform float wetness;
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; uniform int style=0; // 質感の型 (world/ground.py) と、星ごとの地表の理屈 (alien.gdshaderinc)
@@ -159,11 +159,14 @@ void fragment(){
 		}
 	}
 	for(int i=0;i<wreck_n;i++){ // 壊した跡: 道も地面も砕けて粉をかぶり、かすれる
+		bool safe=false; if(wreck_k[i]!=0) for(int j=0;j<city_n;j++) if((wreck_k[i]&(1<<j))!=0&&distance(up,city_c[j])*R<city_r[j]) safe=true;
+		if(safe) continue;
 		float s=smoothstep(1.1,0.5,distance(up,wreck_c[i])*R/wreck_r[i]+(mid-0.5)*0.5);
 		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(0.03,0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist);
 		ALBEDO=mix(ALBEDO,vec3(0.2,0.185,0.17)*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
 	}
 	float burnt=0.0; for(int i=0;i<dent_n;i++){ // 焼け跡
+		if(dent_k[i]!=0&&spared(dent_k[i],up)) continue;
 		float q=distance(up,dent[i].xyz)*R/dent[i].w+(mid-0.5)*0.5;
 		float s=max(smoothstep(1.7,0.75,q),rocky*smoothstep(1.45,1.15,q))*smoothstep(0.0,0.05,dent_d[i]/dent[i].w); // 穴ができる間に焦げ、埋まりきる間に消える
 		ALBEDO=mix(ALBEDO,vec3(0.034,0.029,0.026)*(0.6+fine*0.5+grain*0.3)*mix(1.0,0.45+0.8*g2.b,rocky),s*0.97); SPECULAR*=1.0-s; burnt=max(burnt,s); EMISSION*=1.0-s;

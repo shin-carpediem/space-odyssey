@@ -29,10 +29,10 @@ func _spawn(p: Planet, me: Vector3) -> void:
 		c.cruise = randf_range(9, 30) if sp.move == "fly" else randf_range(2.5, 9)
 		p.add_child(c); list.append(c)
 
-# at から r 以内の生き物が驚いて逃げる
-func scatter(at: Vector3, r: float) -> void:
+# at から r 以内の生き物が驚いて逃げる。safe(向き) が真になる所にいるものは、逃げなくてよい
+func scatter(at: Vector3, r: float, safe := Callable()) -> void:
 	for c in list:
-		if c.pos.distance_to(at) < r: c.panic(at)
+		if c.pos.distance_to(at) < r and not (safe and safe.call(c.pos.normalized())): c.panic(at)
 
 func tick(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 	if planet != p:

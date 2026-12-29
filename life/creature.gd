@@ -86,3 +86,9 @@ func sway(go: float) -> void:
 	for m in _moves:
 		var s := sin(phase + m[2])
 		_skel.set_bone_pose_rotation(m[0], Quaternion(m[1], (maxf(s, 0) if m[4] == 1 else s) * m[3] * (1.0 if m[4] == 2 else go)))
+
+# 首と頭をもたげて、空を見上げる。k は 0〜1。sway のあとに呼ぶ
+func crane(k: float) -> void:
+	for n in [["neck", .35], ["head", .45]]:
+		var i := _skel.find_bone(n[0])
+		if i >= 0: _skel.set_bone_pose_rotation(i, _skel.get_bone_pose_rotation(i) * Quaternion(Vector3.RIGHT, n[1] * k))
