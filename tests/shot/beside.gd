@@ -37,4 +37,4 @@ func sun(night: bool) -> void:
 func gauge(name: String, f: Monsters.Foe) -> void:
 	await t.secs(1); var ms := []; var last := Time.get_ticks_usec(); var end := last + 6000000
 	while last < end: await aim(f, 1); var now := Time.get_ticks_usec(); ms.append((now - last) / 1000.0); last = now
-	ms.sort(); print("WEIGHT %s: 平均 %.2f 中央 %.2f p95 %.2f ms 描画 %d 回 / %d コマ" % [name, 6000.0 / ms.size(), ms[ms.size() / 2], ms[int(ms.size() * .95)], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), ms.size()])
+	ms.sort(); print("WEIGHT %s: 平均 %.2f 中央 %.2f p95 %.2f ms 描画 %d 回 / %d コマ / 計 6 秒" % [name, 6000.0 / ms.size(), ms[ms.size() / 2], ms[int(ms.size() * .95)], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), ms.size()])

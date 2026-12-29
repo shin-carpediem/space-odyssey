@@ -67,4 +67,4 @@ func gauge(day: String) -> void:
 func meter(name: String, sec: float) -> void:
 	var ms := []; var last := Time.get_ticks_usec(); var end := last + int(sec * 1e6)
 	while last < end: await t.process_frame; var now := Time.get_ticks_usec(); ms.append((now - last) / 1000.0); last = now
-	ms.sort(); print("WEIGHT %s: 平均 %.2f 中央 %.2f p95 %.2f ms 最大 %.0f / %d コマ" % [name, sec * 1000.0 / ms.size(), ms[ms.size() / 2], ms[int(ms.size() * .95)], ms[-1], ms.size()])
+	ms.sort(); print("WEIGHT %s: 平均 %.2f 中央 %.2f p95 %.2f ms 最大 %.0f / %d コマ / 測り終わった秒" % [name, sec * 1000.0 / ms.size(), ms[ms.size() / 2], ms[int(ms.size() * .95)], ms[-1], ms.size()])
