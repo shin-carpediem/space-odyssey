@@ -4,7 +4,7 @@ global uniform float game_time; global uniform float wetness;
 #include "fog.gdshaderinc"
 uniform vec3 col; uniform float falls=1.0; uniform float lava=0.0;
 #ifdef POOL
-uniform vec2 spout=vec2(19.0,31.0); // 水の落ちる所: 幅の半分と z
+uniform vec3 spout=vec3(19.0,31.0,0.0); // 水の落ちる所: 幅の半分と z、両端が手前へ曲がる強さ
 const vec3 GLINT=vec3(0.30,0.42,0.46); const float CLOUDY=0.2; // 滝つぼは浅いので、同じ深さでも早く暗くなる
 #else
 const vec3 GLINT=vec3(0.5,0.72,1.0); const float CLOUDY=0.07;
@@ -26,8 +26,8 @@ void fragment(){
 #ifdef POOL
 	vec3 g=vec3(wave(lp+e.xyy,t)-w0,0.0,wave(lp+e.yyx,t)-w0); // 水平な面なので、縦の傾きは要らない
 	vec3 up=vec3(0.0,1.0,0.0); // 滝の節の座標
-	float foot=length(vec2(max(abs(lp.x)-spout.x,0.0),lp.z-spout.y)); float churn=0.0; if(falls>0.0&&foot<31.0) churn=falls*smoothstep(26.0,1.0,foot+(nz(lp*0.5+t*0.6)-0.5)*14.0); // 水の落ちる所から広がる泡
-	g+=vec3(lp.x-clamp(lp.x,-spout.x,spout.x),0.0,lp.z-spout.y)/max(foot,0.5)*cos(foot*1.7-t*4.5)*0.06*falls*smoothstep(34.0,6.0,foot); // さざ波の輪
+	float fall=lp.z-spout.y-spout.z*lp.x*lp.x; float foot=length(vec2(max(abs(lp.x)-spout.x,0.0),fall/sqrt(1.0+4.0*spout.z*spout.z*lp.x*lp.x))); float churn=0.0; if(falls>0.0&&foot<31.0) churn=falls*smoothstep(26.0,1.0,foot+(nz(lp*0.5+t*0.6)-0.5)*14.0); // 水の落ちる所から広がる泡
+	g+=vec3(lp.x-clamp(lp.x,-spout.x,spout.x),0.0,fall)/max(foot,0.5)*cos(foot*1.7-t*4.5)*0.06*falls*smoothstep(34.0,6.0,foot); // さざ波の輪
 #else
 	vec3 g=vec3(wave(lp+e.xyy,t),wave(lp+e.yxy,t),wave(lp+e.yyx,t))-w0;
 	vec3 up=normalize(lp);
