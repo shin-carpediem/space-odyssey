@@ -5,7 +5,7 @@ vec2 gash(int kind,vec2 v,float r,float mid,float fine,float grain,float dist,in
 	vec3 soil=vec3(0.115,0.090,0.066)*(0.45+0.6*fine+0.5*grain);
 	if(kind==1){ // 引きはがされた浅いくぼみ。縁が低く盛り上がり、ひびが外へ走る
 		float q=d/(r*0.42)+(mid-0.5)*0.3; if(q>2.6) return vec2(0.0);
-		float u=a*1.75+(mid-0.5)*1.5+(fine-0.5)*0.2, gap=abs(fract(u)-0.5)/1.75*d; float crack=smoothstep(0.22,0.05,gap)*smoothstep(0.6,1.0,q)*smoothstep(2.6,1.3,q)*near;
+		float u=a*1.75+(mid-0.5)*0.7+(fine-0.5)*0.2, gap=abs(fract(u)-0.5)/1.75*d; float crack=smoothstep(0.22,0.05,gap)*smoothstep(0.6,1.0,q)*smoothstep(2.6,1.3,q)*near;
 		col=mix(col,soil*mix(0.72,1.15,smoothstep(0.2,1.1,q)),smoothstep(1.4,0.95,q)*0.92); col*=1.0-0.75*crack;
 		if(q<1.0) return out_*1.1*q*(1.0-q*q); return out_*0.28*sin((q-1.0)*13.96)*step(q,1.45); }
 	if(kind==2){ // 根が突き破って、土が筋に盛り上がった
@@ -14,6 +14,6 @@ vec2 gash(int kind,vec2 v,float r,float mid,float fine,float grain,float dist,in
 		col=mix(col,soil,smoothstep(0.12,0.5,k)*0.92); col*=1.0-0.7*smoothstep(0.16,0.04,abs(w+(fine-0.5)*0.5))*k*near; return side*(-1.1*w*k); }
 	// 剣の刺さった跡。細い切れ込みと、わずかにめくれた土
 	float c=r*0.27; vec2 id=floor(v/c); vec2 h=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3))))*43758.5453); vec2 p=v-(id+0.3+h*0.4)*c; if(length((id+0.5)*c)>r) return vec2(0.0);
-	float t=h.x*6.2832; vec2 x=vec2(cos(t),sin(t)); vec2 e=vec2(dot(p,x)/(r*0.034),dot(p,vec2(-x.y,x.x))/(r*0.0075)); float g=length(e)+(fine-0.5)*0.5;
+	float t=h.x*6.2832; vec2 x=vec2(cos(t),sin(t)); vec2 e=vec2(dot(p,x)/(r*0.030),dot(p,vec2(-x.y,x.x))/(r*0.0036)); float g=length(e)+(fine-0.5)*0.5;
 	col=mix(col,soil,smoothstep(3.2,1.4,length(e*vec2(1.0,0.5)))*0.8); col*=1.0-0.9*smoothstep(1.1,0.7,g); return vec2(0.0);
 }
