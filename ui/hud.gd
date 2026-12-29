@@ -244,9 +244,6 @@ func _draw_hud() -> void:
 		if aim and not g.cam.is_position_behind(g.near.position + aim.heart()):   # 技が狙う敵に、四隅の照準の印
 			var at := g.cam.unproject_position(g.near.position + aim.heart())
 			for i in 4: var d := Vector2(1, 0).rotated(i * PI / 2 + PI / 4); c.draw_line(at + d * 26, at + d * 40, Color(1, .85, .4, .9), 3)
-	for e in g.combat.pirates:
-		_threat(e.position, Color(1, .35, .3))
-		if not g.cam.is_position_behind(e.position): _diamond(g.cam.unproject_position(e.position), 13, Color(1, .35, .3))
 	# 照準
 	if walking and not riding: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))
 	elif g.mode == Game.Mode.FLY:

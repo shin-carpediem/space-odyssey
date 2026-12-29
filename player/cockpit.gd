@@ -136,10 +136,8 @@ func _draw_ui() -> void:
 		return q
 	for p in g.planets:
 		blip.call(p.position, Color(.45, .7, 1), 7.0)
-	for e in g.combat.pirates: blip.call(e.position, Color(1, .25, .2), 8.0)
 	_t(Vector2(524, 44), "航法", 20, dim)
 	if g.near: _tc(Vector2(750, 36), g.near.body.name, 24, Color.WHITE)
-	if g.combat.active() and fmod(Time.get_ticks_msec() * .001, .6) < .35: _tc(Vector2(750, 326), "敵機接近", 26, Color(1, .3, .2))
 	# 右: いまいる所
 	_t(Vector2(1024, 44), "現在地", 20, dim); _t(Vector2(1024, 90), g.progress.here().name, 36, Color.WHITE)
 	var st := "着陸可能" if g.can_act() else ("大気圏内" if land and g.alt < 900 else "巡航中")

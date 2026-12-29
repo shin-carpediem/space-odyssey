@@ -49,7 +49,6 @@ func flying() -> void:
 	var q: Quaternion = g.ship.quaternion
 	await lean(JOY_AXIS_RIGHT_X, .1, .5); check(g.ship.quaternion.angle_to(q) < .01, "微かな傾きでは曲がらない")
 	await lean(JOY_AXIS_RIGHT_X, 1, .5); check(g.ship.quaternion.angle_to(q) > .3, "右スティックで旋回")
-	tilt(JOY_AXIS_TRIGGER_RIGHT, 1); await frames(5); check(g.combat.bolts.is_empty(), "船はレーザーを撃たない"); tilt(JOY_AXIS_TRIGGER_RIGHT, 0)
 	await push(JOY_BUTTON_Y); check(not g.ship.cockpit, "Yで視点"); await push(JOY_BUTTON_Y)
 
 func walking() -> void:

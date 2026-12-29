@@ -162,9 +162,7 @@ func planets() -> void:
 	g.ship.position = planet("火星").position + (g.ship.position - planet("火星").position).normalized() * planet("火星").R * 1.7; g.ship.stop()
 	var from: Vector3 = g.ship.position - planet("火星").position
 	g.ship.basis = Basis.looking_at(from.normalized()); await frames(3)
-	g.combat.spawn()
-	g.combat.pirates[0].position = g.ship.position - g.ship.basis.z * 600
-	await cast("蒼穹貫光"); check(await until(func(): return not g.combat.active(), 4), "技で海賊を倒す")
+	var marks: int = g.progress.scars.broken.size(); await cast("蒼穹貫光"); await secs(4); check(g.mode == g.Mode.FLY and g.progress.scars.broken.size() == marks, "宇宙では、技は光るだけで何も壊れない")
 	Fx.fires = 0
 	for i in Fx.FIRES + 5: Fx.fire(g, Vector3.UP * i, 1.0, 1.0)
 	eq(Fx.fires, Fx.FIRES, "火事の数には上限がある")
