@@ -109,7 +109,7 @@ func creatures() -> void:
 	press(KEY_SHIFT, true)
 	await secs(4)   # 向きを変えてから走り出すので、少し待つ
 	press(KEY_SHIFT, false)
-	check(deer.pos.distance_to(g.walker.pos - earth.position) > d0 + 5, "臆病な種は走ると逃げる")
+	var d1: float = deer.pos.distance_to(g.walker.pos - earth.position); check(d1 > d0 + 5, "臆病な種は走ると逃げる %s %.1f → %.1f m、速さ %.1f、遊びの速さ %.1f、乗り物 %s、案内 %s" % [deer.species.name, d0, d1, deer.spd, Engine.time_scale, g.mode, g.prompt()])
 	g.fauna.clear(); g.fauna.wait = 1e9
 
 func town() -> void:
