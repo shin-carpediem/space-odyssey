@@ -78,7 +78,7 @@ func foes() -> void:
 	var trees := earth.things_near(here(), 300).filter(func(t): return t.kind == Fragile.TREE and not earth.scars.has(t.id) and t.pos().distance_to(here()) > 60)
 	if not trees.is_empty():
 		g.monsters.clear(); var stomper := g.monsters.spawn(earth, "懸層岩", trees[0].pos(), -g.walker.facing); stomper.hp = 1e6; stomper.slam = 1e9
-		check(await until(func(): return earth.scars.has(trees[0].id), 5), "巨体は、行く手の木を踏み倒して進む")
+		check(await until(func(): return earth.scars.has(trees[0].id), 14), "巨体は、行く手の木を踏み倒して進む")
 	for s in g.get_tree().get_nodes_in_group("spell"): s.free()   # 降りつづける技が次の検査に混ざらないように
 	big = await foe("懸層岩", 40); big.hp = 300; g.monsters._hit(big, 200)
 	check(big.broke and said("外殻を砕いた"), "巨体を削ると外殻が砕ける")

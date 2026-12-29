@@ -131,7 +131,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		if f.giant() and f.row[7] < 3 and f.dying < 0 and f.held <= 0 and f.stride > .4 and foot != f.foot and f.pos.distance_to(me) > 2 + f.big() * 2.6:   # 巨体の一歩ごとに土煙
 			Shape.spray(p, f.landing(), Color(.42, .38, .33), 14, f.big() * 2.2, 1.0, f.pos.normalized())
 			g.shake = maxf(g.shake, .35 * clampf(1 - f.pos.distance_to(me) / (20.0 * f.big()), 0, 1))
-			g.magic._break(p, p.things_near(f.pos, minf(f.big() * 1.3, 150)).filter(func(t): return t.kind != Fragile.BUILDING and not p.scars.has(t.id)), false)   # 巨体は、行く手の木や岩を踏み倒して進む
+			g.magic._break(p, p.things_near(f.pos, minf(f.big() * 1.3, 150)).filter(func(t): return t.kind in [Fragile.TREE, Fragile.ROCK] and not p.scars.has(t.id) and not p.in_city(t.at.origin.normalized())), false)   # 巨体は、行く手の木や岩を踏み倒して進む。街のものは壊さない
 		f.foot = foot
 		if f.dying > f.gone or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.asleep:

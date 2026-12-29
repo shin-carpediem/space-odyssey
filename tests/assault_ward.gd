@@ -1,10 +1,11 @@
 extends "res://tests/calm.gd"
 # 遺構の番人の攻め: 前ぶれのあとに放つ、逃げ場がある、当たれば突き飛ばされるだけ。石室に収まり、わきを通って奥へ入り、出られること
 func run() -> void:
-	await field()
+	await field(); var before: int = earth.scars.broken.size()
 	for k in Monsters.WARDS: fits(k)
 	for k in Monsters.WARDS: await hall(k)
 	title = "番人が途中で消える"; for k in Monsters.WARDS: await gone(earth.ruins[0], k)
+	eq(earth.scars.broken.size(), before, "番人の攻めは、街も野も壊さない"); check(earth.cities.all(func(c): return c.things.all(func(t): return not earth.scars.has(t.id))) and earth.craters.is_empty(), "地面もえぐらない")
 
 # 大きくなった番人が、立つ所のどこでも、天井・壁・奥の石柱にめり込まない。体の点を一つずつ確かめる
 func fits(k: String) -> void:

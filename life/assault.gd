@@ -104,7 +104,7 @@ static func _flee(p: Planet, aim: Dictionary) -> void:
 static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Vector3, col: Color) -> void:
 	const SWEEP := Planet.SINK * Trench.RUN   # 溝が端まで走る秒と同じ
 	var long := line[0].distance_to(line[1]) * p.R; var mid := line[0].slerp(line[1], .5)
-	var loose := p.things_near(mid * (p.R + p.ground(mid)), long / 2 + HALF * 2).filter(func(t): return t.kind in [Fragile.TREE, Fragile.ROCK] and not p.scars.has(t.id)).map(func(t): var d: Vector3 = t.at.origin.normalized(); var k := _along(line, d); return [k, t, d.distance_to(line[0].slerp(line[1], k)) * p.R]).filter(func(q): return q[2] < HALF * 1.4)
+	var loose := p.things_near(mid * (p.R + p.ground(mid)), long / 2 + HALF * 2).filter(func(t): return t.kind in [Fragile.TREE, Fragile.ROCK] and not p.scars.has(t.id) and not p.in_city(t.at.origin.normalized())).map(func(t): var d: Vector3 = t.at.origin.normalized(); var k := _along(line, d); return [k, t, d.distance_to(line[0].slerp(line[1], k)) * p.R]).filter(func(q): return q[2] < HALF * 1.4)
 	loose.sort_custom(func(a, b): return a[0] < b[0])
 	Trench.carve(p, line, HALF, DEPTH); g.settle_ship(); g.progress.save_soon()
 	var b := Fx.beam(n, col); var h := Fx.halo(n, from, col, 260); _smoke(n, p, line); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
