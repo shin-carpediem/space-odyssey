@@ -1,22 +1,22 @@
 class_name Monsters
-# 魔法で倒す敵。街の外を歩いていると現れ、近づいてくる。襲うのは巨体だけ (fierce)。こちらは倒れない。相手の体力だけを削っていく。
+# 魔法で倒せる巨きなもの。街の外を歩いていると現れ、近づいてくる。どれも、だれも襲わない。技を当てれば倒せる。
 const MAX := 4
-# 名前: [読み, 姿, 体色, 光る色, 大きさ, 体力, 速さ, 攻撃力, 浮く高さ]
+# 名前: [読み, 姿, 体色, 光る色, 大きさ, 体力, 速さ, 浮く高さ]
 const KINDS := {
-	"石番兵": ["いしばんぺい", "sentinel", "8a7a66", "ffb040", 2.6, 140.0, 3.0, 8.0, 0.0],
-	"氷晶兵": ["ひょうしょうへい", "prism", "a8dcf0", "6ae8ff", 2.4, 110.0, 3.6, 7.0, 0.0],
-	"鋼球兵": ["こうきゅうへい", "orb", "8c93a0", "ff5050", 2.2, 160.0, 3.2, 8.0, 0.0],
+	"石番兵": ["いしばんぺい", "sentinel", "8a7a66", "ffb040", 2.6, 140.0, 3.0, 0.0],
+	"氷晶兵": ["ひょうしょうへい", "prism", "a8dcf0", "6ae8ff", 2.4, 110.0, 3.6, 0.0],
+	"鋼球兵": ["こうきゅうへい", "orb", "8c93a0", "ff5050", 2.2, 160.0, 3.2, 0.0],
 	# ここまでの三つは遺構の番人だけの姿で、外を歩いていても現れない。ここから下は見上げるほどの巨体
-	"懸層岩": ["けんそうがん", "shroud", "57525c", "b06aff", 13.0, 900.0, 2.6, 12.0, 0.0],
+	"懸層岩": ["けんそうがん", "shroud", "57525c", "b06aff", 13.0, 900.0, 2.6, 0.0],
 	# 星の獣。天体をかたどった宙に浮く巨体。ほかの敵と同じく陸にだけ現れる
-	"冥星鎌": ["めいせいれん", "dusk", "2a2430", "ff4a6a", 11.0, 700.0, 2.8, 11.0, 6.0],
-	"氷星嵐": ["ひょうせいらん", "frost", "9cd0ea", "7af0ff", 10.0, 650.0, 3.0, 10.0, 6.0],
-	"創星輪": ["そうせいりん", "nova", "6a5a3a", "ffe07a", 12.0, 800.0, 2.6, 12.0, 6.0],
-	"虚星渦": ["きょせいか", "abyss", "1a1626", "c07aff", 12.0, 800.0, 2.6, 12.0, 6.0],
+	"冥星鎌": ["めいせいれん", "dusk", "2a2430", "ff4a6a", 11.0, 700.0, 2.8, 6.0],
+	"氷星嵐": ["ひょうせいらん", "frost", "9cd0ea", "7af0ff", 10.0, 650.0, 3.0, 6.0],
+	"創星輪": ["そうせいりん", "nova", "6a5a3a", "ffe07a", 12.0, 800.0, 2.6, 6.0],
+	"虚星渦": ["きょせいか", "abyss", "1a1626", "c07aff", 12.0, 800.0, 2.6, 6.0],
 	# 地平に立つ、山のような一体
-	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 15.0, 0.0],
+	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 0.0],
 	# 規格外。山そのものの姿をした、高さ570mほどの一体 (地球の山の倍)。手も足もなく、山のまま地を割って進む。大地や海が山のように盛り上がって、その中から立ち上がる
-	"山嶽": ["さんがく", "massif", "6a6d5e", "ffb45a", 125.0, 9000.0, 14.0, 18.0, 0.0]}
+	"山嶽": ["さんがく", "massif", "6a6d5e", "ffb45a", 125.0, 9000.0, 14.0, 0.0]}
 const BOSS := "巨神"
 const VAST := "山嶽"
 const RISE := 10.0             # 規格外の巨体が立ち上がりきるまでの秒
@@ -31,21 +31,18 @@ class Foe extends Node3D:
 	var kind: String; var row: Array
 	var hp: float; var pos: Vector3; var fwd: Vector3
 	var phase := randf() * TAU
-	var bite := 1.0           # 次に噛みつけるまで
 	var hurt := 0.0           # 打たれてのけぞっている残り秒
 	var dying := -1.0         # 倒れてからの秒
 	var gone := .6            # 倒れてから消えるまでの秒
 	var held := 0.0           # 封じられて動けない残り秒
 	var born := 0.0           # 現れてからの秒。はじめは時空の歪みから抜け出てくる
 	var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
-	var slam := 12.0           # 次の大技(踏みつけ)まで
 	var foot := 0.0           # どちらの足を踏み出しているか
 	var found := false        # 弱点を突かれたことがある
 	var worn := 0             # 外から見える弱り具合の段。0 無傷 〜 3 倒れる寸前
 	var skin: ShaderMaterial  # 傷ついた体の肌。傷ついた一体だけ複製する
 	var glint: ShaderMaterial # 透ける体の、光る所
 	var broke := false        # 巨体は体力が7割を切ると外殻が砕ける
-	var rage := false         # 巨体は追い詰められると怒り狂う: 速く動き、大技の間が詰まる
 	var ward := ""            # 遺構の番人なら、その遺構の鍵。ふつうの敵は空
 	var home := Vector3.ZERO  # 番人のいる石室の中心。そこから出ない
 	var rise := 0.0           # 地の底から立ち上がる巨体なら、立ち上がりきるまでの秒
@@ -64,9 +61,8 @@ class Foe extends Node3D:
 		for b in mv: _moves.append([_skel.find_bone(b), Vector3(mv[b][0][0], mv[b][0][1], mv[b][0][2]), mv[b][1], mv[b][2], int(mv[b][3])])
 
 	func big() -> float: return row[4]
-	func fierce() -> bool: return big() > 4   # 攻めるのは巨体だけ。小さい敵は、寄ってきて眺めるだけ。噛みつきも大技も、ここだけを見て決める (空や宇宙の敵を足すときも同じ)
 	func heart() -> Vector3: return pos + pos.normalized() * big() * .9    # 狙う所
-	func crown() -> Vector3: return pos + pos.normalized() * (big() * tall + row[8] + .4)   # 名札を出す所
+	func crown() -> Vector3: return pos + pos.normalized() * (big() * tall + row[7] + .4)   # 名札を出す所
 
 	func take(dmg: float) -> void:
 		hp -= dmg; hurt = .35; poise += dmg
@@ -78,28 +74,24 @@ class Foe extends Node3D:
 			var s := sin(phase + m[2])
 			_skel.set_bone_pose_rotation(m[0], Quaternion(m[1], (maxf(s, 0) if m[4] == 1 else s) * m[3]))
 
-	# me へ寄る。攻める敵なら噛みつき、噛みついたら true
-	func tick(p: Planet, me: Vector3, dt: float) -> bool:
+	# me へ寄る
+	func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var up := pos.normalized(); var sz := big()
 		if dying >= 0:
 			dying += dt; scale = Vector3.ONE * sz * maxf(.01, 1 - dying * 1.6); position = pos - up * dying * sz
-			return false
+			return
 		var to := (me - pos).slide(up); var reach := 1.6 + sz * 1.3
 		if to.length() > .1: fwd = (fwd + to.normalized() * dt * 4).slide(up).normalized()
-		var spd: float = (row[6] if to.length() > reach and held <= 0 else 0.0) * (-.8 if hurt > 0 else 1.0) * (1.5 if rage else 1.0)
+		var spd: float = (row[6] if to.length() > reach and held <= 0 else 0.0) * (-.8 if hurt > 0 else 1.0)
 		held -= dt; down -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
 		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
 		if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO): dir = up   # 街にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
-		pos = dir * (p.R + (p.wade(dir) if ward != "" else maxf(p.height(dir), p.sea - (sz * .5 if rise > 0 else 0.0))) + row[8])   # 規格外の巨体は、海の底を踏んで歩く
+		pos = dir * (p.R + (p.wade(dir) if ward != "" else maxf(p.height(dir), p.sea - (sz * .5 if rise > 0 else 0.0))) + row[7])   # 規格外の巨体は、海の底を踏んで歩く
 		lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
-		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
-		var lunge := maxf(0, bite - 4.4) * 2.5   # 噛みついた直後に前へ出る
-		transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, -lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * (smoothstep(.25, EMERGE, born) if rise <= 0 else 1.0)), pos + dir * (lift - (sz * tall * (1 - smoothstep(0, rise, born)) if rise > 0 else 0.0) + absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4) - lean * row[8] * .8) + fwd * lunge)
+		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt)
+		transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, -lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * (smoothstep(.25, EMERGE, born) if rise <= 0 else 1.0)), pos + dir * (lift - (sz * tall * (1 - smoothstep(0, rise, born)) if rise > 0 else 0.0) + absf(sin(phase)) * .08 * sz + row[7] * .15 * sin(phase * .4) - lean * row[7] * .8))
 		sway()
-		if not fierce() or to.length() > reach + .6 or bite > 0 or held > 0 or absf(me.length() - pos.length()) > sz * 2 + 3: return false
-		bite = 4.8
-		return true
 
 var g: Game
 var list: Array[Foe] = []
@@ -122,7 +114,7 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	var f := Foe.new(k, at, face)
 	if k == VAST: f.rise = RISE
 	p.add_child(f); list.append(f); f.held = maxf(EMERGE, f.rise); f.tick(p, at + face, 0)
-	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[8]
+	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[7]
 	if k == VAST: _swell(p, f)
 	else: g.hush = EMERGE; rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, smoothstep(.1, -.15, (g.star.position - p.position).normalized().dot(up)))
 	if f.big() > 4:   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
@@ -198,7 +190,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	for f in list.duplicate():
 		if f.big() > 15: g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * clampf(1 - f.pos.distance_to(me) / (3000.0 if f.rise > 0 else 400.0), 0, 1))   # 一歩ごとに地が揺れる
 		var foot := signf(sin(f.phase))
-		if f.big() > 4 and f.row[8] < 3 and f.dying < 0 and f.held <= 0 and foot != f.foot and f.pos.distance_to(me) > 2 + f.big() * 2.6:   # 巨体の一歩ごとに土煙
+		if f.big() > 4 and f.row[7] < 3 and f.dying < 0 and f.held <= 0 and foot != f.foot and f.pos.distance_to(me) > 2 + f.big() * 2.6:   # 巨体の一歩ごとに土煙
 			Shape.spray(p, f.pos + f.fwd.cross(f.pos.normalized()) * foot * f.big() * .5, Color(.42, .38, .33), 14, f.big() * 2.2, 1.0, f.pos.normalized())
 			g.shake = maxf(g.shake, .35 * clampf(1 - f.pos.distance_to(me) / (20.0 * f.big()), 0, 1))
 			g.magic._break(p, p.things_near(f.pos, minf(f.big() * 1.3, 150)).filter(func(t): return t.kind != Fragile.BUILDING and not p.scars.has(t.id)), false)   # 巨体は、行く手の木や岩を踏み倒して進む
@@ -207,48 +199,8 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		elif f.asleep:
 			if f.pos.distance_to(me) > 24 and f.hp >= f.row[5]: f.tick(p, f.pos + f.fwd, 0); continue
 			f.asleep = false; g.hud.say("遺構の番人が目を覚ました", 4); g.shake = maxf(g.shake, 1.2); Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, f.pos.normalized())
-		elif f.tick(p, me, dt): g.struck()
-		if f.ward == "" and f.dying < 0 and f.held <= 0: _special(p, f, me, dt)
+		else: f.tick(p, me, dt)
 	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.big() > 15 and f.rise <= 0 and f.dying < 0) else 0.0, minf(dt * .7, 1))
-
-const GAPS := [Vector3(.1, 3.2, -.85), Vector3(.85, 4.05, -.5), Vector3(.35, .9, -.75)]   # 垂れる岩の層の、正面から見えるすきま (姿の座標)
-
-# 巨体は踏みつけて衝撃の輪を広げる(跳べばかわせる)
-func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
-	f.slam -= dt
-	var far := f.pos.distance_to(me)
-	if f.slam > 0 or not f.fierce() or far > (3000.0 if f.rise > 0 else 420.0 if f.big() > 15 or f.row[1] == "shroud" else 240.0): return
-	f.slam = randf_range(15, 24) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
-	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神のひとにらみと、垂れる岩の層のすきまからもれる光: 地を焼く。光の当たる所から逃げる
-		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .32 if f.rise > 0 else 1.7); var r := 24.0
-		var from: Array = GAPS.map(func(v): return f.transform * v) if f.row[1] == "shroud" else [eye]   # 光の出どころ。垂れる岩の層は、層のすきまの三か所からもれて一点に集まる
-		for i in from.size():
-			var b := Fx.beam(p, col); var k := 1.0 if i == 0 else .4
-			if from.size() > 1: b.append(Fx.halo(p, from[i], col, 1))
-			Fx.flow(b[0], func(q):
-				Fx.span(b, from[i], at, k * (.5 if q < .6 else 7 * (1 - pow((q - .6) / .4, 3))))
-				if b.size() > 2: b[2].scale = Vector3.ONE * k * 34 * (q / .6 if q < .6 else 1 - (q - .6) / .4), 2.5).tween_callback(func(): for n in b: n.queue_free())
-		Fx.script(f, [[1.5, func():
-			Fx.burst(p, at + d * 5, col, r * 1.3, 1.0); Fx.light(p, at + d * 8, col, r * 6, 9, .8); Shape.spray(p, at, Color(.4, .36, .32), 70, r * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
-			if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
-		return
-	if far > 45 + f.big() * 2:   # 遠くの相手には、足もとから噴き上がる連弾。土が舞いはじめた所から走って離れる
-		var mu := me.normalized(); var side := mu.cross(f.pos - me).normalized()
-		var steps := []
-		for i in 3:
-			var d := (me + (side * randf_range(-22, 22) + side.cross(mu) * randf_range(-22, 22)) * (0.0 if i == 0 else 1.0)).normalized()
-			var at := d * (p.R + p.ground(d) + .6); var r := 13.0
-			Shape.spray(p, at, Color(.4, .36, .32), 10, r * .5, 1.0, d)   # 予兆は魔法陣ではなく、足もとから舞いはじめる土
-			steps.append([1.3 if i == 0 else .25, func():
-				Fx.burst(p, at + d * 4, col, r * 1.2, .7); Fx.light(p, at + d * 6, col, r * 4, 6, .5); Shape.spray(p, at, Color(.4, .36, .32), 30, r * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
-				if g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r: g.struck()])
-		Fx.script(f, steps)
-	else:
-		var r := 30.0 + f.big() * 2; var up := f.pos.normalized(); var at := up * (p.R + p.ground(up) + .6)
-		Shape.spray(p, at, Color(.4, .36, .32), 10, r * .5, 1.0, up)   # 予兆は魔法陣ではなく、足もとから舞いはじめる土
-		Fx.script(f, [[1.15, func():
-			Magic._ring(p, at, col, r * 1.1, .7); Shape.spray(p, at, Color(.4, .36, .32), 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
-			if g.on_foot() and g.walker.grounded and (g.walker.pos - p.position).distance_to(at) < r: g.struck()]])
 
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
 const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "titan": Arcana.VOID, "massif": Arcana.MOON, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "shroud": Arcana.GOLD}
@@ -268,10 +220,6 @@ func _hit(f: Foe, dmg: float, by := -1, crush := false) -> void:
 	var up_before := f.down <= 0
 	if not up_before: dmg *= 1.5   # 崩れている間は、よく効く
 	f.take(dmg); _wear(f)
-	if f.big() > 4 and not f.rage and f.hp > 0 and f.hp < f.row[5] * .4:
-		f.rage = true; g.hud.say("巨体が怒り狂った", 3); g.shake = maxf(g.shake, 1.8)
-		Shape.spray(planet, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, f.pos.normalized())
-		var lamp := OmniLight3D.new(); lamp.light_color = Color(1, .25, .1); lamp.omni_range = 5; lamp.light_energy = 6; lamp.position.y = f.tall * .6; f.add_child(lamp)   # 赤く燃え立つ (親の大きさぶん広がる)
 	if f.big() > 4 and not f.broke and f.hp > 0 and f.hp < f.row[5] * .7:
 		f.broke = true; g.hud.say("外殻を砕いた", 3); g.shake = maxf(g.shake, 1.2)
 		Shape.spray(planet, f.heart(), _chip(f), 40, f.big() * 4, 1.6, f.pos.normalized(), 1, Color(f.row[3]))
@@ -300,7 +248,7 @@ func _chip(f: Foe) -> Color:
 	c.v = minf(c.v, .7); return c
 
 # 弱り具合を体に出す。残りの体力が減るほど、ひびの光が増し、段が進むたびに殻が一度に剝がれ落ちる (描き方は fur.gdshader の wear)
-const STAGES := [1.0, .7, .4, .15, 0.0]   # 段の境。一段目は「外殻が砕ける」、二段目は「怒り狂う」と同じ
+const STAGES := [1.0, .7, .4, .15, 0.0]   # 段の境。一段目は「外殻が砕ける」と同じ
 func _wear(f: Foe) -> void:
 	var left := clampf(f.hp / f.row[5], 0, 1); var n := STAGES.slice(1, 4).filter(func(k): return left < k).size()
 	if not f.skin:   # 透ける体は、光る輪や粒まで一緒に欠けていくので、同じ肌で描く
@@ -320,7 +268,7 @@ func _keen(f: Foe, chip: Color) -> void:
 
 # at から r 以内の敵を打つ。打った数を返す
 func hit_near(at: Vector3, r: float, dmg: float, by := -1, crush := false) -> int:
-	var hits := list.filter(func(f): return f.dying < 0 and f.pos.distance_to(at) < r + f.big() + f.row[8])
+	var hits := list.filter(func(f): return f.dying < 0 and f.pos.distance_to(at) < r + f.big() + f.row[7])
 	for f in hits: _hit(f, dmg, by, crush)
 	return hits.size()
 

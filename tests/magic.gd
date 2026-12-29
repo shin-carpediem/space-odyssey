@@ -144,7 +144,7 @@ func foe(k: String, far: float) -> Monsters.Foe:
 	g.monsters.clear()
 	var d := (here() + g.walker.facing * far).normalized()
 	var f := g.monsters.spawn(earth, k, d * (earth.R + earth.height(d)), -g.walker.facing)
-	f.hp = 1e6; f.bite = 1e9; f.slam = 1e9   # 倒れず、噛まず、大技も出さない
+	f.hp = 1e6   # 倒れない
 	await look(f.heart())
 	return f
 

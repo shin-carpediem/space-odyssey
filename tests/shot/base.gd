@@ -31,9 +31,9 @@ func start() -> void:
 	g.fauna.wait = 1e9; g.monsters.wait = 1e9; g.hud.help = false
 	await stand(here() + here().cross(Vector3.UP).normalized() * 80); await secs(1)
 
-# 目の前 far m に敵を一体出し、歪みから出きるのを待って、体の中ほどを見る。襲ってはこない
+# 目の前 far m に敵を一体出し、歪みから出きるのを待って、体の中ほどを見る。その場から動かない
 func pose(k: String, far: float) -> Monsters.Foe:
 	g.monsters.clear(); var d := (here() + g.walker.facing * far).normalized()
-	var f := g.monsters.spawn(earth, k, d * (earth.R + earth.ground(d)), -g.walker.facing); f.slam = 1e9; f.held = 1e9   # bite を大きくすると姿が前へ飛んで写らない
+	var f := g.monsters.spawn(earth, k, d * (earth.R + earth.ground(d)), -g.walker.facing); f.held = 1e9
 	await secs(Monsters.EMERGE + .9); await look(f.pos + f.pos.normalized() * f.big() * f.tall * .5)
 	return f
