@@ -124,7 +124,7 @@ func run() -> void:
 	for q in p.pools:
 		var form: Cascade = q.form
 		for i in range(70, int(form.stream.x) + 20, 5): for x in range(-50, 50, 2):
-			var at := Vector2(form._river(form.front() - i).x + x, form.front() - i); var gap := absf(form.summit(at) - form.crown(at + Vector2(1, 0))); if gap > 2.2 and at.y < form.heart.y - 10: torn.append([q.node.get_meta("name"), at, snappedf(gap, .1)])
+			var at := Vector2(form._river(form.front() - i).x + x, form.front() - i); var gap := absf(form.summit(at) - form.summit(at + Vector2(1, 0))); if gap > 2.2 and at.y < form.heart.y - 10: torn.append([q.node.get_meta("name"), at, snappedf(gap, .1)])
 	check(torn.is_empty(), "滝の上の川の岸に、裂け目がない %s" % [torn.slice(0, 6)])
 	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
 	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
