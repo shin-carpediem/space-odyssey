@@ -23,6 +23,7 @@ void vertex(){
 	arid=mode==2?1.0-COLOR.r:0.0; ny=NORMAL.y; dry=vnoise(o*0.035); gust=wind>0.0?0.6+0.8*vnoise(vec3(o.xz*0.02+game_time*0.25,o.y*0.02)):0.0; // 風は波になって草原を渡る
 	float ph=game_time*1.7+tone*6.0+VERTEX.x*0.7;
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+(mode==2?gust*2.0:0.0))*k*wind*gust; VERTEX.z+=cos(ph*0.8)*k*wind*gust;
+	if(mess_n>0&&(mode==2||reach>0.0)) VERTEX.y*=crushed(o);
 	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_lift(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
 	char_=0.0;
 	if(dent_n>0){

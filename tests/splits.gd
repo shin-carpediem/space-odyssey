@@ -13,8 +13,10 @@ func woods() -> void:
 	await stand(tree.pos() + tree.pos().cross(Vector3.UP).normalized() * 12); await look(tree.pos() + tree.pos().normalized() * 2); await cast("天断大刃")
 	check(await until(func(): return broken(tree), 5), "木が折れる"); await secs(3)
 	check(not tree.shown and st.standing.has(tree.id), "根もとは立ったまま残る"); check(earth.things_near(here(), 1500).all(func(f): return not f.land or st.standing.has(f.id) == (broken(f) and not earth._cleared(f))), "根もとが見えるのは、折れた木と割れた岩だけ")
+	var grass := earth.plants[0]; check(await until(func(): return grass.get_shader_parameter("mess_n") == earth.scars.wrecks[earth._crater_key()].size(), 2) and Vector3(grass.get_shader_parameter("mess")[0].x, grass.get_shader_parameter("mess")[0].y, grass.get_shader_parameter("mess")[0].z).distance_to(tree.pos() + earth.position) < 80, "壊した跡の草花が低く寝る")
 	m._break(earth, [rock], false, rock.pos() + rock.pos().normalized(), 20); check(broken(rock) and st.standing.has(rock.id), "割れた岩が残る")
 	await cast("万象再生"); check(not broken(tree) and st.standing.has(tree.id), "戻るまでは、根もとが残る"); check(await until(func(): return earth.reborn == null, 20) and tree.shown and st.standing.is_empty(), "木が戻り、根もとは消える %d" % st.standing.size())
+	check(await until(func(): return grass.get_shader_parameter("mess_n") == 0, 5), "草花も戻る")
 	earth.set_broken(tree, true); earth.dig(tree.pos(), 30, 9); await until(earth.still, 6); await frames(30); check(not st.standing.has(tree.id), "えぐれた跡には、根もとも残らない")
 	earth.set_broken(tree, false); earth.fill(here(), 3000, .1); await until(earth.still, 5)
 

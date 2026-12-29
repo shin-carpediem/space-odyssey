@@ -729,7 +729,9 @@ func update_lod(cam: Vector3, t: float) -> void:
 	if _told != position:   # 原点が動いたら、草木に星の中心を伝え直す
 		_told = position
 		for m in plants: m.set_shader_parameter("dent_at", _told)
+		_mess = [null]
 	if craters or _close: _pick_close(cam)
+	_pick_mess(cam)
 	frame += 1
 	var whole := _patience > 0 and _ground_ready()
 	mutex.lock()
@@ -904,12 +906,20 @@ func _pick_close(cam: Vector3) -> void:
 	var now := craters.filter(func(c): return c.dir.distance_to(up) * R < c.r * 1.7 + reach)
 	if now != _close: _close = now; _tell_dents(plants, _close)
 
+# 壊した跡のうち、草花の描かれる近さにあるもの。頂点ごとに調べるので、八つまで。草花はえぐれる前の高さで置いてあるので、跡の中心もその高さで伝える
+var _mess := []   # いま伝えてあるもの。[null] なら、伝え直す
+func _pick_mess(cam: Vector3) -> void:
+	var up := cam.normalized(); var now: Array = (scars.wrecks.get(_crater_key(), []) + _healing).filter(func(w): return Vector3(w[0], w[1], w[2]).distance_to(up) * R < w[3] + 220).map(func(w): return [Vector3(w[0], w[1], w[2]), w[3]]).slice(-8)
+	if now == _mess: return
+	_mess = now; var list := PackedVector4Array(now.map(func(w): var at: Vector3 = position + w[0] * (R + natural_height(w[0])); return Vector4(at.x, at.y, at.z, maxf(w[1], .01))))
+	for m in plants: m.set_shader_parameter("mess_n", now.size()); if now: m.set_shader_parameter("mess", list)
+
 # 地面と一緒に上げ下げする形。その材質に、えぐれた跡を伝える
 func adopt(mesh: Mesh) -> void:
 	for i in (mesh.get_surface_count() if mesh else 0):
 		var m := mesh.surface_get_material(i) as ShaderMaterial
 		if m == null or m in plants: continue
-		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_sea", Body.NO_SEA if body.gem else sea); m.set_shader_parameter("dent_at", _told); _tell_dents([m], _close)
+		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_sea", Body.NO_SEA if body.gem else sea); m.set_shader_parameter("dent_at", _told); _tell_dents([m], _close); _mess = [null]
 
 # 壊した跡を残す。同じ所なら広げるだけ
 func wreck(pos: Vector3, r: float, kept: Array[City] = []) -> void:
