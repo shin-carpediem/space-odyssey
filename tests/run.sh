@@ -6,7 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 godot --headless --path . --import > "$tmp/import" 2>&1
 grep -E "SCRIPT ERROR|Parse Error" "$tmp/import"
-[ $# -eq 0 ] && set -- data world fly foot magic ground pad save show ward sound worlds foes trench calm calm_star assault assault_ward manner manner_show manner_star
+[ $# -eq 0 ] && set -- data world fly foot magic ground pad save show ward sound worlds foes spawn trench calm calm_star assault assault_ward manner manner_show manner_star
 # GDScript の実行時エラーと、裏の糸から節に尋ねたエラーは終了コードに出ないので、ログからも拾う
 bad="SCRIPT ERROR|can only be accessed from either the main thread"
 one() {
