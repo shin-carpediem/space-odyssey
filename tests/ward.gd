@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 遺構の石室と番人: 中には雨も草木も入らない。どの技も一度では倒せず、殻は三段の順に砕ける。攻めないことは calm.gd が調べる
+# 遺構の石室と番人: 中には雨も草木も入らない。どの技も一度では倒せず、殻は三段の順に砕け、倒れる前に必ず大技を見せる
 var p: Planet; var n: Node3D; var w: Ward
 
 func run() -> void:
@@ -38,12 +38,12 @@ func chamber() -> void:
 func casts() -> void:
 	title = "一度の技"
 	for s in g.magic.spells:
-		await rouse("石番兵"); g.walker.facing = -n.basis.z; g.magic.current = s; g.magic.cast(); await secs(5)
+		await rouse("石番兵"); w.slam = 1e9; g.walker.facing = -n.basis.z; g.magic.current = s; g.magic.cast(); await secs(5)
 		check(is_instance_valid(w) and w.dying < 0 and w.stage <= 1 and w.hp > 0, "%s を一度放っても、番人は立っている" % s.name)
 
 	title = "黒い太陽の明るさ"; var lit := []
 	for k in [1.0, 0.0]:
-		Settings.flash = k; await rouse("石番兵"); g.walker.facing = -n.basis.z; g.magic.current = g.magic.spells.filter(func(s): return s.name == "暗黒太陽崩壊")[0]; g.magic.cast(); await secs(1.5)
+		Settings.flash = k; await rouse("石番兵"); w.slam = 1e9; g.walker.facing = -n.basis.z; g.magic.current = g.magic.spells.filter(func(s): return s.name == "暗黒太陽崩壊")[0]; g.magic.cast(); await secs(1.5)
 		var disk: MeshInstance3D = p.find_children("*", "MeshInstance3D", true, false).filter(func(q): return q.material_override is ShaderMaterial and q.material_override.shader.resource_path.ends_with("disk.gdshader"))[0]
 		var ball: MeshInstance3D = disk.get_parent().get_children().filter(func(q): return q is MeshInstance3D and q.material_override is StandardMaterial3D and q.material_override.albedo_color == Color.BLACK)[0]; var c := n.global_transform.affine_inverse() * ball.global_position; var r := ball.global_basis.get_scale().x * 1.14
 		check(range(13).all(func(i): return c.y + r * sin(i * PI / 12) < Crypt.roof(Vector2(c.x, c.z).length() + r * cos(i * PI / 12))) and c.y - r > Crypt.FLOOR and c.z < 0 and r > 7 and c.distance_to(n.basis.inverse() * (w.pos - n.position) + Vector3(0, c.y, 0)) > r + .85 * w.big() - 1.5, "黒い太陽は番人の奥で、天井にも床にも触れない 半径 %.1f 場所 %s" % [r, c])
@@ -53,8 +53,8 @@ func casts() -> void:
 # 遅い技を続けて唱え、何発も宙にあるとき: 当たりは、どの技のものかで見分ける
 func flying() -> void:
 	title = "続けて唱える"
-	await rouse("石番兵"); g.monsters._hit(w, 1e6, 7); eq(w.stage, 1, "7 回目の技で一段砕ける")
-	w.act = ""; g.monsters._hit(w, 1e6, 7); eq(w.stage, 1, "同じ技の続きの当たりは通らない")
+	await rouse("石番兵"); w.slam = 1e9; g.monsters._hit(w, 1e6, 7); eq(w.stage, 1, "7 回目の技で一段砕ける")
+	w.act = ""; w.slam = 1e9; g.monsters._hit(w, 1e6, 7); eq(w.stage, 1, "同じ技の続きの当たりは通らない")
 	g.monsters._hit(w, 1e6, 8); eq(w.stage, 2, "砕けたときに宙にあった次の技は、通る")
 	for name in ["岩塊崩落", "暗黒太陽崩壊"]:   # 起きた番人に、2.5 秒ごとに唱え続ける。前の技が残っていれば、済むまで待つ
 		await secs(10); await rouse("石番兵"); g.magic.current = g.magic.spells.filter(func(s): return s.name == name)[0]; var t := 0.0; var last := -9.0; var breaks := []; var landed := 0
@@ -67,15 +67,16 @@ func flying() -> void:
 	await secs(10)   # 宙に残った技が済むまで
 
 func fight(k: String) -> void:
-	title = "番人 " + k; await rouse(k); g.walker.pos = p.position + at(30); var n0 := 0; var seen := []; var last := -9.0; var t := 0.0
+	title = "番人 " + k; await rouse(k); g.walker.pos = p.position + at(30); var n0 := 0; var seen := []; var warned := 0.0; var last := -9.0; var t := 0.0; var most := 0
 	while is_instance_valid(w) and w.dying < 0 and t < 60:
 		await frames(1); t += 1 / 60.0
 		if not is_instance_valid(w): break
 		if seen.is_empty() or seen[-1] != [w.stage, w.act]: seen.append([w.stage, w.act])
+		if w.act == "warn": warned += 1 / 60.0; most = maxi(most, w._spots.size()); if warned < .1: check(w._sign != null and w._spots.size() >= 6, "大技の前に、床の裂け目が当たる所を知らせる")
 		if not w.sealed() and t - last > .5: last = t; n0 += 1; g.monsters._hit(w, 1e6, n0); g.monsters._hit(w, 1e6, n0)   # 一度の技が何度当たっても、一段だけ
 	seen.append([w.stage, ""])
 	eq(seen.map(func(q): return q[0]).reduce(func(a, q): return a if a[-1] == q else a + [q], [0]), [0, 1, 2, 3], "殻は三段の順に砕ける")
-	for s in [1, 2]: check(["recoil", "guard", "open"].all(func(q): return seen.has([s, q])), "砕けるたび、のけぞって、身を固めて、膝をつく")
+	eq(w.moves, 2, "倒れるまでに、砕けるたび大技を見せる"); check(warned / 2 > 1.5, "前ぶれは避けられる長さ %.1f 秒" % (warned / 2))
 	check(t > 6 and t < 20, "長引かない %.1f 秒" % t)
 	check(p.scars.wards.size() == 1, "倒した番人は記録に残る"); await secs(Ward.FALL + .5)
 	check(not is_instance_valid(w) and n.get_child_count() > 0 and not n.get_children().any(func(c): return c is MultiMeshInstance3D and c.material_override and c.material_override.shader.resource_path.ends_with("ward.gdshader")), "崩れ落ちたあとに、殻のかけらを残さない")

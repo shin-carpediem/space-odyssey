@@ -55,7 +55,7 @@ func _init(k: String, at: Vector3, face: Vector3) -> void:
 	for b in mv: _moves.append([_skel.find_bone(b), Vector3(mv[b][0][0], mv[b][0][1], mv[b][0][2]), mv[b][1], mv[b][2], int(mv[b][3])])
 
 func big() -> float: return row[4]
-func fierce() -> bool: return Assault.FIERCE.has(kind)   # 攻める種類か
+func fierce() -> bool: return giant() and Assault.FIERCE.has(kind)   # 攻める種類か。番兵の姿は、遺構の番人の大きさのときだけ
 func giant() -> bool: return base > 4       # 見上げる巨体か
 func towering() -> bool: return base > 15   # 地平に立つ、山のような体か
 func heart() -> Vector3: return pos + pos.normalized() * big() * .9    # 狙う所

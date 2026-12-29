@@ -1,25 +1,28 @@
 class_name Ward extends Monsters.Foe
 # 遺構の番人。ふつうの巨体とは戦い方が違う: 外殻は三段階で砕け、一度の技では一段しか進まない。
-# 砕けるたびにのけぞり、まわりに岩や氷や刃を環に立てて身を守り、そのあと膝をついて隙を見せる。だれも攻めない: 目を覚ますと立ち上がり、奥への道をふさぐように向き合うだけで、追わない。殻が砕けるたび、わきへ退いて道をあける。どれだけ弱ったかは、抜け落ちた殻と、割れ目からもれる光の強さと速さで分かる。
+# 目を覚ますと立ち上がり、奥への道をふさぐように向き合うが、追わない。ときどき、床の裂け目で前ぶれを見せてから大技を放つ。
+# 砕けるたびにのけぞり、大技を必ず一度放ち、そのあと膝をついて隙を見せ、わきへ退いて道をあける。どれだけ弱ったかは、抜け落ちた殻と、割れ目からもれる光の強さと速さで分かる。
 # 体・床・壁は石室の明かり (shaders/crypt.gdshaderinc) だけで照らし、番人の芯の光もそこへ足す
 const LIFE := 2600.0; const PART := LIFE / 3   # 三段に分ける
-const RECOIL := 1.4; const GUARD := 2.8; const OPEN := 2.5   # のけぞり / 身を固める / 隙 の秒数
+const RECOIL := 1.4; const WARN := 1.9; const OPEN := 3.4; const REACH := 2.5   # のけぞり / 大技の前ぶれ / 隙 の秒数。大技が当たる半径
 const FALL := 4.2; const LINES := .75   # 崩れ落ちるまでの秒 / 番人がいるあいだの、壁の光の筋の明るさ
 const KIND := {"sentinel": 0, "prism": 1, "orb": 2}; const CHIP := {"sentinel": Color(.44, .39, .33), "prism": Color(.36, .55, .64), "orb": Color(.34, .35, .38)}   # 姿と、砕けて飛ぶかけらの色
 
 var g: Game; var p: Planet; var ruin: Node3D
-var stage := 0; var act := ""; var left := 0.0   # 砕けた段階 / いまの動き "" "recoil" "guard" "open" と、その残り秒
+var stage := 0; var act := ""; var left := 0.0   # 砕けた段階 / いまの動き "" "recoil" "warn" "open" と、その残り秒
 var _felt := {}          # 当たった技 (何回目に唱えたか) -> もう殻を砕いたか。砕いた技の続きの当たりは通らない
 var _up := 0.0           # 目を覚まして立ち上がった度合い 0〜1。眠るあいだは膝をついている
 var _watch := 0.0        # 起きて向き合っている秒。ときどき身を乗り出し、またゆっくり戻る
-var _raise := 0.0        # 身を守る腕の上がり
+var _raise := 0.0        # 腕の振り上げ
+var moves := 0           # 放った大技の数
+var _spots := []; var _sign: MeshInstance3D; var _wound := false   # 大技の当たる所 / 床の前ぶれ / もう当たったか
 var fell := 0.0          # 床に倒れ込む音と土ぼこりを、一度だけ出すため
 var _own := []          # 石室に置いた、柱や殻のかけら。動かす手順が番人を参照するので、番人と一緒に消す
 var _mats: Array[ShaderMaterial] = []; var _arms := []; var _glow := 0.0; var _beat := 0.0; var _lean := -.30
 
 func _init(game: Game, planet: Planet, n: Node3D, k: String, key: String) -> void:
 	super(k, n.position, n.basis.z); g = game; p = planet; ruin = n
-	base = 6; row[4] = base * Monsters.GROW[k]; row[5] = LIFE; hp = LIFE; ward = key; home = n.position; asleep = true; born = 9; gone = FALL
+	base = 6; row[4] = base * Monsters.GROW[k]; row[5] = LIFE; hp = LIFE; ward = key; home = n.position; asleep = true; born = 9; slam = 7; gone = FALL
 	var body: MeshInstance3D = find_children("*", "MeshInstance3D", true, false)[0]; var hull: MeshInstance3D = body.duplicate(); body.get_parent().add_child(hull)
 	var eyes := _mat({"mark": true, "shell": true})
 	body.set_surface_override_material(0, _mat({})); body.set_surface_override_material(1, eyes); hull.set_surface_override_material(0, _mat({"shell": true})); hull.set_surface_override_material(1, eyes)
@@ -31,6 +34,7 @@ func _mat(q: Dictionary) -> ShaderMaterial:
 
 func _exit_tree() -> void:
 	for n in _own: if is_instance_valid(n): n.free()
+	if _sign: _sign.free()
 
 const ROAM := 14.0   # 中心からこれより離れない。壁ぎわは天井が低く、大きな体がつかえる
 const POSTS := [Vector3(0, 0, 3), Vector3(-10, 0, -2), Vector3(-13, 0, -4)]   # 段階ごとの立つ所 (石室の座標)。はじめは入口と奥のあいだ、砕けるたびに、わきへ
@@ -41,7 +45,7 @@ func _will(to: Vector3, me: Vector3, _u: Vector3, _dt: float) -> Vector3:
 	if stage == 0 and m.length() < 60: post.x = clampf(m.x * .4, -6, 6); if m.z < 2: return Vector3.ZERO   # 前に立つ人に合わせて、少しだけ横へ動く。わきを抜けた人は追わず、目で追うだけ
 	var go := (post - l) * Vector3(1, 0, 1); return ruin.basis * go.limit_length(1) * row[6] if go.length() > .5 else Vector3.ZERO
 
-func sealed() -> bool: return act in ["recoil", "guard"]   # のけぞって、身を固めているあいだは、何も通さない
+func sealed() -> bool: return act == "recoil" or act == "warn" or act == "open" and left > OPEN - .9   # 殻を閉じ、床が突き上がりきるまでは、何も通さない
 
 # 技が当たった。殻が通したら true。by は何回目に唱えた技か (技でなければ -1)、crush は一度の当たりで一段砕く重い技
 func strike(dmg: float, by := -1, crush := false) -> bool:
@@ -60,7 +64,7 @@ func strike(dmg: float, by := -1, crush := false) -> bool:
 	return true
 
 func _die() -> void:
-	hp = 0; dying = 0; act = ""; g.shake = maxf(g.shake, 1.5)
+	hp = 0; dying = 0; act = ""; _clear_sign(); g.shake = maxf(g.shake, 1.5)
 	p.scars.wards[ward] = true; g.progress.save_soon(); g.hud.say("遺構の番人を倒した", 5)
 	Engine.time_scale = .3; g.get_tree().create_timer(.5, true, false, true).timeout.connect(func(): Engine.time_scale = 1)
 
@@ -72,25 +76,30 @@ func tick(q: Planet, me: Vector3, dt: float, _ship := me) -> void:
 	if l.length() > ROAM: var d := (home + l.limit_length(ROAM)).normalized(); pos = d * (p.R + p.wade(d))
 	if not asleep:
 		_up = minf(_up + dt / 2.6, 1); left -= dt
-		if act == "recoil" and left < 0: _guard(me)
-		elif act == "guard" and left < 0: act = "open"; left = OPEN
-		elif act == "open" and left < 0: act = ""
-	var tilt := -.30 * (1 - smoothstep(0, 1, _up))   # 構え: のけぞる → 身を固める → 膝をつく
+		if act == "" and _up == 1 and me.distance_to(home) < 34: slam -= dt   # 攻めるのは、石室の中にいる人だけ
+		if act == "recoil" and left < 0 or act == "" and slam < 0:
+			if fierce(): _warn(me)
+			else: act = "open"; left = OPEN
+		elif act == "warn" and left < 0: _burst()
+		elif act == "open" and left < 0: act = ""; slam = 8.0
+	var k := clampf(1 - left / WARN, 0, 1) if act == "warn" else 0.0
+	var tilt := -.30 * (1 - smoothstep(0, 1, _up))   # 構え: のけぞる → 腕を振り上げて伸び上がる → 打ち下ろす → 膝をつく
 	if act == "" and _up == 1:
 		var was := _watch; _watch += dt
 		if int(was / 9) != int(_watch / 9): Shape.spray(ruin, ruin.basis.inverse() * (pos - home) + Vector3.UP * big() * 2, CHIP[row[1]], 14, 5, 2.2, Vector3.UP)   # 動きだすとき、肩から石くずがこぼれる
 	var lure := pow(maxf(sin(_watch * TAU / 9), 0), 2) if act == "" else 0.0; tilt -= .13 * lure
 	match act:
 		"recoil": tilt = .30
-		"guard": tilt = -.10
+		"warn": tilt = .14 * k
 		"open": tilt = -.34 * smoothstep(0, .8, left)
-	_lean = lerpf(_lean, tilt, 1 - exp(-6.0 * dt)); transform.basis = transform.basis * Basis(Vector3.RIGHT, _lean) * Basis(Vector3.BACK, sin(phase) * (.015 + .045 * stride) + .035 * sin(_watch * TAU / 13)) * Basis(Vector3.UP, .10 * sin(_watch * TAU / 18)); position -= pos.normalized() * .25 * big() * (1 - smoothstep(0, 1, _up))   # 重い体を左右に揺すって歩く
-	_raise = lerpf(_raise, 1.0 if act == "guard" else 0.0, 1 - exp(-3.5 * dt))
-	if row[1] != "sentinel": for b in _arms: _skel.set_bone_pose_rotation(b, _skel.get_bone_pose_rotation(b).slerp(Quaternion(Vector3.RIGHT, 1.15), _raise))   # 腕を前に上げて、胸をかばう
+	_lean = lerpf(_lean, tilt, 1 - exp(-(16.0 if act == "open" else 6.0) * dt)); transform.basis = transform.basis * Basis(Vector3.RIGHT, _lean) * Basis(Vector3.BACK, sin(phase) * (.015 + .045 * stride) + .035 * sin(_watch * TAU / 13)) * Basis(Vector3.UP, .10 * sin(_watch * TAU / 18)); position -= pos.normalized() * .25 * big() * (1 - smoothstep(0, 1, _up))   # 重い体を左右に揺すって歩く
+	_raise = lerpf(_raise, smoothstep(0, .6, k) if act == "warn" else -.5 if act == "open" and left > OPEN - .5 else 0.0, 1 - exp(-14 * dt))
+	if row[1] != "sentinel": for b in _arms: _skel.set_bone_pose_rotation(b, _skel.get_bone_pose_rotation(b) * Quaternion(Vector3.RIGHT, _raise))
 	# 芯の光: 眠りの間はほとんど消えていて、弱るほど強く、速く脈打つ
-	_beat += dt * (1.6 + stage * 2.4); var pulse := .72 + .28 * sin(_beat)
-	var aim: float = .10 if asleep else (.7 + stage * .45) * pulse + .7 * lure + (1.6 if act == "recoil" else 0.0)
+	_beat += dt * (1.6 + stage * 2.4 + (4 if act == "warn" else 0)); var pulse := .72 + .28 * sin(_beat)
+	var aim: float = .10 if asleep else (.7 + stage * .45) * pulse + .7 * lure + 1.6 * k + (1.6 if act == "recoil" else 0.0)
 	_glow = aim if asleep else lerpf(_glow, aim, 1 - exp(-7 * dt)); _shine(_glow, LINES * (.6 if asleep else .30 if sealed() else 1.0), 0)
+	if _sign: _sign.material_override.set_shader_parameter("grow", clampf(k * 1.5, 0, 1)); _sign.material_override.set_shader_parameter("heat", k * k)
 
 func _shine(heat: float, lines: float, fall: float) -> void:
 	var c := ruin.basis.inverse() * (pos - home + pos.normalized() * 1.25 * big()); var strain := 1 - (hp - PART * (2 - stage)) / PART if stage < 3 else 1.0
@@ -98,18 +107,63 @@ func _shine(heat: float, lines: float, fall: float) -> void:
 	for m in _mats:
 		for v in [["heat", heat], ["broken", float(stage)], ["strain", strain], ["fall", fall]]: m.set_shader_parameter(v[0], v[1])
 
-# --- 身を守る --- 自分のまわりだけに、岩の柱・氷の棘・鋼の刃を環に立てる。静かに立ち、静かに沈む。人の立っている所には立てない。触れても何も起きない
-func _guard(me: Vector3) -> void:
-	act = "guard"; left = GUARD; var b := ruin.basis.inverse(); var c := b * (pos - home); c.y = Crypt.FLOOR; var m := b * (me - home); m.y = c.y; var face := (m - c).normalized() if m.distance_to(c) > .5 else Vector3.BACK   # 人の正面には立てず、二本のあいだから姿が見える
-	var spots := range(11).map(func(i): return c + face.rotated(Vector3.UP, (i + .5) * TAU / 11) * (1.5 + .13 * (i % 2)) * big()).filter(func(s): return s.length() < 34 and s.distance_to(m) > 4.5)
-	var drop: bool = row[1] == "orb"; var mesh: Mesh = {"sentinel": Fx._keep("ward_pillar", func(): return Relic.drum([[1.0, -.5, 0, 0], [.95, -.2, .5, 0], [.8, .1, .6, 0], [.72, .32, .8, .2], [.45, .44, 1, .6], [.01, .5, 0, .6]], 8, .35, Vector3.ONE * 7)), "prism": Fx._keep("ward_spike", func(): return Shape.cyl(0, 1, 1, 6))}.get(row[1], Fx._keep("ward_blade", func(): return Relic.drum([[.01, -.5, 0, 0], [.8, -.34, .1, 0], [1.0, .12, .1, 0], [.55, .3, .2, 0], [.01, .5, 0, 0]], 4, .1, Vector3.ONE)))
-	var size: Vector3 = {"sentinel": Vector3(1.25, 5.5, 1.25), "prism": Vector3(1.0, 6, 1.0)}.get(row[1], Vector3(.8, 7, .2)) * Monsters.GROW[kind]; var ring := _many(mesh, spots.size(), {"blade": drop}); var sec := GUARD + 1.4
-	var turn := spots.map(func(_s): return Basis(Vector3(randf() - .5, 0, randf() - .5).normalized(), randf() * .16) * Basis(Vector3.UP, randf() * TAU))
-	Fx.flow(ring, func(t: float):
+# --- 大技 --- 前ぶれの光る裂け目が床を走り、そのとおりの所から突き上がる (鋼の番人は、天井から刃が降る)。裂け目のあいだに立てばよい。場所はどれも石室の座標
+func _warn(me: Vector3) -> void:
+	act = "warn"; left = WARN; held = 0; moves += 1; _spots = []; _clear_sign(); var to := ruin.basis.inverse()
+	var a := to * (pos - home); a.y = Crypt.FLOOR; var b := to * (me - home); b.y = a.y; var d := b - a; var far := d.length(); d = d.normalized() if far > .5 else Vector3.BACK; var lines := []
+	match row[1]:
+		"sentinel":   # 番人の足もとから、扇に五本
+			for i in 5:
+				var v := d.rotated(Vector3.UP, (i - 2) * .42); lines.append([a + v * .7 * big(), a + v * 40, 0.0])
+				for j in 7: _spots.append([a + v * (1.1 * big() + j * 4.6), j * .05])
+		"prism":   # 足もとまで一本走り、そこから六方へ弾ける
+			lines.append([a + d * 3, b, 0.0]); _spots.append([b, .0])
+			for j in int(far / 5): _spots.append([a + d * (5 + j * 5), 0.0])
+			for i in 6:
+				var v := d.rotated(Vector3.UP, i * TAU / 6 + .52); lines.append([b, b + v * 15, .5])
+				for j in 3: _spots.append([b + v * (4.6 + j * 4.4), .06 + j * .06])
+		_:   # 足もとと、まわりを囲む八か所に、天井から細い光が垂れる
+			for i in 9:
+				var c := b if i == 0 else b + d.rotated(Vector3.UP, i * TAU / 8 + .2) * (7.0 + 5.0 * (i % 2)); _spots.append([c, i * .06]); var v := Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 2.4
+				lines.append([c - v, c + v, i * .04]); lines.append([c + Vector3.UP * 24, c, i * .04])
+	_spots = _spots.filter(func(s): return Vector2(s[0].x, s[0].z).length() < 34.5)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in lines:
+		var e: Vector3 = q[1] - q[0]; var hang := absf(e.y) > 1; var side: Vector3 = (Vector3.RIGHT * .22 if hang else e.normalized().cross(Vector3.UP) * 1.7)
+		for turn in 2 if hang else 1:
+			if turn: side = Vector3.BACK * .22
+			for v in [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]:
+				st.set_color(Color(1 if hang else 0, 0, 0)); st.set_uv(Vector2(v[0], v[1])); st.set_uv2(Vector2(q[2], e.length())); st.add_vertex(q[0] + e * v[0] + side * v[1] + Vector3.UP * .05)
+	_sign = Fx.part(ruin, st.commit(), "fissure", Color(row[3]))
+	if moves == 1: g.hud.say("床が裂ける ・ 光の筋のあいだへ逃げろ", 3)
+
+func _clear_sign() -> void:
+	if _sign: _sign.queue_free(); _sign = null
+
+func _burst() -> void:
+	act = "open"; left = OPEN; _wound = false; var drop: bool = row[1] == "orb"; var spots := _spots; var glow := _sign; _sign = null; var col := Fx.tone(Color(row[3]))
+	Fx.flow(glow, func(q): Fx.put(glow, "heat", 1 - q); Fx.put(glow, "col", col * (1 - q)), .7).tween_callback(glow.queue_free)   # 床の光は、番人が消えても残って薄れる。番人の持ち物 (row など) を中で読むと、消えた番人を読んで、ゲームごと落ちる
+	var mesh: Mesh = {"sentinel": Fx._keep("ward_pillar", func(): return Relic.drum([[1.0, -.5, 0, 0], [.95, -.2, .5, 0], [.8, .1, .6, 0], [.72, .32, .8, .2], [.45, .44, 1, .6], [.01, .5, 0, .6]], 8, .35, Vector3.ONE * 7)), "prism": Fx._keep("ward_spike", func(): return Shape.cyl(0, 1, 1, 6))}.get(row[1], Fx._keep("ward_blade", func(): return Relic.drum([[.01, -.5, 0, 0], [.8, -.34, .1, 0], [1.0, .12, .1, 0], [.55, .3, .2, 0], [.01, .5, 0, 0]], 4, .1, Vector3.ONE)))
+	var size: Vector3 = {"sentinel": Vector3(1.25, 9, 1.25), "prism": Vector3(1.1, 9, 1.1)}.get(row[1], Vector3(.9, 10, .22))
+	var set_ := _many(mesh, spots.size(), {"blade": drop}); var mm: MultiMesh = set_.multimesh; var hit := {}; var turn := spots.map(func(_s): return Basis(Vector3(randf() - .5, 0, randf() - .5).normalized(), randf() * .16) * Basis(Vector3.UP, randf() * TAU))
+	g.shake = maxf(g.shake, 1.8); var dusty := spots.size() / 5 + 1; var sec := 2.6
+	Fx.flow(set_, func(t: float):
 		for i in spots.size():
-			var s: float = t * sec - i * .05; var k := smoothstep(0, 1.1, s) * (1 - smoothstep(GUARD - .1, sec - .6, s)); var big := size * (.75 + .45 * fposmod(i * .618, 1))
-			if drop: ring.multimesh.set_instance_transform(i, Transform3D(turn[i] * Basis.from_scale(size * maxf(k, .001)), spots[i] + Vector3.UP * (size.y * .45 + 9 * (1 - k))))   # 刃は宙から静かに降りて、切っ先で立つ
-			else: ring.multimesh.set_instance_transform(i, Transform3D(turn[i] * Basis.from_scale(big), spots[i] + Vector3.UP * (big.y * (k - .5) - .3))), sec).tween_callback(ring.queue_free)
+			var s: float = t * sec - spots[i][1]; var at: Vector3 = spots[i][0]; var k := clampf(s / .13, 0, 1); k = 1 - (1 - k) * (1 - k); var back := smoothstep(1.5, 2.2, s); var big := size * (.75 + .45 * fposmod(i * .618, 1))
+			if drop: mm.set_instance_transform(i, Transform3D(turn[i] * Basis.from_scale(size * (1 - back * .99)), at + Vector3.UP * (size.y * .4 + 22 * (1 - k) + (200 if s < 0 else 0))))
+			else: mm.set_instance_transform(i, Transform3D(turn[i] * Basis.from_scale(big), at + Vector3.UP * (big.y * (k * (1 - back) - .5) - .3)))
+			if s > 0 and not hit.has(i):
+				hit[i] = true; if i % dusty == 0: Shape.spray(ruin, at, Color(.42, .38, .33), 12, 13, 1.1, Vector3.UP)
+				_hurt(at), sec).tween_callback(set_.queue_free)
+
+# 大技が当たった。倒れはしないが、突き飛ばされる。回避でぎりぎりかわすと見切り
+func _hurt(at: Vector3) -> void:
+	if _wound or not g.on_foot(): return
+	var w := g.walker; var up := pos.normalized(); var d := (w.pos - p.position - ruin.position - ruin.basis * at)
+	if d.slide(up).length() > REACH or d.dot(up) > 7: return
+	_wound = true
+	if w.dodging > 0: g.struck(); return
+	w.vel = (w.pos - p.position - pos).slide(up).normalized() * 11; w.rise = 5; w.grounded = false; g.shake = maxf(g.shake, 2.6)
 
 func _many(mesh: Mesh, n: int, q := {}) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = n; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.custom_aabb = AABB(Vector3(-40, -10, -40), Vector3(80, 60, 80))
