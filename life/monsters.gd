@@ -1,5 +1,5 @@
 class_name Monsters
-# 魔法で倒せる巨きなもの。街の外を歩いていると現れ、近づいてくる。どれも、だれも襲わない。技を当てれば倒せる。
+# 魔法で倒せる巨きなもの。街の外を歩いていると現れる。だれも襲わず、歩き、立ち止まり、見つめ、ときどき静かなしぐさを見せる (動きは foe.gd、しぐさは gesture.gd)。技を当てれば倒せる。
 const MAX := 4
 # 名前: [読み, 姿, 体色, 光る色, 大きさ, 体力, 速さ, 浮く高さ]
 const KINDS := {
@@ -123,9 +123,9 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			if astral: g.hud.say("星をかたどる巨きな影が現れた", 5)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 	for f in list.duplicate():
-		if f.big() > 15: g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * clampf(1 - f.pos.distance_to(me) / (3000.0 if f.rise > 0 else 400.0), 0, 1))   # 一歩ごとに地が揺れる
+		if f.big() > 15: g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * f.stride * clampf(1 - f.pos.distance_to(me) / (3000.0 if f.rise > 0 else 400.0), 0, 1))   # 一歩ごとに地が揺れる
 		var foot := signf(sin(f.phase))
-		if f.big() > 4 and f.row[7] < 3 and f.dying < 0 and f.held <= 0 and foot != f.foot and f.pos.distance_to(me) > 2 + f.big() * 2.6:   # 巨体の一歩ごとに土煙
+		if f.big() > 4 and f.row[7] < 3 and f.dying < 0 and f.held <= 0 and f.stride > .4 and foot != f.foot and f.pos.distance_to(me) > 2 + f.big() * 2.6:   # 巨体の一歩ごとに土煙
 			Shape.spray(p, f.pos + f.fwd.cross(f.pos.normalized()) * foot * f.big() * .5, Color(.42, .38, .33), 14, f.big() * 2.2, 1.0, f.pos.normalized())
 			g.shake = maxf(g.shake, .35 * clampf(1 - f.pos.distance_to(me) / (20.0 * f.big()), 0, 1))
 			g.magic._break(p, p.things_near(f.pos, minf(f.big() * 1.3, 150)).filter(func(t): return t.kind != Fragile.BUILDING and not p.scars.has(t.id)), false)   # 巨体は、行く手の木や岩を踏み倒して進む
@@ -134,7 +134,11 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		elif f.asleep:
 			if f.pos.distance_to(me) > 24 and f.hp >= f.row[5]: f.tick(p, f.pos + f.fwd, 0); continue
 			f.asleep = false; g.hud.say("遺構の番人が目を覚ました", 4); g.shake = maxf(g.shake, 1.2); Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, f.pos.normalized())
-		else: f.tick(p, me, dt)
+		else:
+			f.tick(p, me, dt, g.ship.position - p.position if g.on_foot() else me)
+			if f.ward != "" or f.held > 0 or f.dying >= 0: continue
+			f.mood -= dt
+			if f.mood < 0: f.mood = randf_range(16, 28); Gesture.play(f)
 	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.big() > 15 and f.rise <= 0 and f.dying < 0) else 0.0, minf(dt * .7, 1))
 
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
@@ -155,6 +159,8 @@ func _hit(f: Foe, dmg: float, by := -1, crush := false) -> void:
 	var up_before := f.down <= 0
 	if not up_before: dmg *= 1.5   # 崩れている間は、よく効く
 	f.take(dmg); _wear(f)
+	if not f.leaving and f.hp > 0 and f.hp < f.row[5] * .4:
+		f.leaving = true; if f.big() > 4: g.hud.say("巨体は背を向け、離れていく", 3)
 	if f.big() > 4 and not f.broke and f.hp > 0 and f.hp < f.row[5] * .7:
 		f.broke = true; g.hud.say("外殻を砕いた", 3); g.shake = maxf(g.shake, 1.2)
 		Shape.spray(planet, f.heart(), _chip(f), 40, f.big() * 4, 1.6, f.pos.normalized(), 1, Color(f.row[3]))
@@ -183,7 +189,7 @@ func _chip(f: Foe) -> Color:
 	c.v = minf(c.v, .7); return c
 
 # 弱り具合を体に出す。残りの体力が減るほど、ひびの光が増し、段が進むたびに殻が一度に剝がれ落ちる (描き方は fur.gdshader の wear)
-const STAGES := [1.0, .7, .4, .15, 0.0]   # 段の境。一段目は「外殻が砕ける」と同じ
+const STAGES := [1.0, .7, .4, .15, 0.0]   # 段の境。一段目は「外殻が砕ける」、二段目は「離れていく」と同じ
 func _wear(f: Foe) -> void:
 	var left := clampf(f.hp / f.row[5], 0, 1); var n := STAGES.slice(1, 4).filter(func(k): return left < k).size()
 	if not f.skin:   # 透ける体は、光る輪や粒まで一緒に欠けていくので、同じ肌で描く

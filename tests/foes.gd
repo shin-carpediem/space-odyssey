@@ -30,7 +30,7 @@ func foes() -> void:
 			check(await until(func(): return f.hp < 1e6, 9), "%s が %s に当たる" % [n, k])
 			await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
 	await stand(meadow(earth, Planet.latlon(45, 50)) * earth.R); await secs(1)   # 技でえぐれて段差だらけの土地を離れる
-	var wolf := await foe("石番兵", 12); var far := wolf.pos.distance_to(here())
+	var wolf := await foe("石番兵", 30); var far := wolf.pos.distance_to(here())
 	await secs(20); check(wolf.pos.distance_to(here()) < far, "小さいものは、こちらへ近づく")   # だれも攻めないことは calm.gd が、種類ごとに調べる
 	var big: Monsters.Foe
 	big = await foe("石番兵", 20); await cast("天断大刃"); await secs(.5); check(big.skin and big.lift > 0, "当てると体に傷みが出て、敵が跳ね上がる")
