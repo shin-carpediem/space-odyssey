@@ -49,5 +49,8 @@ static func _band() -> ArrayMesh:
 # 当たる瞬間に描き方の支度で止まらないよう、見えない大きさで描き続けておく (Gate.warm と同じ)
 static func warm(cam: Node3D) -> void:
 	for sh in ["crash", "swell"]: var n := Fx.part(cam, Fx._keep("quad", func(): return QuadMesh.new()), sh, Color.WHITE, {"age": 1.0}); n.position = Vector3(0, 0, -2); n.scale = Vector3.ONE * 1e-5
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Fx._keep("quad", func(): return QuadMesh.new()); mm.instance_count = 1; mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO)); mm.set_instance_custom_data(0, Color(0, 0, 0, 0))
-	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = Shape.shader("crash", {"age": 1.0}); o.position = Vector3(0, 0, -2); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cam.add_child(o)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Fx._keep("quad", func(): return QuadMesh.new()); mm.instance_count = 1; mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO)); mm.set_instance_custom_data(0, Color(0, 0, 0, 0)); mm.set_instance_color(0, Color.BLACK)
+	var chips := Shape.shader("rubble")
+	for m: Material in [Shape.shader("crash", {"age": 1.0}), chips, Fx._blaze(true), Fx._blaze(false)]:   # 土煙、土くれ、炎、煙
+		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = m; o.position = Vector3(0, 0, -2); cam.add_child(o)
+		if m != chips: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

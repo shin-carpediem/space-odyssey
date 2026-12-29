@@ -1,8 +1,12 @@
 class_name Shape
 # 形を組み立てる共通の道具。部品は [Mesh, Transform3D, Material] で表し、merge() で1つにまとめる。
+# 使ったシェーダーは手もとに残す。残さないと、使う物が消えるたびに捨てられ、次に出した瞬間に作り直して画面が止まる
+# 表の糸だけで書く。裏の糸から Shape.shader を呼ばない
+static var _shaders := {}
 static func shader(n: String, params := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/%s.gdshader" % n)
+	if not _shaders.has(n): _shaders[n] = load("res://shaders/%s.gdshader" % n)
+	m.shader = _shaders[n]
 	for k in params:
 		m.set_shader_parameter(k, params[k])
 	return m
