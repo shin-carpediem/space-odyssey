@@ -1,6 +1,7 @@
 name: 枝のテスト
 on:
   push: {branches-ignore: [main]}
+  workflow_call:   # main では web.yml が、公開の前に呼ぶ
   workflow_dispatch:
 permissions: {contents: read}
 concurrency: {group: "tests-${{ github.ref }}", cancel-in-progress: true}
@@ -8,6 +9,9 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: {part: [1, 2, 3]}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
@@ -27,8 +31,8 @@ jobs:
           unzip -jq godot.zip -d ~/godot && mv ~/godot/Godot_v4.8-stable_linux.x86_64 ~/godot/godot
           unzip -jq templates.tpz templates/web_release.zip templates/web_debug.zip templates/version.txt -d ~/godot
       - name: テスト
-        run: PATH="$HOME/godot:$PATH" TEST_LOGS="$RUNNER_TEMP/logs" tests/run.sh
+        run: PATH="$HOME/godot:$PATH" TEST_LOGS="$RUNNER_TEMP/logs" tests/run.sh ${{ matrix.part }}/${{ strategy.job-total }}
       - name: 落ちたスイートのログ全体を残す
         if: failure()
         uses: actions/upload-artifact@v6
-        with: {name: logs, path: "${{ runner.temp }}/logs", if-no-files-found: ignore}
+        with: {name: "logs-${{ matrix.part }}", path: "${{ runner.temp }}/logs", if-no-files-found: ignore}

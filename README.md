@@ -188,7 +188,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 
 ## 開発
 
-- テスト: `tests/run.sh` (一部だけなら `tests/run.sh fly foot`)。セーブデータは隔離するので、遊んだ記録には触れません
+- テスト: `tests/run.sh` (一部だけなら `tests/run.sh fly foot`)。スイートの一覧は `tests/run.sh` の `all` だけにあり、GitHub ではそれを3つに分けて走らせます (`tests/run.sh 1/3`)。セーブデータは隔離するので、遊んだ記録には触れません
 - 画面に数字が出ないこと、名札が重ならないことは `tests/show.gd` が調べます (`tests/run.sh show`)。撮るなら `ARGS='PART=巨神' tests/shot/run.sh quiet`
 - 傷ついた巨体が画面をふさぐときの重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh weight` で測ります
 - 滝の見た目は `ARGS='QUICK=1&ONLY=昼岸,夕真下' tests/shot/run.sh falls 200` で撮ります (遠く・岸・真下・真上 × 昼・夕・夜。`AT=ナイアガラの滝` で滝を選び、`ALL=1` で五つすべてを、`WHEN=昼,夜` と `VIEW=岸,真上` で選んだ時刻と場所から)

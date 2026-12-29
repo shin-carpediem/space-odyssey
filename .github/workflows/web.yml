@@ -2,10 +2,14 @@ name: Web版を公開
 on:
   push: {branches: [main]}
   workflow_dispatch:
-permissions: {contents: read, pages: write, id-token: write}
+permissions: {contents: read}
 concurrency: {group: pages, cancel-in-progress: true}
 jobs:
+  tests:   # 三つの組がすべて通らなければ、公開しない
+    uses: ./.github/workflows/tests.yml
   web:
+    needs: tests
+    permissions: {contents: read, pages: write, id-token: write}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: {name: github-pages, url: "${{ steps.deploy.outputs.page_url }}"}
@@ -27,8 +31,6 @@ jobs:
           SUMS
           unzip -jq godot.zip -d ~/godot && mv ~/godot/Godot_v4.8-stable_linux.x86_64 ~/godot/godot
           unzip -jq templates.tpz templates/web_release.zip templates/web_debug.zip templates/version.txt -d ~/godot
-      - name: テスト (失敗したら公開しない)
-        run: PATH="$HOME/godot:$PATH" tests/run.sh
       - name: 書き出し
         run: |
           t=~/.local/share/godot/export_templates/4.8.stable; mkdir -p "$t" build/web
