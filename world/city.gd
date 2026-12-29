@@ -1,4 +1,4 @@
-class_name City extends Node3D
+class_name City extends Isle
 # 都市。惑星の子として原点に置き、中心の接平面座標 (x, z) で街並みを並べる。
 const REACH := 300.0         # 建物の当たり判定を調べる範囲
 const WRAP := Themes.CELL * 2   # 住人を寄せる範囲の半分
@@ -53,11 +53,8 @@ var gates: Array[Vector2] = []   # ほかの街へつながる扉(街の平面�
 const GATE := Vector2(55.6, 21.6)   # 中心を囲む交差点の角の歩道
 var _t := 0.0
 var title := ""
-var center: Vector3          # 惑星中心からの向き
 var east: Vector3; var south: Vector3
 var h: float                 # 敷地の高さ
-var R: float
-var radius := 250.0        # 平らにならす敷地。街ごとに違う
 var wide := 250.0          # 街の広さ。地球では敷地と同じ (広い街は Town)
 var begun := false         # 建て始めたか
 func reach() -> float: return REACH   # 建物の当たりを調べる範囲
@@ -75,12 +72,9 @@ func _init(dir: Vector3, height: float, planet_r: float, size := 250.0, turn := 
 	east = Vector3.UP.cross(dir).normalized().rotated(dir, turn); south = east.cross(dir)
 
 func origin() -> Vector3: return center * (R + h)
-func distance(dir: Vector3) -> float: return dir.distance_to(center) * R
 
 # --- 敷地の内と外 --- 守りの円も、技が街に効くかも、みなここで決める
-# 街の広さ (中心から、技の及ばない縁まで)。円も、穴や汚れの止まる縁も、これだけを読む。街が敷地より広くなったら、ここを替える
-func span() -> float: return radius
-func covers(dir: Vector3) -> bool: return distance(dir) < span()
+# 街の広さは span (isle.gd)。円も、穴や汚れの止まる縁も、これだけを読む。街が敷地より広くなったら、ここで替える
 # 縁から gap m 外の向き。turn は東から測った角度
 func beside(turn: float, gap: float) -> Vector3: return at(cos(turn) * (span() + gap), -sin(turn) * (span() + gap)).origin.normalized()
 # pos (星の座標) にいる者は、街の中にいるか。円の頂より高い空は、敷地の上でも街の外
@@ -101,8 +95,6 @@ func roof() -> float:
 func film(dir: Vector3) -> float: return sill(dir) + roof() * _swell(minf(distance(dir) / span(), 1))
 # 半球より少しふくらませて、縁に近い塔もおさめる。2.5 は haven.gdshaderinc の SWELL と一致させること
 static func _swell(q: float) -> float: return pow(1 - pow(q, 2.5), 1 / 2.5)
-# 円の外でえぐられた地面の、dir に残る割合。敷地の中と縁では 0。縁の外は、穴の広さに見合う土手になる (r は穴の半径)。dent.gdshaderinc の bank と同じ式
-func bank(dir: Vector3, r: float) -> float: return smoothstep(span() + 4, span() + 4 + maxf(12, r * .2), distance(dir))
 
 # 接平面座標と高度から、惑星ローカルの姿勢を作る
 func at(x: float, z: float, alt := 0.0, yaw := 0.0) -> Transform3D:

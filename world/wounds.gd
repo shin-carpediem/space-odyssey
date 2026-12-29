@@ -1,7 +1,7 @@
 class_name Wounds extends Breakage
 # 星に立つ大きな物を、欠けて戻る物として受け持つ。何が立っているかを知るのはここで、欠け方は breakage.gd。
 # 自然遺産は初めから載せる。遺構も同じ。数の多い扉と水晶の柱は、技がかかったときと、欠けた記録があるときだけ載せる
-const NEAR := 350.0          # ここまで近づいた物は、狙いの線と最初の一撃に備えて、形を先に読んでおく
+const NEAR := 1500.0         # ここまで近づいた物は、狙いの線と最初の一撃に備えて、形を先に読んでおく
 
 var p: Planet
 var _tick := 0
@@ -25,6 +25,9 @@ func _node(id: String, n: MeshInstance3D, most := INF) -> Host:
 		for i in dressed: whole.surface_set_material(i, n.get_surface_override_material(i)); n.set_surface_override_material(i, null)
 		n.mesh = whole
 	return add(id, whole, n.transform, func(m: Mesh) -> void: n.mesh = m if m else whole, most, 24)
+
+# 自然遺産 n の形は、もう光線で調べられるか
+func known(n: Node3D) -> bool: var h: Host = hosts.get(name_of("wonder:" + n.get_meta("name"))); return h != null and h.solid != null and h.task < 0
 
 # at から r 以内にかかった物を欠けさせる。技はこれを Force.chip から呼ぶ
 func strike(at: Vector3, r: float, safe := Callable()) -> void: hit(at, r, safe)

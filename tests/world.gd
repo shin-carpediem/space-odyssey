@@ -152,7 +152,7 @@ func run() -> void:
 		for wv: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if wv.y > form.lip - 12 and wv.z < form.front() - form.shelf(0) - form.skirt.y - 70 and absf(wv.x / form.spread(-99) - form._river(wv.z / form.spread(-99)).x) > form._reach(wv.z / form.spread(-99)) + .1: dry.append([q.node.get_meta("name"), "網", wv]); break
 	check(dry.is_empty(), "滝の上の川の水面は、川底のすぐ上にある %s" % [dry.slice(0, 8)])
 	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
-	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
+	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.mesh.surface_get_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
 	var blocked := []   # 滝の岩が、扉や街の道にかかる所
 	for q in p.pools:
 		var rock: PackedVector3Array = q.node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var by: Array = p.doors.filter(func(d): return d.position.distance_to(q.node.position) < 400)

@@ -17,7 +17,7 @@ func heritage() -> void:
 	await land(earth, (n.position + side * 190).normalized())
 	for name: String in BREAKERS:
 		await stand(n.position + side * (900 if name == "巨星隕墜" else 170)); await until(func(): return h.solid != null and h.task < 0, 10); await look(n.position + side * 50 + up * 20)
-		await cast(name); check(await until(func(): return not h.bites.is_empty() and h.task < 0, 12), "%s で欠ける" % name); await calm()
+		await cast(name); check(await until(func(): return not h.bites.is_empty() and h.task < 0, 12), "%s で欠ける %s" % [name, g.hud.msgs]); await calm()
 		var got := n.mesh.get_aabb(); var deep: float = h.bites.map(func(q): return q[1] * q[3].length()).max() if h.bites else 0.0
 		check(n.mesh != mesh and got.size.y > box.size.y * .85 and got.size.x > box.size.x * .9 and deep < box.size.y * .4, "%s でも、形の大半は残る (欠け %d、深さ %.1f m)" % [name, h.bites.size(), deep])
 		check(range(24).all(func(i): return absf(earth.dip((n.position + side.rotated(up, i * TAU / 24) * 100).normalized())) < .5), "%s の穴で、岩が宙に浮かない" % name)
