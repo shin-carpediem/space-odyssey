@@ -57,11 +57,11 @@ func chipped() -> void:
 	var b := earth.breakage; var h: Breakage.Host = b.hosts["wonder:ウルル"]; var n: MeshInstance3D = earth.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]; var whole := n.mesh; var up := n.position.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized()
 	await stand(n.position + side * 170); await wait(2); await look(n.position + side * 100); eq(b.hosts.size(), earth.wonders.size(), "自然遺産は、すべて載っている")
 	var chip := func() -> bool: b.hit(n.position + side * 70 + up * 20, 40); return await until(func(): return h.task < 0 and not h.bites.is_empty() and n.mesh != whole, 20)
-	check(await chip.call() and b.log.has(h.id), "欠ける"); var wide: float = h.bites[0][1]; await cast("万象再生"); var r := earth.reborn
+	check(await chip.call() and b.log.has(h.id), "欠ける"); var wide: float = h.bites[0][1]; var chipped := n.mesh; await cast("万象再生"); var r := earth.reborn
 	check(r != null and not b.log.has(h.id) and n.mesh != whole, "唱えた時に記録は戻り、姿はまだ欠けている")
 	if r == null: return
 	await wait(1); check(r.get_children().filter(func(q): return q is MultiMeshInstance3D and q.multimesh.visible_instance_count > 0 and q.custom_aabb.has_point(h.full[0][0])).size() >= 2, "欠けた所へ、塵と光が集まる")
-	check(await until(func(): return h.level > 0 and h.level < Breakage.STEPS and h.task < 0, 15) and h.bites[0][1] < wide and n.mesh != whole, "途中では、欠けが浅くなっている")
+	check(await until(func(): return h.level > 0 and h.level < Breakage.STEPS and n.mesh != chipped, 15) and h.bites[0][1] < wide and n.mesh != whole, "途中では、欠けが浅くなっている")
 	check(await until(func(): return earth.reborn == null, 20) and n.mesh == whole and h.bites.is_empty() and h.chunks.is_empty(), "終わりには、元の形そのものに戻る")
 	eq(b.heal(here(), 1500, 0), false, "戻す物がなければ、ないと答える")
 	check(await chip.call(), "戻ったあとも、また欠ける"); await cast("万象再生"); await wait(6); b.hit(n.position + side * 70 + up * 20, 40); check(await until(func(): return b.log.has(h.id) and h.task < 0, 20), "戻る途中でも、また欠ける")

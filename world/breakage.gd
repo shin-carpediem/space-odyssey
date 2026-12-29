@@ -148,11 +148,13 @@ func _finish(h: Host, use: bool) -> void:
 	if h.task < 0: return
 	WorkerThreadPool.wait_for_task_completion(h.task); h.task = -1; _busy.erase(h)
 	if not use: h.made = {}; return
-	if h.stale: h.now = []; _start(h); return   # 裏で削っている間に、戻る段が進んだ。その形は見せずに、削り直す
-	var fresh: Array = h.made.fresh; h.bites = h.made.bites; h.chunks.assign(h.made.chunks); h.now = h.made.now; h.local = h.made.local
+	var fresh: Array = h.made.fresh; var struck := fresh.any(func(f): return f[0].size() > 2)
+	if h.stale and not struck:   # 裏で削っている間に、戻る段が進んだ。一つ前の段として見せてから、削り直す。捨てると、計算が遅い時に、終わりまで姿が変わらない
+		h.chunks.assign(h.made.chunks); h.show.call(Cut.mesh(h.made.parts)); h.made = {}; h.now = []; _start(h); return
+	h.stale = false; h.bites = h.made.bites; h.chunks.assign(h.made.chunks); h.now = h.made.now; h.local = h.made.local
 	if h.chunks.is_empty(): _open.erase(h)
 	else: _open[h] = true
-	if fresh.any(func(f): return f[0].size() > 2): h.full = []; h.level = 0; _healing.erase(h); _note(h)   # 戻る途中でまた壊れたら、そこで止まる
+	if struck: h.full = []; h.level = 0; _healing.erase(h); _note(h)   # 戻る途中でまた壊れたら、そこで止まる
 	h.show.call(Cut.mesh(h.made.parts) if not h.bites.is_empty() else null); h.made = {}
 	for f in fresh:
 		if not broke: break
@@ -187,7 +189,11 @@ func heal(at: Vector3, reach: float, k: float, wave := func(q: float, _far: floa
 		if to <= h.level: continue
 		h.level = to; h.bites = h.full.map(func(b): return [b[0], b[1] * (1 - float(to) / STEPS), b[2], b[3]]) if to < STEPS else []
 		h.now = []
-		if to >= STEPS: h.local = []; _finish(h, false); _healing.erase(h); h.full = []; h.level = 0; h.chunks.clear(); _open.erase(h); h.show.call(null)
+		if to >= STEPS:
+			var later := h.hits; h.hits = []; h.stale = false; _finish(h, true)
+			if h in _healing: _healing.erase(h); h.bites = []; h.now = []; h.local = []; h.full = []; h.level = 0; h.chunks.clear(); _open.erase(h); h.show.call(null)   # 外れていれば、計算していた間に、また壊れた
+			h.hits = later
+			if not later.is_empty(): _start(h)
 		elif h.task >= 0: h.stale = true
 		else: _start(h)
 	return true
