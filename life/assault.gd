@@ -129,7 +129,6 @@ static func _over(p: Planet, line: Array[Vector3], at: Vector3) -> bool:
 
 # 線の外へ、大きく吹き飛ばす。ほかの攻めとの差が体で分かるように。倒れはしない
 static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
-	if g.mode == Game.Mode.RIDE: g.dismount()
 	var w := g.walker
 	if w.dodging > 0: g.struck(); return
 	var at := w.pos - p.position; var d := at.normalized(); var out := (d - line[0].slerp(line[1], _along(line, d))).slide(d)

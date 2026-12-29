@@ -1,10 +1,9 @@
 extends "res://tests/magic.gd"
-# 攻めない種類 (assault.gd の表に無いもの) は、そばに長くいても、触れても、技を当てても、弱らせても、人・乗り物・宇宙船を傷つけず、押さず、はさまない。それでも技で倒せる。ここでは巨神と、乗っているとき。星の獣と小さい番兵は calm_star.gd。攻める三種は assault.gd と assault_ward.gd (別に走らせて、早く済ませる)
+# 攻めない種類 (assault.gd の表に無いもの) は、そばに長くいても、触れても、技を当てても、弱らせても、人・宇宙船を傷つけず、押さず、はさまない。それでも技で倒せる。ここでは巨神。星の獣と小さい番兵は calm_star.gd。攻める三種は assault.gd と assault_ward.gd (別に走らせて、早く済ませる)
 var _at: Vector3; var _ship: Transform3D; var _worst := 0.0; var _slow := false; var _flash := 0.0
 
 func run() -> void:
 	var base := await field(); await beside("巨神", base)
-	await riding(base)
 
 func field() -> Vector3:
 	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9
@@ -29,13 +28,3 @@ func beside(k: String, base: Vector3) -> void:
 	for left in [.65, .35, .1]: f.hp = f.row[5] * left + 1; g.monsters._hit(f, 1); f.held = 0; f.down = 0; await still(8); calm("体力が %d 割でも" % int(left * 10 + .5))
 	check(not g.hud.msgs.any(func(q): return "怒" in q[0] or "襲" in q[0]), "怒らない")
 	f.hp = 1; g.monsters._hit(f, 10); check(f.dying >= 0, "技で倒せる"); Engine.time_scale = 1; await secs(1.5); check(g.monsters.list.is_empty(), "倒れたものは消える"); Engine.time_scale = 1; g.monsters.clear()
-
-func riding(base: Vector3) -> void:
-	title = "攻めない 乗っているとき"; await stand(base); var deer := Creature.new(Species.of("earth").filter(func(q): return q.plan == "deer")[0], here(), g.walker.facing, 1.2)
-	earth.add_child(deer); g.mount = deer; deer.mount(); g.mode = g.Mode.RIDE
-	for k in ["巨神", "氷星嵐"]:
-		await secs(1); g.monsters.clear(); var f := g.monsters.spawn(earth, k, (here() + g.walker.facing * 20).normalized() * earth.R, -g.walker.facing); f.held = 0; f.born = 9; var at := here(); g.hud.flash = 0
-		var most := 0.0
-		for i in 900: await frames(1); most = maxf(most, here().distance_to(at))
-		check(g.mode == g.Mode.RIDE and most < .5 and g.hud.flash == 0, "%s のそばでも、乗った生き物は動かされない %.2f m" % [k, most])
-	g.monsters.clear(); g.dismount(); await secs(1)

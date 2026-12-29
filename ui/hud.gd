@@ -93,7 +93,7 @@ func _waiting() -> bool:   # ブラウザはクリックするまでマウスを
 	return OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_open and not (Controls.pad and touched) and not Controls.touch
 
 func tick(dt: float) -> void:
-	var way := 2 if g.mode == Game.Mode.RIDE else int(g.on_foot())
+	var way := int(g.on_foot())
 	if not _waiting():
 		if not _taught.has(way): _taught[way] = true; help_t = HELP
 		help_t = maxf(0, help_t - dt)
@@ -189,7 +189,6 @@ func _draw_hud() -> void:
 		text(c, Vector2(sz.x / 2, sz.y / 2), "画面に触れて操作を始める" if DisplayServer.is_touchscreen_available() else "画面をクリックして操作を始める", 28, Color.WHITE, true)
 	if g.mode == Game.Mode.WARP or map_open: return
 	var me: Vector3 = g.cam.position
-	var riding: bool = g.mode == Game.Mode.RIDE
 	var walking: bool = g.on_foot()
 	var pit: bool = g.ship.pit.visible
 	marks.clear()
@@ -231,7 +230,7 @@ func _draw_hud() -> void:
 		for l in m[0].split("\n"):
 			lines.append([l, y, minf(1, m[1])]); var lw := width(l, 20) + 24; taken.append(Rect2((sz.x - lw) / 2, y - 21, lw, 30)); y += 30
 		y += 6
-	var help_a := minf(help_t, 1) if help else 0.0; var ls := Controls.guide(walking, riding, riding and g.mount.species.flies()); var hw := 0.0
+	var help_a := minf(help_t, 1) if help else 0.0; var ls := Controls.guide(walking); var hw := 0.0
 	for l in ls: hw = maxf(hw, width(l, 15))
 	var hr := Rect2(sz.x - hw - 44, 24, hw + 28, ls.size() * 25 + 16)
 	if Controls.touch: hr.position.x += Touch.TOP[-1][2].x - 42   # 触る操作では、右上のボタンの左へ
@@ -245,15 +244,15 @@ func _draw_hud() -> void:
 			var at := g.cam.unproject_position(g.near.position + aim.heart())
 			for i in 4: var d := Vector2(1, 0).rotated(i * PI / 2 + PI / 4); c.draw_line(at + d * 26, at + d * 40, Color(1, .85, .4, .9), 3)
 	# 照準
-	if walking and not riding: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))
+	if walking: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))
 	elif g.mode == Game.Mode.FLY:
 		var s := _aim()
 		c.draw_arc(s, 13, 0, TAU, 32, Color(CY, .8), 1.5, true)
 		c.draw_circle(s, 1.8, CY)
 	# 計器
-	if riding or not walking and not pit:
+	if not walking and not pit:
 		var at := Vector2(40 if Controls.touch else sz.x - 250, sz.y - 84)
-		bar(at, 180, speed_k(g.speed() * (40 if riding else 1)), CY, "速度")   # 生き物は船よりずっと遅いので、目盛りを広げる
+		bar(at, 180, speed_k(g.ship.speed), CY, "速度")
 		bar(at + Vector2(0, 24), 180, alt_k(maxf(0, g.alt)), Color(1, .76, .35), "高度")
 	_draw_magic()
 	if pr != "": caption(pat, pr, 22)

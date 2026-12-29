@@ -38,9 +38,6 @@ const TABLE := {
 enum { TIMID, CALM, FRIENDLY }   # 性格: 臆病 / のんびり / 人なつこい
 # 体型ごとの動き方。書いていないものは walk
 const MOVE := {"bird": "fly", "jelly": "float", "fish": "swim", "dolphin": "swim", "whale": "swim", "hopper": "hop"}
-# 騎乗時の座面の高さ(大きさ1のとき)
-const SEAT := {"deer": 1.25, "quad": .93, "sheep": 1.25, "camel": 1.5, "giraffe": 1.6, "elephant": 1.69, "hopper": .84, "crane": 1.16, "turtle": .86, "crab": .79, "bird": .16, "jelly": .44, "fish": .29, "dolphin": .29, "whale": .29,
-	"bear": 1.03, "mammoth": 1.85, "penguin": .9, "lizard": .58, "spider": .9}
 
 # 肌の描き方(shaders/fur.gdshader の coat)。書いていないものは短い毛
 const COAT := {"giraffe": 1, "fish": 2, "sheep": 3, "elephant": 4, "turtle": 4, "crab": 4, "dolphin": 5, "whale": 5, "crane": 6, "bird": 6,
@@ -70,7 +67,6 @@ static func total() -> int:
 	return n
 
 func flies() -> bool: return move in ["fly", "float"]
-func seat() -> float: return SEAT.get(model(), SEAT[plan])
 
 # どのエコトープに暮らすか (体つきごと)。載っていない体は、陸ならどこにでもいる
 const NICHE := {"deer": [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.FOREST], "quad": [Planet.Eco.EDGE, Planet.Eco.FOREST, Planet.Eco.GRASS, Planet.Eco.SNOW], "bear": [Planet.Eco.FOREST, Planet.Eco.EDGE, Planet.Eco.SNOW],

@@ -1,6 +1,6 @@
 class_name Game extends Node3D
 # 司令塔。場面(Mode)の切り替えと、船・歩行者・生き物・部屋の橋渡しをする。
-enum Mode { FLY, TWEEN, WALK, WARP, RIDE }
+enum Mode { FLY, TWEEN, WALK, WARP }
 
 # 目の前でできること。run がなければ案内だけ
 class Action:
@@ -28,7 +28,6 @@ var magic := Magic.new(self)
 var clock := 0.0             # 世界の時計
 var hush := 0.0              # 風が止む残り秒。敵の裂け目が開くと、草も塵もしばらく止まり、また動きだす
 var shake := 0.0             # 画面の揺れ
-var mount: Creature          # 乗っている生き物
 var near: Planet             # いちばん近い天体
 var alt := 1e9               # その地表からの高さ
 var mouse := Vector2.ZERO    # このフレームの視点の動き。マウスと右スティックの合計
@@ -167,7 +166,6 @@ func _process(dt: float) -> void:
 		match mode:
 			Mode.FLY: _fly(dt)
 			Mode.WALK: _walk(dt)
-			Mode.RIDE: _ride(dt)
 		magic.tick(dt); progress.tick(dt)
 		hush = maxf(0, hush - dt); var stir := 1 - smoothstep(0, .4, hush); clock += dt * stir; heavens.air.speed_scale = stir
 		_wildlife(dt)
@@ -188,9 +186,9 @@ func _process(dt: float) -> void:
 	hud.tick(dt)
 
 func _wildlife(dt: float) -> void:
-	if not mode in [Mode.FLY, Mode.WALK, Mode.TWEEN, Mode.RIDE]: return
+	if not mode in [Mode.FLY, Mode.WALK, Mode.TWEEN]: return
 	var me := walker.pos if on_foot() else ship.position
-	if near and near.landable and (alt < 260 or mode == Mode.RIDE): fauna.tick(near, me - near.position, dt, not on_foot() or Controls.on("boost")); monsters.tick(near, me - near.position, dt)
+	if near and near.landable and alt < 260: fauna.tick(near, me - near.position, dt, not on_foot() or Controls.on("boost")); monsters.tick(near, me - near.position, dt)
 	elif fauna.planet and alt > 400: fauna.clear(); monsters.clear()
 
 # 高解像度の画面では3Dだけ縦1200px相当で描いて拡大する(文字は等倍のまま)
@@ -201,9 +199,7 @@ func _fit_scale() -> void:
 	# 画素の細かいスマホは、3Dだけ粗く描いて軽くする
 	get_viewport().scaling_3d_scale = clampf((720.0 if Controls.touch else 1200.0) / DisplayServer.window_get_size().y, .4 if Controls.touch else .5, 1.0) if DisplayServer.get_name() != "headless" else 1.0
 
-func on_foot() -> bool: return mode in [Mode.WALK, Mode.RIDE]
-var _tramp := 0.0
-func speed() -> float: return absf(mount.spd) if mount else ship.speed
+func on_foot() -> bool: return mode == Mode.WALK
 
 # --- 飛行 ---
 func _find_near(pos: Vector3) -> void:
@@ -233,14 +229,13 @@ func _fly(dt: float) -> void:
 	ship.burn()
 	ship.aim_camera(cam, near, alt, false, dt)
 
-# えぐれていく地面を一コマ分進め、立っている人と、乗っている生き物と、停めた船を一緒に運ぶ。落ちるのに任せると、コマの遅い機械で宙に浮く
+# えぐれていく地面を一コマ分進め、立っている人と、停めた船を一緒に運ぶ。落ちるのに任せると、コマの遅い機械で宙に浮く
 func _stir(dt: float) -> void:
 	for p in planets:
-		var up := (mount.pos if mount else walker.pos - p.position).normalized(); var was := p.wade(up) if p == near and on_foot() and not p.still() else 0.0
+		var up := (walker.pos - p.position).normalized(); var was := p.wade(up) if p == near and on_foot() and not p.still() else 0.0
 		if not p.stir(dt) or p != near or not on_foot(): continue
 		var by := up * (p.wade(up) - was)
-		if mount and mount.landed: mount.pos += by
-		elif not mount and walker.grounded: walker.pos += by
+		if walker.grounded: walker.pos += by
 		settle_ship()
 
 # 建物・地表にぶつかったら、押し戻して速さを落とす
@@ -296,9 +291,8 @@ func _board() -> void:
 		ship.aim_camera(cam, near, alt, true, get_process_delta_time()), 0.0, 22.0, 1.3).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(func(): mode = Mode.FLY; ship.speed = 15)
 
-# どこにいても船に乗れる: 船が足もとへ来て、そのまま飛び立つ。生き物の背からでもよい
+# どこにいても船に乗れる: 船が足もとへ来て、そのまま飛び立つ
 func call_ship() -> void:
-	if mode == Mode.RIDE: dismount()
 	if mode != Mode.WALK: return
 	var up := (walker.pos - near.position).normalized(); var face := walker.facing.slide(up)
 	ship.stop(); ship.position = near.position + up * (near.R + near.ground(up) + 1.5)
@@ -312,44 +306,11 @@ func _walk(dt: float) -> void:
 	cam.transform = walker.eye(near)
 	cam.fov = lerpf(cam.fov, 75 + 16 * clampf((walker.vel.length() - 12) / 40, 0, 1), 1 - exp(-8 * dt))   # 駆け抜けるとき、視界が広がって速さが出る
 
-# --- 騎乗 ---
-func _mount(c: Creature) -> void:
-	mount = c
-	c.mount()
-	walker.facing = c.fwd; walker.pitch = -.12
-	mode = Mode.RIDE
-	hud.say("%sの背に乗った" % c.species.name, 3)
-
-func dismount() -> void:
-	var c := mount
-	c.dismount(); c.follow = 60.0
-	mount = null
-	var up := c.pos.normalized()
-	var out := near.push_out(c.pos + c.fwd.cross(up) * (1 + c.sc), .6).normalized()
-	walker.place(near.position + out * (near.R + near.ground(out)), walker.facing)
-	mode = Mode.WALK; cam.fov = 75
-
-func _ride(dt: float) -> void:
-	var up := mount.pos.normalized()
-	walker.facing = walker.facing.slide(up).normalized().rotated(up, -mouse.x * .0025 + -Controls.move().x * 1.7 * dt)
-	walker.pitch = clampf(walker.pitch - mouse.y * .0025, -1.2, 1.1)
-	mount.ride(near, walker.facing, walker.pitch, Controls.move().y, Controls.on("boost"), Controls.on("jump"), dt)
-	walker.pos = near.position + mount.pos
-	_tramp -= dt   # 駆ける生き物は、行く手の敵をはね飛ばす。大きいほど強い
-	if speed() > 9 and _tramp <= 0 and monsters.hit_near(mount.pos, 3 + mount.sc * 2, 25 * mount.sc) > 0: _tramp = .6; shake = maxf(shake, .6)
-	up = mount.pos.normalized()
-	alt = mount.pos.length() - near.R - near.ground(up)
-	cam.basis = Basis.looking_at(walker.facing.slide(up).normalized(), up) * Basis(Vector3.RIGHT, walker.pitch)
-	var head := walker.pos + up * (mount.species.seat() * mount.sc + 1.1)
-	cam.position = near.lift_above(head + cam.basis.z * (3.6 + mount.sc * 1.8) + up * (.4 + (mount.sc - 1) * .6), .6)
-	cam.fov = lerpf(cam.fov, 70 + 14 * clampf(speed() / 40, 0, 1), 1 - exp(-3 * dt))
-
 # --- 目の前でできること ---
 func action() -> Action:
 	match mode:
 		Mode.FLY: return _flying_action()
 		Mode.WALK: return _walking_action()
-		Mode.RIDE: return _riding_action()
 	return null
 
 func prompt() -> String:
@@ -411,31 +372,23 @@ func _flying_action() -> Action:
 	if not near.body.gem and near.height((ship.position - near.position).normalized()) <= near.sea + 1: return Action.new("水面・溶岩には着陸できない")
 	return Action.new("[F] 着陸する", _land)
 
-func _riding_action() -> Action:
-	return Action.new("[F] 降りる", dismount) if mount.landed or not mount.species.flies() else Action.new("地面に近づくと降りられる")
-
 func _walking_action() -> Action:
 	var me := walker.pos - near.position
-	var eye := cam.position - near.position
 	var gate := near.gate_near(me)
 	if not gate.is_empty(): return Action.new("[F] 扉をくぐる ── %sへ" % (gate[0].title if gate[0] else "遠い地"), _pass_gate.bind(gate))
 	var who := near.person_near(me)
 	if who: return Action.new("[F] 話しかける", _talk.bind(who, Themes.INFO[near.body.theme].lines))
 	if walker.pos.distance_to(ship.position) < 12: return Action.new("[F] 宇宙船に乗る", _board)
 	var c := fauna.in_reach(me)
-	if c and c.follow > 0: return Action.new("[F] %sに乗る" % c.species.name, _mount.bind(c))
-	if c: return Action.new("[F] なでる", _befriend.bind(c, "%sは うれしそう。もう一度[F]で背中に乗れる"))
-	c = fauna.callable_in_sight(eye, -cam.basis.z)
-	if c: return Action.new("[F] %sを呼び寄せる" % c.species.name, _befriend.bind(c, "%sが こちらへ向かってくる"))
-	return null
+	return Action.new("[F] なでる", _befriend.bind(c)) if c else null
 
 func _talk(who: Person, lines: Array) -> void:
 	hud.msgs.clear()
 	hud.say("「%s」" % who.speak(lines), 6, true)
 
-func _befriend(c: Creature, msg: String) -> void:
+func _befriend(c: Creature) -> void:
 	c.follow = 60.0
-	hud.say(msg % c.species.name, 4)
+	hud.say("%sは うれしそう" % c.species.name, 4)
 	hud.say("%s\n%s" % [c.species.name, c.species.note], 6, true)   # なついた生き物の、ひとこと紹介
 
 # --- 敵の攻撃 ---
@@ -453,7 +406,7 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev.is_action_pressed("pause") and not hud.map_open: hud.menu.open()
 	elif ev.is_action_pressed("map"):
-		if mode in [Mode.FLY, Mode.WALK, Mode.RIDE]: set_map(not hud.map_open)
+		if mode in [Mode.FLY, Mode.WALK]: set_map(not hud.map_open)
 	elif hud.map_open:
 		if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("pause"): set_map(false)
 	elif ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: magic.step(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1)   # ホイールで技を前後へ

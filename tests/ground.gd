@@ -7,18 +7,15 @@ func run() -> void:
 	earth = planet("地球"); var spot := meadow(earth, Planet.latlon(50, 60))
 	await land(earth, spot); g.fauna.wait = 1e9
 	await until(func(): return earth.pending.is_empty() and earth.done.is_empty() and earth.things_near(spot * earth.R, 200).size() > 5, 60)
-	for how in [[1.0, false], [6.0, false], [6.0, true]]:   # 1コマ 1/60 秒と、混んだ機械の 1/10 秒。歩いてと、生き物に乗って
-		var slow: float = how[0]; title = "技の跡 (1コマ %.3f 秒%s)" % [slow / 60, "、騎乗" if how[1] else ""]
+	for slow in [1.0, 6.0]:   # 1コマ 1/60 秒と、混んだ機械の 1/10 秒
+		title = "技の跡 (1コマ %.3f 秒)" % (slow / 60)
 		Engine.time_scale = slow
 		await stand(spot * earth.R); await look((spot + spot.cross(Vector3.UP).normalized() * .3).normalized() * earth.R)
-		if how[1]:
-			var up := (g.walker.pos - earth.position).normalized(); var kind: Species = Species.of(earth.body.habitat()).filter(func(q): return q.move == "walk")[0]
-			var pet := Creature.new(kind, up * (earth.R + earth.height(up)), up.cross(Vector3.UP).normalized(), 1.0); earth.add_child(pet); g._mount(pet); await frames(5)
 		await watch(["巨星隕墜", "巨星隕墜", "暗黒太陽崩壊"], 13.0 / slow * 60, slow)
 		check(earth.scars.craters["1:2"].size() >= 2, "地面がえぐれている %d" % earth.scars.craters["1:2"].size())
 		await watch(["万象再生"], 12.0 / slow * 60, slow)
 		check(earth.scars.craters["1:2"].is_empty() and absf(earth.dip(spot)) < .001, "再生で元の高さに戻る")
-	Engine.time_scale = 1; g.dismount()
+	Engine.time_scale = 1
 	await rubble()
 	await far()
 	await swap()
