@@ -942,15 +942,26 @@ func _follow(c: Dictionary) -> void:
 
 # pos から r 以内にある壊せるもの(すでに壊れたものも含む)。近い順
 func things_near(pos: Vector3, r: float) -> Array[Fragile]:
-	var out: Array[Fragile] = []
+	var out: Array[Fragile] = []; var far := PackedFloat32Array()
 	for c in chunks.values():
 		if not c.things.is_empty() and c.center.distance_to(pos) < c.size + r:
-			for f in c.things: if f.pos().distance_to(pos) < r: out.append(f)
+			for f in c.things:
+				var d: float = f.pos().distance_to(pos)
+				if d < r: out.append(f); far.append(d)
 	for c in cities:
 		if c.origin().distance_to(pos) > City.REACH + r: continue
-		for f in c.things: if f.pos().distance_to(pos) < r + f.size: out.append(f)
-	out.sort_custom(func(a, b): return a.pos().distance_squared_to(pos) < b.pos().distance_squared_to(pos))
-	return out
+		for f in c.things:
+			var d: float = f.pos().distance_to(pos)
+			if d < r + f.size: out.append(f); far.append(d)
+	var got: Array[Fragile] = []; got.assign(nearest(far).map(func(i): return out[i]))
+	return got
+
+# 距離の並びから、近い順の番号を返す。二つずつ比べる関数で並べるより、ずっと速い (千個を超えると、一コマが目に見えて止まる)
+static func nearest(far: PackedFloat32Array) -> Array:
+	var keys := PackedInt64Array(); keys.resize(far.size())
+	for i in far.size(): keys[i] = int(far[i] * 256) << 24 | i
+	keys.sort()
+	return Array(keys).map(func(k): return k & 0xffffff)
 
 func set_broken(f: Fragile, on: bool) -> void:
 	scars.mark(f.id, on)
