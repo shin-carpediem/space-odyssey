@@ -1,0 +1,193 @@
+extends "res://tests/base.gd"
+# 壊れ方: 形を削る計算 (cut.gd) が、塊の所だけを欠けさせ、割れ口をふさぎ、残りに触れないこと
+
+func run() -> void:
+	carving()
+	halves()
+	overlapping()
+	await hosts()
+	await saved()
+	await healing()
+	await colliding()
+	await rows()
+	await posts()
+	await stumps()
+
+static func core(m: Material) -> Material: return null if m == _leaf else _core
+static var _core := StandardMaterial3D.new()
+static var _leaf := StandardMaterial3D.new()
+static var _skin := StandardMaterial3D.new()
+
+func solid(parts: Array) -> Cut.Solid:
+	var s := Cut.read(Shape.merge(parts), core); s.prepare(); return s
+func verts(q: Array) -> Array: var v: PackedVector3Array = q[0][Mesh.ARRAY_VERTEX]; return Array(q[0][Mesh.ARRAY_INDEX]).map(func(i): return v[i])
+func area(q: Array) -> float:
+	var v := verts(q); var sum := 0.0
+	for i in range(0, v.size(), 3): sum += (v[i + 1] - v[i]).cross(v[i + 2] - v[i]).length() / 2
+	return sum
+# 閉じた形の体積。割れ口の向きが逆だったり、ふさがっていなかったりすると、合わない
+func volume(parts: Array) -> float:
+	var sum := 0.0
+	for q in parts: var v := verts(q); for i in range(0, v.size(), 3): sum -= v[i].dot(v[i + 1].cross(v[i + 2])) / 6
+	return sum
+
+func carving() -> void:
+	title = "くり抜く"
+	var s := solid([[Shape.box(10, 10, 10), Transform3D(), _skin]])
+	near_eq(volume(s.parts), 1000, .1, "もとの体積")
+	check(s.inside(Vector3.ZERO) == 0 and s.inside(Vector3(0, 0, 5.1)) < 0 and s.inside(Vector3(0, -4.9, 0)) == 0, "中と外が分かる")
+	near_eq(s.thick(Vector3(0, 0, 5), Vector3.FORWARD), 10, .01, "厚み")
+	var hit := s.surface(Vector3(0, 0, 20), Vector3.ZERO)
+	check(not hit.is_empty() and hit[0].distance_to(Vector3(0, 0, 5)) < .01 and hit[1].dot(Vector3.BACK) > .99, "表面の所と向き %s" % [hit])
+	check(s.surface(Vector3(0, 0, 20), Vector3(0, 0, 10)).is_empty(), "届かない表面は見つけない")
+	var at := Vector3(0, 0, 5); var c := Cut.chunk(at, 3, 7); var out := Cut.carve(s.parts, s, c, [], .43)
+	var gone := 1000 - volume(out)
+	check(gone > 10 and gone < 57, "球の半分ほどが欠ける %.1f" % gone)
+	check(out.size() == 2 and out[1][1] == _core and area(out[1]) > 8, "割れ口に中身の材質を張る")
+	var inside := 0; var far := 0.0
+	for q in out: for v: Vector3 in verts(q): inside += int(Cut.holds(c, v, -.45)); far = maxf(far, 0.0 if q[1] == _skin else v.distance_to(at))
+	eq(inside, 0, "塊の中に、面が残らない"); check(far < 3.05, "割れ口は半径の外へ出ない %.2f" % far)
+	check(volume(s.parts) > 999.9, "もとの形は変わらない")
+	var twice := Cut.carve(out, s, Cut.chunk(at + Vector3(2.5, 0, 0), 3, 9), [c], .43); var more := 1000 - volume(twice); var alone := 1000 - volume(Cut.carve(s.parts, s, Cut.chunk(at + Vector3(2.5, 0, 0), 3, 9), [], .43))
+	check(more > maxf(gone, alone) + 1 and more < gone + alone - .3, "重なる所を二度削っても、足した分だけ欠ける %.1f と %.1f -> %.1f" % [gone, alone, more])
+	near_eq(volume(Cut.tidy(twice)), volume(twice), .01, "使わない頂点を捨てても、同じ形")
+	eq(Cut.carve(s.parts, s, Cut.chunk(Vector3(0, 0, 30), 3, 1), [], .8).size(), 1, "届かなければ、割れ口はない")
+	check(Cut.mesh(out).get_surface_count() == 2, "形にできる")
+
+func halves() -> void:
+	title = "割る"
+	var s := solid([[Shape.cyl(1, 1, 10, 24), Transform3D(), _skin], [Shape.box(6, .01, 6), Shape.at(4), _leaf]]); var all := volume([s.parts[0]])
+	var low: Array[Plane] = [Plane(Vector3(.2, -1, 0).normalized(), Vector3(0, -2, 0))]; var up: Array[Plane] = [Plane(-low[0].normal, Vector3(0, -2, 0))]
+	var stump := Cut.carve(s.parts, s, low, [], .3); var top := Cut.carve(s.parts, s, up, [], .3)
+	var body := func(p: Array) -> float: return volume(p.filter(func(q): return q[1] != _leaf))
+	near_eq(body.call(stump), all * .3, .4, "切り株"); near_eq(body.call(stump) + body.call(top), all, .1, "上と下を合わせると、もとの体積")
+	check(stump.filter(func(q): return q[1] == _leaf).all(func(q): return q[0][Mesh.ARRAY_INDEX].is_empty()), "葉は切り株に残らない")
+
+func overlapping() -> void:
+	title = "重なった部品"
+	var s := solid([[Shape.box(4, 10, 4), Transform3D(), _skin], [Shape.ball(3, 6, 24), Transform3D(), _skin]])
+	check(s.inside(Vector3(0, 0, 0)) == 0 and s.inside(Vector3(2.5, 0, 0)) == 0 and s.inside(Vector3(2.5, 4, 0)) < 0, "重なり合った部品でも、中と外が分かる")
+	near_eq(s.thick(s.surface(Vector3(9, .1, .2), Vector3(0, .1, .2))[0], Vector3.LEFT), 6, .1, "重なった部品の厚み")
+	var out := Cut.carve(s.parts, s, Cut.chunk(Vector3(3, 0, 0), 1.2, 3), [], .3); check(out.size() == 2 and area(out[1]) > 1, "割れ口がふさがる")
+	check(Cut.shard(3, _core).get_faces().size() > 60, "破片の形")
+
+# --- 大きな物 (breakage.gd) ---
+var b: Breakage
+var told := []
+var slow := 0   # いちばん長くかかった削りのミリ秒
+var shown: Mesh
+const TALL := 60.0
+# 星の中心から 1000m の地面に立つ、高さ 60・幅 40 の岩山
+func hill(note := {}) -> Breakage.Host:
+	if b: b.free()
+	told = []; shown = null; b = Breakage.new(); b.log = note; root.add_child(b)
+	b.ground = func(_d): return 1000.0
+	b.broke = func(at, out, r, ma): told.append([at, out, r, ma])
+	var ma := Themes.mat(Color(.4, .3, .2), 0, 0, .9, 7)
+	return b.add("山", Shape.merge([[Shape.box(40, TALL, 40), Shape.at(TALL / 2 - 5), ma]]), Transform3D(Basis(), Vector3(0, 1000, 0)), func(m): shown = m)
+func done() -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 5000:
+		if b._busy.is_empty(): slow = maxi(slow, Time.get_ticks_msec() - t0); return
+		OS.delay_msec(1); await process_frame
+	check(false, "削り終わらない")
+func left(h: Breakage.Host) -> float: return volume(h.solid.parts if shown == null else range(shown.get_surface_count()).map(func(i): return [shown.surface_get_arrays(i)])) / volume(h.solid.parts)
+
+func hosts() -> void:
+	title = "大きな物"
+	var h := hill(); var at := Vector3(24, 1012, 0)
+	b.hit(Vector3(400, 1012, 0), 40); check(b._busy.is_empty(), "届かない技では何も起きない")
+	b.hit(at, 30, func(_d): return true); check(b._busy.is_empty(), "守られた所は欠けない")
+	b.hit(at, 30); await done()
+	check(shown != null and not told.is_empty() and h.bites.size() <= Breakage.SPOTS, "かかった所が欠ける %d" % h.bites.size())
+	check(told.all(func(q): return q[0].distance_to(at) <= 30.1 and q[0].length() >= 999 and q[2] <= 30 * Breakage.BITE * 1.1 + .01), "欠けは技の範囲の中で、大きさは範囲に見合う")
+	check(told.all(func(q): return q[3] is ShaderMaterial and q[3].get_shader_parameter("base").get_luminance() > .33), "割れ口は、風にさらされた面より明るい岩")
+	var one := left(h); check(one < .999 and one > .8, "一度では、ほんの一部 %.3f" % one)
+	var n := h.bites.size()
+	for i in 25: b.hit(Vector3(sin(i * 2.4) * 24, 1000 + i * 7 % 55, cos(i * 2.4) * 24), 300); await done()
+	check(h.bites.size() > n and h.bites.size() <= h.limit, "欠けの数に上限がある %d" % h.bites.size())
+	check(h.bites.all(func(q): return q[1] * q[3].length() <= 60 * Breakage.SHARE + .1), "欠けの深さは、その場所の厚みに見合う上限まで")
+	var core := range(20).all(func(i): return h.chunks.all(func(c): return not Cut.holds(c, Vector3(0, 1000 + i * 1.8, 0))))
+	print("削り一回の最長 %d ms、残り %.3f" % [slow, left(h)])
+	check(left(h) > .45 and core, "何度当てても、芯と元の姿が残る %.3f" % left(h))
+
+func saved() -> void:
+	title = "記録"
+	var h := hill(); b.hit(Vector3(24, 1012, 0), 30); await done(); var was := left(h); var note = JSON.parse_string(JSON.stringify(b.log)); var n := h.bites.size()
+	h = hill(note); await done(); eq(h.bites.size(), n, "読み直しても同じ数だけ欠けている"); near_eq(left(h), was, .002, "同じ形"); check(told.is_empty(), "読み直しでは、破片も土煙も出ない")
+
+func healing() -> void:
+	title = "戻す"
+	var h := hill(); check(not b.heal(Vector3(0, 1000, 0), 500, 0), "無傷なら、戻す物はない")
+	b.hit(Vector3(24, 1012, 0), 30); await done(); var was := left(h)
+	check(not b.heal(Vector3(0, -1000, 0), 500, 0), "遠くの物は戻さない")
+	check(b.heal(Vector3(0, 1000, 0), 500, 0) and b.log.is_empty(), "唱えた瞬間に、記録から消える")
+	b.heal(Vector3(0, 1000, 0), 500, .55); await done(); var half := left(h); check(half > was and half < 1, "少しずつ戻る %.4f -> %.4f" % [was, half])
+	b.heal(Vector3(0, 1000, 0), 500, .8); b.heal(Vector3(0, 1000, 0), 500, 1); await done()
+	check(shown == null and h.bites.is_empty() and h.chunks.is_empty(), "最後は、無傷の形そのものに戻る")
+	b.hit(Vector3(24, 1012, 0), 30); await done(); check(shown != null, "戻った物は、また欠ける")
+
+func colliding() -> void:
+	title = "当たり"
+	var h := hill(); h.most = 12; b.hit(Vector3(24, 1002, 0), 40); await done()
+	var c: Array = h.bites[0]; var mid: Vector3 = c[0]; var wall := func(p: Vector3) -> Vector3: return Vector3(20.6, p.y, p.z) if p.x < 20.6 and p.x > 0 else p   # 山の +x の壁
+	check(b.slip(mid, wall.call(mid), .6) == mid, "欠けた所には入れる")
+	var deep := mid - Vector3(c[1] * 1.3, 0, 0); var out := b.slip(deep, wall.call(deep), .6)
+	check(out.distance_to(deep) < wall.call(deep).distance_to(deep) and absf(out.length() - deep.length()) < .01, "奥の壁からは、欠けた所へ押し出される")
+	var aside := Vector3(10, 1002, 19.0 if mid.z < 0 else -19.0); eq(b.slip(aside, Vector3(20.6, 1002, aside.z), .6), Vector3(20.6, 1002, aside.z), "欠けていない壁は、今までどおり押し返す")
+	var from := Vector3(100, mid.y, mid.z); var seen := b.ray(from, Vector3.LEFT, 300); check(seen.x < 19.5 and seen.x > 0, "狙いの線は、欠けた奥の割れ口に当たる %s" % seen)
+	check(b.ray(from, Vector3.RIGHT, 300) == Vector3.INF, "何もない向き"); b.free(); b = null
+
+func rows() -> void:
+	title = "まとめて描く物"
+	if b: b.free()
+	b = Breakage.new(); root.add_child(b); told = []; b.ground = func(_d): return 1000.0
+	b.broke = func(at, out, r, ma): told.append([at, out, r, ma])
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Shape.merge([[Shape.box(.3, 1.2, .3), Shape.at(.5), Themes.mat(Color(.4, .3, .2), 0, 0, .9, 7)]]); mm.instance_count = 3
+	var at := range(3).map(func(i): return Transform3D(Basis.from_scale(Vector3(60, 80, 40)), Vector3(i * 60, 1000, 0)))   # 画面のない試験では、MultiMesh に置いた場所を読み戻せない。元の一つが隠れることは、撮影で見る
+	var all := range(3).map(func(i): return b.add_one("柱%d" % i, mm, i, at[i]))
+	b.hit(Vector3(69, 1030, 0), 24); await done()
+	check(not all[1].bites.is_empty() and all[0].bites.is_empty() and all[2].bites.is_empty(), "かかった一本だけが欠ける")
+	check(b.get_child_count() == 1 and b.get_child(0).multimesh.instance_count == 2, "欠けた一本だけを、同じ番号のまま抜き出して描く")
+	check(all[1].bites.all(func(q): return q[1] * q[3].length() <= 18 * Breakage.SHARE + .2) and not told.is_empty(), "縦横で伸ばし方の違う形でも、欠けは厚みに見合う %s" % [all[1].bites.map(func(q): return q[1] * q[3].length())])
+	b.hit(Vector3(120, 1030, 6), 24); await done(); check(all[2].solid == all[1].solid and not all[2].bites.is_empty(), "同じ形の支度は、一度だけ")
+	var f := Fragile.new(Fragile.BUILDING, "棟", at[0], [mm], 0); f.top = 80
+	check(not b.graze(f, Vector3(0, 1020, 0), 120) and not b.hosts.has("棟"), "丸ごと呑まれた建物は、崩れる"); check(b.graze(f, Vector3(-30, 1000, 0), 34) and b.hosts.has("棟"), "端にかすっただけなら、欠けて立ち続ける")
+	b.heal(Vector3(60, 1000, 0), 500, 0); b.heal(Vector3(60, 1000, 0), 500, 1); await done(); await process_frame
+	check(b.get_child_count() == 0 and b._open.is_empty() and all.all(func(h): return h.bites.is_empty()), "戻すと、もとの並びに帰る"); b.free(); b = null
+
+func posts() -> void:
+	title = "折れる柱"
+	if b: b.free()
+	told = []; shown = null; b = Breakage.new(); root.add_child(b); b.ground = func(_d): return 1000.0
+	b.broke = func(at, out, r, ma): told.append([at, out, r, ma])
+	var ma := Themes.mat(Color(.5, .48, .4), 0, 0, .9, 7); var h := b.add("列", Shape.merge(range(6).map(func(i): return [Shape.box(2, 14, 2), Shape.at(6, i * 10), ma])), Transform3D(Basis(), Vector3(0, 1000, 0)), func(m): shown = m, INF, 4, range(6).map(func(i): return [Vector3(i * 10, 0, 0), Vector3(i * 10, 13, 0), 1.0]), 3)
+	var snapped := func() -> Array: return h.bites.filter(func(q): return q[2] < 0)
+	b.hit(Vector3(10, 1005, 1), .9); await done(); eq(snapped.call().size(), 0, "幹より小さな技では折れない")
+	told = []; b.hit(Vector3(10, 1005, 4), 7); await done(); eq(snapped.call().size(), 1, "かかった柱だけが折れる"); check(told.size() >= 3, "折れた胴が砕け落ちる")
+	check(b.slip(Vector3(10, 1011, 0), Vector3(12, 1011, 0), .3) == Vector3(10, 1011, 0) and b.slip(Vector3(10, 1000.6, 0), Vector3(12, 1000.6, 0), .3) != Vector3(10, 1000.6, 0), "折れた上は通れて、根もとは残る")
+	for i in 12: b.hit(Vector3(i % 6 * 10, 1006, 3), 30); await done()
+	eq(snapped.call().size(), 3, "何度当てても、半分は立っている"); var was := left(h); check(was > .5 and was < .85, "残りの体積 %.3f" % was)
+	var note = JSON.parse_string(JSON.stringify(b.log)); check(note["列"].filter(func(q): return q[4] < 0).size() == 3, "折れた柱も記録に残る")
+	b.heal(Vector3(0, 1000, 0), 500, 0); b.heal(Vector3(0, 1000, 0), 500, .6); await done(); check(left(h) > was, "柱は下から伸びて戻る"); b.heal(Vector3(0, 1000, 0), 500, 1); await done(); check(shown == null, "もとどおり"); b.free(); b = null
+
+func stumps() -> void:
+	title = "切り株と割れ岩"
+	var st := Stumps.new(); root.add_child(st); var kinds := [Flora.grown(Color(.2, .4, .1), 3, Flora.FORMS[1]), Flora.rock(Color(.4, .4, .4), 3), Themes.street("earth") if Themes.street("earth") is Mesh else null]
+	for k in kinds.size():
+		if kinds[k] == null: continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = kinds[k]; mm.instance_count = 5
+		var f := Fragile.new(Fragile.ROCK if k == 1 else Fragile.TREE, "t%d" % k, Transform3D(Basis(), Vector3(k * 20, 1000, 0)), [mm], 2)
+		var t0 := Time.get_ticks_msec(); st.show_at(f, true); var main := Time.get_ticks_msec() - t0
+		while st.form(kinds[k]) == null and Time.get_ticks_msec() - t0 < 8000: OS.delay_msec(1); await process_frame
+		await process_frame; await process_frame
+		var made := st.form(kinds[k]); check(made != null, "形が出来る")
+		if made == null: continue
+		print("形 %d: 表の糸 %d ms、出来るまで %d ms、面 %d -> %d" % [k, main, Time.get_ticks_msec() - t0, kinds[k].get_faces().size() / 3, made.low.get_faces().size() / 3])
+		check(st._rows.size() > 0 and st._late.is_empty(), "出来しだい、根もとが見える")
+		if k != 1:
+			check(made.low.get_aabb().end.y < kinds[k].get_aabb().end.y * .3 and made.low.get_aabb().end.y > .3, "残るのは低い根もとだけ %s" % made.low.get_aabb())
+			check(made.top.get_aabb().position.y > .1 and st.fell(f, Vector3.RIGHT), "上の部分は倒れて横たわる")
+		else: check(made.low.get_aabb().size.y < kinds[k].get_aabb().size.y * .95 and made.low.get_faces().size() > 300, "岩は割れて残る")
+		st.show_at(f, false)
+	st.free()

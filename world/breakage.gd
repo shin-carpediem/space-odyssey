@@ -1,0 +1,244 @@
+class_name Breakage extends Node3D
+# 星一つの、大きな物の欠け。技は hit(所, 半径) と言うだけで、そこに何があるかを知らなくてよい。
+# 山も滝の崖も遺構も扉も、持ち主が add で一度載せれば、範囲にかかった所だけが欠け、当たりも合い、記録に残り、heal で戻る。
+# 欠けの深さは、いつも無傷の形の表面から測り、そこの厚みの SHARE 倍まで。前に欠けた所は、当て直しても深くならない。だから何度当てても、芯と元の姿が残る
+const SHARE := .36           # 厚みに対する、欠けの深さの上限
+const FLAKE := 2.4           # 深さに対する、欠けの広さの上限
+const BITE := .35            # 技の半径に対する、欠け一つの半径
+const SPOTS := 3             # 一度の当たりで、一つの物に付く欠けの数
+const STEPS := 4             # 戻るときに、欠けが浅くなる段の数
+
+class Host:
+	var id: String; var at: Transform3D; var mesh: Mesh; var mid: Vector3; var reach: float   # 置き場所 (星の座標)、形、それを包む球
+	var show: Callable        # 欠けた形を渡すと、無傷の形の代わりに見せる。null なら無傷に戻す
+	var most := INF           # 欠け一つの半径の上限
+	var limit := 10           # 欠けの数の上限
+	var posts := []; var fell := 0   # 折れてよい柱 [足もと, 頂, 太さの半径] (物の座標) と、折れてよい本数
+	var solid: Cut.Solid; var bites := []   # [星の座標の中心, 半径, 種, 平たさ]。平たさは、表面の向き × 深さの割合 (1 なら丸い)。薄い物は、突き抜けずに広く浅く剥がれる。種が負なら、-種-1 番の柱が、頂から半径の長さだけ折れて無くなった所
+	var chunks: Array[Array] = []           # いま見えている欠けの塊 (星の座標)
+	var now := []; var local := []          # 削りかけの形と、その塊 (物の座標)。次の当たりは、ここに足して削る
+	var hits := []; var task := -1; var made := {}; var stale := false   # 待っている当たり / 裏の糸の仕事とその結果 / 描き直しが要るか
+	var level := 0; var full := []          # 戻る途中の段と、戻り始める前の欠け
+
+var hosts := {}              # id -> Host
+var log := {}                # 記録: id -> [[x, y, z, 半径, 種, 平たさの向き x, y, z, 割合], …] (物の座標)。セーブに入る
+var ground := func(_dir: Vector3) -> float: return -INF   # その向きの地面の、星の中心からの距離。裏の糸からも呼ぶ
+var broke := Callable()      # 欠けた所を知らせる先: (中心, 外向き, 半径, 中身の材質)
+var _healing: Array[Host] = []
+var _open := {}              # 欠けのある物。当たりは、これだけを調べる
+var _solids := {}            # Mesh -> 中身の詰まった形。同じ形の物で分け合う
+var _busy: Array[Host] = []
+
+func add(id: String, mesh: Mesh, at: Transform3D, show: Callable, most := INF, limit := 10, posts := [], fell := 0) -> Host:
+	var h := Host.new(); h.posts = posts; h.fell = fell; h.id = id; h.mesh = mesh; h.at = at; h.show = show; h.most = most; h.limit = limit
+	var box := at * mesh.get_aabb(); h.mid = box.get_center(); h.reach = box.size.length() / 2; hosts[id] = h
+	for b in log.get(id, []): h.bites.append([at * Vector3(b[0], b[1], b[2]), float(b[3]), int(b[4]), (at.basis * Vector3(b[5], b[6], b[7])).normalized() * float(b[8])])
+	if not h.bites.is_empty(): h.stale = true; _start(h)
+	return h
+# まとめて描いている中の i 番目を載せる。欠けている間だけ、一つ抜き出して別に描く。
+# 番号 (INSTANCE_ID) で壁の色と窓明かりを決める建物があるので、抜き出しても i 番目のまま描く
+func add_one(id: String, mm: MultiMesh, i: int, at: Transform3D, most := INF, limit := 10, posts := [], fell := 0) -> Host:
+	var none := Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), at.origin); var own: Array[MultiMeshInstance3D] = [null]
+	return add(id, mm.mesh, at, func(m):
+		if (m != null) != (own[0] != null): mm.set_instance_transform(i, none if m else at)
+		if m == null:
+			if own[0]: own[0].queue_free(); own[0] = null
+			return
+		if own[0] == null:
+			var row := MultiMesh.new(); row.transform_format = MultiMesh.TRANSFORM_3D; row.mesh = m; row.instance_count = i + 1
+			for k in i: row.set_instance_transform(k, none)
+			row.set_instance_transform(i, at); own[0] = MultiMeshInstance3D.new(); own[0].multimesh = row; add_child(own[0])
+		own[0].multimesh.mesh = m, most, limit, posts, fell)
+# 建物などは数が多いので、かすったときに初めて載せる。丸ごと呑まれるなら false (欠けるのではなく、崩れる)
+func graze(f: Fragile, at: Vector3, r: float) -> bool:
+	var up := f.pos().normalized(); var deep := range(9).filter(func(i): return (f.pos() + up * f.top * (i + .5) / 9).distance_to(at) < r).size()   # 芯のうち、範囲に入った割合
+	if deep >= 5: return false
+	if not hosts.has(f.id): add_one(f.id, f.slots[0], f.index, f.at)
+	return true
+func drop(id: String) -> void:
+	var h: Host = hosts.get(id)
+	if h == null: return
+	_finish(h, false); hosts.erase(id); _healing.erase(h); _open.erase(h)
+
+# --- 壊す ---
+# at から r 以内にかかった物を、かかった所だけ欠けさせる。safe(向き) が真の所は守られている
+func hit(at: Vector3, r: float, safe := Callable()) -> void:
+	for h: Host in hosts.values():
+		if h.mid.distance_to(at) > h.reach + r or (safe and safe.call(h.mid.normalized())): continue
+		if h.hits.size() < 6: h.hits.append([at, r])   # 続けざまの技は、まとめて一度に描き直す
+		_start(h)
+
+func _start(h: Host) -> void:
+	if h.task >= 0: return
+	if h.solid == null:
+		if not _solids.has(h.mesh): _solids[h.mesh] = Cut.read(h.mesh, core_of)
+		h.solid = _solids[h.mesh]
+	var hits := h.hits; h.hits = []; h.stale = false
+	h.task = WorkerThreadPool.add_task(_work.bind(h, h.bites.duplicate(), hits)); _busy.append(h)
+
+# 裏の糸で: 当たった所を探し、新しい欠けだけをくり抜く。戻る途中など、now が空なら、無傷の形から削り直す
+func _work(h: Host, bites: Array, hits: Array) -> void:
+	h.solid.prepare(); var fresh := []
+	for q in hits: fresh.append_array(_snaps(h, bites + fresh.map(func(f): return f[0]), q[0], q[1])); fresh.append_array(_spots(h, bites + fresh.map(func(f): return f[0]), q[0], q[1]))
+	bites = bites + fresh.map(func(f): return f[0]); var into := h.at.affine_inverse(); var add: bool = not h.now.is_empty(); var parts: Array = h.now if add else h.solid.parts; var chunks: Array = h.chunks.duplicate() if add else []; var local: Array = h.local.duplicate() if add else []
+	for b in bites.slice(local.size()):
+		var c := _chunk(h, b); var m: Array[Plane] = []
+		for f in c: m.append(into * f)
+		parts = Cut.carve(parts, h.solid, m, local, clampf((b[1] if b[2] >= 0 else h.posts[-b[2] - 1][2] * 2) / 7, .12, 4) / h.at.basis.get_scale().length() * sqrt(3)); chunks.append(c); local.append(m)
+	h.made = {"now": parts, "local": local, "parts": Cut.tidy(parts), "bites": bites, "chunks": chunks, "fresh": fresh}
+
+static func _chunk(h: Host, b: Array) -> Array[Plane]:
+	if b[2] >= 0:
+		var c := Cut.chunk(Vector3.ZERO, b[1], b[2]); var k: float = b[3].length(); var n: Vector3 = b[3].normalized(); var x := n.cross(Vector3(.21, .32, .93)).normalized(); var turn := Basis(x, n, x.cross(n)); var flat := Transform3D(turn * Basis.from_scale(Vector3(1, k, 1)) * turn.inverse(), b[0]); var laid: Array[Plane] = []
+		for f in c: laid.append(flat * f)
+		return laid
+	var post: Array = h.posts[-b[2] - 1]; var y: Vector3 = (h.at.basis * (post[1] - post[0])).normalized(); var x := y.cross(Vector3(.21, .32, .93)).normalized(); var w: float = post[2] * h.at.basis.get_scale().x * 1.5; var out: Array[Plane] = []
+	for i in 6: out.append(Plane(x.rotated(y, i * TAU / 6), b[0] + x.rotated(y, i * TAU / 6) * w))
+	out.append(Plane(y, b[0] + y * w)); out.append(Plane((-y + x * .3).normalized(), b[0] - y * b[1])); return out   # 折れ口は斜め
+
+# 当たりの球が幹にかかった柱を折る。形は _spots と同じ
+func _snaps(h: Host, bites: Array, at: Vector3, r: float) -> Array:
+	var out := []; var rng := RandomNumberGenerator.new(); rng.seed = hash(at.snapped(Vector3.ONE * .1)) + 1; var gone := bites.filter(func(b): return b[2] < 0).map(func(b): return -b[2] - 1)
+	for i in h.posts.size():
+		if gone.size() + out.size() >= h.fell: break
+		var foot: Vector3 = h.at * h.posts[i][0]; var top: Vector3 = h.at * h.posts[i][1]; var near := Geometry3D.get_closest_point_to_segment(at, foot, top)
+		if i in gone or near.distance_to(at) > r * .7 or r < h.posts[i][2] * h.at.basis.get_scale().x: continue   # 幹より小さな技では、欠けるだけ
+		var cut := foot.distance_to(top) * (1 - clampf(foot.distance_to(near) / foot.distance_to(top), .2, .6) * rng.randf_range(.8, 1.2)); out.append([[top, cut, -i - 1, Vector3.UP], (near - at).normalized(), h.solid.parts[0][2]])
+	return out
+
+# 当たりの球の中に見えている表面から、欠けの中心を選ぶ: [[中心, 半径, 種, 平たさ], 外向き, 中身の材質]
+func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(at.snapped(Vector3.ONE * .1)); var into := h.at.affine_inverse(); var up := at.normalized(); var box := h.solid.box; var found := []
+	for i in 36:
+		var from := at; var to := h.at * (box.position + box.size * Vector3(rng.randf(), rng.randf(), rng.randf()))   # 中心から物へ
+		if i % 2 == 0: var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(); from = at + (d if d.dot(up) > 0 else -d) * r; to = at   # 球の上の側から中心へ
+		elif to.distance_to(at) > r: to = at + (to - at).normalized() * r
+		var s := h.solid.surface(into * from, into * to)
+		if s.is_empty(): continue
+		var p: Vector3 = h.at * s[0]; var n: Vector3 = (into.basis.transposed() * s[1]).normalized()
+		if p.length() > ground.call(p.normalized()) - .5: found.append([p, n, s[0], p.distance_to(at)])   # 土の中は欠けさせない
+	found.sort_custom(func(a, b): return a[3] < b[3]); var out := []
+	for f in found:
+		if out.size() >= SPOTS or bites.filter(func(b): return b[2] >= 0).size() + out.size() >= h.limit: break
+		var way: Vector3 = (into.basis * -f[1]).normalized(); var deep := h.solid.thick(f[2], way)
+		var most := minf(h.most, INF if deep == INF else (h.at.basis * way * deep).length() * SHARE); var size := minf(r * BITE * rng.randf_range(.8, 1.1), minf(most * FLAKE, h.most))
+		if size < .2 or (bites + out.map(func(o): return o[0])).any(func(b): return b[0].distance_to(f[0]) < (b[1] + size) * .8 if b[2] >= 0 else Cut.holds(_chunk(h, b), f[0])): continue   # もう欠けている所は、深くしない
+		var part := h.solid.inside(f[2] + way * deep * .02 if deep < INF else f[2] + way * .1)
+		out.append([[f[0], size, rng.randi() % 100000, f[1] * minf(1, most / size)], f[1], h.solid.parts[maxi(part, 0)][2]])
+	return out
+
+func _process(_dt: float) -> void: settle()
+# 出来上がった形を見せる。一コマに一つずつ
+func settle(all := false) -> void:
+	for h: Host in _busy.duplicate():
+		if not all and not WorkerThreadPool.is_task_completed(h.task): continue
+		_finish(h, true)
+		if not all: return
+func _finish(h: Host, use: bool) -> void:
+	if h.task < 0: return
+	WorkerThreadPool.wait_for_task_completion(h.task); h.task = -1; _busy.erase(h)
+	if not use: h.made = {}; return
+	if h.stale: h.now = []; _start(h); return   # 裏で削っている間に、戻る段が進んだ。その形は見せずに、削り直す
+	var fresh: Array = h.made.fresh; h.bites = h.made.bites; h.chunks.assign(h.made.chunks); h.now = h.made.now; h.local = h.made.local
+	if h.chunks.is_empty(): _open.erase(h)
+	else: _open[h] = true
+	if not fresh.is_empty(): h.full = []; h.level = 0; _healing.erase(h)   # 戻る途中でまた壊れたら、そこで止まる
+	if not fresh.is_empty(): _note(h)
+	h.show.call(Cut.mesh(h.made.parts) if not h.bites.is_empty() else null); h.made = {}
+	for f in fresh:
+		if not broke: break
+		if f[0][2] >= 0: broke.call(f[0][0], f[1], f[0][1], f[2]); continue
+		var post: Array = h.posts[-f[0][2] - 1]; var down: Vector3 = (h.at.basis * (post[0] - post[1])).normalized()   # 折れた柱は、長さに沿って胴ごとに砕け落ちる
+		for i in 3: broke.call(f[0][0] + down * f[0][1] * (i + .5) / 3, f[1], post[2] * h.at.basis.get_scale().x * 2.5, f[2])
+	if not h.hits.is_empty(): _start(h)
+func _exit_tree() -> void: for h in _busy.duplicate(): _finish(h, false)
+
+func _note(h: Host) -> void:
+	var into := h.at.affine_inverse()
+	log[h.id] = h.bites.map(func(b): var p: Vector3 = into * b[0]; var d: Vector3 = into.basis * b[3].normalized(); return [p.x, p.y, p.z, b[1], b[2], d.x, d.y, d.z, b[3].length()])
+
+# --- 戻す --- Planet.healers の約束どおり: k = 0 で記録を消し、戻す物があれば true。k が 1 へ進むあいだ、中心に近い物から順に、欠けが浅くなる
+func heal(at: Vector3, reach: float, k: float, wave := func(q: float, _far: float) -> float: return q) -> bool:
+	if k <= 0:
+		for h: Host in hosts.values():
+			if h.mid.distance_to(at) > reach + h.reach: continue
+			_finish(h, true); h.hits = []; _finish(h, false)
+			if h.bites.is_empty() or h in _healing: continue
+			h.full = h.bites.duplicate(true); h.level = 0; _healing.append(h); log.erase(h.id)
+		return not _healing.is_empty()
+	for h: Host in _healing.duplicate():
+		var q: float = 1.0 if k >= 1 else wave.call(k, clampf(h.mid.distance_to(at) / maxf(reach, 1), 0, 1)); var to := int(q * STEPS)
+		if to <= h.level: continue
+		h.level = to; h.bites = h.full.map(func(b): return [b[0], b[1] * (1 - float(to) / STEPS), b[2], b[3]]) if to < STEPS else []
+		h.now = []
+		if to >= STEPS: h.local = []; _finish(h, false); _healing.erase(h); h.full = []; h.level = 0; h.chunks.clear(); _open.erase(h); h.show.call(null)
+		elif h.task >= 0: h.stale = true
+		else: _start(h)
+	return true
+
+# --- 当たり ---
+# 壁が pos を to へ押し出そうとしている。欠けた塊の中なら押さない。塊の面のほうが近ければ、そちらへ出す
+func slip(pos: Vector3, to: Vector3, margin: float) -> Vector3:
+	var up := pos.normalized(); var best := to
+	for h: Host in _open:
+		if h.mid.distance_to(pos) > h.reach + margin: continue
+		for c: Array[Plane] in h.chunks:
+			if Cut.holds(c, pos, -margin): return pos
+			var q := pos
+			for i in 6:   # いちばん食い込んでいる面から、横へ離す
+				var deep := -INF; var n := Vector3.ZERO
+				for f in c: var d := f.distance_to(q) + margin; if d > deep: deep = d; n = f.normal
+				if deep <= 0: break
+				n = n.slide(up)
+				if n.length() < .2: q = Vector3.INF; break
+				q -= n.normalized() * (deep / n.length() + .01)
+			if q != Vector3.INF and q.distance_to(pos) < best.distance_to(pos) and Cut.holds(c, q, -margin + .02): best = q.normalized() * pos.length()
+	return best
+
+# from から dir へ far までの間に、初めて当たる所。形の支度ができていない物は素通りする。なければ INF
+func ray(from: Vector3, dir: Vector3, far: float) -> Vector3:
+	var best := Vector3.INF
+	for h: Host in hosts.values():
+		var t := (h.mid - from).dot(dir)
+		if h.solid == null or h.solid._tri == null or h.task >= 0 or t < -h.reach or t > far + h.reach or (h.mid - from - dir * t).length() > h.reach: continue
+		var into := h.at.affine_inverse(); var s := h.solid.surface(into * from, into * (from + dir * far))
+		if s.is_empty(): continue
+		var p: Vector3 = h.at * s[0]
+		for c in h.chunks:   # 欠けた所を通り抜けて、割れ口へ当たる
+			if not Cut.holds(c, p, .05): continue
+			var out := INF
+			for f: Plane in c: if f.normal.dot(dir) > 1e-4: out = minf(out, -f.distance_to(p) / f.normal.dot(dir))
+			p += dir * maxf(out, 0)
+		if p.distance_to(from) <= far and (best == Vector3.INF or p.distance_to(from) < best.distance_to(from)): best = p
+	return best
+
+# 近くの物を、狙いの線と当たりに備えて支度しておく。時々呼ぶ。一度に一つ
+func ready_near(at: Vector3, far: float) -> void:
+	for h: Host in hosts.values():
+		if h.solid == null and h.mid.distance_to(at) < far + h.reach: _start(h); return
+
+# --- 中身の材質 --- 欠けた面に見せる。null は、葉や水のような、中身のないもの
+static var _cores := {}
+static func core_of(m: Material) -> Material:
+	if not _cores.has(m):
+		_cores[m] = _core(m)
+		if _cores[m] != m and _cores[m] != null: _cores[m].set_shader_parameter("vivid", true)   # 濃淡は、割れ口の頂点の色が持つ (cut.gd の _shade)
+	return _cores[m]
+static func _core(m: Material) -> Material:
+	if not m is ShaderMaterial: return m
+	var rock := func(c: Color) -> Material: var o := Themes.mat(c, 0, 0, .95, 7); o.set_shader_parameter("moss", 0.0); return o
+	match m.shader.resource_path.get_file().get_basename():
+		"surface":
+			var c: Color = m.get_shader_parameter("base"); var kind: int = m.get_shader_parameter("kind")
+			if m.get_shader_parameter("emit") > .5: return Themes.mat(c.darkened(.5), 0, 0, .3, 9)
+			match kind:
+				1, 6: return Themes.mat(Color(.58, .45, .32), 0, 0, .9, 6)   # 木の芯
+				7: return rock.call(c.lightened(.16))   # 風にさらされていない岩は、少し明るい
+				4, 8: return Themes.mat(c.darkened(.35), 0, .1, .6, 4)
+				9: return Themes.mat(c.lerp(Color(.45, .62, .72), .35), 0, 0, .3, 7) if c.get_luminance() > .7 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い
+			return Themes.mat(c.lerp(Color(.5, .47, .43), .6), 0, 0, .95, 7)
+		"cliff": return rock.call(Color(.40, .35, .30))
+		"relic": return rock.call(Color(.52, .50, .46))
+		"building": return rock.call(Color(.52, .50, .47))
+		"leaf", "pool", "falls", "spray", "water": return null
+	return m
