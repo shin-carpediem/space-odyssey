@@ -3,7 +3,7 @@ extends "res://tests/magic.gd"
 var base: Vector3
 func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1); base = here()
-	title = "描き方の支度"; var kit: Node3D = g.cam.get_node("warm_assault"); check(kit.get_child_count() == 7 and not kit.visible, "始めに少しだけ描いて、あとは隠れている")
+	title = "描き方の支度"; var kit: Node3D = g.cam.get_node("warm_assault"); check(kit.get_child_count() == 10 and not kit.visible, "始めに少しだけ描いて、あとは隠れている")
 	title = "攻める種類"; eq(Monsters.KINDS.keys().filter(func(k): return Assault.FIERCE.has(k)), ["石番兵", "氷晶兵", "鋼球兵", "懸層岩", "山嶽"], "攻めるのは三種だけ")
 	await pillar(); await fury(); await gathering(); await cleaving(); await sparing(); await vanishing()
 

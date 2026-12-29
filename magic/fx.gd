@@ -17,6 +17,17 @@ static func part(to: Node3D, mesh: Mesh, shader: String, col: Color, params := {
 	to.add_child(n)
 	return n
 
+# 初めて使う瞬間に描き方の支度で止まらないよう、見えない大きさの物を入れておく置き場 (目の前にある)。始めの少しの間だけ描いて隠す。描き続けると、使わない時も毎コマ 1ms ほどかかる。
+# 消さずに隠すのは、材質を抱えておくため。捨てると、支度した描き方も捨てられる
+static func glimpse(cam: Node3D) -> Node3D:
+	var root := Node3D.new(); root.position = Vector3(0, 0, -2); cam.add_child(root); _hide_soon(root)
+	for l in cam.get_children(): if l is SpotLight3D: l.visibility_changed.connect(func(): _hide_soon(root))   # bind では、二つ目からの置き場が同じつなぎ先とみなされて、つながらない。手もとの灯りが当たる時と当たらない時では、描き方が別に作られる。灯りが切りかわるたびに、もう一度少しだけ描く
+	return root
+static func _hide_soon(n: Node3D) -> void:
+	n.show(); var tree := n.get_tree()
+	for i in 60: await tree.process_frame
+	if is_instance_valid(n): n.hide()
+
 static func put(n: MeshInstance3D, k: String, v: Variant) -> void: n.material_override.set_shader_parameter(k, v)
 
 # 向き。y がその方向を向く
