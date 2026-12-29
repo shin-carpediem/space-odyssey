@@ -59,7 +59,7 @@ class Crater:
 	var dir: Vector3; var r: float; var depth := 0.0   # depth はいまの深さ。from から goal へ、少しずつ移る
 	var from := 0.0; var goal := 0.0; var t := 1.0
 	var kept: Array[City] = []   # 守られていて、この穴が及ばなかった街
-	func bank(d: Vector3) -> float: return kept.reduce(func(k, c): return k * c.bank(d, r), 1.0) if kept else 1.0
+	func bank(d: Vector3) -> float: return kept.reduce(func(k: float, c: City): return k * c.bank(d, r), 1.0) if kept else 1.0
 	func burns(d: Vector3) -> bool: return goal > 0 and not kept.any(func(c): return c.covers(d))
 	func aim(to: float) -> void: if to != goal: from = depth; goal = to; t = 0.0
 var craters: Array[Crater] = []   # 記録 (scars.craters) にあるものと、消えて埋まりかけているもの
@@ -295,7 +295,7 @@ func _land(dir: Vector3) -> float:
 	var u := fposmod(rad_to_deg(atan2(-dir.z, dir.x)) + 179.5, 360.0)
 	var v := clampf(89.5 - rad_to_deg(asin(clampf(dir.y, -1, 1))), 0, 179)
 	var x := int(u); var y := int(v)
-	var x1 := (x + 1) % 360; var y1 := mini(y + 1, 179)
+	var x1 := posmod(x + 1, 360); var y1 := mini(y + 1, 179)
 	return lerpf(lerpf(earth_mask[y * 360 + x], earth_mask[y * 360 + x1], u - x), lerpf(earth_mask[y1 * 360 + x], earth_mask[y1 * 360 + x1], u - x), v - y) / 255.0
 
 # --- エコトープ ---

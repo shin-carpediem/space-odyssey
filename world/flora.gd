@@ -165,7 +165,7 @@ const FORMS := [
 	{"w": .56, "h": 3.5, "bend": .26, "lean": .2, "limbs": 8, "low": .5, "out": 3.6, "rise": .62, "puff": .6, "leaf": .44, "n": 17, "flute": .5, "dead": 4, "moss": .85}]
 static func form_of(at: Transform3D) -> int:
 	var s := pow(absf(at.basis.determinant()), 1 / 3.0)
-	return 0 if s < .5 else 4 if s > 1.4 else 1 + absi(hash(at.origin.snapped(Vector3.ONE * .01))) % 3
+	return 0 if s < .5 else 4 if s > 1.4 else 1 + posmod(absi(hash(at.origin.snapped(Vector3.ONE * .01))), 3)
 
 static func bark(moss: float) -> ShaderMaterial:
 	var m := Themes.mat(Color(.36, .3, .25), 0, 0, .9, 6); m.set_shader_parameter("lush", moss); m.set_shader_parameter("ground", load("res://world/bark.png")); return m

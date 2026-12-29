@@ -11,7 +11,7 @@ static func land(p: Planet, dir: Vector3) -> float:
 	if on > 0:
 		var v := p.n_crater.get_noise_3dv(q); var i := int((v + 1) * 499.0)   # 割れた区画ごとに一つの値 (-1〜1)
 		var e := (p.n_rift.get_noise_3dv(q) + 1) * .5 / p.n_rift.frequency   # 区画の縁からの隔たり (m)
-		h += on * ((6.0 + (v * 7.0 + 11.0 * _tri(q.dot(AX[i % 7]) / 78.0 + v * 13.0)) * float(way.slab)) * minf(e / 8.0, 1.0) - 5.5 * maxf(0, 1 - e / 4.0) * rift(p, q))   # 区画ごとに、違う向きへ傾いた面。縁は面取りされ、所々で深く割れる
+		h += on * ((6.0 + (v * 7.0 + 11.0 * _tri(q.dot(AX[posmod(i, 7)]) / 78.0 + v * 13.0)) * float(way.slab)) * minf(e / 8.0, 1.0) - 5.5 * maxf(0, 1 - e / 4.0) * rift(p, q))   # 区画ごとに、違う向きへ傾いた面。縁は面取りされ、所々で深く割れる
 		var fold := minf(_tri(q.dot(AX[2]) / 46.0), _tri(q.dot(AX[6]) / 61.0) + .15)   # 山すそを、まっすぐな稜と谷に折る (なだらかな丸い山にしない)
 		var k := clampf((c + (fold - .4) * .055 - .085) * 11.0, 0, 1)
 		if k > 0:
@@ -137,7 +137,7 @@ static func ledges(p: Planet, k: Vector4i, a0: float, b0: float, step: float) ->
 		var n := p.normal_at(dir); var steep := n.dot(dir); var t := dir.cross(Vector3(.3, .8, .5)).normalized().rotated(dir, r.randf() * TAU); var reach := 26.0 / p.R
 		var crest := h - (p.natural_height((dir + t * reach).normalized()) + p.natural_height((dir - t * reach).normalized())) * .5   # まわりより出ているほど、輪郭に効く
 		if steep < .55 or crest < 5.0 and (steep > .86 or luck > .3): continue
-		var lean: Vector3 = AX[int((p.n_crater.get_noise_3dv(dir * p.R) + 1) * 499.0) % 7]; var up := (dir + lean.slide(dir).normalized() * .22 + n * .25).normalized()   # 割れた区画ごとに、棚の向きがそろう
+		var lean: Vector3 = AX[posmod(int((p.n_crater.get_noise_3dv(dir * p.R) + 1) * 499.0), 7)]; var up := (dir + lean.slide(dir).normalized() * .22 + n * .25).normalized()   # 割れた区画ごとに、棚の向きがそろう
 		var x := (n.slide(up) if steep < .985 else t.slide(up)).normalized(); out.append(Transform3D(Basis(x * s, up * s, x.cross(up) * s), dir * (p.R + h)))   # 斜面では、谷の側へ張り出す
 	return out
 
