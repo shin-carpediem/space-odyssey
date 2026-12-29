@@ -70,55 +70,70 @@ func _start(h: Host) -> void:
 # 裏の糸で: 当たった所を探し、新しい欠けだけをくり抜く。戻る途中など、now が空なら、無傷の形から削り直す
 func _work(h: Host, bites: Array, hits: Array) -> void:
 	h.solid.prepare(); var fresh := []
-	for q in hits: fresh.append_array(_snaps(h, bites + fresh.map(func(f): return f[0]).filter(func(b): return b.size() > 2), q[0], q[1])); fresh.append_array(_spots(h, bites + fresh.map(func(f): return f[0]).filter(func(b): return b.size() > 2), q[0], q[1]))
-	bites = bites + fresh.map(func(f): return f[0]).filter(func(b): return b.size() > 2); var into := h.at.affine_inverse(); var add: bool = not h.now.is_empty(); var parts: Array = h.now if add else h.solid.parts; var chunks: Array = h.chunks.duplicate() if add else []; var local: Array = h.local.duplicate() if add else []
-	for b in bites.slice(local.size()):
+	for q: Array in hits:   # 型については、cut.gd のはじめを参照
+		for find: Callable in [_snaps, _spots]:
+			var got: Array = find.call(h, bites, q[0], q[1]); fresh.append_array(got)
+			for f: Array in got: var b: Array = f[0]; if b.size() > 2: bites.append(b)
+	var into := h.at.affine_inverse(); var add: bool = not h.now.is_empty(); var parts: Array = h.now if add else h.solid.parts; var chunks: Array = h.chunks.duplicate() if add else []; var local: Array = h.local.duplicate() if add else []
+	for b: Array in bites.slice(local.size()):
 		var c := _chunk(h, b); var m: Array[Plane] = []
 		for f in c: m.append(into * f)
-		parts = Cut.carve(parts, h.solid, m, local, clampf((b[1] if b[2] >= 0 else h.posts[-b[2] - 1][2] * 2) / 7, .12, 4) / h.at.basis.get_scale().length() * sqrt(3)); chunks.append(c); local.append(m)
+		parts = Cut.carve(parts, h.solid, m, local, clampf(_wide(h, b) / 7, .12, 4) / h.at.basis.get_scale().length() * sqrt(3)); chunks.append(c); local.append(m)
 	h.made = {"now": parts, "local": local, "parts": Cut.tidy(parts), "bites": bites, "chunks": chunks, "fresh": fresh}
 
+static func _wide(h: Host, b: Array) -> float:   # 割れ口の細かさを決める、欠けの幅
+	var r: float = b[1]; var sd: int = b[2]
+	if sd < 0: r = h.posts[-sd - 1][2]; r *= 2
+	return r
 static func _chunk(h: Host, b: Array) -> Array[Plane]:
-	if b[2] >= 0:
-		var c := Cut.chunk(Vector3.ZERO, b[1], b[2]); var k: float = b[3].length(); var n: Vector3 = b[3].normalized(); var x := n.cross(Vector3(.21, .32, .93)).normalized(); var turn := Basis(x, n, x.cross(n)); var flat := Transform3D(turn * Basis.from_scale(Vector3(1, k, 1)) * turn.inverse(), b[0]); var laid: Array[Plane] = []
+	var mid: Vector3 = b[0]; var r: float = b[1]; var sd: int = b[2]; var lay: Vector3 = b[3]
+	if sd >= 0:
+		var c := Cut.chunk(Vector3.ZERO, r, sd); var k := lay.length(); var n := lay.normalized(); var x := n.cross(Vector3(.21, .32, .93)).normalized(); var turn := Basis(x, n, x.cross(n)); var flat := Transform3D(turn * Basis.from_scale(Vector3(1, k, 1)) * turn.inverse(), mid); var laid: Array[Plane] = []
 		for f in c: laid.append(flat * f)
 		return laid
-	var post: Array = h.posts[-b[2] - 1]; var y: Vector3 = (h.at.basis * (post[1] - post[0])).normalized(); var x := y.cross(Vector3(.21, .32, .93)).normalized(); var w: float = post[2] * h.at.basis.get_scale().x * 1.5; var out: Array[Plane] = []
-	for i in 6: out.append(Plane(x.rotated(y, i * TAU / 6), b[0] + x.rotated(y, i * TAU / 6) * w))
-	out.append(Plane(y, b[0] + y * w)); out.append(Plane((-y + x * .3).normalized(), b[0] - y * b[1])); return out   # 折れ口は斜め
+	var post: Array = h.posts[-sd - 1]; var foot: Vector3 = post[0]; var top: Vector3 = post[1]; var w: float = post[2]; w *= h.at.basis.get_scale().x * 1.5; var y := (h.at.basis * (top - foot)).normalized(); var x := y.cross(Vector3(.21, .32, .93)).normalized(); var out: Array[Plane] = []
+	for i in 6: out.append(Plane(x.rotated(y, i * TAU / 6), mid + x.rotated(y, i * TAU / 6) * w))
+	out.append(Plane(y, mid + y * w)); out.append(Plane((-y + x * .3).normalized(), mid - y * r)); return out   # 折れ口は斜め
 
 # 当たりの球が幹にかかった柱を折る。形は _spots と同じ
 func _snaps(h: Host, bites: Array, at: Vector3, r: float) -> Array:
-	var out := []; var rng := RandomNumberGenerator.new(); rng.seed = hash(at.snapped(Vector3.ONE * .1)) + 1; var gone := bites.filter(func(b): return b[2] < 0).map(func(b): return -b[2] - 1)
+	var out := []; var rng := RandomNumberGenerator.new(); rng.seed = hash(at.snapped(Vector3.ONE * .1)) + 1; var gone: Array[int] = []
+	for b: Array in bites: var sd: int = b[2]; if sd < 0: gone.append(-sd - 1)
 	for i in h.posts.size():
 		if gone.size() + out.size() >= h.fell: break
-		var foot: Vector3 = h.at * h.posts[i][0]; var top: Vector3 = h.at * h.posts[i][1]; var near := Geometry3D.get_closest_point_to_segment(at, foot, top)
-		if i in gone or near.distance_to(at) > r * .7 or r < h.posts[i][2] * h.at.basis.get_scale().x: continue   # 幹より小さな技では、欠けるだけ
+		var foot: Vector3 = h.posts[i][0]; var top: Vector3 = h.posts[i][1]; var thick: float = h.posts[i][2]; foot = h.at * foot; top = h.at * top; var near := Geometry3D.get_closest_point_to_segment(at, foot, top)
+		if i in gone or near.distance_to(at) > r * .7 or r < thick * h.at.basis.get_scale().x: continue   # 幹より小さな技では、欠けるだけ
 		var cut := foot.distance_to(top) * (1 - clampf(foot.distance_to(near) / foot.distance_to(top), .2, .6) * rng.randf_range(.8, 1.2)); out.append([[top, cut, -i - 1, Vector3.UP], (near - at).normalized(), h.solid.parts[0][2]])
 	return out
 
 # 当たりの球の中に見えている表面から、欠けの中心を選ぶ: [[中心, 半径, 種, 平たさ], 外向き, 中身の材質]
 func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
-	var rng := RandomNumberGenerator.new(); rng.seed = hash(at.snapped(Vector3.ONE * .1)); var into := h.at.affine_inverse(); var up := at.normalized(); var box := h.solid.box; var found := []
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(at.snapped(Vector3.ONE * .1)); var into := h.at.affine_inverse(); var up := at.normalized(); var box := h.solid.box; var found := []; var many := 0
+	for b: Array in bites: var sd: int = b[2]; if sd >= 0: many += 1
 	for i in 36:
 		var from := at; var to := h.at * (box.position + box.size * Vector3(rng.randf(), rng.randf(), rng.randf()))   # 中心から物へ
 		if i % 2 == 0: var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(); from = at + (d if d.dot(up) > 0 else -d) * r; to = at   # 球の上の側から中心へ
 		elif to.distance_to(at) > r: to = at + (to - at).normalized() * r
 		var s := h.solid.surface(into * from, into * to)
 		if s.is_empty(): continue
-		var p: Vector3 = h.at * s[0]; var n: Vector3 = (into.basis.transposed() * s[1]).normalized()
-		if p.length() > ground.call(p.normalized()) - .5: found.append([p, n, s[0], p.distance_to(at)])   # 土の中は欠けさせない
-	found.sort_custom(func(a, b): return a[3] < b[3]); var out := []; var tried := 0
-	for f in found + found:
-		tried += 1
-		if out.size() >= (SPOTS if tried <= found.size() else 1) or bites.filter(func(b): return b[2] >= 0).size() + out.size() >= h.limit: break
-		var way: Vector3 = (into.basis * -f[1]).normalized(); var deep := h.solid.thick(f[2], way, h.solid.box.size.length() * .012)
+		var p: Vector3 = s[0]; var n: Vector3 = s[1]; p = h.at * p; n = (into.basis.transposed() * n).normalized(); var land: float = ground.call(p.normalized())
+		if p.length() > land - .5: found.append([p, n, s[0], p.distance_to(at)])   # 土の中は欠けさせない
+	found.sort_custom(func(a: Array, b: Array) -> bool: var c: float = a[3]; var d: float = b[3]; return c < d); var out := []; var tried := 0
+	for f: Array in found + found:
+		var p: Vector3 = f[0]; var n: Vector3 = f[1]; var l: Vector3 = f[2]; tried += 1
+		if out.size() >= (SPOTS if tried <= found.size() else 1) or many + out.size() >= h.limit: break
+		var way: Vector3 = (into.basis * -n).normalized(); var deep := h.solid.thick(l, way, h.solid.box.size.length() * .012)
 		var most := minf(h.most, INF if deep == INF else (h.at.basis * way * deep).length() * SHARE); var size := minf(r * BITE * rng.randf_range(.8, 1.1), minf(most * FLAKE, h.most))
-		if size < (r * BITE * WORTH if tried <= found.size() else .2) or (bites + out.map(func(o): return o[0])).any(func(b): return b[0].distance_to(f[0]) < (b[1] + size) * .8 if b[2] >= 0 else Cut.holds(_chunk(h, b), f[0])): continue   # もう欠けている所は、深くしない
-		var part := h.solid.inside(f[2] + way * deep * .02 if deep < INF else f[2] + way * .1)
-		out.append([[f[0], size, rng.randi() % 100000, f[1] * minf(1, most / size)], f[1], h.solid.parts[maxi(part, 0)][2]])
-	if out.is_empty() and not found.is_empty(): var f: Array = found[0]; out.append([[f[0], minf(r * BITE, h.most) * .3], f[1], h.solid.parts[maxi(h.solid.inside(f[2] - (into.basis * f[1]).normalized() * .1), 0)][2]])   # もう欠ける所がなくても、当たれば、表面が砕けて散る
+		if size < (r * BITE * WORTH if tried <= found.size() else .2) or bites.any(_near.bind(h, p, size)) or out.any(func(o: Array) -> bool: return _near(o[0], h, p, size)): continue   # もう欠けている所は、深くしない
+		var part := h.solid.inside(l + way * deep * .02 if deep < INF else l + way * .1)
+		out.append([[p, size, rng.randi() % 100000, n * minf(1, most / size)], n, h.solid.parts[maxi(part, 0)][2]])
+	if out.is_empty() and not found.is_empty(): var p: Vector3 = found[0][0]; var n: Vector3 = found[0][1]; var l: Vector3 = found[0][2]; out.append([[p, minf(r * BITE, h.most) * .3], n, h.solid.parts[maxi(h.solid.inside(l - (into.basis * n).normalized() * .1), 0)][2]])   # もう欠ける所がなくても、当たれば、表面が砕けて散る
 	return out
+
+# 半径 size の欠けを p に付けると、前の欠け b と重なるか
+static func _near(b: Array, h: Host, p: Vector3, size: float) -> bool:
+	var mid: Vector3 = b[0]; var r: float = b[1]; var sd: int = b[2]
+	return mid.distance_to(p) < (r + size) * .8 if sd >= 0 else Cut.holds(_chunk(h, b), p)
 
 func _process(_dt: float) -> void: settle()
 # 出来上がった形を見せる。一コマに一つずつ
