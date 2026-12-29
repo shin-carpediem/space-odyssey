@@ -21,8 +21,10 @@ func run(stage: ShotStage) -> void:
 	print("READY"); var turn := 0
 	while true:
 		if f: calm(f)
-		if k == "一撃" and trench:
-			var now := int(JavaScriptBridge.eval("window.__turn||0")); if now != turn: turn = now; strike(f)
+		var now := int(JavaScriptBridge.eval("window.__turn||0"))
+		if now != turn:   # 番が来た。描く量が毎回そろうかも出す
+			print("COUNT %s %d: 描く回数 %d / 三角 %d" % [k, now, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]); turn = now
+			if k == "一撃" and trench: strike(f)
 		await eye.call(); await t.process_frame
 
 func calm(f: Node3D) -> void: for q in ["slam", "bite"]: if q in f: f.set(q, 1e9)   # 攻めの有り無しで、測る中身が変わらないように
