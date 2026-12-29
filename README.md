@@ -196,7 +196,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 - セーブの形: 変えたら `core/progress.gd` の `VERSION` を上げます。ひとつ前の記録は `save.json.bak` に残ります
 - 生き物の追加: `life/species.gd` の `TABLE` に1行
 - 音を録る: `SCENE=forest OUT=/tmp godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd` で、その場面の音を wav に書きます (音量のつまみの手前の大きさ)
-- 音を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]`。環境音と足音それぞれの全体の大きさは `sound/sound.gd` の先頭の `AROUND` と `STEPS` (dB。両方を動かすときは `default_bus_layout.tres` の `ceiling_db` も同じだけ)、場面ごとの音量は `_listen`
+- 音を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]`。ほかの星の音の、鳴り出しのゆるやかさは `GENTLE`。環境音と足音それぞれの全体の大きさは `sound/sound.gd` の先頭の `AROUND` と `STEPS` (dB。両方を動かすときは `default_bus_layout.tres` の `ceiling_db` も同じだけ)、場面ごとの音量は `_listen`
 - 操作の割り当て: `core/controls.gd` の `MAP`
 - 魔法の追加: `magic/magic.gd` の `spells` に1行と、効果の関数を1つ (見た目の部品は `magic/fx.gd`)
 - モンスターの追加: `life/monsters.gd` の `KINDS` と `COAT` に1行ずつと、`creatures/make.py` に姿を1つ (Blender が入っていれば、どの体も奥まった所の陰を焼きます。`ROUGH` に載せた岩の体は表面も彫ります)

@@ -291,6 +291,21 @@ def step_water():
     return out
 
 
+# 静けさから鳴り出すときに許す上がり (dB/秒)。機械の音は 1 秒あまりで入れる。鐘は響きが残るよう、泡は元の膨らむ形が残るよう、少し速い。水晶は初めからなだらか
+GENTLE = {ancient: 24, candy: 30, colony: 18, cyber: 18, future: 18, machine: 18, steam: 18}
+
+
+def soften(x, up):
+    """静かな所からの鳴り出しだけを絞り、なだらかに立ち上げる。鳴りつづけている間は変えない"""
+    h = SR // 100; n = len(x) // h
+    p = (x[:n * h] ** 2).mean(1).reshape(n, h).mean(1); w = np.roll(np.r_[np.ones(40) / 40, np.zeros(n - 40)], -20)
+    e = 10 * np.log10(np.maximum(np.fft.irfft(np.fft.rfft(p) * np.fft.rfft(w), n), 10 ** -5.6))   # 前後 0.4 秒の強さ。-56dB より下は聞こえない
+    m = e.copy(); v = e.min()
+    for i in range(2 * n): v = min(max(e[i % n], v - 1), v + up / 100); m[i % n] = v   # 二周して、つなぎ目もそろえる
+    g = np.minimum(m - e, 0); w = np.hanning(21); g = np.convolve(np.r_[g[-10:], g, g[:10]], w / w.sum(), "valid")
+    return x * 10 ** (np.interp(np.arange(len(x)) / h, np.arange(n) + .5, g, period=n) / 20)[:, None]
+
+
 # --- 書き出し ---
 LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, cabin, future, terra, cyber, ancient, steam, candy, machine, crystal, colony, desert, ice, lava, barren, exotic]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
@@ -316,6 +331,7 @@ for i, f in enumerate(LOOPS + STEPS):
         if i > LOOPS.index(cabin): x *= (np.clip(np.minimum(k - .1, len(x) / SR - .1 - k) / 1.6, 0, 1) ** 2)[:, None]   # 星だけの音は、ひと回りごとに静まる
         x *= 10 ** ((-26 - loud(x)) / 20)
         x = np.tanh(x / .5) * .5   # 飛び抜けた山だけを丸める
+        if f in GENTLE: x = soften(x, GENTLE[f])
         if f in (cabin, wind_low):   # 途切れない低い音は、圧縮のわずかな粗でも、つなぎ目が鳴る。低い音しかないので、粗い目の wav で正確に回す
             q = np.fft.rfft(x, axis=0)[:len(x) // 8 + 1]; y = np.fft.irfft(q, len(x) // 4, axis=0) / 4
             # wav の圧縮 (QOA) は、頭では予測が空から始まってざらつく。ひと塊 (5120 個) の助走を付けて、温まった所へ戻る。
