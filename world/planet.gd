@@ -388,7 +388,7 @@ func build_cities() -> void:
 	var style := _style()
 	for i in cities.size():
 		_build_city(style, i)
-		if cities[i] is Town: while cities[i].raise(Vector2.ZERO, 999): pass
+		if cities[i] is Town: cities[i].raise(Vector2.ZERO, true)
 
 func _build_city(style: Dictionary, i: int) -> void:
 	var c := cities[i]

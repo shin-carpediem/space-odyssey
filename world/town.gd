@@ -6,6 +6,8 @@ const PLOT := 170.0          # 建物をまとめて描く升の一辺
 const CLOSE := 300.0         # これより遠い升は、箱に窓だけの粗い建物で描く
 const STEP := 7.0            # 高さの控えの間隔
 const BIN := 40.0            # 当たりを調べる升の一辺
+const TILT := .62            # 道と家を置ける、いちばん急な坂 (横に 1 m で上がる高さ)。world/wide.py は、これより少し緩い所を選ぶ
+const PLINTH := 10.0         # 斜面の家が載る石積みの深さ。平らな所では地面に隠れている
 static var _maps := {}
 static func maps() -> Dictionary:
 	if _maps.is_empty(): _maps = JSON.parse_string(FileAccess.get_file_as_string("res://world/wide.json"))
@@ -20,7 +22,8 @@ var plots := {}
 var lift := PackedFloat32Array(); var side := 0   # 街の高さから測った、野の起伏の控え
 var bins := {}               # 升 -> 建物
 var job := -1                # 裏の下ごしらえ
-var _style := {}; var _turn := 0
+var _style := {}
+var steam: MultiMesh; var vents := []   # 街じゅうの湯気 [姿勢, 物]。壊れた建物からは出ない
 
 func reach() -> float: return wide + 40
 func span() -> float: return wide
@@ -36,7 +39,10 @@ func at(x: float, z: float, alt := 0.0, yaw := 0.0) -> Transform3D: return super
 # 道や家を置ける所か: 水の上、急な斜面、遺構と参道、野の扉の前には置かない
 func open(x: float, z: float, room := 4.0) -> bool:
 	var a := rise(x, z); var up := at(x, z).origin
-	if h + a < land.sea + 2 or absf(rise(x + 6, z) - a) > 2.0 or absf(rise(x, z + 6) - a) > 2.0: return false
+	if h + a < land.sea + 2 or absf(rise(x + 6, z) - a) > TILT * 6 or absf(rise(x, z + 6) - a) > TILT * 6: return false
+	return clear(up, room)
+# 遺構と参道、野の扉の前を避けているか
+func clear(up: Vector3, room: float) -> bool:
 	for s in land._sites:
 		var l := (up - s.origin) * s.basis   # 遺構から見た位置。+Z が参道
 		if Vector2(l.x, l.z).length() < Planet.HALL + 40 + room or Vector2(l.x, l.z - clampf(l.z, 0, 125)).length() < 26 + room: return false
@@ -84,11 +90,12 @@ func _prepare(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		var kind: int = fits[luck[2] % fits.size()]; var fit := clampf(room / style.size[kind][0], .35, 1.25); var sc: float = lerpf(zone[2], zone[3], luck[0]) * (1.0 if not zone[4] else fit)
 		if not zone[4]: sc = minf(sc, fit * 2.2)   # 細いのに高すぎる家を作らない
 		var r: float = style.size[kind][0] * fit; var top: float = style.size[kind][1] * sc; var yaw: float = lots[q + 3] + (luck[2] >> 8 & 3) * PI / 2
-		var low := rise(x, z)
-		for e in 4: low = minf(low, rise(x + cos(e * PI / 2 + yaw) * r * .8, z + sin(e * PI / 2 + yaw) * r * .8))
-		var sunk := low - rise(x, z); var f := Fragile.new(Fragile.BUILDING, "%s:%d" % [prefix, no], at(x, z, sunk, yaw).scaled_local(Vector3(fit, sc, fit)), [], 0)   # 斜面では、いちばん低い角に足もとを合わせる
+		var low := rise(x, z); var peak := low
+		for e in 4: var y := rise(x + cos(e * PI / 2 + yaw) * r * .8, z + sin(e * PI / 2 + yaw) * r * .8); low = minf(low, y); peak = maxf(peak, y)
+		var sunk := minf(peak, low + PLINTH * sc - .5) - rise(x, z); var f := Fragile.new(Fragile.BUILDING, "%s:%d" % [prefix, no], at(x, z, sunk, yaw).scaled_local(Vector3(fit, sc, fit)), [], 0)   # 斜面では、いちばん高い角に足もとを合わせ、低い側は石積みで受ける。坂に、家が段々に積み上がる
 		_attach(f, _house(f.id, x, z, r, top + sunk), r, top)
-		var p := _plot(c); p.lots.get_or_add(kind, []).append([f.at, f]); p.blocks.append([at(x, z, sunk, yaw), r * (1.0 if zone[4] else 1.4), top, f])
+		var p := _plot(c); p.lots.get_or_add(kind, []).append([f.at, f]); for v in style.vents[kind]: vents.append([Transform3D(at(x, z).basis, f.at * v), f])
+		p.blocks.append([at(x, z, sunk, yaw), r * (1.0 if zone[4] else 1.4), top, f])
 	var lamps: Array = map.lamps
 	for q in range(0, lamps.size(), 3):
 		if not open(lamps[q], lamps[q + 1], 1): continue
@@ -114,27 +121,49 @@ func _draw(mesh: Mesh, list: Array, far: float, box) -> void:
 	if box is AABB: mm.custom_aabb = box
 	add_child(n)
 
-# 裏の下ごしらえが済んでいたら、近い升から立てる。戻り値: 立てた物があるか
-func raise(near: Vector2, many := 1) -> bool:
+# 立てる仕事を小さく分けた列。一コマに SLICE だけ進めるので、近づいても画面が止まらない
+const SLICE := 5000          # 一コマに使う時間 (マイクロ秒)
+var _todo: Array[Callable] = []
+# 裏の下ごしらえが済んでいたら、近い升から立てる。all なら終わりまで一度に。戻り値: まだ仕事が残っているか
+func raise(near: Vector2, all := false) -> bool:
+	var t0 := Time.get_ticks_usec()
 	if job >= 0:
-		if many < 99 and not WorkerThreadPool.is_task_completed(job): return false
+		if not all and not WorkerThreadPool.is_task_completed(job): return true
 		WorkerThreadPool.wait_for_task_completion(job); job = -1
-		var rng := RandomNumberGenerator.new(); rng.seed = int(center.x * 1e6) + 3; _plan_routes(rng); _populate(_style, 0, rng); _movers(_style, rng); for v in vehicles: v.radius *= rng.randf_range(.8, wide / 270)
-		return true
-	var left := plots.values().filter(func(p): return not p.up); left.sort_custom(func(a, b): return a.mid.distance_squared_to(near) < b.mid.distance_squared_to(near))
-	for p: Plot in left.slice(0, many):
-		p.up = true; var o := super.at(p.mid.x, p.mid.y).origin; var half := Vector3.ONE * PLOT * .75; var box := AABB(o - half, half * 2)   # 近景と遠景に同じ箱を持たせる (Planet.same_box と同じ理由)
-		for l in p.lots.values(): for q in l: box = box.expand(q[0].origin + q[0].origin.normalized() * q[1].top)
-		var was := things.size()
-		for k in p.lots: _draw(_style.kinds[k], p.lots[k], CLOSE, box)
-		if not p.lamps.is_empty(): _draw(_style.street, p.lamps, 240, null)
-		if not p.trees.is_empty(): _draw(_style.tree, p.trees, 300, null)
-		p.far = MeshInstance3D.new(); p.far.transform = super.at(p.mid.x, p.mid.y); p.far.visibility_range_begin = CLOSE; p.far.visibility_range_end = 5000; p.far.custom_aabb = p.far.transform.affine_inverse() * box; p.far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rng := RandomNumberGenerator.new(); rng.seed = int(center.x * 1e6) + 3
+		_todo = [_plan_routes.bind(rng), _gates, _fleet.bind(rng), _steam]
+		for i in 15: _todo.append(_people.bind(_style, rng, 4))
+		for i in 11: _todo.append(_traffic.bind(_style, 0, rng, i * 2, i * 2 + 2))
+	while all or Time.get_ticks_usec() - t0 < SLICE:
+		if _todo.is_empty():
+			var left := plots.values().filter(func(p): return not p.up); if left.is_empty(): return false
+			_plan_plot(left.reduce(func(a, b): return b if b.mid.distance_squared_to(near) < a.mid.distance_squared_to(near) else a))
+		_todo.pop_front().call()
+	return true
+
+func _fleet(rng: RandomNumberGenerator) -> void:
+	_movers(_style, rng); for v in vehicles: v.radius *= rng.randf_range(.8, wide / 270)
+func _crumble(f: Fragile) -> void: f.draw(false); super.set_broken(f, true); land.settle_rubble(self, f)
+func _plan_plot(p: Plot) -> void:
+	var flat := super.at(p.mid.x, p.mid.y); var o := flat.origin; var half := Vector3.ONE * PLOT * .75; var box := AABB(o - half, half * 2)   # 近景と遠景に同じ箱を持たせる (Planet.same_box と同じ理由)
+	for l in p.lots.values(): for q in l: box = box.expand(q[0].origin + q[0].origin.normalized() * q[1].top)
+	for k in p.lots: _todo.append(func(): _draw(mesh_of(_style, k), p.lots[k], CLOSE, box))
+	if not p.lamps.is_empty(): _todo.append(func(): _draw(_style.street, p.lamps, 240, null))
+	if not p.trees.is_empty(): _todo.append(func(): _draw(_style.tree, p.trees, 300, null))
+	_todo.append(func():
+		p.far = MeshInstance3D.new(); p.far.transform = flat; p.far.visibility_range_begin = CLOSE; p.far.visibility_range_end = 5000; p.far.custom_aabb = p.far.transform.affine_inverse() * box; p.far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.far.material_override = _style.plan.kinds[0][0][0][2]; add_child(p.far)
-		for f: Fragile in things.slice(was):
-			if land.scars.has(f.id): f.draw(false); super.set_broken(f, true); land.settle_rubble(self, f)
-		_block(p)
-	return not left.is_empty()
+		for f: Fragile in p.lots.values().reduce(func(a, l): return a + l, p.lamps + p.trees).map(func(q): return q[1]):
+			if land.scars.has(f.id): _crumble(f)
+		_block(p); p.up = true)
+
+# 湯気は、街ぶんを一度に描く
+func _steam() -> void:
+	if vents.is_empty(): return
+	var q := QuadMesh.new(); q.size = Vector2(2, 1); q.center_offset = Vector3(0, .5, 0); q.subdivide_depth = 5; q.material = Shape.shader("steam")
+	steam = MultiMesh.new(); steam.transform_format = MultiMesh.TRANSFORM_3D; steam.mesh = q; steam.instance_count = vents.size()
+	for i in vents.size(): steam.set_instance_transform(i, vents[i][0] if not land.scars.has(vents[i][1].id) else vents[i][0].scaled_local(Vector3.ONE * .01))
+	var n := MultiMeshInstance3D.new(); n.multimesh = steam; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visibility_range_end = wide + 900; add_child(n)
 
 # 遠くの升: 一棟を箱一つか二つで描いた、一枚の形
 func _block(p: Plot) -> void:
@@ -142,7 +171,7 @@ func _block(p: Plot) -> void:
 	for q in p.blocks:
 		if not q[3].shown: continue
 		var t: Transform3D = back * q[0]; var w: float = q[1] * .5; var top: float = q[2]
-		for s in ([[w, -2.0, top * .62], [w * .64, top * .62, top]] if top > 30 else [[w, -2.0, top]]):
+		for s in ([[w, -6.0, top * .62], [w * .64, top * .62, top]] if top > 30 else [[w, -6.0, top]]):
 			for e in 4:
 				var a: Vector3 = Vector3(cos(e * PI / 2 + PI / 4), 0, sin(e * PI / 2 + PI / 4)) * s[0] * 1.4142; var b: Vector3 = Vector3(cos(e * PI / 2 - PI / 4), 0, sin(e * PI / 2 - PI / 4)) * s[0] * 1.4142; var lo: Vector3 = Vector3.UP * s[1]; var hi: Vector3 = Vector3.UP * s[2]
 				for x in [a + lo, a + hi, b + hi, a + lo, b + hi, b + lo]: v.append(t * x); nor.append(t.basis * Vector3(cos(e * PI / 2), 0, sin(e * PI / 2)))
@@ -152,6 +181,7 @@ func _block(p: Plot) -> void:
 
 func set_broken(f: Fragile, on: bool) -> void:
 	super(f, on)
+	if steam: for i in vents.size(): if vents[i][1] == f: steam.set_instance_transform(i, vents[i][0].scaled_local(Vector3.ONE * (.01 if on else 1.0)))
 	if f.building:
 		var c := Vector2i((Vector2(f.building.x, f.building.z) / PLOT).round())
 		if plots.has(c) and plots[c].far: _block.call_deferred(plots[c])
@@ -159,7 +189,7 @@ func set_broken(f: Fragile, on: bool) -> void:
 func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Array) -> void:
 	var me := _flat(cam.normalized()) if cam.normalized().dot(center) > .2 else Vector2.INF
 	raise(me if me != Vector2.INF else Vector2.ZERO)
-	if job < 0 and me.length() < wide + 200: _gather(me)
+	if not people.is_empty() and me.length() < wide + 200: _gather(me)
 	super(cam, t, ground, dip, zones)
 
 # 広い街のどこにいてもにぎわうよう、遠く離れた住人と乗り物を、一コマに一つずつ、近くの道へ移す

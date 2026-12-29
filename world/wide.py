@@ -1,8 +1,9 @@
 """地球のほかの星に残る街の、広い道の網を作る。中心・中間・外れで道の形と役目が違い、外れは野へほどけていく。
   uv run --with numpy --with pillow python -I world/wide.py
+地形の起伏は world/wide_ground.gd が書き出した world/wide_ground.bin から読む。
 街の平面座標 (x 東, z 南, m) で、次の二つを書き出す。すべてこのスクリプトが式で描く形で、実在の町のデータは使わない。
   world/wide.png   道の地図 (街ごとに TILE 画素角を横に並べる。描くのは shaders/terrain.gdshader。画素の中身は world/streets.py と同じ)
-  world/wide.json  街ごとの広さ、道の網 (交差点と区間)、空き地 [x, z, 半径, 向き, 区]、街灯・並木・扉の場所、草木を置かない升
+  world/wide.json  街ごとの広さ、道の網 (交差点と区間)、空き地 [x, z, 半径, 道を向く角度, 区]、街灯・並木・扉の場所、草木を置かない升
 区: 0 中心の高い街 / 1 にぎわう中ほど / 2 家並み / 3 仕事場 (工場・港・倉) / 4 外れの野に点々と / 5 広場と庭"""
 import base64, json, math
 from pathlib import Path
@@ -13,7 +14,7 @@ TILE, PLAZA, OUT = 512, 58.0, Path(__file__).parent
 SQ, RISE, LANE = 5.0, 3.6, 2.8   # 道の半分の幅: 大通り / ふつう / 細い道
 
 class Town:
-    def __init__(s, radius, seed): s.R, s.rng, s.seg = radius, np.random.default_rng(seed), []
+    def __init__(s, radius, seed, ground): s.R, s.rng, s.seg, s.ground = radius, np.random.default_rng(seed), [], ground
     def line(s, p, q, w, where=None, step=9.0):
         """まっすぐな道。where(x, z) が偽の所は描かない"""
         p, q = np.array(p, float), np.array(q, float); n = max(1, int(np.hypot(*(q - p)) / step)); s.path([p + (q - p) * i / n for i in range(n + 1)], w, where)
@@ -36,10 +37,13 @@ class Town:
                     p, q = (i * d, j * e), (i * d, (j + 1) * e)
                     s.line(at(*(p[::-1] if flip else p)), at(*(q[::-1] if flip else q)), w, where)
     def wander(s, a, r0, r1, w, sway=.45):
-        """外れの野へ、曲がりながら細っていく道"""
+        """外れの野へ、曲がりながら細っていく道。丘にぶつかる前に、なだらかな方へ向きを変える"""
         p = np.array((math.cos(a) * r0, math.sin(a) * r0)); h = a; pts = [p]
         while np.hypot(*p) < r1 and len(pts) < 90:
-            h += s.rng.normal(0, .13); h = math.atan2(p[1], p[0]) + np.clip((h - math.atan2(p[1], p[0]) + math.pi) % math.tau - math.pi, -sway * 2, sway * 2); p = p + 11 * np.array((math.cos(h), math.sin(h))); pts.append(p)
+            h += s.rng.normal(0, .13); h = math.atan2(p[1], p[0]) + np.clip((h - math.atan2(p[1], p[0]) + math.pi) % math.tau - math.pi, -sway * 2, sway * 2); way = [h + q for q in (0, .25, -.25, .5, -.5, .8, -.8, 1.1, -1.1)]
+            way = [q for q in way if s.ground.ok([p + g * np.array((math.cos(q), math.sin(q))) for g in (6, 11, 17)], .42).all()]
+            if not way: break
+            h = way[0]; p = p + 11 * np.array((math.cos(h), math.sin(h))); pts.append(p)
         s.path(pts, w); return pts
 
 def arc(x, z): return math.atan2(z, x)
@@ -72,7 +76,7 @@ def steam(t):   # 工場の街: 斜めの大通りが広場を貫き、操車場
     t.grid(-1.05 + math.pi / 2, 118, 36, LANE, row, .06); t.ring(t.R * .66, RISE)
     for f in (246, 300, 350): t.ring(f, LANE, -1.05, .30)   # 丘の手: 弓なりの道に、庭のある家
     for i in range(5): t.spoke(-.95 + i * .28, 190, t.R * .66, LANE, .12)
-    for i in range(9): t.wander(i * math.tau / 9 + .2, t.R * .66, t.R * .97, LANE)
+    for i in range(14): t.wander(i * math.tau / 14 + .2, t.R * .66, t.R * .97, LANE, .8)
     def zone(x, z):
         r = math.hypot(x, z)
         if yard(x, z): return 3
@@ -161,6 +165,39 @@ def hamlet(t):   # 二つめの小さな街: 広場をひと回りして、三�
 # 街 (星の文明 # 街の番号) -> [半径, 形]
 TOWNS = {"future#0": (600, future), "future#1": (300, hamlet), "steam#0": (600, steam), "colony#0": (500, colony), "ancient#0": (560, ancient), "machine#0": (520, machine), "cyber#0": (540, cyber), "cyber#1": (300, hamlet)}
 
+class Ground:   # 街の下の野の起伏 (world/wide_ground.gd が書き出す)。道はなだらかな所だけを通り、家は、もう少し急な所まで段を組んで建つ
+    CELLS = 160
+    def __init__(s, i, span):
+        n = s.CELLS; s.k = span / n; a = np.frombuffer((OUT / "wide_ground.bin").read_bytes(), "<i2", n * n, i * n * n * 2).reshape(n, n).astype(float) / 10; s.a = np.where(a < -3000, np.nan, a)
+    def at(s, P):   # 起伏。水の上や、遺構と野の扉の前は nan
+        q = np.clip(np.atleast_2d(P) / s.k + s.CELLS / 2 - .5, 0, s.CELLS - 1.001); i = q.astype(int); u, v = (q - i).T; x, z = i.T
+        return (s.a[z, x] * (1 - u) + s.a[z, x + 1] * u) * (1 - v) + (s.a[z + 1, x] * (1 - u) + s.a[z + 1, x + 1] * u) * v
+    def ok(s, P, tilt):   # どちらを向いた坂も tilt より緩いか (Town.open と同じ測り方)
+        P = np.atleast_2d(P); a = s.at(P); return np.all([np.abs(s.at(P + d) - a) < tilt * 6 for d in ((6, 0), (-6, 0), (0, 6), (0, -6))], 0)
+
+def tidy(pos, edges, ground, R):
+    """行き止まりの短い枝を落とす。戻り値の三つめは、残った行き止まりに建てる物の [中心 x, z, 半径, 向き]。物を置けない行き止まりは、置ける所まで道を縮める"""
+    edges = list(edges); ends = []
+    for left in range(400):
+        deg = np.bincount(np.array([e[:2] for e in edges]).ravel(), minlength=len(pos)); A = pos[[e[0] for e in edges]]; D = pos[[e[1] for e in edges]] - A; H = np.array([e[2] for e in edges]); drop = set(); ends = []
+        for j, (a, b, w) in enumerate(edges):
+            if deg[a] != 1 and deg[b] != 1: continue
+            if deg[b] != 1: a, b = b, a
+            run, k, at = np.hypot(*(pos[b] - pos[a])), j, a   # 分かれ道までの長さ
+            while run < 30 and deg[at] == 2:
+                k = next(i for i, e in enumerate(edges) if i != k and at in e[:2]); at = edges[k][0] + edges[k][1] - at; run += np.hypot(*(pos[edges[k][0]] - pos[edges[k][1]]))
+            d = (pos[b] - pos[a]) / np.hypot(*(pos[b] - pos[a])); put = None
+            for r in (10, 8, 6):
+                c = pos[b] + d * (r + 1.5); t = np.clip(((c - A) * D).sum(1) / (D * D).sum(1), 0, 1); gap = np.hypot(*(A + t[:, None] * D - c).T) - H; gap[j] = 99   # ほかの道をふさがない
+                rim = c + r * np.array([(math.cos(q), math.sin(q)) for q in np.arange(8) * math.pi / 4]) * .8
+                if np.hypot(*c) < R - 14 and ground.ok(np.vstack([c, rim]), .6).all() and gap.min() > r + 1 and min((math.hypot(c[0] - e[0], c[1] - e[1]) - r - e[2] for e in ends), default=9) > 1: put = (c[0], c[1], r, math.atan2(-d[0], -d[1])); break
+            if run < 30 or put is None: drop.add(j)
+            else: ends.append(put)
+        if not drop: break
+        edges = [e for j, e in enumerate(edges) if j not in drop]
+    used = sorted({k for e in edges for k in e[:2]}); new = {k: i for i, k in enumerate(used)}
+    return pos[used], [(new[a], new[b], w) for a, b, w in edges], ends
+
 def knit(seg):
     """線分の集まりを、交わる所で切って一つの網にする: 交差点 (x, z) と区間 (a, b, 半分の幅)。ほかとつながらない切れ端は捨てる"""
     P = np.array([s[0] for s in seg]); D = np.array([s[1] for s in seg]) - P; cuts = [[0.0, 1.0] for _ in seg]
@@ -203,7 +240,9 @@ def near(P, A, D, H):
 ROOM = {0: (15, 7, 1.5, .95, 40), 1: (12, 5, 1.2, .92, 26), 2: (7.5, 4.6, .6, .95, 13), 3: (18, 9, 3, .85, 45), 4: (9, 5, 16, .42, 24), 5: (12, 9, 30, .5, 60)}
 
 def bake(i, name, radius, shape):
-    t = Town(radius, i + 11); t.ring(PLAZA, RISE); zone = shape(t); pos, edges = knit(t.seg); rng = t.rng; span = radius * 2 + 40
+    span = radius * 2 + 40; ground = Ground(i, span); t = Town(radius, i + 11, ground); t.ring(PLAZA, RISE); zone = shape(t); rng = t.rng
+    mids = np.array([(np.array(a) + np.array(b)) / 2 for a, b, _w in t.seg]); fit = ground.ok(mids, .45) & ground.ok([q[0] for q in t.seg], .45) & ground.ok([q[1] for q in t.seg], .45)
+    pos, edges, ends = tidy(*knit([q for q, on in zip(t.seg, fit) if on]), ground, radius)   # 道は、なだらかな所だけに残る。だから街の形は、丘を避けて谷に沿う
     A = pos[[e[0] for e in edges]]; D = pos[[e[1] for e in edges]] - A; H = np.array([e[2] for e in edges]); ang = np.arctan2(D[:, 1], D[:, 0])
     c = (np.arange(TILE) + .5) / TILE * span - span / 2; gx, gz = np.meshgrid(c, c); G = np.stack([gx.ravel(), gz.ravel()], 1); e, m, k = near(G, A, D, H)
     deg = np.bincount(np.array([q[:2] for q in edges]).ravel(), minlength=len(pos)); J = pos[deg >= 3]; jd = np.full(len(G), 1e9)
@@ -213,14 +252,16 @@ def bake(i, name, radius, shape):
     tile = np.dstack([(np.clip(px, 0, 1) * 255 + .5).astype("u1").reshape(TILE, TILE, 3), code.astype("u1").reshape(TILE, TILE)])
     yaw = lambda j: math.atan2(-D[j, 1], D[j, 0])   # 建物の辺を、道の向きにそろえる回転
     c = np.arange(-110, 110.1, 1.5); gx, gz = np.meshgrid(c, c); W = np.stack([gx.ravel(), gz.ravel()], 1); e, m, k = near(W, A, D, H); ok = (np.abs(e - 1.0) < .35) & (np.hypot(W[:, 0], W[:, 1]) > PLAZA + 8); gates = []
+    for q in ends: ok &= np.hypot(W[:, 0] - q[0], W[:, 1] - q[1]) > q[2] + 9   # 扉の前は、行き止まりの家でふさがない
     for sx, sz in ((-1, -1), (1, -1), (-1, 1), (1, 1)): j = np.where(ok, np.hypot(W[:, 0] - sx * 62, W[:, 1] - sz * 40), 1e9).argmin(); gates.append((W[j, 0], W[j, 1], yaw(k[j]))); ok &= np.hypot(*(W - W[j]).T) > 25   # 二つの扉を同じ所に置かない
     # 空き地: 区ごとの大きさの円を、道ばたから詰める
     c = np.arange(-radius, radius + .1, 4.0); gx, gz = np.meshgrid(c, c); P = np.stack([gx.ravel(), gz.ravel()], 1) + rng.uniform(-1.4, 1.4, (gx.size, 2)); rr = np.hypot(P[:, 0], P[:, 1]); P = P[(rr < radius - 14) & (rr > PLAZA + 9)]
-    e, m, k = near(P, A, D, H); Z = np.array([zone(*p) for p in P]); rule = np.array([ROOM[z] for z in range(6)])[Z]; room = np.minimum(e - 1.8, rule[:, 0]); lots = [(g[0], g[1], 3.0, 0.0, 0) for g in gates]; L = np.zeros((9000, 3)); L[:4] = [q[:3] for q in lots]; n = 4
+    e, m, k = near(P, A, D, H); Z = np.array([zone(*p) for p in P]); rule = np.array([ROOM[z] for z in range(6)])[Z]; room = np.minimum(e - 1.8, rule[:, 0]); flat_ = ground.ok(P, .58)
+    lots = [(g[0], g[1], 3.0, 0.0, 0) for g in gates] + [(*q, 5 if q[2] > 7 and j % 2 else 4) for j, q in enumerate(ends)]; L = np.zeros((9000, 3)); n = len(lots); L[:n] = [q[:3] for q in lots]   # 道の行き止まりには、家か、ひとつきりの大きな物が立つ
     for j in np.argsort(-(room - .25 * np.maximum(e - room, 0) + rng.uniform(0, 1.5, len(P)))):
-        if room[j] < rule[j, 1] or e[j] - room[j] > rule[j, 4]: continue
+        if not flat_[j] or room[j] < rule[j, 1] or e[j] - room[j] > rule[j, 4]: continue
         r = min(room[j], (np.hypot(L[:n, 0] - P[j, 0], L[:n, 1] - P[j, 1]) - L[:n, 2] - rule[j, 2]).min())
-        if r >= rule[j, 1]: L[n] = P[j, 0], P[j, 1], r; n += 1; lots.append((P[j, 0], P[j, 1], r, yaw(k[j]), int(Z[j]) if rng.random() < rule[j, 3] else -1))
+        if r >= rule[j, 1]: L[n] = P[j, 0], P[j, 1], r; n += 1; lots.append((P[j, 0], P[j, 1], r, math.atan2(m[j, 0], m[j, 1]), int(Z[j]) if rng.random() < rule[j, 3] else -1))
     lots = [q for q in lots[4:] if q[4] >= 0]; lots.sort(key=lambda q: math.hypot(q[0], q[1]))
     n = math.ceil(span / 8); c = (np.arange(n) + .5 - n / 2) * 8; gx, gz = np.meshgrid(c, c); Q = np.stack([gx.ravel(), gz.ravel()], 1); full = near(Q, A, D, H)[0] < 4   # 野の草木を置かない升: 道と家と、中心の広場
     for q in lots: full |= np.hypot(Q[:, 0] - q[0], Q[:, 1] - q[1]) < q[2] + 4
@@ -234,7 +275,7 @@ def bake(i, name, radius, shape):
         Q = np.array(items); e, m, k = near(Q[:, :2], A, D, H); r = np.hypot(Q[:, 0], Q[:, 1])
         return [q for q, d, c in zip(items, e, r) if d > .5 and PLAZA + 4 < c < radius - 14 and all(math.hypot(q[0] - g[0], q[1] - g[1]) > 3 for g in gates)]
     flat = lambda rows, n: [round(float(v), 2 if c >= n else 1) for row in rows for c, v in enumerate(row)]
-    n = [sum(q[4] == z for q in lots) for z in range(6)]; print(name, "半径", radius, "交差点", len(J), "区間", len(edges), "道", int(np.hypot(D[:, 0], D[:, 1]).sum()), "m 空き地", len(lots), "区ごと", n, "街灯", len(lamps)); assert min(n[0], n[1], n[2], n[4]) > 8
+    n = [sum(q[4] == z for q in lots) for z in range(6)]; print(name, "半径", radius, "交差点", len(J), "区間", len(edges), "道", int(np.hypot(D[:, 0], D[:, 1]).sum()), "m 空き地", len(lots), "区ごと", n, "街灯", len(lamps), "行き止まり", len(ends)); assert min(n[0], n[1], n[2], n[4]) > 8
     return tile, {"tile": i, "span": span, "radius": radius, "cells": math.ceil(span / 8), "full": base64.b64encode(np.packbits(full, bitorder="little").tobytes()).decode(), "n": flat(pos, 9), "e": [v for a, b, h in edges for v in (a, b, h)], "lots": flat(lots, 3), "lamps": flat(clear(lamps), 2), "trees": flat([q[:2] for q in clear(trees)], 9), "gates": flat(gates, 2)}
 
 if __name__ == "__main__":

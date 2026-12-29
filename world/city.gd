@@ -162,7 +162,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	var landmark: Array = plan.centers[index % plan.centers.size()]
 	_attach(_place(Shape.merge(landmark[0]), [at(0, 0)], Fragile.BUILDING, prefix)[0], _add_building(prefix, 0, 0, landmark[1], landmark[2]), landmark[1], landmark[2])
 	var place := []; var owner := []
-	for k in style.kinds: place.append([]); owner.append([])
+	for k in style.kinds.size(): place.append([]); owner.append([])
 	var pick := func() -> int:   # 駅や灯台のような一つきりの形は、たまにだけ。街が名所だらけにならない
 		var k := rng.randi() % place.size()
 		return rng.randi() % place.size() if style.solo[k] and rng.randf() < .8 else k
@@ -191,7 +191,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			place[k].append(at(x, z, 0, (rng.randi() % 4) * PI / 2).scaled_local(Vector3(1, sc, 1)))
 			owner[k].append([_add_building(prefix, x, z, style.size[k][0], top), style.size[k][0], top])
 	for k in place.size():
-		var made := _place(style.kinds[k], place[k], Fragile.BUILDING, prefix)
+		var made := _place(mesh_of(style, k), place[k], Fragile.BUILDING, prefix)
 		for i in made.size(): _attach(made[i], owner[k][i][0], owner[k][i][1], owner[k][i][2])
 	# 街灯など: 交差点の角
 	var spots := []
@@ -214,26 +214,28 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			if Vector2(green[j], green[j + 1]).length() < radius - 16: rows.append(at(green[j], green[j + 1], 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
 		_place(style.tree, rows, Fragile.TREE, prefix)
 	if not map.is_empty(): _plan_routes(rng)
-	_populate(style, index, rng); _movers(style, rng)
+	_people(style, rng, 60); _gates(); _traffic(style, index, rng, 0, 22); _movers(style, rng)
 
-# 住人・扉・通りの乗り物
-func _populate(style: Dictionary, index: int, rng: RandomNumberGenerator) -> void:
-	for i in 60:   # 通りを、その土地の生き物が行き交う
+# 通りを、その土地の生き物が行き交う
+func _people(style: Dictionary, rng: RandomNumberGenerator, count: int) -> void:
+	for i in count:
 		var p := Passerby.new(style.theme, rng.randi())
 		p.x = (rng.randi_range(-6, 5) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-170, 170)
 		p.span = rng.randf_range(8, 40); p.beat = rng.randf() * TAU; p.swap = rng.randf() < .5; p.line = rng.randi()
 		if not routes.is_empty(): p.route = routes[rng.randi() % routes.size()]; p.span = minf(p.span, p.route[1][-1] * .45); p.z = rng.randf_range(p.span, p.route[1][-1] - p.span)   # 道筋の端を越えない (端で立ち止まると、そこが交差点なら車をふさぐ)
 		crowd.add_child(p.node); people.append(p)
-	# ほかの街へつながる扉: 石の門に光の幕。中心を囲む四つ角に立つ
+# ほかの街へつながる扉: 石の門に光の幕。中心を囲む四つ角に立つ
+func _gates() -> void:
 	var door := door_mesh(Color(.35, .8, 1))
 	for i in 4:
 		var q := GATE * Vector2(1 if i & 1 else -1, 1 if i & 2 else -1); var turn := PI / 2 if i & 1 else -PI / 2
 		if not map.is_empty(): q = Vector2(map.gates[i * 3], map.gates[i * 3 + 1]); turn = map.gates[i * 3 + 2] + PI / 2
 		gates.append(q)
 		var mi := MeshInstance3D.new(); mi.mesh = door; mi.transform = at(q.x, q.y, 0, turn); add_child(mi)
-	# 通りを走る車(古い文明では荷車)と、住人がこぐ自転車。車は道の片側、自転車は端を行く
+# 通りを走る車(古い文明では荷車)と、住人がこぐ自転車。車は道の片側、自転車は端を行く
+func _traffic(style: Dictionary, index: int, rng: RandomNumberGenerator, from: int, to: int) -> void:
 	var wheels: Array = traffic(style.theme)
-	for i in 22:
+	for i in range(from, to):
 		var r := Ride.new(); var bike := i >= 12; var way := 1.0 if rng.randf() < .5 else -1.0
 		var mi := MeshInstance3D.new(); mi.mesh = wheels[-1] if bike else wheels[(i + index * 5) % (wheels.size() - 1)]; r.node.add_child(mi)
 		if bike:   # 乗り手は腰を落として前を起こし、脚でこぐ
@@ -302,11 +304,15 @@ static func _on(rt: Array, s: float) -> Array:
 	return [a.lerp(b, clampf((s - cum[i - 1]) / maxf(cum[i] - cum[i - 1], .001), 0, 1)), (b - a).normalized(), rt[2][i - 1]]
 
 # 同じ文明の都市で使い回すメッシュ
+# 形は部品のまま持っておき、初めて建てる時に一つにまとめる
+static func mesh_of(style: Dictionary, k: int) -> ArrayMesh:
+	if style.kinds[k] is Array: style.kinds[k] = Shape.merge(style.kinds[k])
+	return style.kinds[k]
 static func meshes(theme: String) -> Dictionary:
 	var plan := Themes.build(theme)
 	var merged := func(k): return Shape.merge(k[0])
 	# 入れる建物には、同じ部品を組み替えた形を足す: 段つき、双子、別棟つき、三段の塔、L字、四棟の群れ、低い基壇つき
-	var kinds := []; var size := []; var solo := []
+	var kinds := []; var size := []; var solo := []; var vents := []   # vents: 形ごとの、湯気の出る所
 	var moved := func(parts: Array, t: Transform3D) -> Array: return parts.map(func(p): return [p[0], t * p[1], p[2]])
 	for k in plan.kinds:
 		var r: float = k[1]; var top: float = k[2]
@@ -332,8 +338,12 @@ static func meshes(theme: String) -> Dictionary:
 			forms.append(sq.call(.55, 1, -.42, 0) + sq.call(.55, .9, .42, 0, PI / 2)); tops.append(top)
 			forms.append(sq.call(.5, 1, -.42, -.4) + sq.call(.5, .85, .42, -.4, PI / 2) + sq.call(.5, .9, 0, .45, PI)); tops.append(top)
 			forms.append(sq.call(.8, 1, -.1, 0) + sq.call(.4, .7, .62, .5, PI / 2)); tops.append(top)
-		for i in forms.size(): kinds.append(Shape.merge(forms[i])); size.append([r, tops[i]]); solo.append(k.size() > 3)
-	return {"theme": theme, "plan": plan, "kinds": kinds, "size": size, "solo": solo, "movers": plan.movers.map(merged), "street": Themes.street(theme)}
+		var base := []   # 地球のほかの星の広い街では、斜面に建つ家を石積みで受ける (Town)。材質は家と同じなので、描く回数は増えない
+		if theme != "earth" and r > 3: var skin: Array = k[0].filter(func(p): return p[2] is ShaderMaterial); base = [Themes.B(r * 1.5, Town.PLINTH, r * 1.5, 0, .1 - Town.PLINTH, 0, skin[0][2])]
+		for i in forms.size():
+			var puffs: Array = forms[i].filter(func(p): return p[2] is ShaderMaterial and p[2].shader.resource_path.ends_with("steam.gdshader")); vents.append(puffs.map(func(p): return p[1].origin))
+			kinds.append(forms[i].filter(func(p): return not p in puffs) + base); size.append([r, tops[i]]); solo.append(k.size() > 3)
+	return {"theme": theme, "plan": plan, "kinds": kinds, "size": size, "solo": solo, "vents": vents, "movers": plan.movers.map(merged), "street": Themes.street(theme)}
 
 # 通りの乗り物の形: [車…, 自転車]。地球は見慣れた車、ほかの星の進んだ文明は浮く乗り物や一輪の車、古い文明は生き物が引く荷車
 static func traffic(theme: String) -> Array:
