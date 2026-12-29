@@ -114,6 +114,7 @@ func crystal(b: Body) -> void:
 	for x in held:   # 棚は通り抜けられず、押し出された先はもう押されない
 		var d: Vector3 = x.foot.normalized(); var at: Vector3 = d * (p.R + p.wade(d)); var to := p.push_out(at, .6); through += int(to.distance_to(at) < 1); caught += int(p.push_out(to, .6).distance_to(to) > .01)
 	check(held.size() > 0 and through == 0 and caught == 0, "割れた棚は、通り抜けられず、挟まれもしない (棚 %d, 抜ける %d, 挟まる %d)" % [held.size(), through, caught])
+	check(shelf.all(func(x): return Gem.rooted(p, x)), "棚の根は、斜面の低い側でも地面の中")
 	var off := 0; var walker := Walker.new()
 	for x in held:   # 上から降りれば棚の上に立ち、足もとは地面より高い
 		var d: Vector3 = (x.foot + x.up * x.h).normalized(); walker.place(p.position + d * (p.R + p.height(d) + x.h * 2 + 4), Vector3.FORWARD.slide(d).normalized())

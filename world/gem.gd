@@ -128,10 +128,17 @@ static func floor_bits(body: Body, luck: int, big: bool) -> ArrayMesh:
 const SHELF := .28       # 棚の上の面の高さ (大きさ1の棚で)
 static func ledge(body: Body) -> ArrayMesh:
 	var b := _begin(body.seed + 57); var st: SurfaceTool = b[0]; var r: RandomNumberGenerator = b[1]
-	for i in 4: shard(st, r, Vector3([.0, -.22, .18, -.34][i], -.02 - i * .13, [.0, .38, -.42, -.24][i]), Vector3(r.randfn() * .04 * i, 1, r.randfn() * .04 * i), [SHELF + .02, .26, .34, .22][i], [.95, .74, .66, .58][i], [7, 5, 6, 5][i], .0 if i == 0 else .08, .94, true, .25)
-	for i in 11: var a := i * 2.4; var o := r.randf_range(.80, 1.02); shard(st, r, Vector3(cos(a) * o, -.12, sin(a) * o), Vector3(r.randfn() * .22, 1, r.randfn() * .22), r.randf_range(.16, .38), r.randf_range(.08, .20), 4 + i % 3, .4, .7, false, .08)   # 欠けた縁
-	for i in 6: var a := i * 2.4 + .9; shard(st, r, Vector3(cos(a) * .92, .02, sin(a) * .92), _out(a, r.randf_range(1.0, 2.4)), r.randf_range(.24, .48), r.randf_range(.025, .055), 5, 0, 1, false, .2)
+	for i in 4: shard(st, r, Vector3([.0, -.22, .18, -.34][i], -.02 - i * .13, [.0, .38, -.42, -.24][i]), Vector3(r.randfn() * .04 * i, 1, r.randfn() * .04 * i), [SHELF + .02, .26, .34, .22][i], [.95, .74, .66, .58][i], [7, 5, 6, 5][i], .0 if i == 0 else .08, .94, true, ROOT)
+	for i in 11: var a := i * 2.4; var o := r.randf_range(.74, .90); shard(st, r, Vector3(cos(a) * o, -.12, sin(a) * o), Vector3(r.randfn() * .22, 1, r.randfn() * .22), r.randf_range(.16, .38), r.randf_range(.08, .20), 4 + i % 3, .4, .7, false, .9)   # 欠けた縁。棚に食い込ませ、根は斜面の低い側でも地面に届くまで延ばす
+	for i in 6: var a := i * 2.4 + .9; shard(st, r, Vector3(cos(a) * .70, .02, sin(a) * .70), _out(a, r.randf_range(1.8, 3.2)), r.randf_range(.38, .60), r.randf_range(.035, .07), 5, 0, 1, false, .6)
 	return _done(st, body, .35)
+const ROOT := .95        # 棚の根の深さ
+# 根が、縁をひと回りしても地面の中に届くか。届かない崖の上では、棚が宙に張り出す
+static func rooted(p: Planet, at: Transform3D) -> bool:
+	for e in 12:
+		var foot: Vector3 = at * Vector3(cos(e * PI / 6) * .95, -.02 - ROOT, sin(e * PI / 6) * .95); var ground: float = p.R + p.natural_height(foot.normalized())
+		if foot.length() > ground: return false
+	return true
 static func ledges(p: Planet, k: Vector4i, a0: float, b0: float, step: float) -> Array:
 	var out := []; var r := RandomNumberGenerator.new(); r.seed = hash([p.body.seed, k, "ledge"])
 	for i in 26:
@@ -141,7 +148,8 @@ static func ledges(p: Planet, k: Vector4i, a0: float, b0: float, step: float) ->
 		var crest := h - (p.natural_height((dir + t * reach).normalized()) + p.natural_height((dir - t * reach).normalized())) * .5   # まわりより出ているほど、輪郭に効く
 		if steep < .84 or crest < 5.0 or luck > .6: continue   # 頂だけ。急な斜面では、貼り付けた箱に見える
 		var lean: Vector3 = AX[posmod(int((p.n_crater.get_noise_3dv(dir * p.R) + 1) * 499.0), 7)]; var up := (dir + lean.slide(dir).normalized() * .10 + n * .5).normalized()   # 割れた区画ごとに、棚の向きがそろう
-		var x := (n.slide(up) if steep < .985 else t.slide(up)).normalized(); out.append(Transform3D(Basis(x * s, up * s, x.cross(up) * s), dir * (p.R + h - s * .10)))   # 半ば埋める
+		var x := (n.slide(up) if steep < .985 else t.slide(up)).normalized(); var at := Transform3D(Basis(x * s, up * s, x.cross(up) * s), dir * (p.R + h - s * .10))   # 半ば埋める
+		if rooted(p, at): out.append(at)
 	return out
 
 # --- 見上げる大きさの柱と峰 --- 壊れず、押し返す。海からも生える
@@ -204,7 +212,7 @@ func unshelve(k: Vector4i) -> void:
 func _hit(pos: Vector3, margin: float) -> Array:
 	for q: Pillar in _near.get(Vector3i((pos / PLOT).floor()), []):
 		var l := pos - q.foot; var t := l.dot(q.up)
-		if t < (-2.0 - q.h * 1.4 if q.flat else -q.h * .2) or t > (q.h - .4 if q.flat else q.h + margin): continue
+		if t < (-2.0 - q.h * 3.4 if q.flat else -q.h * .2) or t > (q.h - .4 if q.flat else q.h + margin): continue
 		var w := q.w * (1.0 if q.flat else minf(1.0, (q.h - t) / (q.h * .28) + .12)) + margin; var d := l - q.up * t   # 先は細る
 		if d.length_squared() < w * w: return [q, d, w]
 	return []
