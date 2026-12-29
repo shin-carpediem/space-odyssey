@@ -6,7 +6,7 @@ var kind: int
 var at: Transform3D          # 惑星ローカル。地面がえぐれる前の場所で、描く側はこれを使う (上げ下げは dent.gdshaderinc)
 var land: Planet             # 地面と一緒に上げ下げする木と岩だけが持つ
 var xf: Transform3D:         # いま立っている場所
-	get: return at if not is_instance_valid(land) or land.craters.is_empty() else Transform3D(at.basis, at.origin + at.origin.normalized() * land.dip(at.origin.normalized()))
+	get: return at if not is_instance_valid(land) or land.craters.is_empty() else Transform3D(at.basis, at.origin + at.origin.normalized() * land.dip(at.origin.normalized(), land.craters, at.origin.length() - land.R))
 var size := 0.0              # 足元の半径
 var top := 8.0               # 高さ
 var index: int

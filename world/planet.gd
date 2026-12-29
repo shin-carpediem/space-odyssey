@@ -144,7 +144,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	_spare_towns(); _read_craters()   # 避ける街が決まってから読む
 	for c in craters: c.depth = c.goal; c.t = 1.0
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
-		"R": R, "dent_R": R, "amp": amp, "sea": sea, "lava": 1.0 if body.type == "lava" else 0.0, "dunes": 1.0 if body.type == "desert" else 0.0, "frost": 1.0 if body.type == "ice" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
+		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "lava": 1.0 if body.type == "lava" else 0.0, "dunes": 1.0 if body.type == "desert" else 0.0, "frost": 1.0 if body.type == "ice" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
 	if body.gem: Gem.dye(body, mat)
 	if not cities.is_empty():
 		var th: Dictionary = Themes.INFO[body.theme]
@@ -207,15 +207,21 @@ func _atmosphere(sun: Vector3) -> void:
 
 # --- 地形 ---
 func height(dir: Vector3) -> float:
-	return natural_height(dir) + dip(dir)
+	var h := natural_height(dir); return h + dip(dir, craters, h)
 
-# クレーターによる上げ下げ
-func dip(dir: Vector3, some := craters) -> float:
+# クレーターによる上げ下げ。bare は、わかっているなら、えぐれる前の高さ (natural_height。重いので、縁の盛り上がりに入った時だけ調べる)
+func dip(dir: Vector3, some := craters, bare := NAN) -> float:
 	var h := 0.0
 	for c in some:
 		var q := dir.distance_to(c.dir) * R / c.r
-		if q < 1.7: h += c.depth * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q)) * c.bank(dir)
+		if q >= 1.7: continue
+		var by: float = c.depth * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q))
+		if by > 0 and body.has_sea() and not body.gem:
+			if is_nan(bare): bare = natural_height(dir)
+			by *= smoothstep(sea, sea + SHORE, bare)
+		h += by * c.bank(dir)
 	return h
+const SHORE := 20.0   # 穴の縁は、海の中では盛り上がらない。海は海のまま残る。岸からこの高さまでに、だんだん元どおりになる (dent.gdshaderinc の dented と同じ)
 
 # 魔法で変わる前の高さ
 func natural_height(dir: Vector3) -> float: return _plain_height(dir) - cut(dir) if body.map else _open_height(dir)
@@ -822,7 +828,7 @@ func adopt(mesh: Mesh) -> void:
 	for i in (mesh.get_surface_count() if mesh else 0):
 		var m := mesh.surface_get_material(i) as ShaderMaterial
 		if m == null or m in plants: continue
-		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_at", _told); _tell_dents([m], _close)
+		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_sea", Body.NO_SEA if body.gem else sea); m.set_shader_parameter("dent_at", _told); _tell_dents([m], _close)
 
 # 壊した跡を残す。同じ所なら広げるだけ
 func wreck(pos: Vector3, r: float, kept: Array[City] = []) -> void:
@@ -913,7 +919,7 @@ var _riding := []                 # [物, 向き, 動かない分の高さ, 水�
 func _ride(n: Node3D, hides := true) -> void:
 	if still(): return
 	var d := n.position.normalized()
-	if _moving.any(func(q): return q.dir.distance_to(d) * R < q.r * 1.7): _riding.append([n, d, _bare(n) + dip(d) - dip(d, _moving), hides])
+	if _moving.any(func(q): return q.dir.distance_to(d) * R < q.r * 1.7): _riding.append([n, d, _bare(n) + dip(d, craters, _bare(n)) - dip(d, _moving, _bare(n)), hides])
 
 # 扉や瓦礫の下の、えぐれる前の地面の高さ。向きは変わらないので、一度だけ求めて覚えておく
 func _bare(n: Node3D) -> float:
@@ -937,16 +943,16 @@ func stir(dt: float) -> bool:
 	_trail = _trail.slice(12)
 	if still(): return false
 	var fires := get_tree().get_nodes_in_group("fire").filter(func(n): return n.get_parent() == self)
-	var was := fires.map(func(n): return dip(n.position.normalized(), _moving))
+	var was := fires.map(func(n): return dip(n.position.normalized(), _moving, _bare(n)))
 	for c in _moving:
 		c.t = minf(c.t + dt / c.sec, 1); c.depth = c.goal if c.t >= 1 else lerpf(c.from, c.goal, smoothstep(0, 1, c.t))
 	var left := craters.filter(func(c): return c.goal > 0 or c.t < 1)
 	if left.size() < craters.size(): craters = left; _tell_craters()   # 埋まりきった
 	else: _tell_depth([mat], craters); _tell_depth(plants, _close)
-	for i in fires.size(): var up: Vector3 = fires[i].position.normalized(); fires[i].position += up * (dip(up, _moving) - was[i])   # 火も、扉も瓦礫も、地面と一緒に動く
+	for i in fires.size(): var up: Vector3 = fires[i].position.normalized(); fires[i].position += up * (dip(up, _moving, _bare(fires[i])) - was[i])   # 火も、扉も瓦礫も、地面と一緒に動く
 	for q in _riding:
 		if not is_instance_valid(q[0]): continue
-		var h: float = q[2] + dip(q[1], _moving); q[0].position = q[1] * (R + h)
+		var h: float = q[2] + dip(q[1], _moving, _bare(q[0])); q[0].position = q[1] * (R + h)
 		if q[3]: q[0].visible = h > sea - 1
 	if _trail.is_empty() or still(): _trail = _under.duplicate()   # 動き終わったら、もう一巡して合わせきる
 	return true
@@ -955,11 +961,11 @@ func stir(dt: float) -> bool:
 var _trail := []
 func _margin(c: Dictionary) -> void: c.mi.extra_cull_margin = craters.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) if _over(c, [q], 1.7) else 0.0), 0.0)
 func _follow(c: Dictionary) -> void:
-	c.center = c.base + c.base.normalized() * dip(c.base.normalized())
+	c.center = c.base + c.base.normalized() * dip(c.base.normalized(), craters, c.base.length() - R)
 	_margin(c)
 	for n in (c.props.get_children() if c.props else []):
 		if not n.has_meta("box"): n.set_meta("box", n.multimesh.get_aabb())
-		var box: AABB = n.get_meta("box"); var up := box.get_center().normalized(); var by := dip(up)
+		var box: AABB = n.get_meta("box"); var up := box.get_center().normalized(); var by := dip(up, craters, box.get_center().length() - R)
 		n.custom_aabb = AABB(box.position + up * by, box.size).grow(c.size * .3) if by != 0 else AABB()   # 中心は葉の芽吹き (emerge.gdshaderinc) が測る所と同じ
 
 # pos から r 以内にある壊せるもの(すでに壊れたものも含む)。近い順
@@ -1009,7 +1015,7 @@ func settle_rubble(c: City, f: Fragile) -> void:
 
 # 瓦礫は、えぐれた地面まで下ろす。水に沈んだものは見せない
 func _seat(n: Node3D) -> void:
-	var d := n.position.normalized(); var h := _bare(n) + dip(d)
+	var d := n.position.normalized(); var h := _bare(n) + dip(d, craters, _bare(n))
 	n.position = d * (R + h); n.visible = h > sea - 1
 func _seat_rubble() -> void:
 	for c in cities:

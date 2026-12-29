@@ -16,9 +16,25 @@ func run() -> void:
 		await watch(["万象再生"], 12.0 / slow * 60, slow)
 		check(earth.scars.craters["1:2"].is_empty() and absf(earth.dip(spot)) < .001, "再生で元の高さに戻る")
 	Engine.time_scale = 1
+	await shoal()
 	await rubble()
 	await far()
 	await swap()
+
+# 浅い海に大穴をあけても、縁が海面の上に出て陸にならない。陸の穴の縁は、今までどおり盛り上がる
+func shoal() -> void:
+	title = "海の穴"
+	const WIDE := 420.0
+	var around := func(d: Vector3) -> Array: var side := d.cross(Vector3.UP).normalized(); return range(24).map(func(i): return (d + side.rotated(d, i * TAU / 24) * WIDE * 1.08 / earth.R).normalized())   # 縁がいちばん高くなる輪
+	var spots := range(6000).map(func(i): return Vector3(sin(i * 1.7), cos(i * 2.3) * .7, sin(i * 3.1)).normalized())
+	var shallow := func(q: Vector3) -> bool: var h := earth.natural_height(q); return h < earth.sea and h > earth.sea - 25
+	var i := spots.find_custom(func(d): return shallow.call(d) and around.call(d).filter(shallow).size() >= 16); check(i >= 0, "浅い海がある")
+	var at: Vector3 = spots[i]; var ring: Array = around.call(at).filter(shallow)
+	earth.dig(at * earth.R, WIDE, WIDE * .3); check(await until(earth.still, 5) and earth.dip(at) < -100, "海の底がえぐれる")
+	var out := ring.filter(func(q): return earth.height(q) >= earth.sea); check(ring.size() >= 16 and out.is_empty(), "浅い海の %d か所のうち、陸になった所 %d" % [ring.size(), out.size()])
+	var land := meadow(earth, Planet.latlon(50, 60)); var high: Array = around.call(land).filter(func(q): return earth.natural_height(q) > earth.sea + Planet.SHORE)
+	earth.dig(land * earth.R, WIDE, WIDE * .3); await until(earth.still, 5); var most: float = high.map(func(q): return earth.dip(q)).max(); check(not high.is_empty() and most > 25, "陸の穴の縁は盛り上がる %.0f m" % most)
+	earth.fill(at * earth.R, 10); earth.fill(land * earth.R, 10); await until(earth.still, 5)
 
 # 近景と遠景は、同じ中心から同じ距離で切り替わる。穴が動く間も、木が消えた後も
 func swap() -> void:
@@ -114,7 +130,7 @@ func watch(names: Array, n: float, slow: float) -> void:
 var _seen := {}
 func mismatch() -> float:
 	var me := g.walker.pos - earth.position; var most := 0.0
-	var n = earth.mat.get_shader_parameter("dent_n"); var at = earth.mat.get_shader_parameter("dent"); var deep = earth.mat.get_shader_parameter("dent_d")
+	var n = earth.mat.get_shader_parameter("dent_n"); var at = earth.mat.get_shader_parameter("dent"); var deep = earth.mat.get_shader_parameter("dent_d"); var shore: float = earth.mat.get_shader_parameter("dent_sea")
 	var held = earth.mat.get_shader_parameter("held"); var kept = earth.mat.get_shader_parameter("dent_k")   # 穴が及ばなかった街 (守りの円)
 	for c in earth.chunks.values():   # 描いている草木には、そこへ届く穴がすべて伝わっている
 		if c.props and c.props.visible: for w in [Vector3.ZERO, Vector3.ONE, -Vector3.ONE]: var u: Vector3 = (c.base + w * c.size * .5).normalized(); most = maxf(most, absf(earth.dip(u) - earth.dip(u, earth._close)))
@@ -130,6 +146,8 @@ func mismatch() -> float:
 				if q >= 1.7: continue
 				var left := 1.0
 				for j in (held.size() if held and kept[i] else 0): if kept[i] & (1 << j): left *= smoothstep(0.0, 1.0, (d.distance_to(Vector3(held[j].x, held[j].y, held[j].z)) * earth.R - held[j].w - 4) / maxf(12, at[i].w * .2))
-				h += deep[i] * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q)) * left
+				var by: float = deep[i] * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q))
+				if by > 0: by *= smoothstep(shore, shore + 20, v.length() - earth.R)   # 海の中では、縁は盛り上がらない
+				h += by * left
 			most = maxf(most, absf(h - earth.height(d)))
 	return most

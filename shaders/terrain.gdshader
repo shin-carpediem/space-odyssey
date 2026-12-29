@@ -18,8 +18,8 @@ uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; unifor
 varying vec3 lp; varying vec3 ln; varying vec3 eco; varying vec2 gully; // gully: 谷 (尾根で0) に雪が吹きだまる度合いと、空が狭くほの暗い度合い。地球だけ / eco: 湿り気(0.5が境) / 低さ / 0なら値あり (色のない網は白=値なし)
 void vertex(){ eco=COLOR.rgb; gully=earth*smoothstep(vec2(0.1,0.15),vec2(0.7,0.8),vec2(1.0-COLOR.a))*vec2(1.0,0.3);
 	if(dent_n>0){ // えぐれた分だけ上げ下げし、面の向きと、低い土地の湿り気も合わせる
-		vec3 d=normalize(VERTEX); vec4 o=dented(d); float low=-o.w/max(amp*0.55-sea,1.0);
-		VERTEX+=d*o.w; NORMAL=normalize(NORMAL/max(dot(NORMAL,d),0.05)-(o.xyz-d*dot(o.xyz,d))); eco.rg=clamp(eco.rg+vec2(0.125,1.0)*low,0.0,1.0);
+		vec3 d=normalize(VERTEX); vec3 face=NORMAL/max(dot(NORMAL,d),0.05); vec4 o=dented(d,length(VERTEX)-R,d-face); float low=-o.w/max(amp*0.55-sea,1.0);
+		VERTEX+=d*o.w; NORMAL=normalize(face-(o.xyz-d*dot(o.xyz,d))); eco.rg=clamp(eco.rg+vec2(0.125,1.0)*low,0.0,1.0);
 	}
 	lp=VERTEX; ln=NORMAL;
 	// 宇宙から見る星は丸い。離れるほど起伏を海面(なければ基準の半径)へ寄せ、山は陰影としてだけ残す
