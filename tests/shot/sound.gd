@@ -2,7 +2,7 @@ extends "res://tests/play.gd"
 # 音の録り: 場面ごとに全体の出口を録って wav に書く。画面は要らず、ブラウザも使わない (実時間で進む)。
 # 使い方: SCENE=meadow OUT=/置き場 godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd
 #   --headless だけだと音が約 0.09 秒刻みでしか出始めず、足音の間が狂って録れるので、本物の出力 (Mac は CoreAudio) を使う。スピーカーには出ない
-#   SCENE: meadow forest shore rain night gale step_grass step_soil step_stone step_snow step_water hall world_<文明> space transit
+#   SCENE: meadow forest shore rain night gale step_grass step_soil step_stone step_snow step_water hall world_<文明> space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい)
 var out := OS.get_environment("OUT")
 var earth: Planet
 var rec := AudioEffectRecord.new()
@@ -40,9 +40,10 @@ func run() -> void:
 	var eco := func(e: Planet.Eco, lit: float) -> Vector3: return find(func(d): return d.dot(sun) * signf(lit) > absf(lit) and absf(d.y) < .7 and earth.ecotope(d) == e and flat.call(d))
 	if scene == "meadow": await down(earth, eco.call(Planet.Eco.GRASS, .4))
 	elif scene == "forest": await down(earth, eco.call(Planet.Eco.FOREST, .4))
-	elif scene == "shore": await down(earth, find(func(d): return d.dot(sun) > .4 and absf(d.y) < .7 and earth.height(d) > earth.sea and earth.height(d) < earth.sea + 1.2 and not earth.in_city(d, 100)))
+	elif scene in ["shore", "loud"]: await down(earth, find(func(d): return d.dot(sun) > .4 and absf(d.y) < .7 and earth.height(d) > earth.sea and earth.height(d) < earth.sea + 1.2 and not earth.in_city(d, 100)))
 	elif scene == "night": await down(earth, eco.call(Planet.Eco.GRASS, -.4))
 	elif scene == "rain" or scene == "gale": await down(earth, eco.call(Planet.Eco.GRASS, .4))
+	elif scene == "falls": await down(earth, earth.pools[0][1]); g.walker.facing = earth.pools[0][0].basis.x
 	elif scene.begins_with("step_"):
 		var s := scene.trim_prefix("step_")
 		var d := find(func(d): return Sound.surface(earth, d * (earth.R + earth.wade(d))) == s and Sound.surface(earth, (d + Vector3.UP.slide(d).normalized() * .006).normalized() * earth.R) == s and (s in ["water", "snow"] or flat.call(d))) if s != "stone" else earth.ruins[0].position.normalized()
@@ -56,8 +57,8 @@ func run() -> void:
 	elif scene == "space": await ship_at(earth, Vector3(-1, .2, .3), earth.R * 2)
 	elif scene == "transit": await land(earth, eco.call(Planet.Eco.FOREST, .4))
 	if scene == "rain": g.heavens.weather = false; g.heavens.rain = 1
-	if scene in ["rain", "gale"]:
-		process_frame.connect(func(): g.heavens.set("rain" if scene == "rain" else "gale", 1.0))
+	if scene in ["rain", "gale", "loud"]:
+		process_frame.connect(func(): for k in ["rain", "gale"]: if scene in [k, "loud"]: g.heavens.set(k, 1.0))
 	if scene != "transit": for i in 40: g.sound._listen(); g.sound._open = 0.0 if scene == "space" else 1.0; for v in g.sound.voices.values(): v.tick(.05, 1)
 	g.sound.voices.own.awake = true; g.sound.voices.own.wait = 99; g.sound.voices.insects.awake = true; g.sound.voices.insects.wait = 99
 	await secs(3)
@@ -69,7 +70,7 @@ func run() -> void:
 			mark("宇宙へ"); await ship_at(earth, (g.ship.position - earth.position).normalized(), earth.R); await secs(6)
 			mark("森へ降りる"); await land(earth, eco.call(Planet.Eco.FOREST, .4)); await secs(8)
 		_:
-			tape(0); if scene.begins_with("step_"): press(KEY_W, true)
+			tape(0); if scene.begins_with("step_") or scene in ["falls", "loud"]: press(KEY_W, true); if scene in ["falls", "loud"]: press(KEY_SHIFT, true)
 			await secs(8 if scene.begins_with("step_") else len)
 			if scene.begins_with("step_"): mark("走る"); press(KEY_SHIFT, true); await secs(6)
 	rec.set_recording_active(false)
