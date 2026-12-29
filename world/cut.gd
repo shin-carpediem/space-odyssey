@@ -36,11 +36,16 @@ class Solid:
 		var sum := [0, -1]
 		walk(p, Vector3(.0137, 1, .0071).normalized(), func(_at, _n, way, part): sum[0] += way; if sum[0] == 1 and way == 1 and sum[1] < 0: sum[1] = part; return false)
 		return sum[1] if sum[0] > 0 else -1
-	# 表面の点から、中へ何 m で向こう側へ抜けるか。底が抜けていれば INF
-	func thick(p: Vector3, inward: Vector3) -> float:
+	# 表面の点から、中へ何 m で向こう側へ抜けるか。底が抜けていれば INF。gap より狭いすき間は、詰まっているとみなす (束になった柱は、束の太さで測る)
+	func thick(p: Vector3, inward: Vector3, gap := 0.0) -> float:
 		var state := [1, INF]; inward = (inward + Vector3(.0031, .0047, .0023)).normalized()   # 辺の真上を通ると、数えそこなう
-		walk(p + inward * (box.size.length() * 1e-4), inward, func(at, _n, way, _part): state[0] -= way; if state[0] <= 0: state[1] = p.distance_to(at); return state[0] <= 0)
-		return state[1]
+		walk(p + inward * (box.size.length() * 1e-4), inward, func(at, _n, way, _part):
+			var far := p.distance_to(at)
+			if state[0] <= 0 and way < 0 and far - state[1] > gap: return true
+			state[0] -= way
+			if state[0] <= 0: state[1] = far
+			return state[0] <= 0 and gap <= 0)
+		return state[1] if state[0] <= 0 else INF
 	# from から to へ進んで、はじめに当たる表面 [所, 外向き]。なければ []
 	func surface(from: Vector3, to: Vector3) -> Array:
 		var out := []; var far := from.distance_to(to)
