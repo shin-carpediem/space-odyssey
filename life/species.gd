@@ -91,6 +91,7 @@ func lives_at(p: Planet, dir: Vector3) -> bool:
 # --- 体の組み立て(正面は -Z、足元が y=0、大きさ1で体高およそ1.5m) ---
 # 骨つきの体を1体ぶん作る。形は creatures/make.py が彫ったもの、肌は shaders/fur.gdshader が描く
 func sculpt() -> Node3D:
+	if home == "earth": return Pelt.sculpt(self)   # 地球の動物だけは、専用の体と毛並み
 	if _mats.is_empty():
 		if plan == "jelly":
 			var g := Themes.glass(Color(Color(skin), .55)); g.emission_energy_multiplier = .8
