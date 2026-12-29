@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled,alpha_to_coverage,specular_disabled; // 照り返しは付けない。低い日が葉をかすめると、葉の色を失って白く光る
 #include "screen.gdshaderinc"
-global uniform float game_time; global uniform float sun_block;
+global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 air_sun; global uniform float earthly; global uniform float sun_block;
 #include "noise.gdshaderinc"
 #include "emerge.gdshaderinc"
 #include "dent.gdshaderinc"
@@ -58,6 +58,10 @@ void fragment(){
 	if(mode==6) c*=1.0+0.35*sun_block; // 地面 (terrain.gdshader) と同じく、夜だけ明るく
 	if(!FRONT_FACING) NORMAL=-NORMAL;
 	ALBEDO=c; BACKLIGHT=c*0.7;
-
+	float e=dot(sky_up,air_sun); if(mode!=2&&mode!=6&&earthly>0.0&&e>-0.08&&e<0.32){ // 低い日を背にした樹冠のふちだけ、日が葉を透けて淡い金色に見える。白くはならず、影の中でも光らない
+		vec3 sv=normalize((VIEW_MATRIX*vec4(air_sun,0.0)).xyz); float edge=1.0-abs(dot(NORMAL,VIEW));
+		float low=smoothstep(-0.1,0.7,-dot(VIEW,sv))*smoothstep(-0.08,-0.02,e)*smoothstep(0.32,0.12,e)*(1.0-char_);
+		ALBEDO=mix(c,dot(c,vec3(0.3,0.6,0.1))*vec3(1.7,1.1,0.4),low*edge*0.3); BACKLIGHT+=vec3(1.8,0.8,0.15)*edge*edge*low;
+	}
 	ALBEDO=enc(ALBEDO); BACKLIGHT=enc(BACKLIGHT);
 }
