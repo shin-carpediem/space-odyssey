@@ -5,6 +5,7 @@ var earth: Planet
 
 func run() -> void:
 	outlet()
+	await breeze()
 	await boot()
 	earth = planet("地球")
 	await space()
@@ -34,6 +35,16 @@ func outlet() -> void:
 	eq(ProjectSettings.get_setting("audio/general/default_playback_type.web"), 0, "ブラウザでも、響きと抑えが効く鳴らし方")
 	for n in Sound.SHARED + ["cabin"]:
 		var a := Sound.loop(n); check(a.loop_mode == AudioStreamWAV.LOOP_FORWARD and a.loop_begin % 5120 != 0 and a.loop_end < a.get_length() * a.mix_rate - 1 if a is AudioStreamWAV else a.loop and a.beat_count > 0, n + " は繰り返す")
+
+func breeze() -> void:
+	title = "始まりの風"
+	var soft := 1.0; var hush := 0.0   # 始まりの 20 秒の弱い所と、そのあと 60 秒で凪がいちばん遅く来る時刻
+	for i in 200:
+		var t := Sound._breeze(); soft = minf(soft, range(41).map(func(s): return Sound._gust(t + s * .5)).min())
+		var still := range(20, 81).filter(func(s): return Sound._gust(t + s) < .05); hush = maxf(hush, still[0] if still else 99.0)
+	check(soft > .55, "いつ始めても、20 秒は風が吹いている %.2f" % soft); check(hush < 60, "そのあとは、今までどおり凪が来る %.0f 秒" % hush)
+	await boot(false, false); check(g.sound._heard and Sound._gust(g.sound._t) > .55, "始まった時に吹いている %.2f" % Sound._gust(g.sound._t))
+	var was: float = g.sound._t; g.sound._heard = false; await frames(1); check(g.sound._t - was < .06, "音が通るまで、風の時計は待つ")
 
 func space() -> void:
 	title = "宇宙"

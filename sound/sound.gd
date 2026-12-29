@@ -39,7 +39,8 @@ var spells: SpellSound       # 技の音。外から呼ぶのは hit、meteor、
 var voices := {}             # 名前 → Voice。own は、その星だけの音
 var steps := {}              # 地面 → AudioStreamPlayer
 var gain := 0.0              # 全体の大きさ
-var _t := randf() * 100
+var _t := _breeze()        # 風の波の時計。音が通るまでは進まない
+var _heard := false          # 音が一度でも通ったか
 var _field := []             # 点ごとの [水か, 森の濃さ]
 var _at := 0
 var _was := Vector3.INF      # ひとコマ前の足の位置 (星の座標)
@@ -100,11 +101,11 @@ func _hush() -> void:
 	gain = 0; AudioServer.set_bus_volume_linear(0, 0)
 
 func _process(dt: float) -> void:
-	dt = minf(dt, .05); _t += dt
+	dt = minf(dt, .05); if _heard: _t += dt
 	# ブラウザは、最初に触れられるまで音を通さない。通っていない間は 0 に留め、通ってからゆっくり満ちる
 	if AudioServer.get_time_since_last_mix() > .5: _hush()
 	else:
-		var to := 0.0 if Settings.mute or _away else clampf(Settings.volume, 0, 1)
+		_heard = true; var to := 0.0 if Settings.mute or _away else clampf(Settings.volume, 0, 1)
 		gain = lerpf(gain, to, 1 - exp(-dt / (.25 if to < gain or gain > .1 else 1.5)))
 		if absf(gain - to) < .001: gain = to
 		AudioServer.set_bus_volume_linear(0, gain)
@@ -126,7 +127,7 @@ func _listen() -> void:
 	for i in 2: _probe(p, up)
 	_deep = p.gloom_at(me) if foot and p.landable else 0.0
 	var out := thick * (1 - _hall)
-	var gust := .5 + .5 * sin(_t * .23 + 2 * sin(_t * .071)); var storm := maxf(g.heavens.gale, g.heavens.rain * .5)
+	var gust := _gust(_t); var storm := maxf(g.heavens.gale, g.heavens.rain * .5)
 	var high := smoothstep(25, 260, tall if foot else tall * .7)
 	var blow := clampf(.1 + .5 * high + .7 * storm, 0, 1)   # 風の強さ
 	var sea := 0.0; var wood := 0.0
@@ -149,6 +150,14 @@ func _listen() -> void:
 	var reach := thick if p.body.atmo != Color.BLACK else float(foot)
 	_aim("own", reach * low * (1 - _hall) * .32 if key != "" and own.name == key else 0.0)
 	_aim("cabin", (1 - _open) * lerpf(.2, .3, clampf(g.ship.speed / 2000, 0, 1)))
+
+# 風の強まりと凪の波。0〜1
+static func _gust(t: float) -> float: return .5 + .5 * sin(t * .23 + 2 * sin(t * .071))
+# 旅は風の吹いている時に始まる: これから 20 秒は凪にならない時を、波の中から選ぶ。そのあとは、いつもの波のまま凪も来る
+static func _breeze() -> float:
+	var t := randf() * 2000
+	while range(21).any(func(s): return _gust(t + s) < .6): t = randf() * 2000
+	return t
 
 func _aim(n: String, v: float) -> void: voices[n].want = v
 
