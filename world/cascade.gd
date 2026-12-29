@@ -29,7 +29,7 @@ static func named(who: String) -> Cascade:
 	var c := Cascade.new()
 	match who:
 		"エンジェルフォール":   # 切り立った卓状の岩山の縁から、細い一筋がとても高く落ち、途中で霧にほどける
-			c.lip = 172; c.skirt = Vector2(64, 30); c.rim = [172, 177, 190, 203, 204, 196, 188, 182, 180, 180, 180, 180, 180]; c.heart.y = -150; c.span = 170; c.chutes = [Vector2(.01, .027)]; c.flank = Vector2(.6, 1.95); c.table = Vector2(110, 250); c.stream = Vector3(300, 90, 12); c.turn = 2.09; c.river = Vector2(2.5, 4.5); c.mist = 1
+			c.lip = 172; c.skirt = Vector2(64, 30); c.rim = [172, 177, 190, 203, 204, 196, 188, 182, 180, 180, 180, 180, 180]; c.heart.y = -150; c.span = 170; c.chutes = [Vector2(.01, .027)]; c.flank = Vector2(.6, 1.95); c.table = Vector2(110, 250); c.stream = Vector3(300, 90, 12); c.turn = 2.09; c.river = Vector2(6, 5); c.mist = 1
 			c.land = {"top": 5.0, "swell": 9.0, "back": 0.0, "side": 0.0, "step": 7.0}; c.pool.y = 52; c.girth = Vector2(23, 1); c.deep = 5; c.splash = 9
 			c.rocks = [Vector3(-19, 5.5, 34), Vector3(17, 4.2, 31), Vector3(25, 3.0, 47), Vector3(-26, 3.6, 50), Vector3(-9, 2.6, 27), Vector3(20, 2.4, 66)]
 		"ナイアガラの滝":   # 低く平らな台地が、馬のひづめの形にえぐれ、その縁いっぱいから厚い水が落ちる
@@ -87,16 +87,16 @@ func valley(at: Vector2) -> float:
 	var s := front() - at.y
 	if s > stream.x: return 1.0
 	var r := _river(at.y); var lean := (_river(at.y - 1).x - r.x); var d := absf(at.x - r.x) / sqrt(1 + lean * lean)
-	return maxf(smoothstep(r.y - 2 if r.y > 4 else r.y * .5, r.y + lerpf(3, 14, smoothstep(12, 45, s)), d), smoothstep(stream.x - 12, stream.x, s))
+	return maxf(smoothstep(r.y - 2 * smoothstep(50, 20, s) if r.y > 4 else r.y * .5, r.y + lerpf(3, 20, smoothstep(12, 60, s)), d), smoothstep(stream.x - 95, stream.x - 5, s))   # 川の終わりは、長い谷の頭で地面に消える
 
 # 崖の上の面の高さ
 func crown(at: Vector2) -> float:
-	var v := at - heart; var a := atan2(v.x, v.y); var u := v.length() / (edge(a) - shelf(a) - skirt.y); var brow := (1 - side(a)) * float(u < 1.2)   # brow: 崖の縁
+	var v := at - heart; var a := atan2(v.x, v.y); var u := v.length() / (edge(a) - shelf(a) - skirt.y); var brow := (1 - side(a)) * smoothstep(.5, .75, u) * float(u < 1.2)   # brow: 崖の縁。中心の近くまで効かせると、向きの境が裂け目になる
 	var h: float = lip + land.top + land.swell * _noise(Vector3(at.x, 0, at.y) * .021) + land.back * smoothstep(-10, -85, at.y) - land.side * smoothstep(48, 88, absf(at.x)) * smoothstep(-70, -30, at.y)
 	h = lerpf(h, snappedf(h, land.step), .65 * brow) - minf(3.5, land.top) * smoothstep(.9, 1, u) ** 2 * brow   # 縁では、固い層ごとの段が出る
 	var k := valley(at)
 	if k >= 1: return h
-	var bed := _river(at.y).z - .9 + 3.4 * smoothstep(.22, .45, _noise(Vector3(at.x * .16, 5, at.y * .05))) * smoothstep(.84, .95, u) * brow   # 川は落ち口まで一続き。縁でだけ、川底の岩が水を分ける
+	var bed := _river(at.y).z - .9 - .8 * smoothstep(45, 70, front() - at.y) + 3.4 * smoothstep(.22, .45, _noise(Vector3(at.x * .16, 5, at.y * .05))) * smoothstep(.84, .95, u) * brow   # 川は落ち口まで一続き。縁でだけ、川底の岩が水を分ける
 	if chutes.size() > 1: bed = lerpf(bed, lip + 1.6 + 2 * _noise(Vector3(at.x * .2, 8, at.y * .2)), smoothstep(-.5, 2.5, aside(at)) * smoothstep(.72, .84, u) * brow)   # 落ち口のあいだの岩の島
 	return lerpf(bed, maxf(h, bed + 1.2), k)
 
@@ -148,7 +148,8 @@ func cliff() -> ArrayMesh:
 	var at := func(i: int, j: int) -> Array:
 		var a: float = way.call(j); var y: float = down[j][maxi(i - RINGS, 0)]
 		var q: Vector2 = heart + _to(a) * (face(a, y) - (minf(CAP, face(a, y) - 10) * (1 - pow(float(i) / RINGS, .7)) if i <= RINGS else 0.0))
-		var v := Vector3(q.x, crown(q) - (1.5 if i == 0 else 0.0) if i <= RINGS else y, q.y); return [v, _damp(v), Vector2.ZERO, Vector2.ZERO]
+		var v := Vector3(q.x, crown(q) - (4 * smoothstep(wide - .14, wide - .02, absf(a)) + ([5.0, 1.6][i] + 2 * _noise(Vector3(q.x * .05, 6, q.y * .05)) if i < 2 else 0.0)) if i <= RINGS else y, q.y)   # 奥と両端の縁は、地面へもぐらせる。遠くの粗い地面からも浮かないよう深めに
+		return [v, _damp(v), Vector2.ZERO, Vector2.ZERO]
 	var parts := [[grid(cols, RINGS + down[0].size() - 1, at, false), Transform3D(), Falls.skin("cliff", {"heart": heart, "span": span})]]
 	for k in rocks.size(): var q: Vector3 = rocks[k]; parts.append([_boulder(k, _damp(Vector3(q.x, 0, q.z))), Transform3D(Basis.from_scale(Vector3(1.08, .85, 1) * q.y), Vector3(q.x, -.35, q.z)), parts[0][2]])   # 崖から落ちて、滝つぼに転がる大岩
 	for i in clampi(int(river.y / 4), 2, 14):   # 上の川の所々に顔を出す岩
@@ -164,8 +165,9 @@ func grove() -> Array:
 		if out.size() >= shrubs: break
 		var a := (fposmod(i * .618, 1) - .5) * 2 * lerpf(flank.x, flank.y, .4); var spot := i % 4; var q: Vector2; var y: float
 		if spot == 0 and steps: var on: Vector3 = steps[i / 4 % steps.size()]; q = heart + _to(a) * (face(a, on.x - 1.5) - 2.5 - fposmod(i * 2.7, 1) * (on.y - 4)); y = on.x - 1.3
-		elif spot == 1: var ray := Vector2.from_angle(i * 2.4); var e := 2 + 9 * fposmod(i * .37, 1); q = pool + ray * (shore(ray) + e); y = .13 * e - .2
+		elif spot == 1: var ray := Vector2.from_angle(i * 2.4); var e := 2 + 20 * fposmod(i * .37, 1); q = pool + ray * (shore(ray) + e); y = .13 * e - .2
 		else: q = heart + _to(a) * (edge(a) * .985 - lip * .05 - shelf(a) - 4.5 - fposmod(i * 3.3, 1) * 26); y = crown(q) - .15
+		if spot == 1 and absf(q.x) < girth.x * girth.y + 7: continue   # 岸の正面は空けて、滝の全体を見せる
 		if spot == 1 and _noise(Vector3(q.x, 4, q.y) * .045) < .06: continue   # 岸では、所々に寄り集まる
 		if spot == 1 and (q - heart).length() < edge(atan2(q.x - heart.x, q.y - heart.y)) + 4 or spot != 1 and aside(q) < 2.5 or spot > 1 and valley(q) < .9 and y < lip + .5: continue
 		out.append(Transform3D(Basis(Vector3.UP, i * 2.4).scaled(Vector3.ONE * lerpf(.34, .95, fposmod(i * .77, 1) ** 1.5)), Vector3(q.x, y, q.y)))

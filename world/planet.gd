@@ -558,7 +558,7 @@ func _build(k: Vector4i) -> Dictionary:
 			verts[j * W + i] = pts[c] if ci == i and cj == j else pts[c] * skirt
 			norms[j * W + i] = (pts[c + 1] - pts[c - 1]).cross(pts[c + W] - pts[c - W]).normalized()
 			var low := lowness(pts[c].length() - R)
-			tint[j * W + i] = Color(clampf(moisture(pts[c].normalized(), low) * .5 + .5, 0, 1), clampf(low, 0, 1), clampf(-cuts[c] / amp, 0, .85), 1 - clampf(cuts[c] / 40, 0, 1))
+			tint[j * W + i] = Color(clampf(lerpf(moisture(pts[c].normalized(), low), .04, Falls.lush(self, pts[c])) * .5 + .5, 0, 1), clampf(low, 0, 1), clampf(-cuts[c] / amp, 0, .85), 1 - clampf(cuts[c] / 40, 0, 1))
 	if body.gem: for i in W * W: tint[i] = Color(Gem.glowing(self, verts[i].normalized()), 0, 0)
 	var out := {"center": pts[(W * W) / 2], "size": R * 1.57 / (1 << k.y), "v": verts, "n": norms, "c": tint}
 	if k.y == max_depth - 2 or k.y == max_depth:
@@ -659,7 +659,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 				mm.instance_count = r[kind].size()
 				for i in r[kind].size():
 					mm.set_instance_transform(i, r[kind][i])
-					if arid: var lat := absf(r[kind][i].origin.normalized().y); mm.set_instance_color(i, Color(1 - maxf(smoothstep(.2, .3, lat) * smoothstep(.56, .46, lat), smoothstep(.42, .55, (r[kind][i].origin.length() - R) / amp)), 1, 1))   # 高みの草も枯れ色
+					if arid: var lat := absf(r[kind][i].origin.normalized().y); mm.set_instance_color(i, Color(1 - maxf(smoothstep(.2, .3, lat) * smoothstep(.56, .46, lat) * (1 - Falls.lush(self, r[kind][i].origin)), smoothstep(.42, .55, (r[kind][i].origin.length() - R) / amp)), 1, 1))   # 高みの草も枯れ色
 				var slots := [mm]
 				var mmi := MultiMeshInstance3D.new()
 				mmi.multimesh = mm

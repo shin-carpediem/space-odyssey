@@ -8,6 +8,7 @@ static func raised(form: Cascade, keep: Array, v: Vector2, h: float) -> float:
 	var rel := v - form.heart; var r := rel.length()
 	if r > form.span_out(): return h
 	var a := atan2(rel.x, rel.y); var side := form.side(a); var wall := form.face(a, form.lip); var out := form.edge(a) + form.table.x
+	r += 26 * Cascade._noise(Vector3(v.x, 3, v.y) * .016) * smoothstep(0, .35, side) * smoothstep(1, .75, r / form.span_out())   # 山肌に、尾根と沢の出入り。崖との境もまっすぐにしない
 	var w := 1 - smoothstep(lerpf(wall - HIDE.y, out, side * side), lerpf(wall - HIDE.x, out + form.table.y, pow(side, .9)), r)   # 両脇では、裾を先に広げてから、上の平らな所を広げる
 	if w <= 0: return h
 	for q: Vector3 in keep: w *= smoothstep(q.z, q.z + 75, v.distance_to(Vector2(q.x, q.y)))
