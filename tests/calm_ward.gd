@@ -2,7 +2,18 @@ extends "res://tests/calm.gd"
 # だれも攻めない: 遺構の番人。わきを通って奥へ入り、出られること
 func run() -> void:
 	await field()
+	for k in Monsters.WARDS: fits(k)
 	for k in Monsters.WARDS: await hall(k)
+
+# 大きくなった番人が、立つ所のどこでも、天井・壁・奥の石柱にめり込まない。体の点を一つずつ確かめる
+func fits(k: String) -> void:
+	title = "石室に収まる " + k; var n := earth.ruins[0]; var w := Ward.new(g, earth, n, k, "x"); var pts := []; var gap := 1e9; var wall := 1e9; var post := 1e9
+	for mi in w.find_children("*", "MeshInstance3D", true, false): for i in mi.mesh.get_surface_count(): for v in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]: pts.append(v * w.big())
+	var at := Ward.POSTS.duplicate(); for i in 8: at.append(Vector3.BACK.rotated(Vector3.UP, i * TAU / 8) * Ward.ROAM)
+	for q: Vector3 in at: for turn in 3:
+		var b := Basis(Vector3.UP, turn * 1.1)
+		for i in range(0, pts.size(), 7): var v: Vector3 = b * pts[i] + q; var d := Vector2(v.x, v.z).length(); gap = minf(gap, Crypt.roof(d) - v.y - Crypt.FLOOR); wall = minf(wall, Crypt.APO - d); if q in Ward.POSTS: post = minf(post, maxf(absf(v.x - 11), absf(v.z + 26)) - 2.5)
+	check(gap > .5 and wall > 2 and post > 1, "天井まで %.1f m、壁まで %.1f m、奥の石柱まで %.1f m" % [gap, wall, post]); check(w.room() < Planet.HALL - Ward.ROAM + 2 , "わきを通れる広さが残る"); w.free()
 
 func hall(k: String) -> void:
 	title = "攻めない 番人 " + k; var n := earth.ruins[0]; var at := func(z: float, x := 0.0) -> Vector3: return n.position + n.basis.z * z + n.basis.x * x

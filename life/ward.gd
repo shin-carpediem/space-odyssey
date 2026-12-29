@@ -19,7 +19,7 @@ var _mats: Array[ShaderMaterial] = []; var _arms := []; var _glow := 0.0; var _b
 
 func _init(game: Game, planet: Planet, n: Node3D, k: String, key: String) -> void:
 	super(k, n.position, n.basis.z); g = game; p = planet; ruin = n
-	row = row.duplicate(); row[4] = 6.0; row[5] = LIFE; hp = LIFE; ward = key; home = n.position; asleep = true; born = 9; gone = FALL
+	base = 6; row[4] = base * Monsters.GROW[k]; row[5] = LIFE; hp = LIFE; ward = key; home = n.position; asleep = true; born = 9; gone = FALL
 	var body: MeshInstance3D = find_children("*", "MeshInstance3D", true, false)[0]; var hull: MeshInstance3D = body.duplicate(); body.get_parent().add_child(hull)
 	var eyes := _mat({"mark": true, "shell": true})
 	body.set_surface_override_material(0, _mat({})); body.set_surface_override_material(1, eyes); hull.set_surface_override_material(0, _mat({"shell": true})); hull.set_surface_override_material(1, eyes)
@@ -27,12 +27,13 @@ func _init(game: Game, planet: Planet, n: Node3D, k: String, key: String) -> voi
 	for b in ["arm_L", "arm_R"]: _arms.append(_skel.find_bone(b))
 
 func _mat(q: Dictionary) -> ShaderMaterial:
-	var m := Shape.shader("ward", {"kind": KIND[row[1]], "vein": Color(row[3])}.merged(q)); _mats.append(m); return m
+	var m := Shape.shader("ward", {"kind": KIND[row[1]], "vein": Color(row[3]), "grow": Monsters.GROW[kind]}.merged(q)); _mats.append(m); return m
 
 func _exit_tree() -> void:
 	for n in _own: if is_instance_valid(n): n.free()
 
-const POSTS := [Vector3(0, 0, 3), Vector3(-11, 0, -4), Vector3(-19, 0, -8)]   # 段階ごとの立つ所 (石室の座標)。はじめは入口と奥のあいだ、砕けるたびに、わきへ
+const ROAM := 14.0   # 中心からこれより離れない。壁ぎわは天井が低く、大きな体がつかえる
+const POSTS := [Vector3(0, 0, 3), Vector3(-10, 0, -2), Vector3(-13, 0, -4)]   # 段階ごとの立つ所 (石室の座標)。はじめは入口と奥のあいだ、砕けるたびに、わきへ
 func _will(to: Vector3, me: Vector3, _u: Vector3, _dt: float) -> Vector3:
 	want = to if me.distance_to(home) < 60 else ruin.basis.z; peer = false
 	if act != "" or _up < 1: return Vector3.ZERO
@@ -68,7 +69,7 @@ func tick(q: Planet, me: Vector3, dt: float, _ship := me) -> void:
 	var still := act != ""; if still: held = maxf(held, .1)
 	super(q, me, dt)
 	var l := pos - home   # 石室を出ない
-	if l.length() > 24: var d := (home + l.limit_length(24)).normalized(); pos = d * (p.R + p.wade(d))
+	if l.length() > ROAM: var d := (home + l.limit_length(ROAM)).normalized(); pos = d * (p.R + p.wade(d))
 	if not asleep:
 		_up = minf(_up + dt / 2.6, 1); left -= dt
 		if act == "recoil" and left < 0: _guard(me)
@@ -83,7 +84,7 @@ func tick(q: Planet, me: Vector3, dt: float, _ship := me) -> void:
 		"recoil": tilt = .30
 		"guard": tilt = -.10
 		"open": tilt = -.34 * smoothstep(0, .8, left)
-	_lean = lerpf(_lean, tilt, 1 - exp(-6.0 * dt)); transform.basis = transform.basis * Basis(Vector3.RIGHT, _lean) * Basis(Vector3.BACK, sin(phase) * (.015 + .045 * stride) + .035 * sin(_watch * TAU / 13)) * Basis(Vector3.UP, .10 * sin(_watch * TAU / 18)); position -= pos.normalized() * 1.5 * (1 - smoothstep(0, 1, _up))   # 重い体を左右に揺すって歩く
+	_lean = lerpf(_lean, tilt, 1 - exp(-6.0 * dt)); transform.basis = transform.basis * Basis(Vector3.RIGHT, _lean) * Basis(Vector3.BACK, sin(phase) * (.015 + .045 * stride) + .035 * sin(_watch * TAU / 13)) * Basis(Vector3.UP, .10 * sin(_watch * TAU / 18)); position -= pos.normalized() * .25 * big() * (1 - smoothstep(0, 1, _up))   # 重い体を左右に揺すって歩く
 	_raise = lerpf(_raise, 1.0 if act == "guard" else 0.0, 1 - exp(-3.5 * dt))
 	if row[1] != "sentinel": for b in _arms: _skel.set_bone_pose_rotation(b, _skel.get_bone_pose_rotation(b).slerp(Quaternion(Vector3.RIGHT, 1.15), _raise))   # 腕を前に上げて、胸をかばう
 	# 芯の光: 眠りの間はほとんど消えていて、弱るほど強く、速く脈打つ
@@ -92,7 +93,7 @@ func tick(q: Planet, me: Vector3, dt: float, _ship := me) -> void:
 	_glow = aim if asleep else lerpf(_glow, aim, 1 - exp(-7 * dt)); _shine(_glow, LINES * (.6 if asleep else .30 if sealed() else 1.0), 0)
 
 func _shine(heat: float, lines: float, fall: float) -> void:
-	var c := ruin.basis.inverse() * (pos - home + pos.normalized() * 7.5); var strain := 1 - (hp - PART * (2 - stage)) / PART if stage < 3 else 1.0
+	var c := ruin.basis.inverse() * (pos - home + pos.normalized() * 1.25 * big()); var strain := 1 - (hp - PART * (2 - stage)) / PART if stage < 3 else 1.0
 	Crypt.tell(ruin, Vector4(c.x, c.y, c.z, heat * (.35 + .3 * stage)), Fx.tone(Color(row[3])), lerpf(Crypt.lines, lines, .08))
 	for m in _mats:
 		for v in [["heat", heat], ["broken", float(stage)], ["strain", strain], ["fall", fall]]: m.set_shader_parameter(v[0], v[1])
@@ -100,9 +101,9 @@ func _shine(heat: float, lines: float, fall: float) -> void:
 # --- 身を守る --- 自分のまわりだけに、岩の柱・氷の棘・鋼の刃を環に立てる。静かに立ち、静かに沈む。人の立っている所には立てない。触れても何も起きない
 func _guard(me: Vector3) -> void:
 	act = "guard"; left = GUARD; var b := ruin.basis.inverse(); var c := b * (pos - home); c.y = Crypt.FLOOR; var m := b * (me - home); m.y = c.y
-	var spots := range(11).map(func(i): return c + Vector3.BACK.rotated(Vector3.UP, i * TAU / 11) * (9.0 + .8 * (i % 2))).filter(func(s): return s.length() < 34 and s.distance_to(m) > 4.5)
+	var spots := range(11).map(func(i): return c + Vector3.BACK.rotated(Vector3.UP, i * TAU / 11) * (1.5 + .13 * (i % 2)) * big()).filter(func(s): return s.length() < 34 and s.distance_to(m) > 4.5)
 	var drop: bool = row[1] == "orb"; var mesh: Mesh = {"sentinel": Fx._keep("ward_pillar", func(): return Relic.drum([[1.0, -.5, 0, 0], [.95, -.2, .5, 0], [.8, .1, .6, 0], [.72, .32, .8, .2], [.45, .44, 1, .6], [.01, .5, 0, .6]], 8, .35, Vector3.ONE * 7)), "prism": Fx._keep("ward_spike", func(): return Shape.cyl(0, 1, 1, 6))}.get(row[1], Fx._keep("ward_blade", func(): return Relic.drum([[.01, -.5, 0, 0], [.8, -.34, .1, 0], [1.0, .12, .1, 0], [.55, .3, .2, 0], [.01, .5, 0, 0]], 4, .1, Vector3.ONE)))
-	var size: Vector3 = {"sentinel": Vector3(1.25, 5.5, 1.25), "prism": Vector3(1.0, 6, 1.0)}.get(row[1], Vector3(.8, 7, .2)); var ring := _many(mesh, spots.size(), {"blade": drop}); var sec := GUARD + 1.4
+	var size: Vector3 = {"sentinel": Vector3(1.25, 5.5, 1.25), "prism": Vector3(1.0, 6, 1.0)}.get(row[1], Vector3(.8, 7, .2)) * Monsters.GROW[kind]; var ring := _many(mesh, spots.size(), {"blade": drop}); var sec := GUARD + 1.4
 	var turn := spots.map(func(_s): return Basis(Vector3(randf() - .5, 0, randf() - .5).normalized(), randf() * .16) * Basis(Vector3.UP, randf() * TAU))
 	Fx.flow(ring, func(t: float):
 		for i in spots.size():
@@ -127,7 +128,7 @@ func _scatter(n: int, big: float) -> void:
 func _falling(dt: float) -> void:
 	dying += dt; var up := pos.normalized(); var t := dying
 	var flare := t < .9; var sink := pow(smoothstep(.95, 1.75, t), 2.0); _glow = lerpf(2.5, 7.0, t / .9) if flare else 0.0 if t < 1.5 else .55 * smoothstep(1.5, 1.8, t) * smoothstep(FALL, 2.4, t) * (.7 + .3 * sin(t * 23))
-	basis = (Basis.looking_at(fwd.slide(up).normalized(), up) * Basis(Vector3.RIGHT, _lean * (1 - sink) - sink * .55 + (randf_range(-.02, .02) if flare else 0.0))).scaled_local(Vector3.ONE * big()); position = pos - up * sink * 1.3
+	basis = (Basis.looking_at(fwd.slide(up).normalized(), up) * Basis(Vector3.RIGHT, _lean * (1 - sink) - sink * .55 + (randf_range(-.02, .02) if flare else 0.0))).scaled_local(Vector3.ONE * big()); position = pos - up * sink * .22 * big()
 	_shine(_glow, .25 if flare else 0.0 if t < 1.5 else 1.0, smoothstep(2.0, FALL - .3, t))
 	if not flare and fell == 0: fell = 1; g.shake = maxf(g.shake, 2.0); _scatter(12, 1.3)
 	if t > 1.7 and fell == 1: fell = 2; g.shake = maxf(g.shake, 3.0); Shape.spray(ruin, ruin.basis.inverse() * (pos - home) + Vector3.UP, Color(.42, .38, .33), 70, 24, 2.0, Vector3.UP)

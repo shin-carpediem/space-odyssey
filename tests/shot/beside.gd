@@ -1,7 +1,7 @@
 extends RefCounted
 # 敵のそばに 20 秒立っている人から見た様子を、昼と夜で。 ARGS='KINDS=懸層岩,氷星嵐,巨神,石番兵&SUN=昼,夜' tests/shot/run.sh beside 300   番兵の名を渡すと、遺構の番人として石室で撮る
 # GAUGE=1 なら、撮らずに一コマの重さを測る (前の版とも比べられるよう、敵の中身には触らない。UNCAP=1 で画面の更新に合わせずに)
-const FAR := {"懸層岩": 75.0, "巨神": 95.0, "山嶽": 800.0}
+const FAR := {"懸層岩": 105.0, "巨神": 130.0, "山嶽": 870.0}
 var t: ShotStage; var g: Game; var p: Planet
 
 func run(stage: ShotStage) -> void:
@@ -17,7 +17,7 @@ func run(stage: ShotStage) -> void:
 				g.monsters.list.clear(); f = Ward.new(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); p.add_child(f); g.monsters.list.append(f)
 			else:
 				await t.stand(base); g.walker.facing = face; sun(day == "夜"); await t.frames(2)
-				var d: Vector3 = (base + face * FAR.get(k, 55.0)).normalized(); f = g.monsters.spawn(p, k, d * (p.R + p.ground(d)), -face); await t.secs(1.5)
+				var d: Vector3 = (base + face * FAR.get(k, 75.0)).normalized(); f = g.monsters.spawn(p, k, d * (p.R + p.ground(d)), -face); await t.secs(1.5)
 			if t.arg("GAUGE") == "1": await gauge("%s %s" % [day, k], f); continue
 			var from := g.clock
 			for i in 6:

@@ -1,6 +1,7 @@
 extends Node3D
 # 敵一体の体と動き。だれも襲わない。どこに現れるか、技がどう効くか、どんな姿かは monsters.gd
-var kind: String; var row: Array
+var kind: String; var row: Array   # 自分の寸法。大きさ・速さ・浮く高さには、倍率 (Monsters.GROW) が掛かっている
+var base: float           # 倍率を掛ける前の大きさ。巨体かどうかは、こちらで決める
 var hp: float; var pos: Vector3; var fwd: Vector3
 var phase := randf() * TAU
 var hurt := 0.0           # 打たれてのけぞっている残り秒
@@ -11,6 +12,9 @@ var born := 0.0           # 現れてからの秒。はじめは時空の歪み�
 var lift := 0.0; var toss := 0.0   # 打たれて宙に浮いた高さと、その速さ
 var foot := 0.0           # どちらの足を踏み出しているか
 var stride := 0.0         # 0 立ち止まっている 〜 1 歩いている
+var _go := Vector3.ZERO   # いまの歩み。急には出ず、急には止まらない
+var _leg := 0.0           # 大きさ1のときの脚の長さ。脚の無い体は 0
+var _swing := 0.0         # 脚の振れ幅 (creatures/moves.json)
 var leaving := false      # 弱って、背を向けて離れていく
 var shy := randf() < .5   # 星の獣のうち、ついて来ずに、見つめたまま間をあけるもの
 var pause := false; var timer := randf_range(8, 14)   # 立ち止まっているか、いまの歩みか休みの残り秒
@@ -35,20 +39,23 @@ var tall: float           # 大きさ1のときの背丈
 var girth: float          # 大きさ1のときの、中心から体の端まで
 
 func _init(k: String, at: Vector3, face: Vector3) -> void:
-	kind = k; row = Monsters.KINDS[k]; hp = row[5]; pos = at; fwd = face; want = face; way = face
+	kind = k; row = Monsters.KINDS[k].duplicate(); base = row[4]; var grow: float = Monsters.GROW[k]; row[4] *= grow; row[6] *= sqrt(grow); row[7] *= grow; hp = row[5]; pos = at; fwd = face; want = face; way = face
 	var m := Monsters.sculpt(k); add_child(m)
 	_skel = m.find_children("*", "Skeleton3D", true, false)[0]
 	var box: AABB = m.find_children("*", "MeshInstance3D", true, false)[0].get_aabb(); tall = box.end.y; girth = maxf(maxf(box.end.x, -box.position.x), maxf(box.end.z, -box.position.z)); _neck = _skel.find_bone("neck")
+	var leg := _skel.find_bone("leg_L"); if leg >= 0: _leg = _skel.get_bone_global_rest(leg).origin.y; _swing = Species.moves_of(row[1]).leg_L[2]
 	var mv := Species.moves_of(row[1])
 	for b in mv: _moves.append([_skel.find_bone(b), Vector3(mv[b][0][0], mv[b][0][1], mv[b][0][2]), mv[b][1], mv[b][2], int(mv[b][3])])
 
 func big() -> float: return row[4]
+func giant() -> bool: return base > 4       # 見上げる巨体か
+func towering() -> bool: return base > 15   # 地平に立つ、山のような体か
 func heart() -> Vector3: return pos + pos.normalized() * big() * .9    # 狙う所
 func crown() -> Vector3: return pos + pos.normalized() * (big() * tall + row[7] + .4)   # 名札を出す所
 
 func take(dmg: float) -> void:
 	hp -= dmg; hurt = .35; poise += dmg
-	if big() > 4 and down <= 0 and poise > row[5] * .3: down = 4.0; held = maxf(held, 4.0); poise = 0
+	if giant() and down <= 0 and poise > row[5] * .3: down = 4.0; held = maxf(held, 4.0); poise = 0
 	toss = clampf(dmg / row[5] * 60, 4, 26) / sqrt(big())   # 軽い敵ほど高く跳ね上がる
 
 func sway() -> void:   # phase に合わせて骨を振る。立ち止まれば手足は静まり、息づく所だけが揺れ続ける
@@ -56,6 +63,12 @@ func sway() -> void:   # phase に合わせて骨を振る。立ち止まれば�
 		var s := sin(phase + m[2])
 		_skel.set_bone_pose_rotation(m[0], Quaternion(m[1], (maxf(s, 0) if m[4] == 1 else s) * m[3] * (1.0 if m[4] == 2 else maxf(stride, .06))))
 	if _neck >= 0: _skel.set_bone_pose_rotation(_neck, Quaternion(Vector3.RIGHT, _rear * 1.4 - _bow * 2))
+
+# 踏み出している足。符号が変わるときが、足の着く瞬間。脚のある体では、前へ振りきった足が着く
+func footing() -> float: return signf(cos(phase) if _leg > 0 else sin(phase))
+func landing() -> Vector3:   # その足の着いた所
+	var side := fwd.cross(pos.normalized()) * footing() * big()
+	return pos + (side * .26 + fwd * _leg * sin(_swing) * big() if _leg > 0 else side * .5)
 
 # sec 秒かけて、天を仰いで戻る
 func rear(sec: float) -> void: create_tween().tween_method(func(q): _rear = sin(PI * q) * .22, 0.0, 1.0, sec)
@@ -66,9 +79,9 @@ func room() -> float: return big() * girth * 1.1 + 4   # 足もとの広さ。�
 func _will(to: Vector3, _me: Vector3, up: Vector3, dt: float) -> Vector3:
 	var far := to.length(); var toward := to / far if far > .5 else fwd; peer = false
 	if leaving: want = -toward; return fwd * row[6]   # 弱ると、怒らずに背を向けて離れていく
-	if big() <= 4 or row[1] in Monsters.ASTRAL and far < 170:   # 星の獣は、向きを変えて見つめたまま、ついて来るか、間をあける。小さいものは、寄ってきて眺める
+	if not giant() or row[1] in Monsters.ASTRAL and far < 170:   # 星の獣は、向きを変えて見つめたまま、ついて来るか、間をあける。小さいものは、寄ってきて眺める
 		want = toward; peer = true
-		if shy and big() > 4: return -toward * row[6] if far < room() + 70 else Vector3.ZERO
+		if shy and giant(): return -toward * row[6] if far < room() + 70 else Vector3.ZERO
 		return toward * row[6] if far > room() + 6 else Vector3.ZERO
 	timer -= dt   # 地を歩く巨体は、しばらく歩いては立ち止まり、こちらを見下ろす
 	if timer < 0:
@@ -90,19 +103,24 @@ func tick(p: Planet, me: Vector3, dt: float, ship := me) -> void:
 		dying += dt; scale = Vector3.ONE * sz * maxf(.01, 1 - dying * 1.6); position = pos - up * dying * sz
 		return
 	var to := (me - pos).slide(up); var go := _will(to, me, up, dt)
-	if want.slide(up).length() > .1: fwd = fwd.slide(up).normalized().rotated(up, clampf(fwd.signed_angle_to(want.slide(up), up), -1, 1) * dt * (4.0 if sz < 4 else .9))   # 大きな体は、ゆっくり向きを変える
+	if want.slide(up).length() > .1: fwd = fwd.slide(up).normalized().rotated(up, clampf(fwd.signed_angle_to(want.slide(up), up), -1, 1) * dt * (.8 if giant() else 4.0))   # 大きな体は、ゆっくり向きを変える
 	if hurt > 0 and to.length() > .5: go = -to.normalized() * row[6] * .8   # 打たれて、よろめき下がる
 	else:
 		go = _yield(go, me, up)
 		if ship != me: go = _yield(go, ship, up)
-	if held > 0: go = Vector3.ZERO
+	_go = Vector3.ZERO if held > 0 else _go.lerp(go, 1 - exp(-2.5 * dt)); stride = clampf(_go.length() / row[6], 0, 1)
+	# 脚のある体は、地に着いた足が滑らないように、脚の振りから進みを決める: 足が着くたびに、重く一歩ずつ
+	var rate := (3 + _go.length()) / maxf(1, sz * .4); go = _go
+	if _leg > 0:
+		rate = lerpf(3 / maxf(1, sz * .4), row[6] * PI / 2 / (_leg * _swing * sz), stride)
+		go = _go.normalized() * _leg * _swing * stride * sz * absf(cos(phase)) * cos(_swing * stride * sin(phase)) * rate
 	held -= dt; down -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
 	var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 	var dir := (pos + go * dt).normalized()
-	if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or ward == "" and p.ruin_near(pos + go * dt, room() + 50) and not p.ruin_near(pos, room() + 50): dir = up; timer = minf(timer, 0) if not pause else timer; go = Vector3.ZERO   # 街にも、遺構のそばにも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
+	if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or ward == "" and p.ruin_near(pos + go * dt, room() + 50) and not p.ruin_near(pos, room() + 50): dir = up; timer = minf(timer, 0) if not pause else timer; _go = Vector3.ZERO   # 街にも、遺構のそばにも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
 	pos = dir * (p.R + (p.wade(dir) if ward != "" else maxf(p.height(dir), p.sea - (sz * .5 if rise > 0 else 0.0))) + row[7])   # 規格外の巨体は、海の底を踏んで歩く
 	lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
-	stride = lerpf(stride, clampf(go.length() / row[6], 0, 1), 1 - exp(-2.5 * dt)); _bow = lerpf(_bow, BOW.get(row[1], .1) if peer else 0.0, 1 - exp(-1.1 * dt))
-	phase += dt * (3 + go.length()) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt)
-	transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, _rear - _bow - lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * (smoothstep(.25, Monsters.EMERGE, born) if rise <= 0 else 1.0)), pos + dir * (lift - (sz * tall * (1 - smoothstep(0, rise, born)) if rise > 0 else 0.0) + absf(sin(phase)) * .08 * sz * (1.0 if floats else stride) + row[7] * .15 * sin(phase * .4) - lean * row[7] * .8))
+	_bow = lerpf(_bow, BOW.get(row[1], .1) if peer else 0.0, 1 - exp(-1.1 * dt))
+	phase += dt * rate; hurt = maxf(0, hurt - dt)
+	transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, _rear - _bow - lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * (smoothstep(.25, Monsters.EMERGE, born) if rise <= 0 else 1.0)), pos + dir * (lift - (sz * tall * (1 - smoothstep(0, rise, born)) if rise > 0 else 0.0) + sz * (_leg * (cos(_swing * stride * sin(phase)) - 1) if _leg > 0 else absf(sin(phase)) * .08 * (1.0 if floats else stride)) + row[7] * .15 * sin(phase * .4) - lean * row[7] * .8))
 	sway()

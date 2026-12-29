@@ -5,7 +5,7 @@ func run() -> void:
 
 func gestures(base: Vector3) -> void:
 	for k in Gesture.LENGTH.keys().map(func(q): return Monsters.KINDS.keys().filter(func(n): return Monsters.KINDS[n][1] == q)[0]):
-		title = "静かなしぐさ " + k; var f := await put(k, base, 600 if k == Monsters.VAST else 90); f.rise = 0; var n0 := f.get_child_count(); f.mood = 0; await secs(1)
+		title = "静かなしぐさ " + k; var f := await put(k, base, 870 if k == Monsters.VAST else 90); f.rise = 0; var n0 := f.get_child_count(); f.mood = 0; await secs(1)
 		check(f.get_child_count() > n0 and f.mood > 10, "ときどき、光が体からもれる"); await still(9); calm("しぐさのあいだも"); eq(f.get_child_count(), n0, "しぐさが済めば、何も残らない")
 
 func leaving(base: Vector3) -> void:

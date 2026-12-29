@@ -156,7 +156,7 @@ func black_sun() -> void:
 	var room := s.cap < INF; var dim := .45 if room else 1.0; var lit := lerpf(.06, 1, Settings.flash) * dim; var wide := 3.5 if room else 6.0   # 石室の中では、光を部屋に収まる大きさと明るさにする。外と同じだと、部屋ごと白い光に入る
 	var blast := c * .5
 	if room:   # 黒い太陽は番人のすぐ奥に浮かべ、玉とふちが天井にも壁にも触れない大きさにする。手前だと番人を丸ごと隠す
-		var back := 11.0; var off := func(b: float) -> float: return s.p._in_hall(s.position - s.basis.z.normalized() * b)[2]
+		var back := 16.0; var off := func(b: float) -> float: return s.p._in_hall(s.position - s.basis.z.normalized() * b)[2]
 		while back > 0 and off.call(back) > 22: back -= 1
 		var d: float = off.call(back); var wide_r := minf(r * BIG, 10); var fits := func(q: float) -> bool: return range(13).all(func(i): return Crypt.FLOOR + 1 + q + q * sin(i * PI / 12) < Crypt.roof(d + q * cos(i * PI / 12)) - .3) and d + q < Crypt.APO - .5
 		while wide_r > 2 and not fits.call(wide_r * 1.14): wide_r -= .25
