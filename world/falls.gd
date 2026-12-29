@@ -51,7 +51,7 @@ static func _plant(p: Planet, n: Node3D, grove: Array) -> void:
 			var c := MultiMeshInstance3D.new(); c.multimesh = mm; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(c)
 			if far: c.visibility_range_begin = NEAR; c.visibility_range_end = 900
 			else: c.visibility_range_end = NEAR
-const NEAR := 220.0   # 箱が滝ぜんぶの大きさなので、木より遠くで切り替える
+const NEAR := 130.0   # 滝の真ん中からの遠さ。箱が滝ぜんぶの大きさで、一度に切り替わる。滝つぼの岸では細かい形になる
 
 # dir が滝つぼのまわりなら [岸から外へ何 m か, 水面の高さ, いちばん深い所の深さ, なじませる幅]。ほかは []
 static func pool_at(p: Planet, dir: Vector3) -> Array[float]:

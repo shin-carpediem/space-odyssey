@@ -12,7 +12,7 @@ static func named(who: String) -> Cascade:
 			c.land = {"top": 1.6, "swell": 1.6, "back": 1.5, "side": 0.0, "step": 1.0}; c.sink = 12; c.turn = .73; c.flank = Vector2(.62, 1.3); c.table = Vector2(20, 100); c.stream = Vector3(260, -70, 3); c.pool.y = 50; c.girth = Vector2(36, 1.34)
 			c.rocks = [Vector3(-60, 3.2, 52), Vector3(61, 4.0, 50), Vector3(55, 2.4, 61), Vector3(-54, 2.0, 63), Vector3(-9, 1.8, 13), Vector3(12, 2.2, 12)]
 		"イグアスの滝":   # 横に長い崖に、岩と緑で分かれた幾筋もの流れが並び、段で受けられて二度落ちる
-			c.lip = 47; c.steps = [Vector3(21, 15, 0)]; c.rim = [122, 127, 137, 148, 146, 140, 134, 130, 128, 126, 125, 125, 125]; c.heart.y = -100; c.span = 130; c.river = Vector2(40, 88); c.splash = 1.5; c.shrubs = 200; c.green = .6
+			c.lip = 47; c.steps = [Vector3(21, 15, 0)]; c.rim = [122, 127, 137, 148, 146, 140, 134, 130, 128, 126, 125, 125, 125]; c.heart.y = -100; c.span = 130; c.river = Vector2(40, 88); c.splash = 1.5; c.shrubs = 100; c.green = .6
 			c.chutes = [Vector2(-.56, .046), Vector2(-.43, .055), Vector2(-.277, .031), Vector2(-.178, .041), Vector2(-.012, .084), Vector2(.141, .026), Vector2(.232, .041), Vector2(.367, .064), Vector2(.53, .045)]
 			c.land = {"top": 2.0, "swell": 3.0, "back": 3.0, "side": 0.0, "step": 3.0}; c.flank = Vector2(.72, 1.4); c.table = Vector2(40, 170); c.girth = Vector2(33, 1.4)
 			c.rocks = [Vector3(-44, 4.6, 41), Vector3(47, 5.4, 44), Vector3(-29, 3.0, 37), Vector3(19, 3.4, 34), Vector3(33, 2.4, 40), Vector3(-9, 2.2, 32), Vector3(-55, 2.8, 57)]
