@@ -341,17 +341,17 @@ static func plant(p: Planet, root: Node3D, c: Color, wilds: Dictionary) -> void:
 			if REACH[kind] < 100: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # 木は齢と枝ぶりごとに形が違うので、形ごとに分けて描く。場所も大きさも番号も、分けない時と同じ
-static func plant_trees(p: Planet, root: Node3D, list: Array, k: Vector4i, things: Array) -> void:
-	for v in FORMS.size():
-		var own := range(list.size()).filter(func(i): return form_of(list[i]) == v); var slots := []
+static func plant_trees(p: Planet, root: Node3D, list: Array, k: Vector4i, things: Array, kind := "tree", forms := p.tree_forms) -> void:
+	for v in forms[0].size():
+		var own := range(list.size()).filter(func(i): return (form_of(list[i]) if kind == "tree" else hash([k, i]) % forms[0].size()) == v); var slots := []
 		if own.is_empty(): continue
-		var box := Planet.same_box(own.map(func(i): return list[i]), p.tree_forms[0][v], p.tree_forms[1][v])
+		var box := Planet.same_box(own.map(func(i): return list[i]), forms[0][v], forms[1][v])
 		for far in 2:
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = p.tree_forms[far][v]; mm.instance_count = own.size(); mm.custom_aabb = box
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = forms[far][v]; mm.instance_count = own.size(); mm.custom_aabb = box
 			for j in own.size(): mm.set_instance_transform(j, list[own[j]])
 			var n := MultiMeshInstance3D.new(); n.multimesh = mm; root.add_child(n); slots.append(mm)
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if not far: n.visibility_range_end = Planet.NEAR; continue
 			n.visibility_range_begin = Planet.NEAR
 			var dark := n.duplicate(); dark.visibility_range_begin = 0; dark.visibility_range_end = Planet.NEAR; dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; root.add_child(dark)   # 近くの木の影は、面の少ない遠景の形で落とす
-		for j in own.size(): p._add_thing(things, "tree", k, own[j], list[own[j]], slots, j)
+		for j in own.size(): p._add_thing(things, kind, k, own[j], list[own[j]], slots, j)

@@ -1,0 +1,34 @@
+shader_type spatial;
+render_mode cull_back;
+#include "fog.gdshaderinc"
+#include "noise.gdshaderinc"
+#include "gem.gdshaderinc"
+#include "dent.gdshaderinc"
+// 立っている水晶 (world/gem.gd)。COLOR: r 面ごとの乱数 / g 根もと 0 から先 1 / b 縁で 0、面のまん中で 1
+global uniform float game_time; global uniform float wetness;
+uniform float grain=1.0; // 内側の割れ目の細かさ (1mあたり)
+varying vec3 p; varying vec3 at; varying float size; varying vec3 tint; varying float dip_;
+void vertex(){
+	vec3 o=MODEL_MATRIX[3].xyz; size=length(MODEL_MATRIX[1].xyz); p=VERTEX*size; at=normalize(o-dent_at); float k=fract(sin(dot(floor((o-dent_at)*0.5),vec3(12.9898,78.233,37.719)))*43758.5453);
+	tint=gem_hue(at,grain>2.0?k*0.88:k); dip_=k; if(dent_n>0) VERTEX+=dent_local(MODEL_MATRIX);
+}
+void fragment(){
+	float dist=length(VERTEX); vec3 v=normalize((INV_VIEW_MATRIX*vec4(VIEW,0.0)).xyz), n=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.0)).xyz);
+	float day=smoothstep(-0.1,0.3,dot(at,air_sun)); float id=COLOR.r; vec3 rf=refract(-v,n,0.67); float fine=smoothstep(90.0,20.0,dist*grain);
+	vec3 q=(p+rf*(0.9/grain))*grain; vec3 sk=vec3(q.x+q.y*0.31,q.y*0.55+q.z*0.42,q.z-q.x*0.37); // 屈折した先の、傾いた内側の割れ目
+	float i1=texture(facets,sk.xy*0.066+dip_).a, i2=texture(facets,sk.zx*0.17+dip_*7.0).a; float in_=mix(0.5,i1*0.65+i2*0.35,0.35+0.65*fine);
+	vec3 hue=tint*(0.75+0.5*id); vec3 hot=gem_hot(tint);
+	vec3 c=hue*(0.22+0.85*id*id)*(0.35+1.2*in_); c=mix(c,c*0.7+0.10*vec3(0.75,0.82,1.0),smoothstep(0.35,1.0,COLOR.g)*0.5); // 先へ行くほど澄む
+	c*=0.86+0.22*smoothstep(0.2,0.8,abs(fract(p.y*1.7/max(size*0.4,0.6))-0.5)*2.0)*step(COLOR.g,0.86); // 柱面の横筋
+	float nv=max(dot(n,v),0.0), f=0.07+0.80*pow(1.0-nv,4.0);
+	vec3 e=gem_env(reflect(-v,n),1.0)*f*(0.3+0.9*id);
+	float thru=pow(max(dot(-v,air_sun),0.0),3.0)*day; e+=tint*thru*(0.35+0.9*in_)*0.55*(1.0-0.5*abs(dot(n,air_sun))); // 日を背にした結晶は、中に光がにじむ
+	e+=(tint+0.12)*step(0.90,i2)*pow(max(dot(reflect(-air_sun,normalize(n+vec3(i1,i2,id)-0.5)),v),0.0),10.0)*day*1.3*fine; // 奥の面のきらめき
+	e+=tint*0.16*(0.3+in_)*(0.25+0.75*day)+hot*pow(1.0-COLOR.g,3.0)*(0.10+0.16*in_)*(0.6+0.4*sin(game_time*0.5+dip_*40.0)); // 根もとの奥にともる光
+	vec3 px=dFdx(VERTEX), py=dFdy(VERTEX), dg=cross(py,NORMAL)*dFdx(COLOR.b)+cross(NORMAL,px)*dFdy(COLOR.b); // 縁へ向かう向き。角を細く面取りした面として、日か空を返す角だけを光らせる
+	vec3 bev=normalize(n-normalize((INV_VIEW_MATRIX*vec4(dg*sign(dot(cross(px,py),NORMAL))+vec3(1e-9),0.0)).xyz)*0.75), br=reflect(-v,bev);
+	e+=smoothstep(0.055/(1.0+size*0.03),0.0,COLOR.b)*smoothstep(160.0,30.0,dist*grain)*((tint+0.35)*pow(max(dot(br,air_sun),0.0),9.0)*day*1.6+sky_col*0.20*smoothstep(0.55,0.95,dot(br,sky_up)));
+	float root=smoothstep(-0.15,grain>2.0?1.7:0.75,p.y*grain); c*=mix(0.30,1.0,root); e*=mix(0.45,1.0,root); // 根もとは、まわりの地面と小さな結晶の陰になる
+	e+=hot*(1.0-day)*pow(nv,3.0)*(0.04+0.16*in_*in_)*smoothstep(1.0,0.35,COLOR.g); // 夜は、芯に淡い光がこもる
+	ALBEDO=enc(c*(1.0-0.2*wetness)); EMISSION=enc(e); ROUGHNESS=mix(0.12,0.30,id); SPECULAR=0.6; FOG=haze(dist);
+}

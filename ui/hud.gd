@@ -244,9 +244,6 @@ func _draw_hud() -> void:
 		if aim and not g.cam.is_position_behind(g.near.position + aim.heart()):   # 技が狙う敵に、四隅の照準の印
 			var at := g.cam.unproject_position(g.near.position + aim.heart())
 			for i in 4: var d := Vector2(1, 0).rotated(i * PI / 2 + PI / 4); c.draw_line(at + d * 26, at + d * 40, Color(1, .85, .4, .9), 3)
-	for e in g.combat.pirates:
-		_threat(e.position, Color(1, .35, .3))
-		if not g.cam.is_position_behind(e.position): _diamond(g.cam.unproject_position(e.position), 13, Color(1, .35, .3))
 	# 照準
 	if walking and not riding: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))
 	elif g.mode == Game.Mode.FLY:
@@ -330,7 +327,7 @@ func set_map(on: bool) -> void:
 	map_open = on
 	map.visible = on
 	if on:
-		zoom = minf(map.size.x - 400, map.size.y) / (Galaxy.RADIUS * 2.3)   # 星系は16。銀河がまるごと、左の説明の右に収まるように開く
+		zoom = minf(map.size.x - 400, map.size.y) / (Galaxy.RADIUS * 2.3)   # 銀河がまるごと、左の説明の右に収まるように開く
 		map_c = Vector2(-200 / zoom, 0)
 		sel = -1
 		_refresh()
@@ -360,11 +357,11 @@ func _refresh() -> void:
 	jump_btn.text = "行き先の星を選択"
 	info.text = "右スティックで星を選択\nLT/RT: 拡大縮小\n十字キーと決定で実行" if Controls.pad else "星に触れて選択\n二本の指を広げる・狭める: 拡大縮小\n指でなぞる: 移動" if Controls.touch else "星をクリックして選択\nホイール: 拡大縮小\nドラッグ: 移動"
 	if sel >= 0:
-		var s: Galaxy.System = g.progress.systems[sel]
+		var s: Galaxy.System = g.progress.system(sel)
 		var err: String = g.jump_error(sel)
 		info.text = "%s\n%s" % [s.name, ("訪問済み" if g.progress.has_visited(sel) else "未踏の星系")]
 		var ws := []
-		for b in Galaxy.bodies(sel, ""): if b.theme != "": ws.append("・" + Themes.INFO[b.theme].jp)
+		for b in Galaxy.bodies(sel, ""): if b.landable(): ws.append("・" + b.label())
 		info.text += "\n" + "\n".join(ws.slice(0, 6)) + ("\n  ほか" if ws.size() > 6 else "")
 		jump_btn.disabled = err != ""
 		jump_btn.text = err if err != "" else "ワープする"
@@ -397,7 +394,7 @@ func _draw_map() -> void:
 	text(map, core + Vector2(0, -24), "銀河中心核", 15, GOLD, true)
 	text(map, hp + Vector2(0, -14), here.name + "(現在地)", 14, CY, true)
 	if sel >= 0:
-		var p := _scr(g.progress.systems[sel].pos)
+		var p := _scr(g.progress.system(sel).pos)
 		map.draw_arc(p, 12, 0, TAU, 32, Color.WHITE, 2, true)
 		map.draw_line(hp, p, Color(1, 1, 1, .4), 1, true)
 	map.draw_rect(Rect2(15, 15, 370, 440), Color(.03, .06, .12, .85))

@@ -7,12 +7,6 @@ static func rock(b: Body, far: bool) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = b.seed
 	var base: Color = b.cols[3].lightened(.12); var o := []
 	match b.theme:
-		"crystal":   # 地を割って生えた、六角の結晶の束
-			var ma := [Themes.mat(Color(.45, .4, .95), .07, .1, .12, 9), Themes.mat(Color(.3, .7, .9), .1, .1, .1, 9), Themes.mat(Color(.75, .4, .85), .07, .1, .14, 9)]
-			for i in 5 if far else 9:
-				var a := i * 2.4; var out := .18 + i * .12; var h := lerpf(2.7, .7, i / 9.0) * r.randf_range(.8, 1.2); var w := lerpf(.36, .16, i / 9.0)
-				var y := Vector3(cos(a) * out * .8, 1, sin(a) * out * .8).normalized(); var x := y.cross(Vector3(.2, .3, .93)).normalized(); var bs := Basis(x, y, x.cross(y)); var at := Vector3(cos(a) * out, -.3, sin(a) * out)
-				o.append([facet(Shape.cyl(w, w * .8, h, 6)), Transform3D(bs, at + y * h / 2), ma[i % 3]]); o.append([facet(Shape.cyl(0, w, w * 2.1, 6)), Transform3D(bs, at + y * (h + w * 1.05)), ma[i % 3]])
 		"machine":   # 半ば埋もれた機械の残骸: 筐体、突き出た軸、灯の残る継ぎ目
 			var hull := Themes.mat(Color(.3, .31, .34), 0, .12, .5, 4); var dark := Themes.mat(Color(.1, .1, .12), 0, .12, .4, 8); var lamp := Themes.mat(Color(1, .42, .08), 1.6, 0, .4, 9)
 			for i in 4:

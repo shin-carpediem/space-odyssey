@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 宇宙船: 飛行・着陸・事故・ワープ・戦闘
+# 宇宙船: 飛行・着陸・事故・ワープ
 
 func run() -> void:
 	await boot()
@@ -7,7 +7,6 @@ func run() -> void:
 	await accidents()
 	await landing()
 	await wormholes()
-	await combat()
 	await warp()
 	await core()
 
@@ -108,7 +107,7 @@ func wormholes() -> void:
 	await frames(4)
 	check(g.ship.position.distance_to(back.to.position) < back.to.R * 4 + 3000, "全速でも通りぬけずに抜ける %s" % back.to.body.name)
 	g.ship.speed = 0; g.ship.vel = Vector3.ZERO
-	for id in [1, 5, 9]:   # ほかの星系でも、口は星にめりこまず、戻りの口と対になる
+	for id in g.progress.systems.slice(1).map(func(s): return s.id):   # どの星系でも、口は星にめりこまず、戻りの口と対になる
 		g.load_system(id); await frames(3)
 		var bad := 0
 		for o in g.wormholes:
@@ -119,38 +118,13 @@ func wormholes() -> void:
 			if p.landable: check(p.doors.size() % 2 == 0 and p.doors.all(func(d): return absf(d.position.length() - p.R - p.height(d.basis.y)) < .5 and p.height(d.basis.y) >= p.sea + 8), "%s の扉 %d は陸の地面に立つ" % [p.body.name, p.doors.size()])
 	g.load_system(1); await frames(3)
 
-func combat() -> void:
-	title = "戦闘"
-	await ship_at(planet("地球"), Vector3(-1, .2, .3), 20000)
-	var foe := func(off: Vector3) -> void:
-		g.combat.spawn()
-		g.combat.pirates[-1].position = g.ship.position + off
-	foe.call(-g.ship.basis.z * 300)
-	var hits := 0
-	while g.combat.active() and hits < 40:
-		g.combat.fire(g.combat.pirates[0].position + Vector3(0, 0, 30), Vector3(0, 0, -1400), true)
-		hits += 1
-		await frames(3)
-	check(hits >= 2 and hits <= 10, "何発かで倒せる %d" % hits); check(said("海賊を撃破"))
-	g.combat.fire(g.ship.position + Vector3(0, 0, 20), Vector3(0, 0, -600), false)
-	await frames(5)
-	check(g.combat.bolts.is_empty() and g.mode == g.Mode.FLY, "敵弾が当たっても落ちない")
-	g.combat.fire(g.ship.position + Vector3(0, 50, 20), Vector3(0, 0, -600), false)
-	await secs(2)
-	check(g.combat.bolts.is_empty(), "外れた弾は消える")
-	foe.call(g.ship.basis.z * 500)
-	check(await until(func(): return not g.combat.bolts.is_empty(), 120), "海賊は撃ってくる")   # 向きを変える間合いは乱数しだい
-	foe.call(g.ship.basis.x * 9000)
-	await frames(2)
-	eq(g.combat.pirates.size(), 1, "遠くの海賊は諦める")
-
 func warp() -> void:
 	title = "ワープ"
-	var here: Vector3 = g.progress.systems[1].pos
-	var by: Array = range(2, Galaxy.COUNT)
-	by.sort_custom(func(a, b): return g.progress.systems[a].pos.distance_to(here) < g.progress.systems[b].pos.distance_to(here))
-	var close: int = by[0]
-	var edge: int = by[-1]
+	var here: Vector3 = g.progress.system(1).pos
+	var by: Array = g.progress.systems.slice(2)
+	by.sort_custom(func(a, b): return a.pos.distance_to(here) < b.pos.distance_to(here))
+	var close: int = by[0].id
+	var edge: int = by[-1].id
 	eq(g.jump_error(1), "現在地"); eq(g.jump_error(edge), "", "どんなに遠い星系へも跳べる")
 	eq(g.jump_error(0), "", "中心核へもはじめから行ける")
 	var old: Planet = g.planets[0]
@@ -159,18 +133,10 @@ func warp() -> void:
 	check(await until(func(): return g.mode == g.Mode.FLY, 8), "到着する")
 	eq(g.progress.sys_id, close); check(not is_instance_valid(old), "前の星系は片づく")
 	check(g.planets.any(func(p): return p.landable), "着陸できる星がある")
-	g.combat.next_raid = .1
-	await ship_at(g.planets[0], Vector3.UP, 5000)
-	check(await until(func(): return g.combat.active(), 3), "太陽系の外では海賊が出る")
 	g.jump(1)
 	await until(func(): return g.mode == g.Mode.FLY, 8)
 	await frames(2)
-	check(not g.combat.active(), "ワープで振り切れる")
 	eq(g.near.body.name, "地球", "地球に帰る")
-	g.combat.next_raid = .1
-	await ship_at(planet("地球"), Vector3.UP, 5000)
-	await secs(1)
-	check(not g.combat.active(), "太陽系には海賊が出ない")
 
 func core() -> void:
 	title = "中心核"

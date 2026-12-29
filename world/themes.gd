@@ -21,8 +21,8 @@ const INFO := {
 	"machine": {"jp": "機械生命の星", "type": "barren", "road": Color(.12, .14, .16), "glow": 1.2, "line": Color(1, .45, .1), "robot": true, "skin": Color(.6, .64, .68), "cloth": Color(.35, .38, .42),
 		"over": {"cols": [Color(.2, .21, .24), Color(.3, .31, .34), Color(.5, .5, .52), Color(.17, .17, .2)], "atmo": Color(.45, .5, .55), "clouds": .2},
 		"lines": ["有機生命体ヲ検出。歓迎プロトコルヲ起動シマス。", "創造主ハ 9,412年前ニ 外出中。留守番ヲ継続。", "質問: 『夢』トハ 充電中ノ 何デスカ?"]},
-	"crystal": {"jp": "水晶の聖域", "type": "exotic", "road": Color(.5, .55, .75), "glow": .9, "line": Color(.6, .5, 1), "skin": Color(.6, .8, 1), "cloth": Color(.7, .6, 1),
-		"over": {"cols": [Color(.55, .6, .8), Color(.36, .4, .66), Color(.85, .88, 1), Color(.28, .26, .5)], "atmo": Color(.5, .45, .95), "tree": -1},
+	"crystal": {"jp": "水晶の聖域", "type": "exotic", "towns": 0, "road": Color(.5, .55, .75), "glow": .9, "line": Color(.6, .5, 1), "skin": Color(.6, .8, 1), "cloth": Color(.7, .6, 1),
+		"over": {"cols": [Color(.55, .6, .8), Color(.36, .4, .66), Color(.85, .88, 1), Color(.28, .26, .5)], "atmo": Color(.5, .45, .95), "tree": -1, "clouds": .15, "gem": 1},
 		"lines": ["……聴こえますか。水晶が、あなたの名を歌っています。", "わたしたちは光を食べ、音で話すのです。", "あなたの集める結晶は、星の涙なのですよ。"]},
 	"colony": {"jp": "開拓ドーム基地", "type": "barren", "road": Color(.45, .45, .47), "glow": .5, "line": Color(1, .8, .3), "skin": Color(1, .8, .3), "cloth": Color(.92, .92, .95),
 		"lines": ["こちら開拓基地。補給船……じゃないのか、残念!", "ここから見る地球は最高だよ。", "掘削中に光る石碑を見つけたんだ。気味が悪くてね。"]}}

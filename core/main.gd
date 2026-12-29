@@ -24,7 +24,6 @@ var ship := Ship.new()
 var walker := Walker.new()
 var fauna := Fauna.new()
 var monsters := Monsters.new(self)
-var combat := Combat.new(self)
 var magic := Magic.new(self)
 var clock := 0.0             # 世界の時計
 var hush := 0.0              # 風が止む残り秒。敵の裂け目が開くと、草も塵もしばらく止まり、また動きだす
@@ -83,7 +82,6 @@ func load_system(id: int) -> void:
 	progress.arrive(id)
 	var s := progress.here()
 	fauna.clear(); monsters.clear()
-	combat.enter_system()
 	for p in planets:
 		world.remove_child(p)
 		p.free()
@@ -169,7 +167,6 @@ func _process(dt: float) -> void:
 			Mode.FLY: _fly(dt)
 			Mode.WALK: _walk(dt)
 			Mode.RIDE: _ride(dt)
-		if mode == Mode.FLY: combat.tick(dt)
 		magic.tick(dt); progress.tick(dt)
 		hush = maxf(0, hush - dt); var stir := 1 - smoothstep(0, .4, hush); clock += dt * stir; heavens.air.speed_scale = stir
 		_wildlife(dt)
@@ -410,7 +407,7 @@ func _wormhole(dt: float, was: Vector3) -> void:
 
 func _flying_action() -> Action:
 	if not near or not near.landable or alt >= 80: return null
-	if near.height((ship.position - near.position).normalized()) <= near.sea + 1: return Action.new("水面・溶岩には着陸できない")
+	if not near.body.gem and near.height((ship.position - near.position).normalized()) <= near.sea + 1: return Action.new("水面・溶岩には着陸できない")
 	return Action.new("[F] 着陸する", _land)
 
 func _riding_action() -> Action:

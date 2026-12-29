@@ -1,0 +1,201 @@
+class_name Gem
+# 水晶の星 (Body.gem)。地形の起伏、足もとの細かな結晶、壊せる結晶の群れ、見上げる大きさの柱と峰。質感は shaders/gem*.gdshader*
+# --- 地形 ---
+const AX := [Vector3(.91, .13, .39), Vector3(-.28, .52, .81), Vector3(.37, .88, -.29), Vector3(.05, -.41, .91), Vector3(-.77, .61, .18), Vector3(.58, -.33, .74), Vector3(-.49, -.79, .36)]
+static func _tri(x: float) -> float: return absf(fposmod(x, 2.0) - 1.0)
+
+# まっすぐな面だけでできた起伏。割れて段のついた台地と、面の立った峰。海は、海面の高さで平らに固まった結晶なので、地面と同じに歩ける
+static func land(p: Planet, dir: Vector3) -> float:
+	var way := habit(p.body); var q := dir * p.R; var c := p.n_cont.get_noise_3dv(q) + .06
+	var on := smoothstep(-.03, .05, c); var h := c * 1.1 * p.amp
+	if on > 0:
+		var v := p.n_crater.get_noise_3dv(q); var i := int((v + 1) * 499.0)   # 割れた区画ごとに一つの値 (-1〜1)
+		var e := (p.n_rift.get_noise_3dv(q) + 1) * .5 / p.n_rift.frequency   # 区画の縁からの隔たり (m)
+		h += on * ((6.0 + (v * 7.0 + 11.0 * _tri(q.dot(AX[i % 7]) / 78.0 + v * 13.0)) * way.slab) * minf(e / 8.0, 1.0) - 5.5 * maxf(0, 1 - e / 4.0) * rift(p, q))   # 区画ごとに、違う向きへ傾いた面。縁は面取りされ、所々で深く割れる
+		var fold := minf(_tri(q.dot(AX[2]) / 46.0), _tri(q.dot(AX[6]) / 61.0) + .15)   # 山すそを、まっすぐな稜と谷に折る (なだらかな丸い山にしない)
+		var k := clampf((c + (fold - .4) * .055 - .085) * 11.0, 0, 1)
+		if k > 0:
+			var a := _tri(q.dot(AX[0]) / 128.0 + 1.3); var b := _tri(q.dot(AX[3]) / 97.0 + .4); var d := _tri(q.dot(AX[5]) / 149.0)
+			h += k * p.amp * way.peak * (.85 + minf(c * 1.6, .6)) * maxf(0, minf(minf(a, b) + .22, d + .30) - .34)
+	return maxf(h, p.sea)
+
+# 大地が深く割れている度合い。割れ目は、とぎれとぎれに走る
+static func rift(p: Planet, q: Vector3) -> float: return smoothstep(-.12, .12, p.n_mtn.get_noise_3dv(q * .5))
+# 割れ目の底への近さ (底で1)。地形の網の色に載せ、gem_ground.gdshaderinc が奥の光を描く
+static func glowing(p: Planet, dir: Vector3) -> float:
+	var q := dir * p.R
+	return 0.0 if p.n_cont.get_noise_3dv(q) + .06 < .01 else clampf(1 - (p.n_rift.get_noise_3dv(q) + 1) * .5 / p.n_rift.frequency / habit(p.body).crack, 0, 1) * rift(p, q)
+
+# --- 星ごとの違い --- Body.gem の番号順
+# forms: 結晶の群れの形 (cluster の番号) / shapes: 大きな柱の形 [太さ, 平たさ, 角の数, 割れ口 (0 なら尖る)]。太さ 0 は晶洞 / many: 柱の数の倍率 / lean: 開き具合
+# slab: 割れた区画の傾きの大きさ / peak: 峰の高さ / stone: 石の色。土地ごとに四つのあいだを移り変わる / crack: 割れ目の光が届く幅 (m) / lamp: 奥にともる光の色。a は石の色から離れる度合い
+const HABITS := [
+	{"forms": [0, 1, 2, 3, 4, 5, 6, 7], "shapes": [[.13, 1.0, 6, 0.0], [.13, .82, 6, 0.0], [.14, 1.0, 6, .45], [.10, .66, 6, 0.0], [.15, .8, 5, .7], [0.0, 1.0, 0, 0.0]], "many": 1.0, "lean": 1.0, "slab": 1.0, "peak": 1.0, "crack": 6.0,
+		"stone": [Color(.01, .30, .40), Color(.03, .08, .46), Color(.21, .035, .46), Color(.52, .06, .29)], "lamp": Color(0, 0, 0, 0)},   # シリディア I: 太い柱と尖った峰に、すべての形が混ざる。青緑・藍・紫・薔薇。石の色のまま光る
+	{"forms": [1, 5, 1, 2], "shapes": [[.24, .16, 6, .5], [.20, .13, 6, 0.0], [.28, .14, 5, .7]], "many": .8, "lean": .8, "slab": 2.1, "peak": .45, "crack": 11.0,
+		"stone": [Color(.03, .22, .36), Color(.11, .30, .42), Color(.015, .08, .27), Color(.05, .27, .27)], "lamp": Color(1.9, .72, .13, 1)}]   # エウロパ: 薄い板が重なって傾く、低く割れた大地。氷の色の石の奥に、琥珀の火
+static func habit(b: Body) -> Dictionary: return HABITS[b.gem - 1]
+static func dye(b: Body, m: ShaderMaterial) -> ShaderMaterial:
+	m.set_shader_parameter("facets", load("res://world/facets.png")); m.set_shader_parameter("stone", PackedVector3Array(habit(b).stone.map(func(c): return Shape.v3(c)))); m.set_shader_parameter("lamp", habit(b).lamp); return m
+
+# --- 形 ---
+# 一本の結晶。面ごとに平らで、六角の幅も肩の高さも不ぞろい。cut が 0 より大きければ、先は斜めに割れた一枚の面。色は gem.gdshader が読む
+static func shard(st: SurfaceTool, r: RandomNumberGenerator, foot: Vector3, y: Vector3, h: float, w: float, sides := 6, cut := 0.0, flat := 1.0, fine := true, deep := 0.0) -> void:   # deep: 根を真下へ埋める深さ。斜面でも、地面から離れて見えない
+	y = y.normalized(); var x := y.cross(Vector3(.21, .32, .93)).normalized().rotated(y, r.randf() * TAU); var z := x.cross(y); var low := PackedVector3Array(); var top := PackedVector3Array()
+	var lean := r.randf() * TAU; var tip := minf(w * r.randf_range(1.5, 2.6), h * .55)
+	for i in sides:
+		var a := (i + r.randf_range(-.16, .16)) * TAU / sides; var o := (x * cos(a) + z * sin(a) * flat) * w * r.randf_range(.84, 1.14)
+		low.append(foot + o * 1.04 + Vector3.DOWN * deep); top.append(foot + o * (.94 if cut == 0 else 1.0) + y * (h - (tip * r.randf_range(.72, 1.22) if cut == 0 else cut * w * (1.2 + cos(a - lean)))))
+	var apex := foot + y * h + (x * cos(lean) + z * sin(lean) * flat) * w * .22
+	for i in sides:
+		var j := (i + 1) % sides
+		_face(st, [low[i], low[j], top[j], top[i]], [0, 0, .85, .85], r.randf(), foot + y * h * .4, fine)
+		if cut == 0: _face(st, [top[i], top[j], apex], [.85, .85, 1], r.randf(), foot + y * h * .4, fine)
+	if cut > 0: _face(st, Array(top), range(sides).map(func(_i): return 1.0), r.randf(), foot + y * h * .4, fine)
+
+static func _face(st: SurfaceTool, v: Array, g: Array, luck: float, core: Vector3, fine: bool, inward := false) -> void:
+	var n: Vector3 = (v[1] - v[0]).cross(v[2] - v[0]).normalized(); var m := Vector3.ZERO; var mg := 0.0
+	for i in v.size(): m += v[i] / v.size(); mg += float(g[i]) / v.size()
+	var back := (n.dot(m - core) < 0) != inward
+	if back: n = -n
+	st.set_normal(n)
+	for i in (v.size() if fine else v.size() - 2):   # 近景は面のまん中から扇に張り、縁までの距離を色に持たせる。遠景は縁を描かない
+		var tri := [[m, mg, 1.0], [v[i], g[i], 0.0], [v[(i + 1) % v.size()], g[(i + 1) % v.size()], 0.0]] if fine else [[v[0], g[0], 1.0], [v[i + 1], g[i + 1], 1.0], [v[i + 2], g[i + 2], 1.0]]
+		if not back: tri.reverse()   # 表は時計回り
+		for q in tri: st.set_color(Color(luck, q[1], q[2])); st.add_vertex(q[0])
+
+static func _done(st: SurfaceTool, b: Body, grain: float) -> ArrayMesh:
+	st.set_material(dye(b, Shape.shader("gem", {"grain": grain}))); st.index(); return st.commit()
+
+# 割れて口を開けた丸い晶洞。殻の内側から、結晶が中心へ向かって生える
+static func geode(st: SurfaceTool, r: RandomNumberGenerator, at: Vector3, s: float, fine: bool) -> void:
+	var tip := Basis(Vector3(r.randfn(), 0, r.randfn()).normalized(), r.randf_range(.35, .75)); var n := 9 if fine else 7; var rows := 4 if fine else 3; var pts := []
+	for j in rows + 1:
+		var ring := []; var th := lerpf(PI, PI * .36, j / float(rows))
+		for i in n: var a := (i + j * .5) * TAU / n; var k := s * r.randf_range(.9, 1.1); ring.append([at + tip * (Vector3(sin(th) * cos(a), cos(th), sin(th) * sin(a)) * k), at + tip * (Vector3(sin(th) * cos(a), cos(th), sin(th) * sin(a)) * k * .84)])
+		pts.append(ring)
+	for j in rows: for i in n:
+		var q := [pts[j][i], pts[j][(i + 1) % n], pts[j + 1][(i + 1) % n], pts[j + 1][i]]
+		_face(st, q.map(func(v): return v[0]), [.5, .5, .7, .7], r.randf() * .35, at, false); _face(st, q.map(func(v): return v[1]), [.0, .0, .3, .3], r.randf(), at, false, true)
+	for i in n: _face(st, [pts[rows][i][0], pts[rows][(i + 1) % n][0], pts[rows][(i + 1) % n][1], pts[rows][i][1]], [.9, .9, .9, .9], r.randf(), at, false)
+	for i in 22 if fine else 9:
+		var y := lerpf(-.96, .15, i / 22.0 if fine else i / 9.0); var a := i * 2.4; var o := tip * Vector3(sqrt(1 - y * y) * cos(a), y, sqrt(1 - y * y) * sin(a)); shard(st, r, at + o * s * .88, -o + Vector3(r.randfn(), r.randfn(), r.randfn()) * .12, s * r.randf_range(.28, .55), s * r.randf_range(.06, .11), 6 if fine else 4, 0, 1, false)
+
+static func _begin(sd: int) -> Array:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var r := RandomNumberGenerator.new(); r.seed = sd; return [st, r]
+static func _out(a: float, lift: float) -> Vector3: return Vector3(cos(a), lift, sin(a)).normalized()
+
+# 群れの根もと: 地面に半ば埋もれた割れ石の座と、まわりを囲む小さな結晶。地面から育って見えるように
+static func _root(st: SurfaceTool, r: RandomNumberGenerator, wide: float) -> void:
+	for i in 2: shard(st, r, Vector3(r.randfn() * .2, -.1, r.randfn() * .2), Vector3(r.randfn() * .10, 1, r.randfn() * .10), .26 - i * .1, wide * (.8 + i * .35), 7 - i, .06, 1, false, 1.2)
+	for i in 9: var a := i * 2.4 + .7; var o := wide * r.randf_range(.75, 1.25); shard(st, r, Vector3(cos(a) * o, -.1, sin(a) * o), _out(a, r.randf_range(1.2, 3.0)), r.randf_range(.3, .85), r.randf_range(.07, .16), 5, 0, 1, false, .8)
+
+# 壊せる結晶の群れ。大きさは岩 (半径およそ1.5) に合わせ、背の高いものも混ぜる
+static func cluster(form: int, body: Body, luck: int, far: bool) -> ArrayMesh:
+	var b := _begin(body.seed * 7 + form + luck * 100); var st: SurfaceTool = b[0]; var r: RandomNumberGenerator = b[1]; var ok := not far
+	match form:
+		0:   # 寄り合って立つ柱の束
+			for i in 5 if far else 10: var a := i * 2.4; var o := .12 + i * .11; shard(st, r, Vector3(cos(a) * o, -.4, sin(a) * o), _out(a, 3.6 - i * .26), lerpf(3.4, .9, i / 10.0) * r.randf_range(.8, 1.2), lerpf(.42, .17, i / 10.0), 6, 0, 1, ok, 1.0)
+		1:   # 重なって開く、薄い刃の薔薇
+			for i in 5 if far else 9: var a := i * 2.4; shard(st, r, Vector3(cos(a) * .18 * (i % 3), -.35, sin(a) * .18 * (i % 3)), _out(a, lerpf(2.4, .35, i / 9.0)), r.randf_range(1.3, 2.1), r.randf_range(.5, .85), 6, .45, .16, ok, 1.0)
+		2:   # 互いに食い込んで育った、四角い結晶
+			for i in 4 if far else 8: var a := i * 2.4; var w := lerpf(.95, .3, i / 8.0); shard(st, r, Vector3(cos(a) * i * .17, -.45, sin(a) * i * .17), Vector3(r.randfn() * .28, 1, r.randfn() * .28), w * r.randf_range(1.3, 2.1), w, 4, .06, 1, ok, 1.0)
+		3:   # 一点から四方へ吹き出した針
+			for i in 9 if far else 20: shard(st, r, Vector3(0, -.15, 0), _out(i * 2.4, lerpf(3.0, .12, i / 20.0)), r.randf_range(1.2, 2.5), r.randf_range(.05, .10), 4, 0, 1, false, .6)
+		4:   # 一本だけ抜きんでた大柱と、根もとの子
+			shard(st, r, Vector3(0, -1, 0), Vector3(r.randfn() * .10, 1, r.randfn() * .10), 8.6, .85, 6, 0, 1, ok, 1.2)
+			for i in 2 if far else 5: var a := i * 2.4 + 1; shard(st, r, Vector3(cos(a) * .75, -.5, sin(a) * .75), _out(a, 1.9), r.randf_range(1.6, 3.2), r.randf_range(.22, .4), 6, 0, 1, ok, 1.0)
+		5:   # 割れて傾いた、大きな板
+			for i in 2 if far else 4: var a := i * 1.9; shard(st, r, Vector3(cos(a) * i * .6, -.5, sin(a) * i * .6), _out(a, 1.9 + i * .3), r.randf_range(1.7, 2.8), r.randf_range(.9, 1.4), 5, .55, .22, ok, 1.4)
+		6:   # 折れて切り株になった太い柱と、そばに倒れた胴
+			shard(st, r, Vector3(0, -.6, 0), Vector3(.10, 1, -.06), 2.0, .95, 6, .35, 1, ok, 1.0); shard(st, r, Vector3(1.2, .10, -1.0), Vector3(.35, .06, 1), 2.9, .62, 6, .3, 1, ok)
+			for i in 0 if far else 3: var a := i * 2.1 + .5; shard(st, r, Vector3(cos(a) * 1.2, -.3, sin(a) * 1.2), _out(a, 2.2), r.randf_range(.7, 1.3), .2, 6, 0, 1, ok, 1.0)
+		_: geode(st, r, Vector3(0, .35, 0), 1.35, ok)
+	if ok: _root(st, r, [.8, .8, 1.0, .5, 1.1, 1.1, 1.2, 1.2][form])
+	return _done(st, body, 1.0)
+static func forms(b: Body, far: bool) -> Array: var f: Array = habit(b).forms; return range(f.size()).map(func(i): return cluster(f[i], b, i, far))
+
+# 草の代わりに床を覆う、指ほどの結晶。花の代わりの、少し大きく澄んだひと株
+static func floor_bits(body: Body, luck: int, big: bool) -> ArrayMesh:
+	var b := _begin(body.seed + 91 + luck); var st: SurfaceTool = b[0]; var r: RandomNumberGenerator = b[1]
+	shard(st, r, Vector3(0, -.05, 0), Vector3(r.randfn() * .12, 1, r.randfn() * .12), .11, .17 if big else .26, 5, .1, 1, false, .45)   # 根もとの割れ石
+	for i in 6 if big else 8:
+		var a := i * 2.4; var o := .06 * i if big else .11 * sqrt(i * 1.6); var h := lerpf(.75, .25, i / 6.0) if big else lerpf(.42, .12, i / 9.0) * r.randf_range(.7, 1.3)
+		shard(st, r, Vector3(cos(a) * o, -.08, sin(a) * o), _out(a, r.randf_range(1.6, 3.6)), h + .08, h * r.randf_range(.13, .20), 5 if big else 4, 0, 1, false, .45)
+	return _done(st, body, 5.0)
+
+# 丘の稜線と急な斜面に突き出る、割れた棚。平たい厚板が、ずれて重なる。歩ける所と地面の高さは変えない (押し返さない)
+static func ledge(body: Body) -> ArrayMesh:
+	var b := _begin(body.seed + 57); var st: SurfaceTool = b[0]; var r: RandomNumberGenerator = b[1]
+	for i in 4: shard(st, r, Vector3([.0, -.30, .22, -.55][i], -.02 - i * .13, [.0, .62, -.70, -.35][i]), Vector3(.05 + r.randfn() * .04, 1, r.randfn() * .05), [.20, .15, .24, .13][i], [.95, .70, .62, .50][i], [6, 5, 7, 5][i], .03, .72, false, .22)
+	return _done(st, body, .35)
+static func ledges(p: Planet, k: Vector4i, a0: float, b0: float, step: float) -> Array:
+	var out := []; var r := RandomNumberGenerator.new(); r.seed = hash([p.body.seed, k, "ledge"])
+	for i in 34:
+		var dir := Planet.face_dir(k.x, a0 + r.randf() * step, b0 + r.randf() * step); var s := r.randf_range(5.0, 13.0); var luck := r.randf(); var h := p.natural_height(dir)
+		if h < p.sea + 6: continue
+		var n := p.normal_at(dir); var steep := n.dot(dir); var t := dir.cross(Vector3(.3, .8, .5)).normalized().rotated(dir, r.randf() * TAU); var reach := 26.0 / p.R
+		var crest := h - (p.natural_height((dir + t * reach).normalized()) + p.natural_height((dir - t * reach).normalized())) * .5   # まわりより出ているほど、輪郭に効く
+		if steep < .55 or crest < 5.0 and (steep > .86 or luck > .3): continue
+		var lean: Vector3 = AX[int((p.n_crater.get_noise_3dv(dir * p.R) + 1) * 499.0) % 7]; var up := (dir + lean.slide(dir).normalized() * .22 + n * .25).normalized()   # 割れた区画ごとに、棚の向きがそろう
+		var x := (n.slide(up) if steep < .985 else t.slide(up)).normalized(); out.append(Transform3D(Basis(x * s, up * s, x.cross(up) * s), dir * (p.R + h)))   # 斜面では、谷の側へ張り出す
+	return out
+
+# --- 見上げる大きさの柱と峰 --- 壊れず、押し返す。海からも生える
+class Pillar:
+	var foot: Vector3; var up: Vector3; var h: float; var w: float   # 星の座標。up は柱の向き
+var pillars: Array[Pillar] = []
+var _near := {}          # 立方の升 -> 柱の番号。当たりを調べる柱を絞る
+const PLOT := 320.0
+
+func _init(p: Planet) -> void:
+	var r := RandomNumberGenerator.new(); r.seed = p.body.seed * 17 + 5; var way := habit(p.body); var many := 150; var shapes := []; var at := []
+	for i in way.shapes.size():
+		var b := _begin(p.body.seed + 300 + i); var s: Array = way.shapes[i]
+		if s[0] > 0:
+			shard(b[0], b[1], Vector3(0, -.22, 0), Vector3.UP, 1.22, s[0], s[2], s[3], s[1])
+			for q in 7: var e := q * 2.4; shard(b[0], b[1], Vector3(cos(e) * s[0] * .95, -.02, sin(e) * s[0] * .95 * lerpf(1, s[1], .7)), _out(e, 1.9), b[1].randf_range(.06, .15), b[1].randf_range(.018, .034), 5, 0, 1, true, .12)   # 根もとを囲む子
+		else: geode(b[0], b[1], Vector3(0, .13, 0), .30, true)
+		shapes.append(_done(b[0], p.body, .05)); at.append([])
+	for i in many:
+		var y := 1.0 - (i + .5) * 2.0 / many; var a := i * 2.399963 + p.body.seed % 11; var dir := (Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)) + Vector3(r.randfn(), r.randfn(), r.randfn()) * .05).normalized()
+		var grand := i % 9 == 4; var size := r.randf_range(150, 270) if grand else r.randf_range(38, 105); var turn := r.randf() * TAU; var n := maxi(1, roundi((r.randi_range(6, 9) if grand else r.randi_range(3, 7)) * way.many)); var luck: Array = range(n * 4).map(func(_q): return r.randf())
+		var ground := dir * (p.R + p.natural_height(dir))
+		if p.ruin_near(ground, 190 + size * .5) or p.doors.any(func(d): return d.position.distance_to(ground) < 26 + size * .55): continue
+		var t := dir.cross(Vector3(.3, .8, .5)).normalized()
+		for j in n:   # まん中に主の一本、まわりへ開く子
+			var k := (i + j) % shapes.size(); var s: Array = way.shapes[k]; var ball: bool = s[0] == 0
+			var out := t.rotated(dir, turn + j * 2.4); var h: float = size * (1.0 if j == 0 else lerpf(.72, .25, float(j) / n) * lerpf(.8, 1.2, luck[j * 4]))
+			var foot := (ground + out * (size * .09 * sqrt(j) * lerpf(1.0, 1.7, luck[j * 4 + 1]) * (2.4 if ball else 1.0))).normalized(); foot *= p.R + p.natural_height(foot)
+			var up: Vector3 = (dir + out * way.lean * (.10 * luck[j * 4 + 2] if j == 0 else lerpf(.16, .62, luck[j * 4 + 2]))).normalized(); var fat := lerpf(.75, 1.35, luck[j * 4 + 3]) if not ball else 1.0; var x: Vector3 = up.cross(t).normalized().rotated(up, luck[j * 4] * TAU)
+			at[k].append(Transform3D(Basis(x * h * fat, up * h, x.cross(up) * h * fat), foot))
+			var q := Pillar.new(); q.foot = foot; q.up = up; q.h = h * (.45 if ball else 1.0); q.w = (.33 if ball else s[0] * fat * 1.02) * h; pillars.append(q)
+	for i in pillars.size():
+		var q := pillars[i]; var top := q.foot + q.up * q.h; var a := ((q.foot.min(top) - Vector3.ONE * (q.w + 8)) / PLOT).floor(); var b := ((q.foot.max(top) + Vector3.ONE * (q.w + 8)) / PLOT).floor()
+		for x in range(a.x, b.x + 1): for y in range(a.y, b.y + 1): for z in range(a.z, b.z + 1): _near.get_or_add(Vector3i(x, y, z), []).append(i)
+	for k in shapes.size():
+		if at[k].is_empty(): continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = shapes[k]; mm.instance_count = at[k].size(); p.adopt(shapes[k])
+		for i in at[k].size(): mm.set_instance_transform(i, at[k][i])
+		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.name = "柱%d" % k; p.add_child(n)
+
+# pos が柱の中か margin 以内なら、その柱と、軸からの隔たり
+func _hit(pos: Vector3, margin: float) -> Array:
+	for i in _near.get(Vector3i((pos / PLOT).floor()), []):
+		var q := pillars[i]; var l := pos - q.foot; var t := l.dot(q.up)
+		if t < -q.h * .2 or t > q.h + margin: continue
+		var w := q.w * minf(1.0, (q.h - t) / (q.h * .28) + .12) + margin; var d := l - q.up * t   # 先は細る
+		if d.length_squared() < w * w: return [q, d, w]
+	return []
+
+# 柱から、地面に沿って押し出す。束の中で挟まれないよう、いちばん近い空きを外へ探す
+func push_out(pos: Vector3, margin: float) -> Vector3:
+	var hit := _hit(pos, margin)
+	if hit.is_empty(): return pos
+	var up := pos.normalized(); var r := pos.length(); var side: Vector3 = hit[1].slide(up).normalized() if hit[1].slide(up).length() > .01 else up.cross(Vector3(.3, .8, .5)).normalized(); var need: float = hit[2] - hit[1].length() + .02
+	for i in 24:
+		var reach := need * (1 + i * .35) + i * i * .12
+		for k in 13:   # まっすぐ外、だめなら左右へ少しずつ
+			var to := (pos + side.rotated(up, (k + 1 >> 1) * (.5 if k & 1 else -.5)) * reach).normalized() * r
+			if _hit(to, margin).is_empty(): return to
+	return pos + side * need

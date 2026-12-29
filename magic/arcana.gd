@@ -16,10 +16,9 @@ const DUSK := Color(1, .2, .22)
 var g: Game
 var m: Magic
 
-# 魔法が起きる場所。原点が狙った点、+Y が上、-Z が術者から見た奥。船の戦いでは敵を追いかける
+# 魔法が起きる場所。原点が狙った点、+Y が上、-Z が術者から見た奥
 class Stage extends Node3D:
 	var p: Planet            # 大地の上なら、その惑星
-	var foe: Combat.Pirate
 	var k := 1.0             # 威力。範囲と見た目の倍率
 	var hand: Node3D         # 術者の手元
 	var dist: float
@@ -28,16 +27,13 @@ class Stage extends Node3D:
 	var crush := false       # 番人の殻を、一度の当たりで一段砕く重い技
 	var burn := -1.0         # 壊したものが燃える割合。0 以上なら、技の色によらずこの値 (水・岩・鋼は燃やさない)
 	func grip() -> Vector3: return to_local(hand.global_position)
-	func _process(_dt: float) -> void:
-		if is_instance_valid(foe): position = foe.position
 
 func _init(game: Game, magic: Magic) -> void: g = game; m = magic
 
 func _stage(sec: float) -> Stage:
 	var s := Stage.new(); s.k = m.power; s.cast = m.casts; s.add_to_group("spell")
 	var look := m._look(); var up := g.ship.basis.y
-	s.foe = g.combat.pirate_ahead(look, 2500) if g.mode == Game.Mode.FLY else null
-	if g.near and g.near.landable and g.alt < FAR and not s.foe:
+	if g.near and g.near.landable and g.alt < FAR:
 		s.p = g.near
 		var eye := m._eye(); var at := m._ground_ahead(FAR); up = eye.normalized()
 		if at == Vector3.INF: at = eye + look * 90 * BIG   # 空へ向けたら、空中で
@@ -52,7 +48,7 @@ func _stage(sec: float) -> Stage:
 		var p := s.p; var zone := [up, 60.0]; p.falling.append(zone)   # あたりの生き物も住人も乗り物も、その場から離れる。技が済んでもしばらくは戻らない
 		p.create_tween().tween_callback(func(): p.falling.erase(zone)).set_delay(sec + 8)
 	else:
-		s.position = s.foe.position if s.foe else g.cam.position + look * 220 * BIG * maxf(s.k / Magic.POWER, 1)   # 大きな技ほど遠くで起こす。画面が光で埋まらない
+		s.position = g.cam.position + look * 220 * BIG * maxf(s.k / Magic.POWER, 1)   # 大きな技ほど遠くで起こす。画面が光で埋まらない
 		s.dist = g.cam.position.distance_to(s.position)
 		g.world.add_child(s)
 	var ahead := look.slide(up)
@@ -67,18 +63,15 @@ func _stage(sec: float) -> Stage:
 	Fx.script(s, [[sec, s.queue_free]])
 	return s
 
-# at(s の中の位置)から r 以内を壊す。海賊にも当たる
+# at(s の中の位置)から r 以内を壊す。宇宙では、光るだけで何も壊れない
 const HIT := 1.5   # 技の威力の倍率
 func _hit(s: Stage, at: Vector3, r: float, dmg: float) -> void: g.monsters.hit_near(at, r, dmg * HIT, s.cast, s.crush)
 
 func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
+	if not s.p: return
 	var w := s.position + s.basis * at; r = minf(r * BIG * AREA, REACH)
-	if s.p:
-		m._break(s.p, s.p.things_near(w, r).filter(func(f): return not s.p.scars.has(f.id)), save, w, r, s.burn if s.burn >= 0 else {FIRE: .9, THUNDER: .5}.get(m._tint, .25))   # 火の技はよく燃え、雷も火を呼ぶ
-		g.fauna.scatter(w, r * 4); _hit(s, w, r, 70 * s.k)
-	else:
-		for e in g.combat.pirates.duplicate():
-			if e == s.foe or e.position.distance_to(w) < r + e.r + 4: g.combat.strike(e, 90 * s.k * HIT)
+	m._break(s.p, s.p.things_near(w, r).filter(func(f): return not s.p.scars.has(f.id)), save, w, r, s.burn if s.burn >= 0 else {FIRE: .9, THUNDER: .5}.get(m._tint, .25))   # 火の技はよく燃え、雷も火を呼ぶ
+	g.fauna.scatter(w, r * 4); _hit(s, w, r, 70 * s.k)
 
 # 大地をえぐる。遺構のそばと空中では何も起きない
 func _crater(s: Stage, r: float) -> void:

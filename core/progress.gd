@@ -10,7 +10,8 @@ var sys_id := Galaxy.START
 var visited := {}            # 訪れた星系
 var scars := Scars.new()    # 魔法で壊したもの
 
-func here() -> Galaxy.System: return systems[sys_id]
+func system(id: int) -> Galaxy.System: return systems.filter(func(s): return s.id == id)[0]
+func here() -> Galaxy.System: return system(sys_id)
 
 # --- 航路 ---
 func has_visited(id: int) -> bool: return visited.has(str(id))
@@ -67,7 +68,8 @@ func restore() -> void:
 		return
 	# 種類の違う値が入っていたら、その項目だけ初期値にする
 	var pick := func(k: String, normal): return j[k] if typeof(j.get(k)) == typeof(normal) else normal
-	sys_id = clampi(int(pick.call("sys", float(sys_id))), 0, systems.size() - 1)
+	var at := int(pick.call("sys", float(sys_id)))
+	if systems.any(func(s): return s.id == at): sys_id = at   # なくなった星系での記録は、地球から始める。壊したものなどの記録は、そのまま持ちつづける
 	visited = pick.call("visited", {})
 	scars.broken = pick.call("broken", {})
 	scars.wards = pick.call("wards", {})
