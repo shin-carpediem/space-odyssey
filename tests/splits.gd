@@ -3,7 +3,7 @@ extends "res://tests/wounds.gd"
 
 func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); g.fauna.wait = 1e9; g.monsters.wait = 1e9; w = earth.grand
-	await woods(); await temple(); await gate(); await crystal()
+	await woods(); await marks(); await temple(); await gate(); await crystal()
 
 func woods() -> void:
 	title = "木と岩"; await land(earth, meadow(earth, Planet.latlon(50, 60))); var st := earth.stumps
@@ -19,6 +19,14 @@ func woods() -> void:
 	check(await until(func(): return grass.get_shader_parameter("mess_n") == 0, 5), "草花も戻る")
 	earth.set_broken(tree, true); earth.dig(tree.pos(), 30, 9); await until(earth.still, 6); await frames(30); check(not st.standing.has(tree.id), "えぐれた跡には、根もとも残らない")
 	earth.set_broken(tree, false); earth.fill(here(), 3000, .1); await until(earth.still, 5)
+
+# 穴を開けない技も、壊す物のない野原に浅い跡を残す
+func marks() -> void:
+	title = "浅い跡"; earth.scars.wrecks.erase(earth._crater_key()); var last := func(): var a: Array = earth.scars.wrecks.get(earth._crater_key(), []); return int(a[-1][5]) if a and a[-1].size() > 5 else 0
+	for q in [["岩塊崩落", Scars.Mark.HOLLOW], ["千樹縛鎖", Scars.Mark.ROOTS], ["万剣降臨", Scars.Mark.STABS]]:
+		var at := here(); await look(at + at.normalized().cross(Vector3.UP).normalized() * 40 - at.normalized() * 2); earth.scars.wrecks.erase(earth._crater_key()); await cast(q[0]); check(await until(func(): return last.call() == q[1], 6), "%s: 跡が残る %d" % [q[0], last.call()])
+	var list: Array = earth.scars.wrecks[earth._crater_key()]; var was := list.duplicate(true); earth._spare_towns(); check(earth.scars.wrecks[earth._crater_key()] == was, "読み直しても、跡の種類は変わらない"); check(earth.mat.get_shader_parameter("wreck_m")[-1] == Scars.Mark.STABS and earth.craters.is_empty(), "地面に伝わり、穴は開かない")
+	earth.wreck(Vector3(list[-1][0], list[-1][1], list[-1][2]) * earth.R, 5); check(last.call() == Scars.Mark.STABS, "ほかの跡が重なっても、消えない"); earth.mend(here(), 3000); check(earth.scars.wrecks[earth._crater_key()].is_empty(), "戻る")
 
 func temple() -> void:
 	title = "遺構"; var n := earth.ruins[0]; var h := host("ruin:0"); var body: MeshInstance3D = n.get_meta("body"); var mesh := body.mesh; var up := n.basis.y; var way := n.basis.z

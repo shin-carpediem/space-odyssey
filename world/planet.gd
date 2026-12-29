@@ -895,7 +895,7 @@ func _spare_towns() -> void:
 		for a in q[0][_crater_key()]:
 			var d := Vector3(a[0], a[1], a[2]).normalized(); var hit := _met(cities, d, a[3])
 			if hit.any(func(c): return c.distance(d) + a[3] * 1.7 <= c.span()): continue
-			left.append(a.slice(0, q[1]) + ([_marks(hit)] if hit else []))
+			left.append(a.slice(0, q[1]) + ([_marks(hit)] if hit or a.size() > q[1] + 1 else []) + a.slice(q[1] + 1))   # 街のあとに、浅い跡の種類が続く
 		q[0][_crater_key()] = left
 static func _mask(kept: Array, held: Array) -> int: return kept.reduce(func(m, c): return m | (1 << held.find(c)) if c in held else m, 0)   # held の何番目かを、桁で表す。24 まで (dent.gdshaderinc の held の長さ)
 
@@ -922,12 +922,13 @@ func adopt(mesh: Mesh) -> void:
 		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_sea", Body.NO_SEA if body.gem else sea); m.set_shader_parameter("dent_at", _told); _tell_dents([m], _close); _mess = [null]
 
 # 壊した跡を残す。同じ所なら広げるだけ
-func wreck(pos: Vector3, r: float, kept: Array[City] = []) -> void:
+func wreck(pos: Vector3, r: float, kept: Array[City] = [], mark := Scars.Mark.NONE) -> void:
 	var a: Array = scars.wrecks.get_or_add(_crater_key(), []); var d := pos.normalized()
 	kept = _met(kept, d, r); var spare := _marks(kept)
 	var near := a.filter(func(w): return Vector3(w[0], w[1], w[2]).distance_to(d) * R < w[3] * .5 and _named(w[4] if w.size() > 4 else []) == kept)
-	if near.is_empty(): a.append([d.x, d.y, d.z, r] + ([spare] if spare else []))
+	if near.is_empty(): near = [[d.x, d.y, d.z, r] + ([spare] if spare else [])]; a.append(near[0])
 	else: near[0][3] = maxf(near[0][3], r)
+	if mark: near[0].resize(6); near[0][4] = spare; near[0][5] = mark
 	if a.size() > Scars.MAX_CRATERS: a.pop_front()   # 古いものから風化する
 	_tell_wrecks()
 
@@ -951,6 +952,7 @@ func _tell_wrecks() -> void:
 	mat.set_shader_parameter("wreck_n", a.size())
 	mat.set_shader_parameter("wreck_c", PackedVector3Array(a.map(func(w): return Vector3(w[0], w[1], w[2]))))
 	mat.set_shader_parameter("wreck_r", PackedFloat32Array(a.map(func(w): return w[3])))
+	mat.set_shader_parameter("wreck_m", PackedInt32Array(a.map(func(w): return int(w[5]) if w.size() > 5 else 0)))
 	mat.set_shader_parameter("wreck_k", PackedInt32Array(a.map(func(w): return _mask(_named(w[4]), cities) if w.size() > 4 else 0)))   # こちらの桁は、街の番号 (city_c の並び)
 
 # 誰も寄りつかない所: [向き, 半径, 落下中か, 守られていて逃げなくてよい街]。隕石が落ちてくる一帯と、えぐれた跡
