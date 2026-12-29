@@ -10,24 +10,26 @@ uniform bool vivid=false; // 色を頂点から取る (花、名のある山)
 uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大きく揺れる
 uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; uniform float strata=0.0; // 木肌の苔 (地球の森) / 水平の地層の帯 (赤い一枚岩)
 uniform float crag=0.0; // 名のある高峰と花こう岩の一枚岩 (wonders.gd) を、遠くからも割れた岩に見せる強さ
-uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌に間近で重ねる質感と、高峰と花こう岩の割れ。まわりの山 (terrain.gdshader) と同じ絵 (world/ground.py)
+uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌の割れ目と苔 (bark.png) か、高峰と花こう岩の割れ (ground.png。まわりの山 terrain.gdshader と同じ絵)。どちらも world/ground.py が作る
 #include "emerge.gdshaderinc"
 uniform float star=0.0; // star: 空気のない星の遺構。日かげでも、切り石の上の縁と、基壇の段だけが星明かりで読める
 #include "dent.gdshaderinc"
 varying float char_; // 焼け跡の花と倒木は、草と一緒に焦げる
-varying vec3 p; varying vec3 n; varying float mossy; varying vec3 grain; // 苔の付きやすさ: 北を向く面と、上を向く面 / 幹や枝の軸から見た実寸の場所 (z が軸に沿う長さ)
+varying vec3 p; varying vec3 n; varying float mossy; varying vec3 grain; varying vec2 peel_at; // 苔の付きやすさ: 北を向く面と、上を向く面 / 幹や枝の軸から見た実寸の場所 (z が軸に沿う長さ) / 木肌の絵の場所。周をぐるりと整数回で巻く
 void vertex(){ p=VERTEX; n=NORMAL; mossy=0.0; if(reach>0.0) VERTEX*=emerge(MODEL_MATRIX[3].xyz+INSTANCE_CUSTOM.xyz+dent_lift(MODEL_MATRIX[3].xyz+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
-	if(lush>0.0){ vec3 u=normalize(MODEL_MATRIX[1].xyz), w=normalize(mat3(MODEL_MATRIX)*NORMAL); grain=vec3(vec2(cos(UV2.x),sin(UV2.x))*COLOR.r*2.0,UV2.y)*length(MODEL_MATRIX[0].xyz); mossy=dot(w,normalize(vec3(0.0,1.0,0.0)-u*u.y+1e-4))*0.6+dot(w,u)*0.9; }
+	if(lush>0.0){ vec3 u=normalize(MODEL_MATRIX[1].xyz), w=normalize(mat3(MODEL_MATRIX)*NORMAL); grain=vec3(vec2(cos(UV2.x),sin(UV2.x))*COLOR.r*2.0,UV2.y)*length(MODEL_MATRIX[0].xyz); peel_at=vec2(UV2.x/6.2831853*floor(COLOR.a*16.0+0.5),grain.z*0.7); mossy=dot(w,normalize(vec3(0.0,1.0,0.0)-u*u.y+1e-4))*0.6+dot(w,u)*0.9; }
 	if(kind==7) p*=length(MODEL_MATRIX[0].xyz); // 岩の模様は実寸で。大岩で模様が引き伸びない
 	if(sway>0.0){ vec3 o=MODEL_MATRIX[3].xyz; float ph=game_time*1.7+o.x*0.9+o.z*0.7; float k=VERTEX.y*VERTEX.y*sway; VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+0.8)*k; VERTEX.z+=cos(ph*0.8)*k; }
 	char_=0.0; if(dent_n>0||trench_n>0){ vec3 to=normalize(MODEL_MATRIX[3].xyz-dent_at); if(reach>0.0||sway>0.0) char_=max(charred(MODEL_MATRIX[3].xyz),trench_burn(to,dent_R,0.0)); if(sway>0.0) VERTEX*=burnt_off(MODEL_MATRIX[3].xyz)*trench_left(to,dent_R); VERTEX+=dent_local(MODEL_MATRIX); }
 }
 float seam(float x,float w){ return smoothstep(w,w*0.35,0.5-abs(fract(x)-0.5)); }
+// 木肌の絵を一枚読む。x 割れ目の高さ y 苔の毛 zw 画面の一画素ぶんの高さの差 (絵が持つ傾きから解くので、画素の四角が出ない)
+vec4 peel(vec2 q,vec2 dx,vec2 dy){ vec4 t=textureGrad(ground,q,dx,dy); vec2 s=(t.gb-0.5)*240.0; return vec4(t.r,t.a,dot(s,dx),dot(s,dy)); }
 void fragment(){
 	vec3 base_c=dec(vivid?COLOR.rgb:base.rgb);
 	vec3 a=abs(n); vec2 q=a.y>max(a.x,a.z)?p.xz:(a.x>a.z?p.zy:p.xy);
 	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist); float mid=smoothstep(260.0,30.0,dist);
-	vec3 c=base_c; float ro=rough; float h=0.0; float me=metal;
+	vec3 c=base_c; float ro=rough; float h=0.0; float me=metal; vec2 rise=vec2(0.0);
 	float g=fbm(p*0.9); vec3 stars=vec3(0.0);
 	if(kind==0||kind==10){
 		float f=vnoise(p*11.0), ff=vnoise(p*55.0);
@@ -65,17 +67,16 @@ void fragment(){
 		float an=atan(p.z,p.x)*3.0, al=p.y; vec3 gr=grain+vec3((g-0.5)*0.22,(g-0.5)*-0.16,0.0); // 筋は少しうねる
 		float r=lush>0.0?vnoise(gr*vec3(7.0,7.0,1.1))*0.5+vnoise(gr*vec3(27.0,27.0,3.6)+4.0)*0.5:vnoise(vec3(an*2.6,al*1.3,1.0))*0.6+vnoise(vec3(an*7.0,al*4.0,4.0))*0.4;
 		c*=mix(lush>0.0?0.85:0.45,lush>0.0?1.05:1.3,r)*mix(0.8,1.15,g); h=r*0.05*mid; ro=0.95; // 老木では、ぼやけた太い筋を弱め、割れ目の質感に任せる
-		if(lush>0.0){ // 根もとと北側から這い上がる苔。割れ目に先に付き、日の当たる側には地衣の斑
-			float cover=mossy+lush*0.9-0.75-max(p.y-0.4,0.0)*0.22/max(lush,0.2)+(g-0.5)*1.5+(vnoise(p*3.1)-0.5)*0.9-(r-0.5)*0.5; float m=smoothstep(0.0,0.28,cover);
-			float tuft=vnoise(p*46.0)*0.6+vnoise(p*17.0)*0.4; float fur=min(abs(vnoise(gr*vec3(13.0,13.0,1.7)+7.0)-0.5)*3.2,1.0)*0.6+vnoise(gr*vec3(55.0,55.0,9.0)+2.0)*0.4; c*=mix(1.0,mix(0.62,1.2,smoothstep(0.25,0.7,fur)),mid); h+=fur*0.022*mid*smoothstep(40.0,12.0,dist); // 老いた木の深い割れ目。細い溝が、軸に沿って網のようにつながる
-			c=mix(c,vec3(0.16,0.17,0.13),smoothstep(0.5,0.72,vnoise(p*4.3+3.0)*0.6+vnoise(p*11.0)*0.4)*0.4*(1.0-m)*min(lush,1.0));
-			c=mix(c,mix(vec3(0.018,0.030,0.008),vec3(0.085,0.115,0.026),tuft*mix(0.75,1.2,g)),m*0.93); h=mix(h,0.03+tuft*0.018,m*mid);
-			vec2 qx=vec2(grain.x*1.6,grain.z*0.45), qy=vec2(grain.y*1.6+0.37,grain.z*0.45); vec4 dx=vec4(dFdx(qx),dFdx(qy)), dy=vec4(dFdy(qx),dFdy(qy)); float by=smoothstep(0.35,0.65,abs(grain.x)/max(length(grain.xy),1e-3));
-			float close=smoothstep(6.0,2.5,dist), seen=smoothstep(26.0,12.0,dist)*(1.0-close); vec4 t=vec4(0.0);
-			if(seen+close>0.0){ t=mix(textureGrad(ground,qx,dx.xy,dy.xy),textureGrad(ground,qy,dx.zw,dy.zw),by); c*=mix(1.0,mix(0.12+2.1*t.b,0.5+1.1*t.r,m),seen); } // 少し離れた幹にも、割れ目のくっきりした筋
-			if(close>0.0){ // 間近では、軸に沿って伸びる割れと、苔の一本ずつを重ねる
-				vec4 u=mix(textureGrad(ground,qx*3.1,dx.xy*3.1,dy.xy*3.1),textureGrad(ground,qy*3.1,dx.zw*3.1,dy.zw*3.1),by);
-				float crack=t.b*0.6+u.b*0.4, hair=t.r*0.4+u.r*0.6; c*=mix(1.0,mix(0.12+2.1*crack,0.15+1.5*hair,m),close); h+=mix(crack*0.045,hair*0.02,m)*close; } }
+		if(lush>0.0){
+			vec2 q=peel_at, dx=dFdx(q), dy=dFdy(q); float seen=smoothstep(26.0,12.0,dist), close=smoothstep(7.0,3.0,dist); vec4 t=vec4(0.63,0.54,0.0,0.0);
+			if(seen>0.0){ t=peel(q,dx,dy); if(close>0.0) t=mix(t,peel(q*3.0+0.37,dx*3.0,dy*3.0)*vec4(1.0,1.0,0.33,0.33),vec4(0.45,0.65,0.4,0.4)*close); } // 少し離れた幹にも、割れ目のくっきりした筋。間近では、同じ絵を細かく重ね、皮のかけらと苔の一本ずつまで見せる
+			// 根もとと北側から這い上がる苔。割れ目に先に付き、日の当たる側には地衣の斑
+			float cover=mossy+lush*0.9-0.75-max(p.y-0.4,0.0)*0.22/max(lush,0.2)+(g-0.5)*1.5+(vnoise(p*3.1)-0.5)*0.9-(r-0.5)*0.5-(t.x-0.63)*0.7*seen; float m=smoothstep(0.0,0.28,cover);
+			if(seen<1.0){ float fur=min(abs(vnoise(gr*vec3(13.0,13.0,1.7)+7.0)-0.5)*3.2,1.0)*0.6+vnoise(gr*vec3(55.0,55.0,9.0)+2.0)*0.4; c*=mix(1.0,mix(0.62,1.2,smoothstep(0.25,0.7,fur)),mid*(1.0-seen)); } // 絵の届かない遠くの、深い割れ目
+			c=mix(c,vec3(0.16,0.17,0.13),smoothstep(0.5,0.72,vnoise(p*4.3+3.0)*0.6+vnoise(p*11.0)*0.4+(t.x-0.63)*0.35*seen)*0.4*(1.0-m)*min(lush,1.0));
+			c=mix(c,mix(vec3(0.018,0.030,0.008),vec3(0.085,0.115,0.026),(vnoise(p*17.0)*0.5+0.25)*mix(0.75,1.2,g)),m*0.93);
+			c*=mix(1.0,mix(0.95+(t.x-0.63)*mix(0.75,1.25,close),0.12+1.65*t.y,m),seen); h*=1.0-seen; rise=t.zw*mix(0.007+0.015*close,0.006,m)*seen;
+		}
 	}else if(kind==7){
 		float f, ff, wall=0.0;
 		if(crag>0.0){
@@ -99,6 +100,6 @@ void fragment(){
 	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い壁や石も、日なたで陰影が残る明るさに収める
 	c=mix(c,vec3(0.030,0.026,0.022),char_*0.85);
 	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit+stars;
-	if(h!=0.0) NORMAL=bump(NORMAL,VERTEX,h);
+	if(kind==6) NORMAL=tilt(NORMAL,VERTEX,vec2(dFdx(h),dFdy(h))+rise); else if(h!=0.0) NORMAL=bump(NORMAL,VERTEX,h);
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }
