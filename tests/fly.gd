@@ -9,6 +9,7 @@ func run() -> void:
 	await wormholes()
 	await warp()
 	await core()
+	await crag()
 
 func flying() -> void:
 	title = "飛行"
@@ -148,3 +149,19 @@ func core() -> void:
 	await frames(3)
 	check(g.mode == g.Mode.FLY and g.ship.position.distance_to(hole.position) >= hole.R * 1.14, "黒い穴の中へは入れず、押し返される。結末はない")
 	g.jump(1); await until(func(): return g.mode == g.Mode.FLY, 8)
+
+# 自然遺産の上に降り、歩き、また乗る。脇から突っ込んでも、岩の中には入らない
+func crag() -> void:
+	var p := planet("地球")
+	for who in ["ウルル", "グランドキャニオン", "武陵源"]:
+		title = who; var n: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == who)[0]; var up := n.position.normalized()
+		var deep := func(at: Vector3) -> float: var d := at.normalized(); return p.R + p.ground(d, at.length()) - at.length()   # 足の下の面 (岩か、岩のあいだの地面) より、どれだけ沈んでいるか
+		var side := n.basis.x; await ship_at(p, (n.position + side * 200).normalized(), 25); g.ship.basis = Basis.looking_at(-side, up); g.ship.speed = 250; var worst := -INF
+		for i in 90: await frames(1); worst = maxf(worst, deep.call(g.ship.position - p.position))
+		check(worst < .1, "船は岩に入らない (%.1f m)" % worst)
+		await ship_at(p, up, 25); await tap(KEY_F); var down := await until(func(): return g.mode == g.Mode.WALK, 5); check(down, "岩の上に着陸できる")
+		if not down: continue
+		var me: Vector3 = g.walker.pos - p.position; var ship: Vector3 = g.ship.position - p.position
+		check(absf(deep.call(me)) < .1 and absf(deep.call(ship) + 1.5) < .1 and me.distance_to(ship) < 25, "人も船も、岩の面の上にいる (人 %.2f 船 %.2f)" % [deep.call(me), deep.call(ship)])
+		await hold([KEY_W], 1.5); me = g.walker.pos - p.position; check(deep.call(me) < .1, "降りてから歩いても沈まない")
+		await boarded(); check(g.mode == g.Mode.FLY, "また乗って飛べる"); await secs(1)

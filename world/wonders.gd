@@ -38,7 +38,7 @@ const GONE := [   # 種類ごとに、姿のはっきり違うものだけを残
 	"屋久島", "セコイア", "バオバブの並木", "白神山地", "ビャウォヴィエジャの森",
 	"済州の溶岩", "デビルスタワー",
 	"ルート砂漠", "タクラマカン"]
-# 種類: [置ける所 (1 陸 / -1 海 / 0 どちらでも), 足もとの半径 (草木を生やさない), 通れない半径 (0 なら通り抜けられる), 高さ (目印を出す所)]
+# 種類: [置ける所 (1 陸 / -1 海 / 0 どちらでも), 足もとの半径 (草木を生やさない), 扉を置かない半径 (0 なら岩の真下だけ), 高さ (目印を出す所)]
 const KINDS := {"火山": [0, 135, 118, 160], "高峰": [1, 120, 85, 230], "一枚岩": [1, 110, 80, 50], "卓状台地": [1, 110, 0, 110], "石柱林": [1, 75, 0, 120], "海の奇岩": [-1, 75, 0, 90],
 	"滝": [1, 125, 0, 75], "石灰棚": [1, 70, 0, 40], "熱水泉": [1, 65, 0, 12], "氷河": [0, 85, 0, 60], "珊瑚礁": [-1, 75, 0, 8], "巨木の森": [1, 70, 0, 110], "柱状節理": [1, 55, 0, 30], "砂丘": [1, 130, 0, 30]}
 static var _made := {}
@@ -64,11 +64,11 @@ static func build(p: Planet) -> void:
 	for n in p.wonders: if SITES.any(func(s): return s[0] == n.get_meta("name") and s[3] == "滝"): Falls.dress(p, n)
 
 # 中心が高く、縁へ下がる山なりの面。f(中心からの割合 0〜1, その場所のゆらぎ -1〜1) が高さ。縁は地面の下へ沈めて、斜面でも浮かない
-static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZERO, RINGS := 26) -> Array:
+static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZERO, RINGS := 26, only := 1.0) -> Array:   # only: 中心からこの割合までだけを作る
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var SEGS := RINGS * 5 / 3
 	var n := FastNoiseLite.new(); n.seed = sd; n.frequency = 1.3; n.fractal_octaves = 4
 	var v := func(i: int, j: int) -> Vector3:
-		var u := float(i) / RINGS; var a := TAU * (j % SEGS) / SEGS; var q := Vector3(cos(a), 0, sin(a)) * u
+		var u := only * i / RINGS; var a := TAU * (j % SEGS) / SEGS; var q := Vector3(cos(a), 0, sin(a)) * u
 		return q * r + Vector3.UP * (f.call(u, n.get_noise_3dv(q * 1.6) * 2) - 30 * u * u)
 	for i in RINGS: for j in SEGS:
 		for t in [[v.call(i, j), v.call(i + 1, j), v.call(i, j + 1)], [v.call(i, j + 1), v.call(i + 1, j), v.call(i + 1, j + 1)]]:
@@ -103,7 +103,7 @@ static func _carved(kind: String, name: String, ground: Callable) -> ArrayMesh:
 	for j in SEGS:
 		var x := cos(TAU * j / SEGS); var z := sin(TAU * j / SEGS); var g := j * 24.0 / SEGS; var f0: Array = foot[int(g)]; var f1: Array = foot[int(g) + 1]; var soil: Color = f0[0].lerp(f1[0], fmod(g, 1)); var y0 := lerpf(f0[1], f1[1], fmod(g, 1)); var deep := lerpf(f0[2], f1[2], fmod(g, 1))
 		for i in RINGS + 1:
-			var k := i * SEGS + j; var r := wide * pow(float(i) / RINGS, 1.12); var y := _heights.decode_s16(o + k * 2) / 64.0
+			var k := i * SEGS + j; var r := wide * pow(float(i) / RINGS, 1.12); var y := _heights.decode_s16(o + k * 2) / 64.0 - (6.0 if i == RINGS else 0.0)   # いちばん外は、下り斜面でも宙に出ないよう、さらに沈める
 			v[k] = Vector3(x * r, y, z * r); var q := rock.lerp(soil, smoothstep(y0 + deep, y0 + 2, y) * .9) * lerpf(.55, 1.45, _heights[o + n * 3 + k] / 255.0); q.a = _heights[o + n * 2 + k] / 255.0; c[k] = q
 			if i == RINGS: continue
 			var w := i * SEGS + (j + 1) % SEGS; var t := k * 6
@@ -114,7 +114,23 @@ static func _carved(kind: String, name: String, ground: Callable) -> ArrayMesh:
 	if not _made.has(skin):
 		var m := Themes.mat(rock, 0, 0, .95, 7); m.set_shader_parameter("vivid", true); _made[skin] = m
 		if not fire: m.set_shader_parameter("crag", 1.0); m.set_shader_parameter("ground", load("res://world/ground.png"))
-	st.set_material(_made[skin]); return st.commit()
+	st.set_material(_made[skin]); var out := st.commit(); out.set_meta("snow", [at, c]); return out
+
+# --- 立つ面 (footing.gd が尋ねる) --- l は節の座標で、足もとの面に当たった所
+static func kind_of(n: Node3D) -> String: return SITES[SITES.find_custom(func(s): return s[0] == n.get_meta("name"))][3]
+# 湯に浸かる分だけ、足の高さを上げ下げする。石灰棚の湯には胸まで、熱水泉には膝まで
+static func wet(kind: String, l: Vector3) -> float:
+	if kind == "熱水泉": return -.45 * smoothstep(26.0, 14.0, Vector2(l.x, l.z).length())
+	if kind != "石灰棚": return 0.0
+	for i in 7:
+		var level := i * 5.0 + 1.1; if absf(l.y - i * 5.0) < .05 and Vector2(l.x - i * 5.0, l.z).length() < 58.5 - i * 7.5: return level - .7 - l.y
+	return 0.0
+# 足音 (sound.gd の steps の名)。hit は当たった三角形
+static func tread(kind: String, m: Mesh, hit: Dictionary, skin: ShaderMaterial) -> String:
+	if m.has_meta("snow"): var s: Array = m.get_meta("snow"); return "snow" if s[1][s[0][hit.face_index * 3]].a > .5 else "stone"
+	if wet(kind, hit.position) != 0: return "water"
+	if kind == "海の奇岩" and (skin.get_shader_parameter("base") as Color).s > .5: return "grass"   # 頂の木々
+	return {"氷河": "snow", "砂丘": "soil", "巨木の森": "soil"}.get(kind, "stone")
 
 static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:   # ground: 向きごとの、裾の地面の色 / name: 火山と高峰は、名前ごとに形が違う (省くと、その種類の最初の一つ)
 	if kind in ["火山", "高峰"]:
@@ -141,8 +157,9 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 		"石柱林", "海の奇岩":   # 細く高い岩の柱が林のように立つ。海のものは頂に木が茂る
 			for i in 16:
 				var isle := kind == "海の奇岩"; var at: Vector3 = spot.call(62); var w := r.randf_range(13, 22) if isle else r.randf_range(8, 14); var h := r.randf_range(30, 75) if isle else r.randf_range(50, 115)
-				parts.append(_mound(w, func(u, n): return h * pow(1 - u, .3) * (1 + .12 * n) + 30 * u * u - 25 * u, grey, i, at, 12))   # 根もとまで切り立つ
-				if isle: parts.append(Shape.blob(w * .6, w * .3, w * .6, at.x, h * .97, at.z, leaf))
+				var pillar := func(u: float, n: float) -> float: return h * pow(1 - u, .3) * (1 + .12 * n) + 30 * u * u - 25 * u
+				parts.append(_mound(w, pillar, grey, i, at, 12))   # 根もとまで切り立つ
+				if isle: parts.append(_mound(w, func(u, n): return pillar.call(u, n) + 3.4 - 13 * u * u + .7 * sin(u * 31 + n * 9), leaf, i, at, 12, .6))   # 頂を覆う木々。岩に沿わせる
 		"滝": return Falls.of(name).rock()   # 水は Falls.dress が付ける
 		"石灰棚":   # 白い石灰の棚が段々に重なり、棚ごとに青い湯をたたえる
 			var lime := Themes.mat(Color(.9, .89, .84), 0, 0, .7, 0); var pool := Falls.water(Vector3(.05, .42, .45), 0)
@@ -156,8 +173,9 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 			var ice := Themes.mat(Color(.72, .86, .94), 0, .1, .15, 9)
 			parts.append(_mound(85, func(u, w): return 16 * (1 - u * u) * (1 + .3 * w), snow, 2))
 			for i in 18:
-				var at: Vector3 = spot.call(66); var h := r.randf_range(18, 55)
-				parts.append(Themes.C(.3, r.randf_range(5, 11), h + 8, at.x, 2, at.z, ice, 5, Vector3(r.randfn() * .2, r.randf() * 3, r.randfn() * .2)))
+				var at: Vector3 = spot.call(66); var h := r.randf_range(18, 55); var w := r.randf_range(5, 11); var lean := Vector3(r.randfn() * .2, r.randf() * 3, r.randfn() * .2); var most := .7 * atan(w * .8 / (h + 8)) / maxf(Vector2(lean.x, lean.z).length(), .001)   # 傾けても、五角の面のどれも覆いかぶさらない
+				if most < 1: lean.x *= most; lean.z *= most
+				parts.append(Themes.C(.3, w, h + 8, at.x, 2, at.z, ice, 5, lean))
 		"珊瑚礁":   # 浅い海に、色とりどりの珊瑚が輪になって水面へ顔を出す。輪の中は明るい礁湖
 			parts.append(Themes.C(70, 82, 6, 0, -7, 0, Themes.mat(Color(.78, .8, .68), 0, 0, .8, 0), 30)); parts.append(Themes.C(46, 46, .5, 0, -.9, 0, Themes.mat(Color(.3, .8, .78), 0, 0, .1, 9), 30))
 			var cols := [Color(.9, .45, .5), Color(.95, .6, .25), Color(.6, .35, .75), Color(.92, .88, .8), Color(.3, .7, .6)]
@@ -169,12 +187,16 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 			for i in 10:
 				var at: Vector3 = spot.call(56); var h := r.randf_range(65, 100)
 				parts.append(Themes.C(1.6, 4.6, h * .8 + 8, at.x, -8, at.z, bark, 12))   # まっすぐな太い幹の上に、この星の針葉樹を大きくした梢を載せる
+				for j in 6:   # 幹を支える根。土から歩いて乗れる
+					var a := j * TAU / 6 + i * .8; var out := Vector3(cos(a), 0, sin(a)); parts.append(Shape.bone(at + out * 2.2 + Vector3.UP * (4.6 + sin(i * 3 + j * 2)), at + out * (11.5 + 2.5 * sin(i + j * 1.9)) - Vector3.UP * 3, 1.9, .9, bark))
+				for j in 7:   # 梢より下の太い枝。幹を巡りながら上がる
+					var a := j * 1.9 + i; var y := 9 + j * (h * .42 - 9) / 6; var out := Vector3(cos(a), 0, sin(a)); parts.append(Shape.bone(at + Vector3.UP * y, at + out * (9.5 + 2.5 * sin(i * 2 + j * 3)) + Vector3.UP * (y + 2.2), 1.25, .45, bark))
 				for q in Flora.conifer(Color(.1, .28, .1), i): parts.append([q[0], Transform3D(Basis.from_scale(Vector3.ONE * h * .09), at + Vector3.UP * h * .35) * q[1], q[2]])
 		"柱状節理":   # 六角の黒い石柱が、段々に敷きつめられている
 			var basalt: Material = rock.call(Color(.13, .13, .14))
 			for q in range(-9, 10): for s in range(-9, 10):
 				var at := Vector3(q * 5.2 + s * 2.6, 0, s * 4.5)
-				if at.length() < 46: parts.append(Themes.C(2.9, 2.9, 22 + 20 * smoothstep(40.0, -30.0, at.x) + r.randf() * 3, at.x, -22, at.z, basalt, 6))
+				if at.length() < 46: parts.append(Themes.C(3.02, 3.02, 22 + 20 * smoothstep(40.0, -30.0, at.x) + r.randf() * 3, at.x, -22, at.z, basalt, 6))
 		"砂丘":   # 風に削られた、稜の立つ大きな砂の山が連なる
 			var sand := Themes.mat(Color(.86, .7, .45), 0, 0, .9, 9)
 			for i in 6:

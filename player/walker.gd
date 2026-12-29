@@ -10,13 +10,15 @@ var grounded := true
 var dodging := 0.0           # 回避で駆け抜けている残り秒。その間は傷を受けない
 var dodge_wait := 0.0
 var soft := false            # 魔法で宙に出た。次の着地では傷つかない
+var grip := Vector3.ZERO     # 自然遺産の崖で、手をかけている壁の向き
+var lean := Vector3.ZERO     # 岩に目が入らないよう、頭をずらす分
 
 func place(at: Vector3, face: Vector3) -> void:
 	pos = at; facing = face
 	halt()
 
 func halt() -> void:
-	pitch = 0; vel = Vector3.ZERO; rise = 0
+	pitch = 0; vel = Vector3.ZERO; rise = 0; grip = Vector3.ZERO; lean = Vector3.ZERO
 
 # 回避: 入力の向き(なければ正面)へ一気に駆け抜ける
 func dash(move: Vector2, up: Vector3) -> bool:
@@ -39,8 +41,10 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	dodging -= dt; dodge_wait -= dt
 	vel = vel.slide(up) if dodging > 0 else vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
 	if jump and grounded:
-		rise = 8; grounded = false
+		rise = 8; grounded = false; grip = Vector3.ZERO
 	rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
+	if p.rocks and p.rocks.close(lp): return _climb(p, lp, run, dt)
+	grip = Vector3.ZERO; lean = Vector3.ZERO
 	up = (lp + vel * dt).normalized()
 	rad += rise * dt
 	var floor_r := p.R + p.wade(up)
@@ -54,6 +58,38 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	pos = p.position + p.push_out(up * rad, .6)
 	return impact
 
+# 自然遺産の上とそのそば: 面に沿って登り降りする
+func _climb(p: Planet, lp: Vector3, run: bool, dt: float) -> float:
+	var ground := func(d: Vector3, foot: float) -> float:
+		var w := p.R + p.water(d); return maxf(p.R + p.wade(d, foot), w + .05 if run and vel.length() > 11 and foot > w - .3 else 0.0)
+	var low: float = ground.call(lp.normalized(), lp.length())
+	if low > lp.length() + Footing.LIP:
+		var side := lp.cross(Vector3(.3, .8, .5)).normalized(); var free := range(24).map(func(i): return (lp + side.rotated(lp.normalized(), i * TAU / 8) * [.03, .15, .5][i / 8]).normalized()).filter(func(d): return ground.call(d, lp.length()) <= lp.length() + Footing.LIP)
+		if free: lp = free[0] * lp.length()   # 縁の真上で、位置の丸めのために岩の中と出ただけ
+		else: lp = lp.normalized() * low; grip = Vector3.ZERO; grounded = true   # 岩の形が変わったり、中へ置かれたりしたら、上へ出す
+	var was := grounded; var to := Footing.stride(lp, vel * dt, ground, grounded, run, grip); lp = to[0]; grip = to[1]
+	if grip and not was: grounded = true   # 宙で壁に当たって、つかまる
+	var up := lp.normalized(); var foot := lp.length(); var impact := 0.0
+	low = ground.call(up, foot)
+	if grounded:
+		if foot - low < .6 and (not grip or vel.length() < .5): foot = low; grip = Vector3.ZERO; rise = 0
+		elif Footing.holds(lp, grip, ground):
+			rise = 0
+			if low < foot + Footing.LIP: foot = maxf(foot, low)
+		else: grounded = false; grip = Vector3.ZERO
+	if not grounded:
+		var next := foot + rise * dt; low = ground.call(up, maxf(foot, next))
+		if low > maxf(foot, next) + Footing.LIP: rise = minf(rise, 0); low = ground.call(up, foot); next = foot   # 張り出しに頭がつかえた
+		if next <= low: impact = 0.0 if soft else -rise; soft = false; next = low; rise = 0; grounded = true
+		foot = next
+	else: soft = false
+	pos = p.position + p.push_out(up * foot, .6)
+	var head := pos - p.position + up * (EYE - .08)   # 歩く揺れで、いちばん下がった目
+	var tall := up * .16; var clear := func(at: Vector3, far: float) -> Vector3: return p.rocks.room(p.rocks.room(at, far) + tall, far) - tall   # 揺れの底と上の、両方の高さで離れる
+	var want: Vector3 = clear.call(head, .5) - head; lean = lean.lerp(want, 1 - exp(-14 * dt))
+	if not clear.call(head + lean, .3).is_equal_approx(head + lean) or p.rocks.sight(head, head + lean, .2) != head + lean: lean = want   # 間に合わなければ、すぐに離れる
+	return impact
+
 # 歩くときの頭の揺れの進み。底に来たときが、足の着く瞬間 (sound.gd の足音もこれに合わせる)
 static var clock := Time.get_ticks_msec   # 揺れの時計 (ミリ秒)。テストではコマ数で進める
 static func sway() -> float: return clock.call() * .011
@@ -62,4 +98,4 @@ static func sway() -> float: return clock.call() * .011
 func eye(p: Planet) -> Transform3D:
 	var up := (pos - p.position).normalized()
 	var bob := sin(sway()) * .05 * clampf(vel.length() / 7, 0, 1.5) * float(grounded)
-	return Transform3D(Basis.looking_at(facing.slide(up).normalized(), up) * Basis(Vector3.RIGHT, pitch), pos + up * (EYE + bob))
+	return Transform3D(Basis.looking_at(facing.slide(up).normalized(), up) * Basis(Vector3.RIGHT, pitch), pos + up * (EYE + bob) + lean)

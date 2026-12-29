@@ -225,7 +225,7 @@ func _fly(dt: float) -> void:
 	ship.position += ship.vel * dt
 	_wormhole(dt, was)
 	if near.landable:
-		_bump()
+		_bump(was)
 	elif near.body.type == "gas" and alt < 0:
 		ship.position = near.position + up * near.R
 	ship.burn()
@@ -241,25 +241,28 @@ func _stir(dt: float) -> void:
 		settle_ship()
 
 # 建物・地表にぶつかったら、押し戻して速さを落とす
-func _bump() -> void:
+func _bump(was: Vector3) -> void:
 	var lp := ship.position - near.position
-	var safe := near.push_out(lp, 5)
+	var safe := near.push_out(near.rocks.glide(was - near.position, lp, 4) if near.rocks else lp, 5)
 	if safe != lp:
 		ship.position = near.position + safe; ship.speed *= .5
 	var up := (ship.position - near.position).normalized()
-	var floor_r := near.R + near.ground(up) + 2.5
+	var floor_r := near.R + near.ground(up, ship.position.distance_to(near.position)) + 2.5
 	if ship.position.distance_to(near.position) < floor_r:
 		ship.position = near.position + up * floor_r
 		ship.vel = ship.vel.slide(up); ship.speed *= .6
 
 func _land() -> void:
-	mode = Mode.TWEEN
 	var up := (ship.position - near.position).normalized()
+	if near.rocks and near.rocks.close(ship.position - near.position):   # 自然遺産の上では、いちばん近い平らな所へ
+		up = near.rocks.flat(near, ship.position - near.position)
+		if up == Vector3.ZERO: hud.say("足もとが急で、降りられる平らな所がない", 3); return
+	mode = Mode.TWEEN
 	var fwd := (-ship.basis.z).slide(up)
 	if fwd.length() < .05: fwd = ship.basis.y.slide(up)
 	var p := near
-	var goal := up * (p.R + p.height(up) + 1.5)
 	var from := ship.position - p.position
+	var goal := up * (p.R + p.ground(up, from.length()) + 1.5)
 	var q0 := ship.quaternion
 	var q1 := Basis.looking_at(fwd.normalized(), up).get_rotation_quaternion()
 	ship.idle()
@@ -271,8 +274,10 @@ func _land() -> void:
 	t.tween_callback(func():
 		mode = Mode.WALK; settle_ship()   # 降りるあいだに地面が変わっていても、船は地面に立つ
 		ship.show_outside()
-		var out := p.push_out(goal + ship.basis.x * 7, 1).normalized()
-		walker.place(p.position + out * (p.R + p.ground(out)), -ship.basis.z)
+		var outs := [ship.basis.x, -ship.basis.x, -ship.basis.z, ship.basis.z].map(func(s): return p.push_out(goal + s * 7, 1).normalized())
+		var fall := func(d: Vector3) -> float: return absf(p.R + p.ground(d, goal.length()) + 1.5 - goal.length())
+		var out: Vector3 = outs[0] if not p.rocks or not p.rocks.close(goal) else outs.reduce(func(a, b): return b if fall.call(b) < fall.call(a) - .5 else a)   # 岩の上では、船と段差のない側へ降りる
+		walker.place(p.position + out * (p.R + p.ground(out, goal.length())), -ship.basis.z)
 		cam.fov = 75
 		hud.say("%s ── %s" % [p.body.name, p.body.label()], 5)
 		progress.save())
@@ -280,7 +285,7 @@ func _land() -> void:
 # 足元の地形が変わったとき、停めてある船を地面に合わせる
 func settle_ship() -> void:
 	var up := (ship.position - near.position).normalized()
-	ship.position = near.position + up * (near.R + near.ground(up) + 1.5)
+	ship.position = near.position + up * (near.R + near.ground(up, ship.position.distance_to(near.position)) + 1.5)
 
 func _board() -> void:
 	mode = Mode.TWEEN
@@ -297,7 +302,7 @@ func _board() -> void:
 func call_ship() -> void:
 	if mode != Mode.WALK: return
 	var up := (walker.pos - near.position).normalized(); var face := walker.facing.slide(up)
-	ship.stop(); ship.position = near.position + up * (near.R + near.ground(up) + 1.5)
+	ship.stop(); ship.position = near.position + up * (near.R + near.ground(up, walker.pos.distance_to(near.position)) + 1.5)
 	ship.basis = Basis.looking_at(face.normalized() if face.length() > .05 else up.cross(Vector3(.3, .8, .5)).normalized(), up)
 	hud.flash = maxf(hud.flash, .3); _board()
 
@@ -371,7 +376,7 @@ func _wormhole(dt: float, was: Vector3) -> void:
 
 func _flying_action() -> Action:
 	if not near or not near.landable or alt >= 80: return null
-	if not near.body.gem and near.height((ship.position - near.position).normalized()) <= near.sea + 1: return Action.new("水面・溶岩には着陸できない")
+	if not near.body.gem and near.ground((ship.position - near.position).normalized()) <= near.sea + 1: return Action.new("水面・溶岩には着陸できない")
 	return Action.new("[F] 着陸する", _land)
 
 func _walking_action() -> Action:

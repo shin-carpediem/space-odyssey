@@ -1,0 +1,194 @@
+class_name Footing
+# 自然遺産の、立つ面。見えているメッシュそのものへ光線を当てて読むので、式の写しも当たり用の形も持たない。葉と水は除く。
+# 使い方: 節を Planet.wonders に入れておけば、その mesh の上を歩ける。技で欠けたときは、mesh を差し替えるだけで、立つ面も変わる。
+# 高さはどれも星の中心からの距離。位置と向きは星の座標。表の糸からだけ尋ねる (節の mesh を見るため)
+const NONE := -1e9
+const HEAD := 2.0            # 頭の上に要るすき間。これより低い張り出しは、くぐれない
+const LIP := .5              # 宙でぶつかったとき、そのまま乗れる段の高さ
+const DROP := 1.0            # 25cm 先でこれより下がる所は、走っていれば飛び出す
+const CELL := 320.0
+const HOLLOW := ["leaf", "pool"]   # 体が通り抜ける材質
+
+class Rock:
+	var node: MeshInstance3D; var kind: String; var at: Transform3D; var inv: Transform3D; var box: AABB; var high: float   # 節の置き場所は動かないので、写しておく
+	var _mesh: Mesh; var _tri: TriangleMesh; var _faces: PackedVector3Array; var _job := -1; var _next := []; var _parts := []   # _next: 裏の糸で読んでいる [mesh, 面, 三角形の木, 部品]
+	func _init(n: MeshInstance3D) -> void:
+		node = n; kind = Wonders.kind_of(n); at = n.transform; inv = at.affine_inverse(); box = n.mesh.get_aabb(); high = at.origin.length() + box.end.y + 8
+
+	# 立つ面を読む。頂点は表の糸で写し取り、並べ替えと木作りは裏の糸に任せる。wait なら、いま要るので、その場で読む (裏の糸は地形で埋まっていることがあり、待つと何百 ms も止まる)
+	func read(wait: bool) -> void:
+		if _job < 0 and _mesh != node.mesh:
+			var parts := []; var m := node.mesh; box = m.get_aabb(); high = at.origin.length() + box.end.y + 8
+			for i in m.get_surface_count():
+				var skin := m.surface_get_material(i) as ShaderMaterial
+				if skin and skin.shader.resource_path.get_file().get_basename() in HOLLOW: continue
+				var a := m.surface_get_arrays(i); parts.append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(), skin])   # 番号のないメッシュは空
+			var out := [m, PackedVector3Array(), TriangleMesh.new(), parts]
+			if wait: Rock._knit(parts, out); _take(out); return
+			_next = out; _job = WorkerThreadPool.add_task(func(): Rock._knit(parts, out), true)   # 地形より先に
+		if _job < 0: return
+		if WorkerThreadPool.is_task_completed(_job): WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _take(_next); _next = []
+		elif wait: var out := [_next[0], PackedVector3Array(), TriangleMesh.new(), _next[3]]; Rock._knit(_next[3], out); _take(out)   # 頼んだ分は、あとで終わったら受け取る。中身は同じ
+	func _take(out: Array) -> void: _mesh = out[0]; _faces = out[1]; _tri = out[2]; _parts = out[3]
+	static func _knit(parts: Array, out: Array) -> void:   # 裏の糸で走る。型の決まらない演算を二つの糸が同時に初めて行うとエンジンが落ちるので、値は型を付けて受ける
+		var f := PackedVector3Array()
+		for q: Array in parts:
+			var v: PackedVector3Array = q[0]; var ix: PackedInt32Array = q[1]
+			if ix.is_empty(): f.append_array(v); continue
+			var n: int = f.size(); f.resize(n + ix.size())
+			for i in ix.size(): f[n + i] = v[ix[i]]
+		out[1] = f
+		var tree: TriangleMesh = out[2]
+		if not f.is_empty(): tree.create_from_faces(f)
+	func drop() -> void: if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+
+	func over(dir: Vector3, grow := 6.0) -> bool:   # 真上から見て、岩のあるあたりか
+		var l := inv * (dir * at.origin.length()); return l.y > -60 and l.x > box.position.x - grow and l.x < box.end.x + grow and l.z > box.position.z - grow and l.z < box.end.z + grow
+	func cast(from: Vector3, way: Vector3) -> Dictionary:
+		if _mesh != node.mesh or _job >= 0: read(_tri == null)   # はじめの一度だけ、その場で読む。形が変わったときは、読み終えるまで前の面で答える
+		return _tri.intersect_ray(inv * from, inv.basis * way) if not _faces.is_empty() else {}
+	func skin(face: int) -> Material:   # その三角形の材質
+		for q in _parts:
+			var n: int = (q[0] if q[1].is_empty() else q[1]).size() / 3
+			if face < n: return q[2]
+			face -= n
+		return null
+	# 足の高さ foot の体が立つ面: [高さ, 当たった所]。頭がつかえずにくぐれる張り出しは、その下を答える。詰まった所にいるなら、その岩の上の面
+	func under(dir: Vector3, foot: float) -> Array:
+		var r := high; var best := []; var deep := 0
+		for i in 12:
+			var hit := cast(dir * r, -dir)
+			if hit.is_empty(): break
+			r = (at * (hit.position as Vector3)).length(); var f: int = hit.face_index * 3; var enter := (_faces[f + 2] - _faces[f]).cross(_faces[f + 1] - _faces[f]).dot(inv.basis * dir) > 0   # 表は時計回り
+			if enter and deep == 0:
+				best = [r, hit]
+				if r <= foot + LIP: break
+			deep = maxi(0, deep + (1 if enter else -1))
+			if deep == 0:
+				if r < foot + HEAD: break   # 体のある所まで詰まっている
+				best = []
+			r -= .002
+		return best
+
+var rocks: Array[Rock] = []
+var _cells := {}             # 升 -> その近くの岩
+var _level: float            # 星の半径
+
+# 面は、星を作る時に全部読む。飛んでいる途中で初めて読むと、頂点の写し取りで 0.15 秒も止まることがある
+func _init(nodes: Array, radius: float) -> void:
+	_level = radius
+	for n in nodes:
+		var q := Rock.new(n); q.read(false); rocks.append(q); var c := q.at.origin; var r := q.box.size.length() / 2 + 60; var lo := Vector3i(((c - Vector3.ONE * r) / CELL).floor()); var hi := Vector3i(((c + Vector3.ONE * r) / CELL).floor())
+		for x in range(lo.x, hi.x + 1): for y in range(lo.y, hi.y + 1): for z in range(lo.z, hi.z + 1): _cells.get_or_add(Vector3i(x, y, z), []).append(q)
+func drop() -> void: for q in rocks: q.drop()
+
+# 読み終えた面を受け取り、形の変わった岩を読み直す
+func tick() -> void:
+	for q in rocks: if q._job >= 0 or q._mesh != q.node.mesh: q.read(false)
+
+func _by(pos: Vector3) -> Array: return _cells.get(Vector3i((pos / CELL).floor()), [])
+func _over(dir: Vector3, foot: float) -> Array:   # [高さ, 当たった所, 岩] か []
+	var best := []
+	for q: Rock in _by(dir * minf(foot, _level)):
+		if not q.over(dir): continue
+		var h := q.under(dir, foot)
+		if h and (best.is_empty() or h[0] > best[0]): best = [h[0] + Wonders.wet(q.kind, h[1].position), h[1], q]
+	return best
+
+# 足の高さ foot の体が立つ面の高さ。foot を省くと、いちばん上の面。岩がなければ NONE
+func under(dir: Vector3, foot := INF) -> float: var h := _over(dir, foot); return h[0] if h else NONE
+func close(pos: Vector3) -> bool: return _by(pos).any(func(q): return q.over(pos.normalized()))
+# 足もとの岩: 足音の名。岩の上でなければ空
+func tread(pos: Vector3) -> String:
+	var h := _over(pos.normalized(), pos.length()); return Wonders.tread(h[2].kind, h[2].node.mesh, h[1], h[2].skin(h[1].face_index)) if h and h[0] > pos.length() - .3 else ""
+
+# from から way へ far m のあいだで、はじめに当たる所までの距離。当たらなければ far
+func reach(from: Vector3, way: Vector3, far: float) -> float:
+	for q in rocks if far > 60 else _by(from):
+		var c := q.at.origin; if Geometry3D.get_closest_point_to_segment(c, from, from + way * far).distance_to(c) > q.box.size.length() / 2 + 60: continue
+		var hit := q.cast(from, way); if not hit.is_empty(): far = minf(far, from.distance_to(q.at * (hit.position as Vector3)))
+	return far
+# from から to を見通せる所まで。岩の margin 手前で止まる
+func sight(from: Vector3, to: Vector3, margin: float) -> Vector3:
+	var way := to - from; var far := way.length(); if far < .001: return to
+	way /= far; var got := reach(from, way, far + margin); return from + way * maxf(minf(got - margin, far), 0)
+
+# まわりの岩から margin 離れるまで、横へずらす
+func room(at: Vector3, margin: float) -> Vector3:
+	var up := at.normalized(); var x := up.cross(Vector3(.3, .8, .5)).normalized()
+	for i in 3:
+		var least := margin; var way := Vector3.ZERO
+		for k in 8: var d := x.rotated(up, k * TAU / 8); var got := reach(at, d, margin); if got < least: least = got; way = d
+		if way == Vector3.ZERO: break
+		at = sight(at, at - way * (margin - least), .05)
+	return at
+# was から to へ動く大きさ margin の体が、岩に当たったら面に沿って滑る
+func glide(was: Vector3, to: Vector3, margin: float) -> Vector3:
+	var start := was
+	for i in 3:
+		var way := to - was; var far := way.length(); if far < .001: break
+		way /= far; var got := reach(was, way, far + margin); if got >= far + margin: break
+		var stop := was + way * maxf(got - margin, 0); var n := _slope(was + way * got, way); was = stop; to = stop + (to - stop).slide(n)
+		if i == 2: to = stop
+	return sight(start, room(to, margin), .05)   # 角を回り込むときも、岩を突っ切らない
+func _slope(at: Vector3, way: Vector3) -> Vector3:   # way へ進んで当たる面の向き
+	for q: Rock in _by(at): var hit := q.cast(at - way * .5, way); if not hit.is_empty(): return (q.at.basis * (hit.normal as Vector3)).normalized()
+	return -way
+
+# at の近くで、船を降ろせる平らな所の向き。見通せる所だけ。なければ ZERO
+func flat(p: Planet, at: Vector3) -> Vector3:
+	var up := at.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized()
+	for i in 1200:
+		var d := (up + side.rotated(up, i * 2.4) * sqrt(i) * 4 / p.R).normalized(); var h := p.ground(d, at.length())
+		if h > at.length() - p.R or p.water(d) > h - .3: continue
+		if range(6).all(func(k): return absf(p.ground((d + side.rotated(up, k * TAU / 6) * 4.5 / p.R).normalized(), at.length()) - h) < 1.4) and sight(at, d * (p.R + h + 1.5), 0).distance_to(d * (p.R + h + 1.5)) < .1: return d
+	return up if under(up) == NONE and p.height(up) > p.water(up) else Vector3.ZERO   # 岩の外の野山なら、斜面にも降りる
+
+# --- 歩み ---
+# 急な所ほど遅い。平らで 1、垂直な崖をよじ登るときは CLIMB
+const CLIMB := .42
+const SKIN := .012   # 壁からこれだけ離しておく。星の半径が大きく、位置の丸めが 0.5mm ほどあるので、ぴったり付けると岩の中と間違える
+static func pace(rise: float, run: float) -> float: return lerpf(1, CLIMB, smoothstep(.45, 1.45, atan2(absf(rise), run)))
+# 立つ面に沿って move だけ歩く。道のりの長さで数えるので、急なほど横へは進まない。ほぼ垂直なら、壁に手をかけて登り降りする。
+# ground(向き, 足の高さ) が立つ面の高さ。stood: 立っているか / leap: 縁から飛び出すか / grip: いま手をかけている壁の向き。戻り値 [着いた所, 手をかけている壁の向き]
+static func stride(at: Vector3, move: Vector3, ground: Callable, stood := true, leap := false, grip := Vector3.ZERO) -> Array:
+	var left := move.length(); if left < 1e-4: return [at, grip]
+	var way := move / left
+	for i in 64:
+		if left < 1e-4: break
+		var up := at.normalized(); var foot := at.length(); var s := minf(left, .25); var side := way.slide(up).normalized(); var rise: float = ground.call((at + side * s).normalized(), foot) - foot
+		if not stood or leap and rise < -DROP:
+			if rise > LIP: return [at, side]
+			stood = false; at = (at + side * s).normalized() * foot; left -= s; continue
+		if rise < -DROP and grip and side.dot(grip) > -.5:   # 壁に手をかけたまま、横へ伝う
+			var next := (at + side * s).normalized() * foot
+			if holds(next, grip, ground): at = next; left -= s / CLIMB; continue
+		if grip and rise < 0:   # 壁に手をかけたまま、まっすぐ降りる
+			var low: float = ground.call(up, foot); if low > foot + LIP: low = 0   # 縁の丸め
+			var y := maxf(foot - left * CLIMB, low); return [up * y, grip if y > low else Vector3.ZERO]
+		var tilt := atan2(absf(rise), s)
+		var cost := Vector2(s, rise).length() / pace(rise, s)
+		if cost <= left + 1e-6: at = (at + side * s).normalized() * (foot + rise); left -= cost; grip = Vector3.ZERO; continue
+		if tilt < .9:
+			var d := (at + side * s * left / cost).normalized(); var h: float = ground.call(d, foot)
+			if h > maxf(foot, foot + rise) + LIP: d = (at + side * s).normalized(); h = foot + rise   # 25cm より薄い岩の角。上へ跳ね上がらず、向こう側へ回る
+			return [d * h, Vector3.ZERO]
+		var y := foot + rise * left / cost; var lo := 0.0; var hi := s   # この高さで壁に触れる所を探す
+		for k in 10: var mid := (lo + hi) / 2; if (ground.call((at + side * mid).normalized(), foot) <= y) == (rise > 0): lo = mid
+		else: hi = mid
+		var to := (at + side * (lo if rise > 0 else hi)).normalized(); var low: float = ground.call(to, y); var off := (at + side * (lo - SKIN if rise > 0 else hi + SKIN)).normalized(); var by: float = ground.call(off, y)
+		if absf(low - y) < .1 and absf(low - by) < .3 and (rise < 0 or low > lerpf(foot, y, .5)): return [to * low, Vector3.ZERO]   # なめらかな斜面
+		to = off; low = by   # 垂直に近い壁。少し離れて、手でつかまる
+		if low > y + LIP: return [_around(at, side, foot, y, left * CLIMB, ground), side]
+		return [to * maxf(y, low), side if rise > 0 else -side]
+	return [at, grip]
+# 登る先を、張り出しがふさいでいる。少し外へ出るか、横へ伝って避ける
+static func _around(at: Vector3, side: Vector3, foot: float, y: float, step: float, ground: Callable) -> Vector3:
+	var free := func(d: Vector3, h: float) -> bool: return ground.call(d, h) <= h + LIP
+	for k in 6: var d := (at - side * .05 * (k + 1)).normalized(); if free.call(d, y): return d * y
+	var along := side.cross(at.normalized())
+	for k in 10: for e in [along, -along]:
+		if not free.call((at + e * .4 * (k + 1)).normalized(), y): continue
+		var d: Vector3 = (at + e * minf(step, .4 * (k + 1))).normalized(); return d * foot if free.call(d, foot) else at
+	return at
+static func holds(at: Vector3, grip: Vector3, ground: Callable) -> bool: return grip != Vector3.ZERO and ground.call((at + grip * .35).normalized(), at.length()) > at.length() - .3
