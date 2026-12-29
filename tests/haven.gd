@@ -125,20 +125,8 @@ func above() -> void:
 	for i in 70: g.walker.pos = earth.position + up; g.walker.vel = Vector3.ZERO; g.walker.rise = 0; await frames(1)
 	check(m.haven._ring(c) != null, "頂より高い空からも囲む"); await until(func(): return stages() == 0, 15); await secs(1); same(earth, c, was, "上から"); await clean(earth)
 
-# どの街でも、縁のすぐ中では九つの技がどれも出ず、すぐ外では出る。街は無傷
 func within() -> void:
 	await until(func(): return m.haven._rings.is_empty(), 12)
-	for p: Planet in g.planets.filter(func(q): return not q.cities.is_empty()):
-		title = "街の中 " + p.body.name; var bad := []; var deaf := []; g.near = p
-		for q: City in p.cities:
-			var gone := []
-			for d in [0.0, q.span() * .5, q.span() - 2]:
-				g.cam.position = p.position + off(q, d, 1.0) * (q.R + q.h + 1.7)
-				for s in m.spells: m.current = s; var n0 := m.casts; m.cast(); if m.casts != n0 or not m.haven._queue.is_empty() or stages() > 0: gone.append(s.name)
-			if not gone.is_empty(): bad.append([q.title, gone])
-			g.cam.position = p.position + off(q, q.span() + 2, 1.0) * (q.R + q.h + 1.7)
-			if m.hushed(): deaf.append(q.title)
-		eq(bad, [], "%d の街の中で、九つの技がどれも出ない" % p.cities.size()); eq(deaf, [], "縁のすぐ外なら使える"); check(m.haven._rings.is_empty() and p.scars.broken.is_empty(), "円も張られず、何も壊れない")
 	title = "街の中で"; g.near = earth
 	await stand(c.at(100, 17).origin); await look(c.at(40, 17, 4).origin); await secs(.6)
 	check(m.hush == 1, "技の印が鎮まる"); g.hud.msgs.clear(); var n0 := m.casts; var was := look_of(earth, c)
@@ -149,6 +137,22 @@ func within() -> void:
 	was = look_of(earth, c); pick("天断大刃"); await tap(KEY_Q); await stand(off(c, c.span() - 12) * c.R); check(m.hushed() and m.casts == n0, "放たれる前に、街の中へ入った")
 	check(await until(func(): return m.casts == n0 + 1, 3), "始まった技は、最後まで続く"); check(m.haven._ring(c) != null, "街は囲まれている")
 	await until(func(): return stages() == 0 and earth.still(), 14); await secs(1); same(earth, c, was, "済んだあと"); await clean(earth)
+
+# どの星系の、どの星の、どの街でも、縁のすぐ中では九つの技がどれも出ず、すぐ外では出せて、その街が囲まれる
+func everywhere() -> void:
+	var n := 0
+	for sys in g.progress.systems:
+		g.load_system(sys.id); await frames(3)
+		for p: Planet in g.planets.filter(func(q): return not q.cities.is_empty()):
+			title = "どの街でも %s" % p.body.name; g.near = p; n += p.cities.size(); var bad := []; var deaf := []
+			for q: City in p.cities:
+				for d in [0.0, q.span() * .5, q.span() - 2]:
+					g.cam.position = p.position + off(q, d, 1.0) * (q.R + q.h + 1.7)
+					for s in m.spells: m.current = s; var n0 := m.casts; m.cast(); if m.casts != n0 or not m.haven._queue.is_empty() or stages() > 0: bad.append([q.title, s.name])
+				g.cam.position = p.position + off(q, q.span() + 2, 1.0) * (q.R + q.h + 1.7)
+				if m.hushed() or not q in m._guarded(m.spells[0]): deaf.append(q.title)
+			eq(bad, [], "%d の街の中で、九つの技がどれも出ない" % p.cities.size()); eq(deaf, [], "縁のすぐ外なら使えて、街は囲まれる"); check(m.haven._rings.is_empty() and p.scars.broken.is_empty(), "円も張られず、何も壊れない")
+	check(n > 100, "調べた街は %d" % n)
 
 # 巨体が街を踏み歩いても、街のものは倒れない
 func giants() -> void:
