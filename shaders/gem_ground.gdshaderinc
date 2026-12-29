@@ -1,6 +1,5 @@
 // 水晶の星の地面と海。大きさの違う劈開面を重ね、歩く目の高さから宇宙まで、同じ理屈の面が続いて見える
 // deep: 海面からの高さ / rift: 割れ目の底への近さ (Gem.glowing) / face: 面の向き (NORMAL の代わりに使う)
-float crack(float b,float w,float a){ a=clamp(a,0.003,0.04); return smoothstep(w+a,w-a,b); } // 縁までの距離から、近くでもぼやけない線を引く。a は一画素ぶんのならし
 void gem_ground(vec3 up,vec3 n,vec3 v,float r,float deep,float rift,float dist,float rocky,float t,out vec3 col,out float ro,out vec3 glow,out vec3 face){
 	vec2 q=cube_uv(up)*r; vec3 tx=normalize(cross(up,vec3(0.31,0.8,0.52))), ty=cross(up,tx); float day=smoothstep(-0.1,0.3,dot(up,air_sun));
 	float close=smoothstep(26.0,5.0,dist), wide=smoothstep(25.0,110.0,dist), high=smoothstep(700.0,2600.0,dist), ice=smoothstep(0.30,0.08,deep)*smoothstep(-0.5,-0.2,deep)*(1.0-high); // ice: 海。平らに磨かれた一枚の結晶
