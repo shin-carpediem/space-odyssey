@@ -7,7 +7,7 @@ func run() -> void:
 	var solar := Galaxy.bodies(Galaxy.START, "x")
 	for b in solar:
 		if not b.landable(): continue
-		var p := made(b); var want: int = 24 if b.map else Themes.INFO[b.theme].get("towns", 16)
+		var p := made(b); var want: int = 24 if b.map else Themes.TOWNS.get(b.theme, 0)
 		check(p.cities.size() <= want and (p.cities.size() == want or p.lots.size() < want), "%s の街 %d" % [b.name, p.cities.size()])
 		check(range(p.cities.size()).all(func(i): return p.cities[i] == p.lots[i] and p.cities[i].title == (Planet.EARTH_CITIES[i][0] if b.map else Themes.city_name(b.theme, i, 1))), b.name + ": 残る街の番号と名は、減らす前と同じ")
 		if b.map: p.free(); continue
@@ -17,7 +17,16 @@ func run() -> void:
 			for q in 9: var at: Vector3 = c.at(cos(q * .7) * q * 20, sin(q * .7) * q * 20).origin.normalized(); bad += int(p.in_city(at) or not is_equal_approx(p.natural_height(at), Gem.land(p, at) if b.gem else p._raw_height(at)) and p._sites.all(func(s): return s.origin.distance_to(at * p.R) > 200) and p.cities.all(func(o): return o.distance(at) > o.radius + 180))
 		check(bad == 0, "%s: 街の建たない敷地は、元の野山に戻る (外れ %d)" % [b.name, bad])
 		if b.gem: gems.append(b)
+		p.build_cities(); var ends := {}   # 街の扉は、どれも行き先がある。街が一つきりでも
+		for c in p.cities:
+			for i in c.gates.size():
+				var from: Vector3 = c.at(c.gates[i].x, c.gates[i].y).origin; var to := p.gate_near(from); var ok: bool = not to.is_empty() and to[0] != c and to[1].distance_to(from) > 300
+				if ok: ends[to[1]] = true; var d: Vector3 = to[1].normalized(); ok = p.height(d) > p.sea and p.push_out(d * (p.R + p.height(d)), .5).distance_to(d * (p.R + p.height(d))) < .05
+				check(ok, "%s %s の扉 %d は、同じ星の別の所へ通じる" % [b.name, c.title, i])
+			check(c.gates.size() == 4)
+		if p.cities.size() == 1: eq(ends.size(), 4, b.name + ": 扉ごとに行き先が違う")
 		p.free()
+	eq(solar.filter(func(b): return b.landable()).map(func(b): return [b.name, 24 if b.map else Themes.TOWNS.get(b.theme, 0)]), [["水星", 1], ["金星", 1], ["地球", 24], ["月", 1], ["火星", 2], ["エウロパ", 0], ["ガニメデ", 1], ["チタニア", 0], ["トリトン", 2]], "星ごとの街の数")
 	title = "水晶の星"
 	check(not gems.is_empty(), "太陽系に水晶の星がある")
 	for b in gems: crystal(b)

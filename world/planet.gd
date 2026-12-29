@@ -51,7 +51,7 @@ const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75
 	["シンガポール", 1.3, 103.8], ["ナイロビ", -1.3, 36.8], ["ブエノスアイレス", -34.6, -58.4], ["バンクーバー", 50.5, -122.0], ["リマ", -12.0, -76.5], ["ラゴス", 7.0, 4.0],
 	["オークランド", -37.0, 174.8], ["パース", -32.0, 116.5], ["アンカレッジ", 61.5, -150.0], ["ノヴォシビルスク", 55.0, 83.0], ["ドバイ", 24.5, 54.5], ["レイキャビク", 64.5, -21.0]]   # terrain.gdshader の city_c は24まで
 var cities: Array[City] = []
-var lots: Array[City] = []      # 街の敷地の計画の全部。先頭から cities.size() 個だけに街が建つ (Themes の towns)。残りは建てないが、遺構・扉・岩の並びと番号は、ずれないよう全部の敷地で決める
+var lots: Array[City] = []      # 街の敷地の計画の全部。先頭から cities.size() 個だけに街が建つ (Themes.TOWNS)。残りは建てないが、遺構・扉・岩の並びと番号は、ずれないよう全部の敷地で決める
 var _city_c := PackedVector3Array()   # 街の中心と、敷地のならしが届く距離 (割合の二乗)。高さを調べるたびに全部の街を見るので、速く飛ばすため
 var _city_near := 0.0
 var scars: Scars
@@ -349,9 +349,9 @@ func _plan_cities() -> void:
 		var c := City.new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R, 250.0 if i == 0 else sz.randf_range(110, 320), 0.0 if earth else sz.randf() * TAU)
 		c.flip = not earth and sz.randf() < .5
 		c.map = City.laid(City.streets().get(EARTH_CITIES[i][0] if earth else "%s#%d" % [body.theme, (body.seed + i) % 3], {}), c.flip); c.tile = c.map.get("tile", -1)
-		c.title = EARTH_CITIES[i][0] if earth else Themes.city_name(body.theme, plan.size(), sys_id)
+		if earth or plan.size() < Themes.TOWNS.get(body.theme, 0): c.title = EARTH_CITIES[i][0] if earth else Themes.city_name(body.theme, plan.size(), sys_id)
 		add_child(c); plan.append(c)
-	lots = plan; cities = plan if earth else plan.slice(0, Themes.INFO[body.theme].get("towns", 16))
+	lots = plan; cities = plan if earth else plan.slice(0, Themes.TOWNS.get(body.theme, 0))
 	for c in lots: _city_c.append(c.center); _city_near = maxf(_city_near, pow((c.radius + 181) / R, 2))
 
 # 街の敷地、またはその縁から margin 以内か
@@ -399,12 +399,13 @@ func update_cities(cam: Vector3, t: float) -> void:
 	var zs := zones()
 	for c in cities: c.animate(cam, t, ground, dip, zs)
 
-# そばの扉がつながる先: [行き先の街, 出る所(惑星ローカル)]。扉ごとに違う街へ出る。なければ []
+# そばの扉がつながる先: [行き先の街 (野なら null), 出る所(惑星ローカル)]。扉ごとに違う街へ出る。街が一つきりの星では、扉ごとに違う遠い野の扉の前へ出る。なければ []
 func gate_near(pos: Vector3) -> Array:
 	var n := cities.size()
 	for i in n:
 		var k := cities[i].gate_near(pos)
-		if k < 0 or n < 2: continue
+		if k < 0: continue
+		if n < 2: var far := doors[k * doors.size() / 4]; return [null, far.position + far.basis.z * 4.5]
 		var to := cities[(i + [1, n - 1, n / 2, maxi(n / 3, 2)][k]) % n]
 		if to == cities[i]: to = cities[(i + 1) % n]
 		var out := City.GATE * Vector2(1 if k & 1 else -1, 1 if k & 2 else -1) + Vector2(-4.5 if k & 1 else 4.5, 0)   # 同じ角の扉の前(通りの側)へ出る

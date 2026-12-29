@@ -15,17 +15,18 @@ const INFO := {
 	"steam": {"jp": "蒸気機関の街", "type": "desert", "road": Color(.25, .2, .17), "glow": 0.0, "skin": Color(.85, .66, .52), "cloth": Color(.35, .22, .12),
 		"over": {"cols": [Color(.42, .36, .27), Color(.34, .33, .2), Color(.6, .55, .48), Color(.3, .25, .21)], "atmo": Color(.75, .6, .42), "clouds": .6, "tree": 2, "leaf": Color(.35, .33, .13)},
 		"lines": ["圧力よし、歯車よし!今日も街は動いとる!", "あんたの船、石炭はどこにくべるんだ?", "飛行船の終点は雲の上。その先は、あんたらの領分だ。"]},
-	"candy": {"jp": "お菓子の国", "type": "exotic", "road": Color(.45, .25, .14), "glow": 0.0, "skin": Color(.8, .52, .28), "cloth": Color(1, .5, .7),
-		"over": {"cols": [Color(.98, .85, .6), Color(.95, .6, .72), Color(1, .97, .92), Color(.5, .3, .2)], "atmo": Color(.7, .75, 1), "water": Color(.45, .22, .1), "tree": 4, "leaf": Color(1, .35, .5)},
-		"lines": ["ぼくジンジャーブレッド!かじらないでね!", "海はチョコレートだよ。泳ぐとおやつになっちゃう。", "雨の日はキャラメルが降るんだ〜"]},
+	"candy": {"jp": "お菓子の国", "type": "exotic",
+		"over": {"cols": [Color(.98, .85, .6), Color(.95, .6, .72), Color(1, .97, .92), Color(.5, .3, .2)], "atmo": Color(.7, .75, 1), "water": Color(.45, .22, .1), "tree": 4, "leaf": Color(1, .35, .5)}},
 	"machine": {"jp": "機械生命の星", "type": "barren", "road": Color(.12, .14, .16), "glow": 1.2, "line": Color(1, .45, .1), "robot": true, "skin": Color(.6, .64, .68), "cloth": Color(.35, .38, .42),
 		"over": {"cols": [Color(.2, .21, .24), Color(.3, .31, .34), Color(.5, .5, .52), Color(.17, .17, .2)], "atmo": Color(.45, .5, .55), "clouds": .2},
 		"lines": ["有機生命体ヲ検出。歓迎プロトコルヲ起動シマス。", "創造主ハ 9,412年前ニ 外出中。留守番ヲ継続。", "質問: 『夢』トハ 充電中ノ 何デスカ?"]},
-	"crystal": {"jp": "水晶の聖域", "type": "exotic", "towns": 0, "road": Color(.5, .55, .75), "glow": .9, "line": Color(.6, .5, 1), "skin": Color(.6, .8, 1), "cloth": Color(.7, .6, 1),
-		"over": {"cols": [Color(.55, .6, .8), Color(.36, .4, .66), Color(.85, .88, 1), Color(.28, .26, .5)], "atmo": Color(.5, .45, .95), "tree": -1, "clouds": .15, "gem": 1},
-		"lines": ["……聴こえますか。水晶が、あなたの名を歌っています。", "わたしたちは光を食べ、音で話すのです。", "あなたの集める結晶は、星の涙なのですよ。"]},
+	"crystal": {"jp": "水晶の聖域", "type": "exotic",
+		"over": {"cols": [Color(.55, .6, .8), Color(.36, .4, .66), Color(.85, .88, 1), Color(.28, .26, .5)], "atmo": Color(.5, .45, .95), "tree": -1, "clouds": .15, "gem": 1}},
 	"colony": {"jp": "開拓ドーム基地", "type": "barren", "road": Color(.45, .45, .47), "glow": .5, "line": Color(1, .8, .3), "skin": Color(1, .8, .3), "cloth": Color(.92, .92, .95),
 		"lines": ["こちら開拓基地。補給船……じゃないのか、残念!", "ここから見る地球は最高だよ。", "掘削中に光る石碑を見つけたんだ。気味が悪くてね。"]}}
+
+# 地球のほかの星の、街の数。ここの数だけで決まる (ここにない文明は街なし)。敷地の計画の先頭から、この数だけに街が建つ (Planet.lots)
+const TOWNS := {"future": 2, "cyber": 2, "ancient": 1, "steam": 1, "machine": 1, "colony": 1}
 
 # 地球と違う理屈でできた大地と空の番号 (shaders/alien.gdshaderinc、sky.gdshader の omen)。ここにない星は、土と石のまま
 const LOOK := {"future": 1, "cyber": 2, "ancient": 3, "steam": 4, "candy": 5, "machine": 6, "crystal": 7}
@@ -34,8 +35,8 @@ const LOOK := {"future": 1, "cyber": 2, "ancient": 3, "steam": 4, "candy": 5, "m
 const CITY := {
 	"future": ["白澄翔蒼風暁遥清", "環原台橋園帆路庭"], "cyber": ["紫宵影玻燐黒桃霓", "街線溝窓塔巷灯層"],
 	"ancient": ["金穂陽碑鷹泉祈麗", "段柱門宮野壇廊陵"], "steam": ["煤錆釜鉄銅霧鋲汽", "坂町谷丘埠辻場堀"],
-	"candy": ["飴蜜桃苺餡栗杏糖", "坂畑野湖郷森橋浜"], "machine": ["鋼鉛刻錫螺鍛響磁", "盤区軸床炉槽環列"],
-	"crystal": ["虹晶透瑠霜玲雫燦", "針庭谷洞滝原嶺苑"], "colony": ["灰静塵影兎凪望淡", "海窪原基丘浜港舎"]}
+	"machine": ["鋼鉛刻錫螺鍛響磁", "盤区軸床炉槽環列"],
+	"colony": ["灰静塵影兎凪望淡", "海窪原基丘浜港舎"]}
 static func city_name(theme: String, i: int, sys_id: int) -> String:
 	return CITY[theme][0][i % 8] + CITY[theme][1][(i * 3 + i / 8 + sys_id) % 8]
 
@@ -218,27 +219,6 @@ static func build(t: String) -> Dictionary:
 				[[B(22, 5, 7, 0, -1, 0, gla), S(5.6, 11, 0, -.5, 0, gla, 16), B(22.3, .4, 7.3, 0, 4, 0, bs), B(22.3, .5, 7.3, 0, -1, 0, ir), C(.15, .4, 3, 0, 10.2, 0, bs), ring(5.6, .2, 0, 4.4, 0, bs)] + range(6).map(func(i): return B(.3, 5.2, 7.3, -10 + i * 4, -1, 0, bs)) + range(4).map(func(i): return S(1.4, 2.6, -8 + i * 5.2, -.6, 0, leaf, 8)), 8, 13, true],   # 硝子の温室
 				[[B(1.3, 27, 1.3, 0, -1, 0, ir), C(3.4, 3.4, .5, 0, 20, 0, bs, 14), C(4, 5, 2, 0, -1, 0, br, 10), [Shape.ball(4.2, 13, 14), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 27.5, 7)), cv], ring(4.25, .2, 0, 27.5, 7, bs, Vector3(PI / 2, 0, 0)), B(1.6, 1.4, 4, 0, 21.9, 7, ir), B(.25, .25, 2.4, 0, 26.6, .6, ir), B(.5, 3, 2.4, 0, 26, 12.4, mat(Color(.6, .15, .1)))], 3, 33, true],   # 飛行船のつなぎ塔
 				[[B(3.4, 17, 4.4, -9.6, -1, 0, br), B(3.4, 17, 4.4, 9.6, -1, 0, br), B(22.6, 1.2, 4.8, 0, 16, 0, ir), pyr(4.4, 3, -9.6, 17.2, 0, bs), pyr(4.4, 3, 9.6, 17.2, 0, bs), C(.5, .5, 5, 0, 7.5, 0, ir, 10, Vector3(PI / 2, 0, 0))] + gear.call(5.0, 0.0, 10.0, 0.0), 0, 20, true]]   # 大歯車の門
-		"candy":
-			var cr := mat(Color(1, .95, .88)); var pk := mat(Color(1, .5, .68), 0, 0, .35); var ch := mat(Color(.34, .17, .09), 0, 0, .4); var bi := mat(Color(.85, .58, .3)); var rd := mat(Color(.92, .1, .16), 0, 0, .2); var mi := mat(Color(.5, .95, .75), 0, 0, .3); var ye := mat(Color(1, .85, .25), 0, 0, .3)
-			var cake := []
-			for i in 4: cake.append_array([C(24 - i * 5, 24 - i * 5, 11, 0, i * 11 - 1, 0, [bi, pk, ch, mi][i], 28), C(24.6 - i * 5, 24.6 - i * 5, 2.4, 0, i * 11 + 9, 0, cr, 28)])
-			for i in 8: cake.append_array([S(2, 4, cos(i * PI / 4) * 21, 11, sin(i * PI / 4) * 21, rd), C(.4, .4, 6, cos(i * PI / 4) * 6, 45, sin(i * PI / 4) * 6, ye)])
-			ce = [[cake + [S(4, 8, 0, 45, 0, rd)], 25, 50]]
-			k = [[[B(11, 7, 10, 0, -1, 0, bi), roof(14, 6, 12, 0, 6, 0, ch), B(14.3, .7, 12.3, 0, 5.8, 0, cr), S(1, 2, -4, 9, 3, rd), S(1, 2, 3, 9, 3, mi), S(1, 2, 0, 11.5, 0, ye), B(2, 4, .4, 0, 0, 5, pk)], 7, 12],
-				[[C(.5, .5, 13, -4, -1, 3, cr), C(4.4, 4.4, 1.2, -4, 13, 3, pk, 24, Vector3(PI / 2, 0, 0)), ring(2.6, .5, -4, 13.6, 3.7, cr, Vector3(PI / 2, 0, 0)), C(.4, .4, 9, 5, -1, -3, cr), C(3.3, 3.3, 1.2, 5, 9, -3, mi, 24, Vector3(PI / 2, 0, 0))], 0, 17],
-				[[C(1.2, 5, 14, 0, 7, 0, bi, 16, Vector3(PI, 0, 0)), S(6, 10, 0, 18, 0, cr), S(5, 8, 0, 24, 0, pk), S(1.4, 2.8, 0, 31, 0, rd), C(6, 7, 8, 0, -1, 0, ch, 20)], 7, 32],
-				[[C(5, 5, 4, 0, -1, 0, pk, 20), C(4.6, 4.6, 3, 0, 3, 0, cr, 20), C(5, 5, 4, 0, 6, 0, pk, 20)], 5, 10]]
-			mv = [[[S(3.5, 4, 0, 0, 0, cr), S(2.6, 3.4, 2.6, -.4, 0, pk), S(2.6, 3.2, -2.6, -.2, 0, cr)], 26, 40, 300, 45, 3.0]]
-			k += [[[C(9, 9, 1.2, 0, -1, 0, pk, 24), C(.7, .7, 9, 0, 0, 0, cr), C(0, 10, 5, 0, 8.6, 0, rd, 24), C(10.2, 10.2, .7, 0, 8.2, 0, cr, 24), S(1.2, 2.4, 0, 13.2, 0, ye)] + range(8).map(func(i): return C(.2, .2, 8.4, cos(i * PI / 4) * 7, 0, sin(i * PI / 4) * 7, ye)) + range(8).map(func(i): return S(1.1, 1.8, cos(i * PI / 4) * 7, 2 + (i % 2) * 1.6, sin(i * PI / 4) * 7, [mi, pk][i % 2])), 9, 15, true],   # 回る木馬の屋根
-				[[ring(8, .9, 0, 0, 1, rd, Vector3(PI / 2, 0, 0)), ring(8, .9, 0, 0, -1, cr, Vector3(PI / 2, 0, 0)), S(1.6, 3.2, -8, -.5, 0, mi), S(1.6, 3.2, 8, -.5, 0, ye)], 0, 9, true],   # 飴の門
-				[range(5).map(func(i): return ring(4.6, 2, 0, 1 + i * 3.7, 0, [bi, pk, ch, mi, ye][i])) + [S(2.2, 4.4, 0, 18.4, 0, rd), C(.5, .5, 19, 0, -1, 0, cr)], 7, 22, true],   # 輪菓子の塔
-				[[C(10, 10, 1.2, 0, -1, 0, cr, 24), C(5.6, 8, 8, 0, -.3, 0, ye, 24), C(5.7, 5.7, 1.3, 0, 7.4, 0, ch, 24), S(2, 2.6, 0, 8.4, 0, cr, 14), S(1, 2, 0, 10.6, 0, rd, 10)] + range(6).map(func(i): return S(1.3, 1.6, cos(i * TAU / 6) * 8.4, -.4, sin(i * TAU / 6) * 8.4, [cr, pk][i % 2], 10)), 9, 13, true]]   # 皿にのった焼き菓子
-			var jar := glass(Color(.8, .95, 1, .3))
-			k += [[range(4).map(func(i): return C(1.5, 1.5, 6.5, -9 + i * 6, -1, 0, bi, 14)) + [B(22, 1.2, 6, 0, 5.5, 0, ch)] + range(10).map(func(i): return B(3.6, .5, 2.5, -8.8 + (i / 2) * 4.4, 6.6, (i % 2 * 2 - 1) * 1.5, ch)) + range(4).map(func(i): return S(1.7, 1.2, -9 + i * 6, 5, 0, cr, 12)), 0, 8, true],   # 板菓子の橋
-				[range(6).map(func(i): return C(2.6, 2.6, 15, [-5.2, 0, 5.2, -2.6, 2.6, 0][i], [1.6, 1.6, 1.6, 6.1, 6.1, 10.6][i] - 7.5, 0, [ch, bi, ch, bi, ch, bi][i], 18, Vector3(PI / 2, 0, 0))) + range(6).map(func(i): return C(1.7, 1.7, 15.2, [-5.2, 0, 5.2, -2.6, 2.6, 0][i], [1.6, 1.6, 1.6, 6.1, 6.1, 10.6][i] - 7.6, 0, cr, 18, Vector3(PI / 2, 0, 0))) + range(6).map(func(i): return C(.7, .7, 15.4, [-5.2, 0, 5.2, -2.6, 2.6, 0][i], [1.6, 1.6, 1.6, 6.1, 6.1, 10.6][i] - 7.7, 0, [pk, mi, pk, mi, pk, mi][i], 12, Vector3(PI / 2, 0, 0))), 8, 13, true],   # 積んだ巻き菓子
-				[[C(4, 6, 7, 0, -1, 0, rd, 16), C(4.4, 4.4, .8, 0, 5.6, 0, ye, 16), S(7, 14, 0, 5.6, 0, jar, 20), C(2.4, 2.4, 1.4, 0, 19.2, 0, rd, 14), S(1, 1.6, 0, 20.4, 0, ye, 10)] + range(14).map(func(i): return S(1.5, 3, cos(i * 2.4) * (1.5 + (i % 3) * 1.1), 8.5 + (i % 5) * 1.6, sin(i * 2.4) * (1.5 + (i % 3) * 1.1), [rd, mi, ye, pk, cr][i % 5], 10)), 7, 22, true],   # 飴玉の詰まった玉
-				[[B(14, 8, 14, 0, -1, 0, bi), B(3, 4.6, .5, 0, -1, 7.1, pk), S(4.4, 3, 0, 6.2, 0, pk, 14)] + range(4).map(func(i): return B(14.4, .5, .5, 0, 1 + i * 1.8, 7, ch)) + range(4).map(func(i): return B(.5, .5, 14.4, 7, 1 + i * 1.8, 0, ch)) + range(4).map(func(i): return B(14.4, .5, .5, 0, 1 + i * 1.8, -7, ch)) + range(4).map(func(i): return B(.5, .5, 14.4, -7, 1 + i * 1.8, 0, ch)) + range(4).map(func(i): return S(2.8, 6, (i % 2 * 2 - 1) * 6.6, 5.5, (i / 2 * 2 - 1) * 6.6, cr, 12)) + range(4).map(func(i): return S(.8, 1.6, (i % 2 * 2 - 1) * 6.6, 11.2, (i / 2 * 2 - 1) * 6.6, rd, 8)), 10, 12, true],   # 格子焼きの砦
-				[[C(9, 9, 1.4, 0, -1, 0, pk, 24), C(8.2, 8.2, .2, 0, .3, 0, mi, 24), C(.8, 1, 5, 0, .3, 0, cr, 12), C(5.4, 1.6, 1.2, 0, 5, 0, ye, 20), C(.6, .7, 3.6, 0, 6, 0, cr, 12), C(3.2, 1, 1, 0, 9.4, 0, pk, 18), S(1.1, 2.2, 0, 10.2, 0, rd, 10)] + range(6).map(func(i): return S(.8, 1.4, cos(i * TAU / 6) * 4.2, 6, sin(i * TAU / 6) * 4.2, [cr, rd][i % 2], 8)), 9, 12, true]]   # 菓子をのせた段々の皿
 		"machine":
 			var me := mat(Color(.36, .38, .42), 0, .8, .4); var dk := mat(Color(.12, .13, .15), 0, .7, .5); var orr := mat(Color(1, .42, .08), 2.5); var pan := win(Color(.2, .22, .25), Color(1, .5, .12), .3, 1.6, Vector2(4, 1.5))
 			ce = [[[B(40, 30, 40, 0, -1, 0, pan), B(30, 30, 30, 0, 29, 0, pan, Vector3(0, PI / 4, 0)), B(20, 30, 20, 0, 59, 0, pan), S(12, 24, 0, 92, 0, orr, 24), ring(20, 1.6, 0, 104, 0, me), ring(20, 1.6, 0, 104, 0, me, Vector3(PI / 2, 0, 0)), ring(26, 1.2, 0, 104, 0, dk, Vector3(.6, 0, .6))], 24, 90]]
@@ -253,25 +233,6 @@ static func build(t: String) -> Dictionary:
 				[[ring(8.6, .35, 0, 3.4, 0, me), ring(8.6, .12, 0, 3.9, 0, orr), B(6, 4, 6, 0, -1, 0, pan), C(.3, .3, 8, 0, 3, 0, me), S(.8, 1.6, 0, 11, 0, orr, 8)] + range(6).map(func(i): return B(.5, 4.4, .5, cos(i * TAU / 6) * 8.6, -1, sin(i * TAU / 6) * 8.6, dk)) + range(4).map(func(i): return B(2, 1.6, 3, cos(i * 1.7 + .3) * 8.6, 3.9, sin(i * 1.7 + .3) * 8.6, [orr, dk][i % 2], Vector3(0, -i * 1.7 - .3, 0))), 9, 12, true],   # 巡る軌道
 				[range(4).map(func(i): return B(1.3, 17, 1.3, (i % 2 * 2 - 1) * 10, -1, (i / 2 * 2 - 1) * 3.4, me, Vector3((i / 2 * 2 - 1) * -.18, 0, 0))) + [B(22.5, 2, 2.2, 0, 15, 0, pan), B(3.4, 1.6, 3.4, 3, 13.4, 0, orr), B(.2, 8, .2, 3, 5.4, 0, dk), B(6, 2.8, 2.8, 3, 2.6, 0, dk), B(6, 2.8, 2.8, -4, -1, .5, me), B(6, 2.8, 2.8, -4.4, 1.8, .3, orr)], 0, 17, true],   # 門の形の荷役機
 				[range(7).map(func(i): return C(.12, .3, 14 + (i * 5 % 7) * 2.4, cos(i * 2.4) * (2 + i * 1.1), -1, sin(i * 2.4) * (2 + i * 1.1), me, 6)) + range(7).map(func(i): return S(.5, 1, cos(i * 2.4) * (2 + i * 1.1), 13 + (i * 5 % 7) * 2.4, sin(i * 2.4) * (2 + i * 1.1), orr, 8)) + range(7).map(func(i): return ring(1.4, .08, cos(i * 2.4) * (2 + i * 1.1), 8 + (i * 5 % 7) * 1.2, sin(i * 2.4) * (2 + i * 1.1), dk)) + [B(5, 3, 4, -3, -1, 3, pan)], 4, 30, true]]   # 針の林
-		"crystal":
-			var a := mat(Color(.55, .5, 1), .7, .1, .08); var b := mat(Color(.35, .9, 1), .7, .1, .08); var c := mat(Color(1, .55, .95), .7, .1, .08); var wh := mat(Color(.85, .88, 1), .15, .3, .15)
-			var sp := func(h: float, w: float, ms: Array) -> Array:
-				var o := []
-				for i in 6:
-					var q := i * 1.9; var hh := h * (1.0 - i * .13); var l := .1 + i * .07
-					o.append(C(0, w, hh, sin(q) * w * i * .3 + sin(q) * sin(l) * hh / 2, -2, cos(q) * w * i * .3 + cos(q) * sin(l) * hh / 2, ms[i % ms.size()], 6, Vector3(cos(q) * l, 0, -sin(q) * l) if i else Vector3.ZERO))
-				return o
-			ce = [[sp.call(120.0, 11.0, [a, b, c]) + [ring(34, .8, 0, 60, 0, wh, Vector3(.2, 0, .1)), ring(26, .7, 0, 82, 0, b, Vector3(-.2, 0, .2))], 18, 100]]
-			k = [[sp.call(34.0, 4.0, [a, b]), 7, 28], [sp.call(22.0, 3.4, [c, a]), 6, 18], [[C(6, 7, 8, 0, -1, 0, wh, 6), C(0, 7.5, 13, 0, 7, 0, b, 6)], 7, 17], [[C(0, 2.4, 6, 0, 12, 0, c, 6), C(2.4, 0, 6, 0, 6, 0, c, 6), C(4, 5, 1.5, 0, -1, 0, wh, 6)], 4, 3]]
-			mv = [[[C(0, 1.2, 2.6, 0, 1.3, 0, c, 6), C(1.2, 0, 2.6, 0, -1.3, 0, c, 6)], 50, 25, 280, 35, 5.0]]
-			k += [[[C(0, 3, 24, -6, -2, 0, a, 6, Vector3(0, 0, -.5)), C(0, 3, 24, 6, -2, 0, b, 6, Vector3(0, 0, .5)), C(0, 2.2, 5, 0, 21.5, 0, c, 6), C(2.2, 0, 5, 0, 16.5, 0, c, 6)], 0, 26, true],   # 寄りかかる二本の門
-				[[S(9, 18, 0, -9, 0, wh, 10)] + sp.call(17.0, 2.4, [c, a, b]), 9, 15, true],   # 結晶の突き出た丸屋根
-				[range(8).map(func(i): return C(.5, 1.7, 7 + (i % 3) * 2.5, cos(i * PI / 4) * 9, -1, sin(i * PI / 4) * 9, [a, b, c][i % 3], 6)) + [C(3, 4, 1.6, 0, -1, 0, wh, 6), C(0, 1.6, 4, 0, 3, 0, b, 6), C(1.6, 0, 4, 0, -.6, 0, b, 6)], 0, 12, true]]   # 立ち並ぶ石の輪
-			k += [[[C(3, 4, 8, -7, -1, 0, wh, 6), C(3, 4, 8, 7, -1, 0, wh, 6), C(1.6, 1.6, 18, 0, -1, 0, a, 6, Vector3(0, 0, PI / 2)), C(0, 1.6, 4, 10.5, 6, 0, a, 6, Vector3(0, 0, -PI / 2)), C(0, 1.6, 4, -10.5, 6, 0, a, 6, Vector3(0, 0, PI / 2)), C(0, 1.4, 7, -7, 7, 0, b, 6), C(0, 1.4, 5, 7, 7, 0, c, 6)], 0, 14, true],   # 結晶の橋
-				[[C(10, 10.6, 2, 0, -1, 0, wh, 6), C(7.4, 8, 2, 0, 1, 0, wh, 6), C(4.8, 5.4, 2, 0, 3, 0, wh, 6), C(0, 2.2, 5, 0, 11, 0, c, 6), C(2.2, 0, 5, 0, 6, 0, c, 6)] + range(6).map(func(i): return C(0, 1, 6, cos(i * TAU / 6) * 8.8, 1, sin(i * TAU / 6) * 8.8, [a, b][i % 2], 6)), 10, 16, true],   # 六角の祭壇
-				[range(8).map(func(i): return C(0, 2.2, 13, cos(i * PI / 4) * 5.6, -2, sin(i * PI / 4) * 5.6, [a, c][i % 2], 6, Vector3(sin(i * PI / 4) * .6, 0, -cos(i * PI / 4) * .6))) + [C(0, 3, 8, 0, -1, 0, b, 6), C(6, 6.6, 1.4, 0, -1, 0, wh, 6)], 8, 11, true],   # 花のように開く結晶
-				[range(6).map(func(i): return B(.5, 10 + (i * 3 % 5) * 2.6, 5, cos(i * 2.2) * (2.5 + i * 1.1), -1, sin(i * 2.2) * (2.5 + i * 1.1), [a, b, c][i % 3], Vector3(0, i * 1.3, 0))) + [C(9, 9.6, 1.2, 0, -1, 0, wh, 6)], 8, 20, true],   # 光を返す板の林
-				[[C(0, 1.3, 31, 0, -1, 0, wh, 6), C(4, 5, 1.6, 0, -1, 0, wh, 6)] + range(4).map(func(i): return ring(7.5 - i * 1.5, .4, 0, 6 + i * 6, 0, [b, c, a, wh][i], Vector3(.25 - i * .15, 0, .1 + i * .1))), 3, 30, true]]   # 輪を重ねた針
 		"colony":
 			var wh := mat(Color(.9, .91, .93), 0, .2, .4); var gl := glass(Color(.55, .8, 1, .3)); var orr := mat(Color(.95, .45, .1)); var so := mat(Color(.06, .1, .3), 0, .6, .15); var gr := mat(Color(.15, .45, .17)); var li := mat(Color(1, .8, .4), 2); var dk := mat(Color(.25, .26, .28), 0, .5)
 			ce = [[[S(30, 52, 0, -26, 0, gl, 32), C(30.5, 31, 3, 0, -1, 0, wh, 32), C(4, 6, 18, 0, -1, 0, win(Color(.9, .9, .92), Color(1, .85, .5), .5), 12), S(5, 9, 13, 1, 6, gr), S(4, 7, -12, 1, 9, gr), S(5, 8, -9, 1, -13, gr)], 0, 26],
@@ -289,7 +250,7 @@ static func build(t: String) -> Dictionary:
 	return {"centers": ce, "kinds": k, "movers": mv}
 
 # 街角の小物: 街灯のほか、文明によって たいまつ / 棒つき飴 / 結晶
-const STREET := {"earth": "lamp", "future": "lamp", "cyber": "lamp", "ancient": "torch", "steam": "lamp", "candy": "lolli", "machine": "lamp", "crystal": "crystal", "colony": "lamp"}
+const STREET := {"earth": "lamp", "future": "lamp", "cyber": "lamp", "ancient": "torch", "steam": "lamp", "machine": "lamp", "colony": "lamp"}
 static func street(t: String) -> ArrayMesh:
 	var i: Dictionary = INFO[t]
 	if STREET[t] == "lamp":
@@ -298,10 +259,4 @@ static func street(t: String) -> ArrayMesh:
 	var parts := []
 	match STREET[t]:
 		"torch": parts = [C(.05, .08, 1.5, 0, 0, 0, mat(Color(.1, .1, .12))), C(.22, .08, .22, 0, 1.5, 0, mat(Color(.95, .7, .25), .1, .7, .3)), C(0, .16, .5, 0, 1.68, 0, mat(Color(1, .45, .1), 3))]
-		"lolli":
-			var wh := mat(Color(.93, .92, .88))
-			parts = [C(.05, .05, 1.6, 0, 0, 0, wh), C(.5, .5, .14, 0, 1.4, 0, mat(Color(.92, .15, .25), 0, 0, .85, 5), 20, Vector3(PI / 2, 0, 0)), ring(.28, .06, 0, 1.47, .08, wh, Vector3(PI / 2, 0, 0))]
-		"crystal":
-			var ae := mat(Color(.95, .5, .9), 1.6); var li := mat(Color(.75, .7, 1), 1.5)
-			parts = range(5).map(func(k): return C(0, .28, 1.9 - k * .25, sin(k * 1.7) * .3 * minf(k, 1.5), -.05, cos(k * 1.7) * .3 * minf(k, 1.5), ae if k % 2 else li, 6, Vector3(cos(k * 1.7) * .25 * minf(k, 1), 0, -sin(k * 1.7) * .25 * minf(k, 1))))
 	return Shape.merge(parts.map(func(p): return [p[0], Transform3D(Basis.from_scale(Vector3.ONE * 1.5)) * p[1], p[2]]))
