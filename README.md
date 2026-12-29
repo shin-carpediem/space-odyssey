@@ -70,6 +70,8 @@ Godot 4 製の3Dオープンワールド宇宙探査ゲーム。地球から宇�
 どの街にも、四隅に光る扉が立っています (地球だけで96か所)。F でくぐると、同じ星の別の街へ出ます。扉ごとに行き先が違います。街の外にも、橙に光る扉が星ごとに最大48か所、陸じゅうに散らばっています。山や滝の岩に重なる扉は、番号も行き先もそのままに、岩の外へ出してあります。二つ一組でつながっていて、くぐると遠く離れた相方の前へ出ます (800m以内で目を向けると目印が出ます)。宇宙では、天体のそばに光の輪のワームホールが二つずつ浮かんでいて、船で飛びこむと隣の天体のそばへ抜けます。
 体は骨の入ったなめらかな一体の形で、ひざを曲げて歩き、短い毛・キリンの網目・鱗・羊毛・厚い皮・羽を描き分けています。近づいてなでると、その生き物のひとことが出て、しばらくついてきます。
 
+地球の14種だけは、実物の骨格と毛並みに合わせた専用の体です。毛は種類ごとに長さ・寝る向き・束・色むらが違い、近くでは毛の層が輪郭に毛羽を作ります。ゾウの皮のしわ、リクガメの甲羅の年輪、カモメの風切羽、クジラののどの溝も、それぞれの質感で描きます。ひとみの形 (ヒツジやウマは横長)、まぶた、ぬれた鼻と目も種類ごとです。離れると、毛は体に重なるまで短くなってから消え、さらに遠くでは軽い体に替わります。
+
 ## 魔法
 
 1〜3 で系統を選び (同じ数字をもう一度押すと次の呪文)、またはマウスのホイールで前後の技へ移り、Q か右クリックで唱えます。画面の左上に技が絵で並び、選んでいる技が枠で囲まれます。技はいつでも、何度でも続けて放てます。技に名前は出ず、選んでいる技の説明が画面の左に出ます。
@@ -201,7 +203,8 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 - 見た目の確認: `tests/shot/run.sh monsters` で、確認用に書き出したWeb版の中で場面を作り、ブラウザの画面を撮って `build/shot/` に一枚に並べます (撮る内容は `tests/shot/*.gd`)
 - Web版の確認: `tests/web/run.sh` で書き出して本物のブラウザ (Chrome) で動かし、PCとスマホ横持ちの画面・エラー・フレームレートを調べます (`tests/web/run.sh <URL>` で公開中のものも)
 - セーブの形: 変えたら `core/progress.gd` の `VERSION` を上げます。ひとつ前の記録は `save.json.bak` に残ります
-- 生き物の追加: `life/species.gd` の `TABLE` に1行
+- 生き物の追加: `life/species.gd` の `TABLE` に1行。地球の動物は、加えて `creatures/earth/animals.py` に体と塗りを1つ、`life/pelt.gd` の `LOOK` に毛並みと目を1行
+- 地球の動物の見た目: `ARGS='KIND=bear&VIEW=顔,全身' tests/shot/run.sh pelts` で一種ずつ、顔・全身・10m から撮ります (`OLD=1` で前の体)。群れのそばの重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh herd`
 - 音を録る: `SCENE=forest OUT=/tmp godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd` で、その場面の音を wav に書きます (音量のつまみの手前の大きさ)
 - 音を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]`。ほかの星の音の、鳴り出しのゆるやかさは `GENTLE`。環境音と足音それぞれの全体の大きさは `sound/sound.gd` の先頭の `AROUND` と `STEPS` (dB。両方を動かすときは `default_bus_layout.tres` の `ceiling_db` も同じだけ)、場面ごとの音量は `_listen`
 - 技の音: 素は `sound/make.py` の `SPELLS`、全体の大きさと同時に鳴る数は `sound/spells.gd` の `LEVEL` と `MOST`、鳴る時刻は `magic/arcana.gd` の各技の `_say` の行 (見た目と同じ時計で進む)、隕石と再生だけは、`magic/magic.gd` から `sound/spells.gd` の `meteor` と `mend` へ渡す時刻表 (陣が開く・押し出される・落ちる・当たる、塵が浮く・集まる・組み上がる・終わる)。録るときは `SCENE=spells` (全部の技を順に) か `SCENE=barrage` (嵐の岸で連発)
@@ -228,12 +231,14 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | | `scars.gd` / `fragile.gd` | 傷跡の記録 / 壊せるもの |
 | | `earth.bin` | 地球の海岸線 |
 | `life/` | `species.gd` / `creature.gd` / `fauna.gd` | 種の表と体 / 1体の動き / 出現と片づけ |
+| | `pelt.gd` | 地球の動物だけの体・毛の層・目と、距離による入れかえ |
 | | `monsters.gd` / `person.gd` | 敵の姿・動き・当たり判定 / 住人 (その土地の生き物) |
 | `player/` | `ship.gd` / `cockpit.gd` / `walker.gd` | 操縦と船体 / 操縦席 / 徒歩 |
 | `magic/` | `magic.gd` / `arcana.gd` / `fx.gd` / `force.gd` / `haven.gd` / `dome.gd` | 呪文 / 岩・水・鋼・光条などの大技 / 技の部品 / 技の力が大地へ届く出口 / 守りの円の決まり / 円の姿 |
 | `sound/` | `sound.gd` / `spells.gd` / `make.py` / `*.ogg`・`*.wav` | 場面に合わせた音の出し入れと足音 / 技の音 (左右、遠さ、重なり) / 音を式から作る道具 / その結果 |
 | `ui/` | `hud.gd` / `menu.gd` / `touch.gd` | 画面表示と星図 / 一時停止の画面 / 画面のボタン |
 | `creatures/` | `*.glb` / `moves.json` / `make.py` | 生き物の体と動き / それを彫って骨を入れる道具 (`uv run --with numpy --with scikit-image --with fast-simplification python creatures/make.py creatures` で作り直せる) |
+| `creatures/earth/` | `*.glb` / `*.png` / `animals.py` ほか | 地球の動物の体と、毛並みや模様の絵 / それを彫って塗る道具。素材はすべてこの道具で自作 (`uv run --with numpy --with scipy --with scikit-image --with fast-simplification --with xatlas --with pillow python creatures/earth/animals.py` で作り直せる) |
 | `shaders/` / `fonts/` | | 地形・光・毛並みなどの描き方 / 文字 |
 | `tests/` | `run.sh` と各スイート | 実際の画面をキー入力で動かすテスト |
 
