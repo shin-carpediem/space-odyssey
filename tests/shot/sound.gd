@@ -43,7 +43,7 @@ func run() -> void:
 	elif scene in ["shore", "loud"]: await down(earth, find(func(d): return d.dot(sun) > .4 and absf(d.y) < .7 and earth.height(d) > earth.sea and earth.height(d) < earth.sea + 1.2 and not earth.in_city(d, 100)))
 	elif scene == "night": await down(earth, eco.call(Planet.Eco.GRASS, -.4))
 	elif scene == "rain" or scene == "gale": await down(earth, eco.call(Planet.Eco.GRASS, .4))
-	elif scene == "falls": await down(earth, earth.pools[0][1]); g.walker.facing = earth.pools[0][0].basis.x
+	elif scene == "falls": await down(earth, earth.pools[0].dir); g.walker.facing = earth.pools[0].node.basis.x
 	elif scene.begins_with("step_"):
 		var s := scene.trim_prefix("step_")
 		var d := find(func(d): return Sound.surface(earth, d * (earth.R + earth.wade(d))) == s and Sound.surface(earth, (d + Vector3.UP.slide(d).normalized() * .006).normalized() * earth.R) == s and (s in ["water", "snow"] or flat.call(d))) if s != "stone" else earth.ruins[0].position.normalized()
