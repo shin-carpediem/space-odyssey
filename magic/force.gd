@@ -1,6 +1,7 @@
 class_name Force
 # 一つの技の力が、大地と、その上のものへ届く、ただ一つの出口。壊す・えぐる・追い散らす・火を放つのは、みなここを通す。
 # 守りの円 (haven.gd) に囲まれた街には、何も通さない。どの街を避けるかは放つ時に決まり、あとから変わらない。
+const EDGE := 1.6            # 穴の縁の盛り上がりが終わる所の、半径に対する割合 (Planet.dip)
 const TAIL := 4.0            # 技が終わってから、飛び散ったものが落ちきるまでの秒
 
 var p: Planet
@@ -28,7 +29,13 @@ func _within(c: City, pos: Vector3) -> bool: return c.covers(pos.normalized()) a
 # at から r 以内の、まだ壊れていないもの
 func targets(at: Vector3, r: float) -> Array: return p.things_near(at, r).filter(func(f): return not p.scars.has(f.id) and not spares(f.pos().normalized()))
 
-func dig(at: Vector3, r: float, depth: float) -> void: p.dig(at, r, depth, kept)
+# えぐる。自然遺産の足もとまでは広げない。地面だけが下がると、岩が宙に浮く
+func dig(at: Vector3, r: float, depth: float) -> void:
+	var fit := r
+	for n in p.wonders: fit = minf(fit, (at.normalized().distance_to(n.position.normalized()) * p.R - n.get_meta("r")) / EDGE)
+	if fit >= minf(r, 6.0): p.dig(at, fit, depth * fit / r, kept)
+# 自然遺産のような大きな物を、かかった所だけ欠けさせる
+func chip(at: Vector3, r: float) -> void: if p.grand: p.grand.strike(at, r, spares)
 func wreck(at: Vector3, r: float) -> void: p.wreck(at, r, kept)
 
 # 逃げるべき所を告げる。戻り値を calm に渡すと、取り消す

@@ -1,0 +1,29 @@
+extends "res://tests/magic.gd"
+# 壊す技が、範囲にかかった所だけを壊すこと。自然遺産は欠けるだけで、元の姿が残り、回復の技で戻ること (world/wounds.gd)
+const BREAKERS := ["天断大刃", "蒼穹貫光", "万剣降臨", "次元断裂", "千樹縛鎖", "岩塊崩落", "暗黒太陽崩壊", "巨星隕墜"]
+var w: Wounds
+
+func run() -> void:
+	await boot(); m = g.magic; earth = planet("地球"); w = earth.grand; g.fauna.wait = 1e9; g.monsters.wait = 1e9
+	await heritage()
+
+func host(what: String) -> Breakage.Host: return w.hosts.get(w.name_of(what))
+func calm() -> void: await until(func(): return get_nodes_in_group("spell").is_empty() and get_nodes_in_group("meteor").is_empty() and w._busy.is_empty(), 20)
+func whole() -> void: await calm(); w.heal(here(), 3000, 0); w.heal(here(), 3000, 1); await calm()
+
+func heritage() -> void:
+	title = "自然遺産"
+	var h := host("wonder:ウルル"); var n: MeshInstance3D = earth.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]; var mesh := n.mesh; var up := n.position.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized(); var box := mesh.get_aabb()
+	await land(earth, (n.position + side * 190).normalized())
+	for name: String in BREAKERS:
+		await stand(n.position + side * (900 if name == "巨星隕墜" else 170)); await until(func(): return h.solid != null and h.task < 0, 10); await look(n.position + side * 50 + up * 20)
+		await cast(name); check(await until(func(): return not h.bites.is_empty() and h.task < 0, 12), "%s で欠ける" % name); await calm()
+		var got := n.mesh.get_aabb(); var deep: float = h.bites.map(func(q): return q[1] * q[3].length()).max() if h.bites else 0.0
+		check(n.mesh != mesh and got.size.y > box.size.y * .85 and got.size.x > box.size.x * .9 and deep < box.size.y * .4, "%s でも、形の大半は残る (欠け %d、深さ %.1f m)" % [name, h.bites.size(), deep])
+		check(range(24).all(func(i): return absf(earth.dip((n.position + side.rotated(up, i * TAU / 24) * 100).normalized())) < .5), "%s の穴で、岩が宙に浮かない" % name)
+		check(w.hosts.values().all(func(q): return q == h or q.bites.is_empty()), "%s は、範囲の外の物を壊さない" % name)
+		await whole(); check(n.mesh == mesh, "戻る")
+	title = "狙い"; await stand(n.position + side * 170); var eye := here() + up * 1.7; var seen := earth.raycast(eye, (n.position + up * 20 - eye).normalized(), 400); check(seen != Vector3.INF and seen.distance_to(n.position) > 40, "狙いの線は、見えている岩に当たる")
+	title = "守られた所"; earth.grand.strike(n.position + side * 70 + up * 20, 40, func(_d): return true); await calm(); check(h.bites.is_empty(), "守りの円の中は欠けない")
+	title = "滝の崖"; var f := earth.pools[0].node; h = host("wonder:" + f.get_meta("name")); mesh = f.mesh; check(range(mesh.get_surface_count()).all(func(i): return f.get_surface_override_material(i) == null and mesh.surface_get_material(i) != null), "材質は、形の側が持つ")
+	w.strike(f.transform * (mesh.get_aabb().get_center() + Vector3.UP * mesh.get_aabb().size.y * .2), 60); await calm(); check(not h.bites.is_empty() and f.mesh != mesh and f.mesh.get_aabb().size.y > mesh.get_aabb().size.y * .85, "崖も、一部だけが欠ける %d" % h.bites.size())

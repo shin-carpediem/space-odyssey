@@ -72,7 +72,7 @@ var craters: Array[Crater] = []   # 記録 (scars.craters) にあるものと、
 var gem: Gem                 # 水晶の星の、見上げる大きさの柱と峰
 var plants: Array[ShaderMaterial] = []   # 草木と岩の材質。地面と一緒に上げ下げする
 var _told := Vector3.INF      # 草木に伝えてある、星の中心
-var breakage: Breakage       # 自然遺産のような大きな物の、欠けた所 (breakage.gd)。なければ null
+var grand: Wounds           # 自然遺産のような大きな物の、欠けた所。降りられない星では null
 var falling := []            # 落ちてくる隕石や、放たれた技: [その向き, 逃げるべき半径, 守られている街 (なくてもよい)]
 
 func sphere(radius: float, m: Material, seg := 128) -> MeshInstance3D:
@@ -175,7 +175,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if landable:   # 遺構はどの星にもいくつかある。場所は星ごとに決まっている
 		var rr := RandomNumberGenerator.new(); rr.seed = body.seed * 31 + 7
 		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
-	if body.theme == "earth": Wonders.build(self); rocks = Footing.new(wonders, R); _bear_wounds()
+	if body.theme == "earth": Wonders.build(self); rocks = Footing.new(wonders, R)
 	if landable: _make_doors()
 	carved = body.map and not ridge_at.is_empty()
 	if body.theme == "earth": _free_doors(); Falls.settle(self)
@@ -185,16 +185,10 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		for n in doors: _settle_door(n)
 	if body.gem: gem = Gem.new(self)
 	if body.broken_moon: Shattered.build(self, sun)
+	if landable: grand = Wounds.new(self); add_child(grand)   # みな据え終わってから
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
 		_install(k, _build(k))
-
-# 自然遺産を、欠けて、また戻る物として載せる。欠けていない間は、何も変わらず何もかからない
-func _bear_wounds() -> void:
-	breakage = Breakage.new(); add_child(breakage); breakage.ground = func(d: Vector3) -> float: return R + natural_height(d)   # 裏の糸からも呼ぶので、穴の記録は見ない
-	for n: MeshInstance3D in wonders: var whole := n.mesh; breakage.add("wonder:" + n.get_meta("name"), whole, n.transform, func(m: Mesh) -> void: n.mesh = m if m else whole)
-	breakage.gather = func(spots: Array, k: float) -> void: if reborn: reborn.gather(spots, k)
-	healers.append(breakage.heal.bind(Rebirth.wave))
 
 func _flat(c: Color, emit := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -488,8 +482,10 @@ func person_near(pos: Vector3) -> Person:
 		if p: return p
 	return null
 
-# 建物から押し戻す。pos は惑星ローカル
+# 建物や岩から押し戻す。欠けた所へは入れる。pos は惑星ローカル
 func push_out(pos: Vector3, margin: float) -> Vector3:
+	var to := _shove(pos, margin); return to if to == pos or grand == null else grand.slip(pos, to, margin)
+func _shove(pos: Vector3, margin: float) -> Vector3:
 	for c in cities:
 		var q := c.push_out(pos, margin)
 		if q != pos: return q
@@ -1095,13 +1091,15 @@ func _seat_rubble() -> void:
 
 # 視線が地面か建物に当たる点(惑星ローカル)。届かなければ INF
 func raycast(from: Vector3, dir: Vector3, far: float) -> Vector3:
+	var big := grand.ray(from, dir, far) if grand else Vector3.INF   # 押し返さない石柱なども、見えている形に当たる
+	if big != Vector3.INF: far = from.distance_to(big)
 	var t := 0.0; var rock := rocks.reach(from, dir, far) if rocks else far
 	while t < rock:
 		var p := from + dir * t
 		var h := p.length() - R - open_ground(p.normalized())
 		if h < .15 or push_out(p, 0) != p: return p
 		t += clampf(h * .4, .4, 2.5 if h < 180 and in_city(p.normalized(), 50) else 60.0)
-	return from + dir * rock if rock < far else Vector3.INF
+	return from + dir * rock if rock < far else big
 
 # --- 小物メッシュ ---
 func _make_props() -> void:

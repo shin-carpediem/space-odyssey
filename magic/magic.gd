@@ -188,7 +188,7 @@ func _impact(force: Force, at: Vector3, r: float) -> void:
 	var hit := force.floor_at(at.normalized()); _dust(p, hit, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, hit, Color(1, .32, .06), 30, r * 1.5, 1.2, .4)   # 赤熱した小さなかけら
 	g.shake = 1.0; g.sound.spells.hit("impact", hit, p, 2.4, 1.0, true); force.press(at, r * 1.15, at.normalized() * p.R * 1.5)
 	_break(p, force.targets(at, r * 1.15), true, at, r * 1.15, 1.0, force)
-	force.dig(at, r, r * .3)   # 広さに見合う深さ
+	force.chip(at, r * 1.15); force.dig(at, r, r * .3)   # 広さに見合う深さ
 	var top := at.normalized(); var side := top.cross(Vector3(.3, .8, .52)).normalized()
 	for i in 16:   # えぐれた縁から外へ、火が燃え移っていく
 		var d := (at + side.rotated(top, i * TAU / 16 + randf() * .3) * r * randf_range(1.02, 1.3)).normalized()

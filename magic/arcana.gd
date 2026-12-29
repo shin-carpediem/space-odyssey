@@ -82,7 +82,7 @@ func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
 	if not s.p: return
 	var w := s.position + s.basis * at; r = minf(r * BIG * AREA, REACH)
 	m._break(s.p, s.force.targets(w, r), save, w, r, s.burn if s.burn >= 0 else {FIRE: .9, THUNDER: .5}.get(m._tint, .25), s.force)   # 火の技はよく燃え、雷も火を呼ぶ
-	s.force.scatter(g.fauna, w, r * 4); _hit(s, w, r, 70 * s.k)
+	s.force.chip(w, r); s.force.scatter(g.fauna, w, r * 4); _hit(s, w, r, 70 * s.k)
 
 # 大地をえぐる。遺構のそばと空中では何も起きない
 func _crater(s: Stage, r: float) -> void:
