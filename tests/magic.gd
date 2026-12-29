@@ -96,13 +96,39 @@ func edge() -> void:
 	var stage: Node = get_nodes_in_group("spell")[-1]; var sword: MeshInstance3D = stage.get_children().filter(func(c): return c is MeshInstance3D and c.mesh == Fx.sword())[8]
 	var fall := await leads(sword, Vector3.ZERO, Vector3.UP, .8); check(fall > .99, "降る剣は、切っ先から落ちる %.3f" % fall); await secs(5)
 
+# 隕石は、空中の陣から先端から順に出て、まっすぐ下へ、だんだん速く落ちる。当たる直前まで見届ける
+func falls() -> void:
+	var rock: MeshInstance3D = get_nodes_in_group("meteor")[-1]; var gate: Gate = earth.get_children().filter(func(n): return n is Gate)[0]
+	var up := gate.position.normalized(); var box := rock.mesh.get_aabb(); var big := rock.basis.y.length(); var over := 0.0; var aside := 0.0; var ups := 0; var half := false; var was := INF; var step := []; var from := g.clock
+	while is_instance_valid(rock) and g.clock - from < 3.9:
+		if rock.visible:
+			var y := (rock.position - gate.position).dot(up); var cut: float = rock.material_override.get_shader_parameter("cut")
+			over = maxf(over, y + minf(cut, box.end.y) * big); aside = maxf(aside, (rock.position - gate.position).slide(up).length()); half = half or absf(y) < big * .1
+			if y > was + .01: ups += 1
+			if was != INF: step.append(was - y)
+			was = y
+		await process_frame
+	check(half and over < 1, "陣の面より上に、岩は見えない %.2f" % over); check(aside < .5 and ups == 0, "まっすぐ下へ落ちる %.2f" % aside)
+	check(step.size() > 60 and step[-5] > step[step.size() / 2] * 1.2, "抜けきると加速する"); check(big * gate.disc.scale.x > 0 and gate.disc.scale.x > big * 1.3, "陣は岩より一回り大きい")
+
 func meteor() -> void:
 	title = "隕石"
 	earth.falling.clear()   # 前の技の、離れるべき所が残っている
 	await stand(spot * earth.R)
 	var at := (here() + here().normalized().cross(Vector3.UP).normalized() * 1100).normalized() * earth.R
 	at = at.normalized() * (earth.R + earth.ground(at.normalized()))
-	await stand(at + at.normalized().cross(Vector3.UP).normalized() * -900)
+	var back := at.normalized().cross(Vector3.UP).normalized() * -1.0; var seen := []
+	for d in [720, 1200, 1800, 2900]:   # 狙う所を見たまま、陣も、抜けきった岩も、画面の上のほうに入る
+		await stand(at + back * d); await look(at); var eye: Vector3 = g.cam.position - earth.position; var plan := Magic.meteor_plan(earth, at, eye.distance_to(at)); var up := at.normalized()
+		for y in [plan[1], plan[1] - plan[0]]: var v: Vector3 = g.cam.basis.inverse() * (at + up * y - eye); seen.append(rad_to_deg(atan2(v.y, -v.z)))
+	check(seen.all(func(a): return a > 6 and a < g.cam.fov * .5 - 4), "近くでも遠くでも、見上げずに陣と岩が見える %s" % [seen.map(func(a): return roundi(a))])
+	for p: Planet in g.planets.filter(func(q): return q.landable):   # 大きさも起伏も違うどの星でも、陣は山に刺さらず、高すぎもしない
+		var bad := 0
+		for i in 60:
+			var o := Vector3(sin(i * 1.7), cos(i * 2.3), sin(i * 3.1)).normalized(); o *= p.R + p.ground(o); var plan := Magic.meteor_plan(p, o, 700.0 + i * 40); var up := o.normalized(); var side := Fx.toward(up).x.rotated(up, i) * plan[0] * 1.8
+			var rim := (o + side).normalized(); if plan[1] < plan[0] * 2.4 or plan[1] > plan[0] * 2.45 + p.body.amp * 2 or (rim * (p.R + p.ground(rim))).dot(up) - o.length() > plan[1]: bad += 1
+		eq(bad, 0, "%s でも、陣は地面より上のほどよい高さに開く" % p.body.name)
+	await stand(at + back * 900)
 	var before := earth.height(at.normalized())
 	g.walker.pos += at.normalized() * 60; g.walker.grounded = false; g.walker.soft = true
 	await look(at)
@@ -116,7 +142,7 @@ func meteor() -> void:
 	g.walker.pos = earth.position + spot * (earth.R + earth.ground(spot) + 60)
 	at = earth.falling[0][0] * earth.R; var far0 := pet.pos.distance_to(at)
 	check(earth.danger(here()) != Vector3.ZERO, "落ちる前から、あたり一帯が危ない所になる")
-	await secs(4)
+	await falls()
 	check(pet.scared > 0 and pet.pos.distance_to(at) > far0 + 15, "動物は隕石から急いで離れる %.0f" % (pet.pos.distance_to(at) - far0))
 	check(earth.craters.is_empty(), "ゆっくり落ちてくる")
 	check(await until(func(): return earth.craters.size() == 1, 14), "落ちる")
