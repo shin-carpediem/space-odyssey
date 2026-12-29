@@ -4,7 +4,7 @@ var base: Vector3
 func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1); base = here()
 	title = "攻める種類"; eq(Monsters.KINDS.keys().filter(func(k): return Assault.FIERCE.has(k)), ["石番兵", "氷晶兵", "鋼球兵", "懸層岩", "山嶽"], "攻めるのは三種だけ")
-	await pillar(); await fury(); await cleaving(); await sparing(); await vanishing()
+	await pillar(); await fury(); await gathering(); await cleaving(); await sparing(); await vanishing()
 
 func put(k: String, far: float) -> Monsters.Foe:
 	g.monsters.clear(); await stand(base); var f := g.monsters.spawn(earth, k, (base + g.walker.facing * far).normalized() * earth.R, -g.walker.facing); f.rise = 0; f.held = 0; f.born = 9; f.slam = 1e9; await secs(1.6); return f   # 抜け出てきた揺れが収まるまで
@@ -50,11 +50,14 @@ func cleaving() -> void:
 	for i in 360: await frames(1); high = maxf(high, here().length() - me.length()); far = maxf(far, here().distance_to(me))
 	check(far > 25 and high > 10 and g.mode == g.Mode.WALK and g.walker.grounded, "大きく吹き飛ばされるが、倒れない 高さ %.0f 遠さ %.0f m" % [high, far])
 	earth.fill(base, 5000); await until(earth.still, 5); g.monsters.clear(); await secs(1)
-	title = "線の上の木と岩"; f = await put("山嶽", 870.0); var up := f.pos.normalized(); var lane := Assault._lane(earth, up, f.big() * f.girth * .9, here().normalized()); var mid := lane[0].slerp(lane[1], .5) * earth.R
+	title = "途中で倒せば放たない"; f = await put("山嶽", 870.0); Assault._cleave(g, earth, f, here()); await secs(2); f.hp = 1; g.monsters._hit(f, 10); Engine.time_scale = 1; await secs(6); Engine.time_scale = 1; check(earth.craters.is_empty() and earth.falling.is_empty() and omens().is_empty(), "溝も帯も残らない"); g.monsters.clear()
+
+func gathering() -> void:
+	title = "線の上の木と岩"; var f := await put("山嶽", 870.0); var lane := Assault._lane(earth, f.pos.normalized(), f.big() * f.girth * .9, here().normalized()); var mid := lane[0].slerp(lane[1], .5) * earth.R
 	var ids := func(l: Array) -> Array: l.sort(); return l
 	var found: Array = ids.call(Assault._loose(earth, lane).map(func(q): return q[1].id)); var all: Array = ids.call(earth.things_near(mid, lane[0].distance_to(lane[1]) * earth.R / 2 + 90).filter(func(t): return t.kind in [Fragile.TREE, Fragile.ROCK] and not earth.scars.has(t.id) and not earth.in_city(t.at.origin.normalized()) and Assault._aside(earth, lane, t.at.origin.normalized()) < Assault.HALF * 1.4).map(func(t): return t.id))
 	check(not all.is_empty() and found == all, "かかる地形だけを見ても、まわりを丸ごと調べたときと同じ %d %d" % [found.size(), all.size()])
-	title = "途中で倒せば放たない"; f = await put("山嶽", 870.0); Assault._cleave(g, earth, f, here()); await secs(2); f.hp = 1; g.monsters._hit(f, 10); Engine.time_scale = 1; await secs(6); Engine.time_scale = 1; check(earth.craters.is_empty() and earth.falling.is_empty() and omens().is_empty(), "溝も帯も残らない"); g.monsters.clear()
+	g.monsters.clear()
 
 # 街と遺構のそばでは、手前で止める
 func sparing() -> void:
