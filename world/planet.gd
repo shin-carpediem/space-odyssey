@@ -560,7 +560,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 		var root := Node3D.new()
 		root.visible = false
 		if r.has("flower"): var half: int = r.flower.size() / 2; r["flower2"] = r.flower.slice(half); r.flower = r.flower.slice(0, half)
-		Flora.plant(self, root, body.leaf, Flora.clear_of(self, r.wild, r.center, r.size))
+		Flora.plant(self, root, body.leaf, Flora.clear_of(self, r.wild, r.center, r.size, k))
 		if r.has("tree") and not tree_forms.is_empty(): Flora.plant_trees(self, root, r.tree, k, c.things)
 		if ruin_near(r.center, HALL + 15 + r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not ruin_near(x.origin, HALL + 15))   # 石の床から草花を生やさない
 		for kind in ["tree", "rock", "grass", "flower", "flower2"]:

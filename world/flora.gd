@@ -287,12 +287,17 @@ static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float, tree
 		var at := t.origin.normalized(); var h := p.natural_height(at); var s := t.basis.y.length(); var e := p.ecotope(at, h)
 		if s < .5 or not e in [Planet.Eco.FOREST, Planet.Eco.EDGE]: continue
 		for i in 1 + roundi(s * 2):
-			var kind := "litter" if i == 0 else "shrub" if r.randf() < .2 else "fern"; var side := at.cross(Vector3(.31, .8, .52)).normalized().rotated(at, r.randf() * TAU)
+			var kind := "litter" if i == 0 else "shrub" if r.randf() < .2 and s < 1.4 else "fern"; var side := at.cross(Vector3(.31, .8, .52)).normalized().rotated(at, r.randf() * TAU)
 			var d := at if i == 0 else (at * p.R + side * s * r.randf_range(.9, 2.2)).normalized(); var up := p.normal_at(d); var x := up.cross(side).normalized(); var z := s * .95 if i == 0 else r.randf_range(.55, 1.1)
 			if up.dot(d) < .8: continue
 			if not out.has(kind): out[kind] = []
 			out[kind].append(Transform3D(Basis(x, up, x.cross(up)).scaled_local(Vector3.ONE * z), d * (p.R + p.natural_height(d) - .04)))
-	return out
+	_bare_roots(out, trees); return out
+
+# 大きな老木のすぐそばは、羊歯と落ち葉だけ。低木や若木が幹に重ならないように空ける
+static func _bare_roots(wilds: Dictionary, trees: Array) -> void:
+	var old := trees.filter(func(t): return form_of(t) == 4)
+	for kind in ["shrub", "sprout"]: if wilds.has(kind): wilds[kind] = wilds[kind].filter(func(x): return old.all(func(t): return x.origin.distance_to(t.origin) > 2.6 * t.basis.y.length()))
 
 # 根もとに積もった落ち葉。幹に近いほど厚く、外へ行くほどまばらな、小さな板の重なり
 static func litter() -> ArrayMesh:
@@ -303,7 +308,8 @@ static func litter() -> ArrayMesh:
 	var m: ArrayMesh = _cards(cards, null)[0]; m.surface_set_material(0, Shape.shader("leaf", {"mode": 6, "twig": load("res://world/ground.png")})); return tight(m)
 
 # 遺構と自然遺産の中には植えない。節の場所を読むので、地形を計算する裏の糸ではなく、載せる時に確かめる
-static func clear_of(p: Planet, wilds: Dictionary, mid: Vector3, size: float) -> Dictionary:
+static func clear_of(p: Planet, wilds: Dictionary, mid: Vector3, size: float, k: Vector4i) -> Dictionary:
+	if k.y == p.max_depth: _bare_roots(wilds, p.chunks.get(Vector4i(k.x, k.y - 2, k.z >> 2, k.w >> 2), {}).get("things", []).filter(func(q): return q.kind == Fragile.TREE).map(func(q): return q.xf))   # 木は二つ上の大きな区画に載る
 	var keep_out := p.ruins.map(func(n): return [n.position, Planet.HALL + 20]) + p.wonders.map(func(n): return [n.position, n.get_meta("r")])
 	keep_out = keep_out.filter(func(q): return mid.distance_to(q[0]) < size + q[1])
 	if keep_out.is_empty(): return wilds
@@ -320,7 +326,7 @@ static func plant(p: Planet, root: Node3D, c: Color, wilds: Dictionary) -> void:
 			match kind:
 				"litter": _wild[kind] = litter()
 				"fern": _wild[kind] = fern(c)
-				"shrub": _wild[kind] = grown(c, 31, {"w": .05, "h": .7, "bend": .06, "lean": 0.0, "limbs": 7, "low": .1, "out": .95, "rise": .7, "puff": .2, "leaf": .3, "n": 3, "flute": 0.0, "dead": 0, "moss": 0.0}, false, true)
+				"shrub": _wild[kind] = grown(c.lerp(Color(.16, .2, .1), .5).darkened(.1), 31, {"w": .05, "h": .6, "bend": .09, "lean": .2, "limbs": 8, "low": .02, "out": 1.0, "rise": .42, "puff": .24, "leaf": .27, "n": 3, "flute": 0.0, "dead": 0, "moss": 0.0}, false, true)
 				"sprout": _wild[kind] = grown(c, 32, {"w": .1, "h": 6.2, "bend": .22, "lean": .15, "limbs": 11, "low": .22, "out": 2.3, "rise": .62, "puff": .5, "leaf": 1.15, "n": 1, "flute": 0.0, "dead": 0, "moss": 0.0}, false, true)
 				_: _wild[kind] = fallen(0 if kind == "log" else 1)
 			_wild[kind].surface_get_material(0).set_shader_parameter("reach", REACH[kind])
