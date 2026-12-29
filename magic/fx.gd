@@ -49,7 +49,7 @@ static func flow(n: Node, f: Callable, sec: float, wait := 0.0) -> Tween:
 
 # 魔法陣。描かれ、光り、広がりながら消える。normal が面の向き
 static func circle(to: Node3D, at: Vector3, normal: Vector3, r: float, col: Color, draw_sec: float, hold: float, sides := 6) -> MeshInstance3D:
-	var n := part(to, _keep("plane", func(): var p := PlaneMesh.new(); p.size = Vector2(2, 2); return p), "circle", col, {"seed": randf_range(1, 400), "sides": sides, "open": 0.0})
+	var n := part(to, _keep("plane", func(): var p := PlaneMesh.new(); p.size = Vector2(2, 2); return p), "halo", col, {"seed": randf_range(1, 400), "sides": sides, "open": 0.0})
 	var b := toward(normal)
 	n.position = at; n.basis = b.scaled(Vector3.ONE * r)
 	var t := tw(n)

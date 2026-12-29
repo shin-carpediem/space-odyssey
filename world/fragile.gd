@@ -19,6 +19,9 @@ func _init(what: int, name: String, where: Transform3D, meshes: Array, i: int) -
 func mesh() -> Mesh: return slots[0].mesh
 func pos() -> Vector3: return xf.origin
 var shown := true
+func grow(k: float) -> void:   # 育つ途中の大きさで描く
+	shown = true
+	for m in slots: m.set_instance_transform(index, at.scaled_local(Vector3.ONE * k))
 func draw(on: bool) -> void:
 	if on == shown: return
 	shown = on

@@ -303,50 +303,31 @@ static func _pieces(mesh: Mesh) -> Array:
 	return out
 
 # --- 再生 ---
-const MEND := {"rise": .2, "flock": 1.2, "build": 1.8, "end": 7.6}   # 塵が浮く、集まる、組み上がる、終わる秒。音 (spells.gd の mend) もここを読む
+const MEND := {"rise": .2, "flock": Rebirth.GATHER, "build": Rebirth.BUILD, "end": Rebirth.END}   # 塵が浮く、集まる、組み上がる、終わる秒。見た目は Rebirth、音は spells.gd の mend が読む
 func _regrow() -> String:
 	if not g.near or not g.near.landable or g.alt > 300: return "地上の近くで使う魔法"
 	var p := g.near
 	const REACH := 1500.0   # 大技の壊す範囲に見合う広さ
 	var at := _ground_ahead(80 + maxf(g.alt, 0))
 	if at == Vector3.INF: at = _eye() + _look() * 40   # 視線が遠くへ抜けても、目の前を中心にする
-	var back := p.things_near(at, REACH).filter(func(f): return p.scars.has(f.id))
+	var back := p.broken_near(at, REACH)
 	var woke := 0   # 倒した遺構の番人も、石室の中に戻る
 	for i in p.ruins.size():
 		var key := "%d:%d:%d" % [p.sys_id, p.body.index, i]
 		if p.ruins[i].position.distance_to(at) < REACH and p.scars.wards.erase(key): woke += 1
-	const STEPS := 4   # 穴は一度に埋めず、陣が描かれてから少しずつ浅くする
-	var filled := p.fill(at, REACH, 1 - 1.0 / STEPS)
-	if filled:
-		var soil := p.create_tween(); soil.tween_interval(1.6)
-		for i in range(1, STEPS):
-			soil.tween_interval(1.2); soil.tween_callback(func(): p.fill(at, REACH, 1 - 1.0 / (STEPS - i) if i < STEPS - 1 else 0.0); if i == STEPS - 1: g.progress.save_soon())
-	if back.is_empty() and not filled and woke == 0: return "このあたりに壊れたものはない"
-	for f in p.get_tree().get_nodes_in_group("fire"):   # 元に戻した木が燃えつづけないよう、火も消す
-		if f.get_parent() == p and f.position.distance_to(at) < REACH: f.queue_free()
-	const RING := 140.0   # 陣の半径。そこから外は、見えないうちに戻す
+	var filled := p.fill(at, REACH, Rebirth.GROUND_SEC, Rebirth.GROUND)   # 地面が先。木と岩はそのあと
+	var more := p.healers.filter(func(h): return h.is_valid() and h.call(at, REACH, 0.0))   # つながれている物の側にも、戻す物があるか尋ねる
+	if back.is_empty() and not filled and woke == 0 and more.is_empty(): return "このあたりに壊れたものはない"
+	for f in p.get_tree().get_nodes_in_group("fire"):   # 元に戻した木が燃えつづけないよう、火も静かに消える
+		if f.get_parent() == p and f.position.distance_to(at) < REACH: f.remove_from_group("fire"); var out: Tween = f.create_tween(); out.tween_property(f, "scale", Vector3.ONE * .01, 2.0); out.tween_callback(f.queue_free)
+	const RING := 140.0   # 陣の半径
 	# 陣は地面に沿わせず、平らな円のまま少し浮かせる (沿わせると起伏ででこぼこに歪む)。地面や物に隠されずに描くので、丘があっても円が欠けない
 	var low := minf(at.length(), (g.walker.pos - p.position).length()) if g.on_foot() else at.length()   # 足もとが低ければそこへ合わせる。目より上に来ると、円ではなく空を横切る線に見える
-	Fx.circle(p, at.normalized() * (low + .5), at.normalized(), RING, Color(.3, 1, .65), 1.6, 7.2, 8).material_override.shader = load("res://shaders/halo.gdshader")
-	p.create_tween().tween_callback(func(): p.mend(at, REACH); g.progress.save_soon()).set_delay(MEND.end)
+	Fx.circle(p, at.normalized() * (low + .5), at.normalized(), RING, Color(.3, 1, .65), 1.6, 1.6, 8)
+	p.mend(at, REACH, 4.0, Rebirth.GROUND + 2.0)
+	for f in back: p.scars.mark(f.id, false)   # 記録の上では、もう戻り終わっている。見た目は Rebirth がゆっくり戻す
+	Rebirth.begin(p, at, REACH, back, func() -> Vector3: return g.cam.position - p.position, more)
 	g.sound.spells.mend(at, p, MEND)
-	back.sort_custom(func(a, b): return a.pos().distance_squared_to(at) < b.pos().distance_squared_to(at))
-	for i in back.size():
-		var f: Fragile = back[i]
-		p.set_broken(f, false)
-		if i >= 60 or f.pos().distance_to(at) > RING: continue
-		f.draw(false)
-		var n := MeshInstance3D.new()
-		n.mesh = f.mesh(); n.transform = f.at.scaled_local(Vector3.ONE * .01); n.visible = false
-		p.add_child(n)
-		var t := n.create_tween()
-		t.tween_interval(1.6 + f.pos().distance_to(at) / RING * 3.0)   # 陣が描かれてから、中心から外へ順に、ゆっくり育つ
-		var tree := f.kind == Fragile.TREE   # 木は若木から育つ。建物や岩がふくらむのは風船に見えるので、幅はそのままに地面からせり上がる
-		t.tween_callback(func(): n.visible = true; _dust(p, f.pos(), Color(.24, .42, .16) if tree else Color(.5, .47, .43), 14, 5, 1.2))   # 若葉、または土ぼこりが舞う
-		t.tween_method(func(k): n.basis = f.xf.basis.scaled_local(Vector3.ONE * k if tree else Vector3(1, k, 1)), .01, 1.0, 3.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
-		t.tween_callback(func():
-			if p.stands(f): f.draw(true)
-			n.queue_free())
 	if g.on_foot(): g.settle_ship()
 	g.hud.say("時を忘れた大地が、息を吹き返す", 3)
 	g.progress.save_soon()
