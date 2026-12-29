@@ -13,6 +13,8 @@ var scars := Scars.new()    # 魔法で壊したもの
 func system(id: int) -> Galaxy.System: return systems.filter(func(s): return s.id == id)[0]
 func here() -> Galaxy.System: return system(sys_id)
 
+func _init() -> void: scars.touched.connect(save_soon)
+
 # --- 航路 ---
 func has_visited(id: int) -> bool: return visited.has(str(id))
 
@@ -38,7 +40,7 @@ func save() -> void:
 	_due = -1.0
 	if not save_enabled: return
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
-	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "visited": visited, "broken": scars.broken, "wards": scars.wards, "craters": scars.craters, "wrecks": scars.wrecks}))
+	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "sys": sys_id, "visited": visited, "broken": scars.broken, "wards": scars.wards, "craters": scars.craters, "wrecks": scars.wrecks, "bites": scars.bites}))
 	if f: f.close()
 	if ok:   # 書き切れたものだけを本番にし、ひとつ前を控えに残す
 		if FileAccess.file_exists(SAVE): DirAccess.rename_absolute(SAVE, SAVE + ".bak")
@@ -76,3 +78,4 @@ func restore() -> void:
 	scars.wards = pick.call("wards", {})
 	scars.craters = pick.call("craters", {})
 	scars.wrecks = pick.call("wrecks", {})
+	scars.bites = Scars.sound(pick.call("bites", {}))   # 欠けを覚える前の記録には無い

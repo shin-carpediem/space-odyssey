@@ -1,7 +1,7 @@
 extends "res://tests/play.gd"
 # セーブ: 往復・古い形式・壊れたファイル。保存形式を変えると既存の記録が読めなくなる
 const PATH := "user://save.json"
-const KEYS := ["version", "sys", "visited", "broken", "wards", "craters", "wrecks"]
+const KEYS := ["version", "sys", "visited", "broken", "wards", "craters", "wrecks", "bites"]
 
 func run() -> void:
 	var home := OS.get_environment("SO_TEST_HOME")
@@ -47,6 +47,17 @@ func run() -> void:
 		var at: Vector3 = spot.call(); var dir := at.normalized(); var near: City = g.near.cities.reduce(func(a, b): return a if a.distance(dir) < b.distance(dir) else b)
 		check(at.distance_to(first) > 20 and not g.magic.hushed() and g.near.overlooks(dir, near) and (near == g.near.cities[0]) == (q[1] > 0), "%s: 立てて街の見える所から始まる (%s)" % [q[0], near.title])
 	write('{"version":1,"sys":14,"visited":{"1":true,"14":true}}'); await boot(true, false); check(g.mode == g.Mode.FLY and g.progress.sys_id == 14, "ほかの星系の続きは、今までどおり宇宙から")
+
+	title = "欠けた物"
+	var dent := func(y: float, r: float, sd := 7) -> Array: return [0, y, .3, r, sd, 0, 0, 1, .5]
+	write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true}, "bites": {"1:2:wonder:ウルル": [dent.call(30, 20), "x", [1, 2]], "1:2:door:0": [dent.call(4.6, .8)], "1:2:door:9999": [dent.call(1, 1)], "1:2:ruin:0": [dent.call(5, 3, -99)], "1:2:wonder:なくなった岩": [dent.call(1, 1)], "1:2:wonder:富士山": 3}}))
+	await boot(true, false); var land: Planet = g.planets.filter(func(p): return p.body.name == "地球")[0]; var w := land.grand; var had := func(what: String) -> int: return w.hosts[w.name_of(what)].bites.size()
+	check(await until(func(): return w._busy.is_empty(), 20) and had.call("wonder:ウルル") == 1 and had.call("door:0") == 1 and had.call("ruin:0") == 0 and had.call("wonder:富士山") == 0, "欠けた物は、欠けたまま戻る。形の違う記録と、いまは無い柱の記録は使わない")
+	check(land.doors[0].mesh != land.doors[1].mesh, "欠けた姿が見えている"); g.progress.save(); var back: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH)); check(back.bites.has("1:2:wonder:なくなった岩") and not back.bites.has("1:2:wonder:富士山"), "いまは無い物の記録も、捨てずに持ちつづける")
+	w.heal(land.doors[0].position, 50, 0); w.heal(land.doors[0].position, 50, 1); check(not g.progress.scars.bites.has("1:2:door:0") and g.progress.scars.bites.has("1:2:wonder:ウルル"), "戻した物は、記録からも消える")
+	g.progress._due = -1; w.strike(land.doors[0].position + land.doors[0].position.normalized() * 3 + land.doors[0].basis.z * 3, 12); check(await until(func(): return g.progress.scars.bites.has("1:2:door:0"), 10) and g.progress._due > 0, "欠けたら、記録してセーブを頼む")
+	var many := Scars.new(); for i in 30: many.chip("a%d" % i, range(24).map(func(_q): return dent.call(1, 1)))
+	var total: int = many.bites.values().reduce(func(a, q): return a + q.size(), 0); check(total == Scars.MOST_BITES and many.bites.has("a29") and not many.bites.has("a0") and JSON.stringify(many.bites).length() < 40000, "数に上限があり、古いものから風化する %d" % total)
 
 	title = "おかしな記録"
 	write('{"sys":99999,"relics":["a"]}')

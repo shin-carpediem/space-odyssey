@@ -25,7 +25,8 @@ class Host:
 	var from := Vector3.INF; var told := false   # どの所から唱えた流れで戻っているか / 塵と光を呼んだか
 
 var hosts := {}              # id -> Host
-var log := {}                # 記録: id -> [[x, y, z, 半径, 種, 平たさの向き x, y, z, 割合], …] (物の座標)。セーブに入る
+var log := {}                # 記録: id -> [[x, y, z, 半径, 種, 平たさの向き x, y, z, 割合], …] (物の座標)。セーブに入れるのは持ち主 (scars.gd)
+var noted := func(id: String, list: Array) -> void: log[id] = list   # 記録を書く先
 var ground := func(_dir: Vector3) -> float: return -INF   # その向きの地面の、星の中心からの距離。裏の糸からも呼ぶ
 var broke := Callable()      # 欠けた所を知らせる先: (中心, 外向き, 半径, 中身の材質)
 var gather := Callable()     # 戻る欠けへ塵と光を集める先: ([[中心, 外向き, 半径, 流れの中心からの割合], …], k)
@@ -37,7 +38,7 @@ var _busy: Array[Host] = []
 func add(id: String, mesh: Mesh, at: Transform3D, show: Callable, most := INF, limit := 24, posts := [], fell := 0) -> Host:
 	var h := Host.new(); h.posts = posts; h.fell = fell; h.id = id; h.mesh = mesh; h.at = at; h.show = show; h.most = most; h.limit = limit
 	var box := at * mesh.get_aabb(); h.mid = box.get_center(); h.reach = box.size.length() / 2; hosts[id] = h
-	for b in log.get(id, []): h.bites.append([at * Vector3(b[0], b[1], b[2]), float(b[3]), int(b[4]), (at.basis * Vector3(b[5], b[6], b[7])).normalized() * float(b[8])])
+	for b in log.get(id, []): if int(b[4]) >= -posts.size(): h.bites.append([at * Vector3(b[0], b[1], b[2]), float(b[3]), int(b[4]), (at.basis * Vector3(b[5], b[6], b[7])).normalized() * float(b[8])])
 	if not h.bites.is_empty(): h.stale = true; _start(h)
 	return h
 # まとめて描いている中の i 番目を載せる。欠けている間だけ、一つ抜き出して別に描く
@@ -168,7 +169,7 @@ func _exit_tree() -> void: for h in _busy.duplicate(): _finish(h, false)
 
 func _note(h: Host) -> void:
 	var into := h.at.affine_inverse()
-	log[h.id] = h.bites.map(func(b): var p: Vector3 = into * b[0]; var d: Vector3 = into.basis * b[3].normalized(); return [p.x, p.y, p.z, b[1], b[2], d.x, d.y, d.z, b[3].length()])
+	noted.call(h.id, h.bites.map(func(b): var p: Vector3 = into * b[0]; var d: Vector3 = into.basis * b[3].normalized(); return [p.x, p.y, p.z, b[1], b[2], d.x, d.y, d.z, b[3].length()].map(func(x): return snappedf(x, 1e-4) if x is float else x)))
 
 # --- 戻す --- Planet.healers の約束どおり: k = 0 で記録を消し、戻す物があれば true。k が 1 へ進むあいだ、中心に近い物から順に、欠けが浅くなる
 func heal(at: Vector3, reach: float, k: float, wave := func(q: float, _far: float) -> float: return q) -> bool:

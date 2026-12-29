@@ -12,10 +12,16 @@ func _init(planet: Planet) -> void:
 	var land := func(d: Vector3) -> float: return p.R + p.height(d)
 	broke = func(at: Vector3, out: Vector3, r: float, ma: Material) -> void: if ma and at.distance_to(_eye()) < 1500: Debris.burst(p, at, out, r, ma, land)
 	gather = func(spots: Array, k: float) -> void: if p.reborn: p.reborn.gather(spots, k)
+	log = p.scars.bites; noted = p.scars.chip
 	p.healers.append(heal.bind(Rebirth.wave))
 	for n: MeshInstance3D in p.wonders: _node(name_of("wonder:" + n.get_meta("name")), n, n.transform, float(n.get_meta("r")) * .16)
 	for i in p.ruins.size():   # 石室と列柱は欠けるだけで、参道の柱は半分まで折れる。狙いの線は、これまでどおり壁で決める
 		var n := p.ruins[i]; var body: MeshInstance3D = n.get_meta("body"); _node(name_of("ruin:%d" % i), body, n.transform * body.transform, 3.0, n.get_meta("posts"), 6).aim = false
+	for id: String in log.keys():   # 欠けた記録のある扉と柱
+		var what := id.trim_prefix(name_of("")).split(":"); var i := int(what[-1])
+		if not id.begins_with(name_of("")) or what.size() != 2 or i < 0: continue
+		if what[0] == "door" and i < p.doors.size(): _door(i)
+		if what[0] == "pillar" and p.gem and i < p.gem.pillars.size(): _pillar(i)
 
 func name_of(what: String) -> String: return "%d:%d:%s" % [p.sys_id, p.body.index, what]
 func _eye() -> Vector3: var c := p.get_viewport().get_camera_3d() if p.is_inside_tree() else null; return p.to_local(c.global_position) if c else Vector3.INF
