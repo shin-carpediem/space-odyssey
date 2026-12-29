@@ -36,26 +36,16 @@ func add(id: String, mesh: Mesh, at: Transform3D, show: Callable, most := INF, l
 	for b in log.get(id, []): h.bites.append([at * Vector3(b[0], b[1], b[2]), float(b[3]), int(b[4]), (at.basis * Vector3(b[5], b[6], b[7])).normalized() * float(b[8])])
 	if not h.bites.is_empty(): h.stale = true; _start(h)
 	return h
-# まとめて描いている中の i 番目を載せる。欠けている間だけ、一つ抜き出して別に描く。
-# 番号 (INSTANCE_ID) で壁の色と窓明かりを決める建物があるので、抜き出しても i 番目のまま描く
+# まとめて描いている中の i 番目を載せる。欠けている間だけ、一つ抜き出して別に描く
 func add_one(id: String, mm: MultiMesh, i: int, at: Transform3D, most := INF, limit := 24, posts := [], fell := 0) -> Host:
-	var none := Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), at.origin); var own: Array[MultiMeshInstance3D] = [null]
+	var own: Array[MeshInstance3D] = [null]
 	return add(id, mm.mesh, at, func(m):
-		if (m != null) != (own[0] != null): mm.set_instance_transform(i, none if m else at)
+		if (m != null) != (own[0] != null): mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), at.origin) if m else at)
 		if m == null:
 			if own[0]: own[0].queue_free(); own[0] = null
 			return
-		if own[0] == null:
-			var row := MultiMesh.new(); row.transform_format = MultiMesh.TRANSFORM_3D; row.mesh = m; row.instance_count = i + 1
-			for k in i: row.set_instance_transform(k, none)
-			row.set_instance_transform(i, at); own[0] = MultiMeshInstance3D.new(); own[0].multimesh = row; add_child(own[0])
-		own[0].multimesh.mesh = m, most, limit, posts, fell)
-# 建物などは数が多いので、かすったときに初めて載せる。丸ごと呑まれるなら false (欠けるのではなく、崩れる)
-func graze(f: Fragile, at: Vector3, r: float) -> bool:
-	var up := f.pos().normalized(); var deep := range(9).filter(func(i): return (f.pos() + up * f.top * (i + .5) / 9).distance_to(at) < r).size()   # 芯のうち、範囲に入った割合
-	if deep >= 5: return false
-	if not hosts.has(f.id): add_one(f.id, f.slots[0], f.index, f.at)
-	return true
+		if own[0] == null: own[0] = MeshInstance3D.new(); own[0].transform = at; add_child(own[0])
+		own[0].mesh = m, most, limit, posts, fell)
 func drop(id: String) -> void:
 	var h: Host = hosts.get(id)
 	if h == null: return
@@ -241,6 +231,5 @@ static func _core(m: Material) -> Material:
 			return Themes.mat(c.lerp(Color(.5, .47, .43), .6), 0, 0, .95, 7)
 		"cliff": return rock.call(Color(.40, .35, .30))
 		"relic": return rock.call(Color(.52, .50, .46))
-		"building": return rock.call(Color(.52, .50, .47))
 		"leaf", "pool", "falls", "spray", "water": return null
 	return m

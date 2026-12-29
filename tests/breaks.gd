@@ -151,11 +151,9 @@ func rows() -> void:
 	var all := range(3).map(func(i): return b.add_one("柱%d" % i, mm, i, at[i]))
 	b.hit(Vector3(69, 1030, 0), 24); await done()
 	check(not all[1].bites.is_empty() and all[0].bites.is_empty() and all[2].bites.is_empty(), "かかった一本だけが欠ける")
-	check(b.get_child_count() == 1 and b.get_child(0).multimesh.instance_count == 2, "欠けた一本だけを、同じ番号のまま抜き出して描く")
+	check(b.get_child_count() == 1 and b.get_child(0).mesh != mm.mesh, "欠けた一本だけを、抜き出して描く")
 	check(all[1].bites.all(func(q): return q[1] * q[3].length() <= 18 * Breakage.SHARE + .2) and not told.is_empty(), "縦横で伸ばし方の違う形でも、欠けは厚みに見合う %s" % [all[1].bites.map(func(q): return q[1] * q[3].length())])
 	b.hit(Vector3(120, 1030, 6), 24); await done(); check(all[2].solid == all[1].solid and not all[2].bites.is_empty(), "同じ形の支度は、一度だけ")
-	var f := Fragile.new(Fragile.BUILDING, "棟", at[0], [mm], 0); f.top = 80
-	check(not b.graze(f, Vector3(0, 1020, 0), 120) and not b.hosts.has("棟"), "丸ごと呑まれた建物は、崩れる"); check(b.graze(f, Vector3(-30, 1000, 0), 34) and b.hosts.has("棟"), "端にかすっただけなら、欠けて立ち続ける")
 	b.heal(Vector3(60, 1000, 0), 500, 0); b.heal(Vector3(60, 1000, 0), 500, 1); await done(); await process_frame
 	check(b.get_child_count() == 0 and b._open.is_empty() and all.all(func(h): return h.bites.is_empty()), "戻すと、もとの並びに帰る"); b.free(); b = null
 
@@ -176,9 +174,8 @@ func posts() -> void:
 
 func stumps() -> void:
 	title = "切り株と割れ岩"
-	var st := Stumps.new(); root.add_child(st); var kinds := [Flora.grown(Color(.2, .4, .1), 3, Flora.FORMS[1]), Flora.rock(Color(.4, .4, .4), 3), Themes.street("earth") if Themes.street("earth") is Mesh else null]
+	var st := Stumps.new(); root.add_child(st); var kinds := [Flora.grown(Color(.2, .4, .1), 3, Flora.FORMS[1]), Flora.rock(Color(.4, .4, .4), 3)]
 	for k in kinds.size():
-		if kinds[k] == null: continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = kinds[k]; mm.instance_count = 5
 		var f := Fragile.new(Fragile.ROCK if k == 1 else Fragile.TREE, "t%d" % k, Transform3D(Basis(), Vector3(k * 20, 1000, 0)), [mm], 2)
 		var t0 := Time.get_ticks_msec(); st.show_at(f, true); var main := Time.get_ticks_msec() - t0
