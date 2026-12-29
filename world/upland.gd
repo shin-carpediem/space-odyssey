@@ -12,7 +12,7 @@ static func raised(form: Cascade, keep: Array, v: Vector2, h: float) -> float:
 	var w := 1 - smoothstep(lerpf(wall - HIDE.y, out, side * side), lerpf(wall - HIDE.x, out + form.table.y, pow(side, .9)), r)   # 両脇では、裾を先に広げてから、上の平らな所を広げる
 	if w <= 0: return h
 	for q: Vector3 in keep: w *= smoothstep(q.z, q.z + 75, v.distance_to(Vector2(q.x, q.y)))
-	var land := form.crown(v) + .5 * smoothstep(.1, .5, side); var bank := form.valley(v)
+	var land := form.summit(v) + .5 * smoothstep(.1, .5, side); var bank := form.valley(v)
 	return lerpf(h + maxf(land - h, 0) * w, land, (1 - bank) * w)   # 川筋だけは、元の地面が高くても掘る
 
 # 上げてはならない所: [x, z, 半径]。扉の場所が決まってから集める
