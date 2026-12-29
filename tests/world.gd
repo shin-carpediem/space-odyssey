@@ -102,6 +102,12 @@ func run() -> void:
 	WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(func(): for d in by_pool: behind.append(p.natural_height(d))))
 	root.remove_child(p)
 	check(in_front == behind, "滝のまわりの地面は、裏の糸で計算しても同じ高さになる")
+	var lip := 0; var lifted := 0.0   # 落ち口の水は、縁の岩のすぐ上で折れる。離れていると、岸から見て空に重なる
+	for w3: Vector3 in Falls.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if w3.y < Falls.LIP - 3 or w3.y > Falls.LIP - .3: continue
+		var rel := Vector2(w3.x, w3.z) - Falls.HEART; var rim := Falls.face(atan2(rel.x, rel.y), w3.y); lip += 1; lifted = maxf(lifted, rel.length() - rim)
+	check(lip > 50 and lifted < 4.5, "落ち口の水は、縁の岩に沿って折れる (%d、いちばん離れて %.1f m)" % [lip, lifted])
+	check(p.pools.all(func(q): var skin: ShaderMaterial = q[0].get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q[0].position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
 	check(open.is_empty(), "滝つぼの水には入れる %s" % [open]); check(sunk.is_empty(), "扉は滝つぼに沈まない %s" % [sunk])
 	title = "山の谷と尾根"
 	# 街・遺構・扉・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない

@@ -3,14 +3,14 @@ class_name Falls
 # 座標は、滝つぼの水面を高さ 0、崖の奥から滝つぼへ向かう向きを +z とする、滝の節 (Wonders.build が置く) のもの
 const POOL := Vector2(0, 58)      # 滝つぼの中心 (x, z)
 const HEART := Vector2(0, -42)    # 崖の中心
-const LIP := 61.0                 # 落ち口の水面の高さ
+const LIP := 60.2                 # 落ち口の水面の高さ
 const DEEP := 5.5                 # 滝つぼのいちばん深い所
 const HALF := 23.0                # 落ち口の幅の半分
 const ROCKS := [Vector3(-27, 6.5, 40), Vector3(30, 5.0, 45), Vector3(-34, 3.4, 52), Vector3(21, 3.0, 36), Vector3(36, 2.6, 62), Vector3(-13, 2.8, 33)]   # 滝つぼの大岩: x, 半径, z
 
 # 滝つぼの岸までの距離。v は中心からの (x, z)
 static func shore(v: Vector2) -> float:
-	var a := v.angle(); return 34 + 3.4 * sin(a * 2 + .7) + 2.2 * sin(a * 5 + 2) + 1.1 * sin(a * 11)
+	var a := v.angle(); return 34 + 3.4 * sin(a * 2 + .7) + 2.2 * sin(a * 5 + 2) + 1.1 * sin(a * 11) + 8 * smoothstep(-.35, -.75, sin(a))   # 崖の側は、落ちる水の下まで広げる
 
 # 崖の外まわり: 向き a (0 が正面) での、中心からの距離。正面は水に削られて奥へ引っこみ、両脇が前へ張り出す
 const RIM := [64, 65, 71, 84, 95, 102, 104, 101, 95, 87, 81, 78, 78]   # 15度ごと
@@ -31,7 +31,7 @@ static func crown(at: Vector2) -> float:
 	var v := at - HEART; var u := v.length() / edge(atan2(v.x, v.y))
 	var h := 65 + 9 * _noise(Vector3(at.x, 0, at.y) * .021) + 15 * smoothstep(-10, -85, at.y) - 15 * smoothstep(48, 88, absf(at.x)) * smoothstep(-70, -30, at.y)
 	h = lerpf(h, snappedf(h, 6), .65) - 3.5 * smoothstep(.9, 1, u) ** 2   # 固い層ごとの段
-	var r := _river(at.y); var bed := LIP - 1.5 + 2.6 * maxf(_noise(Vector3(at.x * .16, 5, at.y * .05)), -.3)
+	var r := _river(at.y); var bed := LIP - .5 + 3.2 * maxf(_noise(Vector3(at.x * .16, 5, at.y * .05)), -.08)   # 川底の岩は、所々で水の上へ出る
 	return lerpf(bed, h, smoothstep(r.y - 2, r.y + 3, absf(at.x - r.x))) if at.y > -58 else h
 
 static func _skin(n: String, more := {}) -> ShaderMaterial: return Shape.shader(n, {"tex": Planet.detail_tex}.merged(more))   # 模様は、地面と同じ画像から読む
@@ -45,25 +45,31 @@ static func _grid(cols: int, rows: int, at: Callable, wrap: bool) -> ArrayMesh: 
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = uv2; a[Mesh.ARRAY_INDEX] = ix
 	var st := SurfaceTool.new(); st.create_from_arrays(a); st.generate_normals(); return st.commit()
 
+# 向き a、高さ y での、崖の中心から壁までの距離
+static func face(a: float, y: float) -> float:
+	var s := wrapf(a, -PI, PI) * 85
+	var ledge := _noise(Vector3(3, y * .085, a * .5)) * 3.4 + _noise(Vector3(9, y * .27, a)) * 1.3   # 固い層は張り出し、柔らかい層は引っこむ
+	var cleft := pow(1 - minf(absf(_noise(Vector3(s * .045, y * .006, 2))) * 4, 1), 2) * 3.6 + absf(_noise(Vector3(s * .16, y * .03, 7))) * 2
+	return edge(a) * .985 - .05 * maxf(y, 0) - maxf(cleft + 1.6 - ledge, 0) * smoothstep(PI, 2.9, absf(wrapf(a, -PI, PI)))   # 真裏の継ぎ目では彫らない
+# 岩の濡れ方。r: 落ちる水の近さ (0.5 が濡れる境)、g: しぶきで苔の付く所。cliff.gdshader が読む
+static func _damp(v: Vector3) -> Color:
+	return Color(clampf(.5 + (30 - absf(v.x)) / 40, 0, 1) * smoothstep(-20, 8, v.z), smoothstep(50, 24, absf(v.x)) * smoothstep(0, 20, v.z), 0)
+
 # 崖: 上の面を中心から縁へ、縁から壁を下へたどる網。壁には、水平の層の出入りと、縦の割れ目を彫る
 static func cliff() -> ArrayMesh:
 	const COLS := 192; const CAP := 16; const WALL := 28
-	var wall := func(a: float, y: float) -> float:   # 向き a、高さ y での、中心から壁までの距離
-		var s := wrapf(a, -PI, PI) * 85
-		var ledge := _noise(Vector3(3, y * .085, a * .5)) * 3.4 + _noise(Vector3(9, y * .27, a)) * 1.3   # 固い層は張り出し、柔らかい層は引っこむ
-		var cleft := pow(1 - minf(absf(_noise(Vector3(s * .045, y * .006, 2))) * 4, 1), 2) * 3.6 + absf(_noise(Vector3(s * .16, y * .03, 7))) * 2
-		return edge(a) * .985 - .05 * maxf(y, 0) - maxf(cleft + 1.6 - ledge, 0) * smoothstep(PI, 2.9, absf(wrapf(a, -PI, PI)))   # 真裏の継ぎ目では彫らない
 	var at := func(i: int, j: int) -> Array:
 		var a := TAU * j / COLS; var d := Vector2(sin(a), cos(a)); var top := crown(HEART + d * edge(a) * .98); var y := top if i <= CAP else lerpf(top, -36, pow(float(i - CAP) / WALL, 1.1))
-		var q: Vector2 = HEART + d * wall.call(a, y) * (pow(float(i) / CAP, .7) if i <= CAP else 1.0)
-		return [Vector3(q.x, crown(q) if i <= CAP else y, q.y), Color.WHITE, Vector2.ZERO, Vector2.ZERO]
-	var parts := [[_grid(COLS, CAP + WALL, at, true), Transform3D(), _skin("cliff")]]
+		var q: Vector2 = HEART + d * face(a, y) * (pow(float(i) / CAP, .7) if i <= CAP else 1.0)
+		var v := Vector3(q.x, crown(q) if i <= CAP else y, q.y); return [v, _damp(v), Vector2.ZERO, Vector2.ZERO]
+	var parts := [[_grid(COLS, CAP + WALL, at, true), Transform3D(), _skin("cliff", {"heart": HEART})]]
 	for k in ROCKS.size():   # 崖から落ちて、滝つぼに転がる大岩
 		var q: Vector3 = ROCKS[k]; var st := SurfaceTool.new(); st.create_from(Shape.ball(1, 2, 18), 0); var m := st.commit().surface_get_arrays(0); var v: PackedVector3Array = m[Mesh.ARRAY_VERTEX]
 		for i in v.size():   # 平らな割れ口で削いだ塊
 			var p := v[i]; var far := 1.0
 			for f in 9: var cut := Vector3(sin(f * 2.4 + k), cos(f * 1.7 + k * 2) * .8, sin(f * 1.1 + k * 3)).normalized(); far = minf(far, (.72 + .16 * sin(f * 5 + k)) / maxf(p.dot(cut), .01))
 			v[i] = p * far
+		var c := PackedColorArray(); c.resize(v.size()); c.fill(_damp(q * Vector3(1, 0, 1))); m[Mesh.ARRAY_COLOR] = c
 		m[Mesh.ARRAY_VERTEX] = v; st.clear(); st.create_from_arrays(m); st.generate_normals()
 		parts.append([st.commit(), Transform3D(Basis.from_scale(Vector3(1.08, .85, 1) * q.y), Vector3(q.x, q.y * .1 - 1, q.z)), parts[0][2]])
 	return Shape.merge(parts)
@@ -74,13 +80,13 @@ static func sheet() -> ArrayMesh:
 	var at := func(i: int, j: int, inner: float) -> Array:
 		var u := float(j) / COLS * 2 - 1
 		if i < UP:   # 上の川
-			var z := lerpf(-52, 20, float(i) / UP); var r := _river(z)
+			var z := lerpf(-52, HEART.y + cos(u * HALF / 60.0) * face(u * HALF / 60.0, LIP) - .8, float(i) / (UP - 1)); var r := _river(z)
 			return [Vector3(r.x + u * r.y * 1.1, LIP - inner * .3, z), Color(.8, 0, 0), Vector2(u * r.y, z - 22), Vector2(0, HALF)]
-		var a := u * HALF / 64.0; var rim := HEART + Vector2(sin(a), cos(a)) * edge(a); var k := float(i - UP) / DOWN; var y := (LIP + .6) * k * k
-		var t := sqrt(2 * y / 9.8); var x := u * HALF * (1 - .1 * k)
-		var thick := clampf(.62 - 1.5 * _noise(Vector3(rim.x * .16, 5, 22 * .05)), .1, 1)   # 川底の岩が高い所では、薄い
-		var fat := _noise(Vector3(x * .13, inner * 7, y * .012)) * 2.6 * k + thick * .8   # 筋ごとに、手前へふくらむ
-		return [Vector3(x, LIP - y, rim.y - .6 + 1.7 * t + fat - inner * (.4 + 1.6 * k)), Color(thick, inner, 0), Vector2(x, y), Vector2(t, HALF)]
+		var a := u * HALF / 60.0; var d := Vector2(sin(a), cos(a)); var k := float(i - UP) / DOWN; var y := .35 + LIP * k * k; var t := sqrt(2 * y / 9.8) - .27; var x := u * HALF * (1 - .1 * k)
+		var thick := clampf((LIP - crown(HEART + d * face(a, LIP))) / .6, 0, 1)   # 川底の岩が水より高い所では、途切れる
+		var fat := _noise(Vector3(x * .13, inner * 7, y * .012)) * 2.6 * k + thick * .8 * k   # 筋ごとに、手前へふくらむ
+		var out := maxf(face(a, LIP) + 3 * t + fat - inner * 2 * k, face(a, LIP - y) + .15 + .9 * smoothstep(0, .2, k) - .1 * inner)   # 縁の岩で折れて、張り出した棚を伝い、下では壁から離れる
+		return [Vector3(x, LIP - y, HEART.y + d.y * out), Color(thick, inner, 0), Vector2(x, y), Vector2(t, HALF)]
 	var m := _skin("falls"); m.render_priority = -2
 	return Shape.merge([[_grid(COLS, UP + DOWN, at.bind(1.0), false), Transform3D(), m], [_grid(COLS, UP + DOWN, at.bind(0.0), false), Transform3D(), m]])
 
@@ -92,7 +98,7 @@ static func pool() -> ArrayMesh:
 static func disc(r: float) -> ArrayMesh:
 	return _grid(40, 3, func(i: int, j: int) -> Array: return [Vector3(cos(TAU * j / 40), 0, -sin(TAU * j / 40)) * r * i / 3, Color.WHITE, Vector2.ZERO, Vector2.ZERO], true)
 static func water(col := Vector3(.035, .15, .14), churn := 1.0) -> ShaderMaterial:   # churn: 落ちる水の泡と波の輪
-	var m := _skin("pool", {"col": col, "falls": churn}); m.render_priority = -2; return m
+	var m := _skin("pool", {"col": col, "falls": churn, "spout": Vector2(HALF - 4, 29)}); m.render_priority = -2; return m
 
 # 滝の足もとから立つ水煙。いつもこちらを向く板。UV2 が板の中心からのずれ
 static func spray() -> ArrayMesh:
@@ -111,6 +117,9 @@ static func dress(p: Planet, n: MeshInstance3D) -> void:
 	var dir := n.position.normalized(); var lows := []
 	for i in 60: var q := POOL + Vector2.from_angle(i * 2.4) * 38 * sqrt(i / 60.0); lows.append(p._plain_height((n.transform * Vector3(q.x, 0, q.y)).normalized()))
 	lows.sort(); var level: float = lows[20]   # 低い側は土手に、高い側は切り通しになる
+	for i in n.mesh.get_surface_count():   # 崖の上と棚は、まわりの地面と同じ雪・土・草で覆う
+		var m: ShaderMaterial = n.mesh.surface_get_material(i).duplicate(); m.set_shader_parameter("at", dir * (p.R + level))
+		m.set_shader_parameter("arid", maxf(smoothstep(-.2, -.5, p.moisture(dir, p.lowness(level))), smoothstep(p.sea + 7, p.sea + 3, level))); n.set_surface_override_material(i, m)
 	n.position = dir * (p.R + level); p.pools.append([n, (n.transform * Vector3(POOL.x, 0, POOL.y)).normalized(), level, n.basis.inverse()])
 	for i in _made.size():
 		var c := MeshInstance3D.new(); c.mesh = _made[i]; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.sorting_offset = [20, 0, 40][i]; n.add_child(c)
