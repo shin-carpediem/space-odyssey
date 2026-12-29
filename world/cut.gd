@@ -3,6 +3,8 @@ class_name Cut
 # 裏の糸で走る所では、計算と比較の両側の型を決めておく。型のない計算を二本の糸が同時に初めて行うと、エンジンごと落ちる。配列から取った値は、型のある変数に受けてから使う
 # 塊 (chunk) は、外を向いた面の並び。すべての面の内側が塊の中。面が一枚なら、その裏側の全部を切り落とす
 
+const INDEX: int = Mesh.ARRAY_INDEX; const NIL: int = TYPE_NIL   # 列挙のままでは、比べるときに型が決まらない
+
 # もとの形。中身の詰まった所を尋ねる
 class Solid:
 	var parts := []          # [頂点などの配列, 材質, 中身の材質 (null なら葉や水のような、中身のない板)]
@@ -10,14 +12,14 @@ class Solid:
 	var _faces := PackedVector3Array(); var _part := PackedInt32Array(); var _tri: TriangleMesh; var _lock := Mutex.new()
 	func prepare() -> void:   # 重いので裏の糸で。一度だけ。同じ形の物が同時に頼んでも、作るのは一人
 		_lock.lock()
-		if _tri == null: _build()
+		if not _tri is TriangleMesh: _build()
 		_lock.unlock()
 	func _build() -> void:
 		for k in parts.size():
 			if not parts[k][2] is Material: continue
 			var v: PackedVector3Array = parts[k][0][Mesh.ARRAY_VERTEX]; var idx: PackedInt32Array = parts[k][0][Mesh.ARRAY_INDEX]; var was := _part.size()
 			for i in idx: _faces.append(v[i])
-			_part.resize(_faces.size() / 3); for i in range(was, _part.size()): _part[i] = k
+			_part.resize(floori(_faces.size() / 3.0)); for i in range(was, _part.size()): _part[i] = k
 		var tri := TriangleMesh.new()
 		if not _faces.is_empty(): tri.create_from_faces(_faces)
 		_tri = tri   # 出来上がってから見せる
@@ -63,7 +65,7 @@ static func read(m: Mesh, core: Callable) -> Solid:
 	var s := Solid.new(); s.box = m.get_aabb()
 	for i in m.get_surface_count():
 		var a := m.surface_get_arrays(i); var ma := m.surface_get_material(i); a[Mesh.ARRAY_TANGENT] = null
-		if a[Mesh.ARRAY_INDEX] == null: a[Mesh.ARRAY_INDEX] = PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))
+		if not a[Mesh.ARRAY_INDEX] is PackedInt32Array: a[Mesh.ARRAY_INDEX] = PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))
 		s.parts.append([a, ma, core.call(ma)])
 	return s
 
@@ -78,7 +80,7 @@ static func mesh(parts: Array) -> ArrayMesh:
 static func chunk(at: Vector3, r: float, sd: int) -> Array[Plane]:
 	var rng := RandomNumberGenerator.new(); rng.seed = sd; var out: Array[Plane] = []; const N := 18
 	for i in N:
-		var y := 1 - (i + .5) * 2 / N; var a := i * 2.399963 + sd % 7; var n := (Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)) + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * .14).normalized()
+		var y := 1 - (i + .5) * 2 / N; var a := i * 2.399963 + fmod(sd, 7.0); var n := (Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)) + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * .14).normalized()
 		out.append(Plane(n, n.dot(at) + r * minf(rng.randf_range(.42, .92), .8)))
 	return out
 static func holds(c: Array[Plane], p: Vector3, margin := 0.0) -> bool:
@@ -113,7 +115,7 @@ static func tidy(parts: Array) -> Array:
 		if used.size() == at.size(): return q
 		var a := src.duplicate(); a[Mesh.ARRAY_INDEX] = to
 		for n in Mesh.ARRAY_MAX:
-			if typeof(a[n]) == TYPE_NIL or n == Mesh.ARRAY_INDEX: continue
+			if typeof(a[n]) == NIL or n == INDEX: continue
 			var many: int = src[n].size()
 			if many != at.size(): a[n] = null; continue
 			var own = src[n].duplicate(); own.resize(used.size())
@@ -146,7 +148,7 @@ static func _rim(c: Array[Plane], i: int, box: AABB) -> PackedVector3Array:
 static func _within(poly: PackedVector3Array, f: Plane) -> PackedVector3Array:
 	var next := PackedVector3Array()
 	for k in poly.size():
-		var a := poly[k]; var b := poly[(k + 1) % poly.size()]; var da := f.distance_to(a); var db := f.distance_to(b)
+		var a := poly[k]; var b := poly[posmod(k + 1, poly.size())]; var da := f.distance_to(a); var db := f.distance_to(b)
 		if da <= 0: next.append(a)
 		if (da <= 0) != (db <= 0): next.append(a.lerp(b, da / (da - db)))
 	return next
@@ -161,13 +163,13 @@ static func _clip(src: Array, c: Array[Plane], lo: Vector3, hi: Vector3) -> Arra
 		if whole: keep.append(i); keep.append(j); keep.append(k); continue
 		if not own:   # はじめて切るときに、頂点の写しを作る
 			own = true
-			for n in Mesh.ARRAY_MAX: if typeof(a[n]) != TYPE_NIL and n != Mesh.ARRAY_INDEX: a[n] = a[n].duplicate()
+			for n in Mesh.ARRAY_MAX: if typeof(a[n]) != NIL and n != INDEX: a[n] = a[n].duplicate()
 			v = a[Mesh.ARRAY_VERTEX]
 		var poly: Array[int] = [i, j, k]; var shed := []
 		for f in c:
 			v = a[Mesh.ARRAY_VERTEX]; var out: Array[int] = []; var within: Array[int] = []
 			for n in poly.size():
-				var g := poly[n]; var h := poly[(n + 1) % poly.size()]; var dg := f.distance_to(v[g]); var dh := f.distance_to(v[h])
+				var g := poly[n]; var h := poly[posmod(n + 1, poly.size())]; var dg := f.distance_to(v[g]); var dh := f.distance_to(v[h])
 				if dg >= 0: out.append(g)
 				if dg <= 0: within.append(g)
 				if dg * dh < 0: var m := _mix(a, g, h, dg / (dg - dh)); out.append(m); within.append(m)
@@ -180,7 +182,7 @@ static func _clip(src: Array, c: Array[Plane], lo: Vector3, hi: Vector3) -> Arra
 
 static func _mix(a: Array, g: int, h: int, t: float) -> int:
 	for n in Mesh.ARRAY_MAX:
-		if typeof(a[n]) == TYPE_NIL or n == Mesh.ARRAY_INDEX: continue
+		if typeof(a[n]) == NIL or n == INDEX: continue
 		if a[n] is PackedVector3Array or a[n] is PackedVector2Array or a[n] is PackedColorArray: a[n].append(a[n][g].lerp(a[n][h], t))
 		else: a[n] = null   # 骨や独自の値は、削る物には使っていない
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; return v.size() - 1
@@ -194,16 +196,16 @@ static func _cap(caps: Dictionary, c: Array[Plane], i: int, rim: PackedVector3Ar
 		if not known.has(key): known[key] = -1 if old.any(func(o: Array[Plane]) -> bool: return holds(o, p)) else solid.inside(p)
 		return known[key]
 	var heap: Array[PackedVector3Array] = []
-	for k in rim.size(): heap.append(PackedVector3Array([mid, rim[k], rim[(k + 1) % rim.size()]]))
+	for k in rim.size(): heap.append(PackedVector3Array([mid, rim[k], rim[posmod(k + 1, rim.size())]]))
 	while not heap.is_empty():
 		var t: PackedVector3Array = heap.pop_back(); var most := 0.0; var e := 0
-		for k in 3: var d: float = t[k].distance_squared_to(t[(k + 1) % 3]); if d > most: most = d; e = k
+		for k in 3: var d: float = t[k].distance_squared_to(t[posmod(k + 1, 3)]); if d > most: most = d; e = k
 		if most > cell * cell:   # 長い辺をまん中で割る。隣の面とも同じ点で割れるので、すき間ができない
-			var h := (t[e] + t[(e + 1) % 3]) / 2; heap.append(PackedVector3Array([t[e], h, t[(e + 2) % 3]])); heap.append(PackedVector3Array([h, t[(e + 1) % 3], t[(e + 2) % 3]])); continue
+			var h := (t[e] + t[posmod(e + 1, 3)]) / 2; heap.append(PackedVector3Array([t[e], h, t[posmod(e + 2, 3)]])); heap.append(PackedVector3Array([h, t[posmod(e + 1, 3)], t[posmod(e + 2, 3)]])); continue
 		var flip: bool = (t[2] - t[0]).cross(t[1] - t[0]).dot(n) < 0   # 表裏は、凹凸を付ける前の向きで決める
 		var ids: Array[int] = [part.call(t[0]), part.call(t[1]), part.call(t[2])]; var poly := PackedVector3Array(); var core := -1
 		for k in 3:
-			var q: Vector3 = t[k]; var next: Vector3 = t[(k + 1) % 3]; var here: int = ids[k]; var there: int = ids[(k + 1) % 3]
+			var q: Vector3 = t[k]; var next: Vector3 = t[posmod(k + 1, 3)]; var here: int = ids[k]; var there: int = ids[posmod(k + 1, 3)]
 			if here >= 0: core = here; poly.append(_rough(q, c, cell))
 			if (here >= 0) != (there >= 0):   # 境目を、中の点から外の点へ探す
 				var a := q if here >= 0 else next; var b := next if here >= 0 else q

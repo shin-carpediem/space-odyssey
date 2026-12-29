@@ -15,7 +15,7 @@ var _lying: Array[MeshInstance3D] = []
 
 # 形を先に作っておく。折れた瞬間に待たせないように
 func prepare(m: Mesh, rock: bool) -> void:
-	if m == null or _forms.has(m): return
+	if not m is Mesh or _forms.has(m): return
 	var f := Form.new(); f.rock = rock; f.solid = Cut.read(m, Breakage.core_of); _forms[m] = f; f.task = WorkerThreadPool.add_task(_cut.bind(f))
 
 static func _cut(f: Form) -> void:

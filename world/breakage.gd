@@ -112,7 +112,7 @@ func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
 	for b: Array in bites: var sd: int = b[2]; if sd >= 0: many += 1
 	for i in 36:
 		var from := at; var to := h.at * (box.position + box.size * Vector3(rng.randf(), rng.randf(), rng.randf()))   # 中心から物へ
-		if i % 2 == 0: var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(); from = at + (d if d.dot(up) > 0 else -d) * r; to = at   # 球の上の側から中心へ
+		if posmod(i, 2) == 0: var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(); from = at + (d if d.dot(up) > 0 else -d) * r; to = at   # 球の上の側から中心へ
 		elif to.distance_to(at) > r: to = at + (to - at).normalized() * r
 		var s := h.solid.surface(into * from, into * to)
 		if s.is_empty(): continue
@@ -126,7 +126,7 @@ func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
 		var most := minf(h.most, INF if deep == INF else (h.at.basis * way * deep).length() * SHARE); var size := minf(r * BITE * rng.randf_range(.8, 1.1), minf(most * FLAKE, h.most))
 		if size < (r * BITE * WORTH if tried <= found.size() else .2) or bites.any(_near.bind(h, p, size)) or out.any(func(o: Array) -> bool: return _near(o[0], h, p, size)): continue   # もう欠けている所は、深くしない
 		var part := h.solid.inside(l + way * deep * .02 if deep < INF else l + way * .1)
-		out.append([[p, size, rng.randi() % 100000, n * minf(1, most / size)], n, h.solid.parts[maxi(part, 0)][2]])
+		out.append([[p, size, posmod(rng.randi(), 100000), n * minf(1, most / size)], n, h.solid.parts[maxi(part, 0)][2]])
 	if out.is_empty() and not found.is_empty(): var p: Vector3 = found[0][0]; var n: Vector3 = found[0][1]; var l: Vector3 = found[0][2]; out.append([[p, minf(r * BITE, h.most) * .3], n, h.solid.parts[maxi(h.solid.inside(l - (into.basis * n).normalized() * .1), 0)][2]])   # もう欠ける所がなくても、当たれば、表面が砕けて散る
 	return out
 
@@ -228,16 +228,18 @@ func ready_near(at: Vector3, far: float) -> void:
 static var _cores := {}
 static func core_of(m: Material) -> Material:
 	if not _cores.has(m):
-		_cores[m] = _core(m)
-		if _cores[m] != m and _cores[m] != null: _cores[m].set_shader_parameter("vivid", true)   # 濃淡は、割れ口の頂点の色が持つ (cut.gd の _shade)
+		var c := _core(m); _cores[m] = c
+		if c is Material and not is_same(c, m): c.set_shader_parameter("vivid", true)   # 濃淡は、割れ口の頂点の色が持つ (cut.gd の _shade)
 	return _cores[m]
 static func _core(m: Material) -> Material:
 	if not m is ShaderMaterial: return m
 	var rock := func(c: Color) -> Material: var o := Themes.mat(c, 0, 0, .95, 7); o.set_shader_parameter("moss", 0.0); return o
-	match m.shader.resource_path.get_file().get_basename():
+	var file: String = m.shader.resource_path.get_file().get_basename()
+	match file:
 		"surface":
 			var c: Color = m.get_shader_parameter("base"); var kind: int = m.get_shader_parameter("kind")
-			if m.get_shader_parameter("emit") > .5: return Themes.mat(c.darkened(.5), 0, 0, .3, 9)
+			var emit: float = m.get_shader_parameter("emit")
+			if emit > .5: return Themes.mat(c.darkened(.5), 0, 0, .3, 9)
 			match kind:
 				1, 6: return Themes.mat(Color(.58, .45, .32), 0, 0, .9, 6)   # 木の芯
 				7: return rock.call(c.lightened(.16))   # 風にさらされていない岩は、少し明るい
