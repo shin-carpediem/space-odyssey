@@ -237,6 +237,8 @@ func foes() -> void:
 	check(big.slam < 11, "怒ると大技の間が詰まる %s" % big.slam); g.monsters.clear(); await secs(2)
 	m.imbue = 0; await cast("岩塊崩落"); check(m.imbue > 11, "放った技の力がしばらく残る")
 	g.monsters.clear(); await secs(2.5)
+	var home := planet("地球"); var ringed := planet("土星"); var to := home.position.direction_to(ringed.position); g.heavens._moonlight(home.position + to * home.R, home.position - to * 60000, to, home, g.planets, 1.0)
+	check(g.heavens.pale.w < 1 and to.dot(Vector3(g.heavens.pale.x, g.heavens.pale.y, g.heavens.pale.z)) > .99, "夜空でいちばん明るい星の手前だけ、葉がすき間をふさぐ")
 	await frames(2); var fog0: float = g.heavens.env.fog_density; g.heavens.gale = 1.0; await frames(2)
 	check(g.heavens.env.fog_density > fog0 * 5, "砂嵐・吹雪のあいだは、すぐ先も霞む"); g.heavens.gale = 0; await frames(2)
 	g.monsters.clear(); await secs(3); m._chain_t = 0; await frames(2)

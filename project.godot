@@ -79,6 +79,10 @@ air_moon={
 "type": "vec4",
 "value": Vector4(0, 1, 0, 0)
 }
+pale={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 2)
+}
 earthly={
 "type": "float",
 "value": 0.0

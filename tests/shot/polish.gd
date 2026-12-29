@@ -147,7 +147,7 @@ func hour(p: Planet, dir: Vector3, yaw: float, el: float, az: float) -> void:
 
 func relight(p: Planet) -> void:
 	for q in g.planets:
-		if q == p or q.landable: for m in q.find_children("*", "MeshInstance3D", false, false): if m.material_override is ShaderMaterial: m.material_override.set_shader_parameter("sun", sun_of(q))
+		if q == p or q.landable or q.body.type == "gas": for m in q.find_children("*", "MeshInstance3D", false, false): if m.material_override is ShaderMaterial: m.material_override.set_shader_parameter("sun", sun_of(q))
 		if q.mat: q.mat.set_shader_parameter("sun_l", sun_of(q))
 
 func light() -> void:

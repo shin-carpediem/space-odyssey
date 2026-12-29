@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled,alpha_to_coverage,specular_disabled; // 照り返しは付けない。低い日が葉をかすめると、葉の色を失って白く光る
 #include "screen.gdshaderinc"
-global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 air_sun; global uniform float earthly; global uniform float sun_block;
+global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 air_sun; global uniform float earthly; global uniform float sun_block; global uniform vec4 pale; // 夜空でいちばん明るい星 (world/heavens.gd)
 #include "noise.gdshaderinc"
 #include "emerge.gdshaderinc"
 #include "dent.gdshaderinc"
@@ -34,6 +34,10 @@ void fragment(){
 			vec2 px=max(abs(dFdx(UV)),abs(dFdy(UV))); float mip=log2(max(max(px.x,px.y)*(crown.y>0.75?512.0:256.0),1.0));
 			vec4 lf=crown.y>0.75?textureGrad(twig,UV*0.5,dFdx(UV)*0.5,dFdy(UV)*0.5):textureGrad(clump,UV*0.5,dFdx(UV)*0.5,dFdy(UV)*0.5);
 			al=lf.a*(1.0+mip*(crown.y>0.75?0.42:0.12)); shade=(0.3+1.0*lf.r)*mix(0.28,1.15,crown.x)*(crown.y>0.75?1.0:0.72); // 大きな板は葉どうしの陰を持たないので、近くの木に合わせて暗くする // 縮んだ絵は薄くなるので、そのぶん濃く戻す。樹冠の奥は葉どうしの陰で暗い
+			if(!IN_SHADOW_PASS&&pale.w<1.0){ // 明るい星の手前だけ、葉の細かなすき間をふさぐ。白いかけらが、光る葉に見えるため
+				float near_pale=smoothstep(1.0+(pale.w-1.0)*4.0,pale.w,dot(-VIEW,(VIEW_MATRIX*vec4(pale.xyz,0.0)).xyz));
+				if(near_pale>0.0) al=max(al,(crown.y>0.75?textureGrad(twig,UV*0.5,dFdx(UV)*0.5+vec2(0.08,0.0),dFdy(UV)*0.5+vec2(0.0,0.08)):textureGrad(clump,UV*0.5,dFdx(UV)*0.5+vec2(0.08,0.0),dFdy(UV)*0.5+vec2(0.0,0.08))).a*3.0*near_pale);
+			}
 			if(IN_SHADOW_PASS&&crown.y<0.75) al*=step(0.24,lf.r); // 影には、葉のすき間からこぼれる日を残す
 			if(crown.y<0.25){ al=1.0; shade=1.0; c=mix(vec3(0.072,0.056,0.043)*(0.6+0.8*vnoise(vec3(top*7.0,ny*5.0,tone*30.0))),vec3(0.045,0.058,0.020),smoothstep(2.6,0.2,top)*0.65); } // 遠くの幹も、根もとは苔むす
 		}else if(mode==5){ // 羊歯: 葉軸から両側へ並ぶ小葉
