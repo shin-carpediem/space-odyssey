@@ -59,6 +59,11 @@ func run() -> void:
 	for n in named: shapes[n.mesh] = true
 	check(named.size() == 16 and shapes.size() == 16, "名のある火山と高峰は、一つずつ形が違う (%d / %d)" % [shapes.size(), named.size()])
 	check(named.all(func(n): return absf(n.mesh.get_aabb().end.y - (140.3 if n.get_meta("top") == 160 else 225.8)) < .1 and n.mesh.get_aabb().position.y < -25), "頂の高さは種類ごとに決まっていて、すそは地面の下まで届く")
+	for n in named.filter(func(m): return m.get_meta("top") == 230):   # 高峰: 頂から 45m より離れた所の、いちばん高い点
+		var pts: PackedVector3Array = n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var tip := pts[0]; var side := 0.0; var skin: ShaderMaterial = n.mesh.surface_get_material(0)
+		for u in pts: if u.y > tip.y: tip = u
+		for u in pts: if Vector2(u.x - tip.x, u.z - tip.z).length() > 45: side = maxf(side, u.y)
+		check(side < 190 and skin.get_shader_parameter("crag") > 0 and skin.shader.code.contains("uniform float crag"), "%s の頂は一つに見え、脇の峰は肩まで (%.0f m)。岩の面はまわりの山と同じ絵" % [n.get_meta("name"), side])
 	check(named.all(func(n): var a: Array = n.mesh.surface_get_arrays(0); return Array(a[Mesh.ARRAY_VERTEX]).all(func(q): return q.is_finite() and (Vector2(q.x, q.z).length() < n.get_meta("wall") + 25 or q.y < 3))), "見える山は、押し返される所の外へ、大きくはみ出さない")
 	title = "滝"
 	var steep := 0.0; var slab := []; var shallow := []; var walled := []; var open := []; var out := []; var sunk := []

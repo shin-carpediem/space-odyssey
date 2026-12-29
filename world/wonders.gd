@@ -91,8 +91,11 @@ static func _carved(kind: String, name: String, ground: Callable) -> ArrayMesh:
 			at[t] = k; at[t + 1] = k + SEGS; at[t + 2] = w; at[t + 3] = w; at[t + 4] = k + SEGS; at[t + 5] = w + SEGS
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = at
 	var st := SurfaceTool.new(); st.create_from_arrays(a); st.generate_normals()
-	if not _made.has("岩肌"): _made["岩肌"] = Themes.mat(rock, 0, 0, .95, 7); _made["岩肌"].set_shader_parameter("vivid", true)
-	st.set_material(_made["岩肌"]); return st.commit()
+	var skin := "岩肌" + kind
+	if not _made.has(skin):
+		var m := Themes.mat(rock, 0, 0, .95, 7); m.set_shader_parameter("vivid", true); _made[skin] = m
+		if not fire: m.set_shader_parameter("crag", 1.0); m.set_shader_parameter("ground", load("res://world/ground.png"))
+	st.set_material(_made[skin]); return st.commit()
 
 static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:   # ground: 向きごとの、裾の地面の色 / name: 火山と高峰は、名前ごとに形が違う (省くと、その種類の最初の一つ)
 	if kind in ["火山", "高峰"]:
