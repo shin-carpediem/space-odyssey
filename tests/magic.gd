@@ -13,6 +13,7 @@ func run() -> void:
 	await land(earth, spot)
 	g.fauna.wait = 1e9
 	await trees()
+	await edge()
 	await meteor()
 	await town()
 	await living()
@@ -58,6 +59,42 @@ func trees() -> void:
 	await cast("万象再生"); check(not broken(tree))
 	check(await until(func(): return earth.scars.wrecks.get("1:2", []).is_empty(), 10), "再生で跡も消える")
 	await cast("万象再生"); check(said("壊れたものはない"), "壊れていなければ何もしない")
+
+# 剣は、刃か切っ先を進む向きの先頭にして動く。node の中の点 tip の動きと、node の中の向き lead を、動いているあいだ比べ続け、いちばん悪い一致 (1 なら同じ向き) を返す
+func leads(node: MeshInstance3D, tip: Vector3, lead: Vector3, sec: float) -> float:
+	var worst := 1.0; var was := Vector3.INF
+	for i in int(sec * 60):
+		await process_frame
+		if not is_instance_valid(node) or node.is_queued_for_deletion(): break
+		if not node.visible or node.basis.y.length() < 1: continue   # 現れぎわの、伸びきる前
+		var b := node.basis.orthonormalized(); var now := node.position + b * tip
+		if was != Vector3.INF and now.distance_to(was) > .02: worst = minf(worst, (b * lead).dot((now - was).normalized()))
+		was = now
+	return worst
+
+func edge() -> void:
+	title = "刃の向き"
+	var mesh := Fx.greatblade().surface_get_arrays(0); var v: PackedVector3Array = mesh[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = mesh[Mesh.ARRAY_TEX_UV]
+	var at := func(u: float) -> Dictionary:   # 高さごとの x
+		var o := {}
+		for i in v.size(): if uv[i].x == u and v[i].y > .05: o[snappedf(v[i].y, .001)] = v[i].x
+		return o
+	var spine: Dictionary = at.call(0.0); var sharp: Dictionary = at.call(1.0)
+	check(sharp.size() > 9 and sharp.keys().all(func(y): return sharp[y] >= spine[y]) and sharp[sharp.keys()[4]] - spine[spine.keys()[4]] > .05, "大刃の刃先は峰より +X の側")
+	for w in [Vector3.RIGHT, Vector3.LEFT, Vector3(1, -1, .2), Vector3(-1, .7, 0)]:   # 横にも、斜めにも
+		var b := Arcana.leading(Vector3(.1, .4, -1), w); check(b.x.dot(w) > 0 and absf(b.z.dot(w)) < 1e-5 and b.determinant() > .99, "刃先が進む側を向き、平らな面は進む向きと平行 %s" % w)
+	var seen := []
+	for n in 2:   # 続けて放つと、左からと右から
+		await stand(spot * earth.R); m.arcana.sweep(); await frames(16)
+		var blade: MeshInstance3D = get_nodes_in_group("blade")[-1]; var across := func() -> float: return g.cam.to_local(blade.to_global(Vector3.UP)).x
+		var from: float = across.call()
+		var worst := await leads(blade, Vector3.UP * 20, Vector3.RIGHT, 1.1); seen.append(signf(from))
+		check(worst > .97, "薙ぐあいだ、刃先がずっと進む側を向く %.3f" % worst)
+		check(signf(across.call()) == -signf(from), "目の前を端から端へ横切る"); await secs(2.5)
+	check(seen == [-1.0, 1.0], "一度目は左から、次は右から %s" % [seen])
+	m.arcana.blades(); await secs(.4)
+	var stage: Node = get_nodes_in_group("spell")[-1]; var sword: MeshInstance3D = stage.get_children().filter(func(c): return c is MeshInstance3D and c.mesh == Fx.sword())[8]
+	var fall := await leads(sword, Vector3.ZERO, Vector3.UP, .8); check(fall > .99, "降る剣は、切っ先から落ちる %.3f" % fall); await secs(5)
 
 func meteor() -> void:
 	title = "隕石"
