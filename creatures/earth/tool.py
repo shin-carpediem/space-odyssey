@@ -87,7 +87,7 @@ class Skin:   # 塗る点の並び。p 位置、n 面の向き、flow 毛の流�
         o = sum(noise(s.p + s.flow * (t * length), cell, seed) for t in np.linspace(-.5, .5, n)) / n; return (o - .5) / max(o.std(), 1e-6)
 
 class Body:
-    def __init__(s, focus, zoom=2.4, reach=.3, h=.009, tris=5200, far=420, res=1024):
+    def __init__(s, focus, zoom=2.4, reach=.3, h=.009, tris=5200, far=700, res=1024):
         s.focus, s.zoom, s.reach, s.h, s.tris, s.far, s.res = V(0, *focus), zoom, reach, h, tris, far, res
         s.bone_at = {"root": (None, V(0, 0, 0))}; s.parts = []; s.eyes = []; s.blades = []; s.swatch = {}; s.name = ""; s.ripple = None; s.skip, s.thick = 4, 3.0
         r = np.linspace(0, 8, 4000); g = 1 + (zoom - 1) * (1 - smooth(reach * .5, reach * 1.6, r)); s._r = r; s._g = np.concatenate([[0], np.cumsum((g[1:] + g[:-1]) / 2 * np.diff(r))])
@@ -166,6 +166,8 @@ def cover(uv, f, size):   # 絵の升ごとに、どの三角のどこか
         better = m & ((who[Y, X] < 0) | (np.minimum(np.minimum(u, v), w) > bar[Y, X].min(-1))); who[Y[better], X[better]] = t; bar[Y[better], X[better]] = np.stack([u, v, w], -1)[better]
     return who, bar
 
+FAR_RES = 256   # 遠くの体の絵の大きさ
+STEP = 16   # 高さは粗い段で足りる。細かく持つと、ダウンロードが倍になる
 SW = 96   # 毛の束・羽の見本を置く帯の高さ (升)。絵のいちばん下に並べる
 
 def kept(name, body, paint):
@@ -196,7 +198,7 @@ def build(name, body, paint):
     near = distance_transform_edt(~on, return_distances=False, return_indices=True); img = img[near[0], near[1]]
     for i, (key, (fn, x0, x1)) in enumerate(body.swatch.items()):   # 見本: u は幅の向き (-1〜1)、v は根もとから先へ (0〜1)
         a, c = int(x0 * size), int(x1 * size); U, W = np.meshgrid(np.linspace(-1, 1, SW), np.linspace(0, 1, c - a), indexing="ij"); col = fn(U.ravel(), W.ravel()).reshape(SW, c - a, 3); img[size - SW:, a:c, :3] = np.clip(col, 0, 1) ** (1 / 2.2); img[size - SW:, a:c, 3] = .5
-    Image.fromarray((img * 255 + .5).astype("u1")).save(OUT / f"{name}.png")
+    img[..., 3] = np.round(img[..., 3] * 255 / STEP) * STEP / 255; Image.fromarray((img * 255 + .5).astype("u1")).save(OUT / f"{name}.png")
     o = paint(pick(sk, tree, r2, n2, 0)); col = np.stack([np.clip(o["fur"], 0, 1), np.clip(o["gloss"], 0, 1), np.zeros(len(r2)), np.ones(len(r2))], 1); names = list(body.bone_at)
     fl = s.flow[vm]; near_mesh = join(names, half(names, r2, n2, tangent(fl, n2), uv, col, body.weights(r2), t2), blades(body, names, size))
     eyes = eyeballs(body, names); body_far = far(body, names, thin, sk, tree, paint)
@@ -241,9 +243,13 @@ def eyeballs(body, names):
     return a
 
 def far(body, names, thin, sk, tree, paint):
-    _, r, t, s = thin(body.far); jitter = np.random.default_rng(1).normal(0, 1, (24, 1, 3)) * .028; c = 0   # まわりの色をならして、点の色にする
-    for j in jitter: c = c + paint(pick(sk, tree, r + j - (j * s.n).sum(1, keepdims=True) * s.n, s.n, 0))["col"]
-    c = np.clip(c / len(jitter), 0, 1); g = half(names, r, s.n, s.flow, np.zeros((len(r), 2)), np.c_[c ** (1 / 2.2), np.ones(len(r))], body.weights(r), t)
+    """軽い体。模様が消えないよう、小さな絵 (体型_far.png) を別に焼く。点の色の A=1 は、絵を使わず点の色で描く房と羽"""
+    v, r, t, s = thin(body.far); size = FAR_RES; co = xatlas.ChartOptions(); co.max_cost = 8; po = xatlas.PackOptions(); po.padding = 2; po.bilinear = True; po.texels_per_unit = .7 * size / np.sqrt(np.linalg.norm(np.cross(r[t[:, 1]] - r[t[:, 0]], r[t[:, 2]] - r[t[:, 0]]), axis=1).sum() / 2)
+    for _ in range(2): at = xatlas.Atlas(); at.add_mesh(r.astype("f4"), t.astype("u4"), s.n.astype("f4")); at.generate(co, po); vm, t2, uv = at[0]; uv = uv * V(at.width, at.height); fit = size / (uv.max() + 2); po.texels_per_unit *= fit * .99
+    uv = uv * min(fit, 1) / size; t2 = t2.astype(int); r, n, fl = r[vm], s.n[vm], s.flow[vm]
+    who, bar = cover(uv, t2, size); on = who >= 0; tri = t2[who[on]]; b = np.clip(bar[on], 0, 1)[:, :, None]; b /= b.sum(1, keepdims=True); p = (r[tri] * b).sum(1); texel = 1.0 / po.texels_per_unit
+    p = sk.p[tree.query(p)[1]]; q = pick(sk, tree, p, None, texel); c = np.clip(paint(q)["col"], 0, 1); img = np.zeros((size, size, 3)); img[on] = c ** (1 / 2.2); near = distance_transform_edt(~on, return_distances=False, return_indices=True); Image.fromarray((img[near[0], near[1]] * 255 + .5).astype("u1")).save(OUT / f"{body.name}_far.png")
+    g = half(names, r, n, fl, uv, np.tile([1.0, 1, 1, 0], (len(r), 1)), body.weights(r), t2)
     B = blades(body, names, body.res)
     if B:   # 房と羽は、四枚に一枚を四倍の幅にして残す
         img = np.asarray(Image.open(OUT / f"{body.name}.png")).astype(float) / 255 if (OUT / f"{body.name}.png").exists() else None; keep = body.blades; body.blades = [(b[0], [b[1][0], b[1][len(b[1]) // 2], b[1][-1]] if len(b[1]) > 2 else b[1], b[2] * body.thick, *b[3:]) for b in keep[::body.skip]]; B = blades(body, names, body.res); body.blades = keep
