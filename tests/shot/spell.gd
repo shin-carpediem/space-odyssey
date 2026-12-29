@@ -1,7 +1,7 @@
 extends RefCounted
-# 技を一つ、敵に向けて撃ち、進み具合を撮る。CITY=1 で街なか。 ARGS='SPELL=蒼穹貫光&STEP=.7&FAR=30' tests/shot/run.sh spell
+# 技を一つ、敵に向けて撃ち、進み具合を撮る。CITY=1 で東京のすぐ外。 ARGS='SPELL=蒼穹貫光&STEP=.7&FAR=30' tests/shot/run.sh spell
 func run(t: ShotStage) -> void:
-	if t.arg("CITY", "") != "": await t.boot(false, false); t.m = t.g.magic; t.earth = t.planet("地球"); t.g.hud.help = false; t.g.monsters.wait = 1e9; await t.secs(2)   # CITY=1 で街なか。敵は置かない
+	if t.arg("CITY", "") != "": await t.boot(false, false); t.m = t.g.magic; t.earth = t.planet("地球"); t.g.hud.help = false; t.g.monsters.wait = 1e9; await t.secs(2)   # CITY=1 で東京のすぐ外。敵は置かない
 	else:
 		await t.start()
 		var f := await t.foe("石番兵", float(t.arg("FAR", "30"))); f.held = 1e9

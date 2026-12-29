@@ -60,7 +60,7 @@ class Crater:
 	var from := 0.0; var goal := 0.0; var t := 1.0
 	func away(d: Vector3) -> float: return dir.distance_to(d)   # 向き d が、芯からどれだけ離れているか (星の半径を 1 として)。長い溝 (trench.gd) は、線からの隔たりを返す
 	var kept: Array[City] = []   # 守られていて、この穴が及ばなかった街
-	func bank(d: Vector3) -> float: return kept.reduce(func(k, c): return k * c.bank(d, r), 1.0) if kept else 1.0
+	func bank(d: Vector3) -> float: return kept.reduce(func(k: float, c: City): return k * c.bank(d, r), 1.0) if kept else 1.0
 	func burns(d: Vector3) -> bool: return goal > 0 and not kept.any(func(c): return c.covers(d))
 	func aim(to: float) -> void: if to != goal: from = depth; goal = to; t = 0.0
 var craters: Array[Crater] = []   # 記録 (scars.craters) にあるものと、消えて埋まりかけているもの
@@ -297,7 +297,7 @@ func _land(dir: Vector3) -> float:
 	var u := fposmod(rad_to_deg(atan2(-dir.z, dir.x)) + 179.5, 360.0)
 	var v := clampf(89.5 - rad_to_deg(asin(clampf(dir.y, -1, 1))), 0, 179)
 	var x := int(u); var y := int(v)
-	var x1 := (x + 1) % 360; var y1 := mini(y + 1, 179)
+	var x1 := posmod(x + 1, 360); var y1 := mini(y + 1, 179)
 	return lerpf(lerpf(earth_mask[y * 360 + x], earth_mask[y * 360 + x1], u - x), lerpf(earth_mask[y1 * 360 + x], earth_mask[y1 * 360 + x1], u - x), v - y) / 255.0
 
 # --- エコトープ ---
@@ -356,8 +356,18 @@ func in_city(dir: Vector3, margin := 15.0) -> bool:
 	for c in cities:
 		if c.distance(dir) < c.radius + margin: return true
 	return false
+# dir に立つ人から、街 c が見渡せるか: 乾いた平らな地面で、縁までのあいだに、街を隠す高まりがない
+func overlooks(dir: Vector3, c: City) -> bool:
+	var h := height(dir); var foot := dir * (R + h); var to := c.center - dir
+	if h < sea + 1 or in_crater(dir): return false
+	for s in [Vector3.UP, Vector3.RIGHT]: for k in [-8, 8]: if absf(height((foot + dir.cross(s).normalized() * k).normalized()) - h) > 2.5: return false
+	for i in range(1, 12):
+		var way := (dir + to * i / 12.0).normalized()
+		if c.covers(way): break
+		if height(way) > lerpf(h + 1.7, c.h + 12, i / 12.0): return false
+	return true
 # 街の建たない敷地も含めて、敷地の計画に入っているか。遺構・扉・岩を選ぶとき用
-func in_lot(dir: Vector3, margin := 15.0) -> bool: return lots.any(func(c): return c.distance(dir) < c.radius + margin)
+func in_lot(dir: Vector3, margin := 15.0) -> bool: return lots.any(func(c: City): return c.distance(dir) < c.radius + margin)
 
 var _city_style := {}
 func _style() -> Dictionary:
@@ -497,7 +507,8 @@ func normal_at(dir: Vector3, plain := false) -> Vector3:   # plain: 谷を刻む
 	var p0: Vector3 = at.call(dir)
 	var d1 := (dir + t * e).normalized()
 	var d2 := (dir + b * e).normalized()
-	var n: Vector3 = (at.call(d1) - p0).cross(at.call(d2) - p0).normalized()
+	var p1: Vector3 = at.call(d1); var p2: Vector3 = at.call(d2)
+	var n := (p1 - p0).cross(p2 - p0).normalized()
 	return n if n.dot(dir) > 0 else -n
 
 static func face_dir(face: int, a: float, b: float) -> Vector3:
@@ -541,8 +552,8 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 	rng.seed = hash([body.seed, k])
 	var fine := k.y == max_depth
 	var kinds := ["grass", "flower"] if fine else ["tree", "rock"]
-	var mid := face_dir(k.x, a0 + step / 2, b0 + step / 2); var vacant := lots.slice(cities.size()).any(func(c): return c.distance(mid) < c.radius + step * R)
-	for kind in kinds:
+	var mid := face_dir(k.x, a0 + step / 2, b0 + step / 2); var vacant := lots.slice(cities.size()).any(func(c: City): return c.distance(mid) < c.radius + step * R)
+	for kind: String in kinds:
 		var list := []
 		var n: int = {"grass": 700 if body.gem else 340, "flower": 16, "tree": 60, "rock": 60 if body.gem else 20}[kind]
 		if (kind == "tree" and body.tree < 0) or (kind in ["grass", "flower"] and not body.type in ["terra", "exotic"]):
@@ -566,9 +577,9 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var h := _plain_height(dir) if fixed else natural_height(dir)
 			var rule: Array = ECO_FLORA[ecotope(dir, h)]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる
 			if body.gem and not fixed and n_det.get_noise_3dv(dir * R * 1.7) < (.02 if kind == "grass" else -.1) + .12 * rng.randf(): continue   # 足もとの細かな結晶は、寄り集まって床を覆う
-			if h < sea + 2.5 or rng.randf() >= (rule[ECO_COL[kind]] if fixed or not body.gem else 1.0):
+			if h < sea + 2.5 or rng.randf() >= (float(rule[ECO_COL[kind]]) if fixed or not body.gem else 1.0):
 				continue
-			if kind == "tree": s *= rule[1]
+			if kind == "tree": s *= float(rule[1])
 			var nor := normal_at(dir, fixed)
 			if nor.dot(dir) < .86:
 				continue
@@ -728,6 +739,7 @@ func _visit(k: Vector4i, cam: Vector3) -> void:
 			return
 	next_shown[c.mi] = true
 
+# ここから先は裏の糸で、何本も同時に走る。通る関数では、演算 (== や + や in) の両側の型を決めておく。決まっていないと、初めて走る時が重なった時に、エンジンごと落ちる (tests/typed.gd が調べる)
 func _job(k: Vector4i) -> void:
 	var r := _build(k)
 	mutex.lock()
@@ -1071,4 +1083,4 @@ func dusk_at(pos: Vector3) -> float:
 # pos (星の座標) から r 以内に遺構があるか
 func _paved(pos: Vector3) -> bool:   # 石室と基壇、ほかの星では参道の敷石も (地球の敷石は、草に埋もれかけている)
 	return ruins.any(func(n): var l: Vector3 = (pos - n.position) * n.basis; return l.length() < HALL + 15 or not body.map and l.z > 0 and l.z < 112 and absf(l.x) < 8.5)
-func ruin_near(pos: Vector3, r: float) -> bool: return ruins.any(func(n): return n.position.distance_to(pos) < r)
+func ruin_near(pos: Vector3, r: float) -> bool: return ruins.any(func(n: Node3D): return n.position.distance_to(pos) < r)

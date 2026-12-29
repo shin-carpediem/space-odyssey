@@ -2,7 +2,7 @@ extends "res://tests/base.gd"
 # 実際のゲーム画面(main.tscn)をキー入力で動かすテストの土台。--fixed-fps 60 で実時間より速く進む
 var g: Game
 
-# aboard: 街なかから始まるので、船に乗って宇宙へ出たところまで進めておく
+# aboard: 東京のすぐ外から始まるので、船に乗って宇宙へ出たところまで進めておく
 func boot(saving := false, aboard := true) -> void:
 	if g: g.free()
 	Heavens.weather = false   # 天気は時刻で変わるので、テストでは晴れに固定

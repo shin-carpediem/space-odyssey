@@ -44,6 +44,7 @@ async function play(name, opts, drive) {
 	const loaded = (Date.now() - t0) / 1000; await page.waitForTimeout(12000);
 	await page.screenshot({ path: `${out}_${name}_1.png` });
 	await drive(page); await page.waitForTimeout(1500);
+	await page.waitForFunction(() => window.__loud.slice(window.__touched ?? 0).some(x => x[1] > -60), null, { timeout: 18000 }).catch(() => errors.push("音: 触れてから 20 秒たっても無音"));   // 風の吹いている時に始まるので、この間は必ず聞こえる
 	const fps = await page.evaluate(() => new Promise(ok => { let n = 0; const t = performance.now(); const f = () => { n++; performance.now() - t < 4000 ? requestAnimationFrame(f) : ok(n / 4); }; requestAnimationFrame(f); }));
 	await page.screenshot({ path: `${out}_${name}_2.png` });
 	const gl = await page.evaluate(() => { const c = document.createElement("canvas").getContext("webgl2"); const e = c && c.getExtension("WEBGL_debug_renderer_info"); return c ? (e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : "webgl2") : "なし"; });

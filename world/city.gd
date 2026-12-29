@@ -85,6 +85,8 @@ func distance(dir: Vector3) -> float: return dir.distance_to(center) * R
 # 街の広さ (中心から、技の及ばない縁まで)。円も、穴や汚れの止まる縁も、これだけを読む。街が敷地より広くなったら、ここを替える
 func span() -> float: return radius
 func covers(dir: Vector3) -> bool: return distance(dir) < span()
+# 縁から gap m 外の向き。turn は東から測った角度
+func beside(turn: float, gap: float) -> Vector3: return at(cos(turn) * (span() + gap), -sin(turn) * (span() + gap)).origin.normalized()
 # pos (星の座標) にいる者は、街の中にいるか。円の頂より高い空は、敷地の上でも街の外
 func holds(pos: Vector3) -> bool: return covers(pos.normalized()) and pos.length() - R - h < roof()
 # 守りの円が受けているあいだ、近くの住人は空を見上げる。k は 0〜1

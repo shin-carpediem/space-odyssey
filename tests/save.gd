@@ -35,6 +35,19 @@ func run() -> void:
 	for i in 60: await frames(1); var at: Vector3 = g.walker.pos - g.near.position; stood = stood and absf(at.length() - g.near.R - g.near.wade(at.normalized())) < .7
 	check(g.mode == g.Mode.WALK and stood and absf(g.ship.position.distance_to(g.near.position) - g.near.R - g.near.ground((g.ship.position - g.near.position).normalized())) < 4, "以前の記録でも、地中や空中ではなく地面から始まる")
 
+	title = "始まる場所"   # 記録に場所はない。初めてでも続きでも、太陽系では東京のすぐ外から始まる
+	var spot := func() -> Vector3: return g.walker.pos - g.near.position
+	await boot(false, false); var first: Vector3 = spot.call(); var tokyo: Vector3 = g.near.cities[0].center
+	write('{"version":1,"sys":1,"visited":{"1":true,"9":true},"broken":{"tree:1:2:0:5:5:3":true,"xb:1:2:0:0":true},"wards":{"1:3:0":true},"craters":{"1:4":[[0,1,0,20,8]]},"wrecks":{"1:4":[[0,1,0,20]]}}')
+	await boot(true, false); check(spot.call().distance_to(first) < 1, "続きも、初めてと同じ所から %.2f m" % spot.call().distance_to(first))
+	check(g.progress.visited.has("9") and g.progress.scars.broken.has("tree:1:2:0:5:5:3") and g.progress.scars.wards.size() == 1 and g.progress.scars.craters["1:4"].size() == 1 and g.progress.scars.wrecks["1:4"].size() == 1, "星系も傷跡も残る")
+	for q in [["そばの穴", 60.0, 100.0, 30.0], ["東京をめぐる大きな穴", 0.0, 576.0, 173.0]]:   # 始まる所がえぐれていたら、別の側か、次の街から
+		var d: Vector3 = first.normalized() if q[1] > 0 else tokyo
+		write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true}, "craters": {"1:2": [[d.x, d.y, d.z, q[2], q[3]]]}})); await boot(true, false)
+		var at: Vector3 = spot.call(); var dir := at.normalized(); var near: City = g.near.cities.reduce(func(a, b): return a if a.distance(dir) < b.distance(dir) else b)
+		check(at.distance_to(first) > 20 and not g.magic.hushed() and g.near.overlooks(dir, near) and (near == g.near.cities[0]) == (q[1] > 0), "%s: 立てて街の見える所から始まる (%s)" % [q[0], near.title])
+	write('{"version":1,"sys":14,"visited":{"1":true,"14":true}}'); await boot(true, false); check(g.mode == g.Mode.FLY and g.progress.sys_id == 14, "ほかの星系の続きは、今までどおり宇宙から")
+
 	title = "おかしな記録"
 	write('{"sys":99999,"relics":["a"]}')
 	await boot(true)

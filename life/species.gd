@@ -91,6 +91,7 @@ func lives_at(p: Planet, dir: Vector3) -> bool:
 # --- 体の組み立て(正面は -Z、足元が y=0、大きさ1で体高およそ1.5m) ---
 # 骨つきの体を1体ぶん作る。形は creatures/make.py が彫ったもの、肌は shaders/fur.gdshader が描く
 func sculpt() -> Node3D:
+	if home == "earth": return Pelt.sculpt(self)   # 地球の動物だけは、専用の体と毛並み
 	if _mats.is_empty():
 		if plan == "jelly":
 			var g := Themes.glass(Color(Color(skin), .55)); g.emission_energy_multiplier = .8
@@ -103,7 +104,7 @@ func sculpt() -> Node3D:
 	return n
 
 # 骨の動かし方: 骨の名前 -> [回転軸, 位相, 振れ幅, 型(0 歩くと往復 / 1 ひざ。片側にだけ曲がる / 2 止まっていても揺れる)]
-func moves() -> Dictionary: return moves_of(model())
+func moves() -> Dictionary: return Pelt.moves(model()) if home == "earth" else moves_of(model())
 static func moves_of(m: String) -> Dictionary:
 	if _moves.is_empty(): _moves = JSON.parse_string(FileAccess.get_file_as_string("res://creatures/moves.json"))
 	return _moves[m]

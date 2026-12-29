@@ -53,29 +53,31 @@ func _ready() -> void:
 	lamp.spot_range = 70; lamp.spot_angle = 38; lamp.light_energy = 4
 	cam.add_child(lamp)
 	var warm := OmniLight3D.new(); warm.omni_range = 220; warm.light_energy = .0001; cam.add_child(warm)   # 見えない灯り。技の灯りが初めて点く瞬間に、見えている物すべての描き方を作り直して画面が止まるのを防ぐ
-	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam)
+	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam); Pelt.warm(cam)
 	load_system(progress.sys_id)
-	if progress.sys_id == Galaxy.START: _start_in_city()
+	if progress.sys_id == Galaxy.START: _start_by_city()
 	if not OS.has_feature("web"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # ブラウザは、クリックされる前にマウスを捕まえようとすると断ってエラーを出す。クリックは _input が受ける
 	if progress.visited.size() > 1: hud.say(progress.here().name + " に帰還", 6)
 
 
-# 旅のはじまりは、地球の東京の街なか。船はそばに停めてある
-func _start_in_city() -> void:
-	var p: Planet = planets[2]
-	var dry := p.cities.filter(func(q): return p.height(q.at(0, Themes.CELL * 1.5).origin.normalized()) > p.sea + 1)   # 東京がえぐれて水の底なら、次の街から
-	if dry.is_empty(): return
-	var sun := (star.position - p.position).normalized()
-	if dry[0] != p.cities[0]: dry.sort_custom(func(a, b): return a.center.dot(sun) > b.center.dot(sun))   # 代わりは、いちばん日の当たる街
-	var c: City = dry[0]
-	var xf := c.at(0, Themes.CELL * 1.5, 1.5, PI / 2)   # 中心の塔からひと街区離れた、乗り物が通らない横道
-	ship.idle(); ship.transform = Transform3D(xf.basis, p.position + xf.origin); ship.cam_rot = ship.quaternion; ship.show_outside()
-	var out := (xf.origin - ship.basis.z * 11).normalized()   # 船の鼻先の路上に、通りを向いて立つ
-	walker.place(p.position + out * (p.R + p.ground(out)), -ship.basis.z)
+# 太陽系での旅は、いつも東京のすぐ外から始まる。街の全体を見渡して立ち、船はすぐ後ろに停めてある。街の外なので、すぐ技を使える
+const FROM := Vector2(190, 40)   # 東京のどちら側か (度) と、縁からの隔たり (m)。日を背にして、木にも丘にもさえぎられず、富士山の影も届かない所
+func _start_by_city() -> void:
+	var p: Planet = planets[2]; var dir := Vector3.ZERO; var c: City
+	for q in p.cities:   # まわりが技でえぐれて、立てないか街が見えないときは、東京の別の側から。それもなければ次の街
+		for i in 36:
+			var turn := deg_to_rad(FROM.x + 10 * ((i + 1) / 2) * (1 if i % 2 else -1))
+			dir = q.beside(turn, FROM.y)
+			if p.overlooks(dir, q): c = q; break
+		if c: break
+	if c == null: c = p.cities[0]; dir = c.beside(deg_to_rad(FROM.x), FROM.y)
+	var face := (c.center - dir).slide(dir).normalized(); var back := (dir * p.R - face * 11).normalized()   # 船の鼻先に、街を向いて立つ
+	ship.idle(); ship.transform = Transform3D(Basis.looking_at(face, dir), p.position + back * p.R); ship.cam_rot = ship.quaternion; ship.show_outside()
+	walker.place(p.position + dir * (p.R + p.ground(dir)), face); walker.pitch = .08
 	cam.fov = 75; near = p; mode = Mode.WALK
-	settle_ship()   # 街が技でえぐれていても、船は地面に立つ
+	settle_ship()
 	shift_origin(walker.pos)
-	hud.say("%s ── %s" % [c.title, p.body.label()], 5)
+	hud.say(p.body.label(), 5)
 
 # --- 星系 ---
 func load_system(id: int) -> void:

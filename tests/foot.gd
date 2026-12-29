@@ -18,9 +18,16 @@ func run() -> void:
 	await calling()
 	title = "はじまり"
 	await boot(false, false)
-	var tokyo: City = planet("地球").cities[0]
-	check(g.mode == g.Mode.WALK and tokyo.title == "東京" and g.walker.pos.distance_to(g.near.position + tokyo.origin()) < 60, "東京の街なかに立って始まる")
-	check(g.walker.pos.distance_to(g.ship.position) < 15 and (g.prompt().contains("宇宙船に乗る") or g.prompt().contains("話しかける")), "船はそばに停めてある " + g.prompt())   # 住人が通りかかっていれば、案内はそちらが先
+	var home := planet("地球"); var tokyo := home.cities[0]; var here: Vector3 = g.walker.pos - home.position; var dir := here.normalized()
+	check(g.mode == g.Mode.WALK and tokyo.title == "東京" and not tokyo.holds(here) and tokyo.distance(dir) - tokyo.span() < 80, "東京のすぐ外に立って始まる 縁から %.0f m" % (tokyo.distance(dir) - tokyo.span()))
+	check(g.walker.facing.dot((tokyo.center - dir).slide(dir).normalized()) > .99 and home.overlooks(dir, tokyo) and home.normal_at(dir).dot(dir) > .95, "平らな地面から、街を向いている")
+	await until(func(): return home.pending.is_empty() and home.done.is_empty(), 20); await frames(5)
+	var eye: Vector3 = g.cam.position - home.position; var ahead := home.things_near(eye, 60).filter(func(f): var to: Vector3 = f.pos() - eye; return f.kind == Fragile.TREE and not f in tokyo.things and to.normalized().dot(g.walker.facing) > .85 and f.at.basis.y.length() * f.top > to.length() * .15)
+	check(ahead.is_empty(), "正面の街を隠すほど、大きく見える木はない %s" % [ahead.map(func(f): return "%.0f m 大きさ %.2f" % [f.pos().distance_to(eye), f.at.basis.y.length()])])
+	check(g.walker.pos.distance_to(g.ship.position) < 15 and g.prompt().contains("宇宙船に乗る"), "船はそばに停めてある " + g.prompt())
+	check(not g.magic.hushed() and g.magic.hush == 0, "技の印は明るい"); g.monsters.wait = 1e9; await tap(KEY_Q)
+	check(g.magic.haven._ring(tokyo) != null, "すぐ技を使えて、円が東京を囲む"); check(await until(func(): return g.magic.casts == 1, 3), "円が閉じて、最初の技が放たれる"); check(tokyo.things.all(func(f): return not home.scars.has(f.id)), "東京は無傷")
+	await boot(false, false); await tap(KEY_F); check(await until(func(): return g.mode == g.Mode.FLY, 5), "始めてすぐ、船に乗れる")
 
 func calling() -> void:
 	title = "船を呼ぶ"

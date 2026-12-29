@@ -36,7 +36,7 @@ static func dress(p: Planet, n: MeshInstance3D) -> void:
 		if i == 2: c.extra_cull_margin = 12; c.visibility_range_end = 900
 
 # dir が滝つぼのまわりなら [岸から外へ何 m か, 水面の高さ, いちばん深い所の深さ, なじませる幅]。ほかは []
-static func pool_at(p: Planet, dir: Vector3) -> Array:
+static func pool_at(p: Planet, dir: Vector3) -> Array[float]:
 	for q: Site in p.pools:
 		if dir.dot(q.dir) < q.near: continue
 		var l := q.inward * dir; l *= (p.R + q.level) / l.y; var v := Vector2(l.x, l.z) - q.form.pool; return [v.length() - q.form.shore(v), q.level, q.form.deep, q.form.bank()]
