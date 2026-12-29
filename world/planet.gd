@@ -28,6 +28,7 @@ var n_crater := FastNoiseLite.new()
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
 var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)
+var pools := []   # 地球の滝つぼ (falls.gd): [滝の節, 滝つぼの中心の向き, 水面の高さ]
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
 var tree_mesh: Mesh
@@ -205,6 +206,8 @@ func natural_height(dir: Vector3) -> float: return _plain_height(dir) - cut(dir)
 const RIDGE_W := 18   # 札の一辺 (16 と、両脇の重なり)
 func cut(dir: Vector3) -> float:
 	if not carved: return _clear(dir)
+	var g := _gully(dir); return g + (Falls.dug(self, dir, g) if pools else 0.0)
+func _gully(dir: Vector3) -> float:
 	var u := (atan2(-dir.z, dir.x) / TAU + .5) * 4096 - .5; var v := (.5 - asin(clampf(dir.y, -1, 1)) / PI) * 2048 - .5
 	var i := roundi(u); var j := clampi(roundi(v), 0, 2047)
 	var o := ridge_at[(j >> 4) * 256 + ((i >> 4) & 255)]
@@ -408,8 +411,8 @@ func _free_doors() -> void:
 				if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_city(dir, 60) or cut(dir) > 0 or _in_rock(at, n, rock) or wonders.any(func(q): return q != n and q.position.distance_to(at) < q.get_meta("r") + 15): continue
 				var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized(); o.transform = Transform3D(Basis(x, dir, x.cross(dir)), at); break
 			break
-func _in_rock(at: Vector3, n: Node3D, rock: TriangleMesh) -> bool:   # 扉とその前後が、押し返す所か、岩や滝つぼの下にあるか
-	return range(9).any(func(q):
+func _in_rock(at: Vector3, n: Node3D, rock: TriangleMesh) -> bool:   # 扉とその前後が、押し返す所か、岩の下か、滝つぼとその土手にあるか
+	return pools.any(func(q): return q[0] == n and Falls.dug(self, at.normalized()) != 0) or range(9).any(func(q):
 		var l: Vector3 = n.basis.inverse() * (at - n.position) + (Vector3(cos(q * TAU / 8), 0, sin(q * TAU / 8)) * 6 if q else Vector3.ZERO); var hit := rock.intersect_ray(Vector3(l.x, 1000, l.z), Vector3.DOWN)
 		return Vector2(l.x, l.z).length() < n.get_meta("wall") + 1 or not hit.is_empty() and hit.position.y > l.y - 1)
 
@@ -424,6 +427,8 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	for c in cities:
 		var q := c.push_out(pos, margin)
 		if q != pos: return q
+	for q in pools:
+		if pos.distance_squared_to(q[0].position) < 32400: var l: Vector3 = q[0].basis.inverse() * (pos - q[0].position); var to := Falls.push_out(l, margin); return q[0].position + q[0].basis * to if to != l else pos
 	for n in wonders:   # ponytail: 山と一枚岩は円柱の壁として押し返すだけで、登れない。登らせるなら、形を地形の高さに足す。円柱は下へ限りなく延びるので、星の裏側 (dot が負) は除く
 		var w: float = n.get_meta("wall"); var l := n.basis.inverse() * (pos - n.position); var d := Vector2(l.x, l.z).length()
 		if w > 0 and d < w + margin and l.y < n.get_meta("top") and pos.dot(n.position) > 0: return n.position + n.basis * Vector3(l.x, 0, l.z).normalized() * (w + margin) + n.basis.y * l.y
@@ -434,12 +439,17 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	return pos
 
 func ground(dir: Vector3) -> float:
-	return maxf(height(dir), sea)
+	return maxf(height(dir), water(dir))
+
+# その場所の水面の高さ。海か、滝つぼ
+func water(dir: Vector3) -> float:
+	if pools: var q := Falls.pool_at(self, dir); if not q.is_empty() and q[0] < 5: return q[1]
+	return sea
 
 # 人が立てる高さ。水には胸まで浸かる
 func wade(dir: Vector3) -> float:
 	var h := _in_hall(dir * (R + height(dir)))   # 石室の中と基壇の上では、石の床に立つ
-	var low := maxf(height(dir), sea - .7)
+	var low := maxf(height(dir), water(dir) - .7)
 	return low if h.is_empty() else lerpf(low, maxf(height(dir), h[0].position.length() - R + 1.5), smoothstep(HALL + 16, HALL + 10.5, h[2]))   # 基壇の段は、なだらかに上る
 
 # カメラなどが地面に潜らないよう、地表から margin 以上に持ち上げる。pos は world 座標
@@ -526,6 +536,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var nor := normal_at(dir, fixed)
 			if nor.dot(dir) < .86:
 				continue
+			if not fixed and h < water(dir) + .15: continue   # 滝つぼの中から草を生やさない
 			var sink := .15
 			if fixed and cut(dir) != 0:   # 刻まれた地面に据え直す。切り立った所の木は小さく、斜面の低い側が浮かない深さまで埋める
 				h -= cut(dir); nor = normal_at(dir)

@@ -44,7 +44,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	up = (lp + vel * dt).normalized()
 	rad += rise * dt
 	var floor_r := p.R + p.wade(up)
-	if run and vel.length() > 11 and rad > p.R + p.sea - .3: floor_r = maxf(floor_r, p.R + p.sea + .05)   # 全力で走れば水の上も駆け抜けられる
+	if run and vel.length() > 11 and rad > p.R + p.water(up) - .3: floor_r = maxf(floor_r, p.R + p.water(up) + .05)   # 全力で走れば水の上も駆け抜けられる
 	var impact := 0.0
 	if rad <= floor_r or (grounded and rad - floor_r < .6):
 		impact = 0.0 if soft else -rise

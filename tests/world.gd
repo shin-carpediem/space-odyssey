@@ -50,10 +50,41 @@ func run() -> void:
 	check(named.size() == 16 and shapes.size() == 16, "名のある火山と高峰は、一つずつ形が違う (%d / %d)" % [shapes.size(), named.size()])
 	check(named.all(func(n): return absf(n.mesh.get_aabb().end.y - (140.3 if n.get_meta("top") == 160 else 225.8)) < .1 and n.mesh.get_aabb().position.y < -25), "頂の高さは種類ごとに決まっていて、すそは地面の下まで届く")
 	check(named.all(func(n): var a: Array = n.mesh.surface_get_arrays(0); return Array(a[Mesh.ARRAY_VERTEX]).all(func(q): return q.is_finite() and (Vector2(q.x, q.z).length() < n.get_meta("wall") + 25 or q.y < 3))), "見える山は、押し返される所の外へ、大きくはみ出さない")
+	title = "滝"
+	var steep := 0.0; var slab := []; var shallow := []; var walled := []; var open := []; var out := []; var sunk := []
+	for q in p.pools:
+		var n: Node3D = q[0]; var who: String = n.get_meta("name"); var rock: TriangleMesh = n.mesh.generate_triangle_mesh()
+		var way := func(x: float, z: float) -> Vector3: return (n.transform * Vector3(x, 0, z)).normalized()
+		if p.water(q[1]) - p.height(q[1]) < 4 or absf(p.wade(q[1]) - q[2] + .7) > .01: shallow.append(who)
+		for i in 72:
+			var ray := Vector2.from_angle(i * TAU / 72); var was := NAN
+			for e in range(-30, 40, 2):   # 岸から外へ
+				var at: Vector2 = Falls.POOL + ray * (Falls.shore(ray) + e); if at.y < 28: break   # 崖の下
+				var h: float = p.natural_height(way.call(at.x, at.y)) - q[2]
+				if e >= 2 and e <= 6 and h < .1 and not who in slab: slab.append(who)   # 水面の円盤が、岸の地面より上に出る
+				if e <= -4 and h > -.3 and not who in shallow: shallow.append(who)
+				if not is_nan(was): steep = maxf(steep, absf(h - was) / 2)
+				was = h
+		for i in 90:
+			var a := i * TAU / 90; var d := Vector2(sin(a), cos(a)); var far := 0.0   # 膝から頭の高さで、見える岩のいちばん外
+			for y in [3.0, 6.0, 9.0]:
+				var hit := rock.intersect_ray(Vector3(Falls.HEART.x + d.x * 200, y, Falls.HEART.y + d.y * 200), Vector3(-d.x, 0, -d.y)); if not hit.is_empty(): far = maxf(far, Vector2(hit.position.x, hit.position.z).distance_to(Falls.HEART))
+			var foot := Vector3(Falls.HEART.x + d.x * 50, 5, Falls.HEART.y + d.y * 50); var to: Vector3 = n.basis.inverse() * (p.push_out(n.position + n.basis * foot, .6) - n.position)
+			var stop := Vector2(to.x, to.z).distance_to(Falls.HEART)
+			if stop < 55 and not who in walled: walled.append(who)
+			if absf(a - PI) > .5 and (stop < far - 1.0 or stop > far + 9) and far < 112 and not Falls.ROCKS.any(func(r): return (Falls.HEART + d * far).distance_to(Vector2(r.x, r.z)) < r.y + 3): out.append([who, i, roundi(stop - far)])
+		for i in 60:   # 滝つぼの中は、大岩のほかは自由に歩ける
+			var spot := Vector2.from_angle(i * 2.4) * 28 * sqrt(i / 60.0) + Falls.POOL; if Falls.ROCKS.any(func(r): return spot.distance_to(Vector2(r.x, r.z)) < r.y + 1): continue
+			var at: Vector3 = way.call(spot.x, spot.y); at *= p.R + p.wade(at); if p.push_out(at, .6).distance_to(at) > .01 and not who in open: open.append(who)
+		for i in p.doors.size(): if Falls.dug(p, p.doors[i].position.normalized()) != 0: sunk.append(i)
+	check(p.pools.size() == 7 and shallow.is_empty(), "七つの滝すべてに、胸より深い滝つぼがある (%d、浅い %s)" % [p.pools.size(), shallow])
+	check(slab.is_empty() and steep < 1.6, "滝つぼの水は岸の地面より低く、岸に崖ができない %s (いちばん急な所 %.2f)" % [slab, steep])
+	check(walled.is_empty() and out.is_empty(), "滝の岩は通り抜けられず、見える岩のそばで止まる %s %s" % [walled, out.slice(0, 12)])
+	check(open.is_empty(), "滝つぼの水には入れる %s" % [open]); check(sunk.is_empty(), "扉は滝つぼに沈まない %s" % [sunk])
 	title = "山の谷と尾根"
 	# 街・遺構・扉・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない
 	var still_ground := func(at: Vector3, r: float) -> bool: return range(9).all(func(q): var d := (at.normalized() + at.normalized().cross(Vector3(.3, .8, .5)).normalized().rotated(at.normalized(), q * TAU / 8) * (r if q else 0.0) / p.R).normalized(); return p.natural_height(d) == p._plain_height(d))
-	check(p.cities.all(func(c): return still_ground.call(c.center, c.radius)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない")
+	check(p.cities.all(func(c): return still_ground.call(c.center, c.radius)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q[0] == n) or still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない (滝つぼは別)")
 	check(p.doors.all(func(n): return absf(n.position.length() - p.R - p.height(n.position.normalized())) < .01), "扉は地面に立つ")
 	var hidden := []
 	for n in p.wonders:   # 扉の足もと・まん中・まわりの真上に、岩も水もない
@@ -67,7 +98,7 @@ func run() -> void:
 	check([[0, Vector3(1044.09, 1075.86, -3720.28)], [15, Vector3(-898.43, 3284.29, -2154.40)], [17, Vector3(999.17, -2397.40, 3068.44)], [28, Vector3(-2586.16, -1437.64, -2735.44)], [30, Vector3(1349.44, 3492.62, -1483.77)], [47, Vector3(2388.32, 1623.26, -2798.82)]].all(func(q): return p.doors[q[0]].position.distance_to(q[1]) < .1), "扉を外へ出しても、ほかの扉の場所と番号は変わらない")
 	var carved_n := 0; var high := 0; var wrong := 0; var tops := 0; var fell := 0.0
 	for i in 60000:
-		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var was := p._plain_height(d); var deep := p.cut(d)
+		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var was := p._plain_height(d); var deep := p.cut(d) - (Falls.dug(p, d, p._gully(d)))
 		if was < 30 and deep > .5 or deep < 0 or was - deep < 28 and deep > .5: wrong += 1   # 平野と海辺は元のまま
 		if was < 110: continue
 		high += 1; carved_n += int(deep > 5)

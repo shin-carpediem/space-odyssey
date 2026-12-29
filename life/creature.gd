@@ -111,7 +111,7 @@ func can_carry(p: Planet, dir: Vector3) -> bool:
 	if species.flies(): return true
 	var h := p.height(dir)
 	if species.move == "swim": return h < p.sea - 1 - sc * .5
-	return h > p.sea + (.3 if p.body.type == "lava" else -.8 * minf(sc, 2))
+	return h > p.water(dir) + (.3 if p.body.type == "lava" else -.8 * minf(sc, 2))
 
 # gas: 前後の入力(-1..1)。空の生き物は pitch の向きに昇り降りする
 func ride(p: Planet, face: Vector3, pitch: float, gas: float, boost: bool, jump: bool, dt: float) -> void:

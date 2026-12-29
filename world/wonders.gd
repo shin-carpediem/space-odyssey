@@ -41,6 +41,7 @@ static func build(p: Planet) -> void:
 		n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (p.R + maxf(p.natural_height(dir), p.sea)))
 		n.set_meta("name", s[0]); n.set_meta("r", k[1]); n.set_meta("wall", k[2]); n.set_meta("top", k[3])
 		p.add_child(n); p.wonders.append(n)
+	for n in p.wonders: if n.mesh == _made.get("滝"): Falls.dress(p, n)
 
 # 中心が高く、縁へ下がる山なりの面。f(中心からの割合 0〜1, その場所のゆらぎ -1〜1) が高さ。縁は地面の下へ沈めて、斜面でも浮かない
 static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZERO, RINGS := 26) -> Array:
@@ -101,15 +102,7 @@ static func mesh(kind: String, name := "") -> ArrayMesh:   # name: 火山と高�
 				var isle := kind == "海の奇岩"; var at: Vector3 = spot.call(62); var w := r.randf_range(13, 22) if isle else r.randf_range(8, 14); var h := r.randf_range(30, 75) if isle else r.randf_range(50, 115)
 				parts.append(_mound(w, func(u, n): return h * pow(1 - u, .3) * (1 + .12 * n) + 30 * u * u - 25 * u, grey, i, at, 12))   # 根もとまで切り立つ
 				if isle: parts.append(Shape.blob(w * .6, w * .3, w * .6, at.x, h * .97, at.z, leaf))
-		"滝":   # 切り立った台地の上を川が流れ、縁から幾筋もの水が落ちる。足もとに滝つぼ
-			var water := Shape.shader("falls")
-			parts.append(_mound(100, func(u, w): return (70 * (1 + .02 * w) + 30 * u * u) * smoothstep(1.0, .88, u), grey, 4))
-			for q in [[-62, -38, 62, 52], [58, -46, 66, 60], [0, -72, 70, 84]]: parts.append(_mound(q[2], func(u, w): return (q[3] * (1 + .03 * w) + 30 * u * u) * smoothstep(1.0, .86, u), grey, q[2], Vector3(q[0], 0, q[1])))   # 高さの違う岩の段が左右と奥に連なり、円い台に見せない
-			parts.append(Themes.B(46, 1.2, 84, 0, 69.6, 42, pool))   # 台地の上の川
-			for i in 13:
-				var a := (i - 6) * .11; var d := Vector3(sin(a), 0, cos(a))
-				parts.append(Themes.B(11, 76, 1.2, d.x * 94.5, -3, d.z * 94.5, water, Vector3(-.13, a, 0)))
-			parts.append(Themes.C(58, 62, 18, 0, -16.5, 118, pool, 28))
+		"滝": _made[kind] = Falls.cliff(); return _made[kind]   # 水は Falls.dress が付ける
 		"石灰棚":   # 白い石灰の棚が段々に重なり、棚ごとに青い湯をたたえる
 			var lime := Themes.mat(Color(.9, .89, .84), 0, 0, .7, 0)
 			parts.append(Themes.C(62, 70, 16, 0, -22, 0, lime, 26))
