@@ -7,15 +7,16 @@ trap 'rm -rf "$tmp"' EXIT
 godot --headless --path . --import > "$tmp/import" 2>&1
 grep -E "SCRIPT ERROR|Parse Error" "$tmp/import"
 [ $# -eq 0 ] && set -- data world fly foot magic ground pad save show ward sound worlds foes
+# GDScript の実行時エラーと、裏の糸から節に尋ねたエラーは終了コードに出ないので、ログからも拾う
+bad="SCRIPT ERROR|can only be accessed from either the main thread"
 one() {
 	mkdir -p "$tmp/$1.home"
 	# 構文エラーなどで止まったまま終わらないことがあるので、時間切れを設ける
 	HOME="$tmp/$1.home" SO_TEST_HOME="$tmp/$1.home" perl -e 'alarm 300; exec @ARGV' \
 		godot --headless --fixed-fps 60 --path . -s "tests/$1.gd" > "$tmp/$1.log" 2>&1
 	code=$?
-	# GDScript の実行時エラーは終了コードに出ないので、ログからも拾う
-	if [ $code -ne 0 ] || grep -q "SCRIPT ERROR" "$tmp/$1.log"; then
-		echo "--- 失敗: $1 (終了コード $code)"; grep -E -A4 "^NG|SCRIPT ERROR" "$tmp/$1.log" | grep -vE "Multimesh|multimesh" | head -60
+	if [ $code -ne 0 ] || grep -qE "$bad" "$tmp/$1.log"; then
+		echo "--- 失敗: $1 (終了コード $code)"; grep -E -A4 "^NG|$bad" "$tmp/$1.log" | grep -vE "Multimesh|multimesh" | head -60
 		touch "$tmp/failed"
 	else
 		grep -E "^OK" "$tmp/$1.log"

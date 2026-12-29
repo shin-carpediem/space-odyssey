@@ -95,6 +95,13 @@ func run() -> void:
 	check(p.pools.size() == 7 and shallow.is_empty(), "七つの滝すべてに、胸より深い滝つぼがある (%d、浅い %s)" % [p.pools.size(), shallow])
 	check(slab.is_empty() and steep < 1.6, "滝つぼの水は岸の地面より低く、岸に崖ができない %s (いちばん急な所 %.2f)" % [slab, steep])
 	check(walled.is_empty() and out.is_empty(), "滝の岩は通り抜けられず、見える岩のそばで止まる %s %s" % [walled, out.slice(0, 12)])
+	var by_pool := []   # 地形は裏の糸でも計算する。節 (Node) には表の糸からしか尋ねられないので、裏で違う高さになっていないか比べる
+	for q in p.pools: for i in 200: by_pool.append((q[1] + Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized() * .017 * sqrt(i / 200.0)).normalized())
+	var in_front := by_pool.map(func(d): return p.natural_height(d)); var behind := []
+	root.add_child(p)   # 画面の木に入っている節でなければ、エンジンは裏からの問いを断らない
+	WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(func(): for d in by_pool: behind.append(p.natural_height(d))))
+	root.remove_child(p)
+	check(in_front == behind, "滝のまわりの地面は、裏の糸で計算しても同じ高さになる")
 	check(open.is_empty(), "滝つぼの水には入れる %s" % [open]); check(sunk.is_empty(), "扉は滝つぼに沈まない %s" % [sunk])
 	title = "山の谷と尾根"
 	# 街・遺構・扉・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない

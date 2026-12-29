@@ -111,7 +111,7 @@ static func dress(p: Planet, n: MeshInstance3D) -> void:
 	var dir := n.position.normalized(); var lows := []
 	for i in 60: var q := POOL + Vector2.from_angle(i * 2.4) * 38 * sqrt(i / 60.0); lows.append(p._plain_height((n.transform * Vector3(q.x, 0, q.y)).normalized()))
 	lows.sort(); var level: float = lows[20]   # 低い側は土手に、高い側は切り通しになる
-	n.position = dir * (p.R + level); p.pools.append([n, (n.transform * Vector3(POOL.x, 0, POOL.y)).normalized(), level])
+	n.position = dir * (p.R + level); p.pools.append([n, (n.transform * Vector3(POOL.x, 0, POOL.y)).normalized(), level, n.basis.inverse()])
 	for i in _made.size():
 		var c := MeshInstance3D.new(); c.mesh = _made[i]; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.sorting_offset = [20, 0, 40][i]; n.add_child(c)
 		if i == 2: c.extra_cull_margin = 12; c.visibility_range_end = 900
@@ -121,7 +121,7 @@ const BANK := 35.0
 static func pool_at(p: Planet, dir: Vector3) -> Array:
 	for q in p.pools:
 		if dir.dot(q[1]) < .9998: continue   # 80m より遠い
-		var l: Vector3 = q[0].basis.inverse() * dir; l *= (p.R + q[2]) / l.y; var v := Vector2(l.x, l.z) - POOL; return [v.length() - shore(v), q[2]]
+		var l: Vector3 = q[3] * dir; l *= (p.R + q[2]) / l.y; var v := Vector2(l.x, l.z) - POOL; return [v.length() - shore(v), q[2]]
 	return []
 
 # 滝つぼを掘る深さ。岸はなだらかな浜にして、土手や切り通しから元の地面へつなぐ

@@ -28,7 +28,7 @@ var n_crater := FastNoiseLite.new()
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
 var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)
-var pools := []   # 地球の滝つぼ (falls.gd): [滝の節, 滝つぼの中心の向き, 水面の高さ]
+var pools := []   # 地球の滝つぼ (falls.gd): [滝の節, 滝つぼの中心の向き, 水面の高さ, 星の向きを滝の節の向きへ直す行列]。裏の糸でも読むので、節には尋ねず、ここに写した値を使う
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
 var tree_mesh: Mesh
