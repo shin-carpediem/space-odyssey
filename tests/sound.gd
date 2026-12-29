@@ -116,7 +116,8 @@ func pacing() -> void:   # 揺れの時計をコマ数で進め、混んだパ�
 		return n
 	var walk: int = await count.call([KEY_W]); off.sort(); var gap: float = off[off.size() / 2]; off.clear(); var run: int = await count.call([KEY_W, KEY_SHIFT]); var still: int = await count.call([])
 	check(walk >= 5 and walk <= 8, "歩けば 4 秒に 7 歩ほど %d" % walk); check(run >= 11 and run <= 15, "走れば 14 歩ほど %d" % run); eq(still, 0, "立っていれば鳴らない")
-	Walker.clock = Time.get_ticks_msec
+	var n0: float = g.sound._since; for i in 90: g.walker.pos += g.walker.facing * .12; await process_frame
+	check(g.sound._since > n0 + 1, "地面に運ばれるだけなら鳴らない"); Walker.clock = Time.get_ticks_msec
 	off.sort(); check(gap < .15 and off[off.size() / 2] < .4, "頭の揺れの底で足が着く %.2f %.2f" % [gap, off[off.size() / 2]])
 
 func settings() -> void:
