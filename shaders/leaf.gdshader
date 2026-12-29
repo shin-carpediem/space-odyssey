@@ -20,15 +20,14 @@ void vertex(){
 	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_lift(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
 	char_=0.0;
 	if(dent_n>0){
-		vec3 d=normalize(o-dent_at);
-		if(mode==2) for(int i=0;i<dent_n;i++) char_=max(char_,smoothstep(1.6,0.85,distance(d,dent[i].xyz)*dent_R/dent[i].w)*smoothstep(0.0,0.05,dent_d[i]/dent[i].w));
-		if(mode==6) VERTEX*=smoothstep(0.3,0.05,length(dented(d).xyz)); // 地面が傾いた所では、積もった落ち葉は滑り落ちる
+		if(mode==2||reach>0.0) char_=charred(o); if(reach>0.0) VERTEX*=burnt_off(o);
+		if(mode==6) VERTEX*=smoothstep(0.3,0.05,length(dented(normalize(o-dent_at)).xyz)); // 地面が傾いた所では、積もった落ち葉は滑り落ちる
 		VERTEX+=dent_local(MODEL_MATRIX);
 	}
 }
 void fragment(){
 	vec3 c=dec(col.rgb)*(0.72+0.5*tone); c=mix(c,vec3(dot(c,vec3(0.3,0.6,0.1)))*vec3(1.1,1.0,0.6),0.3); // 生の緑は鮮やかすぎる。くすんだ草色へ寄せる
-	if(mode==2){ c=mix(c,vec3(0.38,0.33,0.15)*(0.7+0.5*tone),clamp(smoothstep(0.45,0.75,dry)*0.75+arid*0.8,0.0,0.9)); c*=mix(0.5,1.3,clamp(top*1.4,0.0,1.0)); c=mix(c,c*vec3(1.25,1.2,0.7),smoothstep(0.45,0.75,top)*0.5); c=mix(c,vec3(0.030,0.026,0.022),char_*0.85); } // 根元は暗く、穂先は黄ばむ。所々に枯れ草
+	if(mode==2){ c=mix(c,vec3(0.38,0.33,0.15)*(0.7+0.5*tone),clamp(smoothstep(0.45,0.75,dry)*0.75+arid*0.8,0.0,0.9)); c*=mix(0.5,1.3,clamp(top*1.4,0.0,1.0)); c=mix(c,c*vec3(1.25,1.2,0.7),smoothstep(0.45,0.75,top)*0.5); } // 根元は暗く、穂先は黄ばむ。所々に枯れ草
 	else{
 		float al=0.0; float shade=1.0; vec2 uv=fract(UV);
 		if(mode==4){
@@ -55,6 +54,7 @@ void fragment(){
 		if(mode!=6) c*=mix(vec3(0.72,0.9,0.86),vec3(1.0),smoothstep(0.0,0.3,tone))*mix(vec3(1.0),vec3(1.22,1.02,0.6),smoothstep(0.6,1.0,tone)*0.6); // 一本ごとに、暗い青緑から黄みの緑まで
 		c*=mix(0.5,1.15,smoothstep(-0.5,0.7,ny)); c=mix(c,c*vec3(1.3,1.08,0.5),smoothstep(0.55,0.85,dry)*0.55); c=mix(c,c*vec3(0.7,0.85,0.75),smoothstep(0.45,0.15,dry)*0.5); // 樹冠の下は暗く、木立ごとに色が違う
 	}
+	c=mix(c,vec3(0.030,0.026,0.022),char_*0.85);
 	if(mode==6) c*=1.0+0.35*sun_block; // 地面 (terrain.gdshader) と同じく、夜だけ明るく
 	if(!FRONT_FACING) NORMAL=-NORMAL;
 	ALBEDO=c; BACKLIGHT=c*0.7;
