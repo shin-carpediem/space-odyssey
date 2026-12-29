@@ -83,6 +83,20 @@ func creature(plan: String, dist := 8.0, table := "earth", named := ""):
 				return c
 	check(false, "%s が出現しない" % plan)
 
+# 上り坂に向かっても、羽ばたけば地面から離れる。鳥の背から始め、歩きで終わる
+func uphill(bird: Creature) -> void:
+	var from := Vector3.ZERO; var to := Vector3.ZERO
+	for i in 4000:   # 80 m 先まで、ならして 2〜4 割の上りが続く所
+		var d := (spot + Vector3(sin(i * 1.7), cos(i * 2.3), sin(i * 3.1)) * .3 * sqrt(i / 4000.0)).normalized(); var t := d.cross(Vector3.UP).normalized().rotated(d, i * 2.4)
+		var h := range(5).map(func(q): return earth.ground((d + t * q * 20 / earth.R).normalized()))
+		if h[0] > earth.sea + 3 and range(4).all(func(q): return h[q + 1] - h[q] > 4 and h[q + 1] - h[q] < 8) and not earth.in_city(d, 200): from = d; to = t; break
+	check(from != Vector3.ZERO, "上り坂がある"); if from == Vector3.ZERO: return
+	bird.pos = from * (earth.R + earth.ground(from) + 1); bird.vy = 0.0; bird.spd = 0.0
+	g._mount(bird); g.walker.facing = to; g.walker.pitch = 0.0
+	await hold([KEY_SPACE, KEY_W], 3)
+	check(g.alt > 8 and not bird.landed, "上り坂に向かっても空へ上がる %.1f m" % g.alt)
+	g.walker.pitch = -.9; await hold([KEY_S], 1); await until(func(): return bird.landed, 20); g.dismount()
+
 func creatures() -> void:
 	title = "生き物"
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)   # 船から離れる
@@ -95,6 +109,7 @@ func creatures() -> void:
 	await tap(KEY_F)
 	eq(g.mode, g.Mode.RIDE, "背に乗る"); if g.mode != g.Mode.RIDE: return
 	title = "騎乗"
+	g.fauna.clear(); await frames(2); check(is_instance_valid(dog) and g.mount == dog and dog in g.fauna.list, "まわりの生き物を片づけても、乗っている生き物は消えない"); g.fauna.wait = 1e9
 	var from: Vector3 = g.walker.pos - earth.position
 	await hold([KEY_W, KEY_SHIFT], 3)
 	check(from.distance_to(g.walker.pos - earth.position) > 25, "駆ける")
@@ -126,6 +141,7 @@ func creatures() -> void:
 	check(await until(func(): return bird.landed, 10), "下を向くと降りる")
 	await tap(KEY_F)
 	eq(g.mode, g.Mode.WALK, "地上で降りる")
+	await uphill(bird)
 	var was: Vector3 = g.walker.pos
 	await hold([KEY_UP], 1); check(g.walker.pos.distance_to(was) > 1, "矢印キーでも歩ける")
 	was = g.walker.pos; await tap(KEY_E); check(g.cam.fov > 76, "回避の勢いで視界が広がる %s" % g.cam.fov); g.struck(); check(said("見切り"), "ぎりぎりでかわすと見切り")

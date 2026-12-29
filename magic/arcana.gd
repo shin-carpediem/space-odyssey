@@ -237,23 +237,30 @@ func blades() -> void:
 		Fx.flow(s, func(q): ash.set_shader_parameter("gone", q), 1.1).tween_callback(func(): for b in swords: b.queue_free())
 		_smite(s, Vector3.ZERO, r); if s.p: _hit(s, s.position, r * BIG, 100 * k)]])
 
-# 天断大刃: 身の丈をはるかに超える反りのある片刃の大刃で、目の前を横一文字に、重くゆっくり薙ぐ
-func sweep() -> void:
+# 片刃の刃を、進む向き way へ立てる。along は根もとから切っ先への向き。刃先 (greatblade の +X) が先頭になり、峰は後ろ、平らな面は進む向きと平行になる
+static func leading(along: Vector3, way: Vector3) -> Basis:
+	var y := along.normalized(); var x := way.slide(y).normalized(); return Basis(x, y, x.cross(y))
+
+# 天断大刃: 身の丈をはるかに超える反りのある片刃の大刃で、目の前を横一文字に、重くゆっくり薙ぐ。続けて放つと、左からと右からを返し合う
+var _back := false   # 次は右から
+func sweep(back := _back) -> void:
+	_back = not back; var to := -1.0 if back else 1.0
 	var s := _stage(3.6); s.burn = 0; var k := s.k; var from := s.to_local(g.cam.position); var eye := from.y; from.y = 3
 	var way := (-from).normalized() if Vector2(from.x, from.z).length() > 1 else Vector3.FORWARD; way.y = 0; way = way.normalized()
-	# 柄もとは術者の右わき。刃は左前から目の前を横切って、的の上を通り、右へ抜ける。真正面へ突き出すと、刃が縮んで見えて長さが伝わらない
-	var hilt := from + way.cross(Vector3.UP) * maxf(Vector2(from.x, from.z).length(), 24.0) * .35; hilt.y = eye - 1.1
-	var aim := Vector3(-hilt.x, 0, -hilt.z); var r := aim.length() * 1.12; aim = aim.normalized()
-	var blade := MeshInstance3D.new(); blade.mesh = Fx.greatblade(); blade.visible = false; s.add_child(blade)   # 柄は付けない。手元で振ると柄が画面をふさぐ
-	var rise := atan2(2.5 - hilt.y, r)   # 刃は目の少し下から、的の上をかすめる向きへ。水平に振ると、途中の地面の起伏に埋もれて見えない
-	Fx.flow(blade, func(q):   # 刃を寝かせて、重く振り抜く。当たりの進みと同じ速さで。現れぎわと消えぎわは短く伸び縮みする
-		var flat := aim.rotated(Vector3.UP, lerpf(.8, -.45, q * q * (3 - 2 * q))); var d := (flat * cos(rise) + Vector3.UP * sin(rise)).normalized(); var side := flat.cross(Vector3.UP).normalized(); var grow := minf(minf(q, 1 - q) * 8, 1)
-		blade.visible = true; blade.transform = Transform3D(Basis(side, d, side.cross(d)).rotated(d, 1.0).scaled_local(Vector3(r * .8, r * grow, r * .8)), hilt), 1.7)
+	# 柄もとは術者の斜め上、薙いでいく側。刃はそこから的の足もとへ下り、目の前を横切って、的を通り、反対の端へ抜ける。目の高さで刃を立てて薙ぐと、薄い線にしか見えない
+	var hilt := from + way.cross(Vector3.UP) * to * maxf(Vector2(from.x, from.z).length(), 24.0) * .35
+	var aim := Vector3(-hilt.x, 0, -hilt.z); var r := aim.length() * 1.12; aim = aim.normalized(); hilt.y = minf(eye + r * .75, s.cap)
+	var turned := func(q: float) -> Vector3: return aim.rotated(Vector3.UP, to * lerpf(.8, -.45, q * q * (3 - 2 * q)))
+	var blade := MeshInstance3D.new(); blade.mesh = Fx.greatblade(); blade.visible = false; blade.add_to_group("blade"); s.add_child(blade)   # 柄は付けない。手元で振ると柄が画面をふさぐ
+	var drop := Vector3.DOWN * (hilt.y - 1.5); var long := Vector2(r, drop.y).length()
+	Fx.flow(blade, func(q):   # 重く振り抜く。当たりの進みと同じ速さで。現れぎわと消えぎわは短く伸び縮みする
+		var flat: Vector3 = turned.call(q); var grow := minf(minf(q, 1 - q) * 8, 1)
+		blade.visible = true; blade.transform = Transform3D(leading(flat * r + drop, flat.cross(Vector3.UP) * to).scaled_local(Vector3(r, long * grow, r)), hilt), 1.7)
 	_launch(s); _shake(1.4)
 	var steps := []
 	for i in 9:
 		steps.append([.17, func():
-			var q := i / 8.0; var dir := aim.rotated(Vector3.UP, lerpf(.8, -.45, q * q * (3 - 2 * q))); var at := Vector3(hilt.x, 0, hilt.z) + dir * r * .9
+			var dir: Vector3 = turned.call(i / 8.0); var at := Vector3(hilt.x, 0, hilt.z) + dir * r * .9
 			if s.p and i % 2 == 0: m._dust(s.p, s.position + s.basis * _floor(s, at), Color(.4, .36, .32), 20, 10 * k, 1.2)
 			_smite(s, at, 9 * k, false); _smite(s, Vector3(hilt.x, 0, hilt.z) + dir * r * .55, 7 * k, false)])
 	steps.append([.35, blade.queue_free]); steps.append([.01, g.progress.save])

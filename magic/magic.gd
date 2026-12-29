@@ -83,26 +83,47 @@ func _meteor() -> Variant:
 	if at == Vector3.INF or (at - eye).slide(up).length() < AWAY:
 		var ahead := _look().slide(up); var d := (eye + (ahead.normalized() if ahead.length() > .05 else -g.cam.basis.y.slide(up).normalized()) * AWAY).normalized()
 		at = d * (p.R + p.ground(d))
-	const FALL := 8.0 / Fx.PACE   # 落ちてくるまでの秒数
 	if p.ruin_near(at, RADIUS * 2.5): return "古代遺構の結界に阻まれた"
 	return func():
-		const k := 1.2   # 落ちる岩と、えぐれる範囲の大きさ
-		up = at.normalized()
-		var rock := MeshInstance3D.new()
-		var big := 300.0 * k   # 天を覆う大きさ
-		rock.mesh = Fx._keep("asteroid", _asteroid); rock.scale = Vector3.ONE * big
+		const k := 1.2   # えぐれる範囲の大きさ
+		up = at.normalized(); var plan := meteor_plan(p, at, eye.distance_to(at)); var big: float = plan[0]; var high: float = plan[1]
+		var rock := MeshInstance3D.new(); rock.mesh = Fx._keep("asteroid", _asteroid); rock.basis = Fx.toward(up).scaled(Vector3.ONE * big); rock.visible = false
 		rock.material_override = Shape.shader("meteor", {"fall": p.global_basis * -up})   # 黒く焼けた岩肌。炎の玉にはしない
-		Fx.halo(rock, Vector3.ZERO, Color(1, .8, .55), 1.3)
-		p.add_child(rock)
-		var start := at + up * 3200; var end := at + up * big * .5   # 真上から、ゆっくり
-		rock.position = start
-		var trail := Fx.beam(p, Color(1, .82, .6))   # 尾は白熱した光の筋
+		rock.add_to_group("meteor"); p.add_child(rock)
+		var gate := Gate.make(p, at + up * high, up, big * _girth() / Gate.CORE, high, Color(1, .42, .12))
+		var trail := Fx.beam(p, Color(1, .5, .2))   # 尾は熱の筋。陣の面から岩まで
 		g.hud.say("隕石が来る! 離れろ!", 2)
 		var zone := [up, RADIUS * k * 1.6]; p.falling.append(zone)   # 落ちる前から、あたりの生き物も乗り物も逃げだす
-		var heat := OmniLight3D.new(); heat.light_color = Color(1, .55, .3); heat.omni_range = RADIUS * k * 1.3; heat.omni_attenuation = .7; heat.position = at + up * 80; heat.light_energy = 0; p.add_child(heat)   # 迫るほど、赤熱が大地を照らす
+		var heat := OmniLight3D.new(); heat.light_color = Color(1, .55, .3); heat.omni_range = RADIUS * k * 1.3; heat.omni_attenuation = .7; heat.position = at + up * 80; heat.light_energy = 0; p.add_child(heat)   # 陣が焼け、岩が迫るほど、赤熱が大地を照らす
+		var box: AABB = rock.mesh.get_aabb(); var from := high - box.position.y * big; var free := high - box.end.y * big; var end := big * .5   # 岩の中心の高さ: 先端が陣に触れる所、抜けきる所、地面に当たる所
+		var push := METEOR.clear - METEOR.push; var last := METEOR.hit - METEOR.clear; var v := (from - free) * .5 / push   # 抜けきったときの速さ。そこから途切れずに加速する
 		var t := p.create_tween()   # 惑星が消えれば一緒に止まる
-		t.tween_method(func(q): heat.light_energy = q * q * 2.2 * lerpf(.3, 1, Settings.flash); rock.position = start.lerp(end, q); rock.rotation = Vector3(q * 1.2, q * .8, 0); Fx.span(trail, rock.position, rock.position + up * 1500, big * .8), 0.0, 1.0, FALL)
-		t.tween_callback(func(): p.falling.erase(zone); rock.queue_free(); heat.queue_free(); trail[0].queue_free(); trail[1].queue_free(); _impact(p, at, RADIUS * k))
+		t.tween_method(func(s: float):
+			var open := smoothstep(0.0, METEOR.open, s); var q := clampf((s - METEOR.push) / push, 0, 1); var f := maxf(s - METEOR.clear, 0); var fell := clampf(f / last, 0, 1)
+			var y := lerpf(from, free, q * 1.5 - q * q * .5) if f == 0 else free - v * f - (free - end - v * last) * fell * fell
+			rock.visible = s > METEOR.push; rock.position = at + up * y; Fx.put(rock, "cut", (high - y) / big if f == 0 else 1e9)
+			gate.show_at(open, smoothstep(METEOR.open * .6, METEOR.push + .4, s) * (1 - fell * .6), clampf(f / METEOR.fade, 0, 1), fell)
+			heat.light_energy = (smoothstep(METEOR.open, METEOR.clear, s) * .5 + fell * fell * 1.7) * lerpf(.3, 1, Settings.flash)
+			for b in trail: b.visible = fell > .05
+			if fell > .05: Fx.span(trail, rock.position, at + up * high, big * .4 * minf(fell * 3, 1)), 0.0, METEOR.hit, METEOR.hit)
+		t.tween_callback(func(): p.falling.erase(zone); rock.queue_free(); heat.queue_free(); trail[0].queue_free(); trail[1].queue_free(); Crash.make(p, at, big, RADIUS * k); _impact(p, at, RADIUS * k))
+		var rest: float = METEOR.hit - METEOR.clear   # 当たったあとに、陣の残りがほどける
+		t.tween_method(func(s: float): gate.show_at(1, 0, clampf(s / METEOR.fade, 0, 1), 0), rest, METEOR.fade, METEOR.fade - rest)
+		t.tween_callback(gate.queue_free)
+
+# 隕石の流れ。唱えてからの秒 (音もここを読む): 陣が開ききる、岩の先が出はじめる、岩が抜けきる、当たる。fade は抜けたあと陣がほどけきるまでの長さ
+const METEOR := {"open": .6, "push": .7, "clear": 3.3, "hit": 4.3, "fade": 1.4}
+
+# 岩の半径と、陣の高さ (当たる所から)。遠いほど大きく高くして、狙う所を見たまま、どちらも画面の上のほうに入るようにする。まわりの山にも陣が刺さらない
+static func meteor_plan(p: Planet, at: Vector3, far: float) -> Array[float]:
+	var big := clampf(far * .19, 135, 360); var up := at.normalized(); var b := Fx.toward(up); var r := big * _girth() / Gate.CORE; var top := 0.0
+	for i in 12:
+		var d := (at + b.x.rotated(up, i * TAU / 6) * r * (1.0 if i < 6 else .5)).normalized(); top = maxf(top, (d * (p.R + p.ground(d))).dot(up) - at.length())
+	return [big, maxf(big * 2.45, top + big * .3)]
+
+# 岩の太さ (半径 1 としたときの、軸からいちばん遠い所)
+static func _girth() -> float:
+	var b: AABB = Fx._keep("asteroid", _asteroid).get_aabb(); return maxf(maxf(b.end.x, -b.position.x), maxf(b.end.z, -b.position.z))
 
 func _impact(p: Planet, at: Vector3, r: float) -> void:
 	_dust(p, at, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, at, Color(1, .32, .06), 30, r * 1.5, 1.2, .4)   # 赤熱した小さなかけら
