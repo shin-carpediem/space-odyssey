@@ -5,7 +5,10 @@ class Site:   # 置いた滝一つ。地面を作る裏の糸でも読むので�
 	var form: Cascade
 	var dir: Vector3      # 滝つぼの中心の、星での向き
 	var level: float      # 水面の高さ
+	var node_dir: Vector3 # 滝の節の、星での向き
 	var near: float       # これより向きが近ければ、滝つぼか土手の上
+	var land := 2.0       # これより向きが近ければ、上げた土地の上。扉の場所が決まるまでは、どこも上げない
+	var keep: Array       # 上げない所 (upland.gd)
 	var inward: Basis     # 星の向きを滝の節の向きへ直す行列
 
 static var _forms := {}
@@ -22,18 +25,33 @@ static func water(col := Vector3(.035, .15, .14), churn := 1.0, spout := Vector3
 # 場所が決まった滝に、水と崖を付ける。高さの元を滝つぼの水面に置き直す
 static func dress(p: Planet, n: MeshInstance3D) -> void:
 	var form := of(n.get_meta("name")); var site := Site.new()
-	var dir := n.position.normalized(); var lows := []
+	n.basis = n.basis.rotated(n.basis.y, form.turn); var dir := n.position.normalized(); var lows := []
 	for i in 60: var q := form.pool + Vector2.from_angle(i * 2.4) * 38 * sqrt(i / 60.0); lows.append(p._plain_height((n.transform * Vector3(q.x, 0, q.y)).normalized()))
-	lows.sort(); var level := maxf(lows[20], p.sea + 2)   # 低い側は土手に、高い側は切り通しになる。海辺では海面より高く盛り、海の水を滝つぼに重ねない
+	lows.sort(); var level := maxf(lows[20] - form.sink, p.sea + 2)   # 低い側は土手に、高い側は切り通しになる。海辺では海面より高く盛り、海の水を滝つぼに重ねない
 	for i in n.mesh.get_surface_count():   # 崖の上と棚は、まわりの地面と同じ雪・土・草で覆う
 		var m: ShaderMaterial = n.mesh.surface_get_material(i).duplicate(); m.set_shader_parameter("at", dir * (p.R + level))
-		m.set_shader_parameter("arid", maxf(smoothstep(-.2, -.5, p.moisture(dir, p.lowness(level))), smoothstep(p.sea + 7, p.sea + 3, level))); n.set_surface_override_material(i, m)
+		m.set_shader_parameter("arid", maxf(smoothstep(-.2, -.5, p.moisture(dir, p.lowness(level))), smoothstep(p.sea + 7, p.sea + 3, level)) * (1 - form.green)); n.set_surface_override_material(i, m)
 	n.position = dir * (p.R + level)
-	site.node = n; site.form = form; site.dir = (n.transform * Vector3(form.pool.x, 0, form.pool.y)).normalized(); site.level = level; site.near = cos((form.reach() + form.bank()) / p.R); site.inward = n.basis.inverse(); p.pools.append(site)
+	site.node = n; site.node_dir = dir; site.form = form; site.dir = (n.transform * Vector3(form.pool.x, 0, form.pool.y)).normalized(); site.level = level; site.near = cos((form.reach() + form.bank()) / p.R); site.inward = n.basis.inverse(); p.pools.append(site)
 	var wet := form.water()
 	for i in wet.size():
 		var c := MeshInstance3D.new(); c.mesh = wet[i]; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.sorting_offset = [20, 0, 40][i]; n.add_child(c)
 		if i == 2: c.extra_cull_margin = 12; c.visibility_range_end = 900
+
+	_plant(p, n, form.grove())
+
+# 崖と岸に茂る木。形は地球の木と同じで、近くと遠くで使い分ける。飾りなので、番号も記録もない
+static func _plant(p: Planet, n: Node3D, grove: Array) -> void:
+	for v in (p.tree_forms[0].size() if p.tree_forms else 0):
+		var own := grove.filter(func(t): return Flora.form_of(t) == v)
+		if own.is_empty(): continue
+		for far in 2:
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = p.tree_forms[far][v]; mm.instance_count = own.size(); mm.custom_aabb = Planet.same_box(own, p.tree_forms[0][v], p.tree_forms[1][v])
+			for i in own.size(): mm.set_instance_transform(i, own[i])
+			var c := MultiMeshInstance3D.new(); c.multimesh = mm; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(c)
+			if far: c.visibility_range_begin = NEAR; c.visibility_range_end = 900
+			else: c.visibility_range_end = NEAR
+const NEAR := 220.0   # 箱が滝ぜんぶの大きさなので、木より遠くで切り替える
 
 # dir が滝つぼのまわりなら [岸から外へ何 m か, 水面の高さ, いちばん深い所の深さ, なじませる幅]。ほかは []
 static func pool_at(p: Planet, dir: Vector3) -> Array[float]:
@@ -42,15 +60,25 @@ static func pool_at(p: Planet, dir: Vector3) -> Array[float]:
 		var l := q.inward * dir; l *= (p.R + q.level) / l.y; var v := Vector2(l.x, l.z) - q.form.pool; return [v.length() - q.form.shore(v), q.level, q.form.deep, q.form.bank()]
 	return []
 
-# 滝つぼを掘る深さ。岸はなだらかな浜にして、土手や切り通しから元の地面へつなぐ
+# 滝のまわりの地面を下げる深さ (上げる所では負)。滝つぼを掘り、岸はなだらかな浜にして元の地面へつなぎ、崖の後ろと両脇は崖の高さまで上げる
 static func dug(p: Planet, dir: Vector3, gully := 0.0) -> float:   # gully: そこで水がもう削っている深さ
-	var q := pool_at(p, dir)
-	if q.is_empty() or q[0] > q[3]: return 0.0
-	var e: float = q[0]; var h := p._plain_height(dir) - gully
-	return (h - q[1] - (.1 * e - q[2] * smoothstep(0, -20, e) if e < 0 else .13 * e)) * (1 - smoothstep(8, q[3], e))
+	var q := pool_at(p, dir); var cut := 0.0
+	if not q.is_empty() and q[0] <= q[3]:
+		var e: float = q[0]; var h := p._plain_height(dir) - gully
+		cut = (h - q[1] - (.1 * e - q[2] * smoothstep(0, -20, e) if e < 0 else .13 * e)) * (1 - smoothstep(8, q[3], e))
+	for s: Site in p.pools:
+		if dir.dot(s.node_dir) < s.land: continue
+		var l := s.inward * dir; l *= (p.R + s.level) / l.y; var h := p._plain_height(dir) - gully - cut - s.level
+		cut += h - Upland.raised(s.form, s.keep, Vector2(l.x, l.z), h)
+	return cut
+
+# 扉の場所が決まったら、崖の後ろの土地を上げる。扉・街・遺構・ほかの遺産の地面は動かさない
+static func settle(p: Planet) -> void:
+	for s: Site in p.pools: s.keep = Upland.kept(p, s.node)
+	for s: Site in p.pools: s.land = cos((s.form.span_out() + absf(s.form.heart.y)) / p.R)
 
 # 崖と大岩から押し戻す。pos は星の座標
 static func push_out(p: Planet, pos: Vector3, margin: float) -> Vector3:
 	for q: Site in p.pools:
-		if pos.distance_squared_to(q.node.position) < 32400: var l := q.node.basis.inverse() * (pos - q.node.position); var to := q.form.push_out(l, margin); return q.node.position + q.node.basis * to if to != l else pos
+		if pos.distance_squared_to(q.node.position) < 90000: var l := q.node.basis.inverse() * (pos - q.node.position); var to := q.form.push_out(l, margin); return q.node.position + q.node.basis * to if to != l else pos
 	return pos

@@ -15,7 +15,7 @@ uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16]; unif
 global uniform float game_time; global uniform float wetness;
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; uniform int style=0; // 質感の型 (world/ground.py) と、星ごとの地表の理屈 (alien.gdshaderinc)
-varying vec3 lp; varying vec3 ln; varying vec3 eco; varying vec2 gully; // gully: 谷 (尾根で0) に雪が吹きだまる度合いと、空が狭くほの暗い度合い。地球だけ / eco: 湿り気(0.5が境) / 低さ / 0なら値あり (色のない網は白=値なし)
+varying vec3 lp; varying vec3 ln; varying vec3 eco; varying vec2 gully; // gully: 谷 (尾根で0) に雪が吹きだまる度合いと、空が狭くほの暗い度合い。地球だけ / eco: 湿り気(0.5が境) / 低さ / 滝の後ろで地面を上げた高さ (amp が1。雪は、上げる前の高さで積もる。色のない網は白=値なし)
 void vertex(){ eco=COLOR.rgb; gully=earth*smoothstep(vec2(0.1,0.15),vec2(0.7,0.8),vec2(1.0-COLOR.a))*vec2(1.0,0.3);
 	if(dent_n>0){ // えぐれた分だけ上げ下げし、面の向きと、低い土地の湿り気も合わせる
 		vec3 d=normalize(VERTEX); vec3 face=NORMAL/max(dot(NORMAL,d),0.05); vec4 o=dented(d,length(VERTEX)-R,d-face); float low=-o.w/max(amp*0.55-sea,1.0);
@@ -42,10 +42,10 @@ void fragment(){
 	vec3 ws=pow(abs(n),vec3(10.0)); ws/=ws.x+ws.y+ws.z;
 	float blur=style>0?1.6*smoothstep(3.0,40.0,dist):0.0; // 地球でない星の岩肌は明暗が強く、動くと離れた所で細かな粒が明滅する。離れるほど模様をぼかす
 	vec4 g1=tri4(lp*0.52,ws,blur), g2=tri4(lp.yzx*0.117+0.3,ws.yzx,blur), g3=tri4(lp*0.019,ws,blur); // 1.9m・8.5m・53m ごとに並ぶ質感。大きさの違う型を重ねて、繰り返しを隠す
-	float wv=(eco.r-0.5)*2.0; float known=1.0-eco.b; // 湿り気
+	float wv=(eco.r-0.5)*2.0; float known=1.0-step(0.9,eco.b); // 湿り気
 	float patch_n=dot(tri(lp*0.055),w); float snow=0.0, woods=0.0;
 	vec3 col=mix(lin(c_low),lin(c_mid),max(smoothstep(0.02,0.14,t),earth*known*smoothstep(-0.42,-0.12,wv+(mid-0.5)*0.2)*0.9)); // 地球の平野は砂の色ではない。乾いた所にだけ土がのぞく
-	float peaky=smoothstep(0.55,0.8,t+gully.x*0.22); // 谷には雪が吹きだまり、尾根より低い所まで残る
+	float peaky=smoothstep(0.55,0.8,t+gully.x*0.22-eco.b*known); // 谷には雪が吹きだまり、尾根より低い所まで残る
 	col=mix(col,lin(c_high),peaky);
 	snow=peaky*step(0.8,min(c_high.r,min(c_high.g,c_high.b))); // 高みの色が白い星では、そこは雪。むらも凹凸も淡くする
 	float rocky=smoothstep(0.1,0.32,slope+(mid-0.5)*0.2+(g2.b-0.5)*0.16+(g3.b-0.5)*0.22); // 境目は広くぼかす。細かな模様で切ると、斜面に岩の色がごま塩に散る
@@ -66,7 +66,7 @@ void fragment(){
 		float cap=smoothstep(0.86,0.93,lat); snow=max(snow,cap); col=mix(col,vec3(0.62,0.68,0.78),snow); rocky*=1.0-cap; // 極地の雪は岩肌も覆う。岩の凹凸を残すと、低い日でまだらに光る
 	}
 	if(sea>-1e8&&lava<0.5){ // エコトープ (world/planet.gd の ecotope と同じ境目): 森の床は暗く、湿地は濡れた深い色、乾いた地は枯れ色
-		wv+=(patch_n-0.5)*0.05; float soft=(1.0-rocky)*(1.0-snow)*(1.0-eco.b)*smoothstep(0.0,0.15,eco.g);
+		wv+=(patch_n-0.5)*0.05; float soft=(1.0-rocky)*(1.0-snow)*known*smoothstep(0.0,0.15,eco.g);
 		woods=soft*smoothstep(-0.08,0.06,wv); col=mix(col,col*vec3(0.4,0.52,0.34),woods*0.85);
 		col=mix(col,col*vec3(0.5,0.62,0.6),soft*smoothstep(0.24,0.32,wv)*smoothstep(0.74,0.84,eco.g)*0.8);
 		col=mix(col,vec3(0.33,0.255,0.14)*(0.6+0.8*patch_n),soft*smoothstep(-0.26,-0.50,wv+(g3.g-0.35)*0.25)*0.7);

@@ -177,7 +177,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if body.theme == "earth": Wonders.build(self); rocks = Footing.new(wonders.filter(func(n): return pools.all(func(q): return q.node != n)), R)
 	if landable: _make_doors()
 	carved = body.map and not ridge_at.is_empty()
-	if body.theme == "earth": _free_doors()
+	if body.theme == "earth": _free_doors(); Falls.settle(self)
 	if not body.map:
 		if body.gem: for n in ruins: var d := n.position.normalized(); n.position = d * (R + maxf(Gem.land(self, d), sea + 6))
 		for n in ruins: _sites.append(n.transform)
@@ -558,7 +558,7 @@ func _build(k: Vector4i) -> Dictionary:
 			verts[j * W + i] = pts[c] if ci == i and cj == j else pts[c] * skirt
 			norms[j * W + i] = (pts[c + 1] - pts[c - 1]).cross(pts[c + W] - pts[c - W]).normalized()
 			var low := lowness(pts[c].length() - R)
-			tint[j * W + i] = Color(clampf(moisture(pts[c].normalized(), low) * .5 + .5, 0, 1), clampf(low, 0, 1), 0, 1 - clampf(cuts[c] / 40, 0, 1))
+			tint[j * W + i] = Color(clampf(moisture(pts[c].normalized(), low) * .5 + .5, 0, 1), clampf(low, 0, 1), clampf(-cuts[c] / amp, 0, .85), 1 - clampf(cuts[c] / 40, 0, 1))
 	if body.gem: for i in W * W: tint[i] = Color(Gem.glowing(self, verts[i].normalized()), 0, 0)
 	var out := {"center": pts[(W * W) / 2], "size": R * 1.57 / (1 << k.y), "v": verts, "n": norms, "c": tint}
 	if k.y == max_depth - 2 or k.y == max_depth:
