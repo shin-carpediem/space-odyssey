@@ -202,7 +202,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | | `crypt.gd` | 古代遺構の石室の内張り (床・壁・せり出す天井・奥の石柱) |
 | | `relic.gd` | 地球の古代遺構に重ねる長い時 (欠け・苔・蔦・沈んだ敷石) |
 | | `falls.gd` | 滝の崖・落ちる水・滝つぼ・水煙の形と、滝つぼを掘る深さ、崖と大岩の当たり |
-| | `wonders.gd` / `peaks.py` / `peaks.bin` | 地球の自然遺産 (場所の一覧と、種類ごとの形) / 名のある火山と高峰を彫る道具 / その形 |
+| | `wonders.gd` / `peaks.py` / `peaks.bin` | 地球の自然遺産 (場所の一覧と、種類ごとの形。山の裾は立つ場所の地面の色に寄せ、海の火山の水ぎわは黒い岩にする) / 名のある火山と高峰を彫る道具 / その形 |
 | | `oddity.gd` | 地球でない星の「岩」 |
 | | `ground.py` | 地面と葉の質感の絵 (`ground.png`、`leaf.png`、`clump.png`) を作る道具 (`uv run --with numpy --with scipy --with pillow python world/ground.py`) |
 | | `scars.gd` / `fragile.gd` | 傷跡の記録 / 壊せるもの |

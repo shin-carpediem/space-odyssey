@@ -37,8 +37,9 @@ static func build(p: Planet) -> void:
 			if k[0] > 0 and not range(6).all(func(q): return absf(p.natural_height((dir + t.rotated(dir, q * TAU / 6) * k[1] * .6 / p.R).normalized()) - h) < 14): continue   # 斜面には据えない。端が宙に浮く
 			if p.wonders.all(func(n): return n.position.distance_to(at) > k[1] + n.get_meta("r") + 30): ok = true; break
 		if not ok: continue
-		var n := MeshInstance3D.new(); n.mesh = mesh(s[3], s[0]); var x := dir.cross(Vector3(.3, .8, .5)).normalized().rotated(dir, i * 1.7)
+		var n := MeshInstance3D.new(); var x := dir.cross(Vector3(.3, .8, .5)).normalized().rotated(dir, i * 1.7)
 		n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (p.R + maxf(p.natural_height(dir), p.sea)))
+		n.mesh = mesh(s[3], s[0], func(a: float) -> Array: return _ground(p, n.transform, a))
 		n.set_meta("name", s[0]); n.set_meta("r", k[1]); n.set_meta("wall", k[2]); n.set_meta("top", k[3])
 		p.add_child(n); p.wonders.append(n)
 	for n in p.wonders: if n.mesh == _made.get("滝"): Falls.dress(p, n)
@@ -57,19 +58,34 @@ static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZE
 	st.generate_normals()
 	return [st.commit(), Transform3D(Basis(), at), m]
 
+# 山の裾が触れる所の地面: [色, 山の根もとから見た高さ, 色が変わりきるまでの高さ]。色は shaders/terrain.gdshader の、草木を除いたおおまかな写し。水に入る所は、波に洗われた黒い岩
+static func _ground(p: Planet, at: Transform3D, a: float) -> Array:
+	var dir := (at * Vector3(cos(a) * 128, 0, sin(a) * 128)).normalized(); var h := p.natural_height(dir); var base := at.origin.length() - p.R
+	if h < p.sea + 1: return [Color(.095, .09, .088), p.sea - base, 16.0]
+	var tex := func(q: Vector2) -> float: return Planet.detail_img.get_pixel(posmod(int(q.x * 512), 512), posmod(int(q.y * 512), 512)).r
+	var lin := func(c: Color) -> Vector3: return Vector3(pow(c.r, 1.75), pow(c.g, 1.75), pow(c.b, 1.75))
+	var lp := dir * (p.R + h); var big: float = tex.call(Vector2(lp.y, lp.z) * .0013) - .5; var wv := p.moisture(dir, p.lowness(h)); var lat := absf(dir.y) + big * .25; var t := h / p.amp
+	var c: Vector3 = lin.call(p.body.cols[0]).lerp(lin.call(p.body.cols[1]), maxf(smoothstep(.02, .14, t), smoothstep(-.42, -.12, wv) * .9)).lerp(lin.call(p.body.cols[2]), smoothstep(.55, .8, t)) * Vector3(.9, .93, .87)
+	c = c.lerp(Vector3(.5, .34, .165), smoothstep(.2, .3, lat) * smoothstep(.56, .46, lat) * smoothstep(.44, .56, tex.call(Vector2(lp.x, lp.z) * .00021) + big * .3) * smoothstep(.7, .4, t))
+	c = c.lerp(c * Vector3(.4, .52, .34), smoothstep(-.08, .06, wv) * .85).lerp(Vector3(.33, .255, .14), smoothstep(-.26, -.5, wv) * .7)
+	c *= minf(1, .14 / c.dot(Vector3(.3, .6, .1)))   # 斜面は日を正面から受ける。乾いた砂の色のままでは、裾だけが白く浮く
+	c = c.lerp(Vector3(.62, .68, .78), smoothstep(.86, .93, lat)) * .7
+	c = c.lerp(c.dot(Vector3(.4, .4, .2)) * Vector3(1.3, 1, .66), .6 * smoothstep(.93, .86, lat))   # 芝のすき間の土
+	return [Color(pow(c.x, .4545), pow(c.y, .4545), pow(c.z, .4545)), h - base, 30.0]
+
 # 一つずつ彫った火山と高峰。world/peaks.py が作った高さ・雪・岩の明るさを、輪と放射の網に載せる。色は頂点に持たせ、雪の量は a に入れる (surface.gdshader の岩が、雪の縁をざらつかせる)
 static var _heights := PackedByteArray()
-static func _carved(kind: String, name: String) -> ArrayMesh:
+static func _carved(kind: String, name: String, ground: Callable) -> ArrayMesh:
 	if _heights.is_empty(): _heights = FileAccess.get_file_as_bytes("res://world/peaks.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE)
 	var fire := kind == "火山"; var wide := 146.0 if fire else 126.0; var RINGS := 44 if fire else 56; var SEGS := 96 if fire else 132; var n := (RINGS + 1) * SEGS   # peaks.py の NET・WIDE と同じ
 	var o := SITES.filter(func(s): return s[3] == kind).map(func(s): return s[0]).find(name) * n * 4 + (0 if fire else 10 * 45 * 96 * 4)   # 火山が十、そのあとに高峰
-	var rock := Color(.2, .18, .17) if fire else Color(.33, .31, .29); var soil := Color(.27, .25, .15)   # すそは土と草の色へ、なだらかに変わる
+	var rock := Color(.2, .18, .17) if fire else Color(.33, .31, .29); var foot := range(25).map(func(q): return ground.call(q * TAU / 24) if ground.is_valid() else [Color(.27, .25, .15), 0.0, 30.0])   # すそは、向きごとに、その場所の地面の色へなだらかに変わる
 	var v := PackedVector3Array(); v.resize(n); var c := PackedColorArray(); c.resize(n); var at := PackedInt32Array(); at.resize(RINGS * SEGS * 6)
 	for j in SEGS:
-		var x := cos(TAU * j / SEGS); var z := sin(TAU * j / SEGS)
+		var x := cos(TAU * j / SEGS); var z := sin(TAU * j / SEGS); var g := j * 24.0 / SEGS; var f0: Array = foot[int(g)]; var f1: Array = foot[int(g) + 1]; var soil: Color = f0[0].lerp(f1[0], fmod(g, 1)); var y0 := lerpf(f0[1], f1[1], fmod(g, 1)); var deep := lerpf(f0[2], f1[2], fmod(g, 1))
 		for i in RINGS + 1:
 			var k := i * SEGS + j; var r := wide * pow(float(i) / RINGS, 1.12); var y := _heights.decode_s16(o + k * 2) / 64.0
-			v[k] = Vector3(x * r, y, z * r); var q := rock.lerp(soil, smoothstep(34.0, 4.0, y) * .8) * lerpf(.55, 1.45, _heights[o + n * 3 + k] / 255.0); q.a = _heights[o + n * 2 + k] / 255.0; c[k] = q
+			v[k] = Vector3(x * r, y, z * r); var q := rock.lerp(soil, smoothstep(y0 + deep, y0 + 2, y) * .9) * lerpf(.55, 1.45, _heights[o + n * 3 + k] / 255.0); q.a = _heights[o + n * 2 + k] / 255.0; c[k] = q
 			if i == RINGS: continue
 			var w := i * SEGS + (j + 1) % SEGS; var t := k * 6
 			at[t] = k; at[t + 1] = k + SEGS; at[t + 2] = w; at[t + 3] = w; at[t + 4] = k + SEGS; at[t + 5] = w + SEGS
@@ -78,10 +94,10 @@ static func _carved(kind: String, name: String) -> ArrayMesh:
 	if not _made.has("岩肌"): _made["岩肌"] = Themes.mat(rock, 0, 0, .95, 7); _made["岩肌"].set_shader_parameter("vivid", true)
 	st.set_material(_made["岩肌"]); return st.commit()
 
-static func mesh(kind: String, name := "") -> ArrayMesh:   # name: 火山と高峰は、名前ごとに形が違う (省くと、その種類の最初の一つ)
+static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:   # ground: 向きごとの、裾の地面の色 / name: 火山と高峰は、名前ごとに形が違う (省くと、その種類の最初の一つ)
 	if kind in ["火山", "高峰"]:
 		if name == "": name = SITES.filter(func(s): return s[3] == kind)[0][0]
-		if not _made.has(name): _made[name] = _carved(kind, name)
+		if not _made.has(name): _made[name] = _carved(kind, name, ground)
 		return _made[name]
 	if _made.has(kind): return _made[kind]
 	var rock := func(c: Color) -> Material: return Themes.mat(c, 0, 0, .95, 7)

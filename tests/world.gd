@@ -37,6 +37,11 @@ func run() -> void:
 	check(w.size() == Wonders.SITES.size() and wn.size() == w.size(), "地球の自然遺産は、すべて置ける (%d / %d)" % [w.size(), Wonders.SITES.size()])
 	check(w.all(func(n): return not p.in_city(n.position.normalized(), n.get_meta("r")) and not p.ruin_near(n.position, n.get_meta("r") + 100)), "街や遺構とは重ならない")
 	check(w.all(func(n): var k: Array = Wonders.KINDS[Wonders.SITES.filter(func(s): return s[0] == n.get_meta("name"))[0][3]]; var h := p.natural_height(n.position.normalized()); return k[0] == 0 or (k[0] > 0) == (h > p.sea)), "陸のものは陸に、海のものは海にある")
+	var hem := func(who: String) -> Array:   # 地面の際 (y 0〜4) の頂点の色
+		var arr: Array = w.filter(func(n): return n.get_meta("name") == who)[0].mesh.surface_get_arrays(0); var got := []
+		for i in arr[Mesh.ARRAY_VERTEX].size(): if arr[Mesh.ARRAY_VERTEX][i].y > 0 and arr[Mesh.ARRAY_VERTEX][i].y < 4: got.append(arr[Mesh.ARRAY_COLOR][i])
+		return got
+	check(hem.call("ハワイの火山").all(func(c): return c.s < .2 and c.v < .2) and hem.call("ケニア山").any(func(c): return c.s > .2 and c.v > .25), "海に立つ火山の水ぎわは黒い岩、陸の火山の裾は地面の色")
 	var red_box: AABB = w.filter(func(n): return n.get_meta("name") == "ウルル")[0].mesh.get_aabb()
 	check(absf(red_box.end.y - 51.97) < .1 and red_box.end.x < 110.1 and red_box.position.x > -110.1 and red_box.end.z < 66.1 and red_box.position.z > -66.1, "赤い一枚岩は、溝を彫っても高さが変わらず、外へふくらまない")
 	var off := 0.0

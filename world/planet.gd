@@ -5,7 +5,7 @@ const W := RES + 3
 const MAX_PENDING := 20
 const AXES := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
 static var indices := PackedInt32Array()
-static var detail_tex: ImageTexture
+static var detail_tex: ImageTexture; static var detail_img: Image   # 同じむらを、名のある山の裾の色 (wonders.gd) も読む
 
 var body: Body
 var R: float
@@ -119,7 +119,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		tn.frequency = .02; tn.fractal_octaves = 5
 		var img := tn.get_seamless_image(512, 512)
 		img.generate_mipmaps()
-		detail_tex = ImageTexture.create_from_image(img)
+		detail_tex = ImageTexture.create_from_image(img); detail_img = img
 	if body.map and earth_mask.is_empty():
 		earth_mask = FileAccess.get_file_as_bytes("res://world/earth.bin")
 		var raw := FileAccess.get_file_as_bytes("res://world/ridges.bin")
