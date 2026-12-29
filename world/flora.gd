@@ -304,10 +304,9 @@ static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float, tree
 			out[kind].append(Transform3D(Basis(x, up, x.cross(up)).scaled_local(Vector3.ONE * z), d * (p.R + p.natural_height(d) - .04)))
 	_bare_roots(out, trees); return out
 
-# 大きな老木のすぐそばは、羊歯と落ち葉だけ。低木や若木が幹に重ならないように空ける
+# 大きな老木のすぐそばは、羊歯と落ち葉だけ。ほかの木も、低木や若木が幹に重ならないように空ける (折れると、切り株から生えて見える)
 static func _bare_roots(wilds: Dictionary, trees: Array) -> void:
-	var old := trees.filter(func(t): return form_of(t) == 4)
-	for kind in ["shrub", "sprout"]: if wilds.has(kind): wilds[kind] = wilds[kind].filter(func(x: Transform3D): return old.all(func(t: Transform3D): return x.origin.distance_to(t.origin) > 2.6 * t.basis.y.length()))
+	for kind in ["shrub", "sprout"]: if wilds.has(kind): wilds[kind] = wilds[kind].filter(func(x: Transform3D): return trees.all(func(t: Transform3D): return x.origin.distance_to(t.origin) > (2.6 if form_of(t) == 4 else .7) * t.basis.y.length()))
 
 # 根もとに積もった落ち葉。幹に近いほど厚く、外へ行くほどまばらな、小さな板の重なり
 static func litter() -> ArrayMesh:
