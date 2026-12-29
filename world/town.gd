@@ -27,6 +27,26 @@ var steam: MultiMesh; var vents := []   # 街じゅうの湯気 [姿勢, 物]。
 
 func reach() -> float: return wide + 40
 func span() -> float: return wide
+
+# --- 守りの円のすそ --- 縁の地面に沿わせる。街を作る時に、裏で一度だけ測る
+const RIM := 768             # 縁を測る数
+const HEM := 4.0             # 縁の高さが、中へ向かって薄れる速さ。shaders/haven.gdshaderinc の HEM と一致させること
+const LIP := 10.0            # 地面の光の輪の、縁から内と外への幅 (m)。同じく LIP と一致させること
+var _rim := PackedFloat32Array(); var _strip: Image   # 縁の地面の高さ (街の高さから)。東から南へ回る順 / 描く側へ渡す同じ表
+func sill(dir: Vector3) -> float:
+	if brim == null:   # 絵の表は、描く側へ渡すので表の糸で作る
+		if _rim.is_empty(): _measure()
+		brim = ImageTexture.create_from_image(_strip)
+	var u := fposmod(atan2(dir.dot(south), dir.dot(east)) / TAU, 1) * RIM; var i := int(u)
+	return lerpf(_rim[i % RIM], _rim[(i + 1) % RIM], u - i) * pow(minf(distance(dir) / wide, 1), HEM)
+func _ground(a: float, r: float) -> float:
+	var th := 2 * asin(r / 2 / R); return land.natural_height(center * cos(th) + (east * cos(a) + south * sin(a)) * sin(th)) - h
+func _measure() -> void:
+	var rim := PackedFloat32Array(); rim.resize(RIM); var img := Image.create_empty(RIM, 3, false, Image.FORMAT_RH)
+	for i in RIM:
+		var a := i * TAU / RIM; rim[i] = snappedf(maxf(_ground(a, wide), maxf(_ground(a - PI / RIM, wide), _ground(a + PI / RIM, wide))) + .2, .125)   # 目盛りのあいだの盛り上がりにも埋もれないよう、隣との高いほうを採る
+		for j in 3: img.set_pixel(i, j, Color(rim[i] if j == 1 else _ground(a, wide + (j - 1) * LIP) + .3, 0, 0))
+	_strip = img; _rim = rim
 func sight() -> float: return wide + 250
 
 # 野の起伏。控えから補間する
@@ -76,7 +96,7 @@ func _prepare(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	for j in n: for i in n:
 		var x := (i - n * .5) * STEP; var z := (j - n * .5) * STEP
 		if x * x + z * z < pow(wide + 25, 2): tall[j * n + i] = land.natural_height((center + (east * x + south * z) / R).normalized()) - h
-	side = n; lift = tall
+	side = n; lift = tall; _measure()
 	var count: int = style.kinds.size(); var girth: Array[float] = []; var tops: Array[float] = []; for q in count: girth.append(style.size[q][0]); tops.append(style.size[q][1])
 	var plain: Array[int] = []; var solo: Array[int] = []
 	for q in count:

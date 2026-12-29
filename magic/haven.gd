@@ -87,6 +87,7 @@ func _burning(c: City) -> bool:
 	return c.get_tree().get_nodes_in_group("fire").any(func(n): var d := c.distance(n.position.normalized()) - c.span(); return n.get_parent() == c.get_parent() and d >= 0 and d < 80)
 
 # 技の見た目を円の縁で切るための値 (shaders/haven.gdshaderinc)。カメラに近い二つまで
+var _brims := [null, null]
 func _tell(eye: Vector3) -> void:
 	var near := _rings.filter(func(r): return r.closed())
 	near.sort_custom(func(a, b): return a.dome.global_position.distance_squared_to(eye) < b.dome.global_position.distance_squared_to(eye))
@@ -94,3 +95,6 @@ func _tell(eye: Vector3) -> void:
 		var a := Vector4.ZERO; var b := Vector4.ZERO
 		if i < near.size(): var c: City = near[i].city; var o: Vector3 = c.get_parent().global_position; var up := c.center * c.roof(); a = Vector4(o.x, o.y, o.z, c.R + c.h); b = Vector4(up.x, up.y, up.z, c.span() / c.R)
 		RenderingServer.global_shader_parameter_set("haven_a%d" % i, a); RenderingServer.global_shader_parameter_set("haven_b%d" % i, b)
+		var brim: ImageTexture = near[i].city.brim if i < near.size() else null; if brim == _brims[i]: continue   # 縁の起伏の表は、街が替わった時だけ渡す
+		_brims[i] = brim; var e: Vector3 = near[i].city.east if brim else Vector3.ZERO
+		RenderingServer.global_shader_parameter_set("haven_c%d" % i, Vector4(e.x, e.y, e.z, 1 if brim else 0)); if brim: RenderingServer.global_shader_parameter_set("haven_e%d" % i, brim)

@@ -119,3 +119,19 @@ atmo_amount={
 "type": "float",
 "value": 0.0
 }
+haven_c0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+haven_e0={
+"type": "sampler2D",
+"value": ""
+}
+haven_c1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+haven_e1={
+"type": "sampler2D",
+"value": ""
+}

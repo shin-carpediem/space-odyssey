@@ -82,7 +82,10 @@ func covers(dir: Vector3) -> bool: return distance(dir) < span()
 # 縁から gap m 外の向き。turn は東から測った角度
 func beside(turn: float, gap: float) -> Vector3: return at(cos(turn) * (span() + gap), -sin(turn) * (span() + gap)).origin.normalized()
 # pos (星の座標) にいる者は、街の中にいるか。円の頂より高い空は、敷地の上でも街の外
-func holds(pos: Vector3) -> bool: return covers(pos.normalized()) and pos.length() - R - h < roof()
+func holds(pos: Vector3) -> bool: return covers(pos.normalized()) and pos.length() - R - h - sill(pos.normalized()) < roof()
+# 円の床の、dir での高さ (街の高さから)。敷地の平らな地球の街では 0。縁の地面が起伏する広い街では Town が決める
+func sill(_dir: Vector3) -> float: return 0.0
+var brim: ImageTexture        # 縁の地面の高さを、東からの向きの順に並べた表。平らな街には無い
 # 守りの円が受けているあいだ、近くの住人は空を見上げる。k は 0〜1
 var _awe := 0.0
 func marvel(k: float) -> void: _awe = k
@@ -91,9 +94,9 @@ var _roof := [-1, 0.0]       # 測ったときの建物の数と、頂の高さ
 func roof() -> float:
 	if _roof[0] != buildings.size():
 		_roof = [buildings.size(), span() * .55]
-		for b in buildings: _roof[1] = maxf(_roof[1], minf((b.top + 6) / _swell(minf((Vector2(b.x, b.z).length() + b.radius) / span(), .97)), span() * 1.25))
+		for b in buildings: _roof[1] = maxf(_roof[1], minf((b.y + b.top + 6 - sill(at(b.x, b.z).origin.normalized())) / _swell(minf((Vector2(b.x, b.z).length() + b.radius) / span(), .97)), span() * (1.25 if brim == null else 2.0)))
 	return _roof[1]
-func film(dir: Vector3) -> float: return roof() * _swell(minf(distance(dir) / span(), 1))
+func film(dir: Vector3) -> float: return sill(dir) + roof() * _swell(minf(distance(dir) / span(), 1))
 # 半球より少しふくらませて、縁に近い塔もおさめる。2.5 は haven.gdshaderinc の SWELL と一致させること
 static func _swell(q: float) -> float: return pow(1 - pow(q, 2.5), 1 / 2.5)
 # 円の外でえぐられた地面の、dir に残る割合。敷地の中と縁では 0。縁の外は、穴の広さに見合う土手になる (r は穴の半径)。dent.gdshaderinc の bank と同じ式

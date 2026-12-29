@@ -34,6 +34,9 @@ func same(p: Planet, q: City, was: Dictionary, what: String) -> void:
 	var now := look_of(p, q)
 	for k in was: check(now[k] == was[k], "%s: %sが変わらない" % [what, k])
 
+# 広い街は、近づいてから少しずつ立ち上がる。数を比べる前に、終わるのを待つ
+func raised(q: City) -> bool: return not q.people.is_empty() and (not q is Town or not q.plots.is_empty() and q.plots.values().all(func(x): return x.up))
+
 func calm_folk(q: City) -> bool: return (q.people + q.rides + q.vehicles).all(func(o): return o.run == 0)
 
 # 前の技の跡を片づける
@@ -147,9 +150,9 @@ func everywhere() -> void:
 			title = "どの街でも %s" % p.body.name; g.near = p; g.alt = 2; n += p.cities.size(); var bad := []; var deaf := []
 			for q: City in p.cities:
 				for d in [0.0, q.span() * .5, q.span() - 2]:
-					g.cam.position = p.position + off(q, d, 1.0) * (q.R + q.h + 1.7)
+					var up := off(q, d, 1.0); g.cam.position = p.position + up * (q.R + q.h + q.sill(up) + 1.7)
 					for s in m.spells: m.current = s; var n0 := m.casts; m.cast(); if m.casts != n0 or not m.haven._queue.is_empty() or stages() > 0: bad.append([q.title, s.name])
-				g.cam.position = p.position + off(q, q.span() + 2, 1.0) * (q.R + q.h + 1.7)
+				var out := off(q, q.span() + 2, 1.0); g.cam.position = p.position + out * (q.R + q.h + q.sill(out) + 1.7)
 				if m.hushed() or not q in m._guarded(m.spells[0]): deaf.append(q.title)
 			eq(bad, [], "%d の街の中で、九つの技がどれも出ない" % p.cities.size()); eq(deaf, [], "縁のすぐ外なら使えて、街は囲まれる"); check(m.haven._rings.is_empty() and p.scars.broken.is_empty(), "円も張られず、何も壊れない")
 	eq(n, 24 + Themes.TOWNS.values().reduce(func(a, b): return a + b), "調べた街の数")
@@ -178,7 +181,7 @@ func marks() -> void:
 
 func elsewhere() -> void:
 	title = "ほかの星"
-	var p := planet("火星"); var q: City = p.cities[0]; await clean(earth); g.mode = g.Mode.FLY; await ship_at(p, off(q, q.span() + 60), 30); await until(func(): return not q.people.is_empty(), 5)
+	var p := planet("火星"); var q: City = p.cities[0]; await clean(earth); g.mode = g.Mode.FLY; await ship_at(p, off(q, q.span() + 60), 30); check(await until(func(): return raised(q), 40), "街が立ち終わる")
 	g.ship.show_outside(); g.mode = g.Mode.WALK; await stand(off(q, q.span() + 60) * p.R); await look(q.origin()); await frames(5)
 	var was := look_of(p, q); pick("暗黒太陽崩壊"); m.cast(); await secs(1.2); check(m.haven._ring(q) != null, "囲む"); await until(func(): return stages() == 0, 12); await secs(1); same(p, q, was, "火星の街")
 	g.load_system(3); await frames(5); check(m.haven._rings.is_empty(), "星系を移れば、円も片づく")
