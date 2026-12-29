@@ -69,9 +69,22 @@ func overlapping() -> void:
 	title = "重なった部品"
 	var s := solid([[Shape.box(4, 10, 4), Transform3D(), _skin], [Shape.ball(3, 6, 24), Transform3D(), _skin]])
 	check(s.inside(Vector3(0, 0, 0)) == 0 and s.inside(Vector3(2.5, 0, 0)) == 0 and s.inside(Vector3(2.5, 4, 0)) < 0, "重なり合った部品でも、中と外が分かる")
+	var moss := StandardMaterial3D.new(); check(solid([[Shape.box(4, 10, 4), Transform3D(), _skin], [Shape.ball(3, 6, 24), Shape.at(5), moss]]).inside(Vector3(0, 4, 0)) == 0, "重なる所の中身は、先に組んだ方")
 	near_eq(s.thick(s.first_face(Vector3(9, .1, .2), Vector3(0, .1, .2))[0], Vector3.LEFT), 6, .1, "重なった部品の厚み")
 	var out := Cut.carve(s.parts, s, Cut.chunk(Vector3(3, 0, 0), 1.2, 3), [], .3); check(out.size() == 2 and area(out[1]) > 1, "割れ口がふさがる")
 	check(Cut.shard(3, _core).get_faces().size() > 60, "破片の形")
+	var rock := solid([[Shape.box(40, 40, 40), Transform3D(), _skin]]); var parts: Array = rock.parts; var old := []; var open := 0   # 重ねてくり抜いても、割れ口に向こうの見えるすき間がない
+	for q in [[0, 0, 9, 1], [5, 1, 4, 2], [-4, 4, 4, 3], [-2, -6, 4, 4]]: var c := Cut.chunk(Vector3(q[0], q[1], 20), q[2], q[3]); parts = Cut.carve(parts, rock, c, old, 1.2); old.append(c)
+	var hewn := Cut.mesh(parts).get_faces()
+	for i in 500:
+		var from := Vector3(sin(i * 1.7) * 14, cos(i * 2.3) * 14, 45); var to := Vector3(sin(i * 2.4) * 9, cos(i * 2.4) * 9, 14) * Vector3(sqrt(i / 500.0), sqrt(i / 500.0), 1); var seen := false
+		for k in range(0, hewn.size(), 3):
+			if (hewn[k + 2] - hewn[k]).cross(hewn[k + 1] - hewn[k]).dot(to - from) < 0 and Geometry3D.ray_intersects_triangle(from, to - from, hewn[k], hewn[k + 1], hewn[k + 2]) != null: seen = true; break
+		open += int(not seen)
+	check(open <= 2, "割れ口のつなぎ目から、向こうが見えない %d (ふちの髪の毛ほどの継ぎ目に、まれに当たる)" % open)
+	var hall := solid([[Shape.box(12.6, 34, 4), Transform3D(Basis(Vector3.UP, .3), Vector3(0, 9, 38)), _skin], [Shape.cyl(47, 47, 3, 40), Shape.at(27.5), _skin], [Shape.box(4, 44, 4), Shape.at(51), _skin]]); var lost := 0   # 壁の上端に屋根が、屋根に尖塔がちょうど載る
+	for i in 600: lost += int(hall.inside(Transform3D(Basis(Vector3.UP, .3), Vector3(0, 9, 38)) * Vector3(sin(i * 2.4) * 6, fmod(i * .37, 30) - 14, cos(i * 1.7) * 1.9)) < 0)
+	eq(lost, 0, "ちょうど重なる面があっても、中を外と取り違えない (石室の壁に、向こうの見える穴が開く)")
 
 # --- 大きな物 (breakage.gd) ---
 var b: Breakage

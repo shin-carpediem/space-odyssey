@@ -1,53 +1,113 @@
 extends RefCounted
-# 自然遺産の種類ごとに、目の前へ形を置き、無傷・一度当てたあと・何度も当てたあと、を撮る。  ARGS='SHOW=火山,一枚岩' tests/shot/run.sh breaks 400
-# SHOW=木 で、切り株と割れ岩。N は続けて当てる回数、R は当たりの半径
-func run(t: ShotStage) -> void:
-	if t.arg("SHOW", "") == "柱": await pillar(t); return
-	await t.start(); t.g.hud.visible = false; var p: Planet = t.earth; var b := Breakage.new(); p.add_child(b); var st := Stumps.new(); p.add_child(st); var ground := func(d: Vector3) -> float: return p.R + p.height(d)
-	b.ground = ground; b.broke = func(at, out, r, ma): Debris.burst(p, at, out, r, ma, ground)
-	for kind in t.arg("SHOW", "火山,一枚岩,卓状台地,石柱林,滝,巨木の森,柱状節理,氷河").split(","):
-		if kind == "木": await wood(t, p, st); continue
-		var far: float = Wonders.KINDS[kind][1] * float(t.arg("FAR", "1.5")) + 30; var d := (t.here() + t.g.walker.facing * far).normalized(); var n := MeshInstance3D.new(); n.mesh = Wonders.mesh(kind, t.arg("WHO", "エンジェルフォール" if kind == "滝" else ""))
-		var x := d.cross(t.g.walker.facing).normalized(); n.transform = Transform3D(Basis(x, d, x.cross(d)).rotated(d, float(t.arg("TURN", "0"))), ground.call(d) * d); p.add_child(n); var whole := n.mesh
-		var h := b.add(kind, whole, n.transform, func(m): n.mesh = m if m else whole, Wonders.KINDS[kind][1] * .16)
-		var hi: float = Wonders.KINDS[kind][3]; var r := float(t.arg("R", "60")); var me := t.here().normalized(); var side := me.cross(t.g.walker.facing).normalized(); var home: Vector3 = t.g.walker.pos; var stand := t.here()
-		var see := func() -> void:
-			for i in 20: t.g.walker.pos = home + me * hi * .3; t.g.walker.rise = 0.0; t.g.walker.grounded = false; await t.look(n.position + d * hi * .35)
-		b._start(h)
-		while not b._busy.is_empty(): await t.process_frame
-		var blow := func(i: int) -> void:   # 手前から狙って、線が最初に触れた所へ。遊ぶときの当たり方と同じ
-			var eye: Vector3 = stand + me * hi * .3; var to: Vector3 = n.position + d * hi * [.25, .6, .1, .45][i % 4] + side * sin(i * 2.4) * Wonders.KINDS[kind][1] * .6; var at := b.ray(eye, (to - eye).normalized(), 900)
-			if at == Vector3.INF: return   # 狙いが外れた
-			b.hit(at, r)
-			while not b._busy.is_empty(): await t.process_frame
-		await see.call(); await t.shot(kind + "_0無傷"); blow.call(0); await t.secs(.5); await see.call(); await t.shot(kind + "_1その時"); await t.secs(2.5); await see.call(); await t.shot(kind + "_2一度")
-		for i in int(t.arg("N", "16")): await blow.call(i + 1)
-		await t.secs(4); await see.call(); await t.shot(kind + "_3何度も"); print("%s: 欠け %d" % [kind, h.bites.size()]); b.drop(kind); n.queue_free(); t.g.walker.pos = home
+# 壊す技で一部が壊れた姿を、遊ぶときと同じ場所と仕組みで撮る。  ARGS='SHOW=遺産&WHO=ウルル' tests/shot/run.sh breaks 400
+# SHOW: 遺産 (WHO に名前)、木、柱、扉、遺構、跡 (浅い跡)。 N は続けて当てる回数、NIGHT=1 で夜、HEAL=1 で回復の技で戻る途中も
+var t: ShotStage; var g: Game; var p: Planet
+const REACH := 70.0   # 技が一度に壊す半径の上限 (Arcana.REACH)
 
-func wood(t: ShotStage, p: Planet, st: Stumps) -> void:
-	for list in p.tree_forms.slice(0, 1): for m in list: st.prepare(m, false)
-	st.prepare(p.rock_mesh, true); await t.secs(3); var me := t.here(); var up := me.normalized(); var side := up.cross(t.g.walker.facing).normalized(); var all := []
-	for i in 6:
-		var m: Mesh = p.rock_mesh if i == 5 else p.tree_forms[0][i]; var d := (me + t.g.walker.facing * 7 + side * (i - 2.5) * 2.4).normalized(); var x := d.cross(side).normalized()
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = 1; var f := Fragile.new(Fragile.ROCK if i == 5 else Fragile.TREE, "x", Transform3D(Basis(x, d, x.cross(d)), d * (p.R + p.height(d))), [mm], 0); f.draw(true); mm.set_instance_transform(0, f.at)
-		var n := MultiMeshInstance3D.new(); n.multimesh = mm; p.add_child(n); all.append(f)
-	await t.look(me + t.g.walker.facing * 7 + up * 1.5); await t.secs(.5); await t.shot("木_0")
-	for f in all: f.draw(false); st.show_at(f, true); if f.kind == Fragile.TREE: st.fell(f, f.pos() - me, randf() * .3)
-	await t.secs(.7); await t.shot("木_1"); await t.secs(3); await t.shot("木_2")
+func run(stage: ShotStage) -> void:
+	t = stage; var what := t.arg("SHOW", "木")
+	if what == "柱": await t.boot(false, true); g = t.g; t.m = g.magic; p = g.planets.filter(func(q): return q.landable and q.body.gem and q.body.name.contains(t.arg("WHO", "エウロパ")))[0]
+	else: await t.start(); g = t.g; p = t.earth
+	g.monsters.wait = 1e9; g.fauna.wait = 1e9; g.hud.help = false; g.hud.visible = false
+	match what:
+		"遺産": for who in t.arg("WHO", "ウルル").split(","): await wonder(who)
+		"木": await wood()
+		"柱": await pillar(true); await pillar(false)
+		"扉": await door()
+		"遺構": await ruin()
+		"跡": await marks()
 
-# SHOW=柱&NAME=星の名の一部: 水晶の星の大きな柱。一度当てたあとと、何度も当てたあと
-func pillar(t: ShotStage) -> void:
-	await t.boot(false, true); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
-	var p: Planet = g.planets.filter(func(q): return q.landable and q.body.gem and q.body.name.contains(t.arg("NAME", "エウロパ")))[0]; var sun: Vector3 = (g.star.global_position - p.global_position).normalized(); var best: Gem.Pillar = null
-	for q in p.gem.pillars: if q.foot.normalized().dot(sun) > .5 and (best == null or q.h > best.h): best = q
-	var f := best.foot.normalized(); var s := f.cross(Vector3.UP).normalized(); var ground := func(d: Vector3) -> float: return p.R + p.height(d)
-	var b := Breakage.new(); p.add_child(b); b.ground = ground; b.broke = func(at, out, r, ma): Debris.burst(p, at, out, r, ma, ground)
-	for n in p.get_children(): if n is MultiMeshInstance3D and str(n.name).begins_with("柱"): for i in n.multimesh.instance_count: b.add_one("%s:%d" % [n.name, i], n.multimesh, i, n.multimesh.get_instance_transform(i), INF, 10, [[Vector3.ZERO, Vector3.UP, .24]] if n.multimesh.mesh.get_aabb().size.y > 1 else [], 1)
-	await t.land(p, (f + s * best.h * float(t.arg("FAR", ".55")) / p.R).normalized()); await t.stand(t.here() + s * 30); g.hud.visible = false
-	var see := func(name: String) -> void: await t.look(best.foot + f * best.h * .45); await t.shot("柱_" + name)
-	await t.secs(3); await see.call("0無傷"); var side := (t.here() - best.foot).slide(best.up).normalized()
-	for i in 1 + int(t.arg("N", "10")):
-		b.hit(best.foot + best.up * best.h * [.4, .6, .2, .5, .3][i % 5] + side.rotated(best.up, sin(i * 2.4) * 1.2) * best.w, float(t.arg("R", "60"))); var t0 := Time.get_ticks_msec()
-		while not b._busy.is_empty(): await t.process_frame
-		if i == 0: print("最初の一度 %d ms、物 %d" % [Time.get_ticks_msec() - t0, b.hosts.size()]); await t.secs(.5); await see.call("1その時"); await t.secs(3); await see.call("2一度")
-	await t.secs(4); await see.call("3何度も")
+func light(at: Vector3, to: Vector3) -> void:   # 見る側から、斜めに日を当てる
+	var up := at.normalized(); var side := (at - to).slide(up).normalized(); side = side.rotated(up, .7)
+	g.star.position = p.position + (-up if t.arg("NIGHT") != "" else (up + side * .9).normalized()) * g.star.position.distance_to(p.position)
+func settle() -> void: await t.until(func(): return p.pending.is_empty() and p.done.is_empty() and p.grand._busy.is_empty(), 25); await t.secs(.6)
+func calm() -> void: await t.until(func(): return p.grand._busy.is_empty(), 15); await t.secs(.1)
+func view(at: Vector3, to: Vector3, lift := 0.0) -> void:   # lift: 木より上から見下ろす高さ
+	for i in 24:
+		await t.stand(at)
+		if lift > 0: g.walker.pos += at.normalized() * lift; g.walker.grounded = false
+		await t.look(to)
+func snap(name: String, at: Vector3, to: Vector3, lift := 0.0) -> void: await view(at, to, lift); await t.shot(name)
+
+# 唱えてから戻りきるまで
+func back(name: String, at: Vector3, to: Vector3, lift := 0.0) -> void:
+	if t.arg("HEAL") == "": return
+	await t.cast("万象再生"); var born := p.reborn
+	if born == null: print("NG 戻らない"); return
+	for sec in [4.5, 7.5, 10.5, 13.5]:
+		while is_instance_valid(born) and born.now < sec: await t.process_frame
+		await view(at, to, lift); Engine.time_scale = 0; await t.shot("%s_4戻る%04.1f" % [name, sec]); Engine.time_scale = 1
+	await t.secs(5); await snap(name + "_5戻った後", at, to, lift)
+
+func wonder(who: String) -> void:
+	var n: MeshInstance3D = p.wonders.filter(func(q): return q.get_meta("name") == who)[0]; var r: float = n.get_meta("r"); var top := n.mesh.get_aabb().end.y; var h: Breakage.Host = p.grand.hosts[p.grand.name_of("wonder:" + who)]
+	var up := n.position.normalized(); var east := up.cross(Vector3(.3, .8, .5)).normalized(); var side := east; var best := INF
+	var face := n.basis.z if p.pools.any(func(q): return q.node == n) else Vector3.ZERO   # 滝は正面から
+	for i in 24:   # 手前が低く開けた側に立つ
+		var d := east.rotated(up, i * TAU / 24); var high := -INF
+		for k in 6: high = maxf(high, p.ground((n.position + d * r * (1 + k * .3)).normalized()))
+		if face != Vector3.ZERO: high = -d.dot(face)
+		if high < best: best = high; side = d
+	var at := n.position + side * (r * float(t.arg("FAR", "1.9")) + 30); var to := n.position + up * top * .4; var lift := float(t.arg("UP", str(top * .3))); light(at, to); await view(at, to, lift); await settle()
+	await snap(who + "_0無傷", at, to, lift); var eye := at + up * lift; var w := p.grand
+	var blow := func(i: int) -> void:   # 見えている所へ、遊ぶときと同じ半径で
+		var aim: Vector3 = n.position + up * top * [.3, .6, .15, .45, .8][i % 5] + side.cross(up) * sin(i * 2.4) * r * .6; var hit := w.ray(eye, (aim - eye).normalized(), 2000)
+		w.strike(hit if hit != Vector3.INF else aim, REACH)
+	blow.call(0); var slow := 0; var t0 := Time.get_ticks_msec()
+	while h.bites.is_empty() and Time.get_ticks_msec() - t0 < 5000: var a := Time.get_ticks_msec(); await t.process_frame; slow = maxi(slow, Time.get_ticks_msec() - a)
+	print("%s: 欠けるまで %d ミリ秒、いちばん長い一コマ %d ミリ秒" % [who, Time.get_ticks_msec() - t0, slow])
+	await t.secs(.35); await snap(who + "_1その時", at, to, lift); await t.secs(3); await snap(who + "_2一度", at, to, lift)
+	if not h.bites.is_empty():   # 割れ口を近くから
+		var b: Array = h.bites[0]; var out: Vector3 = b[3].normalized(); await snap(who + "_2近く", b[0] + (out.slide(up).normalized() if out.slide(up).length() > .2 else side) * (b[1] * 2.2 + 12), b[0], maxf((b[0] - n.position).dot(up), 0))
+	for i in int(t.arg("N", "14")): blow.call(i + 1); await calm()
+	await t.secs(4); await snap(who + "_3何度も", at, to, lift); print("%s: 欠け %d 秒" % [who, h.bites.size()]); await back(who, at, to, lift)
+
+func wood() -> void:
+	var spot := t.meadow(p, Planet.latlon(20, 60)) * p.R; await view(spot, spot + spot.cross(Vector3.UP)); await settle()
+	var all := p.things_near(spot, 400).filter(func(f): return f.kind == Fragile.TREE); var best := spot; var most := -1
+	for f in all.slice(0, 80): var n: int = all.filter(func(q): return q.pos().distance_to(f.pos()) < 40).size(); if n > most: most = n; best = f.pos()
+	var out := (best - spot).normalized(); var at := best - out * 24; var to := best + best.normalized() * 3; light(at, to); await view(at, to); await settle(); await t.until(func(): return p.stumps._wanted.is_empty() and p.stumps._making == null, 20)
+	await snap("木_0無傷", at, to); t.m._break(p, all.filter(func(f): return f.pos().distance_to(best) < 22), true, at + out * 6, 40)   # 狙いは丘の向こうへ抜けるので、技と同じ入口から、見えている木立へ
+	await t.secs(.6); await t.shot("木_1その時"); await t.secs(4); await snap("木_2そのあと", at, to)
+	var cut := all.filter(func(f): return p.stumps.standing.has(f.id)); cut.sort_custom(func(a, b): return a.pos().distance_to(at) < b.pos().distance_to(at)); print("折れた木 %d 秒" % cut.size())
+	for i in mini(cut.size(), 2): var q: Vector3 = cut[i].pos(); await snap("木_3根もと%d" % i, q + (at - q).slide(q.normalized()).normalized() * 4, q + q.normalized() * .6)
+	await back("木", at, to)
+	var rock: Array = p.things_near(at, 500).filter(func(f): return f.kind == Fragile.ROCK and f.shown); rock.sort_custom(func(a, b): return a.at.basis.get_scale().x > b.at.basis.get_scale().x)
+	for i in mini(rock.size(), 2):
+		var f: Fragile = rock[i]; var k := f.at.basis.get_scale().x; var q := f.pos(); var a := q + (at - q).slide(q.normalized()).normalized() * (k * 3 + 4); light(a, q); await snap("岩%d_0無傷" % i, a, q + q.normalized() * k)
+		t.m._break(p, [f], false, a, 20); await t.secs(.4); await t.shot("岩%d_1その時" % i); await t.secs(4); await snap("岩%d_2そのあと" % i, a, q + q.normalized() * k)
+
+func marks() -> void:
+	var spot := t.meadow(p, Planet.latlon(50, 60)) * p.R; var up := spot.normalized(); var side := up.cross(Vector3.UP).normalized(); light(spot, spot + side); var i := 0
+	for q in [["くぼみ", Scars.Mark.HOLLOW], ["割れた土", Scars.Mark.ROOTS], ["刺し跡", Scars.Mark.STABS]]:
+		var to := (spot + side * 60).normalized(); to *= p.R + p.ground(to); await view(spot, to, 14); await settle()
+		if i == 0: await snap("跡_0無傷", spot, to, 14)
+		t.m._break(p, p.things_near(to, 50).filter(func(f): return not p.scars.has(f.id)), true, to, 50); p.wreck(to, 50, [] as Array[City], q[1]); i += 1
+		await t.secs(4); await snap("跡_%d%s" % [i, q[0]], spot, to, 14); await snap("跡_%d%s近く" % [i, q[0]], to - side * 26, to, 1); p.mend(to, 100)
+
+func pillar(slim: bool) -> void:
+	var sun: Vector3 = (g.star.global_position - p.global_position).normalized(); var best: Gem.Pillar = null; var name := "柱細め" if slim else "柱峰"
+	for q in p.gem.pillars: if q.thick > 0 and q.foot.normalized().dot(sun) > .4 and (q.h < 100 and q.h > 25) == slim and (best == null or (q.h / q.w > best.h / best.w if slim else q.h > best.h)): best = q
+	var up := best.foot.normalized(); var side := up.cross(Vector3.UP).normalized(); var at := best.foot + side * (best.h * .7 + 12); var to := best.foot + best.up * best.h * .45; var lift := best.h * .35
+	if g.near != p or not g.on_foot(): await t.land(p, (at + side * 40).normalized())
+	light(at, to); await view(at, to, lift); await settle(); await snap(name + "_0無傷", at, to, lift)
+	for i in 1 + int(t.arg("N", "8")):
+		p.grand.strike(best.foot + best.up * best.h * [.5, .3, .7, .2, .6][i % 5] + (at - best.foot).slide(best.up).normalized().rotated(best.up, sin(i * 2.4)) * best.w, REACH if not slim else 30.0); await calm()
+		if i == 0: await t.secs(.35); await snap(name + "_1その時", at, to, lift); await t.secs(3); await snap(name + "_2一度", at, to, lift); await snap(name + "_2近く", best.foot + (at - best.foot) * .5, to, best.h * .4)
+	await t.secs(4); await snap(name + "_3何度も", at, to, lift); await back(name, at, to, lift)
+
+func door() -> void:
+	var sun: Vector3 = (g.star.position - p.position).normalized(); var n: MeshInstance3D = p.doors.reduce(func(a, b): return a if a.position.normalized().dot(sun) > b.position.normalized().dot(sun) else b); var up := n.position.normalized()
+	var at := n.position + n.basis.z * 9 + n.basis.x * 3; var to := n.position + up * 2.3; light(at, to); await view(at, to); await settle(); await snap("扉_0無傷", at, to)
+	p.grand.strike(to + n.basis.z * 2 + n.basis.x * 2, 14); await calm(); await t.secs(.3); await snap("扉_1その時", at, to); await t.secs(3); await snap("扉_2一度", at, to)
+	for i in 8: p.grand.strike(to + n.basis.z * 3 * (1 if i % 2 else -1) + n.basis.x * sin(i * 2.4) * 3, 40); await calm()
+	await t.secs(4); await snap("扉_3何度も", at, to); await snap("扉_3裏", n.position - n.basis.z * 7 + n.basis.x * 3, to); await back("扉", at, to)
+
+func ruin() -> void:
+	var n := p.ruins[0]; var up := n.basis.y; var w := p.grand; var way := n.position + n.basis.z * 120 + n.basis.x * 24; var to := n.position + n.basis.z * 70 + up * 7; light(way, to); await view(way, to, 6); await settle(); await snap("参道_0無傷", way, to, 6)
+	var ivy: Array = n.get_meta("ivy", []); var near := ivy.filter(func(q): return Vector2(q.x, q.y).length() < 50); var c: Vector2 = near[0] if near else Vector2(0, 44); var post := n.position + n.basis * Vector3(c.x, 8, c.y); var off := n.basis * Vector3(c.x, 0, c.y).normalized(); var close := post - up * 8 + off * 15
+	light(close, post); await view(close, post); await settle(); await snap("蔦_0無傷", close, post); w.strike(post + off * 3, 20); await calm(); await t.secs(3.5); await snap("蔦_2一度", close, post)
+	light(way, to); w.strike(n.position + n.basis.z * 80 + up * 7, 30); await calm(); await t.secs(.3); await snap("参道_1その時", way, to, 6); await t.secs(3); await snap("参道_2一度", way, to, 6)
+	for i in 12: w.strike(n.position + n.basis.z * (55 + i * 6) + up * 7 + n.basis.x * sin(i * 2.4) * 12, REACH); await calm()
+	for i in 6: w.strike(post + off * 3 + up * (i * 3 - 6), 40); await calm()
+	await t.secs(4); await snap("参道_3何度も", way, to, 6); await snap("蔦_3何度も", close, post); var far := n.position + n.basis.z * 90 + n.basis.x * 70; await snap("石室_3何度も", far, n.position + up * 14, 12); await back("参道", way, to, 6)

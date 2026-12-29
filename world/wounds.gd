@@ -43,7 +43,7 @@ func _door(i: int) -> void:
 # 水晶の柱。見上げる峰と晶洞は欠けるだけで、ほかは中ほどから折れることがある
 func _pillar(i: int) -> void:
 	var q := p.gem.pillars[i]; var id := name_of("pillar:%d" % i)
-	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, maxf(q.w * .8, 1.5), 24, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0)
+	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, maxf(q.w * 1.3, 1.5), 24, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0)
 
 # 自然遺産 n の形は、もう光線で調べられるか
 func known(n: Node3D) -> bool: var h: Host = hosts.get(name_of("wonder:" + n.get_meta("name"))); return h != null and h.solid != null and h.task < 0

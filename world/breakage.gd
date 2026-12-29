@@ -70,26 +70,37 @@ func _start(h: Host) -> void:
 		if not _solids.has(h.mesh): _solids[h.mesh] = Cut.read(h.mesh, core_of)
 		h.solid = _solids[h.mesh]
 	var hits := h.hits; h.hits = []; h.stale = false
-	h.task = WorkerThreadPool.add_task(_work.bind(h, h.bites.duplicate(), hits)); _busy.append(h)
+	h.task = WorkerThreadPool.add_task(_work.bind(h, h.bites.duplicate(), hits, h.now, h.chunks.duplicate(), h.local.duplicate())); _busy.append(h)
 
-# 裏の糸で: 当たった所を探し、新しい欠けだけをくり抜く。戻る途中など、now が空なら、無傷の形から削り直す
-func _work(h: Host, bites: Array, hits: Array) -> void:
-	h.solid.prepare(); var fresh := []
+# 裏の糸で: 当たった所を探し、新しい欠けだけをくり抜く。戻る途中など、now が空なら、無傷の形から削り直す。
+# now、chunks、local は、始める時に表の糸が渡す。h から読むと、その間に heal が差し替えて、エンジンごと落ちる
+func _work(h: Host, bites: Array, hits: Array, now: Array, chunks: Array, local: Array) -> void:
+	h.solid.prepare(); var fresh := []; var add: bool = not now.is_empty(); var had := bites.size() if add else 0   # 今の形に、もう入っている欠けの数
 	for q: Array in hits:   # 型については、cut.gd のはじめを参照
 		for find: Callable in [_snaps, _spots]:
 			var got: Array = find.call(h, bites, q[0], q[1]); fresh.append_array(got)
 			for f: Array in got: var b: Array = f[0]; if b.size() > 2: bites.append(b)
-	var into := h.at.affine_inverse(); var add: bool = not h.now.is_empty(); var parts: Array = h.now if add else h.solid.parts; var chunks: Array = h.chunks.duplicate() if add else []; var local: Array = h.local.duplicate() if add else []
-	for b: Array in bites.slice(local.size()):
-		var c := _chunk(h, b); var m: Array[Plane] = []
-		for f in c: m.append(into * f)
-		parts = Cut.carve(parts, h.solid, m, local, clampf(_wide(h, b) / 7, .12, 4) / h.at.basis.get_scale().length() * sqrt(3)); chunks.append(c); local.append(m)
+	var into := h.at.affine_inverse(); var parts: Array = now if add else h.solid.parts
+	if not add: chunks = []; local = []
+	for b: Array in bites.slice(had):
+		for one: Array in _chunks(h, b):
+			var c: Array[Plane] = one; var m: Array[Plane] = []
+			for f in c: m.append(into * f)
+			parts = Cut.carve(parts, h.solid, m, local, clampf(_wide(h, b) / 7, .12, 4) / h.at.basis.get_scale().length() * sqrt(3)); chunks.append(c); local.append(m)
 	h.made = {"now": parts, "local": local, "parts": Cut.tidy(parts), "bites": bites, "chunks": chunks, "fresh": fresh}
 
 static func _wide(h: Host, b: Array) -> float:   # 割れ口の細かさを決める、欠けの幅
 	var r: float = b[1]; var sd: int = b[2]
 	if sd < 0: r = h.posts[-sd - 1][2]; r *= 2
 	return r
+# 欠け一つをくり抜く塊。大きな一つのふちに、小さなものを重ねる。一つだけだと、ふちが定規で切ったようにまっすぐになる
+const LOBES := 3
+static func _chunks(h: Host, b: Array) -> Array[Array]:
+	var out: Array[Array] = [_chunk(h, b)]; var sd: int = b[2]; var r: float = b[1]; var mid: Vector3 = b[0]; var lay: Vector3 = b[3]
+	if sd < 0: return out
+	var rng := RandomNumberGenerator.new(); rng.seed = sd; var n := lay.normalized(); var x := n.cross(Vector3(.21, .32, .93)).normalized()
+	for i in LOBES: out.append(_chunk(h, [mid + x.rotated(n, (i + rng.randf_range(-.3, .3)) * TAU / LOBES) * r * rng.randf_range(.55, .72), r * rng.randf_range(.3, .48), sd + i + 1, lay]))
+	return out
 static func _chunk(h: Host, b: Array) -> Array[Plane]:
 	var mid: Vector3 = b[0]; var r: float = b[1]; var sd: int = b[2]; var lay: Vector3 = b[3]
 	if sd >= 0:
@@ -260,12 +271,12 @@ static func _core(m: Material) -> Material:
 			if emit > .5: return Themes.mat(c.darkened(.5), 0, 0, .3, 9)
 			match kind:
 				1, 6: return Themes.mat(Color(.58, .45, .32), 0, 0, .9, 6)   # 木の芯
-				7: return rock.call(c.lightened(.16))   # 風にさらされていない岩は、少し明るい
+				7: var o := m.duplicate(); o.set_shader_parameter("moss", 0.0); o.set_shader_parameter("base", c * Cut.FRESH); return o   # 地層も割れ目も、そのまま中へ続く
 				4, 8: return Themes.mat(c.darkened(.35), 0, .1, .6, 4)
 				9: return Themes.mat(c.lerp(Color(.45, .62, .72), .35), 0, 0, .3, 7) if c.get_luminance() > .7 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い
 			if c.g > maxf(c.r, c.b) * 1.3: return Themes.mat(c.darkened(.3), 0, 0, .95, m.get_shader_parameter("kind"))   # 茂みは、中まで緑
 			return Themes.mat(c.lerp(Color(.5, .47, .43), .6), 0, 0, .95, 7)
-		"cliff": return rock.call(Color(.40, .35, .30))
-		"relic": return rock.call(Color(.52, .50, .46))
+		"cliff": var o := m.duplicate(); o.set_meta("bare", true); return o
+		"relic": return rock.call(Color(.43, .42, .39))   # 風化して黒ずんだ表面より、少しだけ明るい
 		"leaf", "pool", "falls", "spray", "water": return null
 	return m
