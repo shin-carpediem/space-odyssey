@@ -757,7 +757,7 @@ func _tell_dents(to: Array, list: Array) -> void:
 	var held: Array = list.reduce(func(a, c): return a + c.kept.filter(func(q): return not q in a), []); var mask := PackedInt32Array(list.map(func(c): return _mask(c.kept, held)))
 	for m in to:
 		m.set_shader_parameter("dent_n", list.size()); m.set_shader_parameter("dent", at)
-		if not held.is_empty(): m.set_shader_parameter("held", PackedVector4Array(held.map(func(c): return Vector4(c.center.x, c.center.y, c.center.z, c.radius))))
+		if not held.is_empty(): m.set_shader_parameter("held", PackedVector4Array(held.map(func(c): return Vector4(c.center.x, c.center.y, c.center.z, c.span()))))
 		m.set_shader_parameter("held_n", held.size()); m.set_shader_parameter("dent_k", mask)
 	_tell_depth(to, list)
 func _tell_depth(to: Array, list: Array) -> void:
@@ -787,7 +787,7 @@ func adopt(mesh: Mesh) -> void:
 # 壊した跡を残す。同じ所なら広げるだけ
 func wreck(pos: Vector3, r: float, kept: Array[City] = []) -> void:
 	var a: Array = scars.wrecks.get_or_add(_crater_key(), []); var d := pos.normalized()
-	kept = kept.filter(func(c): return c.distance(d) < c.radius + r * 1.7); var spare := _marks(kept)   # 届かなかった街まで覚えない
+	kept = kept.filter(func(c): return c.distance(d) < c.span() + r * 1.7); var spare := _marks(kept)   # 届かなかった街まで覚えない
 	var near := a.filter(func(w): return Vector3(w[0], w[1], w[2]).distance_to(d) * R < w[3] * .5 and _named(w[4] if w.size() > 4 else []) == kept)
 	if near.is_empty(): a.append([d.x, d.y, d.z, r] + ([spare] if spare else []))
 	else: near[0][3] = maxf(near[0][3], r)
@@ -828,7 +828,7 @@ func in_crater(pos: Vector3) -> bool:
 func dig(pos: Vector3, r: float, depth: float, kept: Array[City] = []) -> void:
 	var a: Array = scars.craters.get_or_add(_crater_key(), [])
 	var dir := pos.normalized()
-	kept = kept.filter(func(c): return c.distance(dir) < c.radius + r * 1.7 + 4 + maxf(12, r * .2))   # 届かなかった街まで覚えない
+	kept = kept.filter(func(c): return c.distance(dir) < c.span() + r * 1.7 + 4 + maxf(12, r * .2))   # 届かなかった街まで覚えない
 	a.append([dir.x, dir.y, dir.z, r, depth] + ([_marks(kept)] if kept else []))
 	if a.size() > Scars.MAX_CRATERS: a.pop_front()   # 古いものから風化する
 	_reshape()

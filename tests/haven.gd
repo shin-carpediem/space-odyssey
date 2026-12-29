@@ -26,9 +26,9 @@ func off(q: City, d: float, turn := 0.0) -> Vector3: var th := 2 * asin(d / 2 / 
 # 街の様子。守られていれば、技の前後で変わらない
 func look_of(p: Planet, q: City) -> Dictionary:
 	var ground := []
-	for i in 60: ground.append(snappedf(p.height(off(q, q.radius * sqrt((i + .5) / 60.0) * .9999, i * 2.4)), .001))
+	for i in 60: ground.append(snappedf(p.height(off(q, q.span() * sqrt((i + .5) / 60.0) * .9999, i * 2.4)), .001))
 	return {"壊れたもの": q.things.filter(func(f): return p.scars.has(f.id)).size(), "崩れた建物": q.buildings.filter(func(b): return b.broken).size(), "瓦礫": q._rubble.size(), "地面": ground, "住人": q.people.size(), "乗り物": q.rides.size() + q.vehicles.size(),
-		"見える物": q.things.filter(func(f): return f.shown).size(), "汚れ": p.scars.wrecks.get(p._crater_key(), []).any(func(w): return q.distance(Vector3(w[0], w[1], w[2])) < q.radius + w[3] * 1.1 and not q in p._named(w[4] if w.size() > 4 else []))}
+		"見える物": q.things.filter(func(f): return f.shown).size(), "汚れ": p.scars.wrecks.get(p._crater_key(), []).any(func(w): return q.distance(Vector3(w[0], w[1], w[2])) < q.span() + w[3] * 1.1 and not q in p._named(w[4] if w.size() > 4 else []))}
 
 func same(p: Planet, q: City, was: Dictionary, what: String) -> void:
 	var now := look_of(p, q)
@@ -47,24 +47,24 @@ func clean(p: Planet) -> void:
 func borders() -> void:
 	title = "境"
 	for q in earth.cities.slice(0, 6):
-		var up := off(q, q.radius - 1); var out := off(q, q.radius + 1)
+		var up := off(q, q.span() - 1); var out := off(q, q.span() + 1)
 		check(q.holds(up * (q.R + q.h + 1.7)) and not q.holds(out * (q.R + q.h + 1.7)), "敷地の縁で、内と外が分かれる " + q.title)
 		check(not q.holds(q.center * (q.R + q.h + q.roof() + 5)), "円の頂より高い空は外")
 		check(q.buildings.all(func(b): return q.film(q.at(b.x, b.z).origin.normalized()) > b.top), "建物が円におさまる " + q.title)
-	check(m.haven.around(earth, off(c, c.radius + 1) * (c.R + c.h + 2), c.origin(), c.origin(), 1).has(c), "縁のすぐ外からなら囲む")
-	check(not m.haven.around(earth, off(c, c.radius - 1) * (c.R + c.h + 2), c.origin(), c.origin(), 1).has(c), "縁のすぐ中からなら囲まない")
+	check(m.haven.around(earth, off(c, c.span() + 1) * (c.R + c.h + 2), c.origin(), c.origin(), 1).has(c), "縁のすぐ外からなら囲む")
+	check(not m.haven.around(earth, off(c, c.span() - 1) * (c.R + c.h + 2), c.origin(), c.origin(), 1).has(c), "縁のすぐ中からなら囲まない")
 
 # 縁から near m 離れて、手前の丘に狙いを遮られない方角
 func clear(near: float) -> float:
 	for i in 24:
-		var d := off(c, c.radius + near, i * TAU / 24); var eye := d * (c.R + earth.ground(d) + 1.7); var hit := earth.raycast(eye, (c.at(0, 0, 60).origin - eye).normalized(), 900)
+		var d := off(c, c.span() + near, i * TAU / 24); var eye := d * (c.R + earth.ground(d) + 1.7); var hit := earth.raycast(eye, (c.at(0, 0, 60).origin - eye).normalized(), 900)
 		if hit == Vector3.INF or c.covers(hit.normalized()): return i * TAU / 24
 	check(false, "見通せる方角がある"); return 0.0
 
 func outside(near: float, some: Array) -> void:
 	for s in some:
 		title = "外から %s (縁から %.0f m)" % [s.name, near]
-		await stand(off(c, c.radius + near, clear(near)) * c.R); await look(c.at(0, 0, 60).origin); await frames(20)
+		await stand(off(c, c.span() + near, clear(near)) * c.R); await look(c.at(0, 0, 60).origin); await frames(20)
 		var was := look_of(earth, c); m.current = s; beats.clear(); var n0 := m.casts; var held: bool = m.haven._ring(c) != null
 		await tap(KEY_Q); var t := 0; var early := false; var quiet := true
 		while m.casts == n0 and t < 120: early = early or stages() > 0 or not earth.falling.is_empty() or earth.scars.broken.size() > 0; t += 1; await frames(1)
@@ -80,28 +80,28 @@ func outside(near: float, some: Array) -> void:
 			var pit: Planet.Crater = earth.craters[-1]; var side := pit.dir.cross(Vector3.UP).normalized(); var low := 0.0
 			for i in 16: low = minf(low, earth.dip((pit.dir + side.rotated(pit.dir, i * TAU / 16) * pit.r * .5 / earth.R).normalized()))
 			check(low < -10, "円の外は深くえぐれる %.0f" % low)
-			eq(earth.dip(off(c, c.radius - .5)), 0.0, "穴は円の縁で止まる")
+			eq(earth.dip(off(c, c.span() - .5)), 0.0, "穴は円の縁で止まる")
 		await clean(earth); await frames(2)
 
 func settling() -> void:
 	title = "消える"
 	beats.clear(); check(await until(func(): return m.haven._rings.is_empty(), 12), "最後の技がおさまれば、円は消える"); check(beats.has(["fade", c]) and beats.has(["gone", c]), "静かに薄れてから消える"); check(not earth.get_children().any(func(n): return n is Dome and not n.is_queued_for_deletion()), "姿も残らない")
-	await stand(off(c, c.radius + 60) * c.R); await look(c.origin()); pick("天断大刃"); beats.clear(); var n0 := m.casts
+	await stand(off(c, c.span() + 60) * c.R); await look(c.origin()); pick("天断大刃"); beats.clear(); var n0 := m.casts
 	for i in 6: await tap(KEY_Q); await frames(8)
 	await secs(2); eq(m.casts, n0 + 6, "待つあいだに続けて唱えた技も、みな放たれる"); eq(beats.count(["run", c]), 1, "続けて使っても、円は一度だけ閉じる")
 	check(await until(func(): return m.haven._rings.is_empty(), 25), "続けて使っても、残り続けない"); await clean(earth)
 
 func walking() -> void:
 	title = "通り抜ける"
-	await stand(off(c, c.radius + 12) * c.R); await look(c.origin()); pick("天断大刃"); await tap(KEY_Q); await secs(1); check(m.haven._ring(c) != null, "円が張られている")
+	await stand(off(c, c.span() + 12) * c.R); await look(c.origin()); pick("天断大刃"); await tap(KEY_Q); await secs(1); check(m.haven._ring(c) != null, "円が張られている")
 	await hold([KEY_W, KEY_SHIFT], 3); check(c.covers(here().normalized()), "歩いて円の中へ入れる %.0f" % c.distance(here().normalized()))
 	var at := here(); await secs(.5); check(here().distance_to(at) < 3, "中で挟まれたり、押し出されたりしない"); await clean(earth)
 
 func wildlife() -> void:
 	title = "動物"
-	await stand(off(c, c.radius + 40) * c.R); await look(c.origin())
+	await stand(off(c, c.span() + 40) * c.R); await look(c.origin())
 	var kind: Species = Species.of(earth.body.habitat()).filter(func(q): return q.move == "walk")[0]; var pets := []
-	for d in [c.radius - 30, c.radius + 25]: var pet := Creature.new(kind, off(c, d, .1) * earth.R, c.center.slide(off(c, d)).normalized(), 1.0); pet.follow = 60; earth.add_child(pet); g.fauna.planet = earth; g.fauna.list.append(pet); pets.append(pet)
+	for d in [c.span() - 30, c.span() + 25]: var pet := Creature.new(kind, off(c, d, .1) * earth.R, c.center.slide(off(c, d)).normalized(), 1.0); pet.follow = 60; earth.add_child(pet); g.fauna.planet = earth; g.fauna.list.append(pet); pets.append(pet)
 	await frames(2); pick("万剣降臨"); await tap(KEY_Q); var inner := 0.0; var outer := 0.0
 	for i in 400: await frames(1); inner = maxf(inner, pets[0].scared); outer = maxf(outer, pets[1].scared)
 	eq(inner, 0.0, "街の中の動物は逃げない"); check(outer > 0, "街の外の動物は逃げる"); g.fauna.clear(); await clean(earth)
@@ -110,7 +110,7 @@ func off_flat(d: Vector3) -> Vector3: return d.cross(Vector3.UP).normalized()
 func far() -> void:
 	title = "街から遠く"
 	await until(func(): return m.haven._rings.is_empty(), 12)
-	var lone := func(d: Vector3) -> float: return earth.cities.map(func(q): return q.distance(d) - q.radius).min()
+	var lone := func(d: Vector3) -> float: return earth.cities.map(func(q): return q.distance(d) - q.span()).min()
 	var spots := range(400).map(func(i): return Planet.latlon(-60 + i % 13 * 10, i * 11)).filter(func(d): return earth.height(d) > earth.sea + 8); spots.sort_custom(func(a, b): return lone.call(a) > lone.call(b))
 	var spot: Vector3 = spots[0]; await stand(spot * earth.R); await look(here() + off_flat(spot) * 100)
 	check(lone.call(spot) > 1300, "近くに街がない %.0f" % lone.call(spot)); check(attacks().all(func(s): return s.name == "巨星隕墜" or m._guarded(s).is_empty()), "囲む街がない")
@@ -135,24 +135,24 @@ func within() -> void:
 
 func healing() -> void:
 	title = "回復"
-	var f: Fragile = c.things.filter(func(q): return q.kind == Fragile.BUILDING and c.distance(q.pos().normalized()) > c.radius * .6)[0]
+	var f: Fragile = c.things.filter(func(q): return q.kind == Fragile.BUILDING and c.distance(q.pos().normalized()) > c.span() * .6)[0]
 	earth.set_broken(f, true); var side := (f.pos().normalized() - c.center).normalized()
-	await stand((c.center + side * (c.radius + 20) / c.R).normalized() * c.R); await look(f.pos()); await until(func(): return m.haven._rings.is_empty(), 12)
+	await stand((c.center + side * (c.span() + 20) / c.R).normalized() * c.R); await look(f.pos()); await until(func(): return m.haven._rings.is_empty(), 12)
 	pick("万象再生"); m.cast(); check(not earth.scars.has(f.id), "壊れた街は、外からでも回復する技で戻る"); check(m.haven._rings.is_empty(), "回復する技は、円に遮られない"); await secs(9)
 
 func marks() -> void:
 	title = "記録"
-	var at := off(c, c.radius + 150) * earth.R; earth.dig(at, 400, 90, [c] as Array[City]); earth.wreck(at, 400, [c] as Array[City]); await until(earth.still, 5)
-	var deep := earth.dip(off(c, c.radius + 160)); check(deep < -20 and earth.dip(off(c, c.radius - 5)) == 0, "穴は縁で止まる %.0f" % deep)
+	var at := off(c, c.span() + 150) * earth.R; earth.dig(at, 400, 90, [c] as Array[City]); earth.wreck(at, 400, [c] as Array[City]); await until(earth.still, 5)
+	var deep := earth.dip(off(c, c.span() + 160)); check(deep < -20 and earth.dip(off(c, c.span() - 5)) == 0, "穴は縁で止まる %.0f" % deep)
 	var back: Dictionary = JSON.parse_string(JSON.stringify({"c": earth.scars.craters, "w": earth.scars.wrecks})); earth.scars.craters = back.c; earth.scars.wrecks = back.w
-	earth._reshape(); earth._tell_wrecks(); await until(earth.still, 5); near_eq(earth.dip(off(c, c.radius + 160)), deep, .01, "書いて読んでも、外の穴は同じ"); eq(earth.dip(off(c, c.radius - 5)), 0.0, "街は守られたまま")
-	check(not earth.razed(off(c, c.radius - 5)) and earth.razed(off(c, c.radius + 60)), "汚れも縁で止まる")
+	earth._reshape(); earth._tell_wrecks(); await until(earth.still, 5); near_eq(earth.dip(off(c, c.span() + 160)), deep, .01, "書いて読んでも、外の穴は同じ"); eq(earth.dip(off(c, c.span() - 5)), 0.0, "街は守られたまま")
+	check(not earth.razed(off(c, c.span() - 5)) and earth.razed(off(c, c.span() + 60)), "汚れも縁で止まる")
 	await clean(earth); var d := c.center; earth.scars.craters["1:2"] = [[d.x, d.y, d.z, 60, 15]]; earth._reshape(); await until(earth.still, 5); near_eq(earth.dip(d), -15, .1, "前の記録の、街の中の穴は、えぐれたまま読める")
 	earth.fill(c.origin(), 200); await until(earth.still, 5); near_eq(earth.dip(d), 0, .01, "回復すれば戻る")
 
 func elsewhere() -> void:
 	title = "ほかの星"
-	var p := planet("火星"); var q: City = p.cities[0]; await clean(earth); g.mode = g.Mode.FLY; await ship_at(p, off(q, q.radius + 60), 30); await until(func(): return not q.people.is_empty(), 5)
-	g.ship.show_outside(); g.mode = g.Mode.WALK; await stand(off(q, q.radius + 60) * p.R); await look(q.origin()); await frames(5)
+	var p := planet("火星"); var q: City = p.cities[0]; await clean(earth); g.mode = g.Mode.FLY; await ship_at(p, off(q, q.span() + 60), 30); await until(func(): return not q.people.is_empty(), 5)
+	g.ship.show_outside(); g.mode = g.Mode.WALK; await stand(off(q, q.span() + 60) * p.R); await look(q.origin()); await frames(5)
 	var was := look_of(p, q); pick("暗黒太陽崩壊"); m.cast(); await secs(1.2); check(m.haven._ring(q) != null, "囲む"); await until(func(): return stages() == 0, 12); await secs(1); same(p, q, was, "火星の街")
 	g.load_system(3); await frames(5); check(m.haven._rings.is_empty(), "星系を移れば、円も片づく")

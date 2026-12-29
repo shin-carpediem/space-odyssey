@@ -82,7 +82,9 @@ func origin() -> Vector3: return center * (R + h)
 func distance(dir: Vector3) -> float: return dir.distance_to(center) * R
 
 # --- 敷地の内と外 --- 守りの円も、技が街に効くかも、みなここで決める
-func covers(dir: Vector3) -> bool: return distance(dir) < radius
+# 街の広さ (中心から、技の及ばない縁まで)。円も、穴や汚れの止まる縁も、これだけを読む。街が敷地より広くなったら、ここを替える
+func span() -> float: return radius
+func covers(dir: Vector3) -> bool: return distance(dir) < span()
 # pos (星の座標) にいる者は、街の中にいるか。円の頂より高い空は、敷地の上でも街の外
 func holds(pos: Vector3) -> bool: return covers(pos.normalized()) and pos.length() - R - h < roof()
 # 守りの円が受けているあいだ、近くの住人は空を見上げる。k は 0〜1
@@ -92,14 +94,14 @@ func marvel(k: float) -> void: _awe = k
 var _roof := [-1, 0.0]       # 測ったときの建物の数と、頂の高さ
 func roof() -> float:
 	if _roof[0] != buildings.size():
-		_roof = [buildings.size(), radius * .55]
-		for b in buildings: _roof[1] = maxf(_roof[1], minf((b.top + 6) / _swell(minf((Vector2(b.x, b.z).length() + b.radius) / radius, .97)), radius * 1.25))
+		_roof = [buildings.size(), span() * .55]
+		for b in buildings: _roof[1] = maxf(_roof[1], minf((b.top + 6) / _swell(minf((Vector2(b.x, b.z).length() + b.radius) / span(), .97)), span() * 1.25))
 	return _roof[1]
-func film(dir: Vector3) -> float: return roof() * _swell(minf(distance(dir) / radius, 1))
+func film(dir: Vector3) -> float: return roof() * _swell(minf(distance(dir) / span(), 1))
 # 半球より少しふくらませて、縁に近い塔もおさめる。2.5 は haven.gdshaderinc の SWELL と一致させること
 static func _swell(q: float) -> float: return pow(1 - pow(q, 2.5), 1 / 2.5)
 # 円の外でえぐられた地面の、dir に残る割合。敷地の中と縁では 0。縁の外は、穴の広さに見合う土手になる (r は穴の半径)。dent.gdshaderinc の bank と同じ式
-func bank(dir: Vector3, r: float) -> float: return smoothstep(radius + 4, radius + 4 + maxf(12, r * .2), distance(dir))
+func bank(dir: Vector3, r: float) -> float: return smoothstep(span() + 4, span() + 4 + maxf(12, r * .2), distance(dir))
 
 # 接平面座標と高度から、惑星ローカルの姿勢を作る
 func at(x: float, z: float, alt := 0.0, yaw := 0.0) -> Transform3D:

@@ -63,10 +63,10 @@ const SHIVER := 2.4          # 届かなくても、力の及ぶ半径のこの�
 # at を中心に r まで届く力が、円に当たる。from は力の来る所
 func press(at: Vector3, r: float, from := _from) -> void:
 	for c in kept:
-		var dir := at.normalized(); var gap := c.distance(dir) - c.radius
+		var dir := at.normalized(); var gap := c.distance(dir) - c.span()
 		if gap >= r * SHIVER or not _felt: continue
 		var spot := dir * (c.R + c.h + c.film(dir))
-		if gap >= 0: spot = (c.center + (dir - c.center).normalized() * c.radius / c.R).normalized() * (c.R + c.h + maxf(r - gap, r * .3) * .25)
+		if gap >= 0: spot = (c.center + (dir - c.center).normalized() * c.span() / c.R).normalized() * (c.R + c.h + maxf(r - gap, r * .3) * .25)
 		elif not _within(c, from): spot = _cross(from, dir * (c.R + c.h), func(q): return _within(c, q))
 		_felt.call(c, spot, clampf(r / 90, .4, 1.5) * (1 - .6 * clampf(gap / r / SHIVER, 0, 1)))
 

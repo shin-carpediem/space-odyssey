@@ -18,10 +18,10 @@ func _init(c: City, theme: String, from: Vector3) -> void:
 	var up := c.center; var face := (from.normalized() - up).slide(up); face = face.normalized() if face.length() > 1e-6 else c.east
 	transform = Transform3D(Basis(face, up, face.cross(up)), c.origin())
 	var col: Array = LIGHT.get(theme, LIGHT.earth); var high := c.roof()
-	_mat = Shape.shader("haven", {"r": c.radius, "R": c.R, "base": c.R + c.h, "high": high, "tint": Fx.tone(col[0]), "tint2": Fx.tone(col[1]), "odd": 0.0 if theme == "earth" else 1.0})
+	_mat = Shape.shader("haven", {"r": c.span(), "R": c.R, "base": c.R + c.h, "high": high, "tint": Fx.tone(col[0]), "tint2": Fx.tone(col[1]), "odd": 0.0 if theme == "earth" else 1.0})
 	_mat.render_priority = 3   # 雲と大気 (1, 2) より後に描く。でないと昼の空に塗りつぶされる
 	material_override = _mat
-	var w := c.radius * 1.05; custom_aabb = AABB(Vector3(-w, -w * w / c.R, -w), Vector3(w * 2, high + w * w / c.R + 1, w * 2))
+	var w := c.span() * 1.05; custom_aabb = AABB(Vector3(-w, -w * w / c.R, -w), Vector3(w * 2, high + w * w / c.R + 1, w * 2))
 
 # 一コマ分の姿。run, rise: 円が走った割合と膜が立った割合 / seal: 閉じてからの秒 / show: 消え残り / lum: 空の明るさ
 func pose(dt: float, run: float, rise: float, seal: float, show: float, lum: float) -> void:
@@ -32,9 +32,9 @@ func pose(dt: float, run: float, rise: float, seal: float, show: float, lum: flo
 
 # 力が当たった。at は星の座標、power は 0〜1.5
 func ripple(at: Vector3, power: float) -> void:
-	var d := at.normalized(); var flat := (d - _city.center).slide(_city.center); var q := minf(_city.distance(d) / _city.radius, 1)
+	var d := at.normalized(); var flat := (d - _city.center).slide(_city.center); var q := minf(_city.distance(d) / _city.span(), 1)
 	var l := basis.inverse() * (flat.normalized() * q if flat.length() > 1e-6 else Vector3.ZERO)
-	var m := Vector3(l.x * _city.radius, clampf(at.length() - _city.R - _city.h, 0, _city.roof()), l.z * _city.radius)
+	var m := Vector3(l.x * _city.span(), clampf(at.length() - _city.R - _city.h, 0, _city.roof()), l.z * _city.span())
 	if _hits.any(func(h): return _now - h[1] < .12 and h[0].distance_to(m) < 20): return   # 同じ所に一度に重ねない
 	if _hits.size() >= HITS: _hits.pop_front()
 	_hits.append([m, _now, power])

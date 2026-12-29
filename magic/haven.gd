@@ -26,7 +26,7 @@ var _gap := 0.0
 # eye から放つ技の力が、from から to までの道すじの r 以内に届くとき、囲むべき街。eye がその敷地の中なら、囲まない
 func around(p: Planet, eye: Vector3, from: Vector3, to: Vector3, r: float) -> Array[City]:
 	var up := eye.normalized(); var see := minf(SIGHT, sqrt(2 * p.R * maxf(eye.length() - p.R - p.ground(up), 2)) + sqrt(2 * p.R * 40))   # 地平までの隔たりに、高さ 40m の街並みが頭を出す分を足す
-	return p.cities.filter(func(c): return not c.holds(eye) and (c.distance(up) < c.radius + see or Geometry3D.get_closest_point_to_segment(c.origin(), from, to).distance_to(c.origin()) < c.radius + r))
+	return p.cities.filter(func(c): return not c.holds(eye) and (c.distance(up) < c.span() + see or Geometry3D.get_closest_point_to_segment(c.origin(), from, to).distance_to(c.origin()) < c.span() + r))
 
 # --- 技を待たせる ---
 # need() が返す街を囲み、閉じきってから go(囲んだ街, 待ったか) を呼ぶ。囲む街がないか、もう閉じていれば、その場で呼ぶ。from は術者の所。待たせたら true
@@ -84,7 +84,7 @@ func tick(dt: float, lum: float, eye: Vector3) -> void:
 
 # 縁のすぐ外で、まだ火が燃えているか
 func _burning(c: City) -> bool:
-	return c.get_tree().get_nodes_in_group("fire").any(func(n): var d := c.distance(n.position.normalized()) - c.radius; return n.get_parent() == c.get_parent() and d >= 0 and d < 80)
+	return c.get_tree().get_nodes_in_group("fire").any(func(n): var d := c.distance(n.position.normalized()) - c.span(); return n.get_parent() == c.get_parent() and d >= 0 and d < 80)
 
 # 技の見た目を円の縁で切るための値 (shaders/haven.gdshaderinc)。カメラに近い二つまで
 func _tell(eye: Vector3) -> void:
@@ -92,5 +92,5 @@ func _tell(eye: Vector3) -> void:
 	near.sort_custom(func(a, b): return a.dome.global_position.distance_squared_to(eye) < b.dome.global_position.distance_squared_to(eye))
 	for i in 2:
 		var a := Vector4.ZERO; var b := Vector4.ZERO
-		if i < near.size(): var c: City = near[i].city; var o: Vector3 = c.get_parent().global_position; var up := c.center * c.roof(); a = Vector4(o.x, o.y, o.z, c.R + c.h); b = Vector4(up.x, up.y, up.z, c.radius / c.R)
+		if i < near.size(): var c: City = near[i].city; var o: Vector3 = c.get_parent().global_position; var up := c.center * c.roof(); a = Vector4(o.x, o.y, o.z, c.R + c.h); b = Vector4(up.x, up.y, up.z, c.span() / c.R)
 		RenderingServer.global_shader_parameter_set("haven_a%d" % i, a); RenderingServer.global_shader_parameter_set("haven_b%d" % i, b)
