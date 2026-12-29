@@ -217,7 +217,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | | `scars.gd` / `fragile.gd` | 傷跡の記録 / 壊せるもの |
 | | `earth.bin` | 地球の海岸線 |
 | `life/` | `species.gd` / `creature.gd` / `fauna.gd` | 種の表と体 / 1体の動きと騎乗 / 出現と視線の判定 |
-| | `monsters.gd` / `person.gd` | 敵の姿・動き・当たり判定 / 住人 (その土地の生き物) |
+| | `monsters.gd` / `foe.gd` / `ward.gd` / `person.gd` | 敵の現れ方・姿・当たり判定 / 敵一体の体と動き / 遺構の番人 / 住人 (その土地の生き物) |
 | `player/` | `ship.gd` / `cockpit.gd` / `walker.gd` / `combat.gd` | 操縦と船体 / 操縦席 / 徒歩 / 海賊戦 |
 | `magic/` | `magic.gd` / `arcana.gd` / `fx.gd` | 呪文 / 岩・水・鋼・光条などの大技 / 技の部品 |
 | `sound/` | `sound.gd` / `make.py` / `*.ogg`・`*.wav` | 場面に合わせた音の出し入れと足音 / 音を式から作る道具 / その結果 |
