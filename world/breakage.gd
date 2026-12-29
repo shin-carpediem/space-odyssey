@@ -228,6 +228,7 @@ static func _core(m: Material) -> Material:
 				7: return rock.call(c.lightened(.16))   # 風にさらされていない岩は、少し明るい
 				4, 8: return Themes.mat(c.darkened(.35), 0, .1, .6, 4)
 				9: return Themes.mat(c.lerp(Color(.45, .62, .72), .35), 0, 0, .3, 7) if c.get_luminance() > .7 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い
+			if c.g > maxf(c.r, c.b) * 1.3: return Themes.mat(c.darkened(.3), 0, 0, .95, m.get_shader_parameter("kind"))   # 茂みは、中まで緑
 			return Themes.mat(c.lerp(Color(.5, .47, .43), .6), 0, 0, .95, 7)
 		"cliff": return rock.call(Color(.40, .35, .30))
 		"relic": return rock.call(Color(.52, .50, .46))

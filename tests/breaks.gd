@@ -143,6 +143,7 @@ func colliding() -> void:
 
 func rows() -> void:
 	title = "まとめて描く物"
+	var bush: Color = Breakage.core_of(Themes.mat(Color(.1, .4, .12))).get_shader_parameter("base"); check(bush.g > bush.r * 2, "茂みの割れ口は、中まで緑")
 	if b: b.free()
 	b = Breakage.new(); root.add_child(b); told = []; b.ground = func(_d): return 1000.0
 	b.broke = func(at, out, r, ma): told.append([at, out, r, ma])
