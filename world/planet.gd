@@ -354,6 +354,16 @@ func in_city(dir: Vector3, margin := 15.0) -> bool:
 	for c in cities:
 		if c.distance(dir) < c.radius + margin: return true
 	return false
+# dir に立つ人から、街 c が見渡せるか: 乾いた平らな地面で、縁までのあいだに、街を隠す高まりがない
+func overlooks(dir: Vector3, c: City) -> bool:
+	var h := height(dir); var foot := dir * (R + h); var to := c.center - dir
+	if h < sea + 1 or in_crater(dir): return false
+	for s in [Vector3.UP, Vector3.RIGHT]: for k in [-8, 8]: if absf(height((foot + dir.cross(s).normalized() * k).normalized()) - h) > 2.5: return false
+	for i in range(1, 12):
+		var way := (dir + to * i / 12.0).normalized()
+		if c.covers(way): break
+		if height(way) > lerpf(h + 1.7, c.h + 12, i / 12.0): return false
+	return true
 # 街の建たない敷地も含めて、敷地の計画に入っているか。遺構・扉・岩を選ぶとき用
 func in_lot(dir: Vector3, margin := 15.0) -> bool: return lots.any(func(c: City): return c.distance(dir) < c.radius + margin)
 

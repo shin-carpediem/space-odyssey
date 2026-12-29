@@ -1,5 +1,5 @@
 extends RefCounted
-# 始まりの街を、いくつかの向きで撮る
+# 始まりの場所を、いくつかの向きで撮る
 func run(t: ShotStage) -> void:
 	await t.boot(false, false); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9
 	var up := (g.walker.pos - g.near.position).normalized()

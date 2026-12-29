@@ -1,5 +1,5 @@
 extends RefCounted
-# 技を撃ってからのコマ時間を測る。 ARGS='SPELL=蒼穹貫光' tests/shot/run.sh perf   CITY=1 で東京の街なか、SAVE=5000 で壊したもの5000件の保存の時間も測る
+# 技を撃ってからのコマ時間を測る。 ARGS='SPELL=蒼穹貫光' tests/shot/run.sh perf   CITY=1 で東京のすぐ外、SAVE=5000 で壊したもの5000件の保存の時間も測る
 func run(t: ShotStage) -> void:
 	var city := t.arg("CITY", "") != ""
 	if city: await t.boot(false, false); t.m = t.g.magic; t.earth = t.planet("地球"); t.g.hud.help = false; t.g.monsters.wait = 1e9; await t.secs(2)
