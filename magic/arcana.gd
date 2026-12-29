@@ -19,6 +19,7 @@ var m: Magic
 # 魔法が起きる場所。原点が狙った点、+Y が上、-Z が術者から見た奥
 class Stage extends Node3D:
 	var p: Planet            # 大地の上なら、その惑星
+	var force: Force         # 大地とその上のものへ力を及ぼす出口
 	var k := 1.0             # 威力。範囲と見た目の倍率
 	var hand: Node3D         # 術者の手元
 	var dist: float
@@ -30,23 +31,28 @@ class Stage extends Node3D:
 
 func _init(game: Game, magic: Magic) -> void: g = game; m = magic
 
+# 大地の上で放つとき、狙う点 (星の座標)
+func aim() -> Vector3:
+	var p := g.near; var eye := m._eye(); var look := m._look(); var at := m._ground_ahead(FAR)
+	if at == Vector3.INF: at = eye + look * 90 * BIG   # 空へ向けたら、空中で
+	var foe := g.monsters.ahead(eye, look, FAR)   # 敵がいれば、その足元へ
+	if foe: at = foe.pos.normalized() * (p.R + p.ground(foe.pos.normalized()))
+	if g.on_foot() and not foe and at.distance_to(eye) < 16 * BIG:   # 足元では自分が光に埋もれるので、少し先へ
+		var d := (eye + g.walker.facing.slide(eye.normalized()).normalized() * 16 * BIG).normalized()
+		at = d * (p.R + p.ground(d))
+	return at
+
 func _stage(sec: float) -> Stage:
 	var s := Stage.new(); s.k = m.power; s.cast = m.casts; s.add_to_group("spell")
 	var look := m._look(); var up := g.ship.basis.y
 	if g.near and g.near.landable and g.alt < FAR:
-		s.p = g.near
-		var eye := m._eye(); var at := m._ground_ahead(FAR); up = eye.normalized()
-		if at == Vector3.INF: at = eye + look * 90 * BIG   # 空へ向けたら、空中で
-		var aim := g.monsters.ahead(eye, look, FAR)   # 敵がいれば、その足元へ
-		if aim: at = aim.pos.normalized() * (s.p.R + s.p.ground(aim.pos.normalized()))
-		if g.on_foot() and not aim and at.distance_to(eye) < 16 * BIG:   # 足元では自分が光に埋もれるので、少し先へ
-			var d := (eye + g.walker.facing.slide(up).normalized() * 16 * BIG).normalized()
-			at = d * (s.p.R + s.p.ground(d))
+		s.p = g.near; s.force = Force.new(s.p)
+		var eye := m._eye(); up = eye.normalized(); var at := aim()
 		s.position = at; up = at.normalized(); s.dist = eye.distance_to(at)
 		if s.p.gloom_at(at + up) > 0: s.cap = Planet.HALL_H - 4
 		s.p.add_child(s)
-		var p := s.p; var zone := [up, 60.0]; p.falling.append(zone)   # あたりの生き物も住人も乗り物も、その場から離れる。技が済んでもしばらくは戻らない
-		p.create_tween().tween_callback(func(): p.falling.erase(zone)).set_delay(sec + 8)
+		var force := s.force; var zone := force.warn(up, 60.0)   # あたりの生き物も住人も乗り物も、その場から離れる。技が済んでもしばらくは戻らない
+		s.p.create_tween().tween_callback(func(): force.calm(zone)).set_delay(sec + 8)
 	else:
 		s.position = g.cam.position + look * 220 * BIG * maxf(s.k / Magic.POWER, 1)   # 大きな技ほど遠くで起こす。画面が光で埋まらない
 		s.dist = g.cam.position.distance_to(s.position)
@@ -70,8 +76,8 @@ func _hit(s: Stage, at: Vector3, r: float, dmg: float) -> void: g.monsters.hit_n
 func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
 	if not s.p: return
 	var w := s.position + s.basis * at; r = minf(r * BIG * AREA, REACH)
-	m._break(s.p, s.p.things_near(w, r).filter(func(f): return not s.p.scars.has(f.id)), save, w, r, s.burn if s.burn >= 0 else {FIRE: .9, THUNDER: .5}.get(m._tint, .25))   # 火の技はよく燃え、雷も火を呼ぶ
-	g.fauna.scatter(w, r * 4); _hit(s, w, r, 70 * s.k)
+	m._break(s.p, s.force.targets(w, r), save, w, r, s.burn if s.burn >= 0 else {FIRE: .9, THUNDER: .5}.get(m._tint, .25), s.force)   # 火の技はよく燃え、雷も火を呼ぶ
+	s.force.scatter(g.fauna, w, r * 4); _hit(s, w, r, 70 * s.k)
 
 # 大地をえぐる。遺構のそばと空中では何も起きない
 func _crater(s: Stage, r: float) -> void:
@@ -79,7 +85,7 @@ func _crater(s: Stage, r: float) -> void:
 	r = minf(minf(r * BIG * AREA, s.dist * .8), PIT)   # 術者の足もとまではえぐらない
 	var up := s.position.normalized()
 	if absf(s.position.length() - s.p.R - s.p.ground(up)) > 4 or s.p.ruin_near(s.position, r * 3): return
-	s.p.dig(s.position, r, r * .28)
+	s.force.dig(s.position, r, r * .28)
 	if g.on_foot(): g.settle_ship()
 	g.progress.save_soon()
 
@@ -91,7 +97,7 @@ func _launch(s: Stage) -> void:
 func _floor(s: Stage, at: Vector3) -> Vector3:
 	if not s.p: return at
 	var d := (s.position + s.basis * at).normalized()
-	return s.basis.inverse() * (d * (s.p.R + s.p.ground(d)) - s.position)
+	return s.basis.inverse() * (s.force.floor_at(d) - s.position)
 
 func _normal(s: Stage) -> Vector3: return (s.basis.inverse() * s.p.normal_at(s.position.normalized())).normalized() if s.p else Vector3.UP
 func _shake(v: float) -> void: g.shake = maxf(g.shake, minf(v * .5, .9))   # 揺れは控えめに。大きく長く揺れると目が疲れる
@@ -155,7 +161,7 @@ func boulder() -> void:
 		if s.p and i % 12 == 0: Fx.script(s, [[wait + .01, func(): m._dust(s.p, s.position + s.basis * from, Color(.36, .32, .27), 22, 9, 1.2)]])
 	Fx.flow(s, func(q): core.scale = Vector3.ONE * r * maxf(smoothstep(.1, 1, q), .01); core.rotation = Vector3(q * .9, q * 1.6, 0); g.shake = maxf(g.shake, q * .3), 3.4)
 	if s.p:
-		var things := s.p.things_near(s.position, minf(26 * k * BIG * AREA, REACH)).filter(func(f): return not s.p.scars.has(f.id))
+		var things := s.force.targets(s.position, minf(26 * k * BIG * AREA, REACH))
 		Fx.script(s, [[.7, func(): _lift(s, things, c)]])
 	Fx.script(s, [[4.0, func():   # 岩塊は砕けず、そのまま縮んで消える。かけらも降らず、穴も残らない
 		_smite(s, Vector3.ZERO, 28 * k)
@@ -188,7 +194,7 @@ func black_sun() -> void:
 		hole.scale = Vector3.ONE * size; rim.scale = Vector3.ONE * size * 1.14; disk.basis = Basis(Vector3(1, 0, .3).normalized(), .38) * Basis(Vector3.UP, q * 5) * Basis.from_scale(Vector3.ONE * size * wide)
 		glow.scale = Vector3.ONE * maxf(size, .01) * wide; g.shake = maxf(g.shake, q * .25), 2.2)
 	if s.p:
-		var things := s.p.things_near(s.position, minf(26 * k * BIG * AREA, REACH)).filter(func(f): return not s.p.scars.has(f.id))
+		var things := s.force.targets(s.position, minf(26 * k * BIG * AREA, REACH))
 		Fx.script(s, [[.7, func(): _lift(s, things, c)]])
 	Fx.script(s, [[2.25, func():
 		for n in [hole, rim, disk, glow]: n.queue_free()

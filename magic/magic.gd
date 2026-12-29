@@ -94,7 +94,7 @@ func _meteor() -> Variant:
 		var trail := Fx.beam(p, Color(1, .5, .2))   # 尾は熱の筋。陣の面から岩まで
 		g.hud.say("隕石が来る! 離れろ!", 2)
 		g.sound.spells.meteor(at + up * high, p, {"circle": 0.0, "push": METEOR.push, "fall": METEOR.clear, "hit": METEOR.hit})
-		var zone := [up, RADIUS * k * 1.6]; p.falling.append(zone)   # 落ちる前から、あたりの生き物も乗り物も逃げだす
+		var force := Force.new(p); var zone := force.warn(up, RADIUS * k * 1.6)   # 落ちる前から、あたりの生き物も乗り物も逃げだす
 		var heat := OmniLight3D.new(); heat.light_color = Color(1, .55, .3); heat.omni_range = RADIUS * k * 1.3; heat.omni_attenuation = .7; heat.position = at + up * 80; heat.light_energy = 0; p.add_child(heat)   # 陣が焼け、岩が迫るほど、赤熱が大地を照らす
 		var box: AABB = rock.mesh.get_aabb(); var from := high - box.position.y * big; var free := high - box.end.y * big; var end := big * .5   # 岩の中心の高さ: 先端が陣に触れる所、抜けきる所、地面に当たる所
 		var push := METEOR.clear - METEOR.push; var last := METEOR.hit - METEOR.clear; var v := (from - free) * .5 / push   # 抜けきったときの速さ。そこから途切れずに加速する
@@ -107,7 +107,7 @@ func _meteor() -> Variant:
 			heat.light_energy = (smoothstep(METEOR.open, METEOR.clear, s) * .5 + fell * fell * 1.7) * lerpf(.3, 1, Settings.flash)
 			for b in trail: b.visible = fell > .05
 			if fell > .05: Fx.span(trail, rock.position, at + up * high, big * .4 * minf(fell * 3, 1)), 0.0, METEOR.hit, METEOR.hit)
-		t.tween_callback(func(): p.falling.erase(zone); rock.queue_free(); heat.queue_free(); trail[0].queue_free(); trail[1].queue_free(); Crash.make(p, at, big, RADIUS * k); _impact(p, at, RADIUS * k))
+		t.tween_callback(func(): force.calm(zone); rock.queue_free(); heat.queue_free(); trail[0].queue_free(); trail[1].queue_free(); Crash.make(p, at, big, RADIUS * k); _impact(force, at, RADIUS * k))
 		var rest: float = METEOR.hit - METEOR.clear   # 当たったあとに、陣の残りがほどける
 		t.tween_method(func(s: float): gate.show_at(1, 0, clampf(s / METEOR.fade, 0, 1), 0), rest, METEOR.fade, METEOR.fade - rest)
 		t.tween_callback(gate.queue_free)
@@ -126,16 +126,17 @@ static func meteor_plan(p: Planet, at: Vector3, far: float) -> Array[float]:
 static func _girth() -> float:
 	var b: AABB = Fx._keep("asteroid", _asteroid).get_aabb(); return maxf(maxf(b.end.x, -b.position.x), maxf(b.end.z, -b.position.z))
 
-func _impact(p: Planet, at: Vector3, r: float) -> void:
+func _impact(force: Force, at: Vector3, r: float) -> void:
+	var p := force.p
 	_dust(p, at, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, at, Color(1, .32, .06), 30, r * 1.5, 1.2, .4)   # 赤熱した小さなかけら
 	g.shake = 1.0; g.sound.spells.hit("impact", at, p, 2.4, 1.0, true)
-	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)), true, at, r * 1.15, 1.0)
-	p.dig(at, r, r * .3)   # 広さに見合う深さ
+	_break(p, force.targets(at, r * 1.15), true, at, r * 1.15, 1.0, force)
+	force.dig(at, r, r * .3)   # 広さに見合う深さ
 	var top := at.normalized(); var side := top.cross(Vector3(.3, .8, .52)).normalized()
 	for i in 16:   # えぐれた縁から外へ、火が燃え移っていく
 		var d := (at + side.rotated(top, i * TAU / 16 + randf() * .3) * r * randf_range(1.02, 1.3)).normalized()
-		if p.height(d) > p.sea: Fx.fire(p, d * (p.R + p.ground(d)), minf(r * randf_range(.012, .03), 40), randf_range(16, 28), randf() * 3)
-	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
+		if p.height(d) > p.sea: force.fire(force.floor_at(d), minf(r * randf_range(.012, .03), 40), randf_range(16, 28), randf() * 3)
+	force.scatter(g.fauna, at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
 	if p == g.near and g.on_foot():
 		g.settle_ship()
 	g.progress.save_soon()
@@ -143,10 +144,10 @@ func _impact(p: Planet, at: Vector3, r: float) -> void:
 # 近いものほど派手に壊す。数が多いときは残りを静かに消す。
 # from(爆心)があれば、建物は塊に割れて吹き飛び、木は根こそぎ飛ぶか、爆心から外へなぎ倒される。なければ自分から離れる向きに倒れる。
 # burn は火が出る割合。跡が燃え、煙が昇る
-func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach := 1.0, burn := 0.0) -> void:
+func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach := 1.0, burn := 0.0, force := Force.new(p)) -> void:
 	if things.is_empty(): return
 	var blast := from != Vector3.INF; var me := g.cam.position - p.position
-	if blast: p.wreck(from, reach)
+	if blast: force.wreck(from, reach)
 	else: from = me
 	things.sort_custom(func(a, b): return a.pos().distance_squared_to(me) < b.pos().distance_squared_to(me))   # 目の前のものから手をかける
 	var rest := things.slice(30)   # 遠いものは見た目を付けずに消すだけ。一コマに 60 個ずつ、数コマに分ける (一度に消すと画面が止まる)
@@ -165,8 +166,8 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 			if f.kind == Fragile.BUILDING:   # 瓦礫の山のあちこちから火の手が上がる (真ん中は瓦礫に埋もれて見えない)
 				for j in 3:
 					var off := up.cross(Vector3(.3, .8, .52)).normalized().rotated(up, randf() * TAU) * f.size * randf_range(.35, .8)
-					Fx.fire(p, f.pos() + off + up * f.size * .2, clampf(f.size * randf_range(.2, .35), 2.0, 7.0), randf_range(14, 24), far * .3 + j * randf_range(.5, 1.5))
-			else: Fx.fire(p, f.pos(), randf_range(1.2, 2.4), randf_range(8, 14), far * .3 + randf() * 1.5)
+					force.fire(f.pos() + off + up * f.size * .2, clampf(f.size * randf_range(.2, .35), 2.0, 7.0), randf_range(14, 24), far * .3 + j * randf_range(.5, 1.5))
+			else: force.fire(f.pos(), randf_range(1.2, 2.4), randf_range(8, 14), far * .3 + randf() * 1.5)
 		if f.kind == Fragile.BUILDING:
 			_dust(p, f.pos(), Color(.5, .47, .43), 60, 14, 2.8, 7)
 			if i < 5: Shape.spray(p, f.pos() + up * f.top * .4, Color(.45, .42, .38), 40, 20 + f.top, 1.8, up)   # 砕けた壁のかけら
