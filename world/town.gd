@@ -3,7 +3,7 @@ class_name Town extends City
 # まん中の敷地だけがならされていて、外れは元の野の起伏にそのまま建つ。だから遺構も野の扉も動かない。
 # 建てる下ごしらえは裏で済ませ、升ごとに少しずつ立てる。近づいても画面が止まらない
 const PLOT := 170.0          # 建物をまとめて描く升の一辺
-const CLOSE := 400.0         # これより遠い升は、箱に窓だけの粗い建物で描く
+const CLOSE := 300.0         # これより遠い升は、箱に窓だけの粗い建物で描く
 const STEP := 7.0            # 高さの控えの間隔
 const BIN := 40.0            # 当たりを調べる升の一辺
 static var _maps := {}
@@ -127,8 +127,8 @@ func raise(near: Vector2, many := 1) -> bool:
 		for l in p.lots.values(): for q in l: box = box.expand(q[0].origin + q[0].origin.normalized() * q[1].top)
 		var was := things.size()
 		for k in p.lots: _draw(_style.kinds[k], p.lots[k], CLOSE, box)
-		if not p.lamps.is_empty(): _draw(_style.street, p.lamps, 320, null)
-		if not p.trees.is_empty(): _draw(_style.tree, p.trees, 420, null)
+		if not p.lamps.is_empty(): _draw(_style.street, p.lamps, 240, null)
+		if not p.trees.is_empty(): _draw(_style.tree, p.trees, 300, null)
 		p.far = MeshInstance3D.new(); p.far.transform = super.at(p.mid.x, p.mid.y); p.far.visibility_range_begin = CLOSE; p.far.visibility_range_end = 5000; p.far.custom_aabb = p.far.transform.affine_inverse() * box; p.far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.far.material_override = _style.plan.kinds[0][0][0][2]; add_child(p.far)
 		for f: Fragile in things.slice(was):
