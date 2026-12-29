@@ -144,7 +144,7 @@ func everywhere() -> void:
 	for sys in g.progress.systems:
 		g.load_system(sys.id); await frames(3)
 		for p: Planet in g.planets.filter(func(q): return not q.cities.is_empty()):
-			title = "どの街でも %s" % p.body.name; g.near = p; n += p.cities.size(); var bad := []; var deaf := []
+			title = "どの街でも %s" % p.body.name; g.near = p; g.alt = 2; n += p.cities.size(); var bad := []; var deaf := []
 			for q: City in p.cities:
 				for d in [0.0, q.span() * .5, q.span() - 2]:
 					g.cam.position = p.position + off(q, d, 1.0) * (q.R + q.h + 1.7)
