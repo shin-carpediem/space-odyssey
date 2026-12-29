@@ -13,7 +13,7 @@ class Site:   # 置いた滝一つ。地面を作る裏の糸でも読むので�
 
 static var _forms := {}
 static func of(who: String) -> Cascade:   # その名の滝の形
-	if not _forms.has(who): _forms[who] = Cascade.named(who)
+	if not _forms.has(who): _forms[who] = Cascades.named(who)
 	return _forms[who]
 
 static func skin(n: String, more := {}) -> ShaderMaterial: return Shape.shader(n, {"tex": Planet.detail_tex}.merged(more))   # 模様は、地面と同じ画像から読む

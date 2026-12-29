@@ -1,6 +1,6 @@
 class_name Cascade
 extends RefCounted
-# 滝一つの形: 水の刻んだ崖、落ちる水、滝つぼ、水煙の網と、岩の当たり。どこに置くか、地面をどう掘るかは falls.gd が、崖の後ろの土地は upland.gd が決める。
+# 滝一つの形: 水の刻んだ崖、落ちる水、滝つぼ、水煙の網と、岩の当たり。滝ごとの数字は cascades.gd に、どこに置くか、地面をどう掘るかは falls.gd に、崖の後ろの土地は upland.gd にある。
 # 座標は、滝つぼの水面を高さ 0、崖の奥から滝つぼへ向かう向きを +z とする、滝の節のもの
 var pool := Vector2(0, 58)      # 滝つぼの中心 (x, z)
 var girth := Vector2(34, 1)     # 滝つぼの半径と、横への広さ (1 が円)
@@ -24,24 +24,6 @@ var mist := 0.0                 # 落ちる途中で霧にほどける強さ
 var green := 0.0                # 崖じゅうに苔と草の付く濃さ
 var shrubs := 0                 # 段と岸と崖の上に茂る木の数
 var rocks := [Vector3(-27, 6.5, 40), Vector3(30, 5.0, 45), Vector3(-34, 3.4, 52), Vector3(21, 3.0, 36), Vector3(36, 2.6, 62), Vector3(-13, 2.8, 33)]   # 滝つぼの大岩: x, 半径, z
-
-static func named(who: String) -> Cascade:
-	var c := Cascade.new()
-	match who:
-		"エンジェルフォール":   # 切り立った卓状の岩山の縁から、細い一筋がとても高く落ち、途中で霧にほどける
-			c.lip = 172; c.skirt = Vector2(64, 30); c.rim = [172, 177, 190, 203, 204, 196, 188, 182, 180, 180, 180, 180, 180]; c.heart.y = -150; c.span = 170; c.chutes = [Vector2(.01, .027)]; c.flank = Vector2(.6, 1.95); c.table = Vector2(110, 250); c.stream = Vector3(300, 90, 12); c.turn = 2.09; c.river = Vector2(6, 5); c.mist = 1
-			c.land = {"top": 5.0, "swell": 9.0, "back": 0.0, "side": 0.0, "step": 7.0}; c.pool.y = 52; c.girth = Vector2(23, 1); c.deep = 5; c.splash = 9
-			c.rocks = [Vector3(-19, 5.5, 34), Vector3(17, 4.2, 31), Vector3(25, 3.0, 47), Vector3(-26, 3.6, 50), Vector3(-9, 2.6, 27), Vector3(20, 2.4, 66)]
-		"ナイアガラの滝":   # 低く平らな台地が、馬のひづめの形にえぐれ、その縁いっぱいから厚い水が落ちる
-			c.lip = 25; c.rim = [108, 145, 171, 168, 156, 146, 138, 132, 130, 130, 130, 130, 130]; c.heart.y = -110; c.chutes = [Vector2(0, .424)]; c.span = 140; c.river = Vector2(34, 74)
-			c.land = {"top": 1.6, "swell": 1.6, "back": 1.5, "side": 0.0, "step": 1.0}; c.sink = 12; c.turn = .73; c.flank = Vector2(.62, 1.3); c.table = Vector2(20, 100); c.stream = Vector3(260, -70, 3); c.pool.y = 50; c.girth = Vector2(36, 1.34)
-			c.rocks = [Vector3(-60, 3.2, 52), Vector3(61, 4.0, 50), Vector3(55, 2.4, 61), Vector3(-54, 2.0, 63), Vector3(-9, 1.8, 13), Vector3(12, 2.2, 12)]
-		"イグアスの滝":   # 横に長い崖に、岩と緑で分かれた幾筋もの流れが並び、段で受けられて二度落ちる
-			c.lip = 47; c.steps = [Vector3(21, 15, 0)]; c.rim = [122, 127, 137, 148, 146, 140, 134, 130, 128, 126, 125, 125, 125]; c.heart.y = -100; c.span = 130; c.river = Vector2(40, 88); c.splash = 1.5; c.shrubs = 200; c.green = .6
-			c.chutes = [Vector2(-.56, .046), Vector2(-.43, .055), Vector2(-.277, .031), Vector2(-.178, .041), Vector2(-.012, .084), Vector2(.141, .026), Vector2(.232, .041), Vector2(.367, .064), Vector2(.53, .045)]
-			c.land = {"top": 2.0, "swell": 3.0, "back": 3.0, "side": 0.0, "step": 3.0}; c.flank = Vector2(.72, 1.4); c.table = Vector2(40, 170); c.girth = Vector2(33, 1.4)
-			c.rocks = [Vector3(-44, 4.6, 41), Vector3(47, 5.4, 44), Vector3(-29, 3.0, 37), Vector3(19, 3.4, 34), Vector3(33, 2.4, 40), Vector3(-9, 2.2, 32), Vector3(-55, 2.8, 57)]
-	return c
 
 # 滝つぼの岸までの距離。v は中心からの (x, z)
 func shore(v: Vector2) -> float:
