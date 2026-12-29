@@ -6,8 +6,8 @@ render_mode cull_disabled,depth_draw_never;
 global uniform float game_time;
 uniform sampler2D tex:repeat_enable,filter_linear_mipmap;
 float T(vec2 u){ return texture(tex,u).r; }
-varying vec3 q; // 水の厚さ / 奥の幕なら1
-void vertex(){ q=COLOR.rgb; }
+varying vec3 q; // 水の厚さ / 奥の幕なら1 / 奥の幕を描く濃さ
+void vertex(){ q=COLOR.rgb; q.b=1.0-q.g*smoothstep(90.0,130.0,length((MODELVIEW_MATRIX*vec4(VERTEX,1.0)).xyz)); if(q.b<=0.0) VERTEX=vec3(0.0); } // 奥の幕は、離れると見分けられないので描かない
 void fragment(){
 	float x=UV.x, d=UV.y, s=UV2.x-game_time; float k=smoothstep(2.0,42.0,d); float seed=q.g*0.37;
 	float sway=(textureLod(tex,vec2(x*0.012,UV2.x*0.05-game_time*0.04+seed),4.0).r-0.5)*6.0*k; // ゆれは大きくなめらかに。細かいと、筋が大理石の模様に見える
@@ -22,6 +22,6 @@ void fragment(){
 	vec3 c=mix(mix(vec3(0.05,0.13,0.14),vec3(0.17,0.21,0.22),smoothstep(-0.5,1.5,d)),vec3(0.50,0.555,0.585)*(0.35+0.75*run+0.35*clump),white);
 	float foot=smoothstep(62.0,56.0,d+(clump-0.5)*9.0); // 足もとは水煙へほどけて消える
 	ALBEDO=enc(c); BACKLIGHT=vec3(0.18)*white; ROUGHNESS=mix(0.12,0.85,white); SPECULAR=0.5;
-	ALPHA=clamp(veil_*mix(mix(0.42,0.8,white),0.93,k*strand)*foot,0.0,1.0)*mix(0.9,1.0,step(0.0,d));
+	ALPHA=clamp(veil_*mix(mix(0.42,0.8,white),0.93,k*strand)*foot,0.0,1.0)*mix(0.9,1.0,step(0.0,d))*q.b;
 	NORMAL=normalize(NORMAL+(VIEW_MATRIX*MODEL_MATRIX*vec4((strand-0.5)*1.2+(run-0.5)*0.9,0.0,0.0,0.0)).xyz);
 }
