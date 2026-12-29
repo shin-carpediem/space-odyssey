@@ -35,6 +35,13 @@ static func sculpt(sp: Species) -> Node3D:
 		furry.visibility_range_end = shell; near.visibility_range_begin = shell
 	return n
 
+# 初めて動物が現れたり、毛の見える近さに来たりする瞬間に止まらないよう、体と絵は裏で読んでおき、描き方は見えない大きさで描き続けておく (Gate.warm と同じ)
+static func warm(cam: Node3D) -> void:
+	for m in LOOK: for f in [".glb", ".png", "_far.png"]: ResourceLoader.load_threaded_request("res://creatures/earth/" + m + f)
+	for sh in ["pelt", "pelt_shell", "pelt_far", "eyeball"]:
+		var n := Fx.part(cam, Fx._keep("quad", func(): return QuadMesh.new()), sh, Color.WHITE); n.position = Vector3(0, 0, -2); n.scale = Vector3.ONE * 1e-5
+		if sh == "pelt_far": n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON   # 影はこれが落とす
+
 static func moves(m: String) -> Dictionary:
 	var out := Species.moves_of(m).duplicate(true)
 	for b: String in out: if b.begins_with("leg_") or b.begins_with("shin_"): out[b][2] *= LOOK[m].get("step", 1.0)
