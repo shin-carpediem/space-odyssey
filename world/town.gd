@@ -89,7 +89,17 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 func _house(id: String, x: float, z: float, r: float, top: float) -> Building:
 	var b := Building.new(); b.city = self; b.id = id; b.x = x; b.z = z; b.radius = r; b.top = top; b.y = rise(x, z); return b
 # 浮く塔: 岩の半径と、塔の底の高さ
-func _afloat(b: Building, stem: float, base: float, fit: float, tall: float, sunk := 0.0) -> Building: b.foot = stem * fit; b.under = base * tall + sunk; return b
+func _afloat(b: Building, stem: float, base: float, fit: float, tall: float, sunk := 0.0, yaw := 0.0) -> Building:
+	b.foot = stem * fit; b.under = base * tall + sunk
+	if b.foot > 0: b.mouth = Vector2(sin(yaw), cos(yaw)); b.fit = fit
+	return b
+# 口の両脇の岩 (Themes._mouth) に当たったときの、押し出す向きと長さ。口の中へは歩いて入れる
+static func _jamb(b: Building, d: Vector2, margin: float) -> Vector2:
+	var u := d.dot(b.mouth); var side := b.mouth.orthogonal(); var s := d.dot(side); var a := absf(s); var front := b.foot * .933 + 3.5 * b.fit + margin
+	if u < b.foot * .5 or u > front or a < 1.2 * b.fit - margin or a > 2.75 * b.fit + margin: return Vector2.ZERO
+	var out := 2.75 * b.fit + margin - a; var inner := a - (1.2 * b.fit - margin); if 1.2 * b.fit < margin: inner = 1e9   # 小さな家の口には入れない
+	if front - u < minf(out, inner): return b.mouth * (front - u + .01)
+	return side * signf(s) * ((out + .01) if out < inner else -(inner + .01))
 
 # 区ごとに建てる形: [高さの順位の下限, 上限, 高さの倍率の下限, 上限, 一つきりの形か, 升ごとに混ぜる形の数]
 const ZONE := [[.66, 1.0, 1.15, 1.7, false, 4], [.30, .80, .75, 1.25, false, 4], [0.0, .38, .6, .95, false, 3], [.0, 1.0, .7, 1.0, true, 3], [0.0, .30, .5, .85, false, 2], [.0, 1.0, .8, 1.1, true, 2]]
@@ -128,11 +138,11 @@ func _prepare(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		var low := rise(x, z); var peak := low
 		for e in 4: var y := rise(x + cos(e * PI / 2 + yaw) * r * .8, z + sin(e * PI / 2 + yaw) * r * .8); low = minf(low, y); peak = maxf(peak, y)
 		var sunk := minf(peak, low + PLINTH * sc - .5) - rise(x, z); var f := Fragile.new(Fragile.BUILDING, "%s:%d" % [prefix, no], at(x, z, sunk, yaw).scaled_local(Vector3(fit, sc, fit)), [], 0)   # 斜面では、いちばん高い角に足もとを合わせ、低い側は石積みで受ける。坂に、家が段々に積み上がる
-		_attach(f, _afloat(_house(f.id, x, z, r, top + sunk), stem, base, fit, sc, sunk), r, top)
+		_attach(f, _afloat(_house(f.id, x, z, r, top + sunk), stem, base, fit, sc, sunk, yaw), r, top)
 		var p := _plot(c); p.lots.get_or_add(kind, []).append([f.at, f]); for v: Vector3 in style.vents[kind]: vents.append([Transform3D(at(x, z).basis, f.at * v), f])
 		p.blocks.append([at(x, z, sunk, yaw), r * (1.0 if special else 1.4), top, f, stem * fit * 2, base * sc])
 		if stem > 0:   # 岩の口から道まで、住人が行き来する
-			var way := Vector2(sin(yaw), cos(yaw)); var a := Vector2(x, z) + way * (stem * fit + 1.2); var b := Vector2(x, z) + way * (room + 3)
+			var way := Vector2(sin(yaw), cos(yaw)); var a := Vector2(x, z) + way * (stem * fit * .8 + 1.0 * fit); var b := Vector2(x, z) + way * (room + 3)
 			if a.distance_to(b) > 3: porches.append([PackedVector2Array([a, b]), PackedFloat32Array([0, a.distance_to(b)]), PackedFloat32Array([-.8, -.8])])
 	var lamps: Array = map.lamps
 	for q in range(0, lamps.size(), 3):
@@ -262,6 +272,8 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	for b: Building in bins.get(Vector2i(floori(x / BIN), floori(z / BIN)), []):
 		if b.broken or alt > b.y + b.top: continue
 		var dx := x - b.x; var dz := z - b.z; var q := dx * dx + dz * dz; var r := (b.foot if b.under > 0 and alt < b.y + b.under - 2 else b.radius) + margin   # 浮く塔の下は、歩いて通れる
+		if b.fit > 0 and alt < b.y + 4.6 * b.fit:
+			var off := _jamb(b, Vector2(dx, dz), margin); if off: return (center + (east * (x + off.x) + south * (z + off.y)) / R).normalized() * pos.length()
 		if q < r * r: var l := maxf(sqrt(q), .01); return (center + (east * (b.x + dx / l * r) + south * (b.z + dz / l * r)) / R).normalized() * pos.length()
 	return _off_rides(pos, x, z, alt - rise(x, z), margin)
 

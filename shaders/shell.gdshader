@@ -2,14 +2,16 @@ shader_type spatial;
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
 #include "fog.gdshaderinc"
-// 岩の切り株の上に浮く、白い殻の塔。一つの形の中の材質を、頂点の色の赤で見分け、緑と青で軸のまわりの向きを知る (Themes.dye): 0 地層の岩 / 0.5 青い光 / 1 白い殻。塔ひとつを一度に描ける
+// 岩の切り株の上に浮く、白い殻の塔。一つの形の中の材質を、頂点の色の赤で見分け、緑と青で軸のまわりの向きを知る (Themes.dye): 0 地層の岩 / 0.27〜0.48 岩の口の中 (大きいほど奥) / 0.5 青い光 / 1 白い殻。塔ひとつを一度に描ける
 varying vec3 p; varying vec3 n; varying float id; varying float part; varying vec2 cap; varying vec2 way;
 void vertex(){ p=VERTEX; n=NORMAL; id=float(INSTANCE_ID); part=COLOR.r; way=COLOR.gb-0.5; cap=vec2(UV.x-(NORMAL.y>0.0?0.25:0.75),UV.y-0.75)*4.0; } // cap: 筒のふたの、中心からの位置
 void fragment(){
 	float dist=length(VERTEX); float mid=smoothstep(350.0,50.0,dist); float near=smoothstep(60.0,8.0,dist); float day=clamp(length(haze_col)*1.3,0.0,1.0);
 	float round_=atan(way.y,way.x)*2.2281692; // まわりを 14 に分けた番号
 	vec3 blue=vec3(0.05,0.5,0.9); vec3 c; vec3 em=vec3(0.0); float h=0.0; float ro=0.9; float lid=step(0.6,abs(n.y)); float g=fbm(p*0.3+id);
-	if(part<0.25){ // 裾の岩: 水平の地層。塔の影になる上の面には、底の光が淡く落ちる
+	if(part>0.26&&part<0.49){ // 岩の口の中。奥ほど、脇からもれる光を受ける
+		float in_=clamp((part-0.27)/0.2,0.0,1.0); float f=fbm(p*2.6); c=vec3(0.10,0.030,0.014)*mix(0.5,1.3,f); em=blue*in_*in_*mix(1.1,0.55,day)*mix(0.5,1.2,f); h=f*0.08*mid;
+	}else if(part<0.26){ // 裾の岩: 水平の地層。塔の影になる上の面には、底の光が淡く落ちる
 		float y=p.y+(g-0.5)*2.4; float f=fbm(p*1.9); c=mix(vec3(0.16,0.042,0.018),vec3(0.42,0.145,0.06),smoothstep(0.25,0.75,vnoise(vec3(y*1.1,3.0,id))*0.6+vnoise(vec3(y*3.4,7.0,1.0))*0.4))*mix(0.6,1.3,f)*mix(1.0,0.75+0.5*vnoise(p*17.0),near);
 		h=(f*0.10+vnoise(vec3(y*3.4,7.0,1.0))*0.08)*mid; float pool=lid*step(0.0,n.y)*smoothstep(1.05,0.1,length(cap)); em=blue*pool*mix(0.5,0.16,day); c*=1.0-0.35*pool;
 	}else if(part<0.75){ c=vec3(0.02,0.1,0.14); em=blue*mix(3.0,1.5,day)*(0.8+0.2*sin(p.y*0.8+id)); ro=0.3;

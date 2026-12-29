@@ -10,6 +10,7 @@ class Building:
 	var x: float; var z: float
 	var radius: float; var top: float   # 円柱とみなした当たり判定
 	var foot := 0.0; var under := 0.0   # 浮く塔だけ: 地面の岩の半径と、塔の底の高さ。底より下では、岩にだけ当たる
+	var mouth := Vector2.ZERO; var fit := 0.0   # 岩の口の向きと大きさ。口の両脇の岩にも当たる
 	var y := 0.0                # 足もとの高さ (街の敷地から)。広い街の外れだけ 0 でない
 	var broken := false
 

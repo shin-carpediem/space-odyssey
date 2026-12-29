@@ -77,6 +77,11 @@ func wide(p: Planet, c: Town) -> void:
 		for b in up_:
 			var side := c.at(b.x + b.foot + 1, b.z, b.y - c.rise(b.x + b.foot + 1, b.z) + 1).origin; var foot := c.at(b.x + 1, b.z, b.y - c.rise(b.x + 1, b.z) + 1).origin; var body := c.at(b.x + 1, b.z, b.y - c.rise(b.x + 1, b.z) + b.under + 4).origin
 			wrong += int(Vector2(c._flat(c.push_out(side, .3).normalized())).distance_to(Vector2(b.x, b.z)) > b.radius - .5 and c.bins.get(Vector2i(floori((b.x + b.foot + 1) / Town.BIN), floori(b.z / Town.BIN)), []).size() < 2) + int(c.push_out(foot, .3).distance_to(foot) < .5) + int(c.push_out(body, .3).distance_to(body) < 2)
+		var jamb := 0; var shut := 0   # 口の両脇の岩には当たり、口の中へは入れる。押し出された先は、もう押されない
+		for b in up_.filter(func(b): return b.fit > .6):
+			var front: Vector2 = Vector2(b.x, b.z) + b.mouth * (b.foot * .933 + 2.5 * b.fit); var rock: Vector2 = front + b.mouth.orthogonal() * 2 * b.fit; var hit: Array = [front, rock].map(func(q): return c.at(q.x, q.y).origin)
+			shut += int(c.push_out(hit[0], .3).distance_to(hit[0]) > .01); var to := c.push_out(hit[1], .3); jamb += int(to.distance_to(hit[1]) < .1 or c.push_out(to, .3).distance_to(to) > .05)
+		check(jamb < up_.size() * .03 and shut < up_.size() * .03, "%s: 岩の口に入れて、脇の岩には当たる (抜ける %d、ふさがる %d / %d)" % [name, jamb, shut, up_.size()])
 		check(up_.size() > 60 and wrong == 0, "%s: 浮く塔 %d の下は歩いて通れ、岩と塔には当たる (外れ %d)" % [name, up_.size(), wrong]); check(c.porches.size() > 60, "%s: 岩の口に、住人の道筋が通る (%d)" % [name, c.porches.size()])
 	check(steps > 500 and on_road < steps * .01, "%s: 道は歩いて通れる (%d か所のうち、ふさがる %d)" % [name, steps, on_road])
 	for r in p.ruins: for z in range(40, 125, 5): var at: Vector3 = r.transform * Vector3(0, 0, z); walls += int(c.push_out(at, .6).distance_to(at) > .01)
