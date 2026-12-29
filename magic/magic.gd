@@ -106,7 +106,7 @@ func _meteor() -> Variant:
 			heat.light_energy = (smoothstep(METEOR.open, METEOR.clear, s) * .5 + fell * fell * 1.7) * lerpf(.3, 1, Settings.flash)
 			for b in trail: b.visible = fell > .05
 			if fell > .05: Fx.span(trail, rock.position, at + up * high, big * .4 * minf(fell * 3, 1)), 0.0, METEOR.hit, METEOR.hit)
-		t.tween_callback(func(): p.falling.erase(zone); rock.queue_free(); heat.queue_free(); trail[0].queue_free(); trail[1].queue_free(); _impact(p, at, RADIUS * k))
+		t.tween_callback(func(): p.falling.erase(zone); rock.queue_free(); heat.queue_free(); trail[0].queue_free(); trail[1].queue_free(); Crash.make(p, at, big, RADIUS * k); _impact(p, at, RADIUS * k))
 		var rest: float = METEOR.hit - METEOR.clear   # 当たったあとに、陣の残りがほどける
 		t.tween_method(func(s: float): gate.show_at(1, 0, clampf(s / METEOR.fade, 0, 1), 0), rest, METEOR.fade, METEOR.fade - rest)
 		t.tween_callback(gate.queue_free)

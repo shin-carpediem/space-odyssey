@@ -146,6 +146,7 @@ func meteor() -> void:
 	check(pet.scared > 0 and pet.pos.distance_to(at) > far0 + 15, "動物は隕石から急いで離れる %.0f" % (pet.pos.distance_to(at) - far0))
 	check(earth.craters.is_empty(), "ゆっくり落ちてくる")
 	check(await until(func(): return earth.craters.size() == 1, 14), "落ちる")
+	var hit := get_nodes_in_group("crash"); check(hit.size() == 1 and hit[0].position.distance_to(earth.craters[0].dir * hit[0].position.length()) < 1 and hit[0].get_children().any(func(n): return n is MultiMeshInstance3D and n.multimesh.instance_count > 80), "当たった所から、閃光と土煙が広がる")
 	if earth.craters.is_empty(): return
 	var c: Planet.Crater = earth.craters[0]
 	check(await until(earth.still, 5) and earth.dip(c.dir) < -60 and c.r > 400, "地面が広く深くえぐれる")
