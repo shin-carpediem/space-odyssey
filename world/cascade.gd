@@ -78,9 +78,9 @@ func crown(at: Vector2) -> float:
 	h = lerpf(h, snappedf(h, land.step), .65 * brow) - minf(3.5, land.top) * smoothstep(.9, 1, u) ** 2 * brow   # 縁では、固い層ごとの段が出る
 	var k := valley(at)
 	if k >= 1: return h
-	var bed := _river(at.y).z - .9 - .8 * smoothstep(45, 70, front() - at.y) + 3.4 * smoothstep(.22, .45, _noise(Vector3(at.x * .16, 5, at.y * .05))) * smoothstep(.84, .95, u) * brow   # 川は落ち口まで一続き。縁でだけ、川底の岩が水を分ける
+	var bed := _river(at.y).z - .9 - 2.2 * smoothstep(45, 70, front() - at.y) + 3.4 * smoothstep(.22, .45, _noise(Vector3(at.x * .16, 5, at.y * .05))) * smoothstep(.84, .95, u) * brow   # 川は落ち口まで一続き。縁でだけ、川底の岩が水を分ける
 	if chutes.size() > 1: bed = lerpf(bed, lip + 1.6 + 2 * _noise(Vector3(at.x * .2, 8, at.y * .2)), smoothstep(-.5, 2.5, aside(at)) * smoothstep(.72, .84, u) * brow)   # 落ち口のあいだの岩の島
-	return lerpf(bed, maxf(h, bed + 1.2), k)
+	return lerpf(bed, h + maxf(bed + 1.2 - h, 0) * (1 - smoothstep(.4, 1, k)), k)   # 川より低い土地では土手になり、外へなだらかに下りる
 
 static func grid(cols: int, rows: int, at: Callable, wrap: bool) -> ArrayMesh:   # at(i, j) -> [位置, 色, UV, UV2]
 	var v := PackedVector3Array(); var c := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var ix := PackedInt32Array()
