@@ -16,7 +16,7 @@ func run(t: ShotStage) -> void:
 			var at := head + f * s * .16; var eye := at + (r * .72 + f * .62 + d * .10) * s * float(t.arg("NEAR", "1.0"))
 			if v == "全身": at = mid; at = mid.lerp(head, .35) if head.length() > mid.length() else mid; eye = at + (r * .9 + f * .5 + d * .06).normalized() * maxf(s * 3.1, (head - mid).length() * 3.6)
 			elif v == "遠く": at = mid; eye = mid + (r * .9 + f * .5).normalized() * 10 + d * .9
-			elif v.begins_with("境"): at = mid; eye = mid + (r * .9 + f * .5).normalized() * Pelt.FAR * maxf(s, .7) * (.97 if v == "境前" else 1.03)
+			elif v.begins_with("境"): at = mid; eye = mid + (r * .9 + f * .5 + d * .25).normalized() * Pelt.FAR * maxf(s, .7) * (.97 if v == "境前" else 1.03)
 			elif v == "横": at = mid; eye = mid + r * s * 3.3
 			g.cam.fov = 6 if v.begins_with("境") else 45; g.cam.h_offset = 0; g.cam.v_offset = 0; g.lamp.visible = false; g.cam.global_transform = Transform3D(Basis.looking_at(at - eye, d), earth.position + eye)
 			await t.frames(6); await t.shot(n + "_" + v)

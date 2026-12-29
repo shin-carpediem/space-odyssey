@@ -14,5 +14,5 @@ void fragment(){
 	vec2 s=texture(strand,UV*fine).rg; float tall=s.r*(0.55+0.45*texture(strand,UV*fine*0.17).g); float a=clamp((tall-at*0.92)*7.0+0.35,0.0,1.0)*smoothstep(0.03,0.12,len);
 	if(a<0.02) discard;
 	vec3 c=tame(dec(texture(pelt,UV).rgb))*(0.62+0.62*at)*(0.88+0.24*s.g); float fr=pow(1.0-max(dot(NORMAL,VIEW),0.0),3.0); c=mix(c,c*1.35+0.012,fr*0.6*at);
-	ALBEDO=enc(c); ALPHA=a; ROUGHNESS=0.9; SPECULAR=0.2;
+	dye=c; ALBEDO=enc(c); ALPHA=a; ROUGHNESS=0.9; SPECULAR=0.2;
 }

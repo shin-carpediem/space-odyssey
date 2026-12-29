@@ -41,5 +41,5 @@ static func _skin(m: String, k: Dictionary) -> Array:
 	for i in int(k.get("n", 0)):
 		var s := Shape.shader("pelt_shell", same.merged({"strand": load("res://creatures/earth/strand.png"), "at": (i + 1.0) / k.n, "fur": k.fur, "comb": k.comb, "fine": k.fine, "ends": k.near}))
 		s.render_priority = i - 40; last.next_pass = s; last = s   # 内側の層から順に重ねる
-	_skins[m] = [furry, Shape.shader("pelt", same), Shape.shader("eyeball", {"iris": Color(k.iris), "pupil": k.pupil}), Shape.shader("pelt_far", {"sheen": k.get("sheen", .25)})]
+	_skins[m] = [furry, Shape.shader("pelt", same), Shape.shader("eyeball", {"iris": Color(k.iris), "pupil": k.pupil}), Shape.shader("pelt_far", {"pelt": load("res://creatures/earth/%s_far.png" % m), "sheen": k.get("sheen", .25)})]
 	return _skins[m]
