@@ -5,7 +5,11 @@ var base: float           # 倍率を掛ける前の大きさ。巨体かどう�
 var hp: float; var pos: Vector3; var fwd: Vector3
 var phase := randf() * TAU
 var hurt := 0.0           # 打たれてのけぞっている残り秒
-var dying := -1.0         # 倒れてからの秒
+signal downed             # 倒された。放ちかけの攻めは、ここで消える (assault.gd)
+var dying := -1.0:        # 倒れてからの秒
+	set(v):
+		if dying < 0 and v >= 0: downed.emit()
+		dying = v
 var gone := .6            # 倒れてから消えるまでの秒
 var held := 0.0           # 封じられて動けない残り秒
 var born := 0.0           # 現れてからの秒。はじめは時空の歪みから抜け出てくる

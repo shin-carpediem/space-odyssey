@@ -1,13 +1,13 @@
 class_name Omen
 # 攻めの前ぶれ。攻めの届く所の地面に沿って、ひびから光がにじむ (shaders/omen.gdshader)。見せるだけで、何にも触れない
 
-# at を中心に r まで。sec 秒かけて強まり、消える
-static func disc(p: Planet, at: Vector3, r: float, col: Color, sec: float) -> void:
+# どちらも、to の子として出す。at を中心に r まで。sec 秒かけて強まり、消える
+static func disc(to: Node3D, p: Planet, at: Vector3, r: float, col: Color, sec: float) -> void:
 	const N := 28; const RINGS := 5
 	var up := at.normalized(); var side := up.cross(Vector3(.3, .8, .52)).normalized(); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in RINGS + 1: for i in N + 1:
 		var k := float(j) / RINGS; _dot(st, p, (at + side.rotated(up, i * TAU / N) * r * k).normalized(), Vector2(0, k))
-	_weave(st, N, RINGS); var n := _show(p, st, col)
+	_weave(st, N, RINGS); var n := _show(to, st, col)
 	Fx.flow(n, func(q): Fx.put(n, "heat", q), sec).tween_callback(n.queue_free)
 
 static func _dot(st: SurfaceTool, p: Planet, d: Vector3, uv: Vector2, high := 0.0, tall := 0.0) -> void:
@@ -17,4 +17,4 @@ static func _weave(st: SurfaceTool, n: int, m: int, from := 0) -> void:
 	for j in m: for i in n:
 		var q := from + j * (n + 1) + i
 		for v in [q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1]: st.add_index(v)
-static func _show(p: Planet, st: SurfaceTool, col: Color) -> MeshInstance3D: return Fx.part(p, st.commit(), "omen", col)
+static func _show(to: Node3D, st: SurfaceTool, col: Color) -> MeshInstance3D: return Fx.part(to, st.commit(), "omen", col)
