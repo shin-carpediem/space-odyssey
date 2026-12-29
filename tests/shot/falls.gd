@@ -1,11 +1,11 @@
 extends "res://tests/shot/polish.gd"
-# 地球の滝。同じカメラで、遠く・岸・真下・真上を、昼と夕と夜に。 ARGS='SET=falls&QUICK=1' tests/shot/run.sh falls   (AT=ナイアガラの滝 で滝を選ぶ。ALL=1 なら七つすべてか、AT に並べたものを。WHEN=昼,夜 VIEW=岸,真上 で時刻と場所を選ぶ)
+# 地球の滝。同じカメラで、遠く・岸・真下・真上を、昼と夕と夜に。 ARGS='SET=falls&QUICK=1' tests/shot/run.sh falls   (AT=ナイアガラの滝 で滝を選ぶ。ALL=1 なら五つすべてか、AT に並べたものを。WHEN=昼,夜 VIEW=岸,真上 で時刻と場所を選ぶ)
 func earth() -> void:
 	var p := t.planet("地球"); var all := p.wonders.filter(func(n): return Wonders.SITES.any(func(s): return s[0] == n.get_meta("name") and s[3] == "滝"))
 	if t.arg("ALL") != "":
 		for n in all.filter(func(q): return t.arg("AT") == "" or q.get_meta("name") in t.arg("AT").split(",")): for h in t.arg("WHEN", "昼").split(","): for v in t.arg("VIEW", "遠く,岸").split(","): await one(p, n, n.get_meta("name") + h + v, v, h)
 		return
-	var n: Node3D = all.filter(func(q): return q.get_meta("name") == t.arg("AT", "カイエトゥールの滝"))[0]
+	var n: Node3D = all.filter(func(q): return q.get_meta("name") == t.arg("AT", "グトルフォス"))[0]
 	for h in ["昼", "夕", "夜"]: for v in ["遠く", "岸", "真下", "真上"]: await one(p, n, h + v, v, h)
 
 func one(p: Planet, n: Node3D, title: String, v: String, h: String) -> void:
