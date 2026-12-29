@@ -34,12 +34,13 @@ void fragment(){
 	vec3 up=normalize(lp); vec3 n=normalize(ln);
 	vec3 w=pow(abs(n),vec3(4.0)); w/=w.x+w.y+w.z;
 	float dist=length(VERTEX);
-	vec3 a=tri(lp*0.21), b=tri(lp*0.017), c=tri(lp*0.0013);
-	float fine=mix(dot(a,w),0.5,smoothstep(40.0,250.0,dist));
+	vec3 b=tri(lp*0.017), c=tri(lp*0.0013);
+	float fine=0.5, grain=0.5; // 細かな模様は、効かなくなる遠さでは読まない
+	if(dist<250.0) fine=mix(dot(tri(lp*0.21),w),0.5,smoothstep(40.0,250.0,dist));
+	if(dist<40.0) grain=mix(dot(tri(lp*1.7),w),0.5,smoothstep(6.0,40.0,dist));
 	float mid=dot(b,w), big=dot(c,w);
 	float h=length(lp)-R; float t=h/amp+(mid-0.5)*0.12+(big-0.5)*0.35;
 	float slope=1.0-dot(n,up);
-	float grain=mix(dot(tri(lp*1.7),w),0.5,smoothstep(6.0,40.0,dist));
 	vec3 ws=pow(abs(n),vec3(10.0)); ws/=ws.x+ws.y+ws.z;
 	float blur=style>0?1.6*smoothstep(3.0,40.0,dist):0.0; // 地球でない星の岩肌は明暗が強く、動くと離れた所で細かな粒が明滅する。離れるほど模様をぼかす
 	vec4 g1=tri4(lp*0.52,ws,blur), g2=tri4(lp.yzx*0.117+0.3,ws.yzx,blur), g3=tri4(lp*0.019,ws,blur); // 1.9m・8.5m・53m ごとに並ぶ質感。大きさの違う型を重ねて、繰り返しを隠す
