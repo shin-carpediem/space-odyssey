@@ -60,7 +60,8 @@ func crystal() -> void:
 	title = "水晶の柱"; var p := planet("エウロパ"); if p == null or p.gem == null: p = g.planets.filter(func(q): return q.gem != null)[0]
 	w = p.grand; var gem := p.gem; var i := range(gem.pillars.size()).filter(func(k): return gem.pillars[k].thick > 0 and gem.pillars[k].h < 100)[0] as int; var q := gem.pillars[i]
 	check(w.hosts.keys().all(func(k): return not "pillar" in k), "当たるまでは、載せない")
-	var side := q.up.cross(Vector3(.3, .8, .5)).normalized(); w.strike(q.foot + q.up * q.h * .5 + side * q.w, maxf(q.w * 1.6, 10)); await calm(); var h := host("pillar:%d" % i)
+	var side := q.up.cross(Vector3(.3, .8, .5)).normalized(); w.strike(q.foot + q.up * q.h * .5 + side * q.w, maxf(q.w * 1.6, 10)); var t0 := Time.get_ticks_msec(); await calm(); var h := host("pillar:%d" % i)
+	check(h.now.all(func(k): return k[0][Mesh.ARRAY_VERTEX].size() < 20000), "割れ口の細かさは、柱の太さに見合う %s (%d ms)" % [h.now.map(func(k): return k[0][Mesh.ARRAY_VERTEX].size()), Time.get_ticks_msec() - t0])
 	check(h != null and not h.bites.is_empty(), "かかった柱が壊れる"); check(w.hosts.size() < gem.pillars.size() / 4 and w.hosts.values().all(func(o): return o.id.contains("ruin") or o.mid.distance_to(q.foot) < 700), "離れた柱は、そのまま %d / %d" % [w.hosts.size(), gem.pillars.size()])
 	for k in 8: w.strike(q.foot + q.up * q.h * k / 8, maxf(q.w * 2, 40)); await calm()
 	check(h.bites.filter(func(b): return b[2] < 0).size() <= 1 and h.chunks.all(func(c): return not Cut.holds(c, q.foot + q.up * q.h * .15)), "何度当てても、根もとは残る")

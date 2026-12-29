@@ -73,7 +73,7 @@ func wood() -> void:
 	for i in mini(cut.size(), 2): var q: Vector3 = cut[i].pos(); await snap("木_3根もと%d" % i, q + (at - q).slide(q.normalized()).normalized() * 4, q + q.normalized() * .6)
 	await back("木", at, to)
 	var rock: Array = p.things_near(at, 500).filter(func(f): return f.kind == Fragile.ROCK and f.shown); rock.sort_custom(func(a, b): return a.at.basis.get_scale().x > b.at.basis.get_scale().x)
-	for i in mini(rock.size(), 2):
+	for i in mini(rock.size(), 1):
 		var f: Fragile = rock[i]; var k := f.at.basis.get_scale().x; var q := f.pos(); var a := q + (at - q).slide(q.normalized()).normalized() * (k * 3 + 4); light(a, q); await snap("岩%d_0無傷" % i, a, q + q.normalized() * k)
 		t.m._break(p, [f], false, a, 20); await t.secs(.4); await t.shot("岩%d_1その時" % i); await t.secs(4); await snap("岩%d_2そのあと" % i, a, q + q.normalized() * k)
 
