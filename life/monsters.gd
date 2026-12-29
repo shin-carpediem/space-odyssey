@@ -1,5 +1,5 @@
 class_name Monsters
-# 魔法で倒す敵。街の外を歩いていると現れ、近づいて襲ってくる。こちらは倒れない。相手の体力だけを削っていく。
+# 魔法で倒す敵。街の外を歩いていると現れ、近づいてくる。襲うのは巨体だけ (fierce)。こちらは倒れない。相手の体力だけを削っていく。
 const MAX := 4
 # 名前: [読み, 姿, 体色, 光る色, 大きさ, 体力, 速さ, 攻撃力, 浮く高さ]
 const KINDS := {
@@ -64,6 +64,7 @@ class Foe extends Node3D:
 		for b in mv: _moves.append([_skel.find_bone(b), Vector3(mv[b][0][0], mv[b][0][1], mv[b][0][2]), mv[b][1], mv[b][2], int(mv[b][3])])
 
 	func big() -> float: return row[4]
+	func fierce() -> bool: return big() > 4   # 攻めるのは巨体だけ。小さい敵は、寄ってきて眺めるだけ。噛みつきも大技も、ここだけを見て決める (空や宇宙の敵を足すときも同じ)
 	func heart() -> Vector3: return pos + pos.normalized() * big() * .9    # 狙う所
 	func crown() -> Vector3: return pos + pos.normalized() * (big() * tall + row[8] + .4)   # 名札を出す所
 
@@ -77,7 +78,7 @@ class Foe extends Node3D:
 			var s := sin(phase + m[2])
 			_skel.set_bone_pose_rotation(m[0], Quaternion(m[1], (maxf(s, 0) if m[4] == 1 else s) * m[3]))
 
-	# me へ寄って噛みつく。噛みついたら true
+	# me へ寄る。攻める敵なら噛みつき、噛みついたら true
 	func tick(p: Planet, me: Vector3, dt: float) -> bool:
 		var up := pos.normalized(); var sz := big()
 		if dying >= 0:
@@ -96,7 +97,7 @@ class Foe extends Node3D:
 		var lunge := maxf(0, bite - 4.4) * 2.5   # 噛みついた直後に前へ出る
 		transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, -lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * (smoothstep(.25, EMERGE, born) if rise <= 0 else 1.0)), pos + dir * (lift - (sz * tall * (1 - smoothstep(0, rise, born)) if rise > 0 else 0.0) + absf(sin(phase)) * .08 * sz + row[8] * .15 * sin(phase * .4) - lean * row[8] * .8) + fwd * lunge)
 		sway()
-		if to.length() > reach + .6 or bite > 0 or held > 0 or absf(me.length() - pos.length()) > sz * 2 + 3: return false
+		if not fierce() or to.length() > reach + .6 or bite > 0 or held > 0 or absf(me.length() - pos.length()) > sz * 2 + 3: return false
 		bite = 4.8
 		return true
 
@@ -215,8 +216,8 @@ const GAPS := [Vector3(.1, 3.2, -.85), Vector3(.85, 4.05, -.5), Vector3(.35, .9,
 # 巨体は踏みつけて衝撃の輪を広げる(跳べばかわせる)
 func _special(p: Planet, f: Foe, me: Vector3, dt: float) -> void:
 	f.slam -= dt
-	var far := f.pos.distance_to(me); var huge := f.big() > 4
-	if f.slam > 0 or not huge or far > (3000.0 if f.rise > 0 else 420.0 if f.big() > 15 or f.row[1] == "shroud" else 240.0): return
+	var far := f.pos.distance_to(me)
+	if f.slam > 0 or not f.fierce() or far > (3000.0 if f.rise > 0 else 420.0 if f.big() > 15 or f.row[1] == "shroud" else 240.0): return
 	f.slam = randf_range(15, 24) * (.45 if f.rage else 1.0); var col := Color(f.row[3])
 	if (f.big() > 15 or f.row[1] == "shroud") and (far > 240 or randf() < .5):   # 巨神のひとにらみと、垂れる岩の層のすきまからもれる光: 地を焼く。光の当たる所から逃げる
 		var d := me.normalized(); var at := d * (p.R + p.ground(d) + .6); var eye := f.pos + f.pos.normalized() * f.big() * (f.tall * .32 if f.rise > 0 else 1.7); var r := 24.0

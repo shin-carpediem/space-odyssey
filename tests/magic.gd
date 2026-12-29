@@ -169,11 +169,13 @@ func foes() -> void:
 			check(await until(func(): return f.hp < 1e6, 9), "%s が %s に当たる" % [n, k])
 			await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
 	await stand(meadow(earth, Planet.latlon(45, 50)) * earth.R); await secs(1)   # 技でえぐれて段差だらけの土地を離れる
-	var wolf := await foe("石番兵", 12); wolf.bite = 0
+	var wolf := await foe("石番兵", 12); wolf.bite = 0; wolf.slam = 0
 	var far := wolf.pos.distance_to(here())
-	check(await until(func(): return wolf.bite > 1, 6), "寄ってきて噛みつく")
+	check(not await until(func(): return wolf.bite > 0 or wolf.slam > 0, 20), "小さい敵は、そばに長くいても、噛みつきも大技も出さない")
 	check(wolf.pos.distance_to(here()) < far, "こちらへ近づく")
-	var big := await foe("懸層岩", 30); big.slam = 0; big.hp = 900
+	var big := await foe("懸層岩", 30); big.bite = 0
+	check(await until(func(): return big.bite > 1, 12), "巨体は、寄ってきて噛みつく")
+	big = await foe("懸層岩", 30); big.slam = 0; big.hp = 900
 	check(await until(func(): return big.slam > 1, 4), "巨体は踏みつけの衝撃を放つ")
 	big = await foe("懸層岩", 30); big.slam = 0; await secs(.9); g.walker.rise = 9; g.walker.grounded = false; await secs(.6)
 	big.queue_free(); g.monsters.list.erase(big); big = await foe("懸層岩", 130); big.slam = 0
