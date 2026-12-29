@@ -26,6 +26,23 @@ renderer/rendering_method.mobile="gl_compatibility"
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 
 [shader_globals]
+
+haven_a0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+haven_b0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+haven_a1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+haven_b1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 crypt_to={
 "type": "mat4",
 "value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1e+06, 0, 0, 1)

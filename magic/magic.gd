@@ -9,8 +9,9 @@ class Spell:
 	var big: float           # 規模と威力の比。大技ほど大きい
 	var note: String
 	var run: Callable        # 失敗したら理由を返す。成功なら ""。攻撃の魔法は、狙いが定まったら放つ関数を返す
+	var reach: Callable      # いま放てば力が届く所: [道すじの始まり, 終わり, そこからの隔たり] (星の座標)。大地に届かなければ []
 	var col: Color           # 技の力の色
-	func _init(s: int, n: String, size: float, about: String, f: Callable, tint := Color.WHITE) -> void: school = s; name = n; big = size; note = about; run = f; col = tint
+	func _init(s: int, n: String, size: float, about: String, f: Callable, far := Callable(), tint := Color.WHITE) -> void: school = s; name = n; big = size; note = about; run = f; reach = far; col = tint
 
 var g: Game
 var spells: Array[Spell]
@@ -18,6 +19,8 @@ var current: Spell
 var casts := 0               # 唱えた回数
 var power := POWER           # いま放つ魔法の倍率
 var arcana: Arcana
+var haven := Haven.new()     # 守りの円
+var force: Force             # いま放つ技の、大地への出口
 
 
 var imbue := 0.0; var _tint := Arcana.MOON   # 放った技の力が残っている秒と、その色。弱点の敵によく効く
@@ -26,15 +29,15 @@ func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
 	var a := func(f: Callable) -> Callable: return func(): return f
 	spells = [
-		Spell.new(0, "巨星隕墜", 1, "天を覆う隕石が街ごとえぐり、巨大なクレーターを残す", _meteor, Arcana.FIRE),
-		Spell.new(0, "暗黒太陽崩壊", 1.5, "光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる", a.call(arcana.black_sun), Arcana.DUSK),
-		Spell.new(0, "岩塊崩落", 1.5, "大地を引きはがして巨大な岩塊に固め、そのまま消し去る", a.call(arcana.boulder), Arcana.DUSK),
-		Spell.new(1, "万象再生", 1, "周囲の木・建物・大地を元に戻す", _regrow),
-		Spell.new(1, "千樹縛鎖", 1, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), Arcana.JADE),
-		Spell.new(1, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), Arcana.VOID),
-		Spell.new(2, "天断大刃", 1, "反りのある鋼の大刃で、目の前を横一文字に重く薙ぐ", a.call(arcana.sweep), Arcana.MOON),
-		Spell.new(2, "蒼穹貫光", 1.125, "手もとから遠くまで伸びる光条が、通り道をなぎ払って貫く", a.call(arcana.lance), Arcana.AZURE),
-		Spell.new(2, "万剣降臨", 1.125, "巨大な鋼の剣が雨のように降って突き立ち、塵芥になって消える", a.call(arcana.blades), Arcana.THUNDER)]
+		Spell.new(0, "巨星隕墜", 1, "天を覆う隕石が大地をえぐり、巨大なクレーターを残す", _meteor, _meteor_reach, Arcana.FIRE),
+		Spell.new(0, "暗黒太陽崩壊", 1.5, "光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる", a.call(arcana.black_sun), arcana.reach, Arcana.DUSK),
+		Spell.new(0, "岩塊崩落", 1.5, "大地を引きはがして巨大な岩塊に固め、そのまま消し去る", a.call(arcana.boulder), arcana.reach, Arcana.DUSK),
+		Spell.new(1, "万象再生", 1, "周囲の木と岩と、えぐれた大地を元に戻す", _regrow),
+		Spell.new(1, "千樹縛鎖", 1, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), arcana.reach, Arcana.JADE),
+		Spell.new(1, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), arcana.reach, Arcana.VOID),
+		Spell.new(2, "天断大刃", 1, "反りのある鋼の大刃で、目の前を横一文字に重く薙ぐ", a.call(arcana.sweep), arcana.reach, Arcana.MOON),
+		Spell.new(2, "蒼穹貫光", 1.125, "手もとから遠くまで伸びる光条が、通り道をなぎ払って貫く", a.call(arcana.lance), arcana.reach, Arcana.AZURE),
+		Spell.new(2, "万剣降臨", 1.125, "巨大な鋼の剣が雨のように降って突き立ち、塵芥になって消える", a.call(arcana.blades), arcana.reach, Arcana.THUNDER)]
 	current = spells[0]
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ
@@ -48,14 +51,58 @@ func step(by: int) -> void: current = spells[posmod(spells.find(current) + by, s
 func cast() -> void:
 	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK]:
 		_fizzle("ここでは魔法を使えない"); return
+	if hushed(): _unravel(); return
 	var out: Variant = current.run.call()
 	if out is String and out != "": _fizzle(out); return
+	if not out is Callable: casts += 1; return
+	var spell := current; var me := _eye() if g.near else Vector3.ZERO
+	var need := func() -> Array[City]: return _guarded(spell)
+	if haven.hold(me, need, func(cities, waited): _release(spell, out, cities, waited)): _brace()
+
+# 街の中では、どの技も使えない。始まっていた技は続く
+func hushed() -> bool: return is_instance_valid(g.near) and g.near.cities.any(func(c): return c.holds(_eye()))
+var hush := 0.0              # 技の印がどれだけ鎮まって見えるか (0〜1)。画面の印とボタンが読む
+
+# 街の中で技を使おうとしたとき: 手もとに集まりかけた光が、粒にほどけて消える
+var _wisp: Node3D
+func _unravel() -> void:
+	if is_instance_valid(_wisp): return
+	var walk := g.on_foot(); var big := .1 if walk else 1.4; var col := Color(.62, .8, 1)
+	_wisp = Node3D.new(); g.cam.add_child(_wisp); _wisp.position = Vector3(.55, -.5, -1.6) if walk else Vector3(0, -2.5, -16)
+	var t := _wisp.create_tween(); var core := Fx.halo(_wisp, Vector3.ZERO, col, big); var full := core.scale; core.scale = full * .01
+	t.tween_property(core, "scale", full, .28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(core, "scale", full * .01, .16); t.parallel().tween_callback(func():
+		for i in 9:
+			var bit := Fx.halo(_wisp, Vector3.ZERO, col, big * randf_range(.12, .24)); var way := Vector3.UP.rotated(Vector3.BACK, i * TAU / 9 + randf() * .5) * randf_range(1.2, 3.0) * big + Vector3.UP * big
+			var s := bit.create_tween().set_parallel(); var sec := randf_range(.5, .9)
+			s.tween_property(bit, "position", way, sec).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); s.tween_property(bit, "scale", bit.scale * .01, sec).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD))
+	t.tween_interval(.9); t.tween_callback(_wisp.queue_free)
+
+# 放つ前に円で囲むべき街
+func _guarded(spell: Spell) -> Array[City]:
+	var way: Array = spell.reach.call() if spell.reach else []
+	if way.is_empty() or g.near.gloom_at(_eye()) > 0: return []   # 石室の中からは、外へ届かない
+	return haven.around(g.near, _eye(), way[0], way[1], way[2])
+
+# 円を待つあいだの構え: 閉じるのと同じ速さで、淡い光が手もとにともり、技になる
+func _brace() -> void:
+	var walk := g.on_foot(); var big := .22 if walk else 3.0; var sec: float = Haven.BEAT.run + Haven.BEAT.rise
+	var glow := Fx.halo(g.cam, Vector3(.55, -.5, -1.6) if walk else Vector3(0, -2.5, -16), Color(.62, .8, 1), big); var full := glow.scale; glow.scale = full * .01
+	var t := glow.create_tween(); t.tween_property(glow, "scale", full, sec).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); t.tween_property(glow, "scale", full * .01, .12); t.tween_callback(glow.queue_free)
+
+# 技を放つ。cities は、円に囲まれていて、この技の及ばない街
+func _release(spell: Spell, out: Callable, cities: Array[City], waited: bool) -> void:
+	if waited:   # 待つあいだに動いた狙いへ放つ
+		var again: Variant = spell.run.call()
+		if not again is Callable: _fizzle(again); return
+		out = again
 	casts += 1
-	if not out is Callable: return
-	chain = mini(chain + 1, 4) if _chain_t > 0 and current != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
-	_last = current; _chain_t = 5.0
-	if current.col != Color.WHITE: _tint = current.col; imbue = 12.0   # 放った技の力が、しばらく残る
-	power = POWER * current.big * (1 + .15 * chain)
+	if g.near and cities.is_empty() and g.near.gloom_at(_eye()) > 0: cities = g.near.cities   # 石室からの技は円を張らないが、街はやはり避ける
+	force = Force.new(g.near, cities, _eye() if g.near else Vector3.ZERO, haven.take); haven.keep(force)
+	chain = mini(chain + 1, 4) if _chain_t > 0 and spell != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
+	_last = spell; _chain_t = 5.0
+	if spell.col != Color.WHITE: _tint = spell.col; imbue = 12.0   # 放った技の力が、しばらく残る
+	power = POWER * spell.big * (1 + .15 * chain)
 	out.call()
 
 func _fizzle(why: String) -> void:
@@ -64,6 +111,9 @@ func _fizzle(why: String) -> void:
 func tick(dt: float) -> void:
 	_chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
+	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK]: haven.forget()   # 待つあいだに、技を使えない場面へ移った
+	hush = move_toward(hush, 1.0 if hushed() else 0.0, dt * 2.5)
+	haven.tick(dt, g.heavens.bright, g.cam.position)
 
 # --- 狙い ---
 func _look() -> Vector3: return -g.cam.basis.z
@@ -74,19 +124,26 @@ func _ground_ahead(far: float) -> Vector3:
 	return g.near.raycast(_eye(), _look(), far)
 
 # --- 破壊 ---
-func _meteor() -> Variant:
-	if not g.near or not g.near.landable or g.alt > 3000: return "隕石を落とす大地が見えない"
-	var p := g.near
-	const RADIUS := 480.0
+const RADIUS := 480.0
+func _meteor_at() -> Vector3:
 	const AWAY := 720.0   # 真上には落とさない。自分が巻き込まれない奥へ
-	var at := _ground_ahead(3000); var eye := _eye(); var up := eye.normalized()
+	var p := g.near; var at := _ground_ahead(3000); var eye := _eye(); var up := eye.normalized()
 	if at == Vector3.INF or (at - eye).slide(up).length() < AWAY:
 		var ahead := _look().slide(up); var d := (eye + (ahead.normalized() if ahead.length() > .05 else -g.cam.basis.y.slide(up).normalized()) * AWAY).normalized()
 		at = d * (p.R + p.ground(d))
+	return at
+func _meteor_reach() -> Array:
+	if not g.near or not g.near.landable or g.alt > 3000: return []
+	var at := _meteor_at(); return [at, at, RADIUS * 1.2 * 1.7 + 120]   # 盛り上がる縁 (Planet.dip) と、飛び散るものまで
+
+func _meteor() -> Variant:
+	if not g.near or not g.near.landable or g.alt > 3000: return "隕石を落とす大地が見えない"
+	var p := g.near; var at := _meteor_at()
 	if p.ruin_near(at, RADIUS * 2.5): return "古代遺構の結界に阻まれた"
 	return func():
 		const k := 1.2   # えぐれる範囲の大きさ
-		up = at.normalized(); var plan := meteor_plan(p, at, eye.distance_to(at)); var big: float = plan[0]; var high: float = plan[1]
+		var up := at.normalized(); var mine := force; var hit := mine.floor_at(up); var lift := hit.length() - at.length()   # 守られた街の上なら、膜の上で砕ける
+		var plan := meteor_plan(p, at, _eye().distance_to(at)); var big: float = plan[0]; var high := maxf(plan[1], lift + big * 2.45)
 		var rock := MeshInstance3D.new(); rock.mesh = Fx._keep("asteroid", _asteroid); rock.basis = Fx.toward(up).scaled(Vector3.ONE * big); rock.visible = false
 		rock.material_override = Shape.shader("meteor", {"fall": p.global_basis * -up})   # 黒く焼けた岩肌。炎の玉にはしない
 		rock.add_to_group("meteor"); p.add_child(rock)
@@ -94,9 +151,9 @@ func _meteor() -> Variant:
 		var trail := Fx.beam(p, Color(1, .5, .2))   # 尾は熱の筋。陣の面から岩まで
 		g.hud.say("隕石が来る! 離れろ!", 2)
 		g.sound.spells.meteor(at + up * high, p, {"circle": 0.0, "push": METEOR.push, "fall": METEOR.clear, "hit": METEOR.hit})
-		var zone := [up, RADIUS * k * 1.6]; p.falling.append(zone)   # 落ちる前から、あたりの生き物も乗り物も逃げだす
+		var zone := mine.warn(up, RADIUS * k * 1.6)   # 落ちる前から、あたりの生き物も乗り物も逃げだす
 		var heat := OmniLight3D.new(); heat.light_color = Color(1, .55, .3); heat.omni_range = RADIUS * k * 1.3; heat.omni_attenuation = .7; heat.position = at + up * 80; heat.light_energy = 0; p.add_child(heat)   # 陣が焼け、岩が迫るほど、赤熱が大地を照らす
-		var box: AABB = rock.mesh.get_aabb(); var from := high - box.position.y * big; var free := high - box.end.y * big; var end := big * .5   # 岩の中心の高さ: 先端が陣に触れる所、抜けきる所、地面に当たる所
+		var box: AABB = rock.mesh.get_aabb(); var from := high - box.position.y * big; var free := high - box.end.y * big; var end := lift + big * .5   # 岩の中心の高さ: 先端が陣に触れる所、抜けきる所、地面に当たる所
 		var push := METEOR.clear - METEOR.push; var last := METEOR.hit - METEOR.clear; var v := (from - free) * .5 / push   # 抜けきったときの速さ。そこから途切れずに加速する
 		var t := p.create_tween()   # 惑星が消えれば一緒に止まる
 		t.tween_method(func(s: float):
@@ -107,7 +164,7 @@ func _meteor() -> Variant:
 			heat.light_energy = (smoothstep(METEOR.open, METEOR.clear, s) * .5 + fell * fell * 1.7) * lerpf(.3, 1, Settings.flash)
 			for b in trail: b.visible = fell > .05
 			if fell > .05: Fx.span(trail, rock.position, at + up * high, big * .4 * minf(fell * 3, 1)), 0.0, METEOR.hit, METEOR.hit)
-		t.tween_callback(func(): p.falling.erase(zone); rock.queue_free(); heat.queue_free(); trail[0].queue_free(); trail[1].queue_free(); Crash.make(p, at, big, RADIUS * k); _impact(p, at, RADIUS * k))
+		t.tween_callback(func(): mine.calm(zone); rock.queue_free(); heat.queue_free(); trail[0].queue_free(); trail[1].queue_free(); Crash.make(p, hit, big, RADIUS * k); _impact(mine, at, RADIUS * k))
 		var rest: float = METEOR.hit - METEOR.clear   # 当たったあとに、陣の残りがほどける
 		t.tween_method(func(s: float): gate.show_at(1, 0, clampf(s / METEOR.fade, 0, 1), 0), rest, METEOR.fade, METEOR.fade - rest)
 		t.tween_callback(gate.queue_free)
@@ -126,27 +183,28 @@ static func meteor_plan(p: Planet, at: Vector3, far: float) -> Array[float]:
 static func _girth() -> float:
 	var b: AABB = Fx._keep("asteroid", _asteroid).get_aabb(); return maxf(maxf(b.end.x, -b.position.x), maxf(b.end.z, -b.position.z))
 
-func _impact(p: Planet, at: Vector3, r: float) -> void:
-	_dust(p, at, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, at, Color(1, .32, .06), 30, r * 1.5, 1.2, .4)   # 赤熱した小さなかけら
-	g.shake = 1.0; g.sound.spells.hit("impact", at, p, 2.4, 1.0, true)
-	_break(p, p.things_near(at, r * 1.15).filter(func(f): return not p.scars.has(f.id)), true, at, r * 1.15, 1.0)
-	p.dig(at, r, r * .3)   # 広さに見合う深さ
+func _impact(force: Force, at: Vector3, r: float) -> void:
+	var p := force.p
+	var hit := force.floor_at(at.normalized()); _dust(p, hit, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, hit, Color(1, .32, .06), 30, r * 1.5, 1.2, .4)   # 赤熱した小さなかけら
+	g.shake = 1.0; g.sound.spells.hit("impact", hit, p, 2.4, 1.0, true); force.press(at, r * 1.15, at.normalized() * p.R * 1.5)
+	_break(p, force.targets(at, r * 1.15), true, at, r * 1.15, 1.0, force)
+	force.dig(at, r, r * .3)   # 広さに見合う深さ
 	var top := at.normalized(); var side := top.cross(Vector3(.3, .8, .52)).normalized()
 	for i in 16:   # えぐれた縁から外へ、火が燃え移っていく
 		var d := (at + side.rotated(top, i * TAU / 16 + randf() * .3) * r * randf_range(1.02, 1.3)).normalized()
-		if p.height(d) > p.sea: Fx.fire(p, d * (p.R + p.ground(d)), minf(r * randf_range(.012, .03), 40), randf_range(16, 28), randf() * 3)
-	g.fauna.scatter(at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
+		if p.height(d) > p.sea: force.fire(force.floor_at(d), minf(r * randf_range(.012, .03), 40), randf_range(16, 28), randf() * 3)
+	force.scatter(g.fauna, at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
 	if p == g.near and g.on_foot():
 		g.settle_ship()
-	g.progress.save_soon()
+	g.progress.save_soon(); force.rest()
 
 # 近いものほど派手に壊す。数が多いときは残りを静かに消す。
 # from(爆心)があれば、建物は塊に割れて吹き飛び、木は根こそぎ飛ぶか、爆心から外へなぎ倒される。なければ自分から離れる向きに倒れる。
 # burn は火が出る割合。跡が燃え、煙が昇る
-func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach := 1.0, burn := 0.0) -> void:
+func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach := 1.0, burn := 0.0, force := Force.new(p)) -> void:
 	if things.is_empty(): return
 	var blast := from != Vector3.INF; var me := g.cam.position - p.position
-	if blast: p.wreck(from, reach)
+	if blast: force.wreck(from, reach)
 	else: from = me
 	things.sort_custom(func(a, b): return a.pos().distance_squared_to(me) < b.pos().distance_squared_to(me))   # 目の前のものから手をかける
 	var rest := things.slice(30)   # 遠いものは見た目を付けずに消すだけ。一コマに 60 個ずつ、数コマに分ける (一度に消すと画面が止まる)
@@ -165,14 +223,14 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 			if f.kind == Fragile.BUILDING:   # 瓦礫の山のあちこちから火の手が上がる (真ん中は瓦礫に埋もれて見えない)
 				for j in 3:
 					var off := up.cross(Vector3(.3, .8, .52)).normalized().rotated(up, randf() * TAU) * f.size * randf_range(.35, .8)
-					Fx.fire(p, f.pos() + off + up * f.size * .2, clampf(f.size * randf_range(.2, .35), 2.0, 7.0), randf_range(14, 24), far * .3 + j * randf_range(.5, 1.5))
-			else: Fx.fire(p, f.pos(), randf_range(1.2, 2.4), randf_range(8, 14), far * .3 + randf() * 1.5)
+					force.fire(f.pos() + off + up * f.size * .2, clampf(f.size * randf_range(.2, .35), 2.0, 7.0), randf_range(14, 24), far * .3 + j * randf_range(.5, 1.5))
+			else: force.fire(f.pos(), randf_range(1.2, 2.4), randf_range(8, 14), far * .3 + randf() * 1.5)
 		if f.kind == Fragile.BUILDING:
 			_dust(p, f.pos(), Color(.5, .47, .43), 60, 14, 2.8, 7)
 			if i < 5: Shape.spray(p, f.pos() + up * f.top * .4, Color(.45, .42, .38), 40, 20 + f.top, 1.8, up)   # 砕けた壁のかけら
 			for c in (_pieces(f.mesh()) if i < 5 else [[f.mesh(), Vector3.ZERO]]):   # 遠いものは割らずに丸ごと飛ばす
-				_fling(p, c[0], f.xf * Transform3D(Basis(), c[1]), from, far, (f.xf.basis * c[1]).dot(up), randf() < .3)
-		elif blast and far < .7: _fling(p, f.mesh(), f.at, from, far, 0, false)
+				_fling(force, c[0], f.xf * Transform3D(Basis(), c[1]), from, far, (f.xf.basis * c[1]).dot(up), randf() < .3)
+		elif blast and far < .7: _fling(force, f.mesh(), f.at, from, far, 0, false)
 		else:
 			var n := MeshInstance3D.new(); n.mesh = f.mesh(); n.transform = f.at; p.add_child(n)   # 地面と一緒の上げ下げは、描くときに付く
 			var axis := up.cross((f.pos() - from).slide(up)).normalized()
@@ -187,8 +245,8 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 	if save: g.progress.save_soon()
 
 # 爆風で飛ばす。爆心から外へ、回りながら弧を描いて落ち、地面で消える。high は足もとからの高さ
-func _fling(p: Planet, mesh: Mesh, xf: Transform3D, from: Vector3, far: float, high: float, puff: bool) -> void:
-	var n := MeshInstance3D.new(); n.mesh = mesh; n.transform = xf; p.add_child(n)
+func _fling(force: Force, mesh: Mesh, xf: Transform3D, from: Vector3, far: float, high: float, puff: bool) -> void:
+	var p := force.p; var n := MeshInstance3D.new(); n.mesh = mesh; n.transform = xf; p.add_child(n)
 	var at := xf.origin; var up := at.normalized(); var out := (at - from).slide(up)
 	out = out.normalized() if out.length() > .5 else up.cross(Vector3(randf() - .5, randf() - .5, randf() - .5)).normalized()
 	var push := lerpf(1.0, .4, far); var size := mesh.get_aabb().size.length() * xf.basis.get_scale().x
@@ -198,7 +256,7 @@ func _fling(p: Planet, mesh: Mesh, xf: Transform3D, from: Vector3, far: float, h
 	var rise := v.dot(up); var sec := (rise + sqrt(rise * rise + 2 * G * maxf(high, 0))) / G; var b := xf.basis
 	var t := n.create_tween()
 	t.tween_interval(far * .3 + .01)
-	t.tween_method(func(s): n.position = at + v * s - up * G * s * s / 2; n.basis = Basis(spin, turn * s) * b, 0.0, sec, sec)
+	t.tween_method(func(s): n.position = force.outside(at + v * s - up * G * s * s / 2); n.basis = Basis(spin, turn * s) * b, 0.0, sec, sec)
 	if puff: t.tween_callback(func(): _dust(p, n.position, Color(.5, .47, .43), 14, 6, 1.4, 3))
 	t.tween_property(n, "scale", Vector3.ONE * .01, .7)
 	t.tween_callback(n.queue_free)
@@ -319,7 +377,9 @@ static func _glow(mesh: Mesh, col: Color, alpha: float) -> MeshInstance3D:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
-static func _fade(n: MeshInstance3D, a: float) -> void: n.material_override.albedo_color.a = a
+static func _fade(n: MeshInstance3D, a: float) -> void:
+	if n.material_override is ShaderMaterial: Fx.put(n, "fade", a)
+	else: n.material_override.albedo_color.a = a
 
 static func _flash(to: Node3D, at: Vector3, col: Color, r: float, sec: float) -> void:
 	_swell(to, _glow(Shape.ball(1, 2, 40), col, 1), at, Basis(), r, sec, maxf(Settings.flash, .15))
@@ -327,7 +387,8 @@ static func _flash(to: Node3D, at: Vector3, col: Color, r: float, sec: float) ->
 static func _ring(to: Node3D, at: Vector3, col: Color, r: float, sec: float) -> void:
 	var o := TorusMesh.new(); o.inner_radius = .9; o.outer_radius = 1; o.rings = 64
 	var up := at.normalized() if at.length() > 1 else Vector3(.2, 1, .1).normalized()
-	_swell(to, _glow(o, col, 1), at, Basis(Quaternion(Vector3.UP, up)), r, sec)
+	var n := MeshInstance3D.new(); n.mesh = o; n.material_override = Shape.shader("flash", {"col": col}); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_swell(to, n, at, Basis(Quaternion(Vector3.UP, up)), r, sec)
 
 static func _swell(to: Node3D, n: MeshInstance3D, at: Vector3, b: Basis, r: float, sec: float, bright := 1.0) -> void:
 	to.add_child(n)

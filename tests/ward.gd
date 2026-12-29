@@ -46,7 +46,7 @@ func casts() -> void:
 	for k in [1.0, 0.0]:
 		Settings.flash = k; await rouse("石番兵"); w.slam = 1e9; g.walker.facing = -n.basis.z; g.magic.current = g.magic.spells.filter(func(s): return s.name == "暗黒太陽崩壊")[0]; g.magic.cast(); await secs(1.5)
 		var disk: MeshInstance3D = p.find_children("*", "MeshInstance3D", true, false).filter(func(q): return q.material_override is ShaderMaterial and q.material_override.shader.resource_path.ends_with("disk.gdshader"))[0]
-		var ball: MeshInstance3D = disk.get_parent().get_children().filter(func(q): return q is MeshInstance3D and q.material_override is StandardMaterial3D and q.material_override.albedo_color == Color.BLACK)[0]; var c := n.global_transform.affine_inverse() * ball.global_position; var r := ball.global_basis.get_scale().x * 1.14
+		var ball: MeshInstance3D = disk.get_parent().get_children().filter(func(q): return q is MeshInstance3D and q.material_override is ShaderMaterial and q.material_override.shader.resource_path.ends_with("pitch.gdshader"))[0]; var c := n.global_transform.affine_inverse() * ball.global_position; var r := ball.global_basis.get_scale().x * 1.14
 		check(range(13).all(func(i): return c.y + r * sin(i * PI / 12) < Crypt.roof(Vector2(c.x, c.z).length() + r * cos(i * PI / 12))) and c.y - r > Crypt.FLOOR and c.z < 0 and r > 7 and c.distance_to(n.basis.inverse() * (w.pos - n.position) + Vector3(0, c.y, 0)) > r + .85 * w.big() - 1.5, "黒い太陽は番人の奥で、天井にも床にも触れない 半径 %.1f 場所 %s" % [r, c])
 		check(disk.global_basis.get_scale().x < Planet.HALL * 2, "光の輪は、石室に収まる %.0f m" % disk.global_basis.get_scale().x); lit.append(disk.material_override.get_shader_parameter("fade")); await secs(5)
 	Settings.flash = 1.0; check(lit[0] < .6 and lit[1] < lit[0] * .5, "石室では外より暗く、閃光を下げればさらに弱い %s" % [lit])

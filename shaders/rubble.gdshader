@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back,fog_disabled; // 遠くで盛り上がる山も、霞で青い影にしない
+#include "haven.gdshaderinc"
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
@@ -10,6 +11,7 @@ uniform vec3 ember=vec3(0.0); // 光る体から剝がれたかけらは、割�
 varying vec3 p; varying vec3 n; varying vec3 q; varying vec3 qn; // q, qn は石室から見た位置と向き
 void vertex(){ p=VERTEX*length(MODEL_MATRIX[0].xyz); n=NORMAL; mat4 m=crypt_to*MODEL_MATRIX; q=(m*vec4(VERTEX,1.0)).xyz; qn=mat3(m)*NORMAL; } // 模様は実寸で。大岩で模様が引き伸びない
 void fragment(){
+	if(sheltered((INV_VIEW_MATRIX*vec4(VERTEX,1.0)).xyz)) discard; // 守りの円の中には描かない
 	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist), mid=smoothstep(260.0,30.0,dist);
 	float f=fbm(p*0.6), ff=fbm(p*4.5), fg=fbm(p*30.0);
 	float s=(p.y*0.9+p.x*0.3+(fbm(p*0.3)-0.5)*3.0)*1.6; float id=floor(s), fs=fract(s); // 傾いて波打つ地層

@@ -267,19 +267,19 @@ func _magic_h() -> float: return 18 + Magic.SCHOOLS.size() * 42.0 + 44
 
 const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
-	var m := g.magic
+	var m := g.magic; var lit := 1 - .65 * m.hush   # 街の中では使えないので、静かに暗くなる
 	const ROW := 42.0; const BOX := 36.0
 	c.draw_rect(Rect2(28, 24, 310, _magic_h()), PLATE)
 	for i in Magic.SCHOOLS.size():   # 系統ごとに一段。技は名前ではなく絵で並べ、選んでいるものを枠と地で示す
 		var on := m.current.school == i; var y := 34.0 + i * ROW
-		text(c, Vector2(40, y + 24), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]], 15, VIOLET if on else Color(1, 1, 1, .75))
+		text(c, Vector2(40, y + 24), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]], 15, Color(VIOLET, lit) if on else Color(1, 1, 1, .75 * lit))
 		var own := m.spells.filter(func(s): return s.school == i)
 		for k in own.size():
 			var r := spell_rect(i, k); var pick: bool = own[k] == m.current
-			if pick: c.draw_rect(r.grow(3), Color(.8, .7, 1, .4)); c.draw_rect(r.grow(3), Color.WHITE, false, 2)
+			if pick: c.draw_rect(r.grow(3), Color(.8, .7, 1, .4 * lit)); c.draw_rect(r.grow(3), Color(1, 1, 1, lit), false, 2)
 			else: c.draw_rect(r, Color(1, 1, 1, .08))
-			_icon(own[k].name, r.get_center(), BOX * .36, Color.WHITE if pick else Color(1, 1, 1, .6))
-	text(c, Vector2(40, 34 + Magic.SCHOOLS.size() * ROW + 16), m.current.note, 13, Color(1, 1, 1, .75), false, 276)   # 説明は二行ぶん
+			_icon(own[k].name, r.get_center(), BOX * .36, Color(1, 1, 1, lit if pick else .6 * lit))
+	text(c, Vector2(40, 34 + Magic.SCHOOLS.size() * ROW + 16), m.current.note, 13, Color(1, 1, 1, .75 * lit), false, 276)   # 説明は二行ぶん
 
 # 技の一覧の、i 段目 k 番目の絵の枠
 func spell_rect(i: int, k: int) -> Rect2: return Rect2(160 + k * 44, 34 + i * 42, 36, 36)

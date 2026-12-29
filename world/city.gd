@@ -81,6 +81,28 @@ func _init(dir: Vector3, height: float, planet_r: float, size := 250.0, turn := 
 func origin() -> Vector3: return center * (R + h)
 func distance(dir: Vector3) -> float: return dir.distance_to(center) * R
 
+# --- 敷地の内と外 --- 守りの円も、技が街に効くかも、みなここで決める
+# 街の広さ (中心から、技の及ばない縁まで)。円も、穴や汚れの止まる縁も、これだけを読む。街が敷地より広くなったら、ここを替える
+func span() -> float: return radius
+func covers(dir: Vector3) -> bool: return distance(dir) < span()
+# pos (星の座標) にいる者は、街の中にいるか。円の頂より高い空は、敷地の上でも街の外
+func holds(pos: Vector3) -> bool: return covers(pos.normalized()) and pos.length() - R - h < roof()
+# 守りの円が受けているあいだ、近くの住人は空を見上げる。k は 0〜1
+var _awe := 0.0
+func marvel(k: float) -> void: _awe = k
+# 街全体をおさめる円い屋根の、頂の高さと、dir での高さ (敷地の外では 0)
+var _roof := [-1, 0.0]       # 測ったときの建物の数と、頂の高さ
+func roof() -> float:
+	if _roof[0] != buildings.size():
+		_roof = [buildings.size(), span() * .55]
+		for b in buildings: _roof[1] = maxf(_roof[1], minf((b.top + 6) / _swell(minf((Vector2(b.x, b.z).length() + b.radius) / span(), .97)), span() * 1.25))
+	return _roof[1]
+func film(dir: Vector3) -> float: return roof() * _swell(minf(distance(dir) / span(), 1))
+# 半球より少しふくらませて、縁に近い塔もおさめる。2.5 は haven.gdshaderinc の SWELL と一致させること
+static func _swell(q: float) -> float: return pow(1 - pow(q, 2.5), 1 / 2.5)
+# 円の外でえぐられた地面の、dir に残る割合。敷地の中と縁では 0。縁の外は、穴の広さに見合う土手になる (r は穴の半径)。dent.gdshaderinc の bank と同じ式
+func bank(dir: Vector3, r: float) -> float: return smoothstep(span() + 4, span() + 4 + maxf(12, r * .2), distance(dir))
+
 # 接平面座標と高度から、惑星ローカルの姿勢を作る
 func at(x: float, z: float, alt := 0.0, yaw := 0.0) -> Transform3D:
 	var dir: Vector3 = (center + (east * x + south * z) / R).normalized()
@@ -99,6 +121,7 @@ func _add_building(prefix: String, x: float, z: float, radius: float, top: float
 	buildings.append(b)
 	return b
 
+const MARK := "x"           # 街のものの id の頭。ほかの壊せるもの (tree: rock:) と見分ける
 # 同じ形を並べて描く。壊せるように1つずつ Fragile を付ける
 func _place(mesh: Mesh, places: Array, kind: int, prefix: String) -> Array[Fragile]:
 	var mm := MultiMesh.new()
@@ -107,7 +130,7 @@ func _place(mesh: Mesh, places: Array, kind: int, prefix: String) -> Array[Fragi
 	var out: Array[Fragile] = []
 	for i in places.size():
 		mm.set_instance_transform(i, places[i])
-		out.append(Fragile.new(kind, "x%s:%d" % [prefix, things.size() + i], places[i], [mm], i))
+		out.append(Fragile.new(kind, "%s%s:%d" % [MARK, prefix, things.size() + i], places[i], [mm], i))
 	things.append_array(out)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm; mi.visibility_range_end = 2500   # 宇宙からは建物の粒が点々の網に見えるので、遠くでは描かない(地面の色が街の跡を残す)
@@ -406,7 +429,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 	visible = dist < 9000
 	if dist > 2200: return
 	var dt := clampf(t - _t, 0, .1); _t = t
-	var zs := zones.filter(func(z): return z[0].distance_to(center) * R < z[1] + radius + 400).map(func(z): return [_flat(z[0]), z[1], z[2]])
+	var zs := zones.filter(func(z): return not self in z[3] and z[0].distance_to(center) * R < z[1] + radius + 400).map(func(z): return [_flat(z[0]), z[1], z[2]])
 	for v in vehicles:   # 街を巡る乗り物も、隕石が来れば外へ離れ、えぐれた跡には入らない
 		var a := v.angle + t * v.speed / v.radius
 		var z := _zone(Vector2(cos(a), sin(a)) * v.radius, zs)
@@ -487,7 +510,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 			p.stopped = false; p.node.transform = tr
 		var away := tr.origin.distance_to(cam)
 		p.node.visible = away < 260
-		if away < 140: p.move(t, 0.0 if p.stopped else (1.3 if out != Vector2.ZERO else clampf(absf(cos(ph)) * 1.3, .25, 1.3)), 1.0 if out != Vector2.ZERO else .75)
+		if away < 140: p.move(t, 0.0 if p.stopped else (1.3 if out != Vector2.ZERO else clampf(absf(cos(ph)) * 1.3, .25, 1.3)), 1.0 if out != Vector2.ZERO else .75); if _awe > 0 and away < 70 and p.run == 0: p.look_up(_awe)
 
 # そばにある扉の番号。なければ -1
 static func door_mesh(glow: Color) -> Mesh:

@@ -23,6 +23,7 @@ func cast(n: String) -> void:
 	m.current = m.spells.filter(func(s): return s.name == n)[0]
 	g.hud.msgs.clear()
 	await tap(KEY_Q)
+	await until(func(): return m.haven._queue.is_empty(), 2)   # 近くに街があれば、守りの円が閉じてから放たれる (haven.gd)
 
 func broken(f: Fragile) -> bool: return g.progress.scars.has(f.id)
 func here() -> Vector3: return g.walker.pos - g.near.position
@@ -179,11 +180,11 @@ func town() -> void:
 	await stand(wall)
 	await look(c.at(b.x, b.z, 4).origin)
 	check(earth.push_out(f.pos(), .5) != f.pos(), "建物には当たり判定がある")
-	await cast("天断大刃")
-	check(await until(func(): return b.broken and broken(f), 3), "技で建物が崩れる")
+	m._break(earth, [f], false, f.pos(), 20)   # 技は街に効かないが、壊れ方と戻り方は残してある
+	check(await until(func(): return b.broken and broken(f), 3), "建物が崩れる")
 	check(earth.push_out(f.pos(), .5) == f.pos(), "跡地は歩ける")
 	check(c._rubble.size() >= 1, "瓦礫が残る")
-	await secs(2)   # 光の輪が止むまで
+	var side := (f.pos().normalized() - c.center).normalized(); await stand((c.center + side * (c.span() + 20) / c.R).normalized() * c.R); await look(f.pos()); await secs(1)   # 街の外から
 	await cast("万象再生")
 	check(not b.broken and c._rubble.is_empty() and earth.push_out(f.pos(), .5) != f.pos(), "再生で建物が戻る")
 	await secs(2)

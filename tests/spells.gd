@@ -69,7 +69,9 @@ func blade() -> void:
 
 func meteor() -> void:
 	title = "隕石"
-	cast("巨星隕墜"); var t := now(); var hit := -1; var zone: Array = earth.falling.back(); var rock: Node3D = get_nodes_in_group("meteor").back(); var out := -1
+	cast("巨星隕墜")
+	while not g.magic.haven._queue.is_empty(): await process_frame   # 近くの街を円で囲むあいだ、隕石は待つ
+	var t := now(); var hit := -1; var zone: Array = earth.falling.back(); var rock: Node3D = get_nodes_in_group("meteor").back(); var out := -1
 	for i in 420:
 		await process_frame
 		if out < 0 and rock.visible: out = now()

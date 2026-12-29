@@ -106,13 +106,14 @@ static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Ve
 	var long := line[0].distance_to(line[1]) * p.R; var mid := line[0].slerp(line[1], .5)
 	var loose := _loose(p, line)
 	Trench.carve(p, line, HALF, DEPTH); g.settle_ship(); g.progress.save_soon()
+	var force := Force.new(p, p.cities)   # 飛んだ木や岩も、街の中へは落とさない
 	var b := Fx.beam(n, col); var h := Fx.halo(n, from, col, 260); _smoke(n, p, line); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
 	Fx.light(p, _ground(p, mid) + mid * 60, col, long, 5, SWEEP + 1)
 	Fx.flow(n, func(q: float):
 		var k := minf(q * 1.45, 1); var fade := clampf((1 - q) / .31, 0, 1); var at := _ground(p, line[0].slerp(line[1], k)); g.shake = maxf(g.shake, 5.0 * fade)
 		Fx.span(b, from, at, 13 * fade + .01); Fx.put(h, "fade", fade * bright)
 		while done[0] < loose.size() and loose[done[0]][0] <= k:
-			var t: Fragile = loose[done[0]][1]; p.set_broken(t, true); if done[0] < 40: g.magic._fling(p, t.mesh(), t.at, _ground(p, line[0].slerp(line[1], loose[done[0]][0])), 0.0, 0, false)
+			var t: Fragile = loose[done[0]][1]; p.set_broken(t, true); if done[0] < 40: g.magic._fling(force, t.mesh(), t.at, _ground(p, line[0].slerp(line[1], loose[done[0]][0])), 0.0, 0, false)
 			done[0] += 1
 		while done[1] <= steps and float(done[1]) / steps <= k:
 			var d := line[0].slerp(line[1], float(done[1]) / steps); var o := _ground(p, d); Shape.spray(p, o, DUST, 34, 58, 3.0, d, 1.6, col); if done[1] % 4 == 0: Fx.burst(p, o + d * 8, col, 34, 1.2)

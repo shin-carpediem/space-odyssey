@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#include "haven.gdshaderinc"
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
@@ -10,6 +11,7 @@ uniform float dark=0.0; // 鎬より峰の側に残す、黒い鍛え肌
 varying vec3 p; varying float size;
 void vertex(){ p=VERTEX; size=length(MODEL_MATRIX[1].xyz); }
 void fragment(){
+	if(sheltered((INV_VIEW_MATRIX*vec4(VERTEX,1.0)).xyz)) discard; // 守りの円の中には描かない
 	float left=fbm(p*vec3(60.0,18.0,60.0))*0.5+p.y*0.6-gone*1.15; if(gone>0.0&&left<0.0) discard;
 	float e=UV.x; float near=clamp(1.0-fwidth(p.x)*500.0,0.0,1.0); // 研ぎ目が画素より細かくなる距離では消す。ちらつかない
 	float wave=fbm(p*vec3(18.0,5.0,18.0)); // 手で鍛えた面のゆるいうねり。平らな面にも映り込みの濃淡が出る

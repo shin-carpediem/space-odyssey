@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode fog_disabled,depth_draw_always;   // 遠くても霞で白ませない。黒い岩として見せる。透ける物の順番 (ALPHA) で描くのは、朝夕の靄 (mist) と、陣が地面へ映す光 (gatecast) をかぶらないため
+#include "haven.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "screen.gdshaderinc"
 // 隕石。黒く焼けた溶融皮殻に、親指で押したようなくぼみ。割れ目と、落ちていく側の面が赤熱する
@@ -9,6 +10,7 @@ varying vec3 p; varying vec3 wn;
 void vertex(){ p=VERTEX; wn=MODEL_NORMAL_MATRIX*NORMAL; }
 void fragment(){
 	if(p.y>cut) discard;
+	if(sheltered((INV_VIEW_MATRIX*vec4(VERTEX,1.0)).xyz)) discard; // 守りの円の中には描かない
 	float pits=smoothstep(0.35,0.6,vnoise(p*7.0));
 	float crack=smoothstep(0.022,0.0,abs(fbm(p*3.0)-0.5));
 	float front=smoothstep(-0.1,0.9,dot(normalize(wn),fall));
