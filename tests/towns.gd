@@ -72,6 +72,12 @@ func wide(p: Planet, c: Town) -> void:
 	var deg := {}; for i in E.size(): if i % 3 < 2: deg[E[i]] = deg.get(E[i], 0) + 1
 	var bare := deg.keys().filter(func(k): return deg[k] == 1 and not c.buildings.any(func(b): return Vector2(b.x - N[k * 2], b.z - N[k * 2 + 1]).length() < 16)); check(bare.is_empty(), "%s: 道の行き止まりには、家か大きな物が立つ %s" % [name, bare.map(func(k): return [N[k * 2], N[k * 2 + 1]])])
 	var hang := c.things.filter(func(f): return f.building and f.building != c.buildings[0] and range(8).any(func(i): return c.R + c.h + c.rise(f.building.x + cos(i * PI / 4) * f.building.radius * .7, f.building.z + sin(i * PI / 4) * f.building.radius * .7) < f.at.origin.length() - Town.PLINTH * f.at.basis.y.length() - .5)).size(); check(hang < 3, "%s: 斜面の家の石積みは、低い側でも地面に届く (浮く %d)" % [name, hang])
+	if p.body.theme == "future":   # 浮く塔: 下は歩いて通れ、岩と塔そのものには当たる
+		var up_ := c.buildings.filter(func(b): return b.under > 8 and b.radius > b.foot + 2); var wrong := 0
+		for b in up_:
+			var side := c.at(b.x + b.foot + 1, b.z, b.y - c.rise(b.x + b.foot + 1, b.z) + 1).origin; var foot := c.at(b.x + 1, b.z, b.y - c.rise(b.x + 1, b.z) + 1).origin; var body := c.at(b.x + 1, b.z, b.y - c.rise(b.x + 1, b.z) + b.under + 4).origin
+			wrong += int(Vector2(c._flat(c.push_out(side, .3).normalized())).distance_to(Vector2(b.x, b.z)) > b.radius - .5 and c.bins.get(Vector2i(floori((b.x + b.foot + 1) / Town.BIN), floori(b.z / Town.BIN)), []).size() < 2) + int(c.push_out(foot, .3).distance_to(foot) < .5) + int(c.push_out(body, .3).distance_to(body) < 2)
+		check(up_.size() > 60 and wrong == 0, "%s: 浮く塔 %d の下は歩いて通れ、岩と塔には当たる (外れ %d)" % [name, up_.size(), wrong]); check(c.porches.size() > 60, "%s: 岩の口に、住人の道筋が通る (%d)" % [name, c.porches.size()])
 	check(steps > 500 and on_road < steps * .01, "%s: 道は歩いて通れる (%d か所のうち、ふさがる %d)" % [name, steps, on_road])
 	for r in p.ruins: for z in range(40, 125, 5): var at: Vector3 = r.transform * Vector3(0, 0, z); walls += int(c.push_out(at, .6).distance_to(at) > .01)
 	for d in p.doors: var at := d.position + d.basis.z * 4.5; walls += int(c.push_out(at, .6).distance_to(at) > .01)

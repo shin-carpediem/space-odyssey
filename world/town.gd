@@ -23,6 +23,7 @@ var lift := PackedFloat32Array(); var side := 0   # 街の高さから測った�
 var bins := {}               # 升 -> 建物
 var job := -1                # 裏の下ごしらえ
 var _style := {}
+var porches := []            # 建物の口と道をつなぐ、短い道筋
 var steam: MultiMesh; var vents := []   # 街じゅうの湯気 [姿勢, 物]。壊れた建物からは出ない
 
 func reach() -> float: return wide + 40
@@ -81,12 +82,14 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	var mark: Array = style.plan.centers.reduce(func(a, b): return a if a[2] > b[2] else b); var k := minf(1.8, 48.0 / mark[1])
 	var rest: float = 0.0; for q in style.kinds.size(): if not style.solo[q]: rest = maxf(rest, style.size[q][1] * ZONE[0][3])   # 中心の、いちばん高い家並み
 	var tall := clampf(maxf(rest * 1.15, wide * .25) / (mark[2] * k), 1, 1.7)   # 街の広さに見合う背丈まで、少し引き伸ばす
-	var f := Fragile.new(Fragile.BUILDING, "%s:0" % prefix, at(0, 0).scaled_local(Vector3(k, k * tall, k)), [], 0); _attach(f, _house(f.id, 0, 0, mark[1] * k, mark[2] * k * tall), mark[1] * k, mark[2] * k * tall)
+	var f := Fragile.new(Fragile.BUILDING, "%s:0" % prefix, at(0, 0).scaled_local(Vector3(k, k * tall, k)), [], 0); _attach(f, _afloat(_house(f.id, 0, 0, mark[1] * k, mark[2] * k * tall), mark[4] if mark.size() > 4 else 0.0, mark[5] if mark.size() > 4 else 0.0, k, k * tall), mark[1] * k, mark[2] * k * tall)
 	_draw(Shape.merge(mark[0]), [[f.at, f]], 9000, null)
 	job = WorkerThreadPool.add_task(_prepare.bind(style, index, sd, prefix))
 
 func _house(id: String, x: float, z: float, r: float, top: float) -> Building:
 	var b := Building.new(); b.city = self; b.id = id; b.x = x; b.z = z; b.radius = r; b.top = top; b.y = rise(x, z); return b
+# 浮く塔: 岩の半径と、塔の底の高さ
+func _afloat(b: Building, stem: float, base: float, fit: float, tall: float, sunk := 0.0) -> Building: b.foot = stem * fit; b.under = base * tall + sunk; return b
 
 # 区ごとに建てる形: [高さの順位の下限, 上限, 高さの倍率の下限, 上限, 一つきりの形か, 升ごとに混ぜる形の数]
 const ZONE := [[.66, 1.0, 1.15, 1.7, false, 4], [.30, .80, .75, 1.25, false, 4], [0.0, .38, .6, .95, false, 3], [.0, 1.0, .7, 1.0, true, 3], [0.0, .30, .5, .85, false, 2], [.0, 1.0, .8, 1.1, true, 2]]
@@ -121,13 +124,16 @@ func _prepare(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			fits.append(thin)
 		var kind := fits[posmod(luck, fits.size())]; var fit := clampf(room / girth[kind], .35, 1.25); var sc := lerpf(zone[2], zone[3], tone) * (1.0 if not special else fit)
 		if not special: sc = minf(sc, fit * 2.2)   # 細いのに高すぎる家を作らない
-		var r := girth[kind] * fit; var top := tops[kind] * sc; var turn: float = lots[q + 3]; var yaw := turn + (luck >> 8 & 3) * PI / 2
+		var r := girth[kind] * fit; var top := tops[kind] * sc; var turn: float = lots[q + 3]; var float_: Array = style.lift[kind]; var stem: float = float_[0]; var base: float = float_[1]; var yaw := turn + (0.0 if stem > 0 else (luck >> 8 & 3) * PI / 2)   # 岩の口は道を向く
 		var low := rise(x, z); var peak := low
 		for e in 4: var y := rise(x + cos(e * PI / 2 + yaw) * r * .8, z + sin(e * PI / 2 + yaw) * r * .8); low = minf(low, y); peak = maxf(peak, y)
 		var sunk := minf(peak, low + PLINTH * sc - .5) - rise(x, z); var f := Fragile.new(Fragile.BUILDING, "%s:%d" % [prefix, no], at(x, z, sunk, yaw).scaled_local(Vector3(fit, sc, fit)), [], 0)   # 斜面では、いちばん高い角に足もとを合わせ、低い側は石積みで受ける。坂に、家が段々に積み上がる
-		_attach(f, _house(f.id, x, z, r, top + sunk), r, top)
+		_attach(f, _afloat(_house(f.id, x, z, r, top + sunk), stem, base, fit, sc, sunk), r, top)
 		var p := _plot(c); p.lots.get_or_add(kind, []).append([f.at, f]); for v: Vector3 in style.vents[kind]: vents.append([Transform3D(at(x, z).basis, f.at * v), f])
-		p.blocks.append([at(x, z, sunk, yaw), r * (1.0 if special else 1.4), top, f])
+		p.blocks.append([at(x, z, sunk, yaw), r * (1.0 if special else 1.4), top, f, stem * fit * 2, base * sc])
+		if stem > 0:   # 岩の口から道まで、住人が行き来する
+			var way := Vector2(sin(yaw), cos(yaw)); var a := Vector2(x, z) + way * (stem * fit + 1.2); var b := Vector2(x, z) + way * (room + 3)
+			if a.distance_to(b) > 3: porches.append([PackedVector2Array([a, b]), PackedFloat32Array([0, a.distance_to(b)]), PackedFloat32Array([-.8, -.8])])
 	var lamps: Array = map.lamps
 	for q in range(0, lamps.size(), 3):
 		if not open(lamps[q], lamps[q + 1], 1): continue
@@ -204,17 +210,19 @@ static func warm(cam: Node3D) -> void: var n := _puffs(1); n.multimesh.set_insta
 
 # 遠くの升: 一棟を箱一つか二つで描いた、一枚の形
 func _block(p: Plot) -> void:
-	var v := PackedVector3Array(); var nor := PackedVector3Array(); var back: Transform3D = p.far.transform.affine_inverse()
+	var v := PackedVector3Array(); var col := PackedColorArray(); var uv := PackedVector2Array(); var nor := PackedVector3Array(); var back: Transform3D = p.far.transform.affine_inverse()
 	for q in p.blocks:
 		if not q[3].shown: continue
 		var t: Transform3D = back * q[0]; var w: float = q[1] * .5; var top: float = q[2]
-		for s in ([[w, -6.0, top * .62], [w * .64, top * .62, top]] if top > 30 else [[w, -6.0, top]]):
+		var boxes: Array = [[w, -6.0, top * .62], [w * .64, top * .62, top]] if top > 30 else [[w, -6.0, top]]
+		if q[4] > 0: boxes = [[q[4] * .5, -6.0, q[5] * .33, 0.0], [w * .75, q[5], lerpf(q[5], top, .5)], [w * .5, lerpf(q[5], top, .56), top]]   # 浮く塔: 裾の岩と、宙の殻を分けて描く
+		for s in boxes:
 			for e in 4:
 				var a: Vector3 = Vector3(cos(e * PI / 2 + PI / 4), 0, sin(e * PI / 2 + PI / 4)) * s[0] * 1.4142; var b: Vector3 = Vector3(cos(e * PI / 2 - PI / 4), 0, sin(e * PI / 2 - PI / 4)) * s[0] * 1.4142; var lo: Vector3 = Vector3.UP * s[1]; var hi: Vector3 = Vector3.UP * s[2]
-				for x in [a + lo, a + hi, b + hi, a + lo, b + hi, b + lo]: v.append(t * x); nor.append(t.basis * Vector3(cos(e * PI / 2), 0, sin(e * PI / 2)))
-				for x in [a + hi, hi, b + hi]: v.append(t * x); nor.append(t.basis * Vector3.UP)
+				for x in [a + lo, a + hi, b + hi, a + lo, b + hi, b + lo]: v.append(t * x); nor.append(t.basis * Vector3(cos(e * PI / 2), 0, sin(e * PI / 2))); uv.append(Vector2(.5, 0)); col.append(Color(s[3] if s.size() > 3 else 1.0, .5 + .5 * cos(e * PI / 2 + (.8 if x.dot(a) > x.dot(b) else -.8)), .5 + .5 * sin(e * PI / 2 + (.8 if x.dot(a) > x.dot(b) else -.8))))
+				for x in [a + hi, hi, b + hi]: v.append(t * x); nor.append(t.basis * Vector3.UP); uv.append(Vector2.ZERO); col.append(Color(s[3] if s.size() > 3 else 1.0, 0, 0))
 	if v.is_empty(): p.far.mesh = null; return
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nor; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); p.far.mesh = m
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_TEX_UV] = uv; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); p.far.mesh = m
 
 func set_broken(f: Fragile, on: bool) -> void:
 	super(f, on)
@@ -227,20 +235,25 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 	var me := _flat(cam.normalized()) if cam.normalized().dot(center) > .2 else Vector2.INF
 	raise(me if me != Vector2.INF else Vector2.ZERO)
 	if not people.is_empty() and me.length() < wide + 200: _gather(me)
-	super(cam, t, ground, dip, zones)
+	_now = t; super(cam, t, ground, dip, zones)
 
 # 広い街のどこにいてもにぎわうよう、遠く離れた住人と乗り物を、一コマに一つずつ、近くの道へ移す
-var _next := 0
+var _next := 0; var _now := 0.0
 func _gather(me: Vector2) -> void:
 	if routes.is_empty(): return
 	_next += 1; var list: Array = people if _next % 2 else rides; if list.is_empty(): return
 	var one = list[(_next / 2) % list.size()]
 	if one.run > 0 or one.at != Vector2.INF and one.at.distance_to(me) < 230: return
+	if one is Passerby and _next % 3 and not porches.is_empty():   # 近くの岩の口から、歩き出てくる
+		for i in 12:
+			var out: Array = porches[randi() % porches.size()]; var gap: float = out[0][0].distance_to(me)
+			if gap > 14 and gap < 130: one.route = out; one.span = out[1][-1] * .5; one.z = one.span; one.beat = -PI / 2 - _now / one.span; return
+		return
 	var rt: Array = routes[randi() % routes.size()]; var s := randf() * float(rt[1][-1]); var spot: Vector2 = _on(rt, s)[0]; var d := spot.distance_to(me)
 	if d < 110 or d > 210: return
 	one.route = rt
 	if one is Ride: one.s = s
-	else: one.span = minf(one.span, rt[1][-1] * .45); one.z = clampf(s, one.span, rt[1][-1] - one.span)
+	else: one.span = minf(randf_range(8, 40), rt[1][-1] * .45); one.z = clampf(s, one.span, rt[1][-1] - one.span)
 
 func push_out(pos: Vector3, margin: float) -> Vector3:
 	var up := pos.normalized()
@@ -248,7 +261,7 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	var k: float = R / up.dot(center); var x: float = up.dot(east) * k; var z: float = up.dot(south) * k; var alt: float = pos.length() - R - h
 	for b: Building in bins.get(Vector2i(floori(x / BIN), floori(z / BIN)), []):
 		if b.broken or alt > b.y + b.top: continue
-		var dx := x - b.x; var dz := z - b.z; var q := dx * dx + dz * dz; var r := b.radius + margin
+		var dx := x - b.x; var dz := z - b.z; var q := dx * dx + dz * dz; var r := (b.foot if b.under > 0 and alt < b.y + b.under - 2 else b.radius) + margin   # 浮く塔の下は、歩いて通れる
 		if q < r * r: var l := maxf(sqrt(q), .01); return (center + (east * (b.x + dx / l * r) + south * (b.z + dz / l * r)) / R).normalized() * pos.length()
 	return _off_rides(pos, x, z, alt - rise(x, z), margin)
 

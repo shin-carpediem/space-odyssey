@@ -102,7 +102,25 @@ static func ring(r: float, t: float, x: float, y: float, z: float, m: Material, 
 	var o := TorusMesh.new(); o.inner_radius = r - t; o.outer_radius = r + t; o.rings = 32; o.ring_segments = 8
 	return _p(o, 0, x, y, z, m, rot)
 
-# 戻り値: centers/kinds = [parts, 衝突半径, 高さ], movers = [parts, 数, 最小半径, 最大半径, 高度, 速度]
+# 部品に、材質の印を頂点の色の赤で付ける。緑と青には、軸のまわりの向きを入れる (shaders/shell.gdshader)
+static func dye(part: Array, mark: float) -> Array:
+	var arr: Array = part[0].get_mesh_arrays(); var col := PackedColorArray(); var far: float = part[0].get_aabb().size.length() * .5
+	for v in arr[Mesh.ARRAY_VERTEX]: col.append(Color(mark, .5 + v.x / far * .5, .5 + v.z / far * .5))
+	arr[Mesh.ARRAY_COLOR] = col
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return [m, part[1], part[2]]
+# 浮く塔: 半径 r、高さ top、cuts 個に切れて shift ずつ横へずれる。岩は高さ rock まで、塔の底は floor から、切れ目のすき間は gap。戻り値は kinds の一項目 (岩だけの半径と、塔の底の高さを添える)
+static func _float(m: Material, r: float, top: float, cuts: int, shift: float, rock: float, floor_: float, gap: float, luck: int) -> Array:
+	var foot := r * .5; var o := [dye(C(foot * .62, foot * 1.05, rock + 2, 0, -2, 0, m, 11), 0), dye(C(foot * 1.05, foot * 1.7, Town.PLINTH, 0, -1.9 - Town.PLINTH, 0, m, 9), 0),
+		dye(B(3.4, 4.3, 2.6, 0, -1, foot * .82, m), 0), dye(B(2.1, 3.3, .3, 0, -1, foot * .82 + 1.25, m), .5)]   # 岩と、岩の口の明かり
+	var y := floor_; var tall := (top - floor_ - gap * (cuts - 1)) / cuts; var seg: int = [20, 6, 14, 5][luck % 4]
+	for i in cuts:
+		var u := i / float(cuts); var a := luck * 2.1 + i * 2.4; var wide: float = r * lerpf(.92, .5, u) * (.86 if i % 2 else 1.0); var x := cos(a) * r * shift * minf(i, 1); var z := sin(a) * r * shift * minf(i, 1); var h := tall * (1.25 if i == 0 and cuts > 1 else (1 - .25 / maxf(cuts - 1, 1) if cuts > 1 else 1.0))
+		o.append(dye(C(wide, wide * .5, h * .34, x, y, z, m, seg), 1)); o.append(dye(C(wide * (.8 if i < cuts - 1 else .28), wide, h * .66, x, y + h * .34, z, m, seg), 1))   # 下はすぼまり、上へ細る
+		if i > 0: o.append(dye(C(wide * .13, wide * .13, gap + 2, x * .5, y - gap - 1, z * .5, m, 6), .5))   # 切れ目に見える光の芯
+		y += h + gap
+	return [o, r, top, false, foot * 1.05, floor_]
+
+# 戻り値: centers/kinds = [parts, 衝突半径, 高さ, 一つきりの形か (省くと、組み替えた形も作る), 浮く塔の岩の半径, 底の高さ], movers = [parts, 数, 最小半径, 最大半径, 高度, 速度]
 static func build(t: String) -> Dictionary:
 	var ce := []; var k := []; var mv := []
 	match t:
@@ -149,10 +167,12 @@ static func build(t: String) -> Dictionary:
 				[[C(.5, 1.0, 27, 0, -1, 0, wh, 12), B(1.5, 1.5, 4.4, 0, 25.4, -.4, wh), S(.9, 1.8, 0, 25.2, -3.2, wh, 10)] + range(3).map(func(i): return B(.9, 11, .22, -sin(i * TAU / 3 + .3) * 5.5, 20.6 + cos(i * TAU / 3 + .3) * 5.5, -3.2, wh, Vector3(0, 0, i * TAU / 3 + .3))), 1, 37, true],   # 風の発電塔
 				[range(5).map(func(i): return B(20, .5, 14, 0, -1 + i * 3, 0, con)) + range(5).map(func(i): return B(20, 1, .25, 0, -.5 + i * 3, 6.9, wh)) + range(8).map(func(i): return B(.8, 12.5, .8, (i % 4 - 1.5) * 6.2, -1, (i / 4 * 2 - 1) * 6.4, con)) + range(6).map(func(i): return B(1.8, 1.3, 4, (i % 3 - 1) * 5.5 + (i / 3) * 1.5, 2.5 + (i / 3) * 6, 2.5, [car, wh, gre][i % 3])) + [B(3.4, 14.5, 3.4, -8.3, -1, -5.3, br)], 11, 14, true]]   # 立体駐車場
 		"future":
-			var w := win(Color(.86, .9, .95), Color(.35, .85, 1), .55, .8, Vector2(3, 4)); var wh := mat(Color(.92, .95, 1), 0, .2, .3); var cy := mat(Color(.2, .8, 1), 2.0)
-			ce = [[[C(5, 15, 130, 0, -1, 0, w, 24), ring(24, 2, 0, 62, 0, cy), ring(18, 1.5, 0, 92, 0, cy), S(9, 12, 0, 126, 0, wh, 24), C(.2, 1, 40, 0, 137, 0, cy)], 15, 175]]
-			k = [[[C(5, 9, 62, 0, -1, 0, w, 20), S(5, 8, 0, 57, 0, wh, 20), ring(11, .7, 0, 40, 0, cy)], 9, 66], [[C(9, 6, 38, 0, -1, 0, w, 6), C(9.4, 9.4, 1, 0, 37, 0, cy, 6)], 9, 38],
-				[[S(11, 16, 0, -8, 0, glass(Color(.5, .85, 1, .35)), 24), ] + Flora.at(Flora.broad(Color(.13, .42, .16), 6), 1, 1) + Flora.at(Flora.broad(Color(.2, .5, .2), 7), -4, -3), 11, 8], [[B(12, 80, 7, -3, -1, 0, w), B(8, 62, 7, 7, -1, 3, w), B(14, 1.5, 8, 2, 50, 1, cy)], 11, 80]]
+			# 火星: 赤い岩の切り株の上に、途中で切れた白い殻の塔が、触れずに浮く。岩の口から、住人が出入りする
+			var w := Shape.shader("shell"); var wh := mat(Color(.92, .95, 1), 0, .2, .3); var cy := mat(Color(.2, .8, 1), 2.0)
+			ce = [_float(w, 15, 175, 4, .34, 14, 40, 9, 3)]
+			k = [_float(w, 9, 66, 3, .2, 5, 17, 4.5, 1), _float(w, 9, 38, 2, .22, 5, 16, 4, 2),
+				[[S(11, 16, 0, -8, 0, glass(Color(.5, .85, 1, .35)), 24), ] + Flora.at(Flora.broad(Color(.13, .42, .16), 6), 1, 1) + Flora.at(Flora.broad(Color(.2, .5, .2), 7), -4, -3) + [dye(C(11.3, 12.5, Town.PLINTH, 0, .4 - Town.PLINTH, 0, w, 20), 0)], 11, 8, false, 0.0, 0.0],   # 硝子の庭。岩の台に載る
+				_float(w, 9, 27, 1, 0, 5, 16, 4, 4), _float(w, 11, 30, 2, .3, 4.5, 15, 3.5, 5), _float(w, 10, 52, 3, .28, 5, 18, 5, 6), _float(w, 8, 84, 4, .24, 6, 19, 5, 7), _float(w, 11, 46, 2, .16, 6, 19, 6, 8), _float(w, 8, 104, 5, .26, 6, 20, 5, 9)]
 			mv = [[[S(2, 1.8, 0, 0, 0, wh), B(3.4, .3, 6, 0, .5, 0, wh), B(3, .2, .3, 0, .6, 3, mat(Color(1, .3, .2), 3)), B(3, .2, .3, 0, .6, -3, cy)], 40, 50, 260, 55, 28.0]]
 			k += [[[S(11, 22, 0, -11, 0, wh, 24), ring(11.4, .5, 0, 1.5, 0, cy), C(.25, .25, 9, 0, 10, 0, cy), B(4, 4.5, 1, 0, -1, 10.6, w)], 11, 12, true],   # 円屋根の広間
 				[[ring(10, 1.3, 0, 7, 0, wh, Vector3(PI / 2, 0, 0)), ring(7.6, .25, 0, 7, 0, cy, Vector3(PI / 2, 0, 0)), S(1.8, 3.6, 0, 5.2, 0, cy)], 0, 18, true],   # 輪の門
