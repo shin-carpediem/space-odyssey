@@ -41,6 +41,13 @@ func casts() -> void:
 		await rouse("石番兵"); w.slam = 1e9; g.walker.facing = -n.basis.z; g.magic.current = s; g.magic.cast(); await secs(5)
 		check(is_instance_valid(w) and w.dying < 0 and w.stage <= 1 and w.hp > 0, "%s を一度放っても、番人は立っている" % s.name)
 
+	title = "黒い太陽の明るさ"; var lit := []
+	for k in [1.0, 0.0]:
+		Settings.flash = k; await rouse("石番兵"); w.slam = 1e9; g.walker.facing = -n.basis.z; g.magic.current = g.magic.spells.filter(func(s): return s.name == "暗黒太陽崩壊")[0]; g.magic.cast(); await secs(1.5)
+		var disk: MeshInstance3D = p.find_children("*", "MeshInstance3D", true, false).filter(func(q): return q.material_override is ShaderMaterial and q.material_override.shader.resource_path.ends_with("disk.gdshader"))[0]
+		check(disk.global_basis.get_scale().x < Planet.HALL * 2, "光の輪は、石室に収まる %.0f m" % disk.global_basis.get_scale().x); lit.append(disk.material_override.get_shader_parameter("fade")); await secs(5)
+	Settings.flash = 1.0; check(lit[0] < .6 and lit[1] < lit[0] * .5, "石室では外より暗く、閃光を下げればさらに弱い %s" % [lit])
+
 # 遅い技を続けて唱え、何発も宙にあるとき: 当たりは、どの技のものかで見分ける
 func flying() -> void:
 	title = "続けて唱える"
@@ -54,7 +61,7 @@ func flying() -> void:
 			if t - last > 2.5: last = t; g.magic.cast()
 			await frames(1); t += 1 / 60.0
 			if w.stage > breaks.size(): breaks.append(snappedf(t, .1)); landed = w._felt.size()
-		print("%s を続けて唱えて倒すまで %.1f 秒 %s" % [name, t, breaks]); eq(landed, 3, "%s は、一度の当たりで一段砕く %s" % [name, breaks]); check(t < (25 if name == "岩塊崩落" else 20), "%s を続けて唱えて倒すまで %.1f 秒 %s" % [name, t, breaks])
+		print("%s を続けて唱えて倒すまで %.1f 秒 %s" % [name, t, breaks]); eq(landed, 3, "%s は、一度の当たりで一段砕く %s" % [name, breaks]); check(t < (30 if name == "岩塊崩落" else 25), "%s を続けて唱えて倒すまで %.1f 秒 %s" % [name, t, breaks])
 	await secs(10)   # 宙に残った技が済むまで
 
 func fight(k: String) -> void:

@@ -12,6 +12,7 @@ func run(stage: ShotStage) -> void:
 		elif job == "星": await world()
 		elif job == "速": await pace()
 		elif job == "段": await stages()
+		elif job == "術": await spells()
 		else: await walk(job)
 
 # 遺構から見た日の高さを変える
@@ -39,6 +40,21 @@ func world() -> void:
 	foe = g.monsters.list.filter(func(f): return f.ward != "")[0]; if t.arg("AS"): foe.free(); g.monsters.list.clear(); foe = Ward.new(g, p, n, t.arg("AS"), "%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(n)]); p.add_child(foe); g.monsters.list.append(foe)
 	foe.asleep = false; await t.secs(1); foe._warn(g.walker.pos - p.position); await t.secs(1.4); await snap("%s_3前ぶれ" % p.body.name)
 	dodge(); await t.look(foe.pos + up * 4.0); await t.secs(.8); await snap("%s_4大技" % p.body.name)
+
+# 石室の中で放つ技の明るさ。番人は倒れず、動かない。FLASH=0 で「閃光の強さ」を下げて。OUT=1 なら、外の参道で、番人なしで
+const TIMES := {"暗黒太陽崩壊": [1.2, 2.2, 2.86, 3.0, 3.2, 3.6], "蒼穹貫光": [.75, 1.1, 1.5], "万剣降臨": [1.2, 2.2, 3.8], "次元断裂": [1.2, 2.05, 2.3]}
+func spells() -> void:
+	var out := t.arg("OUT") == "1"; Settings.flash = float(t.arg("FLASH", "1"))
+	for name in t.arg("SPELLS", ",".join(TIMES.keys())).split(","):
+		await t.stand(at(110 if out else 24)); await t.secs(.5)
+		for f in g.monsters.list: f.free()
+		g.monsters.list.clear(); foe = Ward.new(g, p, n, "石番兵", "%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(n)]); p.add_child(foe); g.monsters.list.append(foe); foe.asleep = out; foe.slam = 1e9; foe.held = 1e9
+		await t.look(at(300) if out else n.position + n.basis.y * 7.0); await t.secs(1); foe.act = "recoil"; foe.left = 1e9   # 閉じた殻は何も通さない
+		g.magic.current = g.magic.spells.filter(func(s): return s.name == name)[0]; var from := g.clock; g.magic.cast()
+		for sec in TIMES[name]:
+			while g.clock - from < sec: await t.process_frame
+			await snap("%s_%.2f" % [name, sec])
+		await t.secs(4)
 
 # 三つの段を、姿ごとに同じ所から。はじめ、一段目、二段目 (体力の帯は無いので、殻と光だけで読めるか)
 func stages() -> void:

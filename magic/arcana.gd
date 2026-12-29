@@ -151,6 +151,11 @@ func boulder() -> void:
 # 黒陽: 光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる
 func black_sun() -> void:
 	var s := _stage(6.0); s.crush = true; var k := s.k; var r := minf(minf(5.0 * k, maxf(s.dist / BIG * .3, 8)), s.cap / 2.5); var c := Vector3.UP * r * 1.3   # 地面すれすれに浮かぶ。水平線の上に見える
+	var room := s.cap < INF; var dim := .45 if room else 1.0; var lit := lerpf(.06, 1, Settings.flash) * dim; var wide := 3.5 if room else 6.0   # 石室の中では、光を部屋に収まる大きさと明るさにする。外と同じだと、部屋ごと白い光に入る
+	if room:   # 黒い太陽は番人の奥に浮かべる。手前だと番人を丸ごと隠す。壁に埋まる手前まで
+		var back := 26.0
+		while back > 0 and s.p._in_hall(s.position - s.basis.z.normalized() * back)[2] > 28: back -= 2
+		c += Vector3.FORWARD * back / BIG
 	_launch(s)
 	var hole := MeshInstance3D.new(); hole.mesh = Fx._keep("ball", func(): return Shape.ball(1, 2, 64))
 	var black := StandardMaterial3D.new(); black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; black.albedo_color = Color.BLACK; black.disable_fog = true
@@ -158,19 +163,20 @@ func black_sun() -> void:
 	var rim := Fx.orb(s, c, DUSK, 1.0); var glow := Fx.halo(s, c, DUSK, r * 3.2)
 	var disk := MeshInstance3D.new(); disk.mesh = Fx._keep("plate", func(): var q := PlaneMesh.new(); q.size = Vector2.ONE; return q)
 	disk.material_override = Shape.shader("disk"); disk.cast_shadow = hole.cast_shadow; disk.position = c; s.add_child(disk)
+	Fx.put(rim, "fade", lit); Fx.put(disk, "fade", lit); Fx.put(glow, "col", Fx.tone(DUSK) * lit)
 	for i in 3: Fx.script(s, [[i * .55 + .01, func(): Fx.motes(s, c, DUSK, 90, -r * 5, 1.1, 0, .35 * k)]])
 	Fx.flow(s, func(q):
 		var f := smoothstep(0, .3, q); var at := s.grip().lerp(c, f)   # 黒い太陽は手元から的へ飛んでいく
 		for n in [hole, rim, disk, glow]: n.position = at
 		var size := r * (1 - pow(1 - minf(q * 2.2, 1), 3)) * (1.0 if q < .9 else maxf((1 - q) * 10, .02)) * lerpf(.08, 1, f)
-		hole.scale = Vector3.ONE * size; rim.scale = Vector3.ONE * size * 1.14; disk.basis = Basis(Vector3(1, 0, .3).normalized(), .38) * Basis(Vector3.UP, q * 5) * Basis.from_scale(Vector3.ONE * size * 6)
-		glow.scale = Vector3.ONE * maxf(size, .01) * 6; g.shake = maxf(g.shake, q * .25), 2.2)
+		hole.scale = Vector3.ONE * size; rim.scale = Vector3.ONE * size * 1.14; disk.basis = Basis(Vector3(1, 0, .3).normalized(), .38) * Basis(Vector3.UP, q * 5) * Basis.from_scale(Vector3.ONE * size * wide)
+		glow.scale = Vector3.ONE * maxf(size, .01) * wide; g.shake = maxf(g.shake, q * .25), 2.2)
 	if s.p:
 		var things := s.p.things_near(s.position, minf(26 * k * BIG * AREA, REACH)).filter(func(f): return not s.p.scars.has(f.id))
 		Fx.script(s, [[.7, func(): _lift(s, things, c)]])
 	Fx.script(s, [[2.25, func():
 		for n in [hole, rim, disk, glow]: n.queue_free()
-		Fx.burst(s, c * .5, DUSK, 26 * k, 2.0); Fx.burst(s, c * .5, Color(1, .75, .5), 14 * k, 1.1); Magic._ring(s, Vector3.UP, DUSK, 70 * k, 1.4)
+		Fx.burst(s, c * .5, DUSK, 6.0 if room else 26 * k, 2.0, dim); Fx.burst(s, c * .5, Color(1, .75, .5), 3.5 if room else 14 * k, 1.1, dim); Magic._ring(s, Vector3.UP, DUSK * lit, 14.0 if room else 70 * k, 1.4)
 		_shake(2.2 * k)
 		_smite(s, Vector3.ZERO, 28 * k); _crater(s, 26 * k)]])
 
