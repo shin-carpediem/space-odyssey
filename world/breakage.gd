@@ -20,11 +20,13 @@ class Host:
 	var now := []; var local := []          # 削りかけの形と、その塊 (物の座標)。次の当たりは、ここに足して削る
 	var hits := []; var task := -1; var made := {}; var stale := false   # 待っている当たり / 裏の糸の仕事とその結果 / 描き直しが要るか
 	var level := 0; var full := []          # 戻る途中の段と、戻り始める前の欠け
+	var from := Vector3.INF; var told := false   # どの所から唱えた流れで戻っているか / 塵と光を呼んだか
 
 var hosts := {}              # id -> Host
 var log := {}                # 記録: id -> [[x, y, z, 半径, 種, 平たさの向き x, y, z, 割合], …] (物の座標)。セーブに入る
 var ground := func(_dir: Vector3) -> float: return -INF   # その向きの地面の、星の中心からの距離。裏の糸からも呼ぶ
 var broke := Callable()      # 欠けた所を知らせる先: (中心, 外向き, 半径, 中身の材質)
+var gather := Callable()     # 戻る欠けへ塵と光を集める先: ([[中心, 外向き, 半径, 流れの中心からの割合], …], k)
 var _healing: Array[Host] = []
 var _open := {}              # 欠けのある物。当たりは、これだけを調べる
 var _solids := {}            # Mesh -> 中身の詰まった形。同じ形の物で分け合う
@@ -167,13 +169,20 @@ func _note(h: Host) -> void:
 # --- 戻す --- Planet.healers の約束どおり: k = 0 で記録を消し、戻す物があれば true。k が 1 へ進むあいだ、中心に近い物から順に、欠けが浅くなる
 func heal(at: Vector3, reach: float, k: float, wave := func(q: float, _far: float) -> float: return q) -> bool:
 	if k <= 0:
+		var woke := false
 		for h: Host in hosts.values():
 			if h.mid.distance_to(at) > reach + h.reach: continue
 			_finish(h, true); h.hits = []; _finish(h, false)
 			if h.bites.is_empty() or h in _healing: continue
-			h.full = h.bites.duplicate(true); h.level = 0; _healing.append(h); log.erase(h.id)
-		return not _healing.is_empty()
-	for h: Host in _healing.duplicate():
+			h.full = h.bites.duplicate(true); h.level = 0; h.from = at; h.told = false; _healing.append(h); log.erase(h.id); woke = true
+		return woke
+	var mine := _healing.filter(func(h: Host) -> bool: return h.from == at); var spots := []   # 重ねて唱えても、よその流れの物は進めない
+	for h: Host in mine:
+		if h.told or k >= 1: continue
+		h.told = true; var far := clampf(h.mid.distance_to(at) / maxf(reach, 1), 0, 1)
+		for b: Array in h.full: spots.append([b[0], b[3].normalized() if b[2] >= 0 else Vector3(b[0]).normalized(), b[1], far])
+	if gather and not spots.is_empty(): gather.call(spots, k)
+	for h: Host in mine:
 		var q: float = 1.0 if k >= 1 else wave.call(k, clampf(h.mid.distance_to(at) / maxf(reach, 1), 0, 1)); var to := int(q * STEPS)
 		if to <= h.level: continue
 		h.level = to; h.bites = h.full.map(func(b): return [b[0], b[1] * (1 - float(to) / STEPS), b[2], b[3]]) if to < STEPS else []

@@ -72,6 +72,7 @@ var craters: Array[Crater] = []   # 記録 (scars.craters) にあるものと、
 var gem: Gem                 # 水晶の星の、見上げる大きさの柱と峰
 var plants: Array[ShaderMaterial] = []   # 草木と岩の材質。地面と一緒に上げ下げする
 var _told := Vector3.INF      # 草木に伝えてある、星の中心
+var breakage: Breakage       # 自然遺産のような大きな物の、欠けた所 (breakage.gd)。なければ null
 var falling := []            # 落ちてくる隕石や、放たれた技: [その向き, 逃げるべき半径, 守られている街 (なくてもよい)]
 
 func sphere(radius: float, m: Material, seg := 128) -> MeshInstance3D:
@@ -174,7 +175,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if landable:   # 遺構はどの星にもいくつかある。場所は星ごとに決まっている
 		var rr := RandomNumberGenerator.new(); rr.seed = body.seed * 31 + 7
 		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
-	if body.theme == "earth": Wonders.build(self); rocks = Footing.new(wonders, R)
+	if body.theme == "earth": Wonders.build(self); rocks = Footing.new(wonders, R); _bear_wounds()
 	if landable: _make_doors()
 	carved = body.map and not ridge_at.is_empty()
 	if body.theme == "earth": _free_doors(); Falls.settle(self)
@@ -187,6 +188,13 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
 		_install(k, _build(k))
+
+# 自然遺産を、欠けて、また戻る物として載せる。欠けていない間は、何も変わらず何もかからない
+func _bear_wounds() -> void:
+	breakage = Breakage.new(); add_child(breakage); breakage.ground = func(d: Vector3) -> float: return R + natural_height(d)   # 裏の糸からも呼ぶので、穴の記録は見ない
+	for n: MeshInstance3D in wonders: var whole := n.mesh; breakage.add("wonder:" + n.get_meta("name"), whole, n.transform, func(m: Mesh) -> void: n.mesh = m if m else whole)
+	breakage.gather = func(spots: Array, k: float) -> void: if reborn: reborn.gather(spots, k)
+	healers.append(breakage.heal.bind(Rebirth.wave))
 
 func _flat(c: Color, emit := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

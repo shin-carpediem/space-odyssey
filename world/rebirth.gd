@@ -161,6 +161,22 @@ static func warm(cam: Node3D) -> void:
 	Fx.circle(root, Vector3.ZERO, Vector3.BACK, 1e-5, Color.BLACK, 0, 1e9)   # 陣
 
 # --- 舞うかけらと塵 ---
+# 大きな物の欠け (Breakage.gather) へ、外の宙から塵と光を集める。spots は [中心, 外向き, 半径, 流れの中心からの割合]。欠けが段ごとに浅くなる間ずっと、かけらがはまりつづける
+func gather(spots: Array, k: float) -> void:
+	var from := now - k * END; var tint := tints(land); var box := AABB(spots[0][0], Vector3.ZERO)
+	for s in spots: box = box.expand(s[0])
+	for kind in 2:
+		var n := mini(spots.size() * (60 if kind == 0 else 6), CHIPS / 2 if kind == 0 else PLUMES / 2); var o := _many(_chip() if kind == 0 else QuadMesh.new(), n, _dyed("swarm" if kind == 0 else "plume", tint)); o.multimesh.visible_instance_count = 0; o.custom_aabb = box.grow(120); add_child(o)
+		for i in n:
+			var s: Array = spots[i % spots.size()]; var r: float = s[2]; var up := Vector3(s[0]).normalized(); var any := Vector3(randf() - .5, randf() - .5, randf() - .5) * 2; var to: Vector3 = s[0] + any * r * .7; var off: Vector3 = s[1] * r * randf_range(.8, 2.0) + any.cross(s[1]) * r - up * r * randf() + s[1] * 3
+			var size := randf_range(.2, .9) * .45 * clampf(r / 4, 1, 4) if kind == 0 else randf_range(.5, 1) * clampf(r * 2, 8, 30); var rest := randf() < .15
+			var due := from + BUILD + WAVE * float(s[3]) + randf() * (END - BUILD - WAVE) if not rest else from + END - 5.5 + randf() * 2
+			o.multimesh.set_instance_transform(i, Transform3D(Basis(off, up, up * size), to)); o.multimesh.set_instance_custom_data(i, Color(due, randf(), 1.0 if rest else float(randf() < .3) * .7, float(rest)))
+			if i % 90 == 89:   # 一コマに少しずつ (_scatter と同じ)
+				o.multimesh.visible_instance_count = i + 1; await get_tree().process_frame
+				if not is_instance_valid(o): return
+		o.multimesh.visible_instance_count = n
+
 static func _chip() -> Mesh: var m := PrismMesh.new(); m.size = Vector3(1, .7, .45); m.left_to_right = .3; return m
 static func _dyed(n: String, tint: Array) -> ShaderMaterial: return Shape.shader(n, {"dust": tint[0], "light": tint[1]})
 static func _many(mesh: Mesh, n: int, m: Material) -> MultiMeshInstance3D:
