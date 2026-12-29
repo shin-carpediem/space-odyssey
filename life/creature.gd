@@ -54,6 +54,7 @@ func roam(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 		timer = randf_range(2, 7)
 		want = fwd.rotated(up, randfn(0, 1) * 1.1)
 		goal = base if move in ["fly", "swim", "float"] or randf() < .6 else 0.0
+	if want.dot(fwd) < -.95: want = want.rotated(up, .5)   # 真後ろへは、どちらへ回るか決まらず向き直れない。片側へ回りはじめる
 	spd = lerpf(spd, goal, 1 - exp(-3 * dt))
 	var f := (fwd + want * dt * 3.5).slide(up)
 	fwd = f.normalized() if f.length() > .05 else fwd.rotated(up, .3).slide(up).normalized()
