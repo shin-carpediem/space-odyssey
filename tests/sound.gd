@@ -28,7 +28,8 @@ func settle(sec := 4.0) -> float:
 
 func outlet() -> void:
 	title = "出口"
-	check(AudioServer.get_bus_effect(0, 0) is AudioEffectHardLimiter, "全体の山を抑える")
+	var cap := AudioServer.get_bus_effect(0, 0) as AudioEffectHardLimiter; check(cap != null and cap.ceiling_db <= -3, "全体の山を、割れる手前で抑える")
+	eq([Sound.AROUND - Sound.STEPS, Sound.AROUND + cap.ceiling_db], [3.0, 7.0], "環境音と足音の釣り合いと、抑えの効き始める所は、音量を変えても同じ")
 	eq(Array(range(1, AudioServer.bus_count)).map(func(i): return String(AudioServer.get_bus_name(i))), ["Out", "Step"], "出口の名")
 	eq(ProjectSettings.get_setting("audio/general/default_playback_type.web"), 0, "ブラウザでも、響きと抑えが効く鳴らし方")
 	for n in Sound.SHARED + ["cabin"]:

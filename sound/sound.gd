@@ -3,9 +3,9 @@ class_name Sound extends Node
 # どの音も 0 から満ち、0 へ引いてから止まる。鳴りっぱなしにはせず、黙っている間を挟む。
 # 出口 (default_bus_layout.tres): Out = 外の音 (船の中ではこもる)、Step = 足音 (石室では響く)、Master = 全体。山は抑える
 
-# 全体の大きさ (dB)。環境音と足音の釣り合いは、この二つだけで決める
-const AROUND := 8.0
-const STEPS := 5.0
+# 全体の大きさ (dB)。環境音と足音の釣り合いは、この二つだけで決める。両方を上げ下げするときは、山の抑え (default_bus_layout.tres の ceiling_db) も同じだけ動かす
+const AROUND := 12.0
+const STEPS := 9.0
 
 # 一つの鳴りつづける音
 class Voice:
