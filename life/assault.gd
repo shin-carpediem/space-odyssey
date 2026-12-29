@@ -146,10 +146,25 @@ static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
 	if out.length() * p.R < .5: out = d.cross(line[1] - line[0])
 	w.vel = (out.normalized() + (line[1] - line[0]).slide(d).normalized() * .4).normalized() * 60; w.rise = 24; w.grounded = false; w.soft = true; g.shake = maxf(g.shake, 7.0); g.hud.flash = maxf(g.hud.flash, .8 * lerpf(.3, 1, Settings.flash))
 
+# 土煙の材質。一つを使い回す。放つたびに作ると、消えるたびに描き方の支度がやり直しになり、画面が止まる
+static func _haze() -> Material: return Fx._keep("haze", func():
+	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = Fx._keep("puff", Fx._puff); m.albedo_color = Color(.43, .36, .28, .85); m.vertex_color_use_as_albedo = true; return m)
+
 # 溝に沿って低く湧き上がり、ゆっくり流れる土煙
 static func _smoke(to: Node3D, p: Planet, line: Array[Vector3]) -> void:
-	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = Fx._keep("puff", Fx._puff); m.albedo_color = Color(.43, .36, .28, .85); m.vertex_color_use_as_albedo = true
-	var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = m; s.mesh = q; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var mid := line[0].slerp(line[1], .5); var along := (line[1] - line[0]).slide(mid).normalized()
+	var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = _haze(); s.mesh = q; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var mid := line[0].slerp(line[1], .5); var along := (line[1] - line[0]).slide(mid).normalized()
 	s.amount = 80; s.lifetime = 6.5; s.one_shot = true; s.explosiveness = .85; s.local_coords = true; s.basis = Basis(along, mid, along.cross(mid)); s.position = mid * (p.R + p.ground(mid) + 6)
 	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; s.emission_box_extents = Vector3(line[0].distance_to(line[1]) * p.R / 2, 4, HALF * .8); s.direction = Vector3.UP; s.spread = 50; s.gravity = Vector3.ZERO; s.initial_velocity_min = 8; s.initial_velocity_max = 30; s.damping_min = 3; s.damping_max = 5; s.scale_amount_min = 26; s.scale_amount_max = 70
 	var c := Gradient.new(); c.colors = [Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)]; c.offsets = [0.0, .12, 1.0]; s.color_ramp = c; to.add_child(s); s.emitting = true
+
+# 放つ瞬間に描き方の支度で止まらないよう、見えない大きさで描き続けておく (Gate.warm と同じ)
+static func warm(cam: Node3D) -> void:
+	for sh in ["omen", "beam", "glow", "orb"]: var n := Fx.part(cam, Fx._keep("quad", func(): return QuadMesh.new()), sh, Color.WHITE); n.position.z = -2; n.scale = Vector3.ONE * 1e-5
+	for m in [_haze(), Fx._mote(Color.WHITE), Shape.shader("rubble")]:
+		var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * 1e-5; q.material = m; s.mesh = q; s.amount = 1; s.local_coords = true; s.gravity = Vector3.ZERO; s.position.z = -2; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cam.add_child(s)
+# 一撃で飛ぶ木と岩は、地面に立つ時と描き方が違う。山が立ち上がるあいだに、近くの一本ずつを見えない大きさで描いておく
+static func ready(g: Game, p: Planet, f: Monsters.Foe) -> void:
+	var near := p.things_near(f.pos, 600)
+	for kind in [Fragile.TREE, Fragile.ROCK]:
+		var i := near.find_custom(func(t): return t.kind == kind)
+		if i >= 0: var n := MeshInstance3D.new(); n.mesh = near[i].mesh(); n.position.z = -2; n.scale = Vector3.ONE * 1e-5; g.cam.add_child(n); f.tree_exiting.connect(n.queue_free)

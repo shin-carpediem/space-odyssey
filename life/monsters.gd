@@ -53,7 +53,7 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	if k == VAST: f.rise = RISE
 	p.add_child(f); list.append(f); f.held = maxf(EMERGE, f.rise); f.tick(p, at + face, 0)
 	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[7]
-	if k == VAST: _swell(p, f)
+	if k == VAST: _swell(p, f); Assault.ready(g, p, f)
 	else: g.hush = EMERGE; rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, smoothstep(.1, -.15, (g.star.position - p.position).normalized().dot(up)))
 	if f.giant():   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
 		f.create_tween().tween_callback(func():   # 歪みから出きってから吠える
