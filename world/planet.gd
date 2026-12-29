@@ -48,6 +48,7 @@ const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75
 	["シンガポール", 1.3, 103.8], ["ナイロビ", -1.3, 36.8], ["ブエノスアイレス", -34.6, -58.4], ["バンクーバー", 50.5, -122.0], ["リマ", -12.0, -76.5], ["ラゴス", 7.0, 4.0],
 	["オークランド", -37.0, 174.8], ["パース", -32.0, 116.5], ["アンカレッジ", 61.5, -150.0], ["ノヴォシビルスク", 55.0, 83.0], ["ドバイ", 24.5, 54.5], ["レイキャビク", 64.5, -21.0]]   # terrain.gdshader の city_c は24まで
 var cities: Array[City] = []
+var lots: Array[City] = []      # 街の敷地の計画の全部。先頭から cities.size() 個だけに街が建つ (Themes の towns)。残りは建てないが、遺構・扉・岩の並びと番号は、ずれないよう全部の敷地で決める
 var _city_c := PackedVector3Array()   # 街の中心と、敷地のならしが届く距離 (割合の二乗)。高さを調べるたびに全部の街を見るので、速く飛ばすため
 var _city_near := 0.0
 var scars: Scars
@@ -164,7 +165,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if body.theme == "earth": _free_doors()
 	if not body.map:
 		for n in ruins: _sites.append(n.transform)
-		for n in doors: n.position = n.position.normalized() * (R + natural_height(n.position.normalized()))
+		for n in doors: _settle_door(n)
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
 		_install(k, _build(k))
@@ -200,12 +201,12 @@ func dip(dir: Vector3, some := craters) -> float:
 	return h
 
 # 魔法で変わる前の高さ
-func natural_height(dir: Vector3) -> float: return _plain_height(dir) - cut(dir)
+func natural_height(dir: Vector3) -> float: return _plain_height(dir) - cut(dir) if body.map else _open_height(dir)
 
 # 水が山を削った深さ。頂と平野と街では 0。升のあいだは、角の立たない重み (二次のBスプライン) でならす
 const RIDGE_W := 18   # 札の一辺 (16 と、両脇の重なり)
 func cut(dir: Vector3) -> float:
-	if not carved: return _clear(dir)
+	if not carved: return 0.0 if body.map else _plain_height(dir) - _open_height(dir)
 	var g := _gully(dir); return g + (Falls.dug(self, dir, g) if pools else 0.0)
 func _gully(dir: Vector3) -> float:
 	var u := (atan2(-dir.z, dir.x) / TAU + .5) * 4096 - .5; var v := (.5 - asin(clampf(dir.y, -1, 1)) / PI) * 2048 - .5
@@ -219,13 +220,15 @@ func _gully(dir: Vector3) -> float:
 
 # 地球のほかの星では、遺構の床を突き抜ける地面を削り、参道の足もとを埋めて、一つの平らな面にのせる。周りはなだらかに元の地面へ戻す
 var _sites: Array[Transform3D] = []   # 遺構の置き場所。遺構と扉を置き終えてから入れる
-func _clear(dir: Vector3) -> float:
+func _open_height(dir: Vector3) -> float:
+	if _sites.is_empty(): return _plain_height(dir)
+	var h := _graded(dir, cities.size())   # 街の建たない敷地は、ならさず、元の野山のまま
 	for at in _sites:
 		if dir.distance_squared_to(at.basis.y) * R * R > 36000: continue
 		var l := (dir * at.origin.length() - at.origin) * at.basis   # 遺構から見た位置。+Z が参道
 		var q := minf(Vector2(l.x, l.z).length() - HALL - 18, Vector2(l.x, l.z - clampf(l.z, 0, 111)).length() - 14)
-		if q < 60: return (_plain_height(dir) - ((at.origin.length() - .1) / dir.dot(at.basis.y) - R)) * smoothstep(60, 0, q)
-	return 0.0
+		if q < 60: return lerpf(h, (at.origin.length() - .1) / dir.dot(at.basis.y) - R, smoothstep(60, 0, q))
+	return h
 
 const ROCK_WIDE := 3.6   # 大きさ 1 の岩の幅 (Flora.rock)
 # 立っている尾根の幅: 両側とも 3m 下がるまでの差し渡しの、いちばん狭い向き。片側でも下がらない向きは尾根ではない (広いとみなす)
@@ -245,11 +248,12 @@ func ridge_width(dir: Vector3, h: float) -> float:
 	return narrow
 
 # 谷を刻む前の高さ。木や岩の並びは常にこれで決める(番号がずれると記録と合わなくなる)
-func _plain_height(dir: Vector3) -> float:
+func _plain_height(dir: Vector3) -> float: return _graded(dir, _city_c.size())
+func _graded(dir: Vector3, n: int) -> float:
 	var h := _raw_height(dir)
-	for i in _city_c.size():  # 都市の敷地は平らにならす
+	for i in n:  # 都市の敷地は平らにならす
 		if dir.distance_squared_to(_city_c[i]) > _city_near: continue
-		var c := cities[i]
+		var c := lots[i]
 		var q: float = dir.distance_squared_to(c.center) * R * R
 		var far: float = c.radius + 180
 		if q < far * far:
@@ -330,14 +334,16 @@ func _plan_cities() -> void:
 		c.map = City.laid(City.streets().get(EARTH_CITIES[i][0] if earth else "%s#%d" % [body.theme, (body.seed + i) % 3], {}), c.flip); c.tile = c.map.get("tile", -1)
 		c.title = EARTH_CITIES[i][0] if earth else Themes.city_name(body.theme, plan.size(), sys_id)
 		add_child(c); plan.append(c)
-	cities = plan
-	for c in cities: _city_c.append(c.center); _city_near = maxf(_city_near, pow((c.radius + 181) / R, 2))
+	lots = plan; cities = plan if earth else plan.slice(0, Themes.INFO[body.theme].get("towns", 16))
+	for c in lots: _city_c.append(c.center); _city_near = maxf(_city_near, pow((c.radius + 181) / R, 2))
 
 # 街の敷地、またはその縁から margin 以内か
 func in_city(dir: Vector3, margin := 15.0) -> bool:
 	for c in cities:
 		if c.distance(dir) < c.radius + margin: return true
 	return false
+# 街の建たない敷地も含めて、敷地の計画に入っているか。遺構・扉・岩を選ぶとき用
+func in_lot(dir: Vector3, margin := 15.0) -> bool: return lots.any(func(c): return c.distance(dir) < c.radius + margin)
 
 var _city_style := {}
 func _style() -> Dictionary:
@@ -393,11 +399,21 @@ func _make_doors() -> void:
 		var j := i * 131 % (DOORS * 8)   # 飛び飛びに選んで、星じゅうへ散らす
 		var y := 1.0 - (j + .5) * 2.0 / (DOORS * 8); var a := j * 2.399963 + body.seed % 7
 		var dir := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))
-		if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_city(dir, 60): continue
+		if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_lot(dir, 60): continue
 		var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized()
 		var n := MeshInstance3D.new(); n.mesh = mesh; n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
 		n.visibility_range_end = 3000; add_child(n); doors.append(n)
 	if doors.size() & 1: doors.pop_back().queue_free()
+
+# 地球のほかの星の扉を、決まったあとの地面に据える。番号と組は変えない。急な斜面や水ぎわになった所だけ、渦を巻いて近くの平らな所へずらす
+func _settle_door(n: Node3D) -> void:
+	var from := n.position.normalized(); var t := from.cross(Vector3(.3, .8, .5)).normalized(); var dir := from
+	for i in 1500:
+		dir = (from + t.rotated(from, i * 2.4) * sqrt(i) * 6 / R).normalized() if i else from
+		if i == 0 and natural_height(dir) >= sea + 8 and normal_at(dir).dot(dir) > .9: break   # 今の場所に立てるなら、動かさない
+		if natural_height(dir) >= sea + 8.5 and normal_at(dir).dot(dir) > .94 and not in_city(dir, 60) and not ruin_near(dir * (R + natural_height(dir)), HALL + 25): break
+	var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized()
+	n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
 
 # 自然遺産の岩や、押し返す所に重なる扉だけを、中心から外へまっすぐ出す。番号と組は変えない (選び直すと、後の扉がみなずれる)
 func _free_doors() -> void:
@@ -483,8 +499,8 @@ func _build(k: Vector4i) -> Dictionary:
 	for j in W:
 		for i in W:
 			var dir := face_dir(k.x, a0 + (i - 1) * step / RES, b0 + (j - 1) * step / RES)
-			cuts[j * W + i] = cut(dir)
-			pts[j * W + i] = dir * (R + _plain_height(dir) - cuts[j * W + i])   # natural_height(dir) と同じ値。えぐれた分は、描くときに足す (dent.gdshaderinc)
+			if body.map: cuts[j * W + i] = cut(dir)
+			pts[j * W + i] = dir * (R + (_plain_height(dir) - cuts[j * W + i] if body.map else _open_height(dir)))   # natural_height(dir) と同じ値。えぐれた分は、描くときに足す (dent.gdshaderinc)
 	var verts := PackedVector3Array(); verts.resize(W * W)
 	var norms := PackedVector3Array(); norms.resize(W * W)
 	var tint := PackedColorArray(); tint.resize(W * W)   # 地面の色をエコトープに合わせるための、湿り気と低さと、谷の深さ (terrain.gdshader が読む)
@@ -509,6 +525,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 	rng.seed = hash([body.seed, k])
 	var fine := k.y == max_depth
 	var kinds := ["grass", "flower"] if fine else ["tree", "rock"]
+	var mid := face_dir(k.x, a0 + step / 2, b0 + step / 2); var vacant := lots.slice(cities.size()).any(func(c): return c.distance(mid) < c.radius + step * R)
 	for kind in kinds:
 		var list := []
 		var n: int = {"grass": 340, "flower": 16, "tree": 60, "rock": 20}[kind]
@@ -516,7 +533,10 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			n = 0
 		if n > 0 and kind == "tree" and body.type in ["desert", "ice"]:
 			n = 8
-		for i in n:
+		var fixed: bool = kind in ["tree", "rock"]   # 壊せるものの並びは、谷を刻む前の地面と、敷地の計画の全部で決める。番号がずれると記録と合わなくなる
+		var first := rng
+		for i in n * (2 if vacant and fixed else 1):   # 二巡目は、街の建たない敷地を埋める分。並びの後ろに足す
+			if i == n: rng = RandomNumberGenerator.new(); rng.seed = hash([body.seed, k, kind, "vacant"])
 			var dir := face_dir(k.x, a0 + rng.randf() * step, b0 + rng.randf() * step)
 			var yaw := rng.randf() * TAU
 			var s := rng.randf_range(.6, 1.5)
@@ -525,9 +545,8 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 				if t < .3: s = lerpf(.22, .45, t / .3)
 				elif t > .9: s = lerpf(1.6, 2.4, (t - .9) / .1)
 			if kind == "rock" and s > 1.38: s *= 3.2   # ときどき大岩
-			if in_city(dir):
+			if in_city(dir) or fixed and in_lot(dir) == (i < n):
 				continue
-			var fixed: bool = kind in ["tree", "rock"]   # 壊せるものの並びは、谷を刻む前の地面で決める。番号がずれると記録と合わなくなる
 			var h := _plain_height(dir) if fixed else natural_height(dir)
 			var rule: Array = ECO_FLORA[ecotope(dir, h)]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる
 			if h < sea + 2.5 or rng.randf() >= rule[ECO_COL[kind]]:
@@ -549,7 +568,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var b := Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)
 			var form := Vector3.ONE if kind != "tree" else Vector3(1 + .28 * sin(s * 91.7), 1 + .3 * sin(s * 57.3), 1 + .28 * sin(s * 91.7))   # 木は一本ずつ、背丈と枝張りが違う
 			list.append(Transform3D(b.scaled_local(form * s), dir * (R + h - sink)))
-		out[kind] = list
+		out[kind] = list; rng = first
 	out["wild"] = Flora.wild(self, k, a0, b0, step, out.get("tree", []))   # 地球の森の下草と倒木 (飾りだけ)
 
 func _install(k: Vector4i, r: Dictionary) -> void:
@@ -918,7 +937,7 @@ func _make_ruin(dir: Vector3) -> void:
 	for i in 1500:   # 元の場所から渦を巻いて外へ探す
 		dir = (from + t.rotated(from, i * 2.4) * sqrt(i) * 90 / R).normalized()
 		var h := natural_height(dir)
-		if h < sea + 5 or in_city(dir, 250) or normal_at(dir).dot(dir) < .97: continue
+		if h < sea + 5 or in_lot(dir, 250) or normal_at(dir).dot(dir) < .97: continue
 		var d := dir   # 下の無名関数に渡すため
 		if range(6).all(func(q): return absf(natural_height((d + t.rotated(d, q * TAU / 6) * 32 / R).normalized()) - h) < 1.3): break
 	var stone := Themes.mat(Color(.15, .15, .17), 0, .1, .9, 3)   # つやを消す。敷石が日を照り返すと、暗い神殿に見えない
