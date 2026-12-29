@@ -152,11 +152,11 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		mat.set_shader_parameter("city_n", cities.size())
 		mat.set_shader_parameter("city_c", PackedVector3Array(cities.map(func(c): return c.center)))
 		mat.set_shader_parameter("city_t", PackedVector3Array(cities.map(func(c): return c.east)))
-		mat.set_shader_parameter("city_r", PackedFloat32Array(cities.map(func(c): return c.radius)))
+		mat.set_shader_parameter("city_r", PackedFloat32Array(cities.map(func(c): return c.wide)))
 		mat.set_shader_parameter("city_k", PackedFloat32Array(cities.map(func(c): return fmod(c.radius * .618 + cities.find(c) * .381, 1.0))))
 		mat.set_shader_parameter("city_m", PackedFloat32Array(cities.map(func(c): return float(c.tile))))
-		mat.set_shader_parameter("city_f", PackedFloat32Array(cities.map(func(c): return -1.0 if c.flip else 1.0)))
-		mat.set_shader_parameter("streets", load("res://world/streets.png"))
+		mat.set_shader_parameter("city_s", PackedFloat32Array(cities.map(func(c): return c.map.get("span", 680.0))))
+		mat.set_shader_parameter("streets", load("res://world/streets.png" if body.map else "res://world/wide.png")); mat.set_shader_parameter("tile_px", 256.0 if body.map else 512.0)
 		mat.set_shader_parameter("road", Shape.v3(th.road))
 		mat.set_shader_parameter("road_line", Shape.v3(th.get("line", Color.BLACK)))
 		mat.set_shader_parameter("road_glow", th.glow)
@@ -345,11 +345,10 @@ func _plan_cities() -> void:
 					found = true; break
 		if not found and i >= 4: continue   # 小さな星には、入るだけ
 		var sz := RandomNumberGenerator.new(); sz.seed = body.seed + 177 + i   # 街の広さは大小さまざま。最初の街だけは決まった広さ
-		# 地球の街は、その街の実在の道。ほかの星の街は、文明に合う実在の町の道を、街ごとに回して裏返して借りる (そのままの写しにしない)
-		var c := City.new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R, 250.0 if i == 0 else sz.randf_range(110, 320), 0.0 if earth else sz.randf() * TAU)
-		c.flip = not earth and sz.randf() < .5
-		c.map = City.laid(City.streets().get(EARTH_CITIES[i][0] if earth else "%s#%d" % [body.theme, (body.seed + i) % 3], {}), c.flip); c.tile = c.map.get("tile", -1)
-		if earth or plan.size() < Themes.TOWNS.get(body.theme, 0): c.title = EARTH_CITIES[i][0] if earth else Themes.city_name(body.theme, plan.size(), sys_id)
+		var no := plan.size(); var stands: bool = no < Themes.TOWNS.get(body.theme, 0); var c: City = (Town if stands else City).new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R, 250.0 if i == 0 else sz.randf_range(110, 320), 0.0 if earth else sz.randf() * TAU)
+		if earth: c.map = City.streets().get(EARTH_CITIES[i][0], {}); c.title = EARTH_CITIES[i][0]   # 地球の街は、その街の実在の道
+		elif stands: c.map = Town.maps()["%s#%d" % [body.theme, no]]; c.wide = c.map.radius; c.land = self; c._full = Marshalls.base64_to_raw(c.map.full); c.title = Themes.city_name(body.theme, no, sys_id)   # ほかの星の街は、world/wide.py の広い街
+		c.tile = c.map.get("tile", -1)
 		add_child(c); plan.append(c)
 	lots = plan; cities = plan if earth else plan.slice(0, Themes.TOWNS.get(body.theme, 0))
 	for c in lots: _city_c.append(c.center); _city_near = maxf(_city_near, pow((c.radius + 181) / R, 2))
@@ -357,7 +356,12 @@ func _plan_cities() -> void:
 # 街の敷地、またはその縁から margin 以内か
 func in_city(dir: Vector3, margin := 15.0) -> bool:
 	for c in cities:
-		if c.distance(dir) < c.radius + margin: return true
+		if c.distance(dir) < c.wide + margin: return true
+	return false
+# 広い街の、道と家のある所か。街の外れでは、あいだに野の草木が残る
+func built(dir: Vector3) -> bool:
+	for c in cities:
+		if c.distance(dir) < c.wide + 15 and c.taken(dir): return true
 	return false
 # dir に立つ人から、街 c が見渡せるか: 乾いた平らな地面で、縁までのあいだに、街を隠す高まりがない
 func overlooks(dir: Vector3, c: City) -> bool:
@@ -380,13 +384,16 @@ func _style() -> Dictionary:
 	return _city_style
 
 func build_cities() -> void:
+	if cities.is_empty(): return
 	var style := _style()
-	for i in cities.size(): _build_city(style, i)
+	for i in cities.size():
+		_build_city(style, i)
+		if cities[i] is Town: while cities[i].raise(Vector2.ZERO, 999): pass
 
 func _build_city(style: Dictionary, i: int) -> void:
 	var c := cities[i]
-	if not c.people.is_empty(): return
-	c.build(style, i, body.seed, "b:%d:%d:%d" % [sys_id, body.index, i])
+	if c.begun: return
+	c.begun = true; c.build(style, i, body.seed, "%s:%d:%d:%d" % ["b" if body.map else "w", sys_id, body.index, i])   # 広い街は建物の並びがまったく違うので、鍵の頭を変える。前の記録の b: の建物には当たらない
 	for f in c.things:
 		if scars.has(f.id): f.draw(false); c.set_broken(f, true)
 	_seat_rubble()
@@ -395,7 +402,7 @@ func _build_city(style: Dictionary, i: int) -> void:
 func update_cities(cam: Vector3, t: float) -> void:
 	if cities.is_empty() or cam.length() > R * 5: return
 	for i in cities.size():   # 近づいた街から建てる
-		if cities[i].people.is_empty() and cam.distance_to(cities[i].origin()) < 9000: _build_city(_style(), i)
+		if not cities[i].begun and cam.distance_to(cities[i].origin()) < 9000: _build_city(_style(), i)
 	var zs := zones()
 	for c in cities: c.animate(cam, t, ground, dip, zs)
 
@@ -439,7 +446,7 @@ func _settle_door(n: Node3D) -> void:
 	for i in 1500:
 		dir = (from + t.rotated(from, i * 2.4) * sqrt(i) * 6 / R).normalized() if i else from
 		if i == 0 and natural_height(dir) >= sea + 8 and normal_at(dir).dot(dir) > .9: break   # 今の場所に立てるなら、動かさない
-		if natural_height(dir) >= sea + 8.5 and normal_at(dir).dot(dir) > .94 and not in_city(dir, 60) and not ruin_near(dir * (R + natural_height(dir)), HALL + 25): break
+		if natural_height(dir) >= sea + 8.5 and normal_at(dir).dot(dir) > .94 and not cities.any(func(c): return c.distance(dir) < c.radius + 60) and not ruin_near(dir * (R + natural_height(dir)), HALL + 25): break
 	var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized()
 	n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
 
@@ -576,7 +583,8 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 				if t < .3: s = lerpf(.22, .45, t / .3)
 				elif t > .9: s = lerpf(1.6, 2.4, (t - .9) / .1)
 			if kind == "rock" and s > 1.38: s *= 3.2   # ときどき大岩
-			if in_city(dir) or fixed and in_lot(dir) == (i < n):
+			var gone := built(dir)
+			if gone and not fixed or fixed and in_lot(dir) == (i < n):
 				continue
 			var h := _plain_height(dir) if fixed else natural_height(dir)
 			var rule: Array = ECO_FLORA[ecotope(dir, h)]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる
@@ -599,7 +607,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var x := up.cross(Vector3(.31, .8, .52)).normalized()
 			var b := Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)
 			var form := Vector3.ONE if kind != "tree" else Vector3(1 + .28 * sin(s * 91.7), 1 + .3 * sin(s * 57.3), 1 + .28 * sin(s * 91.7))   # 木は一本ずつ、背丈と枝張りが違う
-			list.append(Transform3D(b.scaled_local(form * s), dir * (R + h - sink)))
+			list.append(Transform3D(b.scaled_local(form * s if not gone else Vector3.ONE * 1e-4), dir * (R + h - sink)))   # 街になった所の木と岩は、並びの番号だけ残して消す
 		out[kind] = list; rng = first
 	if body.gem and k.y == max_depth - 2: out["ledge"] = Gem.ledges(self, k, a0, b0, step)
 	out["wild"] = Flora.wild(self, k, a0, b0, step, out.get("tree", []))   # 地球の森の下草と倒木 (飾りだけ)
@@ -672,6 +680,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 
 # 壊せる木や岩を一つ載せる。i はその地形の中の通し番号 (記録に残る)、slot は描く側の番号
 func _add_thing(things: Array, kind: String, k: Vector4i, i: int, at: Transform3D, slots: Array, slot: int) -> void:
+	if at.basis.x.length_squared() < 1e-6: return
 	var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], at, slots, slot); f.land = self
 	if ruin_near(at.origin, HALL + 20): f.draw(false); return   # 石室の中と基壇の上の木や岩は、はじめから無い。壊す・戻すの対象にも入れない (入れると、技のたびに中へ現れる)
 	things.append(f)
@@ -966,7 +975,7 @@ func _near(pos: Vector3, r: float, broken: bool) -> Array[Fragile]:
 				var d: float = f.pos().distance_to(pos)
 				if d < r: out.append(f); far.append(d)
 	for c in cities:
-		if c.origin().distance_to(pos) > City.REACH + r: continue
+		if c.origin().distance_to(pos) > c.reach() + r: continue
 		for f in c.things:
 			if broken and not scars.has(f.id): continue
 			var d: float = f.pos().distance_to(pos)
@@ -993,7 +1002,10 @@ func set_broken(f: Fragile, on: bool) -> void:
 		for c in cities:
 			if f in c.things:
 				c.set_broken(f, on)
-				if c._rubble.has(f.id): _seat(c._rubble[f.id]); _ride(c._rubble[f.id])   # いま出来た瓦礫だけ。全部を置き直すと、まとめて壊したときに画面が止まる
+				settle_rubble(c, f)   # いま出来た瓦礫だけ。全部を置き直すと、まとめて壊したときに画面が止まる
+
+func settle_rubble(c: City, f: Fragile) -> void:
+	if c._rubble.has(f.id): _seat(c._rubble[f.id]); _ride(c._rubble[f.id])
 
 # 瓦礫は、えぐれた地面まで下ろす。水に沈んだものは見せない
 func _seat(n: Node3D) -> void:

@@ -1,0 +1,189 @@
+class_name Town extends City
+# 地球のほかの星に残した、広い街。world/wide.py の道の網の上に、区ごとに役目の違う建物を建てる。
+# まん中の敷地だけがならされていて、外れは元の野の起伏にそのまま建つ。だから遺構も野の扉も動かない。
+# 建てる下ごしらえは裏で済ませ、升ごとに少しずつ立てる。近づいても画面が止まらない
+const PLOT := 170.0          # 建物をまとめて描く升の一辺
+const CLOSE := 400.0         # これより遠い升は、箱に窓だけの粗い建物で描く
+const STEP := 7.0            # 高さの控えの間隔
+const BIN := 40.0            # 当たりを調べる升の一辺
+static var _maps := {}
+static func maps() -> Dictionary:
+	if _maps.is_empty(): _maps = JSON.parse_string(FileAccess.get_file_as_string("res://world/wide.json"))
+	return _maps
+
+class Plot:   # ひと升ぶん。下ごしらえは裏の糸が埋め、立てるのは表の糸
+	var mid: Vector2; var lots := {}      # 形の番号 -> [姿勢, 物] の列
+	var lamps := []; var trees := []; var blocks := []   # [姿勢, 物] / 粗い建物 [x, z, 高さの足もと, 幅, 高さ, 向き, 物]
+	var far: MeshInstance3D; var up := false
+var land: Planet
+var plots := {}
+var lift := PackedFloat32Array(); var side := 0   # 街の高さから測った、野の起伏の控え
+var bins := {}               # 升 -> 建物
+var job := -1                # 裏の下ごしらえ
+var _style := {}; var _turn := 0
+
+func reach() -> float: return wide + 40
+func span() -> float: return wide
+func sight() -> float: return wide + 250
+
+# 野の起伏。控えから補間する
+func rise(x: float, z: float) -> float:
+	if lift.is_empty(): return 0.0
+	var u := clampf(x / STEP + side * .5, 0, side - 1.01); var v := clampf(z / STEP + side * .5, 0, side - 1.01); var i := int(u); var j := int(v); var k := j * side + i
+	return lerpf(lerpf(lift[k], lift[k + 1], u - i), lerpf(lift[k + side], lift[k + side + 1], u - i), v - j)
+func at(x: float, z: float, alt := 0.0, yaw := 0.0) -> Transform3D: return super(x, z, alt + rise(x, z), yaw)
+
+# 道や家を置ける所か: 水の上、急な斜面、遺構と参道、野の扉の前には置かない
+func open(x: float, z: float, room := 4.0) -> bool:
+	var a := rise(x, z); var up := at(x, z).origin
+	if h + a < land.sea + 2 or absf(rise(x + 6, z) - a) > 2.0 or absf(rise(x, z + 6) - a) > 2.0: return false
+	for s in land._sites:
+		var l := (up - s.origin) * s.basis   # 遺構から見た位置。+Z が参道
+		if Vector2(l.x, l.z).length() < Planet.HALL + 40 + room or Vector2(l.x, l.z - clampf(l.z, 0, 125)).length() < 26 + room: return false
+	return _doors.all(func(d): return d.distance_to(up) > 9 + room)
+var _doors: Array   # 野の扉の場所。裏の糸からは、節の位置を読めない
+# 道と家でふさがっているか (world/wide.py が 8m の升で控えている)
+var _full := PackedByteArray()
+func taken(dir: Vector3) -> bool:
+	var q := _flat(dir); var n: int = map.cells; var i := int(q.x / 8 + n * .5); var j := int(q.y / 8 + n * .5)
+	if i < 0 or j < 0 or i >= n or j >= n: return false
+	return _full[(j * n + i) >> 3] >> ((j * n + i) & 7) & 1 == 1
+
+func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
+	_doors = land.doors.map(func(d): return d.position); _style = style; crowd.visible = false; add_child(crowd)
+	# 目印: 遠くの空からも見分けられるよう、中心の一棟だけ大きく建てる
+	var mark: Array = style.plan.centers.reduce(func(a, b): return a if a[2] > b[2] else b); var k := minf(1.8, 48.0 / mark[1])
+	var rest: float = 0.0; for q in style.kinds.size(): if not style.solo[q]: rest = maxf(rest, style.size[q][1] * ZONE[0][3])   # 中心の、いちばん高い家並み
+	var tall := clampf(maxf(rest * 1.15, wide * .25) / (mark[2] * k), 1, 1.7)   # 街の広さに見合う背丈まで、少し引き伸ばす
+	var f := Fragile.new(Fragile.BUILDING, "%s:0" % prefix, at(0, 0).scaled_local(Vector3(k, k * tall, k)), [], 0); _attach(f, _house(f.id, 0, 0, mark[1] * k, mark[2] * k * tall), mark[1] * k, mark[2] * k * tall)
+	_draw(Shape.merge(mark[0]), [[f.at, f]], 9000, null)
+	job = WorkerThreadPool.add_task(_prepare.bind(style, index, sd, prefix))
+
+func _house(id: String, x: float, z: float, r: float, top: float) -> Building:
+	var b := Building.new(); b.city = self; b.id = id; b.x = x; b.z = z; b.radius = r; b.top = top; b.y = rise(x, z); return b
+
+# 区ごとに建てる形: [高さの順位の下限, 上限, 高さの倍率の下限, 上限, 一つきりの形か, 升ごとに混ぜる形の数]
+const ZONE := [[.66, 1.0, 1.15, 1.7, false, 4], [.30, .80, .75, 1.25, false, 4], [0.0, .38, .6, .95, false, 3], [.0, 1.0, .7, 1.0, true, 3], [0.0, .30, .5, .85, false, 2], [.0, 1.0, .8, 1.1, true, 2]]
+func _prepare(style: Dictionary, index: int, sd: int, prefix: String) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = sd + index * 31 + 9; var n := int(wide * 2 / STEP) + 4; var tall := PackedFloat32Array(); tall.resize(n * n)
+	for j in n: for i in n:
+		var x := (i - n * .5) * STEP; var z := (j - n * .5) * STEP
+		if x * x + z * z < pow(wide + 25, 2): tall[j * n + i] = land.natural_height((center + (east * x + south * z) / R).normalized()) - h
+	side = n; lift = tall
+	var plain := range(style.kinds.size()).filter(func(q): return not style.solo[q]); plain.sort_custom(func(a, b): return style.size[a][1] < style.size[b][1])
+	var solo := range(style.kinds.size()).filter(func(q): return style.solo[q] and style.size[q][0] > 0); var taste := {}   # 升と区ごとに、少ない種類の形だけを混ぜる。通りごとに表情がまとまり、描く回数も減る
+	var lots: Array = map.lots; var no := 0
+	for q in range(0, lots.size(), 5):
+		no += 1   # 建てない空き地も数える。番号は道の地図だけで決まる
+		var x: float = lots[q]; var z: float = lots[q + 1]; var room: float = lots[q + 2]; var zone: Array = ZONE[int(lots[q + 4])]; var luck := [rng.randf(), rng.randf(), rng.randi()]
+		if not open(x, z, room): continue
+		var c := Vector2i((Vector2(x, z) / PLOT).round()); var key := Vector3i(c.x, c.y, int(lots[q + 4]))
+		if not taste.has(key):
+			var from: Array = solo if zone[4] else plain.slice(int(zone[0] * plain.size()), maxi(int(zone[1] * plain.size()), 3)); taste[key] = range(zone[5]).map(func(_i): return from[rng.randi() % from.size()])
+		var fits: Array = taste[key].filter(func(o): return room >= style.size[o][0] * .5); if fits.is_empty(): fits = [taste[key].reduce(func(a, b): return a if style.size[a][0] < style.size[b][0] else b)]
+		var kind: int = fits[luck[2] % fits.size()]; var fit := clampf(room / style.size[kind][0], .35, 1.25); var sc: float = lerpf(zone[2], zone[3], luck[0]) * (1.0 if not zone[4] else fit)
+		if not zone[4]: sc = minf(sc, fit * 2.2)   # 細いのに高すぎる家を作らない
+		var r: float = style.size[kind][0] * fit; var top: float = style.size[kind][1] * sc; var yaw: float = lots[q + 3] + (luck[2] >> 8 & 3) * PI / 2
+		var low := rise(x, z)
+		for e in 4: low = minf(low, rise(x + cos(e * PI / 2 + yaw) * r * .8, z + sin(e * PI / 2 + yaw) * r * .8))
+		var sunk := low - rise(x, z); var f := Fragile.new(Fragile.BUILDING, "%s:%d" % [prefix, no], at(x, z, sunk, yaw).scaled_local(Vector3(fit, sc, fit)), [], 0)   # 斜面では、いちばん低い角に足もとを合わせる
+		_attach(f, _house(f.id, x, z, r, top + sunk), r, top)
+		var p := _plot(c); p.lots.get_or_add(kind, []).append([f.at, f]); p.blocks.append([at(x, z, sunk, yaw), r * (1.0 if zone[4] else 1.4), top, f])
+	var lamps: Array = map.lamps
+	for q in range(0, lamps.size(), 3):
+		if not open(lamps[q], lamps[q + 1], 1): continue
+		var xf := at(lamps[q], lamps[q + 1], 0, lamps[q + 2]); _plot(Vector2i((Vector2(lamps[q], lamps[q + 1]) / PLOT).round())).lamps.append([xf, Fragile.new(Fragile.LAMP, "%s:l%d" % [prefix, q / 3], xf, [], 0)])
+	var trees: Array = map.trees if style.has("tree") else []
+	for q in range(0, trees.size(), 2):
+		var s := rng.randf_range(.3, .55); var a := rng.randf() * TAU
+		if not open(trees[q], trees[q + 1], 1): continue
+		var xf := at(trees[q], trees[q + 1], 0, a).scaled_local(Vector3.ONE * s); _plot(Vector2i((Vector2(trees[q], trees[q + 1]) / PLOT).round())).trees.append([xf, Fragile.new(Fragile.TREE, "%s:t%d" % [prefix, q / 2], xf, [], 0)])
+
+func _plot(c: Vector2i) -> Plot:
+	if not plots.has(c): var p := Plot.new(); p.mid = Vector2(c) * PLOT; plots[c] = p
+	return plots[c]
+
+func _draw(mesh: Mesh, list: Array, far: float, box) -> void:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = list.size()
+	for i in list.size():
+		mm.set_instance_transform(i, list[i][0]); var f: Fragile = list[i][1]; f.slots = [mm]; f.index = i; things.append(f)
+		if f.building:
+			buildings.append(f.building); var b := f.building
+			for x in range(floori((b.x - b.radius - 3) / BIN), floori((b.x + b.radius + 3) / BIN) + 1): for z in range(floori((b.z - b.radius - 3) / BIN), floori((b.z + b.radius + 3) / BIN) + 1): bins.get_or_add(Vector2i(x, z), []).append(b)
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.visibility_range_end = far
+	if box is AABB: mm.custom_aabb = box
+	add_child(n)
+
+# 裏の下ごしらえが済んでいたら、近い升から立てる。戻り値: 立てた物があるか
+func raise(near: Vector2, many := 1) -> bool:
+	if job >= 0:
+		if many < 99 and not WorkerThreadPool.is_task_completed(job): return false
+		WorkerThreadPool.wait_for_task_completion(job); job = -1
+		var rng := RandomNumberGenerator.new(); rng.seed = int(center.x * 1e6) + 3; _plan_routes(rng); _populate(_style, 0, rng); _movers(_style, rng); for v in vehicles: v.radius *= rng.randf_range(.8, wide / 270)
+		return true
+	var left := plots.values().filter(func(p): return not p.up); left.sort_custom(func(a, b): return a.mid.distance_squared_to(near) < b.mid.distance_squared_to(near))
+	for p: Plot in left.slice(0, many):
+		p.up = true; var o := super.at(p.mid.x, p.mid.y).origin; var half := Vector3.ONE * PLOT * .75; var box := AABB(o - half, half * 2)   # 近景と遠景に同じ箱を持たせる (Planet.same_box と同じ理由)
+		for l in p.lots.values(): for q in l: box = box.expand(q[0].origin + q[0].origin.normalized() * q[1].top)
+		var was := things.size()
+		for k in p.lots: _draw(_style.kinds[k], p.lots[k], CLOSE, box)
+		if not p.lamps.is_empty(): _draw(_style.street, p.lamps, 320, null)
+		if not p.trees.is_empty(): _draw(_style.tree, p.trees, 420, null)
+		p.far = MeshInstance3D.new(); p.far.transform = super.at(p.mid.x, p.mid.y); p.far.visibility_range_begin = CLOSE; p.far.visibility_range_end = 5000; p.far.custom_aabb = p.far.transform.affine_inverse() * box; p.far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.far.material_override = _style.plan.kinds[0][0][0][2]; add_child(p.far)
+		for f: Fragile in things.slice(was):
+			if land.scars.has(f.id): f.draw(false); super.set_broken(f, true); land.settle_rubble(self, f)
+		_block(p)
+	return not left.is_empty()
+
+# 遠くの升: 一棟を箱一つか二つで描いた、一枚の形
+func _block(p: Plot) -> void:
+	var v := PackedVector3Array(); var nor := PackedVector3Array(); var back: Transform3D = p.far.transform.affine_inverse()
+	for q in p.blocks:
+		if not q[3].shown: continue
+		var t: Transform3D = back * q[0]; var w: float = q[1] * .5; var top: float = q[2]
+		for s in ([[w, -2.0, top * .62], [w * .64, top * .62, top]] if top > 30 else [[w, -2.0, top]]):
+			for e in 4:
+				var a: Vector3 = Vector3(cos(e * PI / 2 + PI / 4), 0, sin(e * PI / 2 + PI / 4)) * s[0] * 1.4142; var b: Vector3 = Vector3(cos(e * PI / 2 - PI / 4), 0, sin(e * PI / 2 - PI / 4)) * s[0] * 1.4142; var lo: Vector3 = Vector3.UP * s[1]; var hi: Vector3 = Vector3.UP * s[2]
+				for x in [a + lo, a + hi, b + hi, a + lo, b + hi, b + lo]: v.append(t * x); nor.append(t.basis * Vector3(cos(e * PI / 2), 0, sin(e * PI / 2)))
+				for x in [a + hi, hi, b + hi]: v.append(t * x); nor.append(t.basis * Vector3.UP)
+	if v.is_empty(): p.far.mesh = null; return
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nor; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); p.far.mesh = m
+
+func set_broken(f: Fragile, on: bool) -> void:
+	super(f, on)
+	if f.building:
+		var c := Vector2i((Vector2(f.building.x, f.building.z) / PLOT).round())
+		if plots.has(c) and plots[c].far: _block.call_deferred(plots[c])
+
+func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Array) -> void:
+	var me := _flat(cam.normalized()) if cam.normalized().dot(center) > .2 else Vector2.INF
+	raise(me if me != Vector2.INF else Vector2.ZERO)
+	if job < 0 and me.length() < wide + 200: _gather(me)
+	super(cam, t, ground, dip, zones)
+
+# 広い街のどこにいてもにぎわうよう、遠く離れた住人と乗り物を、一コマに一つずつ、近くの道へ移す
+var _next := 0
+func _gather(me: Vector2) -> void:
+	if routes.is_empty(): return
+	_next += 1; var list: Array = people if _next % 2 else rides; if list.is_empty(): return
+	var one = list[(_next / 2) % list.size()]
+	if one.run > 0 or one.at != Vector2.INF and one.at.distance_to(me) < 230: return
+	var rt: Array = routes[randi() % routes.size()]; var s := randf() * float(rt[1][-1]); var spot: Vector2 = _on(rt, s)[0]; var d := spot.distance_to(me)
+	if d < 110 or d > 210: return
+	one.route = rt
+	if one is Ride: one.s = s
+	else: one.span = minf(one.span, rt[1][-1] * .45); one.z = clampf(s, one.span, rt[1][-1] - one.span)
+
+func push_out(pos: Vector3, margin: float) -> Vector3:
+	var up := pos.normalized()
+	if distance(up) > reach(): return pos
+	var k: float = R / up.dot(center); var x: float = up.dot(east) * k; var z: float = up.dot(south) * k; var alt: float = pos.length() - R - h
+	for b: Building in bins.get(Vector2i(floori(x / BIN), floori(z / BIN)), []):
+		if b.broken or alt > b.y + b.top: continue
+		var dx := x - b.x; var dz := z - b.z; var q := dx * dx + dz * dz; var r := b.radius + margin
+		if q < r * r: var l := maxf(sqrt(q), .01); return (center + (east * (b.x + dx / l * r) + south * (b.z + dz / l * r)) / R).normalized() * pos.length()
+	return _off_rides(pos, x, z, alt - rise(x, z), margin)
+
+func _exit_tree() -> void:
+	if job >= 0: WorkerThreadPool.wait_for_task_completion(job); job = -1

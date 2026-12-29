@@ -9,6 +9,7 @@ class Building:
 	var id: String
 	var x: float; var z: float
 	var radius: float; var top: float   # 円柱とみなした当たり判定
+	var y := 0.0                # 足もとの高さ (街の敷地から)。広い街の外れだけ 0 でない
 	var broken := false
 
 class Passerby extends Person:
@@ -39,21 +40,9 @@ class Ride:   # 通りを走る車や自転車
 
 var rides: Array[Ride] = []
 var map := {}                # 実在の街の道 (world/streets.json の一項目)。空なら碁盤の目
-var flip := false            # 地図を東西に裏返して使う
 var tile := -1               # world/streets.png の何番目の地図か
 var routes: Array = []       # 道の網をたどる道筋 [点の列, 道のり, 道の半分の幅]
 static var _streets := {}
-# 地図を東西に裏返した写し。位置は x を、向きは角度を逆にする
-static func laid(src: Dictionary, mirror: bool) -> Dictionary:
-	if not mirror or src.is_empty(): return src
-	var out := src.duplicate()
-	for k: Array in [["n", 2, [0]], ["trees", 2, [0]], ["lots", 4, [0, 3]], ["lamps", 3, [0, 2]], ["gates", 3, [0, 2]]]:
-		var a: Array = src[k[0]].duplicate()
-		for j in range(0, a.size(), k[1]):
-			for o: int in k[2]: a[j + o] = -a[j + o]
-		out[k[0]] = a
-	return out
-
 static func streets() -> Dictionary:
 	if _streets.is_empty(): _streets = JSON.parse_string(FileAccess.get_file_as_string("res://world/streets.json"))
 	return _streets
@@ -67,6 +56,11 @@ var east: Vector3; var south: Vector3
 var h: float                 # 敷地の高さ
 var R: float
 var radius := 250.0        # 平らにならす敷地。街ごとに違う
+var wide := 250.0          # 街の広さ。地球では敷地と同じ (広い街は Town)
+var begun := false         # 建て始めたか
+func reach() -> float: return REACH   # 建物の当たりを調べる範囲
+func taken(_dir: Vector3) -> bool: return true   # この向きが、道と家でふさがっているか
+func sight() -> float: return 500.0   # 住人と乗り物を描く距離
 var buildings: Array[Building] = []
 var people: Array[Passerby] = []
 var vehicles: Array[Vehicle] = []
@@ -75,7 +69,7 @@ var _rubble := {}            # 壊れた建物の id -> 瓦礫
 static var _rubble_mesh: Mesh
 
 func _init(dir: Vector3, height: float, planet_r: float, size := 250.0, turn := 0.0) -> void:
-	center = dir; h = height; R = planet_r; radius = size
+	center = dir; h = height; R = planet_r; radius = size; wide = size
 	east = Vector3.UP.cross(dir).normalized().rotated(dir, turn); south = east.cross(dir)
 
 func origin() -> Vector3: return center * (R + h)
@@ -220,6 +214,10 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			if Vector2(green[j], green[j + 1]).length() < radius - 16: rows.append(at(green[j], green[j + 1], 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
 		_place(style.tree, rows, Fragile.TREE, prefix)
 	if not map.is_empty(): _plan_routes(rng)
+	_populate(style, index, rng); _movers(style, rng)
+
+# 住人・扉・通りの乗り物
+func _populate(style: Dictionary, index: int, rng: RandomNumberGenerator) -> void:
 	for i in 60:   # 通りを、その土地の生き物が行き交う
 		var p := Passerby.new(style.theme, rng.randi())
 		p.x = (rng.randi_range(-6, 5) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-170, 170)
@@ -251,8 +249,11 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		r.speed = way * (rng.randf_range(2.5, 4) if bike else rng.randf_range(5, 8)); r.swap = rng.randf() < .5
 		if not routes.is_empty(): r.route = routes[rng.randi() % routes.size()]; r.speed = absf(r.speed); r.side = 2.3 if bike else 1.7; r.s = rng.randf() * r.route[1][-1] * 2
 		crowd.add_child(r.node); rides.append(r)
-	for mk in plan.movers.size():
-		var m: Array = plan.movers[mk]
+
+# 街を巡る大きな乗り物
+func _movers(style: Dictionary, rng: RandomNumberGenerator) -> void:
+	for mk in style.plan.movers.size():
+		var m: Array = style.plan.movers[mk]
 		for i in m[1]:
 			var v := Vehicle.new()
 			v.node.mesh = style.movers[mk]
@@ -260,21 +261,24 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			v.speed = m[5] * rng.randf_range(.7, 1.2) * (1 if rng.randf() < .5 else -1); v.angle = rng.randf() * TAU
 			add_child(v.node); vehicles.append(v)
 
+# 道や家を置ける所か (広い街の外れだけ、野の起伏や水を避ける)
+func open(_x: float, _z: float, _room := 4.0) -> bool: return true
+
 # 道の網を、行き止まりや街の縁から、なるべくまっすぐにたどって道筋にする
 func _plan_routes(rng: RandomNumberGenerator) -> void:
-	var N: Array = map.n; var E: Array = map.e; var adj := {}; var wide := {}
+	var N: Array = map.n; var E: Array = map.e; var adj := {}; var width := {}
 	var pos := func(k: int) -> Vector2: return Vector2(N[k * 2], N[k * 2 + 1])
 	for j in range(0, E.size(), 3):
 		var a := int(E[j]); var b := int(E[j + 1])
-		if maxf(pos.call(a).length(), pos.call(b).length()) > radius - 14: continue
+		if maxf(pos.call(a).length(), pos.call(b).length()) > wide - 14 or not open(pos.call(a).x, pos.call(a).y) or not open(pos.call(b).x, pos.call(b).y): continue
 		for pair in [[a, b], [b, a]]:
 			if not adj.has(pair[0]): adj[pair[0]] = []
-			adj[pair[0]].append(pair[1]); wide[pair] = E[j + 2]
+			adj[pair[0]].append(pair[1]); width[pair] = E[j + 2]
 	if adj.is_empty(): return
 	var ends: Array = adj.keys().filter(func(k): return adj[k].size() == 1)
 	if ends.is_empty(): ends = adj.keys()
 	for tries in 300:
-		if routes.size() >= 40: break
+		if routes.size() >= (40 if wide == radius else 120): break
 		var cur: int = ends[rng.randi() % ends.size()]; var prev := -1; var seen := {cur: true}
 		var pts := PackedVector2Array([pos.call(cur)]); var cum := PackedFloat32Array([0.0]); var half := PackedFloat32Array()
 		while cum[-1] < 700:
@@ -286,7 +290,7 @@ func _plan_routes(rng: RandomNumberGenerator) -> void:
 				for k in nx:
 					var d: float = dir.dot((pos.call(k) - pos.call(cur)).normalized())
 					if d > best: best = d; pick = k
-			half.append(wide[[cur, pick]]); prev = cur; cur = pick; seen[cur] = true
+			half.append(width[[cur, pick]]); prev = cur; cur = pick; seen[cur] = true
 			pts.append(pos.call(cur)); cum.append(cum[-1] + pts[-1].distance_to(pts[-2]))
 		if cum[-1] < 60: continue
 		half.append(half[-1]); routes.append([pts, cum, half])
@@ -431,7 +435,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 	visible = dist < 9000
 	if dist > 2200: return
 	var dt := clampf(t - _t, 0, .1); _t = t
-	var zs := zones.filter(func(z): return not self in z[3] and z[0].distance_to(center) * R < z[1] + radius + 400).map(func(z): return [_flat(z[0]), z[1], z[2]])
+	var zs := zones.filter(func(z): return not self in z[3] and z[0].distance_to(center) * R < z[1] + span() + 400).map(func(z): return [_flat(z[0]), z[1], z[2]])
 	for v in vehicles:   # 街を巡る乗り物も、隕石が来れば外へ離れ、えぐれた跡には入らない
 		var a := v.angle + t * v.speed / v.radius
 		var z := _zone(Vector2(cos(a), sin(a)) * v.radius, zs)
@@ -442,8 +446,8 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 			var dir := tr.origin.normalized()
 			tr.origin = dir * (R + ground.call(dir))
 		v.node.transform = tr
-	crowd.visible = dist <= 500   # 遠い街の住人と乗り物は描かない
-	if dist > 500: return
+	crowd.visible = dist <= sight()   # 遠い街の住人と乗り物は描かない
+	if not crowd.visible: return
 	var me := _flat(cam.normalized())
 	var walkers := people.map(func(p): return p.at)
 	for i in rides.size():   # 住人と同じく、こちらのまわりへ寄せる
@@ -460,7 +464,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 			elif r.s > len * 2 - 3: th = PI + PI * (r.s - len * 2 + 3) / 6
 			ahead = (_on(r.route, minf(u + 2, len))[0] - _on(r.route, maxf(u - 2, 0))[0]).normalized().rotated(th)
 			px = q[0].x + ahead.y * r.side; pz = q[0].y - ahead.x * r.side; room = q[2] + .7 - r.side   # 歩道までの間。細い道では、すぐ脇が歩道
-		r.node.visible = Vector2(px, pz).length() < radius - 12
+		r.node.visible = Vector2(px, pz).length() < wide - 12
 		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO
 		var fast := 16.0 if r.who else 30.0
 		if not z.is_empty() and not z[2]: r.node.visible = false; r.run = 0   # えぐれた跡には誰も入らない
@@ -491,7 +495,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		if not p.route.is_empty():   # 道筋の歩道を行き来する
 			var q: Array = _on(p.route, clampf(s, 0, p.route[1][-1])); var edge: float = (q[2] + .8) * (1.0 if p.swap else -1.0)
 			px = q[0].x + q[1].y * edge; pz = q[0].y - q[1].x * edge; walk = q[1] * (1.0 if fw else -1.0)
-		if Vector2(px, pz).length() > radius - 12: p.node.visible = false; p.at = Vector2.INF; continue
+		if Vector2(px, pz).length() > wide - 12: p.node.visible = false; p.at = Vector2.INF; continue
 		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO
 		if not z.is_empty() and not z[2]: p.node.visible = false; p.at = Vector2.INF; p.run = 0; continue   # えぐれた跡には誰も入らない
 		if not z.is_empty(): p.away = (Vector2(px, pz) - z[0]).normalized(); p.run += 13 * dt; out = p.away   # 技や隕石から走って逃げる
@@ -527,10 +531,17 @@ func gate_near(pos: Vector3) -> int:
 	return -1
 
 func person_near(pos: Vector3) -> Passerby:
-	if pos.distance_to(origin()) > 400: return null
+	if pos.distance_to(origin()) > wide + 150: return null
 	for p in people:
 		if p.node.position.distance_to(pos) < 4: return p
 	return null
+
+# 車や自転車にも当たる
+func _off_rides(pos: Vector3, x: float, z: float, alt: float, margin: float) -> Vector3:
+	for r in rides:
+		var q := Vector2(x, z).distance_to(r.at)
+		if alt < 2 and q < r.size + margin: var o := (Vector2(x, z) - r.at) / maxf(q, .01) * (r.size + margin); return (center + (east * (r.at.x + o.x) + south * (r.at.y + o.y)) / R).normalized() * pos.length()
+	return pos
 
 # 建物を円柱とみなして押し戻す
 func push_out(pos: Vector3, margin: float) -> Vector3:
@@ -540,9 +551,8 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	var k: float = R / up.dot(center)
 	var x: float = up.dot(east) * k; var z: float = up.dot(south) * k
 	var alt: float = pos.length() - R - h
-	for r in rides:   # 車や自転車にも当たる
-		var q2 := Vector2(x, z).distance_to(r.at)
-		if alt < 2 and q2 < r.size + margin: var o := (Vector2(x, z) - r.at) / maxf(q2, .01) * (r.size + margin); return (center + (east * (r.at.x + o.x) + south * (r.at.y + o.y)) / R).normalized() * pos.length()
+	var off := _off_rides(pos, x, z, alt, margin)
+	if off != pos: return off
 	for b in buildings:
 		if b.broken: continue
 		var dx := x - b.x; var dz := z - b.z
