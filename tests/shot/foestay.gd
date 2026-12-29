@@ -23,6 +23,7 @@ func run(stage: ShotStage) -> void:
 		g.monsters.clear(); f = null; if trench: trench.carve(p, line, 26.0, 18.0)
 		await t.secs(3); await t.stand(base + face.cross(base.normalized()).normalized() * 45); eye = func(): await t.look(base + face * 200)
 	if k == "一撃": await t.stand(base + face.cross(base.normalized()).normalized() * 45)   # 線の外。飛ばされると、立つ所が毎回変わる
+	g.fauna.clear(); g.fauna.wait = 1e9   # 動物が横切ると、描く量が番ごとに変わる
 	for i in 240:
 		if f: calm(f)
 		await eye.call()
@@ -38,11 +39,11 @@ func run(stage: ShotStage) -> void:
 
 func where(f: Node3D, base: Vector3) -> String:   # どの版でも同じ所から同じ物を見ているか
 	var me := t.here(); var near := p.things_near(me, 200).filter(func(q): return q.kind in [Fragile.TREE, Fragile.ROCK] and not p.scars.has(q.id)).size()
-	return "WHERE 人のずれ %.1f m / 立つ木と岩 %d / 敵 %s" % [me.distance_to(base), near, "なし" if not is_instance_valid(f) else "%.0f m 目線から %.0f 度 大きさ %.1f" % [f.pos.distance_to(me), rad_to_deg((-g.cam.global_basis.z).angle_to(p.global_position + f.position + f.pos.normalized() * f.big() * f.tall * .5 - g.cam.global_position)), f.big()]]
+	return "WHERE 動物 %d / 人のずれ %.1f m / 立つ木と岩 %d / 敵 %s" % [g.fauna.list.size(), me.distance_to(base), near, "なし" if not is_instance_valid(f) else "%.0f m 目線から %.0f 度 大きさ %.1f 姿のずれ %.0f m" % [f.pos.distance_to(me), rad_to_deg((-g.cam.global_basis.z).angle_to(p.global_position + f.position + f.pos.normalized() * f.big() * f.tall * .5 - g.cam.global_position)), f.big(), f.position.distance_to(f.pos)]]
 
 func calm(f: Node3D) -> void:
 	f.pos = spot   # 歩き方は版ごとに違う。同じ所に留めて、同じ見え方で比べる
-	for q in ["slam", "bite"]: if q in f: f.set(q, 1e9)   # 攻めの有り無しで、測る中身が変わらないように
+	f.set("slam", 1e9); if "bite" in f: f.set("bite", 4.0)   # 攻めの有り無しで、測る中身が変わらないように。前の版の bite は、大きくすると姿が前へ飛んで写らない
 
 func strike(f: Node3D) -> void:   # 前の溝を消し、倒した木も立て直してから、もう一度放つ
 	var a = load("res://life/assault.gd"); p.scars.trenches.clear(); p.call("_reshape"); for q in felled: p.set_broken(q, false)
