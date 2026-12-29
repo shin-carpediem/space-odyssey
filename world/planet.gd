@@ -737,7 +737,7 @@ func _visit(k: Vector4i, cam: Vector3) -> void:
 			return
 	next_shown[c.mi] = true
 
-# ここから先は裏の糸で、何本も同時に走る。通る関数では、演算 (== や + や in) の両側の型を決めておく。決まっていないと、初めて走る時が重なった時に、エンジンごと落ちる (tests/threads.gd)
+# ここから先は裏の糸で、何本も同時に走る。通る関数では、演算 (== や + や in) の両側の型を決めておく。決まっていないと、初めて走る時が重なった時に、エンジンごと落ちる (tests/typed.gd が調べる)
 func _job(k: Vector4i) -> void:
 	var r := _build(k)
 	mutex.lock()

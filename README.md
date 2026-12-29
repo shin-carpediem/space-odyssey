@@ -193,7 +193,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 ## 開発
 
 - テスト: `tests/run.sh` (一部だけなら `tests/run.sh fly foot`)。スイートの一覧は `tests/run.sh` の `all` だけにあり、GitHub ではそれを3つに分けて走らせます (`tests/run.sh 1/3`)。セーブデータは隔離するので、遊んだ記録には触れません
-- 裏の糸 (`WorkerThreadPool`) で走る関数では、演算 (`==`、`+`、`in` など) の両側の型を決めておきます。`Array` や `Dictionary` から出した値、型を書かない `for` の変数とラムダの引数は、型が決まりません。`for kind: String in …`、`float(d.x)`、`Array[float]` のように書きます。決まっていないと、何本もの糸が初めて同時に走った時に、エンジンごと落ちることがあります。いま裏の糸で走るのは、地形を作る `Planet._job` から先だけです。`tests/run.sh threads` は、木や草を並べる所をいっせいに走らせ、落ちずに同じ答えになることを見ます。ただ、重なるのはまれなので、通っても型が決まっている証しにはなりません。書く時に気をつけます
+- 裏の糸 (`WorkerThreadPool`) で走る関数では、演算 (`==`、`+`、`in` など) の両側の型を決めておきます。`Array` や `Dictionary` から出した値、型を書かない `for` の変数とラムダの引数は、型が決まりません。`for kind: String in …`、`float(d.x)`、`Array[float]` のように書きます。決まっていないと、何本もの糸が初めて同時に走った時に、エンジンごと落ちることがあります。いま裏の糸で走るのは、地形を作る `Planet._job` から先だけです。整数どうしの `/` と `%` は、型が決まっていても公開版では同じことが起きるので、`posmod` などで書きます。`tests/run.sh typed` が、裏の糸に渡した関数から呼び先をたどり、決まっていない演算が一つでもあれば場所を言って落ちます (たどった関数は `LIST=1 godot --headless --path . -s tests/typed.gd`)。`tests/run.sh threads` は、木や草を並べる所をいっせいに走らせ、落ちずに同じ答えになることを見ます
 - 画面に数字が出ないこと、名札が重ならないことは `tests/show.gd` が調べます (`tests/run.sh show`)。撮るなら `ARGS='PART=巨神' tests/shot/run.sh quiet`
 - 守りの円は `tests/run.sh haven haven_rim haven_near haven_walk haven_city haven_else` で調べます。撮るなら `ARGS='SPELL=万剣降臨' tests/shot/run.sh haven` (`NIGHT=1` 夜、`WORLD=火星` ほかの星、`HIGH=400` 上空、`FAR=90` 縁からの隔たり)。重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1&WEIGHT=1' tests/shot/run.sh haven`
 - 傷ついた巨体が画面をふさぐときの重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh weight` で測ります
