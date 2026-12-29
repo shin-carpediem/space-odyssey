@@ -126,9 +126,9 @@ func ride(p: Planet, face: Vector3, pitch: float, gas: float, boost: bool, jump:
 	var r := pos.length()
 	var low := p.R + (p.ground(dir) + _low() if air else (p.sea - .2 * sc if move == "swim" else maxf(p.height(dir), p.sea - 2)))
 	if air:
-		vy = lerpf(vy, spd * sin(pitch) + (9.0 if jump else 0.0), 1 - exp(-4 * dt))
-		var rise := low - p.R - p.ground(up) - _low()   # 低く飛ぶあいだは、上り坂に沿って一緒に上がる。でないと、坂に向かって羽ばたいても地面に追いつかれ、飛び立てない
-		r = clampf(r + vy * dt + clampf(rise, 0, absf(spd) * dt) * smoothstep(60, 20, r - low), low, low + 700)
+		var rise := clampf((low - p.R - p.ground(up) - _low()) / dt, 0, absf(spd)) * smoothstep(60, 20, r - low)   # 低く飛ぶあいだは、上り坂に沿って一緒に上がる。でないと、坂に向かって羽ばたいても地面に追いつかれ、飛び立てない
+		vy = lerpf(vy, spd * sin(pitch) + (9.0 if jump else 0.0) + rise, 1 - exp(-4 * dt))
+		r = clampf(r + vy * dt, low, low + 700)
 		landed = r - low < 5
 	else:
 		vy -= 15 * dt
