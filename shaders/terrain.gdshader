@@ -159,10 +159,10 @@ void fragment(){
 		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(0.03,0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist);
 		ALBEDO=mix(ALBEDO,vec3(0.2,0.185,0.17)*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
 	}
-	for(int i=0;i<dent_n;i++){ // 焼け跡
+	float burnt=0.0; for(int i=0;i<dent_n;i++){ // 焼け跡
 		float q=distance(up,dent[i].xyz)*R/dent[i].w+(mid-0.5)*0.5;
 		float s=max(smoothstep(1.7,0.75,q),rocky*smoothstep(1.45,1.15,q))*smoothstep(0.0,0.05,dent_d[i]/dent[i].w); // 穴ができる間に焦げ、埋まりきる間に消える
-		ALBEDO=mix(ALBEDO,vec3(0.034,0.029,0.026)*(0.6+fine*0.5+grain*0.3)*mix(1.0,0.45+0.8*g2.b,rocky),s*0.97); SPECULAR*=1.0-s; EMISSION*=1.0-s;
+		ALBEDO=mix(ALBEDO,vec3(0.034,0.029,0.026)*(0.6+fine*0.5+grain*0.3)*mix(1.0,0.45+0.8*g2.b,rocky),s*0.97); SPECULAR*=1.0-s; burnt=max(burnt,s); EMISSION*=1.0-s;
 	}
 	if(frost>0.5){ // 雪面のきらめき: 歩くと粒がまたたく
 		ALBEDO*=vec3(0.6,0.65,0.72); // 雪は白飛びしないよう抑え、陰に青みを残す
@@ -172,6 +172,9 @@ void fragment(){
 	}
 	ALBEDO*=1.0-0.3*wetness; ROUGHNESS=mix(ROUGHNESS,0.3,wetness*0.8); // 雨に濡れた地面は暗く、光る
 	FOG=haze_to(dist,normalize((INV_VIEW_MATRIX*vec4(-VIEW,0.0)).xyz));
+	float moonlit=woods*earth*sun_block*(1.0-burnt); if(moonlit>0.0){ // 森の床は、夜だけ明るくする。月明かりは弱く、昼に合わせた湿った色のままでは黒くつぶれる
+		ALBEDO*=1.0+0.3*moonlit; EMISSION+=ALBEDO*moonlit*0.035*pow(max(dot(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*up,0.0)).xyz)),0.0),3.0); // 木の影の中でも、起伏は空の明かりで見える
+	}
 	EMISSION+=far_sun(ALBEDO,up,sun_l,dist);
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }

@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled,alpha_to_coverage,specular_disabled; // 照り返しは付けない。低い日が葉をかすめると、葉の色を失って白く光る
 #include "screen.gdshaderinc"
-global uniform float game_time;
+global uniform float game_time; global uniform float sun_block;
 #include "noise.gdshaderinc"
 #include "emerge.gdshaderinc"
 #include "dent.gdshaderinc"
@@ -55,6 +55,7 @@ void fragment(){
 		if(mode!=6) c*=mix(vec3(0.72,0.9,0.86),vec3(1.0),smoothstep(0.0,0.3,tone))*mix(vec3(1.0),vec3(1.22,1.02,0.6),smoothstep(0.6,1.0,tone)*0.6); // 一本ごとに、暗い青緑から黄みの緑まで
 		c*=mix(0.5,1.15,smoothstep(-0.5,0.7,ny)); c=mix(c,c*vec3(1.3,1.08,0.5),smoothstep(0.55,0.85,dry)*0.55); c=mix(c,c*vec3(0.7,0.85,0.75),smoothstep(0.45,0.15,dry)*0.5); // 樹冠の下は暗く、木立ごとに色が違う
 	}
+	if(mode==6) c*=1.0+0.35*sun_block; // 地面 (terrain.gdshader) と同じく、夜だけ明るく
 	if(!FRONT_FACING) NORMAL=-NORMAL;
 	ALBEDO=c; BACKLIGHT=c*0.7;
 
