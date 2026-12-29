@@ -30,7 +30,7 @@ func outlet() -> void:
 	title = "出口"
 	var cap := AudioServer.get_bus_effect(0, 0) as AudioEffectHardLimiter; check(cap != null and cap.ceiling_db <= -3, "全体の山を、割れる手前で抑える")
 	eq([Sound.AROUND - Sound.STEPS, Sound.AROUND + cap.ceiling_db], [3.0, 7.0], "環境音と足音の釣り合いと、抑えの効き始める所は、音量を変えても同じ")
-	eq(Array(range(1, AudioServer.bus_count)).map(func(i): return String(AudioServer.get_bus_name(i))), ["Out", "Step"], "出口の名")
+	eq(Array(range(1, AudioServer.bus_count)).map(func(i): return String(AudioServer.get_bus_name(i))), ["Out", "Step", "Spell"], "出口の名")
 	eq(ProjectSettings.get_setting("audio/general/default_playback_type.web"), 0, "ブラウザでも、響きと抑えが効く鳴らし方")
 	for n in Sound.SHARED + ["cabin"]:
 		var a := Sound.loop(n); check(a.loop_mode == AudioStreamWAV.LOOP_FORWARD and a.loop_begin % 5120 != 0 and a.loop_end < a.get_length() * a.mix_rate - 1 if a is AudioStreamWAV else a.loop and a.beat_count > 0, n + " は繰り返す")
@@ -91,7 +91,7 @@ func grounds() -> void:
 	for i in 3000:
 		var y := 1 - (i + .5) / 1500.0; var d := Vector3(cos(i * 2.39996) * sqrt(1 - y * y), y, sin(i * 2.39996) * sqrt(1 - y * y))
 		seen[Sound.surface(earth, d * (earth.R + earth.wade(d)))] = d
-	for q in earth.pools: var d: Vector3 = q[1]; eq(Sound.surface(earth, d * (earth.R + earth.wade(d))), "water", "滝つぼは水 " + q[0].get_meta("name"))
+	for q in earth.pools: var d: Vector3 = q.dir; eq(Sound.surface(earth, d * (earth.R + earth.wade(d))), "water", "滝つぼは水 " + q.node.get_meta("name"))
 	for s in g.sound.steps: check(seen.has(s), "地球に %s がある" % s)
 	eq(Sound.surface(earth, earth.cities[0].center * (earth.R + earth.ground(earth.cities[0].center))), "stone", "街は舗装")
 	eq(Sound.surface(earth, Vector3.UP * (earth.R + earth.ground(Vector3.UP))), "water" if earth.height(Vector3.UP) < earth.sea else "snow", "極地")
@@ -116,7 +116,8 @@ func pacing() -> void:   # 揺れの時計をコマ数で進め、混んだパ�
 		return n
 	var walk: int = await count.call([KEY_W]); off.sort(); var gap: float = off[off.size() / 2]; off.clear(); var run: int = await count.call([KEY_W, KEY_SHIFT]); var still: int = await count.call([])
 	check(walk >= 5 and walk <= 8, "歩けば 4 秒に 7 歩ほど %d" % walk); check(run >= 11 and run <= 15, "走れば 14 歩ほど %d" % run); eq(still, 0, "立っていれば鳴らない")
-	Walker.clock = Time.get_ticks_msec
+	var n0: float = g.sound._since; for i in 90: g.walker.pos += g.walker.facing * .12; await process_frame
+	check(g.sound._since > n0 + 1, "地面に運ばれるだけなら鳴らない"); Walker.clock = Time.get_ticks_msec
 	off.sort(); check(gap < .15 and off[off.size() / 2] < .4, "頭の揺れの底で足が着く %.2f %.2f" % [gap, off[off.size() / 2]])
 
 func settings() -> void:

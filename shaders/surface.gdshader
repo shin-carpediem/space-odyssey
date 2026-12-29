@@ -64,15 +64,17 @@ void fragment(){
 	}else if(kind==6){
 		float an=atan(p.z,p.x)*3.0, al=p.y; vec3 gr=grain+vec3((g-0.5)*0.22,(g-0.5)*-0.16,0.0); // 筋は少しうねる
 		float r=lush>0.0?vnoise(gr*vec3(7.0,7.0,1.1))*0.5+vnoise(gr*vec3(27.0,27.0,3.6)+4.0)*0.5:vnoise(vec3(an*2.6,al*1.3,1.0))*0.6+vnoise(vec3(an*7.0,al*4.0,4.0))*0.4;
-		c*=mix(0.45,1.3,r)*mix(0.8,1.15,g); h=r*0.05*mid; ro=0.95;
+		c*=mix(lush>0.0?0.85:0.45,lush>0.0?1.05:1.3,r)*mix(0.8,1.15,g); h=r*0.05*mid; ro=0.95; // 老木では、ぼやけた太い筋を弱め、割れ目の質感に任せる
 		if(lush>0.0){ // 根もとと北側から這い上がる苔。割れ目に先に付き、日の当たる側には地衣の斑
 			float cover=mossy+lush*0.9-0.75-max(p.y-0.4,0.0)*0.22/max(lush,0.2)+(g-0.5)*1.5+(vnoise(p*3.1)-0.5)*0.9-(r-0.5)*0.5; float m=smoothstep(0.0,0.28,cover);
-			float tuft=vnoise(p*46.0)*0.6+vnoise(p*17.0)*0.4; float fur=min(abs(vnoise(gr*vec3(13.0,13.0,1.7)+7.0)-0.5)*3.2,1.0)*0.6+vnoise(gr*vec3(55.0,55.0,9.0)+2.0)*0.4; c*=mix(1.0,mix(0.35,1.45,smoothstep(0.25,0.7,fur)),mid); h+=fur*0.022*mid*smoothstep(40.0,12.0,dist); // 老いた木の深い割れ目。細い溝が、軸に沿って網のようにつながる
+			float tuft=vnoise(p*46.0)*0.6+vnoise(p*17.0)*0.4; float fur=min(abs(vnoise(gr*vec3(13.0,13.0,1.7)+7.0)-0.5)*3.2,1.0)*0.6+vnoise(gr*vec3(55.0,55.0,9.0)+2.0)*0.4; c*=mix(1.0,mix(0.62,1.2,smoothstep(0.25,0.7,fur)),mid); h+=fur*0.022*mid*smoothstep(40.0,12.0,dist); // 老いた木の深い割れ目。細い溝が、軸に沿って網のようにつながる
 			c=mix(c,vec3(0.16,0.17,0.13),smoothstep(0.5,0.72,vnoise(p*4.3+3.0)*0.6+vnoise(p*11.0)*0.4)*0.4*(1.0-m)*min(lush,1.0));
 			c=mix(c,mix(vec3(0.018,0.030,0.008),vec3(0.085,0.115,0.026),tuft*mix(0.75,1.2,g)),m*0.93); h=mix(h,0.03+tuft*0.018,m*mid);
 			vec2 qx=vec2(grain.x*1.6,grain.z*0.45), qy=vec2(grain.y*1.6+0.37,grain.z*0.45); vec4 dx=vec4(dFdx(qx),dFdx(qy)), dy=vec4(dFdy(qx),dFdy(qy)); float by=smoothstep(0.35,0.65,abs(grain.x)/max(length(grain.xy),1e-3));
-			float close=smoothstep(6.0,2.5,dist); if(close>0.0){ // 間近では、軸に沿って伸びる割れと、苔の一本ずつを重ねる
-				vec4 t=mix(textureGrad(ground,qx,dx.xy,dy.xy),textureGrad(ground,qy,dx.zw,dy.zw),by), u=mix(textureGrad(ground,qx*3.1,dx.xy*3.1,dy.xy*3.1),textureGrad(ground,qy*3.1,dx.zw*3.1,dy.zw*3.1),by);
+			float close=smoothstep(6.0,2.5,dist), seen=smoothstep(26.0,12.0,dist)*(1.0-close); vec4 t=vec4(0.0);
+			if(seen+close>0.0){ t=mix(textureGrad(ground,qx,dx.xy,dy.xy),textureGrad(ground,qy,dx.zw,dy.zw),by); c*=mix(1.0,mix(0.12+2.1*t.b,0.5+1.1*t.r,m),seen); } // 少し離れた幹にも、割れ目のくっきりした筋
+			if(close>0.0){ // 間近では、軸に沿って伸びる割れと、苔の一本ずつを重ねる
+				vec4 u=mix(textureGrad(ground,qx*3.1,dx.xy*3.1,dy.xy*3.1),textureGrad(ground,qy*3.1,dx.zw*3.1,dy.zw*3.1),by);
 				float crack=t.b*0.6+u.b*0.4, hair=t.r*0.4+u.r*0.6; c*=mix(1.0,mix(0.12+2.1*crack,0.15+1.5*hair,m),close); h+=mix(crack*0.045,hair*0.02,m)*close; } }
 	}else if(kind==7){
 		float f, ff, wall=0.0;

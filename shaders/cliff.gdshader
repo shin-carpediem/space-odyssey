@@ -18,7 +18,7 @@ float T(vec2 u){ return texture(tex,u).r; }
 void fragment(){
 	float dist=length(VERTEX); float mid=smoothstep(420.0,60.0,dist), near=smoothstep(45.0,5.0,dist);
 	float s=atan(p.x-heart.x,p.z-heart.y)*85.0; float flat_=smoothstep(0.55,0.85,n.y); vec2 q=n.y>0.7?p.xz:vec2(s,p.y);
-	float g=textureLod(tex,q*0.011,3.0).r, f=T(q*0.083+0.3), ff=T(q*0.7);
+	float g=textureLod(tex,q*0.011,3.0).r, f=T(q*0.083+0.3), ff=dist<160.0?T(q*0.7):0.5;
 	float y=p.y+(g-0.5)*2.5; float lay=T(vec2(s*0.0016+0.7,y*0.07));
 	float bed=T(vec2(s*0.0006,y*0.019))*0.6+lay*0.4; // 層ごとの濃さ
 	float split=smoothstep(0.03+dist*0.0003,0.0,abs(T(vec2(s*0.0012+0.5,y*0.026))-0.5))*(1.0-flat_); // 層の境目の、暗い筋
@@ -39,6 +39,6 @@ void fragment(){
 		snow=land.x*max(smoothstep(0.25,0.55,n.y+(f-0.5)*0.6),smoothstep(0.045,0.1,bed-over+(f-0.5)*0.07+(g-0.55)*0.12)*smoothstep(0.9,0.3,px)*0.85)*(1.0-0.9*max(front,wet));
 		c=mix(c,vec3(0.62,0.68,0.78)*(0.27+0.1*f),snow);
 	}
-	ALBEDO=enc(c); ROUGHNESS=mix(0.95,0.38,wet*(1.0-moss*0.6)*(1.0-snow)); SPECULAR=mix(0.3,0.5,wet);
-	vec3 bare=NORMAL; NORMAL=mix(bump(NORMAL,VERTEX,((f*0.5+bed*mix(1.0,0.6,wet))*mid-(split*0.3+joint*0.4)*smoothstep(110.0,30.0,dist)+ff*mix(0.09,0.13,moss)*near*smoothstep(0.08,0.02,px))*fine*mix(1.0,0.4,wet)),bare,0.85*snow);
+	ALBEDO=enc(c); ROUGHNESS=mix(0.95,0.5,wet*(1.0-moss*0.6)*(1.0-snow)); SPECULAR=mix(0.3,0.5,wet);
+	if(fine*mid>0.0){ vec3 bare=NORMAL; NORMAL=mix(bump(NORMAL,VERTEX,((f*0.5+bed*mix(1.0,0.6,wet))*mid-(split*0.3+joint*0.4)*smoothstep(110.0,30.0,dist)+ff*mix(0.09,0.13,moss)*near*smoothstep(0.08,0.02,px))*fine*mix(1.0,0.4,wet)),bare,max(0.85*snow,mix(0.5,0.7,wet))); }
 }

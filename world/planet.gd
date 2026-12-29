@@ -29,7 +29,7 @@ var n_rift := FastNoiseLite.new()   # 水晶の星の、割れ目からの隔た
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
 var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)
-var pools := []   # 地球の滝つぼ (falls.gd): [滝の節, 滝つぼの中心の向き, 水面の高さ, 星の向きを滝の節の向きへ直す行列]。裏の糸でも読むので、節には尋ねず、ここに写した値を使う
+var pools: Array[Falls.Site] = []   # 地球の滝 (falls.gd)
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
 var tree_mesh: Mesh
@@ -438,7 +438,7 @@ func _free_doors() -> void:
 				var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized(); o.transform = Transform3D(Basis(x, dir, x.cross(dir)), at); break
 			break
 func _in_rock(at: Vector3, n: Node3D, rock: TriangleMesh) -> bool:   # 扉とその前後が、押し返す所か、岩の下か、滝つぼとその土手にあるか
-	return pools.any(func(q): return q[0] == n and Falls.dug(self, at.normalized()) != 0) or range(9).any(func(q):
+	return pools.any(func(q): return q.node == n and Falls.dug(self, at.normalized()) != 0) or range(9).any(func(q):
 		var l: Vector3 = n.basis.inverse() * (at - n.position) + (Vector3(cos(q * TAU / 8), 0, sin(q * TAU / 8)) * 6 if q else Vector3.ZERO); var hit := rock.intersect_ray(Vector3(l.x, 1000, l.z), Vector3.DOWN)
 		return Vector2(l.x, l.z).length() < n.get_meta("wall") + 1 or not hit.is_empty() and hit.position.y > l.y - 1)
 
@@ -454,8 +454,8 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 		var q := c.push_out(pos, margin)
 		if q != pos: return q
 	if gem: var q := gem.push_out(pos, margin); if q != pos: return q
-	for q in pools:
-		if pos.distance_squared_to(q[0].position) < 32400: var l: Vector3 = q[0].basis.inverse() * (pos - q[0].position); var to := Falls.push_out(l, margin); return q[0].position + q[0].basis * to if to != l else pos
+	var dry := Falls.push_out(self, pos, margin)
+	if dry != pos: return dry
 	for n in wonders:   # ponytail: 山と一枚岩は円柱の壁として押し返すだけで、登れない。登らせるなら、形を地形の高さに足す。円柱は下へ限りなく延びるので、星の裏側 (dot が負) は除く
 		var w: float = n.get_meta("wall"); var l := n.basis.inverse() * (pos - n.position); var d := Vector2(l.x, l.z).length()
 		if w > 0 and d < w + margin and l.y < n.get_meta("top") and pos.dot(n.position) > 0: return n.position + n.basis * Vector3(l.x, 0, l.z).normalized() * (w + margin) + n.basis.y * l.y

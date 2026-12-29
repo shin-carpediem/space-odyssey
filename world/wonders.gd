@@ -22,12 +22,15 @@ const SITES := [
 	["ビャウォヴィエジャの森", 52.7, 23.9, "巨木の森"],
 	["ジャイアンツ・コーズウェー", 55.2, -6.5, "柱状節理"], ["済州の溶岩", 33.4, 126.5, "柱状節理"], ["デビルスタワー", 44.6, -104.7, "柱状節理"],
 	["ナミブ砂海", -24.7, 15.3, "砂丘"], ["ルート砂漠", 30.2, 58.8, "砂丘"], ["タクラマカン", 38.9, 82.0, "砂丘"]]
+# やめた遺産。SITES の行は消さない: 向きは並びの何番目か、場所は先に置いた物との間隔、火山と高峰の形は種類の中の何番目かで決まるので、行が減ると残る物が動く
+const GONE := ["ヴィクトリアの滝", "カイエトゥールの滝"]
 # 種類: [置ける所 (1 陸 / -1 海 / 0 どちらでも), 足もとの半径 (草木を生やさない), 通れない半径 (0 なら通り抜けられる), 高さ (目印を出す所)]
 const KINDS := {"火山": [0, 135, 118, 160], "高峰": [1, 120, 85, 230], "一枚岩": [1, 110, 80, 50], "卓状台地": [1, 110, 0, 110], "石柱林": [1, 75, 0, 120], "海の奇岩": [-1, 75, 0, 90],
 	"滝": [1, 125, 0, 75], "石灰棚": [1, 70, 0, 40], "熱水泉": [1, 65, 0, 12], "氷河": [0, 85, 0, 60], "珊瑚礁": [-1, 75, 0, 8], "巨木の森": [1, 70, 0, 110], "柱状節理": [1, 55, 0, 30], "砂丘": [1, 130, 0, 30]}
 static var _made := {}
 
 static func build(p: Planet) -> void:
+	var spots := []   # [場所, 半径]。やめた遺産の場所も空けておく
 	for i in SITES.size():
 		var s: Array = SITES[i]; var k: Array = KINDS[s[3]]; var from := Planet.latlon(s[1], s[2]); var t := from.cross(Vector3(.3, .8, .5)).normalized(); var dir := from; var ok := false
 		for j in 900:   # 実在の場所から渦を巻いて、置ける所を探す
@@ -35,14 +38,16 @@ static func build(p: Planet) -> void:
 			var h := p.natural_height(dir); var at := dir * (p.R + h)
 			if (k[0] > 0 and h < p.sea + 3) or (k[0] < 0 and h > p.sea - 4) or p.in_city(dir, k[1] + 40) or p.ruin_near(at, k[1] + 150): continue
 			if k[0] > 0 and not range(6).all(func(q): return absf(p.natural_height((dir + t.rotated(dir, q * TAU / 6) * k[1] * .6 / p.R).normalized()) - h) < 14): continue   # 斜面には据えない。端が宙に浮く
-			if p.wonders.all(func(n): return n.position.distance_to(at) > k[1] + n.get_meta("r") + 30): ok = true; break
+			if spots.all(func(q): return q[0].distance_to(at) > k[1] + q[1] + 30): ok = true; break
 		if not ok: continue
+		spots.append([dir * (p.R + maxf(p.natural_height(dir), p.sea)), k[1]])
+		if s[0] in GONE: continue
 		var n := MeshInstance3D.new(); var x := dir.cross(Vector3(.3, .8, .5)).normalized().rotated(dir, i * 1.7)
 		n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (p.R + maxf(p.natural_height(dir), p.sea)))
 		n.mesh = mesh(s[3], s[0], func(a: float) -> Array: return _ground(p, n.transform, a))
 		n.set_meta("name", s[0]); n.set_meta("r", k[1]); n.set_meta("wall", k[2]); n.set_meta("top", k[3])
 		p.add_child(n); p.wonders.append(n)
-	for n in p.wonders: if n.mesh == _made.get("滝"): Falls.dress(p, n)
+	for n in p.wonders: if SITES.any(func(s): return s[0] == n.get_meta("name") and s[3] == "滝"): Falls.dress(p, n)
 
 # 中心が高く、縁へ下がる山なりの面。f(中心からの割合 0〜1, その場所のゆらぎ -1〜1) が高さ。縁は地面の下へ沈めて、斜面でも浮かない
 static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZERO, RINGS := 26) -> Array:
@@ -124,7 +129,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 				var isle := kind == "海の奇岩"; var at: Vector3 = spot.call(62); var w := r.randf_range(13, 22) if isle else r.randf_range(8, 14); var h := r.randf_range(30, 75) if isle else r.randf_range(50, 115)
 				parts.append(_mound(w, func(u, n): return h * pow(1 - u, .3) * (1 + .12 * n) + 30 * u * u - 25 * u, grey, i, at, 12))   # 根もとまで切り立つ
 				if isle: parts.append(Shape.blob(w * .6, w * .3, w * .6, at.x, h * .97, at.z, leaf))
-		"滝": _made[kind] = Falls.cliff(); return _made[kind]   # 水は Falls.dress が付ける
+		"滝": return Falls.of(name).rock()   # 水は Falls.dress が付ける
 		"石灰棚":   # 白い石灰の棚が段々に重なり、棚ごとに青い湯をたたえる
 			var lime := Themes.mat(Color(.9, .89, .84), 0, 0, .7, 0); var pool := Falls.water(Vector3(.05, .42, .45), 0)
 			parts.append(Themes.C(62, 70, 16, 0, -22, 0, lime, 26))

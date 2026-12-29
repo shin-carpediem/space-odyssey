@@ -1,7 +1,7 @@
 """音を作る道具。録音は使わず、すべてここの数式から作る。
 使い方: uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]
 繰り返す音 (<名前>.ogg、低い音だけの cabin と wind_low は .wav) は、ひと回りでちょうど元に戻る波だけを足し合わせるので、つなぎ目がない。
-足音 (step_<地面>.wav) は、違う足音を 6 つ、等間隔に並べたもの。sound.gd が切り分けて使う。
+足音 (step_<地面>.wav) は、違う足音を 6 つ、等間隔に並べたもの。技の音 (spell_<名前>.wav) も、違う形を SPELLS の数だけ並べてある。sound.gd が切り分けて使う。
 """
 import re
 import sys
@@ -291,6 +291,144 @@ def step_water():
     return out
 
 
+# --- 技 --- 鈍く重い当たり。小さなスピーカーは 100Hz より下をほとんど出せないので、100〜400Hz の胴鳴りと、ざらついた砂の音を必ず重ねる
+def sink(sec, f, low, decay, a, rise=.005):
+    """沈みこむ低い音。f から low 倍の高さへ落ちる。つぶして倍音を足すので、低い所が出なくても高さが分かる"""
+    t = t_of(sec); ph = TAU * f * (low * t + (1 - low) * (1 - np.exp(-t * 16)) / 16)
+    return a * np.tanh(1.8 * np.sin(ph)) * np.exp(-t * decay) * (1 - np.exp(-t / rise))
+
+
+def knock(sec, decay, a, lo=1.0):
+    """土や岩の胴鳴り。澄んだ音程に聞こえないよう、倍にならない高さを並べる"""
+    t = t_of(sec); f = rng.uniform(118, 150) * lo
+    return a * sum(g * np.sin(TAU * f * r * rng.uniform(.93, 1.07) * t + rng.uniform(0, 1)) * np.exp(-t * decay * d) for r, g, d in [(1, 1, 1), (1.57, .8, 1.3), (2.13, .6, 1.7), (2.81, .35, 2.2)]) * np.minimum(t / .004, 1)
+
+
+def grit(sec, lo, hi, env, a, rough=70):
+    """鈍いざらつき。砂や砕けた岩が擦れるように、細かく強弱がつく"""
+    n = int(sec * SR); t = np.arange(n) / SR
+    r = np.abs(noise(n, lambda q: np.exp(-(q / rough) ** 2)))
+    return a * noise(n, band(lo, hi, -3)) * (.25 + r) * env(t)
+
+
+def rubble(sec, count, power, lo=(.7, 1.9), size=(.08, .2)):
+    """岩くれの当たり。power(0〜1) が、その時刻の強さ"""
+    n = int(sec * SR); out = np.zeros(n)
+    for _ in range(count):
+        k = rng.random(); m = rng.uniform(*size); x = knock(m, 28, 1, rng.uniform(*lo)) + grit(m, 200, 1100, lambda t: np.exp(-t * 45), .5)
+        i = int(k * (n - len(x))); out[i:i + len(x)] += x * power(k) * rng.lognormal(-.3, .5)
+    return out
+
+
+def die(d, rise=.004): return lambda t: np.exp(-t * d) * np.minimum(t / rise, 1)
+def swell(sec, top, p=2.0): return lambda t: np.where(t < top, (t / top) ** p, np.clip((sec - t) / (sec - top), 0, 1) ** 1.5)
+
+
+def cast(): return sink(.3, rng.uniform(100, 125), .6, 20, .7) + knock(.3, 26, .35) + grit(.3, 160, 700, die(26), .3)
+
+
+def stab():   # 剣が土に突き刺さる「ドッ」。当たり、胴鳴り、刃が土へ沈む短いざらつき
+    return sink(.32, rng.uniform(96, 134), .55, 24, 1) + knock(.32, 27, .85, rng.uniform(.9, 1.2)) + grit(.32, 170, 850, die(38), .65) + grit(.32, 140, 420, lambda t: hump(len(t), .2) ** 2, .1)
+
+
+def last_stab():   # 最後の一打。重く、地面がしばらく鳴る
+    return sink(2, 84, .5, 3.2, 1) + knock(2, 6, .8, .85) + grit(2, 130, 700, die(9), .6) + grit(2, 90, 330, die(1.9, .05), .4, 14)
+
+
+def burst():   # 爆ぜる。割れ目が広がり、土をかぶる
+    return sink(1.3, rng.uniform(78, 96), .5, 5.5, 1) + knock(1.3, 9, .7) + grit(1.3, 130, 900, die(7), .7) + rubble(1.3, 14, lambda k: .3 * (1 - k))
+
+
+def crumble(): return rubble(1.7, 46, lambda k: (1 - k) ** 1.4 * .5) + grit(1.7, 140, 800, swell(1.7, .15, 1), .35, 24)
+
+
+def laser():   # 手もとからの光条。ここだけは高い。鋭く立ち上がり、細かく震えながら張りつめ、細って短く消える
+    sec = 2.06; t = t_of(sec); n = len(t); f = 1 + .55 * np.exp(-t * 26) - .28 * np.clip((t - 1.7) / .36, 0, 1) ** 2   # 撃ち出しは上から落ち、終わりは下がる
+    ph = TAU * np.cumsum(f * (1 + .006 * np.sin(TAU * 23 * t) + .004 * noise(n, lambda q: np.exp(-(q / 30) ** 2)))) / SR
+    tone = sum(a * np.sin(h * ph + p) for h, a, p in [(1080, 1, 0), (1093, .8, 1), (1622, .6, 2), (2171, .5, 0), (2703, .22, 1)])
+    air = noise(n, band(1300, 2700)) * .5 + noise(n, band(500, 1100)) * .3
+    x = (tone * (1 + .22 * np.sin(TAU * 31 * t + 2 * np.sin(TAU * 3.1 * t))) + air * (1 + 1.6 * np.exp(-t * 14))) * np.minimum(t / .006, 1)
+    return x * (.8 + .5 * np.exp(-t * 9)) * np.clip((sec - t) / .36, 0, 1) ** 1.3
+
+
+def fall():   # 隕石が迫る。遠い唸りが十秒かけて近づき、空気が裂けるように荒れていく
+    t = t_of(10.7); k = np.minimum(t / 10, 1); e = .03 + .97 * k ** 2.6
+    low = np.tanh(1.5 * np.sin(TAU * np.cumsum(58 + 34 * k ** 2 + 2 * np.sin(TAU * 1.7 * t)) / SR))
+    return (low * .45 + noise(len(t), band(70, 240, -2)) * .7 + grit(10.7, 180, 700, lambda t: k ** 1.5, .6, 18)) * e * np.minimum(t / .8, 1) * np.clip((10.7 - t) / .75, 0, 1) ** 1.6   # 落ちたあとの唸りが、衝撃の音が届くまでをつなぐ
+
+
+def impact():   # 隕石が落ちる。いちばん大きく、いちばん長い
+    return sink(5, 78, .5, 1.3, .8, .01) + knock(5, 2.2, 1.2, 1.05) + grit(5, 130, 800, die(1.4, .012), 1.3, 40) + rubble(5, 130, lambda k: .9 * (1 - k) ** 1.5, (.6, 1.6), (.12, .35)) + grit(5, 80, 300, die(.7, .3), .9, 7)
+
+
+def circle():   # 空に陣が開く。澄んだ音にせず、低いうなりが重なりながら広がっていく
+    sec = 2.8; t = t_of(sec); x = sum(a * np.sin(TAU * f * (1 + .05 * (1 - np.exp(-t))) * t + np.sin(TAU * w * t)) for f, a, w in [(82, 1, 1.3), (85.5, .9, .9), (124, .7, 2.1), (167, .5, 1.7), (252, .3, 2.9)])
+    return (np.tanh(x * .8) * .7 + grit(sec, 120, 480, lambda t: 1 + 0 * t, .5, 14)) * swell(sec, .6, 1.2)(t)   # 陣は 0.6 秒で開ききる
+
+
+def push():   # 陣から岩が押し出される。重い岩と岩が、引っかかっては滑り、擦れてきしむ
+    sec = 3.1; t = t_of(sec); f = 17 + 9 * t / sec + 5 * sway(len(t), 3); jerk = np.maximum(np.sin(TAU * np.cumsum(f) / SR), 0) ** 5
+    x = noise(len(t), band(95, 430, -2)) * jerk
+    return (x / np.abs(x).max() * 2.2 + grit(sec, 130, 650, lambda t: 1 + 0 * t, .5, 9) + np.tanh(1.6 * np.sin(TAU * (64 + 5 * t) * t)) * .35) * swell(sec, 2.6, 1.2)(t) + rubble(sec, 45, lambda k: .5 * k)   # 2.6 秒で抜けきる
+
+
+def pull():   # 黒い太陽が吸い込む。逆さまの低いうねりが、太りながら沈んでいく
+    sec = 2.78; t = t_of(sec); k = t / sec; ph = TAU * np.cumsum(168 - 92 * k ** 1.5) / SR
+    x = np.tanh(1.6 * (np.sin(ph) + .7 * np.sin(ph * 1.503))) * (1 + .5 * np.sin(TAU * np.cumsum(4 + 11 * k) / SR)) * .6
+    return (x + grit(sec, 130, 520, lambda t: t / sec, .7, 30)) * (.05 + k ** 2) * np.minimum(t / .1, 1) * np.minimum((sec - t) / .025, 1)
+
+
+def collapse():   # それが爆ぜる。一度深く沈み、うねりながら遠のく
+    t = t_of(3.4); return sink(3.4, 74, .42, 2, 1.1, .008) + knock(3.4, 5, .8, .8) + grit(3.4, 100, 750, die(3.2, .008), .9) + noise(len(t), band(80, 320, -2)) * np.exp(-t * 1.3) * (.5 + .5 * np.sin(TAU * 5.5 * t * np.exp(-t * .3))) * .55 * np.minimum(t / .2, 1)
+
+
+def gather():   # 大地がはがれ、岩が集まって固まる。まばらな当たりが、詰まっていく
+    return rubble(4.25, 120, lambda k: (.12 + k ** 1.6) * .6) + grit(4.25, 90, 420, swell(4.25, 3.9, 1.5), .5, 12)
+
+
+def crush():   # 岩塊が内へつぶれて消える。乾いた一打のあと、音ごと吸い込まれる
+    t = t_of(1.1); return sink(1.1, 118, .3, 5, 1.1) + knock(1.1, 14, 1) + grit(1.1, 150, 900, die(18), .8) + grit(1.1, 110, 360, lambda t: np.clip(1 - t / .85, 0, 1) ** 2, .4, 20)
+
+
+def heave():   # 根が地を割って噴き上がる
+    return sink(1.9, 88, .7, 3.4, .9, .03) + grit(1.9, 110, 620, swell(1.9, .22, 1), .9, 22) + rubble(1.9, 40, lambda k: .45 * (1 - k))
+
+
+def squeeze():   # 締め上げる。太い木がきしみ、鈍く詰まる
+    sec = .95; t = t_of(sec); f = rng.uniform(44, 58); jerk = np.maximum(np.sin(TAU * np.cumsum(f * (1 + .5 * t / sec + .25 * sway(len(t), 9))) / SR), 0) ** 7   # 引っかかっては滑る、細かな繰り返し
+    creak = np.fft.irfft(np.fft.rfft(jerk * (.6 + .4 * np.abs(noise(len(t), band(60, 900))))) * band(220, 620)(np.fft.rfftfreq(len(t), 1 / SR)), len(t))
+    return creak / np.abs(creak).max() * hump(len(t), .3) * 2.2 + sink(sec, rng.uniform(80, 98), .6, 8, .5, .012) + knock(sec, 14, .35)
+
+
+def rift():   # 空間が断たれ、開いている。物の当たりがなく、うつろな低い響きだけが口を開ける
+    sec = 2.05; t = t_of(sec); x = sum(a * np.sin(TAU * f * t + 1.2 * np.sin(TAU * w * t)) for f, a, w in [(103, 1, 3.1), (109.5, .9, 2.3), (161, .6, 4.7), (243, .45, 3.7), (251, .4, 1.9)])
+    return (np.tanh(x * .8) * .7 + grit(sec, 150, 520, lambda t: 1 + 0 * t, .3, 50)) * np.minimum(t / .16, 1) ** 1.5 * np.clip((sec - t) / .3, 0, 1)
+
+
+def shatter():   # 裂け目が閉じ、縁が砕け落ちる。続けて何枚も割れる
+    out = np.zeros(int(2.3 * SR))
+    for i, at in enumerate([0, .09, .16, .27, .41]):
+        x = (sink(.8, 104 - 7 * i, .5, 8, 1) + knock(.8, 12, .9, 1.15) + grit(.8, 170, 1100, die(15), .8)) * [1, .7, .8, .5, .4][i]; j = int(at * SR); out[j:j + len(x)] += x
+    return out + rubble(2.3, 50, lambda k: .4 * (1 - k) ** 1.5, (.9, 2.1))
+
+
+def swing():   # 大刃が空気を押しのける。重い風が、真ん中でいちばん太る
+    sec = 2.12; t = t_of(sec); n = len(t); e = np.exp(-((t - 1.06) / .4) ** 2); out = np.zeros(n)
+    for lo, hi, s in [(80, 170, .7), (160, 330, .45), (280, 620, .3)]: out += noise(n, band(lo, hi)) * np.exp(-((t - 1.06) / s) ** 2) * (1 if hi < 300 else .8)   # 速いほど高い帯が混じる
+    return (out + np.tanh(1.5 * np.sin(TAU * np.cumsum(76 + 44 * e) / SR)) * e * .8) * np.minimum(t / .1, 1) * np.minimum((sec - t) / .2, 1)
+
+
+# 大地と街が元へ戻る技は、長さが変わっても合うように、四つの部品に分ける (並べるのは spells.gd の mend)
+def soft(sec, lo, hi, chord, a):   # 物の当たりがない、やわらかな低い盛り上がり
+    t = t_of(sec); return noise(len(t), band(lo, hi, -2)) * a + grit(sec, 140, 480, lambda t: 1 + 0 * t, a * .7, 14) + sum(np.sin(TAU * f * t + 1.3 * p) for p, f in enumerate(chord)) * .2
+
+
+def mend_rise(): return soft(2.6, 90, 320, (98, 98.7, 147), .5) * hump(int(2.6 * SR), .7)   # 塵が浮く
+def mend_flock(): return (soft(3.2, 110, 420, (rng.uniform(104, 122), rng.uniform(150, 170), 219), .45) + rubble(3.2, 26, lambda k: .2, (.8, 1.5))[::-1]) * hump(int(3.2 * SR), .5)   # 集まる。半分ずつ重ねて続ける
+def mend_set(): return sink(.5, rng.uniform(98, 132), .75, 11, .8, .018) + knock(.5, 15, .5, rng.uniform(.85, 1.3)) * np.minimum(t_of(.5) / .02, 1) + grit(.5, 150, 520, die(16, .02), .3)   # 塊が一つ、収まる
+def mend_end(): return sink(2.6, 92, .8, 1.9, .9, .05) + soft(2.6, 80, 300, (98, 98.5, 147), .35) * np.exp(-t_of(2.6) * 1.2) * np.minimum(t_of(2.6) / .08, 1)   # 大地が落ち着く
+
+
 # 静けさから鳴り出すときに許す上がり (dB/秒)。機械の音は 1 秒あまりで入れる。鐘は響きが残るよう、泡は元の膨らむ形が残るよう、少し速い。水晶は初めからなだらか
 GENTLE = {ancient: 24, candy: 30, colony: 18, cyber: 18, future: 18, machine: 18, steam: 18}
 
@@ -309,6 +447,7 @@ def soften(x, up):
 # --- 書き出し ---
 LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, cabin, future, terra, cyber, ancient, steam, candy, machine, crystal, colony, desert, ice, lava, barren, exotic]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
+SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1}   # 技の音と、違う形の数
 
 
 def tune(name, **keys):
@@ -323,7 +462,7 @@ def tune(name, **keys):
 def loud(x): return pyloudnorm.Meter(SR).integrated_loudness(np.concatenate([x, x]))
 
 
-for i, f in enumerate(LOOPS + STEPS):
+for i, f in enumerate(LOOPS + STEPS + list(SPELLS)):
     if len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]: continue
     rng = np.random.default_rng(100 + i)   # 一つだけ作り直しても、ほかと同じ結果になる
     if f in LOOPS:   # 聞こえる大きさをそろえておき、場面ごとの音量は sound.gd で決める
@@ -343,6 +482,15 @@ for i, f in enumerate(LOOPS + STEPS):
         tune(f"{f.__name__}.ogg", loop="true", loop_offset=1.0, bpm=60.0, beat_count=(len(x) - SR // 2) // SR)
         with sf.SoundFile(HERE / f"{f.__name__}.ogg", "w", SR, 2, format="OGG", subtype="VORBIS", compression_level=.97) as o:
             for j in range(0, len(x), SR): o.write(x[j:j + SR])
+    elif f in SPELLS:   # いちばん強い 0.2 秒の強さをそろえる。場面ごとの強さは arcana.gd が決める
+        rate = 24000 if f is laser else 16000; out = []
+        for _ in range(SPELLS[f]):
+            x = f(); m = 40 if f in (cast, stab) else 200; x[-m:] *= np.linspace(1, 0, m)
+            e = np.convolve(x ** 2, np.ones(SR // 5) / (SR // 5), "same").max(); x = np.tanh(x / np.sqrt(e) * .2 / .5) * .5; n = len(x) // 40 * 40; x = x[:n]
+            out.append(np.fft.irfft(np.fft.rfft(x)[:n * rate // SR // 2 + 1], n * rate // SR) * rate / SR)
+        x = np.concatenate(out); sf.write(HERE / f"spell_{f.__name__}.wav", x, rate, subtype="PCM_16")
+        tune(f"spell_{f.__name__}.wav", **{"compress/mode": 0 if SPELLS[f] > 1 else 2})   # 切り分けるものは、圧縮せずに持つ
+        print(f"{f.__name__:10} {len(x) / rate:5.1f} 秒  最大 {20 * np.log10(abs(x).max()):6.1f} dB"); continue
     else:
         n = int(SLOT * SR); out = []
         for _ in range(6):

@@ -34,7 +34,9 @@ func run() -> void:
 	title = "自然遺産"
 	var w := p.wonders; var wn := {}
 	for n in w: wn[n.get_meta("name")] = true
-	check(w.size() == Wonders.SITES.size() and wn.size() == w.size(), "地球の自然遺産は、すべて置ける (%d / %d)" % [w.size(), Wonders.SITES.size()])
+	var kept := Wonders.SITES.map(func(s): return s[0]).filter(func(s): return not s in Wonders.GONE)
+	check(w.map(func(n): return n.get_meta("name")) == kept and wn.size() == w.size(), "地球の自然遺産は、やめたもののほか、すべて置ける (%d / %d)" % [w.size(), kept.size()])
+	check(Wonders.GONE.all(func(g): return Wonders.SITES.any(func(s): return s[0] == g)), "やめた遺産も一覧に行を残し、残る物の向きと場所を変えない")
 	check(w.all(func(n): return not p.in_city(n.position.normalized(), n.get_meta("r")) and not p.ruin_near(n.position, n.get_meta("r") + 100)), "街や遺構とは重ならない")
 	check(w.all(func(n): var k: Array = Wonders.KINDS[Wonders.SITES.filter(func(s): return s[0] == n.get_meta("name"))[0][3]]; var h := p.natural_height(n.position.normalized()); return k[0] == 0 or (k[0] > 0) == (h > p.sea)), "陸のものは陸に、海のものは海にある")
 	var hem := func(who: String) -> Array:   # 地面の際 (y 0〜4) の頂点の色
@@ -66,55 +68,61 @@ func run() -> void:
 		check(side < 190 and skin.get_shader_parameter("crag") > 0 and skin.shader.code.contains("uniform float crag"), "%s の頂は一つに見え、脇の峰は肩まで (%.0f m)。岩の面はまわりの山と同じ絵" % [n.get_meta("name"), side])
 	check(named.all(func(n): var a: Array = n.mesh.surface_get_arrays(0); return Array(a[Mesh.ARRAY_VERTEX]).all(func(q): return q.is_finite() and (Vector2(q.x, q.z).length() < n.get_meta("wall") + 25 or q.y < 3))), "見える山は、押し返される所の外へ、大きくはみ出さない")
 	title = "滝"
-	var steep := 0.0; var slab := []; var salty := []; var shallow := []; var walled := []; var open := []; var out := []; var sunk := []
+	var steep := 0.0; var steepest := ""; var slab := []; var salty := []; var shallow := []; var walled := []; var open := []; var out := []; var sunk := []
 	for q in p.pools:
-		var n: Node3D = q[0]; var who: String = n.get_meta("name"); var rock: TriangleMesh = n.mesh.generate_triangle_mesh()
+		var form: Cascade = q.form; var n: Node3D = q.node; var who: String = n.get_meta("name"); var rock: TriangleMesh = n.mesh.generate_triangle_mesh()
 		var way := func(x: float, z: float) -> Vector3: return (n.transform * Vector3(x, 0, z)).normalized()
-		if p.water(q[1]) - p.height(q[1]) < 4 or absf(p.wade(q[1]) - q[2] + .7) > .01: shallow.append(who)
+		if p.water(q.dir) - p.height(q.dir) < 4 or absf(p.wade(q.dir) - q.level + .7) > .01: shallow.append(who)
 		for i in 72:
 			var ray := Vector2.from_angle(i * TAU / 72); var was := NAN
 			for e in range(-30, 40, 2):   # 岸から外へ
-				var at: Vector2 = Falls.POOL + ray * (Falls.shore(ray) + e); if at.y < 28: break   # 崖の下
-				var h: float = p.natural_height(way.call(at.x, at.y)) - q[2]
+				var at: Vector2 = form.pool + ray * (form.shore(ray) + e); if (at - form.heart).length() < form.edge(atan2(at.x - form.heart.x, at.y - form.heart.y)) + 6: break   # 崖の下
+				var h: float = p.natural_height(way.call(at.x, at.y)) - q.level
 				if e >= 2 and e <= 6 and h < .1 and not who in slab: slab.append(who)   # 水面の円盤が、岸の地面より上に出る
-				if e >= 0 and e <= 10 and h + q[2] < p.sea + 1 and not who in salty: salty.append(who)   # 海が滝つぼの縁まで来て、水ぎわが二重になる
+				if e >= 0 and e <= 10 and h + q.level < p.sea + 1 and not who in salty: salty.append(who)   # 海が滝つぼの縁まで来て、水ぎわが二重になる
 				if e <= -4 and h > -.3 and not who in shallow: shallow.append(who)
-				if not is_nan(was): steep = maxf(steep, absf(h - was) / 2)
+				if not is_nan(was) and absf(h - was) / 2 > steep: steep = absf(h - was) / 2; steepest = "%s %d° 岸から %d m" % [who, i * 5, e]
 				was = h
 		for i in 90:
 			var a := i * TAU / 90; var d := Vector2(sin(a), cos(a)); var far := 0.0   # 膝から頭の高さで、見える岩のいちばん外
 			for y in [3.0, 6.0, 9.0]:
-				var hit := rock.intersect_ray(Vector3(Falls.HEART.x + d.x * 200, y, Falls.HEART.y + d.y * 200), Vector3(-d.x, 0, -d.y)); if not hit.is_empty(): far = maxf(far, Vector2(hit.position.x, hit.position.z).distance_to(Falls.HEART))
-			var foot := Vector3(Falls.HEART.x + d.x * 50, 5, Falls.HEART.y + d.y * 50); var to: Vector3 = n.basis.inverse() * (p.push_out(n.position + n.basis * foot, .6) - n.position)
-			var stop := Vector2(to.x, to.z).distance_to(Falls.HEART)
-			if stop < 55 and not who in walled: walled.append(who)
-			if absf(a - PI) > .5 and (stop < far - 1.0 or stop > far + 9) and far < 112 and not Falls.ROCKS.any(func(r): return (Falls.HEART + d * far).distance_to(Vector2(r.x, r.z)) < r.y + 3): out.append([who, i, roundi(stop - far)])
+				var hit := rock.intersect_ray(Vector3(form.heart.x + d.x * 200, y, form.heart.y + d.y * 200), Vector3(-d.x, 0, -d.y)); if not hit.is_empty(): far = maxf(far, Vector2(hit.position.x, hit.position.z).distance_to(form.heart))
+			var foot := Vector3(form.heart.x + d.x * 40, 5, form.heart.y + d.y * 40); var to: Vector3 = n.basis.inverse() * (p.push_out(n.position + n.basis * foot, .6) - n.position)
+			var stop := Vector2(to.x, to.z).distance_to(form.heart)
+			if stop < form.edge(a) - 1 and not who in walled: walled.append(who)
+			if absf(a - PI) > .5 and (stop < far - 1.0 or stop > far + 9) and far < 118 and not form.rocks.any(func(r): return (form.heart + d * far).distance_to(Vector2(r.x, r.z)) < r.y + 3): out.append([who, i, roundi(stop - far)])
 		for i in 60:   # 滝つぼの中は、大岩のほかは自由に歩ける
-			var spot := Vector2.from_angle(i * 2.4) * 28 * sqrt(i / 60.0) + Falls.POOL; if Falls.ROCKS.any(func(r): return spot.distance_to(Vector2(r.x, r.z)) < r.y + 1): continue
+			var spot := Vector2.from_angle(i * 2.4) * (form.girth.x - 6) * sqrt(i / 60.0) + form.pool; if form.rocks.any(func(r): return spot.distance_to(Vector2(r.x, r.z)) < r.y + 1): continue
 			var at: Vector3 = way.call(spot.x, spot.y); at *= p.R + p.wade(at); if p.push_out(at, .6).distance_to(at) > .01 and not who in open: open.append(who)
 		for i in p.doors.size(): if Falls.dug(p, p.doors[i].position.normalized()) != 0: sunk.append(i)
-	check(p.pools.size() == 7 and shallow.is_empty(), "七つの滝すべてに、胸より深い滝つぼがある (%d、浅い %s)" % [p.pools.size(), shallow])
+	check(p.pools.size() == 5 and shallow.is_empty(), "五つの滝すべてに、胸より深い滝つぼがある (%d、浅い %s)" % [p.pools.size(), shallow])
 	check(salty.is_empty(), "滝つぼのまわりの岸は海より高く、海の水が重ならない %s" % [salty])
-	check(slab.is_empty() and steep < 1.6, "滝つぼの水は岸の地面より低く、岸に崖ができない %s (いちばん急な所 %.2f)" % [slab, steep])
+	check(slab.is_empty() and steep < 1.6, "滝つぼの水は岸の地面より低く、岸に崖ができない %s (いちばん急な所 %.2f、%s)" % [slab, steep, steepest])
 	check(walled.is_empty() and out.is_empty(), "滝の岩は通り抜けられず、見える岩のそばで止まる %s %s" % [walled, out.slice(0, 12)])
 	var by_pool := []   # 地形は裏の糸でも計算する。節 (Node) には表の糸からしか尋ねられないので、裏で違う高さになっていないか比べる
-	for q in p.pools: for i in 200: by_pool.append((q[1] + Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized() * .017 * sqrt(i / 200.0)).normalized())
+	for q in p.pools: for i in 200: by_pool.append((q.dir + Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized() * .017 * sqrt(i / 200.0)).normalized())
 	var in_front := by_pool.map(func(d): return p.natural_height(d)); var behind := []
 	root.add_child(p)   # 画面の木に入っている節でなければ、エンジンは裏からの問いを断らない
 	WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(func(): for d in by_pool: behind.append(p.natural_height(d))))
 	root.remove_child(p)
 	check(in_front == behind, "滝のまわりの地面は、裏の糸で計算しても同じ高さになる")
-	var lip := 0; var lifted := 0.0   # 落ち口の水は、縁の岩のすぐ上で折れる。離れていると、岸から見て空に重なる
-	for w3: Vector3 in Falls.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-		if w3.y < Falls.LIP - 3 or w3.y > Falls.LIP - .3: continue
-		var rel := Vector2(w3.x, w3.z) - Falls.HEART; var rim := Falls.face(atan2(rel.x, rel.y), w3.y); lip += 1; lifted = maxf(lifted, rel.length() - rim)
-	check(lip > 50 and lifted < 4.5, "落ち口の水は、縁の岩に沿って折れる (%d、いちばん離れて %.1f m)" % [lip, lifted])
-	check(p.pools.all(func(q): var skin: ShaderMaterial = q[0].get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q[0].position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
+	var drops := {}; var broad := {}; var strands := {}
+	for q in p.pools:
+		var form: Cascade = q.form; var who: String = q.node.get_meta("name"); var lip := 0; var lifted := 0.0; var foot := 1e9; var span := 0.0   # 落ち口の水は、縁の岩のすぐ上で折れる。離れていると、岸から見て空に重なる
+		for w3: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			foot = minf(foot, w3.y); span = maxf(span, absf(w3.x) * 2)
+			if w3.y < form.lip - 2 or w3.y > form.lip - .3: continue
+			var rel := Vector2(w3.x, w3.z) - form.heart; var a := atan2(rel.x, rel.y); lip += 1; lifted = maxf(lifted, range(-20, 21).map(func(k): return rel.distance_to(Vector2(sin(a + k * .01), cos(a + k * .01)) * form.face(a + k * .01, w3.y))).min())   # 曲がった縁では、いちばん近い岩まで
+		check(lip > 8 and lifted < 4.5 and absf(foot) < .5, "%s: 水は縁の岩に沿って折れ、滝つぼの水面まで届く (%d、いちばん離れて %.1f m、足もと %.1f)" % [who, lip, lifted, foot])
+		drops[who] = form.lip; broad[who] = span; strands[who] = form.chutes.size()
+	check(drops["エンジェルフォール"] > 2.5 * drops["グトルフォス"] and broad["ナイアガラの滝"] > 5 * drops["ナイアガラの滝"] and strands["イグアスの滝"] >= 8 and Falls.of("イグアスの滝").bench.y > 10, "高い一筋、低く広い縁、段で落ちる幾筋もの流れが、別々の形をしている %s %s %s" % [drops, broad, strands])
+	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
+	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
 	check(open.is_empty(), "滝つぼの水には入れる %s" % [open]); check(sunk.is_empty(), "扉は滝つぼに沈まない %s" % [sunk])
 	title = "山の谷と尾根"
 	# 街・遺構・扉・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない
 	var still_ground := func(at: Vector3, r: float) -> bool: return range(9).all(func(q): var d := (at.normalized() + at.normalized().cross(Vector3(.3, .8, .5)).normalized().rotated(at.normalized(), q * TAU / 8) * (r if q else 0.0) / p.R).normalized(); return p.natural_height(d) == p._plain_height(d))
-	check(p.cities.all(func(c): return still_ground.call(c.center, c.radius)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q[0] == n) or still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない (滝つぼは別)")
+	check(p.cities.all(func(c): return still_ground.call(c.center, c.radius)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q.node == n) or still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない (滝つぼは別)")
 	check(p.doors.all(func(n): return absf(n.position.length() - p.R - p.height(n.position.normalized())) < .01), "扉は地面に立つ")
 	var hidden := []
 	for n in p.wonders:   # 扉の足もと・まん中・まわりの真上に、岩も水もない
@@ -230,6 +238,8 @@ func run() -> void:
 	check(big.size() > 0 and big.all(func(x): return plot.wild.litter.any(func(q): return q.origin.distance_to(x.origin) < 1.5)) and plot.wild.fern.any(func(q): return q.origin.distance_to(big[0].origin) < 8), "落ち葉と下草は、大きな木の根もとに集まる")
 	var fine := Vector4i(key.x, p.max_depth, key.z * 4, key.w * 4); var bare := func(w: Dictionary) -> bool: return plot.tree.filter(func(x): return Flora.form_of(x) == 4).all(func(x): return ["shrub", "sprout"].all(func(n): return w.get(n, []).all(func(q): return q.origin.distance_to(x.origin) > 2.6 * x.basis.y.length())))
 	check(bare.call(plot.wild) and range(16).all(func(i): var q := fine + Vector4i(0, 0, i % 4, i / 4); return bare.call(Flora.clear_of(p, p._build(q).wild, Vector3.ZERO, 0.0, q))), "大きな老木の幹に、低木や若木は重ならない")
+	var zig := [Vector3.ZERO, Vector3(0, 1, 0), Vector3(1, 2, 0), Vector3(0, 3, 0)]; var way: Array = Flora.smooth(zig, [4.0, 3.0, 2.0, 1.0])[0]; var turn := func(l: Array) -> float: return range(1, l.size() - 1).map(func(i): return (l[i] - l[i - 1]).angle_to(l[i + 1] - l[i])).max()
+	check(zig.all(func(q): return way.any(func(x): return x.distance_to(q) < .001)) and turn.call(way) < turn.call(zig) * .8, "間近の幹は、同じ点を通る曲線になり、折れて見えない")
 	check(p.tree_forms.all(func(l): return l.all(func(m): return range(m.get_surface_count()).all(func(i): return m.surface_get_array_len(i) < m.surface_get_array_index_len(i)))), "木は頂点を共有して軽く描く")
 	p._drop(key)
 	title = "生き物"
