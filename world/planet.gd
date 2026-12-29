@@ -56,8 +56,9 @@ var _city_c := PackedVector3Array()   # 街の中心と、敷地のならしが�
 var _city_near := 0.0
 var scars: Scars
 class Crater:
-	var dir: Vector3; var r: float; var span := 0.0; var depth := 0.0   # span は、横に長い溝 (trench.gd) の長さの半分。depth はいまの深さ。from から goal へ、少しずつ移る
+	var dir: Vector3; var r: float; var depth := 0.0   # depth はいまの深さ。from から goal へ、少しずつ移る
 	var from := 0.0; var goal := 0.0; var t := 1.0
+	func away(d: Vector3) -> float: return dir.distance_to(d)   # 向き d が、芯からどれだけ離れているか (星の半径を 1 として)。長い溝 (trench.gd) は、線からの隔たりを返す
 	func aim(to: float) -> void: if to != goal: from = depth; goal = to; t = 0.0
 var craters: Array[Crater] = []   # 記録 (scars.craters) にあるものと、消えて埋まりかけているもの
 var gem: Gem                 # 水晶の星の、見上げる大きさの柱と峰
@@ -764,7 +765,7 @@ func _tell_depth(to: Array, list: Array) -> void:
 var _close: Array[Crater] = []
 func _pick_close(cam: Vector3) -> void:
 	var up := cam.normalized(); var reach := R * 1.57 / (1 << maxi(max_depth - 3, 0)) * 2.8   # 草木を載せるいちばん粗い地形は、親が大きさの 1.9 倍に入ると出る (_visit)。その親の隅まで
-	var now := craters.filter(func(c): return c.dir.distance_to(up) * R < c.r * 1.7 + c.span + reach)
+	var now := craters.filter(func(c): return c.away(up) * R < c.r * 1.7 + reach)
 	if now != _close: _close = now; _tell_dents(plants, _close)
 
 # 地面と一緒に上げ下げする形。その材質に、えぐれた跡を伝える
@@ -860,7 +861,7 @@ var _riding := []                 # [物, 向き, 動かない分の高さ, 水�
 func _ride(n: Node3D, hides := true) -> void:
 	if still(): return
 	var d := n.position.normalized()
-	if _moving.any(func(q): return q.dir.distance_to(d) * R < q.r * 1.7 + q.span): _riding.append([n, d, _bare(n) + dip(d) - dip(d, _moving), hides])
+	if _moving.any(func(q): return q.away(d) * R < q.r * 1.7): _riding.append([n, d, _bare(n) + dip(d) - dip(d, _moving), hides])
 
 # 扉や瓦礫の下の、えぐれる前の地面の高さ。向きは変わらないので、一度だけ求めて覚えておく
 func _bare(n: Node3D) -> float:
@@ -869,7 +870,7 @@ func _bare(n: Node3D) -> float:
 
 func _over(c: Dictionary, list: Array, reach: float) -> bool:
 	var d: Vector3 = c.base.normalized()
-	return list.any(func(q): return q.dir.distance_to(d) * R < c.size * .8 + q.r * reach + q.span)
+	return list.any(func(q): return q.away(d) * R < c.size * .8 + q.r * reach)
 
 # 穴の深さを一コマ分進める。地面が動いたら true。誰かが地面の高さを使う前に呼ぶ
 func stir(dt: float) -> bool:

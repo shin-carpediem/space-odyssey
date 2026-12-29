@@ -50,6 +50,10 @@ func cleaving() -> void:
 	for i in 360: await frames(1); high = maxf(high, here().length() - me.length()); far = maxf(far, here().distance_to(me))
 	check(far > 25 and high > 10 and g.mode == g.Mode.WALK and g.walker.grounded, "大きく吹き飛ばされるが、倒れない 高さ %.0f 遠さ %.0f m" % [high, far])
 	earth.fill(base, 5000); await until(earth.still, 5); g.monsters.clear(); await secs(1)
+	title = "線の上の木と岩"; f = await put("山嶽", 870.0); var up := f.pos.normalized(); var lane := Assault._lane(earth, up, f.big() * f.girth * .9, here().normalized()); var mid := lane[0].slerp(lane[1], .5) * earth.R
+	var ids := func(l: Array) -> Array: l.sort(); return l
+	var found: Array = ids.call(Assault._loose(earth, lane).map(func(q): return q[1].id)); var all: Array = ids.call(earth.things_near(mid, lane[0].distance_to(lane[1]) * earth.R / 2 + 90).filter(func(t): return t.kind in [Fragile.TREE, Fragile.ROCK] and not earth.scars.has(t.id) and not earth.in_city(t.at.origin.normalized()) and Assault._aside(earth, lane, t.at.origin.normalized()) < Assault.HALF * 1.4).map(func(t): return t.id))
+	check(not all.is_empty() and found == all, "かかる地形だけを見ても、まわりを丸ごと調べたときと同じ %d %d" % [found.size(), all.size()])
 	title = "途中で倒せば放たない"; f = await put("山嶽", 870.0); Assault._cleave(g, earth, f, here()); await secs(2); f.hp = 1; g.monsters._hit(f, 10); Engine.time_scale = 1; await secs(6); Engine.time_scale = 1; check(earth.craters.is_empty() and earth.falling.is_empty() and omens().is_empty(), "溝も帯も残らない"); g.monsters.clear()
 
 # 街と遺構のそばでは、手前で止める

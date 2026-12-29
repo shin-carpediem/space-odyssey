@@ -104,8 +104,7 @@ static func _flee(p: Planet, aim: Dictionary) -> void:
 static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Vector3, col: Color) -> void:
 	const SWEEP := Planet.SINK * Trench.RUN   # 溝が端まで走る秒と同じ
 	var long := line[0].distance_to(line[1]) * p.R; var mid := line[0].slerp(line[1], .5)
-	var loose := p.things_near(mid * (p.R + p.ground(mid)), long / 2 + HALF * 2).filter(func(t): return t.kind in [Fragile.TREE, Fragile.ROCK] and not p.scars.has(t.id) and not p.in_city(t.at.origin.normalized())).map(func(t): var d: Vector3 = t.at.origin.normalized(); var k := _along(line, d); return [k, t, d.distance_to(line[0].slerp(line[1], k)) * p.R]).filter(func(q): return q[2] < HALF * 1.4)
-	loose.sort_custom(func(a, b): return a[0] < b[0])
+	var loose := _loose(p, line)
 	Trench.carve(p, line, HALF, DEPTH); g.settle_ship(); g.progress.save_soon()
 	var b := Fx.beam(n, col); var h := Fx.halo(n, from, col, 260); _smoke(n, p, line); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
 	Fx.light(p, _ground(p, mid) + mid * 60, col, long, 5, SWEEP + 1)
@@ -122,10 +121,22 @@ static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Ve
 		SWEEP * 1.45).tween_callback(func(): for q in b: q.queue_free(); h.queue_free())
 	n.create_tween().tween_callback(n.queue_free).set_delay(7)
 
+# 線の上の木と岩を、[線に沿った所 0〜1, 物, 芯からの隔たり] で、始点に近い順に。線にかかる地形だけを見る (まわりを丸ごと集めて並べると、放つ瞬間に画面が止まる)
+static func _loose(p: Planet, line: Array[Vector3]) -> Array:
+	var out := []
+	for c in p.chunks.values():
+		if c.things.is_empty() or _aside(p, line, c.center.normalized()) > c.size + HALF * 1.4: continue
+		for t in c.things:
+			if not t.kind in [Fragile.TREE, Fragile.ROCK]: continue
+			var d: Vector3 = t.at.origin.normalized(); var off := _aside(p, line, d)
+			if off < HALF * 1.4 and not p.scars.has(t.id) and not p.in_city(d): out.append([_along(line, d), t, off])
+	out.sort_custom(func(a, b): return a[0] < b[0]); return out
+
 static func _along(line: Array[Vector3], d: Vector3) -> float: var ab := line[1] - line[0]; return clampf((d - line[0]).dot(ab) / ab.length_squared(), 0, 1)
+static func _aside(p: Planet, line: Array[Vector3], d: Vector3) -> float: return d.distance_to(line[0].slerp(line[1], _along(line, d))) * p.R   # 線の芯からの隔たり
 # at の人が、放たれた線の中にいるか。高く跳んでいれば届かない
 static func _over(p: Planet, line: Array[Vector3], at: Vector3) -> bool:
-	var d := at.normalized(); return d.distance_to(line[0].slerp(line[1], _along(line, d))) * p.R < HIT and at.length() - p.R - p.ground(d) < 40
+	var d := at.normalized(); return _aside(p, line, d) < HIT and at.length() - p.R - p.ground(d) < 40
 
 # 線の外へ、大きく吹き飛ばす。ほかの攻めとの差が体で分かるように。倒れはしない
 static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:

@@ -5,7 +5,7 @@ class_name Trench extends Planet.Crater
 const SHOWN := 8             # 一度に描ける数。shaders/trench.gdshaderinc の配列の長さと一致させること
 const RUN := .55             # 溝が端まで走りきるのは、深くなりきるまで (Planet.SINK) のこの割合
 
-var a: Vector3; var b: Vector3   # dir は真ん中、r は半幅、span は長さの半分
+var a: Vector3; var b: Vector3; var span := 0.0   # dir は真ん中、r は半幅、span は長さの半分
 
 func _init(q: Array) -> void:
 	a = Vector3(q[0], q[1], q[2]).normalized(); b = Vector3(q[3], q[4], q[5]).normalized(); r = q[6]; dir = (a + b).normalized()
@@ -74,6 +74,7 @@ func _run() -> float: return 1.0 if goal <= 0 or from > 0 else clampf(t / RUN, .
 func _tip(run: float) -> Vector3: return a.lerp(b, run).normalized()
 func _core(d: Vector3, run: float) -> Vector3:
 	var ab := _tip(run) - a; return (a + ab * clampf((d - a).dot(ab) / maxf(ab.length_squared(), 1e-12), 0, 1)).normalized()
+func away(d: Vector3) -> float: return _off(d, 1.0) / 1.19   # 1.19 は、下の _q で幅がいちばん広がる所
 func _off(d: Vector3, run: float) -> float: return d.distance_to(_core(d, run))
 func _q(d: Vector3, R: float, run: float) -> float:   # 芯からの隔たりが、その場所の半幅の何倍か。幅はまっすぐに揃えず、ゆっくり広がり狭まる
 	var c := _core(d, run); var s := a.distance_to(c) * R / r; return d.distance_to(c) * R / (r * (1 + .12 * sin(s * 1.7) + .07 * sin(s * 4.3 + 1)))
