@@ -174,6 +174,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		for n in ruins: _sites.append(n.transform)
 		for n in doors: _settle_door(n)
 	if body.gem: gem = Gem.new(self)
+	if body.broken_moon: Shattered.build(self, sun)
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
 		_install(k, _build(k))

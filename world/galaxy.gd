@@ -70,6 +70,7 @@ static func bodies(id: int, sys_name: String) -> Array[Body]:
 	for i in out.size():
 		out[i].name = sys_name + " " + roman[i]
 		out[i].index = i
+		out[i].broken_moon = id == 3   # 残す惑星は一つだけ (ミララン V)。空に目を引くものを足す
 	return out.filter(func(b): return b.index in KEEP.get(id, []))
 
 # 文明のある星

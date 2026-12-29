@@ -33,7 +33,8 @@ func kept() -> void:
 		if s.id == Galaxy.START: continue
 		for b in Galaxy.bodies(s.id, s.name):
 			if not b.landable(): continue   # 銀河中心核
-			var key := "%d:%d" % [s.id, b.index]; var p := Planet.new(); root.add_child(p); p.setup(b, s.id); var got := mark(p); p.free(); found.append(key)
+			var key := "%d:%d" % [s.id, b.index]; var p := Planet.new(); root.add_child(p); p.setup(b, s.id); var got := mark(p); var moon := p.get_children().filter(func(n): return n is GeometryInstance3D and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("moon.gdshader")).size(); p.free(); found.append(key)
+			check((moon > 0) == (key == "3:4"), "%s の空に、砕けた月が%s" % [b.name, "ある" if key == "3:4" else "ない"])
 			check(KEPT.get(key) == got, "%s は、減らす前と同じ (%s)" % [b.name, got])
 	check(found.size() == KEPT.size(), "太陽系の外の惑星は %d" % found.size())
 
