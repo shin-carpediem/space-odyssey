@@ -8,6 +8,7 @@ func run() -> void:
 	await chamber()
 	await casts()
 	await flying()
+	await vanish()
 	for k in Monsters.WARDS: await fight(k)
 
 func at(z: float, x := 0.0) -> Vector3: return n.position + n.basis.z * z + n.basis.x * x
@@ -65,6 +66,15 @@ func flying() -> void:
 			if w.stage > breaks.size(): breaks.append(snappedf(t, .1)); landed = w._felt.size()
 		print("%s を続けて唱えて倒すまで %.1f 秒 %s" % [name, t, breaks]); eq(landed, 3, "%s は、一度の当たりで一段砕く %s" % [name, breaks]); check(t < (30 if name == "岩塊崩落" else 25), "%s を続けて唱えて倒すまで %.1f 秒 %s" % [name, t, breaks])
 	await secs(10)   # 宙に残った技が済むまで
+
+# 大技を放った直後に番人がいなくなっても (遠くへ離れる、次の番人が起きる)、床の光は残って薄れ、ゲームは落ちない
+func vanish() -> void:
+	title = "大技の直後に消える"
+	for i in 6:
+		await rouse("石番兵"); w._warn(g.walker.pos - p.position); var glow := w._sign; w._burst(); await frames(2)
+		check(glow != null and is_instance_valid(glow), "床の光が薄れはじめる"); g.monsters.clear()
+		await secs(.3); check(is_instance_valid(glow), "番人が消えても、床の光は薄れつづける")
+		await secs(.7); check(not is_instance_valid(glow), "床の光は消え終わる")
 
 func fight(k: String) -> void:
 	title = "番人 " + k; await rouse(k); g.walker.pos = p.position + at(30); var n0 := 0; var seen := []; var warned := 0.0; var last := -9.0; var t := 0.0; var most := 0

@@ -120,8 +120,8 @@ func _clear_sign() -> void:
 	if _sign: _sign.queue_free(); _sign = null
 
 func _burst() -> void:
-	act = "open"; left = OPEN; _wound = false; var drop: bool = row[1] == "orb"; var spots := _spots; var glow := _sign; _sign = null
-	Fx.flow(glow, func(q): Fx.put(glow, "heat", 1 - q); Fx.put(glow, "col", Fx.tone(Color(row[3])) * (1 - q)), .7).tween_callback(glow.queue_free)
+	act = "open"; left = OPEN; _wound = false; var drop: bool = row[1] == "orb"; var spots := _spots; var glow := _sign; _sign = null; var col := Fx.tone(Color(row[3]))
+	Fx.flow(glow, func(q): Fx.put(glow, "heat", 1 - q); Fx.put(glow, "col", col * (1 - q)), .7).tween_callback(glow.queue_free)   # 床の光は、番人が消えても残って薄れる。番人の持ち物 (row など) を中で読むと、消えた番人を読んで、ゲームごと落ちる
 	var mesh: Mesh = {"sentinel": Fx._keep("ward_pillar", func(): return Relic.drum([[1.0, -.5, 0, 0], [.95, -.2, .5, 0], [.8, .1, .6, 0], [.72, .32, .8, .2], [.45, .44, 1, .6], [.01, .5, 0, .6]], 8, .35, Vector3.ONE * 7)), "prism": Fx._keep("ward_spike", func(): return Shape.cyl(0, 1, 1, 6))}.get(row[1], Fx._keep("ward_blade", func(): return Relic.drum([[.01, -.5, 0, 0], [.8, -.34, .1, 0], [1.0, .12, .1, 0], [.55, .3, .2, 0], [.01, .5, 0, 0]], 4, .1, Vector3.ONE)))
 	var size: Vector3 = {"sentinel": Vector3(1.25, 9, 1.25), "prism": Vector3(1.1, 9, 1.1)}.get(row[1], Vector3(.9, 10, .22))
 	var set_ := _many(mesh, spots.size(), {"blade": drop}); var mm: MultiMesh = set_.multimesh; var hit := {}; var turn := spots.map(func(_s): return Basis(Vector3(randf() - .5, 0, randf() - .5).normalized(), randf() * .16) * Basis(Vector3.UP, randf() * TAU))
