@@ -7,7 +7,7 @@ func run(t: ShotStage) -> void:
 	b.ground = ground; b.broke = func(at, out, r, ma): Debris.burst(p, at, out, r, ma, ground)
 	for kind in t.arg("SHOW", "火山,一枚岩,卓状台地,石柱林,滝,巨木の森,柱状節理,氷河").split(","):
 		if kind == "木": await wood(t, p, st); continue
-		var far: float = Wonders.KINDS[kind][1] * float(t.arg("FAR", "1.5")) + 30; var d := (t.here() + t.g.walker.facing * far).normalized(); var n := MeshInstance3D.new(); n.mesh = Wonders.mesh(kind)
+		var far: float = Wonders.KINDS[kind][1] * float(t.arg("FAR", "1.5")) + 30; var d := (t.here() + t.g.walker.facing * far).normalized(); var n := MeshInstance3D.new(); n.mesh = Wonders.mesh(kind, t.arg("WHO", "エンジェルフォール" if kind == "滝" else ""))
 		var x := d.cross(t.g.walker.facing).normalized(); n.transform = Transform3D(Basis(x, d, x.cross(d)).rotated(d, float(t.arg("TURN", "0"))), ground.call(d) * d); p.add_child(n); var whole := n.mesh
 		var h := b.add(kind, whole, n.transform, func(m): n.mesh = m if m else whole, Wonders.KINDS[kind][1] * .16)
 		var hi: float = Wonders.KINDS[kind][3]; var r := float(t.arg("R", "60")); var me := t.here().normalized(); var side := me.cross(t.g.walker.facing).normalized(); var home: Vector3 = t.g.walker.pos; var stand := t.here()
