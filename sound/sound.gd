@@ -205,6 +205,8 @@ static func surface(p: Planet, at: Vector3) -> String:
 		var l: Vector3 = n.basis.inverse() * (at - n.position)
 		if Vector2(l.x, l.z).length() < Planet.HALL + 15 or absf(l.x) < 7.5 and l.z > 0 and l.z < Planet.HALL + 45: return "stone"
 	if p.body.gem: return "stone"   # 海まで固まった結晶
+	var rock := p.rocks.tread(at) if p.rocks else ""
+	if rock != "": return "water" if r < p.water(up) - .05 else rock   # 自然遺産の上
 	var h := p.height(up)
 	if p.body.has_sea() and p.body.type != "lava" and h < p.water(up) - .05 and r < p.water(up) + .5: return "water"
 	if p.in_city(up, 0) or p.body.habitat() in ["machine", "lava"]: return "stone"

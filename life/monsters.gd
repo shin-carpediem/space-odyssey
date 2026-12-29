@@ -90,7 +90,7 @@ class Foe extends Node3D:
 		held -= dt; down -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
 		var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 		var dir := (pos + fwd * spd * dt).normalized()
-		if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO): dir = up   # 街にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
+		if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or rise <= 0 and p.solid(dir) > p.height(dir) + 1 and p.solid(up) <= p.height(up) + 1: dir = up   # 街にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
 		pos = dir * (p.R + (p.wade(dir) if ward != "" else maxf(p.height(dir), p.sea - (sz * .5 if rise > 0 else 0.0))) + row[8])   # 規格外の巨体は、海の底を踏んで歩く
 		lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 		phase += dt * (3 + absf(spd)) / maxf(1, sz * .4); hurt = maxf(0, hurt - dt); bite -= dt
@@ -191,7 +191,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		if randf() < rare and not list.any(func(f): return f.kind == VAST): k = VAST   # 規格外の巨体だけは、まれに。陸にも海にも現れる
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
 		var god := k == BOSS; var vast := k == VAST; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (800.0 if vast else 280.0 if god else (130.0 if astral or KINDS[k][1] == "shroud" else randf_range(38, 65))) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層と星の獣は見上げる高さなので、離れて現れる
-		if (vast or p.height(dir) > p.sea + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 450 if vast else 120 if god else 30) and not p.ruin_near(dir * p.R, 700 if vast else 400 if god else 150):
+		if (vast or p.height(dir) > p.sea + 1 and p.solid(dir) < p.height(dir) + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 450 if vast else 120 if god else 30) and not p.ruin_near(dir * p.R, 700 if vast else 400 if god else 150):
 			spawn(p, k, dir * (p.R + p.ground(dir)), -side)
 			if astral: g.hud.say("星をかたどる巨きな影が現れた", 5)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)

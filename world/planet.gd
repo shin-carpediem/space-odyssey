@@ -648,6 +648,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 				for i in at.size(): mm.set_instance_transform(i, at[i])
 				var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(n)
 		if ruin_near(r.center, (HALL + 15 if body.map else 112.0) + r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not _paved(x.origin))   # 石の床から草花を生やさない
+		if rocks and rocks.near(r.center, r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not sunken(x.origin))
 		for kind in ["tree", "rock", "grass", "flower", "flower2"]:
 			if r.has(kind) and not r[kind].is_empty() and not (kind == "tree" and not tree_forms.is_empty() or kind == "rock" and not rock_forms.is_empty()):
 				var mm := MultiMesh.new()
@@ -696,7 +697,8 @@ func _add_thing(things: Array, kind: String, k: Vector4i, i: int, at: Transform3
 # 立っていて見えるか。壊れたもの、えぐれた跡・自然遺産の中のものは描かない
 func stands(f: Fragile) -> bool:
 	if scars.has(f.id) or reborn and reborn.held.has(f.id): return false
-	return f.land == null or not (in_crater(f.at.origin) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")))
+	return f.land == null or not (in_crater(f.at.origin) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")) or sunken(f.at.origin))
+func sunken(pos: Vector3) -> bool: return rocks != null and rocks.close(pos) and rocks.under(pos.normalized()) > pos.length() + .3   # 自然遺産の岩に埋もれているか
 
 # t は魔法で止まるゲーム内の時計
 func update_lod(cam: Vector3, t: float) -> void:

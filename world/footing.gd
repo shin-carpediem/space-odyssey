@@ -98,6 +98,7 @@ func _over(dir: Vector3, foot: float) -> Array:   # [高さ, 当たった所, �
 # 足の高さ foot の体が立つ面の高さ。foot を省くと、いちばん上の面。岩がなければ NONE
 func under(dir: Vector3, foot := INF) -> float: var h := _over(dir, foot); return h[0] if h else NONE
 func close(pos: Vector3) -> bool: return _by(pos).any(func(q): return q.over(pos.normalized()))
+func near(pos: Vector3, r: float) -> bool: return rocks.any(func(q): return q.at.origin.distance_to(pos) < r + q.box.size.length() / 2)
 # 足もとの岩: 足音の名。岩の上でなければ空
 func tread(pos: Vector3) -> String:
 	var h := _over(pos.normalized(), pos.length()); return Wonders.tread(h[2].kind, h[2].node.mesh, h[1], h[2].skin(h[1].face_index)) if h and h[0] > pos.length() - .3 else ""

@@ -63,12 +63,13 @@ func roam(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 		fwd = fwd.rotated(up, 2.5 * dt); spd *= .5
 		dir = up
 	phase += dt * (2.0 + spd * (2.6 / sqrt(sc)) if move != "fly" else 7.0 / sqrt(sc))
-	var r := p.R; var lift := 0.0
+	var r := p.R; var lift := 0.0; var ahead := dir
+	if species.flies() and placed and p.solid(dir) > pos.length() - p.R - 1: dir = up   # 行く手の岩より高く昇ってから、越える
 	match move:
 		"walk": r += p.height(dir)
 		"hop": r += p.height(dir); lift = _hop()
 		"fly", "float":
-			r += p.ground(dir)
+			r += p.ground(ahead)
 			if placed: r = lerpf(pos.length(), r + cruise + sin(phase * .2) * .6, 1 - exp(-1.5 * dt))
 			else: r += cruise
 		"swim": r += p.sea + (sin(phase * .22) * 1.8 - .7 if species.plan == "dolphin" else -.35 * sc + sin(phase * .1) * .3)

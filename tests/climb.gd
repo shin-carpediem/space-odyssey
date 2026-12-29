@@ -19,7 +19,7 @@ func run() -> void:
 	for n in p.wonders:
 		var kind: String = Wonders.kind_of(n); if kind == "滝" or only != "" and not kind in only.split(",") and not n.get_meta("name") in only.split(","): continue
 		kinds[kind] = true; walked += 1; title = "%s %s" % [kind, n.get_meta("name")]
-		cross(n, kind, false); cross(n, kind, true); fall(n); ram(n)
+		cross(n, kind, false); cross(n, kind, true); fall(n); ram(n); clear(n)
 	if only == "": check(kinds.size() == 13 and walked == 19, "滝のほかの、すべての種類と場所 (%d 種類、%d か所)" % [kinds.size(), walked])
 	if only == "" or only == "形が変わる": reshape()
 	if only == "" or only == "急に近づく": rush()
@@ -49,6 +49,18 @@ func ram(n: MeshInstance3D) -> void:
 			if not tri.intersect_segment(inv * at, inv * to).is_empty(): through += 1
 			at = to
 	check(hits > 0 or top < 12, "船は岩に当たると止まるか、滑る"); check(through == 0, "速い船でも、岩を突き抜けない (%d)" % through)
+
+# 獣は岩の上や中に現れず、草も木も岩に埋もれて立たない。足音は岩の音になる
+func clear(n: MeshInstance3D) -> void:
+	var box := n.mesh.get_aabb(); var tri := seen_mesh(n); var beasts := Species.of("earth").filter(func(s): return not s.flies()); var buried := []; var seen := 0; var hush := 0
+	for i in 200:
+		var l := Vector2.from_angle(i * 2.4) * sqrt(i / 200.0) * box.size.x * .45; var hit := tri.intersect_ray(Vector3(l.x, 400, l.y), Vector3.DOWN)
+		if hit.is_empty(): continue
+		var at: Vector3 = n.transform * (hit.position as Vector3); var up := at.normalized(); if at.length() < p.R + maxf(p.height(up), p.sea) + 3: continue
+		seen += 1; if not p.sunken(up * (p.R + p.height(up))): buried.append("草木")
+		if p.rocks.tread(up * p.rocks.under(up, at.length() + .1)) == "": hush += 1   # 湯の中では、膝まで沈んで立つ
+		for s in beasts: if s.lives_at(p, up): buried.append(s.name)
+	check(buried.is_empty() and hush == 0, "獣も草木も岩に埋もれず、足音は岩の音 (%d か所, %s, 音なし %d)" % [seen, buried.slice(0, 3), hush])
 
 # 技で欠けるなどして mesh が替わると、立つ面も替わる。読み終えるまでは前の面に立ち、宙にも岩の中にも残らない
 func reshape() -> void:
