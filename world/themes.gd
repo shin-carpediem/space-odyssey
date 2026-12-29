@@ -201,6 +201,7 @@ static func build(t: String) -> Dictionary:
 				[[S(6.5, 33, 0, -1, 0, w, 24), ring(7.6, .4, 0, 14, 0, cy, Vector3(.35, 0, .2)), ring(5.4, .3, 0, 24, 0, cy, Vector3(-.3, 0, .25)), C(7.5, 8, 1.2, 0, -1, 0, wh, 24)], 7, 32, true],   # しずくの塔
 				[[C(.4, .6, 27, 0, -1, 0, wh, 10), ring(4.2, .25, 0, 9, 0, wh), ring(4.2, .25, 0, 25, 0, wh), C(2.4, 3, 3, 0, -1, 0, w, 12), B(8.4, .3, .3, 0, 8.85, 0, wh), B(8.4, .3, .3, 0, 24.85, 0, wh)] + range(3).map(func(i): return B(.3, 16, 2, cos(i * TAU / 3) * 4.2, 9, sin(i * TAU / 3) * 4.2, cy, Vector3(0, -i * TAU / 3 + .5, 0))), 3, 27, true],   # 縦の羽根車
 				[[C(10, 10, 1.3, 0, -1, 0, wh, 24), C(9, 9, .2, 0, .25, 0, wat, 24), C(.2, 1.3, 9, 0, .3, 0, jet, 12), S(1.2, 2.4, 0, 8.2, 0, cy, 12)] + range(6).map(func(i): return C(.1, .5, 4, cos(i * TAU / 6) * 5.5, .3, sin(i * TAU / 6) * 5.5, jet, 8)), 0, 10, true]]   # 光の噴水
+			for q in k: q[0] = q[0].map(func(p): return dye(p, 1) if p[2] == w and p[0] is PrimitiveMesh else p)   # 白い殻の壁に、光の割れ目を入れる
 		"cyber":
 			var a := win(Color(.07, .07, .11), Color(.2, .85, 1), .45, 1.6); var b := win(Color(.09, .06, .1), Color(1, .2, .75), .45, 1.6); var dk := mat(Color(.08, .08, .1), 0, .5, .4)
 			var pk := mat(Color(1, .08, .6), 3); var cy := mat(Color(.05, .9, 1), 3); var ye := mat(Color(1, .8, .1), 2.5)

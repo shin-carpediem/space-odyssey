@@ -225,11 +225,11 @@ func _block(p: Plot) -> void:
 		if not q[3].shown: continue
 		var t: Transform3D = back * q[0]; var w: float = q[1] * .5; var top: float = q[2]
 		var boxes: Array = [[w, -6.0, top * .62], [w * .64, top * .62, top]] if top > 30 else [[w, -6.0, top]]
-		if q[4] > 0: boxes = [[q[4] * .5, -6.0, q[5] * .33, 0.0], [w * .75, q[5], lerpf(q[5], top, .5)], [w * .5, lerpf(q[5], top, .56), top]]   # 浮く塔: 裾の岩と、宙の殻を分けて描く
+		if q[4] > 0: boxes = [[q[4] * .5, -6.0, q[5] * .33, 0.0], [w * .85, q[5], lerpf(q[5], top, .5), 1.0, .5], [w * .6, lerpf(q[5], top, .58), top, 1.0, .5]]   # 浮く塔: 裾の岩と、宙の殻を分けて描く。殻は下がすぼまる
 		for s in boxes:
 			for e in 4:
-				var a: Vector3 = Vector3(cos(e * PI / 2 + PI / 4), 0, sin(e * PI / 2 + PI / 4)) * s[0] * 1.4142; var b: Vector3 = Vector3(cos(e * PI / 2 - PI / 4), 0, sin(e * PI / 2 - PI / 4)) * s[0] * 1.4142; var lo: Vector3 = Vector3.UP * s[1]; var hi: Vector3 = Vector3.UP * s[2]
-				for x in [a + lo, a + hi, b + hi, a + lo, b + hi, b + lo]: v.append(t * x); nor.append(t.basis * Vector3(cos(e * PI / 2), 0, sin(e * PI / 2))); uv.append(Vector2(.5, 0)); col.append(Color(s[3] if s.size() > 3 else 1.0, .5 + .5 * cos(e * PI / 2 + (.8 if x.dot(a) > x.dot(b) else -.8)), .5 + .5 * sin(e * PI / 2 + (.8 if x.dot(a) > x.dot(b) else -.8))))
+				var a: Vector3 = Vector3(cos(e * PI / 2 + PI / 4), 0, sin(e * PI / 2 + PI / 4)) * s[0] * 1.4142; var b: Vector3 = Vector3(cos(e * PI / 2 - PI / 4), 0, sin(e * PI / 2 - PI / 4)) * s[0] * 1.4142; var lo: Vector3 = Vector3.UP * s[1]; var hi: Vector3 = Vector3.UP * s[2]; var slim: float = s[4] if s.size() > 4 else 1.0; var face := t.basis * Vector3(cos(e * PI / 2), (slim - 1) * .8, sin(e * PI / 2)).normalized()
+				for x in [a * slim + lo, a + hi, b + hi, a * slim + lo, b + hi, b * slim + lo]: v.append(t * x); nor.append(face); uv.append(Vector2(.5, 0)); col.append(Color(s[3] if s.size() > 3 else 1.0, .5 + .5 * cos(e * PI / 2 + (.8 if x.dot(a) > x.dot(b) else -.8)), .5 + .5 * sin(e * PI / 2 + (.8 if x.dot(a) > x.dot(b) else -.8))))
 				for x in [a + hi, hi, b + hi]: v.append(t * x); nor.append(t.basis * Vector3.UP); uv.append(Vector2.ZERO); col.append(Color(s[3] if s.size() > 3 else 1.0, 0, 0))
 	if v.is_empty(): p.far.mesh = null; return
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_TEX_UV] = uv; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); p.far.mesh = m
