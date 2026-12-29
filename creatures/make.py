@@ -431,18 +431,18 @@ def swimmer(kind):   # 魚・イルカ・クジラ。体の中心が原点。尾
         b.eye((s * wide * .8, .04, -.56), .035 if kind != "fish" else .05, "root")
     return b
 
-def titan():   # 鎧の巨人。顔はなく、兜の奥に一つ目が光る
+def titan():   # 鎧の巨人。顔はなく、丸い兜の奥に一つ目が光る。首を低い襟が囲む
     b = Body(.034, .05)
     b.ball("root", (0, 1.25, .02), (.34, .26, .25)); b.rod("root", (0, 1.35, .03), (0, 1.95, -.02), .3, .42)
     b.ball("root", (0, 2.0, -.05), (.58, .34, .34)); b.ball("root", (0, 2.05, .2), (.5, .3, .25))
     b.box("root", (0, 1.22, 0), (.36, .09, .27), ACCENT, .02); b.eye((0, 1.95, -.36), np.array((.1, .17, .07)), "root")
     nk = b.bone("neck", "root", (0, 2.25, -.05), (X, .4, .05, 2)); b.rod(nk, (0, 2.2, -.05), (0, 2.42, -.1), .17, .15)
     h = b.bone("head", nk, (0, 2.38, -.08), (Y, 0, .12, 2)); b.ball(h, (0, 2.56, -.12), (.2, .24, .23), ACCENT)
-    b.eye((0, 2.54, -.3), np.array((.13, .035, .07)), h); b.rod(h, (0, 2.76, -.25), (0, 2.86, .16), .05, .03, DARK)
+    b.eye((0, 2.54, -.3), np.array((.13, .035, .07)), h); b.ball(h, (0, 2.67, -.09), (.25, .17, .27), ACCENT, .02)   # 目の上にかぶさる、丸い兜の鉢
+    ring(b, "root", (0, 2.27, -.02), .27, .12, 16, .085, ACCENT)   # 首をぐるりと囲む、低い襟
     for s, n in ((-1, "L"), (1, "R")):
         ph = 0 if s > 0 else np.pi
-        b.rod(h, (s * .17, 2.66, -.1), (s * .38, 3.0, -.02), .06, .02, DARK)
-        b.ball("root", (s * .66, 2.13, -.02), (.27, .22, .27), ACCENT); b.rod("root", (s * .7, 2.3, 0), (s * .92, 2.62, .05), .07, .02, DARK)
+        b.ball("root", (s * .66, 2.15, -.02), (.29, .21, .3), ACCENT); b.ball("root", (s * .76, 1.96, -.02), (.25, .14, .28), DARK, .02)   # 二枚重ねの肩当て
         arm = b.bone("arm_" + n, "root", (s * .7, 2.05, 0), (X, ph, .5, 0)); fore = b.bone("fore_" + n, arm, (s * .8, 1.42, .02), (X, ph + .6, .45, 1))
         b.rod(arm, (s * .7, 2.02, 0), (s * .8, 1.42, .02), .19, .15); b.rod(fore, (s * .8, 1.42, .02), (s * .84, .85, -.08), .16, .19)
         b.rod(fore, (s * .82, 1.25, 0), (s * .84, .95, -.06), .2, .22, ACCENT); b.ball(fore, (s * .85, .68, -.1), (.2, .22, .2))
@@ -467,16 +467,23 @@ def sentinel():   # 石の番兵。首のない角ばった胴に、地に届く
         b.box(leg, (s * .3, .42, 0), (.2, .28, .22)); b.box(leg, (s * .3, .1, -.06), (.27, .1, .34), ACCENT)
     return b
 
-def prism():   # 氷晶の番兵。上下に尖った結晶の胴が立ち、腕も脚も氷の刃。胴を一周する光の帯
+def hexa(b, bone, c, r0, r1, h, tint=SKIN, turn=0.0, axis=Y):   # 六角の氷。axis の向きに、下の太さ r0、上の太さ r1、長さの半分 h。端は平らで、縁だけ斜めに落ちる。h が小さければ板
+    n = np.array(axis, float); n /= np.linalg.norm(n); u = np.cross(n, Z if abs(n[2]) < .7 else Y); u /= np.linalg.norm(u); v = np.cross(n, u); a = turn + np.arange(6) * np.pi / 3; cut = min(.09, h * .5)
+    def f(p):
+        q = p - np.array(c); y = q @ n; wide = np.max(np.cos(a)[:, None] * (q @ u) + np.sin(a)[:, None] * (q @ v), 0) - (r0 + (r1 - r0) * np.clip(y / h * .5 + .5, 0, 1))
+        return np.maximum(np.maximum(wide, np.abs(y) - h), wide + np.abs(y) - h + cut) * .8
+    e = max(r0, r1) * 1.2; b.form(bone, c, e * np.sqrt(np.maximum(1 - n * n, 0)) + h * np.abs(n), f, tint)
+
+def prism():   # 氷晶の番兵。頭の平らな六角の氷柱の胴に、一まわり太い氷の襟と肩。胴を一周する光の帯
     b = Body(.03, .012)
-    b.rod("root", (0, 1.5, 0), (0, 2.9, 0), .55, .03); b.rod("root", (0, 1.5, 0), (0, .55, 0), .55, .12)
-    for i in range(6): a = i * np.pi / 3 + .3; b.rod("root", (np.cos(a) * .3, 1.6, np.sin(a) * .3), (np.cos(a) * .62, 2.35, np.sin(a) * .62), .2, .02, ACCENT)
-    b.eye((0, 1.5, 0), np.array((.58, .045, .58)), "root"); b.eye((0, 1.95, -.33), np.array((.05, .2, .1)), "root")
+    hexa(b, "root", (0, 1.72, 0), .5, .4, .72); b.rod("root", (0, 1.35, 0), (0, .55, 0), .5, .14)
+    hexa(b, "root", (0, 1.98, .1), .6, .52, .17, ACCENT, .3)   # 肩を囲む襟。正面の光は隠さない
+    b.eye((0, 1.5, 0), np.array((.58, .045, .58)), "root"); b.eye((0, 1.98, -.45), np.array((.05, .22, .1)), "root")
     for s, n in ((-1, "L"), (1, "R")):
         ph = 0 if s > 0 else np.pi
         arm = b.bone("arm_" + n, "root", (s * .6, 1.75, 0), (X, ph, .6, 0))
         b.rod(arm, (s * .6, 1.75, 0), (s * .95, 1.2, 0), .16, .2, ACCENT); b.rod(arm, (s * .95, 1.2, 0), (s * 1.05, .3, -.1), .22, .02)
-        b.rod(arm, (s * .6, 1.8, 0), (s * .95, 2.3, .1), .14, .02)
+        hexa(b, arm, (s * .72, 1.8, 0), .3, .24, .17, ACCENT)   # 平らな氷の肩
         leg = b.bone("leg_" + n, "root", (s * .25, .8, 0), (X, ph + np.pi, .4, 0)); b.rod(leg, (s * .25, .85, 0), (s * .32, .02, 0), .2, .04)
     return b
 
@@ -540,7 +547,7 @@ def shroud():   # 岩の層が、布を掛けたように垂れて重なる巨�
             chip = .06 * np.floor(1.5 * np.sin(z * 9 + turn * 5) + np.sin(z * 23)) + .04 * np.sin(y * (40 if e[1] < .2 else 6) + turn)
             q = np.abs(np.stack([x + chip, y, z + .05 * np.floor(2 * np.sin(x * 8 + lean))], 1)) - e; return (np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - .015) * .8
         m = np.full(3, float(np.linalg.norm(e))); b.form(bone, c, m, f, tint)
-    slab(top, (-.3, 5.2, -.2), (.62, .07, .42), .3, -.42, SKIN); slab(top, (-.05, 5.12, .1), (.7, .08, .5), 1.0, -.3, ACCENT); slab(top, (-.42, 5.38, -.1), (.42, .06, .3), -.25, -.6, ACCENT)   # 頂は、割れて斜めに突き出た岩板の束
+    slab(top, (.3, 5.2, -.3), (.6, .07, .42), .3, -.08, SKIN); slab(top, (.36, 5.12, -.2), (.66, .08, .5), 1.0, .06, ACCENT); slab(top, (.24, 5.31, -.3), (.42, .06, .34), -.25, -.05, ACCENT)   # 頂は、芯の真上にほぼ平らに重なる岩板。端が上へ立つと、ツノに見える
     slab(up, (.75, 4.55, .1), (.45, .07, .38), .2, -.22, ACCENT); slab(mid, (-.72, 3.45, -.05), (.42, .06, .4), -.15, .25, SKIN); slab(low, (.55, 2.65, .2), (.4, .06, .35), -.5, -.2, ACCENT)   # 脇にのぞく板
     b.rod("root", (-.08, .3, 0), (-.2, 2.2, 0), .46, .46)   # 芯。欠けた裾の向こうの景色が透けないように
     for i, (a, w, h, fault, chip) in enumerate(((.1, .5, -.16, (1.05, -.75, .15), ((.5, .3, -1.25),)), (1.4, .56, -.02, None, ()), (2.7, .58, -.12, (.7, .5, .14), ()), (3.95, .55, .75, None, ()), (5.15, .5, -.14, None, ()))):   # 地に触れる幕。一枚ずつ振れて進む。正面の一枚は、角が大きく欠け落ちている
@@ -551,7 +558,7 @@ def shroud():   # 岩の層が、布を掛けたように垂れて重なる巨�
     sheet(mid, 3.75, 3.05, .74, .98, 6, 4.4, (.08, .0), (.2, .1), ((1.2, .42, .95), (3.6, .35, -.42)))   # 裏は大きく欠けて、奥がのぞく
     sheet(up, 4.35, 3.75, .8, 1.06, 7, .8, (-.08, -.04), (-.22, -.06), ((5.4, .4, .8), (2.4, .4, .75)), tint=ACCENT)
     sheet(up, 4.85, 4.35, .86, 1.12, 6, 3.7, (.14, .04), (.24, .1), ((1.7, .45, 1.15), (4.2, .35, .45)))
-    sheet(top, 5.2, 4.92, .82, 1.0, 5, 3.0, (-.18, -.1), (-.3, -.12), ((4.9, .4, .6), (.5, .3, .28)), .1, tint=ACCENT)
+    sheet(top, 5.2, 4.92, .82, 1.0, 5, 3.0, (-.18, -.1), (-.06, -.05), ((4.9, .4, .6), (.5, .3, .28)), .1, tint=ACCENT)
     # 層の奥の灯り (位置, 強さ)。灯りは点なので、近くの岩だけが照り、離れると闇に沈む。頂の近くに二つ並べると目に見えるので、上は左の小さな一つだけにし、腰をいちばん広く明るく、裾へ散らす
     b.lamps = [(.71, 4.34, -.24, .3), (.22, 2.97, -.47, 1.3), (.47, 2.8, -.28, .4), (.54, 1.48, -.43, .6), (-.78, 1.4, -.48, .2), (.31, .61, -.56, 1), (-.37, .23, -.46, .8),
         (.05, .52, .53, 1), (-.66, 2.55, .21, 1), (.27, 3.49, .51, .25), (.17, 4.54, .52, .5), (-.58, 1.24, .44, .6)]
@@ -563,39 +570,39 @@ def ring(b, bone, c, r, tilt, n, thick, tint=SKIN, gap=()):   # 傾いた輪。g
     for i in range(n):
         if i not in gap: b.rod(bone, pt(i), pt(i + 1), thick, thick, tint)
 
-def dusk():    # 冥い星の刈り手。ひび割れた暗い星を、欠けた輪が巡る。左右に長い鎌の腕、下へ垂れる棘
+def dusk():    # 冥い星の刈り手。ひび割れた暗い星を、欠けた輪が巡る。左右の長い鎌の腕は、肩から下へ垂れる
     b = Body(.04, .03); rng = np.random.default_rng(21); C = (0, 1.9, 0)
     b.ball("root", C, .62); b.eye(C, np.array((.64, .045, .64)), "root"); b.eye((0, 1.9, -.5), np.array((.07, .34, .16)), "root")
-    for i in range(9): b.ball("root", np.array(C) + rng.normal(0, 1, 3) * .3, rng.uniform(.14, .3), DARK)   # えぐれた跡
+    for i in range(9): d = rng.normal(0, 1, 3); q = rng.uniform(.14, .3); b.ball("root", np.array(C) + d / np.linalg.norm(d) * (.66 - q), q, DARK)   # 焼け焦げた跡。こぶにはならない高さに
     ring(b, "root", C, 1.05, .45, 22, .07, ACCENT, gap=(3, 4, 12, 17))
     for i in range(7):
         a = i * .9; x, z = np.cos(a) * .3, np.sin(a) * .3
         b.rod("root", (x, 1.45, z), (x * .5, .25 + .5 * rng.random(), z * .5), .13, .015, DARK if i % 2 else SKIN)
     for s, n in ((-1, "L"), (1, "R")):
-        arm = b.bone("arm_" + n, "root", (s * .55, 2.1, 0), (Z, 0 if s > 0 else np.pi, .22, 2))
-        b.chain(arm, [(s * .5, 2.1, 0), (s * 1.15, 2.55, .1), (s * 1.6, 2.2, 0)], [.14, .1, .08])
-        bl = b.bone("blade_" + n, arm, (s * 1.6, 2.2, 0), (Z, 1.2 if s > 0 else 1.2 + np.pi, .3, 2))
-        b.chain(bl, [(s * 1.6, 2.2, 0), (s * 1.75, 1.5, -.25), (s * 1.5, .8, -.6), (s * 1.0, .4, -.85)], [.1, .13, .09, .012], ACCENT)   # 鎌の刃
-        b.eye((s * 1.6, 2.2, 0), .11, arm)
+        arm = b.bone("arm_" + n, "root", (s * .55, 1.85, 0), (Z, 0 if s > 0 else np.pi, .22, 2))   # 頭より上へは上げない。上げると、ツノに見える
+        b.chain(arm, [(s * .45, 1.85, 0), (s * 1.15, 1.88, .1), (s * 1.6, 1.55, 0)], [.2, .14, .1])
+        bl = b.bone("blade_" + n, arm, (s * 1.6, 1.55, 0), (Z, 1.2 if s > 0 else 1.2 + np.pi, .3, 2))
+        b.chain(bl, [(s * 1.6, 1.55, 0), (s * 1.75, .95, -.25), (s * 1.5, .4, -.6), (s * 1.0, .08, -.85)], [.1, .14, .1, .012], ACCENT)   # 鎌の刃
+        b.eye((s * 1.6, 1.55, 0), .11, arm)
     return b
 
-def frost():   # 凍てつく星の嵐。氷の星から結晶の刃が放射に伸び、左右に結晶の翼が開く
+def frost():   # 凍てつく星の嵐。なめらかな氷の星を、流氷の輪が巡り、左右に六角の氷の板を重ねた翼が垂れる。上へは何も伸びない
     b = Body(.04, .014); rng = np.random.default_rng(22); C = np.array((0, 1.9, 0))
-    b.ball("root", C, .52); b.eye(C, np.array((.54, .04, .54)), "root"); b.eye((0, 1.9, -.42), np.array((.1, .22, .14)), "root")
-    for i in range(16):   # 赤道から放射に伸びる結晶
-        a = i * 2 * np.pi / 16; d = np.array((np.cos(a), .35 * np.sin(i * 1.7), np.sin(a))); L = .9 + .5 * rng.random()
-        if abs(d[0]) < .9: b.rod("root", C + d * .4, C + d * L, .13, .012, ACCENT if i % 2 else SKIN)
+    b.ball("root", C, (.6, .56, .6)); b.ball("root", C + (0, .3, .05), (.52, .36, .52), ACCENT); b.eye(C, np.array((.63, .04, .63)), "root"); b.eye((0, 1.86, -.5), np.array((.1, .2, .14)), "root")
+    floe = b.bone("floe", "root", C, (Z, 1.0, .06, 2))   # 傾いた流氷の輪
+    for i in range(18):
+        a = i * np.pi / 9 + rng.uniform(-.06, .06); q = 1.1 + rng.uniform(-.07, .07); e = rng.uniform(.09, .16)
+        hexa(b, floe, C + (np.cos(a) * q, .3 * np.sin(a) * q - .06, np.sin(a) * q), e, e, .05, ACCENT if i % 2 else SKIN, a, (0, 1, -.3))
     for i in range(6): a = i * 1.1; b.rod("root", C + (np.cos(a) * .2, -.35, np.sin(a) * .2), C + (np.cos(a) * .12, -1.2 - .5 * rng.random(), np.sin(a) * .12), .14, .012)   # 下の氷柱
-    sp = b.bone("spire", "root", C + (0, .4, 0), (X, 1.0, .08, 2)); b.rod(sp, C + (0, .4, 0), C + (0, 1.3, .1), .16, .012, ACCENT)   # 骨は4本以上要る
     for s, n in ((-1, "L"), (1, "R")):
-        w = b.bone("wing_" + n, "root", C + (s * .45, .1, 0), (Z, 0 if s > 0 else np.pi, .25, 2))
-        for i in range(5):   # 翼は長い結晶を扇に並べる
-            q = -.5 + i * .42; tip = C + (s * (1.7 - abs(i - 2) * .22) * np.cos(q * .6), 1.5 * np.sin(q) + .3, .25 + i * .06)
-            b.rod(w, C + (s * .45, .1 + q * .2, .1), tip, .12, .012, SKIN if i % 2 else ACCENT)
-        b.eye(C + (s * .5, .1, .05), .1, w)
+        w = b.bone("wing_" + n, "root", C + (s * .5, .1, 0), (Z, 0 if s > 0 else np.pi, .16, 2))
+        b.rod(w, C + (s * .45, .1, .05), C + (s * 1.45, -.45, .16), .12, .05)
+        for i, (x, y, q) in enumerate(((.86, .06, .4), (1.24, -.24, .34), (1.52, -.6, .27), (1.6, -.98, .19))):   # 翼は、六角の大きな氷の板を、肩から外へ、下へ、少しずつ重ねる
+            hexa(b, w, C + (s * x, y, .06 + i * .07), q, q, .06, SKIN if i % 2 else ACCENT, np.pi / 6 + s * i * .12, (s * .3, .15, -1))
+        b.eye(C + (s * .56, .1, -.05), .1, w)
     return b
 
-def nova():    # 生まれたての星。光る芯を、割れた殻と三重の輪が囲み、光の棘が八方へ伸びる
+def nova():    # 生まれたての星。光る芯を、割れた殻と三重の輪が囲む
     b = Body(.04, .014); rng = np.random.default_rng(23); C = np.array((0, 1.9, 0))
     b.eye(C, .36, "root"); b.ball("root", C, .2)
     for i in range(10):   # 割れて浮いた殻
@@ -604,11 +611,9 @@ def nova():    # 生まれたての星。光る芯を、割れた殻と三重の
     for i, (r, t) in enumerate(((.85, .2), (1.1, 1.1), (1.4, -.6))):
         rb = b.bone("ring%d" % i, "root", C, ((X, Z, X)[i], i * 2.1, .35, 2)); ring(b, rb, C, r, t, 26, .055, ACCENT if i != 1 else SKIN)
         for j in range(4): a = j * np.pi / 2 + i; b.eye(C + (np.cos(a) * r, np.sin(a) * r * np.sin(t), np.sin(a) * r * np.cos(t)), .085, rb)
-    for i in range(8):    # 光の棘
-        a = i * np.pi / 4; d = np.array((np.cos(a), np.sin(a), 0)); b.rod("root", C + d * .45, C + d * (1.75 if i % 2 == 0 else 1.2), .07, .01, ACCENT)
     return b
 
-def abyss():   # 虚ろな星。光を呑む黒い球を、輝く円盤と岩の渦が巡り、上下に細い光の柱が立つ
+def abyss():   # 虚ろな星。光を呑む黒い球を、輝く円盤と岩の渦が巡る
     b = Body(.04, .02); rng = np.random.default_rng(24); C = np.array((0, 1.9, 0))
     b.ball("root", C, .5, DARK); b.eye(C, np.array((1.25, .025, 1.25)), "root"); ring(b, "root", C, .56, np.pi / 2, 20, .035, ACCENT)   # 球の縁を回る光の環の土台
     b.eye(C, np.array((.6, .6, .03)), "root")
@@ -618,7 +623,6 @@ def abyss():   # 虚ろな星。光を呑む黒い球を、輝く円盤と岩の
         b.chain(arm, pts, rad, ACCENT if i % 2 else SKIN)
         for j in (2, 4): b.box(arm, pts[j] + rng.uniform(-.1, .1, 3), rng.uniform(.07, .13, 3))
         b.eye(pts[-1], .07, arm)
-    for s in (-1, 1): b.rod("root", C + (0, s * .45, 0), C + (0, s * 1.75, 0), .07, .008, ACCENT)
     return b
 
 PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "hopper": hopper, "crane": crane, "turtle": turtle,
