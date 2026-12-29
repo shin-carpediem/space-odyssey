@@ -11,6 +11,7 @@ uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大き
 uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; uniform float strata=0.0; // 木肌の苔 (地球の森) / 水平の地層の帯 (赤い一枚岩)
 uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌に間近で重ねる質感 (world/ground.py)
 #include "emerge.gdshaderinc"
+uniform float star=0.0; // star: 空気のない星の遺構。日かげでも、切り石の上の縁と、基壇の段だけが星明かりで読める
 #include "dent.gdshaderinc"
 varying float char_; // 焼け跡の花と倒木は、草と一緒に焦げる
 varying vec3 p; varying vec3 n; varying float mossy; varying vec3 grain; // 苔の付きやすさ: 北を向く面と、上を向く面 / 幹や枝の軸から見た実寸の場所 (z が軸に沿う長さ)
@@ -26,7 +27,7 @@ void fragment(){
 	vec3 a=abs(n); vec2 q=a.y>max(a.x,a.z)?p.xz:(a.x>a.z?p.zy:p.xy);
 	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist); float mid=smoothstep(260.0,30.0,dist);
 	vec3 c=base_c; float ro=rough; float h=0.0; float me=metal;
-	float g=fbm(p*0.9);
+	float g=fbm(p*0.9); vec3 stars=vec3(0.0);
 	if(kind==0||kind==10){
 		float f=vnoise(p*11.0), ff=vnoise(p*55.0);
 		c*=mix(0.72,1.18,g)*mix(1.0,0.86+0.28*f,mid)*mix(1.0,0.92+0.16*ff,near);
@@ -47,6 +48,8 @@ void fragment(){
 		float s=max(seam(u,0.022),seam(v,0.045)); float f=fbm(p*5.0);
 		c*=(0.78+0.4*hash13(vec3(floor(u),row,9.0)))*mix(0.75,1.15,g)*mix(1.0,0.7+0.6*f,mid)*(1.0-0.5*s*mid);
 		h=(f*0.035-s*0.05)*mid;
+		if(star>0.0){ float tread=step(0.4,p.y)*step(p.y,1.6)*step(44.0,length(p.xz)); float lip=smoothstep(0.80,0.93,fract(v))*(1.0-a.y); lip=mix(lip,smoothstep(0.62,0.9,fract(p.y*2.0-0.01)),tread*(1.0-a.y));
+			stars=vec3(0.55,0.68,1.0)*star*(0.6+0.8*f)*(lip*(0.4+0.6*hash13(vec3(floor(u),row,3.0)))*mix(0.007*smoothstep(0.38,0.62,vnoise(p*vec3(1.3,0.7,1.3)+4.0)),0.022,tread)*mid+tread*a.y*0.012); }
 	}else if(kind==4){
 		vec2 e=vec2(q.x/1.5,q.y/0.85); vec2 id=floor(e); float s=max(seam(e.x,0.012),seam(e.y,0.02));
 		vec2 rv=abs(fract(e*vec2(6.0,4.0))-0.5)/vec2(6.0,4.0)*vec2(1.5,0.85); float edge=step(0.44,abs(fract(e.x)-0.5))+step(0.42,abs(fract(e.y)-0.5));
@@ -83,7 +86,7 @@ void fragment(){
 	}else{ c*=mix(0.93,1.05,g); }
 	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い壁や石も、日なたで陰影が残る明るさに収める
 	c=mix(c,vec3(0.030,0.026,0.022),char_*0.85);
-	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit;
+	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit+stars;
 	if(h!=0.0) NORMAL=bump(NORMAL,VERTEX,h);
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }

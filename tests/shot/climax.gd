@@ -36,7 +36,7 @@ func walk(job: String) -> void:
 # ほかの星で: 入口の前、敷居、石室の中、大技の前ぶれと、突き上がったところ
 func world() -> void:
 	g.monsters.clear(); var up := n.basis.y; var k := 0
-	for z in [58.0, 39.5, 27.0]: await t.stand(at(z)); await t.look(n.position + up * 7.0); await t.secs(3); await snap("%s_%d" % [p.body.name, k]); k += 1
+	for z in [90.0, 58.0, 44.0, 39.5, 27.0]: await t.stand(at(z)); await t.look(n.position + up * 7.0); await t.secs(3); await snap("%s_%d" % [p.body.name, k]); k += 1
 	foe = g.monsters.list.filter(func(f): return f.ward != "")[0]; if t.arg("AS"): foe.free(); g.monsters.list.clear(); foe = Ward.new(g, p, n, t.arg("AS"), "%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(n)]); p.add_child(foe); g.monsters.list.append(foe)
 	foe.asleep = false; await t.secs(1); foe._warn(g.walker.pos - p.position); await t.secs(1.4); await snap("%s_3前ぶれ" % p.body.name)
 	dodge(); await t.look(foe.pos + up * 4.0); await t.secs(.8); await snap("%s_4大技" % p.body.name)

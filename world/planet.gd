@@ -562,7 +562,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 		if r.has("flower"): var half: int = r.flower.size() / 2; r["flower2"] = r.flower.slice(half); r.flower = r.flower.slice(0, half)
 		Flora.plant(self, root, body.leaf, Flora.clear_of(self, r.wild, r.center, r.size, k))
 		if r.has("tree") and not tree_forms.is_empty(): Flora.plant_trees(self, root, r.tree, k, c.things)
-		if ruin_near(r.center, HALL + 15 + r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not ruin_near(x.origin, HALL + 15))   # 石の床から草花を生やさない
+		if ruin_near(r.center, (HALL + 15 if body.map else 112.0) + r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not _paved(x.origin))   # 石の床から草花を生やさない
 		for kind in ["tree", "rock", "grass", "flower", "flower2"]:
 			if r.has(kind) and not r[kind].is_empty() and not (kind == "tree" and not tree_forms.is_empty()):
 				var mm := MultiMesh.new()
@@ -907,6 +907,7 @@ func _make_ruin(dir: Vector3) -> void:
 		var d := dir   # 下の無名関数に渡すため
 		if range(6).all(func(q): return absf(natural_height((d + t.rotated(d, q * TAU / 6) * 32 / R).normalized()) - h) < 1.3): break
 	var stone := Themes.mat(Color(.15, .15, .17), 0, .1, .9, 3)   # つやを消す。敷石が日を照り返すと、暗い神殿に見えない
+	if body.atmo == Color.BLACK: stone.set_shader_parameter("star", 1.0)   # 空気のない星の日かげは真っ黒なので、石の縁だけを星明かりで拾う
 	var parts := []
 	const N := 20
 	for i in range(1, N):   # 0 番は +Z。そこだけ壁がなく、入口になる
@@ -974,4 +975,6 @@ func dusk_at(pos: Vector3) -> float:
 	return k
 
 # pos (星の座標) から r 以内に遺構があるか
+func _paved(pos: Vector3) -> bool:   # 石室と基壇、ほかの星では参道の敷石も (地球の敷石は、草に埋もれかけている)
+	return ruins.any(func(n): var l: Vector3 = (pos - n.position) * n.basis; return l.length() < HALL + 15 or not body.map and l.z > 0 and l.z < 112 and absf(l.x) < 8.5)
 func ruin_near(pos: Vector3, r: float) -> bool: return ruins.any(func(n): return n.position.distance_to(pos) < r)
