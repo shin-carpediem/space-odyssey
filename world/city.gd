@@ -10,6 +10,10 @@ class Building:
 	var x: float; var z: float
 	var radius: float; var top: float   # 円柱とみなした当たり判定
 	var broken := false
+	# at (星の座標) に立つ人が、この建物の中にいるか
+	func holds(at: Vector3, margin: float) -> bool:
+		var up := at.normalized(); var alt := at.length() - city.R - city.h
+		return city.distance(up) < REACH and alt < top and city._flat(up).distance_to(Vector2(x, z)) < radius + margin
 
 class Passerby extends Person:
 	var x: float; var z: float
@@ -103,10 +107,12 @@ func _add_building(prefix: String, x: float, z: float, radius: float, top: float
 func _place(mesh: Mesh, places: Array, kind: int, prefix: String) -> Array[Fragile]:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = kind != Fragile.TREE   # 戻る途中の具合 (world/rebirth.gd)。0 なら何もない
 	mm.mesh = mesh; mm.instance_count = places.size()
 	var out: Array[Fragile] = []
 	for i in places.size():
 		mm.set_instance_transform(i, places[i])
+		if mm.use_custom_data: mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
 		out.append(Fragile.new(kind, "x%s:%d" % [prefix, things.size() + i], places[i], [mm], i))
 	things.append_array(out)
 	var mi := MultiMeshInstance3D.new()
@@ -122,7 +128,7 @@ func set_broken(f: Fragile, on: bool) -> void:
 	if f.building: f.building.broken = on
 	if f.kind != Fragile.BUILDING or on == _rubble.has(f.id): return
 	if not on:
-		_rubble[f.id].queue_free(); _rubble.erase(f.id)
+		clear_rubble(f.id)
 		return
 	if not _rubble_mesh:
 		var rock := Flora.rock(Color(.42, .4, .37), 3)
@@ -133,6 +139,9 @@ func set_broken(f: Fragile, on: bool) -> void:
 	n.mesh = _rubble_mesh
 	n.transform = f.xf.scaled_local(Vector3.ONE * maxf(f.size, 4))
 	add_child(n); _rubble[f.id] = n
+
+func clear_rubble(id: String) -> void:
+	if _rubble.has(id): _rubble[id].queue_free(); _rubble.erase(id)
 
 # 街を建てる。style は meshes() の結果、index は惑星内の都市番号、prefix は建物IDの前半
 func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:

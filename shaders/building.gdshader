@@ -3,9 +3,19 @@ shader_type spatial;
 #include "bump.gdshaderinc"
 #include "fog.gdshaderinc"
 uniform vec4 base:source_color; uniform vec4 lit:source_color; uniform float lit_rate=0.4; uniform float energy=1.5; uniform vec2 cell=vec2(2.2,3.2); uniform float metal=0.2; uniform float shop=1.0; uniform float vary=0.0;
+#ifdef REBIRTH
+#include "rebirth.gdshaderinc"
+#endif
 varying vec3 p; varying vec3 n; varying float id; varying vec3 ray;
-void vertex(){ p=VERTEX; n=NORMAL; id=float(INSTANCE_ID); ray=VERTEX-(inverse(MODEL_MATRIX)*vec4(CAMERA_POSITION_WORLD,1.0)).xyz; }
+void vertex(){
+#ifdef REBIRTH
+	re_c=INSTANCE_CUSTOM; re_p=VERTEX;
+#endif
+	p=VERTEX; n=NORMAL; id=float(INSTANCE_ID); ray=VERTEX-(inverse(MODEL_MATRIX)*vec4(CAMERA_POSITION_WORLD,1.0)).xyz; }
 void fragment(){
+#ifdef REBIRTH
+	vec3 re=re_stage(re_c,re_p,length(VERTEX)); if(re.x<0.0) discard;
+#endif
 	vec3 wall_c=dec(base.rgb); vec3 lit_c=dec(lit.rgb);
 	if(vary>0.5){ float pid=hash13(vec3(id,4.0,7.0)); // 棟ごとに壁の色が違う: 砂色、白、濃い石、元の色
 		wall_c=pid<0.28?dec(vec3(0.66,0.6,0.51)):(pid<0.5?dec(vec3(0.74,0.72,0.68)):(pid<0.66?dec(vec3(0.36,0.35,0.36)):wall_c)); }
@@ -37,6 +47,9 @@ void fragment(){
 	// 窓の奥の部屋(視線を箱の内側に当てる)
 	vec3 rd=normalize(vec3(dot(ray,rt),ray.y,-dot(ray,fn))); rd.z=max(rd.z,0.02);
 	float rnd=hash13(vec3(ij+0.5,id+floor(fn.x*2.0+fn.z*5.0+0.5))); float on=step(1.0-lit_rate,rnd);
+#ifdef REBIRTH
+	on*=re_lamp(re_c,hash13(vec3(ij,id+33.0)));
+#endif
 	vec3 pos=vec3(f*cell,0.0); vec3 room=vec3(cell,2.6+rnd*1.5);
 	vec3 t=vec3((step(0.0,rd.x)*room.x-pos.x)/(abs(rd.x)<1e-4?1e-4:rd.x),(step(0.0,rd.y)*room.y-pos.y)/(abs(rd.y)<1e-4?1e-4:rd.y),room.z/rd.z);
 	float tm=min(t.x,min(t.y,t.z)); vec3 hit=pos+rd*tm; float rr=hash13(vec3(ij,id+9.0));
@@ -59,5 +72,8 @@ void fragment(){
 	ROUGHNESS=mix(ro,0.08,glass); METALLIC=metal*(1.0-glass)*0.5; SPECULAR=mix(0.35,0.7,glass);
 	h-=w*0.09*mid; h+=frame*0.05*mid;
 	NORMAL=bump(NORMAL,VERTEX,h*mid);
+#ifdef REBIRTH
+	ALBEDO=mix(ALBEDO,re_dust*(0.6+0.7*vnoise(re_p*6.0)),re.x)*(1.0-re.z); EMISSION=EMISSION*(1.0-re.x)*(1.0-re.z)+re_light*re.y;
+#endif
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }
