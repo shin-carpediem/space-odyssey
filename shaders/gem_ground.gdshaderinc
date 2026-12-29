@@ -1,5 +1,6 @@
 // 水晶の星の地面と海。大きさの違う劈開面を重ね、歩く目の高さから宇宙まで、同じ理屈の面が続いて見える
 // deep: 海面からの高さ / rift: 割れ目の底への近さ (Gem.glowing) / face: 面の向き (NORMAL の代わりに使う)
+float crack(float b,float w,float a){ a=clamp(a,0.003,0.04); return smoothstep(w+a,w-a,b); } // 縁までの距離から、近くでもぼやけない線を引く。a は一画素ぶんのならし
 void gem_ground(vec3 up,vec3 n,vec3 v,float r,float deep,float rift,float dist,float rocky,float t,out vec3 col,out float ro,out vec3 glow,out vec3 face){
 	vec2 q=cube_uv(up)*r; vec3 tx=normalize(cross(up,vec3(0.31,0.8,0.52))), ty=cross(up,tx); float day=smoothstep(-0.1,0.3,dot(up,air_sun));
 	float close=smoothstep(26.0,5.0,dist), wide=smoothstep(25.0,110.0,dist), high=smoothstep(700.0,2600.0,dist), ice=smoothstep(0.30,0.08,deep)*smoothstep(-0.5,-0.2,deep)*(1.0-high); // ice: 海。平らに磨かれた一枚の結晶
@@ -19,7 +20,7 @@ void gem_ground(vec3 up,vec3 n,vec3 v,float r,float deep,float rift,float dist,f
 	float cut=smoothstep(0.42,0.80,rift)*(1.0-high)*(1.0-0.75*rocky); if(cut>0.0){ // 大地の割れ目。底へ向かって暗く沈み、奥に光がある
 		float core=smoothstep(0.84,1.04,rift+(in1.a-0.5)*0.30); col*=1.0-0.6*cut; glow=mix(glow,glow*0.4,cut)+hot*(core*(0.10+0.75*in1.a*in1.a+0.5*smoothstep(0.07,0.0,in1.b))+0.10*cut*in1.a)*beat*(1.0+1.1*(1.0-day)); } // 夜は、奥の光が勝つ
 	if(ice>0.0){ // 海: 磨かれた面の下に、深さの違う割れ目が重なって沈む
-		vec4 in2=texture(facets,(q+go*17.0).yx/210.0); vec3 sea_c=hue*(0.05+0.30*in2.a*in2.a)*(0.5+0.6*in1.a); float l1=smoothstep(0.05,0.0,in1.b)*smoothstep(420.0,40.0,dist), l2=smoothstep(0.045,0.0,in2.b)*smoothstep(1500.0,200.0,dist);
+		vec4 in2=texture(facets,(q+go*17.0).yx/210.0); vec3 sea_c=hue*(0.05+0.30*in2.a*in2.a)*(0.5+0.6*in1.a); float l1=crack(in1.b,0.030,dist*0.0012)*smoothstep(420.0,40.0,dist), l2=crack(in2.b,0.030,dist*0.0004)*smoothstep(1500.0,200.0,dist);
 		col=mix(col,sea_c,ice); glow=mix(glow,gem_env(reflect(-v,face),0.0)*(0.04+0.55*pow(1.0-nv,5.0))+hue*spark*0.8+(sky_col*0.03+hue*0.38)*l1*(0.3+0.7*in1.a)+hot*l2*0.45*beat+hue*0.12*in2.a*day,ice);
 	}
 	ro=mix(mix(0.18,0.36,id),0.10,ice); ro=mix(ro,0.42,smoothstep(300.0,1500.0,dist));

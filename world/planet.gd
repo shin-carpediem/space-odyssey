@@ -513,6 +513,9 @@ func wade(dir: Vector3, foot := INF) -> float:
 # 水の下か。溶岩は水ではないので、沈んだ火も消えない。pos は惑星ローカル
 func sunk(pos: Vector3) -> bool: return body.type != "lava" and pos.length() < R + water(pos.normalized())
 
+# 宙に張り出した足場 (水晶の星の棚) の上にいるなら、その高さ。星の中心から測る。なければ 0
+func perch(pos: Vector3) -> float: return gem.perch(pos) if gem else 0.0
+
 # カメラなどが地面に潜らないよう、地表から margin 以上に持ち上げる。eye を渡すと、そこから見て岩の向こうにあるとき手前へ寄せる。どちらも world 座標
 func lift_above(pos: Vector3, margin: float, eye := Vector3.INF) -> Vector3:
 	if rocks and eye.is_finite(): pos = position + rocks.sight(eye - position, pos - position, margin)
@@ -644,12 +647,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 		Flora.plant(self, root, body.leaf, Flora.clear_of(self, r.wild, r.center, r.size, k))
 		if r.has("tree") and not tree_forms.is_empty(): Flora.plant_trees(self, root, r.tree, k, c.things)
 		if r.has("rock") and not rock_forms.is_empty(): Flora.plant_trees(self, root, r.rock, k, c.things, "rock", rock_forms)
-		if r.has("ledge"):   # 稜線の割れた棚。遺構と扉のまわりには出さない
-			var at: Array = r.ledge.filter(func(x): return not ruin_near(x.origin, HALL + 70) and doors.all(func(d): return d.position.distance_to(x.origin) > 24))
-			if not at.is_empty():
-				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = ledge_mesh; mm.instance_count = at.size()
-				for i in at.size(): mm.set_instance_transform(i, at[i])
-				var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(n)
+		if r.has("ledge"): gem.shelve(self, k, r.ledge, ledge_mesh, root)
 		if ruin_near(r.center, (HALL + 15 if body.map else 112.0) + r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not _paved(x.origin))   # 石の床から草花を生やさない
 		if rocks and rocks.near(r.center, r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not sunken(x.origin))
 		for kind in ["tree", "rock", "grass", "flower", "flower2"]:
@@ -741,6 +739,7 @@ func _drop(k: Vector4i) -> void:
 	var c: Dictionary = chunks[k]
 	for n in [c.mi, c.props]:
 		if n: shown.erase(n); n.queue_free()
+	if gem: gem.unshelve(k)
 	chunks.erase(k)
 
 func _visit(k: Vector4i, cam: Vector3) -> void:

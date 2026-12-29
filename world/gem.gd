@@ -124,28 +124,33 @@ static func floor_bits(body: Body, luck: int, big: bool) -> ArrayMesh:
 		shard(st, r, Vector3(cos(a) * o, -.08, sin(a) * o), _out(a, r.randf_range(1.6, 3.6)), h + .08, h * r.randf_range(.13, .20), 5 if big else 4, 0, 1, false, .45)
 	return _done(st, body, 5.0)
 
-# 丘の稜線と急な斜面に突き出る、割れた棚。平たい厚板が、ずれて重なる。歩ける所と地面の高さは変えない (押し返さない)
+# 丘の頂に露出した、割れた棚。平たい厚板がずれて重なり、縁は欠けて、割れ目から小さな結晶が生える。脇からは押し返し、上には立てる (perch)
+const SHELF := .28       # 棚の上の面の高さ (大きさ1の棚で)
 static func ledge(body: Body) -> ArrayMesh:
 	var b := _begin(body.seed + 57); var st: SurfaceTool = b[0]; var r: RandomNumberGenerator = b[1]
-	for i in 4: shard(st, r, Vector3([.0, -.30, .22, -.55][i], -.02 - i * .13, [.0, .62, -.70, -.35][i]), Vector3(.05 + r.randfn() * .04, 1, r.randfn() * .05), [.20, .15, .24, .13][i], [.95, .70, .62, .50][i], [6, 5, 7, 5][i], .03, .72, false, .22)
+	for i in 4: shard(st, r, Vector3([.0, -.22, .18, -.34][i], -.02 - i * .13, [.0, .38, -.42, -.24][i]), Vector3(r.randfn() * .04 * i, 1, r.randfn() * .04 * i), [SHELF + .02, .26, .34, .22][i], [.95, .74, .66, .58][i], [7, 5, 6, 5][i], .0 if i == 0 else .08, .94, true, .25)
+	for i in 11: var a := i * 2.4; var o := r.randf_range(.80, 1.02); shard(st, r, Vector3(cos(a) * o, -.12, sin(a) * o), Vector3(r.randfn() * .22, 1, r.randfn() * .22), r.randf_range(.16, .38), r.randf_range(.08, .20), 4 + i % 3, .4, .7, false, .08)   # 欠けた縁
+	for i in 6: var a := i * 2.4 + .9; shard(st, r, Vector3(cos(a) * .92, .02, sin(a) * .92), _out(a, r.randf_range(1.0, 2.4)), r.randf_range(.24, .48), r.randf_range(.025, .055), 5, 0, 1, false, .2)
 	return _done(st, body, .35)
 static func ledges(p: Planet, k: Vector4i, a0: float, b0: float, step: float) -> Array:
 	var out := []; var r := RandomNumberGenerator.new(); r.seed = hash([p.body.seed, k, "ledge"])
-	for i in 34:
-		var dir := Planet.face_dir(k.x, a0 + r.randf() * step, b0 + r.randf() * step); var s := r.randf_range(5.0, 13.0); var luck := r.randf(); var h := p.natural_height(dir)
+	for i in 26:
+		var dir := Planet.face_dir(k.x, a0 + r.randf() * step, b0 + r.randf() * step); var s := r.randf_range(9.0, 22.0); var luck := r.randf(); var h := p.natural_height(dir)
 		if h < p.sea + 6: continue
-		var n := p.normal_at(dir); var steep := n.dot(dir); var t := dir.cross(Vector3(.3, .8, .5)).normalized().rotated(dir, r.randf() * TAU); var reach := 26.0 / p.R
+		var n := p.normal_at(dir); var steep := n.dot(dir); var t := dir.cross(Vector3(.3, .8, .5)).normalized().rotated(dir, r.randf() * TAU); var reach := 32.0 / p.R
 		var crest := h - (p.natural_height((dir + t * reach).normalized()) + p.natural_height((dir - t * reach).normalized())) * .5   # まわりより出ているほど、輪郭に効く
-		if steep < .55 or crest < 5.0 and (steep > .86 or luck > .3): continue
-		var lean: Vector3 = AX[posmod(int((p.n_crater.get_noise_3dv(dir * p.R) + 1) * 499.0), 7)]; var up := (dir + lean.slide(dir).normalized() * .22 + n * .25).normalized()   # 割れた区画ごとに、棚の向きがそろう
-		var x := (n.slide(up) if steep < .985 else t.slide(up)).normalized(); out.append(Transform3D(Basis(x * s, up * s, x.cross(up) * s), dir * (p.R + h)))   # 斜面では、谷の側へ張り出す
+		if steep < .84 or crest < 5.0 or luck > .6: continue   # 頂だけ。急な斜面では、貼り付けた箱に見える
+		var lean: Vector3 = AX[posmod(int((p.n_crater.get_noise_3dv(dir * p.R) + 1) * 499.0), 7)]; var up := (dir + lean.slide(dir).normalized() * .10 + n * .5).normalized()   # 割れた区画ごとに、棚の向きがそろう
+		var x := (n.slide(up) if steep < .985 else t.slide(up)).normalized(); out.append(Transform3D(Basis(x * s, up * s, x.cross(up) * s), dir * (p.R + h - s * .10)))   # 半ば埋める
 	return out
 
 # --- 見上げる大きさの柱と峰 --- 壊れず、押し返す。海からも生える
 class Pillar:
 	var foot: Vector3; var up: Vector3; var h: float; var w: float   # 星の座標。up は柱の向き
+	var flat := false   # 割れた棚: 先が細らず、張り出した下では頭がつかえる
 var pillars: Array[Pillar] = []
-var _near := {}          # 立方の升 -> 柱の番号。当たりを調べる柱を絞る
+var _near := {}          # 立方の升 -> 柱と棚。当たりを調べる相手を絞る
+var _shelves := {}       # いま描いている地形の升 -> そこの棚
 const PLOT := 320.0
 
 func _init(p: Planet) -> void:
@@ -170,23 +175,48 @@ func _init(p: Planet) -> void:
 			var up: Vector3 = (dir + out * way.lean * (.10 * luck[j * 4 + 2] if j == 0 else lerpf(.16, .62, luck[j * 4 + 2]))).normalized(); var fat := lerpf(.75, 1.35, luck[j * 4 + 3]) if not ball else 1.0; var x: Vector3 = up.cross(t).normalized().rotated(up, luck[j * 4] * TAU)
 			at[k].append(Transform3D(Basis(x * h * fat, up * h, x.cross(up) * h * fat), foot))
 			var q := Pillar.new(); q.foot = foot; q.up = up; q.h = h * (.45 if ball else 1.0); q.w = (.33 if ball else s[0] * fat * 1.02) * h; pillars.append(q)
-	for i in pillars.size():
-		var q := pillars[i]; var top := q.foot + q.up * q.h; var a := ((q.foot.min(top) - Vector3.ONE * (q.w + 8)) / PLOT).floor(); var b := ((q.foot.max(top) + Vector3.ONE * (q.w + 8)) / PLOT).floor()
-		for x in range(a.x, b.x + 1): for y in range(a.y, b.y + 1): for z in range(a.z, b.z + 1): _near.get_or_add(Vector3i(x, y, z), []).append(i)
+	for q in pillars: _enter(q)
 	for k in shapes.size():
 		if at[k].is_empty(): continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = shapes[k]; mm.instance_count = at[k].size(); p.adopt(shapes[k])
 		for i in at[k].size(): mm.set_instance_transform(i, at[k][i])
 		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.name = "柱%d" % k; p.add_child(n)
 
+# その柱がかかる升のすべて
+static func _cells(q: Pillar) -> Array:
+	var top := q.foot + q.up * q.h; var a := ((q.foot.min(top) - Vector3.ONE * (q.w + 8)) / PLOT).floor(); var b := ((q.foot.max(top) + Vector3.ONE * (q.w + 8)) / PLOT).floor(); var out := []
+	for x in range(a.x, b.x + 1): for y in range(a.y, b.y + 1): for z in range(a.z, b.z + 1): out.append(Vector3i(x, y, z))
+	return out
+func _enter(q: Pillar) -> void: for c in _cells(q): _near.get_or_add(c, []).append(q)
+
+# 地形の升 k に棚を並べ、押し返すようにする。遺構と参道、扉のまわりには出さない
+func shelve(p: Planet, k: Vector4i, at: Array, mesh: Mesh, root: Node3D) -> void:
+	at = at.filter(func(x): return not p.ruin_near(x.origin, 190) and p.doors.all(func(d): return d.position.distance_to(x.origin) > 24)); if at.is_empty(): return
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = at.size(); _shelves[k] = []
+	for i in at.size():
+		mm.set_instance_transform(i, at[i]); var s: float = at[i].basis.y.length(); var q := Pillar.new(); q.foot = at[i].origin; q.up = at[i].basis.y / s; q.h = s * SHELF; q.w = s * .95; q.flat = true; _enter(q); _shelves[k].append(q)
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(n)
+func unshelve(k: Vector4i) -> void:
+	for q in _shelves.get(k, []): for c in _cells(q): _near[c].erase(q)
+	_shelves.erase(k)
+
 # pos が柱の中か margin 以内なら、その柱と、軸からの隔たり
 func _hit(pos: Vector3, margin: float) -> Array:
-	for i in _near.get(Vector3i((pos / PLOT).floor()), []):
-		var q := pillars[i]; var l := pos - q.foot; var t := l.dot(q.up)
-		if t < -q.h * .2 or t > q.h + margin: continue
-		var w := q.w * minf(1.0, (q.h - t) / (q.h * .28) + .12) + margin; var d := l - q.up * t   # 先は細る
+	for q: Pillar in _near.get(Vector3i((pos / PLOT).floor()), []):
+		var l := pos - q.foot; var t := l.dot(q.up)
+		if t < (-2.0 - q.h * 1.4 if q.flat else -q.h * .2) or t > (q.h - .4 if q.flat else q.h + margin): continue
+		var w := q.w * (1.0 if q.flat else minf(1.0, (q.h - t) / (q.h * .28) + .12)) + margin; var d := l - q.up * t   # 先は細る
 		if d.length_squared() < w * w: return [q, d, w]
 	return []
+
+# 足もとに棚の上の面があれば、その高さ (星の中心から)。脇から当たっただけでは乗らない
+func perch(pos: Vector3) -> float:
+	var out := 0.0; var up := pos.normalized()
+	for q: Pillar in _near.get(Vector3i((pos / PLOT).floor()), []):
+		if not q.flat: continue
+		var top := (q.h + q.foot.dot(q.up)) / up.dot(q.up); var l := up * top - q.foot
+		if pos.length() > top - .5 and (l - q.up * l.dot(q.up)).length() < q.w: out = maxf(out, top)
+	return out
 
 # 柱から、地面に沿って押し出す。束の中で挟まれないよう、いちばん近い空きを外へ探す
 func push_out(pos: Vector3, margin: float) -> Vector3:

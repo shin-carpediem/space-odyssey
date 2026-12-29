@@ -30,5 +30,6 @@ void fragment(){
 	e+=smoothstep(0.055/(1.0+size*0.03),0.0,COLOR.b)*smoothstep(160.0,30.0,dist*grain)*((tint+0.35)*pow(max(dot(br,air_sun),0.0),9.0)*day*1.6+sky_col*0.20*smoothstep(0.55,0.95,dot(br,sky_up)));
 	float root=smoothstep(-0.15,grain>2.0?1.7:0.75,p.y*grain); c*=mix(0.30,1.0,root); e*=mix(0.45,1.0,root); // 根もとは、まわりの地面と小さな結晶の陰になる
 	e+=hot*(1.0-day)*pow(nv,3.0)*(0.04+0.16*in_*in_)*smoothstep(1.0,0.35,COLOR.g); // 夜は、芯に淡い光がこもる
+	e+=tint*(1.0-day)*(0.03+0.24*id*id)*(0.35+0.65*max(dot(n,sky_up),0.0)); // 夜も、面の向きごとに明るさが違い、角が立つ
 	ALBEDO=enc(c*(1.0-0.2*wetness)); EMISSION=enc(e); ROUGHNESS=mix(0.12,0.30,id); SPECULAR=0.6; FOG=haze(dist);
 }

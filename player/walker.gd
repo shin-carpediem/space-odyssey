@@ -47,7 +47,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	grip = Vector3.ZERO; lean = Vector3.ZERO
 	up = (lp + vel * dt).normalized()
 	rad += rise * dt
-	var floor_r := p.R + p.wade(up)
+	var floor_r := maxf(p.R + p.wade(up), p.perch(up * maxf(rad, lp.length())))   # 速く落ちても、床を突き抜けない
 	if run and vel.length() > 11 and rad > p.R + p.water(up) - .3: floor_r = maxf(floor_r, p.R + p.water(up) + .05)   # 全力で走れば水の上も駆け抜けられる
 	var impact := 0.0
 	if rad <= floor_r or (grounded and rad - floor_r < .6):
