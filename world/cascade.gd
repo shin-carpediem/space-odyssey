@@ -1,16 +1,17 @@
 class_name Cascade
 extends RefCounted
 # 滝一つの形: 水の刻んだ崖、落ちる水、滝つぼ、水煙の網と、岩の当たり。滝ごとの数字は cascades.gd に、どこに置くか、地面をどう掘るかは falls.gd に、崖の後ろの土地は upland.gd にある。
+# 地面の高さに使う関数 (crown, face, valley など) は、地面を作る裏の糸でも走る。型のない演算を裏の糸どうしが同時に走らせると落ちるので、そこで使う値には必ず型を付ける
 # 座標は、滝つぼの水面を高さ 0、崖の奥から滝つぼへ向かう向きを +z とする、滝の節のもの
 var pool := Vector2(0, 58)      # 滝つぼの中心 (x, z)
 var girth := Vector2(34, 1)     # 滝つぼの半径と、横への広さ (1 が円)
 var deep := 5.5                 # 滝つぼのいちばん深い所
 var heart := Vector2(0, -42)    # 崖の中心
-var rim := [64, 65, 71, 84, 95, 102, 104, 101, 95, 87, 81, 78, 78]   # 崖の外まわり。中心からの距離を、正面から真裏まで15度ごとに。正面は水に削られて奥へ引っこみ、両脇が前へ張り出す
+var rim: Array[float] = [64, 65, 71, 84, 95, 102, 104, 101, 95, 87, 81, 78, 78]   # 崖の外まわり。中心からの距離を、正面から真裏まで15度ごとに。正面は水に削られて奥へ引っこみ、両脇が前へ張り出す
 var skirt := Vector2.ZERO       # 崩れた岩が積もった裾の、高さと張り出し
-var steps := []                 # 崖の途中の段を、上から順に: 高さ、奥行き、斜めの強さ (右へ行くほど深く、左へ行くほど浅い)。水はここで受けられ、縁からもう一度落ちる
+var steps: Array[Vector3] = []                 # 崖の途中の段を、上から順に: 高さ、奥行き、斜めの強さ (右へ行くほど深く、左へ行くほど浅い)。水はここで受けられ、縁からもう一度落ちる
 var lip := 60.2                 # 落ち口の水面の高さ
-var chutes := [Vector2(0, .37)] # 落ち口ごとの、向きの真ん中と幅の半分 (ラジアン)
+var chutes: Array[Vector2] = [Vector2(0, .37)] # 落ち口ごとの、向きの真ん中と幅の半分 (ラジアン)
 var river := Vector2(4, 23)     # 上の川の幅の半分。奥と、落ち口
 var stream := Vector3(230, 60, 9)   # 川をさかのぼる長さ、その間に横へ曲がる幅、上る高さ。奥ほど細り、丘のかげで消える
 var flank := Vector2(1.2, 1.8)  # 崖の正面が終わり、まわりの斜面が崖の高さに届くまでの向き (ラジアン)
@@ -23,7 +24,7 @@ var splash := 7.0               # 落ちる水の外側へ、岩が濡れる幅
 var mist := 0.0                 # 落ちる途中で霧にほどける強さ
 var green := 0.0                # 崖じゅうに苔と草の付く濃さ
 var shrubs := 0                 # 段と岸と崖の上に茂る木の数
-var rocks := [Vector3(-27, 6.5, 40), Vector3(30, 5.0, 45), Vector3(-34, 3.4, 52), Vector3(21, 3.0, 36), Vector3(36, 2.6, 62), Vector3(-13, 2.8, 33)]   # 滝つぼの大岩: x, 半径, z
+var rocks: Array[Vector3] = [Vector3(-27, 6.5, 40), Vector3(30, 5.0, 45), Vector3(-34, 3.4, 52), Vector3(21, 3.0, 36), Vector3(36, 2.6, 62), Vector3(-13, 2.8, 33)]   # 滝つぼの大岩: x, 半径, z
 
 # 滝つぼの岸までの距離。v は中心からの (x, z)
 func shore(v: Vector2) -> float:
@@ -36,10 +37,13 @@ func edge(a: float) -> float:
 	a = wrapf(a, -PI, PI); var u := absf(a) / PI * 12; var i := mini(int(u), 11); var k := smoothstep(0, 1, u - i)
 	return lerpf(rim[i], rim[i + 1], k) + (2.6 * sin(a * 7 + 1) + 1.8 * sin(a * 17 + a * a)) * smoothstep(.3, .7, absf(a))
 # 高さ y より下にある段が、崖を奥へ引っこめる長さ
-func shelf(a: float, y := 1e9) -> float: return steps.reduce(func(sum, q): return sum + q.y * (1 + q.z * clampf(wrapf(a, -PI, PI) / .8, -1, 1)) * smoothstep(q.x - 1.4, q.x + 1.4, y), 0.0)
+func shelf(a: float, y := 1e9) -> float:
+	var sum := 0.0
+	for q: Vector3 in steps: sum += q.y * (1 + q.z * clampf(wrapf(a, -PI, PI) / .8, -1, 1)) * smoothstep(q.x - 1.4, q.x + 1.4, y)
+	return sum
 func front() -> float: return heart.y + edge(0)   # 正面の崖の z
 func side(a: float) -> float: return smoothstep(flank.x, flank.y, absf(a))   # 0 が正面の崖、1 が後ろの土地
-func span_out() -> float: return rim.max() + 5 + table.x + table.y   # 土地を上げる、いちばん遠い所
+func span_out() -> float: var far: float = rim.max(); return far + 5 + table.x + table.y   # 土地を上げる、いちばん遠い所
 func _to(a: float) -> Vector2: return Vector2(sin(a), cos(a))
 func _off(a: float) -> Vector2: var t := (_to(a + .03) * edge(a + .03) - _to(a - .03) * edge(a - .03)).normalized(); return Vector2(-t.y, t.x)   # 崖の面が向く方
 
@@ -52,13 +56,12 @@ func _along(a: float, b: float) -> Array:
 # 落ちる水の端から、横へ何 m 離れているか。水の中なら負
 func aside(at: Vector2) -> float:
 	var v := at - heart; var a := atan2(v.x, v.y); var r := edge(a); var d := 1e9
-	for c in chutes: d = minf(d, (absf(wrapf(a - c.x, -PI, PI)) - c.y) * r)
+	for c: Vector2 in chutes: d = minf(d, (absf(wrapf(a - c.x, -PI, PI)) - c.y) * r)
 	return d
 
-static var _n: FastNoiseLite
-static func _noise(p: Vector3) -> float:
-	if not _n: _n = FastNoiseLite.new(); _n.seed = 11; _n.frequency = 1; _n.fractal_octaves = 3
-	return _n.get_noise_3dv(p)
+static var _n: FastNoiseLite = _rough()   # 地面を作る裏の糸からも読むので、初めに作っておく
+static func _rough() -> FastNoiseLite: var n := FastNoiseLite.new(); n.seed = 11; n.frequency = 1; n.fractal_octaves = 3; return n
+static func _noise(p: Vector3) -> float: return _n.get_noise_3dv(p)
 
 # 上の川の、真ん中の x、幅の半分、水面の高さ。奥へ s m さかのぼるほど細り、曲がりながら上る
 func _river(z: float) -> Vector3:
@@ -74,8 +77,9 @@ func valley(at: Vector2) -> float:
 # 崖の上の面の高さ
 func crown(at: Vector2) -> float:
 	var v := at - heart; var a := atan2(v.x, v.y); var u := v.length() / (edge(a) - shelf(a) - skirt.y); var brow := (1 - side(a)) * smoothstep(.5, .75, u) * float(u < 1.2)   # brow: 崖の縁。中心の近くまで効かせると、向きの境が裂け目になる
-	var h: float = lip + land.top + land.swell * _noise(Vector3(at.x, 0, at.y) * .021) + land.back * smoothstep(-10, -85, at.y) - land.side * smoothstep(48, 88, absf(at.x)) * smoothstep(-70, -30, at.y)
-	h = lerpf(h, snappedf(h, land.step), .65 * brow) - minf(3.5, land.top) * smoothstep(.9, 1, u) ** 2 * brow   # 縁では、固い層ごとの段が出る
+	var top: float = land.top; var swell: float = land.swell; var back: float = land.back; var fall: float = land.side; var ledge: float = land.step
+	var h := lip + top + swell * _noise(Vector3(at.x, 0, at.y) * .021) + back * smoothstep(-10, -85, at.y) - fall * smoothstep(48, 88, absf(at.x)) * smoothstep(-70, -30, at.y)
+	h = lerpf(h, snappedf(h, ledge), .65 * brow) - minf(3.5, top) * smoothstep(.9, 1, u) ** 2 * brow   # 縁では、固い層ごとの段が出る
 	var k := valley(at)
 	if k >= 1: return h
 	var bed := _river(at.y).z - .9 - 2.2 * smoothstep(45, 70, front() - at.y) + 3.4 * smoothstep(.22, .45, _noise(Vector3(at.x * .16, 5, at.y * .05))) * smoothstep(.84, .95, u) * brow   # 川は落ち口まで一続き。縁でだけ、川底の岩が水を分ける
