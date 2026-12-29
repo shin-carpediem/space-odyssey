@@ -104,7 +104,7 @@ func sculpt() -> Node3D:
 	return n
 
 # 骨の動かし方: 骨の名前 -> [回転軸, 位相, 振れ幅, 型(0 歩くと往復 / 1 ひざ。片側にだけ曲がる / 2 止まっていても揺れる)]
-func moves() -> Dictionary: return moves_of(model())
+func moves() -> Dictionary: return Pelt.moves(model()) if home == "earth" else moves_of(model())
 static func moves_of(m: String) -> Dictionary:
 	if _moves.is_empty(): _moves = JSON.parse_string(FileAccess.get_file_as_string("res://creatures/moves.json"))
 	return _moves[m]

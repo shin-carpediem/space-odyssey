@@ -16,6 +16,9 @@ func run() -> void:
 		check(by.far.mesh.surface_get_array_len(0) * 3 < by.near.mesh.surface_get_array_len(0), "遠くの体は軽い")
 		check(by.has("shade") and by.shade.visibility_range_end == by.far.visibility_range_begin and by.near.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "影は軽い体だけが落とす")
 		check(absf(by.far.get_aabb().size.y / by.near.get_aabb().size.y - 1) < .12, "遠くの体も同じ背丈")
+		if sp.move == "walk" and sp.size > 1.2:   # 大きな動物の足は、進んだ分だけ動く。振りすぎると、地面を滑って見える
+			var sk: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]; var hip := sk.get_bone_global_rest(sk.find_bone("leg_FR")).origin.y; var v := 1.6 * sqrt(sp.size) + .4
+			eq(snappedf(2 * hip * sp.size * sin(sp.moves()["leg_FR"][2]) / (v * PI / (2 + v * 2.6 / sqrt(sp.size))), .25), 1.0, "足の振りと、進む長さの比")
 		n.free()
 	title = "ほかの星"
 	for k in Species.TABLE: if k != "earth": for sp: Species in Species.of(k):
