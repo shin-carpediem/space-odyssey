@@ -213,7 +213,7 @@ func _lift(s: Stage, things: Array, c: Vector3) -> void:
 		if s.p.scars.has(f.id): continue
 		s.p.set_broken(f, true)
 		if i >= 28: continue
-		var n := MeshInstance3D.new(); n.mesh = f.mesh(); s.add_child(n)
+		var n := MeshInstance3D.new(); n.mesh = s.p.stumps.upper(f); s.add_child(n)
 		var at := s.transform.affine_inverse() * f.at; var spin := Vector3(randf(), randf(), randf()).normalized(); var turn := randf_range(3, 7)
 		Fx.flow(n, func(q):
 			var out: Vector3 = (at.origin - Vector3(0, at.origin.y, 0)).rotated(Vector3.UP, q * q * 4) * (1 - q * q)

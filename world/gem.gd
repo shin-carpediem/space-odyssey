@@ -156,6 +156,7 @@ static func ledges(p: Planet, k: Vector4i, a0: float, b0: float, step: float) ->
 class Pillar:
 	var foot: Vector3; var up: Vector3; var h: float; var w: float   # 星の座標。up は柱の向き
 	var flat := false   # 割れた棚: 先が細らず、張り出した下では頭がつかえる
+	var at: Transform3D; var form: int; var slot: int; var thick: float; var many: MultiMesh   # 描く側: 置き場所、形の番号、並びの番号、形の太さ (晶洞は 0)、並び
 var pillars: Array[Pillar] = []
 var _near := {}          # 立方の升 -> 柱と棚。当たりを調べる相手を絞る
 var _shelves := {}       # いま描いている地形の升 -> そこの棚
@@ -182,12 +183,13 @@ func _init(p: Planet) -> void:
 			var foot := (ground + out * (size * .09 * sqrt(j) * lerpf(1.0, 1.7, luck[j * 4 + 1]) * (2.4 if ball else 1.0))).normalized(); foot *= p.R + p.natural_height(foot)
 			var up: Vector3 = (dir + out * way.lean * (.10 * luck[j * 4 + 2] if j == 0 else lerpf(.16, .62, luck[j * 4 + 2]))).normalized(); var fat := lerpf(.75, 1.35, luck[j * 4 + 3]) if not ball else 1.0; var x: Vector3 = up.cross(t).normalized().rotated(up, luck[j * 4] * TAU)
 			at[k].append(Transform3D(Basis(x * h * fat, up * h, x.cross(up) * h * fat), foot))
-			var q := Pillar.new(); q.foot = foot; q.up = up; q.h = h * (.45 if ball else 1.0); q.w = (.33 if ball else s[0] * fat * 1.02) * h; pillars.append(q)
+			var q := Pillar.new(); q.foot = foot; q.up = up; q.h = h * (.45 if ball else 1.0); q.w = (.33 if ball else s[0] * fat * 1.02) * h; q.at = at[k][-1]; q.form = k; q.slot = at[k].size() - 1; q.thick = s[0]; pillars.append(q)
 	for q in pillars: _enter(q)
 	for k in shapes.size():
 		if at[k].is_empty(): continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = shapes[k]; mm.instance_count = at[k].size(); p.adopt(shapes[k])
 		for i in at[k].size(): mm.set_instance_transform(i, at[k][i])
+		for q in pillars: if q.form == k: q.many = mm
 		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.name = "柱%d" % k; p.add_child(n)
 
 # その柱がかかる升のすべて

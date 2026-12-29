@@ -13,24 +13,42 @@ func _init(planet: Planet) -> void:
 	broke = func(at: Vector3, out: Vector3, r: float, ma: Material) -> void: if ma and at.distance_to(_eye()) < 1500: Debris.burst(p, at, out, r, ma, land)
 	gather = func(spots: Array, k: float) -> void: if p.reborn: p.reborn.gather(spots, k)
 	p.healers.append(heal.bind(Rebirth.wave))
-	for n: MeshInstance3D in p.wonders: _node(name_of("wonder:" + n.get_meta("name")), n, float(n.get_meta("r")) * .16)
+	for n: MeshInstance3D in p.wonders: _node(name_of("wonder:" + n.get_meta("name")), n, n.transform, float(n.get_meta("r")) * .16)
+	for i in p.ruins.size():   # 石室と列柱は欠けるだけで、参道の柱は半分まで折れる。狙いの線は、これまでどおり壁で決める
+		var n := p.ruins[i]; var body: MeshInstance3D = n.get_meta("body"); _node(name_of("ruin:%d" % i), body, n.transform * body.transform, 3.0, n.get_meta("posts"), 6).aim = false
 
 func name_of(what: String) -> String: return "%d:%d:%s" % [p.sys_id, p.body.index, what]
 func _eye() -> Vector3: var c := p.get_viewport().get_camera_3d() if p.is_inside_tree() else null; return p.to_local(c.global_position) if c else Vector3.INF
 
-func _node(id: String, n: MeshInstance3D, most := INF) -> Host:
+func _node(id: String, n: MeshInstance3D, at: Transform3D, most: float, posts := [], fell := 0) -> Host:
 	var whole := n.mesh; var dressed := range(n.get_surface_override_material_count()).filter(func(i): return n.get_surface_override_material(i) != null)
 	if not dressed.is_empty():   # 滝の崖。節の側の材質は面の番号に付くので、割れ口が増えるとずれる。形の側へ移す
 		whole = whole.duplicate()
 		for i in dressed: whole.surface_set_material(i, n.get_surface_override_material(i)); n.set_surface_override_material(i, null)
 		n.mesh = whole
-	return add(id, whole, n.transform, func(m: Mesh) -> void: n.mesh = m if m else whole, most, 24)
+	return add(id, whole, at, func(m: Mesh) -> void: n.mesh = m if m else whole, most, 24, posts, fell)
+
+# 野の扉。えぐれた地面と一緒に動くので、技がかかるたびに、いまの置き場所で載せ直す
+func _door(i: int) -> void:
+	var n := p.doors[i]; var id := name_of("door:%d" % i); var h: Host = hosts.get(id)
+	if h and (h.at == n.transform or h.task >= 0 or h in _healing): return
+	if h: drop(id); n.mesh = h.mesh
+	_node(id, n, n.transform, .9).low = maxf(p.R + p.natural_height(n.position.normalized()) - n.position.length(), 0)
+# 水晶の柱。見上げる峰と晶洞は欠けるだけで、ほかは中ほどから折れることがある
+func _pillar(i: int) -> void:
+	var q := p.gem.pillars[i]; var id := name_of("pillar:%d" % i)
+	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, maxf(q.w * .8, 1.5), 24, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0)
 
 # 自然遺産 n の形は、もう光線で調べられるか
 func known(n: Node3D) -> bool: var h: Host = hosts.get(name_of("wonder:" + n.get_meta("name"))); return h != null and h.solid != null and h.task < 0
 
 # at から r 以内にかかった物を欠けさせる。技はこれを Force.chip から呼ぶ
-func strike(at: Vector3, r: float, safe := Callable()) -> void: hit(at, r, safe)
+func strike(at: Vector3, r: float, safe := Callable()) -> void:
+	var hall := p._in_hall(at)
+	if not hall.is_empty() and hall[2] < Planet.HALL and hall[1].y < Planet.HALL_H: return   # 石室の中で放った技は、壁の外へ届かない
+	for i in p.doors.size(): if p.doors[i].position.distance_to(at) < r + 4: _door(i)
+	if p.gem: for i in p.gem.pillars.size(): var q := p.gem.pillars[i]; if Geometry3D.get_closest_point_to_segment(at, q.foot, q.foot + q.up * q.h).distance_to(at) < r + q.w: _pillar(i)
+	hit(at, r, safe)
 
 func _process(dt: float) -> void:
 	super(dt); _tick += 1

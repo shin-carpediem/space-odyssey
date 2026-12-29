@@ -185,7 +185,7 @@ func stumps() -> void:
 	for k in kinds.size():
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = kinds[k]; mm.instance_count = 5
 		var f := Fragile.new(Fragile.ROCK if k == 1 else Fragile.TREE, "t%d" % k, Transform3D(Basis(), Vector3(k * 20, 1000, 0)), [mm], 2)
-		var t0 := Time.get_ticks_msec(); st.show_at(f, true); var main := Time.get_ticks_msec() - t0
+		var t0 := Time.get_ticks_msec(); st.show_at(f, true); st.show_at(f, true); check(st._late.size() == 1, "待つ間に重ねて呼んでも、一度だけ"); var main := Time.get_ticks_msec() - t0
 		while st.form(kinds[k]) == null and Time.get_ticks_msec() - t0 < 8000: OS.delay_msec(1); await process_frame
 		await process_frame; await process_frame
 		var made := st.form(kinds[k]); check(made != null, "形が出来る")

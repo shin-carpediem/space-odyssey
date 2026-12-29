@@ -214,11 +214,12 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 			later.tween_callback(func(): for f in rest.slice(i, i + 60): p.set_broken(f, true))
 			later.tween_interval(.02)
 	for i in mini(things.size(), 30):
-		var f: Fragile = things[i]
+		var f: Fragile = things[i]; var up := f.pos().normalized(); var far := clampf(f.pos().distance_to(from) / maxf(reach, 1), 0, 1)
 		p.set_broken(f, true)
 		if f.kind == Fragile.ROCK:
-			_dust(p, f.pos(), Color(.4, .38, .35), 16, 8, 1.0); continue
-		var up := f.pos().normalized(); var far := clampf(f.pos().distance_to(from) / maxf(reach, 1), 0, 1)
+			_dust(p, f.pos(), Color(.4, .38, .35), 16, 8, 1.0)
+			if i < 12: _shatter(p, f, 1.0); _fling(force, p.stumps.upper(f), f.at, from, far, 0, true)   # 割れた下は残り、上は飛ぶ
+			continue
 		if i < 14 and randf() < burn:   # 建物の跡は大きく長く、木は小さく燃える
 			if f.kind == Fragile.BUILDING:   # 瓦礫の山のあちこちから火の手が上がる (真ん中は瓦礫に埋もれて見えない)
 				for j in 3:
@@ -230,8 +231,10 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 			if i < 5: Shape.spray(p, f.pos() + up * f.top * .4, Color(.45, .42, .38), 40, 20 + f.top, 1.8, up)   # 砕けた壁のかけら
 			for c in (_pieces(f.mesh()) if i < 5 else [[f.mesh(), Vector3.ZERO]]):   # 遠いものは割らずに丸ごと飛ばす
 				_fling(force, c[0], f.xf * Transform3D(Basis(), c[1]), from, far, (f.xf.basis * c[1]).dot(up), randf() < .3)
-		elif blast and far < .7: _fling(force, f.mesh(), f.at, from, far, 0, false)
-		else:
+			continue
+		if i < 8: _shatter(p, f, .5)
+		if blast and far < .7: _fling(force, p.stumps.upper(f), f.at, from, far, 0, false)   # 根もとは残る
+		elif not p.stumps.fell(f, f.pos() - from, far * .3 if blast else 0.0):   # 折れた形がまだ無いときだけ、丸ごと倒れて消える
 			var n := MeshInstance3D.new(); n.mesh = f.mesh(); n.transform = f.at; p.add_child(n)   # 地面と一緒の上げ下げは、描くときに付く
 			var axis := up.cross((f.pos() - from).slide(up)).normalized()
 			if axis == Vector3.ZERO: axis = f.xf.basis.x.normalized()
@@ -243,6 +246,11 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 			t.tween_property(n, "scale", Vector3.ONE * .01, .5)
 			t.tween_callback(n.queue_free)
 	if save: g.progress.save_soon()
+
+# 木や岩の折れた所から、中身の色の破片が散る
+func _shatter(p: Planet, f: Fragile, size: float) -> void:
+	var up := f.pos().normalized(); var k := f.at.basis.get_scale().y; var q := f.mesh()
+	for i in q.get_surface_count(): var core := Breakage.core_of(q.surface_get_material(i)); if core: p.grand.broke.call(f.pos() + up * k, up, size * k, core); return
 
 # 爆風で飛ばす。爆心から外へ、回りながら弧を描いて落ち、地面で消える。high は足もとからの高さ
 func _fling(force: Force, mesh: Mesh, xf: Transform3D, from: Vector3, far: float, high: float, puff: bool) -> void:

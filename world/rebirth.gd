@@ -41,7 +41,7 @@ func _guide(all := false) -> void:
 static func begin(p: Planet, at: Vector3, reach: float, things: Array[Fragile], who: Callable, healers: Array[Callable] = []) -> Rebirth:
 	var r := p.reborn
 	if r == null: r = Rebirth.new(); r.land = p; p.reborn = r; p.add_child(r)
-	r.eye = who; r._add(at, things); if not healers.is_empty(): r._guided.append([at, reach, r.now, healers])
+	r.eye = who; r._add(at, things); p.stumps.clear_near(at, reach); if not healers.is_empty(): r._guided.append([at, reach, r.now, healers])
 	return r
 
 # 戻す物をすぐに引き受け (隠れたままにする)、手間のかかる時刻決めと並べ替えは、次のコマから少しずつ。粒が集まりだすのは GATHER 秒後なので、間に合う
@@ -106,7 +106,7 @@ func _single(it: Item) -> void:
 
 func _release(it: Item) -> void:
 	held.erase(it.f.id); if it.solo: it.solo.queue_free()
-	it.f.shown = false; it.f.draw(land.stands(it.f))
+	it.f.shown = false; it.f.draw(land.stands(it.f)); land.root(it.f)
 
 # 穴が埋まって、また生えてくる木や岩。流れの終わりなら、その場で出す
 func sprout(f: Fragile) -> void:

@@ -72,6 +72,7 @@ var craters: Array[Crater] = []   # 記録 (scars.craters) にあるものと、
 var gem: Gem                 # 水晶の星の、見上げる大きさの柱と峰
 var plants: Array[ShaderMaterial] = []   # 草木と岩の材質。地面と一緒に上げ下げする
 var _told := Vector3.INF      # 草木に伝えてある、星の中心
+var stumps: Stumps         # 折れた木の根もとと、割れた岩
 var grand: Wounds           # 自然遺産のような大きな物の、欠けた所。降りられない星では null
 var falling := []            # 落ちてくる隕石や、放たれた技: [その向き, 逃げるべき半径, 守られている街 (なくてもよい)]
 
@@ -189,7 +190,8 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		for n in doors: _settle_door(n)
 	if body.gem: gem = Gem.new(self)
 	if body.broken_moon: Shattered.build(self, sun)
-	if landable: grand = Wounds.new(self); add_child(grand)   # みな据え終わってから
+	if landable:   # みな据え終わってから
+		grand = Wounds.new(self); add_child(grand); stumps = Stumps.new(); stumps.adopt = adopt; add_child(stumps)
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
 		_install(k, _build(k))
@@ -705,12 +707,16 @@ func _add_thing(things: Array, kind: String, k: Vector4i, i: int, at: Transform3
 	var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], at, slots, slot); f.land = self
 	if ruin_near(at.origin, HALL + 20): f.draw(false); return   # 石室の中と基壇の上の木や岩は、はじめから無い。壊す・戻すの対象にも入れない (入れると、技のたびに中へ現れる)
 	things.append(f)
-	if not stands(f): f.draw(false)
+	stumps.want(f.mesh(), kind == "rock")
+	if not stands(f): f.draw(false); root(f)
 
 # 立っていて見えるか。壊れたもの、えぐれた跡・自然遺産の中のものは描かない
 func stands(f: Fragile) -> bool:
 	if scars.has(f.id) or reborn and reborn.held.has(f.id): return false
-	return f.land == null or not (in_crater(f.at.origin) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")) or sunken(f.at.origin))
+	return f.land == null or not _cleared(f)
+func _cleared(f: Fragile) -> bool: return in_crater(f.at.origin) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")) or sunken(f.at.origin)
+# 折れた根もと、割れた岩を見せるか決め直す。街の物には無い。えぐれた跡には残らない。戻る途中は、戻りきるまでそのまま (Rebirth がまた呼ぶ)
+func root(f: Fragile) -> void: if f.land and not (reborn and reborn.held.has(f.id)): stumps.show_at(f, scars.has(f.id) and not _cleared(f))
 func sunken(pos: Vector3) -> bool: return rocks != null and rocks.close(pos) and rocks.under(pos.normalized()) > pos.length() + .3   # 自然遺産の岩に埋もれているか
 
 # t は魔法で止まるゲーム内の時計
@@ -1014,6 +1020,7 @@ func stir(dt: float) -> bool:
 			elif stands(f):   # 埋まった穴の木。戻る途中なら、その流れに合わせて生える
 				if reborn: reborn.sprout(f)
 				else: f.draw(true)
+			else: root(f)
 	_redraw = _redraw.slice(4)
 	for k in _trail.slice(0, 12): if chunks.has(k): _follow(chunks[k])
 	_trail = _trail.slice(12)
@@ -1081,7 +1088,7 @@ func recheck(pos: Vector3, r: float) -> void:
 func set_broken(f: Fragile, on: bool) -> void:
 	scars.mark(f.id, on)
 	if on and reborn: reborn.drop(f)
-	f.draw(stands(f))
+	f.draw(stands(f)); root(f)
 	if f.kind in [Fragile.LAMP, Fragile.BUILDING]:
 		for c in cities:
 			if f in c.things:
@@ -1154,8 +1161,9 @@ func _make_ruin(dir: Vector3) -> void:
 	var lintel := BoxMesh.new(); lintel.size = Vector3(12.6, HALL_H - 9, 4); parts.append([lintel, Shape.at((HALL_H + 17) / 2.0, 0, HALL + 2), stone])   # 入口の上をふさぐ楣。口は高さ 13 に狭まる
 	var way := BoxMesh.new(); way.size = Vector3(15, 9, 60); parts.append([way, Shape.at(-4.2, 0, HALL + 15 + 30), stone])   # 参道の敷石
 	var old := RandomNumberGenerator.new(); old.seed = body.seed * 13 + ruins.size()
+	var posts := []   # 技で折れる柱 [足もと, 頂, 太さの半径]
 	for j in 12:   # 参道の両脇の柱。いくつかは折れ、胴が転がっている
-		var x := (j % 2 * 2 - 1) * 9.5; var z := HALL + 22 + (j / 2) * 9.5; var tall := 16.0 if old.randf() < .55 else old.randf_range(3, 9)
+		var x := (j % 2 * 2 - 1) * 9.5; var z := HALL + 22 + (j / 2) * 9.5; var tall := 16.0 if old.randf() < .55 else old.randf_range(3, 9); posts.append([Vector3(x, 0, z), Vector3(x, tall, z), 1.5])
 		parts.append([Shape.cyl(1.2, 1.5, tall + 8, 10), Shape.at(tall / 2 - 4, x, z), stone])
 		if tall > 15: var cap := BoxMesh.new(); cap.size = Vector3(3.4, 1.2, 3.4); parts.append([cap, Shape.at(tall + .6, x, z), stone])
 		else: parts.append([Shape.cyl(1.2, 1.3, 5, 10), Transform3D(Basis(Vector3(1, 0, .3).normalized(), PI / 2).rotated(Vector3.UP, old.randf() * TAU), Vector3(x * 1.45, 1.0, z + old.randf_range(-2, 2))), stone])
@@ -1166,6 +1174,7 @@ func _make_ruin(dir: Vector3) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = Relic.weathered(self, ruin, parts, stone) if body.map else Shape.merge(parts)   # 地球の遺構だけ、長い時を重ねる
 	Crypt.line(ruin); ruin.add_child(mi)
+	var ivy: Array = ruin.get_meta("ivy", []); ruin.set_meta("body", mi); ruin.set_meta("posts", posts.filter(func(q): return not Vector2(q[0].x, q[0].z) in ivy))   # 蔦のからむ柱は折れない。蔦だけが宙に残るので
 	add_child(ruin); ruins.append(ruin)
 
 # pos (星の座標) を、いちばん近い石室から見た位置にする: [遺構, 石室の中の座標, 中心軸からの距離]。近くになければ空

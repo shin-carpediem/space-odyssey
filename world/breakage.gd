@@ -14,6 +14,8 @@ class Host:
 	var show: Callable        # 欠けた形を渡すと、無傷の形の代わりに見せる。null なら無傷に戻す
 	var most := INF           # 欠け一つの半径の上限
 	var limit := 24           # 欠けの数の上限
+	var aim := true           # 狙いの線が当たるか
+	var low := 0.0            # えぐれた跡で、置き場所が元の地面より下がっている分
 	var posts := []; var fell := 0   # 折れてよい柱 [足もと, 頂, 太さの半径] (物の座標) と、折れてよい本数
 	var solid: Cut.Solid; var bites := []   # [星の座標の中心, 半径, 種, 平たさ]。平たさは、表面の向き × 深さの割合 (1 なら丸い)。薄い物は、突き抜けずに広く浅く剥がれる。種が負なら、-種-1 番の柱が、頂から半径の長さだけ折れて無くなった所
 	var chunks: Array[Array] = []           # いま見えている欠けの塊 (星の座標)
@@ -119,7 +121,7 @@ func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
 		var s := h.solid.first_face(into * from, into * to)
 		if s.is_empty(): continue
 		var p: Vector3 = s[0]; var n: Vector3 = s[1]; p = h.at * p; n = (into.basis.transposed() * n).normalized(); var land: float = ground.call(p.normalized())
-		if p.length() > land - .5: found.append([p, n, s[0], p.distance_to(at)])   # 土の中は欠けさせない
+		if p.length() > land - .5 - h.low: found.append([p, n, s[0], p.distance_to(at)])   # 土の中は欠けさせない
 	found.sort_custom(func(a: Array, b: Array) -> bool: var c: float = a[3]; var d: float = b[3]; return c < d); var out := []; var tried := 0
 	for f: Array in found + found:
 		var p: Vector3 = f[0]; var n: Vector3 = f[1]; var l: Vector3 = f[2]; tried += 1
@@ -222,7 +224,7 @@ func ray(from: Vector3, dir: Vector3, far: float) -> Vector3:
 	var best := Vector3.INF
 	for h: Host in hosts.values():
 		var t := (h.mid - from).dot(dir)
-		if h.solid == null or h.solid._tri == null or h.task >= 0 or t < -h.reach or t > far + h.reach or (h.mid - from - dir * t).length() > h.reach: continue
+		if not h.aim or h.solid == null or h.solid._tri == null or h.task >= 0 or t < -h.reach or t > far + h.reach or (h.mid - from - dir * t).length() > h.reach: continue
 		var into := h.at.affine_inverse(); var s := h.solid.first_face(into * from, into * (from + dir * far))
 		if s.is_empty(): continue
 		var p: Vector3 = h.at * s[0]
