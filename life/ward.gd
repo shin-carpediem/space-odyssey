@@ -100,8 +100,8 @@ func _shine(heat: float, lines: float, fall: float) -> void:
 
 # --- 身を守る --- 自分のまわりだけに、岩の柱・氷の棘・鋼の刃を環に立てる。静かに立ち、静かに沈む。人の立っている所には立てない。触れても何も起きない
 func _guard(me: Vector3) -> void:
-	act = "guard"; left = GUARD; var b := ruin.basis.inverse(); var c := b * (pos - home); c.y = Crypt.FLOOR; var m := b * (me - home); m.y = c.y
-	var spots := range(11).map(func(i): return c + Vector3.BACK.rotated(Vector3.UP, i * TAU / 11) * (1.5 + .13 * (i % 2)) * big()).filter(func(s): return s.length() < 34 and s.distance_to(m) > 4.5)
+	act = "guard"; left = GUARD; var b := ruin.basis.inverse(); var c := b * (pos - home); c.y = Crypt.FLOOR; var m := b * (me - home); m.y = c.y; var face := (m - c).normalized() if m.distance_to(c) > .5 else Vector3.BACK   # 人の正面には立てず、二本のあいだから姿が見える
+	var spots := range(11).map(func(i): return c + face.rotated(Vector3.UP, (i + .5) * TAU / 11) * (1.5 + .13 * (i % 2)) * big()).filter(func(s): return s.length() < 34 and s.distance_to(m) > 4.5)
 	var drop: bool = row[1] == "orb"; var mesh: Mesh = {"sentinel": Fx._keep("ward_pillar", func(): return Relic.drum([[1.0, -.5, 0, 0], [.95, -.2, .5, 0], [.8, .1, .6, 0], [.72, .32, .8, .2], [.45, .44, 1, .6], [.01, .5, 0, .6]], 8, .35, Vector3.ONE * 7)), "prism": Fx._keep("ward_spike", func(): return Shape.cyl(0, 1, 1, 6))}.get(row[1], Fx._keep("ward_blade", func(): return Relic.drum([[.01, -.5, 0, 0], [.8, -.34, .1, 0], [1.0, .12, .1, 0], [.55, .3, .2, 0], [.01, .5, 0, 0]], 4, .1, Vector3.ONE)))
 	var size: Vector3 = {"sentinel": Vector3(1.25, 5.5, 1.25), "prism": Vector3(1.0, 6, 1.0)}.get(row[1], Vector3(.8, 7, .2)) * Monsters.GROW[kind]; var ring := _many(mesh, spots.size(), {"blade": drop}); var sec := GUARD + 1.4
 	var turn := spots.map(func(_s): return Basis(Vector3(randf() - .5, 0, randf() - .5).normalized(), randf() * .16) * Basis(Vector3.UP, randf() * TAU))
