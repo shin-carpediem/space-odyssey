@@ -118,7 +118,7 @@ func run() -> void:
 			var rel := Vector2(w3.x, w3.z) - form.heart; var a := atan2(rel.x, rel.y); lip += 1; lifted = maxf(lifted, range(-20, 21).map(func(k): return rel.distance_to(Vector2(sin(a + k * .01), cos(a + k * .01)) * form.face(a + k * .01, w3.y))).min())   # 曲がった縁では、いちばん近い岩まで
 		check(lip > 8 and lifted < 4.5 and absf(foot) < .5, "%s: 水は縁の岩に沿って折れ、滝つぼの水面まで届く (%d、いちばん離れて %.1f m、足もと %.1f)" % [who, lip, lifted, foot])
 		drops[who] = form.lip; broad[who] = span; strands[who] = form.chutes.size()
-	check(drops["エンジェルフォール"] > 2.5 * drops["グトルフォス"] and broad["ナイアガラの滝"] > 5 * drops["ナイアガラの滝"] and strands["イグアスの滝"] >= 8 and Falls.of("イグアスの滝").bench.y > 10, "高い一筋、低く広い縁、段で落ちる幾筋もの流れが、別々の形をしている %s %s %s" % [drops, broad, strands])
+	check(drops["エンジェルフォール"] > 2.5 * drops["グトルフォス"] and broad["ナイアガラの滝"] > 5 * drops["ナイアガラの滝"] and strands["イグアスの滝"] >= 8 and Falls.of("イグアスの滝").steps[0].y > 10, "高い一筋、低く広い縁、段で落ちる幾筋もの流れが、別々の形をしている %s %s %s" % [drops, broad, strands])
 	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
 	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
 	check(open.is_empty(), "滝つぼの水には入れる %s" % [open]); check(sunk.is_empty(), "扉は滝つぼに沈まない %s" % [sunk])
