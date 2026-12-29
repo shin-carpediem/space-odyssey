@@ -280,7 +280,7 @@ static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float, tree
 	var out := {}
 	if not p.body.map: return out
 	var r := RandomNumberGenerator.new(); r.seed = hash([p.body.seed, k, "wild"])
-	for kind in (["fern", "shrub", "sprout"] if k.y == p.max_depth else ["log", "snag"]):
+	for kind: String in (["fern", "shrub", "sprout"] if k.y == p.max_depth else ["log", "snag"]):
 		var list := []
 		for i in WILD[kind]:
 			var d := Planet.face_dir(k.x, a0 + r.randf() * step, b0 + r.randf() * step); var yaw := r.randf() * TAU; var s := r.randf(); var luck := r.randf()
@@ -307,7 +307,7 @@ static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float, tree
 # 大きな老木のすぐそばは、羊歯と落ち葉だけ。低木や若木が幹に重ならないように空ける
 static func _bare_roots(wilds: Dictionary, trees: Array) -> void:
 	var old := trees.filter(func(t): return form_of(t) == 4)
-	for kind in ["shrub", "sprout"]: if wilds.has(kind): wilds[kind] = wilds[kind].filter(func(x): return old.all(func(t): return x.origin.distance_to(t.origin) > 2.6 * t.basis.y.length()))
+	for kind in ["shrub", "sprout"]: if wilds.has(kind): wilds[kind] = wilds[kind].filter(func(x: Transform3D): return old.all(func(t: Transform3D): return x.origin.distance_to(t.origin) > 2.6 * t.basis.y.length()))
 
 # 根もとに積もった落ち葉。幹に近いほど厚く、外へ行くほどまばらな、小さな板の重なり
 static func litter() -> ArrayMesh:

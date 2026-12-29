@@ -355,7 +355,7 @@ func in_city(dir: Vector3, margin := 15.0) -> bool:
 		if c.distance(dir) < c.radius + margin: return true
 	return false
 # 街の建たない敷地も含めて、敷地の計画に入っているか。遺構・扉・岩を選ぶとき用
-func in_lot(dir: Vector3, margin := 15.0) -> bool: return lots.any(func(c): return c.distance(dir) < c.radius + margin)
+func in_lot(dir: Vector3, margin := 15.0) -> bool: return lots.any(func(c: City): return c.distance(dir) < c.radius + margin)
 
 var _city_style := {}
 func _style() -> Dictionary:
@@ -495,7 +495,8 @@ func normal_at(dir: Vector3, plain := false) -> Vector3:   # plain: 谷を刻む
 	var p0: Vector3 = at.call(dir)
 	var d1 := (dir + t * e).normalized()
 	var d2 := (dir + b * e).normalized()
-	var n: Vector3 = (at.call(d1) - p0).cross(at.call(d2) - p0).normalized()
+	var p1: Vector3 = at.call(d1); var p2: Vector3 = at.call(d2)
+	var n := (p1 - p0).cross(p2 - p0).normalized()
 	return n if n.dot(dir) > 0 else -n
 
 static func face_dir(face: int, a: float, b: float) -> Vector3:
@@ -539,8 +540,8 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 	rng.seed = hash([body.seed, k])
 	var fine := k.y == max_depth
 	var kinds := ["grass", "flower"] if fine else ["tree", "rock"]
-	var mid := face_dir(k.x, a0 + step / 2, b0 + step / 2); var vacant := lots.slice(cities.size()).any(func(c): return c.distance(mid) < c.radius + step * R)
-	for kind in kinds:
+	var mid := face_dir(k.x, a0 + step / 2, b0 + step / 2); var vacant := lots.slice(cities.size()).any(func(c: City): return c.distance(mid) < c.radius + step * R)
+	for kind: String in kinds:
 		var list := []
 		var n: int = {"grass": 700 if body.gem else 340, "flower": 16, "tree": 60, "rock": 60 if body.gem else 20}[kind]
 		if (kind == "tree" and body.tree < 0) or (kind in ["grass", "flower"] and not body.type in ["terra", "exotic"]):
@@ -564,9 +565,9 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var h := _plain_height(dir) if fixed else natural_height(dir)
 			var rule: Array = ECO_FLORA[ecotope(dir, h)]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる
 			if body.gem and not fixed and n_det.get_noise_3dv(dir * R * 1.7) < (.02 if kind == "grass" else -.1) + .12 * rng.randf(): continue   # 足もとの細かな結晶は、寄り集まって床を覆う
-			if h < sea + 2.5 or rng.randf() >= (rule[ECO_COL[kind]] if fixed or not body.gem else 1.0):
+			if h < sea + 2.5 or rng.randf() >= (float(rule[ECO_COL[kind]]) if fixed or not body.gem else 1.0):
 				continue
-			if kind == "tree": s *= rule[1]
+			if kind == "tree": s *= float(rule[1])
 			var nor := normal_at(dir, fixed)
 			if nor.dot(dir) < .86:
 				continue
@@ -726,6 +727,7 @@ func _visit(k: Vector4i, cam: Vector3) -> void:
 			return
 	next_shown[c.mi] = true
 
+# ここから先は裏の糸で、何本も同時に走る。通る関数では、演算 (== や + や in) の両側の型を決めておく。決まっていないと、初めて走る時が重なった時に、エンジンごと落ちる (tests/threads.gd)
 func _job(k: Vector4i) -> void:
 	var r := _build(k)
 	mutex.lock()
@@ -1064,4 +1066,4 @@ func dusk_at(pos: Vector3) -> float:
 # pos (星の座標) から r 以内に遺構があるか
 func _paved(pos: Vector3) -> bool:   # 石室と基壇、ほかの星では参道の敷石も (地球の敷石は、草に埋もれかけている)
 	return ruins.any(func(n): var l: Vector3 = (pos - n.position) * n.basis; return l.length() < HALL + 15 or not body.map and l.z > 0 and l.z < 112 and absf(l.x) < 8.5)
-func ruin_near(pos: Vector3, r: float) -> bool: return ruins.any(func(n): return n.position.distance_to(pos) < r)
+func ruin_near(pos: Vector3, r: float) -> bool: return ruins.any(func(n: Node3D): return n.position.distance_to(pos) < r)
