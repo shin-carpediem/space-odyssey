@@ -126,7 +126,7 @@ func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
 		if out.size() >= (SPOTS if tried <= found.size() else 1) or many + out.size() >= h.limit: break
 		var way: Vector3 = (into.basis * -n).normalized(); var deep := h.solid.thick(l, way, h.solid.box.size.length() * .012)
 		var most := minf(h.most, INF if deep == INF else (h.at.basis * way * deep).length() * SHARE); var size := minf(r * BITE * rng.randf_range(.8, 1.1), minf(most * FLAKE, h.most))
-		if size < (r * BITE * WORTH if tried <= found.size() else .2) or bites.any(_near.bind(h, p, size)) or out.any(func(o: Array) -> bool: return _near(o[0], h, p, size)): continue   # もう欠けている所は、深くしない
+		if size < (minf(r * BITE, h.most) * WORTH if tried <= found.size() else .2) or bites.any(_near.bind(h, p, size)) or out.any(func(o: Array) -> bool: return _near(o[0], h, p, size)): continue   # もう欠けている所は、深くしない
 		var part := h.solid.inside(l + way * deep * .02 if deep < INF else l + way * .1)
 		out.append([[p, size, posmod(rng.randi(), 100000), n * minf(1, most / size)], n, h.solid.parts[maxi(part, 0)][2]])
 	if out.is_empty() and not found.is_empty(): var p: Vector3 = found[0][0]; var n: Vector3 = found[0][1]; var l: Vector3 = found[0][2]; out.append([[p, minf(r * BITE, h.most) * .3], n, h.solid.parts[maxi(h.solid.inside(l - (into.basis * n).normalized() * .1), 0)][2]])   # もう欠ける所がなくても、当たれば、表面が砕けて散る

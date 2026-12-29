@@ -177,7 +177,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
 	if body.theme == "earth":
 		Wonders.build(self); rocks = Footing.new(wonders, R)
-		for n in wonders: isles.append(Isle.around(n.position, n.get_meta("r") + 10, R)); add_child(isles[-1])
+		for n in wonders: isles.append(Isle.around(n.position, n.get_meta("r"), R)); add_child(isles[-1])
 		for c in craters: _keep_isles(c)
 		_tell_craters()
 	if landable: _make_doors()
