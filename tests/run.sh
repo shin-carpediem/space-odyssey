@@ -1,6 +1,6 @@
 #!/bin/sh
 # 全テストを並列に実行する。セーブデータは一時フォルダに隔離し、本物には触れない。
-# 使い方: tests/run.sh [スイート名 ...]
+# 使い方: tests/run.sh [スイート名 ...]。TEST_LOGS にフォルダを渡すと、落ちたスイートのログ全体をそこに残す
 cd "$(dirname "$0")/.." || exit 1
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -17,6 +17,8 @@ one() {
 	code=$?
 	if [ $code -ne 0 ] || grep -qE "$bad" "$tmp/$1.log"; then
 		echo "--- 失敗: $1 (終了コード $code)"; grep -E -A4 "^NG|$bad" "$tmp/$1.log" | grep -vE "Multimesh|multimesh" | head -60
+		[ $code -gt 1 ] && tail -60 "$tmp/$1.log"   # 異常終了と時間切れは、NG の行が出ないので、終わりぎわを見せる
+		[ -n "$TEST_LOGS" ] && mkdir -p "$TEST_LOGS" && cp "$tmp/$1.log" "$TEST_LOGS/"
 		touch "$tmp/failed"
 	else
 		grep -E "^OK" "$tmp/$1.log"
