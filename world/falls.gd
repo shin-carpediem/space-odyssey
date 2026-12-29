@@ -1,5 +1,5 @@
 class_name Falls
-# 地球の滝。水の刻んだ崖、落ちる水、滝つぼ。形はどの滝も同じで、滝つぼだけは、その場所の地面を掘り、岸を地面になじませて作る。
+# 地球の滝。水の刻んだ崖、落ちる水、滝つぼ、水煙。形はどの滝も同じで、滝つぼだけは、その場所の地面を掘り、岸を地面になじませて作る。
 # 座標は、滝つぼの水面を高さ 0、崖の奥から滝つぼへ向かう向きを +z とする、滝の節 (Wonders.build が置く) のもの
 const POOL := Vector2(0, 58)      # 滝つぼの中心 (x, z)
 const HEART := Vector2(0, -42)    # 崖の中心
@@ -81,25 +81,40 @@ static func sheet() -> ArrayMesh:
 		var thick := clampf(.62 - 1.5 * _noise(Vector3(rim.x * .16, 5, 22 * .05)), .1, 1)   # 川底の岩が高い所では、薄い
 		var fat := _noise(Vector3(x * .13, inner * 7, y * .012)) * 2.6 * k + thick * .8   # 筋ごとに、手前へふくらむ
 		return [Vector3(x, LIP - y, rim.y - .6 + 1.7 * t + fat - inner * (.4 + 1.6 * k)), Color(thick, inner, 0), Vector2(x, y), Vector2(t, HALF)]
-	var m := Shape.shader("falls")
+	var m := _skin("falls"); m.render_priority = -2
 	return Shape.merge([[_grid(COLS, UP + DOWN, at.bind(1.0), false), Transform3D(), m], [_grid(COLS, UP + DOWN, at.bind(0.0), false), Transform3D(), m]])
 
 # 滝つぼの水面。星の丸みに沿わせた円盤で、岸の線は地面との境目に任せる
 static func pool() -> ArrayMesh:
 	var at := func(i: int, j: int) -> Array:
 		var a := TAU * j / 60; var q := POOL + Vector2(cos(a), -sin(a)) * (shore(Vector2(cos(a), -sin(a))) + 4) * i / 6; return [Vector3(q.x, -q.length_squared() / 8000, q.y), Color.WHITE, Vector2.ZERO, Vector2.ZERO]
-	return Shape.merge([[_grid(60, 6, at, true), Transform3D(), Themes.mat(Color(.16, .6, .66), 0, 0, .1, 9)]])
+	return Shape.merge([[_grid(60, 6, at, true), Transform3D(), water()]])
+static func disc(r: float) -> ArrayMesh:
+	return _grid(40, 3, func(i: int, j: int) -> Array: return [Vector3(cos(TAU * j / 40), 0, -sin(TAU * j / 40)) * r * i / 3, Color.WHITE, Vector2.ZERO, Vector2.ZERO], true)
+static func water(col := Vector3(.035, .15, .14), churn := 1.0) -> ShaderMaterial:   # churn: 落ちる水の泡と波の輪
+	var m := _skin("pool", {"col": col, "falls": churn}); m.render_priority = -2; return m
+
+# 滝の足もとから立つ水煙。いつもこちらを向く板。UV2 が板の中心からのずれ
+static func spray() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 9:   # 高く立つものが五つ、水面を這うものが四つ
+		var low := i >= 5; var x := (i - 2) * 9.5 if not low else (i - 6.5) * 11.0; var big := 11.0 + 3 * sin(i * 2.3)
+		for q in [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]:
+			st.set_uv(Vector2(q[0], q[1])); st.set_uv2(Vector2(q[0] * big, q[1] * big * (.35 if low else .8))); st.set_color(Color(i / 9.0, 0, 0)); st.set_normal(Vector3.UP); st.add_vertex(Vector3(x, big * (.12 if low else .5), (37.0 if low else 31.0) + 2.5 * sin(i * 1.9)))
+	var m := _skin("spray"); st.set_material(m); return st.commit()
 
 # --- 置く ---
 # 場所が決まった滝に、水と崖を付ける。高さの元を滝つぼの水面に置き直すので、どの滝も同じ形を使える
 static var _made := []
 static func dress(p: Planet, n: MeshInstance3D) -> void:
-	if _made.is_empty(): _made = [sheet(), pool()]
+	if _made.is_empty(): _made = [sheet(), pool(), spray()]
 	var dir := n.position.normalized(); var lows := []
 	for i in 60: var q := POOL + Vector2.from_angle(i * 2.4) * 38 * sqrt(i / 60.0); lows.append(p._plain_height((n.transform * Vector3(q.x, 0, q.y)).normalized()))
 	lows.sort(); var level: float = lows[20]   # 低い側は土手に、高い側は切り通しになる
 	n.position = dir * (p.R + level); p.pools.append([n, (n.transform * Vector3(POOL.x, 0, POOL.y)).normalized(), level])
-	for m in _made: var c := MeshInstance3D.new(); c.mesh = m; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(c)
+	for i in _made.size():
+		var c := MeshInstance3D.new(); c.mesh = _made[i]; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.sorting_offset = [20, 0, 40][i]; n.add_child(c)
+		if i == 2: c.extra_cull_margin = 12; c.visibility_range_end = 900
 
 # dir が滝つぼのまわりなら [岸から外へ何 m か, 水面の高さ]。ほかは []
 const BANK := 35.0

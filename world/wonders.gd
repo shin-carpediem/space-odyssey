@@ -86,7 +86,7 @@ static func mesh(kind: String, name := "") -> ArrayMesh:   # name: 火山と高�
 	if _made.has(kind): return _made[kind]
 	var rock := func(c: Color) -> Material: return Themes.mat(c, 0, 0, .95, 7)
 	var grey: Material = rock.call(Color(.33, .31, .29)); var red: Material = rock.call(Color(.5, .25, .14)); var snow := Themes.mat(Color(.92, .95, 1), 0, 0, .6, 9)
-	var leaf := Themes.mat(Color(.13, .33, .1), 0, 0, .8, 5); var pool := Themes.mat(Color(.16, .6, .66), 0, 0, .1, 9)
+	var leaf := Themes.mat(Color(.13, .33, .1), 0, 0, .8, 5)
 	var r := RandomNumberGenerator.new(); r.seed = kind.hash()
 	var spot := func(far: float) -> Vector3: var a := r.randf() * TAU; return Vector3(cos(a), 0, sin(a)) * sqrt(r.randf()) * far
 	var parts := []
@@ -104,11 +104,11 @@ static func mesh(kind: String, name := "") -> ArrayMesh:   # name: 火山と高�
 				if isle: parts.append(Shape.blob(w * .6, w * .3, w * .6, at.x, h * .97, at.z, leaf))
 		"滝": _made[kind] = Falls.cliff(); return _made[kind]   # 水は Falls.dress が付ける
 		"石灰棚":   # 白い石灰の棚が段々に重なり、棚ごとに青い湯をたたえる
-			var lime := Themes.mat(Color(.9, .89, .84), 0, 0, .7, 0)
+			var lime := Themes.mat(Color(.9, .89, .84), 0, 0, .7, 0); var pool := Falls.water(Vector3(.05, .42, .45), 0)
 			parts.append(Themes.C(62, 70, 16, 0, -22, 0, lime, 26))
 			for i in 7:
 				var w := 60.0 - i * 7.5
-				parts.append(Themes.C(w, w + 3, 9, i * 5.0, i * 5.0 - 8, 0, lime, 26)); parts.append(Themes.C(w - 2.5, w - 2.5, .4, i * 5.0, i * 5.0 + .9, 0, pool, 26))
+				parts.append(Themes.C(w, w + 3, 8, i * 5.0, i * 5.0 - 8, 0, lime, 40)); parts.append(Themes.ring(w - 1.5, 1.5, i * 5.0, i * 5.0 + .1, 0, lime)); parts.append([Falls.disc(w - 1.5), Shape.at(i * 5.0 + 1.1, i * 5.0), pool])   # 縁は湯の華の丸い土手
 		"熱水泉":   # 中心は深い青、縁へ緑・黄・橙と色の帯が乱れながら広がる泉。まわりは白く乾いた湯の華の、低い丘
 			parts.append(_mound(72, func(u, w): return 2.5 * smoothstep(.45, .8, u) * (1 + .3 * w) + 30 * u * u * smoothstep(1.0, .86, u), Shape.shader("spring"), 6, Vector3.ZERO, 40))
 		"氷河":   # 青白い氷の盛り上がりに、砕けた氷の塔が立ち並ぶ
