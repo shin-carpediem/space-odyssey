@@ -36,6 +36,7 @@ func run() -> void:
 	for n in w: wn[n.get_meta("name")] = true
 	var kept := Wonders.SITES.map(func(s): return s[0]).filter(func(s): return not s in Wonders.GONE)
 	check(w.map(func(n): return n.get_meta("name")) == kept and wn.size() == w.size(), "地球の自然遺産は、やめたもののほか、すべて置ける (%d / %d)" % [w.size(), kept.size()])
+	check(w.size() == 24 and range(Wonders.KINDS.size()).all(func(i): return Wonders.SITES.any(func(s): return s[3] == Wonders.KINDS.keys()[i] and s[0] in kept)), "残すのは24か所で、14の種類がすべてある")
 	check(Wonders.GONE.all(func(g): return Wonders.SITES.any(func(s): return s[0] == g)), "やめた遺産も一覧に行を残し、残る物の向きと場所を変えない")
 	check(w.all(func(n): return not p.in_city(n.position.normalized(), n.get_meta("r")) and not p.ruin_near(n.position, n.get_meta("r") + 100)), "街や遺構とは重ならない")
 	check(w.all(func(n): var k: Array = Wonders.KINDS[Wonders.SITES.filter(func(s): return s[0] == n.get_meta("name"))[0][3]]; var h := p.natural_height(n.position.normalized()); return k[0] == 0 or (k[0] > 0) == (h > p.sea)), "陸のものは陸に、海のものは海にある")
@@ -43,10 +44,10 @@ func run() -> void:
 		var arr: Array = w.filter(func(n): return n.get_meta("name") == who)[0].mesh.surface_get_arrays(0); var got := []
 		for i in arr[Mesh.ARRAY_VERTEX].size(): if arr[Mesh.ARRAY_VERTEX][i].y > 0 and arr[Mesh.ARRAY_VERTEX][i].y < 4: got.append(arr[Mesh.ARRAY_COLOR][i])
 		return got
-	check(hem.call("ハワイの火山").all(func(c): return c.s < .2 and c.v < .2) and hem.call("ケニア山").any(func(c): return c.s > .2 and c.v > .25), "海に立つ火山の水ぎわは黒い岩、陸の火山の裾は地面の色")
+	check(hem.call("ガラパゴス諸島").all(func(c): return c.s < .2 and c.v < .2) and hem.call("キリマンジャロ").any(func(c): return c.s > .2 and c.v > .25), "海に立つ火山の水ぎわは黒い岩、陸の火山の裾は地面の色")
 	var red_box: AABB = w.filter(func(n): return n.get_meta("name") == "ウルル")[0].mesh.get_aabb()
 	check(absf(red_box.end.y - 51.97) < .1 and red_box.end.x < 110.1 and red_box.position.x > -110.1 and red_box.end.z < 66.1 and red_box.position.z > -66.1, "赤い一枚岩は、溝を彫っても高さが変わらず、外へふくらまない")
-	for who in ["ヨセミテ", "シュガーローフ"]:
+	for who in ["ヨセミテ"]:
 		var skin: ShaderMaterial = w.filter(func(n): return n.get_meta("name") == who)[0].mesh.surface_get_material(0)
 		check(skin.get_shader_parameter("crag") > 0 and skin.shader.code.contains("uniform float crag"), "%s の割れ目を、岩のシェーダーが描く" % who)   # 無い変数への値は、黙って捨てられる
 		var dome: Mesh = w.filter(func(n): return n.get_meta("name") == who)[0].mesh; var b := dome.get_aabb()
@@ -59,7 +60,7 @@ func run() -> void:
 	check(p.push_out(skirt, .5).distance_to(fuji_mt.position) > 110, "山には登れず、すそで押し返される")
 	var named := w.filter(func(n): return n.get_meta("top") >= 160); var shapes := {}   # 火山と高峰
 	for n in named: shapes[n.mesh] = true
-	check(named.size() == 16 and shapes.size() == 16, "名のある火山と高峰は、一つずつ形が違う (%d / %d)" % [shapes.size(), named.size()])
+	check(named.size() == 7 and shapes.size() == 7, "名のある火山と高峰は、一つずつ形が違う (%d / %d)" % [shapes.size(), named.size()])
 	check(named.all(func(n): return absf(n.mesh.get_aabb().end.y - (140.3 if n.get_meta("top") == 160 else 225.8)) < .1 and n.mesh.get_aabb().position.y < -25), "頂の高さは種類ごとに決まっていて、すそは地面の下まで届く")
 	for n in named.filter(func(m): return m.get_meta("top") == 230):   # 高峰: 頂から 45m より離れた所の、いちばん高い点
 		var pts: PackedVector3Array = n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var tip := pts[0]; var side := 0.0; var skin: ShaderMaterial = n.mesh.surface_get_material(0)
@@ -195,7 +196,7 @@ func run() -> void:
 				var d: Vector3 = (back * p.R + a * r * f).normalized(); var far := d * (p.R + p.ground(d)); var got: Vector3 = p.push_out(far, .6)
 				p.wonders.clear(); var bare: Vector3 = p.push_out(far, .6); p.wonders.assign(all_w)   # 街の建物が押す分は除く
 				if got != bare and n.get_meta("name") not in stuck: stuck.append(n.get_meta("name"))
-	check(walls.size() == 19 and loose.is_empty(), "山の表側では、穴の中でも水の中でも押し返される %s" % [loose])
+	check(walls.size() == 9 and loose.is_empty(), "山の表側では、穴の中でも水の中でも押し返される %s" % [loose])
 	check(stuck.is_empty(), "山の星の真裏には、見えない壁がない %s" % [stuck])
 	title = "エコトープ"
 	eq(p.ecotope(Planet.latlon(-85, 60)), Planet.Eco.SNOW, "極地は雪"); eq(p.ecotope(Planet.latlon(0, -150)), Planet.Eco.WATER, "海は水")
