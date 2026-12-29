@@ -46,8 +46,8 @@ func clear(up: Vector3, room: float) -> bool:
 	for s in land._sites:
 		var l := (up - s.origin) * s.basis   # 遺構から見た位置。+Z が参道
 		if Vector2(l.x, l.z).length() < Planet.HALL + 40 + room or Vector2(l.x, l.z - clampf(l.z, 0, 125)).length() < 26 + room: return false
-	return _doors.all(func(d): return d.distance_to(up) > 9 + room)
-var _doors: Array   # 野の扉の場所。裏の糸からは、節の位置を読めない
+	return _doors.all(func(d: Vector3) -> bool: return d.distance_to(up) > 9 + room)
+var _doors: Array[Vector3]   # 野の扉の場所。裏の糸からは、節の位置を読めない
 # 道と家でふさがっているか (world/wide.py が 8m の升で控えている)
 var _full := PackedByteArray()
 func taken(dir: Vector3) -> bool:
@@ -56,7 +56,7 @@ func taken(dir: Vector3) -> bool:
 	return _full[(j * n + i) >> 3] >> ((j * n + i) & 7) & 1 == 1
 
 func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
-	_doors = land.doors.map(func(d): return d.position); _style = style; crowd.visible = false; add_child(crowd)
+	_doors.assign(land.doors.map(func(d): return d.position)); _style = style; crowd.visible = false; add_child(crowd)
 	# 目印: 遠くの空からも見分けられるよう、中心の一棟だけ大きく建てる
 	var mark: Array = style.plan.centers.reduce(func(a, b): return a if a[2] > b[2] else b); var k := minf(1.8, 48.0 / mark[1])
 	var rest: float = 0.0; for q in style.kinds.size(): if not style.solo[q]: rest = maxf(rest, style.size[q][1] * ZONE[0][3])   # 中心の、いちばん高い家並み
@@ -70,41 +70,53 @@ func _house(id: String, x: float, z: float, r: float, top: float) -> Building:
 
 # 区ごとに建てる形: [高さの順位の下限, 上限, 高さの倍率の下限, 上限, 一つきりの形か, 升ごとに混ぜる形の数]
 const ZONE := [[.66, 1.0, 1.15, 1.7, false, 4], [.30, .80, .75, 1.25, false, 4], [0.0, .38, .6, .95, false, 3], [.0, 1.0, .7, 1.0, true, 3], [0.0, .30, .5, .85, false, 2], [.0, 1.0, .8, 1.1, true, 2]]
+# 裏の糸で、街ふたつぶんが同時に走ることがある。型の決まらない演算を二本の糸が同時に初めて行うとエンジンごと落ちるので、演算と比較に使う値は、必ず型を付けた変数に受ける
 func _prepare(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = sd + index * 31 + 9; var n := int(wide * 2 / STEP) + 4; var tall := PackedFloat32Array(); tall.resize(n * n)
 	for j in n: for i in n:
 		var x := (i - n * .5) * STEP; var z := (j - n * .5) * STEP
 		if x * x + z * z < pow(wide + 25, 2): tall[j * n + i] = land.natural_height((center + (east * x + south * z) / R).normalized()) - h
 	side = n; lift = tall
-	var plain := range(style.kinds.size()).filter(func(q): return not style.solo[q]); plain.sort_custom(func(a, b): return style.size[a][1] < style.size[b][1])
-	var solo := range(style.kinds.size()).filter(func(q): return style.solo[q] and style.size[q][0] > 0); var taste := {}   # 升と区ごとに、少ない種類の形だけを混ぜる。通りごとに表情がまとまり、描く回数も減る
+	var count: int = style.kinds.size(); var girth: Array[float] = []; var tops: Array[float] = []; for q in count: girth.append(style.size[q][0]); tops.append(style.size[q][1])
+	var plain: Array[int] = []; var solo: Array[int] = []
+	for q in count:
+		var alone: bool = style.solo[q]
+		if not alone: plain.append(q)
+		elif girth[q] > 0: solo.append(q)
+	plain.sort_custom(func(a: int, b: int) -> bool: return tops[a] < tops[b]); var taste := {}   # 升と区ごとに、少ない種類の形だけを混ぜる。通りごとに表情がまとまり、描く回数も減る
 	var lots: Array = map.lots; var no := 0
 	for q in range(0, lots.size(), 5):
 		no += 1   # 建てない空き地も数える。番号は道の地図だけで決まる
-		var x: float = lots[q]; var z: float = lots[q + 1]; var room: float = lots[q + 2]; var zone: Array = ZONE[int(lots[q + 4])]; var luck := [rng.randf(), rng.randf(), rng.randi()]
+		var x: float = lots[q]; var z: float = lots[q + 1]; var room: float = lots[q + 2]; var zone: Array = ZONE[int(lots[q + 4])]; var tone := rng.randf(); rng.randf(); var luck := rng.randi(); var special: bool = zone[4]
 		if not open(x, z, room): continue
 		var c := Vector2i((Vector2(x, z) / PLOT).round()); var key := Vector3i(c.x, c.y, int(lots[q + 4]))
 		if not taste.has(key):
-			var from: Array = solo if zone[4] else plain.slice(int(zone[0] * plain.size()), maxi(int(zone[1] * plain.size()), 3)); taste[key] = range(zone[5]).map(func(_i): return from[rng.randi() % from.size()])
-		var fits: Array = taste[key].filter(func(o): return room >= style.size[o][0] * .5); if fits.is_empty(): fits = [taste[key].reduce(func(a, b): return a if style.size[a][0] < style.size[b][0] else b)]
-		var kind: int = fits[luck[2] % fits.size()]; var fit := clampf(room / style.size[kind][0], .35, 1.25); var sc: float = lerpf(zone[2], zone[3], luck[0]) * (1.0 if not zone[4] else fit)
-		if not zone[4]: sc = minf(sc, fit * 2.2)   # 細いのに高すぎる家を作らない
-		var r: float = style.size[kind][0] * fit; var top: float = style.size[kind][1] * sc; var yaw: float = lots[q + 3] + (luck[2] >> 8 & 3) * PI / 2
+			var least: float = zone[0]; var most: float = zone[1]; var mix: int = zone[5]; var from: Array[int] = solo if special else plain.slice(int(least * plain.size()), maxi(int(most * plain.size()), 3))
+			var picked: Array[int] = []; for i in mix: picked.append(from[posmod(rng.randi(), from.size())])
+			taste[key] = picked
+		var choice: Array[int] = taste[key]; var fits: Array[int] = choice.filter(func(o: int) -> bool: return room >= girth[o] * .5)
+		if fits.is_empty():
+			var thin := choice[0]
+			for o in choice: if not girth[thin] < girth[o]: thin = o
+			fits.append(thin)
+		var kind := fits[posmod(luck, fits.size())]; var fit := clampf(room / girth[kind], .35, 1.25); var sc := lerpf(zone[2], zone[3], tone) * (1.0 if not special else fit)
+		if not special: sc = minf(sc, fit * 2.2)   # 細いのに高すぎる家を作らない
+		var r := girth[kind] * fit; var top := tops[kind] * sc; var turn: float = lots[q + 3]; var yaw := turn + (luck >> 8 & 3) * PI / 2
 		var low := rise(x, z); var peak := low
 		for e in 4: var y := rise(x + cos(e * PI / 2 + yaw) * r * .8, z + sin(e * PI / 2 + yaw) * r * .8); low = minf(low, y); peak = maxf(peak, y)
 		var sunk := minf(peak, low + PLINTH * sc - .5) - rise(x, z); var f := Fragile.new(Fragile.BUILDING, "%s:%d" % [prefix, no], at(x, z, sunk, yaw).scaled_local(Vector3(fit, sc, fit)), [], 0)   # 斜面では、いちばん高い角に足もとを合わせ、低い側は石積みで受ける。坂に、家が段々に積み上がる
 		_attach(f, _house(f.id, x, z, r, top + sunk), r, top)
-		var p := _plot(c); p.lots.get_or_add(kind, []).append([f.at, f]); for v in style.vents[kind]: vents.append([Transform3D(at(x, z).basis, f.at * v), f])
-		p.blocks.append([at(x, z, sunk, yaw), r * (1.0 if zone[4] else 1.4), top, f])
+		var p := _plot(c); p.lots.get_or_add(kind, []).append([f.at, f]); for v: Vector3 in style.vents[kind]: vents.append([Transform3D(at(x, z).basis, f.at * v), f])
+		p.blocks.append([at(x, z, sunk, yaw), r * (1.0 if special else 1.4), top, f])
 	var lamps: Array = map.lamps
 	for q in range(0, lamps.size(), 3):
 		if not open(lamps[q], lamps[q + 1], 1): continue
-		var xf := at(lamps[q], lamps[q + 1], 0, lamps[q + 2]); _plot(Vector2i((Vector2(lamps[q], lamps[q + 1]) / PLOT).round())).lamps.append([xf, Fragile.new(Fragile.LAMP, "%s:l%d" % [prefix, q / 3], xf, [], 0)])
+		var xf := at(lamps[q], lamps[q + 1], 0, lamps[q + 2]); _plot(Vector2i((Vector2(lamps[q], lamps[q + 1]) / PLOT).round())).lamps.append([xf, Fragile.new(Fragile.LAMP, "%s:l%d" % [prefix, floori(q / 3.0)], xf, [], 0)])
 	var trees: Array = map.trees if style.has("tree") else []
 	for q in range(0, trees.size(), 2):
 		var s := rng.randf_range(.3, .55); var a := rng.randf() * TAU
 		if not open(trees[q], trees[q + 1], 1): continue
-		var xf := at(trees[q], trees[q + 1], 0, a).scaled_local(Vector3.ONE * s); _plot(Vector2i((Vector2(trees[q], trees[q + 1]) / PLOT).round())).trees.append([xf, Fragile.new(Fragile.TREE, "%s:t%d" % [prefix, q / 2], xf, [], 0)])
+		var xf := at(trees[q], trees[q + 1], 0, a).scaled_local(Vector3.ONE * s); _plot(Vector2i((Vector2(trees[q], trees[q + 1]) / PLOT).round())).trees.append([xf, Fragile.new(Fragile.TREE, "%s:t%d" % [prefix, floori(q / 2.0)], xf, [], 0)])
 
 func _plot(c: Vector2i) -> Plot:
 	if not plots.has(c): var p := Plot.new(); p.mid = Vector2(c) * PLOT; plots[c] = p
