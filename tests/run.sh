@@ -4,7 +4,7 @@
 #         TEST_LOGS にフォルダを渡すと、落ちたスイートのログ全体をそこに残す
 cd "$(dirname "$0")/.." || exit 1
 # スイートの一覧はここだけ。数字は GitHub での秒数で、3 つに分けるときの目安。新しいスイートは名前だけでもよい (40 秒とみなす)
-all="climb:130 foes:114 save:84 sound:79 ground:74 spells:74 ward:70 worlds:64 fly:62 foot:60 magic:46 show:31 pad:27 world:17 towns:8 threads:15 typed:3 pelts:5 data:1 save_towns:60 haven:60 haven_rim:60 haven_near:60 haven_walk:60 haven_city:60 haven_else:60 haven_wide:60 reborn:60 haven_crag:40"
+all="climb:130 foes:114 save:84 sound:79 ground:74 spells:74 ward:70 worlds:64 fly:62 foot:60 magic:46 show:31 pad:27 world:17 towns:8 threads:15 typed:3 pelts:5 data:1 save_towns:60 haven:60 haven_rim:60 haven_near:60 haven_walk:60 haven_city:60 haven_else:60 haven_wide:60 reborn:60 haven_crag:40 breaks:4"
 names() { printf '%s\n' $all | cut -d: -f1; }
 # part k n: 長いものから順に、そのとき合計がいちばん短い組へ入れ、k 番目の組の名前を出す
 part() { printf '%s\n' $all | awk -F: '{print ($2 ? $2 : 40), $1}' | sort -k1,1nr -k2 | awk -v k="$1" -v n="$2" '{m = 1; for (i = 2; i <= n; i++) if (t[i] < t[m]) m = i; t[m] += $1; if (m == k) print $2}'; }
