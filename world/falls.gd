@@ -116,7 +116,7 @@ static func dress(p: Planet, n: MeshInstance3D) -> void:
 	if _made.is_empty(): _made = [sheet(), pool(), spray()]
 	var dir := n.position.normalized(); var lows := []
 	for i in 60: var q := POOL + Vector2.from_angle(i * 2.4) * 38 * sqrt(i / 60.0); lows.append(p._plain_height((n.transform * Vector3(q.x, 0, q.y)).normalized()))
-	lows.sort(); var level: float = lows[20]   # 低い側は土手に、高い側は切り通しになる
+	lows.sort(); var level := maxf(lows[20], p.sea + 2)   # 低い側は土手に、高い側は切り通しになる。海辺では海面より高く盛り、海の水を滝つぼに重ねない
 	for i in n.mesh.get_surface_count():   # 崖の上と棚は、まわりの地面と同じ雪・土・草で覆う
 		var m: ShaderMaterial = n.mesh.surface_get_material(i).duplicate(); m.set_shader_parameter("at", dir * (p.R + level))
 		m.set_shader_parameter("arid", maxf(smoothstep(-.2, -.5, p.moisture(dir, p.lowness(level))), smoothstep(p.sea + 7, p.sea + 3, level))); n.set_surface_override_material(i, m)

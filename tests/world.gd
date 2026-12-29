@@ -66,7 +66,7 @@ func run() -> void:
 		check(side < 190 and skin.get_shader_parameter("crag") > 0 and skin.shader.code.contains("uniform float crag"), "%s の頂は一つに見え、脇の峰は肩まで (%.0f m)。岩の面はまわりの山と同じ絵" % [n.get_meta("name"), side])
 	check(named.all(func(n): var a: Array = n.mesh.surface_get_arrays(0); return Array(a[Mesh.ARRAY_VERTEX]).all(func(q): return q.is_finite() and (Vector2(q.x, q.z).length() < n.get_meta("wall") + 25 or q.y < 3))), "見える山は、押し返される所の外へ、大きくはみ出さない")
 	title = "滝"
-	var steep := 0.0; var slab := []; var shallow := []; var walled := []; var open := []; var out := []; var sunk := []
+	var steep := 0.0; var slab := []; var salty := []; var shallow := []; var walled := []; var open := []; var out := []; var sunk := []
 	for q in p.pools:
 		var n: Node3D = q[0]; var who: String = n.get_meta("name"); var rock: TriangleMesh = n.mesh.generate_triangle_mesh()
 		var way := func(x: float, z: float) -> Vector3: return (n.transform * Vector3(x, 0, z)).normalized()
@@ -77,6 +77,7 @@ func run() -> void:
 				var at: Vector2 = Falls.POOL + ray * (Falls.shore(ray) + e); if at.y < 28: break   # 崖の下
 				var h: float = p.natural_height(way.call(at.x, at.y)) - q[2]
 				if e >= 2 and e <= 6 and h < .1 and not who in slab: slab.append(who)   # 水面の円盤が、岸の地面より上に出る
+				if e >= 0 and e <= 10 and h + q[2] < p.sea + 1 and not who in salty: salty.append(who)   # 海が滝つぼの縁まで来て、水ぎわが二重になる
 				if e <= -4 and h > -.3 and not who in shallow: shallow.append(who)
 				if not is_nan(was): steep = maxf(steep, absf(h - was) / 2)
 				was = h
@@ -93,6 +94,7 @@ func run() -> void:
 			var at: Vector3 = way.call(spot.x, spot.y); at *= p.R + p.wade(at); if p.push_out(at, .6).distance_to(at) > .01 and not who in open: open.append(who)
 		for i in p.doors.size(): if Falls.dug(p, p.doors[i].position.normalized()) != 0: sunk.append(i)
 	check(p.pools.size() == 7 and shallow.is_empty(), "七つの滝すべてに、胸より深い滝つぼがある (%d、浅い %s)" % [p.pools.size(), shallow])
+	check(salty.is_empty(), "滝つぼのまわりの岸は海より高く、海の水が重ならない %s" % [salty])
 	check(slab.is_empty() and steep < 1.6, "滝つぼの水は岸の地面より低く、岸に崖ができない %s (いちばん急な所 %.2f)" % [slab, steep])
 	check(walled.is_empty() and out.is_empty(), "滝の岩は通り抜けられず、見える岩のそばで止まる %s %s" % [walled, out.slice(0, 12)])
 	var by_pool := []   # 地形は裏の糸でも計算する。節 (Node) には表の糸からしか尋ねられないので、裏で違う高さになっていないか比べる
