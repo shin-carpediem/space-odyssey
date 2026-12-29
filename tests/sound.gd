@@ -91,6 +91,7 @@ func grounds() -> void:
 	for i in 3000:
 		var y := 1 - (i + .5) / 1500.0; var d := Vector3(cos(i * 2.39996) * sqrt(1 - y * y), y, sin(i * 2.39996) * sqrt(1 - y * y))
 		seen[Sound.surface(earth, d * (earth.R + earth.wade(d)))] = d
+	for q in earth.pools: var d: Vector3 = q[1]; eq(Sound.surface(earth, d * (earth.R + earth.wade(d))), "water", "滝つぼは水 " + q[0].get_meta("name"))
 	for s in g.sound.steps: check(seen.has(s), "地球に %s がある" % s)
 	eq(Sound.surface(earth, earth.cities[0].center * (earth.R + earth.ground(earth.cities[0].center))), "stone", "街は舗装")
 	eq(Sound.surface(earth, Vector3.UP * (earth.R + earth.ground(Vector3.UP))), "water" if earth.height(Vector3.UP) < earth.sea else "snow", "極地")
