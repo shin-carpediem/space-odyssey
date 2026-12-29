@@ -167,7 +167,6 @@ def cover(uv, f, size):   # 絵の升ごとに、どの三角のどこか
     return who, bar
 
 FAR_RES = 256   # 遠くの体の絵の大きさ
-STEP = 16   # 高さは粗い段で足りる。細かく持つと、ダウンロードが倍になる
 SW = 96   # 毛の束・羽の見本を置く帯の高さ (升)。絵のいちばん下に並べる
 
 def kept(name, body, paint):
@@ -194,11 +193,11 @@ def build(name, body, paint):
     uv = uv * min(fit, 1) / size; t2 = t2.astype(int); r2 = r[vm]; n2 = s.n[vm]
     who, bar = cover(uv, t2, size); on = who >= 0; tri = t2[who[on]]; b = np.clip(bar[on], 0, 1)[:, :, None]; b /= b.sum(1, keepdims=True); p = (r2[tri] * b).sum(1); n = unit((n2[tri] * b).sum(1))
     area = np.linalg.norm(np.cross(r2[t2[:, 1]] - r2[t2[:, 0]], r2[t2[:, 2]] - r2[t2[:, 0]]), axis=1).sum() / 2; texel = np.sqrt(area / max(on.sum(), 1))
-    q = pick(sk, tree, p, n, texel); o = paint(q); img = np.zeros((size, size, 4)); img[on] = np.concatenate([np.clip(o["col"], 0, 1) ** (1 / 2.2), np.clip(o.get("high", np.full(len(p), .5)), .02, 1)[:, None]], 1)
+    q = pick(sk, tree, p, n, texel); o = paint(q); img = np.zeros((size, size, 3)); img[on] = np.clip(o["col"] * (1 + .5 * (o["high"] - .5))[:, None], 0, 1) ** (1 / 2.2)   # 高さは色の濃淡に混ぜる。別に持つと、ダウンロードが倍になる
     near = distance_transform_edt(~on, return_distances=False, return_indices=True); img = img[near[0], near[1]]
-    for i, (key, (fn, x0, x1)) in enumerate(body.swatch.items()):   # 見本: u は幅の向き (-1〜1)、v は根もとから先へ (0〜1)
-        a, c = int(x0 * size), int(x1 * size); U, W = np.meshgrid(np.linspace(-1, 1, SW), np.linspace(0, 1, c - a), indexing="ij"); col = fn(U.ravel(), W.ravel()).reshape(SW, c - a, 3); img[size - SW:, a:c, :3] = np.clip(col, 0, 1) ** (1 / 2.2); img[size - SW:, a:c, 3] = .5
-    img[..., 3] = np.round(img[..., 3] * 255 / STEP) * STEP / 255; Image.fromarray((img * 255 + .5).astype("u1")).save(OUT / f"{name}.png")
+    for i, (key, (fn, x0, x1, *_)) in enumerate(body.swatch.items()):   # 見本: u は幅の向き (-1〜1)、v は根もとから先へ (0〜1)
+        a, c = int(x0 * size), int(x1 * size); U, W = np.meshgrid(np.linspace(-1, 1, SW), np.linspace(0, 1, c - a), indexing="ij"); col = fn(U.ravel(), W.ravel()).reshape(SW, c - a, 3); img[size - SW:, a:c, :3] = np.clip(col, 0, 1) ** (1 / 2.2)
+    Image.fromarray((img * 255 + .5).astype("u1")).save(OUT / f"{name}.png")
     o = paint(pick(sk, tree, r2, n2, 0)); col = np.stack([np.clip(o["fur"], 0, 1), np.clip(o["gloss"], 0, 1), np.zeros(len(r2)), np.ones(len(r2))], 1); names = list(body.bone_at)
     fl = s.flow[vm]; near_mesh = join(names, half(names, r2, n2, tangent(fl, n2), uv, col, body.weights(r2), t2), blades(body, names, size))
     eyes = eyeballs(body, names); body_far = far(body, names, thin, sk, tree, paint)
@@ -217,12 +216,12 @@ def blades(body, names, size):
     if not body.blades: return None
     out = dict(p=[], n=[], t=[], uv=[], col=[], W=[], f=[]); base = 0
     for bone, pts, wide, face, key, both, taper, gloss in body.blades:
-        c = spline(pts, 2) if len(pts) > 2 else np.array(pts, float); m = len(c); T = unit(np.gradient(c, axis=0)); S = unit(np.cross(T, unit(V(*face)))); N = unit(np.cross(S, T)); u = np.linspace(0, 1, m); w = wide * taper(u); x0, x1 = body.swatch[key][1:]
+        c = spline(pts, 2) if len(pts) > 2 else np.array(pts, float); m = len(c); T = unit(np.gradient(c, axis=0)); S = unit(np.cross(T, unit(V(*face)))); N = unit(np.cross(S, T)); u = np.linspace(0, 1, m); w = wide * taper(u); x0, x1, *split = body.swatch[key][1:]
         for sg in ((1, -1) if both else (1,)):
             k = V(sg, 1, 1); p = np.r_[c - S * w[:, None], c + S * w[:, None]] * k; uvv = np.stack([np.tile(x0 + (x1 - x0) * (.02 + .96 * u), 2), np.repeat([1 - (SW - 3) / size, 1 - 3 / size], m)], 1); W = np.zeros((2 * m, len(names))); bn = [bone] * m if isinstance(bone, str) else bone(u)
             for j, b in enumerate(list(bn) * 2): b = b if sg > 0 else left(b); W[j, names.index(b)] = 1
             i = np.arange(m - 1); tri = np.r_[np.stack([i, i + 1, i + m], 1), np.stack([i + 1, i + m + 1, i + m], 1)]; tri = tri if sg > 0 else tri[:, ::-1]
-            for key2, val in (("p", p), ("n", np.r_[N, N] * k), ("t", np.r_[T, T] * k), ("uv", uvv), ("col", np.tile([0, gloss, 1, 1], (2 * m, 1))), ("W", W), ("f", tri + base)): out[key2].append(val)   # 色の B=1 は、薄い葉 (両面を描き、裏も照らす)
+            for key2, val in (("p", p), ("n", np.r_[N, N] * k), ("t", np.r_[T, T] * k), ("uv", uvv), ("col", np.c_[np.tile(u * bool(split), 2), np.tile([gloss, 1, 1], (2 * m, 1))]), ("W", W), ("f", tri + base)): out[key2].append(val)   # 色の B=1 は、薄い葉 (両面を描き、裏も照らす)。R は根もとから先までの位置で、毛束を先へ向かって細い毛に割る
             base += 2 * m
     return {k: np.concatenate(v) for k, v in out.items()}
 
@@ -253,7 +252,7 @@ def far(body, names, thin, sk, tree, paint):
     B = blades(body, names, body.res)
     if B:   # 房と羽は、四枚に一枚を四倍の幅にして残す
         img = np.asarray(Image.open(OUT / f"{body.name}.png")).astype(float) / 255 if (OUT / f"{body.name}.png").exists() else None; keep = body.blades; body.blades = [(b[0], [b[1][0], b[1][len(b[1]) // 2], b[1][-1]] if len(b[1]) > 2 else b[1], b[2] * body.thick, *b[3:]) for b in keep[::body.skip]]; B = blades(body, names, body.res); body.blades = keep
-        px = np.clip((B["uv"] * body.res).astype(int), 0, body.res - 1); px[:, 1] = body.res - SW // 2; B["col"] = np.c_[img[px[:, 1], px[:, 0], :3], np.ones(len(px))]; g = join(names, g, B)
+        px = np.clip((B["uv"] * body.res).astype(int), 0, body.res - 1); B["col"] = np.c_[(img[body.res - SW + 6:body.res - 6, px[:, 0], :3] ** 2.2).mean(0) ** (1 / 2.2), np.ones(len(px))]; g = join(names, g, B)
     return g
 
 def write(name, body, near, eyes, low):
