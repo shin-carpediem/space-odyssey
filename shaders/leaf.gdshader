@@ -41,9 +41,9 @@ void fragment(){
 			if(IN_SHADOW_PASS&&crown.y<0.75) al*=step(0.24,lf.r); // 影には、葉のすき間からこぼれる日を残す
 			if(crown.y<0.25){ al=1.0; shade=1.0; c=mix(vec3(0.072,0.056,0.043)*(0.6+0.8*vnoise(vec3(top*7.0,ny*5.0,tone*30.0))),vec3(0.045,0.058,0.020),smoothstep(2.6,0.2,top)*0.65); } // 遠くの幹も、根もとは苔むす
 		}else if(mode==5){ // 羊歯: 葉軸から両側へ並ぶ小葉
-			float x=uv.x, y=abs(uv.y-0.5)*2.0; float len=sin(3.1416*pow(clamp(x,0.0,1.0),0.62))*0.92+0.02; float q=x*19.0-y*1.6; float s=abs(fract(q)-0.5);
-			float fine=clamp(1.4-fwidth(q)*2.2,0.0,1.0); al=step(y,len)*mix(1.0,step(s,0.40*(1.0-0.75*y/len)+0.02),fine); al=max(al,step(y,0.03)); shade=(0.55+0.6*x)*mix(0.8,1.15,1.0-s*2.0); // 遠くでは小葉を分けない(ちらつく)
-			c=mix(c,vec3(0.10,0.062,0.028),step(0.9,tone)*0.85); c*=0.6*mix(0.4,1.0,smoothstep(0.0,0.45,top))*(0.75+0.5*vnoise(vec3(uv.x*9.0,floor(q),tone*9.0))); // 所々に枯れた株。株の中ほどは暗い
+			float x=uv.x, y=abs(uv.y-0.5)*2.0; float len=sin(3.1416*pow(clamp(x,0.0,1.0),0.62))*0.92+0.02; float q=x*14.0-y*1.6; float s=abs(fract(q)-0.5);
+			float fine=clamp(1.4-fwidth(q)*2.2,0.0,1.0); al=step(y,len)*mix(1.0,step(s,0.33*(1.0-0.8*y/len)+0.02),fine); al=max(al,step(y,0.03)); shade=(0.45+0.7*x)*mix(1.0,mix(0.45,1.3,1.0-s*2.0),fine)*(0.55+0.75*crown.x); // 遠くでは小葉を分けない(ちらつく)
+			c=mix(c,vec3(0.070,0.052,0.030),step(0.9,tone)*0.85); c*=0.85*mix(0.2,1.0,smoothstep(0.0,0.5,top))*(0.75+0.5*vnoise(vec3(uv.x*9.0,floor(q),tone*9.0))); // 所々に枯れた株。株の中ほどは暗い
 		}else if(mode==6){ // 木の根もとに吹きだまった落ち葉。twig には地面の質感 (world/ground.png) を渡す
 			vec2 g=UV*0.85; vec4 lf=textureGrad(twig,fract(uv*0.85+crown),dFdx(g),dFdy(g)); vec2 e=abs(uv-0.5)*2.0; al=smoothstep(0.42,0.62,lf.a+0.25-0.45*dot(e,e)); c=mix(vec3(0.034,0.021,0.013),vec3(0.088,0.060,0.032),fract(lf.a*7.0+tone+top*9.0))*(0.35+0.9*lf.a);
 		}else if(mode==0){

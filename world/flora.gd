@@ -241,11 +241,11 @@ static func woods(b: Body, far: bool) -> Array: return range(FORMS.size()).map(f
 static func fern(c: Color) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = 4; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 11:
-		var a := i * 2.4 + r.randf() * .5; var d := Vector3(cos(a), 0, sin(a)); var z := Vector3(-d.z, 0, d.x); var L := r.randf_range(.6, 1.0); var hi := r.randf_range(.5, .85); var w := L * .24; var at := func(t: float) -> Vector3: return d * L * t + Vector3(0, L * hi * (2.5 * t - 2.35 * t * t) - .03, 0)
+		var a := i * 2.4 + r.randf() * .5; var d := Vector3(cos(a), 0, sin(a)); var z := Vector3(-d.z, 0, d.x); var L := r.randf_range(.6, 1.0); var hi := r.randf_range(.5, .85); var w := L * .19; st.set_color(Color(1, r.randf(), 1)); var at := func(t: float) -> Vector3: return d * L * t + Vector3(0, L * hi * (2.3 * t - 1.6 * t * t) - .03, 0)
 		for k in 4:
 			var p: Vector3 = at.call(k / 4.0); var q: Vector3 = at.call((k + 1) / 4.0); var nor := (q - p).cross(z).normalized(); st.set_normal((nor * signf(nor.y) + Vector3.UP * .4).normalized())
 			for v in [[p, -1], [q, -1], [p, 1], [p, 1], [q, -1], [q, 1]]: st.set_uv(Vector2((k if v[0] == p else k + 1) / 4.0 * .996 + .002, v[1] * .498 + .5)); st.add_vertex(v[0] + z * w * v[1])
-	st.set_material(leaf(c.lerp(Color(.22, .36, .1), .4), 5)); return tight(st.commit())
+	st.set_material(leaf(c.lerp(Color(.2, .25, .1), .6), 5)); return tight(st.commit())
 
 # 倒れた幹と、折れて残った幹。どちらも苔に覆われる。根こそぎ倒れた方は、土の付いた根が立ち上がる
 static func fallen(kind: int) -> ArrayMesh:
