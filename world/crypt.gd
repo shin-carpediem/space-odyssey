@@ -22,6 +22,9 @@ static func line(ruin: Node3D) -> void:
 	mi.mesh = Shape.merge([[mesh, Transform3D(), mat], [Shape.box(5, 22, 5), Shape.at(11, 0, -26), mat]])
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.name = "crypt"; ruin.add_child(mi)
 
+# 中心から d 離れた所の、天井の高さ (石の輪の段のうち、低い方)
+static func roof(d: float) -> float: return lerpf(14, Planet.HALL_H - .1, pow(floorf(pow(clampf(inverse_lerp(APO, 4.5, d), 0, 1), .8) * 11) / 11, .8))
+
 # いちばん近い石室の明かりを、床・壁・番人・飛び散る土くれへ一度に伝える
 const LINES := .75   # 番人が眠る石室の、光の筋の明るさ
 static var lines := LINES; static var _at: Node3D
