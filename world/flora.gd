@@ -188,10 +188,13 @@ static func tube(st: SurfaceTool, pts: Array, rad: Array, seg: int, flute := 0.0
 			for v in [[i, k], [i + 1, k], [i, k + 1], [i, k + 1], [i + 1, k], [i + 1, k + 1]]:
 				var at: Vector3 = rings[v[0]][v[1] % seg]; st.set_color(Color(at.distance_to(pts[v[0]]) / 2, .8, 0, tiles)); st.set_uv2(Vector2(v[1] * TAU / seg, along[v[0]][v[1] % seg])); st.add_vertex(at)
 
-# 点の列の間を三つに分け、もとの点を通る曲線にする。[点, 太さの半分]
+# 点の列の間を四つに分け、点のそばを通るなめらかな曲線 (三次の B スプライン) にする。点をちょうど通る曲線だと、点のところで急に曲がり、太い幹の輪郭に角が残る。[点, 太さの半分]
 static func smooth(pts: Array, rad: Array) -> Array:
 	var way := []; var thick := []; var n := pts.size() - 1
-	for i in n * 3 + 1: var k := mini(i / 3, n - 1); var t := i / 3.0 - k; way.append(pts[k].cubic_interpolate(pts[k + 1], pts[maxi(k - 1, 0)], pts[mini(k + 2, n)], t)); thick.append(cubic_interpolate(rad[k], rad[k + 1], rad[maxi(k - 1, 0)], rad[mini(k + 2, n)], t))
+	for i in n * 4 + 1:
+		var k := mini(i / 4, n - 1); var t := i / 4.0 - k; var at := Vector3.ZERO; var wide := 0.0; var w := [pow(1 - t, 3), 3 * t * t * t - 6 * t * t + 4, -3 * t * t * t + 3 * t * t + 3 * t + 1, t * t * t]
+		for j in 4: var q := clampi(k - 1 + j, 0, n); at += pts[q] * w[j] / 6; wide += rad[q] * w[j] / 6
+		way.append(at); thick.append(wide)
 	return [way, thick]
 
 # 近景 (幹は木肌、葉は小枝の絵) と、遠景 (葉むらの絵の大きな板。幹も同じ材質で一枚にまとめる) を、同じ骨組みから作る。small は若木の茂み用に、近くの絵のまま一枚にまとめる
@@ -202,8 +205,8 @@ static func grown(c: Color, sd: int, o: Dictionary, far := false, small := false
 	var pts := [Vector3(0, -.6, 0), Vector3(0, .1, 0)]; var rad := [o.w * 1.75, o.w * 1.35]; var tilt: Vector3 = Vector3(cos(sd), 0, sin(sd)) * o.lean / 6.0 * o.h * .5
 	for i in 6: pts.append(pts[-1] + Vector3(r.randfn() * o.bend, o.h / 6, r.randfn() * o.bend) + tilt * (1.6 - i * .25)); rad.append(o.w * lerpf(1, .42 if o.low > .45 else .2, i / 5.0))
 	if one: tube(wood, pts, rad, seg, o.flute)
-	else:   # 間近の幹は、節の間を曲線でつないで折れて見えないようにする。通る点は同じ
-		var way := smooth(pts, rad); tube(wood, way[0], way[1], seg, o.flute, 0.0, 3)
+	else:   # 間近の幹は、節の間を曲線でつないで折れて見えないようにする
+		var way := smooth(pts, rad); tube(wood, way[0], way[1], seg, o.flute, 0.0, 4)
 	var tips := []; var up := func(t: float) -> Vector3: var q := t * 5 + 2; return pts[int(q)].lerp(pts[mini(int(q) + 1, 7)], fmod(q, 1))
 	tips.append(pts[-1] + Vector3(0, .3, 0))
 	for i in o.limbs + o.dead:
