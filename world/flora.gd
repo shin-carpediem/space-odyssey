@@ -168,26 +168,25 @@ static func form_of(at: Transform3D) -> int:
 	return 0 if s < .5 else 4 if s > 1.4 else 1 + absi(hash(at.origin.snapped(Vector3.ONE * .01))) % 3
 
 static func bark(moss: float) -> ShaderMaterial:
-	var m := Themes.mat(Color(.36, .3, .25), 0, 0, .9, 6); m.set_shader_parameter("lush", moss); m.set_shader_parameter("ground", load("res://world/ground.png")); return m
+	var m := Themes.mat(Color(.36, .3, .25), 0, 0, .9, 6); m.set_shader_parameter("lush", moss); m.set_shader_parameter("ground", load("res://world/bark.png")); return m
 
 static func woodland(c: Color) -> ShaderMaterial:
 	var m := leaf(c, 4); m.set_shader_parameter("clump", load("res://world/clump.png")); return m
 
-# 点の列に沿って伸びる一本の管。継ぎ目がなく、根もとは flute の分だけひだになって張り出す。木肌の筋が太さによらず軸に沿うよう、中心からの向き・付け根からの長さ (UV2) と太さの半分 (色の r) も持たせる。jag は折れ口のぎざぎざ (終わりの三つの輪)。step は輪の傾きを決める点の幅。細かく分けた曲線では広く取り、急な曲がりで輪どうしが重ならないようにする
+# 点の列に沿って伸びる一本の管。継ぎ目がなく、根もとは flute の分だけひだになって張り出す。木肌の筋が太さによらず軸に沿うよう、中心からの向き・表面に沿って測った付け根からの長さ (UV2) と太さの半分 (色の r)、木肌の絵が周に何回並ぶか (色の a。1/16 ずつ) も持たせる。jag は折れ口のぎざぎざ (終わりの三つの輪)。step は輪の傾きを決める点の幅。細かく分けた曲線では広く取り、急な曲がりで輪どうしが重ならないようにする
 static func tube(st: SurfaceTool, pts: Array, rad: Array, seg: int, flute := 0.0, jag := 0.0, step := 1) -> void:
-	var rings := []; var x := Vector3(.93, .2, .3); var n := pts.size(); var along := [0.0]
-	for i in n - 1: along.append(along[i] + pts[i].distance_to(pts[i + 1]))
+	var rings := []; var x := Vector3(.93, .2, .3); var n := pts.size(); var along := []; var tiles := clampf(roundf(TAU * (rad[0] + rad[-1]) / 2 * 1.25), 1, 16) / 16
 	for i in n:
 		var y: Vector3 = (pts[mini(i + step, n - 1)] - pts[maxi(i - step, 0)]).normalized() if i < n - 1 or jag == 0 else (pts[1] - pts[0]).normalized()
 		x = (x - y * x.dot(y)).normalized(); var z := y.cross(x); var ring := []
 		for k in seg:
 			var a := k * TAU / seg; var d := x * cos(a) + z * sin(a)
 			ring.append(pts[i] + d * rad[i] * (1 + flute * pow(1 - i / float(n), 3) * (cos(a * 5 + 1) + .5 * cos(a * 3))) + y * (jag * (sin(k * 2.7) * .5 + sin(k * 4.9) * .5) if i >= n - 3 and i < n - 1 else 0.0))
-		rings.append(ring)
+		rings.append(ring); along.append(range(seg).map(func(k): return along[i - 1][k] + ring[k].distance_to(rings[i - 1][k]) if i > 0 else 0.0))
 	for i in n - 1:
 		for k in seg:
 			for v in [[i, k], [i + 1, k], [i, k + 1], [i, k + 1], [i + 1, k], [i + 1, k + 1]]:
-				var at: Vector3 = rings[v[0]][v[1] % seg]; st.set_color(Color(at.distance_to(pts[v[0]]) / 2, .8, 0)); st.set_uv2(Vector2(v[1] * TAU / seg, along[v[0]])); st.add_vertex(at)
+				var at: Vector3 = rings[v[0]][v[1] % seg]; st.set_color(Color(at.distance_to(pts[v[0]]) / 2, .8, 0, tiles)); st.set_uv2(Vector2(v[1] * TAU / seg, along[v[0]][v[1] % seg])); st.add_vertex(at)
 
 # 点の列の間を三つに分け、もとの点を通る曲線にする。[点, 太さの半分]
 static func smooth(pts: Array, rad: Array) -> Array:

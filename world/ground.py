@@ -1,6 +1,6 @@
 """地面の質感の型 (world/ground.png) を作る。どの面も継ぎ目なく並ぶ高さの絵で、terrain.gdshader が色と凹凸の両方に使う。
 R 芝 (重なり合う葉) / G 小石と土 / B 割れて面の立った岩 / A 落ち葉
-作り直す (葉の leaf.png・clump.png も): uv run --with numpy --with scipy --with pillow python world/ground.py"""
+作り直す (葉の leaf.png・clump.png と、木肌の bark.png も): uv run --with numpy --with scipy --with pillow python world/ground.py"""
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
@@ -85,3 +85,17 @@ for quad in range(4):
         lum[m] = np.clip((.12 + .62 * i / 560) * r.uniform(.75, 1.25) + .1 * (cy - y) / cr, .03, 1); al[m] = 1   # 絵の上側が明るい
     sheet[quad // 2 * M:quad // 2 * M + M, quad % 2 * M:quad % 2 * M + M] = np.stack([lum, al], -1)
 Image.fromarray((sheet * 255).astype(np.uint8), "LA").save(__file__.replace("ground.py", "clump.png"), optimize=True)
+
+# 老木の木肌 (world/bark.png)。横が幹の周、縦が軸。R 縦に長い皮の板と、その間の細い割れ目の高さ / G B その横と縦の傾き (.5 が平ら) / A 苔の短い毛
+def slope(h): return [np.clip(.5 + (np.roll(h, -1, k) - np.roll(h, 1, k)) * N / 2 / 120, 0, 1) for k in (1, 0)]
+def plates(nx, ny, warp):   # 継ぎ目なく並ぶ縦長の板。境までの近さと、板の番号。上下の板との境は浅くし、割れ目が網目ではなく縦の筋につながるようにする
+    p = (np.stack(np.meshgrid(np.arange(nx), np.arange(ny)), -1).reshape(-1, 2) + r.random((nx * ny, 2)) * .9 + np.stack([np.zeros(nx * ny), np.tile(np.arange(nx) % 2 * .5, ny)], -1)) / (nx, ny) % 1
+    big = np.concatenate([p + [i, j] for i in (-1, 0, 1) for j in (-1, 0, 1)]) * (nx, ny); w = np.stack([noise(1.7), noise(1.7)], -1) - .5
+    d, i = cKDTree(big).query((np.stack([xx, yy], -1) + w * (warp / nx, warp / ny)) * (nx, ny), k=2); q = np.abs(big[i[..., 0]] - big[i[..., 1]]); return d[..., 1] - d[..., 0] + .3 * (q[..., 1] / (q.sum(-1) + 1e-6)) ** 2, i[..., 0] % (nx * ny)
+r = np.random.default_rng(11)
+e, i = plates(12, 3, 1.1); e2, i2 = plates(28, 11, 1.0); f = np.fft.fftfreq(N) * N
+fibre = norm(np.fft.ifft2(np.fft.fft2(r.standard_normal((N, N))) * np.exp(-(np.hypot(f[None] / 90, f[:, None] / 14)) ** 2) * (np.hypot(f[None], f[:, None]) > 6)).real)   # 軸に沿う細い繊維
+top = np.clip(e / .34, 0, 1) ** .55; flake = np.clip(e2 / .16, 0, 1) ** .7
+bark = norm(top * (.62 + .16 * r.random(36)[i] + .20 * r.random(308)[i2]) * (.88 + .12 * flake) + .20 * (fibre - .5) * (.4 + .6 * top) + .08 * noise(.7), .2, 99.8)
+moss = norm(strokes(26000, 9, 1.1, .2) + .55 * noise(1.1), .5, 99.5)
+Image.fromarray((np.stack([bark, *slope(gaussian_filter(bark, .7, mode="wrap")), moss], -1) * 255).astype(np.uint8), "RGBA").save(__file__.replace("ground.py", "bark.png"), optimize=True)
