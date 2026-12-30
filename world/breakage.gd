@@ -316,12 +316,12 @@ func _finish(h: Host, use: bool) -> void:
 	if not use: h.made = {}; return
 	var fresh: Array = h.made.fresh; var struck := fresh.any(func(f): return f[0].size() > 2)
 	if h.stale and not struck:   # 裏で削っている間に、戻る段が進んだ。一つ前の段として見せてから、削り直す。捨てると、計算が遅い時に、終わりまで姿が変わらない
-		h.chunks.assign(h.made.chunks); h.show.call(Cut.mesh(h.made.parts)); h.made = {}; h.now = []; _start(h); return
+		h.chunks.assign(h.made.chunks); h.show.call(Cut.mesh(h.made.parts, true)); h.made = {}; h.now = []; _start(h); return
 	h.stale = false; h.bites = h.made.bites; h.chunks.assign(h.made.chunks); h.now = h.made.now; h.local = h.made.local
 	if h.chunks.is_empty(): _open.erase(h)
 	else: _open[h] = true
 	if struck: h.full = []; h.level = 0; _healing.erase(h); _note(h)   # 戻る途中でまた壊れたら、そこで止まる
-	h.show.call(Cut.mesh(h.made.parts) if not h.bites.is_empty() else null); h.made = {}
+	h.show.call(Cut.mesh(h.made.parts, true) if not h.bites.is_empty() else null); h.made = {}
 	for f in fresh:
 		if not broke: break
 		if f[0].size() < 3 or f[0][2] >= 0: broke.call(f[0][0], f[1], f[0][1], f[2]); continue

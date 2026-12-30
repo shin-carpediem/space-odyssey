@@ -122,8 +122,8 @@ static func _tone(core: ShaderMaterial, skin: ShaderMaterial, of: PackedColorArr
 	for i in range(0, of.size(), step): if of[i].a < .5 and at[i].y > low: sum += of[i]; many += 1   # a は雪
 	if many > 0: core.set_meta("toned", true); core.set_shader_parameter("base", Color(sum.r, sum.g, sum.b) / many * (.8 if core.has_meta("deep") else FRESH))
 
-static func mesh(parts: Array) -> ArrayMesh:
-	var out := ArrayMesh.new()
+static func mesh(parts: Array, keep := false) -> ArrayMesh:   # keep: 頂点を、立つ面 (footing.gd) が読めるように持たせる
+	var out := ArrayMesh.new(); if keep: out.set_meta("parts", parts)
 	for q in parts:
 		if q[0][Mesh.ARRAY_INDEX].is_empty(): continue
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q[0]); out.surface_set_material(out.get_surface_count() - 1, q[1])

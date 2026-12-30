@@ -23,7 +23,8 @@ class Rock:
 	func read(wait: bool) -> void:
 		if _job < 0 and _mesh != node.mesh:
 			var parts := []; var m := node.mesh; box = m.get_aabb(); high = at.origin.length() + box.end.y + 8
-			for i in m.get_surface_count():
+			for q: Array in m.get_meta("parts", []): if not Footing.hollow(q[1]): parts.append([q[0][Mesh.ARRAY_VERTEX], q[0][Mesh.ARRAY_INDEX], q[1]])   # 欠けた形 (cut.gd) は、頂点を持っている。描く側から読み戻すと、画面が止まる
+			for i in 0 if m.has_meta("parts") else m.get_surface_count():
 				var skin := m.surface_get_material(i) as ShaderMaterial
 				if Footing.hollow(skin): continue
 				var a := m.surface_get_arrays(i); parts.append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(), skin])   # 番号のないメッシュは空
