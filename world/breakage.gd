@@ -372,8 +372,8 @@ static func _core(m: Material) -> Material:
 				1, 6: return Themes.mat(Color(.58, .45, .32), 0, 0, .9, 6)   # 木の芯
 				7:
 					var o := m.duplicate()
-					if m.get_shader_parameter("vivid") is bool: o.set_meta("deep", true)   # 火山。割れ口の色は、頂点の色の平均より濃い溶岩
-					if m.get_shader_parameter("crag") is float: o.set_meta("light", true); o.set_shader_parameter("crag", 1.45)   # 名のある山。奥まで、まわりと同じひびが読める明るさに
+					var got: Variant = m.get_shader_parameter("crag"); var crag := 0.0; if got is float: crag = got   # 決めていない材質も、0 を返す
+					if crag > 0.0: o.set_meta("light", true); o.set_shader_parameter("crag", 1.45)   # 名のある山。奥まで、まわりと同じひびが読める明るさに
 					o.set_shader_parameter("moss", 0.0); o.set_shader_parameter("base", c * Cut.FRESH); return o   # 地層も割れ目も、そのまま中へ続く
 				4, 8: return Themes.mat(c.darkened(.35), 0, .1, .6, 4)
 				9: return Themes.mat(c.lerp(Color(.45, .62, .72), .35), 0, 0, .3, 7) if c.get_luminance() > .7 and c.b > c.r * .9 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い

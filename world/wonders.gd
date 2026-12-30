@@ -114,6 +114,7 @@ static func _carved(kind: String, name: String, ground: Callable) -> ArrayMesh:
 	if not _made.has(skin):
 		var m := Themes.mat(rock, 0, 0, .95, 7); m.set_shader_parameter("vivid", true); _made[skin] = m
 		if not fire: m.set_shader_parameter("crag", 1.0); m.set_shader_parameter("ground", load("res://world/ground.png"))
+		else: m.set_meta("deep", true)   # 割れ口の色は、頂点の色の平均より濃い溶岩 (cut.gd)
 	st.set_material(_made[skin]); var out := st.commit(); out.set_meta("snow", [at, c]); return out
 
 # --- 立つ面 (footing.gd が尋ねる) --- l は節の座標で、足もとの面に当たった所

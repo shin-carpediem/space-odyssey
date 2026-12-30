@@ -116,7 +116,7 @@ static func _tone(core: ShaderMaterial, skin: ShaderMaterial, of: PackedColorArr
 	if done or not own: return
 	var sum := Color(0, 0, 0); var step := maxi(floori(of.size() / 400.0), 1); var many := 0
 	for i in range(0, of.size(), step): if of[i].a < .5 and at[i].y > low: sum += of[i]; many += 1   # a は雪
-	if many > 0: core.set_meta("toned", true); core.set_shader_parameter("base", Color(sum.r, sum.g, sum.b) / many * (FRESH if core.has_meta("light") or not core.has_meta("deep") else .8))
+	if many > 0: core.set_meta("toned", true); core.set_shader_parameter("base", Color(sum.r, sum.g, sum.b) / many * (.8 if core.has_meta("deep") else FRESH))
 
 static func mesh(parts: Array) -> ArrayMesh:
 	var out := ArrayMesh.new()
@@ -349,5 +349,5 @@ static func _glint(c: Array[Plane], i: int, p: Vector3, box: AABB) -> Color:
 static func _shade(p: Vector3, cell: float, ma: Material) -> Color:
 	if ma.has_meta("bare"): return Color(0, 0, 0, 0)   # 頂点の色を、色ではなく濡れ方などに使う材質
 	var got: Variant = ma.get_shader_parameter("base") if ma is ShaderMaterial else null; var base := Color.WHITE; if got is Color: base = got
-	var k := lerpf(.62 if ma.has_meta("light") else .42, 1.18, _bump(p, cell)) * (1 + .3 * _n.get_noise_3dv(p / cell * Vector3(.4, 2.2, .4) + Vector3.ONE * 40))
+	var k := lerpf(.62 if ma.has_meta("light") or ma.has_meta("deep") else .42, 1.18, _bump(p, cell)) * (1 + .3 * _n.get_noise_3dv(p / cell * Vector3(.4, 2.2, .4) + Vector3.ONE * 40))
 	var o := base * k; o.a = 0; return o
