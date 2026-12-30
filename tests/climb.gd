@@ -137,21 +137,27 @@ func cross(n: MeshInstance3D, kind: String, run_: bool) -> void:
 	for x in range(-120, 121, 3): for z in range(-120, 121, 3): var hit := tri.intersect_ray(Vector3(x, 400, z), Vector3.DOWN); if not hit.is_empty() and hit.position.y > tip.y: tip = hit.position
 	var top_dir := (n.transform * tip).normalized(); var out := (n.basis * Vector3(tip.x, 0, tip.z)).normalized() if Vector2(tip.x, tip.z).length() > 5 else n.basis.x
 	var from := (n.position + out * far).normalized(); var goal := (n.position - out * far).normalized(); var w := Walker.new(); w.place(from * (p.R + p.wade(from)), -out)
-	var t := 0.0; var up_t := -1.0; var deep := 0.0; var hover := 0.0; var jerk := 0.0; var blind := 0; var air := 0; var stuck := 0.0; var last := w.pos; var seen_top := -1e9
+	var t := 0.0; var up_t := -1.0; var deep := 0.0; var hover := 0.0; var jerk := 0.0; var blind := 0; var air := 0; var stuck := 0.0; var last := w.pos; var seen_top := -1e9; var hidden := false; var from_eye := w.eye(p).origin
 	while t < 420:
 		var aim := top_dir if up_t < 0 else goal; var up := w.pos.normalized(); w.facing = (aim * w.pos.length() - w.pos).slide(up).normalized(); var was := w.pos
 		w.step(p, Vector2.ZERO, Vector2(0, 1), run_, false, STEP); t += STEP; frame += 1; up = w.pos.normalized(); var r := w.pos.length()
 		var hit := tri.intersect_ray(inv * (up * (r + 1.7)), inv.basis * -up); var top := (n.transform * (hit.position as Vector3)).length() if not hit.is_empty() else 0.0; var land := p.R + maxf(p.height(up), p.water(up) - p.sink(up)); var face := maxf(top, land); var tilt := (n.basis * (hit.normal as Vector3)).dot(up) if top > land else 1.0   # 面に垂直に測る。垂直に近い壁では、足が 1mm 離れただけでも、真下の面は何 cm も下にある
 		var skim := maxf(face, p.R + p.water(up) + .05) if run_ and face > p.R + p.water(up) - .75 else face   # 走れば水の上に立つ
 		var bath := 1.2 if kind in ["石灰棚", "熱水泉"] else 0.0   # 湯の深さ
-		deep = maxf(deep, (face - r - bath) * absf(tilt))
+		var sunk := (face - r - bath) * absf(tilt)
+		if sunk > .06:   # 垂直な岩の角をかすめる光は、始める高さしだいで当たったり外れたりする。前後左右 3mm のどこでも埋まっている時だけ数える
+			for e: Vector3 in [w.facing * .003, -w.facing * .003, w.facing.cross(up) * .003, -w.facing.cross(up) * .003]:
+				var by := tri.intersect_ray(inv * (up * (r + 1.7) + e), inv.basis * -up); sunk = minf(sunk, (maxf((n.transform * (by.position as Vector3)).length() if not by.is_empty() else 0.0, land) - r - bath) * absf(tilt))
+		deep = maxf(deep, sunk)
 		if w.grounded and not w.grip: hover = maxf(hover, (r - skim - bath) * absf(tilt))
 		if not w.grounded: air += 1
 		jerk = maxf(jerk, r - was.length())
 		# 目が岩の外にあるか: 目から真上に、くぐれない面がない。前後左右 15cm も
 		var eye := w.eye(p).origin
+		# 体から目が見通せるか。体が薄い角の横を抜ける一コマだけは、前の目から岩を通らずに着いていればよい。二コマ続けば、壁の向こうに出ている
+		var cut := not tri.intersect_segment(inv * (w.pos + up * 1.2), inv * eye).is_empty(); var past := cut and (hidden or not tri.intersect_segment(inv * from_eye, inv * eye).is_empty()); hidden = cut; from_eye = eye
 		for q in [Vector3.ZERO, w.facing * .15, -w.facing * .15, w.facing.cross(up) * .2, -w.facing.cross(up) * .2]:
-			var over := tri.intersect_ray(inv * (eye + q), inv.basis * up); if not over.is_empty() and kind != "巨木の森" and _inside(faces, over) or not tri.intersect_segment(inv * eye, inv * (eye + q * 1.001 + up * .001)).is_empty() or not tri.intersect_segment(inv * (w.pos + up * 1.2), inv * eye).is_empty(): blind += 1; if OS.get_environment("V") != "" and blind % 40 == 1: print("  目 %.1fs 足 %s 目 %s 手 %s ずれ %s 上 %s" % [t, inv * w.pos, inv * (eye + q), inv.basis * w.grip, (inv.basis * w.lean).length(), over.get("position")])
+			var over := tri.intersect_ray(inv * (eye + q), inv.basis * up); if not over.is_empty() and kind != "巨木の森" and _inside(faces, over) or not tri.intersect_segment(inv * eye, inv * (eye + q * 1.001 + up * .001)).is_empty() or past: blind += 1; if OS.get_environment("V") != "" and blind % 40 == 1: print("  目 %.1fs 足 %s 目 %s 手 %s ずれ %s 上 %s" % [t, inv * w.pos, inv * (eye + q), inv.basis * w.grip, (inv.basis * w.lean).length(), over.get("position")])
 		if up_t < 0: seen_top = maxf(seen_top, r)
 		if up_t < 0 and up.angle_to(top_dir) * p.R < .4: up_t = t
 		if up_t > 0 and (up.angle_to(goal) * p.R < 2 or (w.pos - n.position).dot(out) < -far + 3): break

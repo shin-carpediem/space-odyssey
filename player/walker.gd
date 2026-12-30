@@ -95,8 +95,9 @@ func _climb(p: Planet, lp: Vector3, run: bool, dt: float) -> float:
 	pos = p.position + p.push_out(up * foot, .6)
 	var head := pos - p.position + up * (EYE - .08)   # 歩く揺れで、いちばん下がった目
 	var tall := up * .16; var clear := func(at: Vector3, far: float) -> Vector3: return p.rocks.room(p.rocks.room(at, far) + tall, far) - tall   # 揺れの底と上の、両方の高さで離れる
-	var want: Vector3 = clear.call(head, .5) - head; lean = lean.lerp(want, 1 - exp(-14 * dt))
-	if not clear.call(head + lean, .3).is_equal_approx(head + lean) or p.rocks.sight(head, head + lean, .2) != head + lean: lean = want   # 間に合わなければ、すぐに離れる
+	var inside := func(to_: Vector3) -> bool: return p.rocks.under((head + to_).normalized(), (head + to_).length()) > (head + to_).length()
+	var want: Vector3 = clear.call(head, .5) - head; var held := lean; lean = lean.lerp(want, 1 - exp(-14 * dt))
+	if not clear.call(head + lean, .3).is_equal_approx(head + lean) or p.rocks.sight(head, head + lean, .2) != head + lean: lean = held if inside.call(want) and not inside.call(held) else want   # 間に合わなければ、すぐに離れる。頭がちょうど岩の面に触れたコマでは、よける先が岩の中になることがある。その時は動かない
 	return impact
 
 # 歩くときの頭の揺れの進み。底に来たときが、足の着く瞬間 (sound.gd の足音もこれに合わせる)

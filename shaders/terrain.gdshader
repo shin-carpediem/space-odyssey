@@ -108,10 +108,10 @@ void fragment(){
 		float rp=sin(dot(lp,vec3(0.9,0.3,0.5))*3.2+mid*9.0+big*30.0); float flat_k=(1.0-rocky)*smoothstep(160.0,12.0,dist);
 		bh+=rp*0.13*flat_k; ALBEDO*=1.0+0.13*rp*flat_k; ALBEDO*=mix(0.82,1.12,smoothstep(0.35,0.65,dot(tri(lp*0.004),w)));
 	}
-	if(style==7) NORMAL=normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*face,0.0)).xyz); else NORMAL=bump(NORMAL,VERTEX,bh);
-	float facing=dot(n,sun_l); vec3 sv=normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*sun_l,0.0)).xyz); // 日にはっきり背を向けた斜面では、細かな凹凸も日を拾わない。拾うと、陰の岩山に橙の点が散る
-	if(style==7) NORMAL=normalize(NORMAL-sv*max(dot(NORMAL,sv)-max(facing,0.0)*4.0,0.0)*step(-0.12,dot(up,sun_l))); // 日がかすめるだけの丘の面では、劈開面も日を拾わない。拾うと、影の網目が点々に出る
-	NORMAL=normalize(NORMAL-sv*max(dot(NORMAL,sv)-smoothstep(-0.22,-0.08,facing),0.0)*step(-0.12,dot(up,sun_l))*earthly); // 日がかすめるだけの斜面 (facing が0の前後) の割れ目は残す。地球だけ。ほかの星では、低い日が拾う割れ目が岩肌の見どころ
+	vec3 sv=normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*sun_l,0.0)).xyz);
+	if(style==7){ // 日がかすめるだけの丘の面では、劈開面も日を拾わない。拾うと、影の網目が点々に出る
+		NORMAL=normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*face,0.0)).xyz); NORMAL=normalize(NORMAL-sv*max(dot(NORMAL,sv)-max(dot(n,sun_l),0.0)*4.0,0.0)*step(-0.12,dot(up,sun_l)));
+	} else { vec3 bare=NORMAL; NORMAL=bump(NORMAL,VERTEX,bh); if(earthly>0.0) NORMAL=graze(bare,NORMAL,sv); } // 地球だけ。ほかの星では、低い日が拾う割れ目が岩肌の見どころ
 	EMISSION=glow+vec3(1.0,0.25,0.04)*lava*smoothstep(0.06,-0.02,t)*3.0*mid;
 	vec3 wild=ALBEDO; float orbit=smoothstep(1100.0,2600.0,dist); // 宇宙から見る街は、真円の色面ではなく、縁のほつれた淡い染み
 	for(int i=0;i<city_n;i++){

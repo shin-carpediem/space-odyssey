@@ -36,6 +36,7 @@ var held := false            # ブラウザ: マウスを捕まえていたか
 
 func _ready() -> void:
 	Controls.setup(); Settings.restore()
+	if not get_tree().node_added.is_connected(Shape.unlit): get_tree().node_added.connect(Shape.unlit)   # いちばん先に。この後に置く物すべてを見る
 	get_tree().paused = false
 	progress.restore()
 	get_viewport().size_changed.connect(_fit_scale)
@@ -50,7 +51,7 @@ func _ready() -> void:
 	world.add_child(cam)
 	cam.near = .15; cam.far = 600000; cam.fov = 70
 	cam.make_current()
-	lamp.spot_range = 70; lamp.spot_angle = 38; lamp.light_energy = 4
+	lamp.spot_range = 70; lamp.spot_angle = 38; lamp.light_energy = 4; lamp.light_cull_mask &= ~Shape.UNLIT
 	cam.add_child(lamp)
 	var warm := OmniLight3D.new(); warm.omni_range = 220; warm.light_energy = .0001; cam.add_child(warm)   # 見えない灯り。技の灯りが初めて点く瞬間に、見えている物すべての描き方を作り直して画面が止まるのを防ぐ
 	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam); Pelt.warm(cam); Rebirth.warm(cam); Town.warm(cam)
@@ -76,6 +77,7 @@ func _start_by_city() -> void:
 	walker.place(p.position + dir * (p.R + p.ground(dir)), face); walker.pitch = .08
 	cam.fov = 75; near = p; mode = Mode.WALK
 	settle_ship()
+	p.prepare_ground(walker.eye(p).origin - p.position)
 	shift_origin(walker.pos)
 	hud.say(p.body.label(), 5)
 

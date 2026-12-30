@@ -11,6 +11,22 @@ static func shader(n: String, params := {}) -> ShaderMaterial:
 		m.set_shader_parameter(k, params[k])
 	return m
 
+# 光を受けない物 (空、靄、技の光) を、手もとの灯りの対象から外す。対象のままだと、灯りが点く瞬間に、見た目は同じなのに描き方が作り直され、画面が止まる。加わる物を一つずつ見る (core/main.gd の node_added)
+const UNLIT := 2             # 光を受けない物だけの層
+static func unlit(n: Node) -> void:
+	if n is GeometryInstance3D and glows(n): n.layers = UNLIT
+static func glows(n: GeometryInstance3D) -> bool:   # 面のすべてが、光を受けない材質か
+	if n.material_override: return _flat(n.material_override)
+	var m: Mesh = n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else n.mesh if n is MeshInstance3D or n is CPUParticles3D else null
+	return m != null and m.get_surface_count() > 0 and range(m.get_surface_count()).all(func(i): return _flat(n.get_active_material(i) if n is MeshInstance3D else m.surface_get_material(i)))
+static func _flat(m: Material) -> bool:
+	if m is BaseMaterial3D: return m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m is ShaderMaterial and m.shader != null and _plain(m.shader)
+static var _plains := {}     # シェーダー: 光を受けないか
+static func _plain(s: Shader) -> bool:
+	if not _plains.has(s): _plains[s] = RegEx.create_from_string("(?m)^render_mode[^;]*\\bunshaded\\b").search(s.code) != null
+	return _plains[s]
+
 static func v3(c: Color) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 

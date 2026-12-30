@@ -19,6 +19,7 @@ func run() -> void:
 	await town()
 	await living()
 	await planets()
+	lamped("技を使い終えた後")
 
 func cast(n: String) -> void:
 	m.current = m.spells.filter(func(s): return s.name == n)[0]
@@ -51,6 +52,7 @@ func glimpses() -> void:
 		check(await until(func(): return g.lamp.visible == night, 2), "夜だけ灯りが点く")
 		check(await until(func(): return not shown.call(), 3), "使わない間は描かない")
 		if not night: continue
+		lamped("夜の草原")
 		g.star.position = earth.position + up; check(await until(func(): return roots.all(func(n): return n.visible), 2), "灯りが切りかわると、もう一度描く")
 	var again := roots.filter(func(n): return n.is_in_group("glimpse")); eq(again.size(), 2, "触れた時に描き直すのは、陣と動物だけ")
 	Controls.touch = true; g._fit_scale(); var from := {}   # スマホで、初めて画面に触れた時
@@ -60,6 +62,12 @@ func glimpses() -> void:
 	var at := from.values(); at.sort(); check(from.size() == 2 and again.all(func(n): return from.has(n)) and range(1, at.size()).all(func(i): return at[i] - at[i - 1] >= 10), "影の描き方が切りかわると、一つずつ間をあけて、もう一度描く %s" % [at])
 	Fx._hide_soon(roots[0]); await frames(30); Fx._hide_soon(roots[0]); await frames(40); check(roots[0].visible, "途中でもう一度頼まれたら、早く隠さない")
 	check(await until(func(): return not shown.call(), 3), "済めばまた隠れる"); g._fit_scale(); check(not shown.call(), "切りかわらなければ、描かない"); Controls.touch = false; g._fit_scale(); g.star.position = home
+
+# 手もとの灯りの対象から外すのは、光を受けない物だけで、漏れもないこと。漏れると、灯りが点く瞬間に描き方が作り直される
+func lamped(what: String) -> void:
+	var all := root.find_children("*", "GeometryInstance3D", true, false); var bad := all.filter(func(n): return Shape.glows(n) != (n.layers == Shape.UNLIT))
+	check(bad.is_empty() and all.any(func(n): return Shape.glows(n)), "%s: 灯りの対象が正しい %d 個のうち、違う物 %s" % [what, all.size(), bad.slice(0, 5)])
+	check(not (g.lamp.light_cull_mask & Shape.UNLIT) and g.lamp.light_cull_mask & 1, "灯りは、光を受ける物だけを照らす")
 
 func trees() -> void:
 	title = "木と岩"

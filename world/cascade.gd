@@ -72,8 +72,8 @@ func _river(z: float) -> Vector3:
 func valley(at: Vector2) -> float: return 1.0 if front() - at.y > stream.x else maxf(_shore(at), _head(at.y))
 func _shore(at: Vector2) -> float:   # 川の横の岸だけ
 	var s := front() - at.y
-	var r := _river(at.y); var d := absf(at.x - r.x) / _slant(at.y)
-	return smoothstep(r.y - 2 * smoothstep(50, 20, s) if r.y > 4 else r.y * .5, r.y + lerpf(3, 20, smoothstep(12, 60, s)), d)
+	var r := _river(at.y); var d := absf(at.x - r.x) / _slant(at.y); var swell: float = land.swell
+	return smoothstep(r.y - 2 * smoothstep(50, 20, s) if r.y > 4 else r.y * .5, r.y + lerpf(maxf(3, swell * 1.6), 20, smoothstep(12, 60, s)), d)   # 起伏の大きい崖の上では、落ち口の脇の岩も、幅を取って下りる
 func _head(z: float) -> float: return smoothstep(stream.x - 95, stream.x - 5, front() - z)   # 川の終わりは、長い谷の頭で地面に消える
 func spread(back: float) -> float: return 1 + lip / 4000 * smoothstep(-10, -60, back)
 const SPRING := .82   # 川の水が見えはじめる所。上る長さのうち、落ち口からの割合
@@ -85,7 +85,10 @@ func summit(at: Vector2) -> float:
 	var v := at - heart; var a := atan2(v.x, v.y); var u := v.length() / (edge(a) - shelf(a) - skirt.y); var brow := (1 - side(a)) * smoothstep(.5, .75, u) * float(u < 1.2)   # brow: 崖の縁。中心の近くまで効かせると、向きの境が裂け目になる
 	var top: float = land.top; var swell: float = land.swell; var back: float = land.back; var fall: float = land.side; var ledge: float = land.stair
 	var h := lip + top + swell * _noise(Vector3(at.x, 0, at.y) * .021) + back * smoothstep(-10, -85, at.y) - fall * smoothstep(48, 88, absf(at.x)) * smoothstep(-70, -30, at.y)
-	h = lerpf(h, snappedf(h, ledge), .65 * brow) - minf(3.5, top) * smoothstep(.9, 1, u) ** 2 * brow   # 縁では、固い層ごとの段が出る
+	if brow > 0:   # 縁では、固い層ごとの段が出る。段の角は崩れて、なだらかに下りる
+		h = lerpf(h, minf(h, lip + 2.5), brow * smoothstep(40, 4, aside(at)))   # 水が削った落ち口の脇は低い
+		var t: float = (h + ledge * .5 * _noise(Vector3(at.x * .07, 4, at.y * .07))) / ledge; var floor_ := floorf(t)
+		h = lerpf(h, (floor_ + smoothstep(.15, .85, t - floor_)) * ledge, .65 * brow) - minf(3.5, top) * smoothstep(.9, 1, u) ** 2 * brow
 	var k := valley(at)
 	if k >= 1: return h
 	var bed := _river(at.y).z - .9 - 2.2 * smoothstep(45, 70, front() - at.y) + 3.4 * smoothstep(.22, .45, _noise(Vector3(at.x * .16, 5, at.y * .05))) * smoothstep(.84, .95, u) * brow   # 川は落ち口まで一続き。縁でだけ、川底の岩が水を分ける

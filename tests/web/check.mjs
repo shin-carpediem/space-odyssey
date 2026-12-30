@@ -54,7 +54,8 @@ async function play(name, opts, drive) {
 		};
 	});
 	page.on("pageerror", e => errors.push(String(e)));
-	page.on("console", m => { if (m.type() === "error" || /SCRIPT ERROR|USER ERROR/.test(m.text())) errors.push(m.text()); });
+	// 公開中のページを初めて開くと、サービスワーカーが働き出す前に一度読み込み直され、Godot のひな形がこの文を出す。働き出せば head_include がもう一度読み込み直して始まるので、害はない。この文だけは数えない
+	page.on("console", m => { if (/^Error while registering service worker: Error: Service worker already exists\./.test(m.text())) return; if (m.type() === "error" || /SCRIPT ERROR|USER ERROR/.test(m.text())) errors.push(m.text()); });
 	const up = page.waitForEvent("console", { predicate: m => m.text() === "UP", timeout: 180000 });
 	const t0 = Date.now(); await page.goto(url, { waitUntil: "load" }); await up;   // 読み込みの表示が消えるまで (エンジンが動き出すまで) 待つ
 	const loaded = (Date.now() - t0) / 1000; await page.waitForTimeout(12000);
