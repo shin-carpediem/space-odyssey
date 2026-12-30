@@ -9,7 +9,7 @@ static func make(p: Planet, at: Vector3, big: float, reach: float) -> Crash:
 	var up := at.normalized(); var sea := p.water(up) > p.height(up) + 2.0 and p.body.type != "lava"; var n := Crash.new(); n.transform = Transform3D(Fx.toward(up), at); p.add_child(n); n.add_to_group("crash")
 	var col := Color(.7, .77, .81) if sea else p.body.cols[0].lerp(Color(.42, .37, .32), .6) as Color
 	var smoke := n._smoke(p, big, reach, sea, col); var ring: MeshInstance3D = null
-	if sea: ring = Fx.part(n, Fx._keep("swell", _band), "swell", p.body.water, {"rad": at.length(), "big": big, "reach": reach * 1.5}); n._shore.resize(RAYS); n._shore.fill(1e5); Fx.put(ring, "shore", n._shore); ring.position.y = -at.length(); ring.custom_aabb = AABB(Vector3(-2, .5, -2) * reach + Vector3.UP * at.length(), Vector3.ONE * reach * 4)
+	if sea: ring = Fx.part(n, Fx._keep("swell", _band), "swell", p.body.water, {"rad": at.length(), "big": big, "reach": reach * 1.5}); n._shore.resize(RAYS); n._shore.fill(1e5); n._level = p.water(up); Fx.put(ring, "shore", n._shore); ring.position.y = -at.length(); ring.custom_aabb = AABB(Vector3(-2, .5, -2) * reach + Vector3.UP * at.length(), Vector3.ONE * reach * 4)
 	var bright := lerpf(.3, 1, Settings.flash); var warm := Color(1, .86, .66)   # 閃光は一瞬だけ。画面を白く塗りつぶさない
 	var star := Fx.halo(n, Vector3.UP * big * .3, warm, big * 3.2); star.material_override.render_priority = 4
 	Fx.light(n, Vector3.UP * big * .8, warm, reach * 2.2, 7.0, .9)
@@ -25,7 +25,7 @@ static func make(p: Planet, at: Vector3, big: float, reach: float) -> Crash:
 
 # 波は岸で消える。向きごとに、当たった所から陸までの距離を、波の先が着く少し前に調べる。一度に調べると画面が止まるので、一コマに ASK 回ほどまで
 const RAYS := 48; const STEP := 24.0; const ASK := 24   # RAYS は swell.gdshader の shore の長さと一致させること
-var _shore := PackedFloat32Array(); var _felt := 0; var _asked := 0
+var _shore := PackedFloat32Array(); var _felt := 0; var _asked := 0; var _level := 0.0   # _level: 落ちた所の水面の高さ
 func _feel(p: Planet, front: float) -> bool:   # 新しく岸が見つかったか
 	var found := false; _asked = 0
 	for i in RAYS:
@@ -42,7 +42,7 @@ func _feel(p: Planet, front: float) -> bool:   # 新しく岸が見つかった�
 		_shore[ray] = wet; found = true
 	return found
 func _dry(p: Planet, ray: int, far: float) -> bool:
-	_asked += 1; var a := ray * TAU / RAYS; var q := far / position.length(); var d := (basis * Vector3(cos(a) * sin(q), cos(q), sin(a) * sin(q))).normalized(); return p.height(d) > p.water(d)
+	_asked += 1; var a := ray * TAU / RAYS; var q := far / position.length(); var d := (basis * Vector3(cos(a) * sin(q), cos(q), sin(a) * sin(q))).normalized(); var w := p.water(d); return p.height(d) > w or w < _level - 2   # 滝の上の川に落ちた時、崖の縁の先に見える下の水へは渡らない
 
 # 行列: x 列 = 外へ走りきる所まで、y 列 = 昇りきる高さ、z 列の長さ = 大きさ。INSTANCE_CUSTOM = (出る時刻, 種, 0 地を走る 1 柱 2 飛ぶ土砂, 焼けの強さ)
 func _smoke(p: Planet, big: float, reach: float, sea: bool, col: Color) -> MultiMeshInstance3D:
