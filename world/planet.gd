@@ -594,7 +594,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			if gone and not fixed or fixed and in_lot(dir) == (i < n):
 				continue
 			var h := _plain_height(dir) if fixed else natural_height(dir)
-			var rule: Array = ECO_FLORA[ecotope(dir, h)]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる
+			var rule: Array = ECO_FLORA[ecotope(dir, h if fixed or pools.is_empty() else h + Falls.dredged(self, dir))]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる。滝つぼの岸では、掘り下げる前の高さで決める
 			if body.gem and not fixed and n_det.get_noise_3dv(dir * R * 1.7) < (.02 if kind == "grass" else -.1) + .12 * rng.randf(): continue   # 足もとの細かな結晶は、寄り集まって床を覆う
 			if h < sea + 2.5 or rng.randf() >= (float(rule[ECO_COL[kind]]) if fixed or not body.gem else 1.0):
 				continue
