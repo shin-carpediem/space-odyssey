@@ -78,7 +78,8 @@ func tick(q: Planet, me: Vector3, dt: float, _ship := me) -> void:
 		_up = minf(_up + dt / 2.6, 1); left -= dt
 		if act == "" and _up == 1 and me.distance_to(home) < 34: slam -= dt   # 攻めるのは、石室の中にいる人だけ
 		if act == "recoil" and left < 0 or act == "" and slam < 0:
-			if fierce(): _warn(me)
+			if fierce():
+				if g.monsters.busy <= 0: g.monsters.busy = WARN + 2.6; _warn(me)   # ほかの巨体が放っている間は、待つ。2.6 は、突き上がったものが引っ込むまで (_burst)
 			else: act = "open"; left = OPEN
 		elif act == "warn" and left < 0: _burst()
 		elif act == "open" and left < 0: act = ""; slam = 8.0

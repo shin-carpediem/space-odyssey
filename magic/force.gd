@@ -44,6 +44,9 @@ func fire(at: Vector3, size: float, sec: float, wait := 0.0) -> void: if not spa
 func floor_at(dir: Vector3) -> Vector3:
 	var c := _over(dir); return dir * (p.R + p.ground(dir) if c == null else c.R + c.h + c.film(dir))
 
+# at から r 以内に、守られた街がかかるか。かからないなら、outside を毎コマ尋ねなくてよい
+func near(at: Vector3, r: float) -> bool: return kept.any(func(c): return c.distance(at.normalized()) < c.span() + r)
+
 # 飛び散ったものは、円の中へ入らず、膜の上をすべる
 func outside(pos: Vector3) -> Vector3:
 	for c in kept: if _within(c, pos): return pos.normalized() * (c.R + c.h + c.film(pos.normalized()))

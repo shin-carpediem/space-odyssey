@@ -255,9 +255,9 @@ func _fling(force: Force, mesh: Mesh, xf: Transform3D, from: Vector3, far: float
 	var spin := Vector3(randf() - .5, randf() - .5, randf() - .5).normalized(); var turn := randf_range(1.0, 3.5) * push
 	const G := 26.0
 	var rise := v.dot(up); var sec := (rise + sqrt(rise * rise + 2 * G * maxf(high, 0))) / G; var b := xf.basis
-	var t := n.create_tween()
+	var t := n.create_tween(); var held := force.near(at, v.length() * sec + 20)
 	t.tween_interval(far * .3 + .01)
-	t.tween_method(func(s): n.position = force.outside(at + v * s - up * G * s * s / 2); n.basis = Basis(spin, turn * s) * b, 0.0, sec, sec)
+	t.tween_method(func(s): var to := at + v * s - up * G * s * s / 2; n.position = force.outside(to) if held else to; n.basis = Basis(spin, turn * s) * b, 0.0, sec, sec)
 	if puff: t.tween_callback(func(): _dust(p, n.position, Color(.5, .47, .43), 14, 6, 1.4, 3))
 	t.tween_property(n, "scale", Vector3.ONE * .01, .7)
 	t.tween_callback(n.queue_free)

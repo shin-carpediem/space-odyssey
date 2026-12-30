@@ -10,12 +10,14 @@ const DUST := Color(.4, .36, .32)
 
 static func tick(g: Game, p: Planet, f: Monsters.Foe, me: Vector3, dt: float) -> void:
 	var q: Array = FIERCE[f.kind]; f.slam -= dt; var far := f.pos.distance_to(me)
-	if f.slam > 0 or far > q[2]: return
+	if f.slam > 0 or far > q[2] or g.monsters.busy > 0 or f.kind == Monsters.VAST and g.monsters.rest > 0: return   # 放つのは一度に一体だけ。ほかは、済むまで待つ
 	f.slam = randf_range(q[0], q[1]) * (q[3] if f.rage else 1.0)
-	if f.kind == Monsters.VAST: _cleave(g, p, f, me); return
-	if far > 240 or randf() < .5: _gaze(g, p, f, me)
+	if f.kind == Monsters.VAST:
+		_cleave(g, p, f, me); if f.brace > 0: g.monsters.rest = f.brace + REST
+	elif far > 240 or randf() < .5: _gaze(g, p, f, me)
 	elif far > 45 + f.big() * 2: _volley(g, p, f, me)
 	else: _stomp(g, p, f)
+	g.monsters.busy = f.brace
 
 # 惑星の上の at から r 以内に、人がいるか
 static func _near(g: Game, p: Planet, at: Vector3, r: float) -> bool: return g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r
@@ -70,6 +72,7 @@ static func _stomp(g: Game, p: Planet, f: Monsters.Foe) -> void:
 const HALF := 26.0; const DEPTH := 18.0; const HIT := 18.0   # 溝の半幅と深さ / 当たる半幅。帯が見えてから歩いて (秒速 7m) 出られる広さ
 const CRACK := Vector3(0, 1.45, -2.1)    # 正面の裂け目 (姿の座標)
 const CHARGE := 4.0; const LOCK := .8; const CREEP := 2.0   # 予兆の長さ / 狙いを固めてから放つまで / それまで狙いが人を追う秒速。歩くより遅い
+const REST := 30.0                       # 一撃は重いので、何体いても、次の一撃までこれだけあける
 const BEYOND := 450.0                    # 狙った人の、向こうまで届く長さ
 static func _cleave(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 	var col := Color(f.row[3]); var up := f.pos.normalized(); var skirt := f.big() * f.girth * .9; var from: Vector3 = f.transform * CRACK; var aim := {"at": me.normalized(), "line": _lane(p, up, skirt, me.normalized())}
@@ -86,10 +89,11 @@ static func _cleave(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 			if s - was[1] > .5:
 				was[1] = s; var next := _lane(p, up, skirt, aim.at)
 				if not next.is_empty(): aim.line = next; aim.show.queue_free(); aim.show = Omen.lane(n, p, next, HIT, col); _flee(p, aim)
+		elif not aim.has("loose"): aim.loose = _loose(p, aim.line)   # 狙いが固まったら、放つ前に集めておく。放つコマに重ねると、画面が止まる
 		Fx.put(aim.show, "heat", q); Fx.put(aim.show, "spread", clampf(s / 1.2, 0, 1.05)); Fx.put(h, "fade", q * lerpf(.4, 1, Settings.flash))
 		Fx.span(sight, from, _ground(p, aim.line[0].slerp(aim.line[1], clampf(s / 1.2, .02, 1))), .8 + 1.2 * q), CHARGE).tween_callback(func():
 			h.queue_free(); aim.show.queue_free(); for b in sight: b.queue_free()
-			_sever(g, p, aim.line, n, from, col))
+			_sever(g, p, aim.line, n, from, col, aim.get("loose", []).filter(func(t): return not p.scars.has(t[1].id))))
 
 # 巨体 (up の向き、裾の広さ skirt) から、狙った所 d を通って、その向こうまで。街や遺構や自然遺産の手前で止まる
 static func _lane(p: Planet, up: Vector3, skirt: float, d: Vector3) -> Array[Vector3]:
@@ -101,13 +105,13 @@ static func _flee(p: Planet, aim: Dictionary) -> void:
 	for z in aim.zones: p.falling.erase(z)
 	var n := int(aim.line[0].distance_to(aim.line[1]) * p.R / HALF / 2) + 1; aim.zones = range(n + 1).map(func(i): return [aim.line[0].slerp(aim.line[1], float(i) / n), HALF * 1.5]); p.falling.append_array(aim.zones)
 
-static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Vector3, col: Color) -> void:
+static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Vector3, col: Color, loose := []) -> void:   # loose は _loose で集めたもの
 	const SWEEP := Planet.SINK * Trench.RUN   # 溝が端まで走る秒と同じ
 	var long := line[0].distance_to(line[1]) * p.R; var mid := line[0].slerp(line[1], .5)
-	var loose := _loose(p, line)
+	if loose.is_empty(): loose = _loose(p, line)
 	Trench.carve(p, line, HALF, DEPTH); g.settle_ship(); g.progress.save_soon()
 	var force := Force.new(p, p.cities)   # 飛んだ木や岩も、街の中へは落とさない
-	var b := Fx.beam(n, col); var h := Fx.halo(n, from, col, 260); _smoke(n, p, line); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
+	var b := Fx.beam(n, col); var h := Fx.halo(n, from, col, 260); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
 	Fx.light(p, _ground(p, mid) + mid * 60, col, long, 5, SWEEP + 1)
 	Fx.flow(n, func(q: float):
 		var k := minf(q * 1.45, 1); var fade := clampf((1 - q) / .31, 0, 1); var at := _ground(p, line[0].slerp(line[1], k)); g.shake = maxf(g.shake, 5.0 * fade)
@@ -117,6 +121,7 @@ static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Ve
 			done[0] += 1
 		while done[1] <= steps and float(done[1]) / steps <= k:
 			var d := line[0].slerp(line[1], float(done[1]) / steps); var o := _ground(p, d); Shape.spray(p, o, DUST, 34, 58, 3.0, d, 1.6, col); if done[1] % 4 == 0: Fx.burst(p, o + d * 8, col, 34, 1.2)
+			if done[1] == 1: _smoke(n, p, line)   # 放つコマに重ねない
 			done[1] += 1
 		if not done[2] and g.on_foot() and _over(p, line, g.walker.pos - p.position) and _along(line, (g.walker.pos - p.position).normalized()) <= k: done[2] = true; _hurl(g, p, line),
 		SWEEP * 1.45).tween_callback(func(): for q in b: q.queue_free(); h.queue_free())

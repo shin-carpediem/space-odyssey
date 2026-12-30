@@ -21,8 +21,8 @@ func run(stage: ShotStage) -> void:
 	if trench and k in ["溝", "一撃"]: line.assign(load("res://life/assault.gd")._lane(p, f.pos.normalized(), f.big() * f.girth * .9, base.normalized()))
 	if k == "溝":
 		g.monsters.clear(); f = null; if trench: trench.carve(p, line, 26.0, 18.0)
-		await t.secs(3); await t.stand(base + face.cross(base.normalized()).normalized() * 45); eye = func(): await t.look(base + face * 200)
-	if k == "一撃": await t.stand(base + face.cross(base.normalized()).normalized() * 45)   # 線の外。飛ばされると、立つ所が毎回変わる
+		await t.secs(3); await t.stand(base + face.cross(base.normalized()).normalized() * -45); eye = func(): await t.look(base + face * 200)
+	if k == "一撃": await t.stand(base + face.cross(base.normalized()).normalized() * -45)   # 線の外。飛ばされると、立つ所が毎回変わる。反対の側は、目の前の幹が画面の半分を隠す
 	g.fauna.clear(); g.fauna.wait = 1e9   # 動物が横切ると、描く量が番ごとに変わる
 	for i in 240:
 		if f: calm(f)

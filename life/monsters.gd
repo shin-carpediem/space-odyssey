@@ -36,6 +36,8 @@ var list: Array[Foe] = []
 var planet: Planet
 var wait := 36.0              # 次の出現まで
 
+var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
+var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
 var rare := .06              # 規格外の巨体が現れる割合
 static var _made := {}
 const WARDS := ["石番兵", "氷晶兵", "鋼球兵"]   # 遺構の番人の姿。番兵と同じ形で、見上げる大きさ
@@ -112,7 +114,7 @@ static func _hush(to: Node3D, at: Vector3, up: Vector3, wide: float) -> void:
 # me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸の敵は陸に、星の獣は海の上にだけ出る
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if planet != p: clear(); planet = p
-	wait -= dt; _wards(p, me, dt)
+	wait -= dt; busy -= dt; rest -= dt; _wards(p, me, dt)
 	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and not p.in_city(me.normalized()):
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
 		wait = randf_range(60, 132) * (.6 if night else 1.0)

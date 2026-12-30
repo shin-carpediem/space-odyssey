@@ -927,7 +927,7 @@ func _reshape(over := SINK, wait := 0.0) -> void:
 	for d in doors: _ride(d, false)
 	for c in cities:
 		for n in c._rubble.values(): _ride(n)
-	_tell_craters()
+	_tell_craters(); _trail = _under.duplicate()
 
 # 動く穴のそばの扉と瓦礫を、一緒に運ぶものとして控える。動かない分の高さ (元の地面と、動いていない穴) は変わらないので、ここで一度だけ求める
 var _moving: Array[Crater] = []   # いま動いている穴。全部が止まるまで減らさない
@@ -973,7 +973,7 @@ func stir(dt: float) -> bool:
 		if not is_instance_valid(q[0]): continue
 		var h: float = q[2] + dip(q[1], _moving, _bare(q[0])); q[0].position = q[1] * (R + h)
 		if q[3]: q[0].visible = h > sea - 1
-	if _trail.is_empty() or still(): _trail = _under.duplicate()   # 動き終わったら、もう一巡して合わせきる
+	if still() or _trail.is_empty() and _moving.any(func(c): return not c is Trench): _trail = _under.duplicate()   # 動き終わったら、もう一巡して合わせきる。溝の箱は、はじめから行き先の形で決まるので、刻む間は回さない
 	return true
 
 # 描くときの上げ下げは描画の側の当たりに入らないので、細かさを決める中心と、画面の外かどうかを見る箱を、地面に合わせて動かす。余裕を持たせてあるので、一コマに少しずつでよい
@@ -988,7 +988,7 @@ func _follow(c: Dictionary) -> void:
 		# 中心から上下に、どこまで動くか。横へは広げない (広げると、写らない草木まで描く)。.24 は縁の盛り上がり
 		var play: float = maxf(by + deep, .24 * deep - by) if by != 0 else 0.0
 		# 溝は浅く (18 m)、深い所には草木が残らない。地形一枚 (36 m) に広がる草木の箱は、そのままで動いた先まで収まる。小さくまとまった箱だけを、深さの半分まで広げる
-		if box.get_longest_axis_size() < 24: play += cuts.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) * .5 if q.lift(up, R) != 0 else 0.0), 0.0)
+		if box.get_longest_axis_size() < 24: play += cuts.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) * .5 if q._q(up, R, 1.0) < 1.7 else 0.0), 0.0)
 		var side: Vector3 = (up.abs() * play).min(Vector3.ONE * c.size * .3)
 		n.custom_aabb = AABB(box.position + up * by - side, box.size + side * 2) if play > 0 else AABB()   # 中心は葉の芽吹き (emerge.gdshaderinc) が測る所と同じ
 

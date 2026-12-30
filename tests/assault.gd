@@ -5,7 +5,7 @@ func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1); base = here()
 	title = "描き方の支度"; var kit: Node3D = g.cam.get_node("warm_assault"); check(kit.get_child_count() == 10 and not kit.visible, "始めに少しだけ描いて、あとは隠れている")
 	title = "攻める種類"; eq(Monsters.KINDS.keys().filter(func(k): return Assault.FIERCE.has(k)), ["石番兵", "氷晶兵", "鋼球兵", "懸層岩", "山嶽"], "攻めるのは三種だけ")
-	await pillar(); await fury(); await gathering(); await cleaving(); await sparing(); await vanishing()
+	await pillar(); await fury(); await gathering(); await cleaving(); await sparing(); await turns(); await vanishing()
 
 func put(k: String, far: float) -> Monsters.Foe:
 	g.monsters.clear(); await stand(base); var f := g.monsters.spawn(earth, k, (base + g.walker.facing * far).normalized() * earth.R, -g.walker.facing); f.rise = 0; f.held = 0; f.born = 9; f.slam = 1e9; await secs(1.6); return f   # 抜け出てきた揺れが収まるまで
@@ -77,6 +77,18 @@ func sparing() -> void:
 			"一撃": Assault._cleave(g, earth, f, here())
 		await secs(7); check(whole.call(), "%s: 街の建物も街路樹も街灯も地面も、壊れない" % a)
 	g.monsters.clear(); earth.fill(here(), 5000)
+
+# 何体いても、放つのは一度に一体だけ。待たされたものは、順に放つ。山の一撃は、続けて来ない (番人の番は assault_ward.gd)
+func turns() -> void:
+	title = "一度に一体だけ"; var out := [await put("懸層岩", 130.0)]; var up := here().normalized(); g.monsters.busy = 0; g.monsters.rest = 0
+	for q in [["懸層岩", 200.0, .5], ["山嶽", 870.0, .2], ["山嶽", 870.0, -.6]]:
+		var f := g.monsters.spawn(earth, q[0], (base + g.walker.facing.rotated(up, q[2]) * q[1]).normalized() * earth.R, -g.walker.facing); f.rise = 0; f.held = 0; f.born = 9; out.append(f)
+	for f in out: f.slam = 0
+	var most := 0; var did := {}
+	for i in 900:
+		await frames(1); var now := out.filter(func(f): return f.brace > 0); most = maxi(most, now.size()); for f in now: did[f] = true
+	eq(most, 1, "同時に放つ数"); check(did.size() == 3 and did.has(out[0]) and did.has(out[1]), "待ってから順に放ち、二つ目の山の一撃は来ない %d" % did.size()); check(g.monsters.rest > 20, "次の一撃まで、間があく %.0f 秒" % g.monsters.rest)
+	g.monsters.clear(); g.monsters.busy = 0; g.monsters.rest = 0; await secs(1); earth.fill(base, 5000); await until(earth.still, 5)
 
 # 放つ本人が、予兆の途中や放った直後に消えても、倒されても、落ちず、何も残らない。人も揺さぶられない
 func vanishing() -> void:

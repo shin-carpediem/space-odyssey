@@ -47,7 +47,8 @@ func great(w: Ward, n: Node3D, at: Callable) -> void:
 			if Vector2(c.x, c.z).length() < 33 and w._spots.all(func(s): return Vector2(s[0].x - c.x, s[0].z - c.z).length() > Ward.REACH + .3): best = minf(best, r)
 		worst = maxf(worst, best)
 	check(worst <= 7 * (Ward.WARN - .4), "前ぶれのあいだに歩いて逃げられる所が、いつもある いちばん遠くて %.0f m" % worst); w._clear_sign(); w.act = ""
-	await stand(at.call(18.0)); w.slam = 0; w._wound = false; var from := here(); await frames(3); check(w.act == "warn" and w._sign != null, "放つ前に、床の裂け目が当たる所を知らせる")
+	await stand(at.call(18.0)); g.monsters.busy = 1e9; w.slam = 0; await frames(9); eq(w.act, "", "ほかの巨体が放っている間は、待つ"); g.monsters.busy = 0
+	w._wound = false; var from := here(); await frames(3); check(g.monsters.busy > Ward.WARN, "番人が放つ間は、ほかの巨体が待つ"); check(w.act == "warn" and w._sign != null, "放つ前に、床の裂け目が当たる所を知らせる")
 	var sec := 0.0; while w.act == "warn" and sec < 5: await frames(1); sec += 1 / 60.0
 	check(sec > 1.5 and here().distance_to(from) < .05, "前ぶれは避けられる長さで、そのあいだは動かされない %.1f 秒" % sec)
 	var most := 0.0
