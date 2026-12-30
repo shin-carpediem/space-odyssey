@@ -8,10 +8,10 @@ const LIP := .5              # 宙でぶつかったとき、そのまま乗れ�
 const DROP := 1.0            # 25cm 先でこれより下がる所は、走っていれば飛び出す
 const CELL := 320.0
 const HOLLOW := ["leaf", "pool"]   # 体が通り抜ける材質 (シェーダーの名)
-# 葉と水。立てず、割れもしない (breakage.gd)。水面を surface で描く物は、材質に water の印を付ける
+# 葉と水。立てず、割れもしない (breakage.gd)
 static func hollow(m: Material) -> bool:
 	if not m is ShaderMaterial: return false
-	var file: String = m.shader.resource_path.get_file().get_basename(); return file in HOLLOW or m.has_meta("water")
+	var file: String = m.shader.resource_path.get_file().get_basename(); return file in HOLLOW
 
 class Rock:
 	var node: MeshInstance3D; var kind: String; var at: Transform3D; var inv: Transform3D; var box: AABB; var high: float   # 節の置き場所は動かないので、写しておく

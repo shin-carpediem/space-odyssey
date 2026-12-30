@@ -17,6 +17,7 @@ class Host:
 	var limit := 24           # 欠けの数の上限
 	var aim := true           # 狙いの線が当たるか
 	var tall := 1.0           # 欠けを、物の縦の向きへ引き伸ばす倍率。太い幹は、木目に沿って縦に長く裂ける
+	var flat := 1.0           # 欠けの深さの、広さに対する割合の上限 (1 なら半球)。山の斜面は、浅く広く崩れる
 	var low := 0.0            # えぐれた跡で、置き場所が元の地面より下がっている分
 	var posts := []; var fell := 0   # 折れてよい柱 [足もと, 頂, 太さの半径] (物の座標) と、折れてよい本数
 	var solid: Cut.Solid; var bites := []   # [星の座標の中心, 半径, 種, 平たさ]。平たさは、表面の向き × 深さの割合 (1 なら丸い)。薄い物は、突き抜けずに広く浅く剥がれる。種が負なら、-種-1 番の柱が、頂から半径の長さだけ折れて無くなった所
@@ -69,7 +70,9 @@ func hit(at: Vector3, r: float, safe := Callable()) -> void:
 func _start(h: Host) -> void:
 	if h.task >= 0: return
 	if h.solid == null:
-		if not _solids.has(h.mesh): _solids[h.mesh] = Cut.read(h.mesh, core_of)
+		if not _solids.has(h.mesh):
+			var s := Cut.read(h.mesh, core_of); _solids[h.mesh] = s
+			for q in s.parts: if q[2] is Material and q[2].has_meta("tuft"): s.tufts[q[1]] = PackedInt32Array(); q[2] = null
 		h.solid = _solids[h.mesh]
 	var hits := h.hits; h.hits = []; h.stale = false
 	h.task = WorkerThreadPool.add_task(_work.bind(h, h.bites.duplicate(), hits, h.now, h.chunks.duplicate(), h.local.duplicate())); _busy.append(h)
@@ -88,7 +91,7 @@ func _work(h: Host, bites: Array, hits: Array, now: Array, chunks: Array, local:
 		for one: Array in _chunks(h, b):
 			var c: Array[Plane] = one; var m: Array[Plane] = []
 			for f in c: m.append(into * f)
-			parts = Cut.carve(parts, h.solid, m, local, clampf(_wide(h, b) / 7, .12, 4) / h.at.basis.get_scale().length() * sqrt(3)); chunks.append(c); local.append(m)
+			parts = Cut.carve(parts, h.solid, m, local, clampf(_wide(h, b) / (14.0 if h.solid.soft else 7.0), .12, 4) / h.at.basis.get_scale().length() * sqrt(3)); chunks.append(c); local.append(m)
 	h.made = {"now": parts, "local": local, "parts": Cut.tidy(parts), "bites": bites, "chunks": chunks, "fresh": fresh}
 
 static func _wide(h: Host, b: Array) -> float:   # 割れ口の細かさを決める、欠けの幅
@@ -100,6 +103,7 @@ const LOBES := 3
 static func _chunks(h: Host, b: Array) -> Array[Array]:
 	var out: Array[Array] = [_chunk(h, b)]; var sd: int = b[2]; var r: float = b[1]; var mid: Vector3 = b[0]; var lay: Vector3 = b[3]
 	if sd < 0 or h.solid.smooth: return out
+	if h.solid.soft: return _slides(h, b)
 	var rng := RandomNumberGenerator.new(); rng.seed = sd; var n := lay.normalized(); var x := n.cross(Vector3(.21, .32, .93)).normalized()
 	for i in LOBES: out.append(_chunk(h, [mid + _long(h, x.rotated(n, (i + rng.randf_range(-.3, .3)) * TAU / LOBES), h.tall) * r * rng.randf_range(.55, .72), r * rng.randf_range(.3, .48), sd + i + 1, lay]))
 	return out
@@ -108,22 +112,38 @@ static func _chunk(h: Host, b: Array) -> Array[Plane]:
 	if sd >= 0 and h.solid.smooth: return _facets(h, mid, r, sd, lay)
 	if sd >= 0:
 		var c := Cut.chunk(Vector3.ZERO, r, sd); var k := lay.length(); var n := lay.normalized(); var x := n.cross(Vector3(.21, .32, .93) if h.tall == 1 else h.at.basis.y).normalized(); var turn := Basis(x, n, x.cross(n)); var flat := Transform3D(turn * Basis.from_scale(Vector3(1, k, h.tall)) * turn.inverse(), mid); var laid: Array[Plane] = []
-		for f in c: laid.append(flat * f)
+		var open := n.dot(mid.normalized()) > .6   # 上を向いた面のくぼみは、上へ開く。せり上がった縁に、くぐれない薄いひさしを残さない
+		for f in c:
+			if open and f.normal.dot(n) > -.55: var out := f.normal.slide(n); f = Plane((out.normalized() - n * .7).normalized(), maxf(f.d, r * .55) * .82) if out.length() > .2 else Plane(n, r / k)
+			laid.append(flat * f)
+		if open: laid.append(flat * Plane(n, r / k))
 		return laid
 	var post: Array = h.posts[-sd - 1]; var foot: Vector3 = post[0]; var top: Vector3 = post[1]; var w: float = post[2]; w *= h.at.basis.get_scale().x * 1.5; var y := (h.at.basis * (top - foot)).normalized(); var x := y.cross(Vector3(.21, .32, .93)).normalized(); var out: Array[Plane] = []
 	for i in 6: out.append(Plane(x.rotated(y, i * TAU / 6), mid + x.rotated(y, i * TAU / 6) * w))
 	out.append(Plane(y, mid + y * w)); out.append(Plane((-y + x * .3).normalized(), mid - y * r)); return out   # 折れ口は斜め
 
+# 砂のくぼみ。丸くなめらかなすり鉢
+static func _slides(h: Host, b: Array) -> Array[Array]:
+	var mid: Vector3 = b[0]; var r: float = b[1]; var lay: Vector3 = b[3]; var n := lay.normalized(); var out: Array[Array] = [_bowl(mid, n.cross(Vector3(.21, .32, .93)).normalized() * r * .8, n * r * .8 * lay.length(), r * .8)]
+	return out
+static func _bowl(mid: Vector3, long: Vector3, deep: Vector3, wide: float) -> Array[Plane]:   # 楕円体。long: 長い半径 / deep: 深さ / wide: 残りの半径
+	var up := mid.normalized(); var turn := Basis(long.normalized(), deep.normalized(), long.cross(deep).normalized()); var size := Vector3(long.length(), deep.length(), wide); var out: Array[Plane] = []; const N := 40
+	for i in N:
+		var y := 1 - (i + .5) * 2 / N; var a := i * 2.399963; var q := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)); var f := (turn * (q / size)).normalized(); var p := turn * (q * size); var side := f.slide(up)
+		if f.dot(up) > -.6 and side.length() > .2: f = (side.normalized() - up * .7).normalized(); p = p.slide(up)   # 砂は張り出さない。上へ開いた、崩れた角度の斜面になる
+		elif f.dot(up) > 0: continue
+		out.append(Plane(f, mid + p))
+	out.append(Plane(up, mid + up * wide * 2)); return out
+
 static func _long(h: Host, d: Vector3, by: float) -> Vector3: var y := h.at.basis.y.normalized(); return d + y * d.dot(y) * (by - 1)
-# 水晶の角を落とす塊。角に沿って、大きな平らな面が貝殻のように少しずつ向きを変えて並ぶ
+# 水晶の角を落とす塊。へき開に沿った大きな平らな面が、角を斜めに落として表へ抜け、もう一方の端は短い段で終わる。向きの違う面を何枚も並べると、丸くかじったように見える
 static func _facets(h: Host, mid: Vector3, r: float, sd: int, lay: Vector3) -> Array[Plane]:
 	var rng := RandomNumberGenerator.new(); rng.seed = sd; var out: Array[Plane] = []; var n := lay.normalized(); var k := lay.length(); var a := h.at.basis.y.cross(n).normalized(); var y := n.cross(a)
-	for i in 5:
-		var way := (i - 2) * .56 + rng.randf_range(-.16, .16); var f := (-n * cos(way) + y * sin(way) + a * rng.randf_range(-.2, .2)).normalized()
-		out.append(Plane(f, f.dot(mid) + r * Vector2(k * cos(way), sin(way)).length() * rng.randf_range(.86, 1.0)))
-	for s: float in [-1.0, 1.0]:
-		var f := (a * s * .8 - n * .6).normalized(); out.append(Plane(f, f.dot(mid) + r * .8)); out.append(Plane(y * s, y.dot(mid) * s + r))
-	out.append(Plane(n, n.dot(mid) + r)); return out
+	if rng.randf() < .5: y = -y   # 段が下か、上か
+	var foot := mid - y * r * .7 - n * r * k; var top := mid + y * r * rng.randf_range(.9, 1.1) + n * r * .05; var side := a * rng.randf_range(-.12, .12)
+	for f: Vector3 in [((top - foot).normalized().cross(a) * signf((top - foot).normalized().cross(a).dot(-n)) + side).normalized(), (-y - n * .25 - side).normalized()]: out.append(Plane(f, foot))
+	for f: Vector3 in [a, -a, y, n]: out.append(Plane(f, f.dot(mid) + r * (2.0 if absf(f.dot(a)) > .5 else 1.3)))
+	return out
 
 # 当たりの球が幹にかかった柱を折る。形は _spots と同じ
 func _snaps(h: Host, bites: Array, at: Vector3, r: float) -> Array:
@@ -140,7 +160,7 @@ func _snaps(h: Host, bites: Array, at: Vector3, r: float) -> Array:
 func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
 	var rng := RandomNumberGenerator.new(); rng.seed = hash(at.snapped(Vector3.ONE * .1)); var into := h.at.affine_inverse(); var up := at.normalized(); var box := h.solid.box; var found := []; var many := 0
 	for b: Array in bites: var sd: int = b[2]; if sd >= 0: many += 1
-	for i in 36:
+	for i in 36 if h.solid.cover.is_empty() else 108:   # 水のかかる所では、水の外の岩が見つかるまで多めに
 		var from := at; var to := h.at * (box.position + box.size * Vector3(rng.randf(), rng.randf(), rng.randf()))   # 中心から物へ
 		if posmod(i, 2) == 0: var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(); from = at + (d if d.dot(up) > 0 else -d) * r; to = at   # 球の上の側から中心へ
 		elif to.distance_to(at) > r: to = at + (to - at).normalized() * r
@@ -150,6 +170,8 @@ func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
 		if p.length() > land - .5 - h.low: found.append([p, n, s[0], p.distance_to(at)])   # 土の中は欠けさせない
 	var seen := found
 	if h.solid.smooth: found = _corners(h, found, at, r)
+	if h.solid.cover.size() > 0:   # 水の幕の裏や、水面の下は後まわし。欠けても外から見えない
+		for f: Array in found: var n: Vector3 = f[1]; var l: Vector3 = f[2]; var far: float = f[3]; if h.solid.veiled(l, (h.at.basis.transposed() * n).normalized(), 14): f[3] = far + r
 	found.sort_custom(func(a: Array, b: Array) -> bool: var c: float = a[3]; var d: float = b[3]; return c < d); var out := []
 	for worth: float in WORTH:
 		if out.is_empty() and (worth >= .3 or not h.solid.smooth): _pick(h, bites, found, r, worth, SPOTS if worth > 0 else 1, h.limit - many, rng, out)
@@ -180,11 +202,11 @@ func _pick(h: Host, bites: Array, found: Array, r: float, worth: float, most_new
 		if h.solid.smooth and deep == INF: continue
 		var most := minf(h.most, INF if deep == INF else (h.at.basis * way * deep).length() * (CLEAN if h.solid.smooth else SHARE)); var size := minf(r * BITE * rng.randf_range(.8, 1.1) * (1.5 if h.solid.smooth else 1.0), minf(most * FLAKE, h.most))
 		if size < maxf(minf(r * BITE, h.most) * worth, .2) or bites.any(_near.bind(h, p, size)) or out.any(func(o: Array) -> bool: return _near(o[0], h, p, size)): continue   # もう欠けている所は、深くしない
-		var sd := posmod(rng.randi(), 100000); var tried := 0; var old := bites + out.map(func(o: Array) -> Array: return o[0])
-		while tried < 3 and not h.solid.smooth and _severs(h, [p, size, sd, n * minf(1, most / size)], old): size *= .6; tried += 1
+		var flat := minf(h.flat, most / size); var sd := posmod(rng.randi(), 100000); var tried := 0; var old := bites + out.map(func(o: Array) -> Array: return o[0])
+		while tried < 3 and not h.solid.smooth and _severs(h, [p, size, sd, n * flat], old): size *= .6; flat = minf(h.flat, most / size); tried += 1
 		if tried == 3: continue
 		var part := h.solid.inside(l + way * deep * .02 if deep < INF else l + way * .1)
-		out.append([[p, size, sd, n * minf(1, most / size)], n, h.solid.parts[maxi(part, 0)][2]])
+		out.append([[p, size, sd, n * flat], n, h.solid.parts[maxi(part, 0)][2]])
 
 # 欠け b を付けると、細い所の胴が断ち切られて、上が宙に残るか。欠けの深さは当たった面の厚みで決まるが、塊は、すぐ隣に立つ細いものにもかかる。
 # 塊を横切る線を何本も通し、線が中身を通る区間のまん中ごとに、まわりがすべて無くなるかを見る
@@ -337,8 +359,10 @@ static func core_of(m: Material) -> Material:
 static func _core(m: Material) -> Material:
 	if not m is ShaderMaterial: return m
 	var rock := func(c: Color) -> Material: var o := Themes.mat(c, 0, 0, .95, 7); o.set_shader_parameter("moss", 0.0); return o
+	var tuft := func(o: Material) -> Material: o.set_meta("tuft", true); return o
 	var file: String = m.shader.resource_path.get_file().get_basename()
-	if Footing.hollow(m): return null
+	if Footing.hollow(m) or m.has_meta("water"): return null   # water: 水面を、水ではない材質で描いた所 (礁湖)
+	if m.has_meta("sand"): var o := m.duplicate(); return o   # 砂は、中まで同じ砂 (cut.gd の soft)
 	match file:
 		"surface":
 			var c: Color = m.get_shader_parameter("base"); var kind: int = m.get_shader_parameter("kind")
@@ -346,10 +370,14 @@ static func _core(m: Material) -> Material:
 			if emit > .5: return Themes.mat(c.darkened(.5), 0, 0, .3, 9)
 			match kind:
 				1, 6: return Themes.mat(Color(.58, .45, .32), 0, 0, .9, 6)   # 木の芯
-				7: var o := m.duplicate(); o.set_shader_parameter("moss", 0.0); o.set_shader_parameter("base", c * Cut.FRESH); return o   # 地層も割れ目も、そのまま中へ続く
+				7:
+					var o := m.duplicate()
+					if m.get_shader_parameter("vivid") is bool: o.set_meta("deep", true)   # 火山。割れ口の色は、頂点の色の平均より濃い溶岩
+					if m.get_shader_parameter("crag") is float: o.set_meta("light", true); o.set_shader_parameter("crag", 1.45)   # 名のある山。奥まで、まわりと同じひびが読める明るさに
+					o.set_shader_parameter("moss", 0.0); o.set_shader_parameter("base", c * Cut.FRESH); return o   # 地層も割れ目も、そのまま中へ続く
 				4, 8: return Themes.mat(c.darkened(.35), 0, .1, .6, 4)
-				9: return Themes.mat(c.lerp(Color(.45, .62, .72), .35), 0, 0, .3, 7) if c.get_luminance() > .7 and c.b > c.r * .9 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い。砂は砂の色のまま
-			if c.g > maxf(c.r, c.b) * 1.3: return Themes.mat(c.darkened(.3), 0, 0, .95, m.get_shader_parameter("kind"))   # 茂みは、中まで緑
+				9: return Themes.mat(c.lerp(Color(.45, .62, .72), .35), 0, 0, .3, 7) if c.get_luminance() > .7 and c.b > c.r * .9 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い
+			if c.g > maxf(c.r, c.b) * 1.3: return tuft.call(Themes.mat(c.darkened(.3), 0, 0, .95, kind))   # 茂みは、中まで緑
 			return Themes.mat(c.lerp(Color(.5, .47, .43), .6), 0, 0, .95, 7)
 		"cliff": var o := m.duplicate(); o.set_meta("bare", true); return o
 		"gem": m.set_meta("gem", true); return m   # 水晶は、中まで同じ石

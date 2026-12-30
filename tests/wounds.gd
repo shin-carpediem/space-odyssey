@@ -34,8 +34,15 @@ func heritage() -> void:
 	title = "守られた所"; earth.grand.strike(n.position + side * 70 + up * 20, 40, func(_d): return true); await calm(); check(h.bites.is_empty(), "守りの円の中は欠けない")
 	title = "欠けた所に立つ人"; var on := func() -> bool: var at := here(); var foot := earth.R + earth.ground(at.normalized(), at.length() + .3); return absf(at.length() - foot) < .4 and not earth.sunken(at)   # 面の上にいて、岩に埋もれていない
 	for k in 3:   # 頂の近く、中ほど、壁の外の足もと
-		await stand(n.position + side.rotated(up, k * 2.0) * [10, 60, 118][k]); await until(func(): return g.walker.grounded, 5); w.strike(here() + up * 2, 40); await calm(); await secs(3)
-		check(not h.bites.is_empty() and on.call(), "%d: 足もとが欠けても、割れ口か地面の上に立つ %.2f" % [k, here().length() - earth.R - earth.ground(here().normalized(), here().length() + .3)])
+		var out: float = [10, 60, 160][k]; while k == 2 and earth.solid((n.position + side.rotated(up, k * 2.0) * (out - 5)).normalized()) < earth.height((n.position + side.rotated(up, k * 2.0) * (out - 5)).normalized()) + 2: out -= 2
+		await stand(n.position + side.rotated(up, k * 2.0) * out); await until(func(): return g.walker.grounded, 5); w.strike(here() + up * 2, 40); await calm(); await secs(3)
+		check(not h.bites.is_empty(), "%d: 足もとが欠ける" % k); check(on.call(), "%d: 足もとが欠けても、割れ口か地面の上に立つ %.2f" % [k, here().length() - earth.R - earth.ground(here().normalized(), here().length() + .3)])
+		var b: Array = h.bites[0]; var wide: float = b[1]; var across := up.cross(b[3]).normalized() if up.cross(b[3]).length() > .1 else side; var spot: Vector3 = b[0] - across * wide * 1.6; var floor_ := func(d: Vector3, foot: float) -> float: return earth.R + earth.solid(d, foot)
+		spot = spot.normalized() * float(floor_.call(spot.normalized(), INF)); var from := spot; var grip := Vector3.ZERO; var held := 0; var sunk := 0   # 穴の縁から縁へ、まっすぐ渡る
+		for i in 4000:
+			var got := Footing.stride(spot, across.slide(spot.normalized()).normalized() * .12, floor_, true, false, grip); held += int(spot.distance_to(got[0]) < .01); spot = got[0]; grip = got[1]; sunk += int(floor_.call(spot.normalized(), spot.length() + .3) > spot.length() + .4)
+			if (spot - from).dot(across) > wide * 3.2: break
+		check((spot - from).dot(across) > wide * 3.2 and held < 30 and sunk < 60, "%d: 穴の縁を越えて渡れる %.1f / %.1f m、止まった %d、埋まった %d" % [k, (spot - from).dot(across), wide * 3.2, held, sunk])
 		w.heal(here(), 3000, 0); w.heal(here(), 3000, 1); await calm(); await secs(3); check(n.mesh == mesh and on.call(), "%d: 戻っても、岩の中に残らない %.2f" % [k, here().length() - earth.R - earth.ground(here().normalized(), here().length() + .3)])
 	title = "滝の崖"; var f := earth.pools[0].node; h = host("wonder:" + f.get_meta("name")); mesh = f.mesh; check(range(mesh.get_surface_count()).all(func(i): return f.get_surface_override_material(i) == null and mesh.surface_get_material(i) != null), "材質は、形の側が持つ")
 	w.strike(f.transform * (mesh.get_aabb().get_center() + Vector3.UP * mesh.get_aabb().size.y * .2), 60); await calm(); check(not h.bites.is_empty() and f.mesh != mesh and f.mesh.get_aabb().size.y > mesh.get_aabb().size.y * .85, "崖も、一部だけが欠ける %d" % h.bites.size())

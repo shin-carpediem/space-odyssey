@@ -9,12 +9,16 @@ var _tick := 0
 func _init(planet: Planet) -> void:
 	p = planet
 	ground = func(d: Vector3) -> float: return p.R + p.natural_height(d)   # 裏の糸からも呼ぶので、穴の記録は見ない
-	var land := func(d: Vector3) -> float: return p.R + p.height(d)
+	var land := func(d: Vector3) -> float: return p.R + p.solid(d)   # 山の斜面にも、崩れた岩が残る
 	broke = func(at: Vector3, out: Vector3, r: float, ma: Material) -> void: if ma and at.distance_to(_eye()) < 1500: Debris.burst(p, at, out, r, ma, land)
 	gather = func(spots: Array, k: float) -> void: if p.reborn: p.reborn.gather(spots, k)
 	log = p.scars.bites; noted = p.scars.chip
 	p.healers.append(heal.bind(Rebirth.wave))
-	for n: MeshInstance3D in p.wonders: _node(name_of("wonder:" + n.get_meta("name")), n, n.transform, float(n.get_meta("r")) * .16, [], 0, 2.6 if n.get_meta("name") == "レッドウッド" else 1.0)
+	for n: MeshInstance3D in p.wonders:
+		var kind := Wonders.kind_of(n); var peak := kind in ["火山", "高峰"]
+		if kind == "滝": n.mesh.set_meta("cover", n.get_children().filter(func(c): return c is MeshInstance3D).map(func(c): return c.mesh))   # 前にかかる水
+		var h := _node(name_of("wonder:" + n.get_meta("name")), n, n.transform, float(n.get_meta("r")) * (.2 if peak else .16), [], 0, 2.6 if kind == "巨木の森" else 1.0)
+		h.flat = {"火山": .42, "高峰": .42, "砂丘": .4, "滝": .6}.get(kind, 1.0)
 	for i in p.ruins.size():   # 石室と列柱は欠けるだけで、参道の柱は半分まで折れる。狙いの線は、これまでどおり壁で決める
 		var n := p.ruins[i]; var body: MeshInstance3D = n.get_meta("body"); _node(name_of("ruin:%d" % i), body, n.transform * body.transform, 3.0, n.get_meta("posts"), 6).aim = false
 	for id: String in log.keys():   # 欠けた記録のある扉と柱
@@ -43,9 +47,7 @@ func _door(i: int) -> void:
 # 水晶の柱。見上げる峰と晶洞は欠けるだけで、ほかは中ほどから折れることがある
 func _pillar(i: int) -> void:
 	var q := p.gem.pillars[i]; var id := name_of("pillar:%d" % i)
-	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, maxf(q.w * 1.3, 1.5), 8, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0)
-
-# 自然遺産 n の形は、もう光線で調べられるか
+	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, maxf(q.w * 1.3, 1.5), 6, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0)
 
 # at から r 以内にかかった物を欠けさせる。技はこれを Force.chip から呼ぶ
 func strike(at: Vector3, r: float, safe := Callable()) -> void:

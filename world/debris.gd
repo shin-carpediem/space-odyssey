@@ -8,6 +8,9 @@ static var alive := 0
 static func burst(to: Node3D, at: Vector3, out: Vector3, r: float, ma: Material, ground: Callable) -> void:
 	var up := at.normalized(); var col := tint(ma); var way := (out + up * .35).normalized()
 	Shape.spray(to, at + out * r * .3, col, clampi(int(14 + r * 3), 18, 80), 8 + r * 1.6, 1.8, way)
+	if ma.has_meta("sand"):   # 砂は塊にならず、煙と、下へ流れる砂になる
+		for i in 3: Shape.spray(to, at + out + (-up).slide(out) * r * i * .4, col, 40, 5 + r * .4, 2.4, (out - up * .6).normalized(), .6)
+		return
 	for i in mini(clampi(int(4 + r * .5), 4, 12), MOST - alive): _toss(to, at + Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * r * .3 + out * r * .3, (way + Vector3(randf() - .5, randf() - .5, randf() - .5)) * randf_range(.5, 1.1) * (5 + r * .7), r * randf_range(.07, .24), ma, ground)
 
 static func tint(ma: Material) -> Color:
@@ -20,9 +23,9 @@ static func _toss(to: Node3D, at: Vector3, v: Vector3, size: float, ma: Material
 	var up := at.normalized(); var spin := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized(); var turn := randf_range(1.5, 5); var b := Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU).scaled(Vector3(1, randf_range(.8, 1), randf_range(.8, 1)) * size)
 	var path := func(s: float) -> Vector3: return at + v * s - up * G * s * s / 2
 	var over := func(s: float) -> float: var p: Vector3 = path.call(s); return p.length() - ground.call(p.normalized()) - size * .3   # 下の三分の一ほどは、土にめり込む
-	var sec := .1
-	while sec < 9 and over.call(sec) > 0: sec += .1
-	var air := sec - .1
+	var sec := .4
+	while sec < 9 and over.call(sec) > 0: sec += .2
+	var air := sec - .2
 	for i in 6: var h := (air + sec) / 2; if over.call(h) > 0: air = h
 	else: sec = h
 	var rest: Vector3 = path.call(sec); var side := up.cross(spin).normalized() * size * .7; var dip := 0.0   # 斜面では、低い側に合わせて沈める

@@ -198,7 +198,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 				var at := Vector3(q * 5.2 + s * 2.6, 0, s * 4.5)
 				if at.length() < 46: parts.append(Themes.C(3.02, 3.02, 22 + 20 * smoothstep(40.0, -30.0, at.x) + r.randf() * 3, at.x, -22, at.z, basalt, 6))
 		"砂丘":   # 風に削られた、稜の立つ大きな砂の山が連なる
-			var sand := Themes.mat(Color(.86, .7, .45), 0, 0, .9, 9)
+			var sand := Themes.mat(Color(.86, .7, .45), 0, 0, .9, 9); sand.set_meta("sand", true)   # 角ばって割れず、なめらかに崩れる (breakage.gd)
 			for i in 6:
 				var at: Vector3 = spot.call(85)
 				parts.append(_mound(r.randf_range(50, 75), func(u, w): return 26 * pow(1 - u, .9) * (1 + .15 * w), sand, i, at))

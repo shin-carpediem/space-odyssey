@@ -9,7 +9,9 @@ const INDEX: int = Mesh.ARRAY_INDEX; const NIL: int = TYPE_NIL   # 列挙のま�
 # もとの形。中身の詰まった所を尋ねる
 class Solid:
 	var parts := []          # [頂点などの配列, 材質, 中身の材質 (null なら葉や水のような、中身のない板)]
-	var box: AABB; var smooth := false   # smooth: 水晶。割れ口は、凹凸のない大きな平らな面
+	var box: AABB; var smooth := false; var soft := false   # smooth: 水晶。割れ口は、凹凸のない大きな平らな面 / soft: 砂。割れ口は、丸くなめらかなくぼみ
+	var cover := PackedVector3Array(); var _veil: TriangleMesh   # 前にかかる水の幕や、水面の三角形。その裏の割れ口は、外から見えない
+	var tufts := {}          # 塊ごと落ちる緑 (材質 -> 頂点ごとの塊の番号)。岩のようには割れない
 	func scope() -> AABB: return box   # 割れ口を探すのは、この中だけ
 	var _faces := PackedVector3Array(); var _part := PackedInt32Array(); var _tri: TriangleMesh; var _lock := Mutex.new()
 	func prepare() -> void:   # 重いので裏の糸で。一度だけ。同じ形の物が同時に頼んでも、作るのは一人
@@ -23,9 +25,26 @@ class Solid:
 			for i in idx: _faces.append(v[i])
 			_part.resize(floori(_faces.size() / 3.0)); for i in range(was, _part.size()): _part[i] = k
 		_part_ways()
+		if not cover.is_empty(): _veil = TriangleMesh.new(); _veil.create_from_faces(cover)
+		for q: Array in parts: if tufts.has(q[1]): tufts[q[1]] = _clumps(q[0])
 		var tri := TriangleMesh.new()
 		if not _faces.is_empty(): tri.create_from_faces(_faces)
 		_tri = tri   # 出来上がってから見せる
+	# つながった三角形に、同じ番号を付ける。同じ所の頂点は、つながっているとみなす
+	static func _clumps(a: Array) -> PackedInt32Array:
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var to := PackedInt32Array(); to.resize(v.size()); var at := {}
+		var root := func(i: int) -> int:
+			while to[i] != i: to[i] = to[to[i]]; i = to[i]
+			return i
+		for i in v.size(): var key := Vector3i((v[i] * 100).round()); to[i] = at.get_or_add(key, i)
+		for t in range(0, idx.size(), 3): var a0: int = root.call(idx[t]); for k in [1, 2]: var m: int = k; var b0: int = root.call(idx[t + m]); to[b0] = a0
+		for i in v.size(): to[i] = root.call(i)
+		return to
+	# p から n の向きと、その左右の斜め前の near の内に、水がかかっているか
+	func veiled(p: Vector3, n: Vector3, near: float) -> bool:
+		if not _veil is TriangleMesh: return false
+		for turn: float in [0.0, -.7, .7]: if not _veil.intersect_segment(p, p + n.rotated(Vector3.UP, turn) * near).is_empty(): return true
+		return false
 	# ちょうど同じ所で重なる二枚の面 (壁の上端と、載った屋根の下など) は、walk が片方を飛ばして、中と外を取り違える。どの頂点も外へわずかにふくらませて、引き離す
 	func _part_ways() -> void:
 		var out := {}; var by := (box.size.length() * 1e-5 + 1e-5) * 4
@@ -75,21 +94,29 @@ class Solid:
 # core(材質) が中身の材質を返す
 static func read(m: Mesh, core: Callable) -> Solid:
 	var s := Solid.new(); s.box = m.get_aabb()
+	for w: Mesh in m.get_meta("cover", []): for i in w.get_surface_count(): s.cover.append_array(faces(w.surface_get_arrays(i)))
 	for i in m.get_surface_count():
 		var a := m.surface_get_arrays(i); var ma := m.surface_get_material(i); a[Mesh.ARRAY_TANGENT] = null
 		if not a[Mesh.ARRAY_INDEX] is PackedInt32Array: a[Mesh.ARRAY_INDEX] = PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))
 		var into: Variant = core.call(ma); s.parts.append([a, ma, into])
+		if ma is Material and ma.has_meta("water"): s.cover.append_array(faces(a))
+		if into is Material and into.has_meta("sand"): s.soft = true
 		if ma is Material and ma.has_meta("gem"): s.smooth = true
-		if into is ShaderMaterial and ma is ShaderMaterial and a[Mesh.ARRAY_COLOR] is PackedColorArray: _tone(into, ma, a[Mesh.ARRAY_COLOR])
+		if into is ShaderMaterial and ma is ShaderMaterial and a[Mesh.ARRAY_COLOR] is PackedColorArray: _tone(into, ma, a[Mesh.ARRAY_COLOR], a[Mesh.ARRAY_VERTEX], s.box.position.y + s.box.size.y * .5)
 	return s
+static func faces(a: Array) -> PackedVector3Array:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var out := PackedVector3Array()
+	if not a[Mesh.ARRAY_INDEX] is PackedInt32Array: return v
+	for i: int in a[Mesh.ARRAY_INDEX]: out.append(v[i])
+	return out
 # 色を頂点が持つ形では、割れ口の色も、その色の平均に合わせる
-static func _tone(core: ShaderMaterial, skin: ShaderMaterial, of: PackedColorArray) -> void:
+static func _tone(core: ShaderMaterial, skin: ShaderMaterial, of: PackedColorArray, at: PackedVector3Array, low: float) -> void:   # low: これより下は、地面の色に染まったすそ
 	var got: Variant = skin.get_shader_parameter("vivid"); var own := false; if got is bool: own = got
 	var done: bool = core.has_meta("toned")
 	if done or not own: return
 	var sum := Color(0, 0, 0); var step := maxi(floori(of.size() / 400.0), 1); var many := 0
-	for i in range(0, of.size(), step): if of[i].a < .5: sum += of[i]; many += 1   # a は雪
-	if many > 0: core.set_meta("toned", true); core.set_shader_parameter("base", Color(sum.r, sum.g, sum.b) / many * FRESH)
+	for i in range(0, of.size(), step): if of[i].a < .5 and at[i].y > low: sum += of[i]; many += 1   # a は雪
+	if many > 0: core.set_meta("toned", true); core.set_shader_parameter("base", Color(sum.r, sum.g, sum.b) / many * (FRESH if core.has_meta("light") or not core.has_meta("deep") else .8))
 
 static func mesh(parts: Array) -> ArrayMesh:
 	var out := ArrayMesh.new()
@@ -115,20 +142,40 @@ static func carve(parts: Array, solid: Solid, c: Array[Plane], old: Array, cell:
 	for i in c.size(): rims.append(_rim(c, i, solid.box))
 	for poly in rims: for p in poly: lo = lo.min(p); hi = hi.max(p)
 	if c.size() < 8: lo = solid.box.position; hi = solid.box.end   # 閉じていない塊は、どこまでも続く
-	# 割れ口には凹凸を付けるので、塊が重なる所をぴったりの面で切ると、境にすき間があいて向こうが見える。前の割れ口は凹凸の分だけ内側で切り、新しい割れ口も前の凹凸に届くまで張る (_cap の part)
-	var shy: Array[Plane] = []
-	for f in c: shy.append(Plane(f.normal, f.d - (0.0 if solid.smooth else cell * 1.3)))
-	var out := parts.map(func(q: Array) -> Array: return q if q[1] is Material and q[1].has_meta("water") else [_clip(q[0], shy, lo, hi), q[1], q[2], true] if q.size() > 3 else [_clip(q[0], c, lo, hi), q[1], q[2]])
+	var out := parts.map(func(q: Array) -> Array: return q if q[1] is Material and q[1].has_meta("water") else [_shed(q[0], solid.tufts[q[1]], c, lo, hi), q[1], q[2]] if solid.tufts.has(q[1]) else [_clip(q[0], c, lo, hi), q[1], q[2]] + q.slice(3))
 	var caps := {}
 	old = old.filter(func(o: Array[Plane]) -> bool: return not _apart(o, lo, hi))   # 離れた塊まで調べると、欠けが増えるほど遅くなる
+	# 割れ口には凹凸があるので、塊が重なる所では、いまの形に尋ねる。新しい割れ口が、前の割れ口にぴったり届いて閉じる。すき間があくと向こうが見え、重ねると薄い面が穴へ突き出して、立つ面 (footing.gd) が岩の中と間違える
+	var now: Solid = null if old.is_empty() or solid.smooth or solid.soft else _column(parts, solid.box, lo, hi)
 	var room: Array[Plane] = []; var b := solid.scope().grow(cell * .5)
 	for k in 3: var n := Vector3.ZERO; n[k] = 1; room.append(Plane(n, b.end[k])); room.append(Plane(-n, -b.position[k]))
 	for i in c.size():
 		for f in room: rims[i] = _within(rims[i], f)
-		if rims[i].size() >= 3: _cap(caps, c, i, rims[i], old, solid, cell)
+		if rims[i].size() >= 3: _cap(caps, c, i, rims[i], old, solid, now, cell)
 	for core: Material in caps:
 		var v: PackedVector3Array = caps[core][0]; var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = caps[core][1]; a[Mesh.ARRAY_COLOR] = caps[core][2]; a[Mesh.ARRAY_INDEX] = PackedInt32Array(range(v.size())); out.append([a, core, core, true])   # 四つ目は、割れ口の印
 	return out
+
+# parts のうち、lo から hi の箱と、その真上にある三角形だけの形。箱の中の点が詰まった所かを、早く調べる
+static func _column(parts: Array, box: AABB, lo: Vector3, hi: Vector3) -> Solid:
+	var s := Solid.new(); s.box = box; var lean := (box.end.y - lo.y) * .03 + .1
+	for q: Array in parts:
+		if not q[2] is Material: continue
+		var src: Array = q[0]; var v: PackedVector3Array = src[Mesh.ARRAY_VERTEX]; var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array()
+		for t in range(0, idx.size(), 3):
+			var a := v[idx[t]]; var b := v[idx[t + 1]]; var c := v[idx[t + 2]]; var low := a.min(b).min(c); var high := a.max(b).max(c)
+			if high.y < lo.y or high.x < lo.x - .1 or high.z < lo.z - .1 or low.x > hi.x + lean or low.z > hi.z + lean: continue
+			keep.append(idx[t]); keep.append(idx[t + 1]); keep.append(idx[t + 2])
+		var one := []; one.resize(Mesh.ARRAY_MAX); one[Mesh.ARRAY_VERTEX] = v; one[Mesh.ARRAY_INDEX] = keep; s.parts.append([one, q[1], q[2]])
+	s.prepare(); return s
+
+# 塊 c にかかった緑を、つながった塊ごと落とす
+static func _shed(src: Array, clump: PackedInt32Array, c: Array[Plane], lo: Vector3, hi: Vector3) -> Array:
+	var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]; var v: PackedVector3Array = src[Mesh.ARRAY_VERTEX]; var gone := {}; var keep := PackedInt32Array(); var box := AABB(lo, hi - lo)
+	for i in idx: if box.has_point(v[i]) and within(c, v[i]): gone[clump[i]] = true
+	if gone.is_empty(): return src
+	for i in idx: if not gone.has(clump[i]): keep.append(i)
+	var a := src.duplicate(); a[Mesh.ARRAY_INDEX] = keep; return a
 
 # 塊 c が、lo から hi の箱と離れているか
 static func _apart(c: Array[Plane], lo: Vector3, hi: Vector3) -> bool:
@@ -228,14 +275,28 @@ static func _mix(a: Array, g: int, h: int, t: float) -> int:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; return v.size() - 1
 
 # 塊の i 番目の面のうち、もとの形の中にある所へ、割れ口を張る。caps: 中身の材質 -> [頂点, 向き, 色]
-static func _cap(caps: Dictionary, c: Array[Plane], i: int, rim: PackedVector3Array, old: Array, solid: Solid, cell: float) -> void:
+static func _cap(caps: Dictionary, c: Array[Plane], i: int, rim: PackedVector3Array, old: Array, solid: Solid, now: Solid, cell: float) -> void:
 	var known := {}; var n := -c[i].normal; var mid := Vector3.ZERO
 	for p in rim: mid += p / rim.size()
 	var part := func(p: Vector3) -> int:
 		var key := Vector3i((p / cell * 256).round())
-		var deep := 0.0 if solid.smooth else -cell * minf(_bump(p, cell) + .25, 1)
-		if not known.has(key): known[key] = -1 if old.any(func(o: Array[Plane]) -> bool: return within(o, p, deep)) else solid.inside(p)
+		if known.has(key): return known[key]
+		var deep := INF   # いちばん深く入っている前の塊の、面までの距離。負なら中
+		for one: Array in old:
+			var o: Array[Plane] = one; var far := -INF
+			for f in o: far = maxf(far, f.distance_to(p))
+			deep = minf(deep, far)
+		var out := -1
+		if deep > 0: out = solid.inside(p)
+		elif now is Solid and deep > -cell * 3 and now.inside(p) >= 0: out = solid.inside(p)   # 前の割れ口の、出っぱりの中
+		known[key] = out
 		return known[key]
+	var bump := {}   # 凹凸を付けた所。薄いふちで外へ出る所は、付けない。外へめくれた薄い三角に見える
+	var place := func(p: Vector3) -> Vector3:
+		if solid.smooth or solid.soft: return p
+		var key := Vector3i((p / cell * 256).round())
+		if not bump.has(key): var q := _rough(p, c, cell); bump[key] = q if solid.inside(q + (q - p) * .4) >= 0 else p
+		return bump[key]
 	var heap: Array[PackedVector3Array] = []
 	for k in rim.size(): heap.append(PackedVector3Array([mid, rim[k], rim[posmod(k + 1, rim.size())]]))
 	while not heap.is_empty():
@@ -247,7 +308,7 @@ static func _cap(caps: Dictionary, c: Array[Plane], i: int, rim: PackedVector3Ar
 		var ids: Array[int] = [part.call(t[0]), part.call(t[1]), part.call(t[2])]; var poly := PackedVector3Array(); var core := -1
 		for k in 3:
 			var q: Vector3 = t[k]; var next: Vector3 = t[posmod(k + 1, 3)]; var here: int = ids[k]; var there: int = ids[posmod(k + 1, 3)]
-			if here >= 0: core = here; poly.append(q if solid.smooth else _rough(q, c, cell))
+			if here >= 0: core = here; poly.append(place.call(q))
 			if (here >= 0) != (there >= 0):   # 境目を、中の点から外の点へ探す
 				var a := q if here >= 0 else next; var b := next if here >= 0 else q
 				for s in 7: var h := (a + b) / 2; var in_part: int = part.call(h); if in_part >= 0: a = h
@@ -258,7 +319,7 @@ static func _cap(caps: Dictionary, c: Array[Plane], i: int, rim: PackedVector3Ar
 		if not caps.has(ma): caps[ma] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
 		for k in range(1, poly.size() - 1):
 			var f := PackedVector3Array([poly[0], poly[k + 1], poly[k]] if flip else [poly[0], poly[k], poly[k + 1]]); var nor: Vector3 = (f[2] - f[0]).cross(f[1] - f[0]).normalized()
-			for p in f: caps[ma][0].append(p); caps[ma][1].append(nor); caps[ma][2].append(_glint(c, i, p, solid.box) if solid.smooth else _shade(p, cell, ma))
+			for p in f: caps[ma][0].append(p); caps[ma][1].append(_round(c, p, cell, true) if solid.soft else nor); caps[ma][2].append(_glint(c, i, p, solid.box) if solid.smooth else _grain(p, _round(c, p, cell, false), cell, ma) if solid.soft else _shade(p, cell, ma))
 
 # 割れ口の凹凸。0 (くぼみ) から 1 (出っぱり)。所だけで決まるので、隣り合う面の境でもずれない
 static var _n := _noise()
@@ -269,14 +330,24 @@ static func _rough(p: Vector3, c: Array[Plane], cell: float) -> Vector3:
 	var mid := Vector3.ZERO
 	for f in c: mid += f.project(p) / c.size()
 	var way := mid - p; return p + way.limit_length(1) * cell * _bump(p, cell) if way.length() > .001 else p
+# 砂のくぼみの向き。まわりの面の向きを混ぜて、角をなくす
+static func _round(c: Array[Plane], p: Vector3, cell: float, runs: bool) -> Vector3:
+	var n := Vector3.ZERO
+	for f in c: n -= f.normal * exp(f.distance_to(p) / (cell * .5))
+	n = n.normalized(); return (n + Vector3.UP.cross(n) * .5 * _run(p, n, cell)).normalized() if runs else n
+# 砂が下へ流れた筋。坂を下る向きには変わらず、横へだけ波打つ
+static func _run(p: Vector3, n: Vector3, cell: float) -> float: var side := Vector3.UP.cross(n); return _n.get_noise_2d(p.dot(side.normalized()) / cell * 1.4, p.y / cell * .12) * clampf(side.length() * 1.6, 0, 1)
+static func _grain(p: Vector3, n: Vector3, cell: float, ma: Material) -> Color:   # 崩れたばかりの砂は、わずかに濃い
+	var got: Variant = ma.get_shader_parameter("base") if ma is ShaderMaterial else null; var base := Color.WHITE; if got is Color: base = got
+	var o := base * (.88 + .16 * _run(p, n, cell)); o.a = 0; return o
 # 水晶の割れ口の色。意味は gem.gdshader: 面ごとの濃さ、根もとから先への高さ、面のふちで 0 (角が日を返して光る)
 static func _glint(c: Array[Plane], i: int, p: Vector3, box: AABB) -> Color:
 	var edge := INF; var wide := 0.0
 	for k in c.size(): if k != i: edge = minf(edge, absf(c[k].distance_to(p))); wide = maxf(wide, absf(c[k].distance_to(p)))
-	return Color(.3 + .45 * fposmod(i * .618, 1.0), clampf((p.y - box.position.y) / box.size.y, .1, .8), clampf(edge / maxf(wide * .3, 1e-4), 0, 1))
+	return Color(.45 + .4 * fposmod(i * .618, 1.0), clampf((p.y - box.position.y) / box.size.y, .6, .85), clampf(edge / maxf(wide * .3, 1e-4), 0, 1))
 # くぼみは暗く、出た所と、所々の筋は明るい
 static func _shade(p: Vector3, cell: float, ma: Material) -> Color:
 	if ma.has_meta("bare"): return Color(0, 0, 0, 0)   # 頂点の色を、色ではなく濡れ方などに使う材質
 	var got: Variant = ma.get_shader_parameter("base") if ma is ShaderMaterial else null; var base := Color.WHITE; if got is Color: base = got
-	var k := lerpf(.42, 1.18, _bump(p, cell)) * (1 + .3 * _n.get_noise_3dv(p / cell * Vector3(.4, 2.2, .4) + Vector3.ONE * 40))
+	var k := lerpf(.62 if ma.has_meta("light") else .42, 1.18, _bump(p, cell)) * (1 + .3 * _n.get_noise_3dv(p / cell * Vector3(.4, 2.2, .4) + Vector3.ONE * 40))
 	var o := base * k; o.a = 0; return o
