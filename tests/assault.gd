@@ -44,6 +44,8 @@ func flares() -> void:
 	var had := earth.get_child_count(); Assault._flare(g, earth, here() + g.walker.facing * 80, Color.ORANGE); var lens: Node3D = earth.get_children().slice(had).filter(func(n): return n.get_child_count() == 2)[0]
 	check(lens.get_children().all(func(n): return n is MeshInstance3D and n.mesh is QuadMesh), "板の二枚だけを下げる"); await secs(3); check(not is_instance_valid(lens), "済めば残らない")
 
+	title = "噴き上がる土くれ"; var close := Assault._dirt(g, earth, here(), 30, 30, 1, here().normalized()); var apart := Assault._dirt(g, earth, here() + g.walker.facing * 60, 30, 30, 1, here().normalized())
+	check(close.emission_shape == CPUParticles3D.EMISSION_SHAPE_RING and close.emission_ring_inner_radius > 8 and close.radial_accel_min > 0 and close.position.distance_to(here()) < 3, "足もとで噴く時は、人を囲む輪から外へ散る"); check(apart.emission_shape == CPUParticles3D.EMISSION_SHAPE_POINT, "離れた所では、一点から噴く"); await secs(1.5)
 	title = "閃きの明るさ"; var me := here(); check(Assault._soft(g, earth, me) < .2 and Assault._soft(g, earth, me + g.walker.facing * 200) == 1.0, "人のすぐそばだけ抑える")
 	var f := await put("懸層岩", 140.0); f.slam = 1e9; var fades := []
 	for q: float in [1.0, 0.0]:
