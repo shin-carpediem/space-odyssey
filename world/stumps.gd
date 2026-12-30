@@ -62,8 +62,10 @@ func show_at(f: Fragile, on: bool) -> void:
 		var none := Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), f.at.origin)
 		for i in row.instance_count: row.set_instance_transform(i, none)
 		var n := MultiMeshInstance3D.new(); n.multimesh = row; n.visibility_range_end = SEEN; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); _rows[key] = [weakref(mm), row, n]
-	_rows[key][1].set_instance_transform(f.index, f.at)
+	_rows[key][1].set_instance_transform(f.index, f.at if f.kind == Fragile.ROCK else f.at * _own_way(f))
 
+# 同じ形の木でも、折れ口の向きと高さは、一本ずつ違う
+static func _own_way(f: Fragile) -> Transform3D: var k := absi(hash(f.id)); return Transform3D(Basis(Vector3.UP, posmod(k, 628) * .01) * Basis.from_scale(Vector3(1, .6 + posmod(floori(k / 628.0), 100) * .008, 1)), Vector3.ZERO)
 var _clock := 0
 func _process(_dt: float) -> void:
 	if not _late.is_empty(): for f in _late.duplicate(): if form(f.slots[0].mesh): _late.erase(f); show_at(f, true)
