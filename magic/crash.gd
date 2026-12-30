@@ -2,7 +2,7 @@ class_name Crash extends Node3D
 # 空から落ちた大きな物が、地面や海に当たった瞬間。閃光、外へ走る土煙、噴き上がる煙の柱、弧を描いて飛ぶ土砂。海なら縦に伸びる水の筋と、上でほどけるしぶき、広がる波の輪。
 # 煙の一つ一つの道すじはシェーダー (shaders/crash.gdshader) が時計 age から出し、ここは並べて時計を進めるだけ。当たりの強さや範囲には関わらない
 const SEC := 9.0     # すべてが薄れて消えるまで
-const FRONT := 44; const COLUMN := 32; const SPLASH := 40   # 地を走る煙、柱、飛ぶ土砂の数
+const FRONT := 44; const COLUMN := 32; const SPLASH := 40; const FOAM := 11   # 地を走る煙、柱、飛ぶ土砂の数。海では、走る煙のうち FOAM 個が柱の根元に残って泡の輪になる
 
 # p の上の点 at に、半径 big の物が当たった。reach は土煙が走る先まで
 static func make(p: Planet, at: Vector3, big: float, reach: float) -> Crash:
@@ -50,6 +50,7 @@ func _smoke(p: Planet, big: float, reach: float, sea: bool, col: Color) -> Multi
 	for i in mm.instance_count:
 		var kind := 0 if i < FRONT else 1 if i < FRONT + COLUMN else 2; var side := Vector3.RIGHT.rotated(Vector3.UP, i * 2.39996 + randf() * .3); var out: Vector3; var rise: float; var size: float; var wait := 0.0; var hot := 0.0
 		match kind:
+			0 when sea and i < FOAM: out = Vector3.RIGHT.rotated(Vector3.UP, (i + randf() * .5) * TAU / FOAM) * big * randf_range(.85, 1.1); rise = big * .08; size = big * randf_range(.4, .6)
 			0:
 				var d := (transform * (side * reach * randf_range(.8, 1.05))).normalized(); out = transform.affine_inverse() * (d * (p.R + p.ground(d)))   # 走りきる先の地面の高さに合わせる
 				rise = big * randf_range(.12, .5) * (.4 if sea else 1.0); size = big * randf_range(.65, 1.15) * (.5 if sea else 1.0); hot = .4
