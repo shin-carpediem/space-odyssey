@@ -169,20 +169,25 @@ static func stride(at: Vector3, move: Vector3, ground: Callable, stood := true, 
 			var y := maxf(foot - left * CLIMB, low); return [up * y, grip if y > low else Vector3.ZERO]
 		var tilt := atan2(absf(rise), s)
 		var cost := Vector2(s, rise).length() / pace(rise, s)
-		if cost <= left + 1e-6: at = (at + side * s).normalized() * (foot + rise); left -= cost; grip = Vector3.ZERO; continue
+		if cost <= left + 1e-6:
+			var ahead := (at + side * s).normalized(); if _shut(ahead, foot + rise, foot, ground): return [_around(at, side, foot, foot + rise, left, ground), side]
+			at = ahead * (foot + rise); left -= cost; grip = Vector3.ZERO; continue
 		if tilt < .9:
 			var d := (at + side * s * left / cost).normalized(); var h: float = ground.call(d, foot)
-			if h > maxf(foot, foot + rise) + LIP: d = (at + side * s).normalized(); h = foot + rise   # 25cm より薄い岩の角。上へ跳ね上がらず、向こう側へ回る
+			if h > maxf(foot, foot + rise) + LIP / 2: d = (at + side * s).normalized(); h = foot + rise   # 25cm より薄い岩の角。上へ跳ね上がらず、向こう側へ回る
+			if _shut(d, h, foot, ground): return [_around(at, side, foot, h, left, ground), side]
 			return [d * h, Vector3.ZERO]
 		var y := foot + rise * left / cost; var lo := 0.0; var hi := s   # この高さで壁に触れる所を探す
 		for k in 10: var mid := (lo + hi) / 2; if (ground.call((at + side * mid).normalized(), foot) <= y) == (rise > 0): lo = mid
 		else: hi = mid
 		var to := (at + side * (lo if rise > 0 else hi)).normalized(); var low: float = ground.call(to, y); var off := (at + side * (lo - SKIN if rise > 0 else hi + SKIN)).normalized(); var by: float = ground.call(off, y)
-		if absf(low - y) < .1 and absf(low - by) < .3 and (rise < 0 or low > lerpf(foot, y, .5)): return [to * low, Vector3.ZERO]   # なめらかな斜面
+		if absf(low - y) < .1 and absf(low - by) < .3 and (rise < 0 or low > lerpf(foot, y, .5)) and not _shut(to, low, foot, ground): return [to * low, Vector3.ZERO]   # なめらかな斜面
 		to = off; low = by   # 垂直に近い壁。少し離れて、手でつかまる
-		if low > y + LIP: return [_around(at, side, foot, y, left * CLIMB, ground), side]
+		if low > minf(y, foot) + LIP: return [_around(at, side, foot, y, left * CLIMB, ground), side]
 		return [to * maxf(y, low), side if rise > 0 else -side]
 	return [at, grip]
+# 登った先で頭がつかえるか。つかえる所へ登ると、岩の中と見なされて、張り出しの上へ放り出される
+static func _shut(d: Vector3, h: float, foot: float, ground: Callable) -> bool: return h > foot and ground.call(d, h) > h + LIP
 # 登る先を、張り出しがふさいでいる。少し外へ出るか、横へ伝って避ける
 static func _around(at: Vector3, side: Vector3, foot: float, y: float, step: float, ground: Callable) -> Vector3:
 	var free := func(d: Vector3, h: float) -> bool: return ground.call(d, h) <= h + LIP
@@ -192,4 +197,4 @@ static func _around(at: Vector3, side: Vector3, foot: float, y: float, step: flo
 		if not free.call((at + e * .4 * (k + 1)).normalized(), y): continue
 		var d: Vector3 = (at + e * minf(step, .4 * (k + 1))).normalized(); return d * foot if free.call(d, foot) else at
 	return at
-static func holds(at: Vector3, grip: Vector3, ground: Callable) -> bool: return grip != Vector3.ZERO and ground.call((at + grip * .35).normalized(), at.length()) > at.length() - .3
+static func holds(at: Vector3, grip: Vector3, ground: Callable) -> bool: return grip != Vector3.ZERO and [.35, .1].any(func(q): return ground.call((at + grip * q).normalized(), at.length()) > at.length() - .3)   # 近くも見る。岩の角は 35cm より薄いことがある

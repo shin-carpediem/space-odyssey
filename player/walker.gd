@@ -58,17 +58,24 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	pos = p.position + p.push_out(up * rad, .6)
 	return impact
 
+# 縁の真上や、出っぱりのきわで、位置の丸めのために岩の中と出たときの、すぐそばの空いた所。なければ ZERO
+static func _loose(lp: Vector3, ground: Callable) -> Vector3:
+	var up := lp.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized()
+	for i in 24: var at: Vector3 = (lp + side.rotated(up, i * TAU / 8) * [.03, .15, .5][i / 8]).normalized() * lp.length(); if ground.call(at.normalized(), at.length()) <= at.length() + Footing.LIP / 2: return at   # 使う時と同じ丸めで確かめる
+	return Vector3.ZERO
+
 # 自然遺産の上とそのそば: 面に沿って登り降りする
 func _climb(p: Planet, lp: Vector3, run: bool, dt: float) -> float:
 	var ground := func(d: Vector3, foot: float) -> float:
 		var w := p.R + p.water(d); return maxf(p.R + p.wade(d, foot), w + .05 if run and vel.length() > 11 and foot > w - .3 else 0.0)
 	var low: float = ground.call(lp.normalized(), lp.length())
 	if low > lp.length() + Footing.LIP:
-		var side := lp.cross(Vector3(.3, .8, .5)).normalized(); var free := range(24).map(func(i): return (lp + side.rotated(lp.normalized(), i * TAU / 8) * [.03, .15, .5][i / 8]).normalized()).filter(func(d): return ground.call(d, lp.length()) <= lp.length() + Footing.LIP)
-		if free: lp = free[0] * lp.length()   # 縁の真上で、位置の丸めのために岩の中と出ただけ
+		var free := _loose(lp, ground)
+		if free: lp = free
 		else: lp = lp.normalized() * low; grip = Vector3.ZERO; grounded = true   # 岩の形が変わったり、中へ置かれたりしたら、上へ出す
-	var was := grounded; var to := Footing.stride(lp, vel * dt, ground, grounded, run, grip); lp = to[0]; grip = to[1]
+	var from := lp; var was := grounded; var to := Footing.stride(lp, vel * dt, ground, grounded, run, grip); lp = to[0]; grip = to[1]
 	if grip and not was: grounded = true   # 宙で壁に当たって、つかまる
+	if ground.call(lp.normalized(), lp.length()) > lp.length() + Footing.LIP: var free := _loose(lp, ground); lp = free if free else from   # 登った先が、わずかな出っぱりの下。岩の中と見なして上へ放り出さず、すぐ外へよける
 	var up := lp.normalized(); var foot := lp.length(); var impact := 0.0
 	low = ground.call(up, foot)
 	if grounded:

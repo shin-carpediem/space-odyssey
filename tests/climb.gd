@@ -23,6 +23,7 @@ func run() -> void:
 	if only == "": check(kinds.size() == 13 and walked == 19, "滝のほかの、すべての種類と場所 (%d 種類、%d か所)" % [kinds.size(), walked])
 	if only == "" or only == "形が変わる": reshape()
 	if only == "" or only == "急に近づく": rush()
+	if only == "" or only == "出っぱりの下": wedge()
 	p.rocks.drop(); p.free()
 
 # 高い所から落ちても、全力で走って飛び出しても、回避で駆け抜けても、面を突き抜けない
@@ -73,6 +74,27 @@ func reshape() -> void:
 		var want := (n.transform * (seen_mesh(n).intersect_ray(Vector3(0, 400, 0), Vector3.DOWN).position as Vector3)).length()
 		check(w.grounded and absf(w.pos.length() - want) < .1, "高さが %.1f 倍になった岩の上に立つ (%.2f m のずれ)" % [scale, w.pos.length() - want])
 	n.mesh = old
+
+# 傾いた氷の塔のすそのような、頭のつかえる所へ歩いて入っても、塔の上へ放り出されない。向きを変えれば出られる
+func wedge() -> void:
+	title = "出っぱりの下"; var n: MeshInstance3D = p.wonders.filter(func(q): return q.get_meta("name") == "ロス・グラシアレス")[0]; var old := n.mesh; var r := RandomNumberGenerator.new(); r.seed = "氷河".hash(); var ice := Themes.mat(Color.WHITE); var parts := []
+	for i in 18:   # 35m 放り出されていた並び。氷河の形を変えても、ここに残す
+		var a := r.randf() * TAU; var at := Vector3(cos(a), 0, sin(a)) * sqrt(r.randf()) * 66; var h := r.randf_range(18, 55); var w := r.randf_range(5, 11); var tip := Vector3(r.randfn() * .2, r.randf() * 3, r.randfn() * .2); var most := .7 * atan(w * .8 / (h + 8)) / maxf(Vector2(tip.x, tip.z).length(), .001)
+		if most < 1: tip.x *= most; tip.z *= most
+		parts.append(Themes.C(.3, w, h + 8, at.x, 2, at.z, ice, 5, tip))
+	n.mesh = Shape.merge(parts); var rock: Footing.Rock = p.rocks.rocks.filter(func(q): return q.node == n)[0]; rock.read(true)
+	for run_ in [false, true]:
+		var far := 97.0; var best := Vector3(0, -1e9, 0); for q in n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if q.y > best.y: best = q
+		var worst := 0.0; var back := 1e9
+		for turn in 24:   # どの向きからでも
+			var out := n.basis.x.rotated(n.basis.y.normalized(), turn * TAU / 24); var w := Walker.new(); var from := (n.position + out * far).normalized(); w.place(from * (p.R + p.wade(from)), -out); var goal := (n.transform * best).normalized()
+			for f in 60 * (12 if run_ else 25):
+				var was := w.pos.length(); w.facing = (goal * was - w.pos).slide(w.pos.normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), run_, false, STEP); frame += 1; worst = maxf(worst, w.pos.length() - was)
+			var at := w.pos; w.facing = out
+			for f in 60 * 4: w.step(p, Vector2.ZERO, Vector2(0, 1), run_, false, STEP); frame += 1
+			back = minf(back, at.distance_to(w.pos))
+		check(worst < Footing.LIP + .05, "%s、一コマで跳ね上がらない (%.2f m)" % ["走っても" if run_ else "歩いても", worst]); check(back > 2, "引き返せる (%.1f m)" % back)
+	n.mesh = old; rock.read(true)
 
 # 裏の糸が地形づくりで埋まっていても、まだ読んでいない岩に急に近づいた時、列に並んで待たない
 func rush() -> void:
