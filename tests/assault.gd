@@ -59,17 +59,18 @@ func flares() -> void:
 			for n: Node in earth.get_children().filter(func(o): return o not in others).reduce(func(sum, o): return sum + [o] + o.get_children(), []):
 				if n is OmniLight3D: peak["灯り"] = maxf(peak["灯り"], n.light_energy)
 				elif n is MeshInstance3D and n.get_parent() == earth and n.mesh is QuadMesh: var c: Vector3 = n.material_override.get_shader_parameter("col"); peak["板"] = maxf(peak["板"], maxf(c.x, maxf(c.y, c.z)))
-				elif i > 121 and n is MeshInstance3D and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("beam.gdshader"): peak["柱"] = maxf(peak["柱"], n.material_override.get_shader_parameter("fade"))
+				elif n is MeshInstance3D and n.mesh == Fx._kept.get("tube") and n.basis.x.length() > 1: peak["柱"] = maxf(peak["柱"], n.material_override.get_shader_parameter("fade"))   # 太くなった柱だけ。狙いを示す細い線は、明るくてよい
 		check(peak["板"] > 0 and peak["板"] < .4 and peak["灯り"] > 0 and peak["灯り"] < 1.6 and peak["柱"] < .2, "%sは、作ったコマから弱い %s" % [q[0], peak]); await secs(1)
 	g.monsters.clear()
 
 func cleaving() -> void:
 	title = "山の巨体の一撃"; var f := await put("山嶽", 870.0); var me := here(); var trees := earth.things_near(me, 400).filter(func(t): return t.kind == Fragile.TREE).size(); f.slam = 0; await frames(2)
 	check(f.brace > 3 and omens().size() == 1 and not earth.falling.is_empty(), "地面に光の帯が走り、生き物も逃げる"); check(f.slam > 40, "撃つ間は長い %.0f 秒" % f.slam)
-	var sec := .03
+	var sec := .03; var old := parts()
 	press(KEY_D, true)   # 線を横切って、歩いて出る
 	while earth.craters.is_empty() and sec < 6: await frames(1); sec += 1 / 60.0
 	check(sec > 3 and sec < 4.3, "予兆は %.1f 秒。岩の層より長い" % sec); if earth.craters.is_empty(): return
+	var glare := parts().filter(func(n): return n not in old and n.mesh is QuadMesh and n.scale.x > 500).map(func(n): return n.material_override.get_shader_parameter("fade")); check(glare.size() == 1 and glare[0] < .1, "放つコマに、大きなにじみだけが先に光らない %s" % [glare])
 	var line := [earth.craters[0].a, earth.craters[0].b] as Array[Vector3]; var off := here().normalized().distance_to(line[0].slerp(line[1], Assault._along(line, here().normalized()))) * earth.R; press(KEY_D, false)
 	check(off > Assault.HIT + 1, "予兆のあいだに、歩いて線の外へ出られる 芯から %.1f m" % off); await frames(2); var at := here(); check(g.shake > 3.5, "岩の層よりはるかに強く揺れる %.1f" % g.shake); await secs(1.5); check(here().distance_to(at) < 4, "線の外の人は飛ばされない %.1f m" % here().distance_to(at))
 	await until(earth.still, 5); var t: Trench = earth.craters[0]; check(line[0].distance_to(line[1]) * earth.R > 500, "一直線に長い %.0f m" % (line[0].distance_to(line[1]) * earth.R)); check(earth.dip(line[0].slerp(line[1], .6)) < -15, "地形が変わる深さ %.0f m" % -earth.dip(line[0].slerp(line[1], .6)))

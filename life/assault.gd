@@ -89,7 +89,7 @@ static func _cleave(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 	var col := Color(f.row[3]); var up := f.pos.normalized(); var skirt := f.big() * f.girth * .9; var from: Vector3 = f.transform * CRACK; var aim := {"at": me.normalized(), "line": _lane(p, up, skirt, me.normalized())}
 	if aim.line.is_empty(): f.slam = 10; return   # 街や遺構がすぐそこなら、放たない
 	f.brace = CHARGE + 3; g.hud.say("裂け目に光が集まる ・ 光の帯の外へ逃げろ", 4)
-	var n := _stage(p, f); var h := Fx.halo(n, from, col, 1.3 * f.big()); var sight := Fx.beam(n, col); aim.show = Omen.lane(n, p, aim.line, HIT, col); aim.zones = []; _flee(p, aim)
+	var n := _stage(p, f); var h := Fx.halo(n, from, col, 1.3 * f.big()); Fx.put(h, "fade", 0.0); var sight := Fx.beam(n, col); aim.show = Omen.lane(n, p, aim.line, HIT, col); aim.zones = []; _flee(p, aim)
 	n.tree_exiting.connect(func(): for z in aim.zones: p.falling.erase(z))
 	Fx.motes(f, CRACK, col, int(120 * lerpf(.35, 1, Settings.flash)), -2.6, CHARGE, 0, .02)
 	var was := [0.0, 0.0]   # 前のコマの秒 / 帯を敷き直した秒
@@ -123,7 +123,7 @@ static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Ve
 	Trench.carve(p, line, HALF, DEPTH); g.settle_ship(); g.progress.save_soon()
 	var wood := _wood(p)
 	var b := Fx.beam(n, col); for q in b: Fx.put(q, "fray", 5.0)   # 地面に当たる先は、切った筒の口に見せない
-	var h := Fx.halo(n, from, col, 260); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
+	var h := Fx.halo(n, from, col, 260); Fx.put(h, "fade", 0.0); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
 	_afar(g, p, n, [h], from, SWEEP * 1.45 + .1)
 	Fx.light(p, _ground(p, mid) + mid * 60, col, long * .45, 5, SWEEP + 1)   # これより遠くまで照らしても見分けがつかず、照らす物の数だけ重くなる
 	Fx.flow(n, func(q: float):
