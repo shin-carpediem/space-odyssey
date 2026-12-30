@@ -58,7 +58,8 @@ func wonder(who: String) -> void:
 	print("%s: 欠けるまで %d ミリ秒、いちばん長い一コマ %d ミリ秒" % [who, Time.get_ticks_msec() - t0, slow])
 	await t.secs(.35); await snap(who + "_1その時", at, to, lift); await t.secs(3); await snap(who + "_2一度", at, to, lift)
 	if not h.bites.is_empty():   # 割れ口を近くから
-		var b: Array = h.bites[0]; var out: Vector3 = b[3].normalized(); out = (out.slide(up).normalized() if out.slide(up).length() > .2 else side) * (b[1] * 2.2 + 12); var turn := 0
+		var into := h.at.affine_inverse(); var seen := h.bites.filter(func(q): return not h.solid.veiled(into * q[0], (into.basis * q[3]).normalized(), 14)); print("%s: 欠け %d、水の外 %d 秒" % [who, h.bites.size(), seen.size()])
+		var b: Array = (seen if seen else h.bites)[0]; var out: Vector3 = b[3].normalized(); out = (out.slide(up).normalized() if out.slide(up).length() > .2 else side) * (b[1] * 2.2 + 12); var turn := 0
 		while turn < 11 and (h.solid.inside(h.at.affine_inverse() * (b[0] + out.rotated(up, turn * .5))) >= 0 or w.ray(b[0] + out.rotated(up, turn * .5), -out.rotated(up, turn * .5).normalized(), out.length() - b[1] - 1) != Vector3.INF): turn += 1   # 物の中や陰に立たない
 		await snap(who + "_2近く", b[0] + out.rotated(up, turn * .5), b[0], maxf((b[0] - n.position).dot(up), 0))
 	for i in int(t.arg("N", "14")): blow.call(i + 1); await calm()
