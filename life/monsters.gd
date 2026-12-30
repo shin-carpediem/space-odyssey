@@ -40,6 +40,7 @@ var busy := 0.0               # いま放っている巨体が、放ち終わる
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
 var rare := .06              # 規格外の巨体が現れる割合
 static var _made := {}
+static var _clod := []         # 割れて持ち上がる地面の形 (_clods)
 const WARDS := ["石番兵", "氷晶兵", "鋼球兵"]   # 遺構の番人の姿。番兵と同じ形で、見上げる大きさ
 
 func _init(game: Game) -> void: g = game
@@ -66,17 +67,47 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 # 規格外の巨体は、裂け目からではない。大地や海が山のように盛り上がり、それを割って立ち上がる
 func _swell(p: Planet, f: Foe) -> void:
 	var up := f.pos.normalized(); var wet := p.height(up) < p.sea; var r := f.big() * 3.3; var high := f.big() * f.tall * .4; var base := up * (p.R + p.ground(up) - 2)
-	var dome := MeshInstance3D.new(); dome.mesh = Fx._keep("asteroid", Magic._asteroid); p.add_child(dome)   # でこぼこの山なりに
-	dome.material_override = Themes.mat(Color(.16, .36, .46), 0, 0, .12) if wet else Shape.shader("rubble", {"tint": Color(.3, .27, .22)})
+	var dome := MeshInstance3D.new(); p.add_child(dome)
+	if wet: dome.mesh = Fx._keep("asteroid", Magic._asteroid); dome.material_override = Themes.mat(Color(.16, .36, .46), 0, 0, .12)   # でこぼこの山なりに
+	else: dome.mesh = _sod(Transform3D(Fx.toward(up).scaled_local(Vector3(r, high, r)), base)); dome.material_override = Shape.shader("rubble", {"soil": 1.0, "turf": _turf(p, up)})
 	var b := Fx.toward(up); var chip := Color(.6, .68, .72) if wet else Color(.4, .36, .32); var side := up.cross(f.fwd); var speed := f.big() * .8
 	f.tree_exiting.connect(dome.queue_free)   # 巨体が消えたら、盛り上がりも残さない
-	Fx.flow(dome, func(q): dome.transform = Transform3D(b.scaled_local(Vector3(r * (.6 + .4 * q), maxf(high * pow(sin(PI * q), .7), .01), r * (.6 + .4 * q))), base), RISE).tween_callback(dome.queue_free)
+	Fx.flow(dome, func(q):
+		if wet: dome.transform = Transform3D(b.scaled_local(Vector3(r * (.6 + .4 * q), maxf(high * pow(sin(PI * q), .7), .01), r * (.6 + .4 * q))), base)
+		else: dome.position = up * high * (pow(sin(PI * q), .7) - 1) * 1.3,
+		RISE).tween_callback(dome.queue_free)
 	var steps := []
 	for i in int(RISE): steps.append([1.0 if i else .05, func():   # 盛り上がる間じゅう、土砂か水しぶきが噴き、地が揺れる
 		g.shake = maxf(g.shake, 2.2)
 		for j in 3: Shape.spray(p, base + up * high * .3 + side.rotated(up, randf() * TAU) * r * randf_range(.2, .8), chip, 50, speed, 3.0, up, 2)])
 	Fx.script(dome, steps)
 	g.hud.say("海が山のように盛り上がり、途方もない巨体が立ち上がる" if wet else "大地が山のように盛り上がり、途方もない巨体が立ち上がる", 6)
+
+# 割れて持ち上がる地面。模様が伸び縮みしないよう、頂点は星の座標で持ち、体ごと上げ下げする
+static func _sod(to: Transform3D) -> ArrayMesh:
+	if _clod.is_empty(): _clod = _clods()
+	var arr := _clod.duplicate(); arr[Mesh.ARRAY_VERTEX] = to * (_clod[Mesh.ARRAY_VERTEX] as PackedVector3Array); arr[Mesh.ARRAY_NORMAL] = Transform3D(to.basis.inverse().transposed(), Vector3.ZERO) * (_clod[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+# その場所の地面の色。森の床は暗く、高い所は雪 (terrain.gdshader と同じ割合)
+static func _turf(p: Planet, up: Vector3) -> Vector3:
+	var h := p.height(up); var c: Color = p.body.cols[2 if h > p.amp * .8 or (p.body.map and absf(up.y) > .9) else 1]; var v := Vector3(pow(c.r, 1.75), pow(c.g, 1.75), pow(c.b, 1.75)) * .8
+	return v * Vector3(.75, .82, .65) if p.body.map and p.ecotope(up, h) == Planet.Eco.FOREST else v
+# 半径1、高さ1の、板のように割れて段になった土の山。縁の外は地面の下へ沈む
+static func _clods() -> Array:   # 色の赤は、割れ目の深さ
+	const N := 80
+	var wave := FastNoiseLite.new(); wave.seed = 5; wave.frequency = 1.3
+	var slab := FastNoiseLite.new(); slab.seed = 5; slab.noise_type = FastNoiseLite.TYPE_CELLULAR; slab.frequency = 3.6; slab.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE; slab.fractal_type = FastNoiseLite.FRACTAL_NONE
+	var gap: FastNoiseLite = slab.duplicate(); gap.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	var plane := PlaneMesh.new(); plane.size = Vector2(2.5, 2.5); plane.subdivide_width = N - 2; plane.subdivide_depth = N - 2
+	var arr := plane.get_mesh_arrays(); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var nor := PackedVector3Array(); var cuts := PackedColorArray(); nor.resize(v.size()); cuts.resize(v.size())
+	for i in v.size():
+		var x := v[i].x + wave.get_noise_2d(v[i].z * 4, 7) * .08; var z := v[i].z + wave.get_noise_2d(v[i].x * 4, 3) * .08; var far := x * x + z * z; var on := clampf((1 - far) * 2.5, 0, 1)
+		var cut := smoothstep(.22, .02, gap.get_noise_2d(x, z) + 1)
+		v[i].y = (1 - far) * (3.0 if far > 1 else 1.0) * (1 + wave.get_noise_2d(x, z) * .5) + (slab.get_noise_2d(x, z) * .13 - cut * .12) * on; cuts[i] = Color(cut * on, 0, 0)
+	for i in v.size():
+		var a := i % N; var b := floori(i / float(N)); var l := v[i - 1 if a > 0 else i]; var q := v[i + 1 if a < N - 1 else i]; var t := v[i - N if b > 0 else i]; var u := v[i + N if b < N - 1 else i]
+		nor[i] = Vector3((l.y - q.y) / (q.x - l.x), 1, (t.y - u.y) / (u.z - t.z)).normalized()
+	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = cuts; arr[Mesh.ARRAY_TANGENT] = null; arr[Mesh.ARRAY_TEX_UV] = null; return arr
 
 # 遺構の輪の中心に、番人が像のように眠っている。近づくか打つと目を覚ます
 func _wards(p: Planet, me: Vector3, dt: float) -> void:

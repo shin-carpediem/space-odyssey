@@ -7,10 +7,11 @@ render_mode cull_back,fog_disabled; // 遠くで盛り上がる山も、霞で�
 #include "crypt.gdshaderinc"
 // 大地から引きはがした岩。地層の縞が走り、割れたばかりの面は明るく、もとの地表だった側は土ぼこりをかぶる
 uniform vec4 tint:source_color=vec4(0.0); // 色を指定すると、その色の石や土くれになる
+uniform float soil=0.0; uniform vec3 turf=vec3(0.0); // soil が 1 なら、割れて持ち上がった地面。上には、まわりの草や地面の色 (turf) が残り、割れ目には土がのぞく
 uniform float clear=0.0; // 目からこの距離より近い塊は描かない。飛んできた塊が、目の前をふさぐのを防ぐ
 uniform vec3 ember=vec3(0.0); // 光る体から剝がれたかけらは、割れ口にその光が残る
-varying vec3 p; varying vec3 n; varying vec3 q; varying vec3 qn; // q, qn は石室から見た位置と向き
-void vertex(){ if(clear>0.0&&distance(MODEL_MATRIX[3].xyz,CAMERA_POSITION_WORLD)<clear) VERTEX=vec3(0.0); p=VERTEX*length(MODEL_MATRIX[0].xyz); n=NORMAL; mat4 m=crypt_to*MODEL_MATRIX; q=(m*vec4(VERTEX,1.0)).xyz; qn=mat3(m)*NORMAL; } // 模様は実寸で。大岩で模様が引き伸びない
+varying float cut; varying vec3 p; varying vec3 n; varying vec3 q; varying vec3 qn; // q, qn は石室から見た位置と向き
+void vertex(){ if(clear>0.0&&distance(MODEL_MATRIX[3].xyz,CAMERA_POSITION_WORLD)<clear) VERTEX=vec3(0.0); p=VERTEX*length(MODEL_MATRIX[0].xyz); n=NORMAL; cut=soil*COLOR.r; mat4 m=crypt_to*MODEL_MATRIX; q=(m*vec4(VERTEX,1.0)).xyz; qn=mat3(m)*NORMAL; } // 模様は実寸で。大岩で模様が引き伸びない
 void fragment(){
 	if(sheltered((INV_VIEW_MATRIX*vec4(VERTEX,1.0)).xyz)) discard; // 守りの円の中には描かない
 	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist), mid=smoothstep(260.0,30.0,dist);
@@ -25,9 +26,14 @@ void fragment(){
 	c+=vec3(0.5,0.48,0.42)*smoothstep(0.78,0.86,vnoise(p*70.0))*0.12*near; // 鉱物の粒がきらつく
 	c*=1.0-0.55*max(cr,seam*0.7)*mid;
 	c=mix(c,vec3(0.11,0.08,0.05)*(0.6+0.8*fg),smoothstep(0.25,0.8,n.y+(ff-0.5)*0.9)*0.75); // 土
+	float lump=0.0; if(soil>0.0){ // 遠くからも見える大きさの割れ目 (およそ15 m) とでこぼこ。起きた面と割れ目からは草が落ちて、土がのぞく
+		float big=fbm(p*0.02), knob=fbm(p*0.09), rift=smoothstep(0.045,0.0,abs(fbm(p*0.05+7.0)-0.48)), grip=dot(normalize(n),normalize(p));
+		float top=smoothstep(0.0,0.16,grip-0.58+(knob-0.5)*0.9+(f-0.5)*0.3-cut*0.35-rift*0.5);
+		c=mix(vec3(0.1,0.068,0.042)*(0.35+0.8*f+0.5*knob),turf*(0.4+0.6*f+0.6*knob)*mix(0.7,1.3,big),top)*(1.0-0.7*max(rift,cut*0.6)); seam=0.0; lump=knob*9.0+top*1.2-rift*4.0;
+	}
 	if(tint.a>0.0) c=dec(tint.rgb)*c/0.12;
 	EMISSION=ember*(0.10+0.9*smoothstep(0.55,0.75,ff)+cr);
 	ALBEDO=enc(c); ROUGHNESS=0.93-0.25*smoothstep(0.78,0.86,vnoise(p*70.0))*near; SPECULAR=0.3;
 	if(in_crypt(q)){ AO=0.0; AO_LIGHT_AFFECT=0.0; EMISSION+=enc(c*crypt_light(q,normalize(qn))*3.2); } // 石室の中では、空の光を受けず、床や番人と同じ明かりで照らされる
-	NORMAL=bump(NORMAL,VERTEX,(f*0.16+ff*0.06-cr*0.05-seam*0.05)*mid+fg*0.014*near);
+	NORMAL=bump(NORMAL,VERTEX,(f*0.16+ff*0.06-cr*0.05-seam*0.05)*mid+fg*0.014*near+lump);
 }
