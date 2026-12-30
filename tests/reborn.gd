@@ -61,7 +61,10 @@ func chipped() -> void:
 	check(r != null and not b.log.has(h.id) and n.mesh != whole, "唱えた時に記録は戻り、姿はまだ欠けている")
 	if r == null: return
 	await wait(1); check(r.get_children().filter(func(q): return q is MultiMeshInstance3D and q.multimesh.visible_instance_count > 0 and q.custom_aabb.has_point(h.full[0][0])).size() >= 2, "欠けた所へ、塵と光が集まる")
-	check(await until(func(): return h.level > 0 and h.level < Breakage.STEPS and n.mesh != chipped, 15) and h.bites[0][1] < wide and n.mesh != whole, "途中では、欠けが浅くなっている")
+	var held := func() -> bool:   # 画面のない試験では、ゲームの時計が実時間より速く進む。裏の計算が終わるまで、時計を待たせる
+		if h.level > 0 and h.task >= 0: OS.delay_msec(30)
+		return h.level > 0 and h.level < Breakage.STEPS and n.mesh != chipped
+	check(await until(held, 15) and h.bites[0][1] < wide and n.mesh != whole, "途中では、欠けが浅くなっている")
 	check(await until(func(): return earth.reborn == null, 20) and n.mesh == whole and h.bites.is_empty() and h.chunks.is_empty(), "終わりには、元の形そのものに戻る")
 	eq(b.heal(here(), 1500, 0), false, "戻す物がなければ、ないと答える")
 	check(await chip.call(), "戻ったあとも、また欠ける"); await cast("万象再生"); await wait(6); b.hit(n.position + side * 70 + up * 20, 40); check(await until(func(): return b.log.has(h.id) and h.task < 0, 20), "戻る途中でも、また欠ける")
