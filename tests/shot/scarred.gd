@@ -33,7 +33,7 @@ func run(stage: ShotStage) -> void:
 	var hold := func() -> void:
 		if t.arg("NIGHT") != "": g.star.position = p.position - up * g.star.position.distance_to(p.position)
 		else: g.star.position = p.position + (up + face_of(eye, up, to) * .9).normalized() * g.star.position.distance_to(p.position)
-		g.walker.pos = eye.normalized() * (p.R + p.wade(eye.normalized())); g.fauna.clear()
+		g.walker.pos = p.position + eye.normalized() * (p.R + p.wade(eye.normalized())); g.walker.vel = Vector3.ZERO; g.fauna.clear()
 	hold.call(); await t.stand(eye); await t.look(to); await calm()
 	for i in n: hit.call(i); await t.secs(.3); await calm()
 	hold.call(); await t.look(to); await t.secs(1 if t.arg("AGAIN") != "" or not OS.has_feature("web") else 20); g.fauna.clear()   # 岩くずが沈むまで
