@@ -40,7 +40,7 @@ func heritage() -> void:
 		var b: Array = h.bites[0]; var wide: float = b[1]; var across := up.cross(b[3]).normalized() if up.cross(b[3]).length() > .1 else side; var spot: Vector3 = b[0] - across * wide * 1.6; var floor_ := func(d: Vector3, foot: float) -> float: return earth.R + earth.solid(d, foot)
 		spot = spot.normalized() * float(floor_.call(spot.normalized(), INF)); var from := spot; var grip := Vector3.ZERO; var held := 0; var sunk := 0   # 穴の縁から縁へ、まっすぐ渡る
 		for i in 4000:
-			var got := Footing.stride(spot, across.slide(spot.normalized()).normalized() * .12, floor_, true, false, grip); held += int(spot.distance_to(got[0]) < .01); spot = got[0]; grip = got[1]; sunk += int(floor_.call(spot.normalized(), spot.length() + .3) > spot.length() + .4)
+			var got := Footing.stride(spot, across.slide(spot.normalized()).normalized() * .12, floor_, true, false, grip); held += int(spot.distance_to(got[0]) < .01); spot = got[0]; grip = got[1]; sunk += int(floor_.call(spot.normalized(), spot.length() + .3 - (Footing.HEAD if grip else 0.0)) > spot.length() + .4)   # 手をかけて張り出しの下を伝う間は、頭がつかえてもよい。足は岩に入らない
 			if (spot - from).dot(across) > wide * 3.2: break
 		check((spot - from).dot(across) > wide * 3.2 and held < 30 and sunk < 60, "%d: 穴の縁を越えて渡れる %.1f / %.1f m、止まった %d、埋まった %d" % [k, (spot - from).dot(across), wide * 3.2, held, sunk])
 		w.heal(here(), 3000, 0); w.heal(here(), 3000, 1); await calm(); await secs(3); check(n.mesh == mesh and on.call(), "%d: 戻っても、岩の中に残らない %.2f" % [k, here().length() - earth.R - earth.ground(here().normalized(), here().length() + .3)])
