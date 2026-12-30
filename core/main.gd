@@ -76,6 +76,7 @@ func _start_by_city() -> void:
 	walker.place(p.position + dir * (p.R + p.ground(dir)), face); walker.pitch = .08
 	cam.fov = 75; near = p; mode = Mode.WALK
 	settle_ship()
+	p.prepare_ground(walker.eye(p).origin - p.position)
 	shift_origin(walker.pos)
 	hud.say(p.body.label(), 5)
 

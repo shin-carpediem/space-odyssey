@@ -717,14 +717,24 @@ func update_lod(cam: Vector3, t: float) -> void:
 		for m in plants: m.set_shader_parameter("dent_at", _told)
 	if craters or _close: _pick_close(cam)
 	frame += 1
+	var whole := _patience > 0 and _ground_ready()
 	mutex.lock()
-	var ready := done.slice(0, 2)   # 一コマに載せる地形は二枚まで
-	done = done.slice(2)
+	var ready := done.slice(0, done.size() if whole else 2)   # 一コマに載せる地形は二枚まで。始まりの場所の地面だけは、画面が出る前にそろえば、いちどに載せる
+	done = done.slice(ready.size())
 	mutex.unlock()
+	if whole: ready.sort_custom(func(a, b): return a[0].y < b[0].y)   # 細かい地面の草は、粗い地面の木を見て植える
 	for r in ready:
-		WorkerThreadPool.wait_for_task_completion(pending[r[0]])
+		if pending[r[0]] >= 0: WorkerThreadPool.wait_for_task_completion(pending[r[0]])
 		pending.erase(r[0])
 		_install(r[0], r[1])
+	if _crew and pending.is_empty():
+		for id in _crew: WorkerThreadPool.wait_for_task_completion(id)
+		_crew.clear()
+	for n in _trial: n.visible = false; n.transform = Transform3D.IDENTITY
+	_trial.clear()
+	if _crew:
+		var eye := get_viewport().get_camera_3d(); var speck := global_transform.affine_inverse() * eye.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3(0, 0, -2))
+		for q in ready: for n in [chunks[q[0]].mi, chunks[q[0]].props]: if n: n.transform = speck; n.visible = true; _trial.append(n)
 	next_shown = {}
 	for f in 6:
 		_visit(Vector4i(f, 0, 0, 0), cam)
@@ -734,7 +744,7 @@ func update_lod(cam: Vector3, t: float) -> void:
 	for n in next_shown:
 		n.visible = true
 	shown = next_shown
-	if frame % 60 == 0:
+	if frame % 60 == 0 and _crew.is_empty():
 		for k in chunks.keys():
 			var c: Dictionary = chunks[k]
 			if k.y > 0 and frame - c.seen > 300: _drop(k)
@@ -746,17 +756,49 @@ func _drop(k: Vector4i) -> void:
 	if gem: gem.unshelve(k)
 	chunks.erase(k)
 
+# 始まりの場所の地面を、画面が出る前に作っておく。cam から見える細かさまでの全部を、粗い順に、裏の糸へいちどに頼む。
+# ふつうは一段ずつ、裏の糸の一部だけで細かくしていくので、画面が出てから数秒、粗い地面の段差が溝に見え、そのすき間に海がのぞいてしまう。
+# 間に合わない遅い機械では、いつものように二枚ずつ、見せずに載せておき、そろったコマで見せる。それまでは粗い地面のままで、途中の段差は見せない。
+# 初めて描く物は、描く側の支度に時間がかかる。そろったコマに集まると 1 秒より長く止まるので、載せたコマだけ、目の前で見えない大きさに縮めて描いておく
+const PATIENCE := 400   # はじめの一コマで、出来上がりを待つ長さ (ミリ秒)
+const CREW := 3   # 使う裏の糸の数。ブラウザには4本しかなく、描く側も同じ糸を使って待つので、1本は空けておく。全部ふさぐと、出来上がるまで画面が出ない
+var _patience := 0
+var _crew: Array[int] = []   # 先に作っている仕事の番号。空でなければ、まだそろっていない
+var _trial: Array[Node3D] = []   # いま、縮めて描いている物
+var _ahead: Array[Vector4i] = []   # まだ手を付けていない区画。裏の糸と分け合うので、mutex を通す
+func prepare_ground(cam: Vector3) -> void:
+	_patience = PATIENCE
+	var at: Array[Vector4i] = []; for f in 6: at.append(Vector4i(f, 0, 0, 0))
+	while not at.is_empty():
+		var k: Vector4i = at.pop_front(); var step := 2.0 / (1 << k.y); var mid := face_dir(k.x, -1 + (k.z + .5) * step, -1 + (k.w + .5) * step)
+		if not _fine(k, mid * (R + natural_height(mid)), cam): continue
+		for q in _kids(k):
+			at.append(q)
+			if not chunks.has(q) and not pending.has(q): pending[q] = -1; _ahead.append(q)
+	for i in CREW: _crew.append(WorkerThreadPool.add_task(_work_ahead, true))
+func _ground_ready() -> bool:
+	var till := Time.get_ticks_msec() + _patience; _patience = 0
+	while Time.get_ticks_msec() < till:
+		mutex.lock(); var whole := done.size() == pending.size(); mutex.unlock()
+		if whole: return true
+		OS.delay_msec(2)
+	return false
+
+# cam から見て、区画 k (中心は mid) を四つに割るか
+func _fine(k: Vector4i, mid: Vector3, cam: Vector3) -> bool: return k.y < max_depth and cam.distance_to(mid) < R * 1.57 / (1 << k.y) * 1.9
+func _kids(k: Vector4i) -> Array[Vector4i]:
+	var out: Array[Vector4i] = []; for i in 4: out.append(Vector4i(k.x, k.y + 1, k.z * 2 + (i & 1), k.w * 2 + (i >> 1)))
+	return out
+
 func _visit(k: Vector4i, cam: Vector3) -> void:
 	var c: Dictionary = chunks[k]
 	c.seen = frame
 	if c.props:
 		next_shown[c.props] = true
-	if k.y < max_depth and cam.distance_to(c.center) < c.size * 1.9:
+	if _crew.is_empty() and _fine(k, c.center, cam):
 		var all := true
-		var kids := []
-		for i in 4:
-			var q := Vector4i(k.x, k.y + 1, k.z * 2 + (i & 1), k.w * 2 + (i >> 1))
-			kids.append(q)
+		var kids := _kids(k)
+		for q in kids:
 			if chunks.has(q):
 				chunks[q].seen = frame
 			else:
@@ -776,11 +818,19 @@ func _job(k: Vector4i) -> void:
 	done.append([k, r])
 	mutex.unlock()
 
+func _work_ahead() -> void:
+	while true:
+		mutex.lock()
+		if _ahead.is_empty(): mutex.unlock(); return
+		var k: Vector4i = _ahead.pop_front()
+		mutex.unlock()
+		_job(k)
+
 func _exit_tree() -> void:
 	if rocks: rocks.drop()
-	for k in pending:
-		WorkerThreadPool.wait_for_task_completion(pending[k])
-	pending.clear()
+	mutex.lock(); _ahead.clear(); mutex.unlock()
+	for id in _crew + pending.values().filter(func(t): return t >= 0): WorkerThreadPool.wait_for_task_completion(id)
+	_crew.clear(); pending.clear()
 
 # --- 傷跡 ---
 func _crater_key() -> String: return "%d:%d" % [sys_id, body.index]
