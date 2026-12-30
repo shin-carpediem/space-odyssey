@@ -77,7 +77,7 @@ func overlapping() -> void:
 	var once: Color = hue.call(); hue.call(); eq(hue.call(), once, "破片の色は、何度作っても変わらない"); check(once.r > .05, "破片は黒くない %s" % once)
 	var top := Node3D.new(); root.add_child(top); var heap := Debris._heap(top, _core); var box := AABB(Vector3.ONE * 9, Vector3.ONE); var one := heap.take(box); var two := heap.take(AABB(Vector3.ZERO, Vector3.ONE))
 	check(Debris.alive(top) == 2 and heap.visible and Debris._heap(top, _core) == heap, "同じ形と材質の塊は、一つにまとめて描く"); eq(heap.custom_aabb, AABB(Vector3.ZERO, Vector3.ONE * 10), "動き回る範囲を、みな含む箱")
-	heap.give(one); check(Debris.alive(top) == 1 and heap.spare.size() == Debris.MOST - 1, "沈んだ塊は、また使える"); eq(heap.multimesh.visible_instance_count, two + 1, "使っている番号までだけを描く"); eq(heap.take(box), one, "空いた番号から、先に使う")
+	heap.give(one); check(Debris.alive(top) == 1 and heap.used() == 1, "沈んだ塊は、また使える"); eq(heap.multimesh.visible_instance_count, two + 1, "使っている番号までだけを描く"); eq(heap.take(box), one, "空いた番号から、先に使う")
 	heap.give(one); heap.give(two); check(not heap.visible, "空なら描かない"); heap.take(box); eq(heap.custom_aabb, box, "空になったら、箱も測り直す"); top.free()
 	var rock := solid([[Shape.box(40, 40, 40), Transform3D(), _skin]]); var parts: Array = rock.parts; var old := []; var open := 0   # 重ねてくり抜いても、割れ口に向こうの見えるすき間がない
 	for q in [[0, 0, 9, 1], [5, 1, 4, 2], [-4, 4, 4, 3], [-2, -6, 4, 4]]: var c := Cut.chunk(Vector3(q[0], q[1], 20), q[2], q[3]); parts = Cut.carve(parts, rock, c, old, 1.2); old.append(c)
@@ -239,6 +239,6 @@ func stumps() -> void:
 			for i in Stumps.LYING + 2: st.fell(f, Vector3.RIGHT)
 			eq(lies.heap.used(), Stumps.LYING, "横たわる数の上限"); while not st._lying.is_empty(): st._gone(st._lying[0])
 		else: check(made.low.get_aabb().size.y < kinds[k].get_aabb().size.y * .95 and made.low.get_faces().size() > 300, "岩は割れて残る")
-		var row: Heap = st._rows.values().back()[1]; check(row.used() == 1 and row.multimesh.visible_instance_count == 1, "折れた分の根もとだけを描く"); st.show_at(f, true); eq(row.used(), 1, "二度見せても、増えない")
-		st.show_at(f, false); check(row.used() == 0 and not row.visible, "戻れば、根もとは消える")
+		var row: Stumps.Row = st._rows.values().back(); st._fill(row); check(row.node.visible and row.node.multimesh.visible_instance_count == 1, "折れた分の根もとだけを描く"); st.show_at(f, true); st._fill(row); eq(row.node.multimesh.visible_instance_count, 1, "二度見せても、増えない")
+		st.show_at(f, false); st._fill(row); check(not row.node.visible, "戻れば、根もとは消える")
 	st.free()
