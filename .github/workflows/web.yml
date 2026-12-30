@@ -12,7 +12,7 @@ jobs:
     permissions: {contents: read, pages: write, id-token: write}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: {name: github-pages, url: "${{ steps.deploy.outputs.page_url }}"}
+    environment: {name: github-pages, url: "${{ steps.again.outputs.page_url || steps.deploy.outputs.page_url }}"}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
@@ -45,4 +45,11 @@ jobs:
         with: {path: build/web, name: "github-pages-${{ github.run_attempt }}"}   # やり直しでも名前が重ならないように、何回目かを付ける
       - uses: actions/deploy-pages@v5
         id: deploy
+        continue-on-error: true   # 上げた物が一覧に出るのが遅れると、ここで落ちる。30秒待って、もう一度だけ配る
+        with: {artifact_name: "github-pages-${{ github.run_attempt }}"}
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - uses: actions/deploy-pages@v5
+        id: again
+        if: steps.deploy.outcome == 'failure'
         with: {artifact_name: "github-pages-${{ github.run_attempt }}"}
