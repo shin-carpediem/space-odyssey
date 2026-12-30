@@ -103,9 +103,11 @@ func run() -> void:
 	var drops := {}; var broad := {}; var strands := {}
 	for q in p.pools:
 		var form: Cascade = q.form; var who: String = q.node.get_meta("name"); var lip := 0; var lifted := 0.0; var foot := 1e9; var span := 0.0   # 落ち口の水は、縁の岩のすぐ上で折れる。離れていると、岸から見て空に重なる
-		for w3: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var pour := form.sheet(); var wets := range(pour.get_surface_count()).map(func(i): return pour.surface_get_arrays(i))
+		for wv in wets: for i in wv[Mesh.ARRAY_VERTEX].size():
+			var w3: Vector3 = wv[Mesh.ARRAY_VERTEX][i]
 			foot = minf(foot, w3.y); span = maxf(span, absf(w3.x) * 2)
-			if w3.y < form.lip - 2 or w3.y > form.lip - .3 or w3.z < form.front() - form.shelf(0) - form.skirt.y - 25: continue   # 奥の川は除く
+			if wv[Mesh.ARRAY_TEX_UV][i].y < 0 or w3.y < form.lip - 2 or w3.y > form.lip - .3 or w3.z < form.front() - form.shelf(0) - form.skirt.y - 25: continue   # 奥の川は除く
 			var rel := Vector2(w3.x, w3.z) - form.heart; var a := atan2(rel.x, rel.y); lip += 1; lifted = maxf(lifted, range(-20, 21).map(func(k): return rel.distance_to(Vector2(sin(a + k * .01), cos(a + k * .01)) * form.face(a + k * .01, w3.y))).min())   # 曲がった縁では、いちばん近い岩まで
 		check(lip > 8 and lifted < 4.5 and absf(foot) < .5, "%s: 水は縁の岩に沿って折れ、滝つぼの水面まで届く (%d、いちばん離れて %.1f m、足もと %.1f)" % [who, lip, lifted, foot])
 		drops[who] = form.lip; broad[who] = span; strands[who] = form.chutes.size()

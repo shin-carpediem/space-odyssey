@@ -11,6 +11,12 @@ static func named(who: String) -> Cascade:
 			c.lip = 25; c.rim = [108, 145, 171, 168, 156, 146, 138, 132, 130, 130, 130, 130, 130]; c.heart.y = -110; c.chutes = [Vector2(0, .424)]; c.span = 140; c.river = Vector2(34, 74)
 			c.land = {"top": 1.6, "swell": 1.6, "back": 1.5, "side": 0.0, "stair": 1.0}; c.sink = 12; c.turn = .73; c.flank = Vector2(.62, 1.3); c.table = Vector2(20, 100); c.stream = Vector3(260, -70, 3); c.pool.y = 50; c.girth = Vector2(36, 1.34)
 			c.rocks = [Vector3(-60, 3.2, 52), Vector3(61, 4.0, 50), Vector3(55, 2.4, 61), Vector3(-54, 2.0, 63), Vector3(-9, 1.8, 13), Vector3(12, 2.2, 12)]
+		"プリトヴィツェ":   # 緑に覆われた低い崖が段になり、段ごとに湖をためて、堰のあちこちから細い水が落ち、下の湖へ続く
+			c.lip = 27; c.steps = [Vector3(18.5, 15, .35), Vector3(11, 17, -.4), Vector3(4.5, 13, .3)]; c.lakes = true; c.green = .8; c.shrubs = 170; c.turn = PI
+			c.rim = [118, 119, 126, 138, 142, 138, 134, 130, 128, 126, 125, 125, 125]; c.heart.y = -100; c.span = 125; c.river = Vector2(14, 60); c.splash = 1
+			c.chutes = [Vector2(-.5, .05), Vector2(-.33, .035), Vector2(-.17, .07), Vector2(.04, .045), Vector2(.2, .08), Vector2(.42, .04), Vector2(.58, .055)]
+			c.land = {"top": 2.0, "swell": 3.0, "back": 3.0, "side": 0.0, "stair": 1.5}; c.flank = Vector2(.72, 1.4); c.table = Vector2(40, 190); c.stream = Vector3(260, 60, 1); c.pool.y = 50; c.girth = Vector2(31, 1.35); c.deep = 5
+			c.rocks = [Vector3(-39, 2.6, 36), Vector3(41, 3.0, 40), Vector3(-30, 1.8, 29), Vector3(28, 2.0, 31)]
 		"グトルフォス":   # 雪の野を来た幅の広い川が、斜めに削がれた段で受けられ、向きを変えて、野にえぐれた峡谷へもう一度落ちる
 			c.lip = 34; c.sink = 12; c.steps = [Vector3(19, 24, .75)]; c.taper = true; c.rim = [112, 116, 138, 160, 162, 152, 144, 138, 134, 132, 130, 130, 130]; c.heart.y = -100; c.span = 135; c.chutes = [Vector2(-.02, .29)]; c.river = Vector2(16, 36); c.splash = 10
 			c.land = {"top": 2.4, "swell": 3.0, "back": 3.0, "side": 0.0, "stair": 2.0}; c.flank = Vector2(.62, 1.35); c.table = Vector2(40, 190); c.stream = Vector3(280, 80, 1); c.pool.y = 48; c.girth = Vector2(31, 1.1); c.deep = 6

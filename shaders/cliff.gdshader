@@ -7,7 +7,7 @@ render_mode cull_back;
 // 座標は滝の節のもの (水面が高さ 0)。濡れ方は頂点の色で受け取る (world/falls.gd の _damp) ので、どんな形の崖にも使える
 // 画面の多くを占めるので、模様は計算せず、地面と同じ継ぎ目のない模様の画像を、壁に沿った向きに引き伸ばして読む
 uniform sampler2D tex:repeat_enable,filter_linear_mipmap;
-uniform vec2 heart; uniform vec3 at=vec3(0.0,1.0,0.0); uniform float arid=0.0; uniform float lush=0.0; // 崖の中心 (x,z) / 星の中心から見た節の場所 / 乾いた土地か浜なら1
+uniform vec2 heart; uniform vec3 at=vec3(0.0,1.0,0.0); uniform float arid=0.0; uniform float lush=0.0; uniform float velvet=0.0; // 崖の中心 (x,z) / 星の中心から見た節の場所 / 乾いた土地か浜なら1 / 壁まで苔に覆われるなら1
 global uniform vec3 air_sun; uniform float span=85.0; uniform float R=4000.0; // 岩の割れ目を刻む半径 / 星の半径
 uniform float fresh=0.0; // 割れ口 (breakage.gd) なら1。崩れたばかりの岩には、苔も土もない
 varying vec3 p; varying vec3 star; varying vec3 n; varying vec2 land; varying vec3 damp; // land: 雪 / 乾いた土
@@ -35,11 +35,13 @@ void fragment(){
 	float front=smoothstep(0.3,0.7,damp.r+(0.5-g)*0.5*step(0.01,damp.r)); // 滝の裏と両脇
 	float wet=clamp(max(front,smoothstep(2.6,0.4,p.y+(f-0.5)*2.5)*step(0.0,p.z)),0.0,1.0);
 	float ledge=smoothstep(0.3,0.75,n.y+(f-0.5)*1.1); // 上の面と棚
-	float moss=(1.0-fresh)*max(ledge*0.9,damp.g*smoothstep(0.45,0.6,g*0.5+f*0.5)*0.8*(1.0-0.75*land.y))*(1.0-0.8*land.x); // しぶきのかかる壁にも。乾いた土地や雪の中では少ない
+	float velvet_=velvet*(1.0-damp.b); // 両端では、まわりの山肌に溶けこむ
+	float moss=(1.0-fresh)*max(ledge*0.9,damp.g*smoothstep(0.45,0.6,g*0.5+f*0.5+0.16*velvet_)*(0.8+0.3*velvet_)*(1.0-0.75*land.y))*(1.0-0.8*land.x); // しぶきのかかる壁にも。乾いた土地や雪の中では少ない
 	if(moss>0.0){ // 裸の岩では読まない
 		vec3 turf=mix(mix(vec3(0.026,0.032,0.010),vec3(0.066,0.074,0.026),ff*0.4+f*0.6)*(0.7+0.6*g),vec3(0.078,0.060,0.040)*(0.6+0.6*f),0.7*smoothstep(0.5,0.6,textureLod(tex,p.xz*0.0031+0.2,1.0).r+(f-0.5)*0.12)*flat_*step(8.0,p.y)); // 上の面では、まわりの地面と同じく、草のあいだに土がのぞく
+		turf*=1.0+velvet_*vec3(0.5,1.1,0.1)*(0.4+0.8*g); // 日の弱い壁でも、苔だと分かる緑
 		vec3 soil=mix(vec3(0.30,0.22,0.12),vec3(0.40,0.29,0.14),g)*(0.45+0.5*f+0.4*ff);
-		c=mix(c,mix(turf,soil,land.y*smoothstep(0.75,0.35,damp.g*(1.0-flat_)+(g-0.5)*0.6)),moss*(1.0-0.75*front*(1.0-flat_)));
+		c=mix(c,mix(turf,soil,land.y*smoothstep(0.75,0.35,damp.g*(1.0-flat_)+(g-0.5)*0.6)),moss*(1.0-0.75*front*(1.0-flat_)*(1.0-0.7*velvet_)));
 	}
 	c*=mix(1.0,0.42,wet);
 	float px=length(fwidth(p)); float fine=smoothstep(0.2,0.03,px)*smoothstep(0.08,0.45,dot(NORMAL,VIEW)); // 斜めに見て、1画素に何十cmも入る所では凹凸を付けない。付けると点線になる
