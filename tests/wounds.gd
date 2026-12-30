@@ -32,5 +32,10 @@ func heritage() -> void:
 	var h := host("wonder:ウルル"); var n := wonder("ウルル"); var up := n.position.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized(); var mesh := n.mesh
 	title = "狙い"; await stand(n.position + side * 170); var eye := here() + up * 1.7; var seen := earth.raycast(eye, (n.position + up * 20 - eye).normalized(), 400); check(seen != Vector3.INF and seen.distance_to(n.position) > 40, "狙いの線は、見えている岩に当たる")
 	title = "守られた所"; earth.grand.strike(n.position + side * 70 + up * 20, 40, func(_d): return true); await calm(); check(h.bites.is_empty(), "守りの円の中は欠けない")
+	title = "欠けた所に立つ人"; var on := func() -> bool: var at := here(); var foot := earth.R + earth.ground(at.normalized(), at.length() + .3); return absf(at.length() - foot) < .4 and not earth.sunken(at)   # 面の上にいて、岩に埋もれていない
+	for k in 3:   # 頂の近く、中ほど、壁の外の足もと
+		await stand(n.position + side.rotated(up, k * 2.0) * [10, 60, 118][k]); await until(func(): return g.walker.grounded, 5); w.strike(here() + up * 2, 40); await calm(); await secs(3)
+		check(not h.bites.is_empty() and on.call(), "%d: 足もとが欠けても、割れ口か地面の上に立つ %.2f" % [k, here().length() - earth.R - earth.ground(here().normalized(), here().length() + .3)])
+		w.heal(here(), 3000, 0); w.heal(here(), 3000, 1); await calm(); await secs(3); check(n.mesh == mesh and on.call(), "%d: 戻っても、岩の中に残らない %.2f" % [k, here().length() - earth.R - earth.ground(here().normalized(), here().length() + .3)])
 	title = "滝の崖"; var f := earth.pools[0].node; h = host("wonder:" + f.get_meta("name")); mesh = f.mesh; check(range(mesh.get_surface_count()).all(func(i): return f.get_surface_override_material(i) == null and mesh.surface_get_material(i) != null), "材質は、形の側が持つ")
 	w.strike(f.transform * (mesh.get_aabb().get_center() + Vector3.UP * mesh.get_aabb().size.y * .2), 60); await calm(); check(not h.bites.is_empty() and f.mesh != mesh and f.mesh.get_aabb().size.y > mesh.get_aabb().size.y * .85, "崖も、一部だけが欠ける %d" % h.bites.size())
