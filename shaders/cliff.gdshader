@@ -8,7 +8,7 @@ render_mode cull_back;
 // 画面の多くを占めるので、模様は計算せず、地面と同じ継ぎ目のない模様の画像を、壁に沿った向きに引き伸ばして読む
 uniform sampler2D tex:repeat_enable,filter_linear_mipmap;
 uniform vec2 heart; uniform vec3 at=vec3(0.0,1.0,0.0); uniform float arid=0.0; uniform float lush=0.0; // 崖の中心 (x,z) / 星の中心から見た節の場所 / 乾いた土地か浜なら1
-uniform float span=85.0; uniform float R=4000.0; // 岩の割れ目を刻む半径 / 星の半径
+global uniform vec3 air_sun; uniform float span=85.0; uniform float R=4000.0; // 岩の割れ目を刻む半径 / 星の半径
 varying vec3 p; varying vec3 star; varying vec3 n; varying vec2 land; varying vec3 damp; // land: 雪 / 乾いた土
 void vertex(){
 	p=VERTEX; n=NORMAL; damp=COLOR.rgb;
@@ -40,5 +40,5 @@ void fragment(){
 		c=mix(c,vec3(0.62,0.68,0.78)*(0.27+0.1*f),snow);
 	}
 	ALBEDO=enc(c); ROUGHNESS=mix(0.95,0.5,wet*(1.0-moss*0.6)*(1.0-snow)); SPECULAR=mix(0.3,0.5,wet);
-	if(fine*mid>0.0){ vec3 bare=NORMAL; NORMAL=mix(bump(NORMAL,VERTEX,((f*0.5+bed*mix(1.0,0.6,wet))*mid-(split*0.3+joint*0.4)*smoothstep(110.0,30.0,dist)+ff*mix(0.09,0.13,moss)*near*smoothstep(0.08,0.02,px))*fine*mix(1.0,0.4,wet)),bare,max(0.85*snow,mix(0.5,0.7,wet))); }
+	if(fine*mid>0.0){ vec3 bare=NORMAL; NORMAL=mix(bump(NORMAL,VERTEX,((f*0.5+bed*mix(1.0,0.6,wet))*mid-(split*0.3+joint*0.4)*smoothstep(110.0,30.0,dist)+ff*mix(0.09,0.13,moss)*near*smoothstep(0.08,0.02,px))*fine*mix(1.0,0.4,wet)),bare,max(0.85*snow,mix(0.5,0.7,wet))); NORMAL=graze(bare,NORMAL,(VIEW_MATRIX*vec4(air_sun,0.0)).xyz); }
 }
