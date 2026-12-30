@@ -16,7 +16,7 @@ bool spared(int mask,vec3 d){ // 焼け跡も、守られた街の縁で止ま�
 	for(int j=0;j<held_n;j++) if((mask&(1<<j))!=0&&distance(d,held[j].xyz)*dent_R<held[j].w) return true;
 	return false;
 }
-vec4 dented(vec3 d){ // xyz: 傾き (高さ/距離)、w: 高さ
+vec4 holes(vec3 d){ // 丸い穴だけの分。 xyz: 傾き (高さ/距離)、w: 高さ
 	vec4 o=vec4(0.0);
 	for(int i=0;i<dent_n;i++){
 		vec3 a=d-dent[i].xyz; float l=length(a); float q=l*dent_R/dent[i].w; if(q>=1.7) continue;
@@ -25,8 +25,9 @@ vec4 dented(vec3 d){ // xyz: 傾き (高さ/距離)、w: 高さ
 		if(dent_k[i]!=0){ vec4 b=bank(i,d); lean=lean*b.w+high*b.xyz; high*=b.w; }
 		o.w+=high; o.xyz+=lean;
 	}
-	return trench_n>0?o+trenched(d,dent_R):o;
+	return o;
 }
+vec4 dented(vec3 d){ vec4 o=holes(d); return trench_n>0?o+trenched(d,dent_R):o; } // 溝も合わせた分
 float charred(vec3 at){ // 世界の中の点 at が、どれだけ焼け跡に入っているか。穴ができる間に焦げ、埋まりきる間に消える (terrain.gdshader の焼け跡と同じ広がり)
 	float o=0.0; vec3 d=normalize(at-dent_at); for(int i=0;i<dent_n;i++) if(dent_k[i]==0||!spared(dent_k[i],d)) o=max(o,smoothstep(1.6,0.85,distance(d,dent[i].xyz)*dent_R/dent[i].w)*smoothstep(0.0,0.05,dent_d[i]/dent[i].w)); return o;
 }
@@ -34,4 +35,5 @@ float burnt_off(vec3 at){ // 穴の中ほどでは、草花は焼けて残らな
 	float o=1.0; vec3 d=normalize(at-dent_at); for(int i=0;i<dent_n;i++) if(dent_k[i]==0||!spared(dent_k[i],d)) o=min(o,mix(1.0,smoothstep(0.35,0.8,distance(d,dent[i].xyz)*dent_R/dent[i].w),smoothstep(0.0,0.05,dent_d[i]/dent[i].w))); return o;
 }
 vec3 dent_lift(vec3 at){ vec3 r=at-dent_at; float l=length(r); return (dent_n==0&&trench_n==0)||l<dent_R*0.5?vec3(0.0):r/l*dented(r/l).w; } // 世界の中の点 at に立つものが、地面と一緒に動く分
+vec3 dent_mid(vec3 at){ vec3 r=at-dent_at; float l=length(r); return dent_n==0||l<dent_R*0.5?vec3(0.0):r/l*holes(r/l).w; } // 草木の集まりの中心が動く分。溝は浅いので数えない (world/planet.gd の _follow と同じ中心にする)
 vec3 dent_local(mat4 m){ vec3 w=dent_lift(m[3].xyz); return vec3(dot(w,m[0].xyz)/dot(m[0].xyz,m[0].xyz),dot(w,m[1].xyz)/dot(m[1].xyz,m[1].xyz),dot(w,m[2].xyz)/dot(m[2].xyz,m[2].xyz)); } // それを、株の座標で

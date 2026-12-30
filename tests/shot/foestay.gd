@@ -48,5 +48,6 @@ func calm(f: Node3D) -> void:
 func strike(f: Node3D) -> void:   # 前の一撃の残りと溝を消し、倒した木も立て直してから、もう一度放つ。遊ぶ時は36秒より短い間では続かないので、煙や土くれを重ねない
 	var a = load("res://life/assault.gd"); if is_instance_valid(stage_): stage_.free()
 	for n in p.get_children(): if n is CPUParticles3D or (n is OmniLight3D and n.omni_range > 100): n.queue_free()
-	p.scars.trenches.clear(); p.call("_reshape"); for q in felled: p.set_broken(q, false)
+	p.scars.trenches.clear(); p.call("_reshape"); for c in p.craters: c.t = 1.0   # 埋まる途中の溝も、すぐに片づける
+	for q in felled: p.set_broken(q, false)
 	stage_ = a._stage(p, f); felled = a._loose(p, line).map(func(q): return q[1]); a._sever(g, p, line, stage_, f.transform * a.CRACK, Color(f.row[3]))

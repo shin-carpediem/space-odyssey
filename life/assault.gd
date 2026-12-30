@@ -113,7 +113,7 @@ static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Ve
 		var k := minf(q * 1.45, 1); var fade := clampf((1 - q) / .31, 0, 1); var at := _ground(p, line[0].slerp(line[1], k)); g.shake = maxf(g.shake, 5.0 * fade)
 		Fx.span(b, from, at, 13 * fade + .01); Fx.put(h, "fade", fade * bright)
 		while done[0] < loose.size() and loose[done[0]][0] <= k:
-			var t: Fragile = loose[done[0]][1]; p.set_broken(t, true); if done[0] < 40: g.magic._fling(force, t.mesh(), t.at, _ground(p, line[0].slerp(line[1], loose[done[0]][0])), 0.0, 0, false)
+			var t: Fragile = loose[done[0]][1]; p.set_broken(t, true); if done[0] < 40: g.magic._fling(force, t.slots[-1 if t.at.origin.distance_to(g.cam.global_position - p.global_position) > Planet.NEAR else 0].mesh, t.at, _ground(p, line[0].slerp(line[1], loose[done[0]][0])), 0.0, 0, false, false)
 			done[0] += 1
 		while done[1] <= steps and float(done[1]) / steps <= k:
 			var d := line[0].slerp(line[1], float(done[1]) / steps); var o := _ground(p, d); Shape.spray(p, o, DUST, 34, 58, 3.0, d, 1.6, col); if done[1] % 4 == 0: Fx.burst(p, o + d * 8, col, 34, 1.2)
@@ -149,7 +149,7 @@ static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
 
 # 土煙の材質。一つを使い回す。放つたびに作ると、消えるたびに描き方の支度がやり直しになり、画面が止まる
 static func _haze() -> Material: return Fx._keep("haze", func():
-	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = Fx._keep("puff", Fx._puff); m.albedo_color = Color(.43, .36, .28, 1); m.vertex_color_use_as_albedo = true; return m)
+	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = Fx._keep("puff", Fx._puff); m.albedo_color = Color(.43, .36, .28, 1); m.vertex_color_use_as_albedo = true; m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX; return m)   # 大きな板が画面を何枚も覆うので、日の当たり方は角でだけ求める
 
 # 溝に沿って低く湧き上がり、ゆっくり流れる土煙
 static func _smoke(to: Node3D, p: Planet, line: Array[Vector3]) -> void:
