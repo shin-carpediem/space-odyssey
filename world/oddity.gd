@@ -22,11 +22,6 @@ static func rock(b: Body, far: bool) -> ArrayMesh:
 				for i in n: o.append([Shape.box(g[0] * .22, .24, g[0] * .2), Transform3D(bs * Basis(Vector3.UP, i * TAU / n), g[1]).translated_local(Vector3(g[0] * 1.04, 0, 0)), g[3]])
 				for i in 3: o.append([Shape.box(g[0] * 1.6, .12, g[0] * .14), Transform3D(bs * Basis(Vector3.UP, i * PI / 3), g[1]), g[3]])
 			o.append(Shape.bone(Vector3(-1.2, -.3, -.4), Vector3(-.7, 1.1, .1), .2, .2, verd)); o.append(Shape.bone(Vector3(-.7, 1.1, .1), Vector3(-.1, 1.35, .5), .2, .2, verd))
-		"candy":   # 砂糖をまぶした飴玉と、刺さった渦巻き飴
-			var cols := [Color(.85, .12, .2), Color(.12, .62, .48), Color(.95, .55, .1), Color(.75, .3, .7)]
-			for i in 5: var s: float = [1.0, .7, .55, .42, .5][i]; o.append([Shape.ball(s, s * 1.64, 16 if far else 36), Shape.at(s * .45, cos(i * 2.1) * i * .33, sin(i * 2.1) * i * .33), Themes.mat(cols[i % 4], 0, 0, .12, 9)])
-			var white := Themes.mat(Color(.95, .92, .88), 0, 0, .2, 9); o.append(Shape.bone(Vector3(-.9, -.4, .6), Vector3(-1.15, 1.7, .75), .07, .07, white))
-			for i in 4: var tor := TorusMesh.new(); tor.inner_radius = i * .17; tor.outer_radius = .17 + i * .17; tor.rings = 12 if far else 24; tor.ring_segments = 6; o.append([tor, Transform3D(Basis.from_euler(Vector3(PI / 2, .5, 0)), Vector3(-1.2, 2.2, .78)), white if i % 2 else Themes.mat(cols[0], 0, 0, .15, 9)])
 		"cyber":   # 傾いて突き出た黒い板。縁に光が走る
 			var obs := Themes.mat(Color(.05, .04, .08), 0, .12, .1, 9)
 			for i in 4:

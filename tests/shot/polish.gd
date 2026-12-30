@@ -119,7 +119,7 @@ func aged() -> void:
 		await view("草0原_%s" % q[0], p, field, 1.75, 30, -4); await view("草1足もと_%s" % q[0], p, field, 1.75, 30, -50); await view("草2花_%s" % q[0], p, field, .6, 30, -12)
 
 func worlds() -> void:
-	for n in ["水星", "金星", "月", "火星", "エウロパ", "ガニメデ", "チタニア", "トリトン"]:
+	for n in ["水星", "金星", "月", "火星", "エウロパ", "ガニメデ", "トリトン"]:
 		var p := t.planet(n); var s := sun_of(p)
 		await view(n + "3宇宙", p, (s + Vector3(.5, .4, .3)).normalized(), p.R * 1.9, 0, -90, 55)
 		var d: Vector3 = find(p, func(q): return q.dot(s) > .4 and q.dot(s) < .75 and p.height(q) > p.sea + 8 and p.normal_at(q).dot(q) > .96)
@@ -130,7 +130,7 @@ func worlds() -> void:
 
 # 歩き (1.5cmずつ) と低空の飛行 (15cmずつ) を、時計を止めて連写する。動くのはカメラだけなので、細かな明滅はすべて模様のちらつき
 func move() -> void:
-	for n in ["水星", "金星", "月", "火星", "エウロパ", "ガニメデ", "チタニア", "トリトン", "地球"]:
+	for n in ["水星", "金星", "月", "火星", "エウロパ", "ガニメデ", "トリトン", "地球"]:
 		var p := t.planet(n); var s := sun_of(p)
 		var d := find(p, func(q): return q.dot(s) > .4 and q.dot(s) < .75 and p.height(q) > p.sea + 8 and p.normal_at(q).dot(q) > .96)
 		for m in [["歩き", 1.75, .015, -6.0], ["低空", 45.0, .15, -16.0]]:

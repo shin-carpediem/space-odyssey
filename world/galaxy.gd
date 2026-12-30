@@ -75,7 +75,8 @@ static func bodies(id: int, sys_name: String) -> Array[Body]:
 
 # 文明のある星
 static func _world(r: RandomNumberGenerator, theme: String, radius: float, pos: Vector3) -> Body:
-	return _body(r, Themes.INFO[theme].type, radius, pos).with({"theme": theme}).with(Themes.INFO[theme].get("over", {}))
+	var info: Dictionary = Themes.INFO.get(theme, {"type": "exotic"})   # なくした文明 (candy) の星は、数えるだけで、どこにも残らない
+	return _body(r, info.type, radius, pos).with({"theme": theme}).with(info.get("over", {}))
 
 # 太陽系。距離と大きさは遊びやすく縮めてあるが、並び順は実物どおり。
 static func _solar() -> Array[Body]:
@@ -100,12 +101,12 @@ static func _solar() -> Array[Body]:
 	gas.call("土星", 6500.0, s, [Color(.9, .78, .55), Color(.75, .6, .4), Color(.97, .92, .78)], true)
 	var u: Vector3 = at.call(195000, 150)
 	gas.call("天王星", 4200.0, u, [Color(.6, .87, .9), Color(.5, .78, .85), Color(.85, .97, .98)], false)
-	world.call("チタニア", "candy", 1500.0, u + Vector3(9000, 2500, 9000))
+	out.append(_body(r, "exotic", 0.0, Vector3.ZERO))   # なくした星 (チタニア) の番。引くのをやめると、この後の星が変わる
 	var p: Vector3 = at.call(230000, 45)
 	gas.call("海王星", 4200.0, p, [Color(.22, .38, .9), Color(.12, .22, .65), Color(.6, .75, 1)], false)
 	world.call("トリトン", "cyber", 1500.0, p + Vector3(-9000, 1500, 10000), {"ruin": true})
 	for i in out.size(): out[i].index = i
-	return out
+	return out.filter(func(b): return b.name != "")
 
 static func _body(r: RandomNumberGenerator, type: String, radius: float, pos: Vector3) -> Body:
 	var h := r.randf()

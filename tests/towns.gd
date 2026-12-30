@@ -27,7 +27,7 @@ func run() -> void:
 			wide(p, c)
 		if p.cities.size() == 1: eq(ends.size(), 4, b.name + ": 扉ごとに行き先が違う")
 		p.free()
-	eq(solar.filter(func(b): return b.landable()).map(func(b): return [b.name, 24 if b.map else Themes.TOWNS.get(b.theme, 0)]), [["水星", 1], ["金星", 1], ["地球", 24], ["月", 1], ["火星", 2], ["エウロパ", 0], ["ガニメデ", 1], ["チタニア", 0], ["トリトン", 2]], "星ごとの街の数")
+	eq(solar.filter(func(b): return b.landable()).map(func(b): return [b.name, 24 if b.map else Themes.TOWNS.get(b.theme, 0)]), [["水星", 1], ["金星", 1], ["地球", 24], ["月", 1], ["火星", 2], ["エウロパ", 0], ["ガニメデ", 1], ["トリトン", 2]], "星ごとの街の数")
 	title = "水晶の星"
 	check(not gems.is_empty(), "太陽系に水晶の星がある")
 	for b in gems: crystal(b)
@@ -136,12 +136,12 @@ func old_save() -> void:
 	await boot(false, true); g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	for b in Galaxy.bodies(Galaxy.START, "x"):
 		if not b.landable() or b.map: continue
-		var p := planet(b.name); if p == null: p = g.planets[b.index]
+		var p := planet(b.name)
 		if p.lots.size() <= p.cities.size(): continue
 		var i := p.cities.size(); var c: City = p.lots[i]; var key := "%d:%d" % [1, b.index]
 		g.progress.scars.broken = {"b:%s:%d:0" % [key, i]: true, "b:%s:%d:12" % [key, i]: true, "xb:%s:%d:3" % [key, i]: true, "rock:%s:2:3:4:1" % key: true}
 		g.progress.scars.craters = {key: [[c.center.x, c.center.y, c.center.z, 40, 12]]}; g.progress.scars.wrecks = {key: [[c.center.x, c.center.y, c.center.z, 30]]}
-		g.load_system(1); await frames(3); p = g.planets[b.index]; c = p.lots[i]
+		g.load_system(1); await frames(3); p = planet(b.name); c = p.lots[i]
 		await ship_at(p, c.center, 60); await frames(30)
 		check(g.ship.position.distance_to(p.position) - p.R > p.ground((g.ship.position - p.position).normalized()), p.body.name + ": なくなった街の上から飛べる")
 		var spot := c.center; var t := c.east

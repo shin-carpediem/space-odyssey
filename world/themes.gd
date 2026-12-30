@@ -15,8 +15,6 @@ const INFO := {
 	"steam": {"jp": "蒸気機関の街", "type": "desert", "road": Color(.25, .2, .17), "glow": 0.0, "skin": Color(.85, .66, .52), "cloth": Color(.35, .22, .12),
 		"over": {"cols": [Color(.42, .36, .27), Color(.34, .33, .2), Color(.6, .55, .48), Color(.3, .25, .21)], "atmo": Color(.75, .6, .42), "clouds": .6, "tree": 2, "leaf": Color(.35, .33, .13)},
 		"lines": ["圧力よし、歯車よし!今日も街は動いとる!", "あんたの船、石炭はどこにくべるんだ?", "飛行船の終点は雲の上。その先は、あんたらの領分だ。"]},
-	"candy": {"jp": "お菓子の国", "type": "exotic",
-		"over": {"cols": [Color(.98, .85, .6), Color(.95, .6, .72), Color(1, .97, .92), Color(.5, .3, .2)], "atmo": Color(.7, .75, 1), "water": Color(.45, .22, .1), "tree": 4, "leaf": Color(1, .35, .5)}},
 	"machine": {"jp": "機械生命の星", "type": "barren", "road": Color(.12, .14, .16), "glow": 1.2, "line": Color(1, .45, .1), "robot": true, "skin": Color(.6, .64, .68), "cloth": Color(.35, .38, .42),
 		"over": {"cols": [Color(.2, .21, .24), Color(.3, .31, .34), Color(.5, .5, .52), Color(.17, .17, .2)], "atmo": Color(.45, .5, .55), "clouds": .2},
 		"lines": ["有機生命体ヲ検出。歓迎プロトコルヲ起動シマス。", "創造主ハ 9,412年前ニ 外出中。留守番ヲ継続。", "質問: 『夢』トハ 充電中ノ 何デスカ?"]},
@@ -29,7 +27,7 @@ const INFO := {
 const TOWNS := {"future": 2, "cyber": 2, "ancient": 1, "steam": 1, "machine": 1, "colony": 1}
 
 # 地球と違う理屈でできた大地と空の番号 (shaders/alien.gdshaderinc、sky.gdshader の omen)。ここにない星は、土と石のまま
-const LOOK := {"future": 1, "cyber": 2, "ancient": 3, "steam": 4, "candy": 5, "machine": 6, "crystal": 7}
+const LOOK := {"future": 1, "cyber": 2, "ancient": 3, "steam": 4, "machine": 6, "crystal": 7}
 
 # 街の名。文明ごとの頭と尾を組み合わせる。一つの星の中では重ならず、星系が違えば組み合わせがずれる
 const CITY := {
@@ -42,7 +40,7 @@ static func city_name(theme: String, i: int, sys_id: int) -> String:
 
 static func key(id: int, i: int) -> String:
 	# 地球と基地は太陽系側で指定し、それ以外の星へ偏りなく割り振る
-	var ks := INFO.keys().filter(func(k): return k != "earth")
+	const ks := ["future", "cyber", "ancient", "steam", "candy", "machine", "crystal", "colony"]   # なくした文明も数える。詰めると、残る星が別の星になる
 	return ks[posmod(id * 5 + i * 3, ks.size())]
 
 static func mat(c: Color, emit := 0.0, metal := 0.0, rough := .85, kind := -1) -> ShaderMaterial:
@@ -290,7 +288,7 @@ static func build(t: String) -> Dictionary:
 				[[B(2, 23, 2, 0, -1, 0, dk), B(3.4, 3, 3.4, 0, 21, 0, wh), S(1.6, 3.2, 0, 23.2, 0, li, 12)] + range(8).map(func(i): return B(.3, 3, .3, cos(i * PI / 4) * 9, -1, sin(i * PI / 4) * 9, dk)) + range(8).map(func(i): return B(3.6, .2, 3.6, cos(i * PI / 4) * 9, 2, sin(i * PI / 4) * 9, so, Vector3(.5, -i * PI / 4 - PI / 2, 0))), 3, 27, true]]   # 日を集める塔
 	return {"centers": ce, "kinds": k, "movers": mv}
 
-# 街角の小物: 街灯のほか、文明によって たいまつ / 棒つき飴 / 結晶
+# 街角の小物: 街灯か、たいまつ (古代神殿)
 const STREET := {"earth": "lamp", "future": "lamp", "cyber": "lamp", "ancient": "torch", "steam": "lamp", "machine": "lamp", "colony": "lamp"}
 static func street(t: String) -> ArrayMesh:
 	var i: Dictionary = INFO[t]

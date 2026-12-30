@@ -1,7 +1,7 @@
 extends "res://tests/play.gd"
 # 地球でない星の音: 星ごとに一つずつあり、ほかの星と違い、鳴りっぱなしではない
 
-const ROUSE := {"ancient": 21, "candy": 27, "colony": 13, "cyber": 27, "future": 13, "machine": 16, "steam": 14}   # 0.5 秒に許す上がり (dB)。やわらげる前は 16〜31
+const ROUSE := {"ancient": 21, "colony": 13, "cyber": 27, "future": 13, "machine": 16, "steam": 14}   # 0.5 秒に許す上がり (dB)。やわらげる前は 16〜31
 
 # ひと回りの中で、0.4 秒の強さが 0.5 秒のうちに上がるいちばん大きな幅 (dB)。聞こえない小ささより下は数えない
 func rise(a: AudioStream) -> float:

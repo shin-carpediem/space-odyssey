@@ -1,7 +1,7 @@
 // 地球でない星の地表。文明ごとに、地面そのものが見慣れない理屈でできている。模様は歩く目の高さから宇宙まで、同じものが続いて見える
 // style は Themes.LOOK の番号
 // 1近未来: 等高線に光を通した段丘  2電脳: 黒曜石の六角と走る信号  3古代: 金の筋の走る大理石  4蒸気: 緑青と錆に埋もれた歯車の化石
-// 5菓子: 渦を巻く飴と、重ね菓子の崖  6機械: 継ぎ合わせた鋼板と回路  7水晶: gem_ground.gdshaderinc
+// 6機械: 継ぎ合わせた鋼板と回路  7水晶: gem_ground.gdshaderinc
 vec2 cube_uv(vec3 d){ vec3 a=abs(d); return a.y>=max(a.x,a.z)?d.xz/a.y:(a.x>=a.z?d.zy/a.x:d.xy/a.z); } // 面の境でしか途切れない平らな座標
 float hash2(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float line(float x,float w,float aa){ return smoothstep(w+aa,w,abs(x))*clamp(w*2.5/(w+aa),0.0,1.0); } // 遠くでは細らせず、淡くする
@@ -44,13 +44,6 @@ void alien(int style,vec3 up,vec3 view,float R,float h,float dist,float rocky,fl
 		float m1=abs((vnoise(vec3(q*0.011,3.0))+0.6*(big-0.5))-0.5), m2=abs(vnoise(vec3(q*0.09,4.0))+0.5*(mid-0.5)-0.5);
 		vec3 marble=mix(vec3(0.56,0.53,0.48),vec3(0.30,0.31,0.34),smoothstep(0.16,0.0,m2)*0.55)*(0.6+0.55*g2.b); float gold=max(line(m1,0.010,aa*0.012),line(m2,0.012,aa*0.09)*0.6);
 		float bare=max(rocky,smoothstep(0.56,0.66,patch_n)*0.9); col=mix(col,marble,bare*0.92); col=mix(col,vec3(0.75,0.48,0.12)*(0.7+0.5*g1.b),gold*bare); metal=0.2*gold*bare; ro=mix(ro,0.35,gold*bare); glow+=vec3(0.9,0.55,0.12)*gold*bare*0.10;
-	}else if(style==5){
-		vec2 c=floor(q/46.0); vec2 f=fract(q/46.0)-0.5+(vec2(hash2(c),hash2(c+4.0))-0.5)*0.3; float l=length(f); float an=atan(f.y,f.x); float rr=0.18+0.13*hash2(c+2.0); float disc=smoothstep(rr+aa/46.0,rr-aa/46.0,l)*step(0.55,hash2(c+8.0))*flat_k*smoothstep(9.0,3.0,aa); // 埋まった渦巻き飴
-		float sw=smoothstep(-0.25,0.25,sin(an*4.0+l*46.0*(hash2(c)>0.5?1.0:-1.0))); vec3 hue=hash2(c+6.0)<0.4?vec3(0.75,0.05,0.10):(hash2(c+6.0)<0.7?vec3(0.06,0.55,0.42):vec3(0.75,0.32,0.03));
-		float mar=vnoise(vec3(q*0.018+vec2(mid,big)*2.6,2.0)); float mb=mix(smoothstep(0.35,0.65,0.5+0.5*sin(mar*26.0)),smoothstep(0.35,0.65,0.5+0.5*sin(vnoise(vec3(q*0.0045,6.0))*30.0)),smoothstep(1.0,5.0,aa)); vec3 cream=mix(vec3(0.68,0.20,0.32),vec3(0.74,0.60,0.50),mb); cream=mix(cream,vec3(0.34,0.62,0.54),smoothstep(0.58,0.75,big+0.2*(mar-0.5))*0.7);
-		float y=h/5.5+(mid-0.5)*0.9; float la=hash2(vec2(floor(y),2.0)); vec3 cake=la<0.35?vec3(0.13,0.05,0.022):(la<0.6?vec3(0.70,0.57,0.40):(la<0.8?vec3(0.68,0.20,0.28):vec3(0.42,0.23,0.09))); cake*=0.7+0.5*g2.g; float drip=smoothstep(0.0,0.12,fract(y)-0.1*vnoise(vec3(q*0.35,9.0))); // 重ね菓子の断面
-		col=mix(cream*(0.72+0.4*g1.g),cake*mix(0.6,1.0,drip),rocky); col=mix(col,mix(vec3(0.74,0.70,0.64),hue,sw),disc); float sugar=pow(max(sin(hash13(floor(vec3(q*55.0,1.0)))*60.0+dot(view,vec3(9.0,14.0,21.0))),0.0),30.0)*fine_k*smoothstep(30.0,3.0,dist);
-		glow+=vec3(1.0,0.95,0.9)*sugar*0.22*(1.0-disc)*step(0.7,hash2(floor(q*55.0))); ro=mix(0.6,0.12,disc); bh+=disc*(0.35+0.05*sw)*smoothstep(1.0,0.1,aa)+mb*0.05*flat_k*fine_k;
 	}else if(style==2){
 		vec4 x=hexes(q/7.0); float id=mix(hash2(x.yz),0.5,smoothstep(0.8,3.0,aa)); float e=x.x*7.0; float edge=line(e,0.05,aa); float wave=pow(max(0.0,sin(length(q-floor(q/600.0)*600.0-300.0)*0.035-t*1.6+hash2(floor(q/600.0))*6.28)),18.0)*step(0.45,hash2(floor(q/600.0)+3.0)); float on=step(0.86,id);
 		vec3 glass=vec3(0.035,0.025,0.06)*(0.6+1.2*id)+col*0.18; col=mix(glass*(0.7+0.5*g1.b),vec3(0.05,0.03,0.09)*(0.4+1.1*g2.b),rocky);
