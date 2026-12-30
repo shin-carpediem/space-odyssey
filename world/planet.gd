@@ -498,20 +498,21 @@ func solid(dir: Vector3, foot := INF) -> float: return maxf(height(dir), rocks.u
 func open_ground(dir: Vector3) -> float: return maxf(height(dir), water(dir))   # 自然遺産を除いた、地面か水面
 
 # その場所の水面の高さ。海か、滝つぼか、滝の上の川
-func water(dir: Vector3) -> float:
-	if pools:
-		var top := Falls.brook(self, dir); if top > sea: return top   # 落ち口は滝つぼの真上まで来るので、先に見る
-		var q := Falls.pool_at(self, dir); if not q.is_empty() and q[0] < 5: return q[1]
+func water(dir: Vector3) -> float: var top := _brook(dir); return top if top > sea else _still(dir)   # 落ち口は滝つぼの真上まで来るので、川を先に見る
+func _brook(dir: Vector3) -> float: return Falls.brook(self, dir) if pools else -INF
+func _still(dir: Vector3) -> float:   # 海か滝つぼ
+	if pools: var q := Falls.pool_at(self, dir); if not q.is_empty() and q[0] < 5: return q[1]
 	return Body.NO_SEA if body.gem else sea   # 固まった海は、地面と同じ
-
 # 水に入った時、足が沈む深さ。海と滝つぼでは腿まで、滝の上の川では膝下まで
-func sink(dir: Vector3) -> float: return .4 if pools and water(dir) == Falls.brook(self, dir) else .7
+func sink(dir: Vector3) -> float: return .4 if _brook(dir) > sea else .7
 
 # 人が立てる高さ。水には sink だけ浸かる。foot は ground と同じ
-func wade(dir: Vector3, foot := INF) -> float:
-	var h := _in_hall(dir * (R + height(dir)))   # 石室の中と基壇の上では、石の床に立つ
-	var low := maxf(solid(dir, foot), water(dir) - sink(dir))
-	return low if h.is_empty() else lerpf(low, maxf(height(dir), h[0].position.length() - R + 1.5), smoothstep(HALL + 16, HALL + 10.5, h[2]))   # 基壇の段は、なだらかに上る
+func wade(dir: Vector3, foot := INF) -> float: var low := footing(dir)[0]; return maxf(low, rocks.under(dir, foot) - R) if rocks else low
+# 自然遺産を除いた、[人が立てる高さ, 水面の高さ]。重い式は一度ずつだけ計算する
+func footing(dir: Vector3) -> Array[float]:
+	var g := height(dir); var top := _brook(dir); var w := top if top > sea else _still(dir); var low := maxf(g, w - (.4 if top > sea else .7)); var h := _in_hall(dir * (R + g))   # 石室の中と基壇の上では、石の床に立つ
+	if not h.is_empty(): low = lerpf(low, maxf(g, h[0].position.length() - R + 1.5), smoothstep(HALL + 16, HALL + 10.5, h[2]))   # 基壇の段は、なだらかに上る
+	return [low, w]
 
 # 水の下か。溶岩は水ではないので、沈んだ火も消えない。pos は惑星ローカル
 func sunk(pos: Vector3) -> bool: return body.type != "lava" and pos.length() < R + water(pos.normalized())
