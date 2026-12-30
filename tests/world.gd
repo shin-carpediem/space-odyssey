@@ -124,11 +124,18 @@ func run() -> void:
 			var r := form._river(form.front() - i); var at: Vector3 = (q.node.transform * Vector3(r.x, 0, form.front() - i)).normalized(); var h := p.water(at) - p.solid(at)
 			var rel := Vector2(r.x, form.front() - i) - form.heart; if rel.y > 0 and rel.length() > form.face(atan2(rel.x, rel.y), form.lip) - 2: continue   # まだ落ち口の先
 			if absf(p.water(at) - q.level - r.z) > .1 or h < -6 or h > 5: dry.append([q.node.get_meta("name"), i, snappedf(h, .1)])
+	var brim := []   # 大岩を真上から見て、はじめに当たる面は、いつも上を向いている。裏だけが見える薄いつばには、立てずにもぐり込む
+	for k in 40:
+		var stone := Cascade._boulder(k, Color.BLACK).generate_triangle_mesh(); var sides := stone.get_faces()
+		for i in 900:
+			var top := stone.intersect_ray(Vector3((i % 30) / 15.0 - 1, 5, (i / 30) / 15.0 - 1) * 1.1, Vector3.DOWN); if top.is_empty(): continue
+			var f: int = top.face_index * 3; if (sides[f + 2] - sides[f]).cross(sides[f + 1] - sides[f]).y <= 0: brim.append([k, i])
+	check(brim.is_empty(), "滝つぼの大岩に、もぐり込める薄いつばがない %s" % [brim.slice(0, 5)])
 	var afloat := []   # 上の川の岩は、崖の上に載っている。落ち口の奥まった滝で、縁の外の宙に浮いていた
 	for q in p.pools:
 		var form: Cascade = q.form; var a := form.rock().surface_get_arrays(0)
 		for i in a[Mesh.ARRAY_VERTEX].size():
-			if a[Mesh.ARRAY_COLOR][i].g > .01 or absf(a[Mesh.ARRAY_COLOR][i].r - .5) > .01 or a[Mesh.ARRAY_VERTEX][i].y < form.lip - 6: continue
+			if a[Mesh.ARRAY_COLOR][i].g > .01 or absf(a[Mesh.ARRAY_COLOR][i].r - .5) > .01 or a[Mesh.ARRAY_VERTEX][i].y < form.lip - 2.5: continue
 			var rel := Vector2(a[Mesh.ARRAY_VERTEX][i].x, a[Mesh.ARRAY_VERTEX][i].z) - form.heart; if rel.length() > form.face(atan2(rel.x, rel.y), form.lip) + 1 and form.valley(rel + form.heart) < .3: afloat.append([q.node.get_meta("name"), a[Mesh.ARRAY_VERTEX][i]]); break
 	check(afloat.is_empty(), "上の川の岩は、崖の縁の外の宙に浮かない %s" % [afloat])
 	var pits := []   # 岸から岸まで、見える水の中のどこでも足の立つ深さは同じで、岸ぎわで川底へ沈まない

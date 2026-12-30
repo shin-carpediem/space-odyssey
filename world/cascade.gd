@@ -121,7 +121,7 @@ static func _boulder(k: int, damp: Color, foot := 0.0) -> ArrayMesh:   # foot: �
 	for i in v.size():
 		var p := v[i]; var far := 1.0
 		for f in 9: var cut := Vector3(sin(f * 2.4 + k), cos(f * 1.7 + k * 2) * .8, sin(f * 1.1 + k * 3)).normalized(); far = minf(far, (.72 + .16 * sin(f * 5 + k)) / maxf(p.dot(cut), .01))
-		v[i] = p * far; v[i].y = maxf(v[i].y, foot)
+		v[i] = p * far; if v[i].y < foot: v[i] = Vector3(v[i].x * .5, foot, v[i].z * .5)   # 切り口は内へ寄せる。下のほうが太い岩で、薄いつばが外へ残ると、その下へもぐり込む
 	var c := PackedColorArray(); c.resize(v.size()); c.fill(damp); m[Mesh.ARRAY_COLOR] = c
 	m[Mesh.ARRAY_VERTEX] = v; st.clear(); st.create_from_arrays(m); st.generate_normals(); return st.commit()
 
