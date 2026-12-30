@@ -190,6 +190,9 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		if p.atmo_mat: p.atmo_mat.set_shader_parameter("fade", 1.0 - (a if p == near else a * .6))
 	return block * maxf(day, 1 - a) < .4 or shelter > .4
 
+# 靄は日が低くなって初めて出るので、始めに描き方を支度しておく (Fx.glimpse)
+func warm(cam: Node3D) -> void:
+	var n := MeshInstance3D.new(); n.mesh = QuadMesh.new(); n.mesh.size = Vector2.ONE * 1e-5; n.material_override = _mist; Fx.glimpse(cam).add_child(n)
 # 靄の濃さと、たまる高さ。日が高い間は出さない (ほとんど見えない薄さでも、画面全体に重ねる分だけ重い)
 func _settle(eye: Vector3, near: Planet, up: Vector3, e: float, dim: float, clear: float, earth: bool) -> void:
 	var low := smoothstep(.26, .08, e) * clear if earth else 0.0
