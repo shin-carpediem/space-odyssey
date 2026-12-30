@@ -12,6 +12,7 @@ uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; unifo
 uniform float crag=0.0; // 名のある高峰と花こう岩の一枚岩 (wonders.gd) を、遠くからも割れた岩に見せる強さ
 uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌の割れ目と苔 (bark.png) か、高峰と花こう岩の割れ (ground.png。まわりの山 terrain.gdshader と同じ絵)。どちらも world/ground.py が作る
 #include "emerge.gdshaderinc"
+uniform float fresh=0.0; // 割れ口 (breakage.gd)。地球の夜は、まわりの面より白く浮かないように沈める
 uniform float star=0.0; // star: 空気のない星の遺構。日かげでも、切り石の上の縁と、基壇の段だけが星明かりで読める
 #include "dent.gdshaderinc"
 varying float char_; // 焼け跡の花と倒木は、草と一緒に焦げる
@@ -108,6 +109,7 @@ void fragment(){
 	}else if(kind==8){
 		float sc=vnoise(vec3(q.x*4.0,q.y*120.0,2.0)); ro=clamp(rough+(g-0.45)*0.35+(sc-0.5)*0.1*near,0.05,1.0); c*=mix(0.8,1.1,g);
 	}else{ c*=mix(0.93,1.05,g); }
+	if(fresh>0.0){ float dark=earthly*smoothstep(0.05,-0.25,dot(sky_up,air_sun)); c=mix(c,vec3(dot(c,vec3(0.25,0.55,0.2)))*vec3(0.92,1.0,1.1),dark)*(1.0-0.45*dark); }
 	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い壁や石も、日なたで陰影が残る明るさに収める
 	c=mix(c,vec3(0.030,0.026,0.022),char_*0.85);
 	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit+stars;

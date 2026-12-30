@@ -17,12 +17,18 @@ static func tint(ma: Material) -> Color:
 static func _toss(to: Node3D, at: Vector3, v: Vector3, size: float, ma: Material, ground: Callable) -> void:
 	var n := MeshInstance3D.new(); var kind := randi() % 5; n.mesh = Fx._keep("shard%d:%d" % [kind, ma.get_instance_id()], func(): return Cut.shard(kind, ma)); to.add_child(n)
 	alive += 1; n.tree_exiting.connect(func(): alive -= 1)
-	var up := at.normalized(); var spin := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized(); var turn := randf_range(1.5, 5); var b := Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU).scaled(Vector3(1, randf_range(.6, 1), randf_range(.7, 1)) * size)
+	var up := at.normalized(); var spin := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized(); var turn := randf_range(1.5, 5); var b := Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU).scaled(Vector3(1, randf_range(.8, 1), randf_range(.8, 1)) * size)
 	var path := func(s: float) -> Vector3: return at + v * s - up * G * s * s / 2
+	var over := func(s: float) -> float: var p: Vector3 = path.call(s); return p.length() - ground.call(p.normalized()) - size * .3   # 下の三分の一ほどは、土にめり込む
 	var sec := .1
-	while sec < 9: var p: Vector3 = path.call(sec); if p.length() < ground.call(p.normalized()) + size * .4: break
-	else: sec += .1
+	while sec < 9 and over.call(sec) > 0: sec += .1
+	var air := sec - .1
+	for i in 6: var h := (air + sec) / 2; if over.call(h) > 0: air = h
+	else: sec = h
+	var rest: Vector3 = path.call(sec); var side := up.cross(spin).normalized() * size * .7; var dip := 0.0   # 斜面では、低い側に合わせて沈める
+	for i in 4: dip = maxf(dip, rest.length() - size * .3 - ground.call((rest + side.rotated(up, i * PI / 2)).normalized()))
+	dip = minf(dip, size * .5)
 	n.transform = Transform3D(b, at); var t := n.create_tween()
-	t.tween_method(func(s): n.transform = Transform3D(Basis(spin, turn * s) * b, path.call(s)), 0.0, sec, sec)
+	t.tween_method(func(s): n.transform = Transform3D(Basis(spin, turn * s) * b, path.call(s) - up * dip * pow(s / sec, 4)), 0.0, sec, sec)
 	t.tween_callback(func(): if size > .8: Shape.spray(to, n.position, tint(ma), 8, 4 + size, .9, up))
-	t.tween_interval(randf_range(10, 16)); t.tween_method(func(k): n.position = path.call(sec) - up * k * size * 1.6, 0.0, 1.0, 2.5); t.tween_callback(n.queue_free)
+	t.tween_interval(randf_range(10, 16)); t.tween_method(func(k): n.position = path.call(sec) - up * dip - up * k * size * 1.6, 0.0, 1.0, 2.5); t.tween_callback(n.queue_free)

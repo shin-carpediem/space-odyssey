@@ -14,7 +14,7 @@ func _init(planet: Planet) -> void:
 	gather = func(spots: Array, k: float) -> void: if p.reborn: p.reborn.gather(spots, k)
 	log = p.scars.bites; noted = p.scars.chip
 	p.healers.append(heal.bind(Rebirth.wave))
-	for n: MeshInstance3D in p.wonders: _node(name_of("wonder:" + n.get_meta("name")), n, n.transform, float(n.get_meta("r")) * .16)
+	for n: MeshInstance3D in p.wonders: _node(name_of("wonder:" + n.get_meta("name")), n, n.transform, float(n.get_meta("r")) * .16, [], 0, 2.6 if n.get_meta("name") == "レッドウッド" else 1.0)
 	for i in p.ruins.size():   # 石室と列柱は欠けるだけで、参道の柱は半分まで折れる。狙いの線は、これまでどおり壁で決める
 		var n := p.ruins[i]; var body: MeshInstance3D = n.get_meta("body"); _node(name_of("ruin:%d" % i), body, n.transform * body.transform, 3.0, n.get_meta("posts"), 6).aim = false
 	for id: String in log.keys():   # 欠けた記録のある扉と柱
@@ -26,13 +26,13 @@ func _init(planet: Planet) -> void:
 func name_of(what: String) -> String: return "%d:%d:%s" % [p.sys_id, p.body.index, what]
 func _eye() -> Vector3: var c := p.get_viewport().get_camera_3d() if p.is_inside_tree() else null; return p.to_local(c.global_position) if c else Vector3.INF
 
-func _node(id: String, n: MeshInstance3D, at: Transform3D, most: float, posts := [], fell := 0) -> Host:
+func _node(id: String, n: MeshInstance3D, at: Transform3D, most: float, posts := [], fell := 0, tall := 1.0) -> Host:
 	var whole := n.mesh; var dressed := range(n.get_surface_override_material_count()).filter(func(i): return n.get_surface_override_material(i) != null)
 	if not dressed.is_empty():   # 滝の崖。節の側の材質は面の番号に付くので、割れ口が増えるとずれる。形の側へ移す
 		whole = whole.duplicate()
 		for i in dressed: whole.surface_set_material(i, n.get_surface_override_material(i)); n.set_surface_override_material(i, null)
 		n.mesh = whole
-	return add(id, whole, at, func(m: Mesh) -> void: n.mesh = m if m else whole, most, 24, posts, fell)
+	return add(id, whole, at, func(m: Mesh) -> void: n.mesh = m if m else whole, most, 24, posts, fell, tall)
 
 # 野の扉。えぐれた地面と一緒に動くので、技がかかるたびに、いまの置き場所で載せ直す
 func _door(i: int) -> void:
@@ -43,7 +43,7 @@ func _door(i: int) -> void:
 # 水晶の柱。見上げる峰と晶洞は欠けるだけで、ほかは中ほどから折れることがある
 func _pillar(i: int) -> void:
 	var q := p.gem.pillars[i]; var id := name_of("pillar:%d" % i)
-	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, maxf(q.w * 1.3, 1.5), 24, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0)
+	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, maxf(q.w * 1.3, 1.5), 8, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0)
 
 # 自然遺産 n の形は、もう光線で調べられるか
 func known(n: Node3D) -> bool: var h: Host = hosts.get(name_of("wonder:" + n.get_meta("name"))); return h != null and h.solid != null and h.task < 0

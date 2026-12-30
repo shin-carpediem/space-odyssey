@@ -10,7 +10,7 @@ func run() -> void:
 	await healing()
 	await colliding()
 	await rows()
-	await posts()
+	await slender(); await posts()
 	await stumps()
 
 static func core(m: Material) -> Material: return null if m == _leaf else _core
@@ -126,6 +126,13 @@ func hosts() -> void:
 	var core := range(20).all(func(i): return h.chunks.all(func(c): return not Cut.holds(c, Vector3(0, 1000 + i * 1.8, 0))))
 	print("削り一回の最長 %d ms、残り %.3f" % [slow, left(h)])
 	check(left(h) > .45 and core, "何度当てても、芯と元の姿が残る %.3f" % left(h))
+
+# 太い塊の欠けが、すぐ隣の細い柱を断ち切って、上を宙に残さないこと
+func slender() -> void:
+	title = "細い隣"; b = Breakage.new(); root.add_child(b); var ma := Themes.mat(Color(.5, .48, .4), 0, 0, .9, 7); var h := b.add("塔", Shape.merge([[Shape.box(40, 40, 40), Shape.at(20), ma], [Shape.box(3, 60, 3), Shape.at(30, 23), ma]]), Transform3D(Basis(), Vector3(0, 1000, 0)), func(_m): pass)
+	for i in 10: b.hit(Vector3(24, 1005 + i * 4, sin(i * 2.4) * 8), 30); await done()
+	var cut := range(2, 58).filter(func(y): return range(25).all(func(k): var p := Vector3(21.8 + (k % 5) * .6, 1000.0 + y, -1.2 + floori(k / 5.0) * .6); return h.chunks.any(func(c): return Cut.holds(c, p))))
+	check(h.bites.size() > 3 and (cut.is_empty() or cut[-1] == 57), "隣の細い柱は、胴を断ち切られない 欠け %d、切れた高さ %s" % [h.bites.size(), cut]); b.free(); b = null
 
 func saved() -> void:
 	title = "記録"
