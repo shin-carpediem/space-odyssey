@@ -5,6 +5,22 @@ const G := 16.0
 const KINDS := 5
 static var alive := 0
 
+# 同じ形と材質の塊は、一度に描く。一つずつ描くと、影も合わせて描く回数が二百回ほど増える
+class Heap extends MultiMeshInstance3D:
+	const NONE := Transform3D(Basis(Vector3.RIGHT * 1e-4, Vector3.UP * 1e-4, Vector3.BACK * 1e-4), Vector3.ZERO)
+	var free := range(MOST)
+	func _init(kind: int, ma: Material) -> void:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Cut.shard(kind, ma); mm.instance_count = MOST; multimesh = mm
+		for i in MOST: mm.set_instance_transform(i, NONE)
+		custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)   # 塊が動くたびに箱を測り直さない
+	func take() -> int: visible = true; Debris.alive += 1; return free.pop_back()
+	func give(i: int) -> void: multimesh.set_instance_transform(i, NONE); free.append(i); Debris.alive -= 1; visible = free.size() < MOST
+	func _exit_tree() -> void: Debris.alive -= MOST - free.size()
+static func _heap(to: Node3D, kind: int, ma: Material) -> Heap:
+	var key := "塊%d_%d" % [kind, ma.get_instance_id()]; var had: Node = to.get_node_or_null(key)
+	if had: return had
+	var h := Heap.new(kind, ma); h.name = key; to.add_child(h); return h
+
 # 塊の形を、当たる前に作っておく
 static func warm() -> void: for i in KINDS: for q in [[false, false], [false, true], [true, false]]: Cut._chip(i, q[0], q[1])
 
@@ -22,16 +38,15 @@ static func tint(ma: Material) -> Color:
 	return (c as Color).lerp(Color(.45, .42, .38), .35) if c is Color else Color(.45, .42, .38)
 
 static func _toss(to: Node3D, at: Vector3, v: Vector3, size: float, ma: Material, ground: Callable) -> void:
-	var n := MeshInstance3D.new(); var kind := randi() % KINDS; n.mesh = Fx._keep("shard%d:%d" % [kind, ma.get_instance_id()], func(): return Cut.shard(kind, ma)); to.add_child(n)
-	alive += 1; n.tree_exiting.connect(func(): alive -= 1)
+	var n := _heap(to, randi() % KINDS, ma); var i := n.take(); var put := func(xf: Transform3D) -> void: n.multimesh.set_instance_transform(i, xf)
 	var up := at.normalized(); var spin := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized(); var turn := randf_range(1.5, 5); var b := Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU).scaled(Vector3(1, randf_range(.8, 1), randf_range(.8, 1)) * size)
 	var path := func(s: float) -> Vector3: return at + v * s - up * G * s * s / 2
 	var sec := .4; var rise := v.dot(up); var low: float = ground.call(up)   # 落ちる所の地面の高さを、落ちる時刻と交互に決めていく。調べるのが重いので、少ない回数で
-	for i in 4: sec = clampf((rise + sqrt(maxf(rise * rise + 2 * G * (at.length() - low - size * .3), 0))) / G, .4, 9); low = ground.call((path.call(sec) as Vector3).normalized())   # 下の三分の一ほどは、土にめり込む
+	for k in 4: sec = clampf((rise + sqrt(maxf(rise * rise + 2 * G * (at.length() - low - size * .3), 0))) / G, .4, 9); low = ground.call((path.call(sec) as Vector3).normalized())   # 下の三分の一ほどは、土にめり込む
 	var rest: Vector3 = path.call(sec); var side := up.cross(spin).normalized() * size * .7; var dip := rest.length() - size * .3 - low   # 斜面では、低い側に合わせて沈める
-	for i in 4: dip = maxf(dip, rest.length() - size * .3 - ground.call((rest + side.rotated(up, i * PI / 2)).normalized()))
+	for k in 4: dip = maxf(dip, rest.length() - size * .3 - ground.call((rest + side.rotated(up, k * PI / 2)).normalized()))
 	dip = minf(dip, size * .5)
-	n.transform = Transform3D(b, at); var t := n.create_tween()
-	t.tween_method(func(s): n.transform = Transform3D(Basis(spin, turn * s) * b, path.call(s) - up * dip * pow(s / sec, 4)), 0.0, sec, sec)
-	t.tween_callback(func(): if size > .8: Shape.spray(to, n.position, tint(ma), 8, 4 + size, .9, up))
-	t.tween_interval(randf_range(10, 16)); t.tween_method(func(k): n.position = path.call(sec) - up * dip - up * k * size * 1.6, 0.0, 1.0, 2.5); t.tween_callback(n.queue_free)
+	put.call(Transform3D(b, at)); var lie := Basis(spin, turn * sec) * b; var t := n.create_tween()
+	t.tween_method(func(q): put.call(Transform3D(Basis(spin, turn * q) * b, path.call(q) - up * dip * pow(q / sec, 4))), 0.0, sec, sec)
+	t.tween_callback(func(): if size > .8: Shape.spray(to, rest - up * dip, tint(ma), 8, 4 + size, .9, up))
+	t.tween_interval(randf_range(10, 16)); t.tween_method(func(k): put.call(Transform3D(lie, rest - up * dip - up * k * size * 1.6)), 0.0, 1.0, 2.5); t.tween_callback(n.give.bind(i))

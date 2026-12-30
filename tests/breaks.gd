@@ -73,6 +73,9 @@ func overlapping() -> void:
 	near_eq(s.thick(s.first_face(Vector3(9, .1, .2), Vector3(0, .1, .2))[0], Vector3.LEFT), 6, .1, "重なった部品の厚み")
 	var out := Cut.carve(s.parts, s, Cut.chunk(Vector3(3, 0, 0), 1.2, 3), [], .3); check(out.size() == 2 and area(out[1]) > 1, "割れ口がふさがる")
 	check(Cut.shard(3, _core).get_faces().size() > 60, "破片の形")
+	var top := Node3D.new(); root.add_child(top); var was := Debris.alive; var heap := Debris._heap(top, 3, _core); var one := heap.take(); heap.take()
+	check(Debris.alive == was + 2 and heap.visible and Debris._heap(top, 3, _core) == heap, "同じ形と材質の塊は、一つにまとめて描く"); heap.give(one); check(Debris.alive == was + 1 and heap.free.size() == Debris.MOST - 1, "沈んだ塊は、また使える")
+	top.free(); check(Debris.alive == was, "星ごと片づけても、塊の数が合う")
 	var rock := solid([[Shape.box(40, 40, 40), Transform3D(), _skin]]); var parts: Array = rock.parts; var old := []; var open := 0   # 重ねてくり抜いても、割れ口に向こうの見えるすき間がない
 	for q in [[0, 0, 9, 1], [5, 1, 4, 2], [-4, 4, 4, 3], [-2, -6, 4, 4]]: var c := Cut.chunk(Vector3(q[0], q[1], 20), q[2], q[3]); parts = Cut.carve(parts, rock, c, old, 1.2); old.append(c)
 	var hewn := Cut.mesh(parts).get_faces()
