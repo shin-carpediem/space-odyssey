@@ -11,7 +11,7 @@ class Solid:
 	var parts := []          # [頂点などの配列, 材質, 中身の材質 (null なら葉や水のような、中身のない板)]
 	var box: AABB; var smooth := false; var soft := false   # smooth: 水晶。割れ口は、凹凸のない大きな平らな面 / soft: 砂。割れ口は、丸くなめらかなくぼみ
 	var cover := PackedVector3Array(); var _veil: TriangleMesh   # 前にかかる水の幕や、水面の三角形。その裏の割れ口は、外から見えない
-	var bed := PackedVector3Array()   # 上を流れる水を支える、川底の岩の中の点。抜けると、水だけが宙に残る
+	var bed := PackedVector3Array()   # 上を流れる水を支える、川底の岩の中の点と、土手にもぐった水の端。抜けると、水だけが宙に残る
 	var steps := false        # 段のある崖 (滝)。割れ口のふちを細かく割らないと、段のへこみをまたいで、とげのように外へ出る
 	var tufts := {}          # 塊ごと落ちる緑 (材質 -> 頂点ごとの塊の番号)。岩のようには割れない
 	func scope() -> AABB: return box   # 割れ口を探すのは、この中だけ
@@ -31,9 +31,12 @@ class Solid:
 		for q: Array in parts: if tufts.has(q[1]): tufts[q[1]] = _clumps(q[0])
 		var tri := TriangleMesh.new()
 		if not _faces.is_empty(): tri.create_from_faces(_faces)
-		for i in range(0, cover.size() if not _faces.is_empty() else 0, 6):
-			var mid := (cover[i] + cover[i + 1] + cover[i + 2]) / 3.0
-			if absf((cover[i + 1] - cover[i]).cross(cover[i + 2] - cover[i]).normalized().y) > .7: bed.append(mid + Vector3.DOWN * 1.5)
+		var seen := {}
+		for i in range(0, cover.size() if not _faces.is_empty() else 0, 3):
+			if absf((cover[i + 1] - cover[i]).cross(cover[i + 2] - cover[i]).normalized().y) <= .7: continue
+			for c: Vector3 in [cover[i], cover[i + 1], cover[i + 2], (cover[i] + cover[i + 1] + cover[i + 2]) / 3.0]:   # 土手にもぐった水の端そのものも。土手だけが欠けると、もぐっていた水の面が宙に出る
+				var key := Vector3i((c * 10).round())
+				if not seen.has(key): seen[key] = true; bed.append(c); bed.append(c + Vector3.DOWN * 1.5)
 		_tri = tri   # 出来上がってから見せる
 	# つながった三角形に、同じ番号を付ける。同じ所の頂点は、つながっているとみなす
 	static func _clumps(a: Array) -> PackedInt32Array:

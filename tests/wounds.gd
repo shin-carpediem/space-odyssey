@@ -46,3 +46,16 @@ func heritage() -> void:
 		w.heal(here(), 3000, 0); w.heal(here(), 3000, 1); await calm(); await secs(3); check(n.mesh == mesh and on.call(), "%d: 戻っても、岩の中に残らない %.2f" % [k, here().length() - earth.R - earth.ground(here().normalized(), here().length() + .3)])
 	title = "滝の崖"; var f := earth.pools[0].node; h = host("wonder:" + f.get_meta("name")); mesh = f.mesh; check(range(mesh.get_surface_count()).all(func(i): return f.get_surface_override_material(i) == null and mesh.surface_get_material(i) != null), "材質は、形の側が持つ")
 	w.strike(f.transform * (mesh.get_aabb().get_center() + Vector3.UP * mesh.get_aabb().size.y * .2), 60); await calm(); check(not h.bites.is_empty() and f.mesh != mesh and f.mesh.get_aabb().size.y > mesh.get_aabb().size.y * .85, "崖も、一部だけが欠ける %d" % h.bites.size())
+	h = host("wonder:イグアスの滝"); f = wonder("イグアスの滝"); var high: float = f.mesh.get_aabb().end.y; var far: float = f.get_meta("r")
+	for i in 6: w.hit(f.transform * Vector3(sin(i * 2.4) * far * .8, high * (.95 if i % 2 == 0 else .6), far * .4), 60); await calm()
+	check(h.bites.size() > 5, "滝に何度も当てる %d" % h.bites.size()); eq(bare(h), 0, "土手にもぐっていた川の水が、欠けた所で宙に出ない")
+
+# 岩の中にあったのに、欠けて外へ出た、水の面の点の数
+func bare(h: Breakage.Host) -> int:
+	var c := h.solid.cover; var bad := 0
+	for i in range(0, c.size(), 3):
+		if absf((c[i + 1] - c[i]).cross(c[i + 2] - c[i]).normalized().y) <= .7 or not h.bites.any(func(b): return b[0].distance_to(h.at * c[i]) < b[1] * 2 + 8): continue
+		for u: Vector3 in [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(.5, .5, 0), Vector3(0, .5, .5), Vector3(.5, 0, .5), Vector3(.34, .33, .33)]:
+			var q := c[i] * u.x + c[i + 1] * u.y + c[i + 2] * u.z
+			if h.chunks.any(func(k): return Cut.within(k, h.at * q)) and h.solid.inside(q) >= 0: bad += 1
+	return bad
