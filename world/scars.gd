@@ -5,6 +5,8 @@ var broken := {}             # 壊れたものの id -> true
 var wards := {}              # 倒した遺構の番人 "星系:惑星:番号" -> true
 enum Mark {NONE, HOLLOW, ROOTS, STABS}   # 穴を開けない技の浅い跡: くぼみ、割れた土、刺し跡。番号は shaders/gash.gdshaderinc と一致させること
 var wrecks := {}             # 壊した跡 "星系:惑星" -> [[向きx, y, z, 半径, 避けた街, 浅い跡の種類], ...]。道や地面が砕けて汚れる。後ろの二つは、あるときだけ
+const MAX_TRENCHES := 4      # 一つの星に残る溝の数
+var trenches := {}           # 一直線にえぐれた溝 "星系:惑星" -> [[始点の向きx, y, z, 終点の向きx, y, z, 半幅, 深さ], ...] (trench.gd)
 var craters := {}            # "星系:惑星" -> [[向きx, y, z, 半径, 深さ], ...]
 
 func has(id: String) -> bool: return broken.has(id)

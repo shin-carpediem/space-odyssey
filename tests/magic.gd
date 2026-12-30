@@ -54,6 +54,9 @@ func glimpses() -> void:
 		if not night: continue
 		lamped("夜の草原")
 		g.star.position = earth.position + up; check(await until(func(): return roots.all(func(n): return n.visible), 2), "灯りが切りかわると、もう一度描く")
+	var first := g.cam.get_children().filter(func(n): return n.get_child_count() > 0 and n.get_child(0).get("position") == Crash.NEAR); eq(first.size(), 1, "初めての隕石の支度が始まっている")
+	check(await until(func(): return first[0].get_child_count() == 12 and not first[0].visible, 20), "一つずつ支度して、済めば隠れる %d" % first[0].get_child_count())
+	check(first[0].get_children().all(func(n): return n.get_aabb().size.length() * n.scale.x < .01 or n is MultiMeshInstance3D and n.multimesh.get_instance_transform(0).basis.x.length() < .001), "支度の物は、見えない大きさ")
 	var again := roots.filter(func(n): return n.is_in_group("glimpse")); eq(again.size(), 2, "触れた時に描き直すのは、陣と動物だけ")
 	Controls.touch = true; g._fit_scale(); var from := {}   # スマホで、初めて画面に触れた時
 	for i in 150:
@@ -234,7 +237,7 @@ func foe(k: String, far: float) -> Monsters.Foe:
 	g.monsters.clear()
 	var d := (here() + g.walker.facing * far).normalized()
 	var f := g.monsters.spawn(earth, k, d * (earth.R + earth.height(d)), -g.walker.facing)
-	f.hp = 1e6; f.bite = 1e9; f.slam = 1e9   # 倒れず、噛まず、大技も出さない
+	f.hp = 1e6   # 倒れない
 	await look(f.heart())
 	return f
 

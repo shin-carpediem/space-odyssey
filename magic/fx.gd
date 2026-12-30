@@ -52,7 +52,7 @@ static func toward(y: Vector3) -> Basis:
 	return Basis(x, y, x.cross(y))
 
 const PACE := .8   # 技の進む速さ。ゆっくり見せるぶん、威力を上げてある (Arcana.HIT)
-# 技の舞台("spell" の組)の下なら、ゆっくり進む。敵の攻撃などはそのまま
+# 技の舞台("spell" の組)の下なら、ゆっくり進む。敵のしぐさなどはそのまま
 static func tw(n: Node) -> Tween:
 	var t := n.create_tween(); var a := n
 	while a:
@@ -210,13 +210,16 @@ static func quench(n: Node3D) -> void:
 	p.initial_velocity_min = size * .4; p.initial_velocity_max = size * 2.4; p.scale_amount_min = size * 1.8; p.scale_amount_max = size * 3.4; var thin := Gradient.new(); thin.colors = [Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)]; thin.offsets = [0.0, .25, 1.0]; p.color_ramp = thin; p.color = Color(.24, .29, .38).lerp(Color.WHITE, day)
 	n.add_child(p); var t := n.create_tween(); t.tween_interval(4.5); t.tween_callback(n.queue_free)
 
-# 光の粒。r だけ広がる。負なら周りから集まる。lift があれば立ちのぼる
-static func motes(to: Node3D, at: Vector3, col: Color, n: int, r: float, sec: float, lift := 0.0, size := 0.0) -> void:
+static func _mote(col: Color) -> Material:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.albedo_texture = _keep("spark", _spark); m.albedo_color = Color(col * 1.7 + Color(.12, .12, .12), 1); m.disable_fog = true
+	return m
+
+# 光の粒。r だけ広がる。負なら周りから集まる。lift があれば立ちのぼる
+static func motes(to: Node3D, at: Vector3, col: Color, n: int, r: float, sec: float, lift := 0.0, size := 0.0) -> void:
 	var p := CPUParticles3D.new(); var q := QuadMesh.new()
-	q.material = m; p.mesh = q; p.one_shot = true; p.amount = n; p.lifetime = sec; p.local_coords = true; p.gravity = Vector3.ZERO; p.spread = 180
+	q.material = _mote(col); p.mesh = q; p.one_shot = true; p.amount = n; p.lifetime = sec; p.local_coords = true; p.gravity = Vector3.ZERO; p.spread = 180
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var d := absf(r); var s := size if size > 0 else maxf(d * .045, .05)
 	if lift > 0:

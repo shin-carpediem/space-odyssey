@@ -1,0 +1,119 @@
+extends "res://tests/magic.gd"
+# 攻める巨体: 柱のような岩の層と、山の巨体。どの種類が攻めるかは assault.gd の表だけで決まる。遺構の番人は assault_ward.gd、攻めない種類は calm.gd
+var base: Vector3
+func run() -> void:
+	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1); base = here()
+	title = "描き方の支度"; var kit: Node3D = g.cam.get_node("warm_assault"); check(kit.get_child_count() == 10 and not kit.visible, "始めに少しだけ描いて、あとは隠れている")
+	title = "攻める種類"; eq(Monsters.KINDS.keys().filter(func(k): return Assault.FIERCE.has(k)), ["石番兵", "氷晶兵", "鋼球兵", "懸層岩", "山嶽"], "攻めるのは三種だけ")
+	await pillar(); await fury(); await gathering(); await flares(); await cleaving(); await sparing(); await turns(); await vanishing()
+
+func put(k: String, far: float) -> Monsters.Foe:
+	g.monsters.clear(); await stand(base); var f := g.monsters.spawn(earth, k, (base + g.walker.facing * far).normalized() * earth.R, -g.walker.facing); f.rise = 0; f.held = 0; f.born = 9; f.slam = 1e9; await secs(1.6); return f   # 抜け出てきた揺れが収まるまで
+
+func parts() -> Array: return earth.find_children("*", "MeshInstance3D", true, false)
+func omens() -> Array: return parts().filter(func(n): return n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("omen.gdshader"))
+func beams() -> Array: return parts().filter(func(n): return n.mesh == Fx._kept.get("tube"))
+
+func pillar() -> void:
+	for q in [["光", 260.0, 1.5], ["連弾", 130.0, 1.5], ["踏みつけ", 60.0, 1.5]]:
+		title = "岩の層の" + q[0]; var f := await put("懸層岩", q[1]); g.shake = 0; var me := here(); var near: float = q[1]
+		if q[0] == "光": Assault._gaze(g, earth, f, me)
+		elif q[0] == "連弾": Assault._volley(g, earth, f, me)
+		else: Assault._stomp(g, earth, f)
+		await frames(3); check(omens().size() == (3 if q[0] == "連弾" else 1), "届く所の地面が、放つ前に光る"); check(f.get_children().filter(func(n): return n is CPUParticles3D).size() >= 3, "体の光がすきまへ集まる")
+		if q[0] == "光": check(beams().size() == 6 and Assault.GAPS.all(func(v): return beams().filter(func(n): return n.position.distance_to(f.transform * v) < f.big() * .3).size() == 2), "体のすきまの三か所から、細い線が狙いを示す")
+		var sec := .05; var at := f.pos
+		while g.shake < .85 and sec < 5: await frames(1); sec += 1 / 60.0
+		check(sec > q[2] and sec < 2.4, "予兆は %.1f 秒" % sec); check(f.pos.distance_to(at) < 3, "予兆のあいだは立ち止まる %.1f m" % f.pos.distance_to(at))
+		await secs(3); check(here().distance_to(me) < .1 and g.mode == g.Mode.WALK, "当たっても倒れず、動かされない"); check(omens().is_empty() and beams().is_empty(), "済めば何も残らない")
+	title = "岩の層の攻め"; var f2 := await put("懸層岩", 130.0); f2.slam = 0; await frames(2); check(f2.slam > 10 and f2.brace > 0, "間をあけて攻める %.0f 秒" % f2.slam); await secs(4)
+	f2 = await put("懸層岩", 500.0); f2.slam = 0; await secs(1); check(f2.brace <= 0, "遠すぎる人は攻めない")
+	var up := here().normalized(); f2 = await put("懸層岩", 60.0); Assault._stomp(g, earth, f2); await secs(1.5); await tap(KEY_E); await secs(.15); g.struck(); check(said("見切り"), "ぎりぎりでかわすと見切り"); Engine.time_scale = 1; await secs(2)
+
+func fury() -> void:
+	title = "怒り"; var f := await put("懸層岩", 130.0); f.hp = f.row[5] * .4 + 1; g.monsters._hit(f, 5); check(f.rage and said("怒り狂った") and not f.leaving, "攻める巨体は、体力が4割を切ると怒り狂う"); f.held = 0; f.down = 0; f.slam = 0; await frames(3); check(f.slam < 11, "怒ると攻めの間が詰まる %.0f" % f.slam)
+	await secs(4); f.hp = 1; g.monsters._hit(f, 10); check(f.dying >= 0, "技で倒せる"); Engine.time_scale = 1; await secs(1.5); Engine.time_scale = 1; g.monsters.clear()
+
+# 山の巨体の一撃
+# 閃きのにじみの板が、足もとの地面に刺さって線を出さない
+func flares() -> void:
+	title = "閃きの板"; var eye := Vector3(100, 2, 30); var ahead := Vector3.FORWARD
+	for at: Vector3 in [Vector3(100, 5, -60), Vector3(145, 5, 25), Vector3(40, 8, 10), Vector3(100, 5, 90)]:
+		var to := Assault._back(eye, ahead, at) * at - eye; var was := at - eye
+		check(to.normalized().is_equal_approx(was.normalized()) and (was.dot(ahead) <= 0 or absf(to.dot(ahead) - was.length()) < .01), "見える向きは同じまま、閃きと同じ遠さに立つ %.1f → %.1f m" % [was.dot(ahead), to.dot(ahead)])
+	var had := earth.get_child_count(); Assault._flare(g, earth, here() + g.walker.facing * 80, Color.ORANGE); var lens: Node3D = earth.get_children().slice(had).filter(func(n): return n.get_child_count() == 2)[0]
+	check(lens.get_children().all(func(n): return n is MeshInstance3D and n.mesh is QuadMesh), "板の二枚だけを下げる"); await secs(3); check(not is_instance_valid(lens), "済めば残らない")
+
+func cleaving() -> void:
+	title = "山の巨体の一撃"; var f := await put("山嶽", 870.0); var me := here(); var trees := earth.things_near(me, 400).filter(func(t): return t.kind == Fragile.TREE).size(); f.slam = 0; await frames(2)
+	check(f.brace > 3 and omens().size() == 1 and not earth.falling.is_empty(), "地面に光の帯が走り、生き物も逃げる"); check(f.slam > 40, "撃つ間は長い %.0f 秒" % f.slam)
+	var sec := .03
+	press(KEY_D, true)   # 線を横切って、歩いて出る
+	while earth.craters.is_empty() and sec < 6: await frames(1); sec += 1 / 60.0
+	check(sec > 3 and sec < 4.3, "予兆は %.1f 秒。岩の層より長い" % sec); if earth.craters.is_empty(): return
+	var line := [earth.craters[0].a, earth.craters[0].b] as Array[Vector3]; var off := here().normalized().distance_to(line[0].slerp(line[1], Assault._along(line, here().normalized()))) * earth.R; press(KEY_D, false)
+	check(off > Assault.HIT + 1, "予兆のあいだに、歩いて線の外へ出られる 芯から %.1f m" % off); await frames(2); var at := here(); check(g.shake > 3.5, "岩の層よりはるかに強く揺れる %.1f" % g.shake); await secs(1.5); check(here().distance_to(at) < 4, "線の外の人は飛ばされない %.1f m" % here().distance_to(at))
+	await until(earth.still, 5); var t: Trench = earth.craters[0]; check(line[0].distance_to(line[1]) * earth.R > 500, "一直線に長い %.0f m" % (line[0].distance_to(line[1]) * earth.R)); check(earth.dip(line[0].slerp(line[1], .6)) < -15, "地形が変わる深さ %.0f m" % -earth.dip(line[0].slerp(line[1], .6)))
+	check(line[0].slerp(line[1], Assault._along(line, me.normalized())).distance_to(me.normalized()) * earth.R < 12, "狙った人のいた所を通る"); check(trees == 0 or earth.things_near(me, 400).filter(func(q): return q.kind == Fragile.TREE and earth._over({"base": q.at.origin, "size": 0.0}, [t], .5)).all(func(q): return earth.scars.has(q.id) or not earth.in_crater(q.at.origin)), "線の上の木は吹き飛ぶ")
+	await secs(8); check(omens().is_empty() and earth.falling.is_empty(), "済めば、溝のほかは何も残らない")
+	title = "山の巨体の一撃を受ける"; earth.fill(base, 5000); await until(earth.still, 5); f = await put("山嶽", 870.0); me = here(); Assault._cleave(g, earth, f, me); await until(func(): return g.walker.rise > 10, 7); var high := 0.0; var far := 0.0
+	for i in 360: await frames(1); high = maxf(high, here().length() - me.length()); far = maxf(far, here().distance_to(me))
+	check(far > 25 and high > 10 and g.mode == g.Mode.WALK and g.walker.grounded, "大きく吹き飛ばされるが、倒れない 高さ %.0f 遠さ %.0f m" % [high, far])
+	earth.fill(base, 5000); await until(earth.still, 5); g.monsters.clear(); await secs(1)
+	title = "途中で倒せば放たない"; f = await put("山嶽", 870.0); Assault._cleave(g, earth, f, here()); await secs(2); f.hp = 1; g.monsters._hit(f, 10); Engine.time_scale = 1; await secs(6); Engine.time_scale = 1; check(earth.craters.is_empty() and earth.falling.is_empty() and omens().is_empty(), "溝も帯も残らない"); g.monsters.clear()
+
+func gathering() -> void:
+	title = "線の上の木と岩"; var f := await put("山嶽", 870.0); var lane := Assault._lane(earth, f.pos.normalized(), f.big() * f.girth * .9, here().normalized()); var mid := lane[0].slerp(lane[1], .5) * earth.R
+	var ids := func(l: Array) -> Array: l.sort(); return l
+	var found: Array = ids.call(Assault._loose(earth, lane).map(func(q): return q[1].id)); var all: Array = ids.call(earth.things_near(mid, lane[0].distance_to(lane[1]) * earth.R / 2 + 90).filter(func(t): return t.kind in [Fragile.TREE, Fragile.ROCK] and not earth.scars.has(t.id) and not earth.in_city(t.at.origin.normalized()) and Assault._aside(earth, lane, t.at.origin.normalized()) < Assault.HALF * 1.4).map(func(t): return t.id))
+	check(not all.is_empty() and found == all, "かかる地形だけを見ても、まわりを丸ごと調べたときと同じ %d %d" % [found.size(), all.size()])
+	g.monsters.clear()
+
+# 街と遺構のそばでは、手前で止める
+func sparing() -> void:
+	title = "街を壊さない"; var c := earth.cities[0]; var e := c.center.cross(Vector3.UP).normalized(); var broken := earth.scars.broken.size()
+	var out := (c.center * earth.R + e * (c.radius + 200)).normalized(); await stand(out * (earth.R + earth.ground(out))); g.walker.facing = e; g.monsters.clear(); var f := g.monsters.spawn(earth, "山嶽", (here() + e * 870).normalized() * earth.R, -e); f.rise = 0; f.held = 0; f.slam = 1e9; await frames(3)
+	var whole := func() -> bool: return c.things.all(func(t): return not earth.scars.has(t.id)) and range(60).all(func(i): return is_zero_approx(earth.dip((c.center * earth.R + e.rotated(c.center, i * 2.4) * c.radius * i / 60.0).normalized())))   # 建物・街灯・街路樹と、地面
+	Assault._cleave(g, earth, f, here()); await secs(7); check(whole.call(), "街のものは一つも壊れず、地面もへこまない"); var line: Array = earth.scars.trenches.get("1:2", []); check(line.is_empty() or range(30).all(func(i): return c.distance(Vector3(line[0][0], line[0][1], line[0][2]).slerp(Vector3(line[0][3], line[0][4], line[0][5]), i / 29.0)) > c.radius + 40), "溝は街の手前で止まる"); g.monsters.clear(); earth.fill(here(), 5000); await until(earth.still, 5)
+	# 街の中の人を、縁に立つ岩の層と、向こうの山が狙う。大きな足が街の際で足踏みしても、何も壊れない
+	await stand(c.center * (earth.R + earth.ground(c.center))); var edge := (c.center * earth.R + e * (c.radius + 40)).normalized()
+	for a in ["光", "連弾", "踏みつけ", "足踏み", "一撃"]:
+		g.monsters.clear(); f = g.monsters.spawn(earth, "山嶽" if a == "一撃" else "懸層岩", edge * earth.R if a != "一撃" else (c.center * earth.R + e * (c.radius + 700)).normalized() * earth.R, -e); f.rise = 0; f.held = 0; f.slam = 1e9; await frames(3)
+		match a:
+			"光": Assault._gaze(g, earth, f, here())
+			"連弾": Assault._volley(g, earth, f, here())
+			"踏みつけ": Assault._stomp(g, earth, f)
+			"一撃": Assault._cleave(g, earth, f, here())
+		await secs(7); check(whole.call(), "%s: 街の建物も街路樹も街灯も地面も、壊れない" % a)
+	g.monsters.clear(); earth.fill(here(), 5000)
+
+# 何体いても、放つのは一度に一体だけ。待たされたものは、順に放つ。山の一撃は、続けて来ない (番人の番は assault_ward.gd)
+func turns() -> void:
+	title = "一度に一体だけ"; var out := [await put("懸層岩", 130.0)]; var up := here().normalized(); g.monsters.busy = 0; g.monsters.rest = 0
+	for q in [["懸層岩", 200.0, .5], ["山嶽", 870.0, .2], ["山嶽", 870.0, -.6]]:
+		var f := g.monsters.spawn(earth, q[0], (base + g.walker.facing.rotated(up, q[2]) * q[1]).normalized() * earth.R, -g.walker.facing); f.rise = 0; f.held = 0; f.born = 9; out.append(f)
+	for f in out: f.slam = 0
+	var most := 0; var did := {}
+	for i in 900:
+		await frames(1); var now := out.filter(func(f): return f.brace > 0); most = maxi(most, now.size()); for f in now: did[f] = true
+	eq(most, 1, "同時に放つ数"); check(did.size() == 3 and did.has(out[0]) and did.has(out[1]), "待ってから順に放ち、二つ目の山の一撃は来ない %d" % did.size()); check(g.monsters.rest > 20, "次の一撃まで、間があく %.0f 秒" % g.monsters.rest)
+	g.monsters.clear(); g.monsters.busy = 0; g.monsters.rest = 0; await secs(1); earth.fill(base, 5000); await until(earth.still, 5)
+
+# 放つ本人が、予兆の途中や放った直後に消えても、倒されても、落ちず、何も残らない。人も揺さぶられない
+func vanishing() -> void:
+	title = "放つ本人が消える"
+	for q in [["懸層岩", 230.0, "光", 2.0], ["懸層岩", 130.0, "連弾", 2.0], ["懸層岩", 60.0, "踏みつけ", 1.8], ["山嶽", 870.0, "一撃", 4.0]]:
+		for when in [.4, q[3] - .3, q[3] + .1, q[3] + .6]: for how in ["free", "queue_free", "倒す"]:
+			var f := await put(q[0], q[1]); var me := here(); var last: bool = when > q[3]
+			match q[2]:
+				"光": Assault._gaze(g, earth, f, me)
+				"連弾": Assault._volley(g, earth, f, me)
+				"踏みつけ": Assault._stomp(g, earth, f)
+				_: Assault._cleave(g, earth, f, me)
+			if q[2] == "一撃" and last: await stand(me + g.walker.facing.cross(me.normalized()) * 60)
+			await secs(when)
+			if how == "倒す": f.hp = 1; g.monsters._hit(f, 10); g.shake = 0; Engine.time_scale = 1
+			else: g.monsters.list.erase(f); f.call(how)
+			await secs(.1); check(omens().is_empty() and beams().is_empty() and earth.falling.is_empty(), "%s %.1f 秒で%s: 前ぶれも光も一緒に消える" % [q[2], when, how])
+			if q[2] == "一撃": Engine.time_scale = 1; await secs(4.5 - minf(when, 4)); check(earth.craters.is_empty() != last, "%.1f 秒で%s: 溝は、放ったあとだけ残る" % [when, how]); earth.fill(base, 5000); await until(earth.still, 5)
+	Engine.time_scale = 1; g.monsters.clear()

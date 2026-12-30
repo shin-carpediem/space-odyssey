@@ -6,6 +6,7 @@ render_mode cull_disabled,fog_disabled,ambient_light_disabled;
 #include "crypt.gdshaderinc"
 // 遺構の番人の体と、床を破る柱・棘・刃。石室の明かりだけで照らす。
 // 体は二重: 外殻 (shell) は多角形のひと欠けずつに割れていて、段階 (broken) が進むごとに抜け落ち、下から光の走る芯の体がのぞく。残った殻も、割れ目に沿って光がもれる
+uniform float grow=1.0; // 体を大きくした倍率。細かい肌理を、このぶん細かく刻む
 uniform int kind=0; // 0石 1氷 2鋼
 uniform bool shell=false; uniform bool mark=false; uniform bool raw=false; uniform bool blade=false; // 外殻 / 目や紋 / 彫った体でない物 (模様を実寸で描く) / 磨いた刃
 uniform float broken=0.0; uniform float strain=0.0; uniform float heat=0.0; uniform float fall=0.0; // 砕けた段階 0〜3 / 次の段階までの傷み / 芯の明るさ / 崩れ落ちた度合い
@@ -25,7 +26,7 @@ void fragment(){
 	if(p.y>mix(3.4,-0.3,fall)+(vnoise(p*7.0)-0.5)*0.7&&fall>0.0) discard;
 	if(kind==0&&!raw&&broken>1.5&&p.x<-0.74+(vnoise(p*5.0)-0.5)*0.22) discard; // 石の番人は一枚岩なので、骨で縮めず、肩から先を割って落とす
 	vec3 n=normalize(NORMAL)*(FRONT_FACING?1.0:-1.0); vec3 c,em=vec3(0.0); float h=0.0,ro=0.92,sp=0.2; float near=smoothstep(70.0,8.0,length(VERTEX));
-	float grain=fbm(p*24.0),wide=fbm(p*3.0+4.0);
+	float grain=fbm(p*24.0*(raw?1.0:grow)),wide=fbm(p*3.0+4.0);
 	if(kind==0){ float st=fbm(vec3(p.x*2.0,p.y*22.0+wide*4.0,p.z*2.0)); c=mix(vec3(0.060,0.056,0.052),vec3(0.185,0.160,0.128),smoothstep(0.3,0.7,st*0.6+wide*0.4))*(0.5+1.0*grain); h=(grain*0.05+st*0.03); }
 	else if(kind==1){ float w=abs(fbm(p*vec3(9.0,5.0,9.0))-0.5)*2.0; float cr=smoothstep(0.10,0.0,w); c=mix(vec3(0.030,0.075,0.105),vec3(0.20,0.33,0.40),wide*wide*1.4)*(0.8+0.4*grain)+cr*vec3(0.10,0.15,0.17); h=cr*0.02+grain*0.012; ro=0.16; sp=0.7; }
 	else{ vec3 f=abs(fract(p*4.5)-0.5); float seam=smoothstep(0.455,0.49,max(f.x,max(f.y,f.z))); float scr=vnoise(vec3(p.x*30.0,p.y*320.0,p.z*30.0)); float rust=smoothstep(0.42,0.68,fbm(vec3(p.x*7.0,p.y*2.0,p.z*7.0)+2.0));

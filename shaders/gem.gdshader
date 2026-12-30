@@ -10,7 +10,7 @@ uniform float grain=1.0; // 内側の割れ目の細かさ (1mあたり)
 varying vec3 p; varying vec3 at; varying float size; varying vec3 tint; varying float dip_;
 void vertex(){
 	vec3 o=MODEL_MATRIX[3].xyz; size=length(MODEL_MATRIX[1].xyz); p=VERTEX*size; at=normalize(o-dent_at); float k=fract(sin(dot(floor((o-dent_at)*0.5),vec3(12.9898,78.233,37.719)))*43758.5453);
-	tint=gem_hue(at,grain>2.0?k*0.88:k); dip_=k; if(dent_n>0) VERTEX+=dent_local(MODEL_MATRIX);
+	tint=gem_hue(at,grain>2.0?k*0.88:k); dip_=k; if(dent_n>0||trench_near(at,dent_R)) VERTEX+=dent_local(MODEL_MATRIX);
 }
 void fragment(){
 	float dist=length(VERTEX); vec3 v=normalize((INV_VIEW_MATRIX*vec4(VIEW,0.0)).xyz), n=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.0)).xyz);

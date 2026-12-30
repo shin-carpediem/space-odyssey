@@ -51,7 +51,7 @@ func fighting(earth: Planet) -> void:
 	title = "敵"
 	for k in ["巨神", "懸層岩", "石番兵", "氷星嵐"]:
 		g.monsters.clear(); var here := g.walker.pos - earth.position
-		var f := g.monsters.spawn(earth, k, (here + g.walker.facing * 90).normalized() * earth.R, -g.walker.facing); f.slam = 1e9; f.held = 1e9; await secs(2); await look(f.heart())
+		var f := g.monsters.spawn(earth, k, (here + g.walker.facing * 90).normalized() * earth.R, -g.walker.facing); f.held = 1e9; await secs(2); await look(f.heart())
 		var wear := [-1.0]
 		for n in 4:
 			f.hp = f.row[5] * [.9, .6, .3, .1][n] + 1; f.poise = -1e9; g.monsters._hit(f, 1.0); eq(f.worn, n, k + "の弱り具合の段")

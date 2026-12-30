@@ -100,7 +100,7 @@ func _single(it: Item) -> void:
 		var mesh := it.f.mesh(); var box := mesh.get_aabb(); var tint := tints(land); it.solo = MeshInstance3D.new(); it.solo.mesh = mesh; add_child(it.solo)
 		for i in mesh.get_surface_count():
 			var m: ShaderMaterial = reborn(mesh.surface_get_material(i), tint).duplicate(); it.solo.set_surface_override_material(i, m)
-			var own := {"re_one": Vector4(it.start, it.dur / 1.45, box.end.y, randf()), "re_dust": tint[0], "re_light": tint[1], "reach": 0.0, "dent_n": 0}   # 葉は幹より遅れて育つので、その分だけ早く済ませる
+			var own := {"re_one": Vector4(it.start, it.dur / 1.45, box.end.y, randf()), "re_dust": tint[0], "re_light": tint[1], "reach": 0.0, "dent_n": 0, "trench_n": 0}   # 葉は幹より遅れて育つので、その分だけ早く済ませる
 			for k in own: m.set_shader_parameter(k, own[k])
 	it.solo.transform = it.f.xf   # 地面が埋まる間は、一緒に上がる
 
@@ -194,7 +194,7 @@ func _scatter(at: Vector3, items: Array[Item], pits: Array, from: float, me: Vec
 			var size := randf_range(.2, .9) * (.45 if kind == 0 else 25.0); var to: Vector3; var foot: Vector3; var up: Vector3; var due: float; var rest := false
 			if i < soil:
 				var c: Planet.Crater = pits.pick_random(); up = me.normalized() + me.normalized().cross(Vector3(.3, .8, .52)).normalized().rotated(me.normalized(), randf() * TAU) * randf() * 160 / land.R
-				up = (c.dir + (up - c.dir).limit_length(c.r * .95 / land.R)).normalized(); to = up * (land.R + land.natural_height(up)); foot = to + (to - c.dir * to.length()).normalized() * randf_range(8, 40); due = from + randf_range(3.4, GROUND + GROUND_SEC + 1)
+				var core := c.core(up); up = (core + (up - core).limit_length(c.r * .95 / land.R)).normalized(); to = up * (land.R + land.natural_height(up)); foot = to + (to - core * to.length()).normalized() * randf_range(8, 40); due = from + randf_range(3.4, GROUND + GROUND_SEC + 1)
 			else:
 				while j < items.size() - 1 and i >= owed:
 					j += 1; it = items[j]; owed += (n - soil) * share[j] / sum; base = it.f.xf.orthonormalized()

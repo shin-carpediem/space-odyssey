@@ -30,18 +30,9 @@ func foes() -> void:
 			check(await until(func(): return f.hp < 1e6, 9), "%s が %s に当たる" % [n, k])
 			await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
 	await stand(meadow(earth, Planet.latlon(45, 50)) * earth.R); await secs(1)   # 技でえぐれて段差だらけの土地を離れる
-	var wolf := await foe("石番兵", 12); wolf.bite = 0; wolf.slam = 0
-	var far := wolf.pos.distance_to(here())
-	check(not await until(func(): return wolf.bite > 0 or wolf.slam > 0, 20), "小さい敵は、そばに長くいても、噛みつきも大技も出さない")
-	check(wolf.pos.distance_to(here()) < far, "こちらへ近づく")
-	var big := await foe("懸層岩", 30); big.bite = 0
-	check(await until(func(): return big.bite > 1, 12), "巨体は、寄ってきて噛みつく")
-	big = await foe("懸層岩", 30); big.slam = 0; big.hp = 900
-	check(await until(func(): return big.slam > 1, 4), "巨体は踏みつけの衝撃を放つ")
-	big = await foe("懸層岩", 30); big.slam = 0; await secs(.9); g.walker.rise = 9; g.walker.grounded = false; await secs(.6)
-	big.queue_free(); g.monsters.list.erase(big); big = await foe("懸層岩", 130); big.slam = 0
-	check(await until(func(): return big.slam > 1, 4), "遠い巨体は、足もとから噴き上がる連弾で狙う")
-	big.queue_free(); g.monsters.list.erase(big)
+	var wolf := await foe("石番兵", 30); var far := wolf.pos.distance_to(here())
+	await secs(20); check(wolf.pos.distance_to(here()) < far, "小さいものは、こちらへ近づく")   # 攻めないことは calm.gd、攻めるものは assault.gd が調べる
+	var big: Monsters.Foe
 	big = await foe("石番兵", 20); await cast("天断大刃"); await secs(.5); check(big.skin and big.lift > 0, "当てると体に傷みが出て、敵が跳ね上がる")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
 	mo.clear()
@@ -69,13 +60,9 @@ func foes() -> void:
 	mo.rare = 0; mo.clear()
 	mo.clear(); await stand(back)
 	mo.wait = 1e9; mo.clear()
-	var beams := func() -> Array: return earth.get_children().filter(func(n): return n is MeshInstance3D and n.mesh == Fx._kept.get("tube"))
-	mo.clear(); await secs(3); var rock := await foe(Monsters.KINDS.keys().filter(func(n): return Monsters.KINDS[n][1] == "shroud")[0], 260); near_eq(rock.tall, 5.527, .01, "垂れる岩の層の背丈は変わらない"); rock.slam = 0; rock.bite = 1   # bite が大きいままだと、描かれる位置が前へ飛ぶ
-	await until(func(): return beams.call().size() > 0, 4); await frames(3)
-	check(beams.call().size() == 6 and Monsters.GAPS.all(func(v): return beams.call().filter(func(n): return n.position.distance_to(rock.transform * v) < rock.big() * .3).size() == 2), "垂れる岩の層は、体のすきまの三か所から光を出す")
+	mo.clear(); await secs(3); var rock := await foe(Monsters.KINDS.keys().filter(func(n): return Monsters.KINDS[n][1] == "shroud")[0], 260); near_eq(rock.tall, 5.527, .01, "垂れる岩の層の背丈は変わらない")
 	mo.clear(); await secs(3)
-	var god := await foe(Monsters.BOSS, 300); god.slam = 0
-	check(await until(func(): return god.slam > 1, 4), "巨神は遠くから、目の光で地を焼く")
+	var god := await foe(Monsters.BOSS, 300)
 	m.imbue = 5; m._tint = Arcana.VOID; var g0: float = god.hp; g.monsters._hit(god, 10); m.imbue = 0
 	check(g0 - god.hp >= 15 and said("弱点を突いた"), "弱点の力を宿して打つと 1.5 倍効く %s" % (g0 - god.hp))
 	await secs(1.5); check(g.heavens.dread > .5, "巨神がいる間は空が暗む %s" % g.heavens.dread)
@@ -90,14 +77,14 @@ func foes() -> void:
 	m._chain_t = 0; await frames(2)
 	var trees := earth.things_near(here(), 300).filter(func(t): return t.kind == Fragile.TREE and not earth.scars.has(t.id) and t.pos().distance_to(here()) > 60)
 	if not trees.is_empty():
-		g.monsters.clear(); var stomper := g.monsters.spawn(earth, "懸層岩", trees[0].pos(), -g.walker.facing); stomper.hp = 1e6; stomper.bite = 1e9; stomper.slam = 1e9
-		check(await until(func(): return earth.scars.has(trees[0].id), 5), "巨体は、行く手の木を踏み倒して進む")
+		g.monsters.clear(); var stomper := g.monsters.spawn(earth, "懸層岩", trees[0].pos(), -g.walker.facing); stomper.hp = 1e6; stomper.slam = 1e9
+		check(await until(func(): return earth.scars.has(trees[0].id), 14), "巨体は、行く手の木を踏み倒して進む")
 	for s in g.get_tree().get_nodes_in_group("spell"): s.free()   # 降りつづける技が次の検査に混ざらないように
 	big = await foe("懸層岩", 40); big.hp = 300; g.monsters._hit(big, 200)
 	check(big.broke and said("外殻を砕いた"), "巨体を削ると外殻が砕ける")
 	check(big.worn == 3 and big.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0).get_shader_parameter("wear") > 3, "砕けた体は、殻が抜けて奥が光る %s" % big.worn)
-	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う"); big.slam = 0; g.monsters._special(earth, big, here(), 0.0)
-	check(big.slam < 11, "怒ると大技の間が詰まる %s" % big.slam); g.monsters.clear(); await secs(2)
+	check(big.rage and said("怒り狂った"), "巨体は体力が4割を切ると怒り狂う")
+	g.monsters.clear(); await secs(2)
 	m.imbue = 0; await cast("岩塊崩落"); check(m.imbue > 11, "放った技の力がしばらく残る")
 	g.monsters.clear(); await secs(2.5)
 	var home := planet("地球"); var ringed := planet("土星"); var to := home.position.direction_to(ringed.position); g.heavens._moonlight(home.position + to * home.R, home.position - to * 60000, to, home, g.planets, 1.0)
@@ -107,20 +94,20 @@ func foes() -> void:
 	g.monsters.clear(); await secs(3); m._chain_t = 0; await frames(2)
 	g.monsters.clear(); await secs(2)
 	title = "敵"
-	var nb := g.monsters.spawn(earth, "石番兵", (here() + g.walker.facing * 30).normalized() * earth.R, -g.walker.facing); nb.bite = 1e9; await frames(3)
+	var nb := g.monsters.spawn(earth, "石番兵", (here() + g.walker.facing * 30).normalized() * earth.R, -g.walker.facing); await frames(3)
 	check(nb.scale.x < .3 and nb.held > 0, "時空の歪みから出きるまでは、小さく、動かない %s" % nb.scale.x)
 	var still := g.clock; await secs(.3); check(g.clock - still < .05, "敵が抜け出てくるあいだ、草も塵も止まる %s" % (g.clock - still))
 	await secs(Monsters.EMERGE); still = g.clock; await secs(.3); check(g.clock - still > .2, "出きると、また動きだす %s" % (g.clock - still)); check(nb.scale.x > 2.5 and nb.held <= 0, "出きると元の大きさで動き出す %s" % nb.scale.x)
 	for k in Monsters.KINDS:   # 透ける体は、後から描かれる裂け目に塗りつぶされる
 		if k == Monsters.VAST: continue
 		mo.clear(); for n in earth.get_children(): if n is MeshInstance3D and n.material_override and n.material_override.shader.resource_path.ends_with("still.gdshader"): n.free()
-		var out := g.monsters.spawn(earth, k, (here() + g.walker.facing * 130).normalized() * earth.R, -g.walker.facing); out.bite = 1e9
+		var out := g.monsters.spawn(earth, k, (here() + g.walker.facing * 130).normalized() * earth.R, -g.walker.facing)
 		var gate := earth.get_children().filter(func(n): return n is MeshInstance3D and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("still.gdshader"))
 		var body: MeshInstance3D = out.find_children("*", "MeshInstance3D", true, false)[0]
 		check(gate.size() == 1 and range(body.mesh.get_surface_count()).all(func(i): return body.get_surface_override_material(i).render_priority > gate[0].material_override.render_priority), "%sの体は、裂け目より後に描かれて隠れない" % k)
 	mo.clear(); await secs(2.2)
 	wolf = await foe("石番兵", 12)
-	wolf.hp = 1; wolf.bite = 1e9
+	wolf.hp = 1
 	await look(wolf.heart()); await cast("天断大刃")
 	check(await until(func(): return wolf.dying >= 0, 3) and said("モンスターを討伐"), "倒せる")
 	await secs(1.5); check(mo.list.is_empty(), "倒れた敵は消える")

@@ -8,6 +8,7 @@ uniform vec4 skin:source_color; uniform vec4 accent:source_color; uniform float 
 uniform vec4 vein:source_color; uniform float veins=0.0; global uniform float game_time; // 巨体の肌を走る、脈打つ光のひび
 uniform float wear=0.0; // 傷み。整数の部分が砕けた段 0〜3、小数が次の段までの傷み
 uniform int coat=0; // 0短い毛 1網目模様 2鱗 3羊毛 4厚い皮・甲羅 5なめらか 6羽 7氷 8樹皮と葉 9石 10鋼板 12山 13垂れて重なる岩の層(黒い所の代わりに、奥からもれる光)
+uniform float grow=1.0; // 体を大きくした倍率。細かい肌理は、このぶん細かく刻んで、近くでも粗く見せない
 uniform float size=1.0; // 体の大きさ(m)。巨体ほど模様を細かく刻み、遠くからも肌理が見えるようにする。でないと小さな像を引き伸ばしたように見える
 varying vec3 p; varying float up;
 void vertex(){ p=vec3(UV,UV2.x); up=NORMAL.y; }
@@ -21,7 +22,7 @@ vec2 plate(vec3 x){
 vec2 rows(vec2 e){ e.x+=0.5*mod(floor(e.y),2.0); return fract(e)-0.5; }
 void fragment(){
 	vec3 sk=dec(skin.rgb), ac=dec(accent.rgb);
-	float k=clamp(size/2.5,1.0,5.0); float near=smoothstep(45.0*k,5.0*k,length(VERTEX)); float me=0.0;
+	float k=clamp(size/2.5,1.0,5.0)*grow; float near=smoothstep(45.0*k,5.0*k,length(VERTEX)); float me=0.0;
 	float big=fbm(p*3.0+seed);
 	float hole=0.0; // 透ける体では、抜けた殻の所を描かない (monsters.gd)
 	vec3 c=sk; float tex=1.0, h=0.0, ro=0.9, fuzz=0.0, spec=0.3;
@@ -50,15 +51,15 @@ void fragment(){
 		float st=fbm(vec3(p.x*2.0,p.y*14.0*k+fbm(p*3.0)*2.0,p.z*2.0)); float chip=fbm(p*22.0*k); float cr=smoothstep(0.06,0.0,abs(fbm(p*5.0*k+3.0)-0.5));
 		tex=(0.7+0.55*st)*(0.82+0.36*chip)*(1.0-0.5*cr); h=(chip*0.012+st*0.006-cr*0.012)/k; ro=0.95; spec=0.15;
 	}else if(coat==12){ // 山: 遠くからも見える太い地層と深い裂け目、上を向いた面の森。近くでは岩の肌理も
-		float st=fbm(vec3(p.x*1.5,p.y*9.0+fbm(p*2.0)*1.5,p.z*1.5)); float cr=smoothstep(0.05,0.0,abs(fbm(p*2.2+3.0)-0.5)); float chip=fbm(p*60.0); float fine=fbm(p*420.0);
-		c*=(0.55+0.8*st)*(1.0-0.55*cr)*(0.82+0.36*chip)*mix(1.0,0.75+0.5*fine,smoothstep(300.0,30.0,length(VERTEX)));
+		float st=fbm(vec3(p.x*1.5,p.y*9.0+fbm(p*2.0)*1.5,p.z*1.5)); float cr=smoothstep(0.05,0.0,abs(fbm(p*2.2+3.0)-0.5)); float chip=fbm(p*60.0*grow); float far=length(VERTEX); float fine=far<300.0?fbm(p*420.0*grow):0.5; // 遠くでは重みが 0 になるので、計算しない
+		c*=(0.55+0.8*st)*(1.0-0.55*cr)*(0.82+0.36*chip)*mix(1.0,0.75+0.5*fine,smoothstep(300.0,30.0,far));
 		c=mix(c,c*vec3(1.3,1.05,0.8),smoothstep(0.5,0.7,fbm(p*1.3+seed))); // 赤みのある層
 		float wood=smoothstep(0.3,0.75,up)*smoothstep(0.3,0.55,fbm(p*5.0+seed))*(1.0-COLOR.r);
-		c=mix(c,vec3(0.045,0.085,0.03)*(0.6+0.8*fbm(p*90.0)),wood*0.9);
+		if(wood>0.0) c=mix(c,vec3(0.045,0.085,0.03)*(0.6+0.8*fbm(p*90.0)),wood*0.9);
 		h=(st*0.016+chip*0.006-cr*0.03)*size; ro=0.95; spec=0.15; near=1.0;
 	}else if(coat==13){ // 垂れた岩の層: うねる地層の縞と白い脈、庇から垂れた水の跡、欠けた肌。縞は遠くからも見える
-		float wob=fbm(p*1.7+seed); float y=p.y+wob*0.5; float st=vnoise(vec3(y*7.0,wob*2.0,seed)); float thin=vnoise(vec3(y*46.0,wob*5.0,seed+4.0));
-		float run=fbm(vec3(p.x*7.0,p.y*0.7,p.z*7.0)+seed); float chip=fbm(p*30.0); float quartz=smoothstep(0.035,0.0,abs(st-0.62))*smoothstep(0.35,0.6,run);
+		float wob=fbm(p*1.7+seed); float y=p.y+wob*0.5; float st=vnoise(vec3(y*7.0,wob*2.0,seed)); float thin=vnoise(vec3(y*46.0*grow,wob*5.0,seed+4.0));
+		float run=fbm(vec3(p.x*7.0,p.y*0.7,p.z*7.0)+seed); float chip=fbm(p*30.0*grow); float quartz=smoothstep(0.035,0.0,abs(st-0.62))*smoothstep(0.35,0.6,run);
 		c=mix(c,ac,COLOR.r); c*=(0.5+0.75*st)*mix(0.45,1.1,smoothstep(0.3,0.62,run)); c=mix(c,c*vec3(1.35,1.0,0.72),smoothstep(0.5,0.7,wob)); c=mix(c,vec3(0.3,0.28,0.26),quartz*0.55);
 		tex=(0.72+0.5*thin)*(0.72+0.56*chip); h=(thin*0.05+chip*0.12+st*0.1)*size/13.0; ro=0.93; spec=0.2;
 	}else if(coat==10){ // 鋼板: 継ぎ目で区切られた板、擦り傷、継ぎ目から垂れる錆

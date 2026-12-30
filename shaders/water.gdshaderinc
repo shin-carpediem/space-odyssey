@@ -2,7 +2,7 @@
 global uniform float game_time; global uniform float wetness;
 #include "noise.gdshaderinc"
 #include "fog.gdshaderinc"
-uniform vec3 col; uniform float falls=1.0; uniform float lava=0.0;
+uniform vec3 col; uniform float falls=1.0;
 #ifdef POOL
 uniform vec3 spout=vec3(19.0,31.0,0.0); // 水の落ちる所: 幅の半分と z、両端が手前へ曲がる強さ
 const vec3 GLINT=vec3(0.30,0.42,0.46); const float CLOUDY=0.2; // 滝つぼは浅いので、同じ深さでも早く暗くなる
@@ -61,14 +61,10 @@ void fragment(){
 		foam+=max(smoothstep(0.8,1.25,churn+(b-0.5)*1.4+(a-0.5)*1.2)*(0.35+0.8*b),net*smoothstep(0.0,0.6,churn)*0.5);
 	}
 #endif
-	if(wetness>0.0) foam+=wetness*smoothstep(0.78,0.95,nz(lp*3.5+vec3(0.0,t*9.0,0.0)))*0.35*near*(1.0-lava); // 雨粒が水面を叩く
-	ALBEDO=mix(mix(wc,haze_col*GLINT*0.85,f*0.65*atmo_amount),vec3(0.9),clamp(foam,0.0,1.0)*(1.0-lava));
-	ROUGHNESS=mix(mix(0.07,0.6,foam),0.9,lava); SPECULAR=0.6;
-	ALPHA=max(mix(clamp(0.18+deep*0.8+f*0.5+foam,0.0,1.0),1.0,smoothstep(300.0,1200.0,d)),lava);
-	if(lava>0.0){
-		float k=fbm(lp*0.03+t*0.05), k2=fbm(lp*0.35+k*3.0);
-		EMISSION=lava*mix(vec3(0.10,0.01,0.0),vec3(3.5,0.8,0.1),smoothstep(0.45,0.62,k*0.55+k2*0.45));
-	}
+	if(wetness>0.0) foam+=wetness*smoothstep(0.78,0.95,nz(lp*3.5+vec3(0.0,t*9.0,0.0)))*0.35*near; // 雨粒が水面を叩く
+	ALBEDO=mix(mix(wc,haze_col*GLINT*0.85,f*0.65*atmo_amount),vec3(0.9),clamp(foam,0.0,1.0));
+	ROUGHNESS=mix(0.07,0.6,foam); SPECULAR=0.6;
+	ALPHA=mix(clamp(0.18+deep*0.8+f*0.5+foam,0.0,1.0),1.0,smoothstep(300.0,1200.0,d));
 	FOG=haze(d);
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }

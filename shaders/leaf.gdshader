@@ -24,12 +24,12 @@ void vertex(){
 	float ph=game_time*1.7+tone*6.0+VERTEX.x*0.7;
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+(mode==2?gust*2.0:0.0))*k*wind*gust; VERTEX.z+=cos(ph*0.8)*k*wind*gust;
 	if(mess_n>0&&(mode==2||reach>0.0)) VERTEX.y*=crushed(o);
-	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_lift(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
-	char_=0.0;
-	if(dent_n>0){
-		if(mode==2||reach>0.0) char_=charred(o); if(reach>0.0) VERTEX*=burnt_off(o);
+	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_mid(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
+	char_=mode==2?1.0-COLOR.a:0.0; // 溝や穴が動き終わって置き直した草は、焦げた度合いを株の色に持つ (world/planet.gd の _press)
+	if(dent_n>0||trench_near(o-dent_at,dent_R)){ vec2 cut; vec3 move=dent_stand(MODEL_MATRIX,cut);
+		if(mode==2||reach>0.0){ char_=max(char_,max(charred(o),cut.x)); if(reach>0.0) VERTEX*=burnt_off(o)*cut.y; }
 		if(mode==6) VERTEX*=smoothstep(0.3,0.05,length(dented(normalize(o-dent_at),length(o-dent_at)-dent_R,vec3(0.0)).xyz)); // 地面が傾いた所では、積もった落ち葉は滑り落ちる
-		VERTEX+=dent_local(MODEL_MATRIX);
+		VERTEX+=move;
 	}
 }
 void fragment(){

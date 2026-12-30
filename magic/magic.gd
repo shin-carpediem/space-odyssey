@@ -254,20 +254,25 @@ func _shatter(p: Planet, f: Fragile, size: float) -> void:
 
 # 爆風で飛ばす。爆心から外へ、回りながら弧を描いて落ち、地面で消える。high は足もとからの高さ
 func _fling(force: Force, mesh: Mesh, xf: Transform3D, from: Vector3, far: float, high: float, puff: bool) -> void:
-	var p := force.p; var n := MeshInstance3D.new(); n.mesh = mesh; n.transform = xf; p.add_child(n)
+	var p := force.p; var n := MeshInstance3D.new(); n.mesh = mesh
+	n.transform = xf; p.add_child(n)
+	var q := _toss(mesh, xf, from, far, high); var at := xf.origin; var up := at.normalized(); var v: Vector3 = q[0]; var spin: Vector3 = q[1]; var turn: float = q[2]; var sec: float = q[3]; var b := xf.basis
+	var t := n.create_tween(); var held := force.near(at, v.length() * sec + 20)
+	t.tween_interval(far * .3 + .01)
+	t.tween_method(func(s): var to: Vector3 = at + v * s - up * FALL * s * s / 2; n.position = force.outside(to) if held else to; n.basis = Basis(spin, turn * s) * b, 0.0, sec, sec)
+	if puff: t.tween_callback(func(): _dust(p, n.position, Color(.5, .47, .43), 14, 6, 1.4, 3))
+	t.tween_property(n, "scale", Vector3.ONE * .01, .7)
+	t.tween_callback(n.queue_free)
+
+# 飛ばされる物の [速さ, 回る軸, 回る速さ, 落ちるまでの秒]
+const FALL := 26.0
+static func _toss(mesh: Mesh, xf: Transform3D, from: Vector3, far: float, high: float) -> Array:
 	var at := xf.origin; var up := at.normalized(); var out := (at - from).slide(up)
 	out = out.normalized() if out.length() > .5 else up.cross(Vector3(randf() - .5, randf() - .5, randf() - .5)).normalized()
 	var push := lerpf(1.0, .4, far); var size := mesh.get_aabb().size.length() * xf.basis.get_scale().x
 	var v := (out * randf_range(.5, 1.3) + up * randf_range(.5, 1.2) + up.cross(out) * randf_range(-.35, .35)) * push * (12 + size * .9)
 	var spin := Vector3(randf() - .5, randf() - .5, randf() - .5).normalized(); var turn := randf_range(1.0, 3.5) * push
-	const G := 26.0
-	var rise := v.dot(up); var sec := (rise + sqrt(rise * rise + 2 * G * maxf(high, 0))) / G; var b := xf.basis
-	var t := n.create_tween()
-	t.tween_interval(far * .3 + .01)
-	t.tween_method(func(s): n.position = force.outside(at + v * s - up * G * s * s / 2); n.basis = Basis(spin, turn * s) * b, 0.0, sec, sec)
-	if puff: t.tween_callback(func(): _dust(p, n.position, Color(.5, .47, .43), 14, 6, 1.4, 3))
-	t.tween_property(n, "scale", Vector3.ONE * .01, .7)
-	t.tween_callback(n.queue_free)
+	var rise := v.dot(up); return [v, spin, turn, (rise + sqrt(rise * rise + 2 * FALL * maxf(high, 0))) / FALL]
 
 # メッシュを塊に割る。[[塊, 中心], …]。同じ形の建物は使い回す。
 # 面の少ない箱形の建物は、中身の詰まった箱の塊(横2×高さ3×奥2)に置き換える。面をそのまま分けると薄い板になってしまう。

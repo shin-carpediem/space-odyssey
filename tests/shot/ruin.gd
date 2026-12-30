@@ -17,5 +17,4 @@ func run(t: ShotStage) -> void:
 			t.m = g.magic; w[0].held = 1e9; await t.look(w[0].heart()); await t.cast(t.arg("SPELL", ""))
 			for j in 3: await t.secs(.9); await t.shot("遺構%d_技%d" % [i, j])
 			continue
-		for j in 8: w[0].slam = 0; await t.secs(.1)   # 番人だけの大技が出るまで促す
-		await t.secs(.9); await t.shot("遺構%d_大技" % i)
+		w[0].strike(1e9, 1000); await t.secs(Ward.RECOIL + 1.4); await t.shot("遺構%d_守り" % i)
