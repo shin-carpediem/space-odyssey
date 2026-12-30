@@ -43,6 +43,7 @@ func wonder(who: String) -> void:
 	var n: MeshInstance3D = p.wonders.filter(func(q): return q.get_meta("name") == who)[0]; var r: float = n.get_meta("r"); var top := n.mesh.get_aabb().end.y; var h: Breakage.Host = p.grand.hosts[p.grand.name_of("wonder:" + who)]
 	var up := n.position.normalized(); var east := up.cross(Vector3(.3, .8, .5)).normalized(); var side := east; var best := INF
 	var face := n.basis.z if p.pools.any(func(q): return q.node == n) else Vector3.ZERO   # 滝は正面から
+	if Wonders.SITES.any(func(q): return q[0] == who and q[3] == "氷河"): face = n.basis.x   # 氷の壁は +x の端 (icefield.gd)
 	for i in 24:   # 手前が低く開けた側に立つ
 		var d := east.rotated(up, i * TAU / 24); var high := -INF
 		for k in 6: high = maxf(high, p.ground((n.position + d * r * (1 + k * .3)).normalized()))

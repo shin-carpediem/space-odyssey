@@ -414,6 +414,7 @@ static func core_of(m: Material) -> Material:
 		var c := _core(m); _cores[m] = c
 		if c is Material and not is_same(c, m): c.set_shader_parameter("vivid", true); c.set_shader_parameter("fresh", 1.0)   # 濃淡は、割れ口の頂点の色が持つ (cut.gd の _shade)
 	return _cores[m]
+static func _frozen(c: Color) -> Material: return Themes.mat(c.lerp(Color(.45, .62, .72), .35), 0, 0, .3, 7)   # 氷は、奥ほど青い
 static func _core(m: Material) -> Material:
 	if not m is ShaderMaterial: return m
 	var rock := func(c: Color) -> Material: var o := Themes.mat(c, 0, 0, .95, 7); o.set_shader_parameter("moss", 0.0); return o
@@ -439,11 +440,12 @@ static func _core(m: Material) -> Material:
 					if not m.has_meta("deep"): o.set_shader_parameter("moss", 0.0)   # 火山の肌の細かな粒は、中まで続ける
 					o.set_shader_parameter("base", c * Cut.FRESH); return o   # 地層も割れ目も、そのまま中へ続く
 				4, 8: return Themes.mat(c.darkened(.35), 0, .1, .6, 4)
-				9: return Themes.mat(c.lerp(Color(.45, .62, .72), .35), 0, 0, .3, 7) if c.get_luminance() > .7 and c.b > c.r * .9 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い
+				9: return _frozen(c) if c.get_luminance() > .7 and c.b > c.r * .9 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い
 			if c.g > maxf(c.r, c.b) * 1.3: return tuft.call(Themes.mat(c.darkened(.3), 0, 0, .95, kind))   # 茂みは、中まで緑
 			return Themes.mat(c.lerp(Color(.5, .47, .43), .15), 0, 0, .95, 7)
 		"cliff": var o := m.duplicate(); o.set_meta("bare", true); return o
 		"gem": m.set_meta("gem", true); return m   # 水晶は、中まで同じ石
+		"ice": return _frozen(m.get_shader_parameter("base"))   # 氷河の肌は、頂点の色で雪と土砂を分けるので、割れ口にはそのまま使えない
 		"spring": return rock.call(Color(.62, .59, .53))   # 湯の華の白い岩。色の帯は、泉の表だけのもの
 		"relic": return rock.call(Color(.43, .42, .39))   # 風化して黒ずんだ表面より、少しだけ明るい
 		"falls", "spray", "water": return null
