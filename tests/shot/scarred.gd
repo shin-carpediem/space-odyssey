@@ -36,7 +36,7 @@ func run(stage: ShotStage) -> void:
 		g.walker.pos = eye.normalized() * (p.R + p.wade(eye.normalized())); g.fauna.clear()
 	hold.call(); await t.stand(eye); await t.look(to); await calm()
 	for i in n: hit.call(i); await t.secs(.3); await calm()
-	hold.call(); await t.look(to); await t.secs(1 if t.arg("AGAIN") != "" else 20); g.fauna.clear()   # 岩くずが沈むまで
+	hold.call(); await t.look(to); await t.secs(1 if t.arg("AGAIN") != "" or not OS.has_feature("web") else 20); g.fauna.clear()   # 岩くずが沈むまで
 	print("READY"); var turn := 0; var web := OS.has_feature("web")
 	if not web: t.quit(); return
 	while true:

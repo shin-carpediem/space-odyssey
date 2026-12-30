@@ -56,6 +56,13 @@ func run() -> void:
 	check(land.doors[0].mesh != land.doors[1].mesh, "欠けた姿が見えている"); g.progress.save(); var back: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH)); check(back.bites.has("1:2:wonder:なくなった岩") and not back.bites.has("1:2:wonder:富士山"), "いまは無い物の記録も、捨てずに持ちつづける")
 	w.heal(land.doors[0].position, 50, 0); w.heal(land.doors[0].position, 50, 1); check(not g.progress.scars.bites.has("1:2:door:0") and g.progress.scars.bites.has("1:2:wonder:ウルル"), "戻した物は、記録からも消える")
 	g.progress._due = -1; w.strike(land.doors[0].position + land.doors[0].position.normalized() * 3 + land.doors[0].basis.z * 3, 12); check(await until(func(): return g.progress.scars.bites.has("1:2:door:0"), 10) and g.progress._due > 0, "欠けたら、記録してセーブを頼む")
+	var rock: MeshInstance3D = land.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]; for i in 3: w.strike(rock.position + rock.position.normalized() * 30 + rock.basis.x * (i - 1) * 60, 50)
+	check(await until(func(): return w._busy.is_empty(), 30) and had.call("wonder:ウルル") > 1, "続けて当てると、欠けが増える"); var shape := func(q: MeshInstance3D) -> Array: return range(q.mesh.get_surface_count()).map(func(i): return [q.mesh.surface_get_array_index_len(i), q.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX][-1]])
+	var was: Array = shape.call(rock); var box := rock.mesh.get_aabb(); g.progress.save(); await boot(true, false); land = g.planets.filter(func(p): return p.body.name == "地球")[0]; w = land.grand; rock = land.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]
+	check(await until(func(): return w._busy.is_empty(), 30), "読み直しても、削り終わる"); var now: Array = shape.call(rock); var same := now.size() == was.size() and range(was.size()).all(func(i): return absf(now[i][0] - was[i][0]) <= was[i][0] * .05 + 3 and now[i][1].distance_to(was[i][1]) < .5)   # 記録は 0.1 mm で丸めるので、割れ口の境目の三角だけがわずかに変わる
+	check(same and rock.mesh.get_aabb().size.distance_to(box.size) < .05, "壊した所で保存して読み直すと、同じ形で出る %s" % [[] if same else [now, was]])
+	write('{"version":1,"sys":1,"visited":{"1":true},"broken":{"1:2:5":true}}'); await boot(true, false); land = g.planets.filter(func(p): return p.body.name == "地球")[0]
+	check(land.grand.log.is_empty() and land.grand.hosts.values().all(func(h): return h.bites.is_empty()) and g.progress.scars.broken.has("1:2:5"), "欠けの記録がない前の版のセーブは、壊れた物を保ち、遺産は無傷で始まる")
 	var many := Scars.new(); for i in 30: many.chip("a%d" % i, range(24).map(func(_q): return dent.call(1, 1)))
 	var total: int = many.bites.values().reduce(func(a, q): return a + q.size(), 0); check(total == Scars.MOST_BITES and many.bites.has("a29") and not many.bites.has("a0") and JSON.stringify(many.bites).length() < 40000, "数に上限があり、古いものから風化する %d" % total)
 

@@ -19,6 +19,7 @@ class Host:
 	var tall := 1.0           # 欠けを、物の縦の向きへ引き伸ばす倍率。太い幹は、木目に沿って縦に長く裂ける
 	var flat := 1.0           # 欠けの深さの、広さに対する割合の上限 (1 なら半球)。山の斜面は、浅く広く崩れる
 	var worn := false         # なだらかな山肌。くぼみの縁の二か所を崩す
+	var tide := 0.0           # 海に立つ物の、海面の高さ (星の中心から)。水の下の欠けは、底が青く沈まないよう、ごく浅くする
 	var low := 0.0            # えぐれた跡で、置き場所が元の地面より下がっている分
 	var posts := []; var fell := 0   # 折れてよい柱 [足もと, 頂, 太さの半径] (物の座標) と、折れてよい本数
 	var solid: Cut.Solid; var bites := []   # [星の座標の中心, 半径, 種, 平たさ]。平たさは、表面の向き × 深さの割合 (1 なら丸い)。薄い物は、突き抜けずに広く浅く剥がれる。種が負なら、-種-1 番の柱が、頂から半径の長さだけ折れて無くなった所
@@ -207,7 +208,8 @@ func _pick(h: Host, bites: Array, found: Array, r: float, worth: float, most_new
 		var most := minf(h.most, INF if deep == INF else (h.at.basis * way * deep).length() * (CLEAN if h.solid.smooth else SHARE)); var size := minf(r * BITE * rng.randf_range(.8, 1.1) * (1.5 if h.solid.smooth else 1.0), minf(most * FLAKE, h.most))
 		if size < maxf(minf(r * BITE, h.most) * worth, .2) or bites.any(_near.bind(h, p, size)) or out.any(func(o: Array) -> bool: return _near(o[0], h, p, size)): continue   # もう欠けている所は、深くしない
 		var flat := minf(h.flat, most / size); var sd := posmod(rng.randi(), 100000); var tried := 0; var old := bites + out.map(func(o: Array) -> Array: return o[0])
-		while tried < 3 and not h.solid.smooth and _severs(h, [p, size, sd, n * flat], old): size *= .7; sd = posmod(sd + 7919, 100000); flat = minf(h.flat, most / size); tried += 1
+		if p.length() < h.tide: flat *= .35
+		while tried < 3 and not h.solid.smooth and (_dries(h, [p, size, sd, n * flat]) or _severs(h, [p, size, sd, n * flat], old)): size *= .7; sd = posmod(sd + 7919, 100000); flat = minf(h.flat, most / size) * (.35 if p.length() < h.tide else 1.0); tried += 1
 		if tried == 3: continue
 		var part := h.solid.inside(l + way * deep * .02 if deep < INF else l + way * .1)
 		out.append([[p, size, sd, n * flat], n, h.solid.parts[maxi(part, 0)][2]])
@@ -250,6 +252,19 @@ func _severs(h: Host, b: Array, old: Array) -> bool:
 	var tall := {}
 	for k in low.size(): var one: int = head.call(k); var had: float = tall.get(one, 0.0); tall[one] = had + high[k] - low[k]
 	for k: int in tall: var sum: float = tall[k]; if held[k] == 0 and hurt[k] == 1 and sum > step * .15: return true
+	return false
+# 欠け b が、上を流れる川の底を抜くか
+func _dries(h: Host, b: Array) -> bool:
+	if h.solid.bed.is_empty(): return false
+	var mid: Vector3 = b[0]; var r: float = b[1]; var all := _chunks(h, b)
+	for q in h.solid.bed:
+		var p := h.at * q
+		if p.distance_to(mid) < r * 2 and _within(all, p) and h.solid.inside(q) >= 0: return true
+	return false
+static func _within(all: Array[Array], p: Vector3) -> bool:
+	for one: Array in all:
+		var c: Array[Plane] = one
+		if Cut.within(c, p): return true
 	return false
 # 真上の from から下へ、中身のある区間 (下の高さ, 上の高さ) を、上から順に
 static func _spans(solid: Cut.Solid, from: Vector3, end: float) -> Array[Vector2]:

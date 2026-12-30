@@ -18,7 +18,8 @@ func _init(planet: Planet) -> void:
 		var kind := Wonders.kind_of(n); var peak := kind in ["火山", "高峰"]
 		if kind == "滝": n.mesh.set_meta("cover", n.get_children().filter(func(c): return c is MeshInstance3D and c.visibility_range_end == 0).map(func(c): return c.mesh))   # 前にかかる水。遠くで消える霧は除く
 		var h := _node(name_of("wonder:" + n.get_meta("name")), n, n.transform, float(n.get_meta("r")) * (.2 if peak else .16), [], 0, 2.6 if kind == "巨木の森" else 1.0)
-		h.flat = {"火山": .42, "高峰": .42, "砂丘": .4, "滝": .6, "珊瑚礁": .3}.get(kind, 1.0); h.worn = kind == "火山"
+		h.flat = {"火山": .42, "高峰": .42, "砂丘": .4, "滝": .6, "珊瑚礁": .3}.get(kind, 1.0); h.worn = kind in ["火山", "珊瑚礁"]
+		if kind == "珊瑚礁": h.tide = p.R + p.sea + .3
 	for i in p.ruins.size():   # 石室と列柱は欠けるだけで、参道の柱は半分まで折れる。狙いの線は、これまでどおり壁で決める
 		var n := p.ruins[i]; var body: MeshInstance3D = n.get_meta("body"); _node(name_of("ruin:%d" % i), body, n.transform * body.transform, 3.0, n.get_meta("posts"), 6).aim = false
 	for id: String in log.keys():   # 欠けた記録のある扉と柱
