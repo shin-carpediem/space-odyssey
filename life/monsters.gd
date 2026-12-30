@@ -267,10 +267,11 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "titan": 10, "massif": 12, "sentinel": 9, "prism": 7, "orb": 10, "shroud": 13}   # 姿ごと: 石・氷・鋼板・なめらか・山・垂れる岩の層
 const VEINS := {"titan": .1, "dusk": .2, "abyss": .2}   # 肌を光のひびが走る姿と、その強さ。無傷のうちはほのかに。傷みの光 (wear) と見分けがつくように。ほかは素材の肌理だけで見せる
 const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "titan": "8a6a3a", "massif": "e4e8ec", "prism": "e6f8ff", "orb": "c8ccd4", "shroud": "71675c"}   # 無ければ体色を少し明るく
+static func visor(c: Color) -> ShaderMaterial: var m := Themes.mat(c.darkened(.15), 1.5); m.set_shader_parameter("gather", 60.0); return m   # 巨神の、兜の割れ目の奥の光。明るすぎると、色が白く飛ぶ
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
 	if not _made.has(k):
-		_made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": VEINS.get(row[1], 0.0), "size": row[4], "grow": GROW[k]}), Themes.mat(Color(row[3]), 3.5)]
+		_made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": VEINS.get(row[1], 0.0), "size": row[4], "grow": GROW[k]}), Themes.mat(Color(row[3]), 3.5) if k != BOSS else visor(Color(row[3]))]
 		if k == VAST:   # 山ほどの体は、霞に溶けて青い影になってしまう。この一体だけ霞をかけない
 			var sh := Shader.new(); sh.code = _made[k][0].shader.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode fog_disabled;").replace("#include \"", "#include \"res://shaders/"); _made[k][0].shader = sh   # ponytail: 肌のシェーダーを文字で差し替えている。霞を弱めてかけたくなったら、fur に強さの値を足す
 		if row[1] in ASTRAL:   # 星の獣は硝子のように透ける。正面は向こうの空がうっすら見え、輪郭ほど濃い

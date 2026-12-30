@@ -1,6 +1,6 @@
 shader_type spatial;
 // 生き物の肌。色は体色と差し色の2つだけ受け取り、毛並み・模様・鱗・しわはここで描く。
-// 骨で曲げても模様がずれないよう、彫ったときの位置を UV(x,y) と UV2(z) に持たせてある。頂点の色は R=差し色の所 G=黒い所(ひづめ・鼻・くちばし) B=奥まって陰になる所(Blender で焼いた体だけ)
+// 骨で曲げても模様がずれないよう、彫ったときの位置を UV(x,y) と UV2(z) に持たせてある。頂点の色は R=差し色の所 G=黒い所(ひづめ・鼻・くちばし) B=奥まって陰になる所(Blender で焼いた体だけ) A=1から欠けた分だけ、割れ目の奥の光がにじむ
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
 #include "screen.gdshaderinc"
@@ -88,6 +88,7 @@ void fragment(){
 	float fr=pow(1.0-max(dot(NORMAL,VIEW),0.0),3.0);
 	c=mix(c,c*1.35+0.02,fr*fuzz*0.6); // 毛先が光を拾う
 	vec3 em=c*glow*(1.0+2.5*COLOR.r);
+	em+=dec(vein.rgb)*pow(1.0-COLOR.a,3.0)*0.35;
 	if(coat==13){ // 層の奥の光。奥ほど白く、脈打ちながら縁へ薄れる
 		float l=COLOR.g*(0.7+0.6*vnoise(p*vec3(6.0,2.0,6.0)+vec3(0.0,-game_time*0.35,seed))); em+=dec(vein.rgb)*(l*l*0.9+pow(l,4.0)*5.0)*(0.35+tex*0.9)*(0.85+0.15*sin(game_time*1.3-p.y*1.5))+vec3(0.35)*pow(l,8.0); } // 岩肌の凹凸を残して照らす
 	if(veins>0.0){ float w=abs(fbm(p*vec3(4.0,3.0,4.0)+seed*1.3)-0.5)*2.0; float cr=smoothstep(0.045,0.0,w)*(1.0-COLOR.g);
