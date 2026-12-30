@@ -58,7 +58,9 @@ func wonder(who: String) -> void:
 	print("%s: 欠けるまで %d ミリ秒、いちばん長い一コマ %d ミリ秒" % [who, Time.get_ticks_msec() - t0, slow])
 	await t.secs(.35); await snap(who + "_1その時", at, to, lift); await t.secs(3); await snap(who + "_2一度", at, to, lift)
 	if not h.bites.is_empty():   # 割れ口を近くから
-		var b: Array = h.bites[0]; var out: Vector3 = b[3].normalized(); await snap(who + "_2近く", b[0] + (out.slide(up).normalized() if out.slide(up).length() > .2 else side) * (b[1] * 2.2 + 12), b[0], maxf((b[0] - n.position).dot(up), 0))
+		var b: Array = h.bites[0]; var out: Vector3 = b[3].normalized(); out = (out.slide(up).normalized() if out.slide(up).length() > .2 else side) * (b[1] * 2.2 + 12); var turn := 0
+		while turn < 11 and (h.solid.inside(h.at.affine_inverse() * (b[0] + out.rotated(up, turn * .5))) >= 0 or w.ray(b[0] + out.rotated(up, turn * .5), -out.rotated(up, turn * .5).normalized(), out.length() - b[1] - 1) != Vector3.INF): turn += 1   # 物の中や陰に立たない
+		await snap(who + "_2近く", b[0] + out.rotated(up, turn * .5), b[0], maxf((b[0] - n.position).dot(up), 0))
 	for i in int(t.arg("N", "14")): blow.call(i + 1); await calm()
 	await t.secs(4); await snap(who + "_3何度も", at, to, lift); print("%s: 欠け %d 秒" % [who, h.bites.size()]); await back(who, at, to, lift)
 
@@ -93,8 +95,13 @@ func pillar(slim: bool) -> void:
 	light(at, to); await view(at, to, lift); await settle(); await snap(name + "_0無傷", at, to, lift)
 	for i in 1 + int(t.arg("N", "8")):
 		p.grand.strike(best.foot + best.up * best.h * [.5, .3, .7, .2, .6][i % 5] + (at - best.foot).slide(best.up).normalized().rotated(best.up, sin(i * 2.4)) * best.w, REACH if not slim else 30.0); await calm()
-		if i == 0: await t.secs(.35); await snap(name + "_1その時", at, to, lift); await t.secs(3); await snap(name + "_2一度", at, to, lift); await snap(name + "_2近く", best.foot + (at - best.foot) * .5, to, best.h * .4)
-	await t.secs(4); await snap(name + "_3何度も", at, to, lift); await back(name, at, to, lift)
+		if i == 0: await t.secs(.35); await snap(name + "_1その時", at, to, lift); await t.secs(3); await snap(name + "_2一度", at, to, lift); await near(name, best, "_2近く")
+	await t.secs(4); await snap(name + "_3何度も", at, to, lift); await near(name, best, "_3近く"); await back(name, at, to, lift)
+func near(name: String, q: Gem.Pillar, what: String) -> void:   # 欠けた角を近くから
+	var h: Breakage.Host = p.grand.hosts.get(p.grand.name_of("pillar:%d" % p.gem.pillars.find(q)))
+	if h == null or h.bites.is_empty(): print("NG 欠けていない"); return
+	var b: Array = h.bites[-1]; print("%s: 欠け %d、半径 %s 秒" % [name, h.bites.size(), h.bites.map(func(c): return snappedf(c[1], .1))]); if b[2] < 0: b = h.bites[0]
+	var out: Vector3 = b[3].slide(b[0].normalized()).normalized(); var eye: Vector3 = b[0] + out.rotated(b[0].normalized(), .5) * (b[1] * 2 + q.w * 2 + 4); await snap(name + what, eye, b[0], maxf(b[0].length() - p.R - p.ground(eye.normalized()), 0))
 
 func door() -> void:
 	var sun: Vector3 = (g.star.position - p.position).normalized(); var n: MeshInstance3D = p.doors.reduce(func(a, b): return a if a.position.normalized().dot(sun) > b.position.normalized().dot(sun) else b); var up := n.position.normalized()
