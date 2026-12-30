@@ -24,14 +24,22 @@ void fragment(){
 	float y=p.y+(g-0.5)*2.5, bed; vec4 rock=layers(tex,star,length(star)-R,f,dist,bed); float split=rock.a*(1.0-flat_);
 	float joint=smoothstep(0.03+dist*0.0003,0.0,abs(T(vec2(s*0.022+f*0.05,y*0.0035))-0.5))*(1.0-flat_)*smoothstep(0.4,0.6,bed)*(1.0-damp.b); // 縦の割れ目は、層ごとに途切れる
 	vec3 c=rock.rgb*mix(1.0,0.6+0.8*ff,near);
+	float f0=f, ff0=ff, hand=smoothstep(6.0,2.5,dist), sand=0.5, chip=0.0, nick=0.0; if(hand>0.0){ // 手の届く距離だけ: 粒、欠けた段の縁、途切れる細いひび
+		float wall=hand*(1.0-flat_); sand=mix(0.5,T(q*4.1+0.17)*0.7+ff*0.3,hand); // 読む模様は三つだけ。画面いっぱいに出るので、増やすと重い
+		float r=T(vec2(q.x*0.55+f*0.12,q.y*0.37+0.4)); nick=wall*smoothstep(0.02,0.004,abs(r-0.5))*smoothstep(0.47,0.58,f0);
+		float d=T(vec2(q.x*0.21+0.3,q.y*0.46))-0.5; chip=wall*smoothstep(-0.008,0.008,d)*smoothstep(0.55,0.44,f0); // 欠けた所は一段低く、縁の陰だけが暗い
+		c*=(0.22+1.56*sand)*(1.0-0.5*chip*smoothstep(0.09,0.0,d))*(1.0-0.7*nick); f+=(sand-0.5)*0.5*hand; ff=mix(ff,sand,0.4*hand); // 苔の縁も、粒に沿ってちぎれる
+	}
 	c*=1.0-0.6*max(split,joint)*mix(0.6,1.0,mid);
 	float front=smoothstep(0.3,0.7,damp.r+(0.5-g)*0.5*step(0.01,damp.r)); // 滝の裏と両脇
 	float wet=clamp(max(front,smoothstep(2.6,0.4,p.y+(f-0.5)*2.5)*step(0.0,p.z)),0.0,1.0);
 	float ledge=smoothstep(0.3,0.75,n.y+(f-0.5)*1.1); // 上の面と棚
 	float moss=max(ledge*0.9,damp.g*smoothstep(0.45,0.6,g*0.5+f*0.5)*0.8*(1.0-0.75*land.y))*(1.0-0.8*land.x); // しぶきのかかる壁にも。乾いた土地や雪の中では少ない
-	vec3 turf=mix(mix(vec3(0.026,0.032,0.010),vec3(0.066,0.074,0.026),ff*0.4+f*0.6)*(0.7+0.6*g),vec3(0.078,0.060,0.040)*(0.6+0.6*f),0.7*smoothstep(0.5,0.6,textureLod(tex,p.xz*0.0031+0.2,1.0).r+(f-0.5)*0.12)*flat_*step(8.0,p.y)); // 上の面では、まわりの地面と同じく、草のあいだに土がのぞく
-	vec3 soil=mix(vec3(0.30,0.22,0.12),vec3(0.40,0.29,0.14),g)*(0.45+0.5*f+0.4*ff);
-	c=mix(c,mix(turf,soil,land.y*smoothstep(0.75,0.35,damp.g*(1.0-flat_)+(g-0.5)*0.6)),moss*(1.0-0.75*front*(1.0-flat_)));
+	if(moss>0.0){ // 裸の岩では読まない
+		vec3 turf=mix(mix(vec3(0.026,0.032,0.010),vec3(0.066,0.074,0.026),ff*0.4+f*0.6)*(0.7+0.6*g),vec3(0.078,0.060,0.040)*(0.6+0.6*f),0.7*smoothstep(0.5,0.6,textureLod(tex,p.xz*0.0031+0.2,1.0).r+(f-0.5)*0.12)*flat_*step(8.0,p.y)); // 上の面では、まわりの地面と同じく、草のあいだに土がのぞく
+		vec3 soil=mix(vec3(0.30,0.22,0.12),vec3(0.40,0.29,0.14),g)*(0.45+0.5*f+0.4*ff);
+		c=mix(c,mix(turf,soil,land.y*smoothstep(0.75,0.35,damp.g*(1.0-flat_)+(g-0.5)*0.6)),moss*(1.0-0.75*front*(1.0-flat_)));
+	}
 	c*=mix(1.0,0.42,wet);
 	float px=length(fwidth(p)); float fine=smoothstep(0.2,0.03,px)*smoothstep(0.08,0.45,dot(NORMAL,VIEW)); // 斜めに見て、1画素に何十cmも入る所では凹凸を付けない。付けると点線になる
 	float snow=0.0; if(land.x>0.0){ // 雪: 上の面を覆い、壁では張り出した層の上にだけ細く残る。水のかかる所では溶ける
@@ -40,5 +48,5 @@ void fragment(){
 		c=mix(c,vec3(0.62,0.68,0.78)*(0.27+0.1*f),snow);
 	}
 	ALBEDO=enc(c); ROUGHNESS=mix(0.95,0.5,wet*(1.0-moss*0.6)*(1.0-snow)); SPECULAR=mix(0.3,0.5,wet);
-	if(fine*mid>0.0){ vec3 bare=NORMAL; NORMAL=mix(bump(NORMAL,VERTEX,((f*0.5+bed*mix(1.0,0.6,wet))*mid-(split*0.3+joint*0.4)*smoothstep(110.0,30.0,dist)+ff*mix(0.09,0.13,moss)*near*smoothstep(0.08,0.02,px))*fine*mix(1.0,0.4,wet)),bare,max(0.85*snow,mix(0.5,0.7,wet))); NORMAL=graze(bare,NORMAL,(VIEW_MATRIX*vec4(air_sun,0.0)).xyz); }
+	if(fine*mid>0.0){ vec3 bare=NORMAL; NORMAL=mix(bump(NORMAL,VERTEX,((f0*0.5+bed*mix(1.0,0.6,wet))*mid-(split*0.3+joint*0.4)*smoothstep(110.0,30.0,dist)+ff0*mix(0.09,0.13,moss)*near*smoothstep(0.08,0.02,px)+sand*0.02*hand-chip*0.025-nick*0.012)*fine*mix(1.0,0.4,wet)*mix(1.0,0.25,flat_)),bare,max(0.85*snow,mix(0.5,0.7,wet))); NORMAL=graze(bare,NORMAL,(VIEW_MATRIX*vec4(air_sun,0.0)).xyz); }
 }
