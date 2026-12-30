@@ -23,7 +23,7 @@ if (!scene) await import("./lean.mjs");   // 仕掛けだけの短い検査。�
 const browser = await chromium.launch({ channel: "chrome", headless: process.env.HEADED ? false : true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=document-user-activation-required", ...(process.env.UNCAP ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"] : [])] });
 let bad = 0;
 // 読み込みを縮める仕掛け (export_presets.cfg) が働き、空にした描き方が一度も描かれないこと。描かれた時は、仕掛けがコンソールに誤りを出す
-const lean = async (page, name) => { const l = await page.evaluate(() => window.lean); console.log(`${name}: 空にした描き方 ${l?.made ?? 0} / 描かれた回数 ${l?.drawn ?? 0}`); return [...(l?.made ? [] : ["空にした描き方が一つもない。Godot の版と、書き出しの設定を確かめる"]), ...(l?.drawn ? ["空にした描き方が描かれた。描き方が増えていないか、README の「読み込みを縮める仕掛け」を見る"] : [])]; };
+const lean = async (page, name) => { const l = await page.evaluate(() => window.lean); console.log(`${name}: 空にした描き方 ${l?.made ?? 0} / 描かれた回数 ${l?.drawn ?? 0} / 灯りなしの行を抜いた数 ${l?.lit ?? 0} / 使い回した部品 ${l?.shared ?? 0}`); return [...(l?.made ? [] : ["空にした描き方が一つもない。Godot の版と、書き出しの設定を確かめる"]), ...(l?.drawn ? ["空にした描き方が描かれた。描き方が増えていないか、README の「読み込みを縮める仕掛け」を見る"] : []), ...(l?.lit && l.shared ? [] : ["「灯りなし」の行を抜けていないか、使い回せていない。夜に灯りが点く時に 4 秒ほど止まる。Godot の版と、README の「読み込みを縮める仕掛け」を見る"])]; };
 // LEAN_BREAK=1: 描く版を1つだけ既定の版に見せかけて、わざと空にさせる。誤りが出て、落ちなければならない
 const spoil = page => process.env.LEAN_BREAK && page.addInitScript(() => {
 	const get = HTMLCanvasElement.prototype.getContext; let left = 2;   // 一組 (頂点と色)

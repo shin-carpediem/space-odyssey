@@ -220,6 +220,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 - 見た目の確認: `tests/shot/run.sh monsters` で、確認用に書き出したWeb版の中で場面を作り、ブラウザの画面を撮って `build/shot/` に一枚に並べます (撮る内容は `tests/shot/*.gd`)
 - Web版の確認: `tests/web/run.sh` で書き出して本物のブラウザ (Chrome) で動かし、PCとスマホ横持ちの画面・エラー・フレームレートを調べます (`tests/web/run.sh <URL>` で公開中のものも)
 - 読み込みを縮める仕掛け: Godot は、3D のシェーダー1つにつき、一度も描かない「既定の版」を4つ余分に組み立てます。`export_presets.cfg` の `html/head_include` の JavaScript が、それを空の中身に替えます (公開用と確認用に同じものが入っています)。書き出したシェーダーの頭が既定の版の形とぴったり同じで、Godot が 4.8 の時だけ働き、違えば元のまま組み立てます。空にしたものが描かれると、それは画面に出ず、コンソールに誤りが出て、`tests/web/run.sh` が落ちます。その場で作り直す動きはありません。代わりにブラウザに印 (`lean-off`、Godot の版ごと) を残し、次に開いた時からは仕掛けを使いません。仕掛けだけの検査は `node tests/web/lean.mjs`
+  - 同じ仕掛けが、「手もとの灯りが届かない物」専用のシェーダーもなくします (`DISABLE_LIGHT_SPOT` と `DISABLE_LIGHT_OMNI` の行を抜きます)。夜に灯りが初めて点いた時、見えている物すべてを作り直して止まるのを防ぎます。灯りの数は物ごとに毎コマ渡され、届かなければ 0 なので、見た目は同じです。行を見つけられなければ元のまま組み立て、`tests/web/run.sh` が落ちて知らせます。Godot を上げた時は、`rasterizer_scene_gles3.cpp` で、灯りの数がいつも渡されているかも確かめます
   - Godot を上げた時は `tests/data.gd` が落ちます。次を確かめてから、JavaScript の中の版の番号を直します: (1) Godot の `drivers/gles3/shaders/scene.glsl` の `#[specializations]` で、`true` なのが今と同じ4つか。違えば `BARE` を直す (2) `drivers/gles3/rasterizer_scene_gles3.cpp` で、光の焼き付け (lightmap) を使わない物には、必ず `DISABLE_LIGHTMAP` が付くか (3) `tests/web/run.sh` で、空にした数が1以上、描かれた回数が0か (4) `LEAN_BREAK=1 tests/web/run.sh` で、わざと描かせると落ちるか
   - 光の焼き付け (LightmapGI) を使い始める時は、この仕掛けを外します
 - 欠けの記録: 大きな物の欠けは `world/scars.gd` の `bites` に、物の座標で残ります。全部で400個までで、古いものから風化します
