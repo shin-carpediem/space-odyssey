@@ -1,6 +1,6 @@
 extends RefCounted
 # 大きな物が壊れる時と戻る時の、コマの長さ。どの版でも同じ所で同じ技を使う。  ARGS='WHO=ウルル' tests/shot/run.sh hitch 90
-# WHO: 遺産の名前、木、参道。唱えた瞬間 (0.5 秒)、当たって欠けるまで (そのあと 4 秒)、戻りはじめ (2 秒) と戻り終わりまでの、いちばん長い一コマを出す。N は繰り返す回数
+# WHO: 遺産の名前、木、参道。1発目と、戻さずに同じ所へ続けた3発目の、唱えた瞬間 (0.5 秒) と、当たって欠けるまで (そのあと 6 秒)。それから戻りはじめ (2 秒) と戻り終わりまで。それぞれの、いちばん長い一コマを出す。N は繰り返す回数
 var t: ShotStage; var g: Game; var p: Planet
 
 func run(stage: ShotStage) -> void:
@@ -15,9 +15,11 @@ func run(stage: ShotStage) -> void:
 		for i in 12: var d := out.rotated(up, i * TAU / 12); var high := p.ground((n.position + d * r * 1.7).normalized()); if high < best: best = high; eye = n.position + d * (r * 1.4 + 25)
 		to = n.position + up * 12
 	await t.stand(eye); await t.look(to); await calm()
-	for i in int(t.arg("N", "3")):
-		await t.secs(3); await t.stand(eye); await t.look(to); t.m.current = t.m.spells.filter(func(s): return s.name == "巨星隕墜")[0]
-		await part("%s %d 唱えた瞬間" % [who, i], func(): t.m.cast(), .5); await part("%s %d 当たって欠ける" % [who, i], Callable(), 6)
+	for i in int(t.arg("N", "1")):
+		for k in [1, 2, 3]:
+			await t.secs(3); await t.stand(eye); await t.look(to); t.m.current = t.m.spells.filter(func(s): return s.name == "巨星隕墜")[0]
+			if k == 2: t.m.cast(); await t.secs(6.5); continue
+			await part("%s %d-%d発目 唱えた瞬間" % [who, i, k], func(): t.m.cast(), .5); await part("%s %d-%d発目 当たって欠ける" % [who, i, k], Callable(), 6)
 		if not web: print("PERF 済み"); print("READY"); t.quit(); return
 		await t.secs(2); t.m.current = t.m.spells.filter(func(s): return s.name == "万象再生")[0]
 		await part("%s %d 戻りはじめ" % [who, i], func(): t.m.cast(), 2); await part("%s %d 戻り終わりまで" % [who, i], Callable(), 16)
