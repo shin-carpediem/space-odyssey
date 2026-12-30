@@ -180,7 +180,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 			for i in 34:
 				var a := i * TAU / 34 + r.randfn() * .05; var d := r.randf_range(47, 66); var w := r.randf_range(3, 7)
 				parts.append(Shape.blob(w, w * r.randf_range(.4, .8), w, cos(a) * d, r.randf_range(-1.6, .2), sin(a) * d, Themes.mat(cols[i % cols.size()], 0, 0, .7, 0)))
-		"巨木の森": _made[kind] = _upright(Redwoods.build(r, spot, ground)); return _made[kind]
+		"巨木の森": _made[kind] = Redwoods.mesh(); return _made[kind]
 		"柱状節理":   # 六角の黒い石柱が、段々に敷きつめられている
 			var basalt: Material = rock.call(Color(.13, .13, .14))
 			for q in range(-9, 10): for s in range(-9, 10):

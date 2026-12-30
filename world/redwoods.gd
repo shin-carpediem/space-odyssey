@@ -5,14 +5,25 @@ const BIG := 6      # 人が乗れる太い枝の数
 const COARSE := .5   # 木肌の溝の細かさ。老木より太く、縦に長い
 const RINGS := [-12.0, -2.0, .5, 1.6, 3.0, 5.0, 8.0]   # 根もとの輪の高さ。上は等間隔
 
+const BAKED := "res://world/redwoods.res"
 static var _crowns := []   # 木ごとの [近くの枝と葉, 外側の葉の房, 登る人の顔の前に来る房] と、最後に [若い梢, 葉の影]。立つ面ではないので、幹の mesh とは分ける
 const FAR := 45.0          # 小枝を一本ずつ描くのは、ここまで
+const NEAR_A := Vector2(-.96, -.76)   # 小枝の絵 (needle.png) の、透ける余白を除いた四角
+const NEAR_B := Vector2(.94, .66)
 const FULL := 38.0         # 登る人の顔の前に来る、幹のそばと頂のまわりの房は、これより近い木では描かない。地上からはどの木の真ん中もこれより遠いので、消える所は見えない
 
-static func build(r: RandomNumberGenerator, spot: Callable, ground: Callable) -> ArrayMesh:
+# 作り置きの形を読む。起動のたびに組み立てると 0.4 秒かかる。近くの葉だけは、受け取る量を減らすため、板ごとの 16 バイトから広げる
+static func mesh(m: ArrayMesh = load(BAKED)) -> ArrayMesh:
+	_crowns = m.get_meta("crowns"); var leaves: Array = m.get_meta("leaves"); for i in leaves.size(): _unfold(leaves[i], _crowns[i][0])
 	var bark := Flora.bark(.22); bark.set_shader_parameter("base", Color(.45, .31, .235))
 	var leaf := Flora.woodland(Color(.15, .35, .14)); leaf.set_shader_parameter("twig", load("res://world/needle.png")); leaf.set_shader_parameter("clump", load("res://world/needles.png"))
 	leaf.set_shader_parameter("wind", .1)   # 高い梢でも、幹から離れるほどは揺れない
+	for q in _crowns + [[m]]: for o: ArrayMesh in q: for i in o.get_surface_count(): o.surface_set_material(i, bark if o.surface_get_format(i) & Mesh.ARRAY_FORMAT_TEX_UV2 else leaf)
+	return m
+# 森を組み立てる。形か、立つ場所の地面を変えたら、作り置きを作り直す (world/redwoods_bake.gd)
+static func build(ground: Callable) -> ArrayMesh:
+	var bark := StandardMaterial3D.new(); var leaf := StandardMaterial3D.new()   # 面を分けるためだけの印。作り置きには残さない
+	var r := RandomNumberGenerator.new(); r.seed = "巨木の森".hash(); var spot := func(far: float) -> Vector3: var a := r.randf() * TAU; return Vector3(cos(a), 0, sin(a)) * sqrt(r.randf()) * far
 	var wood := _begin(); var trees := []; for i in 10: var at: Vector3 = spot.call(56); trees.append([at, r.randf_range(65, 100) * .8])
 	var tall: Array = trees.reduce(func(a, b): return a if a[1] > b[1] else b)
 	for pass_ in 40: for a in trees: for b in trees:   # 幹が重なると、すき間に体が挟まる。いちばん高い木を動かさずに、間をあける
@@ -20,7 +31,7 @@ static func build(r: RandomNumberGenerator, spot: Callable, ground: Callable) ->
 	var land := func(q: Vector3) -> float: return minf(ground.call(atan2(q.z, q.x), Vector2(q.x, q.z).length())[1], 12) if ground.is_valid() else 0.0
 	for t in trees: t[0].y = land.call(t[0])   # 一本ずつ、その場所の地面から生える
 	tall[1] = trees.map(func(t): return t[0].y + t[1]).max() + 1.5 - tall[0].y   # 坂の上の木に抜かれない
-	_crowns = []; var lead := _begin(); var shade := []   # shade: 影だけを落とす房。10 本を一つにまとめ、一つおきに大きめに描く。木ごとに落とすと、描く回数が 50 ほど増える
+	var crowns := []; var leaves := []; var lead := _begin(); var shade := []   # shade: 影だけを落とす房。10 本を一つにまとめ、一つおきに大きめに描く。木ごとに落とすと、描く回数が 50 ほど増える
 	for i in 10:
 		var twigs := _begin(); var near := []; var far := []; _tree(trees[i][0], trees[i][1], i, wood, lead, twigs, near, far, land); var eye: Vector3 = trees[i][0] + Vector3.UP * (trees[i][1] + 1.5); near = near.filter(func(c): return c[0].distance_to(eye) > 5.5)   # 頂に立つ人の眺めをあける
 		var foot: Vector3 = trees[i][0]; var face := func(c: Array) -> bool: return c[0].distance_to(eye) < 8 or Vector2(c[0].x - foot.x, c[0].z - foot.z).length() < 6
@@ -28,9 +39,29 @@ static func build(r: RandomNumberGenerator, spot: Callable, ground: Callable) ->
 		for j in range(0, far.size(), 2): var c: Array = far[j].duplicate(); c[1] *= 1.3; c[2] *= 1.3; shade.append(c)
 		for q in [near, far]: q.sort_custom(func(a, b): return wide_.call(a) > wide_.call(b))   # 外の葉から描くと、隠れる奥の葉を塗らずに済む
 		twigs.generate_normals()
-		_crowns.append([Shape.merge([[twigs.commit(), Transform3D(), bark], _cards(near, leaf)]), Shape.merge([_cards(far.filter(func(c): return not face.call(c)), leaf)]), Shape.merge([_cards(far.filter(face), leaf)])].map(func(m): return Wonders._upright(Flora.tight(m))))
-	wood.generate_normals(); lead.generate_normals(); _crowns.append([[[_long(lead.commit()), Transform3D(), bark]], [_cards(shade, leaf)]].map(func(m): return Wonders._upright(Shape.merge(m))))
-	return Shape.merge([[_long(wood.commit()), Transform3D(), bark]])
+		crowns.append([Shape.merge([[twigs.commit(), Transform3D(), bark]]), Shape.merge([_cards(far.filter(func(c): return not face.call(c)), leaf)]), Shape.merge([_cards(far.filter(face), leaf)])].map(func(m): return Wonders._upright(Flora.tight(m)))); leaves.append(_fold(near))
+	wood.generate_normals(); lead.generate_normals(); crowns.append([[[_long(lead.commit()), Transform3D(), bark]], [_cards(shade, leaf)]].map(func(m): return Wonders._upright(Shape.merge(m))))
+	var out := Wonders._upright(Flora.tight(Shape.merge([[_long(wood.commit()), Transform3D(), bark]]))); out.set_meta("crowns", crowns); out.set_meta("leaves", leaves)
+	for q in crowns + [[out]]: for o: ArrayMesh in q: for i in o.get_surface_count(): o.surface_set_material(i, null)   # 材質は mesh() が付ける
+	return out
+# 葉の板を 16 バイトずつに: 真ん中 (1/256 m)、二つの向き (1/48 m)、法線、樹冠の奥の暗さ。星の丸みの分 (Wonders._upright) も先に入れる
+static func _fold(cards: Array) -> PackedByteArray:
+	var out := PackedByteArray(); out.resize(cards.size() * 16)
+	for k in cards.size():
+		var c: Array = cards[k]; var o: Vector3 = c[0]; var wide_ := 1 + o.y / 4000; var bend := func(v: Vector3) -> Vector3: return Vector3(v.x * wide_ + o.x * v.y / 4000, v.y, v.z * wide_ + o.z * v.y / 4000)
+		var u: Vector3 = bend.call(c[1]) * 48; var w: Vector3 = bend.call(c[2]) * 48; var n: Vector3 = c[3] * 127; o *= Vector3(wide_, 1, wide_) * 256
+		for i in 3: out.encode_s16(k * 16 + i * 2, roundi(o[i])); out.encode_s8(k * 16 + 6 + i, clampi(roundi(u[i]), -127, 127)); out.encode_s8(k * 16 + 9 + i, clampi(roundi(w[i]), -127, 127)); out.encode_s8(k * 16 + 12 + i, roundi(n[i]))
+		out[k * 16 + 15] = roundi(c[4].g * 255)
+	return out
+static func _unfold(b: PackedByteArray, m: ArrayMesh) -> void:   # 四つの角は _cards と同じ
+	var N := b.size() / 16; var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var uv := PackedVector2Array(); var at := PackedInt32Array(); v.resize(N * 4); n.resize(N * 4); c.resize(N * 4); uv.resize(N * 4); at.resize(N * 6)
+	for k in N:
+		var i := k * 16; var j := k * 4; var t := k * 6; var o := Vector3(b.decode_s16(i), b.decode_s16(i + 2), b.decode_s16(i + 4)) / 256; var x := Vector3(b.decode_s8(i + 6), b.decode_s8(i + 7), b.decode_s8(i + 8)) / 48; var y := Vector3(b.decode_s8(i + 9), b.decode_s8(i + 10), b.decode_s8(i + 11)) / 48
+		v[j] = o + x * NEAR_A.x + y * NEAR_A.y; v[j + 1] = o + x * NEAR_B.x + y * NEAR_B.y; v[j + 2] = o + x * NEAR_B.x + y * NEAR_A.y; v[j + 3] = o + x * NEAR_A.x + y * NEAR_B.y
+		var up := Vector3(b.decode_s8(i + 12), b.decode_s8(i + 13), b.decode_s8(i + 14)).normalized(); var tint := Color(0, b[i + 15] / 255.0, 1); for q in 4: n[j + q] = up; c[j + q] = tint
+		var tile := Vector2(.5 + k % 2, .5 + k / 2 % 2); uv[j] = NEAR_A * .498 + tile; uv[j + 1] = NEAR_B * .498 + tile; uv[j + 2] = Vector2(NEAR_B.x, NEAR_A.y) * .498 + tile; uv[j + 3] = Vector2(NEAR_A.x, NEAR_B.y) * .498 + tile
+		at[t] = j; at[t + 1] = j + 1; at[t + 2] = j + 2; at[t + 3] = j; at[t + 4] = j + 3; at[t + 5] = j + 1
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = at; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 # 木肌の筋を縦に伸ばす。老木のままの長さだと、離れて見た時に、短く切れてうろこに見える
 static func _long(m: ArrayMesh) -> ArrayMesh:
 	var a := m.surface_get_arrays(0); var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
@@ -91,7 +122,7 @@ static func _sprays(way: Array, L: float, bare: float, k: float, mid: Vector3, r
 
 # 葉の板。flora.gd の _cards と同じ持たせ方で、絵のまわりの透ける余白 (needle.png の35%、needles.png の15%) を切り落とす。塗る広さがそのまま重さになる
 static func _cards(list: Array, ma: Material) -> Array:
-	var st := _begin(); var far: bool = list[0][4].b < .75; var a := Vector2(-.98, -.8) if far else Vector2(-.96, -.76); var b := Vector2(.87, .71) if far else Vector2(.94, .66)
+	var st := _begin(); var a := Vector2(-.98, -.8); var b := Vector2(.87, .71)
 	for k in list.size():
 		var c: Array = list[k]; st.set_color(c[4]); st.set_normal(c[3])
 		for q in [a, b, Vector2(b.x, a.y), a, Vector2(a.x, b.y), b]: st.set_uv(q * .498 + Vector2(.5 + k % 2, .5 + k / 2 % 2)); st.add_vertex(c[0] + c[1] * q.x + c[2] * q.y)

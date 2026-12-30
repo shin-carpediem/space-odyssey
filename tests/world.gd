@@ -225,6 +225,11 @@ func run() -> void:
 		if boulders > 60: break
 	check(boulders > 60 and caps == 0, "大岩の幅は、立つ尾根の幅の半分まで (%d / %d)" % [caps, boulders])
 	title = "遺産の裏側"
+	var giants: MeshInstance3D = w.filter(func(n): return n.get_meta("name") == "レッドウッド")[0]; var fresh := Redwoods.build(func(q: float, far := 128.0) -> Array: return Wonders._ground(p, giants.transform, q, far)); var drift := 0.0   # 作り置き (redwoods.res) が古くなっていない
+	var saved: Array = _forms(giants.mesh); var made: Array = _forms(Redwoods.mesh(fresh)); var alike := saved.size() == made.size()
+	for i in mini(saved.size(), made.size()):
+		var b0: AABB = saved[i].get_aabb(); var b1: AABB = made[i].get_aabb(); drift = maxf(drift, maxf(b0.position.distance_to(b1.position), b0.end.distance_to(b1.end))); alike = alike and saved[i].get_faces().size() == made[i].get_faces().size()
+	check(alike and drift < .05, "森の作り置きが、いまの形と地面に合っている。違えば world/redwoods_bake.gd で作り直す (ずれ %.3f m)" % drift)
 	for n in p.wonders:   # 立つ面が、星の真裏まで届いていない
 		var back: Vector3 = -n.position.normalized(); check(p.rocks.under(back) == Footing.NONE or p.wonders.any(func(q): return q.position.normalized().angle_to(back) * p.R < 200), "%s の真裏には、見えない岩がない" % n.get_meta("name"))
 	title = "エコトープ"
@@ -298,3 +303,6 @@ func run() -> void:
 	check(kinds.has("walk") and kinds.has("swim") and kinds.has("fly") and kinds.has("hop"), "動き方 %s" % kinds)
 	fa.clear()
 	p.free()
+
+# 幹と、枝葉のすべての形
+func _forms(m: Mesh) -> Array: return m.get_meta("crowns").reduce(func(all, q): return all + q, [m])
