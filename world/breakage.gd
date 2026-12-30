@@ -160,7 +160,7 @@ func _snaps(h: Host, bites: Array, at: Vector3, r: float) -> Array:
 func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
 	var rng := RandomNumberGenerator.new(); rng.seed = hash(at.snapped(Vector3.ONE * .1)); var into := h.at.affine_inverse(); var up := at.normalized(); var box := h.solid.box; var found := []; var many := 0
 	for b: Array in bites: var sd: int = b[2]; if sd >= 0: many += 1
-	for i in 36 if h.solid.cover.is_empty() else 108:   # 水のかかる所では、水の外の岩が見つかるまで多めに
+	for i in 36 if h.solid.cover.is_empty() else 300:   # 水のかかる所では、水の外の岩が見つかるまで多めに
 		var from := at; var to := h.at * (box.position + box.size * Vector3(rng.randf(), rng.randf(), rng.randf()))   # 中心から物へ
 		if posmod(i, 2) == 0: var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(); from = at + (d if d.dot(up) > 0 else -d) * r; to = at   # 球の上の側から中心へ
 		elif to.distance_to(at) > r: to = at + (to - at).normalized() * r

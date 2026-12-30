@@ -16,7 +16,7 @@ func _init(planet: Planet) -> void:
 	p.healers.append(heal.bind(Rebirth.wave))
 	for n: MeshInstance3D in p.wonders:
 		var kind := Wonders.kind_of(n); var peak := kind in ["火山", "高峰"]
-		if kind == "滝": n.mesh.set_meta("cover", n.get_children().filter(func(c): return c is MeshInstance3D).map(func(c): return c.mesh))   # 前にかかる水
+		if kind == "滝": n.mesh.set_meta("cover", n.get_children().filter(func(c): return c is MeshInstance3D and c.visibility_range_end == 0).map(func(c): return c.mesh))   # 前にかかる水。遠くで消える霧は除く
 		var h := _node(name_of("wonder:" + n.get_meta("name")), n, n.transform, float(n.get_meta("r")) * (.2 if peak else .16), [], 0, 2.6 if kind == "巨木の森" else 1.0)
 		h.flat = {"火山": .42, "高峰": .42, "砂丘": .4, "滝": .6}.get(kind, 1.0)
 	for i in p.ruins.size():   # 石室と列柱は欠けるだけで、参道の柱は半分まで折れる。狙いの線は、これまでどおり壁で決める
