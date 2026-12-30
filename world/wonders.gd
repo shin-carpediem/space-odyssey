@@ -58,7 +58,7 @@ static func build(p: Planet) -> void:
 		if s[0] in GONE: continue
 		var n := MeshInstance3D.new(); var x := dir.cross(Vector3(.3, .8, .5)).normalized().rotated(dir, i * 1.7)
 		n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (p.R + maxf(p.natural_height(dir), p.sea)))
-		n.mesh = mesh(s[3], s[0], func(a: float) -> Array: return _ground(p, n.transform, a))
+		n.mesh = mesh(s[3], s[0], func(a: float, far := 128.0) -> Array: return _ground(p, n.transform, a, far))
 		n.set_meta("name", s[0]); n.set_meta("r", k[1]); n.set_meta("wall", k[2]); n.set_meta("top", k[3])
 		p.add_child(n); p.wonders.append(n)
 	for n in p.wonders: if SITES.any(func(s): return s[0] == n.get_meta("name") and s[3] == "滝"): Falls.dress(p, n)
@@ -78,8 +78,8 @@ static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZE
 	return [st.commit(), Transform3D(Basis(), at), m]
 
 # 山の裾が触れる所の地面: [色, 山の根もとから見た高さ, 色が変わりきるまでの高さ]。色は shaders/terrain.gdshader の、草木を除いたおおまかな写し。水に入る所は、波に洗われた黒い岩
-static func _ground(p: Planet, at: Transform3D, a: float) -> Array:
-	var dir := (at * Vector3(cos(a) * 128, 0, sin(a) * 128)).normalized(); var h := p.natural_height(dir); var base := at.origin.length() - p.R
+static func _ground(p: Planet, at: Transform3D, a: float, far: float) -> Array:
+	var dir := (at * Vector3(cos(a) * far, 0, sin(a) * far)).normalized(); var h := p.natural_height(dir); var base := at.origin.length() - p.R
 	if h < p.sea + 1: return [Color(.095, .09, .088), p.sea - base, 16.0]
 	var tex := func(q: Vector2) -> float: return Planet.detail_img.get_pixel(posmod(int(q.x * 512), 512), posmod(int(q.y * 512), 512)).r
 	var lin := func(c: Color) -> Vector3: return Vector3(pow(c.r, 1.75), pow(c.g, 1.75), pow(c.b, 1.75))
@@ -169,13 +169,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 				parts.append(Themes.C(w, w + 3, 8, i * 5.0, i * 5.0 - 8, 0, lime, 40)); parts.append(Themes.ring(w - 1.5, 1.5, i * 5.0, i * 5.0 + .1, 0, lime)); parts.append([Falls.disc(w - 1.5), Shape.at(i * 5.0 + 1.1, i * 5.0), pool])   # 縁は湯の華の丸い土手
 		"熱水泉":   # 中心は深い青、縁へ緑・黄・橙と色の帯が乱れながら広がる泉。まわりは白く乾いた湯の華の、低い丘
 			parts.append(_mound(72, func(u, w): return 2.5 * smoothstep(.45, .8, u) * (1 + .3 * w) + 30 * u * u * smoothstep(1.0, .86, u), Shape.shader("spring"), 6, Vector3.ZERO, 40))
-		"氷河":   # 青白い氷の盛り上がりに、砕けた氷の塔が立ち並ぶ
-			var ice := Themes.mat(Color(.72, .86, .94), 0, .1, .15, 9)
-			parts.append(_mound(85, func(u, w): return 16 * (1 - u * u) * (1 + .3 * w), snow, 2))
-			for i in 18:
-				var at: Vector3 = spot.call(66); var h := r.randf_range(18, 55); var w := r.randf_range(5, 11); var lean := Vector3(r.randfn() * .2, r.randf() * 3, r.randfn() * .2); var most := .7 * atan(w * .8 / (h + 8)) / maxf(Vector2(lean.x, lean.z).length(), .001)   # 傾けても、五角の面のどれも覆いかぶさらない
-				if most < 1: lean.x *= most; lean.z *= most
-				parts.append(Themes.C(.3, w, h + 8, at.x, 2, at.z, ice, 5, lean))
+		"氷河": _made[kind] = _upright(Icefield.build(ground)); return _made[kind]
 		"珊瑚礁":   # 浅い海に、色とりどりの珊瑚が輪になって水面へ顔を出す。輪の中は明るい礁湖
 			parts.append(Themes.C(70, 82, 6, 0, -7, 0, Themes.mat(Color(.78, .8, .68), 0, 0, .8, 0), 30)); parts.append(Themes.C(46, 46, .5, 0, -.9, 0, Themes.mat(Color(.3, .8, .78), 0, 0, .1, 9), 30))
 			var cols := [Color(.9, .45, .5), Color(.95, .6, .25), Color(.6, .35, .75), Color(.92, .88, .8), Color(.3, .7, .6)]
@@ -204,6 +198,15 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 				parts.append(_mound(r.randf_range(50, 75), func(u, w): return 26 * pow(1 - u, .9) * (1 + .15 * w), sand, i, at))
 	_made[kind] = Shape.merge(parts)
 	return _made[kind]
+
+# 高い所ほど外へ開き、どの場所でも、縦の線が星の中心を向くようにする。そうしないと、端に立つ高い木や氷の塔は、立つ人から見て覆いかぶさる
+static func _upright(m: ArrayMesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for k in v.size(): var wide := 1 + v[k].y / 4000; v[k].x *= wide; v[k].z *= wide   # 地球の半径
+		a[Mesh.ARRAY_VERTEX] = v; out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.surface_set_material(i, m.surface_get_material(i))
+	return out
 
 # 赤い一枚岩。なだらかな頂から壁へ、雨の流れた浅い溝が縦に下りる。溝は内へだけ彫り、外まわりと高さは変えない。地層の帯は surface.gdshader の strata
 static func _monolith(granite := "") -> Array:   # granite: 灰色の花こう岩の名。頂を丸くし、溝を浅く、地層の帯をなくす

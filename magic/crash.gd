@@ -92,7 +92,8 @@ static func warm_first(cam: Node3D) -> void:
 		var n: MultiMeshInstance3D = Shape.speck(quad); n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.position = at; return n
 	var dome := Shape.shader("haven", {"r": 1.0, "R": 1.0, "base": 1.0, "high": 1.0}); var glow := Shape.shader("glow", {"col": Vector3.ZERO}); var leaf := Flora.leaf(Color.GREEN)
 	for make: Callable in [one.bind(dome, NEAR), one.bind(dome, FAR), one.bind(glow, NEAR), one.bind(glow, FAR), one.bind(Shape.shader("meteor"), NEAR), one.bind(Shape.shader("beam"), NEAR),
-			one.bind(leaf, NEAR, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY), one.bind(leaf, NEAR), one.bind(leaf, FAR), many.bind(Shape.spark(Color.WHITE), NEAR), many.bind(Fx._blaze(true), FAR), many.bind(Fx._blaze(false), FAR)]:
+			one.bind(leaf, NEAR, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY), one.bind(leaf, NEAR), one.bind(leaf, FAR), many.bind(Shape.spark(Color.WHITE), NEAR), many.bind(Fx._blaze(true), FAR), many.bind(Fx._blaze(false), FAR),
+			one.bind(Shape.shader("ice"), FAR), one.bind(Shape.shader("ice"), NEAR), one.bind(Shape.shader("ice"), NEAR, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)]:   # 最後の三つは、初めて近づく氷河の氷 (world/icefield.gd)。遠くから近くへ、飛んでいく順に
 		while not pace.ready(tree.root.get_process_delta_time()): await tree.process_frame
 		if not is_instance_valid(root): return
 		root.add_child(make.call()); Fx._hide_soon(root)
