@@ -181,15 +181,6 @@ def steam():   # 遅くなりつづけるのに、いつまでも止まらない
     return out
 
 
-def candy():   # 水飴の泡。はじけた音が巻き戻って、泡へ吸い込まれていく
-    n = 15 * SR; out = np.zeros((n, 2))
-    for _ in range(26):
-        t = t_of(rng.uniform(.35, .9)); s = t[-1]; f = rng.uniform(170, 420)
-        x = np.sin(TAU * f * (t + .5 * t * t / s)) * np.exp(-t * 6 / s) * np.minimum(t / .02, 1)
-        put(out, rng.integers(n), x[::-1] * np.minimum((s - t) / .03, 1) * rng.uniform(.4, 1), rng.uniform(-.8, .8))
-    return out
-
-
 def machine():   # 鋼の大地の下で、素数だけを数える拍
     n = 17 * SR; out = np.zeros((n, 2)); at = .2; i = 0
     for q in [2, 3, 5, 7, 11, 13, 17, 19, 23]:
@@ -226,13 +217,6 @@ def ice():   # 氷の板を渡る響き。地球の氷とは逆に、低い音�
         ph = TAU * (120 * t + top * s * (t / s) ** 4 / 4); at = rng.integers(n); p = rng.uniform(-.8, .8)
         for e in range(4): put(out, at + e * .27 * SR, np.sin(ph) * hump(len(t), .45) * a * .45 ** e, p * (-1) ** e)
     return out
-
-
-def lava():   # 吸うばかりで、吐かない息
-    n = 19 * SR; e = np.zeros(n)
-    for at, s, a in [(0, 5.2, 1), (6.1, 4.3, .7), (11.2, 6.0, .9)]:
-        m = int(s * SR); e[(int(at * SR) + np.arange(m)) % n] += hump(m, .88) ** 1.5 * a
-    return wide(n, band(90, 350, -3)) * e[:, None] + wide(n, band(400, 1100, -5), .9) * (.5 * e ** 2)[:, None]
 
 
 def barren():   # 空気のない岩の星。二つの響きのうなりが、速まりも緩みもせず裏返る
@@ -429,8 +413,8 @@ def mend_set(): return sink(.5, rng.uniform(98, 132), .75, 11, .8, .018) + knock
 def mend_end(): return sink(2.6, 92, .8, 1.9, .9, .05) + soft(2.6, 80, 300, (98, 98.5, 147), .35) * np.exp(-t_of(2.6) * 1.2) * np.minimum(t_of(2.6) / .08, 1)   # 大地が落ち着く
 
 
-# 静けさから鳴り出すときに許す上がり (dB/秒)。機械の音は 1 秒あまりで入れる。鐘は響きが残るよう、泡は元の膨らむ形が残るよう、少し速い。水晶は初めからなだらか
-GENTLE = {ancient: 24, candy: 30, colony: 18, cyber: 18, future: 18, machine: 18, steam: 18}
+# 静けさから鳴り出すときに許す上がり (dB/秒)。機械の音は 1 秒あまりで入れる。鐘は響きが残るよう、少し速い。水晶は初めからなだらか
+GENTLE = {ancient: 24, colony: 18, cyber: 18, future: 18, machine: 18, steam: 18}
 
 
 def soften(x, up):
@@ -445,7 +429,11 @@ def soften(x, up):
 
 
 # --- 書き出し ---
-LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, cabin, future, terra, cyber, ancient, steam, candy, machine, crystal, colony, desert, ice, lava, barren, exotic]
+# None は、なくした音の番。詰めると、後ろの音の乱数が変わる
+LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, cabin, future,
+    terra, cyber, ancient, steam, None,
+    machine, crystal, colony, desert,
+    ice, None, barren, exotic]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
 SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1}   # 技の音と、違う形の数
 
@@ -463,7 +451,7 @@ def loud(x): return pyloudnorm.Meter(SR).integrated_loudness(np.concatenate([x, 
 
 
 for i, f in enumerate(LOOPS + STEPS + list(SPELLS)):
-    if len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]: continue
+    if f is None or len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]: continue
     rng = np.random.default_rng(100 + i)   # 一つだけ作り直しても、ほかと同じ結果になる
     if f in LOOPS:   # 聞こえる大きさをそろえておき、場面ごとの音量は sound.gd で決める
         x = f(); k = np.arange(len(x)) / SR

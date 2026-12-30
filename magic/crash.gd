@@ -6,7 +6,7 @@ const FRONT := 44; const COLUMN := 32; const SPLASH := 40; const FOAM := 11   # 
 
 # p の上の点 at に、半径 big の物が当たった。reach は土煙が走る先まで
 static func make(p: Planet, at: Vector3, big: float, reach: float) -> Crash:
-	var up := at.normalized(); var sea := p.water(up) > p.height(up) + 2.0 and p.body.type != "lava"; var n := Crash.new(); n.transform = Transform3D(Fx.toward(up), at); p.add_child(n); n.add_to_group("crash")
+	var up := at.normalized(); var sea := p.water(up) > p.height(up) + 2.0; var n := Crash.new(); n.transform = Transform3D(Fx.toward(up), at); p.add_child(n); n.add_to_group("crash")
 	var col := Color(.7, .77, .81) if sea else p.body.cols[0].lerp(Color(.42, .37, .32), .6) as Color
 	var smoke := n._smoke(p, big, reach, sea, col); var ring: MeshInstance3D = null
 	if sea: ring = Fx.part(n, Fx._keep("swell", _band), "swell", p.body.water, {"rad": at.length(), "big": big, "reach": reach * 1.5}); n._shore.resize(RAYS); n._shore.fill(1e5); n._level = p.water(up); Fx.put(ring, "shore", n._shore); ring.position.y = -at.length(); ring.custom_aabb = AABB(Vector3(-2, .5, -2) * reach + Vector3.UP * at.length(), Vector3.ONE * reach * 4)

@@ -29,11 +29,21 @@ func run() -> void:
 		check(g.progress.sys_id == Galaxy.START and g.mode == g.Mode.WALK and g.near.body.name == "地球", "なくなった星系 %d の記録は、地球から始まる" % id)
 		var after: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		check(after.broken.size() == 3 and after.broken.has_all(kept.keys()) and after.wards.size() == 2 and after.craters.has("1:4") and after.visited.size() == 3 and g.planets[4].craters.size() == 1, "ほかの記録は失われない")
+	var titania := {"rock:1:10:2:3:4:1": true, "tree:1:12:0:5:5:3": true}   # 星系は残り、星だけなくなったチタニア (1 の 10 番)
+	write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true}, "broken": titania, "wards": {"1:10:0": true, "1:12:1": true}, "craters": {"1:10": [[0, 1, 0, 20, 8]], "1:12": [[0, 1, 0, 20, 8]]}, "wrecks": {"1:10": [[0, 1, 0, 20]]}}))
+	await boot(true, false); check(g.mode == g.Mode.WALK and g.near.body.name == "地球" and planet("チタニア") == null, "なくなったチタニアの記録は、地球から始まる")
+	check(planet("トリトン").craters.size() == 1 and planet("海王星").craters.is_empty(), "チタニアの跡は、ほかの星に移らない")
+	var left: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH)); check(left.broken.has_all(titania.keys()) and left.wards.size() == 2 and left.craters.size() == 2, "チタニアの記録も、捨てずに持ちつづける")
 
 	write('{"sys":1,"visited":{"1":true},"broken":{"tree:1:2:0:5:5:3":true},"craters":{"1:2":[[0.1,0.7,0.7,20,8]]}}')   # 山に谷が刻まれる前の、地球での記録
 	await boot(true, false); var stood := true
 	for i in 60: await frames(1); var at: Vector3 = g.walker.pos - g.near.position; stood = stood and absf(at.length() - g.near.R - g.near.wade(at.normalized())) < .7
 	check(g.mode == g.Mode.WALK and stood and absf(g.ship.position.distance_to(g.near.position) - g.near.R - g.near.ground((g.ship.position - g.near.position).normalized())) < 4, "以前の記録でも、地中や空中ではなく地面から始まる")
+
+	write(JSON.stringify({"version": 1, "sys": 15, "visited": {"1": true, "15": true}, "broken": {"rock:15:1:2:3:4:1": true}, "craters": {"15:1": [[0, 1, 0, 20, 8]]}, "wards": {"15:1:0": true}}))   # 星系は残り、なくなったケルノス II のそばで終えた記録
+	await boot(true, false); await frames(30)
+	check(g.progress.sys_id == 15 and g.mode == g.Mode.FLY and g.near.body.name == "ケルノス III" and g.near.craters.is_empty(), "なくなったケルノス II の記録は、同じ星系のケルノス III のそばの宇宙から始まる")
+	check(g.ship.position.distance_to(g.near.position) > g.near.R * 1.5 and g.progress.scars.broken.size() == 1 and g.progress.scars.craters.size() == 1 and g.progress.scars.wards.size() == 1, "ケルノス II の記録も、捨てずに持ちつづける")
 
 	title = "始まる場所"   # 記録に場所はない。初めてでも続きでも、太陽系では東京のすぐ外から始まる
 	var spot := func() -> Vector3: return g.walker.pos - g.near.position

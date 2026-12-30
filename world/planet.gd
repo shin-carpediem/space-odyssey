@@ -150,7 +150,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	_spare_towns(); _read_craters()   # 避ける街が決まってから読む
 	for c in craters: c.depth = c.goal; c.t = 1.0
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
-		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "lava": 1.0 if body.type == "lava" else 0.0, "dunes": 1.0 if body.type == "desert" else 0.0, "frost": 1.0 if body.type == "ice" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
+		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "dunes": 1.0 if body.type == "desert" else 0.0, "frost": 1.0 if body.type == "ice" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
 	if body.gem: Gem.dye(body, mat)
 	if not cities.is_empty():
 		var th: Dictionary = Themes.INFO[body.theme]
@@ -168,7 +168,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		mat.set_shader_parameter("road_glow", th.glow)
 		mat.set_shader_parameter("lanes", 1.0 if body.theme in ["earth", "cyber", "future"] else 0.0)
 	if body.has_sea() and not body.gem:   # 水晶の星の海は、地形そのもの (Gem.land)
-		sphere(R + sea, Shape.shader("water", {"col": Shape.v3(body.water), "lava": 1.0 if body.type == "lava" else 0.0}), 256).material_override.render_priority = -2   # 地球の靄 (shaders/mist.gdshader) を水面にも重ねるため、先に描く
+		sphere(R + sea, Shape.shader("water", {"col": Shape.v3(body.water)}), 256).material_override.render_priority = -2   # 地球の靄 (shaders/mist.gdshader) を水面にも重ねるため、先に描く
 	if body.clouds > 0:
 		var cl := sphere(R + amp * 1.9, Shape.shader("clouds", {"sun": sun, "cover": body.clouds, "seed": float(body.seed % 50), "sea": R + sea if body.has_sea() and not body.gem else 0.0, "tint": Shape.v3(body.atmo.lerp(Color.WHITE, .75))}), 96)
 		cl.material_override.render_priority = 1  # 海(同じ中心の半透明)より後に描く
@@ -323,7 +323,7 @@ const ECO_FLORA := {Eco.WATER: [0, 1, 0, 0, .3], Eco.SHORE: [0, 1, .3, 0, .7], E
 	Eco.FOREST: [1, 1, .6, .25, .5], Eco.DRY: [.03, .7, .25, 0, 1], Eco.ALPINE: [.08, .4, .35, .2, 1], Eco.SNOW: [0, 1, 0, 0, .6]}
 const ECO_COL := {"tree": 0, "grass": 2, "flower": 3, "rock": 4}
 func lowness(h: float) -> float: return 1 - (h - sea) / maxf(amp * .55 - sea, 1)   # 海辺で1、森林限界で0。低い土地ほど水が集まって湿る
-func moisture(dir: Vector3, low: float) -> float: return n_det.get_noise_3dv(dir * R * .25) + .25 * low - .12 - (.35 if body.type in ["desert", "barren", "lava"] else 0.0)
+func moisture(dir: Vector3, low: float) -> float: return n_det.get_noise_3dv(dir * R * .25) + .25 * low - .12 - (.35 if body.type in ["desert", "barren"] else 0.0)
 func ecotope(dir: Vector3, h := NAN) -> Eco:
 	if is_nan(h): h = natural_height(dir)
 	if h < sea: return Eco.WATER
@@ -518,8 +518,8 @@ func footing(dir: Vector3) -> Array[float]:
 	if not h.is_empty(): low = lerpf(low, maxf(g, h[0].position.length() - R + 1.5), smoothstep(HALL + 16, HALL + 10.5, h[2]))   # 基壇の段は、なだらかに上る
 	return [low, w]
 
-# 水の下か。溶岩は水ではないので、沈んだ火も消えない。pos は惑星ローカル
-func sunk(pos: Vector3) -> bool: return body.type != "lava" and pos.length() < R + water(pos.normalized())
+# 水の下か。pos は惑星ローカル
+func sunk(pos: Vector3) -> bool: return pos.length() < R + water(pos.normalized())
 
 # 宙に張り出した足場 (水晶の星の棚) の上にいるなら、その高さ。星の中心から測る。なければ 0
 func perch(pos: Vector3) -> float: return gem.perch(pos) if gem else 0.0

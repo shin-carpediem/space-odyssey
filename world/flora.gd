@@ -139,7 +139,6 @@ static func tree(b: Body, far := false) -> ArrayMesh:
 			for i in 14: gill.append(Shape.blob(.3 + .15 * (i % 3), .1, .3 + .15 * (i % 3), cos(i * 2.4) * (.6 + i * .17), 8.42 - pow(.6 + i * .17, 2) * .085, sin(i * 2.4) * (.6 + i * .17), spot))
 			return Shape.merge([Shape.bone(Vector3(0, -.6, 0), Vector3(.15, 3.5, 0), .55, .36, skin.call(Color(.8, .75, .7), 6)), Shape.bone(Vector3(.15, 3.4, 0), Vector3(0, 7.3, 0), .37, .3, skin.call(Color(.8, .75, .7), 6)), [Shape.cyl(.4, .9, .3, 20), Shape.at(4.9), leaf2], Shape.blob(3.4, 1.35, 3.4, 0, 7.1, 0, leaf), Shape.blob(1.4, .6, 1.4, 1.2, 4.2, 0, leaf2), Shape.bone(Vector3(.2, 2.9, 0), Vector3(1.2, 4.2, 0), .14, .1, bark)] + gill)
 		2: return Shape.merge(broad(b.leaf, b.seed, far))
-		4: return Shape.merge([[Shape.cyl(.2, .2, 5, 16), Shape.at(2.5), Themes.mat(Color(1, .95, .9), 0, 0, .25)], [Shape.ball(2, 4, 28), Shape.at(6), Themes.mat(b.leaf, 0, 0, .2)], [Shape.ball(1.3, 2.6, 22), Shape.at(4.6, 1.3), Themes.mat(Color(.45, .85, 1), 0, 0, .2)], [Shape.ball(1.1, 2.2, 22), Shape.at(4.8, -1.3, .4), Themes.mat(Color(1, .85, .3), 0, 0, .2)]])
 		3:
 			var ribs := []
 			var th: Material = skin.call(Color(.85, .8, .6), 9)

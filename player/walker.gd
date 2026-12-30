@@ -104,7 +104,7 @@ func _climb(p: Planet, lp: Vector3, run: bool, dt: float) -> float:
 static var clock := Time.get_ticks_msec   # 揺れの時計 (ミリ秒)。テストではコマ数で進める
 static func sway() -> float: return clock.call() * .011
 
-# 溶岩や水に浸かっているか
+# 水に浸かっているか
 func eye(p: Planet) -> Transform3D:
 	var up := (pos - p.position).normalized()
 	var bob := sin(sway()) * .05 * clampf(vel.length() / 7, 0, 1.5) * float(grounded)
