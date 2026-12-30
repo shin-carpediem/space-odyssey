@@ -23,7 +23,7 @@ func run(stage: ShotStage) -> void:
 		if not web: print("PERF 済み"); print("READY"); t.quit(); return
 		await t.secs(2); t.m.current = t.m.spells.filter(func(s): return s.name == "万象再生")[0]
 		await part("%s %d 戻りはじめ" % [who, i], func(): t.m.cast(), 2); await part("%s %d 戻り終わりまで" % [who, i], Callable(), 16)
-	print("PERF 済み")
+	print("PERF 済み / 計 1 秒")   # 引っかかりを数える道具への、終わりの合図。末尾が「秒」の行だけが記録に残る
 
 func calm() -> void: await t.until(func(): return p.pending.is_empty() and p.done.is_empty(), 25); await t.secs(2)
 # 本当の時刻で sec 秒のあいだの、コマの長さ。計る道具 (heavy/hitch.mjs) が読む形で出す
