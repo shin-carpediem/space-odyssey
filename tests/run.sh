@@ -34,16 +34,15 @@ one() {
 		echo "--- 失敗: $1 (終了コード $code)"; grep -E -A4 "^NG|$bad" "$tmp/$1.log" | grep -vE "Multimesh|multimesh" | head -60
 		[ $code -gt 1 ] && tail -60 "$tmp/$1.log"   # 異常終了と時間切れは、NG の行が出ないので、終わりぎわを見せる
 		[ -n "$TEST_LOGS" ] && mkdir -p "$TEST_LOGS" && cp "$tmp/$1.log" "$TEST_LOGS/"
-		touch "$tmp/failed"
 	else
+		touch "$tmp/$1.ok"
 		echo "$(grep -E "^OK" "$tmp/$1.log") ($(($(date +%s) - from)) 秒)"
 	fi
 }
-printf '%s\n' "$@" > "$tmp/list"
-n=0
-while read -r s; do
-	one "$s" &
-	n=$((n + 1)); [ $((n % 4)) -eq 0 ] && wait
-done < "$tmp/list"
+# 札は 4 枚。1 本始めるたびに 1 枚取り、終わったら戻すので、同時に動くのは 4 本まで。1 本終わるたびに次が始まる
+mkfifo "$tmp/free"; exec 3<> "$tmp/free"; printf '\n\n\n\n' >&3
+for s in "$@"; do read -r _ <&3; { one "$s"; echo >&3; } & done
 wait
-[ ! -e "$tmp/failed" ]
+# 通った印がそろって初めて合格。何かの都合で走らなかったスイートも、ここで落ちる
+left=; for s in "$@"; do [ -e "$tmp/$s.ok" ] || left="$left $s"; done
+[ -z "$left" ] || { echo "通っていない:$left"; exit 1; }

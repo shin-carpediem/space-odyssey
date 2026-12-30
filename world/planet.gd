@@ -28,8 +28,8 @@ var n_crater := FastNoiseLite.new()
 var n_rift := FastNoiseLite.new()   # 水晶の星の、割れ目からの隔たり
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
-var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)
-var rocks: Footing           # その上の、立つ面 (footing.gd)
+var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)。ほかの星では、野に立つ異物 (marvels.gd)
+var rocks: Footing           # 自然遺産の上の、立つ面 (footing.gd)
 var pools: Array[Falls.Site] = []   # 地球の滝 (falls.gd)
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
@@ -193,6 +193,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		if body.gem: for n in ruins: var d := n.position.normalized(); n.position = d * (R + maxf(Gem.land(self, d), sea + 6))
 		for n in ruins: _sites.append(n.transform)
 		for n in doors: _settle_door(n)
+		if landable: Marvels.build(self)   # 街の建たない敷地が元の野山に戻り、扉も置き終えてから。先に置くと、ならした仮の地面に合わせてしまう
 	if body.gem: gem = Gem.new(self)
 	if body.broken_moon: Shattered.build(self, sun)
 	if landable:   # みな据え終わってから
@@ -731,6 +732,7 @@ func update_lod(cam: Vector3, t: float) -> void:
 		return
 	update_cities(cam, t)
 	if rocks: rocks.tick()
+	if not body.map: Marvels.look(self, cam)
 	if pools: Falls.prepare(self, cam)
 	if _told != position:   # 原点が動いたら、草木に星の中心を伝え直す
 		_told = position
