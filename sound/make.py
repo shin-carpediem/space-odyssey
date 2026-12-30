@@ -445,7 +445,10 @@ def soften(x, up):
 
 
 # --- 書き出し ---
-LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, cabin, future, terra, cyber, ancient, steam, candy, machine, crystal, colony, desert, ice, lava, barren, exotic]
+LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, cabin, future,
+    terra, cyber, ancient, steam, candy,
+    machine, crystal, colony, desert,
+    ice, lava, barren, exotic]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
 SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1}   # 技の音と、違う形の数
 
