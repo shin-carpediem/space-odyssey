@@ -213,7 +213,7 @@ func _pick(h: Host, bites: Array, found: Array, r: float, worth: float, most_new
 		out.append([[p, size, sd, n * flat], n, h.solid.parts[maxi(part, 0)][2]])
 
 # 欠け b を付けると、支えのない岩が宙に残るか。まわりを縦の柱に分け、柱ごとに中身の残る区間を求めて、隣どうしのつながりをたどる。
-# 調べる広さの端か、もとの底まで続いていれば、支えがある。柱の間隔より細いかけらは、見つからないことがある
+# 調べる広さの端か、もとの底まで続いていれば、支えがある。柱の間隔より細いかけらと、調べる広さ (半径の 1.7 倍) より大きな塊は、見つからない
 func _severs(h: Host, b: Array, old: Array) -> bool:
 	var mid: Vector3 = b[0]; var r: float = b[1]; var into := h.at.affine_inverse(); var all: Array[Array] = _chunks(h, b)
 	for o: Array in old:
