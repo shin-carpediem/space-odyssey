@@ -16,7 +16,7 @@ class Solid:
 	var tufts := {}          # 塊ごと落ちる緑 (材質 -> 頂点ごとの塊の番号)。岩のようには割れない
 	func scope() -> AABB: return box   # 割れ口を探すのは、この中だけ
 	var _faces := PackedVector3Array(); var _part := PackedInt32Array(); var _tri: TriangleMesh; var _lock := Mutex.new()
-	func prepare() -> void:   # 重いので裏の糸で。一度だけ。同じ形の物が同時に頼んでも、作るのは一人
+	func mold() -> void:   # 重いので裏の糸で。一度だけ。同じ形の物が同時に頼んでも、作るのは一人
 		_lock.lock()
 		if not _tri is TriangleMesh: _build()
 		_lock.unlock()
@@ -178,7 +178,7 @@ static func _column(parts: Array, box: AABB, lo: Vector3, hi: Vector3) -> Solid:
 			if high.y < lo.y or high.x < lo.x - .1 or high.z < lo.z - .1 or low.x > hi.x + lean or low.z > hi.z + lean: continue
 			keep.append(idx[t]); keep.append(idx[t + 1]); keep.append(idx[t + 2])
 		var one := []; one.resize(Mesh.ARRAY_MAX); one[Mesh.ARRAY_VERTEX] = v; one[Mesh.ARRAY_INDEX] = keep; s.parts.append([one, q[1], q[2]])
-	s.prepare(); return s
+	s.mold(); return s
 
 # 塊 c にかかった緑を落とす。つながった塊の三分の一がかかれば、その塊ごと
 static func _shed(src: Array, clump: PackedInt32Array, c: Array[Plane], lo: Vector3, hi: Vector3) -> Array:

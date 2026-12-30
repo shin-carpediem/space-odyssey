@@ -23,7 +23,7 @@ func prepare(m: Mesh, rock: bool) -> void:
 	var f := Form.new(); f.rock = rock; f.solid = Cut.read(m, Breakage.core_of); _forms[m] = f; f.task = WorkerThreadPool.add_task(_cut.bind(f))
 
 static func _cut(f: Form) -> void:
-	f.solid.prepare(); var b := f.solid.box; var h := b.end.y; var cell := maxf(b.size.length() * .03, .05); var no: Array = []
+	f.solid.mold(); var b := f.solid.box; var h := b.end.y; var cell := maxf(b.size.length() * .03, .05); var no: Array = []
 	if f.rock:   # まん中から左右へ開いて割れ、上は斜めに欠け落ちる
 		var gap: Array[Plane] = [Plane(Vector3(1, -.34, .25).normalized(), Vector3(.05 * b.size.x, b.position.y, 0) + b.get_center() * Vector3(1, 0, 1)), Plane(Vector3(-1, -.22, -.12).normalized(), Vector3(-.05 * b.size.x, b.position.y, 0) + b.get_center() * Vector3(1, 0, 1))]
 		var cap: Array[Plane] = [Plane(Vector3(.45, -1, .2).normalized(), Vector3(0, h * .62, 0))]

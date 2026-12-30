@@ -19,7 +19,7 @@ static var _leaf := StandardMaterial3D.new()
 static var _skin := StandardMaterial3D.new()
 
 func solid(parts: Array) -> Cut.Solid:
-	var s := Cut.read(Shape.merge(parts), core); s.prepare(); return s
+	var s := Cut.read(Shape.merge(parts), core); s.mold(); return s
 func verts(q: Array) -> Array: var v: PackedVector3Array = q[0][Mesh.ARRAY_VERTEX]; return Array(q[0][Mesh.ARRAY_INDEX]).map(func(i): return v[i])
 func area(q: Array) -> float:
 	var v := verts(q); var sum := 0.0
@@ -136,7 +136,7 @@ func slender() -> void:
 
 func propped() -> void:
 	title = "支え"; b = Breakage.new(); root.add_child(b); var stone := Themes.mat(Color(.5, .48, .4), 0, 0, .9, 7); var wall := b.add("壁", Shape.merge([[Shape.box(60, 12, 3), Shape.at(6), stone]]), Transform3D(Basis(), Vector3(0, 1000, 0)), func(_m): pass)
-	wall.solid = Cut.read(wall.mesh, Breakage.core_of); wall.solid.prepare(); var out := Vector3(0, 0, 1); var under := []
+	wall.solid = Cut.read(wall.mesh, Breakage.core_of); wall.solid.mold(); var out := Vector3(0, 0, 1); var under := []
 	for x in [-9, -6, -3, 3, 6, 9]: under.append([Vector3(x, 1004, 0), 5.0, 3, out])
 	for x in [-10, 10]: under.append([Vector3(x, 1010, 0), 5.0, 5, out])
 	check(b._severs(wall, [Vector3(0, 1004, 0), 6.0, 5, out], under), "下と両脇が欠けた、壁の上の端は、宙に残ると分かる")

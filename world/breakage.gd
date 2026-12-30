@@ -82,7 +82,7 @@ func _start(h: Host) -> void:
 # 裏の糸で: 当たった所を探し、新しい欠けだけをくり抜く。戻る途中など、now が空なら、無傷の形から削り直す。
 # now、chunks、local は、始める時に表の糸が渡す。h から読むと、その間に heal が差し替えて、エンジンごと落ちる
 func _work(h: Host, bites: Array, hits: Array, now: Array, chunks: Array, local: Array) -> void:
-	h.solid.prepare(); var fresh := []; var add: bool = not now.is_empty(); var had := bites.size() if add else 0   # 今の形に、もう入っている欠けの数
+	h.solid.mold(); var fresh := []; var add: bool = not now.is_empty(); var had := bites.size() if add else 0   # 今の形に、もう入っている欠けの数
 	for q: Array in hits:   # 型については、cut.gd のはじめを参照
 		for find: Callable in [_snaps, _spots]:
 			var got: Array = find.call(h, bites, q[0], q[1]); fresh.append_array(got)
