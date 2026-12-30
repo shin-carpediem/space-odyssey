@@ -49,7 +49,17 @@ func flares() -> void:
 	for q: float in [1.0, 0.0]:
 		Settings.flash = q; var old := earth.find_children("*", "MeshInstance3D", true, false); Assault._gaze(g, earth, f, me); await secs(1)
 		fades.append(earth.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n not in old and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("beam.gdshader")).map(func(n): return n.material_override.get_shader_parameter("fade")).max()); await secs(3)
-	Settings.flash = 1; check(fades[0] == 1.0 and fades[1] < .4, "「閃光の強さ」が、光の柱にも効く %s" % [fades]); g.monsters.clear()
+	Settings.flash = 1; check(fades[0] == 1.0 and fades[1] < .4, "「閃光の強さ」が、光の柱にも効く %s" % [fades])
+	for q in [["光", Assault._gaze], ["連弾", Assault._volley]]:   # 描かれた明るさを、当たる前から消えるまで、一コマも抜かさずに見る。出したコマだけ明るいと、まっ白にちらつく
+		seed(3); var others := earth.get_children(); var peak := {"板": 0.0, "灯り": 0.0, "柱": 0.0}; q[1].call(g, earth, f, me)
+		for i in 220:
+			await process_frame   # 台本が進むより先に来る。見えるのは、いま描き終えたコマの明るさ。描く合図 (frame_pre_draw) は、画面なしでは来ない
+			for n: Node in earth.get_children().filter(func(o): return o not in others).reduce(func(sum, o): return sum + [o] + o.get_children(), []):
+				if n is OmniLight3D: peak["灯り"] = maxf(peak["灯り"], n.light_energy)
+				elif n is MeshInstance3D and n.get_parent() == earth and n.mesh is QuadMesh: var c: Vector3 = n.material_override.get_shader_parameter("col"); peak["板"] = maxf(peak["板"], maxf(c.x, maxf(c.y, c.z)))
+				elif i > 121 and n is MeshInstance3D and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("beam.gdshader"): peak["柱"] = maxf(peak["柱"], n.material_override.get_shader_parameter("fade"))
+		check(peak["板"] > 0 and peak["板"] < .4 and peak["灯り"] > 0 and peak["灯り"] < 1.6 and peak["柱"] < .2, "%sは、作ったコマから弱い %s" % [q[0], peak]); await secs(1)
+	g.monsters.clear()
 
 func cleaving() -> void:
 	title = "山の巨体の一撃"; var f := await put("山嶽", 870.0); var me := here(); var trees := earth.things_near(me, 400).filter(func(t): return t.kind == Fragile.TREE).size(); f.slam = 0; await frames(2)
