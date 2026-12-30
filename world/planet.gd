@@ -706,6 +706,7 @@ func update_lod(cam: Vector3, t: float) -> void:
 		return
 	update_cities(cam, t)
 	if rocks: rocks.tick()
+	if pools: Falls.prepare(self, cam)
 	if _told != position:   # 原点が動いたら、草木に星の中心を伝え直す
 		_told = position
 		for m in plants: m.set_shader_parameter("dent_at", _told)

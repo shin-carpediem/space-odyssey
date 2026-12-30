@@ -22,6 +22,17 @@ static func disc(r: float) -> ArrayMesh:
 static func water(col := Vector3(.035, .15, .14), churn := 1.0, spout := Vector3(19, 29, 0)) -> ShaderMaterial:   # churn: 落ちる水の泡と波の輪。spout: 水の落ちる所の、幅の半分、z、曲がり
 	var m := skin("pool", {"col": col, "falls": churn, "spout": spout}); m.render_priority = -2; return m
 
+# 描き方の支度 (Fx.glimpse)。船の見えない灯りが届くあたりで、四つの描き方がいちどに作り直され、画面が止まる。その手前で、一つずつ間をあけて済ませる
+static var _unready := ["cliff", "falls", "pool", "spray"]
+static var _calm := 0        # 前の支度か、ほかの長い一コマから、何コマたったか
+static func prepare(p: Planet, eye: Vector3) -> void:   # eye は星の座標
+	if _unready.is_empty() or p.pools.all(func(s: Site): return s.node.position.distance_to(eye) > 1800): return
+	_calm = 0 if p.get_process_delta_time() > .1 else _calm + 1
+	if _calm < 10: return
+	_calm = 0; var sh: String = _unready.pop_front()
+	var n := Fx.part(Fx.glimpse(p.get_viewport().get_camera_3d()), Fx._keep("quad", func(): return QuadMesh.new()), sh, Color.WHITE); n.scale = Vector3.ONE * 1e-5
+	if sh == "cliff": n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON   # 影の分も
+
 # 場所が決まった滝に、水と崖を付ける。高さの元を滝つぼの水面に置き直す
 static func dress(p: Planet, n: MeshInstance3D) -> void:
 	var form := of(n.get_meta("name")); var site := Site.new()
