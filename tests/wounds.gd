@@ -29,6 +29,9 @@ func batter(who: String, names: Array) -> void:
 func heritage() -> void:
 	title = "自然遺産"
 	await batter("ウルル", BREAKERS.slice(0, 7)); await batter("ロス・グラシアレス", ["巨星隕墜"])   # 隕石は、遺構から遠い所でだけ落とせる
+	var wall := host("wonder:ロス・グラシアレス"); var ice := wonder("ロス・グラシアレス")
+	for i in 6: w.hit(ice.transform * Vector3(54, 2, (i - 2.5) * 12), 60); await calm()   # 壁のふもと
+	check(wall.bites.size() > 5, "氷の壁のふもとが欠ける %d" % wall.bites.size()); eq(holes(wall, ice), 0, "敷いてある土砂に、穴はあかない"); await whole()
 	var h := host("wonder:ウルル"); var n := wonder("ウルル"); var up := n.position.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized(); var mesh := n.mesh
 	title = "狙い"; await stand(n.position + side * 170); var eye := here() + up * 1.7; var seen := earth.raycast(eye, (n.position + up * 20 - eye).normalized(), 400); check(seen != Vector3.INF and seen.distance_to(n.position) > 40, "狙いの線は、見えている岩に当たる")
 	title = "守られた所"; earth.grand.strike(n.position + side * 70 + up * 20, 40, func(_d): return true); await calm(); check(h.bites.is_empty(), "守りの円の中は欠けない")
@@ -49,6 +52,12 @@ func heritage() -> void:
 	h = host("wonder:イグアスの滝"); f = wonder("イグアスの滝"); var high: float = f.mesh.get_aabb().end.y; var far: float = f.get_meta("r")
 	for i in 6: w.hit(f.transform * Vector3(sin(i * 2.4) * far * .8, high * (.95 if i % 2 == 0 else .6), far * .4), 60); await calm()
 	check(h.bites.size() > 5, "滝に何度も当てる %d" % h.bites.size()); eq(bare(h), 0, "土手にもぐっていた川の水が、欠けた所で宙に出ない")
+
+# 氷の壁の前に敷いた土砂のうち、欠けに入った所の数
+func holes(h: Breakage.Host, n: MeshInstance3D) -> int:
+	var out := 0
+	for x in range(40, 80, 3): for z in range(-45, 46, 3): var d := (n.transform * Vector3(x, 0, z)).normalized(); out += int(h.chunks.any(func(c): return Cut.within(c, d * (earth.R + earth.natural_height(d) + .6))))
+	return out
 
 # 岩の中にあったのに、欠けて外へ出た、水の面の点の数
 func bare(h: Breakage.Host) -> int:
