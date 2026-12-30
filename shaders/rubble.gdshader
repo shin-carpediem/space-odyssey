@@ -7,9 +7,10 @@ render_mode cull_back,fog_disabled; // 遠くで盛り上がる山も、霞で�
 #include "crypt.gdshaderinc"
 // 大地から引きはがした岩。地層の縞が走り、割れたばかりの面は明るく、もとの地表だった側は土ぼこりをかぶる
 uniform vec4 tint:source_color=vec4(0.0); // 色を指定すると、その色の石や土くれになる
+uniform float clear=0.0; // 目からこの距離より近い塊は描かない。飛んできた塊が、目の前をふさぐのを防ぐ
 uniform vec3 ember=vec3(0.0); // 光る体から剝がれたかけらは、割れ口にその光が残る
 varying vec3 p; varying vec3 n; varying vec3 q; varying vec3 qn; // q, qn は石室から見た位置と向き
-void vertex(){ p=VERTEX*length(MODEL_MATRIX[0].xyz); n=NORMAL; mat4 m=crypt_to*MODEL_MATRIX; q=(m*vec4(VERTEX,1.0)).xyz; qn=mat3(m)*NORMAL; } // 模様は実寸で。大岩で模様が引き伸びない
+void vertex(){ if(clear>0.0&&distance(MODEL_MATRIX[3].xyz,CAMERA_POSITION_WORLD)<clear) VERTEX=vec3(0.0); p=VERTEX*length(MODEL_MATRIX[0].xyz); n=NORMAL; mat4 m=crypt_to*MODEL_MATRIX; q=(m*vec4(VERTEX,1.0)).xyz; qn=mat3(m)*NORMAL; } // 模様は実寸で。大岩で模様が引き伸びない
 void fragment(){
 	if(sheltered((INV_VIEW_MATRIX*vec4(VERTEX,1.0)).xyz)) discard; // 守りの円の中には描かない
 	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist), mid=smoothstep(260.0,30.0,dist);

@@ -44,7 +44,7 @@ static func _gaze(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 			var q: float = t * SEC / WARN; var s: float = (t * SEC - WARN) / (SEC - WARN)
 			Fx.span(b, from, at, k * (.5 if q < 1 else 7 * (1 - pow(s, 3)))); b[2].scale = Vector3.ONE * k * 34 * (q if q < 1 else 1 - s); for o in b: Fx.put(o, "fade", _dim() * (1.0 if q < 1 else _soft(g, p, at))), SEC)
 	Fx.script(n, [[WARN, func():
-		var soft := _soft(g, p, at); var had := p.get_child_count(); Fx.burst(p, at + d * 5, col, R * 1.3, 1.0, soft); Fx.light(p, at + d * 8, col, R * 6, 9 * soft, .8); _unlit(p, had); Shape.spray(p, at, DUST, 70, R * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
+		var soft := _soft(g, p, at); var had := p.get_child_count(); Fx.burst(p, at + d * 5, col, R * 1.3, 1.0, soft); Fx.light(p, at + d * 8, col, R * 6, 9 * soft, .8); _unlit(p, had); _dirt(p, at, 70, R * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
 		if _near(g, p, at, R): g.struck()], [SEC - WARN, n.queue_free]])
 
 # 閃きの明るさ。人のすぐそばでは抑える。そのままだと光の中に入り、画面がまっ白になって何も見えない。「閃光の強さ」も効かせる
@@ -63,9 +63,9 @@ static func _volley(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 	var col := Color(f.row[3]); var up := me.normalized(); var side := up.cross(f.pos - me).normalized(); var steps := []; var n := _stage(p, f); f.brace = WARN + .5; _gather(f, col, WARN)
 	for i in 3:
 		var d := (me + (side * randf_range(-22, 22) + side.cross(up) * randf_range(-22, 22)) * (0.0 if i == 0 else 1.0)).normalized(); var at := _ground(p, d)
-		Shape.spray(p, at, DUST, 14, R * .5, WARN, d); Omen.disc(n, p, at, R, col, WARN + i * .25)   # 予兆は魔法陣ではなく、足もとから舞いはじめる土と、地の底からにじむ光
+		_dirt(p, at, 14, R * .5, WARN, d); Omen.disc(n, p, at, R, col, WARN + i * .25)   # 予兆は魔法陣ではなく、足もとから舞いはじめる土と、地の底からにじむ光
 		steps.append([WARN if i == 0 else .25, func():
-			var soft := _soft(g, p, at); var had := p.get_child_count(); Fx.burst(p, at + d * 4, col, R * 1.2, .7, soft); Fx.light(p, at + d * 6, col, R * 4, 6 * soft, .5); _unlit(p, had); Shape.spray(p, at, DUST, 30, R * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
+			var soft := _soft(g, p, at); var had := p.get_child_count(); Fx.burst(p, at + d * 4, col, R * 1.2, .7, soft); Fx.light(p, at + d * 6, col, R * 4, 6 * soft, .5); _unlit(p, had); _dirt(p, at, 30, R * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
 			if _near(g, p, at, R): g.struck()])
 	Fx.script(n, steps + [[.1, n.queue_free]])
 
@@ -73,9 +73,9 @@ static func _volley(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 static func _stomp(g: Game, p: Planet, f: Monsters.Foe) -> void:
 	const WARN := 1.8
 	var r := 30.0 + f.big() * 2; var up := f.pos.normalized(); var at := _ground(p, up); var col := Color(f.row[3]); var n := _stage(p, f); f.brace = WARN + .5; _gather(f, col, WARN); Omen.disc(n, p, at, r, col, WARN)
-	Shape.spray(p, at, DUST, 24, r * .5, WARN, up)
+	_dirt(p, at, 24, r * .5, WARN, up)
 	Fx.script(n, [[WARN, func():
-		Magic._ring(p, at, col, r * 1.1, .7); Shape.spray(p, at, DUST, 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
+		Magic._ring(p, at, col, r * 1.1, .7); _dirt(p, at, 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
 		if g.walker.grounded and _near(g, p, at, r): g.struck()], [.1, n.queue_free]])
 
 # --- 山の巨体の一撃 --- 正面の裂け目に光を集め、地面に走る光の帯で通り道を見せてから、一直線に大地を断つ。通った跡は深い溝になる (trench.gd)
@@ -132,7 +132,7 @@ static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Ve
 			var t: Fragile = loose[done[0]][1]; p.set_broken(t, true); if done[0] < 40: wood.call(t.slots[-1 if t.at.origin.distance_to(g.cam.global_position - p.global_position) > Planet.NEAR else 0].mesh, t.at, _ground(p, line[0].slerp(line[1], loose[done[0]][0])))
 			done[0] += 1
 		while done[1] <= steps and float(done[1]) / steps <= k:
-			var d := line[0].slerp(line[1], float(done[1]) / steps); var o := _ground(p, d); var clods := Shape.spray(p, o, DUST, 34, 58, 3.0, d, 1.6); clods.mesh.material = _clod(col); clods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if done[1] % 4 == 0: _flare(g, p, o + d * 8, col)
+			var d := line[0].slerp(line[1], float(done[1]) / steps); var o := _ground(p, d); var clods := _dirt(p, o, 34, 58, 3.0, d, 1.6, col); clods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if done[1] % 4 == 0: _flare(g, p, o + d * 8, col)
 			if done[1] == 1: _smoke(n, p, line)   # 放つコマに重ねない
 			done[1] += 1
 		if not done[2] and g.on_foot() and _over(p, line, g.walker.pos - p.position) and _along(line, (g.walker.pos - p.position).normalized()) <= k: done[2] = true; _hurl(g, p, line),
@@ -197,7 +197,13 @@ static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
 # 土煙の材質。一つを使い回す。放つたびに作ると、消えるたびに描き方の支度がやり直しになり、画面が止まる
 static func _haze() -> Material: return Fx._keep("haze", func(): return Shape.shader("dust", {"col": Color(.43, .36, .28), "tex": load("res://life/dust.png")}))   # 大きな板が画面を何枚も覆うので、重い計算はしない
 
-static func _clod(col: Color) -> Material: return Fx._keep("clod%s" % col.to_html(), func(): return Shape.shader("rubble", {"tint": DUST, "ember": col}))   # 噴き上がる土くれ。どこから出る分も、同じ材質
+# 噴き上がる土くれ。どこから出る分も、同じ形と材質。目のすぐ前に来た塊は描かない
+static func _dirt(p: Planet, at: Vector3, n: int, speed: float, sec: float, up: Vector3, big := 1.0, ember := Color.BLACK) -> CPUParticles3D:
+	var s := Shape.spray(p, at, DUST, n, speed, sec, up, big); s.mesh = Fx._keep("clod%s" % ember.to_html(), func():
+		var arr := Shape.ball(.75, 1.5, 6).get_mesh_arrays(); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)   # 面ごとに折れた、割れ口
+		for i: int in arr[Mesh.ARRAY_INDEX]: var q := v[i].snappedf(.001) + Vector3.ZERO; var h := absi(hash(q)); st.add_vertex(q * (.62 + .55 * (h % 97) / 97.0) * Vector3(1.15, .85, .8))
+		st.generate_normals(); st.set_material(Shape.shader("rubble", {"tint": DUST, "ember": ember, "clear": 8.0})); return st.commit())
+	return s
 
 # 溝に沿って低く湧き上がり、ゆっくり流れる土煙
 static func _smoke(to: Node3D, p: Planet, line: Array[Vector3]) -> void:
