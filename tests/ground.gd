@@ -30,6 +30,11 @@ func swap() -> void:
 	earth.dig((up * earth.R + side * 260).normalized() * earth.R, 200, 60); var bad := ""; var moved := false
 	for i in 150: await process_frame; bad = bad if bad else swaps(); moved = moved or _shifted > 0
 	check(moved and bad == "", "地面が動く間も、同じ所で切り替わる %s" % bad)
+	await until(func(): return earth.still() and earth._trail.is_empty(), 10); var out := [0, 0]   # 動いたあとの足もとが、見る箱の外に出たもの / 数えたもの
+	for c in earth.chunks.values():
+		for n in (c.props.get_children() if c.props else []):
+			if n.custom_aabb.has_volume(): for f in c.things: if n.multimesh == f.slots[0]: var o: Vector3 = f.at.origin; out[1] += 1; out[0] += int(not n.custom_aabb.grow(2).has_point(o + o.normalized() * earth.dip(o.normalized())))
+	check(out[1] > 100 and out[0] == 0, "地面と一緒に動いた木と岩 %d のうち、見る箱から外れたもの %d" % [out[1], out[0]])
 	earth.fill(up * earth.R, 2000); await until(earth.still, 5)
 
 # 揃っていない組があれば、その様子。描く側に渡した箱を、近景・遠景・近くの影で比べる

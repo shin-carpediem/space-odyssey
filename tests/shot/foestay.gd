@@ -1,7 +1,7 @@
 extends "res://tests/shot/beside.gd"
 # 敵のいる場面に留まりつづける。版どうしの重さを交互に測るため (支度が済んだら READY)。 ?scene=foestay&TOUCH=1&K=懸層岩&H=昼
 # K は敵の名か、溝 (刻まれた跡のそば) か、一撃 (番が来るたびに放つ。window.__turn)。攻めも溝もない前の版では、同じ所にただ立つ
-var line: Array[Vector3] = []; var felled := []; var spot := Vector3.ZERO
+var line: Array[Vector3] = []; var felled := []; var spot := Vector3.ZERO; var stage_: Node3D
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.start(); g = t.g; p = t.earth; Controls.touch = t.arg("TOUCH") == "1"; if Controls.touch: g._fit_scale()
@@ -45,6 +45,8 @@ func calm(f: Node3D) -> void:
 	f.pos = spot   # 歩き方は版ごとに違う。同じ所に留めて、同じ見え方で比べる
 	f.set("slam", 1e9); if "bite" in f: f.set("bite", 4.0)   # 攻めの有り無しで、測る中身が変わらないように。前の版の bite は、大きくすると姿が前へ飛んで写らない
 
-func strike(f: Node3D) -> void:   # 前の溝を消し、倒した木も立て直してから、もう一度放つ
-	var a = load("res://life/assault.gd"); p.scars.trenches.clear(); p.call("_reshape"); for q in felled: p.set_broken(q, false)
-	felled = a._loose(p, line).map(func(q): return q[1]); a._sever(g, p, line, a._stage(p, f), f.transform * a.CRACK, Color(f.row[3]))
+func strike(f: Node3D) -> void:   # 前の一撃の残りと溝を消し、倒した木も立て直してから、もう一度放つ。遊ぶ時は36秒より短い間では続かないので、煙や土くれを重ねない
+	var a = load("res://life/assault.gd"); if is_instance_valid(stage_): stage_.free()
+	for n in p.get_children(): if n is CPUParticles3D or (n is OmniLight3D and n.omni_range > 100): n.queue_free()
+	p.scars.trenches.clear(); p.call("_reshape"); for q in felled: p.set_broken(q, false)
+	stage_ = a._stage(p, f); felled = a._loose(p, line).map(func(q): return q[1]); a._sever(g, p, line, stage_, f.transform * a.CRACK, Color(f.row[3]))

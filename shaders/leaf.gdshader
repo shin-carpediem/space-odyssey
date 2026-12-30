@@ -20,7 +20,7 @@ void vertex(){
 	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_lift(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
 	char_=0.0;
 	if(dent_n>0||trench_n>0){ vec3 to=normalize(o-dent_at);
-		if(mode==2||reach>0.0) char_=max(charred(o),trench_burn(to,dent_R,0.0)); if(reach>0.0) VERTEX*=burnt_off(o)*trench_left(to,dent_R);
+		if(mode==2||reach>0.0){ vec2 cut=trench_mark(to,dent_R); char_=max(charred(o),cut.x); if(reach>0.0) VERTEX*=burnt_off(o)*cut.y; }
 		if(mode==6) VERTEX*=smoothstep(0.3,0.05,length(dented(normalize(o-dent_at)).xyz)); // 地面が傾いた所では、積もった落ち葉は滑り落ちる
 		VERTEX+=dent_local(MODEL_MATRIX);
 	}

@@ -941,11 +941,13 @@ var _trail := []
 func _margin(c: Dictionary) -> void: c.mi.extra_cull_margin = craters.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) if _over(c, [q], 1.7) else 0.0), 0.0)
 func _follow(c: Dictionary) -> void:
 	c.center = c.base + c.base.normalized() * dip(c.base.normalized())
-	_margin(c)
+	_margin(c); var deep: float = c.mi.extra_cull_margin
 	for n in (c.props.get_children() if c.props else []):
 		if not n.has_meta("box"): n.set_meta("box", n.multimesh.get_aabb())
 		var box: AABB = n.get_meta("box"); var up := box.get_center().normalized(); var by := dip(up)
-		n.custom_aabb = AABB(box.position + up * by, box.size).grow(c.size * .3) if by != 0 else AABB()   # 中心は葉の芽吹き (emerge.gdshaderinc) が測る所と同じ
+		if by == 0: n.custom_aabb = AABB(); continue
+		var play := (up.abs() * maxf(by + deep, .24 * deep - by)).min(Vector3.ONE * c.size * .3)   # 箱の中の、まん中より低い所と高い所の差。上下にだけ動くので、横へは広げない (広げると、写らない草木まで描く)。.24 は縁の盛り上がり
+		n.custom_aabb = AABB(box.position + up * by - play, box.size + play * 2)   # 中心は葉の芽吹き (emerge.gdshaderinc) が測る所と同じ
 
 # pos から r 以内にある壊せるもの(すでに壊れたものも含む)。近い順
 func things_near(pos: Vector3, r: float) -> Array[Fragile]:
