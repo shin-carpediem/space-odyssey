@@ -27,7 +27,8 @@ func run(stage: ShotStage) -> void:
 		for i in 24:   # 手前が低く開けた側
 			var d := side.rotated(up, i * TAU / 24); var top: float = range(1, 7).map(func(k): return p.ground((foot + d * (wide * (1 + k * .2) + 6)).normalized())).max()
 			if top < low: low = top; face = d
-		eye = foot + face * (wide * 1.5 + 25); to = foot + up * high * .4
+		eye = foot + face * (wide * 1.5 + 25 if gem else wide * 1.1 + 8)   # 山は、手前の木に隠れない近さ
+		to = foot + up * high * .4
 		var grand = p.get("grand")
 		hit = func(i: int) -> void: if grand: grand.strike(foot + up * high * [.3, .6, .15, .45][i % 4] + face * wide * .5 + face.cross(up) * sin(i * 2.4) * wide * .5, 60)
 	var hold := func() -> void:
