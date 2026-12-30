@@ -185,6 +185,8 @@ func colliding() -> void:
 func rows() -> void:
 	title = "まとめて描く物"
 	var bush: Color = Breakage.core_of(Themes.mat(Color(.1, .4, .12))).get_shader_parameter("base"); check(bush.g > bush.r * 2, "茂みの割れ口は、中まで緑")
+	var bark := func(vivid: bool) -> Material: var o := Themes.mat(Color(.36, .3, .25), 0, 0, .9, 1); o.set_shader_parameter("vivid", vivid); return Breakage.core_of(o)
+	check(bark.call(false) == bark.call(false) and bark.call(true) != bark.call(false) and bark.call(true) != bark.call(true), "木の芯の材質は分け合う。色を頂点が持つ木だけは分ける")
 	var ball := SphereMesh.new(); ball.radius = 10; ball.height = 20; var a := ball.get_mesh_arrays(); var of := Cut.Solid._clumps(a); var full: int = a[Mesh.ARRAY_INDEX].size()
 	var shed := func(r: float) -> int: var o := Vector3.ONE * r * 2; return Cut._shed(a, of, Cut.chunk(Vector3(10, 0, 0), r, 3), Vector3(10, 0, 0) - o, Vector3(10, 0, 0) + o)[Mesh.ARRAY_INDEX].size()
 	var few: int = shed.call(4.0); check(few < full and few > full * .7, "緑は、かかった所だけが欠ける %d / %d" % [few, full]); eq(shed.call(24.0), 0, "大きくかかれば、塊ごと落ちる")

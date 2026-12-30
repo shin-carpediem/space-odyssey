@@ -407,6 +407,8 @@ func ready_near(at: Vector3, far: float) -> void:
 
 # --- 中身の材質 --- 欠けた面に見せる。null は、葉や水のような、中身のないもの
 static var _cores := {}
+static var _wood: Material
+const WOOD := Color(.58, .45, .32)
 static func core_of(m: Material) -> Material:
 	if not _cores.has(m):
 		var c := _core(m); _cores[m] = c
@@ -425,7 +427,11 @@ static func _core(m: Material) -> Material:
 			var emit: float = m.get_shader_parameter("emit")
 			if emit > .5: return Themes.mat(c.darkened(.5), 0, 0, .3, 9)
 			match kind:
-				1, 6: return Themes.mat(Color(.58, .45, .32), 0, 0, .9, 6)   # 木の芯
+				1, 6:   # 木の芯。どの木も同じ物を使うと、飛んだかけらをまとめて描ける。色を頂点が持つ木は、中身の色が一つずつ決まる (cut.gd の _tone) ので分ける
+					var own: Variant = m.get_shader_parameter("vivid")
+					if own is bool and own: return Themes.mat(WOOD, 0, 0, .9, 6)
+					if _wood == null: _wood = Themes.mat(WOOD, 0, 0, .9, 6)
+					return _wood
 				7:
 					var o := m.duplicate()
 					var got: Variant = m.get_shader_parameter("crag"); var crag := 0.0; if got is float: crag = got   # 決めていない材質も、0 を返す
