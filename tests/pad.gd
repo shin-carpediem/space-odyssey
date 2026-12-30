@@ -159,6 +159,7 @@ func touching() -> void:
 	check(Controls.guide(true)[0].contains("なぞる"), "案内も触る操作のものになる")
 	Controls.touch = false; Controls.phone = true; await boot(); sun = g.heavens.sun
 	check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL and sun.directional_shadow_max_distance == 120 and not Controls.touch, "スマホだと分かっていれば、触れる前からスマホの影")
+	check(Controls.guide(true)[0].contains("なぞる"), "説明も、触れる前から触る操作のもの")
 	await until(func(): return get_nodes_in_group("glimpse").all(func(n): return not n.visible), 3)
 	await finger(0, Vector2(200, 300), true); await frames(20); check(Controls.touch and get_nodes_in_group("glimpse").all(func(n): return not n.visible), "触れても、描き方を作り直さない")
 	await finger(0, Vector2(200, 300), false); Controls.touch = false; Controls.phone = false
