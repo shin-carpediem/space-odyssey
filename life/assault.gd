@@ -113,6 +113,7 @@ static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Ve
 	var wood := _wood(p)
 	var b := Fx.beam(n, col); for q in b: Fx.put(q, "fray", 5.0)   # 地面に当たる先は、切った筒の口に見せない
 	var h := Fx.halo(n, from, col, 260); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
+	_afar(g, p, n, [h], from, SWEEP * 1.45 + .1)
 	Fx.light(p, _ground(p, mid) + mid * 60, col, long * .45, 5, SWEEP + 1)   # これより遠くまで照らしても見分けがつかず、照らす物の数だけ重くなる
 	Fx.flow(n, func(q: float):
 		var k := minf(q * 1.45, 1); var fade := clampf((1 - q) / .31, 0, 1); var at := _ground(p, line[0].slerp(line[1], k)); g.shake = maxf(g.shake, 5.0 * fade)
@@ -121,12 +122,26 @@ static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Ve
 			var t: Fragile = loose[done[0]][1]; p.set_broken(t, true); if done[0] < 40: wood.call(t.slots[-1 if t.at.origin.distance_to(g.cam.global_position - p.global_position) > Planet.NEAR else 0].mesh, t.at, _ground(p, line[0].slerp(line[1], loose[done[0]][0])))
 			done[0] += 1
 		while done[1] <= steps and float(done[1]) / steps <= k:
-			var d := line[0].slerp(line[1], float(done[1]) / steps); var o := _ground(p, d); var clods := Shape.spray(p, o, DUST, 34, 58, 3.0, d, 1.6); clods.mesh.material = _clod(col); clods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if done[1] % 4 == 0: Fx.burst(p, o + d * 8, col, 34, 1.2)
+			var d := line[0].slerp(line[1], float(done[1]) / steps); var o := _ground(p, d); var clods := Shape.spray(p, o, DUST, 34, 58, 3.0, d, 1.6); clods.mesh.material = _clod(col); clods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if done[1] % 4 == 0: _flare(g, p, o + d * 8, col)
 			if done[1] == 1: _smoke(n, p, line)   # 放つコマに重ねない
 			done[1] += 1
 		if not done[2] and g.on_foot() and _over(p, line, g.walker.pos - p.position) and _along(line, (g.walker.pos - p.position).normalized()) <= k: done[2] = true; _hurl(g, p, line),
 		SWEEP * 1.45).tween_callback(func(): for q in b: q.queue_free(); h.queue_free())
 	n.create_tween().tween_callback(n.queue_free).set_delay(7)
+
+# 溝に沿った閃き
+static func _flare(g: Game, p: Planet, at: Vector3, col: Color) -> void:
+	var had := p.get_child_count(); Fx.burst(p, at, col, 34, 1.2)
+	_afar(g, p, p, p.get_children().slice(had).filter(func(q): return q is MeshInstance3D and q.mesh is QuadMesh), at, 1.2)
+
+# 閃きのにじみは、画面と平行に立つ大きな板。横を向くと、板が目のすぐ前まで来て地面に刺さり、足もとに横一直線の境が出る。画面での見え方は変えずに、閃きと同じ遠さまで板を下げる
+static func _afar(g: Game, p: Planet, to: Node3D, quads: Array, at: Vector3, sec: float) -> void:
+	var lens := Node3D.new(); to.add_child(lens); for q in quads: q.reparent(lens)
+	Fx.flow(lens, func(_q: float): lens.transform = _back(g.cam.global_position - p.global_position, -g.cam.global_basis.z, at), sec).tween_callback(lens.queue_free)
+# 目 (eye) を中心に広げる変形。広げても画面での位置と大きさは同じで、奥行きだけが、目から at までの隔たりになる
+static func _back(eye: Vector3, ahead: Vector3, at: Vector3) -> Transform3D:
+	var deep := (at - eye).dot(ahead); var k := at.distance_to(eye) / deep if deep > .1 else 1.0
+	return Transform3D(Basis.from_scale(Vector3.ONE * k), eye * (1 - k))
 
 # 飛ばされた木と岩を、まとめて動かす。戻り値を (形, 立っていた所, 飛ばす元) で呼ぶたびに、一つ飛び立つ。街の中へは落とさず、影も落とさない
 static func _wood(p: Planet) -> Callable:

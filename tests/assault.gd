@@ -5,7 +5,7 @@ func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1); base = here()
 	title = "描き方の支度"; var kit: Node3D = g.cam.get_node("warm_assault"); check(kit.get_child_count() == 10 and not kit.visible, "始めに少しだけ描いて、あとは隠れている")
 	title = "攻める種類"; eq(Monsters.KINDS.keys().filter(func(k): return Assault.FIERCE.has(k)), ["石番兵", "氷晶兵", "鋼球兵", "懸層岩", "山嶽"], "攻めるのは三種だけ")
-	await pillar(); await fury(); await gathering(); await cleaving(); await sparing(); await turns(); await vanishing()
+	await pillar(); await fury(); await gathering(); await flares(); await cleaving(); await sparing(); await turns(); await vanishing()
 
 func put(k: String, far: float) -> Monsters.Foe:
 	g.monsters.clear(); await stand(base); var f := g.monsters.spawn(earth, k, (base + g.walker.facing * far).normalized() * earth.R, -g.walker.facing); f.rise = 0; f.held = 0; f.born = 9; f.slam = 1e9; await secs(1.6); return f   # 抜け出てきた揺れが収まるまで
@@ -35,6 +35,15 @@ func fury() -> void:
 	await secs(4); f.hp = 1; g.monsters._hit(f, 10); check(f.dying >= 0, "技で倒せる"); Engine.time_scale = 1; await secs(1.5); Engine.time_scale = 1; g.monsters.clear()
 
 # 山の巨体の一撃
+# 閃きのにじみの板が、足もとの地面に刺さって線を出さない
+func flares() -> void:
+	title = "閃きの板"; var eye := Vector3(100, 2, 30); var ahead := Vector3.FORWARD
+	for at: Vector3 in [Vector3(100, 5, -60), Vector3(145, 5, 25), Vector3(40, 8, 10), Vector3(100, 5, 90)]:
+		var to := Assault._back(eye, ahead, at) * at - eye; var was := at - eye
+		check(to.normalized().is_equal_approx(was.normalized()) and (was.dot(ahead) <= 0 or absf(to.dot(ahead) - was.length()) < .01), "見える向きは同じまま、閃きと同じ遠さに立つ %.1f → %.1f m" % [was.dot(ahead), to.dot(ahead)])
+	var had := earth.get_child_count(); Assault._flare(g, earth, here() + g.walker.facing * 80, Color.ORANGE); var lens: Node3D = earth.get_children().slice(had).filter(func(n): return n.get_child_count() == 2)[0]
+	check(lens.get_children().all(func(n): return n is MeshInstance3D and n.mesh is QuadMesh), "板の二枚だけを下げる"); await secs(3); check(not is_instance_valid(lens), "済めば残らない")
+
 func cleaving() -> void:
 	title = "山の巨体の一撃"; var f := await put("山嶽", 870.0); var me := here(); var trees := earth.things_near(me, 400).filter(func(t): return t.kind == Fragile.TREE).size(); f.slam = 0; await frames(2)
 	check(f.brace > 3 and omens().size() == 1 and not earth.falling.is_empty(), "地面に光の帯が走り、生き物も逃げる"); check(f.slam > 40, "撃つ間は長い %.0f 秒" % f.slam)
