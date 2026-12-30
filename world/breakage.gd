@@ -19,7 +19,7 @@ class Host:
 	var tall := 1.0           # 欠けを、物の縦の向きへ引き伸ばす倍率。太い幹は、木目に沿って縦に長く裂ける
 	var flat := 1.0           # 欠けの深さの、広さに対する割合の上限 (1 なら半球)。山の斜面は、浅く広く崩れる
 	var worn := false         # なだらかな山肌。くぼみの縁の二か所を崩す
-	var tide := 0.0           # 海に立つ物の、海面の高さ (星の中心から)。欠けは水面のすぐ下で止める。深いと、底が海の色に沈んで、透けた面に見える
+	var tide := 0.0           # 海に立つ物の、海面の高さ (星の中心から)。欠けは水面のすぐ上で止める。底が水をかぶると、海の色の透けた面に見える
 	var low := 0.0            # えぐれた跡で、置き場所が元の地面より下がっている分
 	var posts := []; var fell := 0   # 折れてよい柱 [足もと, 頂, 太さの半径] (物の座標) と、折れてよい本数
 	var solid: Cut.Solid; var bites := []   # [星の座標の中心, 半径, 種, 平たさ]。平たさは、表面の向き × 深さの割合 (1 なら丸い)。薄い物は、突き抜けずに広く浅く剥がれる。種が負なら、-種-1 番の柱が、頂から半径の長さだけ折れて無くなった所
@@ -121,7 +121,7 @@ static func _chunk(h: Host, b: Array, lid := 0.0) -> Array[Plane]:   # lid: 上�
 			if h.worn and not open and (rim.dot(down) > .6 or rim.dot(gap) > .75): f = Plane((rim - n * 1.2).normalized(), r * .8 / sqrt(2.44))
 			if open and f.normal.dot(n) > -.55: var out := f.normal.slide(n); f = Plane((out.normalized() - n * .7).normalized(), maxf(f.d, r * .55) * .82) if out.length() > .2 else Plane(n, maxf(r, lid) / k)
 			laid.append(flat * f)
-		if h.tide > 0: laid.append(Plane(-mid.normalized(), .8 - h.tide))
+		if h.tide > 0: laid.append(Plane(-mid.normalized(), -.3 - h.tide))
 		if open: laid.append(flat * Plane(n, maxf(r, lid) / k))
 		return laid
 	var post: Array = h.posts[-sd - 1]; var foot: Vector3 = post[0]; var top: Vector3 = post[1]; var w: float = post[2]; w *= h.at.basis.get_scale().x * 1.5; var y := (h.at.basis * (top - foot)).normalized(); var x := y.cross(Vector3(.21, .32, .93)).normalized(); var out: Array[Plane] = []
@@ -173,7 +173,7 @@ func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
 		var s := h.solid.first_face(into * from, into * to)
 		if s.is_empty(): continue
 		var p: Vector3 = s[0]; var n: Vector3 = s[1]; p = h.at * p; n = (into.basis.transposed() * n).normalized(); var land: float = ground.call(p.normalized())
-		if p.length() > land - .5 - h.low and p.length() > h.tide - .4: found.append([p, n, s[0], p.distance_to(at)])   # 土の中は欠けさせない
+		if p.length() > land - .5 - h.low and p.length() > h.tide + .6: found.append([p, n, s[0], p.distance_to(at)])   # 土の中は欠けさせない
 	var seen := found
 	if h.solid.smooth: found = _corners(h, found, at, r)
 	if h.solid.cover.size() > 0:   # 水の幕の裏や、水面の下は後まわし。欠けても外から見えない

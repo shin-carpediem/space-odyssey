@@ -305,7 +305,8 @@ static func _mix(a: Array, g: int, h: int, t: float) -> int:
 		else: a[n] = null   # 骨や独自の値は、削る物には使っていない
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; return v.size() - 1
 
-const FINE := .25            # ふちを横切る辺を、長さの半分まで細かく割る (二乗の割合)。これより細かいと、割るたびに長い辺ができて終わらない
+const FINE := 2              # 段のある崖で、もとの形のふちにかかる三角を、四つに割る回数
+const SPLIT := [0, 3, 5, 3, 1, 4, 5, 4, 2, 3, 4, 5]   # 辺のまん中 3, 4, 5 を足した四つの三角
 # 塊の i 番目の面のうち、もとの形の中にある所へ、割れ口を張る。caps: 中身の材質 -> [頂点, 向き, 色]
 static func _cap(caps: Dictionary, c: Array[Plane], i: int, rim: PackedVector3Array, old: Array, solid: Solid, now: Solid, cell: float) -> void:
 	var known := {}; var n := -c[i].normal; var mid := Vector3.ZERO
@@ -327,37 +328,53 @@ static func _cap(caps: Dictionary, c: Array[Plane], i: int, rim: PackedVector3Ar
 	var place := func(p: Vector3) -> Vector3:
 		if solid.smooth or solid.soft: return p
 		var key := Vector3i((p / cell * 256).round())
-		if not bump.has(key): var q := _rough(p, c, cell); bump[key] = q if solid.inside(q + (q - p) * .4) >= 0 else p
+		if not bump.has(key):
+			var way := _rough(p, c, cell) - p; bump[key] = p
+			for much: float in [1.0, .5, .25] if solid.steps else [1.0]: if solid.inside(p + way * much * (3.0 if solid.steps else 1.4)) >= 0: bump[key] = p + way * much; break
 		return bump[key]
 	var heap: Array[PackedVector3Array] = []
 	for k in rim.size(): heap.append(PackedVector3Array([mid, rim[k], rim[posmod(k + 1, rim.size())]]))
-	var spare := 20000 if solid.steps else 0   # ふちを細かく割る回数の上限
 	while not heap.is_empty():
 		var t: PackedVector3Array = heap.pop_back(); var most := 0.0; var e := 0
-		for k in 3:   # 段のある崖では、もとの形のふちを横切る辺を、さらに細かく割る
-			var q0: Vector3 = t[k]; var q1: Vector3 = t[posmod(k + 1, 3)]; var d := q0.distance_squared_to(q1)
-			if d <= most or d <= cell * cell * (FINE if spare > 0 else 1.0): continue
-			if d <= cell * cell: var in0: int = part.call(q0); var in1: int = part.call(q1); if (in0 >= 0) == (in1 >= 0): continue
-			most = d; e = k
-		if most > 0: spare -= 1
-		if most > 0:   # 長い辺をまん中で割る。隣の面とも同じ点で割れるので、すき間ができない
+		for k in 3: var d: float = t[k].distance_squared_to(t[posmod(k + 1, 3)]); if d > most: most = d; e = k
+		if most > cell * cell:   # 長い辺をまん中で割る。隣の面とも同じ点で割れるので、すき間ができない
 			var h := (t[e] + t[posmod(e + 1, 3)]) / 2; heap.append(PackedVector3Array([t[e], h, t[posmod(e + 2, 3)]])); heap.append(PackedVector3Array([h, t[posmod(e + 1, 3)], t[posmod(e + 2, 3)]])); continue
 		var flip: bool = (t[2] - t[0]).cross(t[1] - t[0]).dot(n) < 0   # 表裏は、凹凸を付ける前の向きで決める
-		var ids: Array[int] = [part.call(t[0]), part.call(t[1]), part.call(t[2])]; var poly := PackedVector3Array(); var core := -1
-		for k in 3:
-			var q: Vector3 = t[k]; var next: Vector3 = t[posmod(k + 1, 3)]; var here: int = ids[k]; var there: int = ids[posmod(k + 1, 3)]
-			if here >= 0: core = here; poly.append(place.call(q))
-			if (here >= 0) != (there >= 0):   # 境目を、中の点から外の点へ探す
-				var a := q if here >= 0 else next; var b := next if here >= 0 else q
-				for s in 7: var h := (a + b) / 2; var in_part: int = part.call(h); if in_part >= 0: a = h
-				else: b = h
-				poly.append(b)
-		if poly.size() < 3: continue
-		var ma: Material = solid.parts[core][2]
-		if not caps.has(ma): caps[ma] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
-		for k in range(1, poly.size() - 1):
-			var f := PackedVector3Array([poly[0], poly[k + 1], poly[k]] if flip else [poly[0], poly[k], poly[k + 1]]); var nor: Vector3 = (f[2] - f[0]).cross(f[1] - f[0]).normalized()
-			for p in f: caps[ma][0].append(p); caps[ma][1].append(_round(c, p, cell, true) if solid.soft else nor); caps[ma][2].append(_glint(c, i, p, solid.box) if solid.smooth else _grain(p, _round(c, p, cell, false), cell, ma) if solid.soft else _shade(p, cell, ma))
+		var ids := PackedInt32Array(); var set := PackedVector3Array()   # set: 凹凸を付けた所。外の点は、そのまま
+		for q in t:
+			var id: int = part.call(q); var to := q
+			if id >= 0: to = place.call(q)
+			ids.append(id); set.append(to)
+		var leaves: Array[Array] = [[t, set, ids, FINE if solid.steps else 0]]
+		while not leaves.is_empty():
+			var leaf: Array = leaves.pop_back(); t = leaf[0]; set = leaf[1]; ids = leaf[2]; var left: int = leaf[3]
+			var many := 0
+			for id in ids: if id >= 0: many += 1
+			if many == 0: continue
+			if many < 3 and left > 0:   # ふちにかかる三角。粗いままだと、岩の段のへこみをまたいで、とげのように外へ出る
+				for k in 3:   # 辺のまん中を足して、六つの点にする
+					var m := posmod(k + 1, 3); var h := (t[k] + t[m]) / 2; var id: int = ids[k]
+					if ids[k] < 0 or ids[m] < 0: id = part.call(h)   # 両方が中なら、隣の三角は割れていないかもしれない。まっすぐのままにして、すき間をあけない
+					t.append(h); set.append((set[k] + set[m]) / 2); ids.append(id)   # 凹凸は、ふちへ近づくほど小さい。急に無くなると、櫛の歯のように見える
+				for n0 in range(0, 12, 3):
+					var f := PackedInt32Array(SPLIT.slice(n0, n0 + 3))
+					leaves.append([PackedVector3Array([t[f[0]], t[f[1]], t[f[2]]]), PackedVector3Array([set[f[0]], set[f[1]], set[f[2]]]), PackedInt32Array([ids[f[0]], ids[f[1]], ids[f[2]]]), left - 1])
+				continue
+			var poly := PackedVector3Array(); var core := -1
+			for k in 3:
+				var q := t[k]; var next := t[posmod(k + 1, 3)]; var here := ids[k]; var there := ids[posmod(k + 1, 3)]
+				if here >= 0: core = here; poly.append(set[k])
+				if (here >= 0) != (there >= 0):   # 境目を、中の点から外の点へ探す
+					var a := q if here >= 0 else next; var b := next if here >= 0 else q
+					for s in 7: var h := (a + b) / 2; var in_part: int = part.call(h); if in_part >= 0: a = h
+					else: b = h
+					poly.append(b)
+			if poly.size() < 3: continue
+			var ma: Material = solid.parts[core][2]
+			if not caps.has(ma): caps[ma] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
+			for k in range(1, poly.size() - 1):
+				var f := PackedVector3Array([poly[0], poly[k + 1], poly[k]] if flip else [poly[0], poly[k], poly[k + 1]]); var nor: Vector3 = (f[2] - f[0]).cross(f[1] - f[0]).normalized()
+				for p in f: caps[ma][0].append(p); caps[ma][1].append(_round(c, p, cell, true) if solid.soft else nor); caps[ma][2].append(_glint(c, i, p, solid.box) if solid.smooth else _grain(p, _round(c, p, cell, false), cell, ma) if solid.soft else _shade(p, cell, ma))
 
 # 割れ口の凹凸。0 (くぼみ) から 1 (出っぱり)。所だけで決まるので、隣り合う面の境でもずれない
 static var _n := _noise()
