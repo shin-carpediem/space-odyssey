@@ -26,8 +26,8 @@ void fragment(){
 	float joint=smoothstep(0.03+dist*0.0003,0.0,abs(T(vec2(s*0.022+f*0.05,y*0.0035))-0.5))*(1.0-flat_)*smoothstep(0.4,0.6,bed)*(1.0-damp.b); // 縦の割れ目は、層ごとに途切れる
 	vec3 c=rock.rgb*mix(1.0,0.6+0.8*ff,near);
 	float f0=f, ff0=ff, hand=smoothstep(6.0,2.5,dist), sand=0.5, chip=0.0, nick=0.0; if(hand>0.0){ // 手の届く距離だけ: 粒、欠けた段の縁、途切れる細いひび
-		float wall=hand*(1.0-flat_); sand=mix(0.5,T(q*4.1+0.17)*0.7+ff*0.3,hand); // 読む模様は三つだけ。画面いっぱいに出るので、増やすと重い
-		float r=T(vec2(q.x*0.55+f*0.12,q.y*0.37+0.4)); nick=wall*smoothstep(0.02,0.004,abs(r-0.5))*smoothstep(0.47,0.58,f0);
+		float wall=hand*(1.0-flat_); sand=mix(0.5,T(q*4.1+0.17)*0.7+ff*0.3,hand); // 読む模様は二つだけ。画面いっぱいに出るので、増やすと重い
+		nick=wall*fissure(q)*smoothstep(0.36,0.44,f0);
 		float d=T(vec2(q.x*0.21+0.3,q.y*0.46))-0.5; chip=wall*smoothstep(-0.008,0.008,d)*smoothstep(0.55,0.44,f0); // 欠けた所は一段低く、縁の陰だけが暗い
 		c*=(0.22+1.56*sand)*(1.0-0.5*chip*smoothstep(0.09,0.0,d))*(1.0-0.7*nick); f+=(sand-0.5)*0.5*hand; ff=mix(ff,sand,0.4*hand); // 苔の縁も、粒に沿ってちぎれる
 	}
