@@ -10,7 +10,7 @@ static func alive(to: Node3D) -> int:
 static func _heap(to: Node3D, ma: Material) -> Heap:   # 形は一つ。大きさ、向き、平たさがばらばらなので、同じ形には見えない。増やすと、材質ごとに描く回数が増える
 	var key := "塊%d" % ma.get_instance_id(); var had: Node = to.get_node_or_null(key)
 	if had: return had
-	var h := Heap.new(Cut.shard(0, ma), MOST); h.name = key; to.add_child(h); return h
+	var h := Heap.new(Cut.shard(0, ma), MOST); h.name = key; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; to.add_child(h); return h
 
 # 塊の形を、当たる前に作っておく
 static func warm() -> void: for q in [[false, false], [false, true], [true, false]]: Cut._chip(0, q[0], q[1])
@@ -37,6 +37,7 @@ static func _toss(to: Node3D, at: Vector3, v: Vector3, size: float, ma: Material
 	for k in 4: dip = maxf(dip, rest.length() - size * .3 - ground.call((rest + side.rotated(up, k * PI / 2)).normalized()))
 	dip = minf(dip, size * .5)
 	var top := maxf(rise, 0) / G; var n := _heap(to, ma); var i := n.take(AABB(at, Vector3.ZERO).expand(path.call(top)).expand(rest).grow(size * 2 + 1)); n.put(i, Transform3D(b, at))
+	if size > 1.2: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON   # 山の岩くずは、影がないと浮いて見える。木や岩の小さなかけらの影は見えない
 	var lie := Basis(spin, turn * sec) * b; var t := n.create_tween()
 	t.tween_method(func(q): n.put(i, Transform3D(Basis(spin, turn * q) * b, path.call(q) - up * dip * pow(q / sec, 4))), 0.0, sec, sec)
 	t.tween_callback(func(): if dusty and size > .8: Shape.spray(to, rest - up * dip, tint(ma), 8, 4 + size, .9, up))

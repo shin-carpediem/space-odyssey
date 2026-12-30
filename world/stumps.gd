@@ -87,7 +87,7 @@ func fell(f: Fragile, away: Vector3, wait := 0.0) -> bool:
 	var made := form(f.slots[0].mesh)
 	if made == null: return false
 	while _lying.size() >= LYING: _gone(_lying[0])
-	if made.heap == null: made.heap = Heap.new(made.top, LYING); add_child(made.heap)
+	if made.heap == null: made.heap = Heap.new(made.top, LYING); made.heap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(made.heap)
 	var xf := f.at; var up := xf.origin.normalized(); var axis := up.cross(away.slide(up)).normalized(); var q := Fallen.new(); _lying.append(q)
 	if axis == Vector3.ZERO: axis = xf.basis.x.normalized()
 	var hinge := xf * Vector3(0, made.high, 0); var wide := made.top.get_aabb().size.length() * xf.basis.get_scale().x + 1   # 折れ目のまわりを、どちらへ倒れても入る広さ
