@@ -8,6 +8,7 @@ func run(stage: ShotStage) -> void:
 	if t.arg("LOAD", "") != "": print("BOOT"); return   # 読み込みの長さだけを測る時
 	var p := t.planet("地球"); var all := []; var hold := t.arg("STAY", "")
 	if hold != "": await stay(p, p.wonders.filter(func(q): return q.get_meta("name") == hold)[0], t.arg("H", "昼") == "夜"); return
+	if t.arg("COLD", "") != "": await t.secs(12)   # 始まってから一つずつ進む支度 (Crash.warm_first) は、飛んで着くより先に済む
 	g.set_process(false)   # 下見: 描画の支度は、はじめの一度だけ何秒もかかるので、先に済ませる。COLD=1 なら済ませず、初めて着く時の引っかかりを測る
 	for who: String in t.arg("AT", WHO).split(",") if t.arg("COLD", "") == "" else []:
 		var n: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == who)[0]; var up := n.position.normalized()
