@@ -56,6 +56,12 @@ func add_one(id: String, mm: MultiMesh, i: int, at: Transform3D, most := INF, li
 			return
 		if own[0] == null: own[0] = MeshInstance3D.new(); own[0].transform = at; add_child(own[0])
 		own[0].mesh = m, most, limit, posts, fell)
+# 回りつづける物の置き場所を、いまの向きに合わせる。欠けも一緒に回す。裏で削っている間は動かさない
+func move(h: Host, at: Transform3D) -> void:
+	if h.task >= 0 or h.at == at: return
+	var by := at * h.at.affine_inverse(); h.at = at; h.mid = by * h.mid
+	for list: Array in [h.bites, h.full]: for i in list.size(): var b: Array = list[i]; list[i] = [by * b[0], b[1], b[2], by.basis * b[3]]
+	for c: Array[Plane] in h.chunks: for i in c.size(): c[i] = by * c[i]
 func drop(id: String) -> void:
 	var h: Host = hosts.get(id)
 	if h == null: return

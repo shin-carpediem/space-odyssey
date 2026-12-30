@@ -5,7 +5,7 @@ var w: Wounds
 
 func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); w = earth.grand; g.fauna.wait = 1e9; g.monsters.wait = 1e9
-	await heritage()
+	await heritage(); await marvel()
 
 func host(what: String) -> Breakage.Host: return w.hosts.get(w.name_of(what))
 func calm() -> void: await until(func(): return get_nodes_in_group("spell").is_empty() and get_nodes_in_group("meteor").is_empty() and w._busy.is_empty(), 20)
@@ -59,3 +59,14 @@ func bare(h: Breakage.Host) -> int:
 			var q := c[i] * u.x + c[i + 1] * u.y + c[i + 2] * u.z
 			if h.chunks.any(func(k): return Cut.within(k, h.at * q)) and h.solid.inside(q) >= 0: bad += 1
 	return bad
+
+# ほかの星の異物。同じ名の三つが別々に欠け、回りつづける歯車では、欠けも一緒に回る
+func marvel() -> void:
+	title = "異物"; var p: Planet = g.planets.filter(func(q): return Marvels.KINDS.has(q.body.theme) and q.body.theme == "steam" and not q.wonders.is_empty())[0]; var b := p.grand; var ids := b.hosts.keys().filter(func(id): return id.contains("wonder:"))
+	check(ids.size() == p.wonders.size() * 3 and b._spun.size() == p.wonders.size() * 2, "三つの異物と、その歯車が、別々に載っている %s" % [ids])
+	var h: Breakage.Host = b._spun[0][0]; var n: MeshInstance3D = b._spun[0][1]; var mesh := n.mesh; b._turn(); var edge := h.at * Vector3(88, 0, 0); b.strike(edge, 20)
+	check(await until(func(): return h.task < 0 and not h.bites.is_empty(), 20) and n.mesh != mesh, "回る歯車が欠ける")
+	if h.bites.is_empty(): return
+	var into := h.at.affine_inverse(); var was: Vector3 = into * h.bites[0][0]; await secs(2); b._turn(); var now: Vector3 = h.at.affine_inverse() * h.bites[0][0]
+	check(was.distance_to(now) < .1 and not h.at.is_equal_approx(into.affine_inverse()), "欠けは、歯車と一緒に回る"); check(range(3, b._spun.size()).all(func(i): return b._spun[i][0].bites.is_empty()), "ほかの場所の異物は、欠けない")
+	b.heal(edge, 200, 0); b.heal(edge, 200, 1); check(h.bites.is_empty() and n.mesh == mesh, "戻る")

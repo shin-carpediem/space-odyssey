@@ -183,9 +183,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
 	if body.theme == "earth":
 		Wonders.build(self); rocks = Footing.new(wonders, R)
-		for n in wonders: isles.append(Isle.around(n.position, n.get_meta("r"), R)); add_child(isles[-1])
-		for c in craters: _keep_isles(c)
-		_tell_craters()
+		_spare_feet()
 	if landable: _make_doors()
 	carved = body.map and not ridge_at.is_empty()
 	if body.theme == "earth": _free_doors(); Falls.settle(self)
@@ -193,7 +191,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		if body.gem: for n in ruins: var d := n.position.normalized(); n.position = d * (R + maxf(Gem.land(self, d), sea + 6))
 		for n in ruins: _sites.append(n.transform)
 		for n in doors: _settle_door(n)
-		if landable: Marvels.build(self)   # 街の建たない敷地が元の野山に戻り、扉も置き終えてから。先に置くと、ならした仮の地面に合わせてしまう
+		if landable and body.theme != "earth": Marvels.build(self); _spare_feet()   # 街の建たない敷地が元の野山に戻り、扉も置き終えてから。先に置くと、ならした仮の地面に合わせてしまう
 	if body.gem: gem = Gem.new(self)
 	if body.broken_moon: Shattered.build(self, sun)
 	if landable:   # みな据え終わってから
@@ -872,6 +870,10 @@ func _read_craters(over := SINK, wait := 0.0) -> void:
 
 # 自然遺産の足もとは、えぐれずに島のように残る。地面だけが下がると、岩が宙に浮く。場所は決まっているので、記録には書かない
 var isles: Array[Isle] = []
+func _spare_feet() -> void:
+	for n in wonders: isles.append(Isle.around(n.position, n.get_meta("r"), R)); add_child(isles[-1])
+	for c in craters: _keep_isles(c)
+	_tell_craters()
 func _keep_isles(c: Crater) -> void: c.kept.append_array(isles.filter(func(q): return _reaches(q, c.dir, c.r)))
 
 func _tell_craters() -> void: _tell_dents([mat], craters); _tell_dents(plants, _close)
