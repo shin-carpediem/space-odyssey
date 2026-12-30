@@ -1,6 +1,6 @@
 extends RefCounted
 # 壊す技で一部が壊れた姿を、遊ぶときと同じ場所と仕組みで撮る。  ARGS='SHOW=遺産&WHO=ウルル' tests/shot/run.sh breaks 400
-# SHOW: 遺産 (WHO に名前)、木、柱、扉、遺構、跡 (浅い跡)。 N は続けて当てる回数、NIGHT=1 で夜、HEAL=1 で回復の技で戻る途中も
+# SHOW: 遺産 (WHO に名前)、木、柱、扉、遺構、跡 (浅い跡)。 N は続けて当てる回数、AIM は最初に狙う所の番号、NIGHT=1 で夜、HEAL=1 で回復の技で戻る途中も
 var t: ShotStage; var g: Game; var p: Planet
 const REACH := 70.0   # 技が一度に壊す半径の上限 (Arcana.REACH)
 
@@ -53,16 +53,17 @@ func wonder(who: String) -> void:
 	var blow := func(i: int) -> void:   # 見えている所へ、遊ぶときと同じ半径で
 		var aim: Vector3 = n.position + up * top * [.3, .6, .15, .45, .8][i % 5] + side.cross(up) * sin(i * 2.4) * r * .6; var hit := w.ray(eye, (aim - eye).normalized(), 2000)
 		w.strike(hit if hit != Vector3.INF else aim, REACH)
-	blow.call(0); var slow := 0; var t0 := Time.get_ticks_msec()
+	var first := int(t.arg("AIM", "0")); blow.call(first); var slow := 0; var t0 := Time.get_ticks_msec()
 	while h.bites.is_empty() and Time.get_ticks_msec() - t0 < 5000: var a := Time.get_ticks_msec(); await t.process_frame; slow = maxi(slow, Time.get_ticks_msec() - a)
 	print("%s: 欠けるまで %d ミリ秒、いちばん長い一コマ %d ミリ秒" % [who, Time.get_ticks_msec() - t0, slow])
 	await t.secs(.35); await snap(who + "_1その時", at, to, lift); await t.secs(3); await snap(who + "_2一度", at, to, lift)
 	if not h.bites.is_empty():   # 割れ口を近くから
 		var into := h.at.affine_inverse(); var seen := h.bites.filter(func(q): return not h.solid.veiled(into * q[0], (into.basis * q[3]).normalized(), 14)); print("%s: 欠け %d、水の外 %d 秒" % [who, h.bites.size(), seen.size()])
-		var b: Array = (seen if seen else h.bites)[0]; var out: Vector3 = b[3].normalized(); out = (out.slide(up).normalized() if out.slide(up).length() > .2 else side) * (b[1] * 2.2 + 12); var turn := 0
+		if seen.is_empty(): seen = h.bites.duplicate()
+		seen.sort_custom(func(a, c): return a[1] > c[1]); var b: Array = seen[0]; var out: Vector3 = b[3].normalized(); out = (out.slide(up).normalized() if out.slide(up).length() > .2 else side) * (b[1] * 2.2 + 12); var turn := 0
 		while turn < 11 and (h.solid.inside(h.at.affine_inverse() * (b[0] + out.rotated(up, turn * .5))) >= 0 or w.ray(b[0] + out.rotated(up, turn * .5), -out.rotated(up, turn * .5).normalized(), out.length() - b[1] - 1) != Vector3.INF): turn += 1   # 物の中や陰に立たない
 		await snap(who + "_2近く", b[0] + out.rotated(up, turn * .5), b[0], maxf((b[0] - n.position).dot(up), 0))
-	for i in int(t.arg("N", "14")): blow.call(i + 1); await calm()
+	for i in int(t.arg("N", "14")): blow.call(first + i + 1); await calm()
 	await t.secs(4); await snap(who + "_3何度も", at, to, lift); print("%s: 欠け %d 秒" % [who, h.bites.size()]); await back(who, at, to, lift)
 
 func wood() -> void:
