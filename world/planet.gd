@@ -497,9 +497,11 @@ func ground(dir: Vector3, foot := INF) -> float: return maxf(solid(dir, foot), w
 func solid(dir: Vector3, foot := INF) -> float: return maxf(height(dir), rocks.under(dir, foot) - R) if rocks else height(dir)   # 水を除いた、地面か自然遺産の面
 func open_ground(dir: Vector3) -> float: return maxf(height(dir), water(dir))   # 自然遺産を除いた、地面か水面
 
-# その場所の水面の高さ。海か、滝つぼ
+# その場所の水面の高さ。海か、滝つぼか、滝の上の川
 func water(dir: Vector3) -> float:
-	if pools: var q := Falls.pool_at(self, dir); if not q.is_empty() and q[0] < 5: return q[1]
+	if pools:
+		var q := Falls.pool_at(self, dir); if not q.is_empty() and q[0] < 5: return q[1]
+		var top := Falls.brook(self, dir); if top > sea: return top
 	return Body.NO_SEA if body.gem else sea   # 固まった海は、地面と同じ
 
 # 人が立てる高さ。水には胸まで浸かる。foot は ground と同じ

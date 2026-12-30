@@ -70,6 +70,14 @@ static func pool_at(p: Planet, dir: Vector3) -> Array[float]:
 		var l := q.inward * dir; l *= (p.R + q.level) / l.y; var v := Vector2(l.x, l.z) - q.form.pool; return [v.length() - q.form.shore(v), q.level, q.form.deep, q.form.bank()]
 	return []
 
+# 崖の上の川の水面の高さ。川でなければ -INF
+static func brook(p: Planet, dir: Vector3) -> float:
+	for s: Site in p.pools:
+		if dir.dot(s.node_dir) < s.land: continue
+		var l := s.inward * dir; var f := s.form; l *= (p.R + s.level) / l.y; var rel := Vector2(l.x, l.z) - f.heart; var r := f._river(l.z)
+		if f.front() - l.z < f.stream.x and rel.length() < f.face(atan2(rel.x, rel.y), f.lip) and absf(l.x - r.x) < r.y: return s.level + r.z
+	return -INF
+
 # 滝のまわりの地面を下げる深さ (上げる所では負)。滝つぼを掘り、岸はなだらかな浜にして元の地面へつなぎ、崖の後ろと両脇は崖の高さまで上げる
 static func dug(p: Planet, dir: Vector3, gully := 0.0) -> float:   # gully: そこで水がもう削っている深さ
 	var q := pool_at(p, dir); var cut := 0.0

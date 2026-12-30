@@ -14,6 +14,7 @@ var lip := 60.2                 # 落ち口の水面の高さ
 var chutes: Array[Vector2] = [Vector2(0, .37)] # 落ち口ごとの、向きの真ん中と幅の半分 (ラジアン)
 var river := Vector2(4, 23)     # 上の川の幅の半分。奥と、落ち口
 var stream := Vector3(230, 60, 9)   # 川をさかのぼる長さ、その間に横へ曲がる幅、上る高さ。奥ほど細り、丘のかげで消える
+var wind := 9.0                 # 上の川が、岸から岸へくねる幅
 var flank := Vector2(1.2, 1.8)  # 崖の正面が終わり、まわりの斜面が崖の高さに届くまでの向き (ラジアン)
 var table := Vector2(30, 150)   # 崖の縁から外へ、平らな土地の続く長さと、そこから元の地面へ下りる長さ
 var span := 85.0                # 岩の模様を刻む半径。大きな崖ほど大きく
@@ -66,7 +67,7 @@ static func _noise(p: Vector3) -> float: return _n.get_noise_3dv(p)
 # 上の川の、真ん中の x、幅の半分、水面の高さ。奥へ s m さかのぼるほど細り、曲がりながら上る
 func _river(z: float) -> Vector3:
 	var s := front() - z; var k := clampf(s / stream.x, 0, 1)
-	return Vector3(9 * sin(-s * .045) * smoothstep(2, 32, s) + stream.y * k * k * (1.6 - .6 * k) + 14 * sin(k * 9) * k, lerpf(river.y, river.x, smoothstep(10, 67, s)) * (1 - .9 * smoothstep(.3, 1, k)), lip + stream.z * pow(maxf(s - 70, 0) / (stream.x - 70), 1.4))
+	return Vector3(wind * sin(-s * .045) * smoothstep(2, 32, s) + stream.y * k * k * (1.6 - .6 * k) + 14 * sin(k * 9) * k, lerpf(river.y, river.x, smoothstep(10, 67, s)) * (1 - .9 * smoothstep(.3, 1, k)), lip + stream.z * pow(maxf(s - 70, 0) / (stream.x - 70), 1.4))
 # 川筋なら 0、岸を上がりきれば 1
 func valley(at: Vector2) -> float:
 	var s := front() - at.y
@@ -171,9 +172,9 @@ func water() -> Array:   # 落ちる水 / 滝つぼ / 水煙
 # 落ちる水: 上の川から落ち口を越え、弧を描いて滝つぼへ。UV は幅の位置と落ちた高さ (m)、UV2 は落ちるのにかかった秒と幅の半分。色の r は水の厚さ、g は奥の幕なら1
 func sheet() -> ArrayMesh:
 	var m := Falls.skin("falls", {"drop": lip, "mist": mist}); m.render_priority = -2; var parts := []; var ends: Vector2 = Vector2(chutes[0].x - chutes[0].y, chutes[-1].x + chutes[-1].y); const UP := 36
-	var top := func(i: int, j: int) -> Array:   # 上の川。端の列は、縁の線に重ねる
+	var top := func(i: int, j: int) -> Array:   # 上の川。星の丸みに沿わせ、端の列は、縁の線に重ねる
 		var a := lerpf(ends.x, ends.y, j / 46.0); var to := heart + _to(a) * (face(a, lip) + .1); var k := float(i) / UP; var z := lerpf(front() - stream.x, to.y, 1 - (1 - k) ** 1.7); var r := _river(z)
-		return [Vector3(lerpf(r.x + (j / 23.0 - 1) * (r.y + 2) * 1.1, to.x, smoothstep(front() - 30, to.y, z)), r.z, z), Color(.8 * smoothstep(0, .1, k), 0, 0), Vector2((j / 23.0 - 1) * r.y, z - to.y - .1), Vector2(0, r.y + 4)]
+		return [Vector3(lerpf(r.x + (j / 23.0 - 1) * (r.y + 2) * 1.1, to.x, smoothstep(front() - 30, to.y, z)), r.z - z * z / 8000, z), Color(.8 * smoothstep(0, .45, k), 0, 0), Vector2((j / 23.0 - 1) * r.y, z - to.y - .1), Vector2(0, r.y + 4)]
 	parts.append([grid(46, UP, top, false), Transform3D(), m])
 	for c in chutes:
 		var way := _along(c.x - c.y, c.x + c.y)

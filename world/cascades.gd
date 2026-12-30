@@ -4,7 +4,7 @@ static func named(who: String) -> Cascade:
 	var c := Cascade.new()
 	match who:
 		"エンジェルフォール":   # 切り立った卓状の岩山の縁から、細い一筋がとても高く落ち、途中で霧にほどける
-			c.lip = 172; c.skirt = Vector2(64, 30); c.rim = [172, 177, 190, 203, 204, 196, 188, 182, 180, 180, 180, 180, 180]; c.heart.y = -150; c.span = 170; c.chutes = [Vector2(.01, .027)]; c.flank = Vector2(.6, 1.95); c.table = Vector2(110, 250); c.stream = Vector3(300, 90, 6); c.turn = 2.09; c.river = Vector2(10, 5); c.mist = 1
+			c.lip = 172; c.skirt = Vector2(64, 30); c.rim = [172, 177, 190, 203, 204, 196, 188, 182, 180, 180, 180, 180, 180]; c.heart.y = -150; c.span = 170; c.chutes = [Vector2(.01, .027)]; c.flank = Vector2(.6, 1.95); c.table = Vector2(110, 250); c.stream = Vector3(300, 90, 6); c.wind = 20; c.turn = 2.09; c.river = Vector2(10, 5); c.mist = 1
 			c.land = {"top": 5.0, "swell": 9.0, "back": 0.0, "side": 0.0, "stair": 7.0}; c.pool.y = 52; c.girth = Vector2(23, 1); c.deep = 5; c.splash = 9
 			c.rocks = [Vector3(-19, 5.5, 34), Vector3(17, 4.2, 31), Vector3(25, 3.0, 47), Vector3(-26, 3.6, 50), Vector3(-9, 2.6, 27), Vector3(20, 2.4, 66)]
 		"ナイアガラの滝":   # 低く平らな台地が、馬のひづめの形にえぐれ、その縁いっぱいから厚い水が落ちる

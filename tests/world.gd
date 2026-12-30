@@ -105,7 +105,7 @@ func run() -> void:
 		var form: Cascade = q.form; var who: String = q.node.get_meta("name"); var lip := 0; var lifted := 0.0; var foot := 1e9; var span := 0.0   # 落ち口の水は、縁の岩のすぐ上で折れる。離れていると、岸から見て空に重なる
 		for w3: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			foot = minf(foot, w3.y); span = maxf(span, absf(w3.x) * 2)
-			if w3.y < form.lip - 2 or w3.y > form.lip - .3: continue
+			if w3.y < form.lip - 2 or w3.y > form.lip - .3 or w3.z < form.front() - form.shelf(0) - form.skirt.y - 25: continue   # 奥の川は除く
 			var rel := Vector2(w3.x, w3.z) - form.heart; var a := atan2(rel.x, rel.y); lip += 1; lifted = maxf(lifted, range(-20, 21).map(func(k): return rel.distance_to(Vector2(sin(a + k * .01), cos(a + k * .01)) * form.face(a + k * .01, w3.y))).min())   # 曲がった縁では、いちばん近い岩まで
 		check(lip > 8 and lifted < 4.5 and absf(foot) < .5, "%s: 水は縁の岩に沿って折れ、滝つぼの水面まで届く (%d、いちばん離れて %.1f m、足もと %.1f)" % [who, lip, lifted, foot])
 		drops[who] = form.lip; broad[who] = span; strands[who] = form.chutes.size()
@@ -117,6 +117,14 @@ func run() -> void:
 		for i in range(70, int(form.stream.x) + 20, 5): for x in range(-50, 50, 2):
 			var at := Vector2(form._river(form.front() - i).x + x, form.front() - i); var gap := absf(form.summit(at) - form.summit(at + Vector2(1, 0))); if gap > 2.2 and at.y < form.heart.y - 10: torn.append([q.node.get_meta("name"), at, snappedf(gap, .1)])
 	check(torn.is_empty(), "滝の上の川の岸に、裂け目がない %s" % [torn.slice(0, 6)])
+	var dry := []   # 上の川は、見える水面に胸まで浸かって渡れ、奥でも地面から浮かない
+	for q in p.pools:
+		var form: Cascade = q.form
+		for i in range(5, int(form.stream.x * .8), 10):
+			var r := form._river(form.front() - i); var at: Vector3 = (q.node.transform * Vector3(r.x, 0, form.front() - i)).normalized(); var h := p.water(at) - p.solid(at)
+			var rel := Vector2(r.x, form.front() - i) - form.heart; if rel.length() > form.face(atan2(rel.x, rel.y), form.lip) - 2: continue   # まだ落ち口の先
+			if absf(p.water(at) - q.level - r.z) > .1 or h < -3 or h > 5: dry.append([q.node.get_meta("name"), i, snappedf(h, .1)])
+	check(dry.is_empty(), "滝の上の川の水面は、川底のすぐ上にある %s" % [dry.slice(0, 8)])
 	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
 	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
 	var blocked := []   # 滝の岩が、扉や街の道にかかる所
