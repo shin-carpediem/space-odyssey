@@ -12,6 +12,7 @@ class Solid:
 	var box: AABB; var smooth := false; var soft := false   # smooth: 水晶。割れ口は、凹凸のない大きな平らな面 / soft: 砂。割れ口は、丸くなめらかなくぼみ
 	var cover := PackedVector3Array(); var _veil: TriangleMesh   # 前にかかる水の幕や、水面の三角形。その裏の割れ口は、外から見えない
 	var bed := PackedVector3Array()   # 上を流れる水を支える、川底の岩の中の点。抜けると、水だけが宙に残る
+	var steps := false        # 段のある崖 (滝)。割れ口のふちを細かく割らないと、段のへこみをまたいで、とげのように外へ出る
 	var tufts := {}          # 塊ごと落ちる緑 (材質 -> 頂点ごとの塊の番号)。岩のようには割れない
 	func scope() -> AABB: return box   # 割れ口を探すのは、この中だけ
 	var _faces := PackedVector3Array(); var _part := PackedInt32Array(); var _tri: TriangleMesh; var _lock := Mutex.new()
@@ -98,6 +99,7 @@ class Solid:
 # core(材質) が中身の材質を返す
 static func read(m: Mesh, core: Callable) -> Solid:
 	var s := Solid.new(); s.box = m.get_aabb()
+	s.steps = m.has_meta("cover")
 	for w: Mesh in m.get_meta("cover", []): for i in w.get_surface_count(): s.cover.append_array(faces(w.surface_get_arrays(i)))
 	for i in m.get_surface_count():
 		var a := m.surface_get_arrays(i); var ma := m.surface_get_material(i); a[Mesh.ARRAY_TANGENT] = null
@@ -289,6 +291,7 @@ static func _mix(a: Array, g: int, h: int, t: float) -> int:
 		else: a[n] = null   # 骨や独自の値は、削る物には使っていない
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; return v.size() - 1
 
+const FINE := .25            # ふちを横切る辺を、長さの半分まで細かく割る (二乗の割合)。これより細かいと、割るたびに長い辺ができて終わらない
 # 塊の i 番目の面のうち、もとの形の中にある所へ、割れ口を張る。caps: 中身の材質 -> [頂点, 向き, 色]
 static func _cap(caps: Dictionary, c: Array[Plane], i: int, rim: PackedVector3Array, old: Array, solid: Solid, now: Solid, cell: float) -> void:
 	var known := {}; var n := -c[i].normal; var mid := Vector3.ZERO
@@ -314,10 +317,16 @@ static func _cap(caps: Dictionary, c: Array[Plane], i: int, rim: PackedVector3Ar
 		return bump[key]
 	var heap: Array[PackedVector3Array] = []
 	for k in rim.size(): heap.append(PackedVector3Array([mid, rim[k], rim[posmod(k + 1, rim.size())]]))
+	var spare := 20000 if solid.steps else 0   # ふちを細かく割る回数の上限
 	while not heap.is_empty():
 		var t: PackedVector3Array = heap.pop_back(); var most := 0.0; var e := 0
-		for k in 3: var d: float = t[k].distance_squared_to(t[posmod(k + 1, 3)]); if d > most: most = d; e = k
-		if most > cell * cell:   # 長い辺をまん中で割る。隣の面とも同じ点で割れるので、すき間ができない
+		for k in 3:   # 段のある崖では、もとの形のふちを横切る辺を、さらに細かく割る
+			var q0: Vector3 = t[k]; var q1: Vector3 = t[posmod(k + 1, 3)]; var d := q0.distance_squared_to(q1)
+			if d <= most or d <= cell * cell * (FINE if spare > 0 else 1.0): continue
+			if d <= cell * cell: var in0: int = part.call(q0); var in1: int = part.call(q1); if (in0 >= 0) == (in1 >= 0): continue
+			most = d; e = k
+		if most > 0: spare -= 1
+		if most > 0:   # 長い辺をまん中で割る。隣の面とも同じ点で割れるので、すき間ができない
 			var h := (t[e] + t[posmod(e + 1, 3)]) / 2; heap.append(PackedVector3Array([t[e], h, t[posmod(e + 2, 3)]])); heap.append(PackedVector3Array([h, t[posmod(e + 1, 3)], t[posmod(e + 2, 3)]])); continue
 		var flip: bool = (t[2] - t[0]).cross(t[1] - t[0]).dot(n) < 0   # 表裏は、凹凸を付ける前の向きで決める
 		var ids: Array[int] = [part.call(t[0]), part.call(t[1]), part.call(t[2])]; var poly := PackedVector3Array(); var core := -1
