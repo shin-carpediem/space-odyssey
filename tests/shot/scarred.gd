@@ -1,6 +1,6 @@
 extends RefCounted
 # 壊れた物の前に留まる。枝と main の一コマの重さを、同じ所と向きで比べる (heavy/ab.mjs)。欠ける仕組みのない版でも動き、その版では山と柱は無傷のまま写る
-# WHAT: 遺産の名前、柱、森。 N: 当てる回数 (0 なら無傷)。 AGAIN=1: 番が来るたびに、もう一度当てる (壊した直後)。 NIGHT=1: 夜
+# WHAT: 遺産の名前、柱、森。 N: 当てる回数 (0 なら無傷)。 AGAIN=1: 番が来るたびに、もう一度当てる (壊した直後)。森では、もう折れた木も、もう一度倒す。 NIGHT=1: 夜
 var t: ShotStage; var g: Game; var p: Planet
 
 func run(stage: ShotStage) -> void:
@@ -18,7 +18,7 @@ func run(stage: ShotStage) -> void:
 		var all := p.things_near(spot, 400).filter(func(f): return f.kind == Fragile.TREE); var most := -1; var mid := spot
 		for f in all.slice(0, 80): var many: int = all.filter(func(q): return q.pos().distance_to(f.pos()) < 40).size(); if many > most: most = many; mid = f.pos()
 		var out := (mid - spot).normalized(); eye = mid - out * 26; to = mid + mid.normalized() * 3; up = mid.normalized()
-		hit = func(i: int) -> void: var at := mid + out.rotated(up, i * 2.4) * (0.0 if i == 0 else 14.0); t.m._break(p, p.things_near(at, 16).filter(func(f): return f.shown), true, at + out * 4, 16)
+		hit = func(i: int) -> void: var at := mid + out.rotated(up, i * 2.4) * (0.0 if i == 0 else 14.0); t.m._break(p, p.things_near(at, 16).filter(func(f): return f.shown or i > n), true, at + out * 4, 16)
 	else:
 		var foot: Vector3; var high: float; var wide: float
 		if gem: await t.land(p, p.gem.pillars[0].foot.normalized()); var all: Array = p.gem.pillars.filter(func(q): return q.h > 40 and q.h < 160); var q = all[0]; foot = q.foot; high = q.h; wide = q.w; up = q.up
