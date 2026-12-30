@@ -39,11 +39,11 @@ void fragment(){
 	float moss=(1.0-fresh)*max(ledge*0.9,damp.g*smoothstep(0.45,0.6,g*0.5+f*0.5+0.16*velvet_)*(0.8+0.3*velvet_)*(1.0-0.75*land.y))*(1.0-0.8*land.x); // しぶきのかかる壁にも。乾いた土地や雪の中では少ない
 	if(moss>0.0){ // 裸の岩では読まない
 		vec3 turf=mix(mix(vec3(0.026,0.032,0.010),vec3(0.066,0.074,0.026),ff*0.4+f*0.6)*(0.7+0.6*g),vec3(0.078,0.060,0.040)*(0.6+0.6*f),0.7*smoothstep(0.5,0.6,textureLod(tex,p.xz*0.0031+0.2,1.0).r+(f-0.5)*0.12)*flat_*step(8.0,p.y)); // 上の面では、まわりの地面と同じく、草のあいだに土がのぞく
-		turf*=1.0+velvet_*vec3(0.5,1.1,0.1)*(0.4+0.8*g); // 日の弱い壁でも、苔だと分かる緑
+		turf*=1.0+velvet_*vec3(0.3,0.95,0.25)*(0.4+0.8*g); // 日の弱い壁でも、苔だと分かる緑
 		vec3 soil=mix(vec3(0.30,0.22,0.12),vec3(0.40,0.29,0.14),g)*(0.45+0.5*f+0.4*ff);
 		c=mix(c,mix(turf,soil,land.y*smoothstep(0.75,0.35,damp.g*(1.0-flat_)+(g-0.5)*0.6)),moss*(1.0-0.75*front*(1.0-flat_)*(1.0-0.7*velvet_)));
 	}
-	c*=mix(1.0,0.42,wet);
+	c*=mix(1.0,0.42+0.3*velvet_,wet)*(1.0+0.35*velvet_); // 緑の崖は、日陰でも黒く沈まない
 	float px=length(fwidth(p)); float fine=smoothstep(0.2,0.03,px)*smoothstep(0.08,0.45,dot(NORMAL,VIEW)); // 斜めに見て、1画素に何十cmも入る所では凹凸を付けない。付けると点線になる
 	float snow=0.0; if(land.x>0.0){ // 雪: 上の面を覆い、壁では張り出した層の上にだけ細く残る。水のかかる所では溶ける
 		float over; layers(tex,star,length(star)-R+0.9,f,dist,over);

@@ -12,9 +12,10 @@ static func named(who: String) -> Cascade:
 			c.land = {"top": 1.6, "swell": 1.6, "back": 1.5, "side": 0.0, "stair": 1.0}; c.sink = 12; c.turn = .73; c.flank = Vector2(.62, 1.3); c.table = Vector2(20, 100); c.stream = Vector3(260, -70, 3); c.pool.y = 50; c.girth = Vector2(36, 1.34)
 			c.rocks = [Vector3(-60, 3.2, 52), Vector3(61, 4.0, 50), Vector3(55, 2.4, 61), Vector3(-54, 2.0, 63), Vector3(-9, 1.8, 13), Vector3(12, 2.2, 12)]
 		"プリトヴィツェ":   # 緑に覆われた低い崖が段になり、段ごとに湖をためて、堰のあちこちから細い水が落ち、下の湖へ続く
-			c.lip = 27; c.steps = [Vector3(18.5, 15, .35), Vector3(11, 17, -.4), Vector3(4.5, 13, .3)]; c.lakes = true; c.green = .8; c.shrubs = 170; c.turn = PI
+			c.lip = 38; c.steps = [Vector3(33, 13, .2), Vector3(23.5, 21, -.2), Vector3(17, 15, .15)]; c.spans = [Vector2(-2, .4), Vector2(-2, 2), Vector2(-.06, 2)]; c.lakes = true; c.green = .8; c.shrubs = 170; c.turn = PI
 			c.rim = [118, 119, 126, 138, 142, 138, 134, 130, 128, 126, 125, 125, 125]; c.heart.y = -100; c.span = 125; c.river = Vector2(14, 60); c.splash = 1
-			c.chutes = [Vector2(-.5, .05), Vector2(-.33, .035), Vector2(-.17, .07), Vector2(.04, .045), Vector2(.2, .08), Vector2(.42, .04), Vector2(.58, .055)]
+			c.chutes = [Vector2(-.47, .02), Vector2(-.27, .075), Vector2(.02, .022), Vector2(.14, .014), Vector2(.52, .07)]   # 太い滝が、段ごとに違う所から落ちる。いちばん大きいのは、左の途切れた段の所で、湖から滝つぼまで一度に落ちる
+			c.spills = [[Vector2(-.56, .045), Vector2(-.36, .015), Vector2(-.06, .055), Vector2(.21, .018)], [Vector2(-.5, .013), Vector2(-.22, .095), Vector2(.1, .025), Vector2(.33, .05), Vector2(.64, .014)], [Vector2(.18, .07), Vector2(.36, .015), Vector2(.53, .032)]]
 			c.land = {"top": 2.0, "swell": 3.0, "back": 3.0, "side": 0.0, "stair": 1.5}; c.flank = Vector2(.72, 1.4); c.table = Vector2(40, 190); c.stream = Vector3(260, 60, 1); c.pool.y = 50; c.girth = Vector2(31, 1.35); c.deep = 5
 			c.rocks = [Vector3(-39, 2.6, 36), Vector3(41, 3.0, 40), Vector3(-30, 1.8, 29), Vector3(28, 2.0, 31)]
 		"グトルフォス":   # 雪の野を来た幅の広い川が、斜めに削がれた段で受けられ、向きを変えて、野にえぐれた峡谷へもう一度落ちる

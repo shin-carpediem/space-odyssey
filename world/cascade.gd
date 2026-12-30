@@ -25,6 +25,8 @@ var splash := 7.0               # 落ちる水の外側へ、岩が濡れる幅
 var mist := 0.0                 # 落ちる途中で霧にほどける強さ
 var taper := false              # 段が、崖の両端へ行くほど細くなって消えるか
 var lakes := false              # 段に水をためるか。水は段ごとに、縁の堰の別の所から落ちる
+var spans: Array[Vector2] = []  # 湖の段が、どの向きからどの向きまで続くか。途切れた所では、上の段の水が下の段まで一度に落ちる。空なら、どの段も端から端まで
+var spills: Array[Array] = []   # 湖の段ごとの落ち口。chutes と同じ数え方
 var green := 0.0                # 崖じゅうに苔と草の付く濃さ
 var shrubs := 0                 # 段と岸と崖の上に茂る木の数
 var rocks: Array[Vector3] = [Vector3(-27, 6.5, 40), Vector3(30, 5.0, 45), Vector3(-34, 3.4, 52), Vector3(21, 3.0, 36), Vector3(36, 2.6, 62), Vector3(-13, 2.8, 33)]   # 滝つぼの大岩: x, 半径, z
@@ -38,12 +40,17 @@ func bank() -> float: return 35 * pow(girth.y, 1.4)   # 岸から外へ、元の
 # 崖の裾の外まわり: 向き a (0 が正面) での、中心からの距離
 func edge(a: float) -> float:
 	a = wrapf(a, -PI, PI); var u := absf(a) / PI * 12; var i := mini(int(u), 11); var k := smoothstep(0, 1, u - i)
-	return lerpf(rim[i], rim[i + 1], k) + (2.6 * sin(a * 7 + 1) + 1.8 * sin(a * 17 + a * a)) * smoothstep(.3, .7, absf(a))
+	return lerpf(rim[i], rim[i + 1], k) + (5 * sin(a * 5) + 2.5 * sin(a * 11) if lakes else 0.0) + (2.6 * sin(a * 7 + 1) + 1.8 * sin(a * 17 + a * a)) * smoothstep(.3, .7, absf(a))
 # 高さ y より下にある段が、崖を奥へ引っこめる長さ
 func shelf(a: float, y := 1e9) -> float:
 	var sum := 0.0; var keep: float = 1.0 - smoothstep(flank.x * .7, lerpf(flank.x, flank.y, .6), absf(wrapf(a, -PI, PI))) if taper else 1.0
-	for q: Vector3 in steps: sum += keep * q.y * (1 + q.z * clampf(wrapf(a, -PI, PI) / .8, -1, 1)) * smoothstep(q.x - 1.4, q.x + 1.4, y)
+	for i in steps.size():
+		var q: Vector3 = steps[i]; var bend: float = .28 * sin(a * 6 + q.x) + .12 * sin(a * 13 + q.x * 3) if lakes else 0.0   # 湖の縁は、入り江と岬に曲がる
+		sum += keep * _on(i, a) * q.y * (1 + bend + q.z * clampf(wrapf(a, -PI, PI) / .8, -1, 1)) * smoothstep(q.x - 1.4, q.x + 1.4, y)
 	return sum
+func _on(i: int, a: float) -> float:   # 上から i 番めの段が、向き a にあるか。途切れる所へは、細って消える
+	if spans.is_empty(): return 1.0
+	var w: Vector2 = spans[i]; return smoothstep(w.x, w.x + .12, wrapf(a, -PI, PI)) * smoothstep(w.y, w.y - .12, wrapf(a, -PI, PI))
 func front() -> float: return heart.y + edge(0)   # 正面の崖の z
 func side(a: float) -> float: return smoothstep(flank.x, flank.y, absf(a))   # 0 が正面の崖、1 が後ろの土地
 func span_out() -> float: var far: float = rim.max(); return far + 5 + table.x + table.y   # 土地を上げる、いちばん遠い所
@@ -163,17 +170,20 @@ func _brim(q: Vector3, a: float) -> float: return face(a, q.x - 1.5)
 func _dam(q: Vector3) -> ArrayMesh:
 	var at := func(i: int, j: int) -> Array:
 		var a := lerpf(-flank.y, flank.y, j / 150.0); var low := smoothstep(1.5, -.5, _gap(q, a)); var crest := BRIM + lerpf(.7 + .5 * _noise(Vector3(a * 20, q.x, 0)), -.12, low)
-		var y: float = q.x + [-1.5, crest * .7, crest, crest * .6, -2.4][i]; var p: Vector2 = heart + _to(a) * (_brim(q, a) + [-3.2, -2.0, -.9, -.2, 0.0][i] if i < 4 else face(a, y) - .1); var v := Vector3(p.x, y, p.y); return [v, _damp(v), Vector2.ZERO, Vector2.ZERO]
+		var y: float = q.x + [-1.5, crest * .7, crest, crest * .6, -2.4][i]; var p: Vector2 = heart + _to(a) * (_brim(q, a) - 5 * (1 - _on(steps.find(q), a)) + [-3.2, -2.0, -.9, -.2, 0.0][i] if i < 4 else face(a, y) - 1.4); var v := Vector3(p.x, y, p.y); return [v, _damp(v), Vector2.ZERO, Vector2.ZERO]
 	return Cascade.grid(150, 4, at, false)
 
-# 段ごとの落ち口。上の段とは少しずらす
-func _spills(q: Vector3) -> Array: var n := steps.find(q) + 1; return chutes.map(func(c): return Vector2(c.x + .085 * (n if n % 2 else -n / 2), c.y * (1 + .35 * sin(c.x * 9 + n * 2))))
-func _gap(q: Vector3, a: float) -> float: return _spills(q).reduce(func(d, c): return minf(d, (absf(a - c.x) - c.y) * edge(a)), 1e9)   # 落ち口の端から、横へ何 m か
+func _gap(q: Vector3, a: float) -> float: return spills[steps.find(q)].reduce(func(d, c): return minf(d, (absf(a - c.x) - c.y) * edge(a)), 1e9)   # 落ち口の端から、横へ何 m か
+
+# 上から i 番めの落ち口 (0 が崖の上) の水が、向き a で落ちる先の高さ
+func _foot(i: int, a: float) -> float:
+	for k in range(i, steps.size()): if _on(k, a) > .5: return steps[k].x + BRIM
+	return 0.0
 
 # 段にたまる湖。崖の裾から堰の内側まで
 func _lake(q: Vector3) -> ArrayMesh:
 	var at := func(i: int, j: int) -> Array:
-		var a := lerpf(-flank.y, flank.y, j / 90.0); var p := heart + _to(a) * lerpf(face(a, q.x + 1.6) - 3, _brim(q, a) - .3, i / 3.0); return [Vector3(p.x, q.x + BRIM, p.y), Color.WHITE, Vector2.ZERO, Vector2.ZERO]
+		var a := lerpf(-flank.y, flank.y, j / 90.0); var p := heart + _to(a) * lerpf(face(a, q.x + 1.6) - 3, _brim(q, a) - .3, i / 3.0) - _to(a) * 5 * (1 - _on(steps.find(q), a)); return [Vector3(p.x, q.x + BRIM, p.y), Color.WHITE, Vector2.ZERO, Vector2.ZERO]
 	return Cascade.grid(90, 3, at, false)
 
 # 茂る木の立つ所: 段の上、滝つぼの岸、落ち口のあいだの岩と崖の上の縁
@@ -183,7 +193,7 @@ func grove() -> Array:
 		if out.size() >= shrubs: break
 		var a := (fposmod(i * .618, 1) - .5) * 2 * lerpf(flank.x, flank.y, .4); var spot := i % 4; var q: Vector2; var y: float; var small := 1.0
 		if lakes and spot % 2 == 0:   # 堰の上に、水の落ちる所を避けて並ぶ低い茂み
-			var on: Vector3 = steps[i / 2 % steps.size()]; if _gap(on, a) < 2: continue
+			var on: Vector3 = steps[i / 2 % steps.size()]; if _gap(on, a) < 2 or _on(steps.find(on), a) < .9: continue
 			q = heart + _to(a) * (_brim(on, a) - 1.2); y = on.x + BRIM + .2; small = .55; spot = 0
 		elif spot == 0 and steps: var on: Vector3 = steps[i / 4 % steps.size()]; q = heart + _to(a) * (face(a, on.x - 1.5) - 2.5 - fposmod(i * 2.7, 1) * (on.y - 4)); y = on.x - 1.3
 		elif spot == 1: var ray := Vector2.from_angle(i * 2.4); var e := 2 + 20 * fposmod(i * .37, 1); q = pool + ray * (shore(ray) + e); y = .13 * e - .2
@@ -211,10 +221,9 @@ func sheet() -> ArrayMesh:
 		return [Vector3(lerpf(r.x + (j / 23.0 - 1) * _reach(z), to.x, smoothstep(to.y - 30, to.y, z)) * wide, r.z - z * z / 8000, z * wide), Color(.8 * smoothstep(.11, .45, k), 0, 0), Vector2((j / 23.0 - 1) * r.y, z - to.y - .1), Vector2(0, r.y + 4)]
 	parts.append([grid(46, UP, top, false), Transform3D(), m])
 	if lakes:
-		var veil := Falls.skin("falls", {"drop": 40.0}); veil.render_priority = -2
+		var veil := Falls.skin("falls", {"drop": 40.0, "bright": 1.0}); veil.render_priority = -2
 		for i in steps.size() + 1:
-			var from: float = steps[i - 1].x + BRIM if i else lip; var foot: float = steps[i].x + BRIM if i < steps.size() else 0.0
-			for c in (_spills(steps[i - 1]) if i else chutes): parts.append([_ribbon(c, from, foot), Transform3D(), veil])
+			for c in (spills[i - 1] if i else chutes): parts.append([_ribbon(c, steps[i - 1].x + BRIM if i else lip, _foot(i, c.x)), Transform3D(), veil])
 		return Shape.merge(parts)
 	for c in chutes:
 		var way := _along(c.x - c.y, c.x + c.y)
@@ -250,8 +259,8 @@ func _spout() -> Vector3:
 func basin() -> ArrayMesh:
 	var at := func(i: int, j: int) -> Array:
 		var a := TAU * j / 60; var q := pool + Vector2(cos(a), -sin(a)) * (shore(Vector2(cos(a), -sin(a))) + 4) * i / 6; return [Vector3(q.x, -q.length_squared() / 8000, q.y), Color.WHITE, Vector2.ZERO, Vector2.ZERO]
-	var parts := [[grid(60, 6, at, true), Transform3D(), Falls.water(Vector3(.035, .15, .14), 1.0, _spout())]]
-	if lakes: var still := Falls.water(Vector3(.03, .19, .16), 0.0); for q in steps: parts.append([_lake(q), Transform3D(), still])
+	var parts := [[grid(60, 6, at, true), Transform3D(), Falls.water(Vector3(.035, .24, .20) if lakes else Vector3(.035, .15, .14), 1.0, _spout())]]
+	if lakes: var still := Falls.water(Vector3(.035, .24, .20), 0.0); for q in steps: parts.append([_lake(q), Transform3D(), still])
 	return Shape.merge(parts)
 
 # 滝の足もとから立つ水煙。いつもこちらを向く板。UV2 が板の中心からのずれ、色の g は濃さ
@@ -259,9 +268,11 @@ func spray() -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var boards := []   # [場所, 幅と高さの半分, 濃さ]
 	var ends := Vector2(chutes[0].x - chutes[0].y, chutes[-1].x + chutes[-1].y); var span: float = _along(ends.x, ends.y)[-1]
 	var tall := clampi(roundi(span / 9.5), 3, 8); var low := clampi(roundi(span / 12), 2, 6); var big := clampf(span / tall / 9.5, .8, 1.5) * clampf(sqrt((steps[-1].x if steps else lip) / 60), .55, 1.1); if chutes.size() == 1 and span > 60: ends *= .72   # 曲がった縁では、奥にこもる
+	var feet: Array = range(1, steps.size() + 1).reduce(func(all, i): return all + spills[i - 1].filter(func(c): return c.y > .04 and _foot(i, c.x) == 0), []) if lakes else []
 	for i in tall + low:   # 高く立つものと、水面を這うもの
-		var flat_ := i >= tall; var a := lerpf(ends.x, ends.y, (i - tall + .5) / low if flat_ else (i + .5) / tall); var q := heart + _to(a) * edge(a) + _off(a) * ((15.0 if flat_ else 9.0) + 2.5 * sin(i * 1.9)); var r := (11.0 + 3 * sin(i * 2.3)) * big
-		boards.append([Vector3(q.x, r * (.12 if flat_ else .5), q.y), Vector2(r, r * (.35 if flat_ else .8)), lerpf(1, .6, mist) * (.4 if lakes else 1.0)])
+		var flat_ := i >= tall; var a := lerpf(ends.x, ends.y, (i - tall + .5) / low if flat_ else (i + .5) / tall); if feet: a = feet[i % feet.size()].x + feet[i % feet.size()].y * .6 * sin(i * 2.1)
+		var q := heart + _to(a) * edge(a) + _off(a) * ((15.0 if flat_ else 9.0) + 2.5 * sin(i * 1.9)); var r := (11.0 + 3 * sin(i * 2.3)) * big
+		boards.append([Vector3(q.x, r * (.12 if flat_ else .5), q.y), Vector2(r, r * (.35 if flat_ else .8)), lerpf(1, .6, mist) * (.6 if lakes else 1.0)])
 	if mist > 0:   # 落ちる途中でほどけた水。下ほど大きく淡い
 		for i in 9:
 			var k := i / 8.0; var y := lip * lerpf(.66, .07, k); var c: Vector2 = chutes[0]; var q := heart + _to(c.x) * face(c.x, lip) + _off(c.x) * (4.4 * sqrt(2 * (lip - y) / 9.8) + 5); var r := lerpf(7, 18, k)
