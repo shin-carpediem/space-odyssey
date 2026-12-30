@@ -87,6 +87,7 @@ func away(d: Vector3) -> float: return _off(d, 1.0) / 1.19   # 1.19 は、下の
 func _off(d: Vector3, run: float) -> float: return d.distance_to(_core(d, run))
 func _q(d: Vector3, R: float, run: float) -> float:   # 芯からの隔たりが、その場所の半幅の何倍か。幅はまっすぐに揃えず、ゆっくり広がり狭まる
 	var c := _core(d, run); var s := a.distance_to(c) * R / r; return d.distance_to(c) * R / (r * (1 + .12 * sin(s * 1.7) + .07 * sin(s * 4.3 + 1)))
+func far(d: Vector3, R: float) -> float: return _q(d, R, _run())
 func lift(d: Vector3, R: float) -> float:
 	if d.distance_to(dir) * R > span + r * 2.1: return 0.0
 	return rim(_q(d, R, _run()))

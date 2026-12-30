@@ -65,8 +65,9 @@ class Crater:
 	var dir: Vector3; var r: float; var depth := 0.0   # depth はいまの深さ。from から goal へ、少しずつ移る
 	var from := 0.0; var goal := 0.0; var t := 1.0; var sec := SINK   # sec は行き先に届くまでの秒。t が負の間は、まだ動かない
 	func away(d: Vector3) -> float: return dir.distance_to(d)   # 向き d が、芯からどれだけ離れているか (星の半径を 1 として)。長い溝 (trench.gd) は、線からの隔たりを返す
+	func far(d: Vector3, big: float) -> float: return d.distance_to(dir) * big / r   # 芯からの隔たりが、半径の何倍か
 	func core(_d: Vector3) -> Vector3: return dir   # 向き d に、いちばん近い芯
-	func lift(d: Vector3, big: float) -> float: return rim(d.distance_to(dir) * big / r)   # 向き d での上げ下げ。big は星の半径
+	func lift(d: Vector3, big: float) -> float: return rim(far(d, big))   # 向き d での上げ下げ。big は星の半径
 	func rim(q: float) -> float: return depth * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q)) if q < 1.7 else 0.0   # q は、芯からの隔たりが半径の何倍か
 	var kept: Array[City] = []   # 守られていて、この穴が及ばなかった街
 	func bank(d: Vector3) -> float: return kept.reduce(func(k: float, c: City): return k * c.bank(d, r), 1.0) if kept else 1.0
@@ -683,6 +684,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 					fi.multimesh = fm; fi.visibility_range_begin = NEAR
 					fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					root.add_child(fi); slots.append(fm)
+				if kind == "grass" and not body.gem: mmi.set_meta("tufts", r[kind])   # 穴や溝が動き終わったら、置き直す (_press)
 				root.add_child(mmi)
 				if kind in ["tree", "rock"]:
 					for i in r[kind].size():
@@ -925,7 +927,7 @@ func _reshape(over := SINK, wait := 0.0) -> void:
 	for k in chunks:
 		var c: Dictionary = chunks[k]
 		if not _over(c, _moving, 1.7): continue
-		_margin(c); _under.append(k)
+		_loosen(c); _margin(c); _under.append(k)
 		if not c.things.is_empty() and not k in _redraw and _over(c, _moving, 1.15): _redraw.append(k)
 	_riding = []
 	for d in doors: _ride(d, false)
@@ -962,6 +964,7 @@ func stir(dt: float) -> bool:
 	_redraw = _redraw.slice(4)
 	for k in _trail.slice(0, 12): if chunks.has(k): _follow(chunks[k])
 	_trail = _trail.slice(12)
+	_press()
 	if still(): return false
 	var fires := get_tree().get_nodes_in_group("fire").filter(func(n): return n.get_parent() == self)
 	var was := fires.map(func(n): return dip(n.position.normalized(), _moving, _bare(n)))
@@ -990,8 +993,35 @@ func _margin(c: Dictionary) -> void:   # 地面は上下にしか動かない。
 var _calm := {}   # 形 → 調べない材質。材質が二つある近くの木は、調べるまま (null)
 func _dress(c: Dictionary, dented: bool) -> void:
 	for n: MultiMeshInstance3D in (c.props.get_children() if c.props else []):
-		var m: Material = null if dented else _calm_of(n.multimesh.mesh)
+		var m: Material = null if dented and not n.has_meta("loose") else _calm_of(n.multimesh.mesh)
 		if n.material_override != m: n.material_override = m
+
+# 溝や穴が動き終わった地形の草は、動いた先の高さに置き直し、毎コマの計算をやめる。草は草木の点のほとんどを占める。何もかからない草と同じ軽さになる
+var _heap := []   # 置き直す途中: [描く物, 置き直した草, 次に見る番号, その地形にかかる穴]
+func _press() -> void:
+	var stop := Time.get_ticks_usec() + 500   # 一コマに少しずつ
+	while not _heap.is_empty() and Time.get_ticks_usec() < stop:
+		var q: Array = _heap[0]
+		if not is_instance_valid(q[0]): _heap.pop_front(); continue
+		var n: MultiMeshInstance3D = q[0]; var tufts: Array = n.get_meta("tufts"); var had := n.multimesh; var i: int = q[2]; q[2] += 1
+		if i < tufts.size():
+			var to := _pressed(tufts[i], q[3]); var tint := had.get_instance_color(i) if had.use_colors else Color.WHITE
+			if to[1] > .02: q[1].append([(to[0] as Transform3D).scaled_local(Vector3.ONE * to[1]), Color(tint, 1.0 - to[2])])
+			continue
+		_heap.pop_front(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = had.mesh; mm.custom_aabb = had.get_aabb(); mm.instance_count = q[1].size()
+		for j in mm.instance_count: mm.set_instance_transform(j, q[1][j][0]); mm.set_instance_color(j, q[1][j][1])
+		n.set_meta("loose", had); n.multimesh = mm; n.material_override = _calm_of(mm.mesh)
+# 一株の [動いた先, 焼け残る割合, 焦げた度合い]。dent.gdshaderinc の dent_stand・charred・burnt_off と同じ式
+func _pressed(at: Transform3D, near: Array[Crater]) -> Array:
+	var d := at.origin.normalized(); var left := 1.0; var burnt := 0.0
+	for c in near:
+		if not c is Trench and c.kept.any(func(q): return q.covers(d)): continue
+		var q: float = c.far(d, R); var k := smoothstep(0.0, .05, c.depth / c.r); burnt = maxf(burnt, smoothstep(1.6, .85, q) * k); left = minf(left, lerpf(1.0, smoothstep(.35, .8, q), k))
+	return [Transform3D(at.basis, at.origin + d * dip(d, near, at.origin.length() - R)), left, burnt]
+# また動き出す地形の草を、元の置き方へ戻す
+func _loosen(c: Dictionary) -> void:
+	if c.props: _heap = _heap.filter(func(q): return is_instance_valid(q[0]) and q[0].get_parent() != c.props)
+	for n in (c.props.get_children() if c.props else []): if n.has_meta("loose"): n.multimesh = n.get_meta("loose"); n.remove_meta("loose")
 func _calm_of(mesh: Mesh) -> Material:
 	if not _calm.has(mesh):
 		var m: Material = mesh.surface_get_material(0) if mesh.get_surface_count() == 1 else null; _calm[mesh] = m.duplicate() if m in plants else null
@@ -1001,7 +1031,7 @@ func _follow(c: Dictionary) -> void:
 	c.center = c.base + c.base.normalized() * dip(c.base.normalized(), craters, c.base.length() - R)
 	_margin(c); var pits := craters.filter(func(q): return not q is Trench); var cuts := craters.filter(func(q): return q is Trench); var deep: float = pits.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) if _over(c, [q], 1.7) else 0.0), 0.0)
 	for n in (c.props.get_children() if c.props else []):
-		if not n.has_meta("box"): n.set_meta("box", n.multimesh.get_aabb())
+		if not n.has_meta("box"): n.set_meta("box", (n.get_meta("loose") if n.has_meta("loose") else n.multimesh).get_aabb())
 		var box: AABB = n.get_meta("box"); var up := box.get_center().normalized(); var by := dip(up, pits, box.get_center().length() - R)
 		# 中心から上下に、どこまで動くか。横へは広げない (広げると、写らない草木まで描く)。.24 は縁の盛り上がり
 		var play: float = maxf(by + deep, .24 * deep - by) if by != 0 else 0.0
@@ -1009,6 +1039,8 @@ func _follow(c: Dictionary) -> void:
 		if box.get_longest_axis_size() < 24: play += cuts.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) * .5 if q._q(up, R, 1.0) < 1.7 else 0.0), 0.0)
 		var side: Vector3 = (up.abs() * play).min(Vector3.ONE * c.size * .3)
 		n.custom_aabb = AABB(box.position + up * by - side, box.size + side * 2) if play > 0 else AABB()   # 中心は葉の芽吹き (emerge.gdshaderinc) が測る所と同じ
+	if not c.props or not _over(c, craters, 1.7) or _over(c, _moving.filter(func(q): return q.t < 1), 1.7): return
+	for n in c.props.get_children(): if n.has_meta("tufts") and not n.has_meta("loose") and not _heap.any(func(q): return is_same(q[0], n)): _heap.append([n, [], 0, craters.filter(func(q): return _over(c, [q], 1.7))])
 
 # pos から r 以内にある壊せるもの(すでに壊れたものも含む)。近い順
 func things_near(pos: Vector3, r: float) -> Array[Fragile]: return _near(pos, r, false)
