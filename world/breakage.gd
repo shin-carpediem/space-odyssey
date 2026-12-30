@@ -105,18 +105,18 @@ static func _chunks(h: Host, b: Array) -> Array[Array]:
 	if sd < 0 or h.solid.smooth: return out
 	if h.solid.soft: return _slides(h, b)
 	var rng := RandomNumberGenerator.new(); rng.seed = sd; var n := lay.normalized(); var x := n.cross(Vector3(.21, .32, .93)).normalized()
-	for i in LOBES: out.append(_chunk(h, [mid + _long(h, x.rotated(n, (i + rng.randf_range(-.3, .3)) * TAU / LOBES), h.tall) * r * rng.randf_range(.55, .72), r * rng.randf_range(.3, .48), sd + i + 1, lay]))
+	for i in LOBES: out.append(_chunk(h, [mid + _long(h, x.rotated(n, (i + rng.randf_range(-.3, .3)) * TAU / LOBES), h.tall) * r * rng.randf_range(.55, .72), r * rng.randf_range(.3, .48), sd + i + 1, lay], r))
 	return out
-static func _chunk(h: Host, b: Array) -> Array[Plane]:
+static func _chunk(h: Host, b: Array, lid := 0.0) -> Array[Plane]:   # lid: 上へ開く高さ。小さなものも、大きな一つと同じ高さまで開く
 	var mid: Vector3 = b[0]; var r: float = b[1]; var sd: int = b[2]; var lay: Vector3 = b[3]
 	if sd >= 0 and h.solid.smooth: return _facets(h, mid, r, sd, lay)
 	if sd >= 0:
 		var c := Cut.chunk(Vector3.ZERO, r, sd); var k := lay.length(); var n := lay.normalized(); var x := n.cross(Vector3(.21, .32, .93) if h.tall == 1 else h.at.basis.y).normalized(); var turn := Basis(x, n, x.cross(n)); var flat := Transform3D(turn * Basis.from_scale(Vector3(1, k, h.tall)) * turn.inverse(), mid); var laid: Array[Plane] = []
 		var open := n.dot(mid.normalized()) > .6   # 上を向いた面のくぼみは、上へ開く。せり上がった縁に、くぐれない薄いひさしを残さない
 		for f in c:
-			if open and f.normal.dot(n) > -.55: var out := f.normal.slide(n); f = Plane((out.normalized() - n * .7).normalized(), maxf(f.d, r * .55) * .82) if out.length() > .2 else Plane(n, r / k)
+			if open and f.normal.dot(n) > -.55: var out := f.normal.slide(n); f = Plane((out.normalized() - n * .7).normalized(), maxf(f.d, r * .55) * .82) if out.length() > .2 else Plane(n, maxf(r, lid) / k)
 			laid.append(flat * f)
-		if open: laid.append(flat * Plane(n, r / k))
+		if open: laid.append(flat * Plane(n, maxf(r, lid) / k))
 		return laid
 	var post: Array = h.posts[-sd - 1]; var foot: Vector3 = post[0]; var top: Vector3 = post[1]; var w: float = post[2]; w *= h.at.basis.get_scale().x * 1.5; var y := (h.at.basis * (top - foot)).normalized(); var x := y.cross(Vector3(.21, .32, .93)).normalized(); var out: Array[Plane] = []
 	for i in 6: out.append(Plane(x.rotated(y, i * TAU / 6), mid + x.rotated(y, i * TAU / 6) * w))
