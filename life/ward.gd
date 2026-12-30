@@ -57,6 +57,7 @@ func strike(dmg: float, by := -1, crush := false) -> bool:
 	if hp > least: return true
 	stage += 1; if by >= 0: _felt[by] = true
 	if stage == 3: _die(); return true
+	if act == "open": g.monsters.busy = 0   # 自分の技の続きは、待たない
 	act = "recoil"; left = RECOIL; g.shake = maxf(g.shake, 2.0); _scatter(9 if stage == 1 else 14, 1.0 if stage == 1 else 1.5)
 	if stage == 2 and row[1] != "sentinel": _skel.set_bone_pose_scale(_arms[0], Vector3.ONE * .001)   # 片腕が落ちる
 	g.hud.say("外殻が砕けた" if stage == 1 else "片腕が落ち、芯がむき出しになった", 3)

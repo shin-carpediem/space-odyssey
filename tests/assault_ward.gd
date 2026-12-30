@@ -20,6 +20,7 @@ func fits(k: String) -> void:
 func hall(k: String) -> void:
 	title = "番人の攻め " + k; var n := earth.ruins[0]; var at := func(z: float, x := 0.0) -> Vector3: return n.position + n.basis.z * z + n.basis.x * x
 	earth.scars.wards.clear(); g.monsters.clear(); await stand(at.call(18.0)); g.walker.facing = -n.basis.z
+	g.monsters.clear()   # 立っている間に、ゲームが置いた番人。二体いると、片方が待つ
 	var w := Ward.new(g, earth, n, k, "%d:%d:0" % [earth.sys_id, earth.body.index]); g.monsters.planet = earth; earth.add_child(w); g.monsters.list.append(w); await secs(1); check(not w.asleep, "奥へ進むと目を覚ます")
 	await great(w, n, at); w.slam = 1e9; await until(func(): return w.act == "", 8)
 	for q in [1, 2]:
@@ -54,7 +55,7 @@ func great(w: Ward, n: Node3D, at: Callable) -> void:
 	var most := 0.0
 	for i in 120: await frames(1); most = maxf(most, here().distance_to(from))
 	check(w._wound == (most > 1) and most < 25 and g.mode == g.Mode.WALK, "当たれば突き飛ばされるだけで、倒れない %.1f m" % most); check(Vector2((inv * (here() - n.position)).x, (inv * (here() - n.position)).z).length() < Planet.HALL, "壁の外へは飛ばされない")
-	await stand(at.call(60.0)); w.slam = 0; w.act = ""; await secs(3); eq(w.act, "", "石室の外の人は攻めない"); await stand(at.call(18.0))
+	await stand(at.call(60.0)); w.slam = 0; w.act = ""; g.monsters.busy = 0; await secs(3); eq(w.act, "", "石室の外の人は攻めない"); await stand(at.call(18.0))
 
 # 前ぶれの途中や、放った直後に番人が消えても、落ちず、何も残らない
 func gone(n: Node3D, k: String) -> void:
