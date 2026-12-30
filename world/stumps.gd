@@ -4,8 +4,12 @@ class_name Stumps extends Node3D
 const SEEN := 220.0          # 描く距離
 const LYING := 36            # 横たわる上の部分の数
 class Form:
-	var low: ArrayMesh; var top: ArrayMesh; var high := 0.0   # 残る下の部分、折れた上の部分、折れ目の高さ (元の形の座標)
+	var low: ArrayMesh; var top: ArrayMesh; var high := 0.0; var heap: Heap   # 残る下の部分、折れた上の部分、折れ目の高さ (元の形の座標)、横たわる上の部分の置き場
 	var solid: Cut.Solid; var task := -1; var made := []; var rock := false
+
+# 横たわる上の部分の一つ
+class Fallen:
+	var heap: Heap; var i: int; var xf: Transform3D; var t: Tween; var sinking := false
 
 var adopt := Callable()      # 新しく作った材質を、地面と一緒に上げ下げする仲間に入れる (Planet.adopt)
 var _forms := {}             # 元の Mesh -> Form
@@ -14,7 +18,7 @@ var _making: Mesh             # いま作っている形
 var _rows := {}              # 元の MultiMesh の番号 -> [弱い参照, 根もとの MultiMesh, 節]
 var standing := {}           # 根もとが見えているものの id
 var _late: Array[Fragile] = []   # 形が出来るのを待っているもの
-var _lying: Array[MeshInstance3D] = []
+var _lying: Array[Fallen] = []
 
 # 形を先に作っておく。折れた瞬間に待たせないように。一つずつ、間をおいて進める
 func want(m: Mesh, rock: bool) -> void: if not _forms.has(m) and _wanted.all(func(q): return q[0] != m): _wanted.append([m, rock])
@@ -83,18 +87,23 @@ func upper(f: Fragile) -> Mesh: var made := form(f.mesh()); return made.top if m
 func fell(f: Fragile, away: Vector3, wait := 0.0) -> bool:
 	var made := form(f.slots[0].mesh)
 	if made == null: return false
-	while _lying.size() >= LYING: var old: MeshInstance3D = _lying.pop_front(); if is_instance_valid(old): old.queue_free()
-	var xf := f.at; var up := xf.origin.normalized(); var axis := up.cross(away.slide(up)).normalized(); var n := MeshInstance3D.new(); n.mesh = made.top; n.transform = xf; add_child(n); _lying.append(n)
+	while _lying.size() >= LYING: _gone(_lying[0])
+	if made.heap == null: made.heap = Heap.new(made.top, LYING); add_child(made.heap)
+	var xf := f.at; var up := xf.origin.normalized(); var axis := up.cross(away.slide(up)).normalized(); var q := Fallen.new(); _lying.append(q)
 	if axis == Vector3.ZERO: axis = xf.basis.x.normalized()
-	var hinge := xf * Vector3(0, made.high, 0); var turn := func(a: float, drop: float) -> void: var b := Basis(axis, a); n.transform = Transform3D(b * xf.basis, hinge + b * (xf.origin - hinge) - up * drop)
-	var lean := randf_range(1.42, 1.58); var fall: float = (hinge - xf.origin).length() * .8; var t := n.create_tween(); n.set_meta("fall", t)
+	var hinge := xf * Vector3(0, made.high, 0); var wide := made.top.get_aabb().size.length() * xf.basis.get_scale().x + 1   # 折れ目のまわりを、どちらへ倒れても入る広さ
+	q.heap = made.heap; q.i = q.heap.take(AABB(hinge, Vector3.ZERO).grow(wide)); _lay(q, xf); var turn := func(a: float, drop: float) -> void: var b := Basis(axis, a); _lay(q, Transform3D(b * xf.basis, hinge + b * (xf.origin - hinge) - up * drop))
+	var lean := randf_range(1.42, 1.58); var fall: float = (hinge - xf.origin).length() * .8; var t := create_tween(); q.t = t
 	if wait > 0: t.tween_interval(wait)
 	t.tween_method(func(k): turn.call(k * k * lean, fall * k * k * k), 0.0, 1.0, randf_range(.9, 1.4))
 	t.tween_method(func(k): turn.call(lean - sin(k * PI) * .07, fall), 0.0, 1.0, .4)   # 地面で一度はねる
-	t.tween_interval(randf_range(14, 22)); t.tween_method(func(k): turn.call(lean, fall + k * 3.0), 0.0, 1.0, 3.0); t.tween_callback(func(): _lying.erase(n); n.queue_free())
+	t.tween_interval(randf_range(14, 22)); t.tween_method(func(k): turn.call(lean, fall + k * 3.0), 0.0, 1.0, 3.0); t.tween_callback(_gone.bind(q))
 	return true
+func _lay(q: Fallen, xf: Transform3D) -> void: q.xf = xf; q.heap.put(q.i, xf)
+func _gone(q: Fallen) -> void: q.t.kill(); q.heap.give(q.i); _lying.erase(q)
 # 戻すとき: 横たわっているものは、すぐに土へ沈む
 func clear_near(at: Vector3, r: float) -> void:
-	for n: MeshInstance3D in _lying.duplicate():
-		if n.position.distance_to(at) > r: continue
-		_lying.erase(n); n.get_meta("fall").kill(); var down := -n.position.normalized() * 4; var t := n.create_tween(); t.tween_property(n, "position", n.position + down, 3.0); t.tween_callback(n.queue_free)
+	for q in _lying:
+		if q.sinking or q.xf.origin.distance_to(at) > r: continue
+		q.sinking = true; q.t.kill(); var was := q.xf; var down := -was.origin.normalized() * 4; q.t = create_tween()
+		q.t.tween_method(func(k: float): _lay(q, was.translated(down * k)), 0.0, 1.0, 3.0); q.t.tween_callback(_gone.bind(q))
