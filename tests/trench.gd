@@ -10,8 +10,9 @@ func deep(d: Vector3) -> float: return earth.dip(d.normalized())
 func carving() -> void:
 	title = "溝を刻む"; var up := here().normalized(); var e := side(); var n := up.cross(e); var from := (up * earth.R + n * 60 - e * 300).normalized(); var to := (up * earth.R + n * 60 + e * 300).normalized()
 	var line := Trench.fit(earth, from, to, 26); check(line.size() == 2 and line[0].distance_to(from) < .001 and line[1].distance_to(to) < .001, "何もない所では、渡したとおりの線"); var trees := earth.things_near(from.slerp(to, .5) * (earth.R + earth.ground(up)), 300).filter(func(f): return f.kind == Fragile.TREE)
+	var hot := func() -> float: return earth.mat.get_shader_parameter("trench_hot")[0]
 	Trench.carve(earth, line, 26, 17); await frames(20); check(deep(from) < -.1 and absf(deep(to)) < .5, "始まりから終わりへ走る %.2f %.2f" % [deep(from), deep(to)])
-	check(await until(earth.still, 5), "やがて止まる"); await frames(10); var hot := func() -> float: return earth.mat.get_shader_parameter("trench_hot")[0]; check(hot.call() > .1 and hot.call() < .9, "底は、まだ赤く熱い %.2f" % hot.call())
+	check(await until(earth.still, 5), "やがて止まる"); await frames(10); check(hot.call() > .1 and hot.call() < .9, "底は、まだ赤く熱い %.2f" % hot.call())
 	for k in [.05, .3, .5, .8, .95]: var d := from.slerp(to, k); check(deep(d) < -15 and deep(d) > -18, "どこでも深い %.1f m" % deep(d))
 	var rims := range(20).map(func(i): return range(20, 40).map(func(w): return deep(from.slerp(to, .1 + i * .04) * earth.R + n * w)).max()); check(rims.all(func(q): return q > 3), "縁が盛り上がる %.1f〜%.1f m" % [rims.min(), rims.max()])
 	check(absf(deep(up * earth.R - n * 20)) < .01 and absf(deep(to * earth.R + e * 60)) < .01, "線の外は変わらない")
