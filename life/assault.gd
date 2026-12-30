@@ -45,7 +45,7 @@ static func _gaze(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 			var q: float = t * SEC / WARN; var s: float = (t * SEC - WARN) / (SEC - WARN)
 			Fx.span(b, from, at, k * (.5 if q < 1 else 7 * (1 - pow(s, 3)))); b[2].scale = Vector3.ONE * k * 34 * (q if q < 1 else 1 - s); for o in b: Fx.put(o, "fade", _dim() * (1.0 if q < 1 else _soft(g, p, at))), SEC)
 	Fx.script(n, [[WARN, func():
-		var soft := _soft(g, p, at); var had := p.get_child_count(); Fx.burst(p, at + d * 5, col, R * 1.3, 1.0, soft); Fx.light(p, at + d * 8, col, R * 6, 9 * soft, .8); _unlit(p, had); _dirt(g, p, at, 70, R * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
+		var soft := _soft(g, p, at) * lerpf(1, .82, Settings.flash); var had := p.get_child_count(); Fx.burst(p, at + d * 5, col, R * 1.3, 1.0, soft); Fx.light(p, at + d * 8, col, R * 6, 9 * soft, .8); _unlit(p, had); _dirt(g, p, at, 70, R * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
 		if _near(g, p, at, R): g.struck()], [SEC - WARN, n.queue_free]])
 
 # 閃きの明るさ。人のすぐそばでは抑える。そのままだと光の中に入り、画面がまっ白になって何も見えない。「閃光の強さ」も効かせる
