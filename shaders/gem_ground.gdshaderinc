@@ -19,7 +19,7 @@ void gem_ground(vec3 up,vec3 n,vec3 v,float r,float deep,float rift,float dist,f
 	float cut=smoothstep(0.42,0.80,rift)*(1.0-high)*(1.0-0.75*rocky); if(cut>0.0){ // 大地の割れ目。底へ向かって暗く沈み、奥に光がある
 		float core=smoothstep(0.84,1.04,rift+(in1.a-0.5)*0.30); col*=1.0-0.6*cut; glow=mix(glow,glow*0.4,cut)+hot*(core*(0.10+0.75*in1.a*in1.a+0.5*smoothstep(0.07,0.0,in1.b))+0.10*cut*in1.a)*beat*(1.0+1.1*(1.0-day)); } // 夜は、奥の光が勝つ
 	if(ice>0.0){ // 海: 磨かれた面の下に、深さの違う割れ目が重なって沈む
-		vec4 in2=texture(facets,(q+go*17.0).yx/210.0); vec3 sea_c=hue*(0.05+0.30*in2.a*in2.a)*(0.5+0.6*in1.a); float l1=crack(in1.b,0.030,dist*0.0012)*smoothstep(420.0,40.0,dist), l2=crack(in2.b,0.030,dist*0.0004)*smoothstep(1500.0,200.0,dist);
+		vec4 in2=texture(facets,(q+go*17.0).yx/210.0); vec3 sea_c=hue*(0.05+0.30*in2.a*in2.a)*(0.5+0.6*in1.a); float l1=split(in1.b,0.030,dist*0.0012)*smoothstep(420.0,40.0,dist), l2=split(in2.b,0.030,dist*0.0004)*smoothstep(1500.0,200.0,dist);
 		col=mix(col,sea_c,ice); glow=mix(glow,gem_env(reflect(-v,face),0.0)*(0.04+0.55*pow(1.0-nv,5.0))+hue*spark*0.8+(sky_col*0.03+hue*0.38)*l1*(0.3+0.7*in1.a)+hot*l2*0.45*beat+hue*0.12*in2.a*day,ice);
 	}
 	ro=mix(mix(0.18,0.36,id),0.10,ice); ro=mix(ro,0.42,smoothstep(300.0,1500.0,dist));
