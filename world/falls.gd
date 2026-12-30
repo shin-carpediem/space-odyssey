@@ -52,6 +52,7 @@ static func dress(p: Planet, n: MeshInstance3D) -> void:
 
 # 崖と岸に茂る木。形は地球の木と同じで、近くと遠くで使い分ける。飾りなので、番号も記録もない
 static func _plant(p: Planet, n: Node3D, grove: Array) -> void:
+	var near := 75.0 if of(n.get_meta("name")).lakes else NEAR   # 湖の滝では、低い茂みが崖の上に並ぶ。岸からは小さいので粗い形で足り、段に立てば細かい形になる
 	for v in (p.tree_forms[0].size() if p.tree_forms else 0):
 		var own := grove.filter(func(t): return Flora.form_of(t) == v)
 		if own.is_empty(): continue
@@ -59,8 +60,8 @@ static func _plant(p: Planet, n: Node3D, grove: Array) -> void:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = p.tree_forms[far][v]; mm.instance_count = own.size(); mm.custom_aabb = Planet.same_box(own, p.tree_forms[0][v], p.tree_forms[1][v])
 			for i in own.size(): mm.set_instance_transform(i, own[i])
 			var c := MultiMeshInstance3D.new(); c.multimesh = mm; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(c)
-			if far: c.visibility_range_begin = NEAR; c.visibility_range_end = 900
-			else: c.visibility_range_end = NEAR
+			if far: c.visibility_range_begin = near; c.visibility_range_end = 900
+			else: c.visibility_range_end = near
 const NEAR := 130.0   # 滝の真ん中からの遠さ。箱が滝ぜんぶの大きさで、一度に切り替わる。滝つぼの岸では細かい形になる
 
 # dir が滝つぼのまわりなら [岸から外へ何 m か, 水面の高さ, いちばん深い所の深さ, なじませる幅]。ほかは []
