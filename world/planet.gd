@@ -181,7 +181,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if body.theme == "earth": Wonders.build(self); rocks = Footing.new(wonders.filter(func(n): return pools.all(func(q): return q.node != n)), R)
 	if landable: _make_doors()
 	carved = body.map and not ridge_at.is_empty()
-	if body.theme == "earth": _free_doors()
+	if body.theme == "earth": _free_doors(); Falls.settle(self)
 	if not body.map:
 		if body.gem: for n in ruins: var d := n.position.normalized(); n.position = d * (R + maxf(Gem.land(self, d), sea + 6))
 		for n in ruins: _sites.append(n.transform)
@@ -513,6 +513,9 @@ func wade(dir: Vector3, foot := INF) -> float:
 	var low := maxf(solid(dir, foot), water(dir) - .7)
 	return low if h.is_empty() else lerpf(low, maxf(height(dir), h[0].position.length() - R + 1.5), smoothstep(HALL + 16, HALL + 10.5, h[2]))   # 基壇の段は、なだらかに上る
 
+# 水の下か。溶岩は水ではないので、沈んだ火も消えない。pos は惑星ローカル
+func sunk(pos: Vector3) -> bool: return body.type != "lava" and pos.length() < R + water(pos.normalized())
+
 # カメラなどが地面に潜らないよう、地表から margin 以上に持ち上げる。eye を渡すと、そこから見て岩の向こうにあるとき手前へ寄せる。どちらも world 座標
 func lift_above(pos: Vector3, margin: float, eye := Vector3.INF) -> Vector3:
 	if rocks and eye.is_finite(): pos = position + rocks.sight(eye - position, pos - position, margin)
@@ -561,7 +564,7 @@ func _build(k: Vector4i) -> Dictionary:
 			verts[j * W + i] = pts[c] if ci == i and cj == j else pts[c] * skirt
 			norms[j * W + i] = (pts[c + 1] - pts[c - 1]).cross(pts[c + W] - pts[c - W]).normalized()
 			var low := lowness(pts[c].length() - R)
-			tint[j * W + i] = Color(clampf(moisture(pts[c].normalized(), low) * .5 + .5, 0, 1), clampf(low, 0, 1), 0, 1 - clampf(cuts[c] / 40, 0, 1))
+			tint[j * W + i] = Color(clampf(lerpf(moisture(pts[c].normalized(), low), .04, Falls.lush(self, pts[c])) * .5 + .5, 0, 1), clampf(low, 0, 1), clampf(-cuts[c] / amp, 0, .85), 1 - clampf(cuts[c] / 40, 0, 1))
 	if body.gem: for i in W * W: tint[i] = Color(Gem.glowing(self, verts[i].normalized()), 0, 0)
 	var out := {"center": pts[(W * W) / 2], "size": R * 1.57 / (1 << k.y), "v": verts, "n": norms, "c": tint}
 	if k.y == max_depth - 2 or k.y == max_depth:
@@ -597,7 +600,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			if gone and not fixed or fixed and in_lot(dir) == (i < n):
 				continue
 			var h := _plain_height(dir) if fixed else natural_height(dir)
-			var rule: Array = ECO_FLORA[ecotope(dir, h)]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる
+			var rule: Array = ECO_FLORA[ecotope(dir, h if fixed or pools.is_empty() else h + Falls.dredged(self, dir))]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる。滝つぼの岸では、掘り下げる前の高さで決める
 			if body.gem and not fixed and n_det.get_noise_3dv(dir * R * 1.7) < (.02 if kind == "grass" else -.1) + .12 * rng.randf(): continue   # 足もとの細かな結晶は、寄り集まって床を覆う
 			if h < sea + 2.5 or rng.randf() >= (float(rule[ECO_COL[kind]]) if fixed or not body.gem else 1.0):
 				continue
@@ -662,7 +665,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 				mm.instance_count = r[kind].size()
 				for i in r[kind].size():
 					mm.set_instance_transform(i, r[kind][i])
-					if arid: var lat := absf(r[kind][i].origin.normalized().y); mm.set_instance_color(i, Color(1 - maxf(smoothstep(.2, .3, lat) * smoothstep(.56, .46, lat), smoothstep(.42, .55, (r[kind][i].origin.length() - R) / amp)), 1, 1))   # 高みの草も枯れ色
+					if arid: var lat := absf(r[kind][i].origin.normalized().y); mm.set_instance_color(i, Color(1 - maxf(smoothstep(.2, .3, lat) * smoothstep(.56, .46, lat) * (1 - Falls.lush(self, r[kind][i].origin)), smoothstep(.42, .55, (r[kind][i].origin.length() - R) / amp)), 1, 1))   # 高みの草も枯れ色
 				var slots := [mm]
 				var mmi := MultiMeshInstance3D.new()
 				mmi.multimesh = mm
@@ -709,6 +712,7 @@ func update_lod(cam: Vector3, t: float) -> void:
 		return
 	update_cities(cam, t)
 	if rocks: rocks.tick()
+	if pools: Falls.prepare(self, cam)
 	if _told != position:   # 原点が動いたら、草木に星の中心を伝え直す
 		_told = position
 		for m in plants: m.set_shader_parameter("dent_at", _told)
@@ -962,7 +966,9 @@ func stir(dt: float) -> bool:
 	var left := craters.filter(func(c): return c.goal > 0 or c.t < 1)
 	if left.size() < craters.size(): craters = left; _tell_craters()   # 埋まりきった
 	else: _tell_depth([mat], craters); _tell_depth(plants, _close)
-	for i in fires.size(): var up: Vector3 = fires[i].position.normalized(); fires[i].position += up * (dip(up, _moving, _bare(fires[i])) - was[i])   # 火も、扉も瓦礫も、地面と一緒に動く
+	for i in fires.size():
+		var up: Vector3 = fires[i].position.normalized(); fires[i].position += up * (dip(up, _moving, _bare(fires[i])) - was[i])   # 火も、扉も瓦礫も、地面と一緒に動く
+		if sunk(fires[i].position): Fx.quench(fires[i])
 	for q in _riding:
 		if not is_instance_valid(q[0]): continue
 		var h: float = q[2] + dip(q[1], _moving, _bare(q[0])); q[0].position = q[1] * (R + h)

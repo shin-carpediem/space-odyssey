@@ -3,7 +3,7 @@ render_mode cull_disabled,depth_draw_never;
 #include "screen.gdshaderinc"
 // 滝の落ちる水。形と、幅の位置 (UV.x)・落ちた高さ (UV.y)・落ちるのにかかった秒 (UV2.x) は world/falls.gd の sheet が持つ。
 // 模様は「落ち始めてからの秒」に沿って流すので、下ほど速く、縦に長く伸びる
-global uniform float game_time;
+global uniform float game_time; global uniform vec3 haze_col; global uniform float atmo_amount;
 uniform sampler2D tex:repeat_enable,filter_linear_mipmap;
 float T(vec2 u){ return texture(tex,u).r; }
 uniform float drop=60.2; uniform float mist=0.0; // 落ち口の高さ / 途中で霧にほどける強さ
@@ -26,4 +26,15 @@ void fragment(){
 	ALBEDO=enc(c); BACKLIGHT=vec3(0.18)*white; ROUGHNESS=mix(0.12,0.85,white); SPECULAR=0.5;
 	ALPHA=clamp(veil_*mix(mix(0.42,0.8,white),0.93,k*strand)*foot,0.0,1.0)*mix(0.9,1.0,step(0.0,d))*q.b;
 	NORMAL=normalize(NORMAL+(VIEW_MATRIX*MODEL_MATRIX*vec4((strand-0.5)*1.2+(run-0.5)*0.9,0.0,0.0,0.0)).xyz);
+	if(d<0.0){ // 上の川: 岸の浅瀬は川底の色が透け、真ん中は深く暗い。さざ波と泡の筋が、落ち口へ向かって流れる
+		float e=abs(x)/max(UV2.y-4.0,0.5), over=smoothstep(-3.0,0.0,d), hurry=smoothstep(-45.0,-2.0,d);
+		float r1=T(vec2(x*0.11,(d-game_time*2.6)*0.035)), r2=T(vec2(x*0.043+0.3,(d-game_time*1.7)*0.016)), r3=T(vec2(x*0.4,(d-game_time*3.4)*0.13));
+		float deep=smoothstep(1.0,0.45,e+(r2-0.5)*0.35);
+		vec3 w=mix(vec3(0.085,0.10,0.06),vec3(0.010,0.040,0.045),deep)*(0.7+0.6*r2);
+		w=mix(w,haze_col*vec3(0.55,0.75,0.8),(0.05+0.5*pow(1.0-abs(dot(NORMAL,VIEW)),4.0))*smoothstep(0.35,0.7,r1)*atmo_amount); // さざ波が空を映す
+		float foam=smoothstep(0.62-0.14*hurry,0.9-0.1*hurry,r1*0.7+r3*0.3)*(0.3+0.4*hurry);
+		w=mix(w,vec3(0.5,0.56,0.58),foam);
+		ALBEDO=mix(enc(w),ALBEDO,over); ALPHA=mix(mix(0.5,0.97,deep)*smoothstep(1.04,0.86,e)*smoothstep(0.0,0.3,q.r),ALPHA,over); ROUGHNESS=mix(0.16+0.6*foam,ROUGHNESS,over); BACKLIGHT*=over;
+		NORMAL=normalize(mix(normalize((VIEW_MATRIX*MODEL_MATRIX*vec4((r1-0.5)*0.35+(r3-0.5)*0.2,1.0,(r1-0.5)*0.5,0.0)).xyz),NORMAL,over));
+	}
 }

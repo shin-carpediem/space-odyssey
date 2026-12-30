@@ -19,10 +19,26 @@ if (!/^https?:/.test(src)) {   // スレッドを使う書き出しなので、�
 	}).listen(0, "127.0.0.1");
 	await new Promise(ok => server.once("listening", ok)); url = `http://127.0.0.1:${server.address().port}/`;
 }
+if (!scene) await import("./lean.mjs");   // 仕掛けだけの短い検査。落ちたら、ここで終わる
 const browser = await chromium.launch({ channel: "chrome", headless: process.env.HEADED ? false : true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=document-user-activation-required", ...(process.env.UNCAP ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"] : [])] });
 let bad = 0;
+// 読み込みを縮める仕掛け (export_presets.cfg) が働き、空にした描き方が一度も描かれないこと。描かれた時は、仕掛けがコンソールに誤りを出す
+const lean = async (page, name) => { const l = await page.evaluate(() => window.lean); console.log(`${name}: 空にした描き方 ${l?.made ?? 0} / 描かれた回数 ${l?.drawn ?? 0}`); return [...(l?.made ? [] : ["空にした描き方が一つもない。Godot の版と、書き出しの設定を確かめる"]), ...(l?.drawn ? ["空にした描き方が描かれた。描き方が増えていないか、README の「読み込みを縮める仕掛け」を見る"] : [])]; };
+// LEAN_BREAK=1: 描く版を1つだけ既定の版に見せかけて、わざと空にさせる。誤りが出て、落ちなければならない
+const spoil = page => process.env.LEAN_BREAK && page.addInitScript(() => {
+	const get = HTMLCanvasElement.prototype.getContext; let left = 2;   // 一組 (頂点と色)
+	HTMLCanvasElement.prototype.getContext = function (...a) {
+		const gl = get.apply(this, a);
+		if (gl?.shaderSource && !Object.hasOwn(gl, "shaderSource")) gl.shaderSource = function (s, t) {
+			if (left && /^#define BASE_PASS$/m.test(t) && /^#define DISABLE_LIGHTMAP$/m.test(t)) { left--; t = t.replace(/^(#version 300 es\n)(#define (?!\w+_USED$)\w+\n)+/m, "$1#define DISABLE_REFLECTION_PROBE\n#define USE_RADIANCE_MAP\n#define BASE_PASS\n#define APPLY_TONEMAPPING\n"); }
+			return WebGL2RenderingContext.prototype.shaderSource.call(this, s, t);
+		};
+		return gl;
+	};
+});
 async function play(name, opts, drive) {
 	const ctx = await browser.newContext(opts); const page = await ctx.newPage(); const errors = [];
+	await spoil(page);
 	await page.addInitScript(() => {   // 出口へ流れる音の大きさを 0.1 秒ごとに測る
 		// 触れるまでは page.evaluate を使わない。操作があったものと数えられ、ブラウザが音を通してしまう
 		addEventListener("pointerdown", () => { window.__touched ??= window.__loud.length; }, true);
@@ -52,12 +68,14 @@ async function play(name, opts, drive) {
 	const [loud, still] = await page.evaluate(() => [window.__loud, window.__touched ?? 0]), top = a => a.length ? Math.max(...a.map(x => x[1])).toFixed(0) : "なし";
 	console.log(`${name}: 音 触れる前 最大 ${top(loud.slice(0, still))} dB (${loud[still - 1]?.[0]}) / 触れた後 1 秒 ${top(loud.slice(still, still + 10))} dB、その後 ${top(loud.slice(still + 10))} dB (${loud.at(-1)?.[0]})`);
 	if (loud.at(-1)?.[0] !== "running" || loud.slice(0, still).some(x => x[1] > -119)) errors.push("音: 触れる前は黙り、触れたら通ること");
+	errors.push(...await lean(page, name));
 	for (const e of errors.slice(0, 8)) console.log("  NG " + e.slice(0, 300));
 	bad += errors.length; await ctx.close();
 }
 const PC = { viewport: { width: 1280, height: 720 } }, PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 if (scene) {   // 撮影: スクリプトが「SHOT:名前」と言ったら撮って、撮ったと知らせる。結果の行 (OK/NG …件中…) が出たら終わり
 	const page = await (await browser.newContext(process.env.PHONE ? PHONE : PC)).newPage(); let n = 0;
+	await spoil(page);
 	const end = new Promise((ok, ng) => {
 		page.on("pageerror", e => { if (!/Pointer Lock/.test(String(e))) { console.log("  NG " + String(e).slice(0, 300)); bad++; } });   // クリックなしでマウスを捕まえようとして断られるのは、撮影では当たり前
 		page.on("console", async m => {
@@ -73,6 +91,7 @@ if (scene) {   // 撮影: スクリプトが「SHOT:名前」と言ったら撮�
 	await page.waitForFunction(() => { const s = document.getElementById("status"); return !s || getComputedStyle(s).display === "none" || s.style.visibility === "hidden"; }, null, { timeout: 180000 });
 	await page.waitForTimeout(1500); await page.mouse.click(640, 360);   // 本物のクリックでマウスを渡す。「クリックして始める」の帯が消える
 	await end.catch(e => { console.log("  NG " + e.message); bad++; });
+	for (const e of await lean(page, scene)) { console.log("  NG " + e); bad++; }
 	console.log(`${scene}: ${n} 枚 / エラー ${bad} 件`);
 	await Promise.race([browser.close(), new Promise(ok => setTimeout(ok, 5000))]); process.exit(bad ? 1 : 0);   // まれにブラウザが閉じきらない
 }

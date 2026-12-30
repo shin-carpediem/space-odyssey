@@ -92,8 +92,8 @@ func run() -> void:
 				var hit := rock.intersect_ray(Vector3(form.heart.x + d.x * 200, y, form.heart.y + d.y * 200), Vector3(-d.x, 0, -d.y)); if not hit.is_empty(): far = maxf(far, Vector2(hit.position.x, hit.position.z).distance_to(form.heart))
 			var foot := Vector3(form.heart.x + d.x * 40, 5, form.heart.y + d.y * 40); var to: Vector3 = n.basis.inverse() * (p.push_out(n.position + n.basis * foot, .6) - n.position)
 			var stop := Vector2(to.x, to.z).distance_to(form.heart)
-			if stop < form.edge(a) - 1 and not who in walled: walled.append(who)
-			if absf(a - PI) > .5 and (stop < far - 1.0 or stop > far + 9) and far < 118 and not form.rocks.any(func(r): return (form.heart + d * far).distance_to(Vector2(r.x, r.z)) < r.y + 3): out.append([who, i, roundi(stop - far)])
+			if stop < form.edge(a) - form.talus(5) - 1 and not who in walled: walled.append(who)
+			if absf(wrapf(a, -PI, PI)) < form.flank.x and (stop < far - 1.0 or stop > far + 9) and far < form.edge(a) + 15 and not form.rocks.any(func(r): return (form.heart + d * far).distance_to(Vector2(r.x, r.z)) < r.y + 3): out.append([who, i, roundi(stop - far)])
 		for i in 60:   # 滝つぼの中は、大岩のほかは自由に歩ける
 			var spot := Vector2.from_angle(i * 2.4) * (form.girth.x - 6) * sqrt(i / 60.0) + form.pool; if form.rocks.any(func(r): return spot.distance_to(Vector2(r.x, r.z)) < r.y + 1): continue
 			var at: Vector3 = way.call(spot.x, spot.y); at *= p.R + p.wade(at); if p.push_out(at, .6).distance_to(at) > .01 and not who in open: open.append(who)
@@ -118,9 +118,23 @@ func run() -> void:
 			var rel := Vector2(w3.x, w3.z) - form.heart; var a := atan2(rel.x, rel.y); lip += 1; lifted = maxf(lifted, range(-20, 21).map(func(k): return rel.distance_to(Vector2(sin(a + k * .01), cos(a + k * .01)) * form.face(a + k * .01, w3.y))).min())   # 曲がった縁では、いちばん近い岩まで
 		check(lip > 8 and lifted < 4.5 and absf(foot) < .5, "%s: 水は縁の岩に沿って折れ、滝つぼの水面まで届く (%d、いちばん離れて %.1f m、足もと %.1f)" % [who, lip, lifted, foot])
 		drops[who] = form.lip; broad[who] = span; strands[who] = form.chutes.size()
-	check(drops["エンジェルフォール"] > 2.5 * drops["グトルフォス"] and broad["ナイアガラの滝"] > 5 * drops["ナイアガラの滝"] and strands["イグアスの滝"] >= 8 and Falls.of("イグアスの滝").bench.y > 10, "高い一筋、低く広い縁、段で落ちる幾筋もの流れが、別々の形をしている %s %s %s" % [drops, broad, strands])
+	check(drops["エンジェルフォール"] > 2.5 * drops["グトルフォス"] and broad["ナイアガラの滝"] > 5 * drops["ナイアガラの滝"] and strands["イグアスの滝"] >= 8 and Falls.of("イグアスの滝").steps[0].y > 10, "高い一筋、低く広い縁、段で落ちる幾筋もの流れが、別々の形をしている %s %s %s" % [drops, broad, strands])
+	var wet := Falls.of("イグアスの滝"); var grove := wet.grove(); check(grove.size() > 60 and not grove.any(func(t): return t.origin.z > wet.pool.y and absf(t.origin.x) < wet.girth.x * wet.girth.y), "イグアスの滝の岸の正面には木がなく、滝の全体が見える (%d 本)" % grove.size())
+	var torn := []   # 上の川の岸に、段や裂け目がない。崖の中心より手前には、縁の岩の段がある
+	for q in p.pools:
+		var form: Cascade = q.form
+		for i in range(70, int(form.stream.x) + 20, 5): for x in range(-50, 50, 2):
+			var at := Vector2(form._river(form.front() - i).x + x, form.front() - i); var gap := absf(form.summit(at) - form.summit(at + Vector2(1, 0))); if gap > 2.2 and at.y < form.heart.y - 10: torn.append([q.node.get_meta("name"), at, snappedf(gap, .1)])
+	check(torn.is_empty(), "滝の上の川の岸に、裂け目がない %s" % [torn.slice(0, 6)])
 	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
 	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
+	var blocked := []   # 滝の岩が、扉や街の道にかかる所
+	for q in p.pools:
+		var rock: PackedVector3Array = q.node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var by: Array = p.doors.filter(func(d): return d.position.distance_to(q.node.position) < 400)
+		for i in range(0, rock.size(), 5):
+			var o: Vector3 = q.node.transform * rock[i]
+			if p.in_city(o.normalized(), 4) or by.any(func(d): return d.position.distance_squared_to(o) < 64): blocked.append(q.node.get_meta("name")); break
+	check(blocked.is_empty() and p.doors.all(func(d): var u: Vector3 = d.position.normalized(); return Falls.dug(p, u) == 0 and absf(d.position.length() - p.R - p.natural_height(u)) < .1), "滝の岩は扉にも街の道にもかからず、扉は地面に立つ %s" % [blocked])
 	check(open.is_empty(), "滝つぼの水には入れる %s" % [open]); check(sunk.is_empty(), "扉は滝つぼに沈まない %s" % [sunk])
 	title = "山の谷と尾根"
 	# 街・遺構・扉・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない

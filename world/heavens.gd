@@ -111,7 +111,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	sun.look_at_from_position(Vector3.ZERO, -sdir, Vector3.UP if absf(sdir.y) < .95 else Vector3.RIGHT)
 	var e := up.dot(sdir)
 	var day := smoothstep(-.2, .25, e)
-	bright = a * day
+	bright = a * day; Fx.day = bright
 	var kind: String = near.body.type if near and near.landable and alt < 80 else ""
 	if kind == "terra" and near.body.map and absf(up.y) > .86: kind = "ice"   # 地球の極地には、綿毛でなく雪が舞う
 	var storm := smoothstep(.72, .86, .5 + .5 * sin(Time.get_ticks_msec() * .00002 + up.dot(Vector3(13, 7, 5)) * 9)) if weather and near and near.landable and a > .9 else 0.0

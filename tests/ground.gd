@@ -17,6 +17,8 @@ func run() -> void:
 		check(earth.scars.craters["1:2"].is_empty() and absf(earth.dip(spot)) < .001, "再生で元の高さに戻る")
 	Engine.time_scale = 1
 	await shoal()
+	await soak()
+	await coast()
 	await rubble()
 	await far()
 	await swap()
@@ -35,6 +37,30 @@ func shoal() -> void:
 	var land := meadow(earth, Planet.latlon(50, 60)); var high: Array = around.call(land).filter(func(q): return earth.natural_height(q) > earth.sea + Planet.SHORE)
 	earth.dig(land * earth.R, WIDE, WIDE * .3); await until(earth.still, 5); var most: float = high.map(func(q): return earth.dip(q)).max(); check(not high.is_empty() and most > 25, "陸の穴の縁は盛り上がる %.0f m" % most)
 	earth.fill(at * earth.R, 10); earth.fill(land * earth.R, 10); await until(earth.still, 5)
+
+# 地面が沈んで水が入った所では、火が消える。水より上の火は燃えつづける
+func soak() -> void:
+	title = "水と火"
+	var up := meadow(earth, Planet.latlon(50, 60)); var side := up.cross(Vector3.UP).normalized(); var burn := func() -> Array: return g.get_tree().get_nodes_in_group("fire").filter(func(n): return n.get_parent() == earth)
+	for n in burn.call(): n.free()
+	for i in 24: var d := (up + side.rotated(up, i * 2.4) * i * 40 / earth.R).normalized(); Fx.fire(earth, d * (earth.R + earth.ground(d) + .5), 3.0, 60.0, .1 * (i % 3))
+	await frames(20); var lit: int = burn.call().size(); earth.dig(up * earth.R, 420, 220); await until(earth.still, 5); var left: Array = burn.call()
+	check(lit == 24 and earth.height(up) < earth.sea and left.size() > 0 and left.size() < lit, "沈んだ所の火だけが消える %d から %d" % [lit, left.size()])
+	check(left.all(func(n): return not earth.sunk(n.position)), "水の下に、燃えている火はない")
+	Force.new(earth).fire(up * (earth.R + earth.height(up)), 3.0, 9.0); eq(burn.call().size(), left.size(), "水の底には、火が付かない")
+	var kind := earth.body.type; earth.body.type = "lava"; Force.new(earth).fire(up * (earth.R + earth.height(up)), 3.0, 9.0); earth.fill(up * earth.R, 10); await frames(5); eq(burn.call().size(), left.size() + 1, "溶岩に沈んだ火は、燃えつづける"); earth.body.type = kind
+	for n in burn.call(): n.free()
+	await until(earth.still, 5)
+
+# 海に落ちた物の波の輪は、岸で止まる
+func coast() -> void:
+	title = "波と岸"
+	var spots := range(6000).map(func(i): return Vector3(sin(i * 1.7), cos(i * 2.3) * .7, sin(i * 3.1)).normalized()); var side := func(d: Vector3) -> int: return range(24).filter(func(i): return earth.height((d + d.cross(Vector3.UP).normalized().rotated(d, i * TAU / 24) * 400 / earth.R).normalized()) > earth.sea + 3).size()
+	var i := spots.find_custom(func(d): return earth.height(d) < earth.sea - 8 and side.call(d) in range(8, 17)); check(i >= 0, "陸に近い海がある")
+	var c := Crash.make(earth, spots[i] * (earth.R + earth.sea), 100, 576); await until(func(): return c._felt >= Crash.RAYS * 30, 8); var stop: Array = range(Crash.RAYS).filter(func(k): return c._shore[k] < 1e5)
+	check(stop.size() >= 8 and stop.size() < Crash.RAYS, "陸のある向きだけで止まる %d / %d" % [stop.size(), Crash.RAYS])
+	check(stop.all(func(k): return not c._dry(earth, k, c._shore[k]) and c._dry(earth, k, c._shore[k] + Crash.STEP / 8 + .01)), "ちょうど岸で止まる")
+	c.free()
 
 # 近景と遠景は、同じ中心から同じ距離で切り替わる。穴が動く間も、木が消えた後も
 func swap() -> void:

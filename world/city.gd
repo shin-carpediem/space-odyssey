@@ -9,6 +9,8 @@ class Building:
 	var id: String
 	var x: float; var z: float
 	var radius: float; var top: float   # 円柱とみなした当たり判定
+	var foot := 0.0; var under := 0.0   # 浮く塔だけ: 地面の岩の半径と、塔の底の高さ。底より下では、岩にだけ当たる
+	var mouth := Vector2.ZERO; var fit := 0.0   # 岩の口の向きと大きさ。口の両脇の岩にも当たる
 	var y := 0.0                # 足もとの高さ (街の敷地から)。広い街の外れだけ 0 でない
 	var broken := false
 
@@ -315,7 +317,7 @@ static func meshes(theme: String) -> Dictionary:
 	var plan := Themes.build(theme)
 	var merged := func(k): return Shape.merge(k[0])
 	# 入れる建物には、同じ部品を組み替えた形を足す: 段つき、双子、別棟つき、三段の塔、L字、四棟の群れ、低い基壇つき
-	var kinds := []; var size := []; var solo := []; var vents := []   # vents: 形ごとの、湯気の出る所
+	var kinds := []; var size := []; var solo := []; var vents := []; var lift := []   # lift: 浮く塔の [岩の半径, 塔の底の高さ]。 vents: 形ごとの、湯気の出る所
 	var moved := func(parts: Array, t: Transform3D) -> Array: return parts.map(func(p): return [p[0], t * p[1], p[2]])
 	for k in plan.kinds:
 		var r: float = k[1]; var top: float = k[2]
@@ -342,11 +344,11 @@ static func meshes(theme: String) -> Dictionary:
 			forms.append(sq.call(.5, 1, -.42, -.4) + sq.call(.5, .85, .42, -.4, PI / 2) + sq.call(.5, .9, 0, .45, PI)); tops.append(top)
 			forms.append(sq.call(.8, 1, -.1, 0) + sq.call(.4, .7, .62, .5, PI / 2)); tops.append(top)
 		var base := []   # 地球のほかの星の広い街では、斜面に建つ家を石積みで受ける (Town)。材質は家と同じなので、描く回数は増えない
-		if theme != "earth" and r > 3: var skin: Array = k[0].filter(func(p): return p[2] is ShaderMaterial); base = [Themes.B(r * 1.5, Town.PLINTH, r * 1.5, 0, .1 - Town.PLINTH, 0, skin[0][2])]
+		if theme != "earth" and r > 3 and k.size() < 5: var skin: Array = k[0].filter(func(p): return p[2] is ShaderMaterial); base = [Themes.B(r * 1.5, Town.PLINTH, r * 1.5, 0, .1 - Town.PLINTH, 0, skin[0][2])]
 		for i in forms.size():
 			var puffs: Array = forms[i].filter(func(p): return p[2] is ShaderMaterial and p[2].shader.resource_path.ends_with("steam.gdshader")); vents.append(puffs.map(func(p): return p[1].origin))
-			kinds.append(forms[i].filter(func(p): return not p in puffs) + base); size.append([r, tops[i]]); solo.append(k.size() > 3)
-	return {"theme": theme, "plan": plan, "kinds": kinds, "size": size, "solo": solo, "vents": vents, "movers": plan.movers.map(merged), "street": Themes.street(theme)}
+			kinds.append(forms[i].filter(func(p): return not p in puffs) + base); size.append([r, tops[i]]); solo.append(k.size() > 3 and k[3]); lift.append(k.slice(4) if k.size() > 4 else [0.0, 0.0])
+	return {"theme": theme, "plan": plan, "kinds": kinds, "size": size, "solo": solo, "vents": vents, "lift": lift, "movers": plan.movers.map(merged), "street": Themes.street(theme)}
 
 # 通りの乗り物の形: [車…, 自転車]。地球は見慣れた車、ほかの星の進んだ文明は浮く乗り物や一輪の車、古い文明は生き物が引く荷車
 static func traffic(theme: String) -> Array:

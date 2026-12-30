@@ -170,7 +170,7 @@ static func fire(to: Node3D, at: Vector3, size: float, sec: float, wait := 0.0) 
 	var lamp: OmniLight3D
 	if fires <= 3:   # 照り返しは近いものだけ。灯りは重い
 		lamp = OmniLight3D.new(); lamp.light_color = Color(1, .5, .2); lamp.omni_range = size * 9; lamp.light_energy = 0; lamp.position.y = size; n.add_child(lamp)
-	var t := n.create_tween()
+	var t := n.create_tween(); n.set_meta("burn", t)
 	t.tween_interval(wait + .01)
 	t.tween_callback(func(): flame.emitting = true; smoke.emitting = true)
 	if lamp: t.tween_method(func(k): lamp.light_energy = (2.2 + sin(k * 9) * .5 + sin(k * 23) * .3) * minf(k * 2, 1) * minf((sec - k) * .5, 1), 0.0, sec, sec)
@@ -178,6 +178,22 @@ static func fire(to: Node3D, at: Vector3, size: float, sec: float, wait := 0.0) 
 	t.tween_callback(func(): flame.emitting = false; smoke.emitting = false)
 	t.tween_interval(4.0)
 	t.tween_callback(n.queue_free)
+
+static var day := 1.0   # 今いる所の昼の明るさ (0 = 夜)。Heavens が毎コマ書く。日を受けない描き方の物を、夜に光らせないため
+# 水に着いた火を消す。炎はすぐ縮み、昇っていた煙はそのまま薄れ、短い湯気が立つ。まだ燃え移る前なら、湯気は出ない
+static func quench(n: Node3D) -> void:
+	n.remove_from_group("fire"); (n.get_meta("burn") as Tween).kill(); var lit := false
+	for c in n.get_children():
+		if c is CPUParticles3D:
+			lit = lit or c.emitting; c.emitting = false
+			if c.mesh.material == _blaze(true): c.speed_scale = 3.0
+		elif c is OmniLight3D: c.queue_free()
+	if not lit: n.queue_free(); return
+	var size: float = n.get_child(0).emission_sphere_radius * 2.5; var p := CPUParticles3D.new(); var q := QuadMesh.new(); p.mesh = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p.local_coords = true
+	q.material = _keep("steam", func(): var m: StandardMaterial3D = _blaze(false).duplicate(); m.albedo_color = Color(.55, .58, .6, .16); return m)   # 煙の色ちがい。描き方は同じなので、支度は要らない。大きく薄い粒を重ねて、一つずつは見えないようにする
+	p.one_shot = true; p.explosiveness = .8; p.amount = 18; p.lifetime = 1.6; p.direction = Vector3.UP; p.spread = 25; p.gravity = Vector3.ZERO; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = size * .8
+	p.initial_velocity_min = size * .4; p.initial_velocity_max = size * 2.4; p.scale_amount_min = size * 1.8; p.scale_amount_max = size * 3.4; var thin := Gradient.new(); thin.colors = [Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)]; thin.offsets = [0.0, .25, 1.0]; p.color_ramp = thin; p.color = Color(.24, .29, .38).lerp(Color.WHITE, day)
+	n.add_child(p); var t := n.create_tween(); t.tween_interval(4.5); t.tween_callback(n.queue_free)
 
 static func _mote(col: Color) -> Material:
 	var m := StandardMaterial3D.new()
