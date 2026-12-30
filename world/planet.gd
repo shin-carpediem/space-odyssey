@@ -810,7 +810,7 @@ func _tell_dents(to: Array, list: Array) -> void:
 		m.set_shader_parameter("held_n", held.size()); m.set_shader_parameter("dent_k", mask)
 	_tell_depth(to, list)
 func _tell_depth(to: Array, list: Array) -> void:
-	list = Trench.tell_depth(to, list)
+	list = Trench.tell_depth(to, list); if list.is_empty(): return   # 丸い穴がなければ、送る深さもない
 	var deep := PackedFloat32Array(list.map(func(c): return c.depth))
 	for m in to: m.set_shader_parameter("dent_d", deep)
 

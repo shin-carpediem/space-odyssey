@@ -66,11 +66,16 @@ static func tell(to: Array, list: Array) -> Array:
 	_send(to, some); return list.filter(func(c): return not c is Trench)
 static func tell_depth(to: Array, list: Array) -> Array:
 	var some := _some(list)
-	if not some.is_empty(): _send(to, some)
+	if not some.is_empty(): _send_tip(to, some)   # 始点と幅は変わらない。毎コマ、草木の材質の数だけ送るので、動く分だけにする
 	return list.filter(func(c): return not c is Trench)
 static func _send(to: Array, some: Array) -> void:
-	var u := PackedVector4Array(some.map(func(c): return Vector4(c.a.x, c.a.y, c.a.z, c.r))); var v := PackedVector4Array(some.map(func(c): var e: Vector3 = c._tip(c._run()); return Vector4(e.x, e.y, e.z, c.depth)))
-	if not some.is_empty(): for m in to: m.set_shader_parameter("trench_a", u); m.set_shader_parameter("trench_b", v)
+	if some.is_empty(): return
+	var u := PackedVector4Array(some.map(func(c): return Vector4(c.a.x, c.a.y, c.a.z, c.r)))
+	for m in to: m.set_shader_parameter("trench_a", u)
+	_send_tip(to, some)
+static func _send_tip(to: Array, some: Array) -> void:
+	var v := PackedVector4Array(some.map(func(c): var e: Vector3 = c._tip(c._run()); return Vector4(e.x, e.y, e.z, c.depth)))
+	for m in to: m.set_shader_parameter("trench_b", v)
 
 # --- 形 ---
 func _run() -> float: return 1.0 if goal <= 0 or from > 0 else clampf(t / RUN, .01, 1)   # 刻まれるときは、始点から終点へ走る。埋まるときと、浅くなるときは、全体が一度に動く
