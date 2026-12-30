@@ -21,3 +21,7 @@ func run() -> void:
 		var body := Monsters.sculpt(k); var sk: Array = body.find_children("*", "Skeleton3D", true, false)
 		check(sk.size() == 1 and Species.moves_of(Monsters.KINDS[k][1]).keys().all(func(b): return sk[0].find_bone(b) >= 0), "敵の姿: " + k)
 		body.free()
+	title = "読み込みを縮める仕掛け"
+	var f := ConfigFile.new(); f.load("res://export_presets.cfg"); var v := Engine.get_version_info(); var js: String = f.get_value("preset.1.options", "html/head_include", "")
+	check(js.length() > 1000 and f.get_value("preset.0.options", "html/head_include").ends_with(js), "公開用と確認用の書き出しに、同じ仕掛けが入っている")
+	check(js.contains("'Godot Engine v%d.%d.%s.'" % [v.major, v.minor, v.status]), "Godot の版が変わった。README の「読み込みを縮める仕掛け」のとおりに確かめ直す")

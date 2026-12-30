@@ -209,6 +209,9 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 - 滝の見た目は `ARGS='QUICK=1&ONLY=昼岸,夕真下' tests/shot/run.sh falls 200` で撮ります (遠く・岸・真下・真上 × 昼・夕・夜。`VIEW` には、空・後ろ・扉・街も選べます。`AT=ナイアガラの滝` で滝を選び、`ALL=1` で五つすべてを、`WHEN=昼,夜` と `VIEW=岸,真上` で選んだ時刻と場所から)
 - 見た目の確認: `tests/shot/run.sh monsters` で、確認用に書き出したWeb版の中で場面を作り、ブラウザの画面を撮って `build/shot/` に一枚に並べます (撮る内容は `tests/shot/*.gd`)
 - Web版の確認: `tests/web/run.sh` で書き出して本物のブラウザ (Chrome) で動かし、PCとスマホ横持ちの画面・エラー・フレームレートを調べます (`tests/web/run.sh <URL>` で公開中のものも)
+- 読み込みを縮める仕掛け: Godot は、3D のシェーダー1つにつき、一度も描かない「既定の版」を4つ余分に組み立てます。`export_presets.cfg` の `html/head_include` の JavaScript が、それを空の中身に替えます (公開用と確認用に同じものが入っています)。書き出したシェーダーの頭が既定の版の形とぴったり同じで、Godot が 4.8 の時だけ働き、違えば元のまま組み立てます。空にしたものが描かれるとコンソールに誤りが出て、`tests/web/run.sh` が落ちます
+  - Godot を上げた時は `tests/data.gd` が落ちます。次を確かめてから、JavaScript の中の版の番号を直します: (1) Godot の `drivers/gles3/shaders/scene.glsl` の `#[specializations]` で、`true` なのが今と同じ4つか。違えば `BARE` を直す (2) `drivers/gles3/rasterizer_scene_gles3.cpp` で、光の焼き付け (lightmap) を使わない物には、必ず `DISABLE_LIGHTMAP` が付くか (3) `tests/web/run.sh` で、空にした数が1以上、描かれた回数が0か (4) `LEAN_BREAK=1 tests/web/run.sh` で、わざと描かせると落ちるか
+  - 光の焼き付け (LightmapGI) を使い始める時は、この仕掛けを外します
 - セーブの形: 変えたら `core/progress.gd` の `VERSION` を上げます。ひとつ前の記録は `save.json.bak` に残ります
 - 生き物の追加: `life/species.gd` の `TABLE` に1行。地球の動物は、加えて `creatures/earth/animals.py` に体と塗りを1つ、`life/pelt.gd` の `LOOK` に毛並みと目を1行
 - 地球の動物の見た目: `ARGS='KIND=bear&VIEW=顔,全身' tests/shot/run.sh pelts` で一種ずつ、顔・全身・10m から撮ります (`OLD=1` で前の体)。群れのそばの重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh herd`
