@@ -66,7 +66,7 @@ static func _volley(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 		var d := (me + (side * randf_range(-22, 22) + side.cross(up) * randf_range(-22, 22)) * (0.0 if i == 0 else 1.0)).normalized(); var at := _ground(p, d)
 		_dirt(g, p, at, 14, R * .5, WARN, d); Omen.disc(n, p, at, R, col, WARN + i * .25)   # 予兆は魔法陣ではなく、足もとから舞いはじめる土と、地の底からにじむ光
 		steps.append([WARN if i == 0 else .25, func():
-			var soft := _soft(g, p, at); var had := p.get_child_count(); Fx.burst(p, at + d * 4, col, R * 1.2, .7, soft); Fx.light(p, at + d * 6, col, R * 4, 6 * soft, .5); _unlit(p, had); _dirt(g, p, at, 30, R * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
+			var soft := _soft(g, p, at) * .6; var had := p.get_child_count(); Fx.burst(p, at + d * 4, col, R * 1.2, .7, soft); Fx.light(p, at + d * 6, col, R * 4, 6 * soft, .5); _unlit(p, had); _dirt(g, p, at, 30, R * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
 			if _near(g, p, at, R): g.struck()])
 	Fx.script(n, steps + [[.1, n.queue_free]])
 
