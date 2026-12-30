@@ -7,7 +7,7 @@ var p: Planet
 var _tick := 0
 
 func _init(planet: Planet) -> void:
-	p = planet
+	p = planet; Debris.warm()
 	ground = func(d: Vector3) -> float: return p.R + p.natural_height(d)   # 裏の糸からも呼ぶので、穴の記録は見ない
 	var land := func(d: Vector3) -> float: return p.R + p.solid(d)   # 山の斜面にも、崩れた岩が残る
 	broke = func(at: Vector3, out: Vector3, r: float, ma: Material) -> void: if ma and at.distance_to(_eye()) < 1500: Debris.burst(p, at, out, r, ma, land)

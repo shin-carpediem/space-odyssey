@@ -2,7 +2,11 @@ class_name Debris
 # 大きな物が欠けた瞬間に飛ぶ、割れた塊と土煙。塊は弧を描いて落ち、しばらく転がったまま残ってから、土に沈む。見た目だけで、当たりも記録もない
 const MOST := 60             # 一度に見せる塊の数
 const G := 16.0
+const KINDS := 5
 static var alive := 0
+
+# 塊の形を、当たる前に作っておく
+static func warm() -> void: for i in KINDS: for q in [[false, false], [false, true], [true, false]]: Cut._chip(i, q[0], q[1])
 
 # at から外 (out) へ、半径 r の欠けにふさわしい塊を飛ばす。ma は中身の材質、ground(向き) は地面の、星の中心からの距離
 static func burst(to: Node3D, at: Vector3, out: Vector3, r: float, ma: Material, ground: Callable) -> void:
@@ -18,17 +22,13 @@ static func tint(ma: Material) -> Color:
 	return (c as Color).lerp(Color(.45, .42, .38), .35) if c is Color else Color(.45, .42, .38)
 
 static func _toss(to: Node3D, at: Vector3, v: Vector3, size: float, ma: Material, ground: Callable) -> void:
-	var n := MeshInstance3D.new(); var kind := randi() % 5; n.mesh = Fx._keep("shard%d:%d" % [kind, ma.get_instance_id()], func(): return Cut.shard(kind, ma)); to.add_child(n)
+	var n := MeshInstance3D.new(); var kind := randi() % KINDS; n.mesh = Fx._keep("shard%d:%d" % [kind, ma.get_instance_id()], func(): return Cut.shard(kind, ma)); to.add_child(n)
 	alive += 1; n.tree_exiting.connect(func(): alive -= 1)
 	var up := at.normalized(); var spin := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized(); var turn := randf_range(1.5, 5); var b := Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU).scaled(Vector3(1, randf_range(.8, 1), randf_range(.8, 1)) * size)
 	var path := func(s: float) -> Vector3: return at + v * s - up * G * s * s / 2
-	var over := func(s: float) -> float: var p: Vector3 = path.call(s); return p.length() - ground.call(p.normalized()) - size * .3   # 下の三分の一ほどは、土にめり込む
-	var sec := .4
-	while sec < 9 and over.call(sec) > 0: sec += .2
-	var air := sec - .2
-	for i in 6: var h := (air + sec) / 2; if over.call(h) > 0: air = h
-	else: sec = h
-	var rest: Vector3 = path.call(sec); var side := up.cross(spin).normalized() * size * .7; var dip := 0.0   # 斜面では、低い側に合わせて沈める
+	var sec := .4; var rise := v.dot(up); var low: float = ground.call(up)   # 落ちる所の地面の高さを、落ちる時刻と交互に決めていく。調べるのが重いので、少ない回数で
+	for i in 4: sec = clampf((rise + sqrt(maxf(rise * rise + 2 * G * (at.length() - low - size * .3), 0))) / G, .4, 9); low = ground.call((path.call(sec) as Vector3).normalized())   # 下の三分の一ほどは、土にめり込む
+	var rest: Vector3 = path.call(sec); var side := up.cross(spin).normalized() * size * .7; var dip := rest.length() - size * .3 - low   # 斜面では、低い側に合わせて沈める
 	for i in 4: dip = maxf(dip, rest.length() - size * .3 - ground.call((rest + side.rotated(up, i * PI / 2)).normalized()))
 	dip = minf(dip, size * .5)
 	n.transform = Transform3D(b, at); var t := n.create_tween()

@@ -222,7 +222,21 @@ static func tidy(parts: Array) -> Array:
 
 # 割れた塊一つ。破片に使う。厚みがあり、面はでこぼこ。水晶は平らな面のまま
 static func shard(sd: int, m: Material) -> ArrayMesh:
-	var c := chunk(Vector3.ZERO, 1.0, sd); var rng := RandomNumberGenerator.new(); rng.seed = sd; var gem := m.has_meta("gem"); var box := AABB(Vector3.ONE * -2, Vector3.ONE * 4); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)
+	var gem := m.has_meta("gem"); var a := _chip(sd, gem, m.has_meta("light") or m.has_meta("deep")).duplicate()
+	if not gem:
+		var got: Variant = m.get_shader_parameter("base") if m is ShaderMaterial else null; var base := Color.WHITE; if got is Color: base = got
+		if m.has_meta("bare"): base = Color(0, 0, 0)
+		var col: PackedColorArray = a[Mesh.ARRAY_COLOR]; base.a = 0
+		for i in col.size(): col[i] *= base
+		a[Mesh.ARRAY_COLOR] = col
+	var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.surface_set_material(0, m); return out
+# 形は、材質ごとに作り直さない。当たった瞬間に何種類も作ると、画面が止まる。色は白い岩としての濃淡
+static var _chips := {}
+static func _chip(sd: int, gem: bool, light: bool) -> Array:
+	var key := "%d %s %s" % [sd, gem, light]
+	if _chips.has(key): return _chips[key]
+	var m := StandardMaterial3D.new(); if light: m.set_meta("light", true)
+	var c := chunk(Vector3.ZERO, 1.0, sd); var rng := RandomNumberGenerator.new(); rng.seed = sd; var box := AABB(Vector3.ONE * -2, Vector3.ONE * 4); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)
 	for i in c.size(): c[i].d = rng.randf_range(.72, 1.0)
 	for i in c.size():
 		var poly := _rim(c, i, box); var heap := []; var mid := Vector3.ZERO
@@ -233,7 +247,7 @@ static func shard(sd: int, m: Material) -> ArrayMesh:
 			for k in 3: if t[k].distance_to(t[(k + 1) % 3]) > t[e].distance_to(t[(e + 1) % 3]): e = k
 			if not gem and t[e].distance_to(t[(e + 1) % 3]) > .55: var h: Vector3 = (t[e] + t[(e + 1) % 3]) / 2; heap.append([t[e], h, t[(e + 2) % 3]]); heap.append([h, t[(e + 1) % 3], t[(e + 2) % 3]]); continue
 			for p: Vector3 in _facing(t[0], t[1], t[2], c[i].normal): st.set_color(_glint(c, i, p, box) if gem else _shade(p, .2, m)); st.add_vertex(p if gem else p * (1 - .2 * _bump(p, .15)))
-	st.generate_normals(); st.set_material(m); return st.commit()
+	st.generate_normals(); _chips[key] = st.commit_to_arrays(); return _chips[key]
 
 # --- 中の仕事 ---
 static func _facing(a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> Array: return [a, b, c] if (c - a).cross(b - a).dot(n) > 0 else [a, c, b]
