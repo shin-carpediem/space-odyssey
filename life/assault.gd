@@ -39,7 +39,8 @@ static func _gaze(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 	const WARN := 2.0; const SEC := WARN + 1.0; const R := 24.0
 	var col := Color(f.row[3]); var d := me.normalized(); var at := _ground(p, d); var n := _stage(p, f); f.brace = SEC; _gather(f, col, WARN); Omen.disc(n, p, at, R, col, WARN)
 	for i in GAPS.size():
-		var from: Vector3 = f.transform * GAPS[i]; var b := Fx.beam(n, col); var k := 1.0 if i == 0 else .4; b.append(Fx.halo(n, from, col, 1))
+		var from: Vector3 = f.transform * GAPS[i]; var b := Fx.beam(n, col); var k := 1.0 if i == 0 else .4; for o in b: Fx.put(o, "fray", 5.0)   # 地面に当たる先は、ほどけて消える。すぐそばで見ると、三角の板に見えた
+		b.append(Fx.halo(n, from, col, 1))
 		Fx.flow(b[0], func(t):
 			var q: float = t * SEC / WARN; var s: float = (t * SEC - WARN) / (SEC - WARN)
 			Fx.span(b, from, at, k * (.5 if q < 1 else 7 * (1 - pow(s, 3)))); b[2].scale = Vector3.ONE * k * 34 * (q if q < 1 else 1 - s); for o in b: Fx.put(o, "fade", _dim() * (1.0 if q < 1 else _soft(g, p, at))), SEC)
