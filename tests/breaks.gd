@@ -78,6 +78,7 @@ func overlapping() -> void:
 	top.free(); check(Debris.alive == was, "星ごと片づけても、塊の数が合う")
 	var rock := solid([[Shape.box(40, 40, 40), Transform3D(), _skin]]); var parts: Array = rock.parts; var old := []; var open := 0   # 重ねてくり抜いても、割れ口に向こうの見えるすき間がない
 	for q in [[0, 0, 9, 1], [5, 1, 4, 2], [-4, 4, 4, 3], [-2, -6, 4, 4]]: var c := Cut.chunk(Vector3(q[0], q[1], 20), q[2], q[3]); parts = Cut.carve(parts, rock, c, old, 1.2); old.append(c)
+	var neat := Cut.tidy(parts); check(parts.size() > 3 and neat.size() == 2, "割れ口は、いくつ欠けても材質ごとに一つの面にまとまる"); near_eq(volume(neat), volume(parts), 1, "まとめても、形は同じ")
 	var hewn := Cut.mesh(parts).get_faces()
 	for i in 500:
 		var from := Vector3(sin(i * 1.7) * 14, cos(i * 2.3) * 14, 45); var to := Vector3(sin(i * 2.4) * 9, cos(i * 2.4) * 9, 14) * Vector3(sqrt(i / 500.0), sqrt(i / 500.0), 1); var seen := false

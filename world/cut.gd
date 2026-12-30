@@ -200,8 +200,20 @@ static func _apart(c: Array[Plane], lo: Vector3, hi: Vector3) -> bool:
 		var n := f.normal; if n.dot(Vector3(lo.x if n.x > 0 else hi.x, lo.y if n.y > 0 else hi.y, lo.z if n.z > 0 else hi.z)) > f.d: return true
 	return false
 
-# 使われなくなった頂点を捨てる。削り終えた形を見せる前に、裏の糸で
+# 使われなくなった頂点を捨て、割れ口は同じ材質ごとに一つにまとめる (分けたままだと、欠けた数だけ描く回数が増える)。削り終えた形を見せる前に、裏の糸で
 static func tidy(parts: Array) -> Array:
+	var out := []; var caps := {}   # 中身の材質 -> 割れ口の頂点、向き、色、番号
+	for q: Array in _spare(parts):
+		if q.size() < 4: out.append(q); continue
+		var ma: Material = q[1]; var src: Array = q[0]
+		if not caps.has(ma): caps[ma] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
+		var into: Array = caps[ma]; var v: PackedVector3Array = into[0]; var idx: PackedInt32Array = into[3]; var more: PackedInt32Array = src[Mesh.ARRAY_INDEX]; var first: int = v.size()
+		for i in more: idx.append(first + i)
+		into[0].append_array(src[Mesh.ARRAY_VERTEX]); into[1].append_array(src[Mesh.ARRAY_NORMAL]); into[2].append_array(src[Mesh.ARRAY_COLOR]); into[3] = idx
+	for ma: Material in caps:
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = caps[ma][0]; a[Mesh.ARRAY_NORMAL] = caps[ma][1]; a[Mesh.ARRAY_COLOR] = caps[ma][2]; a[Mesh.ARRAY_INDEX] = caps[ma][3]; out.append([a, ma, ma, true])
+	return out
+static func _spare(parts: Array) -> Array:
 	return parts.filter(func(q: Array) -> bool: var idx: PackedInt32Array = q[0][Mesh.ARRAY_INDEX]; return not idx.is_empty()).map(func(q: Array) -> Array:
 		var src: Array = q[0]; var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]; var v: PackedVector3Array = src[Mesh.ARRAY_VERTEX]; var at := PackedInt32Array(); at.resize(v.size()); var used := PackedInt32Array(); var to := PackedInt32Array(); to.resize(idx.size())
 		for n in at.size(): at[n] = -1   # fill は Planet にも同じ名があり、型の検査がそちらまでたどる
@@ -218,7 +230,7 @@ static func tidy(parts: Array) -> Array:
 			var own = src[n].duplicate(); own.resize(used.size())
 			for i in used.size(): own[i] = src[n][used[i]]
 			a[n] = own
-		return [a, q[1], q[2]])
+		return [a, q[1], q[2]] + q.slice(3))
 
 # 割れた塊一つ。破片に使う。厚みがあり、面はでこぼこ。水晶は平らな面のまま
 static func shard(sd: int, m: Material) -> ArrayMesh:
