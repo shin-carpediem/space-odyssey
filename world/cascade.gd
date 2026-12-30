@@ -23,6 +23,7 @@ var turn := 0.0                 # 置いた向きから回す角度
 var land := {"top": 4.8, "swell": 9.0, "back": 15.0, "side": 15.0, "stair": 6.0}   # 崖の上の面: 落ち口からの高さ、うねり、奥の高まり、両脇の下がり、段
 var splash := 7.0               # 落ちる水の外側へ、岩が濡れる幅
 var mist := 0.0                 # 落ちる途中で霧にほどける強さ
+var taper := false              # 段が、崖の両端へ行くほど細くなって消えるか
 var green := 0.0                # 崖じゅうに苔と草の付く濃さ
 var shrubs := 0                 # 段と岸と崖の上に茂る木の数
 var rocks: Array[Vector3] = [Vector3(-27, 6.5, 40), Vector3(30, 5.0, 45), Vector3(-34, 3.4, 52), Vector3(21, 3.0, 36), Vector3(36, 2.6, 62), Vector3(-13, 2.8, 33)]   # 滝つぼの大岩: x, 半径, z
@@ -39,8 +40,8 @@ func edge(a: float) -> float:
 	return lerpf(rim[i], rim[i + 1], k) + (2.6 * sin(a * 7 + 1) + 1.8 * sin(a * 17 + a * a)) * smoothstep(.3, .7, absf(a))
 # 高さ y より下にある段が、崖を奥へ引っこめる長さ
 func shelf(a: float, y := 1e9) -> float:
-	var sum := 0.0
-	for q: Vector3 in steps: sum += q.y * (1 + q.z * clampf(wrapf(a, -PI, PI) / .8, -1, 1)) * smoothstep(q.x - 1.4, q.x + 1.4, y)
+	var sum := 0.0; var keep: float = 1.0 - smoothstep(flank.x * .7, lerpf(flank.x, flank.y, .6), absf(wrapf(a, -PI, PI))) if taper else 1.0
+	for q: Vector3 in steps: sum += keep * q.y * (1 + q.z * clampf(wrapf(a, -PI, PI) / .8, -1, 1)) * smoothstep(q.x - 1.4, q.x + 1.4, y)
 	return sum
 func front() -> float: return heart.y + edge(0)   # 正面の崖の z
 func side(a: float) -> float: return smoothstep(flank.x, flank.y, absf(a))   # 0 が正面の崖、1 が後ろの土地
@@ -196,7 +197,7 @@ func sheet() -> ArrayMesh:
 				var thick := clampf((lip - summit(from)) / .6, 0, 1)   # 川底の岩が水より高い所では、途切れる
 				var fat := _noise(Vector3((s + c.x * 90) * .13, inner * 7, y * .012)) * 2.6 * k + thick * .8 * k   # 筋ごとに、手前へふくらむ
 				var out := maxf(lerpf(3, 4.4, mist) * t + fat - inner * 2 * k, wall + .15 + .9 * smoothstep(0, .2, k) - .1 * inner)   # 縁の岩で折れて、張り出した棚を伝い、下では壁から離れる
-				for q in steps: if h < q.x: out = maxf(out, (heart + _to(a) * face(a, q.x - 1.5) - from).dot(off) + 2.6 * sqrt(2 * (q.x - h) / 9.8) + fat * .6 - inner)   # 段の縁から、もう一度
+				for q in steps: if h < q.x: t += shelf(a) / steps.size() / 7; out = maxf(out, (heart + _to(a) * face(a, q.x - 1.5) - from).dot(off) + 2.6 * sqrt(2 * (q.x - h) / 9.8) + fat * .6 - inner)   # 段の縁から、もう一度
 				var at2 := from + off * out + Vector2(off.y, -off.x) * s * k * lerpf(-.1, 1.1, mist)   # 落ちるにつれて細る。霧にほどける水は広がる
 				return [Vector3(at2.x, h, at2.y), Color(thick, inner, 0), Vector2(s, y), Vector2(t, wide / 2)]
 			parts.append([grid(cols, down.size() - 1, at, false), Transform3D(), m])
