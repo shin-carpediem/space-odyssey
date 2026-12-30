@@ -61,7 +61,10 @@ static func build(p: Planet) -> void:
 		n.mesh = mesh(s[3], s[0], func(a: float, far := 128.0) -> Array: return _ground(p, n.transform, a, far))
 		n.set_meta("name", s[0]); n.set_meta("r", k[1]); n.set_meta("wall", k[2]); n.set_meta("top", k[3])
 		p.add_child(n); p.wonders.append(n)
-	for n in p.wonders: if SITES.any(func(s): return s[0] == n.get_meta("name") and s[3] == "滝"): Falls.dress(p, n)
+	for n in p.wonders:
+		match kind_of(n):
+			"滝": Falls.dress(p, n)
+			"巨木の森": Redwoods.dress(n)
 
 # 中心が高く、縁へ下がる山なりの面。f(中心からの割合 0〜1, その場所のゆらぎ -1〜1) が高さ。縁は地面の下へ沈めて、斜面でも浮かない
 static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZERO, RINGS := 26, only := 1.0) -> Array:   # only: 中心からこの割合までだけを作る
@@ -177,16 +180,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 			for i in 34:
 				var a := i * TAU / 34 + r.randfn() * .05; var d := r.randf_range(47, 66); var w := r.randf_range(3, 7)
 				parts.append(Shape.blob(w, w * r.randf_range(.4, .8), w, cos(a) * d, r.randf_range(-1.6, .2), sin(a) * d, Themes.mat(cols[i % cols.size()], 0, 0, .7, 0)))
-		"巨木の森":   # 雲に届くような巨木が、間をあけて立つ
-			var bark := Themes.mat(Color(.33, .2, .13), 0, 0, .9, 6)
-			for i in 10:
-				var at: Vector3 = spot.call(56); var h := r.randf_range(65, 100)
-				parts.append(Themes.C(1.6, 4.6, h * .8 + 8, at.x, -8, at.z, bark, 12))   # まっすぐな太い幹の上に、この星の針葉樹を大きくした梢を載せる
-				for j in 6:   # 幹を支える根。土から歩いて乗れる
-					var a := j * TAU / 6 + i * .8; var out := Vector3(cos(a), 0, sin(a)); parts.append(Shape.bone(at + out * 2.2 + Vector3.UP * (4.6 + sin(i * 3 + j * 2)), at + out * (11.5 + 2.5 * sin(i + j * 1.9)) - Vector3.UP * 3, 1.9, .9, bark))
-				for j in 7:   # 梢より下の太い枝。幹を巡りながら上がる
-					var a := j * 1.9 + i; var y := 9 + j * (h * .42 - 9) / 6; var out := Vector3(cos(a), 0, sin(a)); parts.append(Shape.bone(at + Vector3.UP * y, at + out * (9.5 + 2.5 * sin(i * 2 + j * 3)) + Vector3.UP * (y + 2.2), 1.25, .45, bark))
-				for q in Flora.conifer(Color(.1, .28, .1), i): parts.append([q[0], Transform3D(Basis.from_scale(Vector3.ONE * h * .09), at + Vector3.UP * h * .35) * q[1], q[2]])
+		"巨木の森": _made[kind] = _upright(Redwoods.build(r, spot, ground)); return _made[kind]
 		"柱状節理":   # 六角の黒い石柱が、段々に敷きつめられている
 			var basalt: Material = rock.call(Color(.13, .13, .14))
 			for q in range(-9, 10): for s in range(-9, 10):

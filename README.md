@@ -250,6 +250,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | | `footing.gd` | 自然遺産の立つ面。見えているメッシュをそのまま読むので、mesh を差し替えれば立つ面も変わる |
 | | `wonders.gd` / `peaks.py` / `peaks.bin` | 地球の自然遺産 (場所の一覧と、種類ごとの形。山の裾は立つ場所の地面の色に寄せ、海の火山の水ぎわは黒い岩にする) / 名のある火山と高峰を彫る道具 / その形 |
 | | `oddity.gd` | 地球でない星の「岩」 |
+| | `redwoods.gd` / `needle.py` / `needle.png` / `needles.png` | 巨木の森の形 / 針葉の絵を作る道具 (`uv run --with numpy --with pillow python world/needle.py`) / その絵 |
 | | `icefield.gd` | 氷河の形。割れ目で分かれた氷の塔の一つずつが閉じた立体 (描き方は `shaders/ice.gdshader`) |
 | | `ground.py` | 地面と葉の質感の絵 (`ground.png`、`leaf.png`、`clump.png`、木肌の `bark.png`) を作る道具 (`uv run --with numpy --with scipy --with pillow python world/ground.py`) |
 | | `scars.gd` / `fragile.gd` / `trench.gd` | 傷跡の記録 / 壊せるもの / 一直線にえぐれた溝 |
