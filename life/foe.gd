@@ -61,6 +61,8 @@ func towering() -> bool: return base > 15   # 地平に立つ、山のような�
 func heart() -> Vector3: return pos + pos.normalized() * big() * .9    # 狙う所
 func crown() -> Vector3: return pos + pos.normalized() * (big() * tall + row[7] + .4)   # 名札を出す所
 
+func within(at: Vector3, r: float) -> bool: return pos.distance_to(at) < r + big() + row[7]   # 技の当たる所に、体があるか
+
 func take(dmg: float) -> void:
 	hp -= dmg; hurt = .35; poise += dmg
 	if giant() and down <= 0 and poise > row[5] * .3: down = 4.0; held = maxf(held, 4.0); poise = 0

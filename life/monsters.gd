@@ -251,7 +251,7 @@ func _keen(f: Foe, chip: Color) -> void:
 
 # at から r 以内の敵を打つ。打った数を返す
 func hit_near(at: Vector3, r: float, dmg: float, by := -1, crush := false) -> int:
-	var hits := list.filter(func(f): return f.dying < 0 and f.pos.distance_to(at) < r + f.big() + f.row[7])
+	var hits := list.filter(func(f): return f.dying < 0 and f.within(at, r))
 	for f in hits: _hit(f, dmg, by, crush)
 	return hits.size()
 

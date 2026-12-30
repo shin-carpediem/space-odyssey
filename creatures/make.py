@@ -635,6 +635,8 @@ PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sh
     "sentinel": sentinel, "prism": prism, "orb": orb, "shroud": shroud, "massif": massif,
     "dusk": dusk, "frost": frost, "nova": nova, "abyss": abyss}
 
-moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}
-for name in sys.argv[2:] or PLANS: moves[name] = write(name, PLANS[name]())
-(OUT / "moves.json").write_text(json.dumps(moves, separators=(",", ":"), sort_keys=True))
+def build(names, plans):
+    moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}
+    for name in names or plans: moves[name] = write(name, plans[name]())
+    (OUT / "moves.json").write_text(json.dumps(moves, separators=(",", ":"), sort_keys=True))
+if __name__ == "__main__": build(sys.argv[2:], PLANS)

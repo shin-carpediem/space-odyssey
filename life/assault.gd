@@ -190,10 +190,15 @@ static func _over(p: Planet, line: Array[Vector3], at: Vector3) -> bool:
 # 線の外へ、大きく吹き飛ばす。ほかの攻めとの差が体で分かるように。倒れはしない
 static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
 	var w := g.walker
-	if w.dodging > 0: g.struck(); return
 	var at := w.pos - p.position; var d := at.normalized(); var out := (d - line[0].slerp(line[1], _along(line, d))).slide(d)
 	if out.length() * p.R < .5: out = d.cross(line[1] - line[0])
-	w.vel = (out.normalized() + (line[1] - line[0]).slide(d).normalized() * .4).normalized() * 60; w.rise = 24; w.grounded = false; w.soft = true; g.shake = maxf(g.shake, 7.0); g.hud.flash = maxf(g.hud.flash, .8 * lerpf(.3, 1, Settings.flash))
+	toss(g, out.normalized() + (line[1] - line[0]).slide(d).normalized() * .4, 1.0)
+
+# 人を to の向きへ吹き飛ばす。k は強さで、山の巨体の一撃が 1。倒れはしない。回避でかわせば見切り
+static func toss(g: Game, to: Vector3, k: float) -> void:
+	var w := g.walker
+	if w.dodging > 0: g.struck(); return
+	w.vel = to.normalized() * 60 * k; w.rise = 24 * k; w.grounded = false; w.soft = true; g.shake = maxf(g.shake, 7.0 * k); g.hud.flash = maxf(g.hud.flash, .8 * k * lerpf(.3, 1, Settings.flash))
 
 # 土煙の材質。一つを使い回す。放つたびに作ると、消えるたびに描き方の支度がやり直しになり、画面が止まる
 static func _haze() -> Material: return Fx._keep("haze", func(): return Shape.shader("dust", {"col": Color(.43, .36, .28), "tex": load("res://life/dust.png")}))   # 大きな板が画面を何枚も覆うので、重い計算はしない
