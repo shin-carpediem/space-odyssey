@@ -37,7 +37,7 @@ func warn(up: Vector3, r: float) -> Array:
 func calm(zone: Array) -> void: p.falling.erase(zone)
 func scatter(fauna: Fauna, at: Vector3, r: float) -> void: fauna.scatter(at, r, spares)
 
-func fire(at: Vector3, size: float, sec: float, wait := 0.0) -> void: if not spares(at.normalized()): Fx.fire(p, at, size, sec, wait)
+func fire(at: Vector3, size: float, sec: float, wait := 0.0) -> void: if not spares(at.normalized()) and not p.sunk(at): Fx.fire(p, at, size, sec, wait)
 
 # --- 円に当たる ---
 # 力が当たって止まる面: 地面か、守られた街の上では円の膜

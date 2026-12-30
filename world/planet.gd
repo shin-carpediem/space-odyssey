@@ -510,6 +510,9 @@ func wade(dir: Vector3, foot := INF) -> float:
 	var low := maxf(solid(dir, foot), water(dir) - .7)
 	return low if h.is_empty() else lerpf(low, maxf(height(dir), h[0].position.length() - R + 1.5), smoothstep(HALL + 16, HALL + 10.5, h[2]))   # 基壇の段は、なだらかに上る
 
+# 水の下か。溶岩は水ではないので、沈んだ火も消えない。pos は惑星ローカル
+func sunk(pos: Vector3) -> bool: return body.type != "lava" and pos.length() < R + water(pos.normalized())
+
 # カメラなどが地面に潜らないよう、地表から margin 以上に持ち上げる。eye を渡すと、そこから見て岩の向こうにあるとき手前へ寄せる。どちらも world 座標
 func lift_above(pos: Vector3, margin: float, eye := Vector3.INF) -> Vector3:
 	if rocks and eye.is_finite(): pos = position + rocks.sight(eye - position, pos - position, margin)
@@ -955,7 +958,9 @@ func stir(dt: float) -> bool:
 	var left := craters.filter(func(c): return c.goal > 0 or c.t < 1)
 	if left.size() < craters.size(): craters = left; _tell_craters()   # 埋まりきった
 	else: _tell_depth([mat], craters); _tell_depth(plants, _close)
-	for i in fires.size(): var up: Vector3 = fires[i].position.normalized(); fires[i].position += up * (dip(up, _moving, _bare(fires[i])) - was[i])   # 火も、扉も瓦礫も、地面と一緒に動く
+	for i in fires.size():
+		var up: Vector3 = fires[i].position.normalized(); fires[i].position += up * (dip(up, _moving, _bare(fires[i])) - was[i])   # 火も、扉も瓦礫も、地面と一緒に動く
+		if sunk(fires[i].position): Fx.quench(fires[i])
 	for q in _riding:
 		if not is_instance_valid(q[0]): continue
 		var h: float = q[2] + dip(q[1], _moving, _bare(q[0])); q[0].position = q[1] * (R + h)

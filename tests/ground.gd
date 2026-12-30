@@ -17,6 +17,7 @@ func run() -> void:
 		check(earth.scars.craters["1:2"].is_empty() and absf(earth.dip(spot)) < .001, "再生で元の高さに戻る")
 	Engine.time_scale = 1
 	await shoal()
+	await soak()
 	await rubble()
 	await far()
 	await swap()
@@ -35,6 +36,20 @@ func shoal() -> void:
 	var land := meadow(earth, Planet.latlon(50, 60)); var high: Array = around.call(land).filter(func(q): return earth.natural_height(q) > earth.sea + Planet.SHORE)
 	earth.dig(land * earth.R, WIDE, WIDE * .3); await until(earth.still, 5); var most: float = high.map(func(q): return earth.dip(q)).max(); check(not high.is_empty() and most > 25, "陸の穴の縁は盛り上がる %.0f m" % most)
 	earth.fill(at * earth.R, 10); earth.fill(land * earth.R, 10); await until(earth.still, 5)
+
+# 地面が沈んで水が入った所では、火が消える。水より上の火は燃えつづける
+func soak() -> void:
+	title = "水と火"
+	var up := meadow(earth, Planet.latlon(50, 60)); var side := up.cross(Vector3.UP).normalized(); var burn := func() -> Array: return g.get_tree().get_nodes_in_group("fire").filter(func(n): return n.get_parent() == earth)
+	for n in burn.call(): n.free()
+	for i in 24: var d := (up + side.rotated(up, i * 2.4) * i * 40 / earth.R).normalized(); Fx.fire(earth, d * (earth.R + earth.ground(d) + .5), 3.0, 60.0, .1 * (i % 3))
+	await frames(20); var lit: int = burn.call().size(); earth.dig(up * earth.R, 420, 220); await until(earth.still, 5); var left: Array = burn.call()
+	check(lit == 24 and earth.height(up) < earth.sea and left.size() > 0 and left.size() < lit, "沈んだ所の火だけが消える %d から %d" % [lit, left.size()])
+	check(left.all(func(n): return not earth.sunk(n.position)), "水の下に、燃えている火はない")
+	Force.new(earth).fire(up * (earth.R + earth.height(up)), 3.0, 9.0); eq(burn.call().size(), left.size(), "水の底には、火が付かない")
+	var kind := earth.body.type; earth.body.type = "lava"; Force.new(earth).fire(up * (earth.R + earth.height(up)), 3.0, 9.0); earth.fill(up * earth.R, 10); await frames(5); eq(burn.call().size(), left.size() + 1, "溶岩に沈んだ火は、燃えつづける"); earth.body.type = kind
+	for n in burn.call(): n.free()
+	await until(earth.still, 5)
 
 # 近景と遠景は、同じ中心から同じ距離で切り替わる。穴が動く間も、木が消えた後も
 func swap() -> void:
