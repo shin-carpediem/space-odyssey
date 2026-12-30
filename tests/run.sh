@@ -1,6 +1,7 @@
 #!/bin/sh
 # 全テストを並列に実行する。セーブデータは一時フォルダに隔離し、本物には触れない。
 # 使い方: tests/run.sh [スイート名 ...]。2/3 のように渡すと、一覧を時間がそろうように 3 つに分けた 2 番目だけ (GitHub が使う)
+#         changed なら走らせず、main から変えたスイートの名前だけを出す (GitHub が、枝に送った時に先に走らせる)
 #         TEST_LOGS にフォルダを渡すと、落ちたスイートのログ全体をそこに残す
 cd "$(dirname "$0")/.." || exit 1
 # スイートの一覧はここだけ。数字は GitHub での秒数で、3 つに分けるときの目安。新しいスイートは名前だけでもよい (40 秒とみなす)
@@ -16,6 +17,10 @@ case $1 in
 	[ "$(i=1; while [ $i -le "$n" ]; do part $i "$n"; i=$((i + 1)); done | sort)" = "$(names | sort -u)" ] || { echo "分けたものを合わせても、一覧と同じにならない"; exit 1; }
 	set -- $(part "$k" "$n"); [ $# -gt 0 ] || { echo "$k/$n に入るスイートがない"; exit 1; }
 	echo "$k/$n: $*";;
+changed)
+	# 一覧にある名前しか出さないので、base.gd のような土台、tests/shot/、消したスイート、おかしな名前のファイルは入らない
+	files=$(git diff --name-only --no-renames --diff-filter=d origin/main... -- tests) || exit 1
+	names | grep -Fx "$(printf '%s\n' "$files" | sed -n 's#^tests/\(.*\)\.gd$#\1#p')"; exit 0;;
 '') set -- $(names);;
 esac
 tmp=$(mktemp -d)

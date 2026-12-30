@@ -11,14 +11,25 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: {part: [1, 2, 3]}
+      # 0 は、枝が変えたスイートだけを先に走らせる組。早く知るためのもので、1〜3 は変わらず全部を走らせる。main の公開と手での実行には足さない
+      matrix: {part: "${{ fromJSON(github.event_name == 'push' && github.ref_name != 'main' && '[0, 1, 2, 3]' || '[1, 2, 3]') }}"}
     steps:
       - uses: actions/checkout@v7
+        with: {fetch-depth: "${{ matrix.part == 0 && '0' || '1' }}", filter: "${{ matrix.part == 0 && 'blob:none' || '' }}"}   # 0 は main と比べるので、履歴が要る
+      - name: 走らせるスイートを決める
+        id: pick
+        env: {PART: "${{ matrix.part }}"}
+        run: |
+          what=$PART/3
+          if [ "$PART" = 0 ]; then what=$(tests/run.sh changed); fi
+          echo "${what:-変えたスイートはない}"
+          echo "what="$what >> "$GITHUB_OUTPUT"   # 引用符の外に出して、一行にまとめる
       - uses: actions/cache@v6
         id: godot
+        if: steps.pick.outputs.what
         with: {path: ~/godot, key: godot-4.8-stable-web}
       - name: Godot と書き出し用テンプレートを取得
-        if: steps.godot.outputs.cache-hit != 'true'
+        if: steps.pick.outputs.what && steps.godot.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/godot && cd "$RUNNER_TEMP"
           base=https://github.com/godotengine/godot/releases/download/4.8-stable
@@ -31,7 +42,9 @@ jobs:
           unzip -jq godot.zip -d ~/godot && mv ~/godot/Godot_v4.8-stable_linux.x86_64 ~/godot/godot
           unzip -jq templates.tpz templates/web_release.zip templates/web_debug.zip templates/version.txt -d ~/godot
       - name: テスト
-        run: PATH="$HOME/godot:$PATH" TEST_LOGS="$RUNNER_TEMP/logs" tests/run.sh ${{ matrix.part }}/${{ strategy.job-total }}
+        if: steps.pick.outputs.what
+        env: {WHAT: "${{ steps.pick.outputs.what }}"}
+        run: PATH="$HOME/godot:$PATH" TEST_LOGS="$RUNNER_TEMP/logs" tests/run.sh $WHAT
       - name: 落ちたスイートのログ全体を残す
         if: failure()
         uses: actions/upload-artifact@v6
