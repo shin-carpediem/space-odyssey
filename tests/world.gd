@@ -71,9 +71,9 @@ func run() -> void:
 		check(side < 190 and face.get_shader_parameter("crag") > 0 and face.shader.code.contains("uniform float crag"), "%s の頂は一つに見え、脇の峰は肩まで (%.0f m)。岩の面はまわりの山と同じ絵" % [n.get_meta("name"), side])
 	check(named.all(func(n): return Array(n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]).all(func(q): return q.is_finite() and (Vector2(q.x, q.z).length() < n.get_meta("r") + 10 or q.y < 3))), "見える山は、草木を生やさない所の外へ、大きくはみ出さない")
 	title = "滝"
-	var steep := 0.0; var steepest := ""; var slab := []; var salty := []; var shallow := []; var walled := []; var open := []; var out := []; var sunk := []
+	var steep := 0.0; var steepest := ""; var slab := []; var salty := []; var shallow := []; var open := []; var sunk := []
 	for q in p.pools:
-		var form: Cascade = q.form; var n: Node3D = q.node; var who: String = n.get_meta("name"); var rock: TriangleMesh = n.mesh.generate_triangle_mesh()
+		var form: Cascade = q.form; var n: Node3D = q.node; var who: String = n.get_meta("name")
 		var way := func(x: float, z: float) -> Vector3: return (n.transform * Vector3(x, 0, z)).normalized()
 		if p.water(q.dir) - p.height(q.dir) < 4 or absf(p.wade(q.dir) - q.level + .7) > .01: shallow.append(who)
 		for i in 72:
@@ -86,22 +86,13 @@ func run() -> void:
 				if e <= -4 and h > -.3 and not who in shallow: shallow.append(who)
 				if not is_nan(was) and absf(h - was) / 2 > steep: steep = absf(h - was) / 2; steepest = "%s %d° 岸から %d m" % [who, i * 5, e]
 				was = h
-		for i in 90:
-			var a := i * TAU / 90; var d := Vector2(sin(a), cos(a)); var far := 0.0   # 膝から頭の高さで、見える岩のいちばん外
-			for y in [3.0, 6.0, 9.0]:
-				var hit := rock.intersect_ray(Vector3(form.heart.x + d.x * 200, y, form.heart.y + d.y * 200), Vector3(-d.x, 0, -d.y)); if not hit.is_empty(): far = maxf(far, Vector2(hit.position.x, hit.position.z).distance_to(form.heart))
-			var foot := Vector3(form.heart.x + d.x * 40, 5, form.heart.y + d.y * 40); var to: Vector3 = n.basis.inverse() * (p.push_out(n.position + n.basis * foot, .6) - n.position)
-			var stop := Vector2(to.x, to.z).distance_to(form.heart)
-			if stop < form.edge(a) - form.talus(5) - 1 and not who in walled: walled.append(who)
-			if absf(wrapf(a, -PI, PI)) < form.flank.x and (stop < far - 1.0 or stop > far + 9) and far < form.edge(a) + 15 and not form.rocks.any(func(r): return (form.heart + d * far).distance_to(Vector2(r.x, r.z)) < r.y + 3): out.append([who, i, roundi(stop - far)])
 		for i in 60:   # 滝つぼの中は、大岩のほかは自由に歩ける
 			var spot := Vector2.from_angle(i * 2.4) * (form.girth.x - 6) * sqrt(i / 60.0) + form.pool; if form.rocks.any(func(r): return spot.distance_to(Vector2(r.x, r.z)) < r.y + 1): continue
-			var at: Vector3 = way.call(spot.x, spot.y); at *= p.R + p.wade(at); if p.push_out(at, .6).distance_to(at) > .01 and not who in open: open.append(who)
+			var at: Vector3 = way.call(spot.x, spot.y); if p.rocks.under(at) > p.R + p.water(at) - .7 and not who in open: open.append(who)
 		for i in p.doors.size(): if Falls.dug(p, p.doors[i].position.normalized()) != 0: sunk.append(i)
 	check(p.pools.size() == 5 and shallow.is_empty(), "五つの滝すべてに、胸より深い滝つぼがある (%d、浅い %s)" % [p.pools.size(), shallow])
 	check(salty.is_empty(), "滝つぼのまわりの岸は海より高く、海の水が重ならない %s" % [salty])
 	check(slab.is_empty() and steep < 1.6, "滝つぼの水は岸の地面より低く、岸に崖ができない %s (いちばん急な所 %.2f、%s)" % [slab, steep, steepest])
-	check(walled.is_empty() and out.is_empty(), "滝の岩は通り抜けられず、見える岩のそばで止まる %s %s" % [walled, out.slice(0, 12)])
 	var by_pool := []   # 地形は裏の糸でも計算する。節 (Node) には表の糸からしか尋ねられないので、裏で違う高さになっていないか比べる
 	for q in p.pools: for i in 200: by_pool.append((q.dir + Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized() * .017 * sqrt(i / 200.0)).normalized())
 	var in_front := by_pool.map(func(d): return p.natural_height(d)); var behind := []

@@ -96,9 +96,3 @@ static func lush(p: Planet, pos: Vector3) -> float:
 	var wet := 0.0
 	for s: Site in p.pools: if s.form.green > 0: wet = maxf(wet, smoothstep(420, 220, pos.normalized().distance_to(s.node_dir) * p.R))
 	return wet
-
-# 崖と大岩から押し戻す。pos は星の座標
-static func push_out(p: Planet, pos: Vector3, margin: float) -> Vector3:
-	for q: Site in p.pools:
-		if pos.distance_squared_to(q.node.position) < 90000: var l := q.node.basis.inverse() * (pos - q.node.position); var to := q.form.push_out(l, margin); return q.node.position + q.node.basis * to if to != l else pos
-	return pos

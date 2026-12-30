@@ -29,7 +29,7 @@ var n_rift := FastNoiseLite.new()   # 水晶の星の、割れ目からの隔た
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
 var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)
-var rocks: Footing           # その上の、立つ面 (footing.gd)。滝は崖の壁 (Falls.push_out) が受け持つ
+var rocks: Footing           # その上の、立つ面 (footing.gd)
 var pools: Array[Falls.Site] = []   # 地球の滝 (falls.gd)
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
@@ -174,7 +174,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if landable:   # 遺構はどの星にもいくつかある。場所は星ごとに決まっている
 		var rr := RandomNumberGenerator.new(); rr.seed = body.seed * 31 + 7
 		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
-	if body.theme == "earth": Wonders.build(self); rocks = Footing.new(wonders.filter(func(n): return pools.all(func(q): return q.node != n)), R)
+	if body.theme == "earth": Wonders.build(self); rocks = Footing.new(wonders, R)
 	if landable: _make_doors()
 	carved = body.map and not ridge_at.is_empty()
 	if body.theme == "earth": _free_doors(); Falls.settle(self)
@@ -486,8 +486,6 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 		var q := c.push_out(pos, margin)
 		if q != pos: return q
 	if gem: var q := gem.push_out(pos, margin); if q != pos: return q
-	var dry := Falls.push_out(self, pos, margin)
-	if dry != pos: return dry
 	var h := _in_hall(pos)   # 石室の壁。入口だけ通れる
 	if not h.is_empty() and h[1].y < HALL_H + 4 and h[1].y > -6 and h[2] > HALL - margin and h[2] < HALL + 4 + margin and not (h[1].z > 0 and absf(h[1].x) < GATE - margin):
 		var l: Vector3 = h[1]; var to: float = (HALL - margin if h[2] < HALL + 2 else HALL + 4 + margin) / h[2]

@@ -161,7 +161,7 @@ static func stride(at: Vector3, move: Vector3, ground: Callable, stood := true, 
 		if not stood or leap and rise < -DROP:
 			if rise > LIP: return [at, side]
 			stood = false; at = (at + side * s).normalized() * foot; left -= s; continue
-		if rise < -DROP and grip and side.dot(grip) > -.5:   # 壁に手をかけたまま、横へ伝う
+		if grip and side.dot(grip) > -.5 and rise < (-DROP if side.dot(grip) < .5 else 0.0):   # 壁に手をかけたまま、横へ伝う。少し離れた壁へも寄る
 			var next := (at + side * s).normalized() * foot
 			if holds(next, grip, ground): at = next; left -= s / CLIMB; continue
 		if grip and rise < 0:   # 壁に手をかけたまま、まっすぐ降りる
@@ -192,9 +192,17 @@ static func _shut(d: Vector3, h: float, foot: float, ground: Callable) -> bool: 
 static func _around(at: Vector3, side: Vector3, foot: float, y: float, step: float, ground: Callable) -> Vector3:
 	var free := func(d: Vector3, h: float) -> bool: return ground.call(d, h) <= h + LIP
 	for k in 6: var d := (at - side * .05 * (k + 1)).normalized(); if free.call(d, y): return d * y
+	for k in 12:   # 大きな張り出しの下は、手をかけたまま外へ伝う
+		if not free.call((at - side * .25 * (k + 2)).normalized(), y): continue
+		var d := (at - side * minf(step, .25 * (k + 2))).normalized()
+		if free.call(d, foot): return d * foot
+		break
 	var along := side.cross(at.normalized())
 	for k in 10: for e in [along, -along]:
 		if not free.call((at + e * .4 * (k + 1)).normalized(), y): continue
 		var d: Vector3 = (at + e * minf(step, .4 * (k + 1))).normalized(); return d * foot if free.call(d, foot) else at
 	return at
-static func holds(at: Vector3, grip: Vector3, ground: Callable) -> bool: return grip != Vector3.ZERO and [.35, .1].any(func(q): return ground.call((at + grip * q).normalized(), at.length()) > at.length() - .3)   # 近くも見る。岩の角は 35cm より薄いことがある
+static func holds(at: Vector3, grip: Vector3, ground: Callable) -> bool:
+	if grip == Vector3.ZERO: return false
+	if [.35, .1].any(func(q): return ground.call((at + grip * q).normalized(), at.length()) > at.length() - .3): return true   # 近くも見る。岩の角は 35cm より薄いことがある
+	var hand := at.length() + HEAD + .6; return ground.call(at.normalized(), hand) > hand + LIP   # 手の届く高さの、張り出しの裏

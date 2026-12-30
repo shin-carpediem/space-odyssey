@@ -17,10 +17,10 @@ func run() -> void:
 	Walker.clock = func() -> float: return frame * 1000.0 / 60   # 揺れもコマ数で進め、いつも同じ結果にする
 	var kinds := {}; var walked := 0; var only := OS.get_environment("CLIMB")
 	for n in p.wonders:
-		var kind: String = Wonders.kind_of(n); if kind == "滝" or only != "" and not kind in only.split(",") and not n.get_meta("name") in only.split(","): continue
+		var kind: String = Wonders.kind_of(n); if only != "" and not kind in only.split(",") and not n.get_meta("name") in only.split(","): continue
 		kinds[kind] = true; walked += 1; title = "%s %s" % [kind, n.get_meta("name")]
 		cross(n, kind, false); cross(n, kind, true); fall(n); ram(n); clear(n)
-	if only == "": check(kinds.size() == 13 and walked == 19, "滝のほかの、すべての種類と場所 (%d 種類、%d か所)" % [kinds.size(), walked])
+	if only == "": check(kinds.size() == 14 and walked == 24, "すべての種類と場所 (%d 種類、%d か所)" % [kinds.size(), walked])
 	if only == "" or only == "形が変わる": reshape()
 	if only == "" or only == "急に近づく": rush()
 	if only == "" or only == "出っぱりの下": wedge()
@@ -105,9 +105,12 @@ func rush() -> void:
 	for id in busy: WorkerThreadPool.wait_for_task_completion(id)
 	OS.delay_msec(100); fresh.tick(); check(fresh.under(up) == want and fresh.rocks[0]._job < 0, "頼んだ分も、あとで受け取る"); fresh.drop()
 
+# 真上で当たった面が表を上に向けていれば、岩の中にいる。張り出しの裏なら、下を向いている
+func _inside(faces: PackedVector3Array, hit: Dictionary) -> bool: var f: int = hit.face_index * 3; return (faces[f + 2] - faces[f]).cross(faces[f + 1] - faces[f]).y > 0
+
 # ふもとから頂へ、頂から反対側のふもとへ
 func cross(n: MeshInstance3D, kind: String, run_: bool) -> void:
-	var tri := seen_mesh(n); var box := n.mesh.get_aabb(); var far := maxf(maxf(box.end.x, box.end.z), -minf(box.position.x, box.position.z)) + 12; var inv := n.transform.affine_inverse()
+	var tri := seen_mesh(n); var faces := tri.get_faces(); var box := n.mesh.get_aabb(); var far := maxf(maxf(box.end.x, box.end.z), -minf(box.position.x, box.position.z)) + 12; var inv := n.transform.affine_inverse()
 	var tip := Vector3(0, -1e9, 0)
 	for x in range(-120, 121, 3): for z in range(-120, 121, 3): var hit := tri.intersect_ray(Vector3(x, 400, z), Vector3.DOWN); if not hit.is_empty() and hit.position.y > tip.y: tip = hit.position
 	var top_dir := (n.transform * tip).normalized(); var out := (n.basis * Vector3(tip.x, 0, tip.z)).normalized() if Vector2(tip.x, tip.z).length() > 5 else n.basis.x
@@ -126,7 +129,7 @@ func cross(n: MeshInstance3D, kind: String, run_: bool) -> void:
 		# 目が岩の外にあるか: 目から真上に、くぐれない面がない。前後左右 15cm も
 		var eye := w.eye(p).origin
 		for q in [Vector3.ZERO, w.facing * .15, -w.facing * .15, w.facing.cross(up) * .2, -w.facing.cross(up) * .2]:
-			var over := tri.intersect_ray(inv * (eye + q), inv.basis * up); if not over.is_empty() and kind != "巨木の森" or not tri.intersect_segment(inv * eye, inv * (eye + q * 1.001 + up * .001)).is_empty() or not tri.intersect_segment(inv * (w.pos + up * 1.2), inv * eye).is_empty(): blind += 1; if OS.get_environment("V") != "" and blind % 40 == 1: print("  目 %.1fs 足 %s 目 %s 手 %s ずれ %s 上 %s" % [t, inv * w.pos, inv * (eye + q), inv.basis * w.grip, (inv.basis * w.lean).length(), over.get("position")])
+			var over := tri.intersect_ray(inv * (eye + q), inv.basis * up); if not over.is_empty() and kind != "巨木の森" and _inside(faces, over) or not tri.intersect_segment(inv * eye, inv * (eye + q * 1.001 + up * .001)).is_empty() or not tri.intersect_segment(inv * (w.pos + up * 1.2), inv * eye).is_empty(): blind += 1; if OS.get_environment("V") != "" and blind % 40 == 1: print("  目 %.1fs 足 %s 目 %s 手 %s ずれ %s 上 %s" % [t, inv * w.pos, inv * (eye + q), inv.basis * w.grip, (inv.basis * w.lean).length(), over.get("position")])
 		if up_t < 0: seen_top = maxf(seen_top, r)
 		if up_t < 0 and up.angle_to(top_dir) * p.R < .4: up_t = t
 		if up_t > 0 and (up.angle_to(goal) * p.R < 2 or (w.pos - n.position).dot(out) < -far + 3): break
@@ -136,4 +139,4 @@ func cross(n: MeshInstance3D, kind: String, run_: bool) -> void:
 	check(up_t > 0 and (w.pos - n.position).dot(out) < -far + 5, "反対側のふもとへ下りられる")
 	check(deep < .06, "一度も埋まらない (%.2f m)" % deep); check(hover < .06, "一度も浮いて立たない (%.2f m)" % hover)
 	check(jerk < Footing.LIP + .05, "一コマで跳ね上がらない (%.2f m)" % jerk); check(blind == 0, "目が岩の中に入らない (%d)" % blind)
-	if not run_ and kind != "巨木の森": check(air == 0, "歩いて下りるあいだ、落ちない (%d コマ)" % air)
+	if not run_ and not kind in ["巨木の森", "滝"]: check(air == 0, "歩いて下りるあいだ、落ちない (%d コマ)" % air)   # 滝の崖は棚が張り出していて、縁から下の棚へ跳び下りる

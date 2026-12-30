@@ -1,6 +1,6 @@
 class_name Cascade
 extends RefCounted
-# 滝一つの形: 水の刻んだ崖、落ちる水、滝つぼ、水煙の網と、岩の当たり。滝ごとの数字は cascades.gd に、どこに置くか、地面をどう掘るかは falls.gd に、崖の後ろの土地は upland.gd にある。
+# 滝一つの形: 水の刻んだ崖、落ちる水、滝つぼ、水煙の網。立つ面と当たりは、見えている岩から footing.gd が読む。滝ごとの数字は cascades.gd に、どこに置くか、地面をどう掘るかは falls.gd に、崖の後ろの土地は upland.gd にある。
 # 地面の高さに使う関数 (summit, face, valley など) は、地面を作る裏の糸でも走る。型のない演算を裏の糸どうしが同時に走らせると落ちるので、そこで使う値には必ず型を付ける
 # 座標は、滝つぼの水面を高さ 0、崖の奥から滝つぼへ向かう向きを +z とする、滝の節のもの
 var pool := Vector2(0, 58)      # 滝つぼの中心 (x, z)
@@ -109,12 +109,12 @@ func _damp(v: Vector3) -> Color:
 	return Color(clampf(.5 + (splash - g) / 40, 0, 1) * smoothstep(-42, -14, z), maxf(smoothstep(27, 1, g) * smoothstep(-22, -2, z), green), smoothstep(.02, .4, side(atan2(v.x - heart.x, v.z - heart.y))))
 
 # 平らな割れ口で削いだ、半径 1 ほどの岩。水面のすぐ下で切る。沈んだ輪郭は、水を透かして暗い弧に見える
-static func _boulder(k: int, damp: Color) -> ArrayMesh:
+static func _boulder(k: int, damp: Color, foot := 0.0) -> ArrayMesh:   # foot: 切る高さ。浅い川では川底まで
 	var st := SurfaceTool.new(); st.create_from(Shape.ball(1, 2, 18), 0); var m := st.commit().surface_get_arrays(0); var v: PackedVector3Array = m[Mesh.ARRAY_VERTEX]
 	for i in v.size():
 		var p := v[i]; var far := 1.0
 		for f in 9: var cut := Vector3(sin(f * 2.4 + k), cos(f * 1.7 + k * 2) * .8, sin(f * 1.1 + k * 3)).normalized(); far = minf(far, (.72 + .16 * sin(f * 5 + k)) / maxf(p.dot(cut), .01))
-		v[i] = p * far; v[i].y = maxf(v[i].y, 0)
+		v[i] = p * far; v[i].y = maxf(v[i].y, foot)
 	var c := PackedColorArray(); c.resize(v.size()); c.fill(damp); m[Mesh.ARRAY_COLOR] = c
 	m[Mesh.ARRAY_VERTEX] = v; st.clear(); st.create_from_arrays(m); st.generate_normals(); return st.commit()
 
@@ -141,7 +141,7 @@ func cliff() -> ArrayMesh:
 	for i in clampi(int(river.y / 4), 2, 14):   # 上の川の所々に顔を出す岩
 		var z := lerpf(front() - 48, front() - 7, fposmod(i * .618 + .2, 1)); var r := _river(z); var q := Vector2(r.x + r.y * .8 * sin(i * 2.4), z); var big := 1.1 + 1.2 * fposmod(i * .37, 1)
 		var a := atan2(q.x - heart.x, q.y - heart.y)
-		if summit(q) < r.z and (q - heart).length() < edge(a) - shelf(a) - skirt.y - 6: parts.append([_boulder(i + 20, Color(.5, 0, 0)), Transform3D(Basis.from_scale(Vector3(1.5, .8, 1.1) * big).rotated(Vector3.UP, i), Vector3(q.x, r.z - .1, q.y)), parts[0][2]])
+		if summit(q) < r.z and (q - heart).length() < edge(a) - shelf(a) - skirt.y - 6: parts.append([_boulder(i + 20, Color(.5, 0, 0), -1.2), Transform3D(Basis.from_scale(Vector3(1.5, .8, 1.1) * big).rotated(Vector3.UP, i), Vector3(q.x, r.z - .1, q.y)), parts[0][2]])
 	return Shape.merge(parts)
 
 # 茂る木の立つ所: 段の上、滝つぼの岸、落ち口のあいだの岩と崖の上の縁
@@ -218,14 +218,3 @@ func spray() -> ArrayMesh:
 		for q in [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]:
 			st.set_uv(Vector2(q[0], q[1])); st.set_uv2(Vector2(q[0], q[1]) * boards[i][1]); st.set_color(Color(fposmod(i / 9.0, 1), boards[i][2], 0)); st.set_normal(Vector3.UP); st.add_vertex(boards[i][0])
 	var m := Falls.skin("spray"); st.set_material(m); return st.commit()
-
-# 崖と大岩から押し戻す。l は滝の節の座標
-func push_out(l: Vector3, margin: float) -> Vector3:
-	var v := Vector2(l.x, l.z) - heart; var far := v.length()
-	if far < 250 and l.y > -40:
-		var r := edge(atan2(v.x, v.y)) - talus(l.y) - .8 + margin
-		if far < r and l.y < summit(v + heart) - 3: v = heart + (v / maxf(far, .01) if far > .01 else Vector2(0, 1)) * r; return Vector3(v.x, l.y, v.y)
-	for q in rocks:
-		var b := Vector2(l.x - q.x, l.z - q.z); var r: float = q.y * .85 + margin
-		if b.length() < r and l.y < q.y * .8: b = b.normalized() * r if b.length() > .01 else Vector2(0, r); return Vector3(q.x + b.x, l.y, q.z + b.y)
-	return l
