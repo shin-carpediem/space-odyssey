@@ -6,7 +6,7 @@ class_name Tear
 class Torn extends Cut.Solid:
 	var whole: Cut.Solid; var wide := 1.0; var middle: Vector3   # 折れ目での幹の太さの半分と、その中心
 	func inside(p: Vector3) -> int: return whole.inside(p + Vector3.UP * lift(p))
-	func room() -> AABB: return AABB(middle - Vector3.ONE * wide * 1.8, Vector3.ONE * wide * 3.6)
+	func scope() -> AABB: return AABB(middle - Vector3.ONE * wide * 1.8, Vector3.ONE * wide * 3.6)
 	# その所の繊維が、折れ目からどれだけ立つか。繊維の束ごとに高さが違い、先は細る。片側は、倒れるときに引かれて長く裂ける
 	func lift(p: Vector3) -> float:
 		var q := Vector2(p.x - middle.x, p.z - middle.z) / wide; var out := maxf(q.length() - 1.15, 0); var s := q * Vector2(3.0, 6.5); var far := Tear._far.get_noise_2dv(s) + 1; var tall := (Tear._tall.get_noise_2dv(s) + 1) / 2   # 束は、裂けた板のように平たい

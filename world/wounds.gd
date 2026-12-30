@@ -46,7 +46,6 @@ func _pillar(i: int) -> void:
 	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, maxf(q.w * 1.3, 1.5), 8, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0)
 
 # 自然遺産 n の形は、もう光線で調べられるか
-func known(n: Node3D) -> bool: var h: Host = hosts.get(name_of("wonder:" + n.get_meta("name"))); return h != null and h.solid != null and h.task < 0
 
 # at から r 以内にかかった物を欠けさせる。技はこれを Force.chip から呼ぶ
 func strike(at: Vector3, r: float, safe := Callable()) -> void:

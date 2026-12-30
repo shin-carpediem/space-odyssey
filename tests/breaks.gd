@@ -47,7 +47,7 @@ func carving() -> void:
 	check(gone > 10 and gone < 57, "球の半分ほどが欠ける %.1f" % gone)
 	check(out.size() == 2 and out[1][1] == _core and area(out[1]) > 8, "割れ口に中身の材質を張る")
 	var inside := 0; var far := 0.0
-	for q in out: for v: Vector3 in verts(q): inside += int(Cut.holds(c, v, -.45)); far = maxf(far, 0.0 if q[1] == _skin else v.distance_to(at))
+	for q in out: for v: Vector3 in verts(q): inside += int(Cut.within(c, v, -.45)); far = maxf(far, 0.0 if q[1] == _skin else v.distance_to(at))
 	eq(inside, 0, "塊の中に、面が残らない"); check(far < 3.05, "割れ口は半径の外へ出ない %.2f" % far)
 	check(volume(s.parts) > 999.9, "もとの形は変わらない")
 	var twice := Cut.carve(out, s, Cut.chunk(at + Vector3(2.5, 0, 0), 3, 9), [c], .43); var more := 1000 - volume(twice); var alone := 1000 - volume(Cut.carve(s.parts, s, Cut.chunk(at + Vector3(2.5, 0, 0), 3, 9), [], .43))
@@ -123,7 +123,7 @@ func hosts() -> void:
 	check(h.bites.size() > n and h.bites.size() <= h.limit, "欠けの数に上限がある %d" % h.bites.size())
 	check(h.bites.all(func(q): return q[1] * q[3].length() <= 60 * Breakage.SHARE + .1), "欠けの深さは、その場所の厚みに見合う上限まで")
 	var full := h.bites.size(); told = []; b.hit(h.bites[0][0], 30); await done(); check(h.bites.size() == full and not told.is_empty(), "もう欠けない所でも、当たれば表面が散る")
-	var core := range(20).all(func(i): return h.chunks.all(func(c): return not Cut.holds(c, Vector3(0, 1000 + i * 1.8, 0))))
+	var core := range(20).all(func(i): return h.chunks.all(func(c): return not Cut.within(c, Vector3(0, 1000 + i * 1.8, 0))))
 	print("削り一回の最長 %d ms、残り %.3f" % [slow, left(h)])
 	check(left(h) > .45 and core, "何度当てても、芯と元の姿が残る %.3f" % left(h))
 
@@ -131,7 +131,7 @@ func hosts() -> void:
 func slender() -> void:
 	title = "細い隣"; b = Breakage.new(); root.add_child(b); var ma := Themes.mat(Color(.5, .48, .4), 0, 0, .9, 7); var h := b.add("塔", Shape.merge([[Shape.box(40, 40, 40), Shape.at(20), ma], [Shape.box(3, 60, 3), Shape.at(30, 23), ma]]), Transform3D(Basis(), Vector3(0, 1000, 0)), func(_m): pass)
 	for i in 10: b.hit(Vector3(24, 1005 + i * 4, sin(i * 2.4) * 8), 30); await done()
-	var cut := range(2, 58).filter(func(y): return range(25).all(func(k): var p := Vector3(21.8 + (k % 5) * .6, 1000.0 + y, -1.2 + floori(k / 5.0) * .6); return h.chunks.any(func(c): return Cut.holds(c, p))))
+	var cut := range(2, 58).filter(func(y): return range(25).all(func(k): var p := Vector3(21.8 + (k % 5) * .6, 1000.0 + y, -1.2 + floori(k / 5.0) * .6); return h.chunks.any(func(c): return Cut.within(c, p))))
 	check(h.bites.size() > 3 and (cut.is_empty() or cut[-1] == 57), "隣の細い柱は、胴を断ち切られない 欠け %d、切れた高さ %s" % [h.bites.size(), cut]); b.free(); b = null
 
 func saved() -> void:

@@ -206,7 +206,7 @@ func _severs(h: Host, b: Array, old: Array) -> bool:
 static func _within(all: Array[Array], p: Vector3) -> bool:
 	for one: Array in all:
 		var c: Array[Plane] = one
-		if Cut.holds(c, p): return true
+		if Cut.within(c, p): return true
 	return false
 # 中身のある所 s (物の座標) で、まわりの胴が皮一枚を残して塊の中に消え、上には残るものがあるか
 func _loose(h: Host, s: Vector3, all: Array[Array], gap: float) -> bool:
@@ -223,7 +223,7 @@ func _loose(h: Host, s: Vector3, all: Array[Array], gap: float) -> bool:
 # 半径 size の欠けを p に付けると、前の欠け b と重なるか
 static func _near(b: Array, h: Host, p: Vector3, size: float) -> bool:
 	var mid: Vector3 = b[0]; var r: float = b[1]; var sd: int = b[2]
-	return _long(h, p - mid, 1 / h.tall).length() < (r + size) * .8 if sd >= 0 else Cut.holds(_chunk(h, b), p)
+	return _long(h, p - mid, 1 / h.tall).length() < (r + size) * .8 if sd >= 0 else Cut.within(_chunk(h, b), p)
 
 func _process(_dt: float) -> void: settle()
 # 出来上がった形を見せる。一コマに一つずつ
@@ -293,7 +293,7 @@ func slip(pos: Vector3, to: Vector3, margin: float) -> Vector3:
 	for h: Host in _open:
 		if h.mid.distance_to(pos) > h.reach + margin: continue
 		for c: Array[Plane] in h.chunks:
-			if Cut.holds(c, pos, -margin): return pos
+			if Cut.within(c, pos, -margin): return pos
 			var q := pos
 			for i in 6:   # いちばん食い込んでいる面から、横へ離す
 				var deep := -INF; var n := Vector3.ZERO
@@ -302,7 +302,7 @@ func slip(pos: Vector3, to: Vector3, margin: float) -> Vector3:
 				n = n.slide(up)
 				if n.length() < .2: q = Vector3.INF; break
 				q -= n.normalized() * (deep / n.length() + .01)
-			if q != Vector3.INF and q.distance_to(pos) < best.distance_to(pos) and Cut.holds(c, q, -margin + .02): best = q.normalized() * pos.length()
+			if q != Vector3.INF and q.distance_to(pos) < best.distance_to(pos) and Cut.within(c, q, -margin + .02): best = q.normalized() * pos.length()
 	return best
 
 # from から dir へ far までの間に、初めて当たる所。形の支度ができていない物は素通りする。なければ INF
@@ -315,7 +315,7 @@ func ray(from: Vector3, dir: Vector3, far: float) -> Vector3:
 		if s.is_empty(): continue
 		var p: Vector3 = h.at * s[0]
 		for c in h.chunks:   # 欠けた所を通り抜けて、割れ口へ当たる
-			if not Cut.holds(c, p, .05): continue
+			if not Cut.within(c, p, .05): continue
 			var out := INF
 			for f: Plane in c: if f.normal.dot(dir) > 1e-4: out = minf(out, -f.distance_to(p) / f.normal.dot(dir))
 			p += dir * maxf(out, 0)

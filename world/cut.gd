@@ -10,7 +10,7 @@ const INDEX: int = Mesh.ARRAY_INDEX; const NIL: int = TYPE_NIL   # 列挙のま�
 class Solid:
 	var parts := []          # [頂点などの配列, 材質, 中身の材質 (null なら葉や水のような、中身のない板)]
 	var box: AABB; var smooth := false   # smooth: 水晶。割れ口は、凹凸のない大きな平らな面
-	func room() -> AABB: return box   # 割れ口を探すのは、この中だけ
+	func scope() -> AABB: return box   # 割れ口を探すのは、この中だけ
 	var _faces := PackedVector3Array(); var _part := PackedInt32Array(); var _tri: TriangleMesh; var _lock := Mutex.new()
 	func prepare() -> void:   # 重いので裏の糸で。一度だけ。同じ形の物が同時に頼んでも、作るのは一人
 		_lock.lock()
@@ -105,7 +105,7 @@ static func chunk(at: Vector3, r: float, sd: int) -> Array[Plane]:
 		var y := 1 - (i + .5) * 2 / N; var a := i * 2.399963 + fmod(sd, 7.0); var n := (Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)) + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * .14).normalized()
 		out.append(Plane(n, n.dot(at) + r * minf(rng.randf_range(.42, .92), .8)))
 	return out
-static func holds(c: Array[Plane], p: Vector3, margin := 0.0) -> bool:
+static func within(c: Array[Plane], p: Vector3, margin := 0.0) -> bool:
 	for q in c: if q.distance_to(p) > margin: return false
 	return true
 
@@ -121,7 +121,7 @@ static func carve(parts: Array, solid: Solid, c: Array[Plane], old: Array, cell:
 	var out := parts.map(func(q: Array) -> Array: return q if q[1] is Material and q[1].has_meta("water") else [_clip(q[0], shy, lo, hi), q[1], q[2], true] if q.size() > 3 else [_clip(q[0], c, lo, hi), q[1], q[2]])
 	var caps := {}
 	old = old.filter(func(o: Array[Plane]) -> bool: return not _apart(o, lo, hi))   # 離れた塊まで調べると、欠けが増えるほど遅くなる
-	var room: Array[Plane] = []; var b := solid.room().grow(cell * .5)
+	var room: Array[Plane] = []; var b := solid.scope().grow(cell * .5)
 	for k in 3: var n := Vector3.ZERO; n[k] = 1; room.append(Plane(n, b.end[k])); room.append(Plane(-n, -b.position[k]))
 	for i in c.size():
 		for f in room: rims[i] = _within(rims[i], f)
@@ -234,7 +234,7 @@ static func _cap(caps: Dictionary, c: Array[Plane], i: int, rim: PackedVector3Ar
 	var part := func(p: Vector3) -> int:
 		var key := Vector3i((p / cell * 256).round())
 		var deep := 0.0 if solid.smooth else -cell * minf(_bump(p, cell) + .25, 1)
-		if not known.has(key): known[key] = -1 if old.any(func(o: Array[Plane]) -> bool: return holds(o, p, deep)) else solid.inside(p)
+		if not known.has(key): known[key] = -1 if old.any(func(o: Array[Plane]) -> bool: return within(o, p, deep)) else solid.inside(p)
 		return known[key]
 	var heap: Array[PackedVector3Array] = []
 	for k in rim.size(): heap.append(PackedVector3Array([mid, rim[k], rim[posmod(k + 1, rim.size())]]))
