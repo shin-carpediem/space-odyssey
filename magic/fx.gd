@@ -36,11 +36,12 @@ static func glimpse_again(tree: SceneTree) -> void:
 		while not pace.ready(tree.root.get_process_delta_time()): await tree.process_frame
 		if is_instance_valid(n): _hide_soon(n)
 # 支度を一つずつ済ませる間合い。毎コマ尋ねると、前の支度か、ほかの長い一コマから 10 コマたつごとに、次へ進んでよいと答える
+# 間は、すべての支度で一つを分け合う。別々に数えると、同じ一コマに重なって、長く止まる。次へ進んでよいと答えるのは一人だけなので、することがある時だけ尋ねる
 class Pace:
-	var calm := 0
-	func ready(dt: float) -> bool:
-		calm = 0 if dt > .1 else calm + 1
-		if calm < 10: return false
+	static var calm := 0; static var _seen := -1
+	func ready(dt: float, need := 10) -> bool:
+		if _seen != Engine.get_process_frames(): _seen = Engine.get_process_frames(); calm = 0 if dt > .1 else calm + 1
+		if calm < need: return false
 		calm = 0; return true
 
 static func put(n: MeshInstance3D, k: String, v: Variant) -> void: n.material_override.set_shader_parameter(k, v)
