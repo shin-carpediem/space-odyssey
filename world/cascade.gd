@@ -174,7 +174,7 @@ func sheet() -> ArrayMesh:
 	var m := Falls.skin("falls", {"drop": lip, "mist": mist}); m.render_priority = -2; var parts := []; var ends: Vector2 = Vector2(chutes[0].x - chutes[0].y, chutes[-1].x + chutes[-1].y); const UP := 36
 	var top := func(i: int, j: int) -> Array:   # 上の川。星の丸みに沿わせ、端の列は、縁の線に重ねる
 		var a := lerpf(ends.x, ends.y, j / 46.0); var to := heart + _to(a) * (face(a, lip) + .1); var k := float(i) / UP; var z := lerpf(front() - stream.x, to.y, 1 - (1 - k) ** 1.7); var r := _river(z)
-		return [Vector3(lerpf(r.x + (j / 23.0 - 1) * (r.y + 2) * 1.1, to.x, smoothstep(front() - 30, to.y, z)), r.z - z * z / 8000, z), Color(.8 * smoothstep(0, .45, k), 0, 0), Vector2((j / 23.0 - 1) * r.y, z - to.y - .1), Vector2(0, r.y + 4)]
+		return [Vector3(lerpf(r.x + (j / 23.0 - 1) * (r.y + 2) * 1.1, to.x, smoothstep(to.y - 30, to.y, z)), r.z - z * z / 8000, z), Color(.8 * smoothstep(0, .45, k), 0, 0), Vector2((j / 23.0 - 1) * r.y, z - to.y - .1), Vector2(0, r.y + 4)]
 	parts.append([grid(46, UP, top, false), Transform3D(), m])
 	for c in chutes:
 		var way := _along(c.x - c.y, c.x + c.y)

@@ -124,6 +124,9 @@ func run() -> void:
 			var r := form._river(form.front() - i); var at: Vector3 = (q.node.transform * Vector3(r.x, 0, form.front() - i)).normalized(); var h := p.water(at) - p.solid(at)
 			var rel := Vector2(r.x, form.front() - i) - form.heart; if rel.length() > form.face(atan2(rel.x, rel.y), form.lip) - 2: continue   # まだ落ち口の先
 			if absf(p.water(at) - q.level - r.z) > .1 or h < -3 or h > 5: dry.append([q.node.get_meta("name"), i, snappedf(h, .1)])
+	for q in p.pools:   # 水の網も川筋に沿う。落ち口が崖の奥にある滝で、まっすぐな帯になっていた
+		var form: Cascade = q.form
+		for wv: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if wv.y > form.lip - 12 and wv.z < form.front() - form.shelf(0) - form.skirt.y - 60 and absf(wv.x - form._river(wv.z).x) > (form._river(wv.z).y + 2) * 1.1 + .1: dry.append([q.node.get_meta("name"), "網", wv]); break
 	check(dry.is_empty(), "滝の上の川の水面は、川底のすぐ上にある %s" % [dry.slice(0, 8)])
 	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
 	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
