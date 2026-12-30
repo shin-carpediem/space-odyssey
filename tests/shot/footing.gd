@@ -5,6 +5,7 @@ const WHO := "サガルマータ,レッドウッド,武陵源,ロス・グラシ
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, true); g = t.g; g.monsters.wait = 1e9; g.fauna.wait = 1e9; g.hud.help = false
+	if t.arg("LOAD", "") != "": print("BOOT"); return   # 読み込みの長さだけを測る時
 	var p := t.planet("地球"); var all := []; var hold := t.arg("STAY", "")
 	if hold != "": await stay(p, p.wonders.filter(func(q): return q.get_meta("name") == hold)[0], t.arg("H", "昼") == "夜"); return
 	g.set_process(false)   # 下見: 描画の支度は、はじめの一度だけ何秒もかかるので、先に済ませる。COLD=1 なら済ませず、初めて着く時の引っかかりを測る
@@ -32,6 +33,7 @@ func run(stage: ShotStage) -> void:
 	for night in [false, true]:
 		hour(p, dune.position.normalized(), 0, -45 if night else 42, -70); await t.stand(dune.position + dune.basis.x * 120); await t.look(dune.position + dune.basis.y * 20); t.press(KEY_W, true)
 		await meter("歩いて登る %s" % ("夜" if night else "昼"), 12, func(_s): pass); t.press(KEY_W, false)
+	print("PERF 済み / 計 %.0f 秒" % (Time.get_ticks_msec() / 1000.0))   # 引っかかりを数える道具への、終わりの合図。末尾が「秒」の行だけが記録に残る
 
 # PLACE=全景 (手前の木に隠れないよう、宙に留まる) / ふもと / 頂 (立っているだけ)、歩く (ふもとを横へ)、登る (中ほどの壁を、1.3 秒ごとに同じ所から登り直す。通しで登ると、測るたびに眺めが違う)。立つ所は、形が変わっても同じ
 func stay(p: Planet, n: MeshInstance3D, night: bool) -> void:
