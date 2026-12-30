@@ -970,11 +970,16 @@ var _trail := []
 func _margin(c: Dictionary) -> void: c.mi.extra_cull_margin = craters.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) if _over(c, [q], 1.7) else 0.0), 0.0)
 func _follow(c: Dictionary) -> void:
 	c.center = c.base + c.base.normalized() * dip(c.base.normalized(), craters, c.base.length() - R)
-	_margin(c)
+	_margin(c); var pits := craters.filter(func(q): return not q is Trench); var cuts := craters.filter(func(q): return q is Trench); var deep: float = pits.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) if _over(c, [q], 1.7) else 0.0), 0.0)
 	for n in (c.props.get_children() if c.props else []):
 		if not n.has_meta("box"): n.set_meta("box", n.multimesh.get_aabb())
-		var box: AABB = n.get_meta("box"); var up := box.get_center().normalized(); var by := dip(up, craters, box.get_center().length() - R)
-		n.custom_aabb = AABB(box.position + up * by, box.size).grow(c.size * .3) if by != 0 else AABB()   # 中心は葉の芽吹き (emerge.gdshaderinc) が測る所と同じ
+		var box: AABB = n.get_meta("box"); var up := box.get_center().normalized(); var by := dip(up, pits, box.get_center().length() - R)
+		# 中心から上下に、どこまで動くか。横へは広げない (広げると、写らない草木まで描く)。.24 は縁の盛り上がり
+		var play: float = maxf(by + deep, .24 * deep - by) if by != 0 else 0.0
+		# 溝は浅く (18 m)、深い所には草木が残らない。地形一枚 (36 m) に広がる草木の箱は、そのままで動いた先まで収まる。小さくまとまった箱だけを、深さの半分まで広げる
+		if box.get_longest_axis_size() < 24: play += cuts.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) * .5 if q.lift(up, R) != 0 else 0.0), 0.0)
+		var side: Vector3 = (up.abs() * play).min(Vector3.ONE * c.size * .3)
+		n.custom_aabb = AABB(box.position + up * by - side, box.size + side * 2) if play > 0 else AABB()   # 中心は葉の芽吹き (emerge.gdshaderinc) が測る所と同じ
 
 # pos から r 以内にある壊せるもの(すでに壊れたものも含む)。近い順
 func things_near(pos: Vector3, r: float) -> Array[Fragile]: return _near(pos, r, false)

@@ -245,8 +245,9 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 	if save: g.progress.save_soon()
 
 # 爆風で飛ばす。爆心から外へ、回りながら弧を描いて落ち、地面で消える。high は足もとからの高さ
-func _fling(force: Force, mesh: Mesh, xf: Transform3D, from: Vector3, far: float, high: float, puff: bool) -> void:
-	var p := force.p; var n := MeshInstance3D.new(); n.mesh = mesh; n.transform = xf; p.add_child(n)
+func _fling(force: Force, mesh: Mesh, xf: Transform3D, from: Vector3, far: float, high: float, puff: bool, shade := true) -> void:
+	var p := force.p; var n := MeshInstance3D.new(); n.mesh = mesh; if not shade: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.transform = xf; p.add_child(n)
 	var at := xf.origin; var up := at.normalized(); var out := (at - from).slide(up)
 	out = out.normalized() if out.length() > .5 else up.cross(Vector3(randf() - .5, randf() - .5, randf() - .5)).normalized()
 	var push := lerpf(1.0, .4, far); var size := mesh.get_aabb().size.length() * xf.basis.get_scale().x

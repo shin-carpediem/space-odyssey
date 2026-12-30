@@ -23,10 +23,10 @@ void vertex(){
 	arid=mode==2?1.0-COLOR.r:0.0; ny=NORMAL.y; dry=vnoise(o*0.035); gust=wind>0.0?0.6+0.8*vnoise(vec3(o.xz*0.02+game_time*0.25,o.y*0.02)):0.0; // 風は波になって草原を渡る
 	float ph=game_time*1.7+tone*6.0+VERTEX.x*0.7;
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+(mode==2?gust*2.0:0.0))*k*wind*gust; VERTEX.z+=cos(ph*0.8)*k*wind*gust;
-	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_lift(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
+	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_mid(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
 	char_=0.0;
 	if(dent_n>0||trench_n>0){ vec3 to=normalize(o-dent_at);
-		if(mode==2||reach>0.0) char_=max(charred(o),trench_burn(to,dent_R,0.0)); if(reach>0.0) VERTEX*=burnt_off(o)*trench_left(to,dent_R);
+		if(mode==2||reach>0.0){ vec2 cut=trench_mark(to,dent_R); char_=max(charred(o),cut.x); if(reach>0.0) VERTEX*=burnt_off(o)*cut.y; }
 		if(mode==6) VERTEX*=smoothstep(0.3,0.05,length(dented(to,length(o-dent_at)-dent_R,vec3(0.0)).xyz)); // 地面が傾いた所では、積もった落ち葉は滑り落ちる
 		VERTEX+=dent_local(MODEL_MATRIX);
 	}
