@@ -33,7 +33,7 @@ func _sights() -> void:
 		var h := _node(name_of("wonder:" + n.get_meta("name")), n, n.transform, float(n.get_meta("r")) * (.2 if peak else .16), [], 0, 2.6 if kind == "巨木の森" else 1.0)
 		h.flat = {"火山": .42, "高峰": .42, "砂丘": .4, "滝": .6, "珊瑚礁": .3}.get(kind, 1.0); h.worn = kind == "火山"
 		if kind == "珊瑚礁": h.tide = p.R + p.sea
-		if kind == "氷河": h.bed = 1.2; h.land = ground
+		if kind == "氷河": h.bed = 1.2; h.ground = ground
 # ほかの星の異物
 func _marvels() -> void:
 	for i in p.wonders.size():   # 異物は、同じ名の物が三つある

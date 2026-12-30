@@ -20,7 +20,7 @@ class Host:
 	var flat := 1.0           # 欠けの深さの、広さに対する割合の上限 (1 なら半球)。山の斜面は、浅く広く崩れる
 	var worn := false         # なだらかな山肌。くぼみの縁の二か所を崩す
 	var tide := 0.0           # 海に立つ物の、海面の高さ (星の中心から)。欠けは水面のすぐ上で止める。底が水をかぶると、海の色の透けた面に見える
-	var bed := 0.0; var land := Callable()   # ふもとに薄い土砂を敷いた物。欠けは、地面 (land) からこの高さで止める。敷物に穴があくと、下の草地が見える
+	var bed := 0.0; var ground := func(_dir: Vector3) -> float: return -INF   # ふもとに薄い土砂を敷いた物。欠けは、地面 (Breakage.ground と同じ) からこの高さで止める。敷物に穴があくと、下の草地が見える
 	var low := 0.0            # えぐれた跡で、置き場所が元の地面より下がっている分
 	var posts := []; var fell := 0   # 折れてよい柱 [足もと, 頂, 太さの半径] (物の座標) と、折れてよい本数
 	var solid: Cut.Solid; var bites := []   # [星の座標の中心, 半径, 種, 平たさ]。平たさは、表面の向き × 深さの割合 (1 なら丸い)。薄い物は、突き抜けずに広く浅く剥がれる。種が負なら、-種-1 番の柱が、頂から半径の長さだけ折れて無くなった所
@@ -138,8 +138,8 @@ static func _chunk(h: Host, b: Array, lid := 0.0) -> Array[Plane]:   # lid: 上�
 
 # 敷いた土砂のすぐ上を、地面の傾きに沿って通る面。欠けは、その上だけ
 static func _bed(h: Host, mid: Vector3, r: float) -> Plane:
-	var up := mid.normalized(); var x := up.cross(Vector3(.21, .32, .93)).normalized(); var at: Array[Vector3] = []
-	for i in 17: var way := (mid + x.rotated(up, i * TAU / 8) * (0.0 if i == 16 else r * (1.25 if i < 8 else .6))).normalized(); var y: float = h.land.call(way); at.append(way * (y + h.bed))   # 地面はうねるので、いちばん高い所に合わせる
+	var up := mid.normalized(); var x := up.cross(Vector3(.21, .32, .93)).normalized(); var ground := h.ground; var at: Array[Vector3] = []
+	for i in 17: var way := (mid + x.rotated(up, i * TAU / 8) * (0.0 if i == 16 else r * (1.25 if i < 8 else .6))).normalized(); var y: float = ground.call(way); at.append(way * (y + h.bed))   # 地面はうねるので、いちばん高い所に合わせる
 	var n := (at[0] - at[4]).cross(at[2] - at[6]).normalized(); var top := -INF
 	if n.dot(up) < 0: n = -n
 	for q in at: top = maxf(top, n.dot(q))
