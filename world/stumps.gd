@@ -29,10 +29,7 @@ static func _cut(f: Form) -> void:
 		var cap: Array[Plane] = [Plane(Vector3(.45, -1, .2).normalized(), Vector3(0, h * .62, 0))]
 		var base: Array[Plane] = [Plane(-cap[0].normal, Vector3(0, h * .62, 0))]
 		f.made = [Cut.tidy(Cut.carve(Cut.carve(f.solid.parts, f.solid, cap, no, cell * 2), f.solid, gap, [cap], cell * 2)), Cut.tidy(Cut.carve(f.solid.parts, f.solid, base, no, cell * 2))]; f.high = h * .5; return
-	f.high = clampf(h * .16, .35, 1.6)   # 膝から胸の高さで折れる。二枚の斜めの面が、裂けて尖った折れ口になる
-	var up: Array[Plane] = [Plane(Vector3(.16, -1, .08).normalized(), Vector3(0, f.high, 0)), Plane(Vector3(-.28, -1, -.14).normalized(), Vector3(0, f.high * 1.08, 0))]
-	var down: Array[Plane] = [Plane(Vector3(-.2, 1, .1).normalized(), Vector3(0, f.high * 1.05, 0))]
-	f.made = [Cut.tidy(Cut.carve(f.solid.parts, f.solid, up, no, cell).filter(func(q: Array) -> bool: return q[2] is Material)), Cut.tidy(Cut.carve(f.solid.parts, f.solid, down, no, cell))]   # 根もとに葉は残さない
+	f.high = clampf(h * .11, .3, 1.2); var two := Tear.split(f.solid, f.high); f.made = [Cut.tidy(two[0]), Cut.tidy(two[1])]   # 太い幹が曲がりはじめる手前の、胸から頭の高さで折れる
 
 func form(m: Mesh) -> Form:   # 出来ていれば返す。まだなら null
 	var f: Form = _forms.get(m)

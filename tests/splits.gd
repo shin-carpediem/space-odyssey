@@ -10,6 +10,8 @@ func woods() -> void:
 	check(await until(func(): return not st._forms.is_empty() and st._wanted.is_empty() and st._making == null, 30), "折れた形は、近づいたうちに出来ている %d" % st._forms.size())
 	var all := earth.things_near(here(), 400); var tree: Fragile = all.filter(func(f): return f.kind == Fragile.TREE)[0]; var rock: Fragile = all.filter(func(f): return f.kind == Fragile.ROCK)[0]
 	for f: Fragile in [tree, rock]: check(st.upper(f) != f.mesh() and st.upper(f).get_aabb().position.y > f.mesh().get_aabb().position.y + .1 and st.form(f.mesh()).low.get_aabb().size.y < f.mesh().get_aabb().size.y * .95, "下が残り、上が離れる")
+	var made := st.form(tree.mesh()); var whole := volume(tree.mesh()); check(absf(volume(made.low) + volume(made.top) - whole) < absf(whole) * .05, "折れた下と上を合わせると、元の幹になる %.3f + %.3f / %.3f" % [volume(made.low), volume(made.top), whole])
+	var k := tree.at.basis.get_scale().y; check(made.high * k < 2.0 and made.low.get_aabb().end.y > made.high * 1.03 and made.low.get_aabb().end.y * k < 3.2, "人の背ほどまでの低い所で折れ、裂けた繊維が立つ %.2f〜%.2f" % [made.high * k, made.low.get_aabb().end.y * k])
 	await stand(tree.pos() + tree.pos().cross(Vector3.UP).normalized() * 12); await look(tree.pos() + tree.pos().normalized() * 2); await cast("天断大刃")
 	check(await until(func(): return broken(tree), 5), "木が折れる"); await secs(3)
 	check(not tree.shown and st.standing.has(tree.id), "根もとは立ったまま残る"); check(earth.things_near(here(), 1500).all(func(f): return not f.land or st.standing.has(f.id) == (broken(f) and not earth._cleared(f))), "根もとが見えるのは、折れた木と割れた岩だけ")
