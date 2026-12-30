@@ -75,7 +75,7 @@ static func brook(p: Planet, dir: Vector3) -> float:
 	for s: Site in p.pools:
 		if dir.dot(s.node_dir) < s.land: continue
 		var l := s.inward * dir; var f := s.form; l *= (p.R + s.level) / l.y; var rel := Vector2(l.x, l.z) - f.heart; var r := f._river(l.z)
-		if f.front() - l.z < f.stream.x and rel.length() < f.face(atan2(rel.x, rel.y), f.lip) and absf(l.x - r.x) < r.y: return s.level + r.z
+		if f.front() - l.z < f.stream.x and absf(l.x - r.x) < f._reach(l.z) and rel.length() < f.face(atan2(rel.x, rel.y), f.lip): return s.level + r.z
 	return -INF
 
 # 滝のまわりの地面を下げる深さ (上げる所では負)。滝つぼを掘り、岸はなだらかな浜にして元の地面へつなぎ、崖の後ろと両脇は崖の高さまで上げる

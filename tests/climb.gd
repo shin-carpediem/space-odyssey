@@ -119,7 +119,7 @@ func cross(n: MeshInstance3D, kind: String, run_: bool) -> void:
 	while t < 420:
 		var aim := top_dir if up_t < 0 else goal; var up := w.pos.normalized(); w.facing = (aim * w.pos.length() - w.pos).slide(up).normalized(); var was := w.pos
 		w.step(p, Vector2.ZERO, Vector2(0, 1), run_, false, STEP); t += STEP; frame += 1; up = w.pos.normalized(); var r := w.pos.length()
-		var hit := tri.intersect_ray(inv * (up * (r + 1.7)), inv.basis * -up); var top := (n.transform * (hit.position as Vector3)).length() if not hit.is_empty() else 0.0; var land := p.R + maxf(p.height(up), p.water(up) - .7); var face := maxf(top, land); var tilt := (n.basis * (hit.normal as Vector3)).dot(up) if top > land else 1.0   # 面に垂直に測る。垂直に近い壁では、足が 1mm 離れただけでも、真下の面は何 cm も下にある
+		var hit := tri.intersect_ray(inv * (up * (r + 1.7)), inv.basis * -up); var top := (n.transform * (hit.position as Vector3)).length() if not hit.is_empty() else 0.0; var land := p.R + maxf(p.height(up), p.water(up) - p.sink(up)); var face := maxf(top, land); var tilt := (n.basis * (hit.normal as Vector3)).dot(up) if top > land else 1.0   # 面に垂直に測る。垂直に近い壁では、足が 1mm 離れただけでも、真下の面は何 cm も下にある
 		var skim := maxf(face, p.R + p.water(up) + .05) if run_ and face > p.R + p.water(up) - .75 else face   # 走れば水の上に立つ
 		var bath := 1.2 if kind in ["石灰棚", "熱水泉"] else 0.0   # 湯の深さ
 		deep = maxf(deep, (face - r - bath) * absf(tilt))

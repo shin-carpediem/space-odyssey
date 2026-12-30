@@ -69,11 +69,14 @@ func _river(z: float) -> Vector3:
 	var s := front() - z; var k := clampf(s / stream.x, 0, 1)
 	return Vector3(wind * sin(-s * .045) * smoothstep(2, 32, s) + stream.y * k * k * (1.6 - .6 * k) + 14 * sin(k * 9) * k, lerpf(river.y, river.x, smoothstep(10, 67, s)) * (1 - .9 * smoothstep(.3, 1, k)), lip + stream.z * pow(maxf(s - 70, 0) / (stream.x - 70), 1.4))
 # 川筋なら 0、岸を上がりきれば 1
-func valley(at: Vector2) -> float:
+func valley(at: Vector2) -> float: return 1.0 if front() - at.y > stream.x else maxf(_shore(at), _head(at.y))
+func _shore(at: Vector2) -> float:   # 川の横の岸だけ
 	var s := front() - at.y
-	if s > stream.x: return 1.0
-	var r := _river(at.y); var lean := (_river(at.y - 1).x - r.x); var d := absf(at.x - r.x) / sqrt(1 + lean * lean)
-	return maxf(smoothstep(r.y - 2 * smoothstep(50, 20, s) if r.y > 4 else r.y * .5, r.y + lerpf(3, 20, smoothstep(12, 60, s)), d), smoothstep(stream.x - 95, stream.x - 5, s))   # 川の終わりは、長い谷の頭で地面に消える
+	var r := _river(at.y); var d := absf(at.x - r.x) / _slant(at.y)
+	return smoothstep(r.y - 2 * smoothstep(50, 20, s) if r.y > 4 else r.y * .5, r.y + lerpf(3, 20, smoothstep(12, 60, s)), d)
+func _head(z: float) -> float: return smoothstep(stream.x - 95, stream.x - 5, front() - z)   # 川の終わりは、長い谷の頭で地面に消える
+func _reach(z: float) -> float: return (_river(z).y * 1.1 + 4) * _slant(z)   # 川筋から横へ、見える水の端まで。端は土手にもぐる
+func _slant(z: float) -> float: var lean := _river(z - 1).x - _river(z).x; return sqrt(1 + lean * lean)   # 川が斜めに走る所で、横に測った幅が伸びる割合
 
 # 崖の上の面の高さ
 func summit(at: Vector2) -> float:
@@ -85,7 +88,8 @@ func summit(at: Vector2) -> float:
 	if k >= 1: return h
 	var bed := _river(at.y).z - .9 - 2.2 * smoothstep(45, 70, front() - at.y) + 3.4 * smoothstep(.22, .45, _noise(Vector3(at.x * .16, 5, at.y * .05))) * smoothstep(.84, .95, u) * brow   # 川は落ち口まで一続き。縁でだけ、川底の岩が水を分ける
 	if chutes.size() > 1: bed = lerpf(bed, lip + 1.6 + 2 * _noise(Vector3(at.x * .2, 8, at.y * .2)), smoothstep(-.5, 2.5, aside(at)) * smoothstep(.72, .84, u) * brow)   # 落ち口のあいだの岩の島
-	return lerpf(bed, h + maxf(bed + 1.2 - h, 0) * (1 - smoothstep(.4, 1, k)), k)   # 川より低い土地では土手になり、外へなだらかに下りる
+	var bank := _river(at.y).z + .4; var e := _shore(at); bank = lerpf(bed, bank, sqrt(e / .1)) if e < .1 else lerpf(bank, h, smoothstep(.1, 1, e))   # 水ぎわで水面の上へ出る土手。低い土地へは、なだらかに下りる
+	return maxf(lerpf(bed, h, k), lerpf(bank, h, _head(at.y)))
 
 static func grid(cols: int, rows: int, at: Callable, wrap: bool) -> ArrayMesh:   # at(i, j) -> [位置, 色, UV, UV2]
 	var v := PackedVector3Array(); var c := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var ix := PackedInt32Array()
@@ -174,7 +178,7 @@ func sheet() -> ArrayMesh:
 	var m := Falls.skin("falls", {"drop": lip, "mist": mist}); m.render_priority = -2; var parts := []; var ends: Vector2 = Vector2(chutes[0].x - chutes[0].y, chutes[-1].x + chutes[-1].y); const UP := 36
 	var top := func(i: int, j: int) -> Array:   # 上の川。星の丸みに沿わせ、端の列は、縁の線に重ねる
 		var a := lerpf(ends.x, ends.y, j / 46.0); var to := heart + _to(a) * (face(a, lip) + .1); var k := float(i) / UP; var z := lerpf(front() - stream.x, to.y, 1 - (1 - k) ** 1.7); var r := _river(z)
-		return [Vector3(lerpf(r.x + (j / 23.0 - 1) * (r.y + 2) * 1.1, to.x, smoothstep(to.y - 30, to.y, z)), r.z - z * z / 8000, z), Color(.8 * smoothstep(0, .45, k), 0, 0), Vector2((j / 23.0 - 1) * r.y, z - to.y - .1), Vector2(0, r.y + 4)]
+		return [Vector3(lerpf(r.x + (j / 23.0 - 1) * _reach(z), to.x, smoothstep(to.y - 30, to.y, z)), r.z - z * z / 8000, z), Color(.8 * smoothstep(0, .45, k), 0, 0), Vector2((j / 23.0 - 1) * r.y, z - to.y - .1), Vector2(0, r.y + 4)]
 	parts.append([grid(46, UP, top, false), Transform3D(), m])
 	for c in chutes:
 		var way := _along(c.x - c.y, c.x + c.y)

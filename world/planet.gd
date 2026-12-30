@@ -504,10 +504,13 @@ func water(dir: Vector3) -> float:
 		var top := Falls.brook(self, dir); if top > sea: return top
 	return Body.NO_SEA if body.gem else sea   # 固まった海は、地面と同じ
 
-# 人が立てる高さ。水には胸まで浸かる。foot は ground と同じ
+# 水に入った時、足が沈む深さ。海と滝つぼでは腿まで、滝の上の川では膝下まで
+func sink(dir: Vector3) -> float: return .4 if pools and water(dir) == Falls.brook(self, dir) else .7
+
+# 人が立てる高さ。水には sink だけ浸かる。foot は ground と同じ
 func wade(dir: Vector3, foot := INF) -> float:
 	var h := _in_hall(dir * (R + height(dir)))   # 石室の中と基壇の上では、石の床に立つ
-	var low := maxf(solid(dir, foot), water(dir) - .7)
+	var low := maxf(solid(dir, foot), water(dir) - sink(dir))
 	return low if h.is_empty() else lerpf(low, maxf(height(dir), h[0].position.length() - R + 1.5), smoothstep(HALL + 16, HALL + 10.5, h[2]))   # 基壇の段は、なだらかに上る
 
 # 水の下か。溶岩は水ではないので、沈んだ火も消えない。pos は惑星ローカル
