@@ -81,6 +81,12 @@ func wide(p: Planet, c: Town) -> void:
 		for b in up_.filter(func(b): return b.fit > .6):
 			var front: Vector2 = Vector2(b.x, b.z) + b.mouth * (b.foot * .933 + 2.5 * b.fit); var rock: Vector2 = front + b.mouth.orthogonal() * 2 * b.fit; var hit: Array = [front, rock].map(func(q): return c.at(q.x, q.y).origin)
 			shut += int(c.push_out(hit[0], .3).distance_to(hit[0]) > .01); var to := c.push_out(hit[1], .3); jamb += int(to.distance_to(hit[1]) < .1 or c.push_out(to, .3).distance_to(to) > .05)
+		var ats := {}; for f in c.things: ats[f.id] = f.at   # 岩の口は、床が地面より浮かず、裾の岩が低い側まで届き、奥の地面も口をふさがない
+		var hung := 0; var short := 0; var buried := 0; var worst := 0.0
+		for b in c.buildings.filter(func(b): return b.foot > 0):
+			var t: Transform3D = ats[b.id]; var z: float = b.foot * .933 / b.fit + 4; var gap := func(lx: float, lz: float) -> float: var w: Vector3 = t * Vector3(lx, 0, lz); return t.origin.length() - p.R - p.natural_height(w.normalized())
+			var step: float = maxf(gap.call(0, z), gap.call(0, z + 1)); worst = maxf(worst, step); hung += int(step > .6); short += int(range(-3, 4).any(func(i): return gap.call(i, z) > 4 * t.basis.y.length())); buried += int(2.95 * t.basis.y.length() + gap.call(0, z - 3) < 1.3)
+		check(hung + short + buried == 0, "%s: どの岩の口も、地面から歩いて入れる (床が浮く %d、裾の岩が届かない %d、土に埋まる %d、いちばん大きな段差 %.2f m)" % [name, hung, short, buried, worst])
 		check(jamb < up_.size() * .03 and shut < up_.size() * .03, "%s: 岩の口に入れて、脇の岩には当たる (抜ける %d、ふさがる %d / %d)" % [name, jamb, shut, up_.size()])
 		check(up_.size() > 60 and wrong == 0, "%s: 浮く塔 %d の下は歩いて通れ、岩と塔には当たる (外れ %d)" % [name, up_.size(), wrong]); check(c.porches.size() > 60, "%s: 岩の口に、住人の道筋が通る (%d)" % [name, c.porches.size()])
 	check(steps > 500 and on_road < steps * .01, "%s: 道は歩いて通れる (%d か所のうち、ふさがる %d)" % [name, steps, on_road])

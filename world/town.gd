@@ -134,10 +134,15 @@ func _prepare(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			fits.append(thin)
 		var kind := fits[posmod(luck, fits.size())]; var fit := clampf(room / girth[kind], .35, 1.25); var sc := lerpf(zone[2], zone[3], tone) * (1.0 if not special else fit)
 		if not special: sc = minf(sc, fit * 2.2)   # 細いのに高すぎる家を作らない
-		var r := girth[kind] * fit; var top := tops[kind] * sc; var turn: float = lots[q + 3]; var float_: Array = style.lift[kind]; var stem: float = float_[0]; var base: float = float_[1]; var yaw := turn + (0.0 if stem > 0 else (luck >> 8 & 3) * PI / 2)   # 岩の口は道を向く
-		var low := rise(x, z); var peak := low
-		for e in 4: var y := rise(x + cos(e * PI / 2 + yaw) * r * .8, z + sin(e * PI / 2 + yaw) * r * .8); low = minf(low, y); peak = maxf(peak, y)
-		var sunk := minf(peak, low + PLINTH * sc - .5) - rise(x, z); var f := Fragile.new(Fragile.BUILDING, "%s:%d" % [prefix, no], at(x, z, sunk, yaw).scaled_local(Vector3(fit, sc, fit)), [], 0)   # 斜面では、いちばん高い角に足もとを合わせ、低い側は石積みで受ける。坂に、家が段々に積み上がる
+		var r := girth[kind] * fit; var turn: float = lots[q + 3]; var float_: Array = style.lift[kind]; var stem: float = float_[0]; var base: float = float_[1]; var yaw := turn + (0.0 if stem > 0 else (luck >> 8 & 3) * PI / 2)   # 岩の口は道を向く
+		var low := rise(x, z); var peak := low; var brim := stem * fit * 1.1 if stem > 0 else r * .8
+		for e in 4: var y := rise(x + cos(e * PI / 2 + yaw) * brim, z + sin(e * PI / 2 + yaw) * brim); low = minf(low, y); peak = maxf(peak, y)
+		var level := peak
+		if stem > 0:   # 岩の口の床を、口の四隅のいちばん低い地面に合わせる。奥へは地面そのものが上がるので、斜面でも口は宙に浮かず、歩いて入れる
+			var out := Vector2(sin(yaw), cos(yaw)); var lip := Vector2(x, z) + out * (stem * .933 + 4.5) * fit; var wing := out.orthogonal() * 1.2 * fit; level = 1e9
+			for e in 4: var spot := lip + wing * (1.0 if e & 1 else -1.0) - out * (3.5 * fit if e & 2 else 0.0); level = minf(level, rise(spot.x, spot.y))
+			var back := lip - out * 3.5 * fit; sc = maxf(sc, (rise(back.x, back.y) - level + 1.8) / 2.95)   # 口の高さは塔の縦の倍率で決まる。奥の土から天井まで、背丈が残るだけ伸ばす
+		var top := tops[kind] * sc; var sunk := minf(level, low + PLINTH * sc - .5) - rise(x, z); var f := Fragile.new(Fragile.BUILDING, "%s:%d" % [prefix, no], at(x, z, sunk, yaw).scaled_local(Vector3(fit, sc, fit)), [], 0)   # 斜面では、いちばん高い角に足もとを合わせ、低い側は石積みで受ける。坂に、家が段々に積み上がる
 		_attach(f, _afloat(_house(f.id, x, z, r, top + sunk), stem, base, fit, sc, sunk, yaw), r, top)
 		var p := _plot(c); p.lots.get_or_add(kind, []).append([f.at, f]); for v: Vector3 in style.vents[kind]: vents.append([Transform3D(at(x, z).basis, f.at * v), f])
 		p.blocks.append([at(x, z, sunk, yaw), r * (1.0 if special else 1.4), top, f, stem * fit * 2, base * sc])
@@ -225,11 +230,11 @@ func _block(p: Plot) -> void:
 		if not q[3].shown: continue
 		var t: Transform3D = back * q[0]; var w: float = q[1] * .5; var top: float = q[2]
 		var boxes: Array = [[w, -6.0, top * .62], [w * .64, top * .62, top]] if top > 30 else [[w, -6.0, top]]
-		if q[4] > 0: boxes = [[q[4] * .5, -6.0, q[5] * .33, 0.0], [w * .85, q[5], lerpf(q[5], top, .5), 1.0, .5], [w * .6, lerpf(q[5], top, .58), top, 1.0, .5]]   # 浮く塔: 裾の岩と、宙の殻を分けて描く。殻は下がすぼまる
+		if q[4] > 0: boxes = [[q[4] * .5, -6.0, q[5] * .28, 0.0], [w * .85, q[5], lerpf(q[5], top, .5), 1.0, .5], [w * .6, lerpf(q[5], top, .58), top, 1.0, .5]]   # 浮く塔: 裾の岩と、宙の殻を分けて描く。殻は下がすぼまる
 		for s in boxes:
 			for e in 4:
 				var a: Vector3 = Vector3(cos(e * PI / 2 + PI / 4), 0, sin(e * PI / 2 + PI / 4)) * s[0] * 1.4142; var b: Vector3 = Vector3(cos(e * PI / 2 - PI / 4), 0, sin(e * PI / 2 - PI / 4)) * s[0] * 1.4142; var lo: Vector3 = Vector3.UP * s[1]; var hi: Vector3 = Vector3.UP * s[2]; var slim: float = s[4] if s.size() > 4 else 1.0; var face := t.basis * Vector3(cos(e * PI / 2), (slim - 1) * .8, sin(e * PI / 2)).normalized()
-				for x in [a * slim + lo, a + hi, b + hi, a * slim + lo, b + hi, b * slim + lo]: v.append(t * x); nor.append(face); uv.append(Vector2(.5, 0)); col.append(Color(s[3] if s.size() > 3 else 1.0, .5 + .5 * cos(e * PI / 2 + (.8 if x.dot(a) > x.dot(b) else -.8)), .5 + .5 * sin(e * PI / 2 + (.8 if x.dot(a) > x.dot(b) else -.8))))
+				for x in [a * slim + lo, a + hi, b + hi, a * slim + lo, b + hi, b * slim + lo]: v.append(t * x); nor.append(face); uv.append(Vector2(.5, .5 if x.y < (s[1] + s[2]) * .5 else 0.0)); col.append(Color(s[3] if s.size() > 3 else 1.0, .5 + .5 * cos(e * PI / 2 + (.8 if x.dot(a) > x.dot(b) else -.8)), .5 + .5 * sin(e * PI / 2 + (.8 if x.dot(a) > x.dot(b) else -.8))))
 				for x in [a + hi, hi, b + hi]: v.append(t * x); nor.append(t.basis * Vector3.UP); uv.append(Vector2.ZERO); col.append(Color(s[3] if s.size() > 3 else 1.0, 0, 0))
 	if v.is_empty(): p.far.mesh = null; return
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_TEX_UV] = uv; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); p.far.mesh = m

@@ -16,12 +16,19 @@ void fragment(){
 		h=(f*0.10+vnoise(vec3(y*3.4,7.0,1.0))*0.08)*mid; float pool=lid*step(0.0,n.y)*smoothstep(1.05,0.1,length(cap)); em=blue*pool*mix(0.5,0.16,day); c*=1.0-0.35*pool;
 	}else if(part<0.75){ c=vec3(0.02,0.1,0.14); em=blue*mix(3.0,1.5,day)*(0.8+0.2*sin(p.y*0.8+id)); ro=0.3;
 	}else{ // 白い殻: 継ぎ目のない曲面に、細い光の割れ目と、まれに大きな開口
-		c=vec3(0.62,0.61,0.60)*mix(0.86,1.08,g)*(1.0-0.25*smoothstep(0.5,0.8,vnoise(vec3(p.x*0.9,p.y*0.10,p.z*0.9)))); ro=0.38; c*=mix(0.5,1.0,mid); // 遠くで日を受けると真っ白に飛び、塔どうしの境が消えるので、落ち着かせる
+		c=vec3(0.62,0.61,0.60)*mix(0.86,1.08,g)*(1.0-0.25*smoothstep(0.5,0.8,vnoise(vec3(p.x*0.9,p.y*0.10,p.z*0.9)))); ro=0.38; // 殻は、ずれて重なる大きな板でできている。板ごとに向きと明るさがわずかに違い、継ぎ目は細く割れ、近くでは板の中にも浅い割れ目が走る
+		vec3 fn=normalize(cross(dFdx(p),dFdy(p))); if(dot(fn,n)<0.0) fn=-fn; vec3 rt=normalize(vec3(fn.z+1e-5,0.0,-fn.x)); vec2 s=vec2(dot(p,rt),p.y)+(vec2(vnoise(p*0.45+id),vnoise(p*0.45+id+9.0))-0.5)*0.6; float fine=max(length(fwidth(p)),0.004); float bold=smoothstep(0.07,0.025,fine); // fine: 一画素の幅。継ぎ目が画素より細いと点々になるので、幅を画素に合わせ、凹みは近くだけに付ける
+		vec2 plate=s/vec2(6.4,4.2); plate.x+=hash13(vec3(floor(plate.y),id,3.0)); vec2 k=floor(plate); vec2 e=(0.5-abs(fract(plate)-0.5))*vec2(6.4,4.2); float tone=hash13(vec3(k,id+7.0)), lean=hash13(vec3(k,id+11.0)); float fade=mid*(1.0-lid);
+		float seam=smoothstep(max(0.09,fine*2.0),min(0.02,fine),min(e.x,e.y))*min(1.0,0.07/fine)*step(0.18,hash13(vec3(k,id+13.0))); float lip_=smoothstep(0.55,0.08,min(e.x,e.y)); // 板のふちは、すり減って暗い
+		vec2 v=s/vec2(1.9,2.7); v.x+=0.5*mod(floor(v.y),2.0); vec2 ve=(0.5-abs(fract(v)-0.5))*vec2(1.9,2.7); float vein=smoothstep(max(0.035,fine*2.0),0.0,min(ve.x,ve.y))*min(1.0,0.03/fine)*step(0.55,hash13(vec3(floor(v),id+17.0)))*near;
+		c*=mix(1.0,(0.80+0.30*tone)*(1.0+(lean-0.5)*(fract(plate.x)-0.5)*0.35)*(1.0-0.55*seam)*(1.0-0.16*lip_)*(1.0-0.30*vein)*(0.93+0.14*vnoise(p*9.0)),fade); h+=(-seam*0.07-vein*0.02)*fade*bold;
+		float dust=smoothstep(5.5,0.0,p.y+(vnoise(p*0.7)-0.5)*4.0); c=mix(c,vec3(0.36,0.13,0.055),dust*0.75); // 地面に建つ物は、裾から赤い砂に染まって岩へつながる
+		c*=mix(0.5,1.0,mid)*(1.0-0.88*(1.0-mid)*(1.0-lid)*smoothstep(0.22,0.46,cap.y*0.25+0.75)); // 塔の底ほど暗く落とし、岩との間のすき間を際立たせる。遠くで日を受けると真っ白に飛び、塔どうしの境が消えるので、落ち着かせる
 		float wide=length(vec2(length(dFdx(p.xz)),length(dFdy(p.xz))))/max(length(vec2(dFdx(round_),dFdy(round_))),1e-5); wide=clamp(wide,0.6,8.0);
 		float col=floor(round_); float y=p.y/13.0+hash13(vec3(col,id,1.0)); float row=floor(y); float a=hash13(vec3(col,row,id+2.0)), b=hash13(vec3(col,row,id+5.0)); vec2 f=vec2((fract(round_)-0.5)*wide,fract(y)*13.0); float px=max(dist*0.0011,0.02);
 		float len=mix(4.0,11.0,b); float slit=step(0.60,a)*smoothstep(0.15+px,0.15-px*0.5,abs(f.x))*smoothstep(1.0,1.3,f.y)*smoothstep(len,len-0.4,f.y)*min(1.0,0.6/px);
 		vec2 o=vec2(abs(f.x)-wide*0.40+0.7,abs(f.y-6.0)-2.6); float sd=length(max(o,0.0))+min(max(o.x,o.y),0.0)-0.7; float gape=step(a,0.045)*smoothstep(px,-px,sd); float lip=step(a,0.045)*smoothstep(0.35,0.0,abs(sd-0.15))*mid;
-		slit*=1.0-lid; gape*=1.0-lid; lip*=1.0-lid; c*=1.0-0.35*lip; c=mix(c,vec3(0.02,0.05,0.07),max(slit,gape)); h=-(slit*0.1+gape*0.3)*mid;
+		slit*=1.0-lid; gape*=1.0-lid; lip*=1.0-lid; c*=1.0-0.35*lip; c=mix(c,vec3(0.02,0.05,0.07),max(slit,gape)); h-=(slit*0.1+gape*0.3)*mid;
 		em=blue*slit*mix(3.2,0.9,day)+mix(blue,vec3(0.9,0.55,0.25),step(0.5,b))*gape*smoothstep(-2.6,2.6,f.y-6.0)*mix(1.6,0.35,day);
 		float under=lid*step(n.y,0.0); float r=length(cap); c*=1.0-0.5*under; em+=under*blue*(smoothstep(0.10,0.0,abs(r-0.62))*mix(3.0,1.7,day)+smoothstep(1.0,0.2,r)*mix(0.35,0.16,day)); // 塔の底: 青い輪が光る
 	}
