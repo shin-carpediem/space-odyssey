@@ -17,6 +17,7 @@ func run() -> void:
 			for q in 9: var at: Vector3 = c.at(cos(q * .7) * q * 20, sin(q * .7) * q * 20).origin.normalized(); bad += int(p.in_city(at) or not is_equal_approx(p.natural_height(at), Gem.land(p, at) if b.gem else p._raw_height(at)) and p._sites.all(func(s): return s.origin.distance_to(at * p.R) > 200) and p.cities.all(func(o): return o.distance(at) > o.radius + 180))
 		check(bad == 0, "%s: 街の建たない敷地は、元の野山に戻る (外れ %d)" % [b.name, bad])
 		if b.gem: gems.append(b)
+		elif Marvels.KINDS.has(b.theme): marvels(p)
 		p.build_cities(); var ends := {}   # 街の扉は、どれも行き先がある。街が一つきりでも
 		for c in p.cities:
 			for i in c.gates.size():
@@ -96,6 +97,21 @@ func wide(p: Planet, c: Town) -> void:
 	var far := c.buildings.filter(func(b): return Vector2(b.x, b.z).length() > c.wide * .6); var tops := c.buildings.map(func(b): return b.top); tops.sort()
 	check(c.wide >= 300 and far.size() > maxi(c.buildings.size() / 16, 20) and c.buildings[0].top >= tops[-2], "%s: 半径 %d、建物 %d (外れに %d)。中心の目印 %d m がいちばん高い" % [name, c.wide, c.buildings.size(), far.size(), c.buildings[0].top])
 	check(c.buildings.all(func(b): return b.id.begins_with("w:")) and c.people.size() >= 40 and (c.vehicles.size() > 0 or p.body.theme == "ancient") and c.routes.size() >= 20, "%s: 前の記録の建物と鍵が重ならず、住人 %d と乗り物 %d が道筋 %d を行く" % [name, c.people.size(), c.vehicles.size(), c.routes.size()])
+
+# 街のない野に立つ異物: 街・遺構・扉に重ならず、足もとは平らで、互いに離れている
+func marvels(p: Planet) -> void:
+	var w := p.wonders; check(w.size() == Marvels.COUNT, "%s に異物が %d" % [p.body.name, w.size()])
+	for n in w:   # 目の前と空からは見え、地平の下のものは描かない
+		var up := n.position.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized()
+		Marvels.look(p, n.position + side * 120); check(n.visible and w.all(func(q): return q == n or not q.visible), "%s の%s: 足もとからは、それだけを描く" % [p.body.name, n.get_meta("name")])
+		Marvels.look(p, (up + side * .45).normalized() * (p.R + 700)); check(n.visible, "空からは、離れていても見える")
+		Marvels.look(p, -up * (p.R + 300)); check(not n.visible, "星の裏側からは描かない")
+	for n in w:
+		var d := n.position.normalized(); var r: float = n.get_meta("r")
+		check(not p.in_city(d, r + 100) and not p.ruin_near(n.position, r + 100) and p.doors.all(func(q): return q.position.distance_to(n.position) > r + 20) and n.position.length() > p.R + p.sea + 5, "%s の%sは、街・遺構・扉・海から離れて立つ" % [p.body.name, n.get_meta("name")])
+		var feet := range(48).map(func(q): var at: Vector3 = (n.transform * (Vector3.RIGHT.rotated(Vector3.UP, q * TAU / 16) * r * (.3 + .29 * (q / 16)))).normalized(); return (n.transform.affine_inverse() * (at * (p.R + p.natural_height(at)))).y)
+		check(feet.min() > (-13.0 if Marvels.KINDS[p.body.theme][4] else -30.0) and feet.max() < 30, "%s の%sの足もとは、出来上がった地面に合う (%.1f〜%.1f m)" % [p.body.name, n.get_meta("name"), feet.min(), feet.max()])
+		check(w.all(func(q): return q == n or q.position.normalized().angle_to(d) > .8), "%s の%sは、互いに離れている" % [p.body.name, n.get_meta("name")])
 
 func crystal(b: Body) -> void:
 	var p := made(b)
