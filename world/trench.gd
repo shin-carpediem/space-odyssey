@@ -4,9 +4,10 @@ class_name Trench extends Planet.Crater
 # 式は shaders/trench.gdshaderinc と同じ。片方だけを変えると、見える地面と立つ高さが食い違う
 const SHOWN := 8             # 一度に描ける数。shaders/trench.gdshaderinc の配列の長さと一致させること
 const CLEAR := 2.25          # 半幅のこの倍より離れれば、上げ下げも焼け跡もない (幅の揺らぎ 1.19 × 焼け跡の縁 1.85)
+const COOL := 5.0            # 底に残る赤い熱が、冷めて消えるまでの秒
 const RUN := .55             # 溝が端まで走りきるのは、深くなりきるまで (Planet.SINK) のこの割合
 
-var a: Vector3; var b: Vector3; var span := 0.0   # dir は真ん中、r は半幅、span は長さの半分
+var a: Vector3; var b: Vector3; var span := 0.0; var heat := 0.0   # dir は真ん中、r は半幅、span は長さの半分
 
 func _init(q: Array) -> void:
 	a = Vector3(q[0], q[1], q[2]).normalized(); b = Vector3(q[3], q[4], q[5]).normalized(); r = q[6]; dir = (a + b).normalized()
@@ -31,6 +32,7 @@ static func carve(p: Planet, line: Array[Vector3], half: float, depth: float) ->
 	list.append([u.x, u.y, u.z, v.x, v.y, v.z, half, depth])
 	if list.size() > Scars.MAX_TRENCHES: list.pop_front()   # 古いものから風化する
 	p._reshape()
+	for c in p.craters: if c is Trench and c.goal > 0 and c.a.is_equal_approx(u) and c.b.is_equal_approx(v): p.create_tween().tween_method(func(q: float): c.heat = 1 - q * q; _glow([p.mat], _some(p.craters)), 0.0, 1.0, COOL)
 
 # --- 穴の仕組み (Planet) から呼ばれる ---
 # 記録を読む。old にある同じ溝は使い回し、見つかったものを old から抜く
@@ -55,13 +57,15 @@ static func under(list: Array, d: Vector3, R: float) -> Vector3:
 	return Vector3.ZERO
 
 # 溝だけを描く側へ伝え、残りの丸い穴を返す
+static func _some(list: Array) -> Array: return list.filter(func(c): return c is Trench).slice(0, SHOWN)
+static func _glow(to: Array, some: Array) -> void: for m in to: m.set_shader_parameter("trench_hot", PackedFloat32Array(some.map(func(c): return c.heat)))
 static func tell(to: Array, list: Array) -> Array:
-	var some := list.filter(func(c): return c is Trench).slice(0, SHOWN)
+	var some := _some(list); _glow(to, some)   # 並びが変われば、熱の並びも変わる
 	var c := PackedVector4Array(some.map(func(q): var n: Vector3 = q.a.cross(q.b).normalized(); return Vector4(n.x, n.y, n.z, pow(q.r * CLEAR, 2))))
 	for m in to: m.set_shader_parameter("trench_n", some.size()); if c: m.set_shader_parameter("trench_c", c)
 	_send(to, some); return list.filter(func(c): return not c is Trench)
 static func tell_depth(to: Array, list: Array) -> Array:
-	var some := list.filter(func(c): return c is Trench).slice(0, SHOWN)
+	var some := _some(list)
 	if not some.is_empty(): _send(to, some)
 	return list.filter(func(c): return not c is Trench)
 static func _send(to: Array, some: Array) -> void:

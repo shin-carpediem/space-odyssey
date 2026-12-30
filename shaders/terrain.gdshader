@@ -177,8 +177,9 @@ void fragment(){
 		ALBEDO=mix(ALBEDO,vec3(0.034,0.029,0.026)*(0.6+fine*0.5+grain*0.3)*mix(1.0,0.45+0.8*g2.b,rocky),s*0.97); SPECULAR*=1.0-s; burnt=max(burnt,s); EMISSION*=1.0-s;
 	}
 	if(trench_near(up,R)){ // 一直線の溝: 底は焼け、壁は割れたての土と岩がむき出しになる
-		float s=trench_burn(up,R,(mid-0.5)*0.5); vec3 raw=mix(vec3(0.034,0.029,0.026)*(0.6+fine*0.5+grain*0.3),mix(c_rock,vec3(0.16,0.12,0.09),0.5)*(0.35+0.5*fine+0.3*grain),clamp(rocky*0.8,0.0,0.8));
+		float hot, s=trench_burn(up,R,(mid-0.5)*0.5,hot); vec3 raw=mix(vec3(0.034,0.029,0.026)*(0.6+fine*0.5+grain*0.3),mix(c_rock,vec3(0.16,0.12,0.09),0.5)*(0.35+0.5*fine+0.3*grain),clamp(rocky*0.8,0.0,0.8));
 		ALBEDO=mix(ALBEDO,raw,s*0.97); SPECULAR*=1.0-s; burnt=max(burnt,s); EMISSION*=1.0-s;
+		EMISSION+=mix(vec3(0.16,0.008,0.001),vec3(0.55,0.09,0.012),hot)*hot*(0.08+1.5*fine*fine)*mix(0.08,1.0,smoothstep(0.1,-0.1,dot(up,sun_l)))*step(R+sea,length(lp)); // 放たれた熱が、暗い赤へ冷めていく。夜でも、一線の跡が読める。水の中では残らない
 	}
 	if(frost>0.5){ // 雪面のきらめき: 歩くと粒がまたたく
 		ALBEDO*=vec3(0.6,0.65,0.72); // 雪は白飛びしないよう抑え、陰に青みを残す
