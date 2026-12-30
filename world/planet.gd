@@ -690,7 +690,8 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 		add_child(root)
 		c.props = root
 	chunks[k] = c
-	if not craters.is_empty():
+	if craters.is_empty(): _dress(c, false)
+	else:
 		_follow(c)
 		if not still() and _over(c, _moving, 1.7): _under.append(k)
 
@@ -717,7 +718,7 @@ func update_lod(cam: Vector3, t: float) -> void:
 	if pools: Falls.prepare(self, cam)
 	if _told != position:   # 原点が動いたら、草木に星の中心を伝え直す
 		_told = position
-		for m in plants: m.set_shader_parameter("dent_at", _told)
+		for m in plants + _calm.values(): if m: m.set_shader_parameter("dent_at", _told)
 	if craters or _close: _pick_close(cam)
 	frame += 1
 	mutex.lock()
@@ -983,7 +984,19 @@ func stir(dt: float) -> bool:
 var _trail := []
 func _margin(c: Dictionary) -> void:   # 地面は上下にしか動かない。まわり全部へ広げると、写らない地形まで描く
 	var deep: float = craters.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) if _over(c, [q], 1.7) else 0.0), 0.0); var box: AABB = c.mi.mesh.get_aabb(); var up: Vector3 = c.base.normalized()
-	c.mi.custom_aabb = box.merge(AABB(box.position - up * deep, box.size)).merge(AABB(box.position + up * deep * .24, box.size)).grow(deep * c.size / R) if deep > 0 else AABB()   # .24 は縁の盛り上がり。足す分は、一枚の端と端での上の向きの違い
+	c.mi.custom_aabb = box.merge(AABB(box.position - up * deep, box.size)).merge(AABB(box.position + up * deep * .24, box.size)).grow(deep * c.size / R) if deep > 0 else AABB(); _dress(c, deep > 0)   # .24 は縁の盛り上がり。足す分は、一枚の端と端での上の向きの違い
+
+# えぐれた所にかからない地形の草木は、上げ下げを調べない材質で描く。点の数だけ調べるので、かからない所まで調べさせると重い
+var _calm := {}   # 形 → 調べない材質。材質が二つある近くの木は、調べるまま (null)
+func _dress(c: Dictionary, dented: bool) -> void:
+	for n: MultiMeshInstance3D in (c.props.get_children() if c.props else []):
+		var m: Material = null if dented else _calm_of(n.multimesh.mesh)
+		if n.material_override != m: n.material_override = m
+func _calm_of(mesh: Mesh) -> Material:
+	if not _calm.has(mesh):
+		var m: Material = mesh.surface_get_material(0) if mesh.get_surface_count() == 1 else null; _calm[mesh] = m.duplicate() if m in plants else null
+		if _calm[mesh]: for k in ["dent_n", "trench_n"]: _calm[mesh].set_shader_parameter(k, 0)
+	return _calm[mesh]
 func _follow(c: Dictionary) -> void:
 	c.center = c.base + c.base.normalized() * dip(c.base.normalized(), craters, c.base.length() - R)
 	_margin(c); var pits := craters.filter(func(q): return not q is Trench); var cuts := craters.filter(func(q): return q is Trench); var deep: float = pits.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) if _over(c, [q], 1.7) else 0.0), 0.0)

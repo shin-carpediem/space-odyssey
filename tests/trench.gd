@@ -24,6 +24,9 @@ func carving() -> void:
 		var box: AABB = c.mi.custom_aabb; var was: AABB = c.mi.mesh.get_aabb(); if c.size < 200: out[2] = maxf(out[2], (box.size - was.size).length())   # 星の丸みが効く大きな一枚は、向きの違いの分だけ広い
 		for v in (c.mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array): var d := v.normalized(); out[1] += 1; out[0] += int(not box.grow(.01).has_point(v + d * earth.dip(d, earth.craters, v.length() - earth.R)))
 	check(out[1] > 1000 and out[0] == 0 and out[2] > 0 and out[2] < 17 * 1.24 + 6, "動いた地面の点 %d のうち、見る箱から外れたもの %d。箱は上下の分だけ広がる %.1f m" % [out[1], out[0], out[2]])
+	var bare := [0, 0, 0, 0]   # かかる地形の草木: 調べる / 調べない、かからない地形の草木: 調べる / 調べない
+	for c in earth.chunks.values(): for q in (c.props.get_children() if c.props else []): if q.multimesh.mesh.get_surface_count() == 1: bare[(0 if c.mi.custom_aabb.has_volume() else 2) + int(q.material_override != null)] += 1
+	check(bare[0] > 5 and bare[1] == 0 and bare[2] == 0 and bare[3] > 5, "溝にかかる地形の草木だけが、上げ下げを調べる %s" % [bare])
 	await stand(from.slerp(to, .5) * earth.R); check(absf(here().length() - earth.R - earth.natural_height(here().normalized()) + 17) < 2, "底に立てる"); await stand(up * earth.R); check(await until(func(): return hot.call() == 0, Trench.COOL + 2), "やがて冷めきる")
 
 func stopping() -> void:
@@ -39,6 +42,7 @@ func mending() -> void:
 	var mid: Vector3 = earth.craters[0].dir; g.magic.current = g.magic.spells.filter(func(s): return s.name == "万象再生")[0]
 	await stand(mid * earth.R); g.magic.cast(); check(await until(func(): return earth.craters.is_empty(), 12), "復活の魔法で埋まる")
 	check(absf(deep(mid)) < .01 and earth.mat.get_shader_parameter("trench_n") == 0 and (g.progress.scars.trenches["1:2"] as Array).is_empty(), "元の高さに戻り、記録からも消える")
+	await until(func(): return earth._trail.is_empty(), 5); check(earth.chunks.values().all(func(c): return c.props == null or c.props.get_children().all(func(n): return n.material_override != null or n.multimesh.mesh.get_surface_count() > 1)), "埋まれば、どの草木も調べない")
 
 func weathering() -> void:
 	title = "溝の数"; var up := here().normalized(); var e := side()
