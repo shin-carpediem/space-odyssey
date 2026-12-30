@@ -44,6 +44,13 @@ func flares() -> void:
 	var had := earth.get_child_count(); Assault._flare(g, earth, here() + g.walker.facing * 80, Color.ORANGE); var lens: Node3D = earth.get_children().slice(had).filter(func(n): return n.get_child_count() == 2)[0]
 	check(lens.get_children().all(func(n): return n is MeshInstance3D and n.mesh is QuadMesh), "板の二枚だけを下げる"); await secs(3); check(not is_instance_valid(lens), "済めば残らない")
 
+	title = "閃きの明るさ"; var me := here(); check(Assault._soft(g, earth, me) < .2 and Assault._soft(g, earth, me + g.walker.facing * 200) == 1.0, "人のすぐそばだけ抑える")
+	var f := await put("懸層岩", 140.0); f.slam = 1e9; var fades := []
+	for q: float in [1.0, 0.0]:
+		Settings.flash = q; var old := earth.find_children("*", "MeshInstance3D", true, false); Assault._gaze(g, earth, f, me); await secs(1)
+		fades.append(earth.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n not in old and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("beam.gdshader")).map(func(n): return n.material_override.get_shader_parameter("fade")).max()); await secs(3)
+	Settings.flash = 1; check(fades[0] == 1.0 and fades[1] < .4, "「閃光の強さ」が、光の柱にも効く %s" % [fades]); g.monsters.clear()
+
 func cleaving() -> void:
 	title = "山の巨体の一撃"; var f := await put("山嶽", 870.0); var me := here(); var trees := earth.things_near(me, 400).filter(func(t): return t.kind == Fragile.TREE).size(); f.slam = 0; await frames(2)
 	check(f.brace > 3 and omens().size() == 1 and not earth.falling.is_empty(), "地面に光の帯が走り、生き物も逃げる"); check(f.slam > 40, "撃つ間は長い %.0f 秒" % f.slam)

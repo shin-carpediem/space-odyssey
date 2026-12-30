@@ -501,11 +501,12 @@ def orb():   # 鋼球の番兵。磨かれた球の胴に短い脚、三本爪�
 
 def massif():   # 山そのもの。主峰のまわりに峰が連なり、尾根が裾へ伸びる。頂は雪。手も足も顔もなく、正面の岩肌に横一筋の裂け目が光るだけ
     b = Body(.06, .16)
-    b.rod("root", (0, -.2, 0), (0, 3.6, 0), 2.3, .45); b.rod("root", (0, 3.6, 0), (0, 4.6, 0), .45, .03, ACCENT)
+    b.rod("root", (0, -.2, 0), (0, 3.6, 0), 2.3, .45); b.rod("root", (0, 3.5, 0), (0, 4.45, 0), .8, .18, ACCENT)
     rng = np.random.default_rng(7)
-    for i, (a, d, top) in enumerate(((.4, 1.5, 3.7), (1.9, 1.7, 3.2), (3.3, 1.4, 3.5), (4.6, 1.9, 2.7), (5.6, 1.6, 3.0), (2.6, 2.3, 2.1), (.1, 2.4, 1.9))):   # まわりの峰。高いものは頂が雪
-        x, z = np.sin(a) * d, np.cos(a) * d; lean = rng.uniform(-.2, .2, 2)
-        b.rod("root", (x, -.2, z), (x + lean[0], top - .5, z + lean[1]), 1.25, .3); b.rod("root", (x + lean[0], top - .5, z + lean[1]), (x + lean[0], top, z + lean[1]), .3, .03, ACCENT if top > 2.9 else SKIN)
+    for a, d, top in ((.4, 1.5, 3.4), (1.9, 1.7, 2.6), (3.3, 1.4, 3.1), (4.6, 1.9, 2.2), (5.6, 1.6, 2.8), (2.6, 2.3, 1.9), (.1, 2.4, 1.7)):   # まわりの峰。先は丸く、高さを違え、背が主峰へつながる。尖って並ぶと、角に見える。高いものは頂が雪
+        x, z = np.sin(a) * d, np.cos(a) * d; lean = rng.uniform(-.2, .2, 2); at = np.array((x + lean[0], top - .4, z + lean[1]))
+        b.rod("root", (x, -.2, z), at, 1.25, .45); b.rod("root", at - (0, .45, 0), (at[0] * .4, top - .4, at[2] * .4), .62, .75)
+        if top > 2.9: b.ball("root", at + (0, .2, 0), (.36, .24, .36), ACCENT)
     for i in range(9):   # 裾へ伸びる尾根
         a = i * .7 + rng.uniform(-.15, .15); r = rng.uniform(3.0, 3.6)
         b.rod("root", (np.sin(a) * 1.2, 1.9, np.cos(a) * 1.2), (np.sin(a) * r, -.1, np.cos(a) * r), .55, .4)

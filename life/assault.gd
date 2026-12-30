@@ -37,15 +37,20 @@ static func _gather(f: Monsters.Foe, col: Color, sec: float) -> void:
 # 層のすきまの三か所から光がもれ、一点に集まって地を焼く。光の当たる所から逃げる
 static func _gaze(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 	const WARN := 2.0; const SEC := WARN + 1.0; const R := 24.0
-	var col := Color(f.row[3]); var d := me.normalized(); var at := _ground(p, d); var n := _stage(p, f); f.brace = SEC; _gather(f, col, WARN); Omen.disc(n, p, at, R, col, WARN)
+	var col := Color(f.row[3]); var d := me.normalized(); var at := _ground(p, d); var n := _stage(p, f); f.brace = SEC; _gather(f, col, WARN); Omen.disc(n, p, at, R, col, WARN); var soft := [1.0]
 	for i in GAPS.size():
 		var from: Vector3 = f.transform * GAPS[i]; var b := Fx.beam(n, col); var k := 1.0 if i == 0 else .4; b.append(Fx.halo(n, from, col, 1))
 		Fx.flow(b[0], func(t):
 			var q: float = t * SEC / WARN; var s: float = (t * SEC - WARN) / (SEC - WARN)
-			Fx.span(b, from, at, k * (.5 if q < 1 else 7 * (1 - pow(s, 3)))); b[2].scale = Vector3.ONE * k * 34 * (q if q < 1 else 1 - s), SEC)
+			Fx.span(b, from, at, k * (.5 if q < 1 else 7 * (1 - pow(s, 3)))); b[2].scale = Vector3.ONE * k * 34 * (q if q < 1 else 1 - s); for o in b: Fx.put(o, "fade", _dim() * (1.0 if q < 1 else soft[0])), SEC)
 	Fx.script(n, [[WARN, func():
-		Fx.burst(p, at + d * 5, col, R * 1.3, 1.0); Fx.light(p, at + d * 8, col, R * 6, 9, .8); Shape.spray(p, at, DUST, 70, R * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
+		soft[0] = _soft(g, p, at); Fx.burst(p, at + d * 5, col, R * 1.3, 1.0, soft[0]); Fx.light(p, at + d * 8, col, R * 6, 9 * soft[0], .8); Shape.spray(p, at, DUST, 70, R * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
 		if _near(g, p, at, R): g.struck()], [SEC - WARN, n.queue_free]])
+
+# 閃きの明るさ。人のすぐそばでは抑える。そのままだと光の中に入り、画面がまっ白になって何も見えない。「閃光の強さ」も効かせる
+static func _soft(g: Game, p: Planet, at: Vector3) -> float:
+	return lerpf(.15, 1, smoothstep(20, 110, (g.walker.pos - p.position).distance_to(at))) if g.on_foot() else 1.0
+static func _dim() -> float: return lerpf(.35, 1, Settings.flash)
 
 # 足もとから噴き上がる連弾。土が舞いはじめた所から走って離れる
 static func _volley(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
@@ -55,7 +60,7 @@ static func _volley(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 		var d := (me + (side * randf_range(-22, 22) + side.cross(up) * randf_range(-22, 22)) * (0.0 if i == 0 else 1.0)).normalized(); var at := _ground(p, d)
 		Shape.spray(p, at, DUST, 14, R * .5, WARN, d); Omen.disc(n, p, at, R, col, WARN + i * .25)   # 予兆は魔法陣ではなく、足もとから舞いはじめる土と、地の底からにじむ光
 		steps.append([WARN if i == 0 else .25, func():
-			Fx.burst(p, at + d * 4, col, R * 1.2, .7); Fx.light(p, at + d * 6, col, R * 4, 6, .5); Shape.spray(p, at, DUST, 30, R * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
+			var soft := _soft(g, p, at); Fx.burst(p, at + d * 4, col, R * 1.2, .7, soft); Fx.light(p, at + d * 6, col, R * 4, 6 * soft, .5); Shape.spray(p, at, DUST, 30, R * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
 			if _near(g, p, at, R): g.struck()])
 	Fx.script(n, steps + [[.1, n.queue_free]])
 

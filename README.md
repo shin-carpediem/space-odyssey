@@ -212,7 +212,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 - 裏の糸 (`WorkerThreadPool`) で走る関数では、演算 (`==`、`+`、`in` など) の両側の型を決めておきます。`Array` や `Dictionary` から出した値、型を書かない `for` の変数とラムダの引数は、型が決まりません。`for kind: String in …`、`float(d.x)`、`Array[float]` のように書きます。決まっていないと、何本もの糸が初めて同時に走った時に、エンジンごと落ちることがあります。いま裏の糸で走るのは、地形を作る `Planet._job` から先、広い街の下ごしらえをする `Town._prepare` から先、自然遺産の立つ面を読む `Footing.Rock._knit`、大きな物の欠けを削る `Breakage._work`、切り株と割れ岩の形を作る `Stumps._cut` です。整数どうしの `/` と `%` は、型が決まっていても公開版では同じことが起きるので、`posmod` などで書きます。`tests/run.sh typed` が、裏の糸に渡した関数から呼び先をたどり、決まっていない演算が一つでもあれば場所を言って落ちます (たどった関数は `LIST=1 godot --headless --path . -s tests/typed.gd`)。`tests/run.sh threads` は、木や草を並べる所をいっせいに走らせ、落ちずに同じ答えになることを見ます
 - 画面に数字が出ないこと、名札が重ならないことは `tests/show.gd` が調べます (`tests/run.sh show`)。撮るなら `ARGS='PART=巨神' tests/shot/run.sh quiet`
 - 守りの円は `tests/run.sh haven haven_rim haven_near haven_walk haven_city haven_else haven_crag` で調べます。撮るなら `ARGS='SPELL=万剣降臨' tests/shot/run.sh haven` (`NIGHT=1` 夜、`WORLD=火星` ほかの星、`HIGH=400` 上空、`FAR=90` 縁からの隔たり)。重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1&WEIGHT=1' tests/shot/run.sh haven`
-- 自然遺産の登り下りは `tests/climb.gd` が、一つずつ、ふもとから頂、反対側のふもとまで歩いて調べます (`CLIMB=氷河 tests/run.sh climb` で、選んだ種類や名前だけ)
+- 自然遺産の登り下りは `tests/climb.gd` が、一つずつ、ふもとから頂、反対側のふもとまで歩いて調べます (`CLIMB=氷河 tests/run.sh climb` で、選んだ種類や名前だけ)。見た目は `tests/shot/climb.gd` が、ふもと・中腹・頂から、昼と夜に撮ります
 - 傷ついた巨体が画面をふさぐときの重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh weight` で測ります
 - 滝の見た目は `ARGS='QUICK=1&ONLY=昼岸,夕真下' tests/shot/run.sh falls 200` で撮ります (遠く・岸・真下・真上 × 昼・夕・夜。`VIEW` には、空・後ろ・扉・街も選べます。`AT=ナイアガラの滝` で滝を選び、`ALL=1` で五つすべてを、`WHEN=昼,夜` と `VIEW=岸,真上` で選んだ時刻と場所から)
 - 見た目の確認: `tests/shot/run.sh monsters` で、確認用に書き出したWeb版の中で場面を作り、ブラウザの画面を撮って `build/shot/` に一枚に並べます (撮る内容は `tests/shot/*.gd`)
@@ -247,6 +247,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | | `footing.gd` | 自然遺産の立つ面。見えているメッシュをそのまま読むので、mesh を差し替えれば立つ面も変わる |
 | | `wonders.gd` / `peaks.py` / `peaks.bin` | 地球の自然遺産 (場所の一覧と、種類ごとの形。山の裾は立つ場所の地面の色に寄せ、海の火山の水ぎわは黒い岩にする) / 名のある火山と高峰を彫る道具 / その形 |
 | | `oddity.gd` | 地球でない星の「岩」 |
+| | `icefield.gd` | 氷河の形。割れ目で分かれた氷の塔の一つずつが閉じた立体 (描き方は `shaders/ice.gdshader`) |
 | | `ground.py` | 地面と葉の質感の絵 (`ground.png`、`leaf.png`、`clump.png`、木肌の `bark.png`) を作る道具 (`uv run --with numpy --with scipy --with pillow python world/ground.py`) |
 | | `scars.gd` / `fragile.gd` / `trench.gd` | 傷跡の記録 / 壊せるもの / 一直線にえぐれた溝 |
 | | `cut.gd` / `breakage.gd` / `stumps.gd` / `debris.gd` | 形を削る計算 / 自然遺産のような大きな物の欠け (上限、当たり、記録、戻る段) / 切り株と割れ岩 / 飛び散る塊と土煙。何が立っているかは `wounds.gd` |

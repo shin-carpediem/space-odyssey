@@ -84,6 +84,7 @@ if (scene) {   // 撮影: スクリプトが「SHOT:名前」と言ったら撮�
 			if (t.startsWith("SHOT:")) { const name = t.slice(5).trim(); await page.screenshot({ path: `${out}_${name}.png` }); n++; await page.evaluate(x => { window.__shot = x; }, name); }
 			else if (/SCRIPT ERROR|USER ERROR|^NG/.test(t) || (m.type() === "error" && !/Pointer Lock/.test(t))) { console.log("  NG " + t.slice(0, 300)); bad++; }
 			else if (/秒$/.test(t)) console.log("  " + t);   // 撮影スクリプトが測った時間
+			if (t === "READY") { console.log("  NG この場面は ab.mjs 用で、終わらない。見た目は breaks などで撮る"); bad++; ok(); }
 			if (/^(OK|NG) .*件中/.test(t)) ok();
 		});
 		setTimeout(() => ng(new Error("時間切れ")), (+secs || 180) * 1000);
