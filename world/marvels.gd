@@ -39,7 +39,10 @@ static func turn(p: Planet, dt: float, bodies: Array) -> void:
 # 地平の下にあるものと、遠すぎて点にしかならないものは描かない。星の裏側や、空に浮かぶほかの星のものまで描くと重い。cam は星の中心から
 static func look(p: Planet, cam: Vector3) -> void:
 	var low := p.R - p.amp * .5; var d := maxf(cam.length(), low)   # 見通しをさえぎる丸み。いちばん低い地面で測るので、見えるものは消さない
-	for n in p.wonders: n.visible = d < p.R * 6 and cam.angle_to(n.position) < acos(low / d) + acos(minf(low / (n.position.length() + float(n.get_meta("top"))), 1.0))
+	var grown := clampf(6 - d / p.R, .02, 1)   # 星の半径の6倍から5倍まで近づくあいだに、点から元の大きさへ育つ。急に現れるのを見せない
+	for n in p.wonders:
+		if absf(n.scale.y - grown) > .001: n.basis = n.basis.orthonormalized() * grown
+		n.visible = d < p.R * 6 and cam.angle_to(n.position) < acos(low / d) + acos(minf(low / (n.position.length() + float(n.get_meta("top"))), 1.0))
 
 # dir に置いた時の [足もとの高低差, 据える高さ]。置けない所と、高低差が most を超える所は INF
 static func _seat(p: Planet, k: Array, dir: Vector3, most: float) -> Vector2:

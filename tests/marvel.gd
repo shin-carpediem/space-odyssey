@@ -16,7 +16,7 @@ func run() -> void:
 		n = p.wonders[0]; for q in p.rocks.rocks: q.read(true)
 		check(p.rocks.rocks.all(func(q): return q._mesh == q.node.mesh and not q._faces.is_empty()), "同じ形を分け合っても、どれも面を持つ")
 		parts = p.rocks.rocks.filter(func(q): return q.node == n or q.node.get_parent() == n)
-		closed(); open_(); spin(); walk(); wait(); top(); ram(); p.rocks.drop(); p.free()
+		grow(); closed(); open_(); spin(); walk(); wait(); top(); ram(); p.rocks.drop(); p.free()
 	if only == "": eq(kinds, 6, "異物のある星の数")
 
 # 見えている面に、a から b までが当たるか。いまの節の向きから、じかに調べる
@@ -25,6 +25,13 @@ func hit(a: Vector3, b: Vector3) -> bool:
 func turn(bodies: Array) -> void: Marvels.turn(p, STEP, bodies)
 func body(w: Walker) -> Array: return [w.pos, Footing.HEAD, 0.0]
 func go(w: Walker) -> float: turn([body(w)]); return n.get_meta("go", 1.0)
+
+# 遠くから近づくと、点から育って現れる。着くころには、立つ面と同じ大きさ
+func grow() -> void:
+	var up := n.position.normalized(); var was := n.transform; var last := 0.0; var jump := 0.0
+	for i in 121:
+		Marvels.look(p, up * p.R * (6.2 - i * .01)); var size := n.scale.y if n.visible else 0.0; jump = maxf(jump, absf(size - last)); last = size
+	Marvels.look(p, up * (p.R + 200)); check(jump < .05 and last > .99, "急に現れない (%.2f)" % jump); check(n.visible and n.transform.is_equal_approx(was), "近くでは元の大きさ")
 
 # at が部品の中か。上へ数えて、出る面のほうが多ければ中 (Footing の、上から数えるやり方とは別に確かめる)
 func inside(at: Vector3, up: Vector3) -> bool:
