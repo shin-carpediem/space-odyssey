@@ -500,8 +500,8 @@ func open_ground(dir: Vector3) -> float: return maxf(height(dir), water(dir))   
 # その場所の水面の高さ。海か、滝つぼか、滝の上の川
 func water(dir: Vector3) -> float:
 	if pools:
+		var top := Falls.brook(self, dir); if top > sea: return top   # 落ち口は滝つぼの真上まで来るので、先に見る
 		var q := Falls.pool_at(self, dir); if not q.is_empty() and q[0] < 5: return q[1]
-		var top := Falls.brook(self, dir); if top > sea: return top
 	return Body.NO_SEA if body.gem else sea   # 固まった海は、地面と同じ
 
 # 水に入った時、足が沈む深さ。海と滝つぼでは腿まで、滝の上の川では膝下まで

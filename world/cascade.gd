@@ -75,6 +75,8 @@ func _shore(at: Vector2) -> float:   # 川の横の岸だけ
 	var r := _river(at.y); var d := absf(at.x - r.x) / _slant(at.y)
 	return smoothstep(r.y - 2 * smoothstep(50, 20, s) if r.y > 4 else r.y * .5, r.y + lerpf(3, 20, smoothstep(12, 60, s)), d)
 func _head(z: float) -> float: return smoothstep(stream.x - 95, stream.x - 5, front() - z)   # 川の終わりは、長い谷の頭で地面に消える
+func spread(back: float) -> float: return 1 + lip / 4000 * smoothstep(-10, -60, back)
+const SPRING := .82   # 川の水が見えはじめる所。上る長さのうち、落ち口からの割合
 func _reach(z: float) -> float: return (_river(z).y * 1.1 + 4) * _slant(z)   # 川筋から横へ、見える水の端まで。端は土手にもぐる
 func _slant(z: float) -> float: var lean := _river(z - 1).x - _river(z).x; return sqrt(1 + lean * lean)   # 川が斜めに走る所で、横に測った幅が伸びる割合
 
@@ -177,8 +179,8 @@ func water() -> Array:   # 落ちる水 / 滝つぼ / 水煙
 func sheet() -> ArrayMesh:
 	var m := Falls.skin("falls", {"drop": lip, "mist": mist}); m.render_priority = -2; var parts := []; var ends: Vector2 = Vector2(chutes[0].x - chutes[0].y, chutes[-1].x + chutes[-1].y); const UP := 36
 	var top := func(i: int, j: int) -> Array:   # 上の川。星の丸みに沿わせ、端の列は、縁の線に重ねる
-		var a := lerpf(ends.x, ends.y, j / 46.0); var to := heart + _to(a) * (face(a, lip) + .1); var k := float(i) / UP; var z := lerpf(front() - stream.x, to.y, 1 - (1 - k) ** 1.7); var r := _river(z)
-		return [Vector3(lerpf(r.x + (j / 23.0 - 1) * _reach(z), to.x, smoothstep(to.y - 30, to.y, z)), r.z - z * z / 8000, z), Color(.8 * smoothstep(0, .45, k), 0, 0), Vector2((j / 23.0 - 1) * r.y, z - to.y - .1), Vector2(0, r.y + 4)]
+		var a := lerpf(ends.x, ends.y, j / 46.0); var to := heart + _to(a) * (face(a, lip) + .1); var k := float(i) / UP; var z := lerpf(front() - stream.x, to.y, 1 - (1 - k) ** 1.7); var r := _river(z); var wide := spread(z - to.y)   # 川筋は滝つぼの高さで測る。高い崖の上では、星の丸みのぶん外へ広がる
+		return [Vector3(lerpf(r.x + (j / 23.0 - 1) * _reach(z), to.x, smoothstep(to.y - 30, to.y, z)) * wide, r.z - z * z / 8000, z * wide), Color(.8 * smoothstep(.11, .45, k), 0, 0), Vector2((j / 23.0 - 1) * r.y, z - to.y - .1), Vector2(0, r.y + 4)]
 	parts.append([grid(46, UP, top, false), Transform3D(), m])
 	for c in chutes:
 		var way := _along(c.x - c.y, c.x + c.y)

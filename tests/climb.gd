@@ -19,8 +19,8 @@ func run() -> void:
 	for n in p.wonders:
 		var kind: String = Wonders.kind_of(n); if only != "" and not kind in only.split(",") and not n.get_meta("name") in only.split(","): continue
 		kinds[kind] = true; walked += 1; title = "%s %s" % [kind, n.get_meta("name")]
-		if OS.get_environment("LEDGES") == "": cross(n, kind, false); cross(n, kind, true); fall(n); ram(n); clear(n)
-		if kind == "滝": ledges(n)
+		if OS.get_environment("LEDGES") != "1": cross(n, kind, false); cross(n, kind, true); fall(n); ram(n); clear(n)
+		if kind == "滝" and OS.get_environment("LEDGES") != "0": ledges(n)   # 手元では二つに分けて動かせる
 	if only == "": check(kinds.size() == 14 and walked == 24, "すべての種類と場所 (%d 種類、%d か所)" % [kinds.size(), walked])
 	if only == "" or only == "形が変わる": reshape()
 	if only == "" or only == "急に近づく": rush()
@@ -118,10 +118,10 @@ func ledges(n: MeshInstance3D) -> void:
 			elif air > 5: break
 		var at := w.pos; if at.length() < n.position.length() + 3 or at.length() > brink - 2: continue   # 棚でなく、下まで落ちたか、まだ上にいる
 		caught += 1
-		for way in [-1, 1]:   # 上へ、下へ。まっすぐ進めなければ、横へ伝ってみる
+		for way in [-1, 1]:   # 上へは崖の奥へ、下へは滝つぼへ。まっすぐ進めなければ、横へ伝ってみる
 			w.place(at, out * way); w.grounded = true; var gone := false; var last := at
 			for f in 60 * 60:
-				if f % 180 == 0: w.facing = (out * way).slide(w.pos.normalized()).normalized().rotated(w.pos.normalized(), [0.0, .9, -.9][f / 180 % 3] if last.distance_to(w.pos) < 1 else 0.0); last = w.pos
+				if f % 180 == 0: w.facing = (out * way if way < 0 else n.transform * Vector3(form.pool.x, 0, form.pool.y) - w.pos).slide(w.pos.normalized()).normalized().rotated(w.pos.normalized(), [0.0, .9, -.9][f / 180 % 3] if last.distance_to(w.pos) < 1 else 0.0); last = w.pos
 				w.step(p, Vector2.ZERO, Vector2(0, 1), true, false, STEP); frame += 1; var r := w.pos.length()
 				if r > brink - 1 if way < 0 else r < n.position.length() + 2: gone = true; break
 			if not gone: stuck.append([i, "上" if way < 0 else "下", snappedf(at.length() - n.position.length(), .1), snappedf(w.pos.length() - n.position.length(), .1)])

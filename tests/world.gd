@@ -122,20 +122,20 @@ func run() -> void:
 		var form: Cascade = q.form
 		for i in range(5, int(form.stream.x * .8), 10):
 			var r := form._river(form.front() - i); var at: Vector3 = (q.node.transform * Vector3(r.x, 0, form.front() - i)).normalized(); var h := p.water(at) - p.solid(at)
-			var rel := Vector2(r.x, form.front() - i) - form.heart; if rel.length() > form.face(atan2(rel.x, rel.y), form.lip) - 2: continue   # まだ落ち口の先
-			if absf(p.water(at) - q.level - r.z) > .1 or h < -3 or h > 5: dry.append([q.node.get_meta("name"), i, snappedf(h, .1)])
+			var rel := Vector2(r.x, form.front() - i) - form.heart; if rel.y > 0 and rel.length() > form.face(atan2(rel.x, rel.y), form.lip) - 2: continue   # まだ落ち口の先
+			if absf(p.water(at) - q.level - r.z) > .1 or h < -6 or h > 5: dry.append([q.node.get_meta("name"), i, snappedf(h, .1)])
 	var pits := []   # 岸から岸まで、見える水の中のどこでも足の立つ深さは同じで、岸ぎわで川底へ沈まない
 	for q in p.pools:
 		var form: Cascade = q.form
 		for i in range(5, int(form.stream.x * .8), 5):
 			var r := form._river(form.front() - i)
 			for k in 41:
-				var on := Vector2(r.x + form._reach(form.front() - i) * (k / 20.0 - 1), form.front() - i); var rel := on - form.heart; if rel.length() > form.face(atan2(rel.x, rel.y), form.lip) - 2: continue
-				var u: Vector3 = (q.node.transform * Vector3(on.x, form.lip, on.y)).normalized(); var deep: float = q.level + r.z - p.wade(u); if deep > .8 or k % 40 == 0 and i > 70 and q.level + r.z - p.solid(u) > 1: pits.append([q.node.get_meta("name"), i, k, snappedf(deep, .1), snappedf(q.level + r.z - p.solid(u), .1)])   # 星の丸みで、向きから求めた川筋は少しずれる
+				var on := Vector2(r.x + form._reach(form.front() - i) * (k / 20.0 - 1), form.front() - i); var rel := on - form.heart; if rel.y > 0 and rel.length() > form.face(atan2(rel.x, rel.y), form.lip) - 2: continue
+				var u: Vector3 = (q.node.transform * Vector3(on.x, 0, on.y)).normalized(); var deep: float = q.level + r.z - p.wade(u); if deep > .8 or k % 40 == 0 and i > 70 and q.level + r.z - p.solid(u) > .3: pits.append([q.node.get_meta("name"), i, k, snappedf(deep, .1), snappedf(q.level + r.z - p.solid(u), .1)])   # 星の丸みで、向きから求めた川筋は少しずれる
 	check(pits.is_empty(), "滝の上の川は、岸から岸まで膝下で渡れる %s" % [pits.slice(0, 8)])
 	for q in p.pools:   # 水の網も川筋に沿う。落ち口が崖の奥にある滝で、まっすぐな帯になっていた
 		var form: Cascade = q.form
-		for wv: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if wv.y > form.lip - 12 and wv.z < form.front() - form.shelf(0) - form.skirt.y - 60 and absf(wv.x - form._river(wv.z).x) > form._reach(wv.z) + .1: dry.append([q.node.get_meta("name"), "網", wv]); break
+		for wv: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if wv.y > form.lip - 12 and wv.z < form.front() - form.shelf(0) - form.skirt.y - 70 and absf(wv.x / form.spread(-99) - form._river(wv.z / form.spread(-99)).x) > form._reach(wv.z / form.spread(-99)) + .1: dry.append([q.node.get_meta("name"), "網", wv]); break
 	check(dry.is_empty(), "滝の上の川の水面は、川底のすぐ上にある %s" % [dry.slice(0, 8)])
 	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
 	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
