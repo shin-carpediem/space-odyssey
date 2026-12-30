@@ -48,7 +48,8 @@ func stay(p: Planet, n: MeshInstance3D, night: bool) -> void:
 	hour(p, up, 0, -45 if night else 42, -70)
 	var low := edge if place != "登る" else (top + out * (90.0 if n.get_meta("top") > 200 else 14.0)).normalized()
 	var home := top if place == "頂" else low * (p.R + p.wade(low) + (32.0 if place == "全景" else 0.0)); var go := place in ["歩く", "登る"]
-	g.walker.place(p.position + home, -out); await t.look(n.position + n.basis.y * (0.0 if place == "頂" else n.get_meta("top") * .42 if place == "全景" else 40.0) + (Vector3.ZERO if place != "頂" else -out * 500)); await t.secs(8); g.walker.pos = p.position + home; var since := 0.0; var from_ := home; var hand := Vector3.ZERO
+	var to := -out if t.arg("TO", "") == "" else n.basis * Vector3.RIGHT.rotated(Vector3.DOWN, deg_to_rad(float(t.arg("TO", "0"))))   # TO=度: 頂で向く方角。形が変わると、いちばん高い所が移って眺めも変わるので、比べる時はそろえる
+	g.walker.place(p.position + home, to); await t.look(top + to * 500 - up * 100 if place == "頂" else n.position + n.basis.y * (n.get_meta("top") * .42 if place == "全景" else 40.0)); await t.secs(8); g.walker.pos = p.position + home; var since := 0.0; var from_ := home; var hand := Vector3.ZERO
 	if place == "登る":   # 先に一人で登らせて、中ほどの所と、つかんでいる壁を覚える
 		var w := Walker.new(); w.place(p.position + home, -out); var half := lerpf(home.length(), top.length(), .5)
 		for f in 60 * 40:
