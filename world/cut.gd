@@ -169,12 +169,18 @@ static func _column(parts: Array, box: AABB, lo: Vector3, hi: Vector3) -> Solid:
 		var one := []; one.resize(Mesh.ARRAY_MAX); one[Mesh.ARRAY_VERTEX] = v; one[Mesh.ARRAY_INDEX] = keep; s.parts.append([one, q[1], q[2]])
 	s.prepare(); return s
 
-# 塊 c にかかった緑を、つながった塊ごと落とす
+# 塊 c にかかった緑を落とす。つながった塊の三分の一がかかれば、その塊ごと
 static func _shed(src: Array, clump: PackedInt32Array, c: Array[Plane], lo: Vector3, hi: Vector3) -> Array:
-	var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]; var v: PackedVector3Array = src[Mesh.ARRAY_VERTEX]; var gone := {}; var keep := PackedInt32Array(); var box := AABB(lo, hi - lo)
-	for i in idx: if box.has_point(v[i]) and within(c, v[i]): gone[clump[i]] = true
-	if gone.is_empty(): return src
-	for i in idx: if not gone.has(clump[i]): keep.append(i)
+	var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]; var v: PackedVector3Array = src[Mesh.ARRAY_VERTEX]; var keep := PackedInt32Array(); var box := AABB(lo, hi - lo)
+	var hit := {}; var lost := {}; var all := {}   # かかった三角。塊ごとの、その数と全ての数
+	for t in range(0, idx.size(), 3):
+		var one := idx[t]; var k := clump[one]; var had: int = all.get(k, 0); all[k] = had + 1; var a0 := v[one]; var b0 := v[idx[t + 1]]; var c0 := v[idx[t + 2]]
+		for p: Vector3 in [a0, b0, c0, (a0 + b0 + c0) / 3.0]:
+			if box.has_point(p) and within(c, p): hit[t] = true; var was: int = lost.get(k, 0); lost[k] = was + 1; break
+	if hit.is_empty(): return src
+	for t in range(0, idx.size(), 3):
+		var k := clump[idx[t]]; var some: int = lost.get(k, 0); var whole: int = all[k]
+		if not hit.has(t) and some * 3 < whole: keep.append_array([idx[t], idx[t + 1], idx[t + 2]])
 	var a := src.duplicate(); a[Mesh.ARRAY_INDEX] = keep; return a
 
 # 塊 c が、lo から hi の箱と離れているか
