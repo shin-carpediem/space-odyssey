@@ -241,7 +241,7 @@ static func shard(sd: int, m: Material) -> ArrayMesh:
 	if not gem:
 		var got: Variant = m.get_shader_parameter("base") if m is ShaderMaterial else null; var base := Color.WHITE; if got is Color: base = got
 		if m.has_meta("bare"): base = Color(0, 0, 0)
-		var col: PackedColorArray = a[Mesh.ARRAY_COLOR]; base.a = 0
+		var col: PackedColorArray = a[Mesh.ARRAY_COLOR].duplicate(); base.a = 0   # 写してから掛ける。そのまま掛けると、使い回す元の色が、作るたびに黒くなる
 		for i in col.size(): col[i] *= base
 		a[Mesh.ARRAY_COLOR] = col
 	var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.surface_set_material(0, m); return out

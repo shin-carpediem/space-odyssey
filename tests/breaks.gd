@@ -73,6 +73,8 @@ func overlapping() -> void:
 	near_eq(s.thick(s.first_face(Vector3(9, .1, .2), Vector3(0, .1, .2))[0], Vector3.LEFT), 6, .1, "重なった部品の厚み")
 	var out := Cut.carve(s.parts, s, Cut.chunk(Vector3(3, 0, 0), 1.2, 3), [], .3); check(out.size() == 2 and area(out[1]) > 1, "割れ口がふさがる")
 	check(Cut.shard(3, _core).get_faces().size() > 60, "破片の形")
+	var hue := func() -> Color: return Cut.shard(0, _core).surface_get_arrays(0)[Mesh.ARRAY_COLOR][0]
+	var once: Color = hue.call(); hue.call(); eq(hue.call(), once, "破片の色は、何度作っても変わらない"); check(once.r > .05, "破片は黒くない %s" % once)
 	var top := Node3D.new(); root.add_child(top); var heap := Debris._heap(top, _core); var box := AABB(Vector3.ONE * 9, Vector3.ONE); var one := heap.take(box); var two := heap.take(AABB(Vector3.ZERO, Vector3.ONE))
 	check(Debris.alive(top) == 2 and heap.visible and Debris._heap(top, _core) == heap, "同じ形と材質の塊は、一つにまとめて描く"); eq(heap.custom_aabb, AABB(Vector3.ZERO, Vector3.ONE * 10), "動き回る範囲を、みな含む箱")
 	heap.give(one); check(Debris.alive(top) == 1 and heap.spare.size() == Debris.MOST - 1, "沈んだ塊は、また使える"); eq(heap.multimesh.visible_instance_count, two + 1, "使っている番号までだけを描く"); eq(heap.take(box), one, "空いた番号から、先に使う")
