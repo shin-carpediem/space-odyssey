@@ -54,8 +54,9 @@ func glimpses() -> void:
 		if not night: continue
 		lamped("夜の草原")
 		g.star.position = earth.position + up; check(await until(func(): return roots.all(func(n): return n.visible), 2), "灯りが切りかわると、もう一度描く")
-	var first := g.cam.get_children().filter(func(n): return n.get_child_count() > 0 and n.get_child(0).get("position") == Crash.NEAR); eq(first.size(), 1, "初めての隕石の支度が始まっている")
-	check(await until(func(): return first[0].get_child_count() == 15 and not first[0].visible, 20), "一つずつ支度して、済めば隠れる %d" % first[0].get_child_count())
+	var kits := func() -> Array: return g.cam.get_children().filter(func(n): return n.get_child_count() > 0 and n.get_child(0).get("position") == Crash.NEAR)
+	var done := func(many: int) -> Array: return kits.call().filter(func(n): return n.get_child_count() == many and not n.visible)
+	check(await until(func(): return done.call(9).size() == 1 and done.call(2).size() == 1, 30), "初めての隕石の九つと、氷の二つは、一つずつ支度して、済めば隠れる %s" % [kits.call().map(func(n): return n.get_child_count())]); var first: Array = done.call(9)
 	check(first[0].get_children().all(func(n): return n.get_aabb().size.length() * n.scale.x < .01 or n is MultiMeshInstance3D and n.multimesh.get_instance_transform(0).basis.x.length() < .001), "支度の物は、見えない大きさ")
 	var again := roots.filter(func(n): return n.is_in_group("glimpse")); eq(again.size(), 2, "触れた時に描き直すのは、陣と動物だけ")
 	Controls.touch = true; g._fit_scale(); var from := {}   # スマホで、初めて画面に触れた時
@@ -66,9 +67,9 @@ func glimpses() -> void:
 	Fx._hide_soon(roots[0]); await frames(30); Fx._hide_soon(roots[0]); await frames(40); check(roots[0].visible, "途中でもう一度頼まれたら、早く隠さない")
 	check(await until(func(): return not shown.call(), 3), "済めばまた隠れる"); g._fit_scale(); check(not shown.call(), "切りかわらなければ、描かない"); Controls.touch = false; g._fit_scale(); g.star.position = home
 
-# 手もとの灯りの対象から外すのは、光を受けない物だけで、漏れもないこと。漏れると、灯りが点く瞬間に描き方が作り直される
+# 手もとの灯りの対象から外すのは、光を受けない物だけで、漏れもないこと。漏れると、灯りが点く瞬間に描き方が作り直される。層が 0 の物は、まだ描かない物 (Ahead)
 func lamped(what: String) -> void:
-	var all := root.find_children("*", "GeometryInstance3D", true, false); var bad := all.filter(func(n): return Shape.glows(n) != (n.layers == Shape.UNLIT))
+	var all := root.find_children("*", "GeometryInstance3D", true, false); var bad := all.filter(func(n): return n.layers and Shape.glows(n) != (n.layers == Shape.UNLIT))
 	check(bad.is_empty() and all.any(func(n): return Shape.glows(n)), "%s: 灯りの対象が正しい %d 個のうち、違う物 %s" % [what, all.size(), bad.slice(0, 5)])
 	check(not (g.lamp.light_cull_mask & Shape.UNLIT) and g.lamp.light_cull_mask & 1, "灯りは、光を受ける物だけを照らす")
 

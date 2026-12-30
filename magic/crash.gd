@@ -80,20 +80,24 @@ static func warm(cam: Node3D) -> void:
 		if m != chips: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # 初めての隕石と一緒に現れる物の支度。守りの幕、にじむ光、岩、尾、なぎ倒される木の葉、光る火の粉、灯りの届かない炎と煙。唱えた時や当たった時にまとめて作ると、画面が止まる。
-# 始めの読み込みは延ばさず、始まってから一つずつ間をあけて作る。灯りが当たる時と当たらない時では描き方が違うので、見えない灯り (main.gd の warm) の届く NEAR と、届かない FAR に置き分ける。
-# NEAR は、手もとの灯り (70 m) の外で、スマホの影 (120 m) の内。FAR は、見えない灯りの広さ (220 m) より十分に遠く。400 m では、まだ灯りが当たる版で描かれた
-const NEAR := Vector3(0, 0, -100); const FAR := Vector3(0, 0, -3000)
-static func warm_first(cam: Node3D) -> void:
-	var root := Node3D.new(); cam.add_child(root); root.hide()
-	var quad: Mesh = Fx._keep("quad", func(): return QuadMesh.new()); var tree := root.get_tree(); var pace := Fx.Pace.new()
-	var one := func(m: Material, at: Vector3, shade := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) -> GeometryInstance3D:
-		var n := MeshInstance3D.new(); n.mesh = quad; n.material_override = m; n.cast_shadow = shade; n.position = at; n.scale = Vector3.ONE * 1e-5; return n
-	var many := func(m: Material, at: Vector3) -> GeometryInstance3D:   # 粒は束で描かれる
-		var n: MultiMeshInstance3D = Shape.speck(quad); n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.position = at; return n
+# 始めの読み込みは延ばさず、始まってから一つずつ間をあけて作る。灯りが当たる時と当たらない時の描き方は、書き出しの JavaScript が一つにまとめる (export_presets.cfg) ので、片方だけでよい。
+# 置く奥行きは、手もとの灯り (70 m) の外で、スマホの影 (120 m) の内
+const NEAR := Vector3(0, 0, -100)
+# 進めるのは、空と船の支度 (world/ahead.gd) が済んで、地上に立っている時だけ。空から近づく間のなめらかさを先にする。まだ残っているうちに唱えたら (rush)、陣が開いて岩が落ちてくるまでの間に、短い間で一つずつ済ませる
+static var rush := false     # 唱えてから、当たり終わるまで (magic.gd)。隕石に要らない支度は、そのあいだ止める
+static func warm_first(cam: Node3D, on_foot: Callable) -> void:
+	var quad: Mesh = Fx._keep("quad", func(): return QuadMesh.new())
+	var one := func(m: Material, shade := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) -> GeometryInstance3D:
+		var n := MeshInstance3D.new(); n.mesh = quad; n.material_override = m; n.cast_shadow = shade; n.position = NEAR; n.scale = Vector3.ONE * 1e-5; return n
+	var many := func(m: Material) -> GeometryInstance3D:   # 粒は束で描かれる
+		var n: MultiMeshInstance3D = Shape.speck(quad); n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.position = NEAR; return n
 	var dome := Shape.shader("haven", {"r": 1.0, "R": 1.0, "base": 1.0, "high": 1.0}); var glow := Shape.shader("glow", {"col": Vector3.ZERO}); var leaf := Flora.leaf(Color.GREEN)
-	for make: Callable in [one.bind(dome, NEAR), one.bind(dome, FAR), one.bind(glow, NEAR), one.bind(glow, FAR), one.bind(Shape.shader("meteor"), NEAR), one.bind(Shape.shader("beam"), NEAR),
-			one.bind(leaf, NEAR, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY), one.bind(leaf, NEAR), one.bind(leaf, FAR), many.bind(Shape.spark(Color.WHITE), NEAR), many.bind(Fx._blaze(true), FAR), many.bind(Fx._blaze(false), FAR),
-			one.bind(Shape.shader("ice"), FAR), one.bind(Shape.shader("ice"), NEAR), one.bind(Shape.shader("ice"), NEAR, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)]:   # 最後の三つは、初めて近づく氷河の氷 (world/icefield.gd)。遠くから近くへ、飛んでいく順に
-		while not pace.ready(tree.root.get_process_delta_time()): await tree.process_frame
+	_one_by_one(cam, [one.bind(dome), one.bind(glow), one.bind(Shape.shader("meteor")), one.bind(Shape.shader("beam")),
+			one.bind(leaf, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY), one.bind(leaf), many.bind(Shape.spark(Color.WHITE)), many.bind(Fx._blaze(true)), many.bind(Fx._blaze(false))], func() -> bool: return rush or on_foot.call() and not Ahead.busy)
+	_one_by_one(cam, [one.bind(Shape.shader("ice")), one.bind(Shape.shader("ice"), GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)], func() -> bool: return not Ahead.busy and not rush)   # 初めて近づく氷河の氷 (world/icefield.gd)。空から近づく間に要るので、地上を待たない
+static func _one_by_one(cam: Node3D, makes: Array, may: Callable) -> void:
+	var root := Node3D.new(); cam.add_child(root); root.hide(); var tree := root.get_tree(); var pace := Fx.Pace.new()
+	for make: Callable in makes:
+		while is_instance_valid(root) and not (may.call() and pace.ready(tree.root.get_process_delta_time(), 2 if rush else 10)): await tree.process_frame
 		if not is_instance_valid(root): return
 		root.add_child(make.call()); Fx._hide_soon(root)

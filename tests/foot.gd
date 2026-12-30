@@ -16,7 +16,7 @@ func run() -> void:
 	await relic()
 	await boarded()
 	await calling()
-	title = "はじまり"
+	title = "はじまり"; Ahead._made.clear()
 	await boot(false, false)
 	var home := planet("地球"); var tokyo := home.cities[0]; var here: Vector3 = g.walker.pos - home.position; var dir := here.normalized()
 	check(g.mode == g.Mode.WALK and tokyo.title == "東京" and not tokyo.holds(here) and tokyo.distance(dir) - tokyo.span() < 80, "東京のすぐ外に立って始まる 縁から %.0f m" % (tokyo.distance(dir) - tokyo.span()))
@@ -28,9 +28,39 @@ func run() -> void:
 	var eye: Vector3 = g.cam.position - home.position; var ahead := home.things_near(eye, 60).filter(func(f): var to: Vector3 = f.pos() - eye; return f.kind == Fragile.TREE and not f in tokyo.things and to.normalized().dot(g.walker.facing) > .85 and f.at.basis.y.length() * f.top > to.length() * .15)
 	check(ahead.is_empty(), "正面の街を隠すほど、大きく見える木はない %s" % [ahead.map(func(f): return "%.0f m 大きさ %.2f" % [f.pos().distance_to(eye), f.at.basis.y.length()])])
 	check(g.walker.pos.distance_to(g.ship.position) < 15 and g.prompt().contains("宇宙船に乗る"), "船はそばに停めてある " + g.prompt())
+	var held := []; for p in g.ahead._held: for h in g.ahead._held[p][1]: if h[0].layers == 0: held.append([p] + h)
+	check(g.wormholes.size() > 9 and g.wormholes.all(func(w): return w.node.get_children().all(func(n): return n.layers != 0)) and g.planets.all(func(p): return p.find_children("*", "MultiMeshInstance3D", true, false).all(func(n): return n.layers != 0)), "遠くで光るワームホールと水晶は、始めから隠さない")
+	check(held.size() > 9 and held.all(func(h): return Ahead._look(h[0], h[4], h[5], g.cam.global_position) < Ahead.PLAIN), "遠くて点にもならない物だけを、支度がすむまで描かない %d" % held.size())
+	check(g.planets.all(func(p): return p.chunks.values().all(func(c): return c.mi.layers != 0)) and held.all(func(h): return h[5] == null or (h[0].global_position + h[5]).distance_to(g.cam.global_position) > 100), "地面と、近くの物は隠さない")
+	check(await until(func(): return not g.ahead._todo.values().any(func(q): return q[1]), 20) and not g.ahead._todo.is_empty(), "空の物だけを先に支度する")
+	check(not g.cam.get_children().any(func(n): return n.get_child_count() > 1 and n.get_child(0).get("position") == Crash.NEAR), "隕石の支度は、空と船の後")
 	check(not g.magic.hushed() and g.magic.hush == 0, "技の印は明るい"); g.monsters.wait = 1e9; await tap(KEY_Q)
 	check(g.magic.haven._ring(tokyo) != null, "すぐ技を使えて、円が東京を囲む"); check(await until(func(): return g.magic.casts == 1, 3), "円が閉じて、最初の技が放たれる"); check(tokyo.things.all(func(f): return not home.scars.has(f.id)), "東京は無傷")
-	await boot(false, false); await tap(KEY_F); check(await until(func(): return g.mode == g.Mode.FLY, 5), "始めてすぐ、船に乗れる")
+	Ahead._made.clear(); await boot(false, false); await tap(KEY_F); check(await until(func(): return g.mode == g.Mode.FLY, 5), "始めてすぐ、船に乗れる")
+	home = planet("地球"); held = g.ahead._held[home][1].duplicate(); await ship_at(home, Vector3.UP, 15000); var seen := func() -> Array: return held.filter(func(h): return Ahead._look(home, h[3], h[4], g.cam.global_position) > Ahead.SPECK)
+	check(seen.call().size() > 0 and seen.call().any(func(h): return h[0].layers == 0), "宇宙から地球を見ると、見え始めた物の支度が始まる %d 個のうち %d" % [held.size(), seen.call().size()])
+	check(await until(func(): return seen.call().all(func(h): return h[0].layers == h[1]), 20), "支度がすむと、見える物はどれも描く")
+	Ahead._made.clear(); await boot(false, false); home = planet("地球"); held = g.ahead._held[home][1].duplicate(); await tap(KEY_F); await until(func(): return g.mode == g.Mode.FLY, 5)
+	var left: int = g.ahead._todo.size(); g.mode = g.Mode.WARP; await frames(40); eq(g.ahead._todo.size(), left, "星図で飛んでいる間は、離れる星系の支度をしない"); g.mode = g.Mode.FLY
+	g.magic._spell_t = 2.0; await frames(40); check(Crash.rush and g.ahead._todo.size() == left, "技のあいだは、空や遺構の支度を止める"); check(await until(func(): return not Crash.rush and g.ahead._todo.size() < left, 10), "技が終われば、続ける")
+	await ship_at(home, Vector3.UP, home.R * 3); check(Ahead.busy, "地面から遠い宇宙では、氷の支度を待たせる"); g.ahead.hop(); await ship_at(home, Vector3.UP, 1500)
+	var now := func() -> Array: return held.filter(func(h): return Ahead._look(home, h[3], h[4], g.cam.global_position) > Ahead.SPECK)
+	var bare := func() -> Array: return held.filter(func(h): return h[0].layers != 0 and h[2].any(func(k): return not Ahead._made.has(k)) and (g.cam.global_position - home.global_position - h[4]).length() < 6000)
+	check(bare.call().is_empty() and now.call().any(func(h): return h[0].layers == 0), "一気に移った先では、描き方のない物を、いちどに出さない %s" % [bare.call().map(func(h): return h[0].name)])
+	check(await until(func(): return now.call().all(func(h): return h[0].layers == h[1]), 20) and g.cam.get_children().filter(func(n): return n is MeshInstance3D and n.position.z == -Ahead.FAR).size() < 3, "移った先でも、支度がすめば、どれも描く")
+	title = "隠した物"; var bring := func() -> void: for own in g.ahead._held.values(): for h in own[1]: if is_instance_valid(h[0]): h[0].layers = h[1]
+	var fresh := func() -> void: bring.call(); Ahead._made.clear(); g.ahead = Ahead.new(g.planets, g.star, null, g.cam.global_position); g.ahead.hop(); g.ahead._late = 0
+	await ship_at(home, Vector3.UP, 1500); var rock: MeshInstance3D = home.wonders.filter(func(n): return n.get_meta("name") == "ウルル")[0]; var odd: Array = g.planets.filter(func(p): return p != home).map(func(p): return p.wonders.filter(func(n): return n.mesh.get_surface_count() > 0 and not Ahead._shines(n)).map(func(n): return [p, n])).reduce(func(a, b): return a + b, []); var gear: MeshInstance3D = odd[0][1]; var whole := rock.mesh; var seat := gear.basis
+	gear.basis = seat * .02; fresh.call(); gear.basis = seat; g.magic._spell_t = 99.0; Crash.rush = true; check(rock.layers == 0 and gear.layers == 0, "支度の前は、どちらも隠してある")
+	check(g.ahead._held[odd[0][0]][1].any(func(h): return h[0] == gear and h[3] >= gear.mesh.get_aabb().size.length() * .99), "点の大きさの時に隠しても、元の大きさで測っておく")
+	home.grand.strike(rock.position + rock.position.normalized() * 20, 60); check(await until(func(): return rock.mesh != whole, 12) and rock.layers == 0, "隠している間に技が当たって、形が差し替わる"); g.magic._spell_t = 0.0
+	await ship_at(home, rock.position.normalized(), 900); check(await until(func(): return rock.layers != 0, 20), "差し替わった形も、近づけば必ず現れる")
+	await ship_at(odd[0][0], gear.position.normalized(), 5000); check(await until(func(): return gear.layers != 0, 20), "点の大きさの時に隠した異物も、元の大きさで見える所まで近づけば必ず現れる")
+	fresh.call(); await until(func(): return g.planets.all(func(p): return p._crew.is_empty()), 20); Fx.Pace.calm = 99; g.ahead.hop(); g.ahead._due[g.ahead._todo.keys()[0]] = 1.0; var before: int = g.ahead._todo.size(); g.ahead.tick(g.cam, g.planets, 0.0)
+	check(before > 0 and g.ahead._todo.size() == before, "一気に移った瞬間の一コマには、支度を重ねない"); check(await until(func(): return g.ahead._todo.size() < before, 5), "その後は、支度を続ける")
+	var wood: MeshInstance3D = home.wonders.filter(func(n): return n.get_meta("name") == "レッドウッド")[0]; var kin := [wood] + wood.get_children().filter(func(c): return c is MeshInstance3D and c.visibility_range_end == 0); var torn := [0]
+	await ship_at(home, -wood.position.normalized(), 1500); fresh.call(); await ship_at(home, wood.position.normalized(), 300); g.ahead.hop(); check(kin.all(func(c): return c.layers == 0), "巨木の森は、支度の前は幹も葉も隠してある")
+	check(await until(func(): torn[0] += int(kin.any(func(c): return c.layers == 0) and kin.any(func(c): return c.layers != 0)); return kin.all(func(c): return c.layers != 0), 20) and torn[0] == 0, "巨木の森は、幹と葉がそろって現れる (片方だけのコマ %d)" % torn[0])
 
 func calling() -> void:
 	title = "船を呼ぶ"

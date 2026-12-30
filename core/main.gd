@@ -15,6 +15,7 @@ var planets: Array[Planet] = []
 var wormholes := []          # {node, from, to}
 var _hole_wait := 0.0
 var star: Node3D
+var ahead: Ahead             # 星系の物の描き方の支度。星系に入るたびに作り直す
 var cam := Camera3D.new()
 var lamp := SpotLight3D.new()
 var heavens := Heavens.new()
@@ -54,7 +55,7 @@ func _ready() -> void:
 	lamp.spot_range = 70; lamp.spot_angle = 38; lamp.light_energy = 4; lamp.light_cull_mask &= ~Shape.UNLIT
 	cam.add_child(lamp)
 	var warm := OmniLight3D.new(); warm.omni_range = 220; warm.light_energy = .0001; cam.add_child(warm)   # 見えない灯り。技の灯りが初めて点く瞬間に、見えている物すべての描き方を作り直して画面が止まるのを防ぐ
-	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam); Pelt.warm(cam); Rebirth.warm(cam); Town.warm(cam); Crash.warm_first(cam); heavens.warm(cam)
+	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam); Pelt.warm(cam); Rebirth.warm(cam); Town.warm(cam); Crash.warm_first(cam, on_foot); heavens.warm(cam)
 	load_system(progress.sys_id)
 	if progress.sys_id == Galaxy.START: _start_by_city()
 	if not OS.has_feature("web"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # ブラウザは、クリックされる前にマウスを捕まえようとすると断ってエラーを出す。クリックは _input が受ける
@@ -89,7 +90,7 @@ func load_system(id: int) -> void:
 	for p in planets:
 		world.remove_child(p)
 		p.free()
-	planets.clear()
+	planets.clear(); ahead = null
 	if star:
 		star.free()
 		star = null
@@ -147,7 +148,7 @@ func jump(id: int) -> void:
 	t.tween_interval(1.0)
 	t.tween_method(func(w): hud.set_warp(1.0, w), 0.0, 1.0, .35)
 	t.tween_callback(func():
-		load_system(id)
+		load_system(id); ahead = Ahead.new(planets, star, null, ship.global_position); ahead.hop()
 		mode = Mode.WARP)
 	t.tween_interval(.15)
 	t.tween_callback(func():
@@ -186,6 +187,9 @@ func _process(dt: float) -> void:
 	lamp.visible = on_foot() and dark
 	_pale_holes()
 	for p in planets: p.update_lod(cam.position - p.position, clock)
+	if ahead == null: ahead = Ahead.new(planets, star, ship, cam.global_position)
+	if mode != Mode.WARP: ahead.tick(cam, planets, dt)   # 飛んでいる間は、離れる星系の分を作らない
+	if mode == Mode.WARP or not near or not near.landable or cam.position.distance_to(near.position) > near.R * 2: Ahead.busy = true   # 氷の支度 (magic/crash.gd) は、地面のそばで
 	ship.pit.tick(dt)
 	hud.tick(dt)
 
@@ -340,7 +344,7 @@ func interact() -> void:
 func _pass_gate(gate: Array) -> void:
 	var dir: Vector3 = gate[1].normalized()
 	walker.place(near.position + dir * (near.R + near.ground(dir)), walker.facing)
-	fauna.clear(); monsters.clear(); hud.flash = 1.0; hud.say("扉を抜けた ── %s" % (gate[0].title if gate[0] else "遠い地"), 4)
+	ahead.hop(); fauna.clear(); monsters.clear(); hud.flash = 1.0; hud.say("扉を抜けた ── %s" % (gate[0].title if gate[0] else "遠い地"), 4)
 
 # 宇宙のワームホール: 天体ごとに二つ。くぐると隣の天体のそばへ出る
 func _make_wormholes() -> void:
@@ -374,7 +378,7 @@ func _wormhole(dt: float, was: Vector3) -> void:
 		if _hole_wait > 0 or Geometry3D.get_closest_point_to_segment(at, was, ship.position).distance_to(at) > 150: continue   # 速くても通りぬけない
 		var back: Array = wormholes.filter(func(o): return o.from == w.to and o.to == w.from)   # 向こう側の、こちらへ戻る口から出る
 		var out: Vector3 = back[0].node.global_position if not back.is_empty() else w.to.position + Vector3.UP * (w.to.R * 2.6 + 700)
-		ship.position = out - ship.basis.z * 320; _hole_wait = 4.0
+		ship.position = out - ship.basis.z * 320; _hole_wait = 4.0; ahead.hop()
 		hud.flash = 1.0; shake = maxf(shake, 1.0); hud.say("ワームホールを抜けた ── %sのそば" % w.to.body.name, 5)
 		return
 

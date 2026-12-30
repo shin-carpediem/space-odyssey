@@ -45,6 +45,8 @@ func choose(school: int, step := 1) -> void:
 	var own := spells.filter(func(s): return s.school == school)
 	current = own[posmod(own.find(current) + step, own.size())]
 
+const SPELL := 7.0          # 放ってから、隕石が当たって土くれが落ち着くまでの秒
+var _spell_t := 0.0          # その残り。このあいだは、技に要る描き方の支度だけを急ぐ (Crash.rush)
 # 並び順に、前後の技へ(系統をまたぐ)
 func step(by: int) -> void: current = spells[posmod(spells.find(current) + by, spells.size())]
 
@@ -55,6 +57,7 @@ func cast() -> void:
 	var out: Variant = current.run.call()
 	if out is String and out != "": _fizzle(out); return
 	if not out is Callable: casts += 1; return
+	_spell_t = SPELL
 	var spell := current; var me := _eye() if g.near else Vector3.ZERO
 	var need := func() -> Array[City]: return _guarded(spell)
 	if haven.hold(me, need, func(cities, waited): _release(spell, out, cities, waited)): _brace()
@@ -96,7 +99,7 @@ func _release(spell: Spell, out: Callable, cities: Array[City], waited: bool) ->
 		var again: Variant = spell.run.call()
 		if not again is Callable: _fizzle(again); return
 		out = again
-	casts += 1
+	casts += 1; _spell_t = SPELL
 	if g.near and cities.is_empty() and g.near.gloom_at(_eye()) > 0: cities = g.near.cities   # 石室からの技は円を張らないが、街はやはり避ける
 	force = Force.new(g.near, cities, _eye() if g.near else Vector3.ZERO, haven.take); haven.keep(force)
 	chain = mini(chain + 1, 4) if _chain_t > 0 and spell != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
@@ -109,6 +112,7 @@ func _fizzle(why: String) -> void:
 	g.hud.say(why, 2)
 
 func tick(dt: float) -> void:
+	_spell_t -= dt; Crash.rush = _spell_t > 0 or not haven._queue.is_empty()
 	_chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
 	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK]: haven.forget()   # 待つあいだに、技を使えない場面へ移った

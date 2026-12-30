@@ -1,0 +1,114 @@
+class_name Ahead
+# ほかの星や、星の裏側の遺構は、初めて視野に入った一コマで、描き方が何十種類もいちどに作られ、画面が何秒も止まる。
+# そこで、星系にある物の描き方を、見えない小ささの板で 1 種類ずつ、間をあけて先に作る。
+# 太陽やほかの星、遠くで光る物 (ワームホール、水晶) は、画面が出たらすぐに。光らない小さな物 (遺構、自然遺産、木) は、近づいて見え始めた時に。それまでは描かないので、行かない星の分は作らずにすむ
+const FAR := 1000.0          # 板を置く奥行き。始まりに立つ所からこれより近い物は、もう描いているので、支度しない
+const SPECK := .01           # 見かけの大きさ (差し渡し / 隔たり)。これより小さければ、描かなくても気づかれない
+const PLAIN := .04           # これより大きければ、支度を待たずに描く
+const WARD := 2500.0         # 遺構がこれより近ければ、中の番人の毛並みも支度する。番人は 260 m で現れる (life/monsters.gd)
+const LOOKS := 12            # 一コマに、星ごとに見直す物の数
+static var busy := true       # 隕石と氷の支度 (magic/crash.gd) を待たせるか。始めてすぐ見回すのがいちばん多いので、空と船が先
+static var _made := {}       # 作った描き方: 材質 (捨てると描き方も捨てられる)
+var _todo := {}              # まだない描き方。鍵: [材質, すぐ作るか]。すぐ作る物が先に並ぶ
+var _held := {}              # 星: [その星でいちばん大きい差し渡し, 描き方のそろわない物の列 [節, 元の層, 要る描き方の鍵, 差し渡し, 中心 (星から見た所。群れなら null), いっしょに出す [節, 元の層] の列]]。小さな物は隠してある
+var _late := 0               # 一気に移った後の、残りのコマ数。大きく見える物も、描き方ができるまで描かない
+var _ward: Array             # 番人の毛並みの鍵
+var _due := {}               # 見え始めた物の、まだない描き方の鍵: 見かけの大きさ
+static var _plate: Node3D    # いま描いている板。星系を移っても、次の支度が片づける
+var _pace := Fx.Pace.new(); var _turn := 0; var _shown := 0   # 次に見直す所 / いまの板を描いたコマ数
+
+func _init(planets: Array[Planet], star: Node3D, ship: Node3D, eye: Vector3) -> void:   # eye は世界の座標。ship は、外から見えることのない間は null
+	var sky := {}; var rest := {}
+	for root: Node3D in [star, ship] + planets:
+		if root == null: continue
+		var p := root as Planet; var all := []   # [節, 描き方をそろえて待つ節の列, いっしょに出す節の列]
+		for c in root.get_children():
+			if c is City: continue   # 街の人や車は、小さくて数が多いので、対象にしない
+			var kin := ([c] + c.find_children("*", "", true, false)).filter(func(n): return n is GeometryInstance3D and n.visibility_range_end == 0 and _mesh(n) and not (p and n.material_override == p.mat))   # 近くでしか描かない物は、もともといちどには出ない。地面は決して隠さない。始めに描いてもいる
+			var set_ := []   # 自然遺産は、幹と葉、崖と水が別の節。そろってから、同じコマで出す
+			for n in kin: all.append([n, kin, set_] if p and c in p.wonders else [n, [n], []])
+		for one: Array in all:
+			var n: GeometryInstance3D = one[0]; var lead: GeometryInstance3D = one[1][0]
+			var big := _span(lead); var at: Variant = null if lead is MultiMeshInstance3D else lead.global_transform * _mesh(lead).get_aabb().get_center() - root.global_position; var small := p != null and _look(root, big, at, eye) < SPECK and not _shines(n)   # 光る物は、遠くから人を誘う。小さくても隠さない
+			if not small and p and big < p.R and (at == null or eye.distance_to(root.global_position + at) < FAR): continue   # 近くの物は、もう描いている
+			var keys := []
+			for part: GeometryInstance3D in one[1]: for q in _mats(part):
+				var k := _key(q, not part is MeshInstance3D)
+				if _made.has(k) or k in keys: continue
+				keys.append(k); (rest if small else sky)[k] = q
+				if root == ship: _due[k] = 1e3   # 始まりでは、すぐ後ろに停めてある
+			if keys and root != ship:
+				var own: Array = _held.get_or_add(root, [0.0, []]); own[0] = maxf(own[0], big); own[1].append([n, n.layers, keys, big, at, one[2]]); one[2].append([n, n.layers])
+				if small: n.layers = 0
+	for k in sky: _todo[k] = [sky[k], true]
+	for k in rest: if not sky.has(k): _todo[k] = [rest[k], false]
+	var fur := Shape.shader("fur"); _ward = _key(fur, false); if not _made.has(_ward): _todo[_ward] = [fur, false]
+
+# 一気に別の所へ移った時 (扉、ワームホール、星図) に呼ぶ。いちどに見える物を一コマで作らず、大きく見える物から一つずつ出す。地面と船は隠さない
+func hop() -> void:
+	_late = 30; Fx.Pace.calm = 0   # 移った先を初めて描く一コマは、それだけで長い。支度の板を重ねない
+	for own in _held.values(): for h in own[1]: if is_instance_valid(h[0]) and h[2].any(func(k): return not _made.has(k)): h[0].layers = 0
+
+static func _shines(n: GeometryInstance3D) -> bool:
+	return Shape.glows(n) or _mats(n).any(func(m): return m.emission_enabled if m is BaseMaterial3D else _bright(m.shader) and m.get_shader_parameter("emit") != 0)
+static var _brights := {}    # シェーダー: 自分で光る式があるか
+static func _bright(s: Shader) -> bool:
+	if not _brights.has(s): _brights[s] = s.code.contains("EMISSION=")
+	return _brights[s]
+
+static func _mats(n: GeometryInstance3D) -> Array:
+	if n.material_override: return [n.material_override]
+	var m := _mesh(n)
+	return range(m.get_surface_count()).map(func(i): return n.get_active_material(i) if n is MeshInstance3D else m.surface_get_material(i)).filter(func(q): return q != null) if m else []
+static func _mesh(n: GeometryInstance3D) -> Mesh: return n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else n.mesh if n is MeshInstance3D or n is CPUParticles3D else null
+
+static func _key(m: Material, many: bool) -> Array:   # many: 束で描くか
+	if m is ShaderMaterial: return [m.shader, many]
+	return [m.transparency, m.shading_mode, m.cull_mode, m.vertex_color_use_as_albedo, m.emission_enabled, m.normal_enabled, m.albedo_texture != null, many]
+
+# eye から見た、差し渡し big、中心 at の物の見かけの大きさ。星の丸みの向こうにあれば 0。群れは、星のいちばん近い所にあるとみなす
+static func _look(p: Node3D, big: float, at: Variant, eye: Vector3) -> float:
+	var R := _round(p); var from := eye - p.global_position; var up := maxf(from.length() - R, 1)
+	if at == null: return big / up
+	var to := maxf(from.distance_to(at), 1)
+	return 0.0 if to > sqrt(up * (up + 2 * R)) + sqrt(big * (big + 2 * R)) + big else big / to
+
+static func _round(p: Node3D) -> float: return p.R if p is Planet else 0.0
+static func _span(n: GeometryInstance3D) -> float:
+	if n is MultiMeshInstance3D: return 1e4   # 束は、星のあちこちに散らばる。一つの形の大きさでは測れない
+	var size := _mesh(n).get_aabb().size; return maxf(size.length(), (n.global_basis * size).length())   # 遠くで縮めてある物も、元の大きさで測る。縮んだまま測ると、近づいても点にも見えないとみなして、消えたままになる
+
+func tick(cam: Camera3D, planets: Array[Planet], dt: float) -> void:
+	var eye := cam.global_position; _turn += LOOKS
+	for p: Node3D in _held.keys():
+		var own: Array = _held[p][1]
+		if own.is_empty() or not is_instance_valid(p): _held.erase(p); continue
+		if _held[p][0] < SPECK * (eye.distance_to(p.global_position) - _round(p)): continue   # 遠い星は、どれも点にもならない
+		for i in own.size() if _late else mini(LOOKS, own.size()):   # 一気に移った後は、全部を毎コマ見て、描き方のできた物をすぐ出す
+			if own.is_empty(): break
+			var j := (_turn + i) % own.size(); var h: Array = own[j]; var n = h[0]; var look := _look(p, h[3], h[4], eye)
+			if not is_instance_valid(n): own[j] = own[-1]; own.pop_back(); continue
+			if n.layers and h[4] != null and look > SPECK and n.is_visible_in_tree():   # もう画面で描いた物は、支度もすんでいる
+				var at: Vector3 = p.global_position + h[4]
+				if at.distance_to(eye) > FAR and cam.is_position_in_frustum(at): for k in h[2]: if _todo.has(k): _made[k] = _todo[k][0]; _todo.erase(k)
+			var lack: Array = h[2].filter(func(k): return not _made.has(k))
+			if lack.is_empty() or look > PLAIN and _late == 0: for q in h[5]: if is_instance_valid(q[0]) and q[0].layers != q[1]: q[0].layers = q[1]
+			if lack.is_empty(): own[j] = own[-1]; own.pop_back(); continue
+			if look > SPECK: for k in lack: _due[k] = maxf(look, _due.get(k, 0.0))
+	if is_instance_valid(_plate):
+		_shown += 1
+		if _shown > 3: _plate.queue_free()   # 描き終わった板を片づける
+	if _todo.has(_ward) and Engine.get_process_frames() % 10 == 0 and planets.any(func(p): return p.ruins.any(func(r): return r.global_position.distance_to(eye) < WARD)): _due[_ward] = 0.0
+	for k in _due.keys(): if not _todo.has(k): _due.erase(k)
+	if _late and _due.is_empty(): _late -= 1
+	busy = not _todo.is_empty() and (not _due.is_empty() or _todo[_todo.keys()[0]][1])
+	if not busy or Crash.rush and _late == 0: return   # 技のあいだは、技の支度だけ。一気に移った先の物は、消えたままにしない
+	var k: Array = _due.find_key(_due.values().max()) if _due else _todo.keys()[0]; var m: Material = _todo[k][0]
+	if planets.any(func(p): return not p._crew.is_empty()) or not _pace.ready(dt, 2 if _late else 5 if _todo[k][1] else 10): return   # 始まりの地面が先
+	_todo.erase(k)
+	var quad := QuadMesh.new()
+	var n: GeometryInstance3D = Shape.speck(quad) if k[-1] else MeshInstance3D.new()
+	if not k[-1]: n.mesh = quad
+	n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.transform = Transform3D(Basis.from_scale(Vector3.ONE * (1.0 if k[-1] else 1e-5)), Vector3(0, 0, -FAR))
+	if is_instance_valid(_plate): _plate.queue_free()
+	cam.add_child(n); _plate = n; _shown = 0; _made[k] = m
