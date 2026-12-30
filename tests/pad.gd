@@ -136,6 +136,7 @@ func touching() -> void:
 	var earth := planet("地球"); await land(earth, meadow(earth, Planet.latlon(50, 60))); g.monsters.clear()
 	var sz := root.get_visible_rect().size; var pads: Touch = g.hud.get_children().filter(func(n): return n is Touch)[0]
 	check(not Controls.touch and not pads.visible, "触れるまでは出ない")
+	var sun := g.heavens.sun; check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS and sun.directional_shadow_max_distance == 350, "触れるまでは、PC の影")
 	var from := g.walker.pos
 	await finger(0, Vector2(200, sz.y - 200), true)
 	check(Controls.touch and pads.visible, "触れるとボタンが現れる")
@@ -156,3 +157,8 @@ func touching() -> void:
 	check(g.hud.menu.visible, "「≡」で設定を開く"); g.hud.menu.close()
 	eq(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless", true, "触る操作ではマウスを捕まえない")
 	check(Controls.guide(true)[0].contains("なぞる"), "案内も触る操作のものになる")
+	Controls.touch = false; Controls.phone = true; await boot(); sun = g.heavens.sun
+	check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL and sun.directional_shadow_max_distance == 120 and not Controls.touch, "スマホだと分かっていれば、触れる前からスマホの影")
+	await until(func(): return get_nodes_in_group("glimpse").all(func(n): return not n.visible), 3)
+	await finger(0, Vector2(200, 300), true); await frames(20); check(Controls.touch and get_nodes_in_group("glimpse").all(func(n): return not n.visible), "触れても、描き方を作り直さない")
+	await finger(0, Vector2(200, 300), false); Controls.touch = false; Controls.phone = false

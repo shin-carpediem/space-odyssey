@@ -196,7 +196,7 @@ func _wildlife(dt: float) -> void:
 # 高解像度の画面では3Dだけ縦1200px相当で描いて拡大する(文字は等倍のまま)
 func _fit_scale() -> void:
 	Settings.apply()
-	if Controls.touch:   # スマホでは影を近くだけ・1枚で描いて軽くする
+	if Controls.touch or Controls.phone:   # スマホでは影を近くだけ・1枚で描いて軽くする。後から切りかえると、見えている物すべての描き方が作り直され、初めて開いた時は 5 秒止まる。スマホだと分かっていれば、始めからこの影にする
 		var one := DirectionalLight3D.SHADOW_ORTHOGONAL; heavens.sun.directional_shadow_max_distance = 120
 		if heavens.sun.directional_shadow_mode != one: heavens.sun.directional_shadow_mode = one; Fx.glimpse_again(get_tree())
 	# 画素の細かいスマホは、3Dだけ粗く描いて軽くする

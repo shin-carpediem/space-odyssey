@@ -23,12 +23,14 @@ const STICK := 1000.0        # スティックを倒しきったときの、1秒
 
 static var pad := false      # 最後に触ったのがゲームパッドか
 static var touch := false    # 画面に触れて操作しているか (touch.gd)
+static var phone := false    # 触れる前から、指で操作する機器だと分かっているか (スマホ、タブレット)。触れる画面が付いていても、おもにマウスで操作する PC は含まない
 static func grab() -> void:  # マウスを視点操作に使う。触る操作では要らない
 	if not touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 static var sony := false
 
 static func setup() -> void:
 	if InputMap.has_action("forward"): return
+	if OS.has_feature("web"): phone = JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches") == 1   # ブラウザの true は、整数の 1 で届く
 	for a in MAP:
 		InputMap.add_action(a, .2)
 		var m: Array = MAP[a]
