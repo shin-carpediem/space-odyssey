@@ -18,6 +18,7 @@ func run() -> void:
 	Engine.time_scale = 1
 	await shoal()
 	await soak()
+	await coast()
 	await rubble()
 	await far()
 	await swap()
@@ -50,6 +51,16 @@ func soak() -> void:
 	var kind := earth.body.type; earth.body.type = "lava"; Force.new(earth).fire(up * (earth.R + earth.height(up)), 3.0, 9.0); earth.fill(up * earth.R, 10); await frames(5); eq(burn.call().size(), left.size() + 1, "溶岩に沈んだ火は、燃えつづける"); earth.body.type = kind
 	for n in burn.call(): n.free()
 	await until(earth.still, 5)
+
+# 海に落ちた物の波の輪は、岸で止まる
+func coast() -> void:
+	title = "波と岸"
+	var spots := range(6000).map(func(i): return Vector3(sin(i * 1.7), cos(i * 2.3) * .7, sin(i * 3.1)).normalized()); var side := func(d: Vector3) -> int: return range(24).filter(func(i): return earth.height((d + d.cross(Vector3.UP).normalized().rotated(d, i * TAU / 24) * 400 / earth.R).normalized()) > earth.sea + 3).size()
+	var i := spots.find_custom(func(d): return earth.height(d) < earth.sea - 8 and side.call(d) in range(8, 17)); check(i >= 0, "陸に近い海がある")
+	var c := Crash.make(earth, spots[i] * (earth.R + earth.sea), 100, 576); await until(func(): return c._felt >= Crash.RAYS * 30, 8); var stop: Array = range(Crash.RAYS).filter(func(k): return c._shore[k] < 1e5)
+	check(stop.size() >= 8 and stop.size() < Crash.RAYS, "陸のある向きだけで止まる %d / %d" % [stop.size(), Crash.RAYS])
+	check(stop.all(func(k): return not c._dry(earth, k, c._shore[k]) and c._dry(earth, k, c._shore[k] + Crash.STEP / 8 + .01)), "ちょうど岸で止まる")
+	c.free()
 
 # 近景と遠景は、同じ中心から同じ距離で切り替わる。穴が動く間も、木が消えた後も
 func swap() -> void:
