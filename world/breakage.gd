@@ -18,6 +18,7 @@ class Host:
 	var aim := true           # 狙いの線が当たるか
 	var tall := 1.0           # 欠けを、物の縦の向きへ引き伸ばす倍率。太い幹は、木目に沿って縦に長く裂ける
 	var flat := 1.0           # 欠けの深さの、広さに対する割合の上限 (1 なら半球)。山の斜面は、浅く広く崩れる
+	var worn := false         # なだらかな山肌。くぼみの縁の二か所を崩す
 	var low := 0.0            # えぐれた跡で、置き場所が元の地面より下がっている分
 	var posts := []; var fell := 0   # 折れてよい柱 [足もと, 頂, 太さの半径] (物の座標) と、折れてよい本数
 	var solid: Cut.Solid; var bites := []   # [星の座標の中心, 半径, 種, 平たさ]。平たさは、表面の向き × 深さの割合 (1 なら丸い)。薄い物は、突き抜けずに広く浅く剥がれる。種が負なら、-種-1 番の柱が、頂から半径の長さだけ折れて無くなった所
@@ -113,7 +114,10 @@ static func _chunk(h: Host, b: Array, lid := 0.0) -> Array[Plane]:   # lid: 上�
 	if sd >= 0:
 		var c := Cut.chunk(Vector3.ZERO, r, sd); var k := lay.length(); var n := lay.normalized(); var x := n.cross(Vector3(.21, .32, .93) if h.tall == 1 else h.at.basis.y).normalized(); var turn := Basis(x, n, x.cross(n)); var flat := Transform3D(turn * Basis.from_scale(Vector3(1, k, h.tall)) * turn.inverse(), mid); var laid: Array[Plane] = []
 		var open := n.dot(mid.normalized()) > .6   # 上を向いた面のくぼみは、上へ開く。せり上がった縁に、くぐれない薄いひさしを残さない
+		var down := (-mid.normalized()).slide(n).normalized(); var gap := down.rotated(n, 1.6 + sd * .37)   # なだらかな山肌では、縁の二か所をなだらかに崩す。まわりじゅうが切り立つと、皿を貼ったように見える
 		for f in c:
+			var rim := f.normal.slide(n).normalized()
+			if h.worn and not open and (rim.dot(down) > .6 or rim.dot(gap) > .75): f = Plane((rim - n * 1.2).normalized(), r * .8 / sqrt(2.44))
 			if open and f.normal.dot(n) > -.55: var out := f.normal.slide(n); f = Plane((out.normalized() - n * .7).normalized(), maxf(f.d, r * .55) * .82) if out.length() > .2 else Plane(n, maxf(r, lid) / k)
 			laid.append(flat * f)
 		if open: laid.append(flat * Plane(n, maxf(r, lid) / k))
@@ -203,44 +207,81 @@ func _pick(h: Host, bites: Array, found: Array, r: float, worth: float, most_new
 		var most := minf(h.most, INF if deep == INF else (h.at.basis * way * deep).length() * (CLEAN if h.solid.smooth else SHARE)); var size := minf(r * BITE * rng.randf_range(.8, 1.1) * (1.5 if h.solid.smooth else 1.0), minf(most * FLAKE, h.most))
 		if size < maxf(minf(r * BITE, h.most) * worth, .2) or bites.any(_near.bind(h, p, size)) or out.any(func(o: Array) -> bool: return _near(o[0], h, p, size)): continue   # もう欠けている所は、深くしない
 		var flat := minf(h.flat, most / size); var sd := posmod(rng.randi(), 100000); var tried := 0; var old := bites + out.map(func(o: Array) -> Array: return o[0])
-		while tried < 3 and not h.solid.smooth and _severs(h, [p, size, sd, n * flat], old): size *= .6; flat = minf(h.flat, most / size); tried += 1
+		while tried < 3 and not h.solid.smooth and _severs(h, [p, size, sd, n * flat], old): size *= .7; sd = posmod(sd + 7919, 100000); flat = minf(h.flat, most / size); tried += 1
 		if tried == 3: continue
 		var part := h.solid.inside(l + way * deep * .02 if deep < INF else l + way * .1)
 		out.append([[p, size, sd, n * flat], n, h.solid.parts[maxi(part, 0)][2]])
 
-# 欠け b を付けると、細い所の胴が断ち切られて、上が宙に残るか。欠けの深さは当たった面の厚みで決まるが、塊は、すぐ隣に立つ細いものにもかかる。
-# 塊を横切る線を何本も通し、線が中身を通る区間のまん中ごとに、まわりがすべて無くなるかを見る
+# 欠け b を付けると、支えのない岩が宙に残るか。まわりを縦の柱に分け、柱ごとに中身の残る区間を求めて、隣どうしのつながりをたどる。
+# 調べる広さの端か、もとの底まで続いていれば、支えがある。柱の間隔より細いかけらは、見つからないことがある
 func _severs(h: Host, b: Array, old: Array) -> bool:
-	var mid: Vector3 = b[0]; var r: float = b[1]; var into := h.at.affine_inverse(); var gap := h.solid.box.size.length() * .012; var all: Array[Array] = _chunks(h, b); var size := r * 1.3 / h.at.basis.get_scale().x; var c := into * mid
+	var mid: Vector3 = b[0]; var r: float = b[1]; var into := h.at.affine_inverse(); var all: Array[Array] = _chunks(h, b)
 	for o: Array in old:
 		var at: Vector3 = o[0]; var wide: float = o[1]
-		if at.distance_to(mid) < (wide + r) * h.tall * 1.3: all.append_array(_chunks(h, o))
-	for j in 7:
-		for i in 17:   # 欠けの半径の六分の一より細いものは、見つからないことがある
-			var from := c + Vector3(-size, (j - 3) * .26 * size * h.tall, (i - 8) * .12 * size); var mids: Array[Vector3] = []; var went: Array[float] = [0.0]
-			h.solid.walk(from, Vector3.RIGHT, func(at: Vector3, _n: Vector3, way: int, _part: int) -> bool:
-				var far := at.x - from.x
-				if way < 0: went[0] = far
-				else: mids.append(from + Vector3.RIGHT * (went[0] + far) / 2)
-				return far > size * 2)
-			for s: Vector3 in mids: if _within(all, h.at * s) and _loose(h, s, all, gap): return true
-	return false
-static func _within(all: Array[Array], p: Vector3) -> bool:
+		if at.distance_to(mid) < (wide + r) * h.tall * 1.6: all.append_array(_chunks(h, o))
+	var posts := clampi(ceili(r * 2.8), 18, 56); var step := r * 3.4 / h.at.basis.get_scale().x / posts; var c := into * mid; var cuts: Array[Array] = []; var near: Array[AABB] = []
 	for one: Array in all:
-		var c: Array[Plane] = one
-		if Cut.within(c, p): return true
+		var m: Array[Plane] = []
+		for f: Plane in one: m.append(into * f)
+		var box := Cut.bounds(m, h.solid.box)
+		if box.size != Vector3.ZERO: cuts.append(m); near.append(box)
+	var top := h.solid.box.end.y + step; var end := h.solid.box.position.y - step
+	var from: Array[int] = []; var low := PackedFloat32Array(); var high := PackedFloat32Array(); var held := PackedByteArray(); var hurt := PackedByteArray(); var root := PackedInt32Array()
+	for i in posts * posts:   # 柱 i の区間は、from[i] から from[i + 1] の手前まで
+		from.append(low.size()); var x := posmod(i, posts); var z := floori(i / float(posts)); var foot := Vector3(c.x + (x - posts / 2.0 + .513) * step, top, c.z + (z - posts / 2.0 + .487) * step)
+		var side := x == 0 or z == 0 or x == posts - 1 or z == posts - 1; var spans := _spans(h.solid, foot, end); var base := spans[-1].x if spans.size() > 0 else 0.0
+		for q: Vector2 in _less(spans, cuts, near, foot):
+			var whole := spans.has(q)
+			if q.y - q.x < step * .05: continue
+			root.append(low.size()); low.append(q.x); high.append(q.y); held.append(1 if side or absf(q.x - base) < 1e-4 else 0); hurt.append(0 if whole else 1)
+	from.append(low.size())
+	var head := func(k: int) -> int:
+		while root[k] != k: k = root[k]
+		return k
+	for i in posts * posts:
+		for next: int in [i + 1 if posmod(i, posts) < posts - 1 else -1, i + posts if i + posts < posts * posts else -1]:
+			if next < 0: continue
+			for a in range(from[i], from[i + 1]):
+				for d in range(from[next], from[next + 1]):
+					if low[a] > high[d] + step * .1 or low[d] > high[a] + step * .1: continue
+					var one: int = head.call(a); var two: int = head.call(d)
+					if one == two: continue
+					root[two] = one; held[one] = held[one] | held[two]; hurt[one] = hurt[one] | hurt[two]
+	var tall := {}
+	for k in low.size(): var one: int = head.call(k); var had: float = tall.get(one, 0.0); tall[one] = had + high[k] - low[k]
+	for k: int in tall: var sum: float = tall[k]; if held[k] == 0 and hurt[k] == 1 and sum > step * .15: return true
 	return false
-# 中身のある所 s (物の座標) で、まわりの胴が皮一枚を残して塊の中に消え、上には残るものがあるか
-func _loose(h: Host, s: Vector3, all: Array[Array], gap: float) -> bool:
-	var top := h.solid.thick(s, Vector3.UP, gap)
-	if top == INF: return false
-	var left := false
-	for k in range(1, 9): if not _within(all, h.at * (s + Vector3.UP * top * (k * .125 - .02))): left = true; break
-	if not left: return false   # 先が落ちるだけ
-	for k in 6:
-		var d := Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 6); var far := h.solid.thick(s, d, gap)
-		if far == INF or not _within(all, h.at * (s + d * far * .75)) or not _within(all, h.at * (s + d * far * .4)): return false
-	return true
+# 真上の from から下へ、中身のある区間 (下の高さ, 上の高さ) を、上から順に
+static func _spans(solid: Cut.Solid, from: Vector3, end: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []; var open: Array[int] = [0]; var top: Array[float] = [0.0]
+	solid.walk(from, Vector3.DOWN, func(at: Vector3, _n: Vector3, way: int, _part: int) -> bool:
+		var was := open[0]; open[0] = maxi(was - way, 0)
+		if was == 0 and open[0] > 0: top[0] = at.y
+		if was > 0 and open[0] == 0: out.append(Vector2(at.y, top[0]))
+		return false)
+	if open[0] > 0: out.append(Vector2(end, top[0]))   # 底の抜けた形
+	return out
+# spans から、塊 cuts のかかる所を除いた残り
+static func _less(spans: Array[Vector2], cuts: Array[Array], near: Array[AABB], at: Vector3) -> Array[Vector2]:
+	var left := spans
+	for i in cuts.size():
+		var b := near[i]; var one := cuts[i]
+		if left.is_empty() or at.x < b.position.x or at.x > b.end.x or at.z < b.position.z or at.z > b.end.z: continue
+		var lo := -INF; var hi := INF
+		for f: Plane in one:
+			var rest := f.d - f.normal.x * at.x - f.normal.z * at.z
+			if absf(f.normal.y) < 1e-6:
+				if rest < 0: lo = INF; break
+			elif f.normal.y > 0: hi = minf(hi, rest / f.normal.y)
+			else: lo = maxf(lo, rest / f.normal.y)
+		if lo >= hi: continue
+		var out: Array[Vector2] = []
+		for q in left:
+			if q.y <= lo or q.x >= hi: out.append(q); continue
+			if q.x < lo: out.append(Vector2(q.x, lo))
+			if q.y > hi: out.append(Vector2(hi, q.y))
+		left = out
+	return left
 
 # 半径 size の欠けを p に付けると、前の欠け b と重なるか
 static func _near(b: Array, h: Host, p: Vector3, size: float) -> bool:
@@ -374,11 +415,12 @@ static func _core(m: Material) -> Material:
 					var o := m.duplicate()
 					var got: Variant = m.get_shader_parameter("crag"); var crag := 0.0; if got is float: crag = got   # 決めていない材質も、0 を返す
 					if crag > 0.0: o.set_meta("light", true); o.set_shader_parameter("crag", 1.45)   # 名のある山。奥まで、まわりと同じひびが読める明るさに
-					o.set_shader_parameter("moss", 0.0); o.set_shader_parameter("base", c * Cut.FRESH); return o   # 地層も割れ目も、そのまま中へ続く
+					if not m.has_meta("deep"): o.set_shader_parameter("moss", 0.0)   # 火山の肌の細かな粒は、中まで続ける
+					o.set_shader_parameter("base", c * Cut.FRESH); return o   # 地層も割れ目も、そのまま中へ続く
 				4, 8: return Themes.mat(c.darkened(.35), 0, .1, .6, 4)
 				9: return Themes.mat(c.lerp(Color(.45, .62, .72), .35), 0, 0, .3, 7) if c.get_luminance() > .7 and c.b > c.r * .9 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い
 			if c.g > maxf(c.r, c.b) * 1.3: return tuft.call(Themes.mat(c.darkened(.3), 0, 0, .95, kind))   # 茂みは、中まで緑
-			return Themes.mat(c.lerp(Color(.5, .47, .43), .6), 0, 0, .95, 7)
+			return Themes.mat(c.lerp(Color(.5, .47, .43), .15), 0, 0, .95, 7)
 		"cliff": var o := m.duplicate(); o.set_meta("bare", true); return o
 		"gem": m.set_meta("gem", true); return m   # 水晶は、中まで同じ石
 		"spring": return rock.call(Color(.62, .59, .53))   # 湯の華の白い岩。色の帯は、泉の表だけのもの

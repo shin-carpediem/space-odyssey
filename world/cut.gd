@@ -132,6 +132,11 @@ static func chunk(at: Vector3, r: float, sd: int) -> Array[Plane]:
 		var y := 1 - (i + .5) * 2 / N; var a := i * 2.399963 + fmod(sd, 7.0); var n := (Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)) + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * .14).normalized()
 		out.append(Plane(n, n.dot(at) + r * minf(rng.randf_range(.42, .92), .8)))
 	return out
+# 塊 c を囲む箱。solid の箱と交わらなければ、大きさ 0
+static func bounds(c: Array[Plane], box: AABB) -> AABB:
+	var lo := Vector3.INF; var hi := -Vector3.INF
+	for i in c.size(): for p in _rim(c, i, box): lo = lo.min(p); hi = hi.max(p)
+	return AABB(lo, hi - lo) if lo.x <= hi.x else AABB()
 static func within(c: Array[Plane], p: Vector3, margin := 0.0) -> bool:
 	for q in c: if q.distance_to(p) > margin: return false
 	return true

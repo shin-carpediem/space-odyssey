@@ -10,7 +10,7 @@ func run() -> void:
 	await healing()
 	await colliding()
 	await rows()
-	await slender(); await posts()
+	await slender(); propped(); await posts()
 	await stumps()
 
 static func core(m: Material) -> Material: return null if m == _leaf else _core
@@ -133,6 +133,13 @@ func slender() -> void:
 	for i in 10: b.hit(Vector3(24, 1005 + i * 4, sin(i * 2.4) * 8), 30); await done()
 	var cut := range(2, 58).filter(func(y): return range(25).all(func(k): var p := Vector3(21.8 + (k % 5) * .6, 1000.0 + y, -1.2 + floori(k / 5.0) * .6); return h.chunks.any(func(c): return Cut.within(c, p))))
 	check(h.bites.size() > 3 and (cut.is_empty() or cut[-1] == 57), "隣の細い柱は、胴を断ち切られない 欠け %d、切れた高さ %s" % [h.bites.size(), cut]); b.free(); b = null
+
+func propped() -> void:
+	title = "支え"; b = Breakage.new(); root.add_child(b); var stone := Themes.mat(Color(.5, .48, .4), 0, 0, .9, 7); var wall := b.add("壁", Shape.merge([[Shape.box(60, 12, 3), Shape.at(6), stone]]), Transform3D(Basis(), Vector3(0, 1000, 0)), func(_m): pass)
+	wall.solid = Cut.read(wall.mesh, Breakage.core_of); wall.solid.prepare(); var out := Vector3(0, 0, 1); var under := []
+	for x in [-9, -3, 3, 9]: under.append([Vector3(x, 1004, 1.5), 4.5, 3, out])
+	check(b._severs(wall, [Vector3(-12, 1010, 1.5), 5.0, 5, out], under + [[Vector3(12, 1010, 1.5), 5.0, 6, out]]), "下と両脇が欠けた、壁の上の端は、宙に残ると分かる")
+	check(not b._severs(wall, [Vector3(0, 1010, 1.5), 5.0, 5, out], []), "上の端の欠け一つでは、何も宙に残らない"); b.free(); b = null
 
 func saved() -> void:
 	title = "記録"
