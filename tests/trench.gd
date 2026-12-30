@@ -27,7 +27,8 @@ func carving() -> void:
 	var bare := [0, 0, 0, 0]   # かかる地形の草木: 調べる / 調べない、かからない地形の草木: 調べる / 調べない
 	for c in earth.chunks.values(): for q in (c.props.get_children() if c.props else []): if q.multimesh.mesh.get_surface_count() == 1 and not q.has_meta("tufts"): bare[(0 if c.mi.custom_aabb.has_volume() else 2) + int(q.material_override != null)] += 1
 	check(bare[0] > 5 and bare[1] == 0 and bare[2] == 0 and bare[3] > 5, "溝にかかる地形の草木だけが、上げ下げを調べる %s" % [bare])
-	check(await until(func(): return earth._trail.is_empty() and earth._heap.is_empty(), 20), "草の置き直しが済む"); var lawns := []; var off := 0.0; var lost := 0; var some := 0
+	var turf := func() -> bool: return earth.chunks.values().any(func(c): return c.props and earth._over(c, earth.craters, 1.7) and c.props.get_children().any(func(q): return q.has_meta("tufts")))   # 草は、いちばん細かい地形にだけ生える。遅い機械では、着陸してしばらくは粗いまま
+	check(await until(func(): return turf.call() and earth.pending.is_empty() and earth._trail.is_empty() and earth._heap.is_empty(), 20), "草の置き直しが済む"); var lawns := []; var off := 0.0; var lost := 0; var some := 0
 	for c in earth.chunks.values(): if c.props: for q in c.props.get_children(): if q.has_meta("tufts"): lawns.append([earth._over(c, earth.craters, 1.7), q.has_meta("loose") and q.material_override != null, q])
 	check(lawns.any(func(q): return q[0]) and lawns.all(func(q): return not q[0] or q[1]), "溝にかかる地形の草は、どれも置き直してある"); check(lawns.filter(func(q): return not q[0]).all(func(q): return not q[2].has_meta("loose")), "かからない草は、元のまま")
 	for q in lawns: if q[0]: for x: Transform3D in q[2].get_meta("tufts"):
