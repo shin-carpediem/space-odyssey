@@ -19,7 +19,8 @@ func run() -> void:
 	for n in p.wonders:
 		var kind: String = Wonders.kind_of(n); if only != "" and not kind in only.split(",") and not n.get_meta("name") in only.split(","): continue
 		kinds[kind] = true; walked += 1; title = "%s %s" % [kind, n.get_meta("name")]
-		cross(n, kind, false); cross(n, kind, true); fall(n); ram(n); clear(n)
+		if OS.get_environment("LEDGES") == "": cross(n, kind, false); cross(n, kind, true); fall(n); ram(n); clear(n)
+		if kind == "滝": ledges(n)
 	if only == "": check(kinds.size() == 14 and walked == 24, "すべての種類と場所 (%d 種類、%d か所)" % [kinds.size(), walked])
 	if only == "" or only == "形が変わる": reshape()
 	if only == "" or only == "急に近づく": rush()
@@ -104,6 +105,27 @@ func rush() -> void:
 	check(took < 200 and got == want, "待たずに答える (%d ms)" % took)
 	for id in busy: WorkerThreadPool.wait_for_task_completion(id)
 	OS.delay_msec(100); fresh.tick(); check(fresh.under(up) == want and fresh.rocks[0]._job < 0, "頼んだ分も、あとで受け取る"); fresh.drop()
+
+# 滝の縁から落ちて、途中の棚に引っかかっても、そこから上へも下へも行ける
+func ledges(n: MeshInstance3D) -> void:
+	var form := Falls.of(n.get_meta("name")); var caught := 0; var stuck := []; var brink := n.position.length() + form.lip
+	for i in 8:
+		var a := lerpf(-form.flank.x, form.flank.x, (i + .5) / 8); var out := (n.basis * Vector3(sin(a), 0, cos(a))).normalized(); var from := form.heart + Vector2(sin(a), cos(a)) * (form.face(a, form.lip) - 2); var w := Walker.new()
+		var dir := (n.transform * Vector3(from.x, form.lip, from.y)).normalized(); w.place(dir * (p.R + p.wade(dir)), out); var air := 0
+		for f in 600:   # 走って縁を飛び出し、はじめに足の着いた所まで
+			w.step(p, Vector2.ZERO, Vector2(0, 1), air == 0, false, STEP); frame += 1
+			if not w.grounded: air += 1
+			elif air > 5: break
+		var at := w.pos; if at.length() < n.position.length() + 3 or at.length() > brink - 2: continue   # 棚でなく、下まで落ちたか、まだ上にいる
+		caught += 1
+		for way in [-1, 1]:   # 上へ、下へ。まっすぐ進めなければ、横へ伝ってみる
+			w.place(at, out * way); w.grounded = true; var gone := false; var last := at
+			for f in 60 * 60:
+				if f % 180 == 0: w.facing = (out * way).slide(w.pos.normalized()).normalized().rotated(w.pos.normalized(), [0.0, .9, -.9][f / 180 % 3] if last.distance_to(w.pos) < 1 else 0.0); last = w.pos
+				w.step(p, Vector2.ZERO, Vector2(0, 1), true, false, STEP); frame += 1; var r := w.pos.length()
+				if r > brink - 1 if way < 0 else r < n.position.length() + 2: gone = true; break
+			if not gone: stuck.append([i, "上" if way < 0 else "下", snappedf(at.length() - n.position.length(), .1), snappedf(w.pos.length() - n.position.length(), .1)])
+	print("%s: 縁から落ちて棚に乗った %d / 8、動けない %s" % [title, caught, stuck]); check(stuck.is_empty(), "落ちた棚から、上へも下へも行ける (%d か所の棚、動けない %s)" % [caught, stuck])
 
 # 真上で当たった面が表を上に向けていれば、岩の中にいる。張り出しの裏なら、下を向いている
 func _inside(faces: PackedVector3Array, hit: Dictionary) -> bool: var f: int = hit.face_index * 3; return (faces[f + 2] - faces[f]).cross(faces[f + 1] - faces[f]).y > 0
