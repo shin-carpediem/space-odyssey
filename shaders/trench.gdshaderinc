@@ -26,6 +26,12 @@ vec4 trenched(vec3 d,float rad,float up,vec3 lie){ // xyz: 傾き、w: 高さ
 float trench_burn(vec3 d,float rad,float edge,out float hot){ // 焼けて剝き出しになった度合い。edge は縁の乱れ。hot は、底に残る赤い熱
 	float o=0.0; hot=0.0; vec3 a; float w; for(int i=0;i<trench_n;i++){ float q=trench_q(i,d,rad,a,w)+edge, k=smoothstep(0.0,0.05,trench_b[i].w/trench_a[i].w); o=max(o,smoothstep(1.6,0.85,q)*k); hot=max(hot,trench_hot[i]*k*smoothstep(1.0,0.2,q)); } return o;
 }
-vec2 trench_mark(vec3 d,float rad){ // 草木の一株ごとに、焼けた度合い (x) と、残る割合 (y)。溝の中ほどでは、草花は残らない。頂点の数だけ呼ばれるので、一度に求める
-	vec2 o=vec2(0.0,1.0); vec3 a; float w; for(int i=0;i<trench_n;i++){ float q=trench_q(i,d,rad,a,w); if(q>=1.6) continue; float k=smoothstep(0.0,0.05,trench_b[i].w/trench_a[i].w); o=vec2(max(o.x,smoothstep(1.6,0.85,q)*k),min(o.y,mix(1.0,smoothstep(0.35,0.8,q),k))); } return o;
+float trench_stand(vec3 d,float rad,float up,out vec2 mark){ // 草木の一株が、上下に動く高さ。mark は、焼けた度合い (x) と、残る割合 (y)。溝の中ほどでは、草花は残らない。頂点の数だけ呼ばれるので、一度に求め、傾きは求めない
+	float o=0.0; mark=vec2(0.0,1.0); vec3 a; float w;
+	for(int i=0;i<trench_n;i++){
+		float q=trench_q(i,d,rad,a,w); if(q>=1.7) continue;
+		float x=(q-1.08)/0.22, high=trench_b[i].w*(0.24*exp(-x*x)-max(0.0,1.0-q*q)); vec3 none=vec3(0.0); shore(up,none,high,none); o+=high;
+		float k=smoothstep(0.0,0.05,trench_b[i].w/trench_a[i].w); mark=vec2(max(mark.x,smoothstep(1.6,0.85,q)*k),min(mark.y,mix(1.0,smoothstep(0.35,0.8,q),k)));
+	}
+	return o;
 }

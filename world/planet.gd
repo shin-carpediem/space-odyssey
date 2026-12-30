@@ -981,7 +981,9 @@ func stir(dt: float) -> bool:
 
 # 描くときの上げ下げは描画の側の当たりに入らないので、細かさを決める中心と、画面の外かどうかを見る箱を、地面に合わせて動かす。余裕を持たせてあるので、一コマに少しずつでよい
 var _trail := []
-func _margin(c: Dictionary) -> void: c.mi.extra_cull_margin = craters.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) if _over(c, [q], 1.7) else 0.0), 0.0)
+func _margin(c: Dictionary) -> void:   # 地面は上下にしか動かない。まわり全部へ広げると、写らない地形まで描く
+	var deep: float = craters.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) if _over(c, [q], 1.7) else 0.0), 0.0); var box: AABB = c.mi.mesh.get_aabb(); var up: Vector3 = c.base.normalized()
+	c.mi.custom_aabb = box.merge(AABB(box.position - up * deep, box.size)).merge(AABB(box.position + up * deep * .24, box.size)).grow(deep * c.size / R) if deep > 0 else AABB()   # .24 は縁の盛り上がり。足す分は、一枚の端と端での上の向きの違い
 func _follow(c: Dictionary) -> void:
 	c.center = c.base + c.base.normalized() * dip(c.base.normalized(), craters, c.base.length() - R)
 	_margin(c); var pits := craters.filter(func(q): return not q is Trench); var cuts := craters.filter(func(q): return q is Trench); var deep: float = pits.reduce(func(sum, q): return sum + (maxf(q.depth, q.goal) if _over(c, [q], 1.7) else 0.0), 0.0)

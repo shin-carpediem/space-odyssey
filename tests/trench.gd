@@ -18,6 +18,12 @@ func carving() -> void:
 	check(absf(deep(up * earth.R - n * 20)) < .01 and absf(deep(to * earth.R + e * 60)) < .01, "線の外は変わらない")
 	check(earth.danger(from.slerp(to, .2) * earth.R) != Vector3.ZERO and earth.danger(here()) == Vector3.ZERO, "溝には、生き物も住人も寄りつかない"); check(trees.all(func(f): return not earth.in_crater(f.at.origin) or not earth.stands(f)), "溝の上の木は立っていない")
 	check(earth.mat.get_shader_parameter("trench_n") == 1 and is_equal_approx(earth.mat.get_shader_parameter("trench_b")[0].w, 17.0) and earth.plants.all(func(m): return m.get_shader_parameter("trench_n") == 1), "地面にも草木にも、同じ溝を伝える")
+	var out := [0, 0, 0.0]   # 動いた地面のうち、見る箱から外れた点 / 数えた点 / 箱が横へ広がった分
+	for c in earth.chunks.values():
+		if not c.mi.custom_aabb.has_volume(): continue
+		var box: AABB = c.mi.custom_aabb; var was: AABB = c.mi.mesh.get_aabb(); out[2] = maxf(out[2], (box.size - was.size).length())
+		for v in (c.mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array): var d := v.normalized(); out[1] += 1; out[0] += int(not box.grow(.01).has_point(v + d * earth.dip(d, earth.craters, v.length() - earth.R)))
+	check(out[1] > 1000 and out[0] == 0 and out[2] < 17 * 1.24 + 2, "動いた地面の点 %d のうち、見る箱から外れたもの %d。箱は上下の分だけ広がる %.1f m" % out)
 	await stand(from.slerp(to, .5) * earth.R); check(absf(here().length() - earth.R - earth.natural_height(here().normalized()) + 17) < 2, "底に立てる"); await stand(up * earth.R); check(await until(func(): return hot.call() == 0, Trench.COOL + 2), "やがて冷めきる")
 
 func stopping() -> void:

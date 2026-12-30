@@ -37,4 +37,9 @@ float burnt_off(vec3 at){ // 穴の中ほどでは、草花は焼けて残らな
 }
 vec3 dent_lift(vec3 at){ vec3 r=at-dent_at; float l=length(r); return (dent_n==0&&trench_n==0)||l<dent_R*0.5?vec3(0.0):r/l*dented(r/l,l-dent_R,vec3(0.0)).w; } // 世界の中の点 at に立つものが、地面と一緒に動く分
 vec3 dent_mid(vec3 at){ vec3 r=at-dent_at; float l=length(r); return dent_n==0||l<dent_R*0.5?vec3(0.0):r/l*holes(r/l,l-dent_R,vec3(0.0)).w; } // 草木の集まりの中心が動く分。溝は浅いので数えない (world/planet.gd の _follow と同じ中心にする)
-vec3 dent_local(mat4 m){ vec3 w=dent_lift(m[3].xyz); return vec3(dot(w,m[0].xyz)/dot(m[0].xyz,m[0].xyz),dot(w,m[1].xyz)/dot(m[1].xyz,m[1].xyz),dot(w,m[2].xyz)/dot(m[2].xyz,m[2].xyz)); } // それを、株の座標で
+vec3 dent_in(mat4 m,vec3 w){ return vec3(dot(w,m[0].xyz)/dot(m[0].xyz,m[0].xyz),dot(w,m[1].xyz)/dot(m[1].xyz,m[1].xyz),dot(w,m[2].xyz)/dot(m[2].xyz,m[2].xyz)); } // 世界の中での動きを、株の座標で
+vec3 dent_local(mat4 m){ return dent_in(m,dent_lift(m[3].xyz)); }
+vec3 dent_stand(mat4 m,out vec2 cut){ // dent_local と同じ動きと、溝に焼かれた度合い (trench_stand の mark) を、一度に
+	vec3 r=m[3].xyz-dent_at; float l=length(r); cut=vec2(0.0,1.0); if(l<dent_R*0.5) return vec3(0.0);
+	vec3 d=r/l; return dent_in(m,d*(holes(d,l-dent_R,vec3(0.0)).w+trench_stand(d,dent_R,l-dent_R-dent_sea,cut)));
+}
