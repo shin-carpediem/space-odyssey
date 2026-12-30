@@ -118,7 +118,7 @@ static func _carved(kind: String, name: String, ground: Callable) -> ArrayMesh:
 	st.set_material(_made[skin]); var out := st.commit(); out.set_meta("snow", [at, c]); return out
 
 # --- 立つ面 (footing.gd が尋ねる) --- l は節の座標で、足もとの面に当たった所
-static func kind_of(n: Node3D) -> String: return SITES[SITES.find_custom(func(s): return s[0] == n.get_meta("name"))][3]
+static func kind_of(n: Node3D) -> String: var i := SITES.find_custom(func(s): return s[0] == n.get_meta("name")); return SITES[i][3] if i >= 0 else ""   # 地球のほかの星の異物には、種類がない
 # 湯に浸かる分だけ、足の高さを上げ下げする。石灰棚の湯には胸まで、熱水泉には膝まで
 static func wet(kind: String, l: Vector3) -> float:
 	if kind == "熱水泉": return -.45 * smoothstep(26.0, 14.0, Vector2(l.x, l.z).length())

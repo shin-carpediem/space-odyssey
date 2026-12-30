@@ -29,7 +29,7 @@ var n_rift := FastNoiseLite.new()   # 水晶の星の、割れ目からの隔た
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
 var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)。ほかの星では、野に立つ異物 (marvels.gd)
-var rocks: Footing           # 自然遺産の上の、立つ面 (footing.gd)
+var rocks: Footing           # 自然遺産と異物の上の、立つ面 (footing.gd)
 var pools: Array[Falls.Site] = []   # 地球の滝 (falls.gd)
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
@@ -191,7 +191,9 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		if body.gem: for n in ruins: var d := n.position.normalized(); n.position = d * (R + maxf(Gem.land(self, d), sea + 6))
 		for n in ruins: _sites.append(n.transform)
 		for n in doors: _settle_door(n)
-		if landable and body.theme != "earth": Marvels.build(self); _spare_feet()   # 街の建たない敷地が元の野山に戻り、扉も置き終えてから。先に置くと、ならした仮の地面に合わせてしまう
+		if landable and body.theme != "earth":   # 街の建たない敷地が元の野山に戻り、扉も置き終えてから。先に置くと、ならした仮の地面に合わせてしまう
+			Marvels.build(self); _spare_feet()
+			if not wonders.is_empty(): rocks = Footing.new(wonders, R)
 	if body.gem: gem = Gem.new(self)
 	if body.broken_moon: Shattered.build(self, sun)
 	if landable:   # みな据え終わってから
@@ -722,7 +724,7 @@ func stands(f: Fragile) -> bool:
 func _cleared(f: Fragile) -> bool: return in_crater(f.at.origin) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")) or sunken(f.at.origin)
 # 折れた根もと、割れた岩を見せるか決め直す。街の物には無い。えぐれた跡には残らない。戻る途中は、戻りきるまでそのまま (Rebirth がまた呼ぶ)
 func root(f: Fragile) -> void: if f.land and not (reborn and reborn.held.has(f.id)): stumps.show_at(f, scars.has(f.id) and not _cleared(f))
-func sunken(pos: Vector3) -> bool: return rocks != null and rocks.close(pos) and rocks.under(pos.normalized()) > pos.length() + .3   # 自然遺産の岩に埋もれているか
+func sunken(pos: Vector3) -> bool: return rocks != null and rocks.close(pos) and rocks.under(pos.normalized(), INF if body.map else pos.length()) > pos.length() + .3   # 自然遺産の岩か、異物に埋もれているか。宙に浮く異物の下は、埋もれていない
 
 # t は魔法で止まるゲーム内の時計
 func update_lod(cam: Vector3, t: float) -> void:

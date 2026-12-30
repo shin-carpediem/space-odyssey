@@ -1,6 +1,7 @@
 class_name Footing
 # 自然遺産の、立つ面。見えているメッシュそのものへ光線を当てて読むので、式の写しも当たり用の形も持たない。葉と水は除く。
 # 使い方: 節を Planet.wonders に入れておけば、その mesh の上を歩ける。技で欠けたときは、mesh を差し替えるだけで、立つ面も変わる。
+# 節の子のうち、回る部分 (メタ turn を持つもの) も、いまの向きのまま立つ面になる。向きを変えたら turned を呼ぶ
 # 高さはどれも星の中心からの距離。位置と向きは星の座標。表の糸からだけ尋ねる (節の mesh を見るため)
 const NONE := -1e9
 const HEAD := 2.0            # 頭の上に要るすき間。これより低い張り出しは、くぐれない
@@ -14,15 +15,29 @@ static func hollow(m: Material) -> bool:
 	var file: String = m.shader.resource_path.get_file().get_basename(); return file in HOLLOW
 
 class Rock:
-	var node: MeshInstance3D; var kind: String; var at: Transform3D; var inv: Transform3D; var box: AABB; var high: float   # 節の置き場所は動かないので、写しておく
+	var node: MeshInstance3D; var kind: String; var at: Transform3D; var inv: Transform3D; var high: float   # 節の置き場所は動かないので、写しておく。回る部分だけは turned で写し直す
+	var seat: Transform3D; var unseat: Transform3D; var box: AABB; var mid: Vector3   # 地面に据えた姿勢 (Y が上) と、それで測った囲み。回る部分では、親の姿勢と、回りきる範囲
+	var _pose := Transform3D.IDENTITY; var _turns := false; var _twin: Rock   # _twin: 同じメッシュを先に読む岩。面を分けてもらう
 	var _mesh: Mesh; var _tri: TriangleMesh; var _faces: PackedVector3Array; var _job := -1; var _next := []; var _parts := []   # _next: 裏の糸で読んでいる [mesh, 面, 三角形の木, 部品]
-	func _init(n: MeshInstance3D) -> void:
-		node = n; kind = Wonders.kind_of(n); at = n.transform; inv = at.affine_inverse(); box = n.mesh.get_aabb(); high = at.origin.length() + box.end.y + 8
+	func _init(n: MeshInstance3D, twin: Rock, base: MeshInstance3D = null) -> void:   # base: n が回る部分なら、その親
+		node = n; _twin = twin; _turns = base != null; kind = Wonders.kind_of(base if base else n); seat = base.transform if base else n.transform; unseat = seat.affine_inverse()
+		if base: _pose = n.transform
+		turned(); _frame()
+	func turned() -> void: at = seat * node.transform if _turns else seat; inv = at.affine_inverse()
+	func _frame() -> void:
+		box = node.mesh.get_aabb()
+		if _turns: var r := Vector2(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z)).length(); box = _pose * AABB(Vector3(-r, box.position.y, -r), Vector3(r * 2, box.size.y, r * 2))
+		high = seat.origin.length() + box.end.y + 8; mid = seat * box.get_center()
 
 	# 立つ面を読む。頂点は表の糸で写し取り、並べ替えと木作りは裏の糸に任せる。wait なら、いま要るので、その場で読む (裏の糸は地形で埋まっていることがあり、待つと何百 ms も止まる)
 	func read(wait: bool) -> void:
+		if _twin and _twin.node.mesh == node.mesh:
+			if _twin._mesh != node.mesh or _twin._job >= 0: _twin.read(wait)
+			if _twin._mesh == node.mesh and _mesh != node.mesh: _take([_twin._mesh, _twin._faces, _twin._tri, _twin._parts])
+			return
+		_twin = null   # どちらかの形が変わった。ここからは自分で読む
 		if _job < 0 and _mesh != node.mesh:
-			var parts := []; var m := node.mesh; box = m.get_aabb(); high = at.origin.length() + box.end.y + 8
+			var parts := []; var m := node.mesh; _frame()
 			for q: Array in m.get_meta("parts", []): if not Footing.hollow(q[1]): parts.append([q[0][Mesh.ARRAY_VERTEX], q[0][Mesh.ARRAY_INDEX], q[1]])   # 欠けた形 (cut.gd) は、頂点を持っている。描く側から読み戻すと、画面が止まる
 			for i in 0 if m.has_meta("parts") else m.get_surface_count():
 				var skin := m.surface_get_material(i) as ShaderMaterial
@@ -48,7 +63,7 @@ class Rock:
 	func drop() -> void: if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
 
 	func over(dir: Vector3, grow := 6.0) -> bool:   # 真上から見て、岩のあるあたりか
-		var l := inv * (dir * at.origin.length()); return l.y > -60 and l.x > box.position.x - grow and l.x < box.end.x + grow and l.z > box.position.z - grow and l.z < box.end.z + grow
+		var l := unseat * (dir * seat.origin.length()); return l.y > -60 and l.x > box.position.x - grow and l.x < box.end.x + grow and l.z > box.position.z - grow and l.z < box.end.z + grow
 	func cast(from: Vector3, way: Vector3) -> Dictionary:
 		if _mesh != node.mesh or _job >= 0: read(_tri == null)   # はじめの一度だけ、その場で読む。形が変わったときは、読み終えるまで前の面で答える
 		return _tri.intersect_ray(inv * from, inv.basis * way) if not _faces.is_empty() else {}
@@ -59,11 +74,14 @@ class Rock:
 			face -= n
 		return null
 	# 足の高さ foot の体が立つ面: [高さ, 当たった所]。頭がつかえずにくぐれる張り出しは、その下を答える。詰まった所にいるなら、その岩の上の面
-	func under(dir: Vector3, foot: float) -> Array:
+	# again: 部品の継ぎ目をかすめて、入った数と出た数が合わなかったので、3cm ずつ別の向きへずらして数え直した回数。異物だけ (自然遺産には底のない形がある)
+	func under(dir: Vector3, foot: float, again := 0) -> Array:
 		var r := high; var best := []; var deep := 0
-		for i in 12:
+		for i in 64:   # 歯車のように、部品が縦に何枚も重なるものもある
 			var hit := cast(dir * r, -dir)
-			if hit.is_empty(): break
+			if hit.is_empty():
+				if deep > 0 and kind == "" and again < 3: return under((dir * r + (seat.basis * Vector3(.02, 0, .025)).rotated(dir, again * 2.4)).normalized(), foot, again + 1)
+				break
 			r = (at * (hit.position as Vector3)).length(); var f: int = hit.face_index * 3; var enter := (_faces[f + 2] - _faces[f]).cross(_faces[f + 1] - _faces[f]).dot(inv.basis * dir) > 0   # 表は時計回り
 			if enter and deep == 0:
 				best = [r, hit]
@@ -82,9 +100,13 @@ var _level: float            # 星の半径
 # 面は、星を作る時に全部読む。飛んでいる途中で初めて読むと、頂点の写し取りで 0.15 秒も止まることがある
 func _init(nodes: Array, radius: float) -> void:
 	_level = radius
-	for n in nodes:
-		var q := Rock.new(n); q.read(false); rocks.append(q); var c := q.at.origin; var r := q.box.size.length() / 2 + 60; var lo := Vector3i(((c - Vector3.ONE * r) / CELL).floor()); var hi := Vector3i(((c + Vector3.ONE * r) / CELL).floor())
-		for x in range(lo.x, hi.x + 1): for y in range(lo.y, hi.y + 1): for z in range(lo.z, hi.z + 1): _cells.get_or_add(Vector3i(x, y, z), []).append(q)
+	var first := {}   # メッシュ -> それを読む岩
+	for n: MeshInstance3D in nodes:
+		_add(Rock.new(n, first.get(n.mesh)), first)
+		for m in n.get_children(): if m.has_meta("turn"): _add(Rock.new(m, first.get(m.mesh), n), first)
+func _add(q: Rock, first: Dictionary) -> void:
+	first.get_or_add(q.node.mesh, q); q.read(false); rocks.append(q); var c := q.mid; var r := q.box.size.length() / 2 + 60; var lo := Vector3i(((c - Vector3.ONE * r) / CELL).floor()); var hi := Vector3i(((c + Vector3.ONE * r) / CELL).floor())
+	for x in range(lo.x, hi.x + 1): for y in range(lo.y, hi.y + 1): for z in range(lo.z, hi.z + 1): _cells.get_or_add(Vector3i(x, y, z), []).append(q)
 func drop() -> void: for q in rocks: q.drop()
 
 # 読み終えた面を受け取り、形の変わった岩を読み直す
@@ -103,7 +125,18 @@ func _over(dir: Vector3, foot: float) -> Array:   # [高さ, 当たった所, �
 # 足の高さ foot の体が立つ面の高さ。foot を省くと、いちばん上の面。岩がなければ NONE
 func under(dir: Vector3, foot := INF) -> float: var h := _over(dir, foot); return h[0] if h else NONE
 func close(pos: Vector3) -> bool: return _by(pos).any(func(q): return q.over(pos.normalized()))
-func near(pos: Vector3, r: float) -> bool: return rocks.any(func(q): return q.at.origin.distance_to(pos) < r + q.box.size.length() / 2)
+# n の回る部分の向きが変わった
+func turned(n: Node3D) -> void: for q in rocks: if q._turns and q.node.get_parent() == n: q.turned()
+# 足もとが foot、背が tall の体から、n の回る部分までの隔たり。far より遠ければ far
+func gap(n: Node3D, foot: Vector3, tall: float, far: float) -> float:
+	var up := foot.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized()
+	for q in rocks:
+		if not q._turns or q.node.get_parent() != n or not q.over(up, far) or foot.length() > q.high + far: continue
+		for h: float in [.2, .8]:
+			var from := foot + up * tall * h
+			for d: Vector3 in [up, -up] + range(6).map(func(i): return side.rotated(up, i * TAU / 6)): var hit := q.cast(from, d); if not hit.is_empty(): far = minf(far, from.distance_to(q.at * (hit.position as Vector3)))
+	return far
+func near(pos: Vector3, r: float) -> bool: return rocks.any(func(q): return q.mid.distance_to(pos) < r + q.box.size.length() / 2)
 # 足もとの岩: 足音の名。岩の上でなければ空
 func tread(pos: Vector3) -> String:
 	var h := _over(pos.normalized(), pos.length()); return Wonders.tread(h[2].kind, h[2].node.mesh, h[1], h[2].skin(h[1].face_index)) if h and h[0] > pos.length() - .3 else ""
@@ -111,7 +144,7 @@ func tread(pos: Vector3) -> String:
 # from から way へ far m のあいだで、はじめに当たる所までの距離。当たらなければ far
 func reach(from: Vector3, way: Vector3, far: float) -> float:
 	for q in rocks if far > 60 else _by(from):
-		var c := q.at.origin; if Geometry3D.get_closest_point_to_segment(c, from, from + way * far).distance_to(c) > q.box.size.length() / 2 + 60: continue
+		var c := q.mid; if Geometry3D.get_closest_point_to_segment(c, from, from + way * far).distance_to(c) > q.box.size.length() / 2 + 60: continue
 		var hit := q.cast(from, way); if not hit.is_empty(): far = minf(far, from.distance_to(q.at * (hit.position as Vector3)))
 	return far
 # from から to を見通せる所まで。岩の margin 手前で止まる
