@@ -12,6 +12,7 @@ func run() -> void:
 	spot = meadow(earth, Planet.latlon(50, 60))
 	await land(earth, spot)
 	g.fauna.wait = 1e9
+	await glimpses()
 	await trees()
 	await edge()
 	await meteor()
@@ -38,6 +39,27 @@ func choosing() -> void:
 	check(g.hud.spell_at(g.hud.spell_rect(1, 2).get_center()).name == "次元断裂" and g.hud.spell_at(g.hud.spell_rect(1, 3).get_center()) == null, "一覧の絵の位置から技が分かる (触る操作で、絵をじかに選ぶ)")
 	var n0 := m.casts; await cast("巨星隕墜"); eq(m.casts, n0, "失敗は唱えた数に入らない")
 	check(said("大地"), "失敗の理由が出る")
+
+# 描き方の支度は、済めば隠れる。手もとの灯りが切りかわると、違う描き方が要るので、もう一度だけ描く (Fx.glimpse)
+func glimpses() -> void:
+	title = "描き方の支度"
+	var roots := g.cam.get_children().filter(func(n): return n.get_class() == "Node3D" and n.position == Vector3(0, 0, -2)); check(roots.size() >= 3 and roots.all(func(n): return n.get_child_count() > 0), "陣、動物、元に戻す技の分がある %d" % roots.size())
+	var shown := func(): return roots.any(func(n): return n.visible)
+	var home := g.star.position; var up := here().normalized() * home.distance_to(earth.position)
+	for night in [false, true, false]:
+		g.star.position = earth.position + up * (-1 if night else 1)
+		check(await until(func(): return g.lamp.visible == night, 2), "夜だけ灯りが点く")
+		check(await until(func(): return not shown.call(), 3), "使わない間は描かない")
+		if not night: continue
+		g.star.position = earth.position + up; check(await until(func(): return roots.all(func(n): return n.visible), 2), "灯りが切りかわると、もう一度描く")
+	var again := roots.filter(func(n): return n.is_in_group("glimpse")); eq(again.size(), 2, "触れた時に描き直すのは、陣と動物だけ")
+	Controls.touch = true; g._fit_scale(); var from := {}   # スマホで、初めて画面に触れた時
+	for i in 150:
+		for n in roots: if n.visible and not from.has(n): from[n] = i
+		await process_frame
+	var at := from.values(); at.sort(); check(from.size() == 2 and again.all(func(n): return from.has(n)) and range(1, at.size()).all(func(i): return at[i] - at[i - 1] >= 10), "影の描き方が切りかわると、一つずつ間をあけて、もう一度描く %s" % [at])
+	Fx._hide_soon(roots[0]); await frames(30); Fx._hide_soon(roots[0]); await frames(40); check(roots[0].visible, "途中でもう一度頼まれたら、早く隠さない")
+	check(await until(func(): return not shown.call(), 3), "済めばまた隠れる"); g._fit_scale(); check(not shown.call(), "切りかわらなければ、描かない"); Controls.touch = false; g._fit_scale(); g.star.position = home
 
 func trees() -> void:
 	title = "木と岩"

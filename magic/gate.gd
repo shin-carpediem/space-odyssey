@@ -17,5 +17,5 @@ func show_at(open: float, hot: float, gone: float, close := 0.0) -> void:
 	for n in [disc, glow]: Fx.put(n, "open", open); Fx.put(n, "hot", hot); Fx.put(n, "gone", gone)
 	Fx.put(glow, "close", close); disc.visible = gone < 1
 
-# 初めて開く瞬間に描き方の支度で止まらないよう、見えない大きさで描き続けておく (core/main.gd の見えない灯りと同じ)
-static func warm(cam: Node3D) -> void: make(cam, Vector3(0, 0, -2), Vector3.UP, 1e-5, 1e-5, Color.WHITE)
+# 描き方の支度 (Fx.glimpse)
+static func warm(cam: Node3D) -> void: make(Fx.glimpse(cam, true), Vector3.ZERO, Vector3.UP, 1e-5, 1e-5, Color.WHITE)

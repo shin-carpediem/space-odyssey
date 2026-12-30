@@ -19,14 +19,29 @@ static func part(to: Node3D, mesh: Mesh, shader: String, col: Color, params := {
 
 # 初めて使う瞬間に描き方の支度で止まらないよう、見えない大きさの物を入れておく置き場 (目の前にある)。始めの少しの間だけ描いて隠す。描き続けると、使わない時も毎コマ 1ms ほどかかる。
 # 消さずに隠すのは、材質を抱えておくため。捨てると、支度した描き方も捨てられる
-static func glimpse(cam: Node3D) -> Node3D:
+static func glimpse(cam: Node3D, touch := false) -> Node3D:   # touch: スマホで初めて触れた時にも、もう一度描く (glimpse_again)
 	var root := Node3D.new(); root.position = Vector3(0, 0, -2); cam.add_child(root); _hide_soon(root)
+	if touch: root.add_to_group("glimpse")
 	for l in cam.get_children(): if l is SpotLight3D: l.visibility_changed.connect(func(): _hide_soon(root))   # bind では、二つ目からの置き場が同じつなぎ先とみなされて、つながらない。手もとの灯りが当たる時と当たらない時では、描き方が別に作られる。灯りが切りかわるたびに、もう一度少しだけ描く
 	return root
 static func _hide_soon(n: Node3D) -> void:
-	n.show(); var tree := n.get_tree()
+	var turn: int = n.get_meta("turn", 0) + 1; n.set_meta("turn", turn); n.show(); var tree := n.get_tree()
 	for i in 60: await tree.process_frame
-	if is_instance_valid(n): n.hide()
+	if is_instance_valid(n) and n.get_meta("turn") == turn: n.hide()   # 途中でもう一度頼まれていたら、隠すのは後のほうにまかせる
+# 影の描き方が切りかわった時も、描き方が別に作られるので、もう一度少しだけ描く。景色の分が作り直される一コマに重ねず、一つずつ間をあける。支度が長い端末では一つで 1 秒近く止まるので、頼まれた物だけ (glimpse の touch)
+static func glimpse_again(tree: SceneTree) -> void:
+	var pace := Pace.new()
+	for n in tree.get_nodes_in_group("glimpse"):
+		await tree.process_frame
+		while not pace.ready(tree.root.get_process_delta_time()): await tree.process_frame
+		if is_instance_valid(n): _hide_soon(n)
+# 支度を一つずつ済ませる間合い。毎コマ尋ねると、前の支度か、ほかの長い一コマから 10 コマたつごとに、次へ進んでよいと答える
+class Pace:
+	var calm := 0
+	func ready(dt: float) -> bool:
+		calm = 0 if dt > .1 else calm + 1
+		if calm < 10: return false
+		calm = 0; return true
 
 static func put(n: MeshInstance3D, k: String, v: Variant) -> void: n.material_override.set_shader_parameter(k, v)
 
