@@ -148,14 +148,13 @@ static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
 	w.vel = (out.normalized() + (line[1] - line[0]).slide(d).normalized() * .4).normalized() * 60; w.rise = 24; w.grounded = false; w.soft = true; g.shake = maxf(g.shake, 7.0); g.hud.flash = maxf(g.hud.flash, .8 * lerpf(.3, 1, Settings.flash))
 
 # 土煙の材質。一つを使い回す。放つたびに作ると、消えるたびに描き方の支度がやり直しになり、画面が止まる
-static func _haze() -> Material: return Fx._keep("haze", func():
-	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = load("res://life/dust.png"); m.particles_anim_h_frames = 2; m.particles_anim_v_frames = 2; m.particles_anim_loop = false; m.albedo_color = Color(.43, .36, .28); m.disable_fog = true; m.vertex_color_use_as_albedo = true; m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX; return m)   # 大きな板が画面を何枚も覆うので、日の当たり方は角でだけ求める。縁のちぎれた形は絵に焼いてある (life/dust.py)。遠くの分も白くかすませず、土の色のままにする
+static func _haze() -> Material: return Fx._keep("haze", func(): return Shape.shader("dust", {"col": Color(.43, .36, .28), "tex": load("res://life/dust.png")}))   # 大きな板が画面を何枚も覆うので、重い計算はしない
 
 # 溝に沿って低く湧き上がり、ゆっくり流れる土煙
 static func _smoke(to: Node3D, p: Planet, line: Array[Vector3]) -> void:
-	var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.size = Vector2(1.8, .9); q.material = _haze(); s.mesh = q; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var mid := line[0].slerp(line[1], .5); var along := (line[1] - line[0]).slide(mid).normalized()
+	var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.size = Vector2(1.8, .75); q.center_offset.y = .27; q.material = _haze(); s.mesh = q; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var mid := line[0].slerp(line[1], .5); var along := (line[1] - line[0]).slide(mid).normalized()
 	s.amount = 28; s.lifetime = 6.5; s.one_shot = true; s.explosiveness = .85; s.local_coords = true; s.basis = Basis(along, mid, along.cross(mid)); s.position = mid * (p.R + p.ground(mid) + 6)
-	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; s.emission_box_extents = Vector3(line[0].distance_to(line[1]) * p.R / 2, 4, HALF * .8); s.direction = Vector3.UP; s.spread = 50; s.gravity = Vector3.ZERO; s.initial_velocity_min = 6; s.initial_velocity_max = 20; s.damping_min = 3; s.damping_max = 5; s.scale_amount_min = 48; s.scale_amount_max = 96; s.angle_min = -24; s.angle_max = 24; s.anim_offset_max = 1   # 横に長い板を少しだけ並べ、途切れない低い壁にする。向き・大きさ・形は一枚ずつ違う
+	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; s.emission_box_extents = Vector3(line[0].distance_to(line[1]) * p.R / 2, 4, HALF * .8); s.direction = Vector3.UP; s.spread = 50; s.gravity = Vector3.ZERO; s.initial_velocity_min = 3; s.initial_velocity_max = 11; s.damping_min = 3; s.damping_max = 5; s.scale_amount_min = 48; s.scale_amount_max = 96; s.angle_min = -24; s.angle_max = 24; s.anim_offset_max = 1   # 横に長い板を少しだけ並べ、途切れない低い壁にする。向き・大きさ・形は一枚ずつ違う。絵の下の薄い縁が地面に来るよう、板を少し持ち上げて、境に線を出さない
 	var c := Gradient.new(); c.colors = [Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)]; c.offsets = [0.0, .1, .4, 1.0]; s.color_ramp = c; to.add_child(s); s.emitting = true
 
 # 放つ瞬間に描き方の支度で止まらないよう、見えない大きさで支度する (Fx.glimpse)
