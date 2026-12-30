@@ -111,7 +111,8 @@ static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Ve
 	if loose.is_empty(): loose = _loose(p, line)
 	Trench.carve(p, line, HALF, DEPTH); g.settle_ship(); g.progress.save_soon()
 	var wood := _wood(p)
-	var b := Fx.beam(n, col); var h := Fx.halo(n, from, col, 260); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
+	var b := Fx.beam(n, col); for q in b: Fx.put(q, "fray", 5.0)   # 地面に当たる先は、切った筒の口に見せない
+	var h := Fx.halo(n, from, col, 260); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
 	Fx.light(p, _ground(p, mid) + mid * 60, col, long * .45, 5, SWEEP + 1)   # これより遠くまで照らしても見分けがつかず、照らす物の数だけ重くなる
 	Fx.flow(n, func(q: float):
 		var k := minf(q * 1.45, 1); var fade := clampf((1 - q) / .31, 0, 1); var at := _ground(p, line[0].slerp(line[1], k)); g.shake = maxf(g.shake, 5.0 * fade)
