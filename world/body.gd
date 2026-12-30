@@ -1,7 +1,7 @@
 class_name Body
 # 天体1つの性質。見た目や当たり判定は Planet がこれを読んで作る。
-const LANDABLE := ["terra", "desert", "ice", "lava", "barren", "exotic"]
-const TYPE_JP := {"terra": "海洋惑星", "desert": "砂漠惑星", "ice": "氷雪惑星", "lava": "溶岩惑星", "barren": "岩石衛星", "exotic": "幻想惑星", "gas": "巨大ガス惑星", "hole": "超大質量ブラックホール"}
+const LANDABLE := ["terra", "desert", "ice", "barren", "exotic"]
+const TYPE_JP := {"terra": "海洋惑星", "desert": "砂漠惑星", "ice": "氷雪惑星", "barren": "岩石衛星", "exotic": "幻想惑星", "gas": "巨大ガス惑星", "hole": "超大質量ブラックホール"}
 const NO_SEA := -1e9
 
 var name := ""

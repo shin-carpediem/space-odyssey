@@ -163,7 +163,7 @@ func _wards(p: Planet, me: Vector3, dt: float) -> void:
 static func rift(to: Planet, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, dark: float) -> void:
 	var r := Fx.part(to, Fx._keep("quad", func(): return QuadMesh.new()), "still", Color.WHITE, {"aspect": high / wide * 2, "seed": fposmod(at.x + at.z, TAU), "span": SPAN, "loft": LOFT, "dark": dark, "water": Shape.v3((to.body.water * lerpf(.7, .015, dark)).linear_to_srgb())})
 	r.basis = Basis(up, fwd.cross(up).normalized(), fwd) * Basis.from_scale(Vector3(high * LOFT, wide * SPAN, 1)); r.position = at + up * high * (LOFT - 1) / 2
-	Fx.put(r, "hub", r.transform.affine_inverse() * Vector3.ZERO); Fx.put(r, "sea", to.R + to.sea if to.body.has_sea() and to.body.type != "lava" else 0.0)
+	Fx.put(r, "hub", r.transform.affine_inverse() * Vector3.ZERO); Fx.put(r, "sea", to.R + to.sea if to.body.has_sea() else 0.0)
 	r.material_override.render_priority = -3   # 半透明の物の中でいちばん先、海(-2)と靄(-1)よりも先に描く。後に描くと、透ける体の敵や技の光を塗りつぶす
 	Fx.flow(r, func(q): Fx.put(r, "pull", smoothstep(0, .2, q) - smoothstep(.75, 1, q)); Fx.put(r, "rise", smoothstep(.08, .4, q) - smoothstep(.68, .95, q)), EMERGE + .7).tween_callback(r.queue_free)
 	_hush(to, at - up * high * .4, up, wide)

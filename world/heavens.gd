@@ -7,7 +7,7 @@ var _sky := Shape.shader("sky")
 var _stars := MeshInstance3D.new()
 var _star_mat := Shape.shader("stars")
 # 地表の空気に舞うもの。星の種類ごとに [色, 上向きの加速, 風の速さ, 粒の大きさ]: 綿毛と葉、光の胞子、雪、砂、火の粉
-const AIR := {"terra": [Color(.9, .95, .6, .75), -.15, 1.6, .05], "exotic": [Color(.6, .95, 1, .9), .25, .7, .06], "ice": [Color(1, 1, 1, .9), -1.6, 2.5, .06], "desert": [Color(.85, .7, .45, .6), -.1, 8.0, .04], "lava": [Color(1, .5, .12, 1), 1.8, 1.2, .05]}
+const AIR := {"terra": [Color(.9, .95, .6, .75), -.15, 1.6, .05], "exotic": [Color(.6, .95, 1, .9), .25, .7, .06], "ice": [Color(1, 1, 1, .9), -1.6, 2.5, .06], "desert": [Color(.85, .7, .45, .6), -.1, 8.0, .04]}
 var air := CPUParticles3D.new()
 const HAZE_H := 220.0       # 靄の濃さが 1/e になる高さ
 static var weather := true   # 雨を降らせるか (テストでは切る)

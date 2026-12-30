@@ -49,7 +49,6 @@ func soak() -> void:
 	check(lit == 24 and earth.height(up) < earth.sea and left.size() > 0 and left.size() < lit, "沈んだ所の火だけが消える %d から %d" % [lit, left.size()])
 	check(left.all(func(n): return not earth.sunk(n.position)), "水の下に、燃えている火はない")
 	Force.new(earth).fire(up * (earth.R + earth.height(up)), 3.0, 9.0); eq(burn.call().size(), left.size(), "水の底には、火が付かない")
-	var kind := earth.body.type; earth.body.type = "lava"; Force.new(earth).fire(up * (earth.R + earth.height(up)), 3.0, 9.0); earth.fill(up * earth.R, 10); await frames(5); eq(burn.call().size(), left.size() + 1, "溶岩に沈んだ火は、燃えつづける"); earth.body.type = kind
 	for n in burn.call(): n.free()
 	await until(earth.still, 5)
 

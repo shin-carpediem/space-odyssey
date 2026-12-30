@@ -8,7 +8,7 @@ class System:
 
 const SEED := 20261226
 const COUNT := 16          # 乱数で作る星系の数。ここから、中心核と太陽系と KEEP の星だけを残す。数を変えると、残る星も別の星になる
-const KEEP := {3: [4], 9: [4], 14: [0], 15: [1, 2]}   # 星系の番号 -> 残す惑星の番号。太陽系にない姿の星だけ: ミララン V (砂漠)、リゲタイル V (氷)、シリディア I (水晶)、ケルノス II (溶岩)・III (街のない緑)
+const KEEP := {3: [4], 9: [4], 14: [0], 15: [2]}   # 星系の番号 -> 残す惑星の番号。太陽系にない姿の星だけ: ミララン V (砂漠)、リゲタイル V (氷)、シリディア I (水晶)、ケルノス III (街のない緑)
 const RADIUS := 200.0
 const START := 1
 
@@ -56,6 +56,7 @@ static func bodies(id: int, sys_name: String) -> Array[Body]:
 		var a := r.randf() * TAU
 		var dist := 30000.0 + i * 24000.0 + r.randf() * 6000.0
 		var pos := Vector3(cos(a) * dist, r.randf_range(-.06, .06) * dist, sin(a) * dist)
+		# 種類の "" は、なくした溶岩の星の番。詰めると、残る星が別の星になる
 		# 最初の惑星は必ず着陸可能(燃料切れで詰まないため)
 		if i > 0 and r.randf() < .4:
 			var g := _body(r, "gas", r.randf_range(4500, 6500), pos)
@@ -65,7 +66,7 @@ static func bodies(id: int, sys_name: String) -> Array[Body]:
 		if i == 0 or r.randf() < .8:
 			out.append(_world(r, Themes.key(id, out.size()), r.randf_range(1500, 2400), pos))
 		else:
-			out.append(_body(r, Body.LANDABLE[r.randi() % 6], r.randf_range(1300, 2400), pos))
+			out.append(_body(r, ["terra", "desert", "ice", "", "barren", "exotic"][r.randi() % 6], r.randf_range(1300, 2400), pos))
 	var roman := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 	for i in out.size():
 		out[i].name = sys_name + " " + roman[i]
@@ -122,8 +123,6 @@ static func _body(r: RandomNumberGenerator, type: String, radius: float, pos: Ve
 			b.with({"cols": [Color(.85, .6, .34), Color(.78, .46, .24), Color(.62, .32, .18), Color(.5, .27, .17)], "atmo": Color(.95, .66, .42), "clouds": .2, "tree": 3, "leaf": Color(.35, .45, .22)})
 		"ice":
 			b.with({"cols": [Color(.68, .82, .92), Color(.88, .93, .98), Color(1, 1, 1), Color(.38, .5, .64)], "sea": -12.0, "atmo": Color(.6, .82, 1), "clouds": .45, "water": Color(.05, .25, .36), "tree": 0, "leaf": Color(.55, .75, .8)})
-		"lava":
-			b.with({"cols": [Color(.12, .08, .07), Color(.17, .13, .12), Color(.26, .2, .18), Color(.09, .075, .075)], "sea": -8.0, "atmo": Color(.8, .3, .14), "clouds": .35, "water": Color(.2, .03, 0)})
 		"barren":
 			b.with({"cols": [Color(.38, .36, .35), Color(.5, .48, .46), Color(.66, .64, .62), Color(.3, .29, .29)]})
 		"exotic":

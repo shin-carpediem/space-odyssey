@@ -8,7 +8,7 @@ func run() -> void:
 	eq(s.map(func(o): return o.name), ["銀河中心核", "太陽系", "ミララン", "リゲタイル", "シリディア", "ケルノス"])
 	var far := []
 	for o in s.slice(2): for b in Galaxy.bodies(o.id, o.name): far.append([b.name, o.id, b.index, b.label()]); check(b.landable(), b.name + " に降りられる")
-	eq(far, [["ミララン V", 3, 4, "砂漠惑星"], ["リゲタイル V", 9, 4, "氷雪惑星"], ["シリディア I", 14, 0, "水晶の聖域"], ["ケルノス II", 15, 1, "溶岩惑星"], ["ケルノス III", 15, 2, "海洋惑星"]], "太陽系の外の星と、その番号")
+	eq(far, [["ミララン V", 3, 4, "砂漠惑星"], ["リゲタイル V", 9, 4, "氷雪惑星"], ["シリディア I", 14, 0, "水晶の聖域"], ["ケルノス III", 15, 2, "海洋惑星"]], "太陽系の外の星と、その番号")
 	for id in Galaxy.COUNT: check(s.any(func(o): return o.id == id) or Galaxy.bodies(id, "x").is_empty(), "外した星系 %d には何も残らない" % id)
 	var ts := {}
 	for b in Galaxy.bodies(Galaxy.START, "x"): ts[b.theme] = true
