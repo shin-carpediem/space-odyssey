@@ -7,7 +7,11 @@ const HEAD := 2.0            # 頭の上に要るすき間。これより低い�
 const LIP := .5              # 宙でぶつかったとき、そのまま乗れる段の高さ
 const DROP := 1.0            # 25cm 先でこれより下がる所は、走っていれば飛び出す
 const CELL := 320.0
-const HOLLOW := ["leaf", "pool"]   # 体が通り抜ける材質
+const HOLLOW := ["leaf", "pool"]   # 体が通り抜ける材質 (シェーダーの名)
+# 葉と水。立てず、割れもしない (breakage.gd)。水面を surface で描く物は、材質に water の印を付ける
+static func hollow(m: Material) -> bool:
+	if not m is ShaderMaterial: return false
+	var file: String = m.shader.resource_path.get_file().get_basename(); return file in HOLLOW or m.has_meta("water")
 
 class Rock:
 	var node: MeshInstance3D; var kind: String; var at: Transform3D; var inv: Transform3D; var box: AABB; var high: float   # 節の置き場所は動かないので、写しておく
@@ -21,7 +25,7 @@ class Rock:
 			var parts := []; var m := node.mesh; box = m.get_aabb(); high = at.origin.length() + box.end.y + 8
 			for i in m.get_surface_count():
 				var skin := m.surface_get_material(i) as ShaderMaterial
-				if skin and skin.shader.resource_path.get_file().get_basename() in HOLLOW: continue
+				if Footing.hollow(skin): continue
 				var a := m.surface_get_arrays(i); parts.append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(), skin])   # 番号のないメッシュは空
 			var out := [m, PackedVector3Array(), TriangleMesh.new(), parts]
 			if wait: Rock._knit(parts, out); _take(out); return

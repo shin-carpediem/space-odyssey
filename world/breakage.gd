@@ -338,7 +338,7 @@ static func _core(m: Material) -> Material:
 	if not m is ShaderMaterial: return m
 	var rock := func(c: Color) -> Material: var o := Themes.mat(c, 0, 0, .95, 7); o.set_shader_parameter("moss", 0.0); return o
 	var file: String = m.shader.resource_path.get_file().get_basename()
-	if m.has_meta("water"): return null
+	if Footing.hollow(m): return null
 	match file:
 		"surface":
 			var c: Color = m.get_shader_parameter("base"); var kind: int = m.get_shader_parameter("kind")
@@ -355,5 +355,5 @@ static func _core(m: Material) -> Material:
 		"gem": m.set_meta("gem", true); return m   # 水晶は、中まで同じ石
 		"spring": return rock.call(Color(.62, .59, .53))   # 湯の華の白い岩。色の帯は、泉の表だけのもの
 		"relic": return rock.call(Color(.43, .42, .39))   # 風化して黒ずんだ表面より、少しだけ明るい
-		"leaf", "pool", "falls", "spray", "water": return null
+		"falls", "spray", "water": return null
 	return m
