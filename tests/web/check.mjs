@@ -77,22 +77,28 @@ const PC = { viewport: { width: 1280, height: 720 } }, PHONE = { viewport: { wid
 if (scene) {   // 撮影: スクリプトが「SHOT:名前」と言ったら撮って、撮ったと知らせる。結果の行 (OK/NG …件中…) が出たら終わり
 	const page = await (await browser.newContext(process.env.PHONE ? PHONE : PC)).newPage(); let n = 0;
 	await spoil(page);
-	const end = new Promise((ok, ng) => {
+	// 全体の秒数を使い切る前でも、合図 (SHOT: か、「秒」で終わる行) が IDLE 秒 (何も書かなければ 240) 途絶えたら、止まったとみなして終わる。正しい撮影の間は、混んだ時でも長くて 118 秒だった
+	// ページが固まっていると、ページに尋ねても返事が来ないので、何も尋ねずにその場で終わる (ブラウザは playwright が片づける)
+	const idle = +process.env.IDLE || 240, from = Date.now(); let mark = "始まり", at = from;
+	setInterval(() => {
+		const now = Date.now(), why = now - from > (+secs || 180) * 1000 ? "時間切れ" : now - at > idle * 1000 ? `${idle} 秒、次の合図がない` : "";
+		if (why) { console.log(`  NG ${why}。最後の合図: ${mark}\n${scene}: ${n} 枚 / エラー ${bad + 1} 件`); process.exit(1); }
+	}, 1000);
+	const end = new Promise(ok => {
 		page.on("pageerror", e => { if (!/Pointer Lock/.test(String(e))) { console.log("  NG " + String(e).slice(0, 300)); bad++; } });   // クリックなしでマウスを捕まえようとして断られるのは、撮影では当たり前
 		page.on("console", async m => {
-			const t = m.text();
+			const t = m.text(); if (/^SHOT:|秒$/.test(t)) { mark = t.slice(0, 200); at = Date.now(); }
 			if (t.startsWith("SHOT:")) { const name = t.slice(5).trim(); await page.screenshot({ path: `${out}_${name}.png` }); n++; await page.evaluate(x => { window.__shot = x; }, name); }
 			else if (/SCRIPT ERROR|USER ERROR|^NG/.test(t) || (m.type() === "error" && !/Pointer Lock/.test(t))) { console.log("  NG " + t.slice(0, 300)); bad++; }
 			else if (/秒$/.test(t)) console.log("  " + t);   // 撮影スクリプトが測った時間
 			if (t === "READY") { console.log("  NG この場面は ab.mjs 用で、終わらない。見た目は breaks などで撮る"); bad++; ok(); }
 			if (/^(OK|NG) .*件中/.test(t)) ok();
 		});
-		setTimeout(() => ng(new Error("時間切れ")), (+secs || 180) * 1000);
 	});
 	await page.goto(`${url}?scene=${scene}${process.env.ARGS ? "&" + process.env.ARGS : ""}`, { waitUntil: "load" });
 	await page.waitForFunction(() => { const s = document.getElementById("status"); return !s || getComputedStyle(s).display === "none" || s.style.visibility === "hidden"; }, null, { timeout: 180000 });
 	await page.waitForTimeout(1500); await page.mouse.click(640, 360);   // 本物のクリックでマウスを渡す。「クリックして始める」の帯が消える
-	await end.catch(e => { console.log("  NG " + e.message); bad++; });
+	await end;
 	for (const e of await lean(page, scene)) { console.log("  NG " + e); bad++; }
 	console.log(`${scene}: ${n} 枚 / エラー ${bad} 件`);
 	await Promise.race([browser.close(), new Promise(ok => setTimeout(ok, 5000))]); process.exit(bad ? 1 : 0);   // まれにブラウザが閉じきらない
