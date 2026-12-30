@@ -206,7 +206,7 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 	var blast := from != Vector3.INF; var me := g.cam.position - p.position
 	if blast: force.wreck(from, reach)
 	else: from = me
-	things.sort_custom(func(a, b): return a.pos().distance_squared_to(me) < b.pos().distance_squared_to(me))   # 目の前のものから手をかける
+	things = Planet.nearest(PackedFloat32Array(things.map(func(f): return f.pos().distance_to(me)))).map(func(i): return things[i])   # 目の前のものから手をかける
 	var rest := things.slice(30)   # 遠いものは見た目を付けずに消すだけ。一コマに 60 個ずつ、数コマに分ける (一度に消すと画面が止まる)
 	if not rest.is_empty():
 		var later := p.create_tween()

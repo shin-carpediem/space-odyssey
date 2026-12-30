@@ -140,6 +140,13 @@ static func _spark() -> GradientTexture2D:
 	t.fill_from = Vector2(.5, .5); t.fill_to = Vector2(.5, 0); t.width = 64; t.height = 64
 	return t
 
+# 炎 (add) と煙の材質。どの火も同じ物を使い、残しておく。毎回作ると、火が付くたびに描き方の支度で画面が止まる
+static func _blaze(add: bool) -> StandardMaterial3D: return _keep("flame" if add else "smoke", func():
+		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.vertex_color_use_as_albedo = true
+		if add: m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = _keep("spark", _spark) if add else _keep("puff", _puff); m.albedo_color = Color(1.5, .8, .28) if add else Color(.2, .185, .17, .55); m.disable_fog = true; m.render_priority = 3   # 雲と大気(1, 2)より後に描く。でないと煙が空に塗りつぶされる
+		return m)
+
 # 火事。炎が立ち、黒い煙が昇り、あたりを赤く照らして、sec 秒ほど燃えつづけてから消える。wait 秒おいて燃え移る
 static var fires := 0
 const FIRES := 48   # 同時に燃える数の上限
@@ -147,14 +154,11 @@ static func fire(to: Node3D, at: Vector3, size: float, sec: float, wait := 0.0) 
 	if fires >= FIRES: return
 	fires += 1
 	var n := Node3D.new(); n.transform = Transform3D(toward(at), at); to.add_child(n); n.add_to_group("fire"); n.tree_exited.connect(func(): fires -= 1)
-	var mk := func(add: bool, col: Color) -> CPUParticles3D:
-		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.vertex_color_use_as_albedo = true
-		if add: m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.albedo_texture = _keep("spark", _spark) if add else _keep("puff", _puff); m.albedo_color = col; m.disable_fog = true; m.render_priority = 3   # 雲と大気(1, 2)より後に描く。でないと煙が空に塗りつぶされる
-		var p := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = m; p.mesh = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mk := func(add: bool) -> CPUParticles3D:
+		var p := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = _blaze(add); p.mesh = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p.direction = Vector3.UP; p.gravity = Vector3.ZERO; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emitting = false; p.local_coords = true   # 星は動いている。世界座標だと粒が置き去りになる
 		n.add_child(p); return p
-	var flame: CPUParticles3D = mk.call(true, Color(1.5, .8, .28)); var smoke: CPUParticles3D = mk.call(false, Color(.2, .185, .17, .55))
+	var flame: CPUParticles3D = mk.call(true); var smoke: CPUParticles3D = mk.call(false)
 	flame.amount = 48; flame.lifetime = 1.1; flame.emission_sphere_radius = size * .4; flame.spread = 14; flame.initial_velocity_min = size * 1.2; flame.initial_velocity_max = size * 2.6
 	flame.scale_amount_min = size * .7; flame.scale_amount_max = size * 1.5; flame.position.y = size * .2
 	var shrink := Curve.new(); shrink.add_point(Vector2(0, .5)); shrink.add_point(Vector2(.25, 1)); shrink.add_point(Vector2(1, 0)); flame.scale_amount_curve = shrink

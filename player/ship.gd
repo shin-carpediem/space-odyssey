@@ -63,7 +63,7 @@ func aim_camera(cam: Camera3D, near: Planet, alt: float, gear_down: bool, dt: fl
 	cam.quaternion = cam_rot
 	cam.position = position + cam_rot * Vector3(0, 3.6, 13)
 	cam.fov = lerpf(cam.fov, 70 + 22 * clampf(speed / 4000, 0, 1), 1 - exp(-3 * dt))
-	if near and near.landable and alt < 300: cam.position = near.lift_above(cam.position, 1.2)
+	if near and near.landable and alt < 300: cam.position = near.lift_above(cam.position, 1.2, position)
 
 # --- 船体の形。戻り値は噴射炎 ---
 static func model(root: Node3D, body: Color, trim: Color, glow: Color) -> Array:

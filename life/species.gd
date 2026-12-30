@@ -85,8 +85,8 @@ func lives_at(p: Planet, dir: Vector3) -> bool:
 	if p.ruin_near(dir * p.R, 150): return false   # 神殿のまわりには、鳥も獣も寄りつかない。静まりかえっている
 	if flies(): return not p.in_city(dir, -50)
 	var h := p.height(dir)
-	if move == "swim": return p.body.has_sea() and p.body.type != "lava" and h < p.sea - 2.5 - size * 1.5
-	return h > p.water(dir) + 1.2 and not p.in_city(dir, 5)
+	if move == "swim": return p.body.has_sea() and p.body.type != "lava" and p.solid(dir) < p.sea - 2.5 - size * 1.5
+	return h > p.water(dir) + 1.2 and not p.in_city(dir, 5) and p.solid(dir) < h + .4   # 自然遺産の岩の上と中には、いない
 
 # --- 体の組み立て(正面は -Z、足元が y=0、大きさ1で体高およそ1.5m) ---
 # 骨つきの体を1体ぶん作る。形は creatures/make.py が彫ったもの、肌は shaders/fur.gdshader が描く

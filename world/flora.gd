@@ -321,10 +321,10 @@ static func litter() -> ArrayMesh:
 static func clear_of(p: Planet, wilds: Dictionary, mid: Vector3, size: float, k: Vector4i) -> Dictionary:
 	if k.y == p.max_depth: _bare_roots(wilds, p.chunks.get(Vector4i(k.x, k.y - 2, k.z >> 2, k.w >> 2), {}).get("things", []).filter(func(q): return q.kind == Fragile.TREE).map(func(q): return q.xf))   # 木は二つ上の大きな区画に載る
 	var keep_out := p.ruins.map(func(n): return [n.position, Planet.HALL + 20]) + p.wonders.map(func(n): return [n.position, n.get_meta("r")])
-	keep_out = keep_out.filter(func(q): return mid.distance_to(q[0]) < size + q[1])
+	keep_out = keep_out.filter(func(q): return mid.distance_to(q[0]) < size + q[1] + 15)
 	if keep_out.is_empty(): return wilds
 	var out := {}
-	for kind in wilds: out[kind] = wilds[kind].filter(func(x): return keep_out.all(func(q): return x.origin.distance_to(q[0]) > q[1]))
+	for kind in wilds: out[kind] = wilds[kind].filter(func(x): return keep_out.all(func(q): return x.origin.distance_to(q[0]) > q[1]) and not p.sunken(x.origin))
 	return out
 
 const REACH := {"litter": 45.0, "fern": 42.0, "shrub": 52.0, "sprout": 60.0, "log": 130.0, "snag": 130.0}   # 描く距離

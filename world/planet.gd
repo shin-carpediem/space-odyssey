@@ -29,6 +29,7 @@ var n_rift := FastNoiseLite.new()   # 水晶の星の、割れ目からの隔た
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
 var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)
+var rocks: Footing           # その上の、立つ面 (footing.gd)。滝は崖の壁 (Falls.push_out) が受け持つ
 var pools: Array[Falls.Site] = []   # 地球の滝 (falls.gd)
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
@@ -177,7 +178,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if landable:   # 遺構はどの星にもいくつかある。場所は星ごとに決まっている
 		var rr := RandomNumberGenerator.new(); rr.seed = body.seed * 31 + 7
 		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
-	if body.theme == "earth": Wonders.build(self)
+	if body.theme == "earth": Wonders.build(self); rocks = Footing.new(wonders.filter(func(n): return pools.all(func(q): return q.node != n)), R)
 	if landable: _make_doors()
 	carved = body.map and not ridge_at.is_empty()
 	if body.theme == "earth": _free_doors()
@@ -490,33 +491,33 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	if gem: var q := gem.push_out(pos, margin); if q != pos: return q
 	var dry := Falls.push_out(self, pos, margin)
 	if dry != pos: return dry
-	for n in wonders:   # ponytail: 山と一枚岩は円柱の壁として押し返すだけで、登れない。登らせるなら、形を地形の高さに足す。円柱は下へ限りなく延びるので、星の裏側 (dot が負) は除く
-		var w: float = n.get_meta("wall"); var l := n.basis.inverse() * (pos - n.position); var d := Vector2(l.x, l.z).length()
-		if w > 0 and d < w + margin and l.y < n.get_meta("top") and pos.dot(n.position) > 0: return n.position + n.basis * Vector3(l.x, 0, l.z).normalized() * (w + margin) + n.basis.y * l.y
 	var h := _in_hall(pos)   # 石室の壁。入口だけ通れる
 	if not h.is_empty() and h[1].y < HALL_H + 4 and h[1].y > -6 and h[2] > HALL - margin and h[2] < HALL + 4 + margin and not (h[1].z > 0 and absf(h[1].x) < GATE - margin):
 		var l: Vector3 = h[1]; var to: float = (HALL - margin if h[2] < HALL + 2 else HALL + 4 + margin) / h[2]
 		return h[0].position + h[0].basis * Vector3(l.x * to, l.y, l.z * to)
 	return pos
 
-func ground(dir: Vector3) -> float:
-	return maxf(height(dir), water(dir))
+# 地面か水面か、自然遺産の面。foot は足の高さ (星の中心から) で、枝の下にいるなら下の地面を答える。省くと、いちばん上
+func ground(dir: Vector3, foot := INF) -> float: return maxf(solid(dir, foot), water(dir))
+func solid(dir: Vector3, foot := INF) -> float: return maxf(height(dir), rocks.under(dir, foot) - R) if rocks else height(dir)   # 水を除いた、地面か自然遺産の面
+func open_ground(dir: Vector3) -> float: return maxf(height(dir), water(dir))   # 自然遺産を除いた、地面か水面
 
 # その場所の水面の高さ。海か、滝つぼ
 func water(dir: Vector3) -> float:
 	if pools: var q := Falls.pool_at(self, dir); if not q.is_empty() and q[0] < 5: return q[1]
 	return Body.NO_SEA if body.gem else sea   # 固まった海は、地面と同じ
 
-# 人が立てる高さ。水には胸まで浸かる
-func wade(dir: Vector3) -> float:
+# 人が立てる高さ。水には胸まで浸かる。foot は ground と同じ
+func wade(dir: Vector3, foot := INF) -> float:
 	var h := _in_hall(dir * (R + height(dir)))   # 石室の中と基壇の上では、石の床に立つ
-	var low := maxf(height(dir), water(dir) - .7)
+	var low := maxf(solid(dir, foot), water(dir) - .7)
 	return low if h.is_empty() else lerpf(low, maxf(height(dir), h[0].position.length() - R + 1.5), smoothstep(HALL + 16, HALL + 10.5, h[2]))   # 基壇の段は、なだらかに上る
 
-# カメラなどが地面に潜らないよう、地表から margin 以上に持ち上げる。pos は world 座標
-func lift_above(pos: Vector3, margin: float) -> Vector3:
+# カメラなどが地面に潜らないよう、地表から margin 以上に持ち上げる。eye を渡すと、そこから見て岩の向こうにあるとき手前へ寄せる。どちらも world 座標
+func lift_above(pos: Vector3, margin: float, eye := Vector3.INF) -> Vector3:
+	if rocks and eye.is_finite(): pos = position + rocks.sight(eye - position, pos - position, margin)
 	var dir := (pos - position).normalized()
-	var r := R + ground(dir) + margin
+	var r := R + open_ground(dir) + margin
 	return position + dir * r if pos.distance_to(position) < r else pos
 
 func normal_at(dir: Vector3, plain := false) -> Vector3:   # plain: 谷を刻む前の地面の向き
@@ -650,6 +651,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 				for i in at.size(): mm.set_instance_transform(i, at[i])
 				var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(n)
 		if ruin_near(r.center, (HALL + 15 if body.map else 112.0) + r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not _paved(x.origin))   # 石の床から草花を生やさない
+		if rocks and rocks.near(r.center, r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not sunken(x.origin))
 		for kind in ["tree", "rock", "grass", "flower", "flower2"]:
 			if r.has(kind) and not r[kind].is_empty() and not (kind == "tree" and not tree_forms.is_empty() or kind == "rock" and not rock_forms.is_empty()):
 				var mm := MultiMesh.new()
@@ -698,13 +700,15 @@ func _add_thing(things: Array, kind: String, k: Vector4i, i: int, at: Transform3
 # 立っていて見えるか。壊れたもの、えぐれた跡・自然遺産の中のものは描かない
 func stands(f: Fragile) -> bool:
 	if scars.has(f.id) or reborn and reborn.held.has(f.id): return false
-	return f.land == null or not (in_crater(f.at.origin) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")))
+	return f.land == null or not (in_crater(f.at.origin) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")) or sunken(f.at.origin))
+func sunken(pos: Vector3) -> bool: return rocks != null and rocks.close(pos) and rocks.under(pos.normalized()) > pos.length() + .3   # 自然遺産の岩に埋もれているか
 
 # t は魔法で止まるゲーム内の時計
 func update_lod(cam: Vector3, t: float) -> void:
 	if not landable:
 		return
 	update_cities(cam, t)
+	if rocks: rocks.tick()
 	if _told != position:   # 原点が動いたら、草木に星の中心を伝え直す
 		_told = position
 		for m in plants: m.set_shader_parameter("dent_at", _told)
@@ -769,6 +773,7 @@ func _job(k: Vector4i) -> void:
 	mutex.unlock()
 
 func _exit_tree() -> void:
+	if rocks: rocks.drop()
 	for k in pending:
 		WorkerThreadPool.wait_for_task_completion(pending[k])
 	pending.clear()
@@ -1036,13 +1041,13 @@ func _seat_rubble() -> void:
 
 # 視線が地面か建物に当たる点(惑星ローカル)。届かなければ INF
 func raycast(from: Vector3, dir: Vector3, far: float) -> Vector3:
-	var t := 0.0
-	while t < far:
+	var t := 0.0; var rock := rocks.reach(from, dir, far) if rocks else far
+	while t < rock:
 		var p := from + dir * t
-		var h := p.length() - R - ground(p.normalized())
+		var h := p.length() - R - open_ground(p.normalized())
 		if h < .15 or push_out(p, 0) != p: return p
 		t += clampf(h * .4, .4, 2.5 if h < 180 and in_city(p.normalized(), 50) else 60.0)
-	return Vector3.INF
+	return from + dir * rock if rock < far else Vector3.INF
 
 # --- 小物メッシュ ---
 func _make_props() -> void:

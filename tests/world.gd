@@ -56,18 +56,20 @@ func run() -> void:
 	for s in Wonders.SITES:
 		for n in w: if n.get_meta("name") == s[0]: off = maxf(off, n.position.normalized().angle_to(Planet.latlon(s[1], s[2])) * p.R)
 	check(off < 650, "実在の場所から遠くへずれない (最大 %d m)" % off)
-	var fuji_mt: Node3D = w.filter(func(n): return n.get_meta("name") == "富士山")[0]; var skirt := fuji_mt.position + fuji_mt.basis.x * 20
-	check(p.push_out(skirt, .5).distance_to(fuji_mt.position) > 110, "山には登れず、すそで押し返される")
 	var named := w.filter(func(n): return n.get_meta("top") >= 160); var shapes := {}   # 火山と高峰
 	for n in named: shapes[n.mesh] = true
 	check(named.size() == 7 and shapes.size() == 7, "名のある火山と高峰は、一つずつ形が違う (%d / %d)" % [shapes.size(), named.size()])
 	check(named.all(func(n): return absf(n.mesh.get_aabb().end.y - (140.3 if n.get_meta("top") == 160 else 225.8)) < .1 and n.mesh.get_aabb().position.y < -25), "頂の高さは種類ごとに決まっていて、すそは地面の下まで届く")
+	for n in named:   # 裾のいちばん外が、どの向きでも地面の下にある
+		var pts: PackedVector3Array = n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var rim := 96 if n.get_meta("top") == 160 else 132; var gap := -INF
+		for q in pts.slice(pts.size() - rim): var at: Vector3 = n.transform * q; gap = maxf(gap, at.length() - p.R - p.height(at.normalized()))
+		check(gap < 0, "%s の裾は宙に浮かない (%.1f m)" % [n.get_meta("name"), gap])
 	for n in named.filter(func(m): return m.get_meta("top") == 230):   # 高峰: 頂から 45m より離れた所の、いちばん高い点
-		var pts: PackedVector3Array = n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var tip := pts[0]; var side := 0.0; var skin: ShaderMaterial = n.mesh.surface_get_material(0)
+		var pts: PackedVector3Array = n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var tip := pts[0]; var side := 0.0; var face: ShaderMaterial = n.mesh.surface_get_material(0)
 		for u in pts: if u.y > tip.y: tip = u
 		for u in pts: if Vector2(u.x - tip.x, u.z - tip.z).length() > 45: side = maxf(side, u.y)
-		check(side < 190 and skin.get_shader_parameter("crag") > 0 and skin.shader.code.contains("uniform float crag"), "%s の頂は一つに見え、脇の峰は肩まで (%.0f m)。岩の面はまわりの山と同じ絵" % [n.get_meta("name"), side])
-	check(named.all(func(n): var a: Array = n.mesh.surface_get_arrays(0); return Array(a[Mesh.ARRAY_VERTEX]).all(func(q): return q.is_finite() and (Vector2(q.x, q.z).length() < n.get_meta("wall") + 25 or q.y < 3))), "見える山は、押し返される所の外へ、大きくはみ出さない")
+		check(side < 190 and face.get_shader_parameter("crag") > 0 and face.shader.code.contains("uniform float crag"), "%s の頂は一つに見え、脇の峰は肩まで (%.0f m)。岩の面はまわりの山と同じ絵" % [n.get_meta("name"), side])
+	check(named.all(func(n): return Array(n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]).all(func(q): return q.is_finite() and (Vector2(q.x, q.z).length() < n.get_meta("r") + 10 or q.y < 3))), "見える山は、草木を生やさない所の外へ、大きくはみ出さない")
 	title = "滝"
 	var steep := 0.0; var steepest := ""; var slab := []; var salty := []; var shallow := []; var walled := []; var open := []; var out := []; var sunk := []
 	for q in p.pools:
@@ -183,21 +185,9 @@ func run() -> void:
 				if not ends[0].is_empty() and not ends[1].is_empty() and ends[0][0] + ends[1][0] < wide * 2 - 2: caps += 1; break
 		if boulders > 60: break
 	check(boulders > 60 and caps == 0, "大岩の幅は、立つ尾根の幅の半分まで (%d / %d)" % [caps, boulders])
-	title = "山の壁"
-	var walls := p.wonders.filter(func(n): return n.get_meta("wall") > 0); var all_w := p.wonders.duplicate(); var stuck := []; var loose := []
-	for n in walls:
-		var r: float = n.get_meta("wall"); var back: Vector3 = -n.position.normalized(); var side: Vector3 = n.basis.x
-		for q in 8:
-			var a: Vector3 = side.rotated(n.basis.y, q * TAU / 8)
-			for f in [.05, .5, .95]:
-				for y in [2.0, -15.0, -80.0]:   # 地面の上、水の中、深くえぐれた穴の底
-					var at: Vector3 = n.position + a * r * f + n.basis.y * y; var to: Vector3 = p.push_out(at, .6) - n.position
-					if absf(to.slide(n.basis.y).length() - r - .6) > .01 or absf(to.dot(n.basis.y) - y) > .01 and n.get_meta("name") not in loose: loose.append(n.get_meta("name"))
-				var d: Vector3 = (back * p.R + a * r * f).normalized(); var far := d * (p.R + p.ground(d)); var got: Vector3 = p.push_out(far, .6)
-				p.wonders.clear(); var bare: Vector3 = p.push_out(far, .6); p.wonders.assign(all_w)   # 街の建物が押す分は除く
-				if got != bare and n.get_meta("name") not in stuck: stuck.append(n.get_meta("name"))
-	check(walls.size() == 9 and loose.is_empty(), "山の表側では、穴の中でも水の中でも押し返される %s" % [loose])
-	check(stuck.is_empty(), "山の星の真裏には、見えない壁がない %s" % [stuck])
+	title = "遺産の裏側"
+	for n in p.wonders:   # 立つ面が、星の真裏まで届いていない
+		var back: Vector3 = -n.position.normalized(); check(p.rocks.under(back) == Footing.NONE or p.wonders.any(func(q): return q.position.normalized().angle_to(back) * p.R < 200), "%s の真裏には、見えない岩がない" % n.get_meta("name"))
 	title = "エコトープ"
 	eq(p.ecotope(Planet.latlon(-85, 60)), Planet.Eco.SNOW, "極地は雪"); eq(p.ecotope(Planet.latlon(0, -150)), Planet.Eco.WATER, "海は水")
 	var seen := {}

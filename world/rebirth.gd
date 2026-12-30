@@ -152,16 +152,13 @@ static func tints(p: Planet) -> Array:
 	var soil: Color = p.body.cols[0].srgb_to_linear()
 	return [Shape.v3(soil.lerp(Color(.12, .12, .12), .4)), Shape.v3(soil.lerp(Color.WHITE, .3)) * .5]
 
-# 初めて使う瞬間に描き方の支度で止まらないよう、見えない大きさで少しの間だけ描く。描き続けると、使わない時も毎コマ 1ms ほどかかる。隠したあとも材質を抱えているので、支度した描き方は捨てられない
+# 描き方の支度 (Fx.glimpse)
 static func warm(cam: Node3D) -> void:
-	const FRAMES := 60
-	var tree := cam.get_tree(); var root := Node3D.new(); cam.add_child(root); var tint := [Vector3.ONE * .3, Vector3.ONE * .3]
-	for m: Material in [Themes.mat(Color.GRAY), Flora.leaf(Color.GREEN)]: var o := MeshInstance3D.new(); o.mesh = Shape.box(1, 1, 1); o.material_override = reborn(m, tint); o.position = Vector3(0, 0, -2); o.scale = Vector3.ONE * 1e-5; root.add_child(o)   # 影を描く版の支度も要るので、影も落とす
+	var root := Fx.glimpse(cam); var tint := [Vector3.ONE * .3, Vector3.ONE * .3]
+	for m: Material in [Themes.mat(Color.GRAY), Flora.leaf(Color.GREEN)]: var o := MeshInstance3D.new(); o.mesh = Shape.box(1, 1, 1); o.material_override = reborn(m, tint); o.scale = Vector3.ONE * 1e-5; root.add_child(o)   # 影を描く版の支度も要るので、影も落とす
 	for n in [_many(_chip(), 1, _dyed("swarm", tint)), _many(QuadMesh.new(), 1, _dyed("plume", tint))]:
-		n.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO)); n.multimesh.set_instance_custom_data(0, Color(0, 0, 0, 0)); n.position = Vector3(0, 0, -2); root.add_child(n)
-	Fx.circle(root, Vector3(0, 0, -2), Vector3.BACK, 1e-5, Color.BLACK, 0, 1e9)   # 陣
-	for i in FRAMES: await tree.process_frame
-	if is_instance_valid(root): root.hide()
+		n.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO)); n.multimesh.set_instance_custom_data(0, Color(0, 0, 0, 0)); root.add_child(n)
+	Fx.circle(root, Vector3.ZERO, Vector3.BACK, 1e-5, Color.BLACK, 0, 1e9)   # 陣
 
 # --- 舞うかけらと塵 ---
 static func _chip() -> Mesh: var m := PrismMesh.new(); m.size = Vector3(1, .7, .45); m.left_to_right = .3; return m
