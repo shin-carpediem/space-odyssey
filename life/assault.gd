@@ -110,22 +110,38 @@ static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Ve
 	var long := line[0].distance_to(line[1]) * p.R; var mid := line[0].slerp(line[1], .5)
 	if loose.is_empty(): loose = _loose(p, line)
 	Trench.carve(p, line, HALF, DEPTH); g.settle_ship(); g.progress.save_soon()
-	var force := Force.new(p, p.cities)   # 飛んだ木や岩も、街の中へは落とさない
+	var wood := _wood(p)
 	var b := Fx.beam(n, col); var h := Fx.halo(n, from, col, 260); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
 	Fx.light(p, _ground(p, mid) + mid * 60, col, long, 5, SWEEP + 1)
 	Fx.flow(n, func(q: float):
 		var k := minf(q * 1.45, 1); var fade := clampf((1 - q) / .31, 0, 1); var at := _ground(p, line[0].slerp(line[1], k)); g.shake = maxf(g.shake, 5.0 * fade)
 		Fx.span(b, from, at, 13 * fade + .01); Fx.put(h, "fade", fade * bright)
 		while done[0] < loose.size() and loose[done[0]][0] <= k:
-			var t: Fragile = loose[done[0]][1]; p.set_broken(t, true); if done[0] < 40: g.magic._fling(force, t.slots[-1 if t.at.origin.distance_to(g.cam.global_position - p.global_position) > Planet.NEAR else 0].mesh, t.at, _ground(p, line[0].slerp(line[1], loose[done[0]][0])), 0.0, 0, false, false)
+			var t: Fragile = loose[done[0]][1]; p.set_broken(t, true); if done[0] < 40: wood.call(t.slots[-1 if t.at.origin.distance_to(g.cam.global_position - p.global_position) > Planet.NEAR else 0].mesh, t.at, _ground(p, line[0].slerp(line[1], loose[done[0]][0])))
 			done[0] += 1
 		while done[1] <= steps and float(done[1]) / steps <= k:
-			var d := line[0].slerp(line[1], float(done[1]) / steps); var o := _ground(p, d); Shape.spray(p, o, DUST, 34, 58, 3.0, d, 1.6, col); if done[1] % 4 == 0: Fx.burst(p, o + d * 8, col, 34, 1.2)
+			var d := line[0].slerp(line[1], float(done[1]) / steps); var o := _ground(p, d); var clods := Shape.spray(p, o, DUST, 34, 58, 3.0, d, 1.6); clods.mesh.material = _clod(col); clods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if done[1] % 4 == 0: Fx.burst(p, o + d * 8, col, 34, 1.2)
 			if done[1] == 1: _smoke(n, p, line)   # 放つコマに重ねない
 			done[1] += 1
 		if not done[2] and g.on_foot() and _over(p, line, g.walker.pos - p.position) and _along(line, (g.walker.pos - p.position).normalized()) <= k: done[2] = true; _hurl(g, p, line),
 		SWEEP * 1.45).tween_callback(func(): for q in b: q.queue_free(); h.queue_free())
 	n.create_tween().tween_callback(n.queue_free).set_delay(7)
+
+# 飛ばされた木と岩を、まとめて動かす。戻り値を (形, 立っていた所, 飛ばす元) で呼ぶたびに、一つ飛び立つ。街の中へは落とさず、影も落とさない
+static func _wood(p: Planet) -> Callable:
+	const SEC := 9.0
+	var root := Node3D.new(); root.name = "wood"; p.add_child(root); var force := Force.new(p, p.cities); var up := []; var now := [0.0]
+	Fx.flow(root, func(q: float):
+		now[0] = q * SEC
+		for w in up:
+			var n: MeshInstance3D = w[0]; var xf: Transform3D = w[1]; var s: float = now[0] - w[2]; var sec: float = w[6]
+			if s > sec + .7: n.visible = false; continue
+			var k := minf(s, sec); var to: Vector3 = xf.origin + w[3] * k - xf.origin.normalized() * Magic.FALL * k * k / 2
+			n.transform = Transform3D((Basis(w[4], w[5] * k) * xf.basis) * maxf(1 - maxf(s - sec, 0) / .7, .01), force.outside(to) if w[7] else to)
+		up.assign(up.filter(func(w): return w[0].visible)), SEC).tween_callback(root.queue_free)
+	return func(mesh: Mesh, xf: Transform3D, from: Vector3):
+		var n := MeshInstance3D.new(); n.mesh = mesh; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.transform = xf; root.add_child(n)
+		var q := Magic._toss(mesh, xf, from, 0, 0); up.append([n, xf, now[0]] + q + [force.near(xf.origin, q[0].length() * q[3] + 20)])
 
 # 線の上の木と岩を、[線に沿った所 0〜1, 物, 芯からの隔たり] で、始点に近い順に。線にかかる地形だけを見る (まわりを丸ごと集めて並べると、放つ瞬間に画面が止まる)
 static func _loose(p: Planet, line: Array[Vector3]) -> Array:
@@ -154,6 +170,8 @@ static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
 
 # 土煙の材質。一つを使い回す。放つたびに作ると、消えるたびに描き方の支度がやり直しになり、画面が止まる
 static func _haze() -> Material: return Fx._keep("haze", func(): return Shape.shader("dust", {"col": Color(.43, .36, .28), "tex": load("res://life/dust.png")}))   # 大きな板が画面を何枚も覆うので、重い計算はしない
+
+static func _clod(col: Color) -> Material: return Fx._keep("clod%s" % col.to_html(), func(): return Shape.shader("rubble", {"tint": DUST, "ember": col}))   # 噴き上がる土くれ。どこから出る分も、同じ材質
 
 # 溝に沿って低く湧き上がり、ゆっくり流れる土煙
 static func _smoke(to: Node3D, p: Planet, line: Array[Vector3]) -> void:

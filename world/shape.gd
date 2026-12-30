@@ -72,7 +72,7 @@ static func bone(a: Vector3, b: Vector3, r0: float, r1: float, m: Material) -> A
 	return [cyl(r1, r0, a.distance_to(b), 9), Transform3D(Basis(x, y, x.cross(y)), (a + b) / 2), m]
 
 # 四方に散って消える粒。明るい色(1を超える値)は光って見える
-static func spray(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec: float, up := Vector3.ZERO, big := 1.0, ember := Color.BLACK) -> void:
+static func spray(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec: float, up := Vector3.ZERO, big := 1.0, ember := Color.BLACK) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var m: Material = shader("rubble", {"tint": col, "ember": ember})   # 土くれや岩は、石の肌で日に照らされる
 	if col.v > .75: var lit := StandardMaterial3D.new(); lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lit.albedo_color = col; m = lit   # 火花は光る
@@ -89,4 +89,4 @@ static func spray(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec
 	to.add_child(p)
 	p.emitting = true
 	var t := p.create_tween()
-	t.tween_interval(sec + .3); t.tween_callback(p.queue_free)
+	t.tween_interval(sec + .3); t.tween_callback(p.queue_free); return p
