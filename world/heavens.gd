@@ -206,6 +206,6 @@ func _settle(eye: Vector3, near: Planet, up: Vector3, e: float, dim: float, clea
 	var towns := near.cities.map(func(c): return [c.origin().distance_to(at), c]); towns.sort_custom(func(p, q): return p[0] < q[0])
 	var town: Array[Vector4] = []; var town_d := PackedFloat32Array()
 	for t in towns.slice(0, 2):
-		var d: Vector3 = (t[1].origin() + t[1].center * 25 - at).normalized(); town.append(Vector4(d.x, d.y, d.z, dim * clear * .24 * smoothstep(5000, 1200, t[0]) * smoothstep(t[1].radius * .6, t[1].radius * 2.5, t[0]))); town_d.append(t[0])
+		var d: Vector3 = (t[1].origin() + t[1].center * 25 - at).normalized(); town.append(Vector4(d.x, d.y, d.z, dim * clear * .24 * smoothstep(5000, 1200, t[0]) * smoothstep(t[1].wide * .6, t[1].wide * 2.5, t[0]))); town_d.append(t[0])
 	for k in [["r", near.R], ["eye", at], ["eye_h", at.length() - near.R - _vale_h], ["sea_h", near.sea - _vale_h], ["low", low * damp * lerpf(.0095, .0045, dim)], ["far", low * lerpf(.0010, .0006, dim) * (1 - exp(-hi)) / hi], ["town", town], ["town_d", town_d]]:
 		_mist.set_shader_parameter(k[0], k[1])

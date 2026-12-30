@@ -4,9 +4,13 @@ render_mode unshaded,cull_disabled,depth_draw_never,fog_disabled;
 global uniform float game_time; global uniform float earthly;
 #include "noise.gdshaderinc"
 uniform vec3 sun; uniform vec3 tint=vec3(1.0); uniform float cover=0.5; uniform float seed;
-varying vec3 dir;
-void vertex(){ dir=normalize(VERTEX); }
+uniform float sea=0.0; // 海面の半径。海がなければ 0
+varying vec3 dir; varying vec3 at; varying vec3 eye;
+void vertex(){ dir=normalize(VERTEX); at=VERTEX; eye=(inverse(MODEL_MATRIX)*vec4(CAMERA_POSITION_WORLD,1.0)).xyz; }
 void fragment(){
+	if(sea>0.0){ // 水平線の向こうの雲。海は奥行きを書かないので、視線が先に海面へ当たる所では、ここで消す
+		vec3 way=at-eye; float far=length(way); float b=dot(eye,way)/far, c=dot(eye,eye)-sea*sea, k=b*b-c; if(c>0.0&&b<0.0&&k>0.0&&-b-sqrt(k)<far) discard;
+	}
 	vec3 p=dir*5.0+seed+game_time*0.003;
 	float n=fbm(p+fbm(p*2.0)*0.9); float fine=fbm(p*7.0+n*2.0);   // 大きなかたまりの縁を、細かなちぎれ雲でほぐす
 	float wisp=fbm(p*31.0+fine*3.0); n+=(fine-0.5)*0.34+(wisp-0.5)*0.12;

@@ -4,12 +4,16 @@ float trench_q(int i,vec3 d,float rad,out vec3 off,out float wide){ // 芯から
 	vec3 a=trench_a[i].xyz, ab=trench_b[i].xyz-a; vec3 c=normalize(a+ab*clamp(dot(d-a,ab)/max(dot(ab,ab),1e-12),0.0,1.0));
 	float s=distance(a,c)*rad/trench_a[i].w; wide=trench_a[i].w*(1.0+0.12*sin(s*1.7)+0.07*sin(s*4.3+1.0)); off=d-c; return length(off)*rad/wide;
 }
-vec4 trenched(vec3 d,float rad){ // xyz: 傾き、w: 高さ
+void shore(float up,vec3 lie,inout float high,inout vec3 lean){ // 縁は、海の中では盛り上がらない。丸い穴も溝も同じ。up はえぐれる前の地面の、海面からの高さ。20 は Planet.SHORE、0.3 は 6/20
+	if(high>0.0){ float y=clamp(up/20.0,0.0,1.0), k=y*y*(3.0-2.0*y); lean=lean*k+high*0.3*y*(1.0-y)*lie; high*=k; }
+}
+vec4 trenched(vec3 d,float rad,float up,vec3 lie){ // xyz: 傾き、w: 高さ
 	vec4 o=vec4(0.0);
 	for(int i=0;i<trench_n;i++){
 		vec3 a; float w; float q=trench_q(i,d,rad,a,w); if(q>=1.7) continue;
 		float x=(q-1.08)/0.22; float g=0.24*exp(-x*x); float deep=trench_b[i].w;
-		o.w+=deep*(g-max(0.0,1.0-q*q)); o.xyz+=a/max(length(a),1e-6)*deep/w*(g*-2.0*x/0.22+(q<1.0?2.0*q:0.0));
+		float high=deep*(g-max(0.0,1.0-q*q)); vec3 lean=a/max(length(a),1e-6)*deep/w*(g*-2.0*x/0.22+(q<1.0?2.0*q:0.0));
+		shore(up,lie,high,lean); o.w+=high; o.xyz+=lean;
 	}
 	return o;
 }

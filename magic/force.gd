@@ -64,8 +64,8 @@ func press(at: Vector3, r: float, from := _from) -> void:
 		var dir := at.normalized(); var gap := c.distance(dir) - c.span()
 		if gap >= r * SHIVER or not _felt: continue
 		var spot := dir * (c.R + c.h + c.film(dir))
-		if gap >= 0: spot = (c.center + (dir - c.center).normalized() * c.span() / c.R).normalized() * (c.R + c.h + maxf(r - gap, r * .3) * .25)
-		elif not _within(c, from): spot = _cross(from, dir * (c.R + c.h), func(q): return _within(c, q))
+		if gap >= 0: spot = (c.center + (dir - c.center).normalized() * c.span() / c.R).normalized() * (c.R + c.h + c.sill(dir) + maxf(r - gap, r * .3) * .25)
+		elif not _within(c, from): spot = _cross(from, dir * (c.R + c.h + c.sill(dir)), func(q): return _within(c, q))
 		_felt.call(c, spot, clampf(r / 90, .4, 1.5) * (1 - .6 * clampf(gap / r / SHIVER, 0, 1)))
 
 # a から b へ進んで、within が初めて真になる所

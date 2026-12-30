@@ -9,6 +9,7 @@ class Building:
 	var id: String
 	var x: float; var z: float
 	var radius: float; var top: float   # 円柱とみなした当たり判定
+	var y := 0.0                # 足もとの高さ (街の敷地から)。広い街の外れだけ 0 でない
 	var broken := false
 
 class Passerby extends Person:
@@ -39,21 +40,9 @@ class Ride:   # 通りを走る車や自転車
 
 var rides: Array[Ride] = []
 var map := {}                # 実在の街の道 (world/streets.json の一項目)。空なら碁盤の目
-var flip := false            # 地図を東西に裏返して使う
 var tile := -1               # world/streets.png の何番目の地図か
 var routes: Array = []       # 道の網をたどる道筋 [点の列, 道のり, 道の半分の幅]
 static var _streets := {}
-# 地図を東西に裏返した写し。位置は x を、向きは角度を逆にする
-static func laid(src: Dictionary, mirror: bool) -> Dictionary:
-	if not mirror or src.is_empty(): return src
-	var out := src.duplicate()
-	for k: Array in [["n", 2, [0]], ["trees", 2, [0]], ["lots", 4, [0, 3]], ["lamps", 3, [0, 2]], ["gates", 3, [0, 2]]]:
-		var a: Array = src[k[0]].duplicate()
-		for j in range(0, a.size(), k[1]):
-			for o: int in k[2]: a[j + o] = -a[j + o]
-		out[k[0]] = a
-	return out
-
 static func streets() -> Dictionary:
 	if _streets.is_empty(): _streets = JSON.parse_string(FileAccess.get_file_as_string("res://world/streets.json"))
 	return _streets
@@ -67,6 +56,11 @@ var east: Vector3; var south: Vector3
 var h: float                 # 敷地の高さ
 var R: float
 var radius := 250.0        # 平らにならす敷地。街ごとに違う
+var wide := 250.0          # 街の広さ。地球では敷地と同じ (広い街は Town)
+var begun := false         # 建て始めたか
+func reach() -> float: return REACH   # 建物の当たりを調べる範囲
+func taken(_dir: Vector3) -> bool: return true   # この向きが、道と家でふさがっているか
+func sight() -> float: return 500.0   # 住人と乗り物を描く距離
 var buildings: Array[Building] = []
 var people: Array[Passerby] = []
 var vehicles: Array[Vehicle] = []
@@ -75,7 +69,7 @@ var _rubble := {}            # 壊れた建物の id -> 瓦礫
 static var _rubble_mesh: Mesh
 
 func _init(dir: Vector3, height: float, planet_r: float, size := 250.0, turn := 0.0) -> void:
-	center = dir; h = height; R = planet_r; radius = size
+	center = dir; h = height; R = planet_r; radius = size; wide = size
 	east = Vector3.UP.cross(dir).normalized().rotated(dir, turn); south = east.cross(dir)
 
 func origin() -> Vector3: return center * (R + h)
@@ -88,7 +82,10 @@ func covers(dir: Vector3) -> bool: return distance(dir) < span()
 # 縁から gap m 外の向き。turn は東から測った角度
 func beside(turn: float, gap: float) -> Vector3: return at(cos(turn) * (span() + gap), -sin(turn) * (span() + gap)).origin.normalized()
 # pos (星の座標) にいる者は、街の中にいるか。円の頂より高い空は、敷地の上でも街の外
-func holds(pos: Vector3) -> bool: return covers(pos.normalized()) and pos.length() - R - h < roof()
+func holds(pos: Vector3) -> bool: return covers(pos.normalized()) and pos.length() - R - h - sill(pos.normalized()) < roof()
+# 円の床の、dir での高さ (街の高さから)。敷地の平らな地球の街では 0。縁の地面が起伏する広い街では Town が決める
+func sill(_dir: Vector3) -> float: return 0.0
+var brim: ImageTexture        # 縁の地面の高さを、東からの向きの順に並べた表。平らな街には無い
 # 守りの円が受けているあいだ、近くの住人は空を見上げる。k は 0〜1
 var _awe := 0.0
 func marvel(k: float) -> void: _awe = k
@@ -97,9 +94,9 @@ var _roof := [-1, 0.0]       # 測ったときの建物の数と、頂の高さ
 func roof() -> float:
 	if _roof[0] != buildings.size():
 		_roof = [buildings.size(), span() * .55]
-		for b in buildings: _roof[1] = maxf(_roof[1], minf((b.top + 6) / _swell(minf((Vector2(b.x, b.z).length() + b.radius) / span(), .97)), span() * 1.25))
+		for b in buildings: _roof[1] = maxf(_roof[1], minf((b.y + b.top + 6 - sill(at(b.x, b.z).origin.normalized())) / _swell(minf((Vector2(b.x, b.z).length() + b.radius) / span(), .97)), span() * (1.25 if brim == null else 2.0)))
 	return _roof[1]
-func film(dir: Vector3) -> float: return roof() * _swell(minf(distance(dir) / span(), 1))
+func film(dir: Vector3) -> float: return sill(dir) + roof() * _swell(minf(distance(dir) / span(), 1))
 # 半球より少しふくらませて、縁に近い塔もおさめる。2.5 は haven.gdshaderinc の SWELL と一致させること
 static func _swell(q: float) -> float: return pow(1 - pow(q, 2.5), 1 / 2.5)
 # 円の外でえぐられた地面の、dir に残る割合。敷地の中と縁では 0。縁の外は、穴の広さに見合う土手になる (r は穴の半径)。dent.gdshaderinc の bank と同じ式
@@ -168,7 +165,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	var landmark: Array = plan.centers[index % plan.centers.size()]
 	_attach(_place(Shape.merge(landmark[0]), [at(0, 0)], Fragile.BUILDING, prefix)[0], _add_building(prefix, 0, 0, landmark[1], landmark[2]), landmark[1], landmark[2])
 	var place := []; var owner := []
-	for k in style.kinds: place.append([]); owner.append([])
+	for k in style.kinds.size(): place.append([]); owner.append([])
 	var pick := func() -> int:   # 駅や灯台のような一つきりの形は、たまにだけ。街が名所だらけにならない
 		var k := rng.randi() % place.size()
 		return rng.randi() % place.size() if style.solo[k] and rng.randf() < .8 else k
@@ -197,7 +194,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			place[k].append(at(x, z, 0, (rng.randi() % 4) * PI / 2).scaled_local(Vector3(1, sc, 1)))
 			owner[k].append([_add_building(prefix, x, z, style.size[k][0], top), style.size[k][0], top])
 	for k in place.size():
-		var made := _place(style.kinds[k], place[k], Fragile.BUILDING, prefix)
+		var made := _place(mesh_of(style, k), place[k], Fragile.BUILDING, prefix)
 		for i in made.size(): _attach(made[i], owner[k][i][0], owner[k][i][1], owner[k][i][2])
 	# 街灯など: 交差点の角
 	var spots := []
@@ -220,22 +217,28 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			if Vector2(green[j], green[j + 1]).length() < radius - 16: rows.append(at(green[j], green[j + 1], 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
 		_place(style.tree, rows, Fragile.TREE, prefix)
 	if not map.is_empty(): _plan_routes(rng)
-	for i in 60:   # 通りを、その土地の生き物が行き交う
+	_people(style, rng, 60); _gates(); _traffic(style, index, rng, 0, 22); _movers(style, rng)
+
+# 通りを、その土地の生き物が行き交う
+func _people(style: Dictionary, rng: RandomNumberGenerator, count: int) -> void:
+	for i in count:
 		var p := Passerby.new(style.theme, rng.randi())
 		p.x = (rng.randi_range(-6, 5) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-170, 170)
 		p.span = rng.randf_range(8, 40); p.beat = rng.randf() * TAU; p.swap = rng.randf() < .5; p.line = rng.randi()
 		if not routes.is_empty(): p.route = routes[rng.randi() % routes.size()]; p.span = minf(p.span, p.route[1][-1] * .45); p.z = rng.randf_range(p.span, p.route[1][-1] - p.span)   # 道筋の端を越えない (端で立ち止まると、そこが交差点なら車をふさぐ)
 		crowd.add_child(p.node); people.append(p)
-	# ほかの街へつながる扉: 石の門に光の幕。中心を囲む四つ角に立つ
+# ほかの街へつながる扉: 石の門に光の幕。中心を囲む四つ角に立つ
+func _gates() -> void:
 	var door := door_mesh(Color(.35, .8, 1))
 	for i in 4:
 		var q := GATE * Vector2(1 if i & 1 else -1, 1 if i & 2 else -1); var turn := PI / 2 if i & 1 else -PI / 2
 		if not map.is_empty(): q = Vector2(map.gates[i * 3], map.gates[i * 3 + 1]); turn = map.gates[i * 3 + 2] + PI / 2
 		gates.append(q)
 		var mi := MeshInstance3D.new(); mi.mesh = door; mi.transform = at(q.x, q.y, 0, turn); add_child(mi)
-	# 通りを走る車(古い文明では荷車)と、住人がこぐ自転車。車は道の片側、自転車は端を行く
+# 通りを走る車(古い文明では荷車)と、住人がこぐ自転車。車は道の片側、自転車は端を行く
+func _traffic(style: Dictionary, index: int, rng: RandomNumberGenerator, from: int, to: int) -> void:
 	var wheels: Array = traffic(style.theme)
-	for i in 22:
+	for i in range(from, to):
 		var r := Ride.new(); var bike := i >= 12; var way := 1.0 if rng.randf() < .5 else -1.0
 		var mi := MeshInstance3D.new(); mi.mesh = wheels[-1] if bike else wheels[(i + index * 5) % (wheels.size() - 1)]; r.node.add_child(mi)
 		if bike:   # 乗り手は腰を落として前を起こし、脚でこぐ
@@ -251,8 +254,11 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		r.speed = way * (rng.randf_range(2.5, 4) if bike else rng.randf_range(5, 8)); r.swap = rng.randf() < .5
 		if not routes.is_empty(): r.route = routes[rng.randi() % routes.size()]; r.speed = absf(r.speed); r.side = 2.3 if bike else 1.7; r.s = rng.randf() * r.route[1][-1] * 2
 		crowd.add_child(r.node); rides.append(r)
-	for mk in plan.movers.size():
-		var m: Array = plan.movers[mk]
+
+# 街を巡る大きな乗り物
+func _movers(style: Dictionary, rng: RandomNumberGenerator) -> void:
+	for mk in style.plan.movers.size():
+		var m: Array = style.plan.movers[mk]
 		for i in m[1]:
 			var v := Vehicle.new()
 			v.node.mesh = style.movers[mk]
@@ -260,21 +266,24 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			v.speed = m[5] * rng.randf_range(.7, 1.2) * (1 if rng.randf() < .5 else -1); v.angle = rng.randf() * TAU
 			add_child(v.node); vehicles.append(v)
 
+# 道や家を置ける所か (広い街の外れだけ、野の起伏や水を避ける)
+func open(_x: float, _z: float, _room := 4.0) -> bool: return true
+
 # 道の網を、行き止まりや街の縁から、なるべくまっすぐにたどって道筋にする
 func _plan_routes(rng: RandomNumberGenerator) -> void:
-	var N: Array = map.n; var E: Array = map.e; var adj := {}; var wide := {}
+	var N: Array = map.n; var E: Array = map.e; var adj := {}; var width := {}
 	var pos := func(k: int) -> Vector2: return Vector2(N[k * 2], N[k * 2 + 1])
 	for j in range(0, E.size(), 3):
 		var a := int(E[j]); var b := int(E[j + 1])
-		if maxf(pos.call(a).length(), pos.call(b).length()) > radius - 14: continue
+		if maxf(pos.call(a).length(), pos.call(b).length()) > wide - 14 or not open(pos.call(a).x, pos.call(a).y) or not open(pos.call(b).x, pos.call(b).y): continue
 		for pair in [[a, b], [b, a]]:
 			if not adj.has(pair[0]): adj[pair[0]] = []
-			adj[pair[0]].append(pair[1]); wide[pair] = E[j + 2]
+			adj[pair[0]].append(pair[1]); width[pair] = E[j + 2]
 	if adj.is_empty(): return
 	var ends: Array = adj.keys().filter(func(k): return adj[k].size() == 1)
 	if ends.is_empty(): ends = adj.keys()
 	for tries in 300:
-		if routes.size() >= 40: break
+		if routes.size() >= (40 if wide == radius else 120): break
 		var cur: int = ends[rng.randi() % ends.size()]; var prev := -1; var seen := {cur: true}
 		var pts := PackedVector2Array([pos.call(cur)]); var cum := PackedFloat32Array([0.0]); var half := PackedFloat32Array()
 		while cum[-1] < 700:
@@ -286,7 +295,7 @@ func _plan_routes(rng: RandomNumberGenerator) -> void:
 				for k in nx:
 					var d: float = dir.dot((pos.call(k) - pos.call(cur)).normalized())
 					if d > best: best = d; pick = k
-			half.append(wide[[cur, pick]]); prev = cur; cur = pick; seen[cur] = true
+			half.append(width[[cur, pick]]); prev = cur; cur = pick; seen[cur] = true
 			pts.append(pos.call(cur)); cum.append(cum[-1] + pts[-1].distance_to(pts[-2]))
 		if cum[-1] < 60: continue
 		half.append(half[-1]); routes.append([pts, cum, half])
@@ -298,11 +307,15 @@ static func _on(rt: Array, s: float) -> Array:
 	return [a.lerp(b, clampf((s - cum[i - 1]) / maxf(cum[i] - cum[i - 1], .001), 0, 1)), (b - a).normalized(), rt[2][i - 1]]
 
 # 同じ文明の都市で使い回すメッシュ
+# 形は部品のまま持っておき、初めて建てる時に一つにまとめる
+static func mesh_of(style: Dictionary, k: int) -> ArrayMesh:
+	if style.kinds[k] is Array: style.kinds[k] = Shape.merge(style.kinds[k])
+	return style.kinds[k]
 static func meshes(theme: String) -> Dictionary:
 	var plan := Themes.build(theme)
 	var merged := func(k): return Shape.merge(k[0])
 	# 入れる建物には、同じ部品を組み替えた形を足す: 段つき、双子、別棟つき、三段の塔、L字、四棟の群れ、低い基壇つき
-	var kinds := []; var size := []; var solo := []
+	var kinds := []; var size := []; var solo := []; var vents := []   # vents: 形ごとの、湯気の出る所
 	var moved := func(parts: Array, t: Transform3D) -> Array: return parts.map(func(p): return [p[0], t * p[1], p[2]])
 	for k in plan.kinds:
 		var r: float = k[1]; var top: float = k[2]
@@ -328,8 +341,12 @@ static func meshes(theme: String) -> Dictionary:
 			forms.append(sq.call(.55, 1, -.42, 0) + sq.call(.55, .9, .42, 0, PI / 2)); tops.append(top)
 			forms.append(sq.call(.5, 1, -.42, -.4) + sq.call(.5, .85, .42, -.4, PI / 2) + sq.call(.5, .9, 0, .45, PI)); tops.append(top)
 			forms.append(sq.call(.8, 1, -.1, 0) + sq.call(.4, .7, .62, .5, PI / 2)); tops.append(top)
-		for i in forms.size(): kinds.append(Shape.merge(forms[i])); size.append([r, tops[i]]); solo.append(k.size() > 3)
-	return {"theme": theme, "plan": plan, "kinds": kinds, "size": size, "solo": solo, "movers": plan.movers.map(merged), "street": Themes.street(theme)}
+		var base := []   # 地球のほかの星の広い街では、斜面に建つ家を石積みで受ける (Town)。材質は家と同じなので、描く回数は増えない
+		if theme != "earth" and r > 3: var skin: Array = k[0].filter(func(p): return p[2] is ShaderMaterial); base = [Themes.B(r * 1.5, Town.PLINTH, r * 1.5, 0, .1 - Town.PLINTH, 0, skin[0][2])]
+		for i in forms.size():
+			var puffs: Array = forms[i].filter(func(p): return p[2] is ShaderMaterial and p[2].shader.resource_path.ends_with("steam.gdshader")); vents.append(puffs.map(func(p): return p[1].origin))
+			kinds.append(forms[i].filter(func(p): return not p in puffs) + base); size.append([r, tops[i]]); solo.append(k.size() > 3)
+	return {"theme": theme, "plan": plan, "kinds": kinds, "size": size, "solo": solo, "vents": vents, "movers": plan.movers.map(merged), "street": Themes.street(theme)}
 
 # 通りの乗り物の形: [車…, 自転車]。地球は見慣れた車、ほかの星の進んだ文明は浮く乗り物や一輪の車、古い文明は生き物が引く荷車
 static func traffic(theme: String) -> Array:
@@ -431,7 +448,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 	visible = dist < 9000
 	if dist > 2200: return
 	var dt := clampf(t - _t, 0, .1); _t = t
-	var zs := zones.filter(func(z): return not self in z[3] and z[0].distance_to(center) * R < z[1] + radius + 400).map(func(z): return [_flat(z[0]), z[1], z[2]])
+	var zs := zones.filter(func(z): return not self in z[3] and z[0].distance_to(center) * R < z[1] + span() + 400).map(func(z): return [_flat(z[0]), z[1], z[2]])
 	for v in vehicles:   # 街を巡る乗り物も、隕石が来れば外へ離れ、えぐれた跡には入らない
 		var a := v.angle + t * v.speed / v.radius
 		var z := _zone(Vector2(cos(a), sin(a)) * v.radius, zs)
@@ -442,8 +459,8 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 			var dir := tr.origin.normalized()
 			tr.origin = dir * (R + ground.call(dir))
 		v.node.transform = tr
-	crowd.visible = dist <= 500   # 遠い街の住人と乗り物は描かない
-	if dist > 500: return
+	crowd.visible = dist <= sight()   # 遠い街の住人と乗り物は描かない
+	if not crowd.visible: return
 	var me := _flat(cam.normalized())
 	var walkers := people.map(func(p): return p.at)
 	for i in rides.size():   # 住人と同じく、こちらのまわりへ寄せる
@@ -460,7 +477,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 			elif r.s > len * 2 - 3: th = PI + PI * (r.s - len * 2 + 3) / 6
 			ahead = (_on(r.route, minf(u + 2, len))[0] - _on(r.route, maxf(u - 2, 0))[0]).normalized().rotated(th)
 			px = q[0].x + ahead.y * r.side; pz = q[0].y - ahead.x * r.side; room = q[2] + .7 - r.side   # 歩道までの間。細い道では、すぐ脇が歩道
-		r.node.visible = Vector2(px, pz).length() < radius - 12
+		r.node.visible = Vector2(px, pz).length() < wide - 12
 		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO
 		var fast := 16.0 if r.who else 30.0
 		if not z.is_empty() and not z[2]: r.node.visible = false; r.run = 0   # えぐれた跡には誰も入らない
@@ -491,7 +508,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		if not p.route.is_empty():   # 道筋の歩道を行き来する
 			var q: Array = _on(p.route, clampf(s, 0, p.route[1][-1])); var edge: float = (q[2] + .8) * (1.0 if p.swap else -1.0)
 			px = q[0].x + q[1].y * edge; pz = q[0].y - q[1].x * edge; walk = q[1] * (1.0 if fw else -1.0)
-		if Vector2(px, pz).length() > radius - 12: p.node.visible = false; p.at = Vector2.INF; continue
+		if Vector2(px, pz).length() > wide - 12: p.node.visible = false; p.at = Vector2.INF; continue
 		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO
 		if not z.is_empty() and not z[2]: p.node.visible = false; p.at = Vector2.INF; p.run = 0; continue   # えぐれた跡には誰も入らない
 		if not z.is_empty(): p.away = (Vector2(px, pz) - z[0]).normalized(); p.run += 13 * dt; out = p.away   # 技や隕石から走って逃げる
@@ -527,10 +544,17 @@ func gate_near(pos: Vector3) -> int:
 	return -1
 
 func person_near(pos: Vector3) -> Passerby:
-	if pos.distance_to(origin()) > 400: return null
+	if pos.distance_to(origin()) > wide + 150: return null
 	for p in people:
 		if p.node.position.distance_to(pos) < 4: return p
 	return null
+
+# 車や自転車にも当たる
+func _off_rides(pos: Vector3, x: float, z: float, alt: float, margin: float) -> Vector3:
+	for r in rides:
+		var q := Vector2(x, z).distance_to(r.at)
+		if alt < 2 and q < r.size + margin: var o := (Vector2(x, z) - r.at) / maxf(q, .01) * (r.size + margin); return (center + (east * (r.at.x + o.x) + south * (r.at.y + o.y)) / R).normalized() * pos.length()
+	return pos
 
 # 建物を円柱とみなして押し戻す
 func push_out(pos: Vector3, margin: float) -> Vector3:
@@ -540,9 +564,8 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 	var k: float = R / up.dot(center)
 	var x: float = up.dot(east) * k; var z: float = up.dot(south) * k
 	var alt: float = pos.length() - R - h
-	for r in rides:   # 車や自転車にも当たる
-		var q2 := Vector2(x, z).distance_to(r.at)
-		if alt < 2 and q2 < r.size + margin: var o := (Vector2(x, z) - r.at) / maxf(q2, .01) * (r.size + margin); return (center + (east * (r.at.x + o.x) + south * (r.at.y + o.y)) / R).normalized() * pos.length()
+	var off := _off_rides(pos, x, z, alt, margin)
+	if off != pos: return off
 	for b in buildings:
 		if b.broken: continue
 		var dx := x - b.x; var dz := z - b.z

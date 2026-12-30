@@ -7,7 +7,7 @@ func run() -> void:
 	var solar := Galaxy.bodies(Galaxy.START, "x")
 	for b in solar:
 		if not b.landable(): continue
-		var p := made(b); var want: int = 24 if b.map else Themes.INFO[b.theme].get("towns", 16)
+		var p := made(b); var want: int = 24 if b.map else Themes.TOWNS.get(b.theme, 0)
 		check(p.cities.size() <= want and (p.cities.size() == want or p.lots.size() < want), "%s の街 %d" % [b.name, p.cities.size()])
 		check(range(p.cities.size()).all(func(i): return p.cities[i] == p.lots[i] and p.cities[i].title == (Planet.EARTH_CITIES[i][0] if b.map else Themes.city_name(b.theme, i, 1))), b.name + ": 残る街の番号と名は、減らす前と同じ")
 		if b.map: p.free(); continue
@@ -17,7 +17,17 @@ func run() -> void:
 			for q in 9: var at: Vector3 = c.at(cos(q * .7) * q * 20, sin(q * .7) * q * 20).origin.normalized(); bad += int(p.in_city(at) or not is_equal_approx(p.natural_height(at), Gem.land(p, at) if b.gem else p._raw_height(at)) and p._sites.all(func(s): return s.origin.distance_to(at * p.R) > 200) and p.cities.all(func(o): return o.distance(at) > o.radius + 180))
 		check(bad == 0, "%s: 街の建たない敷地は、元の野山に戻る (外れ %d)" % [b.name, bad])
 		if b.gem: gems.append(b)
+		p.build_cities(); var ends := {}   # 街の扉は、どれも行き先がある。街が一つきりでも
+		for c in p.cities:
+			for i in c.gates.size():
+				var from: Vector3 = c.at(c.gates[i].x, c.gates[i].y).origin; var to := p.gate_near(from); var ok: bool = not to.is_empty() and to[0] != c and to[1].distance_to(from) > 300
+				if ok: ends[to[1]] = true; var d: Vector3 = to[1].normalized(); ok = p.height(d) > p.sea and p.push_out(d * (p.R + p.height(d)), .5).distance_to(d * (p.R + p.height(d))) < .05
+				check(ok, "%s %s の扉 %d は、同じ星の別の所へ通じる" % [b.name, c.title, i])
+			check(c.gates.size() == 4)
+			wide(p, c)
+		if p.cities.size() == 1: eq(ends.size(), 4, b.name + ": 扉ごとに行き先が違う")
 		p.free()
+	eq(solar.filter(func(b): return b.landable()).map(func(b): return [b.name, 24 if b.map else Themes.TOWNS.get(b.theme, 0)]), [["水星", 1], ["金星", 1], ["地球", 24], ["月", 1], ["火星", 2], ["エウロパ", 0], ["ガニメデ", 1], ["チタニア", 0], ["トリトン", 2]], "星ごとの街の数")
 	title = "水晶の星"
 	check(not gems.is_empty(), "太陽系に水晶の星がある")
 	for b in gems: crystal(b)
@@ -49,6 +59,26 @@ static func mark(p: Planet) -> String:   # 水晶の星は姿を作り直した�
 
 func made(b: Body) -> Planet:
 	var p := Planet.new(); root.add_child(p); p.setup(b, 1); return p
+
+# 広い街: 道も遺構も野の扉もふさがず、外れまで建物と住人があり、目印がいちばん高い
+func wide(p: Planet, c: Town) -> void:
+	var name := "%s %s" % [p.body.name, c.title]; var N: Array = c.map.n; var E: Array = c.map.e; var walls := 0; var on_road := 0; var steps := 0; var lost := 0
+	for i in range(0, E.size(), 3):
+		var a := Vector2(N[E[i] * 2], N[E[i] * 2 + 1]); var b := Vector2(N[E[i + 1] * 2], N[E[i + 1] * 2 + 1]); var n := int(a.distance_to(b) / 8) + 1
+		for k in n:
+			var q := a.lerp(b, k / float(n)); if not c.open(q.x, q.y): lost += 1; continue
+			var at := c.at(q.x, q.y).origin; steps += 1; on_road += int(p.push_out(at, .5).distance_to(at) > .3)
+	eq(lost, 0, name + ": 道は、丘や水に突き当たって消えない")
+	var deg := {}; for i in E.size(): if i % 3 < 2: deg[E[i]] = deg.get(E[i], 0) + 1
+	var bare := deg.keys().filter(func(k): return deg[k] == 1 and not c.buildings.any(func(b): return Vector2(b.x - N[k * 2], b.z - N[k * 2 + 1]).length() < 16)); check(bare.is_empty(), "%s: 道の行き止まりには、家か大きな物が立つ %s" % [name, bare.map(func(k): return [N[k * 2], N[k * 2 + 1]])])
+	var hang := c.things.filter(func(f): return f.building and f.building != c.buildings[0] and range(8).any(func(i): return c.R + c.h + c.rise(f.building.x + cos(i * PI / 4) * f.building.radius * .7, f.building.z + sin(i * PI / 4) * f.building.radius * .7) < f.at.origin.length() - Town.PLINTH * f.at.basis.y.length() - .5)).size(); check(hang < 3, "%s: 斜面の家の石積みは、低い側でも地面に届く (浮く %d)" % [name, hang])
+	check(steps > 500 and on_road < steps * .01, "%s: 道は歩いて通れる (%d か所のうち、ふさがる %d)" % [name, steps, on_road])
+	for r in p.ruins: for z in range(40, 125, 5): var at: Vector3 = r.transform * Vector3(0, 0, z); walls += int(c.push_out(at, .6).distance_to(at) > .01)
+	for d in p.doors: var at := d.position + d.basis.z * 4.5; walls += int(c.push_out(at, .6).distance_to(at) > .01)
+	eq(walls, 0, name + ": 遺構の参道も、野の扉の前も、建物でふさがない")
+	var far := c.buildings.filter(func(b): return Vector2(b.x, b.z).length() > c.wide * .6); var tops := c.buildings.map(func(b): return b.top); tops.sort()
+	check(c.wide >= 300 and far.size() > maxi(c.buildings.size() / 16, 20) and c.buildings[0].top >= tops[-2], "%s: 半径 %d、建物 %d (外れに %d)。中心の目印 %d m がいちばん高い" % [name, c.wide, c.buildings.size(), far.size(), c.buildings[0].top])
+	check(c.buildings.all(func(b): return b.id.begins_with("w:")) and c.people.size() >= 40 and (c.vehicles.size() > 0 or p.body.theme == "ancient") and c.routes.size() >= 20, "%s: 前の記録の建物と鍵が重ならず、住人 %d と乗り物 %d が道筋 %d を行く" % [name, c.people.size(), c.vehicles.size(), c.routes.size()])
 
 func crystal(b: Body) -> void:
 	var p := made(b)

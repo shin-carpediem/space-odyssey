@@ -11,7 +11,12 @@ const vec3 GLINT=vec3(0.5,0.72,1.0); const float CLOUDY=0.07;
 #endif
 uniform sampler2D depth_tex:hint_depth_texture,filter_nearest;
 varying vec3 lp;
+#ifndef POOL
+varying float dry; // 目が海面より上なら正
+void vertex(){ lp=VERTEX; dry=length((inverse(MODEL_MATRIX)*vec4(CAMERA_POSITION_WORLD,1.0)).xyz)-length(VERTEX); }
+#else
 void vertex(){ lp=VERTEX; }
+#endif
 #ifdef POOL
 uniform sampler2D tex:repeat_enable,filter_linear_mipmap;
 float nz(vec3 p){ return texture(tex,p.xz*0.1+p.y*0.07).r; } // 滝つぼは目の前で画面を埋めるので、模様を計算せず画像から読む
@@ -21,6 +26,9 @@ float nz(vec3 p){ return vnoise(p); }
 float wave(vec3 p,float t){ return vnoise(p*0.045+t*0.25)*1.6+vnoise(p.yzx*0.17+t*0.5)*0.55+vnoise(p*0.6-t*0.8)*0.18+vnoise(p.zxy*2.1+t*1.3)*0.05; }
 #endif
 void fragment(){
+#ifndef POOL
+	if(dry>0.0&&!FRONT_FACING) discard; // 星の裏側の海。水平線のきわでは海の底に隠れず、手前の海の上に灰色の帯になって重なる。海の中から見上げる面は残す
+#endif
 	float d=length(VERTEX); float t=game_time*0.7; float near=smoothstep(1400.0,30.0,d);
 	vec3 e=vec3(0.25+d*0.004,0.0,0.0); float w0=wave(lp,t);
 #ifdef POOL

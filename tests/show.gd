@@ -32,7 +32,7 @@ func names() -> void:
 	seen.clear()
 	for k in Themes.CITY:
 		for i in 16: var n := Themes.city_name(k, i, Galaxy.START); check(not digit.search(n) and not seen.has(n), "街の名が重なる " + n); seen[n] = true
-	check(Themes.INFO.keys().all(func(k): return k == "earth" or Themes.CITY.has(k)), "どの文明にも街の名がある")
+	check(Themes.INFO.keys().all(func(k): return k == "earth" or Themes.CITY.has(k) == Themes.TOWNS.has(k)), "街のある文明には、街の名がある")
 
 func helping() -> void:
 	title = "説明"

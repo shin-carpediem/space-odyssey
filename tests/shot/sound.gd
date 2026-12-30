@@ -2,7 +2,7 @@ extends "res://tests/play.gd"
 # 音の録り: 場面ごとに全体の出口を録って wav に書く。画面は要らず、ブラウザも使わない (実時間で進む)。
 # 使い方: SCENE=meadow OUT=/置き場 godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd
 #   --headless だけだと音が約 0.09 秒刻みでしか出始めず、足音の間が狂って録れるので、本物の出力 (Mac は CoreAudio) を使う。スピーカーには出ない
-#   SCENE: start (始まりから8秒を10回、start_0〜9.wav) startlong (始まりから75秒) meadow forest shore rain night gale step_grass step_soil step_stone step_snow step_water hall world_<文明> space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい) spells (九つの技を順に) barrage (嵐の岸を走りながら技を連発)
+#   SCENE: start (始まりから8秒を10回、start_0〜9.wav) startlong (始まりから75秒) meadow forest shore rain night gale step_grass step_soil step_stone step_snow step_water hall world_<文明> space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい) spells (九つの技を順に) mend (森を壊して元へ戻す。見た目の節目も書く) barrage (嵐の岸を走りながら技を連発)
 var out := OS.get_environment("OUT")
 var earth: Planet
 var rec := AudioEffectRecord.new()
@@ -48,7 +48,7 @@ func run() -> void:
 	var flat := func(d: Vector3) -> bool: return earth.height(d) > earth.sea + 3 and not earth.in_city(d, 250) and earth.normal_at(d).dot(d) > .985
 	var eco := func(e: Planet.Eco, lit: float) -> Vector3: return find(func(d): return d.dot(sun) * signf(lit) > absf(lit) and absf(d.y) < .7 and earth.ecotope(d) == e and flat.call(d))
 	if scene in ["meadow", "spells"]: await down(earth, eco.call(Planet.Eco.GRASS, .4))
-	elif scene == "forest": await down(earth, eco.call(Planet.Eco.FOREST, .4))
+	elif scene in ["forest", "mend"]: await down(earth, eco.call(Planet.Eco.FOREST, .4))
 	elif scene in ["shore", "loud", "barrage"]: await down(earth, find(func(d): return d.dot(sun) > .4 and absf(d.y) < .7 and earth.height(d) > earth.sea and earth.height(d) < earth.sea + 1.2 and not earth.in_city(d, 100)))
 	elif scene == "night": await down(earth, eco.call(Planet.Eco.GRASS, -.4))
 	elif scene == "rain" or scene == "gale": await down(earth, eco.call(Planet.Eco.GRASS, .4))
@@ -74,7 +74,17 @@ func run() -> void:
 	match scene:
 		"spells":   # 剣の雨と光条を初めに。最後に元へ戻す
 			await gaze(); tape(0); g.sound.spells.rang.connect(func(n, _at): print("RANG %.3f %s" % [(Time.get_ticks_msec() - clock) / 1000.0, n]))
-			for q in [["万剣降臨", 6], ["蒼穹貫光", 5], ["天断大刃", 4.5], ["次元断裂", 6], ["岩塊崩落", 7.5], ["暗黒太陽崩壊", 7.5], ["千樹縛鎖", 8], ["巨星隕墜", 10], ["万象再生", 11]]: mark(q[0]); cast(q[0]); await secs(q[1])
+			for q in [["万剣降臨", 6], ["蒼穹貫光", 5], ["天断大刃", 4.5], ["次元断裂", 6], ["岩塊崩落", 7.5], ["暗黒太陽崩壊", 7.5], ["千樹縛鎖", 8], ["巨星隕墜", 10], ["万象再生", 16.5]]: mark(q[0]); cast(q[0]); await secs(q[1])
+		"mend":
+			var me: Vector3 = g.walker.pos - earth.position
+			for f in earth.things_near(me, 300): earth.set_broken(f, true)
+			var d: Vector3 = (me + g.walker.facing * 60).normalized(); earth.dig(d * earth.R, 30, 10); await secs(2.5); await gaze(); tape(0); g.sound.spells.rang.connect(func(n, _at): print("RANG %.2f %s" % [(Time.get_ticks_msec() - clock) / 1000.0, n]))
+			cast("万象再生"); var r: Rebirth = earth.reborn; var told := {}
+			while is_instance_valid(r) and earth.reborn == r:
+				var near := r.held.values().filter(func(it): return it.close)
+				for q in [["穴が埋まりはじめる", r.now > .1 and earth.dip(d) > -9.9], ["穴が埋まる", earth.still()], ["目の前の木が組み上がりはじめる", near.any(func(it): return r.now >= it.start)], ["残りの木もそろう", r.now > Rebirth.BUILD and r.held.is_empty()]]: if q[1] and not told.has(q[0]): told[q[0]] = true; mark(q[0])
+				await process_frame
+			mark("すべて済む"); await secs(3)
 		"barrage":
 			await gaze(); tape(0); press(KEY_W, true); press(KEY_SHIFT, true)
 			for i in 32: cast(["万剣降臨", "蒼穹貫光", "暗黒太陽崩壊", "次元断裂", "天断大刃", "千樹縛鎖", "岩塊崩落", "巨星隕墜"][i % 8]); await secs(.5)

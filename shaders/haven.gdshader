@@ -8,13 +8,15 @@ uniform float r=250.0; uniform float R=4000.0; uniform float base=4000.0; unifor
 uniform float run=0.0; uniform float rise=0.0; uniform float seal=9.0; uniform float show=1.0; uniform float lum=1.0; // 円が走った割合 / 膜が立った割合 / 閉じてからの秒 / 消えるまでの残り / 空の明るさ
 uniform vec3 tint=vec3(0.86,0.94,1.0); uniform vec3 tint2=vec3(0.6,0.8,1.0); uniform float odd=0.0; // odd: 地球のほかの星。色が流れ、等高の筋がゆっくり昇る
 uniform float now=0.0; uniform int hit_n=0; uniform vec4 hit[8]; uniform float hit_p[8]; // 波紋: 当たった所 (m) と始まった時刻 / 強さ
+uniform sampler2D brim; uniform float hilly=0.0; uniform float spin=0.0; // 縁の地面の高さの表 / 起伏に沿うか / 走り出しの向き (東から何周)
 varying vec3 m; varying vec3 nn; varying float turn; varying float flat_;
 void vertex(){ // 網は、半径1の半球と、縁の平らな輪。星の丸みに沿わせて広げる
-	flat_=UV2.x; float q=length(VERTEX.xz); vec3 side=vec3(VERTEX.xz/max(q,1e-5),0.0).xzy; turn=UV.x;
+	flat_=UV2.x; float q=length(VERTEX.xz); vec3 side=vec3(VERTEX.xz/max(q,1e-5),0.0).xzy; turn=UV.x; float lift=0.0;
+	if(hilly>0.5){ bool hem=UV2.y<-5.0; if(!hem) q+=UV2.y*LIP/r; lift=brim_at(brim,spin+turn,hem?1:1+int(UV2.y))*pow(min(q,1.0),HEM)-(hem?16.0:0.0); if(flat_>0.001) lift=brim_at(brim,spin+turn,1+int(UV2.y)); } // すそを縁の地面に沿わせ、地面の下まで延ばす
 	float th=2.0*asin(min(q*r/(2.0*R),1.0)); vec3 up=vec3(side.x*sin(th),cos(th),side.z*sin(th));
-	float y=flat_>0.001?0.0:swell(min(q,1.0)); m=vec3(VERTEX.x*r,y*high,VERTEX.z*r);
+	float y=flat_>0.001?0.0:swell(min(q,1.0)); m=vec3(side.x*q*r,y*high,side.z*q*r);
 	nn=normalize(vec3(side.x,0.0,side.z)*pow(min(q,1.0),SWELL-1.0)/r+vec3(0.0,pow(y,SWELL-1.0)/high,0.0)+vec3(0.0,1e-7,0.0)); NORMAL=nn;
-	VERTEX=up*(base+m.y+flat_*0.3)-vec3(0.0,base,0.0);
+	VERTEX=up*(base+m.y+lift+flat_*0.3)-vec3(0.0,base,0.0);
 }
 void fragment(){
 	vec3 v=normalize(VERTEX); float dist=length(VERTEX);

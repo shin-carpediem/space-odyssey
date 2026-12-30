@@ -41,15 +41,12 @@ static func read(p: Planet, old: Array) -> Array[Planet.Crater]:
 		t.aim(q[7]); out.append(t)
 	return out
 
-# pos から r 以内にかかる溝を埋める。keep は Planet.fill と同じ
-static func fill(p: Planet, pos: Vector3, r: float, keep: float) -> bool:
+# pos から r 以内にかかる溝を、記録から消す
+static func fill(p: Planet, pos: Vector3, r: float) -> bool:
 	var list: Array = p.scars.trenches.get(p._crater_key(), []); var d := pos.normalized()
-	var hit := func(q) -> bool: return Trench.new(q)._off(d, 1.0) * p.R <= r + q[6]
-	if not list.any(hit): return false
-	if keep > 0:
-		for q in list: if hit.call(q): q[7] *= keep
-	else: p.scars.trenches[p._crater_key()] = list.filter(func(q): return not hit.call(q))
-	return true
+	var left := list.filter(func(q): return Trench.new(q)._off(d, 1.0) * p.R > r + q[6])
+	if left.size() == list.size(): return false
+	p.scars.trenches[p._crater_key()] = left; return true
 
 # 向き d に、溝がかかっているか。かかっていれば、そこにいちばん近い溝の芯 (逃げる元になる所)。なければ ZERO
 static func under(list: Array, d: Vector3, R: float) -> Vector3:
@@ -74,10 +71,11 @@ func _run() -> float: return 1.0 if goal <= 0 or from > 0 else clampf(t / RUN, .
 func _tip(run: float) -> Vector3: return a.lerp(b, run).normalized()
 func _core(d: Vector3, run: float) -> Vector3:
 	var ab := _tip(run) - a; return (a + ab * clampf((d - a).dot(ab) / maxf(ab.length_squared(), 1e-12), 0, 1)).normalized()
+func core(d: Vector3) -> Vector3: return _core(d, 1.0)
 func away(d: Vector3) -> float: return _off(d, 1.0) / 1.19   # 1.19 は、下の _q で幅がいちばん広がる所
 func _off(d: Vector3, run: float) -> float: return d.distance_to(_core(d, run))
 func _q(d: Vector3, R: float, run: float) -> float:   # 芯からの隔たりが、その場所の半幅の何倍か。幅はまっすぐに揃えず、ゆっくり広がり狭まる
 	var c := _core(d, run); var s := a.distance_to(c) * R / r; return d.distance_to(c) * R / (r * (1 + .12 * sin(s * 1.7) + .07 * sin(s * 4.3 + 1)))
 func lift(d: Vector3, R: float) -> float:
 	if d.distance_to(dir) * R > span + r * 2.1: return 0.0
-	var q := _q(d, R, _run()); return depth * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q)) if q < 1.7 else 0.0
+	return rim(_q(d, R, _run()))
