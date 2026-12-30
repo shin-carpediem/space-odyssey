@@ -62,8 +62,8 @@ static func loft(hw: float, rows: Array, m: Material) -> Array:
 	return [st.commit(), Transform3D.IDENTITY, m]
 
 # 楕円体の部品
-static func blob(rx: float, ry: float, rz: float, x: float, y: float, z: float, m: Material) -> Array:
-	return [ball(1, 2, 14), Transform3D(Basis.from_scale(Vector3(rx, ry, rz)), Vector3(x, y, z)), m]
+static func blob(rx: float, ry: float, rz: float, x: float, y: float, z: float, m: Material, seg := 14) -> Array:
+	return [ball(1, 2, seg), Transform3D(Basis.from_scale(Vector3(rx, ry, rz)), Vector3(x, y, z)), m]
 
 # a から b へ伸びる、太さの変わる棒の部品
 static func bone(a: Vector3, b: Vector3, r0: float, r1: float, m: Material) -> Array:

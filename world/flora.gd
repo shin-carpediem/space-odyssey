@@ -87,11 +87,11 @@ static func grass(c: Color) -> ArrayMesh:
 static func flower(c: Color) -> ArrayMesh:
 	var pe := Themes.mat(c, 0, 0, .6, 9); var ye := Themes.mat(Color(1, .8, .2), 0, 0, .6, 9); var gr := Themes.mat(Color(.2, .38, .1), 0, 0, .8, 9)
 	for ma in [pe, ye, gr]: ma.set_shader_parameter("sway", .45)   # 風に揺れる
-	var o := []
+	var o := []; const FINE := 8   # 花びらは数 cm。細かく割っても見分けがつかず、花の多い岸では草木でいちばん重くなる
 	for f in 3:
 		var b := Vector3(cos(f * 2.1) * .22, 0, sin(f * 2.1) * .22); var h := .38 + f * .09
-		o.append_array([Shape.bone(b, b + Vector3(.02, h, .02), .009, .006, gr), Shape.blob(.022, .014, .022, b.x + .02, h + .008, b.z + .02, ye)])
-		for i in 6: o.append(Shape.blob(.034, .006, .034, b.x + .02 + cos(i * TAU / 6) * .045, h, b.z + .02 + sin(i * TAU / 6) * .045, pe))
+		o.append_array([Shape.bone(b, b + Vector3(.02, h, .02), .009, .006, gr), Shape.blob(.022, .014, .022, b.x + .02, h + .008, b.z + .02, ye, FINE)])
+		for i in 6: o.append(Shape.blob(.034, .006, .034, b.x + .02 + cos(i * TAU / 6) * .045, h, b.z + .02 + sin(i * TAU / 6) * .045, pe, FINE))
 	var three := Shape.merge(o); var st := SurfaceTool.new(); pe.set_shader_parameter("vivid", true)   # 花びら・芯・茎を一枚にまとめ、色は頂点に持たせる。花は数が多いので、描く回数が三分の一で済む
 	for k in three.get_surface_count():
 		var a := three.surface_get_arrays(k); var dye := PackedColorArray(); dye.resize(a[Mesh.ARRAY_VERTEX].size()); dye.fill(three.surface_get_material(k).get_shader_parameter("base")); a[Mesh.ARRAY_COLOR] = dye
