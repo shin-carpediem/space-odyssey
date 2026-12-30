@@ -15,7 +15,7 @@ var adopt := Callable()      # 新しく作った材質を、地面と一緒に�
 var _forms := {}             # 元の Mesh -> Form
 var _wanted := []            # これから形を作るもの [Mesh, 岩か]
 var _making: Mesh             # いま作っている形
-var _rows := {}              # 元の MultiMesh の番号 -> [弱い参照, 根もとの MultiMesh, 節]
+var _rows := {}              # 元の MultiMesh の番号 -> [弱い参照, 根もとの置き場, 元の番号 -> 置き場の番号]
 var standing := {}           # 根もとが見えているものの id
 var _late: Array[Fragile] = []   # 形が出来るのを待っているもの
 var _lying: Array[Fallen] = []
@@ -54,7 +54,7 @@ func show_at(f: Fragile, on: bool) -> void:
 	if on: standing[f.id] = true
 	else:
 		standing.erase(f.id); _late.erase(f)
-		if _rows.has(key): _rows[key][1].set_instance_transform(f.index, f.at.scaled_local(Vector3.ONE * 1e-4))
+		if _rows.has(key) and _rows[key][2].has(f.index): _rows[key][1].give(_rows[key][2][f.index]); _rows[key][2].erase(f.index)
 		return
 	var made := form(mm.mesh)
 	if made == null:   # 待つ間に、また呼ばれることもある
@@ -62,11 +62,10 @@ func show_at(f: Fragile, on: bool) -> void:
 		if not f in _late: _late.append(f)
 		return
 	if not _rows.has(key):
-		var row := MultiMesh.new(); row.transform_format = MultiMesh.TRANSFORM_3D; row.mesh = made.low; row.instance_count = mm.instance_count
-		var none := Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), f.at.origin)
-		for i in row.instance_count: row.set_instance_transform(i, none)
-		var n := MultiMeshInstance3D.new(); n.multimesh = row; n.visibility_range_end = SEEN; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); _rows[key] = [weakref(mm), row, n]
-	_rows[key][1].set_instance_transform(f.index, f.at if f.kind == Fragile.ROCK else f.at * _own_way(f))
+		var n := Heap.new(made.low, mm.instance_count); n.visibility_range_end = SEEN; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); _rows[key] = [weakref(mm), n, {}]
+	var row: Heap = _rows[key][1]; var had: Dictionary = _rows[key][2]; var xf := f.at if f.kind == Fragile.ROCK else f.at * _own_way(f)
+	if not had.has(f.index): had[f.index] = row.take(xf * made.low.get_aabb())
+	row.put(had[f.index], xf)
 
 # 同じ形の木でも、折れ口の向きと高さは、一本ずつ違う
 static func _own_way(f: Fragile) -> Transform3D: var k := absi(hash(f.id)); return Transform3D(Basis(Vector3.UP, posmod(k, 628) * .01) * Basis.from_scale(Vector3(1, .6 + posmod(floori(k / 628.0), 100) * .008, 1)), Vector3.ZERO)
@@ -77,7 +76,7 @@ func _process(_dt: float) -> void:
 	if _clock % 10 == 0 and (_making == null or form(_making)):
 		var q: Array = _wanted.pop_front() if _wanted else [null, false]; _making = q[0]; prepare(q[0], q[1])
 	if _clock % 120: return
-	for key in _rows.keys(): if _rows[key][0].get_ref() == null: _rows[key][2].queue_free(); _rows.erase(key)   # 遠くなって片づいた地形の分
+	for key in _rows.keys(): if _rows[key][0].get_ref() == null: _rows[key][1].queue_free(); _rows.erase(key)   # 遠くなって片づいた地形の分
 func _exit_tree() -> void: for f: Form in _forms.values(): if f.task >= 0: WorkerThreadPool.wait_for_task_completion(f.task); f.task = -1
 
 # 折れた上の部分。形がまだなら、元の形のまま

@@ -73,8 +73,8 @@ func overlapping() -> void:
 	near_eq(s.thick(s.first_face(Vector3(9, .1, .2), Vector3(0, .1, .2))[0], Vector3.LEFT), 6, .1, "重なった部品の厚み")
 	var out := Cut.carve(s.parts, s, Cut.chunk(Vector3(3, 0, 0), 1.2, 3), [], .3); check(out.size() == 2 and area(out[1]) > 1, "割れ口がふさがる")
 	check(Cut.shard(3, _core).get_faces().size() > 60, "破片の形")
-	var top := Node3D.new(); root.add_child(top); var heap := Debris._heap(top, 3, _core); var box := AABB(Vector3.ONE * 9, Vector3.ONE); var one := heap.take(box); var two := heap.take(AABB(Vector3.ZERO, Vector3.ONE))
-	check(Debris.alive(top) == 2 and heap.visible and Debris._heap(top, 3, _core) == heap, "同じ形と材質の塊は、一つにまとめて描く"); eq(heap.custom_aabb, AABB(Vector3.ZERO, Vector3.ONE * 10), "動き回る範囲を、みな含む箱")
+	var top := Node3D.new(); root.add_child(top); var heap := Debris._heap(top, _core); var box := AABB(Vector3.ONE * 9, Vector3.ONE); var one := heap.take(box); var two := heap.take(AABB(Vector3.ZERO, Vector3.ONE))
+	check(Debris.alive(top) == 2 and heap.visible and Debris._heap(top, _core) == heap, "同じ形と材質の塊は、一つにまとめて描く"); eq(heap.custom_aabb, AABB(Vector3.ZERO, Vector3.ONE * 10), "動き回る範囲を、みな含む箱")
 	heap.give(one); check(Debris.alive(top) == 1 and heap.spare.size() == Debris.MOST - 1, "沈んだ塊は、また使える"); eq(heap.multimesh.visible_instance_count, two + 1, "使っている番号までだけを描く"); eq(heap.take(box), one, "空いた番号から、先に使う")
 	heap.give(one); heap.give(two); check(not heap.visible, "空なら描かない"); heap.take(box); eq(heap.custom_aabb, box, "空になったら、箱も測り直す"); top.free()
 	var rock := solid([[Shape.box(40, 40, 40), Transform3D(), _skin]]); var parts: Array = rock.parts; var old := []; var open := 0   # 重ねてくり抜いても、割れ口に向こうの見えるすき間がない
@@ -235,5 +235,6 @@ func stumps() -> void:
 			for i in Stumps.LYING + 2: st.fell(f, Vector3.RIGHT)
 			eq(lies.heap.used(), Stumps.LYING, "横たわる数の上限"); while not st._lying.is_empty(): st._gone(st._lying[0])
 		else: check(made.low.get_aabb().size.y < kinds[k].get_aabb().size.y * .95 and made.low.get_faces().size() > 300, "岩は割れて残る")
-		st.show_at(f, false)
+		var row: Heap = st._rows.values().back()[1]; check(row.used() == 1 and row.multimesh.visible_instance_count == 1, "折れた分の根もとだけを描く"); st.show_at(f, true); eq(row.used(), 1, "二度見せても、増えない")
+		st.show_at(f, false); check(row.used() == 0 and not row.visible, "戻れば、根もとは消える")
 	st.free()

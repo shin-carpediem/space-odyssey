@@ -233,7 +233,7 @@ func _break(p: Planet, things: Array, save := true, from := Vector3.INF, reach :
 				_fling(force, c[0], f.xf * Transform3D(Basis(), c[1]), from, far, (f.xf.basis * c[1]).dot(up), randf() < .3)
 			continue
 		if i < 8: _shatter(p, f, .5)
-		if blast and far < .7: _fling(force, p.stumps.upper(f), f.at, from, far, 0, false)   # 根もとは残る
+		if blast and far < .7: _fling(force, f.mesh(), f.at, from, far, 0, false)   # 根もとは残る。飛ぶ間は折れ口が見えないので、丸ごとの形で (割れ口の材質の分だけ、描く回数が増える)
 		elif not p.stumps.fell(f, f.pos() - from, far * .3 if blast else 0.0):   # 折れた形がまだ無いときだけ、丸ごと倒れて消える
 			var n := MeshInstance3D.new(); n.mesh = f.mesh(); n.transform = f.at; p.add_child(n)   # 地面と一緒の上げ下げは、描くときに付く
 			var axis := up.cross((f.pos() - from).slide(up)).normalized()

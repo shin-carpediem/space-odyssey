@@ -2,19 +2,18 @@ class_name Debris
 # 大きな物が欠けた瞬間に飛ぶ、割れた塊と土煙。塊は弧を描いて落ち、しばらく転がったまま残ってから、土に沈む。見た目だけで、当たりも記録もない
 const MOST := 60             # 一度に見せる塊の数
 const G := 16.0
-const KINDS := 2             # 形の数。大きさ、向き、平たさがばらばらなので、少なくても同じ形には見えない。増やすと、描く回数がその分増える
 
 static func alive(to: Node3D) -> int:
 	var n := 0
 	for c in to.get_children(): if c is Heap: n += (c as Heap).used()
 	return n
-static func _heap(to: Node3D, kind: int, ma: Material) -> Heap:
-	var key := "塊%d_%d" % [kind, ma.get_instance_id()]; var had: Node = to.get_node_or_null(key)
+static func _heap(to: Node3D, ma: Material) -> Heap:   # 形は一つ。大きさ、向き、平たさがばらばらなので、同じ形には見えない。増やすと、材質ごとに描く回数が増える
+	var key := "塊%d" % ma.get_instance_id(); var had: Node = to.get_node_or_null(key)
 	if had: return had
-	var h := Heap.new(Cut.shard(kind, ma), MOST); h.name = key; to.add_child(h); return h
+	var h := Heap.new(Cut.shard(0, ma), MOST); h.name = key; to.add_child(h); return h
 
 # 塊の形を、当たる前に作っておく
-static func warm() -> void: for i in KINDS: for q in [[false, false], [false, true], [true, false]]: Cut._chip(i, q[0], q[1])
+static func warm() -> void: for q in [[false, false], [false, true], [true, false]]: Cut._chip(0, q[0], q[1])
 
 # at から外 (out) へ、半径 r の欠けにふさわしい塊を飛ばす。ma は中身の材質、ground(向き) は地面の、星の中心からの距離
 static func burst(to: Node3D, at: Vector3, out: Vector3, r: float, ma: Material, ground: Callable) -> void:
@@ -30,14 +29,14 @@ static func tint(ma: Material) -> Color:
 	return (c as Color).lerp(Color(.45, .42, .38), .35) if c is Color else Color(.45, .42, .38)
 
 static func _toss(to: Node3D, at: Vector3, v: Vector3, size: float, ma: Material, ground: Callable, dusty: bool) -> void:
-	var up := at.normalized(); var spin := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized(); var turn := randf_range(1.5, 5); var b := Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU).scaled(Vector3(1, randf_range(.8, 1), randf_range(.8, 1)) * size)
+	var up := at.normalized(); var spin := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized(); var turn := randf_range(1.5, 5); var b := Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU).scaled(Vector3(1, randf_range(.6, 1), randf_range(.7, 1)) * size)
 	var path := func(s: float) -> Vector3: return at + v * s - up * G * s * s / 2
 	var sec := .4; var rise := v.dot(up); var low: float = ground.call(up)   # 落ちる所の地面の高さを、落ちる時刻と交互に決めていく。調べるのが重いので、少ない回数で
 	for k in 4: sec = clampf((rise + sqrt(maxf(rise * rise + 2 * G * (at.length() - low - size * .3), 0))) / G, .4, 9); low = ground.call((path.call(sec) as Vector3).normalized())   # 下の三分の一ほどは、土にめり込む
 	var rest: Vector3 = path.call(sec); var side := up.cross(spin).normalized() * size * .7; var dip := rest.length() - size * .3 - low   # 斜面では、低い側に合わせて沈める
 	for k in 4: dip = maxf(dip, rest.length() - size * .3 - ground.call((rest + side.rotated(up, k * PI / 2)).normalized()))
 	dip = minf(dip, size * .5)
-	var top := maxf(rise, 0) / G; var n := _heap(to, randi() % KINDS, ma); var i := n.take(AABB(at, Vector3.ZERO).expand(path.call(top)).expand(rest).grow(size * 2 + 1)); n.put(i, Transform3D(b, at))
+	var top := maxf(rise, 0) / G; var n := _heap(to, ma); var i := n.take(AABB(at, Vector3.ZERO).expand(path.call(top)).expand(rest).grow(size * 2 + 1)); n.put(i, Transform3D(b, at))
 	var lie := Basis(spin, turn * sec) * b; var t := n.create_tween()
 	t.tween_method(func(q): n.put(i, Transform3D(Basis(spin, turn * q) * b, path.call(q) - up * dip * pow(q / sec, 4))), 0.0, sec, sec)
 	t.tween_callback(func(): if dusty and size > .8: Shape.spray(to, rest - up * dip, tint(ma), 8, 4 + size, .9, up))
