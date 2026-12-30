@@ -47,7 +47,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	grip = Vector3.ZERO; lean = Vector3.ZERO
 	up = (lp + vel * dt).normalized()
 	rad += rise * dt
-	var floor_r := p.R + p.wade(up)
+	var floor_r := maxf(p.R + p.wade(up), p.perch(up * maxf(rad, lp.length())))   # 速く落ちても、床を突き抜けない
 	if run and vel.length() > 11 and rad > p.R + p.water(up) - .3: floor_r = maxf(floor_r, p.R + p.water(up) + .05)   # 全力で走れば水の上も駆け抜けられる
 	var impact := 0.0
 	if rad <= floor_r or (grounded and rad - floor_r < .6):
@@ -66,8 +66,10 @@ static func _loose(lp: Vector3, ground: Callable) -> Vector3:
 
 # 自然遺産の上とそのそば: 面に沿って登り降りする
 func _climb(p: Planet, lp: Vector3, run: bool, dt: float) -> float:
+	var seen := {}; var fast := run and vel.length() > 11   # seen: 一コマに何十回も尋ねるので、地面と水面は向きごとに一度だけ計算する
 	var ground := func(d: Vector3, foot: float) -> float:
-		var w := p.R + p.water(d); return maxf(p.R + p.wade(d, foot), w + .05 if run and vel.length() > 11 and foot > w - .3 else 0.0)
+		var land: Array[float] = seen[d] if seen.has(d) else p.footing(d); seen[d] = land
+		return p.R + maxf(maxf(land[0], p.rocks.under(d, foot) - p.R), land[1] + .05 if fast and foot > p.R + land[1] - .3 else -p.R)
 	var low: float = ground.call(lp.normalized(), lp.length())
 	if low > lp.length() + Footing.LIP:
 		var free := _loose(lp, ground)

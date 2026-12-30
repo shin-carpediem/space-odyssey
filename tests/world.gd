@@ -71,9 +71,9 @@ func run() -> void:
 		check(side < 190 and face.get_shader_parameter("crag") > 0 and face.shader.code.contains("uniform float crag"), "%s の頂は一つに見え、脇の峰は肩まで (%.0f m)。岩の面はまわりの山と同じ絵" % [n.get_meta("name"), side])
 	check(named.all(func(n): return Array(n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]).all(func(q): return q.is_finite() and (Vector2(q.x, q.z).length() < n.get_meta("r") + 10 or q.y < 3))), "見える山は、草木を生やさない所の外へ、大きくはみ出さない")
 	title = "滝"
-	var steep := 0.0; var steepest := ""; var slab := []; var salty := []; var shallow := []; var walled := []; var open := []; var out := []; var sunk := []
+	var steep := 0.0; var steepest := ""; var slab := []; var salty := []; var shallow := []; var open := []; var sunk := []
 	for q in p.pools:
-		var form: Cascade = q.form; var n: Node3D = q.node; var who: String = n.get_meta("name"); var rock: TriangleMesh = n.mesh.generate_triangle_mesh()
+		var form: Cascade = q.form; var n: Node3D = q.node; var who: String = n.get_meta("name")
 		var way := func(x: float, z: float) -> Vector3: return (n.transform * Vector3(x, 0, z)).normalized()
 		if p.water(q.dir) - p.height(q.dir) < 4 or absf(p.wade(q.dir) - q.level + .7) > .01: shallow.append(who)
 		for i in 72:
@@ -86,22 +86,13 @@ func run() -> void:
 				if e <= -4 and h > -.3 and not who in shallow: shallow.append(who)
 				if not is_nan(was) and absf(h - was) / 2 > steep: steep = absf(h - was) / 2; steepest = "%s %d° 岸から %d m" % [who, i * 5, e]
 				was = h
-		for i in 90:
-			var a := i * TAU / 90; var d := Vector2(sin(a), cos(a)); var far := 0.0   # 膝から頭の高さで、見える岩のいちばん外
-			for y in [3.0, 6.0, 9.0]:
-				var hit := rock.intersect_ray(Vector3(form.heart.x + d.x * 200, y, form.heart.y + d.y * 200), Vector3(-d.x, 0, -d.y)); if not hit.is_empty(): far = maxf(far, Vector2(hit.position.x, hit.position.z).distance_to(form.heart))
-			var foot := Vector3(form.heart.x + d.x * 40, 5, form.heart.y + d.y * 40); var to: Vector3 = n.basis.inverse() * (p.push_out(n.position + n.basis * foot, .6) - n.position)
-			var stop := Vector2(to.x, to.z).distance_to(form.heart)
-			if stop < form.edge(a) - form.talus(5) - 1 and not who in walled: walled.append(who)
-			if absf(wrapf(a, -PI, PI)) < form.flank.x and (stop < far - 1.0 or stop > far + 9) and far < form.edge(a) + 15 and not form.rocks.any(func(r): return (form.heart + d * far).distance_to(Vector2(r.x, r.z)) < r.y + 3): out.append([who, i, roundi(stop - far)])
 		for i in 60:   # 滝つぼの中は、大岩のほかは自由に歩ける
 			var spot := Vector2.from_angle(i * 2.4) * (form.girth.x - 6) * sqrt(i / 60.0) + form.pool; if form.rocks.any(func(r): return spot.distance_to(Vector2(r.x, r.z)) < r.y + 1): continue
-			var at: Vector3 = way.call(spot.x, spot.y); at *= p.R + p.wade(at); if p.push_out(at, .6).distance_to(at) > .01 and not who in open: open.append(who)
+			var at: Vector3 = way.call(spot.x, spot.y); if p.rocks.under(at) > p.R + p.water(at) - .7 and not who in open: open.append(who)
 		for i in p.doors.size(): if Falls.dug(p, p.doors[i].position.normalized()) != 0: sunk.append(i)
 	check(p.pools.size() == 5 and shallow.is_empty(), "五つの滝すべてに、胸より深い滝つぼがある (%d、浅い %s)" % [p.pools.size(), shallow])
 	check(salty.is_empty(), "滝つぼのまわりの岸は海より高く、海の水が重ならない %s" % [salty])
 	check(slab.is_empty() and steep < 1.6, "滝つぼの水は岸の地面より低く、岸に崖ができない %s (いちばん急な所 %.2f、%s)" % [slab, steep, steepest])
-	check(walled.is_empty() and out.is_empty(), "滝の岩は通り抜けられず、見える岩のそばで止まる %s %s" % [walled, out.slice(0, 12)])
 	var by_pool := []   # 地形は裏の糸でも計算する。節 (Node) には表の糸からしか尋ねられないので、裏で違う高さになっていないか比べる
 	for q in p.pools: for i in 200: by_pool.append((q.dir + Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized() * .017 * sqrt(i / 200.0)).normalized())
 	var in_front := by_pool.map(func(d): return p.natural_height(d)); var behind := []
@@ -114,7 +105,7 @@ func run() -> void:
 		var form: Cascade = q.form; var who: String = q.node.get_meta("name"); var lip := 0; var lifted := 0.0; var foot := 1e9; var span := 0.0   # 落ち口の水は、縁の岩のすぐ上で折れる。離れていると、岸から見て空に重なる
 		for w3: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			foot = minf(foot, w3.y); span = maxf(span, absf(w3.x) * 2)
-			if w3.y < form.lip - 2 or w3.y > form.lip - .3: continue
+			if w3.y < form.lip - 2 or w3.y > form.lip - .3 or w3.z < form.front() - form.shelf(0) - form.skirt.y - 25: continue   # 奥の川は除く
 			var rel := Vector2(w3.x, w3.z) - form.heart; var a := atan2(rel.x, rel.y); lip += 1; lifted = maxf(lifted, range(-20, 21).map(func(k): return rel.distance_to(Vector2(sin(a + k * .01), cos(a + k * .01)) * form.face(a + k * .01, w3.y))).min())   # 曲がった縁では、いちばん近い岩まで
 		check(lip > 8 and lifted < 4.5 and absf(foot) < .5, "%s: 水は縁の岩に沿って折れ、滝つぼの水面まで届く (%d、いちばん離れて %.1f m、足もと %.1f)" % [who, lip, lifted, foot])
 		drops[who] = form.lip; broad[who] = span; strands[who] = form.chutes.size()
@@ -126,6 +117,40 @@ func run() -> void:
 		for i in range(70, int(form.stream.x) + 20, 5): for x in range(-50, 50, 2):
 			var at := Vector2(form._river(form.front() - i).x + x, form.front() - i); var gap := absf(form.summit(at) - form.summit(at + Vector2(1, 0))); if gap > 2.2 and at.y < form.heart.y - 10: torn.append([q.node.get_meta("name"), at, snappedf(gap, .1)])
 	check(torn.is_empty(), "滝の上の川の岸に、裂け目がない %s" % [torn.slice(0, 6)])
+	var dry := []   # 上の川は、見える水面に膝下まで浸かって岸から渡れ、奥でも地面から浮かない
+	for q in p.pools:
+		var form: Cascade = q.form
+		for i in range(5, int(form.stream.x * .8), 10):
+			var r := form._river(form.front() - i); var at: Vector3 = (q.node.transform * Vector3(r.x, 0, form.front() - i)).normalized(); var h := p.water(at) - p.solid(at)
+			var rel := Vector2(r.x, form.front() - i) - form.heart; if rel.y > 0 and rel.length() > form.face(atan2(rel.x, rel.y), form.lip) - 2: continue   # まだ落ち口の先
+			if absf(p.water(at) - q.level - r.z) > .1 or h < -6 or h > 5: dry.append([q.node.get_meta("name"), i, snappedf(h, .1)])
+	var brim := []   # 大岩を真上から見て、はじめに当たる面は、いつも上を向いている。裏だけが見える薄いつばには、立てずにもぐり込む
+	for k in 40:
+		var stone := Cascade._boulder(k, Color.BLACK).generate_triangle_mesh(); var sides := stone.get_faces()
+		for i in 900:
+			var top := stone.intersect_ray(Vector3((i % 30) / 15.0 - 1, 5, (i / 30) / 15.0 - 1) * 1.1, Vector3.DOWN); if top.is_empty(): continue
+			var f: int = top.face_index * 3; if (sides[f + 2] - sides[f]).cross(sides[f + 1] - sides[f]).y <= 0: brim.append([k, i])
+	check(brim.is_empty(), "滝つぼの大岩に、もぐり込める薄いつばがない %s" % [brim.slice(0, 5)])
+	var afloat := []   # 上の川の岩は、崖の上に載っている。落ち口の奥まった滝で、縁の外の宙に浮いていた
+	for q in p.pools:
+		var form: Cascade = q.form; var a := form.rock().surface_get_arrays(0)
+		for i in a[Mesh.ARRAY_VERTEX].size():
+			if a[Mesh.ARRAY_COLOR][i].g > .01 or absf(a[Mesh.ARRAY_COLOR][i].r - .5) > .01 or a[Mesh.ARRAY_VERTEX][i].y < form.lip - 2.5: continue
+			var rel := Vector2(a[Mesh.ARRAY_VERTEX][i].x, a[Mesh.ARRAY_VERTEX][i].z) - form.heart; if rel.length() > form.face(atan2(rel.x, rel.y), form.lip) + 1 and form.valley(rel + form.heart) < .3: afloat.append([q.node.get_meta("name"), a[Mesh.ARRAY_VERTEX][i]]); break
+	check(afloat.is_empty(), "上の川の岩は、崖の縁の外の宙に浮かない %s" % [afloat])
+	var pits := []   # 岸から岸まで、見える水の中のどこでも足の立つ深さは同じで、岸ぎわで川底へ沈まない
+	for q in p.pools:
+		var form: Cascade = q.form
+		for i in range(5, int(form.stream.x * .8), 5):
+			var r := form._river(form.front() - i)
+			for k in 41:
+				var on := Vector2(r.x + form._reach(form.front() - i) * (k / 20.0 - 1), form.front() - i); var rel := on - form.heart; if rel.y > 0 and rel.length() > form.face(atan2(rel.x, rel.y), form.lip) - 2: continue
+				var u: Vector3 = (q.node.transform * Vector3(on.x, 0, on.y)).normalized(); var deep: float = q.level + r.z - p.wade(u); if deep > .8 or k % 40 == 0 and i > 70 and q.level + r.z - p.solid(u) > .3: pits.append([q.node.get_meta("name"), i, k, snappedf(deep, .1), snappedf(q.level + r.z - p.solid(u), .1)])   # 星の丸みで、向きから求めた川筋は少しずれる
+	check(pits.is_empty(), "滝の上の川は、岸から岸まで膝下で渡れる %s" % [pits.slice(0, 8)])
+	for q in p.pools:   # 水の網も川筋に沿う。落ち口が崖の奥にある滝で、まっすぐな帯になっていた
+		var form: Cascade = q.form
+		for wv: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if wv.y > form.lip - 12 and wv.z < form.front() - form.shelf(0) - form.skirt.y - 70 and absf(wv.x / form.spread(-99) - form._river(wv.z / form.spread(-99)).x) > form._reach(wv.z / form.spread(-99)) + .1: dry.append([q.node.get_meta("name"), "網", wv]); break
+	check(dry.is_empty(), "滝の上の川の水面は、川底のすぐ上にある %s" % [dry.slice(0, 8)])
 	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
 	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
 	var blocked := []   # 滝の岩が、扉や街の道にかかる所

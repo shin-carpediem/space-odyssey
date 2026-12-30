@@ -25,10 +25,18 @@ void fragment(){
 	float thru=pow(max(dot(-v,air_sun),0.0),3.0)*day; e+=tint*thru*(0.35+0.9*in_)*0.55*(1.0-0.5*abs(dot(n,air_sun))); // 日を背にした結晶は、中に光がにじむ
 	e+=(tint+0.12)*step(0.90,i2)*pow(max(dot(reflect(-air_sun,normalize(n+vec3(i1,i2,id)-0.5)),v),0.0),10.0)*day*1.3*fine; // 奥の面のきらめき
 	e+=tint*0.16*(0.3+in_)*(0.25+0.75*day)+hot*pow(1.0-COLOR.g,3.0)*(0.10+0.16*in_)*(0.6+0.4*sin(game_time*0.5+dip_*40.0)); // 根もとの奥にともる光
+	float near=smoothstep(16.0,5.0,dist)*step(grain,0.5); if(near>0.0){ // 大きな柱と棚は、目の前では一色の板に見えるので、近くだけ中を見せる: 浅いひびと深いひび (視線に合わせてずれる)、白い曇り、育った層
+		vec3 w1=p+rf*0.35, w2=p+rf*1.7; vec4 k1=texture(facets,vec2(w1.x+w1.y*0.31-w1.z*0.6,w1.y*0.85+w1.z*0.42)*0.055+dip_), k2=texture(facets,vec2(w2.z-w2.x*0.7+w2.y*0.2,w2.y*0.7-w2.x*0.35)*0.10+dip_*3.0);
+		float m1=vnoise(vec3(w1.x+w1.y*0.55,w1.y*0.13-w1.x*0.10,w1.z-w1.y*0.35)*vec3(0.85,1.0,0.85)+dip_*5.0), m2=vnoise(vec3(w2.x-w2.y*0.5,w2.y*0.16+w2.z*0.12,w2.z)*vec3(0.62,1.0,0.62)+dip_*9.0); float mist=m2*0.65+m1*0.35, seam=abs(fract(p.y*0.62+mist*0.7)-0.5)*2.0;
+		float turn=0.5+0.5*sin(dot(v,vec3(7.0,4.0,-6.0))+m2*9.0+k1.a*2.0); // 割れた面が、見る向きで光ったり消えたりする
+		float o1=smoothstep(0.44,0.74,m2)*turn, o2=smoothstep(0.38,0.72,k1.a*0.5+k2.a*0.5); float l1=crack(m1+(k1.a-0.5)*0.10,0.008*o1)*o1, l2=crack(m2+(k2.a-0.5)*0.08,0.006*o2)*o2; vec3 milk=mix(tint,vec3(0.62,0.66,0.74),0.55);
+		vec3 c2=c*(0.45+1.1*k1.a)*(0.75+0.5*k2.a); c2=mix(c2,milk*0.55,smoothstep(0.42,0.75,mist)*0.75); c2=mix(c2,milk*0.7,smoothstep(0.80,1.0,seam)*0.38); c2*=1.0-0.25*l2; c2=mix(c2,milk*1.1,l1*0.45);
+		c=mix(c,c2,near); e*=mix(1.0,0.30+1.4*mix(k1.a,mist,0.5),near); e+=near*(l1*(sky_col*0.22+tint*0.40)+l2*hot*0.035+tint*0.10*smoothstep(0.45,0.8,mist)); }
 	vec3 px=dFdx(VERTEX), py=dFdy(VERTEX), dg=cross(py,NORMAL)*dFdx(COLOR.b)+cross(NORMAL,px)*dFdy(COLOR.b); // 縁へ向かう向き。角を細く面取りした面として、日か空を返す角だけを光らせる
 	vec3 bev=normalize(n-normalize((INV_VIEW_MATRIX*vec4(dg*sign(dot(cross(px,py),NORMAL))+vec3(1e-9),0.0)).xyz)*0.75), br=reflect(-v,bev);
 	e+=smoothstep(0.055/(1.0+size*0.03),0.0,COLOR.b)*smoothstep(160.0,30.0,dist*grain)*((tint+0.35)*pow(max(dot(br,air_sun),0.0),9.0)*day*1.6+sky_col*0.20*smoothstep(0.55,0.95,dot(br,sky_up)));
 	float root=smoothstep(-0.15,grain>2.0?1.7:0.75,p.y*grain); c*=mix(0.30,1.0,root); e*=mix(0.45,1.0,root); // 根もとは、まわりの地面と小さな結晶の陰になる
 	e+=hot*(1.0-day)*pow(nv,3.0)*(0.04+0.16*in_*in_)*smoothstep(1.0,0.35,COLOR.g); // 夜は、芯に淡い光がこもる
+	e+=tint*(1.0-day)*(0.03+0.24*id*id)*(0.35+0.65*max(dot(n,sky_up),0.0)); // 夜も、面の向きごとに明るさが違い、角が立つ
 	ALBEDO=enc(c*(1.0-0.2*wetness)); EMISSION=enc(e); ROUGHNESS=mix(0.12,0.30,id); SPECULAR=0.6; FOG=haze(dist);
 }

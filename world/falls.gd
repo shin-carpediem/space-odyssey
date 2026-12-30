@@ -70,6 +70,14 @@ static func pool_at(p: Planet, dir: Vector3) -> Array[float]:
 		var l := q.inward * dir; l *= (p.R + q.level) / l.y; var v := Vector2(l.x, l.z) - q.form.pool; return [v.length() - q.form.shore(v), q.level, q.form.deep, q.form.bank()]
 	return []
 
+# 崖の上の川の水面の高さ。川でなければ -INF
+static func brook(p: Planet, dir: Vector3) -> float:
+	for s: Site in p.pools:
+		if dir.dot(s.node_dir) < s.land: continue
+		var l := s.inward * dir; var f := s.form; l *= (p.R + s.level) / l.y; var rel := Vector2(l.x, l.z) - f.heart; var r := f._river(l.z)
+		if f.front() - l.z < f.stream.x * Cascade.SPRING and absf(l.x - r.x) < f._reach(l.z) and (l.z < f.heart.y or rel.length() < f.face(atan2(rel.x, rel.y), f.lip)): return s.level + r.z
+	return -INF
+
 # 滝のまわりの地面を下げる深さ (上げる所では負)。滝つぼを掘り、岸はなだらかな浜にして元の地面へつなぎ、崖の後ろと両脇は崖の高さまで上げる
 static func dug(p: Planet, dir: Vector3, gully := 0.0) -> float:   # gully: そこで水がもう削っている深さ
 	var q := pool_at(p, dir); var cut := 0.0
@@ -96,9 +104,3 @@ static func lush(p: Planet, pos: Vector3) -> float:
 	var wet := 0.0
 	for s: Site in p.pools: if s.form.green > 0: wet = maxf(wet, smoothstep(420, 220, pos.normalized().distance_to(s.node_dir) * p.R))
 	return wet
-
-# 崖と大岩から押し戻す。pos は星の座標
-static func push_out(p: Planet, pos: Vector3, margin: float) -> Vector3:
-	for q: Site in p.pools:
-		if pos.distance_squared_to(q.node.position) < 90000: var l := q.node.basis.inverse() * (pos - q.node.position); var to := q.form.push_out(l, margin); return q.node.position + q.node.basis * to if to != l else pos
-	return pos

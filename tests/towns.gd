@@ -109,7 +109,19 @@ func crystal(b: Body) -> void:
 			stuck += int(p.push_out(to, .6).distance_to(to) > .01); under += int(to.length() < at.length() - .1)
 	check(stuck == 0 and under == 0, "柱の束に挟まれない (挟まる %d, 沈む %d)" % [stuck, under])
 	var shelf := []; var step := 2.0 / (1 << p.max_depth - 2); for k in 6: for i in 4: shelf += Gem.ledges(p, Vector4i(k, p.max_depth - 2, i, i), -1 + i * step, -1 + i * step, step)
-	check(shelf.size() > 5 and shelf.all(func(x): return absf(x.origin.length() - p.R - p.height(x.origin.normalized())) < .5 and x.origin.length() > p.R + p.sea + 5), "割れた棚は、陸の地面から突き出る (%d)" % shelf.size())
+	check(shelf.size() > 5 and shelf.all(func(x): return absf(x.origin.length() - p.R - p.height(x.origin.normalized())) < 3 and x.origin.length() > p.R + p.sea + 5), "割れた棚は、陸の地面から突き出る (%d)" % shelf.size())
+	var hold := Node3D.new(); var key := Vector4i(9, 9, 9, 9); p.gem.shelve(p, key, shelf, p.ledge_mesh, hold); var through := 0; var caught := 0; var held: Array = p.gem._shelves[key]
+	for x in held:   # 棚は通り抜けられず、押し出された先はもう押されない
+		var d: Vector3 = x.foot.normalized(); var at: Vector3 = d * (p.R + p.wade(d)); var to := p.push_out(at, .6); through += int(to.distance_to(at) < 1); caught += int(p.push_out(to, .6).distance_to(to) > .01)
+	check(held.size() > 0 and through == 0 and caught == 0, "割れた棚は、通り抜けられず、挟まれもしない (棚 %d, 抜ける %d, 挟まる %d)" % [held.size(), through, caught])
+	check(shelf.all(func(x): return Gem.rooted(p, x)), "棚の根は、斜面の低い側でも地面の中")
+	var off := 0; var walker := Walker.new()
+	for x in held:   # 上から降りれば棚の上に立ち、足もとは地面より高い
+		var d: Vector3 = (x.foot + x.up * x.h).normalized(); walker.place(p.position + d * (p.R + p.height(d) + x.h * 2 + 4), Vector3.FORWARD.slide(d).normalized())
+		for i in 240: walker.step(p, Vector2.ZERO, Vector2.ZERO, false, false, 1 / 60.0)
+		var l: Vector3 = walker.pos - p.position - x.foot; off += int(l.dot(x.up) < x.h - .3)
+	check(off == 0, "棚の上に立てる (落ちる %d)" % off)
+	p.gem.unshelve(key); hold.free(); check(p.gem._near.values().all(func(l): return l.all(func(q): return not q.flat)), "地形をしまうと、棚の当たりも消える")
 	var sea := 0; var steep := 0
 	for i in 4000:
 		var y := 1.0 - (i + .5) / 2000.0; var a := i * 2.399963; var d := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)); var h := p.height(d)

@@ -19,6 +19,7 @@ func run() -> void:
 	await shoal()
 	await soak()
 	await coast()
+	await brooks()
 	await rubble()
 	await far()
 	await swap()
@@ -61,6 +62,25 @@ func coast() -> void:
 	check(stop.size() >= 8 and stop.size() < Crash.RAYS, "陸のある向きだけで止まる %d / %d" % [stop.size(), Crash.RAYS])
 	check(stop.all(func(k): return not c._dry(earth, k, c._shore[k]) and c._dry(earth, k, c._shore[k] + Crash.STEP / 8 + .01)), "ちょうど岸で止まる")
 	c.free()
+
+# 滝の上の川に落ちた物の波は、崖の縁の先の空へ出ない。そばの地面がえぐれても、川の外と崖の下の火は消えない
+func brooks() -> void:
+	title = "滝の上の川"
+	for q: Falls.Site in earth.pools:
+		var who: String = q.node.get_meta("name"); var f := q.form; var on := func(v: Vector2) -> Vector3: return (q.node.transform * Vector3(v.x, 0, v.y)).normalized()
+		var z := f.front() - 75; var mid: Vector3 = on.call(Vector2(f._river(z).x, z)); var level := earth.water(mid)
+		var c := Crash.make(earth, mid * (earth.R + level), 40, 400); check(c._shore.size() == Crash.RAYS, who + ": 上の川に落ちると、水しぶきと波が立つ")
+		for i in Crash.RAYS * 30: c._feel(earth, 700)
+		var over := range(c._shore.size()).filter(func(k): return range(0, int(minf(c._shore[k], 700)), 6).any(func(far): var a: float = k * TAU / Crash.RAYS; var d := (c.basis * Vector3(cos(a) * far, c.position.length(), sin(a) * far)).normalized(); return maxf(earth.water(d), earth.height(d)) < level - 8))
+		check(over.is_empty(), who + ": 波は崖の縁の先の空へ出ない %s" % [over]); c.free()
+		var dry := []; var wet := []; var lit := func(v: Vector2, to: Array) -> void: var d: Vector3 = on.call(v); var n := Node3D.new(); n.position = d * (earth.R + earth.height(d) + .5); to.append([n, v])
+		for i in 8: var y := f.front() - 30 - i * 12; for side in [-1, 1]: lit.call(Vector2(f._river(y).x + side * (f._reach(y) + 6 + i * 4), y), dry)
+		for i in 13: var a := (i - 6) * .08; lit.call(f.heart + Vector2(sin(a), cos(a)) * (f.edge(a) + 6), dry)
+		for i in 6: var y := f.front() - 30 - i * 14; var v := Vector2(f._river(y).x, y); if earth.water(on.call(v)) > earth.height(on.call(v)) + .6: lit.call(v, wet)
+		var still := func(n: Node3D) -> bool: return n.position.length() < earth.R + earth._still(n.position.normalized())
+		check(dry.all(func(e): return earth.sunk(e[0].position) == still.call(e[0])), who + ": 川の外と崖の下の火は消えない %s" % [dry.filter(func(e): return earth.sunk(e[0].position) != still.call(e[0])).map(func(e): return e[1])])
+		check(wet.size() > 2 and wet.all(func(e): return earth.sunk(e[0].position)), who + ": 川の中の火は消える")
+		for e in dry + wet: e[0].free()
 
 # 近景と遠景は、同じ中心から同じ距離で切り替わる。穴が動く間も、木が消えた後も
 func swap() -> void:
