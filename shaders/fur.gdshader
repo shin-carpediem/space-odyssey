@@ -51,11 +51,11 @@ void fragment(){
 		float st=fbm(vec3(p.x*2.0,p.y*14.0*k+fbm(p*3.0)*2.0,p.z*2.0)); float chip=fbm(p*22.0*k); float cr=smoothstep(0.06,0.0,abs(fbm(p*5.0*k+3.0)-0.5));
 		tex=(0.7+0.55*st)*(0.82+0.36*chip)*(1.0-0.5*cr); h=(chip*0.012+st*0.006-cr*0.012)/k; ro=0.95; spec=0.15;
 	}else if(coat==12){ // 山: 遠くからも見える太い地層と深い裂け目、上を向いた面の森。近くでは岩の肌理も
-		float st=fbm(vec3(p.x*1.5,p.y*9.0+fbm(p*2.0)*1.5,p.z*1.5)); float cr=smoothstep(0.05,0.0,abs(fbm(p*2.2+3.0)-0.5)); float chip=fbm(p*60.0*grow); float fine=fbm(p*420.0*grow);
-		c*=(0.55+0.8*st)*(1.0-0.55*cr)*(0.82+0.36*chip)*mix(1.0,0.75+0.5*fine,smoothstep(300.0,30.0,length(VERTEX)));
+		float st=fbm(vec3(p.x*1.5,p.y*9.0+fbm(p*2.0)*1.5,p.z*1.5)); float cr=smoothstep(0.05,0.0,abs(fbm(p*2.2+3.0)-0.5)); float chip=fbm(p*60.0*grow); float far=length(VERTEX); float fine=far<300.0?fbm(p*420.0*grow):0.5; // 遠くでは重みが 0 になるので、計算しない
+		c*=(0.55+0.8*st)*(1.0-0.55*cr)*(0.82+0.36*chip)*mix(1.0,0.75+0.5*fine,smoothstep(300.0,30.0,far));
 		c=mix(c,c*vec3(1.3,1.05,0.8),smoothstep(0.5,0.7,fbm(p*1.3+seed))); // 赤みのある層
 		float wood=smoothstep(0.3,0.75,up)*smoothstep(0.3,0.55,fbm(p*5.0+seed))*(1.0-COLOR.r);
-		c=mix(c,vec3(0.045,0.085,0.03)*(0.6+0.8*fbm(p*90.0)),wood*0.9);
+		if(wood>0.0) c=mix(c,vec3(0.045,0.085,0.03)*(0.6+0.8*fbm(p*90.0)),wood*0.9);
 		h=(st*0.016+chip*0.006-cr*0.03)*size; ro=0.95; spec=0.15; near=1.0;
 	}else if(coat==13){ // 垂れた岩の層: うねる地層の縞と白い脈、庇から垂れた水の跡、欠けた肌。縞は遠くからも見える
 		float wob=fbm(p*1.7+seed); float y=p.y+wob*0.5; float st=vnoise(vec3(y*7.0,wob*2.0,seed)); float thin=vnoise(vec3(y*46.0*grow,wob*5.0,seed+4.0));

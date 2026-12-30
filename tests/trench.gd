@@ -36,7 +36,15 @@ func mending() -> void:
 func weathering() -> void:
 	title = "溝の数"; var up := here().normalized(); var e := side()
 	for i in Scars.MAX_TRENCHES + 2: var n := up.rotated(e, .3 + i * .1); Trench.carve(earth, [n, (n * earth.R + e * 200).normalized()] as Array[Vector3], 26, 17)
-	eq((earth.scars.trenches["1:2"] as Array).size(), Scars.MAX_TRENCHES, "古いものから風化する"); earth.fill(up * earth.R, 1e5)
+	eq((earth.scars.trenches["1:2"] as Array).size(), Scars.MAX_TRENCHES, "古いものから風化する")
+	# 描く側は、帯から外れた頂点の計算を飛ばす (trench.gdshaderinc の trench_near)。溝が何本あっても、溝のかかる所を飛ばさないこと
+	var shown := earth.craters.filter(func(c): return c is Trench).slice(0, Trench.SHOWN); var c: PackedVector4Array = earth.mat.get_shader_parameter("trench_c"); eq(c.size(), shown.size(), "溝の数だけ伝える")
+	var near := func(d: Vector3) -> bool: return Array(c).any(func(q): return pow(d.dot(Vector3(q.x, q.y, q.z)) * earth.R, 2) < q.w)
+	var lost := 0; var hit := 0
+	for q in shown: for i in 40: for w in range(-60, 61, 4):
+		var d: Vector3 = (q.a.slerp(q.b, i / 39.0) * earth.R + q.a.cross(q.b).normalized() * w).normalized(); if q._q(d, earth.R, 1.0) < 1.85: hit += 1; lost += int(not near.call(d))
+	check(shown.size() > 1 and hit > 1000 and lost == 0, "溝 %d 本のかかる所 %d のうち、飛ばしたもの %d" % [shown.size(), hit, lost]); var far := range(2000).filter(func(i): return near.call(Vector3(sin(i * 1.7), cos(i * 2.3), sin(i * 3.1)).normalized())).size(); check(far < 400, "ほとんどの所は飛ばす %d / 2000" % far)
+	earth.fill(up * earth.R, 1e5)
 
 func crystal() -> void:
 	title = "水晶の柱の手前で止まる"; var p := planet("エウロパ"); var cut := 0

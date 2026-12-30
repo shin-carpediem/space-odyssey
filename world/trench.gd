@@ -3,6 +3,7 @@ class_name Trench extends Planet.Crater
 # 使い方: var line := Trench.fit(p, 始点, 終点, 半幅) で、街・遺構・自然遺産・水晶の柱の手前までに縮め、空でなければ Trench.carve(p, line, 半幅, 深さ)。始点と終点は、星の中心からの向き
 # 式は shaders/trench.gdshaderinc と同じ。片方だけを変えると、見える地面と立つ高さが食い違う
 const SHOWN := 8             # 一度に描ける数。shaders/trench.gdshaderinc の配列の長さと一致させること
+const CLEAR := 2.25          # 半幅のこの倍より離れれば、上げ下げも焼け跡もない (幅の揺らぎ 1.19 × 焼け跡の縁 1.85)
 const RUN := .55             # 溝が端まで走りきるのは、深くなりきるまで (Planet.SINK) のこの割合
 
 var a: Vector3; var b: Vector3; var span := 0.0   # dir は真ん中、r は半幅、span は長さの半分
@@ -56,7 +57,8 @@ static func under(list: Array, d: Vector3, R: float) -> Vector3:
 # 溝だけを描く側へ伝え、残りの丸い穴を返す
 static func tell(to: Array, list: Array) -> Array:
 	var some := list.filter(func(c): return c is Trench).slice(0, SHOWN)
-	for m in to: m.set_shader_parameter("trench_n", some.size())
+	var c := PackedVector4Array(some.map(func(q): var n: Vector3 = q.a.cross(q.b).normalized(); return Vector4(n.x, n.y, n.z, pow(q.r * CLEAR, 2))))
+	for m in to: m.set_shader_parameter("trench_n", some.size()); if c: m.set_shader_parameter("trench_c", c)
 	_send(to, some); return list.filter(func(c): return not c is Trench)
 static func tell_depth(to: Array, list: Array) -> Array:
 	var some := list.filter(func(c): return c is Trench).slice(0, SHOWN)

@@ -27,7 +27,7 @@ void vertex(){
 	if(lush>0.0){ vec3 u=normalize(MODEL_MATRIX[1].xyz), w=normalize(mat3(MODEL_MATRIX)*NORMAL); grain=vec3(vec2(cos(UV2.x),sin(UV2.x))*COLOR.r*2.0,UV2.y)*length(MODEL_MATRIX[0].xyz); peel_at=vec2(UV2.x/6.2831853*floor(COLOR.a*16.0+0.5),grain.z*0.7); mossy=dot(w,normalize(vec3(0.0,1.0,0.0)-u*u.y+1e-4))*0.6+dot(w,u)*0.9; }
 	if(kind==7) p*=length(MODEL_MATRIX[0].xyz); // 岩の模様は実寸で。大岩で模様が引き伸びない
 	if(sway>0.0){ vec3 o=MODEL_MATRIX[3].xyz; float ph=game_time*1.7+o.x*0.9+o.z*0.7; float k=VERTEX.y*VERTEX.y*sway; VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+0.8)*k; VERTEX.z+=cos(ph*0.8)*k; }
-	char_=0.0; if(dent_n>0||trench_n>0){ vec3 to=normalize(MODEL_MATRIX[3].xyz-dent_at); if(reach>0.0||sway>0.0){ vec2 cut=trench_mark(to,dent_R); char_=max(charred(MODEL_MATRIX[3].xyz),cut.x); if(sway>0.0) VERTEX*=burnt_off(MODEL_MATRIX[3].xyz)*cut.y; } VERTEX+=dent_local(MODEL_MATRIX); }
+	char_=0.0; if(dent_n>0||trench_near(MODEL_MATRIX[3].xyz-dent_at,dent_R)){ vec3 to=normalize(MODEL_MATRIX[3].xyz-dent_at); if(reach>0.0||sway>0.0){ vec2 cut=trench_mark(to,dent_R); char_=max(charred(MODEL_MATRIX[3].xyz),cut.x); if(sway>0.0) VERTEX*=burnt_off(MODEL_MATRIX[3].xyz)*cut.y; } VERTEX+=dent_local(MODEL_MATRIX); }
 }
 float seam(float x,float w){ return smoothstep(w,w*0.35,0.5-abs(fract(x)-0.5)); }
 // 木肌の絵を一枚読む。x 割れ目の高さ y 苔の毛 zw 画面の一画素ぶんの高さの差 (絵が持つ傾きから解くので、画素の四角が出ない)

@@ -18,7 +18,7 @@ uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; uniform int style=0; // 質感の型 (world/ground.py) と、星ごとの地表の理屈 (alien.gdshaderinc)
 varying vec3 lp; varying vec3 ln; varying vec3 eco; varying vec2 gully; // gully: 谷 (尾根で0) に雪が吹きだまる度合いと、空が狭くほの暗い度合い。地球だけ / eco: 湿り気(0.5が境) / 低さ / 滝の後ろで地面を上げた高さ (amp が1。雪は、上げる前の高さで積もる。色のない網は白=値なし)
 void vertex(){ eco=COLOR.rgb; gully=earth*smoothstep(vec2(0.1,0.15),vec2(0.7,0.8),vec2(1.0-COLOR.a))*vec2(1.0,0.3);
-	if(dent_n>0||trench_n>0){ // えぐれた分だけ上げ下げし、面の向きと、低い土地の湿り気も合わせる
+	if(dent_n>0||trench_near(VERTEX,R)){ // えぐれた分だけ上げ下げし、面の向きと、低い土地の湿り気も合わせる
 		vec3 d=normalize(VERTEX); vec3 face=NORMAL/max(dot(NORMAL,d),0.05); vec4 o=dented(d,length(VERTEX)-R,d-face); float low=-o.w/max(amp*0.55-sea,1.0);
 		VERTEX+=d*o.w; NORMAL=normalize(face-(o.xyz-d*dot(o.xyz,d))); eco.rg=clamp(eco.rg+vec2(0.125,1.0)*low,0.0,1.0);
 	}
@@ -176,7 +176,7 @@ void fragment(){
 		float s=max(smoothstep(1.7,0.75,q),rocky*smoothstep(1.45,1.15,q))*smoothstep(0.0,0.05,dent_d[i]/dent[i].w); // 穴ができる間に焦げ、埋まりきる間に消える
 		ALBEDO=mix(ALBEDO,vec3(0.034,0.029,0.026)*(0.6+fine*0.5+grain*0.3)*mix(1.0,0.45+0.8*g2.b,rocky),s*0.97); SPECULAR*=1.0-s; burnt=max(burnt,s); EMISSION*=1.0-s;
 	}
-	if(trench_n>0){ // 一直線の溝: 底は焼け、壁は割れたての土と岩がむき出しになる
+	if(trench_near(up,R)){ // 一直線の溝: 底は焼け、壁は割れたての土と岩がむき出しになる
 		float s=trench_burn(up,R,(mid-0.5)*0.5); vec3 raw=mix(vec3(0.034,0.029,0.026)*(0.6+fine*0.5+grain*0.3),mix(c_rock,vec3(0.16,0.12,0.09),0.5)*(0.35+0.5*fine+0.3*grain),clamp(rocky*0.8,0.0,0.8));
 		ALBEDO=mix(ALBEDO,raw,s*0.97); SPECULAR*=1.0-s; burnt=max(burnt,s); EMISSION*=1.0-s;
 	}

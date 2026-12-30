@@ -1,5 +1,9 @@
 // 一直線にえぐれた溝の上げ下げ。world/trench.gd と同じ式。dent.gdshaderinc (丸い穴) から呼ばれる
 uniform int trench_n=0; uniform vec4 trench_a[8]; uniform vec4 trench_b[8]; // 始点の向き (xyz) と半幅 (w) / いま届いている端の向き (xyz) と、いまの深さ (w)。長さは Trench.SHOWN と一致させること
+uniform vec4 trench_c[8]; // 溝を通る大きな円の面の向き (xyz) と、その面から何 m 離れれば何も起きないか の二乗 (w)
+bool trench_near(vec3 r,float rad){ // 星の中心から r の所 (長さは問わない) が、どれかの溝の帯にかかるか。景色の頂点のほとんどは外れるので、重い計算の前に、掛け算だけで見分ける
+	float l=dot(r,r); for(int i=0;i<trench_n;i++){ float s=dot(r,trench_c[i].xyz)*rad; if(s*s<trench_c[i].w*l) return true; } return false;
+}
 float trench_q(int i,vec3 d,float rad,out vec3 off,out float wide){ // 芯からの隔たりが、その場所の半幅の何倍か
 	vec3 a=trench_a[i].xyz, ab=trench_b[i].xyz-a; vec3 c=normalize(a+ab*clamp(dot(d-a,ab)/max(dot(ab,ab),1e-12),0.0,1.0));
 	off=d-c; float l=length(off)*rad/trench_a[i].w; wide=trench_a[i].w; if(l>2.2) return l; // 溝から遠い所では、幅の揺らぎは要らない (幅は1.19倍までで、1.85より外には何も起きない)
