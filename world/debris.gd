@@ -1,6 +1,7 @@
 class_name Debris
 # 大きな物が欠けた瞬間に飛ぶ、割れた塊と土煙。塊は弧を描いて落ち、しばらく転がったまま残ってから、土に沈む。見た目だけで、当たりも記録もない
 const MOST := 60             # 一度に見せる塊の数
+const SPRAYS := 3            # 木や小さな岩がまとめて壊れた時に、粒を飛ばす数。粒は一つずつ毎コマ送り直すので、多いと重い。残りは塊だけを飛ばす
 const G := 16.0
 
 static func alive(to: Node3D) -> int:
@@ -18,7 +19,7 @@ static func warm() -> void: for q in [[false, false], [false, true], [true, fals
 # at から外 (out) へ、半径 r の欠けにふさわしい塊を飛ばす。ma は中身の材質、ground(向き) は地面の、星の中心からの距離
 static func burst(to: Node3D, at: Vector3, out: Vector3, r: float, ma: Material, ground: Callable) -> void:
 	var up := at.normalized(); var col := tint(ma); var way := (out + up * .35).normalized()
-	Shape.spray(to, at + out * r * .3, col, clampi(int(14 + r * 3), 18, 80), 8 + r * 1.6, 1.8, way)
+	if r > 2 or to.get_children().filter(func(n): return n is CPUParticles3D).size() < SPRAYS: Shape.spray(to, at + out * r * .3, col, clampi(int(14 + r * 3), 18, 80), 8 + r * 1.6, 1.8, way)
 	if ma.has_meta("sand"):   # 砂は塊にならず、煙と、下へ流れる砂になる
 		for i in 3: Shape.spray(to, at + out + (-up).slide(out) * r * i * .4, col, 40, 5 + r * .4, 2.4, (out - up * .6).normalized(), .6)
 		return
