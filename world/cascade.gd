@@ -148,7 +148,7 @@ func cliff() -> ArrayMesh:
 	for i in clampi(int(river.y / 4), 2, 14):   # 上の川の所々に顔を出す岩
 		var z := lerpf(front() - 48, front() - 7, fposmod(i * .618 + .2, 1)); var r := _river(z); var q := Vector2(r.x + r.y * .8 * sin(i * 2.4), z); var big := 1.1 + 1.2 * fposmod(i * .37, 1)
 		var a := atan2(q.x - heart.x, q.y - heart.y)
-		if summit(q) < r.z and (q - heart).length() < edge(a) - shelf(a) - skirt.y - 6: parts.append([_boulder(i + 20, Color(.5, 0, 0), -1.2), Transform3D(Basis.from_scale(Vector3(1.5, .8, 1.1) * big).rotated(Vector3.UP, i), Vector3(q.x, r.z - .1, q.y)), parts[0][2]])
+		if summit(q) < r.z and (q - heart).length() < face(a, lip) - 4: parts.append([_boulder(i + 20, Color(.5, 0, 0), -1.2), Transform3D(Basis.from_scale(Vector3(1.5, .8, 1.1) * big).rotated(Vector3.UP, i), Vector3(q.x, r.z - .1, q.y)), parts[0][2]])
 	return Shape.merge(parts)
 
 # 茂る木の立つ所: 段の上、滝つぼの岸、落ち口のあいだの岩と崖の上の縁
