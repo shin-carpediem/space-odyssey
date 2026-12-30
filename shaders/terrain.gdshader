@@ -164,13 +164,19 @@ void fragment(){
 			}
 		}
 	}
-	for(int i=0;i<wreck_n;i++){ // 壊した跡: 道も地面も砕けて粉をかぶり、かすれる
-		bool safe=false; if(wreck_k[i]!=0) for(int j=0;j<city_n;j++) if((wreck_k[i]&(1<<j))!=0&&distance(up,city_c[j])*R<city_r[j]) safe=true;
-		if(safe) continue;
-		float s=smoothstep(1.1,0.5,distance(up,wreck_c[i])*R/wreck_r[i]+(mid-0.5)*0.5);
-		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(0.03,0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist);
-		ALBEDO=mix(ALBEDO,vec3(0.118,0.102,0.084)*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
-		if(wreck_m[i]>0&&s>0.0){ vec3 gx=normalize(cross(wreck_c[i],vec3(0.31,0.8,0.52))), gy=cross(wreck_c[i],gx); vec3 soil=ALBEDO; vec2 tip=gash(wreck_m[i],vec2(dot(up,gx),dot(up,gy))*R,wreck_r[i],mid,fine,grain,dist,soil); ALBEDO=soil; NORMAL=normalize(NORMAL-(VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*(gx*tip.x+gy*tip.y),0.0)).xyz); }
+	if(wreck_n>0){ // 壊した跡: 道も地面も砕けて粉をかぶり、かすれる。模様はどの跡でも同じなので、一度だけ読む
+		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(0.03,0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist); int last=-1;
+		for(int i=0;i<wreck_n;i++){
+			float s=smoothstep(1.1,0.5,distance(up,wreck_c[i])*R/wreck_r[i]+(mid-0.5)*0.5); if(s<=0.0) continue;
+			bool safe=false; if(wreck_k[i]!=0) for(int j=0;j<city_n;j++) if((wreck_k[i]&(1<<j))!=0&&distance(up,city_c[j])*R<city_r[j]) safe=true;
+			if(safe) continue;
+			ALBEDO=mix(ALBEDO,vec3(0.118,0.102,0.084)*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
+			if(wreck_m[i]>0) last=i;
+		}
+		if(last>=0){ // 浅い跡が重なる所では、新しいものだけを刻む。跡の数だけ計算すると重い
+			vec3 at=wreck_c[last], gx=normalize(cross(at,vec3(0.31,0.8,0.52))), gy=cross(at,gx); vec3 soil=ALBEDO; vec2 tip=gash(wreck_m[last],vec2(dot(up,gx),dot(up,gy))*R,wreck_r[last],mid,fine,grain,dist,soil);
+			ALBEDO=soil; NORMAL=normalize(NORMAL-(VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*(gx*tip.x+gy*tip.y),0.0)).xyz);
+		}
 	}
 	float burnt=0.0; for(int i=0;i<dent_n;i++){ // 焼け跡
 		if(dent_k[i]!=0&&spared(dent_k[i],up)) continue;
