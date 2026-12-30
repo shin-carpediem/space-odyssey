@@ -87,11 +87,20 @@ static func bone(a: Vector3, b: Vector3, r0: float, r1: float, m: Material) -> A
 	var x := y.cross(Vector3(.2, .3, .93)).normalized()
 	return [cyl(r1, r0, a.distance_to(b), 9), Transform3D(Basis(x, y, x.cross(y)), (a + b) / 2), m]
 
+# 火花の材質。日に照らされず、自分で光る
+static func spark(col: Color) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = col; return m
+
+# 見えない大きさの粒を一つだけ入れた束。粒の描き方の支度に使う (Fx.glimpse)
+static func speck(mesh: Mesh) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO)); mm.set_instance_custom_data(0, Color(0, 0, 0, 0)); mm.set_instance_color(0, Color.BLACK)
+	var o := MultiMeshInstance3D.new(); o.multimesh = mm; return o
+
 # 四方に散って消える粒。明るい色(1を超える値)は光って見える
 static func spray(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec: float, up := Vector3.ZERO, big := 1.0, ember := Color.BLACK) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var m: Material = shader("rubble", {"tint": col, "ember": ember})   # 土くれや岩は、石の肌で日に照らされる
-	if col.v > .75: var lit := StandardMaterial3D.new(); lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lit.albedo_color = col; m = lit   # 火花は光る
+	if col.v > .75: m = spark(col)
 	var chip := PrismMesh.new(); chip.size = Vector3(1.7, 1.2, .8); chip.left_to_right = .3; p.mesh = chip; chip.material = m   # 角ばったかけら。丸い粒だと近くで平たい六角形に見える
 	p.particle_flag_align_y = true   # 飛ぶ向きに寝かせる。でないと全部が同じ向きに並ぶ
 	p.one_shot = true; p.amount = n; p.explosiveness = 1; p.lifetime = sec; p.local_coords = true
