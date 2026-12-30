@@ -21,9 +21,9 @@ var _vale := PackedFloat32Array(); var _vale_at := Vector3.ZERO; var _vale_h := 
 var bright := 0.0            # 空の明るさ 0〜1。大気の底の昼が1、夜と宇宙は0
 var rain := 0.0              # 雨の強さ 0〜1。場所と時刻でゆっくり移ろう
 
+func _init() -> void: sun.directional_shadow_max_distance = 350   # スマホでは main.gd の _fit_scale が縮める
 func _ready() -> void:
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 350
 	add_child(sun)
 	var sky := Sky.new()
 	sky.sky_material = _sky
