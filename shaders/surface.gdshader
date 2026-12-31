@@ -13,6 +13,7 @@ uniform float gather=0.0; // 巨神の割れ目の光を、中ほどに集めて
 uniform float crag=0.0; // 名のある高峰と花こう岩の一枚岩 (wonders.gd) を、遠くからも割れた岩に見せる強さ
 uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌の割れ目と苔 (bark.png) か、高峰と花こう岩の割れ (ground.png。まわりの山 terrain.gdshader と同じ絵)。どちらも world/ground.py が作る
 #include "emerge.gdshaderinc"
+uniform float vein=0.0; // 割れ口に走る、細い光の筋 (宙に止まった黒い立方体)
 uniform float fresh=0.0; // 割れ口 (breakage.gd)。地球の夜は、まわりの面より白く浮かないように沈める
 uniform vec2 inlay=vec2(0.0); // 11: 床の中心から縁まで (x, z)。縁に沿って金の帯がめぐる。負なら帯もずらしもない白い外板で、箱の面ごとの大きさで、継ぎ目を箱の向きに合わせる / 12: x が升の大きさ。y が 1 なら、升と線は上を向いた平らな面だけで、丸い所と横の面は黒いまま / 4: x が緑青の濃さ / 9: 負なら、箱の面ごとの長さと 1 (光る帯の枠と継ぎ目)
 uniform vec3 trace:source_color=vec3(0.1,0.55,1.0); // 黒い板の、光る線の色 / 金属パネルの、緑青の色
@@ -132,6 +133,7 @@ void fragment(){
 	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い壁や石も、日なたで陰影が残る明るさに収める
 	c=mix(c,vec3(0.030,0.026,0.022),char_*0.85);
 	float ebb=exp(-UV.x*UV.x*gather); ALBEDO=c*ebb; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit*lamp*ebb+stars;
+	if(vein>0.0){ float v=abs(vnoise(p*0.3+vnoise(p*1.1)*0.35)-0.5), w=fwidth(v), k=smoothstep(0.02+w,0.006,v)*min(0.02/max(w,1e-4),1.0)*smoothstep(0.45,0.6,vnoise(p*0.17+9.0)); EMISSION+=mix(vec3(1.0,0.1,0.55),vec3(0.1,0.75,1.0),step(0.5,vnoise(p*0.09+3.0)))*k*vein; }
 	if(kind==6) NORMAL=tilt(NORMAL,VERTEX,vec2(dFdx(h),dFdy(h))+rise); else if(h!=0.0){ vec3 bare=NORMAL; NORMAL=bump(NORMAL,VERTEX,h); if(kind==7&&earthly>0.0) NORMAL=graze(bare,NORMAL,(VIEW_MATRIX*vec4(air_sun,0.0)).xyz); }
 #ifdef REBIRTH
 	ALBEDO=mix(ALBEDO,re_dust*(0.6+0.7*vnoise(re_p*6.0)),re.x)*(1.0-re.z); EMISSION=EMISSION*(1.0-re.x)*(1.0-re.z)+re_light*re.y;

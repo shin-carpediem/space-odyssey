@@ -473,6 +473,7 @@ static func _core(m: Material) -> Material:
 	var tuft := func(o: Material) -> Material: o.set_meta("tuft", true); return o
 	var file: String = m.shader.resource_path.get_file().get_basename()
 	if Footing.hollow(m) or m.has_meta("water"): return null   # water: 水面を、水ではない材質で描いた所 (礁湖)
+	if m.has_meta("vein"): var o: ShaderMaterial = rock.call(m.get_shader_parameter("base")); o.set_shader_parameter("vein", 1.2); return o   # 黒い中に、光の筋が細く走る
 	if m.has_meta("sand"): var o := m.duplicate(); return o   # 砂は、中まで同じ砂 (cut.gd の soft)
 	match file:
 		"surface":

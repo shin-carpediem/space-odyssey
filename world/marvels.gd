@@ -82,7 +82,7 @@ static func shape(theme: String) -> Array:
 				var len := TAU * 92 / n * (1.02 - loose * .35); o.append([Shape.box(len, 5, 26), Transform3D(bs, at), white])
 				for q in [-1, 1]: o.append([Shape.box(len * .98, 1.1, .8), Transform3D(bs, at + bs.z * 13.1 * q), glow])
 		"cyber":   # 宙に止まった黒い立方体。水平に切れ、段ごとにずれて回りつづける
-			var obs := Themes.mat(Color(.035, .03, .06), 0, .12, .08, 12); obs.set_shader_parameter("inlay", Vector2(5, 0)); obs.set_shader_parameter("trace", Color(.1, .75, 1)); var cols := [Themes.mat(Color(1, .1, .65), 2.0, 0, .4, 9), Themes.mat(Color(.1, .8, 1), 2.0, 0, .4, 9)]; var y := 24.0
+			var obs := Themes.mat(Color(.035, .03, .06), 0, .12, .08, 12); obs.set_meta("vein", true); obs.set_shader_parameter("inlay", Vector2(5, 0)); obs.set_shader_parameter("trace", Color(.1, .75, 1)); var cols := [Themes.mat(Color(1, .1, .65), 2.0, 0, .4, 9), Themes.mat(Color(.1, .8, 1), 2.0, 0, .4, 9)]; var y := 24.0
 			for i in 12:
 				var h: float = [13, 5, 9, 16, 4, 8][i % 6]; var s := 88.0 + 5 * sin(i * 2.1); var part := [[Shape.box(s, h - .9, s), Transform3D.IDENTITY, obs]]
 				for e in 4: var bs := Basis(Vector3.UP, e * PI / 2); part.append([Shape.box(s + .5, .6, .5), Transform3D(bs, bs.z * s / 2 + Vector3.UP * (h * .5 - .6 - e % 2 * .05)), cols[i % 2]])   # 角で重なる帯は、高さを少しずらす (当たりが、重なった面を一枚と数える)
