@@ -21,7 +21,8 @@ static func burst(to: Node3D, at: Vector3, out: Vector3, r: float, ma: Material,
 	var up := at.normalized(); var col := tint(ma); var way := (out + up * .35).normalized()
 	if r > 2 or to.get_children().filter(func(n): return n is CPUParticles3D).size() < SPRAYS: Shape.spray(to, at + out * r * .3, col, clampi(int(14 + r * 3), 18, 80), 8 + r * 1.6, 1.8, way)
 	if ma.has_meta("sand"):   # 砂は塊にならず、煙と、下へ流れる砂になる
-		for i in 3: Shape.spray(to, at + out + (-up).slide(out) * r * i * .4, col, 40, 5 + r * .4, 2.4, (out - up * .6).normalized(), .6)
+		var down := (-up).slide(out).normalized(); var t := to.create_tween()   # 欠けたふちから斜面を、二秒ほどかけて崩れ落ちていく
+		for i in 8: t.tween_callback(func(): Shape.spray(to, at + out + down * r * (i * .25 - .4), col, 26, 4 + r * .3, 1.4, (down + out * .35).normalized(), .5)).set_delay(.25 if i else 0.0)
 		return
 	for i in mini(clampi(int(4 + r * .5), 4, 12), MOST - alive(to)): _toss(to, at + Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * r * .3 + out * r * .3, (way + Vector3(randf() - .5, randf() - .5, randf() - .5)) * randf_range(.5, 1.1) * (5 + r * .7), r * randf_range(.07, .24), ma, ground, i % 3 == 0)
 

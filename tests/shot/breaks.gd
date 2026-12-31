@@ -63,6 +63,9 @@ func wonder(who: String) -> void:
 	await snap(who + "_0無傷", at, to, lift); var eye := at + up * lift; var w := p.grand
 	var blow := func(i: int) -> void:   # 見えている所へ、遊ぶときと同じ半径で
 		var aim: Vector3 = n.position + up * top * [.3, .6, .15, .45, .8][i % 5] + side.cross(up) * sin(i * 2.4) * r * .6; var hit := w.ray(eye, (aim - eye).normalized(), 2000)
+		for k in 40:   # 輪の穴のように、狙った先が素通しなら、近くの見えている所へ
+			if hit != Vector3.INF: break
+			hit = w.ray(eye, (aim + (side.cross(up) * cos(k * 2.4) + up * sin(k * 2.4)) * k * top * .02 - eye).normalized(), 2000)
 		w.strike(hit if hit != Vector3.INF else aim, REACH)
 	var first := int(t.arg("AIM", "0")); blow.call(first); var slow := 0; var t0 := Time.get_ticks_msec()
 	while all.all(func(q): return q.bites.is_empty()) and Time.get_ticks_msec() - t0 < 5000: var a := Time.get_ticks_msec(); await t.process_frame; slow = maxi(slow, Time.get_ticks_msec() - a)

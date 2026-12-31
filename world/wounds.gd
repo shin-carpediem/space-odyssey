@@ -29,11 +29,11 @@ func _init(planet: Planet) -> void:
 # 地球の自然遺産
 func _sights() -> void:
 	for n: MeshInstance3D in p.wonders:
-		var kind := Wonders.kind_of(n); var peak := kind in ["火山", "高峰"]
+		var kind := Wonders.kind_of(n)
 		if kind == "滝": n.mesh.set_meta("cover", n.get_children().filter(func(c): return c is MeshInstance3D and c.visibility_range_end == 0).map(func(c): return c.mesh))   # 前にかかる水。遠くで消える霧は除く
-		var h := _node(name_of("wonder:" + n.get_meta("name") + ("/2" if kind == "巨木の森" else "")), n, n.transform, float(n.get_meta("r")) * (.2 if peak else .05 if kind == "巨木の森" else .16), [], 0, 2.6 if kind == "巨木の森" else 1.0)
+		var h := _node(name_of("wonder:" + n.get_meta("name") + ("/2" if kind == "巨木の森" else "")), n, n.transform, float(n.get_meta("r")) * float({"火山": .2, "高峰": .2, "熱水泉": .28, "砂丘": .24, "巨木の森": .05}.get(kind, .16)), [], 0, 2.6 if kind == "巨木の森" else 1.0)
 		# /2: 形を作り直した遺産。前の形に付いた欠けの記録は、いまの幹に合わず、切り倒すことがあるので使わない
-		h.flat = {"火山": .42, "高峰": .42, "砂丘": .4, "滝": .6, "珊瑚礁": .3}.get(kind, 1.0); h.worn = kind == "火山"
+		h.flat = {"火山": .42, "高峰": .42, "砂丘": .5, "熱水泉": .4, "滝": .6, "珊瑚礁": .3}.get(kind, 1.0); h.worn = kind == "火山"
 		if kind == "珊瑚礁": h.tide = p.R + p.sea
 		if kind == "氷河": h.bed = 1.2; h.ground = ground
 # ほかの星の異物
