@@ -97,8 +97,8 @@ static func dredged(p: Planet, dir: Vector3) -> float: return 0.0 if pool_at(p, 
 # 扉の場所が決まったら、崖の後ろの土地を上げる。扉・街・遺構・ほかの遺産の地面は動かさない
 static func settle(p: Planet) -> void:
 	for s: Site in p.pools: s.keep = Upland.kept(p, s.node)
-	var wet := p.pools.filter(func(s): return s.form.green > 0).map(func(s): return Vector4(s.node_dir.x, s.node_dir.y, s.node_dir.z, 1))
-	p.mat.set_shader_parameter("oasis", wet)   # 数は terrain.gdshader の oasis と同じ 2
+	var wet := p.pools.filter(func(s): return s.form.green > 0 or absf(s.node_dir.y) > .9).map(func(s): return Vector4(s.node_dir.x, s.node_dir.y, s.node_dir.z, 1 if s.form.green > 0 else -1))
+	p.mat.set_shader_parameter("oasis", wet)   # 数は terrain.gdshader の oasis と同じ 3。極地の滝は、雪の野に
 	for s: Site in p.pools: s.land = cos((s.form.span_out() + absf(s.form.heart.y)) / p.R)
 
 # しぶきで湿り、草の青い所 (緑の濃い滝のまわり)。色だけに使い、何が生えるかは変えない。pos は星の座標

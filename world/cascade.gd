@@ -23,6 +23,7 @@ var turn := 0.0                 # 置いた向きから回す角度
 var land := {"top": 4.8, "swell": 9.0, "back": 15.0, "side": 15.0, "stair": 6.0}   # 崖の上の面: 落ち口からの高さ、うねり、奥の高まり、両脇の下がり、段
 var splash := 7.0               # 落ちる水の外側へ、岩が濡れる幅
 var mist := 0.0                 # 落ちる途中で霧にほどける強さ
+var wane := Vector3.ZERO        # 崖が左か右の端へ低くなって、まわりの土地に消える: 下がり始める x、下がりきる x、深さ
 var taper := false              # 段が、崖の両端へ行くほど細くなって消えるか
 var lakes := false              # 段に水をためるか。水は段ごとに、縁の堰の別の所から落ちる
 var spans: Array[Vector2] = []  # 湖の段が、どの向きからどの向きまで続くか。途切れた所では、上の段の水が下の段まで一度に落ちる。空なら、どの段も端から端まで
@@ -98,6 +99,7 @@ func summit(at: Vector2) -> float:
 		h = lerpf(h, minf(h, lip + 2.5), brow * smoothstep(40, 4, aside(at)))   # 水が削った落ち口の脇は低い
 		var t: float = (h + ledge * .5 * _noise(Vector3(at.x * .07, 4, at.y * .07))) / ledge; var floor_ := floorf(t)
 		h = lerpf(h, (floor_ + smoothstep(.15, .85, t - floor_)) * ledge, .65 * brow) - minf(3.5, top) * smoothstep(.9, 1, u) ** 2 * brow
+	if wane.z > 0: h -= wane.z * smoothstep(wane.x, wane.y, at.x)
 	var k := valley(at)
 	if k >= 1: return h
 	var bed := _river(at.y).z - .9 - 2.2 * smoothstep(45, 70, front() - at.y) + 1.2 * smoothstep(.12, .5, _noise(Vector3(at.x * .12, 5, at.y * .05))) * smoothstep(.84, .95, u) * brow   # 川は落ち口まで一続き。縁でだけ、川底の岩が水を分ける。水に洗われて、丸く低い
@@ -137,11 +139,11 @@ static func _boulder(k: int, damp: Color, foot := 0.0) -> ArrayMesh:   # foot: �
 	var c := PackedColorArray(); c.resize(v.size()); c.fill(damp); m[Mesh.ARRAY_COLOR] = c
 	m[Mesh.ARRAY_VERTEX] = v; st.clear(); st.create_from_arrays(m); st.generate_normals(); return st.commit()
 
-# 上から下への高さの並び。段のまわりは細かく刻む
+# 上から下への高さの並び。段のまわりは細かく刻む。崖が段より低い所では、上の面にそろえる
 func _steps(top: float, foot: float, n: int, curve: float) -> Array:
 	var out := range(n + 1).map(func(i): return lerpf(top, foot, pow(float(i) / n, curve)))
 	if steps:
-		for q in steps: out.append_array(range(7).map(func(i): return q.x + 1.5 - i * .5))
+		for q in steps: out.append_array(range(7).map(func(i): return minf(top, q.x + 1.5 - i * .5)))
 		out.sort(); out.reverse()
 	return out
 
