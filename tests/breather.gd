@@ -33,7 +33,7 @@ func walk(path: Array) -> bool:
 func calm() -> void: while not p.grand._busy.is_empty(): OS.delay_msec(2); await process_frame
 
 func run() -> void:
-	await boot(); p = planet("地球"); n = p.wonders.filter(func(q): return q.get_meta("name") == "グランドキャニオン")[0]; c = p.caves[0]; w = g.walker
+	await boot(); p = planet("地球"); n = p.wonders.filter(func(q): return q.get_meta("name") == "グランドキャニオン")[0]; c = p.caves.filter(func(q): return q.node == n)[0]; w = g.walker
 	await land(p, at(Vector3(150, 0, 60))); g.set_process(false); g.monsters.clear(); g.monsters.wait = 1e9
 	title = "道"; put(-13.5, 6); check(c.into(me()) < 0, "入口の前は外"); check(walk(WAY), "谷の床から、奥の部屋まで歩ける"); check(p.gloom_at(me()) == 1, "奥は暗い")
 	var back := WAY.duplicate(); back.reverse(); check(walk(back) and c.into(me()) < 0, "歩いて外へ戻れる")

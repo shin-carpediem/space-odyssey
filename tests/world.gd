@@ -236,7 +236,7 @@ func run() -> void:
 	check(alike and drift < .05, "森の作り置きが、いまの形と地面に合っている。違えば world/redwoods_bake.gd で作り直す (ずれ %.3f m)" % drift)
 	for who: String in Lava.FORMS:   # 火山の溶岩も
 		var cone: MeshInstance3D = w.filter(func(q): return q.get_meta("name") == who)[0]; var poured := Wonders._carved("火山", who, func(q: float, far := 128.0) -> Array: return Wonders._ground(p, cone.transform, q, far)); var fresh_box: AABB = poured.get_aabb(); var old_box: AABB = cone.mesh.get_aabb()
-		var slip := maxf(old_box.position.distance_to(fresh_box.position), old_box.end.distance_to(fresh_box.end)); check(slip < .05 and cone.mesh.surface_get_array_index_len(0) == poured.surface_get_array_index_len(0), "%s の溶岩の作り置きが、いまの形と地面に合っている。違えば world/lava_bake.gd で作り直す (ずれ %.3f m)" % [who, slip])
+		var slip := maxf(old_box.position.distance_to(fresh_box.position), old_box.end.distance_to(fresh_box.end)); check(slip < .05 and cone.mesh.get_meta("whole", cone.mesh.surface_get_array_index_len(0)) == poured.surface_get_array_index_len(0), "%s の溶岩の作り置きが、いまの形と地面に合っている。違えば world/lava_bake.gd で作り直す (ずれ %.3f m)" % [who, slip])
 	for n in p.wonders.filter(func(q): return Wonders.kind_of(q) in ["火山", "滝", "熱水泉"]):   # 遠くから見える、煙と水煙
 		var tall: float = n.get_children().reduce(func(m: float, c: Node) -> float: var s := (c.mesh.surface_get_material(0) if c is MeshInstance3D and c.mesh else null) as ShaderMaterial; return maxf(m, s.get_shader_parameter("tall")) if s and s.shader.resource_path.ends_with("smoke.gdshader") else m, 0.0)
 		check(tall > (50.0 if n.get_meta("name") == "プリトヴィツェ" else 110.0), "%s から、遠くまで見える煙か水煙が立つ (%.0f m)" % [n.get_meta("name"), tall])
