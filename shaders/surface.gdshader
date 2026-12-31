@@ -3,7 +3,7 @@ render_mode cull_back;
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
-// 0漆喰 1木材 2瓦 3石積み 4金属パネル 5布・毛 6樹皮 7岩 8磨いた金属 9なめらか 10屋内の壁
+// 0漆喰 1木材 2瓦 3石積み 4金属パネル 5布・毛 6樹皮 7岩 8磨いた金属 9なめらか 10屋内の壁 11大きな切り石 12黒い板
 uniform vec4 base:source_color=vec4(1.0);
 global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 air_sun; global uniform float earthly;
 uniform bool vivid=false; // 色を頂点から取る (花、名のある山)
@@ -13,6 +13,8 @@ uniform float crag=0.0; // 名のある高峰と花こう岩の一枚岩 (wonder
 uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌の割れ目と苔 (bark.png) か、高峰と花こう岩の割れ (ground.png。まわりの山 terrain.gdshader と同じ絵)。どちらも world/ground.py が作る
 #include "emerge.gdshaderinc"
 uniform float fresh=0.0; // 割れ口 (breakage.gd)。地球の夜は、まわりの面より白く浮かないように沈める
+uniform vec2 inlay=vec2(0.0); // 11: 床の中心から縁まで (x, z)。縁に沿って金の帯がめぐる。負なら帯もずらしもない白い外板で、箱の面ごとの大きさで、継ぎ目を箱の向きに合わせる / 12: x が升の大きさ。y が 1 なら、升と線は上を向いた平らな面だけで、丸い所と横の面は黒いまま / 4: x が緑青の濃さ / 9: 負なら、箱の面ごとの長さと 1 (光る帯の枠と継ぎ目)
+uniform vec3 trace:source_color=vec3(0.1,0.55,1.0); // 黒い板の、光る線の色 / 金属パネルの、緑青の色
 uniform float star=0.0; // star: 空気のない星の遺構。日かげでも、切り石の上の縁と、基壇の段だけが星明かりで読める
 #include "dent.gdshaderinc"
 varying float char_; // 焼け跡の花と倒木は、草と一緒に焦げる
@@ -42,7 +44,7 @@ void fragment(){
 	vec3 a=abs(n); vec2 q=a.y>max(a.x,a.z)?p.xz:(a.x>a.z?p.zy:p.xy);
 	float dist=length(VERTEX); float near=smoothstep(45.0,5.0,dist); float mid=smoothstep(260.0,30.0,dist);
 	vec3 c=base_c; float ro=rough; float h=0.0; float me=metal; vec2 rise=vec2(0.0);
-	float g=fbm(p*0.9); vec3 stars=vec3(0.0);
+	float g=fbm(p*0.9); vec3 stars=vec3(0.0); float lamp=1.0;
 	if(kind==0||kind==10){
 		float f=vnoise(p*11.0), ff=vnoise(p*55.0);
 		c*=mix(0.72,1.18,g)*mix(1.0,0.86+0.28*f,mid)*mix(1.0,0.92+0.16*ff,near);
@@ -70,7 +72,8 @@ void fragment(){
 		vec2 rv=abs(fract(e*vec2(6.0,4.0))-0.5)/vec2(6.0,4.0)*vec2(1.5,0.85); float edge=step(0.44,abs(fract(e.x)-0.5))+step(0.42,abs(fract(e.y)-0.5));
 		float riv=smoothstep(0.018,0.010,length(rv))*min(edge,1.0);
 		float sc=vnoise(vec3(q.x*3.0,q.y*90.0,1.0));
-		c*=(0.82+0.3*hash13(vec3(id,5.0)))*mix(0.78,1.12,g)*(1.0-0.6*s*mid)*mix(1.0,0.9+0.2*sc,near);
+		c*=(0.82+0.3*hash13(vec3(id,5.0)))*mix(0.78,1.12,g)*(1.0-0.6*s*mid)*mix(1.0,0.9+0.2*sc,inlay.x>0.0?0.0:near);
+		if(inlay.x>0.0){ sc=fbm(p*6.0); float old=smoothstep(0.50,0.78,fbm(p*0.33)*0.75+fbm(p*2.2+5.0)*0.35+0.10*s*mid); c=mix(c*mix(0.72,1.10,sc),dec(trace)*(0.45+0.6*sc),old*inlay.x); me*=1.0-old; } // 野ざらしの真鍮: 筋の代わりに細かなくすみ、継ぎ目から広がる緑青
 		ro=clamp(rough+(g-0.5)*0.5+(sc-0.5)*0.15,0.1,1.0); h=(riv*0.006-s*0.012)*near;
 	}else if(kind==5){
 		float f=vnoise(vec3(q*vec2(34.0,16.0),g*4.0)), w=sin(q.x*260.0)*sin(q.y*260.0);
@@ -108,11 +111,26 @@ void fragment(){
 		c=mix(c,vec3(dot(c,vec3(0.25,0.55,0.2)))*mix(vec3(1.12,1.0,0.88),vec3(0.92,1.0,1.1),dark),earthly*(0.65*smoothstep(0.36,0.08,e)+0.15*dark));
 	}else if(kind==8){
 		float sc=vnoise(vec3(q.x*4.0,q.y*120.0,2.0)); ro=clamp(rough+(g-0.45)*0.35+(sc-0.5)*0.1*near,0.05,1.0); c*=mix(0.8,1.1,g);
-	}else{ c*=mix(0.93,1.05,g); }
+	}else if(kind==11){ // 4m×3m の切り石を、半分ずつずらして敷く。石ごとに色が違い、うすい汚れが広がる
+		if(inlay.x<0.0) q=fract(UV*vec2(3.0,2.0))*-inlay;
+		vec2 e=vec2(q.x/4.0,q.y/3.0); float clean=step(inlay.x,-0.5); e.x+=0.5*mod(floor(e.y),2.0)*(1.0-clean); vec2 id=floor(e); float far=smoothstep(mix(420.0,170.0,clean),mix(60.0,40.0,clean),dist), f=vnoise(p*7.0), s=max(seam(e.x,0.011),seam(e.y,0.015)), old=vnoise(p*0.16)*0.6+vnoise(p*0.55+7.0)*0.4;
+		c*=0.80*mix(1.0,mix(0.74,0.92,clean)+mix(0.34,0.12,clean)*hash13(vec3(id,6.0)),far)*mix(mix(mix(0.90,0.66,far),0.98,clean),1.08,smoothstep(0.25,0.7,old))*mix(1.0,0.86+0.28*f,mid)*(1.0-0.62*s*far); c=mix(c,c*vec3(0.78,0.70,0.54),smoothstep(0.5,0.75,vnoise(p*0.38+3.0))*0.7*far*(1.0-clean));
+		h=(f*0.008-s*0.03)*near;
+		if(inlay.x>0.0&&a.y>0.9){ vec2 o=inlay-abs(p.xz); float d=min(o.x,o.y), w=max(fwidth(d),0.02); // 縁の帯と、その内側の細い線
+			float band=max(smoothstep(0.45+w,0.45,abs(d-2.6)),smoothstep(0.08+w,0.08,abs(d-3.9)))*step(0.0,d); c=mix(c,dec(vec3(0.80,0.55,0.18))*(0.75+0.35*f),band); me=mix(me,0.35,band); ro=mix(ro,0.34,band); h*=1.0-band; }
+	}else if(kind==12){ // 黒い板。升ごとに、わずかに向きが違い、見る角度で鈍く照り返す。升の境に、空と地面の六角の光と同じ色の、細い目地
+		vec2 e=q/inlay.x, id=floor(e), d=0.5-abs(fract(e)-0.5), w=max(fwidth(e),vec2(0.003)); vec3 hue=dec(trace); if(trace.b>trace.r) hue=mix(hue,hue.zxy,smoothstep(0.3,0.7,vnoise(p*0.06)));
+		vec3 lean=normalize(NORMAL+(vec3(hash13(vec3(id,1.0)),hash13(vec3(id,2.0)),hash13(vec3(id,3.0)))-0.5)*0.22); float edge=pow(1.0-clamp(dot(lean,normalize(VIEW)),0.0,1.0),3.0), wear=vnoise(p*1.7)*0.6+vnoise(p*6.0)*0.4*mid;
+		vec2 l=smoothstep(w*2.0,w,d)*min(vec2(0.007)/w,1.0); float line=max(l.x,l.y);
+		float flat_=n.y>0.98&&length(fwidth(n))<0.02*length(fwidth(p))?1.0:0.0, here=smoothstep(170.0,40.0,dist)*mix(1.0,flat_,step(0.5,inlay.y)); c*=1.0+hash13(vec3(id,4.0))*0.8*here; ro=clamp(rough+(0.10+0.34*hash13(vec3(id,5.0))+(wear-0.5)*0.2)*here,0.05,1.0); // 遠くでは、升も線も消えて、ただの黒
+		stars=mix(vec3(0.10,0.11,0.17),hue,0.08*(1.0-inlay.y))*(1.0-0.7*inlay.y)*here*(0.008+0.11*edge)*(0.6+0.8*wear)*(0.6+0.8*hash13(vec3(id,6.0)))+hue*line*0.15*here;
+	}else{ c*=mix(0.93,1.05,g);
+		if(inlay.x<0.0){ q=fract(UV*vec2(3.0,2.0))*-inlay; lamp=mix(0.10,1.0,smoothstep(0.10,0.26,min(q.y,1.0-q.y)))*(1.0-0.9*seam(q.x/2.6,0.04)*mid)*(0.75+0.25*cos(q.x*0.483)); c=mix(vec3(0.10,0.12,0.14),c*0.30,lamp); } // 光る帯: 縁の枠と、2.6m ごとの継ぎ目が、灯りより暗い
+	}
 	if(fresh>0.0){ float dark=earthly*smoothstep(0.05,-0.25,dot(sky_up,air_sun)); c=mix(c,vec3(dot(c,vec3(0.25,0.55,0.2)))*vec3(0.92,1.0,1.1),dark)*(1.0-0.45*dark); }
 	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い壁や石も、日なたで陰影が残る明るさに収める
 	c=mix(c,vec3(0.030,0.026,0.022),char_*0.85);
-	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit+stars;
+	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit*lamp+stars;
 	if(kind==6) NORMAL=tilt(NORMAL,VERTEX,vec2(dFdx(h),dFdy(h))+rise); else if(h!=0.0){ vec3 bare=NORMAL; NORMAL=bump(NORMAL,VERTEX,h); if(kind==7&&earthly>0.0) NORMAL=graze(bare,NORMAL,(VIEW_MATRIX*vec4(air_sun,0.0)).xyz); }
 #ifdef REBIRTH
 	ALBEDO=mix(ALBEDO,re_dust*(0.6+0.7*vnoise(re_p*6.0)),re.x)*(1.0-re.z); EMISSION=EMISSION*(1.0-re.x)*(1.0-re.z)+re_light*re.y;

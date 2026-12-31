@@ -66,7 +66,7 @@ static func shape(theme: String) -> Array:
 	var o := []; var turn := []; var r := RandomNumberGenerator.new(); r.seed = 11
 	match theme:
 		"future":   # ひとひねりした大きな輪。片側から継ぎ目がほどけ、かけらが宙に浮いたまま離れていく
-			var white := Themes.mat(Color(.82, .8, .77), 0, 0, .16, 9); var glow := Themes.mat(Color(.1, .85, 1), 1.8, 0, .4, 9); var n := 44
+			var white := Themes.mat(Color(.82, .8, .77), 0, 0, .3, 11); white.set_shader_parameter("inlay", Vector2(-13, -26)); var glow := Themes.mat(Color(.1, .85, 1), 1.4, 0, .4, 9); glow.set_shader_parameter("inlay", Vector2(-13, -1)); var n := 44
 			for i in n:
 				var u := i / float(n); var a := u * TAU - PI / 2; var loose := pow(smoothstep(.45, 1.0, u), 2.0); var out := Vector3(cos(a), sin(a), 0); var way := Vector3(-sin(a), cos(a), 0); var rad := 92.0 + loose * 46
 				var bs := Basis(way, out, way.cross(out)) * Basis(Vector3.RIGHT, u * PI + loose * r.randf_range(-.7, .7)) * Basis(Vector3.UP, loose * r.randf_range(-.6, .6)); var at := out * rad + Vector3(0, 78, 0) + Vector3(0, 0, loose * r.randf_range(-22, 22))
@@ -74,7 +74,7 @@ static func shape(theme: String) -> Array:
 				var len := TAU * 92 / n * (1.02 - loose * .35); o.append([Shape.box(len, 5, 26), Transform3D(bs, at), white])
 				for q in [-1, 1]: o.append([Shape.box(len * .98, 1.1, .8), Transform3D(bs, at + bs.z * 13.1 * q), glow])
 		"cyber":   # 宙に止まった黒い立方体。水平に切れ、段ごとにずれて回りつづける
-			var obs := Themes.mat(Color(.035, .03, .06), 0, .12, .08, 9); var cols := [Themes.mat(Color(1, .1, .65), 2.0, 0, .4, 9), Themes.mat(Color(.1, .8, 1), 2.0, 0, .4, 9)]; var y := 24.0
+			var obs := Themes.mat(Color(.035, .03, .06), 0, .12, .08, 12); obs.set_shader_parameter("inlay", Vector2(5, 0)); obs.set_shader_parameter("trace", Color(.1, .75, 1)); var cols := [Themes.mat(Color(1, .1, .65), 2.0, 0, .4, 9), Themes.mat(Color(.1, .8, 1), 2.0, 0, .4, 9)]; var y := 24.0
 			for i in 12:
 				var h: float = [13, 5, 9, 16, 4, 8][i % 6]; var s := 88.0 + 5 * sin(i * 2.1); var part := [[Shape.box(s, h - .9, s), Transform3D.IDENTITY, obs]]
 				for e in 4: var bs := Basis(Vector3.UP, e * PI / 2); part.append([Shape.box(s + .5, .6, .5), Transform3D(bs, bs.z * s / 2 + Vector3.UP * (h * .5 - .6 - e % 2 * .05)), cols[i % 2]])   # 角で重なる帯は、高さを少しずらす (当たりが、重なった面を一枚と数える)
@@ -84,7 +84,7 @@ static func shape(theme: String) -> Array:
 				y += h
 			for i in 4: var a := i * PI / 2 + PI / 4; o.append([Shape.box(1.2, 30, 1.2), Transform3D(Basis(), Vector3(cos(a), 0, sin(a)) * 44 + Vector3.UP * 9), cols[i % 2]])   # 真下の地面に残る、四隅の光
 		"ancient":   # 床を空に、屋根を地に向けて浮かぶ神殿。切妻の頂が、地面に届かずに止まっている。重なる部品の面を同じ高さにそろえると、当たりが中と外を取り違えるので、少しずつ食い込ませる
-			var mar := Themes.mat(Color(.72, .69, .62), 0, 0, .7, 3); mar.set_shader_parameter("kind", 9); var gold := Themes.mat(Color(.8, .55, .18), .08, .12, .3, 8); var w := 58.0; var d := 96.0
+			var mar := Themes.mat(Color(.72, .69, .62), 0, 0, .7, 3); mar.set_shader_parameter("kind", 11); mar.set_shader_parameter("inlay", Vector2(37, 56)); var gold := Themes.mat(Color(.8, .55, .18), .08, .12, .3, 8); var w := 58.0; var d := 96.0
 			for i in 3: o.append([Shape.box(w + 6 + i * 5, 3.2, d + 6 + i * 5), Shape.at(94 + i * 3), mar])
 			o.append([Shape.box(w + 4, 7, d + 4), Shape.at(46), mar]); o.append([Shape.box(w + 4.6, 1.2, d + 4.6), Shape.at(48), gold])
 			var roof := PrismMesh.new(); roof.size = Vector3(w + 10, 26, d + 8); o.append([roof, Transform3D(Basis(Vector3.BACK, PI), Vector3(0, 29.6, 0)), mar]); o.append([Shape.box(1.6, 1.6, d + 10), Shape.at(16.8), gold])
@@ -95,13 +95,13 @@ static func shape(theme: String) -> Array:
 			for i in 3: var deep := 14.0 if i == 0 else 0.0; o.append([Shape.cyl(17 - i * 5, 19 - i * 5, 1.4 + deep, 48), Shape.at(.2 + i * 1.3 - deep / 2), gold if i == 2 else mar])   # 頂の真下の円い壇。斜面でも浮かないよう、いちばん下は地中まで
 			for i in 9: var a := i * 2.4; var s := 1.5 + r.randf() * 3; o.append([Shape.cyl(s * .9, s, s * 2.6, 14), Transform3D(Basis.from_euler(Vector3(r.randf() * 2, a, r.randf() * 2)), Vector3(cos(a) * (12 + i * 3.4), 8 + i * 9, sin(a) * (14 + i * 4))), mar])   # 落ちずに漂う柱の胴
 		"steam":   # 地に半ば埋もれて回りつづける大歯車と、それに噛む小歯車
-			var brass := Themes.mat(Color(.52, .34, .14), 0, .12, .42, 8); var verd := Themes.mat(Color(.2, .42, .35), 0, .12, .8, 4); var up := Basis(Vector3.RIGHT, PI / 2)
+			var brass := Themes.mat(Color(.43, .36, .20), 0, .3, .38, 4); brass.set_shader_parameter("inlay", Vector2(.8, 0)); brass.set_shader_parameter("trace", Color(.27, .44, .37)); var verd := Themes.mat(Color(.2, .42, .35), 0, .12, .8, 4); var up := Basis(Vector3.RIGHT, PI / 2)
 			turn.append([_gear(88, 15, 40, brass, verd), Transform3D(up, Vector3(-22, 46, 0)), 160.0]); turn.append([_gear(35.2, 13, 16, verd, brass), Transform3D(up, Vector3(-22 + 126.5 * cos(.62), 46 + 126.5 * sin(.62), 0)), -64.0])
 			for q in [[-22.0, 46.0, 15.0], [-22 + 126.5 * cos(.62), 46 + 126.5 * sin(.62), 9.0]]: for s in [-1, 1]:
 				for e in [-1, 1]: o.append(Shape.bone(Vector3(q[0] + e * q[2] * 1.7, -14, s * 24.0), Vector3(q[0], q[1], s * 18.0), q[2] * .3, q[2] * .22, verd))
 				o.append([Shape.cyl(q[2] * .42, q[2] * .42, 6, 20), Transform3D(up, Vector3(q[0], q[1], s * 18.0)), brass])
 		"machine":   # 途中で歩みを止めた、頭のない多脚の機械
-			var hull := Themes.mat(Color(.3, .31, .34), 0, .12, .5, 4); var dark := Themes.mat(Color(.09, .09, .11), 0, .12, .4, 8); var lamp := Themes.mat(Color(1, .42, .08), 2.2, 0, .4, 9); var core := Vector3(0, 104, 0)
+			var hull := Themes.mat(Color(.3, .31, .34), 0, .12, .5, 4); var dark := Themes.mat(Color(.09, .09, .11), 0, .12, .4, 12); dark.set_shader_parameter("inlay", Vector2(2.5, 1)); dark.set_shader_parameter("trace", Color(1, .42, .08)); var lamp := Themes.mat(Color(1, .42, .08), 2.2, 0, .4, 9); var core := Vector3(0, 104, 0)
 			for i in 7:
 				var a := i * TAU / 7 + r.randf_range(-.16, .16); var out := Vector3(cos(a), 0, sin(a)); var foot := out * r.randf_range(82, 98); var knee := out * r.randf_range(56, 66) + Vector3.UP * r.randf_range(140, 162)
 				if i == 3: foot = out * 104 + Vector3.UP * 38   # 一本だけ、踏み出したまま宙にある
