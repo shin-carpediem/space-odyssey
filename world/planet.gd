@@ -691,8 +691,8 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 				var far: Mesh = {"tree": tree_far, "rock": rock_far}.get(kind)
 				if far:   # 遠くの木と岩は粗い版に替える
 					mmi.visibility_range_end = NEAR; mm.custom_aabb = same_box(r[kind], mm.mesh, far)
-					var fm := mm.duplicate()
-					fm.mesh = far
+					var fm := MultiMesh.new(); fm.transform_format = MultiMesh.TRANSFORM_3D; fm.mesh = far; fm.instance_count = r[kind].size(); fm.custom_aabb = mm.custom_aabb   # duplicate() は、画面の無いテストでは並びを写せず、エラーになる
+					for i in r[kind].size(): fm.set_instance_transform(i, r[kind][i])
 					var fi := MultiMeshInstance3D.new()
 					fi.multimesh = fm; fi.visibility_range_begin = NEAR
 					fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
