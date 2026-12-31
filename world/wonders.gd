@@ -65,6 +65,7 @@ static func build(p: Planet) -> void:
 		match kind_of(n):
 			"滝": Falls.dress(p, n)
 			"巨木の森": Redwoods.dress(n)
+			"火山": if n.mesh.has_meta("snow") and n.mesh.has_meta("lake"): Lava.dress(n)
 
 # 中心が高く、縁へ下がる山なりの面。f(中心からの割合 0〜1, その場所のゆらぎ -1〜1) が高さ。縁は地面の下へ沈めて、斜面でも浮かない
 static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZERO, RINGS := 26, only := 1.0) -> Array:   # only: 中心からこの割合までだけを作る
@@ -118,7 +119,8 @@ static func _carved(kind: String, name: String, ground: Callable) -> ArrayMesh:
 		var m := Themes.mat(rock, 0, 0, .95, 7); m.set_shader_parameter("vivid", true); _made[skin] = m
 		if not fire: m.set_shader_parameter("crag", 1.0); m.set_shader_parameter("ground", load("res://world/ground.png"))
 		else: m.set_meta("deep", true)   # 割れ口の色は、頂点の色の平均より濃い溶岩 (cut.gd)
-	st.set_material(_made[skin]); var out := st.commit(); out.set_meta("snow", [at, c]); return out
+	st.set_material(_made[skin]); var out := st.commit(); out.set_meta("snow", [at, c])
+	return Lava.pour(name, out, v, RINGS, SEGS, wide) if Lava.FORMS.has(name) else out
 
 # --- 立つ面 (footing.gd が尋ねる) --- l は節の座標で、足もとの面に当たった所
 static func kind_of(n: Node3D) -> String: var i := SITES.find_custom(func(s): return s[0] == n.get_meta("name")); return SITES[i][3] if i >= 0 else ""   # 地球のほかの星の異物には、種類がない
@@ -139,7 +141,7 @@ static func tread(kind: String, m: Mesh, hit: Dictionary, skin: ShaderMaterial) 
 static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:   # ground: 向きごとの、裾の地面の色 / name: 火山と高峰は、名前ごとに形が違う (省くと、その種類の最初の一つ)
 	if kind in ["火山", "高峰"]:
 		if name == "": name = SITES.filter(func(s): return s[3] == kind)[0][0]
-		if not _made.has(name): _made[name] = _carved(kind, name, ground)
+		if not _made.has(name): _made[name] = Lava.mesh(name) if Lava.FORMS.has(name) and ResourceLoader.exists(Lava.baked(name)) else _carved(kind, name, ground)
 		return _made[name]
 	if kind == "一枚岩" and name == "ヨセミテ":
 		if not _made.has(name): _made[name] = Shape.merge([_monolith(name)])

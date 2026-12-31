@@ -31,7 +31,7 @@ class Voice:
 			player.volume_linear = level * db_to_linear(AROUND)
 		elif player.playing: player.stop()
 
-const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "insects"]
+const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "insects", "lava"]
 const FIELD := 24            # まわりの土地を見る点の数。一度に二点ずつ見る
 const STEP_BUS := &"Step"
 var g: Game
@@ -142,6 +142,8 @@ func _listen() -> void:
 	var night := smoothstep(.02, -.15, up.dot((g.star.position - g.cam.position).normalized())) if g.star else 0.0
 	var alive := p.body.type == "terra" and p.body.tree >= 0 and absf(up.y) < .8
 	_aim("insects", out * low * night * float(alive) * (1 - rain) * (1 - p.dusk_at(me)) * (1 - sea) * .28)
+	var fire := 0.0; for n in p.wonders: if n.has_meta("lava"): fire = maxf(fire, smoothstep(230, 60, me.distance_to(n.position + n.basis.y * clampf((me - n.position).dot(n.basis.y), 0, 150))))   # 火山の軸からの近さ
+	_aim("lava", out * fire * .5)
 	# その星だけの音。空気のない星では、足の裏から伝わる
 	var own: Voice = voices.own; var key := p.body.habitat() if p.landable and p.body.habitat() != "earth" else ""
 	if own.name != key and own.level < .0005:

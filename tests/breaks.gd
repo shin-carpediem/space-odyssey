@@ -186,6 +186,7 @@ func rows() -> void:
 	title = "まとめて描く物"
 	var bush: Color = Breakage.core_of(Themes.mat(Color(.1, .4, .12))).get_shader_parameter("base"); check(bush.g > bush.r * 2, "茂みの割れ口は、中まで緑")
 	var ice := Shape.shader("ice", {"base": Color(.74, .86, .94)}); var deep := Breakage.core_of(ice); check(not is_same(deep, ice) and deep.get_shader_parameter("base").b > deep.get_shader_parameter("base").r, "氷河の割れ口は、土砂の色ではなく、青い氷")
+	var lava := Shape.shader("lava"); var under := Breakage.core_of(lava); check(not is_same(under, lava) and under.shader != lava.shader, "溶岩の割れ口は、光らない黒い岩")
 	var bark := func(vivid: bool) -> Material: var o := Themes.mat(Color(.36, .3, .25), 0, 0, .9, 1); o.set_shader_parameter("vivid", vivid); return Breakage.core_of(o)
 	check(bark.call(false) == bark.call(false) and bark.call(true) != bark.call(false) and bark.call(true) != bark.call(true), "木の芯の材質は分け合う。色を頂点が持つ木だけは分ける")
 	var ball := SphereMesh.new(); ball.radius = 10; ball.height = 20; var a := ball.get_mesh_arrays(); var of := Cut.Solid._clumps(a); var full: int = a[Mesh.ARRAY_INDEX].size()

@@ -94,7 +94,8 @@ static func warm_first(cam: Node3D, on_foot: Callable) -> void:
 	var dome := Shape.shader("haven", {"r": 1.0, "R": 1.0, "base": 1.0, "high": 1.0}); var glow := Shape.shader("glow", {"col": Vector3.ZERO}); var leaf := Flora.leaf(Color.GREEN)
 	_one_by_one(cam, [one.bind(dome), one.bind(glow), one.bind(Shape.shader("meteor")), one.bind(Shape.shader("beam")),
 			one.bind(leaf, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY), one.bind(leaf), many.bind(Shape.spark(Color.WHITE)), many.bind(Fx._blaze(true)), many.bind(Fx._blaze(false))], func() -> bool: return rush or on_foot.call() and not Ahead.busy)
-	_one_by_one(cam, [one.bind(Shape.shader("ice")), one.bind(Shape.shader("ice"), GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)], func() -> bool: return not Ahead.busy and not rush)   # 初めて近づく氷河の氷 (world/icefield.gd)。空から近づく間に要るので、地上を待たない
+	_one_by_one(cam, [one.bind(Shape.shader("ice")), one.bind(Shape.shader("ice"), GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY),
+			one.bind(Shape.shader("smoke")), one.bind(Shape.shader("lava")), one.bind(Shape.shader("lava"), GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)], func() -> bool: return not Ahead.busy and not rush)   # 初めて近づく氷河の氷 (world/icefield.gd) と、火山の煙と溶岩 (world/lava.gd)。空から近づく間に要るので、地上を待たない
 static func _one_by_one(cam: Node3D, makes: Array, may: Callable) -> void:
 	var root := Node3D.new(); cam.add_child(root); root.hide(); var tree := root.get_tree(); var pace := Fx.Pace.new()
 	for make: Callable in makes:

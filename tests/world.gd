@@ -59,11 +59,11 @@ func run() -> void:
 	var named := w.filter(func(n): return n.get_meta("top") >= 160); var shapes := {}   # 火山と高峰
 	for n in named: shapes[n.mesh] = true
 	check(named.size() == 7 and shapes.size() == 7, "名のある火山と高峰は、一つずつ形が違う (%d / %d)" % [shapes.size(), named.size()])
-	check(named.all(func(n): return absf(n.mesh.get_aabb().end.y - (140.3 if n.get_meta("top") == 160 else 225.8)) < .1 and n.mesh.get_aabb().position.y < -25), "頂の高さは種類ごとに決まっていて、すそは地面の下まで届く")
+	check(named.all(func(n): return absf(n.mesh.get_aabb().end.y - (140.3 if n.get_meta("top") == 160 else 225.8)) < (1.5 if Lava.FORMS.has(n.get_meta("name")) else .1) and n.mesh.get_aabb().position.y < -25), "頂の高さは種類ごとに決まっていて、すそは地面の下まで届く")
 	for n in named:   # 裾のいちばん外が、どの向きでも地面の下にある
-		var pts: PackedVector3Array = n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var rim := 96 if n.get_meta("top") == 160 else 132; var gap := -INF
-		for q in pts.slice(pts.size() - rim): var at: Vector3 = n.transform * q; gap = maxf(gap, at.length() - p.R - p.height(at.normalized()))
-		check(gap < 0, "%s の裾は宙に浮かない (%.1f m)" % [n.get_meta("name"), gap])
+		var pts: PackedVector3Array = n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var wide := 146.0 if n.get_meta("top") == 160 else 126.0; var gap := -INF; var rim := 0
+		for q in pts: if Vector2(q.x, q.z).length() > wide * .999: rim += 1; var at: Vector3 = n.transform * q; gap = maxf(gap, at.length() - p.R - p.height(at.normalized()))
+		check(rim >= 96 and gap < 0, "%s の裾は宙に浮かない (%.1f m)" % [n.get_meta("name"), gap])
 	for n in named.filter(func(m): return m.get_meta("top") == 230):   # 高峰: 頂から 45m より離れた所の、いちばん高い点
 		var pts: PackedVector3Array = n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var tip := pts[0]; var side := 0.0; var face: ShaderMaterial = n.mesh.surface_get_material(0)
 		for u in pts: if u.y > tip.y: tip = u
@@ -232,6 +232,9 @@ func run() -> void:
 	for i in mini(saved.size(), made.size()):
 		var b0: AABB = saved[i].get_aabb(); var b1: AABB = made[i].get_aabb(); drift = maxf(drift, maxf(b0.position.distance_to(b1.position), b0.end.distance_to(b1.end))); alike = alike and saved[i].get_faces().size() == made[i].get_faces().size()
 	check(alike and drift < .05, "森の作り置きが、いまの形と地面に合っている。違えば world/redwoods_bake.gd で作り直す (ずれ %.3f m)" % drift)
+	for who: String in Lava.FORMS:   # 火山の溶岩も
+		var cone: MeshInstance3D = w.filter(func(q): return q.get_meta("name") == who)[0]; var poured := Wonders._carved("火山", who, func(q: float, far := 128.0) -> Array: return Wonders._ground(p, cone.transform, q, far)); var fresh_box: AABB = poured.get_aabb(); var old_box: AABB = cone.mesh.get_aabb()
+		var slip := maxf(old_box.position.distance_to(fresh_box.position), old_box.end.distance_to(fresh_box.end)); check(slip < .05 and cone.mesh.surface_get_array_index_len(0) == poured.surface_get_array_index_len(0), "%s の溶岩の作り置きが、いまの形と地面に合っている。違えば world/lava_bake.gd で作り直す (ずれ %.3f m)" % [who, slip])
 	for n in p.wonders:   # 立つ面が、星の真裏まで届いていない
 		var back: Vector3 = -n.position.normalized(); check(p.rocks.under(back) == Footing.NONE or p.wonders.any(func(q): return q.position.normalized().angle_to(back) * p.R < 200), "%s の真裏には、見えない岩がない" % n.get_meta("name"))
 	title = "エコトープ"

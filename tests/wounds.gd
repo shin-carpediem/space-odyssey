@@ -37,6 +37,11 @@ func heritage() -> void:
 	var gone := 0
 	for q in core: if Breakage._within(grove.chunks, grove.at * q): gone += 1
 	check(gone == 0, "幹も太い枝も芯が残り、上の枝葉が宙に残らない (抜けた芯 %d / %d)" % [gone, core.size()]); await whole(); check(tree.mesh == bark, "森も戻る")
+	title = "溶岩"; var fire := host("wonder:キリマンジャロ"); var hill := wonder("キリマンジャロ"); var whole_ := hill.mesh
+	await stand(hill.position + hill.basis.x * 230); await until(func(): return fire.solid != null and fire.task < 0, 10)
+	for i in 12: w.strike(hill.transform * (Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (30 + i * 6) + Vector3.UP * (120 - i * 9)), 70); await calm()
+	await until(func(): return fire.task < 0, 12); check(hill.mesh != whole_ and fire.chunks.size() > 4 and hill.mesh.get_aabb().size.y > whole_.get_aabb().size.y * .85, "溶岩の山も欠けるだけで、形は残る (欠け %d)" % fire.chunks.size())
+	check(range(hill.mesh.get_surface_count()).all(func(i): return hill.mesh.surface_get_material(i) != null), "割れ口に材質がある"); await whole(); check(hill.mesh == whole_, "溶岩も戻る")
 	var wall := host("wonder:ロス・グラシアレス"); var ice := wonder("ロス・グラシアレス")
 	for i in 6: w.hit(ice.transform * Vector3(54, 2, (i - 2.5) * 12), 60); await calm()   # 壁のふもと
 	check(wall.bites.size() > 5, "氷の壁のふもとが欠ける %d" % wall.bites.size()); eq(holes(wall, ice), 0, "敷いてある土砂に、穴はあかない"); await whole()

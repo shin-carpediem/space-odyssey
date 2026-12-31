@@ -219,6 +219,13 @@ def ice():   # 氷の板を渡る響き。地球の氷とは逆に、低い音�
     return out
 
 
+def lava():   # 吸うばかりで、吐かない息
+    n = 19 * SR; e = np.zeros(n)
+    for at, s, a in [(0, 5.2, 1), (6.1, 4.3, .7), (11.2, 6.0, .9)]:
+        m = int(s * SR); e[(int(at * SR) + np.arange(m)) % n] += hump(m, .88) ** 1.5 * a
+    return wide(n, band(90, 350, -3)) * e[:, None] + wide(n, band(400, 1100, -5), .9) * (.5 * e ** 2)[:, None]
+
+
 def barren():   # 空気のない岩の星。二つの響きのうなりが、速まりも緩みもせず裏返る
     n = 18 * SR; t = np.arange(n) / SR; w = 14 * np.sin(TAU * t / 18)
     return sum(pan(np.sin(TAU * round(f * 18) / 18 * t + s * w), s * .7) * a for f, a in [(88, 1), (133, .5), (177, .25)] for s in (-1, 1))
@@ -433,7 +440,7 @@ def soften(x, up):
 LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, cabin, future,
     terra, cyber, ancient, steam, None,
     machine, crystal, colony, desert,
-    ice, None, barren, exotic]
+    ice, lava, barren, exotic]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
 SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1}   # 技の音と、違う形の数
 
