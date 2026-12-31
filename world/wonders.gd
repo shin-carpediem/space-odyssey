@@ -67,6 +67,7 @@ static func build(p: Planet) -> void:
 			"氷河": Grotto.dress(p, n)
 			"巨木の森": Redwoods.dress(n)
 			"熱水泉": n.add_child(Lava.plume([Vector3(0, 1, 0)], 26, [270.0, .95], 1, 0, 26))   # 水面じゅうから立つ湯気
+			"卓状台地": var c := Cave.new(n, CAVE); p.caves.append(c); p.dwellers.append([c, Breather.new])   # 残っているのは、グランドキャニオンだけ
 			"火山": if n.mesh.has_meta("snow") and n.mesh.has_meta("lake"): Lava.dress(n)
 
 # 中心が高く、縁へ下がる山なりの面。f(中心からの割合 0〜1, その場所のゆらぎ -1〜1) が高さ。縁は地面の下へ沈めて、斜面でも浮かない
@@ -126,7 +127,7 @@ static func _carved(kind: String, name: String, ground: Callable) -> ArrayMesh:
 
 # グランドキャニオン。world/canyon.py が彫った、閉じた一つの立体。谷は、元の地面を掘らずに、台地の中を通る。外のすそだけ、その場所の地面の色へなじませる
 static func _canyon(ground: Callable) -> ArrayMesh:
-	var b := FileAccess.get_file_as_bytes("res://world/canyon.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE); var n := b.decode_s32(0); var o := 8
+	var b := FileAccess.get_file_as_bytes("res://world/canyon.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE); var n := b.decode_s32(0); var count := b.decode_s32(4); var o := 8
 	var v := b.slice(o, o + n * 12).to_vector3_array(); var c := b.slice(o + n * 24, o + n * 40).to_color_array()
 	if ground.is_valid():
 		var foot := range(25).map(func(q): return ground.call(q * TAU / 24, 100.0))
@@ -134,9 +135,11 @@ static func _canyon(ground: Callable) -> ArrayMesh:
 			var p := v[i]; var far := Vector2(p.x, p.z).length(); if far < 90 or p.y > 14: continue
 			var g := fposmod(atan2(p.z, p.x), TAU) * 24 / TAU; var f0: Array = foot[int(g)]; var f1: Array = foot[int(g) + 1]; var y: float = lerpf(f0[1], f1[1], fmod(g, 1))
 			var soil: Color = f0[0].lerp(f1[0], fmod(g, 1)); soil.a = 0; c[i] = c[i].lerp(soil, smoothstep(90, 98, far) * smoothstep(y + 9, y + 1, p.y))
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = b.slice(o + n * 12, o + n * 24).to_vector3_array(); a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = b.slice(o + n * 40).to_int32_array()
-	var m := Themes.mat(Color(.56, .3, .19), 0, 0, .95, 7); m.set_shader_parameter("vivid", true); m.set_shader_parameter("strata", 2.0); m.set_shader_parameter("moss", 0.0)
-	var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.surface_set_material(0, m); out.set_meta("closed", true); return out
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = b.slice(o + n * 12, o + n * 24).to_vector3_array(); a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = b.slice(o + n * 40, o + n * 40 + count * 4).to_int32_array()
+	var m := Shape.shader("canyon", {"base": Color(.56, .3, .19), "vivid": true, "way": CAVE}); var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.surface_set_material(0, m); out.set_meta("closed", true)
+	out.set_meta("skin", b.slice(o + n * 40 + count * 4)); return out   # 奥の壁で息をする岩肌 (life/breather.gd)
+# グランドキャニオンの奥の洞窟。入口から奥へ [中心, 半径] (cave.gd)。canyon.py の WAY と HALL に合わせ、彫った空洞より少し大きく取る
+const CAVE: Array[Vector4] = [Vector4(-13, 5.3, -7, 5), Vector4(-11, 5.3, -18, 5.2), Vector4(-18, 5.4, -28, 5.2), Vector4(-21, 5.8, -36, 6), Vector4(-21, 6.5, -41, 8), Vector4(-21, 6.5, -46, 17), Vector4(-21, 6.5, -50, 20)]
 
 # --- 立つ面 (footing.gd が尋ねる) --- l は節の座標で、足もとの面に当たった所
 static func kind_of(n: Node3D) -> String: var i := SITES.find_custom(func(s): return s[0] == n.get_meta("name")); return SITES[i][3] if i >= 0 else ""   # 地球のほかの星の異物には、種類がない

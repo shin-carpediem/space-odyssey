@@ -40,7 +40,7 @@ func gloom(pos: Vector3) -> float: return smoothstep(DARK.x, DARK.y, into(pos))
 
 # 雨や綿毛を出す箱の [置き場所, 奥行きの半幅]。入口のそばでは、入口の面より外へ寄せる。遠ければ []
 func open_air(pos: Vector3) -> Array:
-	var l := pos - mouth; var inside := into(pos) >= 0
+	var l := pos - mouth; var inside := into(pos) >= 0 or into(pos - pos.normalized() * 5) >= 0   # 箱は、目より 5 m 高く置かれる (heavens.gd)
 	if not inside and l.length() > 44: return []
 	var far := 0.0 if inside else maxf(l.dot(out), 0); var half := clampf(far, 7, 22); var up := mouth.normalized(); var flat := out.slide(up).normalized()
 	return [Transform3D(Basis(up.cross(flat), up, flat), mouth + flat * maxf(far, half + 1) + (Vector3.ZERO if inside else l.slide(flat))), half]
