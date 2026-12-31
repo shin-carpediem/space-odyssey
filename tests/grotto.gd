@@ -3,7 +3,7 @@ extends "res://tests/base.gd"
 const STEP := 1 / 60.0
 var p: Planet; var n: MeshInstance3D; var c: Cave; var tri: TriangleMesh; var way := Curve3D.new()
 func run() -> void:
-	p = Planet.new(); root.add_child(p); p.setup(Galaxy.bodies()[2], 1); p.position = Vector3.ZERO; n = p.wonders.filter(func(q): return q.get_meta("name") == Grotto.WHERE)[0]; c = p.caves.filter(func(q): return q.node == n)[0]
+	p = Planet.new(); root.add_child(p); p.setup(Galaxy.earth(), 1); p.position = Vector3.ZERO; n = p.wonders.filter(func(q): return q.get_meta("name") == Grotto.WHERE)[0]; c = p.caves.filter(func(q): return q.node == n)[0]
 	tri = n.mesh.generate_triangle_mesh(); for v in c.path.slice(0, -1): way.add_point(Vector3(v.x, v.y, v.z))
 	_shape(); _walk(); _still(); _answer(); await _walls()
 	p.rocks.drop(); p.free()

@@ -12,7 +12,7 @@ var ice_noise := Icefield._noise(); var peep_a: Vector3; var peep_b: Vector3; va
 func _init() -> void: _go()
 func _go() -> void:
 	await process_frame
-	Grotto._mesh = _stub(); var p := Planet.new(); p.setup(Galaxy.bodies()[2], 1); p.pits.clear(); var n: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == Grotto.WHERE)[0]; var ground := func(a: float, far := 128.0) -> Array: return Wonders._ground(p, n.transform, a, far)
+	Grotto._mesh = _stub(); var p := Planet.new(); p.setup(Galaxy.earth(), 1); p.pits.clear(); var n: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == Grotto.WHERE)[0]; var ground := func(a: float, far := 128.0) -> Array: return Wonders._ground(p, n.transform, a, far)
 	var land := func(x: float, z: float) -> float: var q := Vector2(x, z); return ground.call(q.angle(), q.length())[1]
 	noise.seed = 11; noise.frequency = .09; noise.fractal_octaves = 3; rng.seed = 5; _way(land)
 	# くり抜く
