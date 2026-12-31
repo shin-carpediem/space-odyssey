@@ -33,7 +33,7 @@ func gaze() -> void:   # 130m ほど先の地面を見る
 func cast(n: String) -> void:
 	g.magic.current = g.magic.spells.filter(func(s): return s.name == n)[0]; g.magic.cast()
 
-func down(p: Planet, d: Vector3) -> void:   # 船を遠くに置いて、地面に立つ
+func down(p: Planet, d: Vector3) -> void:   # 地面に立つ
 	g.mode = g.Mode.FLY; await fly_at(p, d, 30); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; await stand(d * p.R); g.sound._open = 1
 
 func run() -> void:

@@ -198,8 +198,6 @@ func _impact(force: Force, at: Vector3, r: float) -> void:
 		var d := (at + side.rotated(top, i * TAU / 16 + randf() * .3) * r * randf_range(1.02, 1.3)).normalized()
 		if p.height(d) > p.sea: force.fire(force.floor_at(d), minf(r * randf_range(.012, .03), 40), randf_range(16, 28), randf() * 3)
 	force.scatter(g.fauna, at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
-	if p == g.near and g.on_foot():
-		g.settle_ship()
 	g.progress.save_soon(); force.rest()
 
 # 近いものほど派手に壊す。数が多いときは残りを静かに消す。
@@ -345,7 +343,6 @@ func _regrow() -> String:
 	for f in back: p.scars.mark(f.id, false)   # 記録の上では、もう戻り終わっている。見た目は Rebirth がゆっくり戻す
 	Rebirth.begin(p, at, REACH, back, func() -> Vector3: return g.cam.position - p.position, more)
 	g.sound.spells.mend(at, p, MEND)
-	if g.on_foot(): g.settle_ship()
 	g.hud.say("時を忘れた大地が、息を吹き返す", 3)
 	g.progress.save_soon()
 	return ""

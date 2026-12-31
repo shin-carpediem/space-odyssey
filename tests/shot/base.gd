@@ -23,7 +23,7 @@ func shot(n: String) -> void:
 		if JavaScriptBridge.eval("window.__shot === '%s'" % n): return
 		await process_frame
 
-# 地球の草原に降り、船が写り込まない所まで離れて立つ。生き物と敵は勝手には出ない
+# 地球の草原に降り、鳥が写り込まない所まで離れて立つ。生き物と敵は勝手には出ない
 func start() -> void:
 	await boot()
 	m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60))

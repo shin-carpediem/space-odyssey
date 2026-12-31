@@ -1,5 +1,5 @@
 class_name Loam extends Monsters.Foe
-# 泥甲獣。干上がった湖の底が、ひび割れたまま起き上がった重い獣。歩き、横に転がって泥を付け、鋤の頭を地面に入れて突き進む。止まる時と、技を受けた時に、泥の板が割れて落ちる。ふだんは、人と船の手前でそれる。攻める時は、鋤を地面に入れ、足を踏み鳴らして板を震わせ (予兆)、光の帯の上をまっすぐ突き進む。横へ歩けばかわせる。止まると殻が割れ、しばらく動きが鈍る
+# 泥甲獣。干上がった湖の底が、ひび割れたまま起き上がった重い獣。歩き、横に転がって泥を付け、鋤の頭を地面に入れて突き進む。止まる時と、技を受けた時に、泥の板が割れて落ちる。ふだんは、人の手前でそれる。攻める時は、鋤を地面に入れ、足を踏み鳴らして板を震わせ (予兆)、光の帯の上をまっすぐ突き進む。横へ歩けばかわせる。止まると殻が割れ、しばらく動きが鈍る
 const LEG := .72; const SWING := .34; const HALF := .80; const TALL := .52; const MID := .80   # 脚の長さと振れ (beasts.py と同じ) / 胴の半分の幅と高さ、芯の高さ
 const RUSH := 5.0; const TURN := 8.0; const BREAK := .34   # 突き進む秒と、一回転の秒 / 突進の終わりに落ちる板の割合
 const WARN := 3.6; const LOCK := .9; const LANE := 21.0; const FORCE := .55; const DAZE := 7.0; const TIGHT := 55.0   # 予兆の長さ / 狙いを固めてから出るまで / 当たる半幅 / 吹き飛ばす強さ / 動きの鈍る秒 / これより近い人は襲わない。気づくのが遅れると、歩いてよけきれない
@@ -24,19 +24,19 @@ func _exit_tree() -> void:
 func take(dmg: float) -> void: super(dmg); _drop(.07 + dmg / row[5] * .8)
 func _drop(k: float) -> void: _goal = minf(1, maxf(_goal, shed) + k); _mat.set_shader_parameter("regrow", 0.0)
 
-func tick(p: Planet, me: Vector3, dt: float, ship := me) -> void:
-	if dying >= 0: _dust.emitting = false; _goal = 1; _shell(dt); super(p, me, dt, ship); return
+func tick(p: Planet, me: Vector3, dt: float) -> void:
+	if dying >= 0: _dust.emitting = false; _goal = 1; _shell(dt); super(p, me, dt); return
 	var was := phase; var at := pos
 	if act == "" or held > 0 or down > 0:
 		if act == "rush": _halt()
 		elif act == "roll": act = ""; _unroll()
 		if act == "aim": _drop_aim()
-		_dull -= dt; super(p, me, dt * (.45 if _dull > 0 else 1.0), ship); _tired -= dt
-		if act == "" and _tired < 0 and held <= 0 and down <= 0 and not leaving: _begin(p, me, ship)
+		_dull -= dt; super(p, me, dt * (.45 if _dull > 0 else 1.0)); _tired -= dt
+		if act == "" and _tired < 0 and held <= 0 and down <= 0 and not leaving: _begin(p, me)
 	elif act == "roll": _roll(p, dt)
 	elif act == "aim": _brace(p, me, dt)
 	elif not _aim.is_empty(): _charge(p, dt)
-	else: _rush(p, me, ship, dt)
+	else: _rush(p, me, dt)
 	# 地に着いた足が滑らないように、進んだ道のりから脚の振りを決める
 	if act != "roll": phase = was + pos.distance_to(at) / (LEG * SWING * big()) * 1.57; sway()
 	_lie(p, dt)
@@ -60,23 +60,23 @@ func _shell(dt: float) -> void:
 	_was_shed = shed; shed = move_toward(shed, _goal, dt * (.45 if _goal > shed else .22)); _wet = maxf(0, _wet - dt / 28); _mat.set_shader_parameter("shed", shed); _mat.set_shader_parameter("wet", maxf(_wet, _damp))
 	for m in _coats: m.set_shader_parameter("shed", shed)
 
-func _begin(p: Planet, me: Vector3, ship: Vector3) -> void:
+func _begin(p: Planet, me: Vector3) -> void:
 	var up := pos.normalized(); var roll := shed > .3 or randf() < .4; _tired = randf_range(9, 15)
 	for i in 10:
 		var out := (pos - me).slide(up); out = out.normalized() if out.length() > 1 else fwd
 		if roll:   # 人から遠いほうへ転がる
 			_side = signf(fwd.cross(up).dot(out)) if i < 5 else -signf(fwd.cross(up).dot(out)); var far := TAU * (HALF + TALL) / 2 * big()
-			if clear(p, fwd.cross(up) * _side, far, me, ship): act = "roll"; _t = 0; _from = up; _to = (pos + fwd.cross(up) * _side * far).normalized(); _goal = 0; _mat.set_shader_parameter("regrow", 1.0); return
+			if clear(p, fwd.cross(up) * _side, far, me): act = "roll"; _t = 0; _from = up; _to = (pos + fwd.cross(up) * _side * far).normalized(); _goal = 0; _mat.set_shader_parameter("regrow", 1.0); return
 		else:
 			var to := out.rotated(up, randf_range(-1.7, 1.7))
-			if clear(p, to, row[6] * 7 * RUSH, me, ship): act = "rush"; _t = 0; _speed = 0; want = to; _from = up; _to = (pos + to * row[6] * 7 * RUSH).normalized(); return
+			if clear(p, to, row[6] * 7 * RUSH, me): act = "rush"; _t = 0; _speed = 0; want = to; _from = up; _to = (pos + to * row[6] * 7 * RUSH).normalized(); return
 
 # --- 攻め ---
 func striking() -> bool: return not _aim.is_empty()   # 前ぶれから、放ち終わるまで
 func hunt(g: Game, p: Planet, me: Vector3) -> bool:
 	if act != "" or pos.distance_to(me) < TIGHT: return false
-	var line := _lane(p, me); var ship := g.ship.position - p.position
-	if line.is_empty() or Assault._aside(p, line, ship.normalized()) < LANE * 1.6 or Assault._aside(p, line, me.normalized()) > LANE or p.in_city(me.normalized(), 60): return false
+	var line := _lane(p, me)
+	if line.is_empty() or Assault._aside(p, line, me.normalized()) > LANE or p.in_city(me.normalized(), 60): return false
 	var n := Assault._stage(p, self); _aim = {"line": line, "stage": n, "show": Omen.lane(n, p, line, LANE, Color(row[3])), "at": me.normalized(), "last": 0.0}; Beasts.dim(n); act = "aim"; _t = 0; _toll = "gather"; return true
 
 func _lane(p: Planet, at: Vector3) -> Array[Vector3]:   # 自分の前から、人のいる所の先まで。街や遺構の手前で終わる
@@ -112,12 +112,12 @@ func _drop_aim() -> void:
 const LOUD := 1.8; var _loud := 0.0   # 土煙を出しつづける秒 / いま出している秒
 var _toll := ""   # 鳴らす音 (音を知っている live が鳴らす)
 
-# その向きに far 進む間、人・船・街・遺構・海に近づかないか
-func clear(p: Planet, to: Vector3, far: float, me: Vector3, ship: Vector3) -> bool:
+# その向きに far 進む間、人・街・遺構・海に近づかないか
+func clear(p: Planet, to: Vector3, far: float, me: Vector3) -> bool:
 	for i in range(1, 9):
 		var d := (pos + to * far * i / 7.0).normalized(); var at := d * (p.R + p.ground(d))
 		if p.height(d) < p.sea + 1 or p.in_city(d, 50) or p.ruin_near(at, room() + 60) or p.danger(d) != Vector3.ZERO or absf(at.length() - pos.length()) > far * .35: return false
-		if minf(at.distance_to(me), at.distance_to(ship)) < room() + 22: return false
+		if at.distance_to(me) < room() + 22: return false
 	return true
 
 # 脚を腹へ折りたたみ、頭を丸め込んで、一つのいびつな塊になって転がる。背の板が外に来て、泥をこすりつける。滑らずに転がるので、一回りぶん横へ進む。起き上がると、脚を開いて踏ん張る
@@ -134,10 +134,10 @@ func _roll(p: Planet, dt: float) -> void:
 	if _t >= 1: act = ""; _tired = randf_range(6, 10); _unroll()
 func _unroll() -> void: _skel.set_bone_pose_scale(_head, Vector3.ONE); for q in _legs + _shins: _skel.set_bone_pose_rotation(q, Quaternion.IDENTITY)
 
-func _rush(p: Planet, me: Vector3, ship: Vector3, dt: float) -> void:
+func _rush(p: Planet, me: Vector3, dt: float) -> void:
 	_t += dt; stride = 1; var up := pos.normalized(); var sz := big(); fwd = fwd.slide(up).normalized().rotated(up, clampf(fwd.signed_angle_to(want.slide(up), up), -1, 1) * dt * 1.6); born += dt
 	var ready_ := smoothstep(.6, 1.6, _t); _speed = lerpf(_speed, row[6] * 7 * ready_, 1 - exp(-1.6 * dt)); var d := (pos + fwd * _speed * dt).normalized(); var ahead := (pos + fwd * (room() + _speed * .9)).normalized() * pos.length()
-	var stop := p.in_city(ahead.normalized(), 30) or p.height(ahead.normalized()) < p.sea + 1 or p.ruin_near(ahead, room() + 50) or minf(ahead.distance_to(me), ahead.distance_to(ship)) < room() + 14
+	var stop := p.in_city(ahead.normalized(), 30) or p.height(ahead.normalized()) < p.sea + 1 or p.ruin_near(ahead, room() + 50) or ahead.distance_to(me) < room() + 14
 	if stop or _t > RUSH + 1.6: _halt(); return
 	pos = d * (p.R + maxf(p.height(d), p.sea)); var tilt := -.05 * ready_; transform = Transform3D((Basis.looking_at(fwd.slide(d).normalized(), d) * Basis(Vector3.RIGHT, tilt + .012 * sin(born * 19) * ready_)).scaled_local(Vector3.ONE * sz), pos + d * sz * .02 * absf(sin(phase)))
 	if _t > .9 and not is_instance_valid(_plow): _plow = _furrow(p)
@@ -159,7 +159,7 @@ func live(g: Game, me: Vector3, dt: float) -> void:
 	if dying >= 0: return
 	var near := clampf(1 - pos.distance_to(me) / 420, 0, 1); var up := pos.normalized()
 	_eyes.set_shader_parameter("emit", lerpf(.5, 1.7, smoothstep(.08, -.12, up.dot((g.star.position - _p.position).normalized()))))   # 夜は、目の光を少し強める
-	if _toll != "": g.sound.spells.hit(_toll, pos, _p, 1.2, .8, true); if _toll == "crush": g.settle_ship(); g.progress.save_soon()
+	if _toll != "": g.sound.spells.hit(_toll, pos, _p, 1.2, .8, true); if _toll == "crush": g.progress.save_soon()
 	_toll = ""
 	if act == "aim": g.shake = maxf(g.shake, (.25 + .6 * _t / WARN) * near); _step -= dt; if _step < 0: _step = .37; Clods.burst(_p, _dirt, pos + fwd * big() * 1.2, 8, big() * 1.0, big() * .10, 1.2); Clods.splat(_p, _mud, heart(), 14, big() * .8, big() * .05)
 	if act == "rush" and not _struck and g.on_foot():   # 鋤の前と、胴のわきに触れたら、横へ飛ばす

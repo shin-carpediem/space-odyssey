@@ -22,7 +22,7 @@ static func disc(r: float) -> ArrayMesh:
 static func water(col := Vector3(.035, .15, .14), churn := 1.0, spout := Vector3(19, 29, 0)) -> ShaderMaterial:   # churn: 落ちる水の泡と波の輪。spout: 水の落ちる所の、幅の半分、z、曲がり
 	var m := skin("pool", {"col": col, "falls": churn, "spout": spout}); m.render_priority = -2; return m
 
-# 描き方の支度 (Fx.glimpse)。船の見えない灯りが届くあたりで、四つの描き方がいちどに作り直され、画面が止まる。その手前で、一つずつ間をあけて済ませる
+# 描き方の支度 (Fx.glimpse)。近づくと、四つの描き方がいちどに作り直され、画面が止まる。その手前で、一つずつ間をあけて済ませる
 static var _unready := ["cliff", "falls", "pool", "spray"]
 static var _pace := Fx.Pace.new()
 static func prepare(p: Planet, eye: Vector3) -> void:   # eye は星の座標

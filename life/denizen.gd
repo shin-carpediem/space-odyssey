@@ -41,7 +41,7 @@ func _do(what: String) -> void: act = what; t = 0; _done = false; enter(what)
 # 人を v (m/s) で流す。歩けば逆らえる。毎コマ呼ぶ。姿勢も画面も揺らさない
 func drift(v: Vector3, dt: float) -> void: if g.on_foot() and g.walker.dodging <= 0: g.walker.vel += v * (10.0 if g.walker.grounded else 2.5) * dt   # 足が止めようとする速さ (walker.gd) と釣り合う
 
-func tick(_p: Planet, me: Vector3, dt: float, _ship := me) -> void:
+func tick(_p: Planet, me: Vector3, dt: float) -> void:
 	born += dt; t += dt
 	if dying >= 0: dying += dt; pose(me, dt); ending(clampf(dying / gone, 0, 1)); return
 	var inside := _inside(me)

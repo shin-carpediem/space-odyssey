@@ -727,8 +727,8 @@ func _cleared(f: Fragile) -> bool: return in_crater(f.at.origin) or wonders.any(
 # 折れた根もと、割れた岩を見せるか決め直す。街の物には無い。えぐれた跡には残らない。戻る途中は、戻りきるまでそのまま (Rebirth がまた呼ぶ)
 func root(f: Fragile) -> void: if f.land and not (reborn and reborn.held.has(f.id)): stumps.show_at(f, scars.has(f.id) and not _cleared(f))
 
-# 自然遺産と異物に、pos のまわり r m の野の岩を足した、立つ面と壁。人と船とカメラが、いるコマごとに尋ねる。岩は、割れていれば割れた形で、消えていれば当たらない
-const NIGH := 40.0           # 近くとみなす広さ。船の一コマの動きより広く
+# 自然遺産と異物に、pos のまわり r m の野の岩を足した、立つ面と壁。人と鳥とカメラが、いるコマごとに尋ねる。岩は、割れていれば割れた形で、消えていれば当たらない
+const NIGH := 40.0           # 近くとみなす広さ。鳥の一コマの動きより広く
 const KNEE := .5             # 地面からこれより高い岩に当たる
 var _crags: Footing; var _crag_at := Vector3.INF; var _crag_r := 0.0; var _crag_t := 0
 var _crag := {}              # 岩の id -> Footing.Rock
@@ -747,7 +747,7 @@ func crags(pos: Vector3, r := NIGH) -> Footing:
 			if q == null or q.node.mesh != m or q.at != at: var fresh := _crags.stone(m, at); q = fresh if fresh else q   # 割れた形を読み終えるまでは、前の形のまま
 			if q: now[f.id] = q; near.append(q)
 	_crag = now; _crags.field = near; return _crags
-# 船が降りる高さ。野の岩も数える。foot は ground と同じ
+# 鳥が降りる高さ。野の岩も数える。foot は ground と同じ
 func deck(dir: Vector3, foot: float) -> float: return maxf(open_ground(dir), crags(dir * foot).under(dir, foot) - R)
 
 func sunken(pos: Vector3) -> bool: return rocks != null and rocks.close(pos) and rocks.under(pos.normalized(), INF if body.map else pos.length()) > pos.length() + .3   # 自然遺産の岩か、異物に埋もれているか。宙に浮く異物の下は、埋もれていない

@@ -119,7 +119,7 @@ func turns() -> void:
 	for i in 900:
 		await frames(1); var now := out.filter(on); most = maxi(most, now.size()); for f in now: did[f] = true
 	eq(most, 1, "同時に放つ数"); check(did.size() == 3 and did.has(out[0]) and did.has(out[1]), "待ってから順に放ち、大地を崩す攻めは、続けて来ない %d" % did.size()); check(g.monsters.rest > 20, "次の一撃まで、間があく %.0f 秒" % g.monsters.rest)
-	title = "新しい二種も、順に放つ"; most = 0; did.clear(); g.monsters.clear(); earth.fill(here(), 5000); await stand(base + base.cross(Vector3.UP).normalized() * 160); await secs(1); out.clear()   # 船のそばでは襲わないので、離れて立つ
+	title = "新しい二種も、順に放つ"; most = 0; did.clear(); g.monsters.clear(); earth.fill(here(), 5000); await stand(base + base.cross(Vector3.UP).normalized() * 160); await secs(1); out.clear()
 	for q in [["鉱脈蛇", .9, 120], ["泥甲獣", -.9, 100]]: var d: Vector3 = (here() + g.walker.facing.rotated(up, q[1]) * q[2]).normalized(); out.append(g.monsters.spawn(earth, q[0], d * (earth.R + earth.ground(d)), -g.walker.facing))
 	await secs(2); g.monsters.busy = 0; g.monsters.rest = 0
 	for f in out: f.slam = 0

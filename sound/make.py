@@ -1,6 +1,6 @@
 """音を作る道具。録音は使わず、すべてここの数式から作る。
 使い方: uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]
-繰り返す音 (<名前>.ogg、低い音だけの cabin と wind_low は .wav) は、ひと回りでちょうど元に戻る波だけを足し合わせるので、つなぎ目がない。
+繰り返す音 (<名前>.ogg、低い音だけの wind_low は .wav) は、ひと回りでちょうど元に戻る波だけを足し合わせるので、つなぎ目がない。
 足音 (step_<地面>.wav) は、違う足音を 6 つ、等間隔に並べたもの。技の音 (spell_<名前>.wav) も、違う形を SPELLS の数だけ並べてある。sound.gd が切り分けて使う。
 """
 import re
@@ -124,12 +124,6 @@ def insects():   # 草むらの虫。一匹ごとに高さも間も違い、遠�
             elif left < -4: left = rng.integers(5, 11)
             left -= 1; at += gap * rng.uniform(.93, 1.07)
     return out
-
-
-def cabin():   # 船の中。外は聞こえず、低い唸りと、空気の巡る音だけ
-    n = 16 * SR; t = np.arange(n) / SR
-    hum = sum(a * np.sin(TAU * round(f * 16) / 16 * t + p) for f, a, p in [(61, .8, 0), (61.25, .5, 1), (92, .5, 2), (122.5, .45, 0), (183.8, .2, 1)])
-    return wide(n, band(70, 260, -4), .5) + pan(hum, 0) * .45 + wide(n, band(300, 800, -4), .8) * .12
 
 
 # --- 地球でない星。その星だけの、地球ではありえない音を一つずつ ---
@@ -410,7 +404,7 @@ def soften(x, up):
 
 # --- 書き出し ---
 # None は、なくした音の番。詰めると、後ろの音の乱数が変わる
-LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, cabin, future,
+LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, None, future,
     None, cyber, ancient, steam, None,
     machine, crystal, colony, None,
     None, lava, None, None]
@@ -435,11 +429,11 @@ for i, f in enumerate(LOOPS + STEPS + list(SPELLS) if __name__ == "__main__" els
     rng = np.random.default_rng(100 + i)   # 一つだけ作り直しても、ほかと同じ結果になる
     if f in LOOPS:   # 聞こえる大きさをそろえておき、場面ごとの音量は sound.gd で決める
         x = f(); k = np.arange(len(x)) / SR
-        if i > LOOPS.index(cabin): x *= (np.clip(np.minimum(k - .1, len(x) / SR - .1 - k) / 1.6, 0, 1) ** 2)[:, None]   # 星だけの音は、ひと回りごとに静まる
+        if i > LOOPS.index(insects): x *= (np.clip(np.minimum(k - .1, len(x) / SR - .1 - k) / 1.6, 0, 1) ** 2)[:, None]   # 星だけの音は、ひと回りごとに静まる
         x *= 10 ** ((-26 - loud(x)) / 20)
         x = np.tanh(x / .5) * .5   # 飛び抜けた山だけを丸める
         if f in GENTLE: x = soften(x, GENTLE[f])
-        if f in (cabin, wind_low):   # 途切れない低い音は、圧縮のわずかな粗でも、つなぎ目が鳴る。低い音しかないので、粗い目の wav で正確に回す
+        if f == wind_low:   # 途切れない低い音は、圧縮のわずかな粗でも、つなぎ目が鳴る。低い音しかないので、粗い目の wav で正確に回す
             q = np.fft.rfft(x, axis=0)[:len(x) // 8 + 1]; y = np.fft.irfft(q, len(x) // 4, axis=0) / 4
             # wav の圧縮 (QOA) は、頭では予測が空から始まってざらつく。ひと塊 (5120 個) の助走を付けて、温まった所へ戻る。
             # 塊の境目や音の終わりでちょうど回ると 1 個だけ跳ねるので、1000 個ずらす (助走は終わりと同じ波なので、どこで回っても同じ)

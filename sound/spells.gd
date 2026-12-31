@@ -25,10 +25,10 @@ func _process(_dt: float) -> void:
 
 func playing() -> int: return _shots.filter(func(s): return s[0].playing).size()
 
-# まわりの様子に合わせる。airless: 空気がない、open: 外の音の通り (船の中で 0)、hall: 石室の奥にいる度合い
-func surround(airless: bool, open: float, hall: float) -> void:
+# まわりの様子に合わせる。airless: 空気がない、hall: 石室の奥にいる度合い
+func surround(airless: bool, hall: float) -> void:
 	var spell := AudioServer.get_bus_index(&"Spell"); var far: AudioEffectLowPassFilter = AudioServer.get_bus_effect(spell, 0)
-	far.cutoff_hz = 2600.0 if airless else 2600 * pow(14000.0 / 2600, open)   # 技は船体や足の裏から伝わる。光条の高い音まで消さない
+	far.cutoff_hz = 2600.0 if airless else 14000.0   # 空気がなくても、足の裏から伝わる。光条の高い音まで消さない
 	AudioServer.set_bus_effect_enabled(spell, 1, hall > .02); (AudioServer.get_bus_effect(spell, 1) as AudioEffectReverb).wet = .22 * hall
 
 # 技の音を鳴らす。at は on の座標での位置 (on がなければ世界の座標)。force は強さで、枠が足りないときは強いものを残す。

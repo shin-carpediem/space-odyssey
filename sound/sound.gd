@@ -1,7 +1,7 @@
 class_name Sound extends Node
 # 音。まわりの様子を毎コマ読んで、それぞれの音の大きさをゆっくり動かす。音の素は sound/make.py が作る。
 # どの音も 0 から満ち、0 へ引いてから止まる。鳴りっぱなしにはせず、黙っている間を挟む。
-# 出口 (default_bus_layout.tres): Out = 外の音 (船の中ではこもる)、Step = 足音 (石室では響く)、Spell = 技 (重なっても、ここで山を抑える)、Music = 閉じた場所の曲 (技が鳴る間は下がる)、Master = 全体。山は抑える
+# 出口 (default_bus_layout.tres): Out = 外の音、Step = 足音 (石室では響く)、Spell = 技 (重なっても、ここで山を抑える)、Music = 閉じた場所の曲 (技が鳴る間は下がる)、Master = 全体。山は抑える
 
 # 全体の大きさ (dB)。環境音と足音の釣り合いは、この二つだけで決める (技は spells.gd の LEVEL)。上げ下げするときは、山の抑え (default_bus_layout.tres の二つの ceiling_db) も同じだけ動かす
 const AROUND := 12.0
@@ -51,19 +51,17 @@ var _air := 0.0              # 宙にいる秒数
 var _hall := 0.0             # 石室の奥にいる度合い
 var _deep := 0.0             # それが向かう先
 var _look := 0.0             # 次にまわりを見るまで
-var _open := 1.0             # 外の音の通り。船の中で 0
 var _away := false           # よそ見をしている
 var _hidden: JavaScriptObject
 
 static var _loops := {}
 static func loop(n: String) -> AudioStream:
-	if not _loops.has(n): _loops[n] = load("res://sound/%s.%s" % [n, "wav" if n in ["cabin", "wind_low"] else "ogg"])
+	if not _loops.has(n): _loops[n] = load("res://sound/%s.%s" % [n, "wav" if n == "wind_low" else "ogg"])
 	return _loops[n]
 
 func _init(game: Game) -> void:
 	g = game; process_mode = PROCESS_MODE_ALWAYS   # 一時停止中も、音量を耳で確かめられるように
 	for n in SHARED: _voice(n, &"Out", 40.0 if n == "insects" else 0.0).tune(n)
-	_voice("cabin", &"Master").tune("cabin")
 	_voice("own", &"Out", 36.0)
 	for h in Themes.INFO: if h != "earth": loop(h)   # 着いた瞬間に読み込んで画面が止まらないように
 	for s in ["grass", "soil", "stone", "snow", "water"]:
@@ -114,10 +112,10 @@ func _process(dt: float) -> void:
 	if g.near == null: return
 	_look -= dt
 	if _look <= 0: _look = 1 / 15.0; _listen()   # まわりを見るのは毎秒 15 回。大きさは毎コマなめらかに動かす
-	_hall = lerpf(_hall, _deep, 1 - exp(-dt / .6)); _open = 1
+	_hall = lerpf(_hall, _deep, 1 - exp(-dt / .6))
 	for n in voices: voices[n].tick(dt, 1.4 if n in ["wind_low", "own", "insects", "rain"] else .8)
 	_muffle(g.near.body.atmo == Color.BLACK)
-	spells.surround(g.near.body.atmo == Color.BLACK, _open, _hall)
+	spells.surround(g.near.body.atmo == Color.BLACK, _hall)
 	music.tick(g.near, g.cam.position - g.near.position, g.on_foot(), dt)
 	if not get_tree().paused: _walk(dt)
 
@@ -165,9 +163,7 @@ static func _breeze() -> float:
 
 func _aim(n: String, v: float) -> void: voices[n].want = v
 
-func _muffle(airless: bool) -> void:   # 船の中と、空気のない星では、高い音が届かない
-	var out: AudioEffectLowPassFilter = AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Out"), 0)
-	out.cutoff_hz = 420 * pow(14000.0 / 420, _open)
+func _muffle(airless: bool) -> void:   # 空気のない星では、足音の高い所が届かない
 	var bus := AudioServer.get_bus_index(STEP_BUS)
 	var step: AudioEffectLowPassFilter = AudioServer.get_bus_effect(bus, 0); step.cutoff_hz = 500.0 if airless else 14000.0
 	var echo: AudioEffectReverb = AudioServer.get_bus_effect(bus, 1); echo.wet = .3 * _hall

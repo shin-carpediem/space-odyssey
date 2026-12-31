@@ -41,7 +41,7 @@ func fall(n: MeshInstance3D) -> void:
 			if w.grounded: landed += 1; if f > 420: break
 	check(landed > 12 and deep < .06, "落ちても、跳んでも、駆け抜けても、面を突き抜けない (%.2f m)" % deep)
 
-# 速い船が、どの向きから当たっても、岩の中へ入らない
+# 速く飛ぶ鳥が、どの向きから当たっても、岩の中へ入らない
 func ram(n: MeshInstance3D) -> void:
 	var tri := seen_mesh(n); var inv := n.transform.affine_inverse(); var top: float = n.mesh.get_aabb().end.y; var through := 0; var hits := 0
 	for i in 40:
@@ -51,7 +51,7 @@ func ram(n: MeshInstance3D) -> void:
 			if to.distance_to(at + way * 5) > .01: hits += 1
 			if not tri.intersect_segment(inv * at, inv * to).is_empty(): through += 1
 			at = to
-	check(hits > 0 or top < 12, "船は岩に当たると止まるか、滑る"); check(through == 0, "速い船でも、岩を突き抜けない (%d)" % through)
+	check(hits > 0 or top < 12, "鳥は岩に当たると止まるか、滑る"); check(through == 0, "速く飛んでも、岩を突き抜けない (%d)" % through)
 
 # 獣は岩の上や中に現れず、草も木も岩に埋もれて立たない。足音は岩の音になる
 func clear(n: MeshInstance3D) -> void:

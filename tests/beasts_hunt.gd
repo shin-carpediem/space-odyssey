@@ -1,7 +1,7 @@
 extends "res://tests/beasts.gd"
-# 大地から生まれた二種の攻め: 必ず予兆が先で、歩いてかわせて、当たっても飛ばされるだけ。街と船のそばでは襲わず、街は壊さない
+# 大地から生まれた二種の攻め: 必ず予兆が先で、歩いてかわせて、当たっても飛ばされるだけ。街のそばでは襲わず、街は壊さない
 func run() -> void:
-	await field(); await stand(here() + here().cross(Vector3.UP).normalized() * 160); await secs(1); var base := here()   # 船のそばでは襲わないので、離れて立つ
+	await field(); await stand(here() + here().cross(Vector3.UP).normalized() * 160); await secs(1); var base := here()
 	await hunted(base); await gone(base); await apart(base); await towns()
 
 func omens() -> Array: return earth.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("omen.gdshader"))

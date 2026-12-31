@@ -70,7 +70,7 @@ func _die() -> void:
 	p.scars.wards[ward] = true; g.progress.save_soon(); g.hud.say("遺構の番人を倒した", 5)
 	Engine.time_scale = .3; g.get_tree().create_timer(.5, true, false, true).timeout.connect(func(): Engine.time_scale = 1)
 
-func tick(q: Planet, me: Vector3, dt: float, _ship := me) -> void:
+func tick(q: Planet, me: Vector3, dt: float) -> void:
 	if dying >= 0: _falling(dt); return
 	var still := act != ""; if still: held = maxf(held, .1)
 	super(q, me, dt)

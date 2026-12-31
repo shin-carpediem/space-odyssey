@@ -164,7 +164,7 @@ func watch(names: Array, n: float, slow: float) -> void:
 		foe.hp = 1e9
 		var t0 := Time.get_ticks_usec(); await process_frame; longest = maxi(longest, Time.get_ticks_usec() - t0)
 		gap = maxf(gap, mismatch())
-		var now := {"足もと": g.walker.pos - earth.position, "敵": foe.pos, "船": g.ship.position - earth.position, "扉": door.position}
+		var now := {"足もと": g.walker.pos - earth.position, "敵": foe.pos, "扉": door.position}
 		for j in trees.size(): now["木%d" % j] = trees[j].pos()
 		for k in now:
 			if last.has(k): worst[k] = maxf(worst.get(k, 0.0), absf(now[k].length() - last[k].length()))
@@ -173,7 +173,7 @@ func watch(names: Array, n: float, slow: float) -> void:
 	print("    食い違い %.3f m  浮き沈み %s  1コマの動き %s  最長 %.1f ms" % [gap, off.keys().map(func(k): return "%s %.2f" % [k, off[k]]), worst.keys().map(func(k): return "%s %.2f" % [k, worst[k]]), longest / 1000.0])
 	check(gap < .05, "見える地面と、立つ高さが同じ (最大 %.2f m)" % gap)
 	check(worst.values().max() < 2.5, "足もともまわりのものも、一コマで跳ばない %s" % [worst])
-	check(off.values().max() < 2.5, "木も扉も船も、地面に付いている %s" % [off])
+	check(off.values().max() < 2.5, "木も扉も、地面に付いている %s" % [off])
 	door.transform = home; g.monsters.clear()
 
 # 見えている地形の頂点の高さと height() の差のうち、足もとから 1500 m 以内で最大のもの。頂点は描くときに dent.gdshaderinc が動かすので、渡した値から同じ式で求める

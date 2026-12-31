@@ -88,7 +88,7 @@ func landing() -> Vector3:   # その足の着いた所
 # sec 秒かけて、天を仰いで戻る
 func rear(sec: float) -> void: create_tween().tween_method(func(q): _rear = sin(PI * q) * .22, 0.0, 1.0, sec)
 
-func room() -> float: return big() * girth * 1.1 + 4   # 足もとの広さ。人にも、置いてある船にも、これより内へは踏み込まない
+func room() -> float: return big() * girth * 1.1 + 4   # 足もとの広さ。人へも、これより内へは踏み込まない
 
 # どちらを向き (want)、どちらへどの速さで進むか。to は me への水平な向きと隔たり
 func _will(to: Vector3, _me: Vector3, up: Vector3, dt: float) -> Vector3:
@@ -106,14 +106,14 @@ func _will(to: Vector3, _me: Vector3, up: Vector3, dt: float) -> Vector3:
 	peer = pause and far < room() + 260; want = toward if peer else way
 	return Vector3.ZERO if pause else fwd * row[6]
 
-# 人や船の足もとへは踏み込まず、わきへそれる。もう入っていれば、ゆっくり身を引く
+# 人の足もとへは踏み込まず、わきへそれる。もう入っていれば、ゆっくり身を引く
 func _yield(go: Vector3, at: Vector3, up: Vector3) -> Vector3:
 	var d := (at - pos).slide(up); var l := d.length(); var r := room(); d = d / l if l > .5 else fwd
 	if l < r + 2: go -= d * maxf(go.dot(d), 0)
 	return go - d * row[6] * clampf((1 - l / r) * 4, 0, 1) if l < r else go
 
-# me は人 (星の座標)、ship は置いてある船
-func tick(p: Planet, me: Vector3, dt: float, ship := me) -> void:
+# me は人 (星の座標)
+func tick(p: Planet, me: Vector3, dt: float) -> void:
 	var up := pos.normalized(); var sz := big(); var floats: bool = row[7] > 0
 	if dying >= 0:
 		dying += dt; scale = Vector3.ONE * sz * maxf(.01, 1 - dying * 1.6); position = pos - up * dying * sz
@@ -121,9 +121,7 @@ func tick(p: Planet, me: Vector3, dt: float, ship := me) -> void:
 	var to := (me - pos).slide(up); var go := _will(to, me, up, dt)
 	if want.slide(up).length() > .1: fwd = fwd.slide(up).normalized().rotated(up, clampf(fwd.signed_angle_to(want.slide(up), up), -1, 1) * dt * (.8 if giant() else 4.0))   # 大きな体は、ゆっくり向きを変える
 	if hurt > 0 and to.length() > .5: go = -to.normalized() * row[6] * .8   # 打たれて、よろめき下がる
-	else:
-		go = _yield(go, me, up)
-		if ship != me: go = _yield(go, ship, up)
+	else: go = _yield(go, me, up)
 	_go = Vector3.ZERO if held > 0 else _go.lerp(go, 1 - exp(-2.5 * dt)); stride = clampf(_go.length() / row[6], 0, 1)
 	# 脚のある体は、地に着いた足が滑らないように、脚の振りから進みを決める: 足が着くたびに、重く一歩ずつ
 	var rate := (3 + _go.length()) / maxf(1, sz * .4); go = _go

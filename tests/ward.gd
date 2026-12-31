@@ -18,10 +18,10 @@ func rouse(k: String) -> void:
 func chamber() -> void:
 	title = "石室"; await stand(at(60)); await secs(1)
 	Crypt.tell(n); Crypt.tell(p.ruins[1]); check(Crypt._at == n, "明かりを伝えるのは、いちばん近い石室だけ")
-	var town := at(-900) + n.basis.y * 20; var ship := at(150)
+	var town := at(-900) + n.basis.y * 20; var outside := at(150)
 	var eye := func(z: float) -> Vector3: return at(z) + n.basis.y * 3.2
-	check(p.walled(eye.call(39.5), town) and p.walled(eye.call(39.5), at(-2000)) and p.walled(eye.call(20), ship), "石室の中と、敷居から奥を見たときは、壁の向こうの名札を出さない")
-	check(not p.walled(eye.call(41), ship) and not p.walled(eye.call(41), at(41, 800)) and not p.walled(eye.call(41), at(-900) + n.basis.y * 5000), "敷居から外や空を見れば、名札は出る")
+	check(p.walled(eye.call(39.5), town) and p.walled(eye.call(39.5), at(-2000)) and p.walled(eye.call(20), outside), "石室の中と、敷居から奥を見たときは、壁の向こうの名札を出さない")
+	check(not p.walled(eye.call(41), outside) and not p.walled(eye.call(41), at(41, 800)) and not p.walled(eye.call(41), at(-900) + n.basis.y * 5000), "敷居から外や空を見れば、名札は出る")
 	var low := 0.0; var was := -1.0
 	for z in range(600, 300, -2):
 		var d := at(z * .1).normalized(); var h := p.wade(d); if was > 0: low = maxf(low, absf(h - was))

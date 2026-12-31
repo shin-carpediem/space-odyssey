@@ -28,14 +28,14 @@ static func build(p: Planet) -> void:
 # 人が近づくと、動きがゆっくり変わる異物: 主題 -> そばにいる時の、いつもの何倍の速さか。離れれば、ゆっくり戻る。何も告げず、何も起こらない
 const STIR := {"colony": 4.0}
 
-# 回る部分を進める。bodies は人と船の [足もと (星の中心から), 背の高さ, 太さ]。体が触れる手前で、全体がなめらかに止まる。回る面が体を押すことも、巻き込むこともない
+# 回る部分を進める。bodies は、人の [足もと (星の中心から), 背の高さ, 太さ]。体が触れる手前で、全体がなめらかに止まる。回る面が体を押すことも、巻き込むこともない
 static func turn(p: Planet, dt: float, bodies: Array) -> void:
 	for n in p.wonders:
 		if not n.visible or n.get_child_count() == 0: continue
 		var go := minf(float(n.get_meta("go", 1.0)) + dt, 1)
 		for b in bodies: go = minf(go, clampf((p.rocks.gap(n, b[0], b[1], b[2] + 5) - b[2] - .8) / 3, 0, 1))
 		var pace: float = n.get_meta("pace", 1.0)
-		if STIR.has(p.body.theme):   # 背のある体だけが人 (bodies)。船には応えない
+		if STIR.has(p.body.theme):   # 背のある体だけが人 (bodies)
 			var want := 1.0; var r: float = n.get_meta("r")
 			for b in bodies: if b[1] > 0: want = lerpf(1, STIR[p.body.theme], smoothstep(r * 2.4, r, n.position.distance_to(b[0])))
 			pace = lerpf(want, pace, exp(-dt / 3)); n.set_meta("pace", pace)

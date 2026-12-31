@@ -7,7 +7,7 @@ const SPECK := .01           # 見かけの大きさ (差し渡し / 隔たり)�
 const PLAIN := .04           # これより大きければ、支度を待たずに描く
 const WARD := 2500.0         # 遺構がこれより近ければ、中の番人の毛並みも支度する。番人は 260 m で現れる (life/monsters.gd)
 const LOOKS := 12            # 一コマに、星ごとに見直す物の数
-static var busy := true       # 隕石と氷の支度 (magic/crash.gd) を待たせるか。始めてすぐ見回すのがいちばん多いので、空と船が先
+static var busy := true       # 隕石と氷の支度 (magic/crash.gd) を待たせるか。始めてすぐ見回すのがいちばん多いので、空が先
 static var _made := {}       # 作った描き方: 材質 (捨てると描き方も捨てられる)
 var _todo := {}              # まだない描き方。鍵: [材質, すぐ作るか]。すぐ作る物が先に並ぶ
 var _held := {}              # 星: [その星でいちばん大きい差し渡し, 描き方のそろわない物の列 [節, 元の層, 要る描き方の鍵, 差し渡し, 中心 (星から見た所。群れなら null), いっしょに出す [節, 元の層] の列]]。小さな物は隠してある
@@ -17,10 +17,9 @@ var _due := {}               # 見え始めた物の、まだない描き方の�
 static var _plate: Node3D    # いま描いている板。星系を移っても、次の支度が片づける
 var _pace := Fx.Pace.new(); var _turn := 0; var _shown := 0   # 次に見直す所 / いまの板を描いたコマ数
 
-func _init(planets: Array[Planet], star: Node3D, ship: Node3D, eye: Vector3) -> void:   # eye は世界の座標。ship は、外から見えることのない間は null
+func _init(planets: Array[Planet], star: Node3D, eye: Vector3) -> void:   # eye は世界の座標
 	var sky := {}; var rest := {}
-	for root: Node3D in [star, ship] + planets:
-		if root == null: continue
+	for root: Node3D in [star] + planets:
 		var p := root as Planet; var all := []   # [節, 描き方をそろえて待つ節の列, いっしょに出す節の列]
 		for c in root.get_children():
 			if c is City: continue   # 街の人や車は、小さくて数が多いので、対象にしない
@@ -36,15 +35,14 @@ func _init(planets: Array[Planet], star: Node3D, ship: Node3D, eye: Vector3) -> 
 				var k := _key(q, not part is MeshInstance3D)
 				if _made.has(k) or k in keys: continue
 				keys.append(k); (rest if small else sky)[k] = q
-				if root == ship: _due[k] = 1e3   # 始まりでは、すぐ後ろに停めてある
-			if keys and root != ship:
+			if keys:
 				var own: Array = _held.get_or_add(root, [0.0, []]); own[0] = maxf(own[0], big); own[1].append([n, n.layers, keys, big, at, one[2]]); one[2].append([n, n.layers])
 				if small: n.layers = 0
 	for k in sky: _todo[k] = [sky[k], true]
 	for k in rest: if not sky.has(k): _todo[k] = [rest[k], false]
 	var fur := Shape.shader("fur"); _ward = _key(fur, false); if not _made.has(_ward): _todo[_ward] = [fur, false]
 
-# 一気に別の所へ移った時 (扉) に呼ぶ。いちどに見える物を一コマで作らず、大きく見える物から一つずつ出す。地面と船は隠さない
+# 一気に別の所へ移った時 (扉) に呼ぶ。いちどに見える物を一コマで作らず、大きく見える物から一つずつ出す。地面は隠さない
 func hop() -> void:
 	_late = 30; Fx.Pace.calm = 0   # 移った先を初めて描く一コマは、それだけで長い。支度の板を重ねない
 	for own in _held.values(): for h in own[1]: if is_instance_valid(h[0]) and h[2].any(func(k): return not _made.has(k)): h[0].layers = 0
@@ -107,7 +105,7 @@ func tick(cam: Camera3D, planets: Array[Planet], dt: float) -> void:
 	if planets.any(func(p): return not p._crew.is_empty()) or not _pace.ready(dt, 2 if _late else 5 if _todo[k][1] else 10): return   # 始まりの地面が先
 	_lay(cam, [k])
 
-# 始まりに必ず使う分 (船、空、遠くで光る物) は、読み込みの画面の下で描かれる初めの一コマに、まとめて描く。始まってから作ると、最初の6秒に短い停止が並ぶ。元の文は先に頼んである (web/first.gz) ので、読み込みは延びない
+# 始まりに必ず使う分 (空、遠くで光る物) は、読み込みの画面の下で描かれる初めの一コマに、まとめて描く。始まってから作ると、最初の6秒に短い停止が並ぶ。元の文は先に頼んである (web/first.gz) ので、読み込みは延びない
 func open(cam: Camera3D) -> void: _lay(cam, _todo.keys().filter(func(k): return _todo[k][1]))
 
 func _lay(cam: Camera3D, keys: Array) -> void:

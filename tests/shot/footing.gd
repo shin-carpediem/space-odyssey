@@ -1,5 +1,5 @@
 extends "res://tests/shot/polish.gd"
-# 自然遺産へ船で近づくあいだと、上を歩くあいだのコマ時間を、昼と夜に測る。
+# 自然遺産へ飛んで近づくあいだと、上を歩くあいだのコマ時間を、昼と夜に測る。
 # UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh footing 200      STAY=サガルマータ&PLACE=頂&H=夜 なら、そこに留まりつづける (版を交互に比べる道具のため)
 const WHO := "サガルマータ,レッドウッド,武陵源,ロス・グラシアレス"
 

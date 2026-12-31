@@ -1,5 +1,5 @@
 class_name Game extends Node3D
-# 司令塔。場面(Mode)の切り替えと、船・歩行者・生き物・部屋の橋渡しをする。
+# 司令塔。場面(Mode)の切り替えと、鳥・歩行者・生き物・部屋の橋渡しをする。
 enum Mode { FLY, TWEEN, WALK }
 
 # 目の前でできること。run がなければ案内だけ
@@ -20,7 +20,6 @@ var lamp := SpotLight3D.new()
 var heavens := Heavens.new()
 var hud: Hud
 var sound: Sound
-var ship := Ship.new()
 var bird := Bird.new()
 var walker := Walker.new()
 var fauna := Fauna.new()
@@ -45,11 +44,10 @@ func _ready() -> void:
 	_fit_scale()
 	hud = Hud.new()
 	hud.g = self
-	ship.pit.g = self
 	for n in [world, heavens, hud]: add_child(n)
 	var pads := Touch.new(); pads.g = self; pads.font = hud.font; hud.add_child(pads); hud.move_child(pads, hud.menu.get_index())   # 設定画面より奥に置く
 	sound = Sound.new(self); add_child(sound)
-	world.add_child(ship); world.add_child(bird)
+	world.add_child(bird)
 	bird.flapped.connect(func(force: float): sound.spells.hit("wing", Vector3.ZERO, bird, .5 * force))
 	world.add_child(cam)
 	cam.near = .15; cam.far = 600000; cam.fov = 70
@@ -63,7 +61,7 @@ func _ready() -> void:
 	if not OS.has_feature("web"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # ブラウザは、クリックされる前にマウスを捕まえようとすると断ってエラーを出す。クリックは _input が受ける
 
 
-# 旅は、いつも東京のすぐ外から始まる。街の全体を見渡して立ち、船はすぐ後ろに停めてある。街の外なので、すぐ技を使える
+# 旅は、いつも東京のすぐ外から始まる。街の全体を見渡して立つ。街の外なので、すぐ技を使える
 const FROM := Vector2(190, 40)   # 東京のどちら側か (度) と、縁からの隔たり (m)。日を背にして、木にも丘にもさえぎられず、富士山の影も届かない所
 func _start_by_city() -> void:
 	var p: Planet = planets[0]; var dir := Vector3.ZERO; var c: City
@@ -74,11 +72,9 @@ func _start_by_city() -> void:
 			if p.overlooks(dir, q): c = q; break
 		if c: break
 	if c == null: c = p.cities[0]; dir = c.beside(deg_to_rad(FROM.x), FROM.y)
-	var face := (c.center - dir).slide(dir).normalized(); var back := (dir * p.R - face * 11).normalized()   # 船の鼻先に、街を向いて立つ
-	ship.idle(); ship.transform = Transform3D(Basis.looking_at(face, dir), p.position + back * p.R); ship.cam_rot = ship.quaternion; ship.show_outside(); ship.visible = false
+	var face := (c.center - dir).slide(dir).normalized()
 	walker.place(p.position + dir * (p.R + p.ground(dir)), face); walker.pitch = .08
 	cam.fov = 75; near = p; mode = Mode.WALK
-	settle_ship()
 	p.prepare_ground(walker.eye(p).origin - p.position)
 	shift_origin(walker.pos)
 	hud.say(p.body.label(), 5)
@@ -144,9 +140,8 @@ func _process(dt: float) -> void:
 	_dim_star(heavens.snow)
 	lamp.visible = on_foot() and dark
 	for p in planets: p.update_lod(cam.position - p.position, clock)
-	if ahead == null: ahead = Ahead.new(planets, star, ship, cam.global_position); ahead.open(cam)
+	if ahead == null: ahead = Ahead.new(planets, star, cam.global_position); ahead.open(cam)
 	ahead.tick(cam, planets, dt)
-	ship.pit.tick(dt)
 	hud.tick(dt); prewarm.tick(cam, hud._waiting(), not Ahead.busy and (hud._waiting() or on_foot()) and not Crash.rush and monsters.busy <= 0 and get_tree().get_nodes_in_group("spell").is_empty(), dt)
 
 func _wildlife(dt: float) -> void:
@@ -183,15 +178,14 @@ func _fly(dt: float) -> void:
 	_bump(was)
 	bird.aim_camera(cam, dt)
 
-# えぐれていく地面を一コマ分進め、立っている人と、停めた船を一緒に運ぶ。落ちるのに任せると、コマの遅い機械で宙に浮く
+# えぐれていく地面を一コマ分進め、立っている人を一緒に運ぶ。落ちるのに任せると、コマの遅い機械で宙に浮く
 func _stir(dt: float) -> void:
 	for p in planets:
-		if not p.body.map: Marvels.turn(p, dt, [] if p != near else [[ship.position - p.position, 0.0, 4.0]] + ([[walker.pos - p.position, Footing.HEAD, 0.0]] if on_foot() else []))
+		if not p.body.map: Marvels.turn(p, dt, [[walker.pos - p.position, Footing.HEAD, 0.0]] if p == near and on_foot() else [])
 		var up := (walker.pos - p.position).normalized(); var was := p.wade(up) if p == near and on_foot() and not p.still() else 0.0
 		if not p.stir(dt) or p != near or not on_foot(): continue
 		var by := up * (p.wade(up) - was)
 		if walker.grounded: walker.pos += by
-		settle_ship()
 
 # 建物・地表にぶつかったら、面に沿って滑り、勢いを失う。落ちて終わることはない
 func _bump(was: Vector3) -> void:
@@ -242,11 +236,6 @@ func _step_over(p: Planet, from: Transform3D, to: Callable, done: Callable) -> v
 		var b: Transform3D = to.call(); var end := b.origin - p.position; var up := end.normalized()
 		cam.transform = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), k)), p.position + a.origin.lerp(end, k) + up * sin(k * PI) * 1.2); cam.fov = lerpf(fov, 75, k), 0.0, 1.0, HOP).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(done)
-
-# 足元の地形が変わったとき、停めてある船を地面に合わせる
-func settle_ship() -> void:
-	var up := (ship.position - near.position).normalized()
-	ship.position = near.position + up * (near.R + near.deck(up, ship.position.distance_to(near.position)) + 1.5)
 
 # 背に乗り、飛び立つ
 func _mount() -> void:

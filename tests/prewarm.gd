@@ -78,5 +78,5 @@ func moved(mo: Monsters) -> void:
 	move.call(); mo.ripe = away; for s in mo._need: g.prewarm._done[s[0]] = true
 	turn.call(.1); check(mo.ripe == "", "もう一度移っても、二度は延ばさない")
 	move.call(); turn.call(Monsters.AHEAD + 1); check(mo.ripe == "", "支度がいつまでも済まなくても、いつかは出る")
-	mo.clear(); mo.late = null; mo.ripe = ""; mo.wait = -1; check(turn.call(0.0) and mo.late == p and mo.ripe != "", "船を降りてすぐ出番でも、支度の分だけ待つ")
+	mo.clear(); mo.late = null; mo.ripe = ""; mo.wait = -1; check(turn.call(0.0) and mo.late == p and mo.ripe != "", "鳥を降りてすぐ出番でも、支度の分だけ待つ")
 	mo.clear(); mo.wait = 1e9; g.set_process(true)

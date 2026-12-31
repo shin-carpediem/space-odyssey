@@ -34,7 +34,7 @@ func outlet() -> void:
 	eq([Sound.AROUND - Sound.STEPS, Sound.AROUND + cap.ceiling_db], [3.0, 7.0], "環境音と足音の釣り合いと、抑えの効き始める所は、音量を変えても同じ")
 	eq(Array(range(1, AudioServer.bus_count)).map(func(i): return String(AudioServer.get_bus_name(i))), ["Out", "Step", "Spell", "Music"], "出口の名")
 	eq(ProjectSettings.get_setting("audio/general/default_playback_type.web"), 0, "ブラウザでも、響きと抑えが効く鳴らし方")
-	for n in Sound.SHARED + ["cabin"]:
+	for n in Sound.SHARED:
 		var a := Sound.loop(n); check(a.loop_mode == AudioStreamWAV.LOOP_FORWARD and a.loop_begin % 5120 != 0 and a.loop_end < a.get_length() * a.mix_rate - 1 if a is AudioStreamWAV else a.loop and a.beat_count > 0, n + " は繰り返す")
 
 func breeze() -> void:
@@ -51,7 +51,7 @@ func sky() -> void:
 	title = "高い空"
 	await fly_at(earth, Vector3(-1, .2, .3), 900)
 	await settle(12)
-	for n in ["own", "insects", "waves", "leaves", "cabin"]: check(not g.sound.voices[n].player.playing, n + " は聞こえない")
+	for n in ["own", "insects", "waves", "leaves"]: check(not g.sound.voices[n].player.playing, n + " は聞こえない")
 	var calm := want("wind_high"); g.bird.speed = 400; g.sound._listen(); check(want("wind_high") > calm + .1, "速く飛ぶほど、風を切る音が増す %.2f %.2f" % [calm, want("wind_high")])
 
 func outside() -> void:
@@ -60,7 +60,6 @@ func outside() -> void:
 	await land(earth, spot)
 	var jump := await settle(10)
 	check(jump < .03, "降り立っても急に大きくならない %.3f" % jump)
-	check(not g.sound.voices.cabin.player.playing, "船の音は消える")
 	eq(want("own"), 0.0, "地球に、よその星の音はない")
 	g.heavens.rain = 1; await frames(5); check(want("rain") > .2, "雨"); eq(want("insects"), 0.0, "雨に虫は鳴かない"); g.heavens.rain = 0
 	var low := 0.0; var high := 0.0; var calm := 1.0

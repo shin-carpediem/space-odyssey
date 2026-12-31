@@ -1,5 +1,5 @@
 extends RefCounted
-# 空の旅: 始まりの説明、操縦席、昇りつめた高さの眺め、そこから見下ろす雲と大地、月。 tests/shot/run.sh loft (スマホは PHONE=1 と TOUCH=1)
+# 空の旅: 始まりの説明、鳥の背、昇りつめた高さの眺め、そこから見下ろす雲と大地、月。 tests/shot/run.sh loft (スマホは PHONE=1 と TOUCH=1)
 func run(t: ShotStage) -> void:
 	await t.boot(false, false); var g := t.g; g.monsters.wait = 1e9; g.fauna.wait = 1e9; if t.arg("TOUCH"): Controls.touch = true; g.hud.get_children().filter(func(n): return n is Touch)[0].visible = true; g.hud.toggle_help()
 	await t.secs(2); await t.shot("1始まり"); await t.boarded(); g.hud.help = false

@@ -25,13 +25,12 @@ func planted(base: Vector3) -> void:
 
 func strolling(k: String, base: Vector3) -> void:
 	title = "歩いては立ち止まる " + k; var f := await put(k, base, 95); f.mood = 1e9; f.slam = 1e9
-	g.ship.position = earth.position + f.pos + f.fwd.cross(f.pos.normalized()) * 62; var parked: Vector3 = g.ship.position - earth.position   # 置いてある船にも踏み込まない
-	var walked := 0.0; var paused := 0.0; var bowed := 0.0; var near := 1e9; var by := 1e9; var step := 0.0; var was := f.pos
+	var walked := 0.0; var paused := 0.0; var bowed := 0.0; var near := 1e9; var step := 0.0; var was := f.pos
 	for i in 60 * 60:
-		await frames(1); near = minf(near, (f.pos - here()).slide(here().normalized()).length()); by = minf(by, (f.pos - parked).slide(parked.normalized()).length())
+		await frames(1); near = minf(near, (f.pos - here()).slide(here().normalized()).length())
 		step = maxf(step, f.pos.distance_to(was)); was = f.pos; bowed = maxf(bowed, f._bow)
 		if f.stride > .8: walked += 1 / 60.0
 		elif f.stride < .1: paused += 1 / 60.0
 	check(walked > 15 and paused > 8, "歩き、ときどき止まる 歩き %.0f 秒 止まり %.0f 秒" % [walked, paused]); check(bowed > .04, "止まって、こちらを見下ろす %.2f" % bowed)
-	check(near > f.room() - 1.5 and by > f.room() - 1.5, "人にも船にも踏み込まない 人 %.1f 船 %.1f 足もと %.1f m" % [near, by, f.room()]); check(step < .5, "跳ぶようには動かない %.2f m" % step)
+	check(near > f.room() - 1.5, "人に踏み込まない 人 %.1f 足もと %.1f m" % [near, f.room()]); check(step < .5, "跳ぶようには動かない %.2f m" % step)
 	await stand(f.pos + f.fwd * 3); await secs(25); check((f.pos - here()).slide(here().normalized()).length() > f.room() * .7, "足もとに立てば、向こうが身を引く %.1f m" % (f.pos - here()).slide(here().normalized()).length())

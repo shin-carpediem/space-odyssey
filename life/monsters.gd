@@ -210,7 +210,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			if f.pos.distance_to(me) > 24 and f.hp >= f.row[5]: f.tick(p, f.pos + f.fwd, 0); continue
 			f.asleep = false; g.hud.say("遺構の番人が目を覚ました", 4); g.shake = maxf(g.shake, 1.2); Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, f.pos.normalized())
 		else:
-			f.tick(p, me, dt, g.ship.position - p.position if g.on_foot() else me)
+			f.tick(p, me, dt)
 			f.live(g, me, dt)
 			if f.ward != "" or f.held > 0 or f.dying >= 0: continue
 			if f.fierce(): Assault.tick(g, p, f, me, dt); continue

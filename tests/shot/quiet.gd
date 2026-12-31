@@ -1,5 +1,5 @@
 extends RefCounted
-# 数字のない画面。 ARGS='PART=巨神' tests/shot/run.sh quiet   PART は 敵の名 (弱っていく段と、ふつうの一撃・弱点の一撃) / town (街の中の名札) / walk (名札と説明の消え方) / ship (船・名札・設定)。スマホは PHONE=1 と TOUCH=1
+# 数字のない画面。 ARGS='PART=巨神' tests/shot/run.sh quiet   PART は 敵の名 (弱っていく段と、ふつうの一撃・弱点の一撃) / town (街の中の名札) / walk (名札と説明の消え方) / ride (鳥の背・名札・設定)。スマホは PHONE=1 と TOUCH=1
 func run(t: ShotStage) -> void:
 	var part := t.arg("PART", "walk")
 	if part == "town": await t.boot(false, false); t.m = t.g.magic; t.earth = t.planet("地球")
@@ -12,7 +12,7 @@ func run(t: ShotStage) -> void:
 	match part:
 		"walk": await walk(t)
 		"town": await town(t)
-		"ship": await riding(t)
+		"ride": await riding(t)
 		_: await fight(t, part)
 
 func fight(t: ShotStage, k: String) -> void:

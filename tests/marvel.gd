@@ -1,5 +1,5 @@
 extends "res://tests/base.gd"
-# 地球のほかの星の異物に、体も船も当たる。すり抜けず、回る部分に巻き込まれず、跳ね飛ばされない
+# 地球のほかの星の異物に、体も鳥も当たる。すり抜けず、回る部分に巻き込まれず、跳ね飛ばされない
 const STEP := 1 / 60.0
 var p: Planet
 var n: MeshInstance3D
@@ -54,7 +54,7 @@ func open_() -> void:
 	for i in 900:
 		var d := (n.position + side.rotated(up, i * 2.4) * sqrt(i) * 2).normalized(); var at := d * (p.R + p.height(d)); var above := _first(at + d * .1, at + d * 300)   # 部品の中から始まった線は、外へ出る面に当たる
 		if above and above[2] and above[0].distance_to(at) > 8 and not inside(at, d): under += 1; bare += int(p.sunken(at)); fly += int(p.rocks.under(d, at.length() + .1) > at.length() + 1)
-	print("%s 浮いた下 %d か所、埋もれた扱い %d" % [title, under, bare]); check(bare == 0 and fly == 0, "浮いた部分の下は、埋もれていない (%d / %d)。船も人も、上の面へ飛ばされない (%d)" % [bare, under, fly])
+	print("%s 浮いた下 %d か所、埋もれた扱い %d" % [title, under, bare]); check(bare == 0 and fly == 0, "浮いた部分の下は、埋もれていない (%d / %d)。鳥も人も、上の面へ飛ばされない (%d)" % [bare, under, fly])
 
 # 真上からの光線が、入った数だけ出る。部品の面がぴったり重なっていると、一枚と数えて、中と外を取り違える
 func closed() -> void:
@@ -79,14 +79,14 @@ func pace(who: Array, secs: float) -> Array:   # who がそこにいるまま se
 	var last: float = n.get_meta("pace", 1.0); var jump := 0.0
 	for i in int(secs * 60): turn(who); var v: float = n.get_meta("pace", 1.0); jump = maxf(jump, absf(v - last)); last = v
 	return [last, jump]
-# 人が近づくと速さがゆっくり変わり、離れるとゆっくり戻る。変わるのは決めた星だけで、船には応えない
+# 人が近づくと速さがゆっくり変わり、離れるとゆっくり戻る。変わるのは決めた星だけで、鳥には応えない
 func stir() -> void:
 	if parts.size() < 2: return
 	var most: float = Marvels.STIR.get(p.body.theme, 1.0); var r: float = n.get_meta("r"); var up := n.position.normalized()
-	var idle := pace([], 2); var ship := pace([[n.position + up * 400, 0.0, 4.0], [spot(r + 20) + up * 40, 0.0, 4.0]], 10); var far := pace([[spot(r * 3), Footing.HEAD, 0.0]], 10)
+	var idle := pace([], 2); var fly_by := pace([[n.position + up * 400, 0.0, 4.0], [spot(r + 20) + up * 40, 0.0, 4.0]], 10); var far := pace([[spot(r * 3), Footing.HEAD, 0.0]], 10)
 	var near := pace([[spot(r), Footing.HEAD, 0.0]], 20); var soon := pace([[spot(r * 3), Footing.HEAD, 0.0]], .5); var back := pace([[spot(r * 3), Footing.HEAD, 0.0]], 25)
-	print("%s 応える: ふだん %.2f 船 %.2f 遠く %.2f そば %.2f 離れて半秒 %.2f 戻り %.2f" % [title, idle[0], ship[0], far[0], near[0], soon[0], back[0]])
-	check(is_equal_approx(idle[0], 1) and absf(ship[0] - 1) < .01 and absf(far[0] - 1) < .01, "そばに人がいなければ、いつもの速さ"); check(absf(near[0] - most) < .05, "そばでは %.1f 倍の速さ (%.2f)" % [most, near[0]])
+	print("%s 応える: ふだん %.2f 鳥 %.2f 遠く %.2f そば %.2f 離れて半秒 %.2f 戻り %.2f" % [title, idle[0], fly_by[0], far[0], near[0], soon[0], back[0]])
+	check(is_equal_approx(idle[0], 1) and absf(fly_by[0] - 1) < .01 and absf(far[0] - 1) < .01, "そばに人がいなければ、いつもの速さ"); check(absf(near[0] - most) < .05, "そばでは %.1f 倍の速さ (%.2f)" % [most, near[0]])
 	check(maxf(near[1], back[1]) < .03 and (most == 1 or soon[0] > lerpf(1, most, .8)), "速さは、ゆっくり変わる"); check(absf(back[0] - 1) < .02, "離れると、もとの速さに戻る (%.2f)" % back[0])
 
 # どの向きから走り込んでも、突き抜けず、埋まらず、一コマで飛ばされない
@@ -159,7 +159,7 @@ func top() -> void:
 			worst = maxf(worst, w.pos.distance_to(mid)); stood += 1; c += 1; if c >= 8: break
 	print("%s 乗る: %d か所 ずれ %.2f" % [title, stood, worst]); check(stood == 0 or worst < .5, "乗ったまま動かない (%.2f m)" % worst)
 
-# 船は、どこから当たっても中へ入らない
+# 鳥は、どこから当たっても中へ入らない
 func ram() -> void:
 	var through := 0; var hits := 0; var high: float = n.get_meta("top"); var up := n.basis.y
 	for i in 60:
@@ -169,4 +169,4 @@ func ram() -> void:
 			if to.distance_to(at + way * 5) > .01: hits += 1
 			if hit(at, to): through += 1
 			at = to
-	print("%s 船: 当たり %d 突き抜け %d" % [title, hits, through]); check(hits > 0, "船が当たる"); check(through == 0, "船は突き抜けない (%d)" % through)
+	print("%s 鳥: 当たり %d 突き抜け %d" % [title, hits, through]); check(hits > 0, "鳥が当たる"); check(through == 0, "鳥は突き抜けない (%d)" % through)

@@ -2,7 +2,7 @@ class_name Footing
 # 自然遺産の、立つ面。見えているメッシュそのものへ光線を当てて読むので、式の写しも当たり用の形も持たない。葉と水は除く。
 # 使い方: 節を Planet.wonders に入れておけば、その mesh の上を歩ける。技で欠けたときは、mesh を差し替えるだけで、立つ面も変わる。
 # 節の子のうち、回る部分 (メタ turn を持つもの) も、いまの向きのまま立つ面になる。向きを変えたら turned を呼ぶ
-# 野の岩は、人と船とカメラにだけ当たる。それを足したものを Planet.crags が答える (afield)
+# 野の岩は、人と鳥とカメラにだけ当たる。それを足したものを Planet.crags が答える (afield)
 # 高さはどれも星の中心からの距離。位置と向きは星の座標。表の糸からだけ尋ねる (節の mesh を見るため)
 const NONE := -1e9
 const HEAD := 2.0            # 頭の上に要るすき間。これより低い張り出しは、くぐれない
@@ -208,7 +208,7 @@ func _slope(at: Vector3, way: Vector3) -> Vector3:   # way へ進んで当たる
 	for q: Rock in _by(at): var hit := q.cast(at - way * .5, way); if not hit.is_empty(): return (q.at.basis * (hit.normal as Vector3)).normalized()
 	return -way
 
-# at の近くで、船を降ろせる平らな所の向き。見通せる所だけ。なければ ZERO
+# at の近くで、鳥の降りられる平らな所の向き。見通せる所だけ。なければ ZERO
 func flat(p: Planet, at: Vector3) -> Vector3:
 	var up := at.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized()
 	for i in 1200:
@@ -217,7 +217,7 @@ func flat(p: Planet, at: Vector3) -> Vector3:
 		if range(6).all(func(k): return absf(p.deck((d + side.rotated(up, k * TAU / 6) * 4.5 / p.R).normalized(), at.length()) - h) < 1.4) and sight(at, d * (p.R + h + 1.5), 0).distance_to(d * (p.R + h + 1.5)) < .1: return d
 	return up if under(up) == NONE and p.height(up) > p.water(up) else Vector3.ZERO   # 岩の外の野山なら、斜面にも降りる
 
-# at のいちばん近くで、野の岩に触れずに船を降ろせる所の向き
+# at のいちばん近くで、野の岩に触れずに鳥の降りられる所の向き
 func aside(p: Planet, at: Vector3) -> Vector3:
 	var up := at.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized()
 	for i in 400:

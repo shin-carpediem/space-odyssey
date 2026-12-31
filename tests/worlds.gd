@@ -25,7 +25,7 @@ func run() -> void:
 	var v: Sound.Voice = g.sound.voices.own
 	for n in ["水星", "金星", "月", "火星", "エウロパ", "ガニメデ", "トリトン"]:
 		var p := planet(n)
-		var d := Vector3(.3, .4, .8).normalized()   # 歩く場所は問わない。船から降ろして地面に立たせる
+		var d := Vector3(.3, .4, .8).normalized()   # 歩く場所は問わない。鳥から降ろして地面に立たせる
 		g.mode = g.Mode.FLY; await fly_at(p, d, 30); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; await stand(d * p.R)
 		v.level = 0; await secs(2); check(v.name == p.body.theme, "%s で選ばれる音 %s" % [p.body.name, v.name])
 		v.awake = true; v.wait = 99; await secs(2); check(v.level > .1, "%s で鳴る %.2f" % [p.body.name, v.level])

@@ -91,7 +91,6 @@ func _crater(s: Stage, r: float) -> void:
 	var up := s.position.normalized()
 	if absf(s.position.length() - s.p.R - s.p.ground(up)) > 4 or s.p.ruin_near(s.position, r * 3): return
 	s.force.dig(s.position, r, r * .28)
-	if g.on_foot(): g.settle_ship()
 	g.progress.save_soon()
 
 # 穴を開けない技が、地面に残す浅い跡 (見た目だけ)。壊す物が無い野原でも残る
@@ -105,7 +104,6 @@ func _rend(s: Stage, a: Vector3, b: Vector3, half: float, depth: float, hot := f
 	var me := s.to_local(g.cam.global_position); me.y = 0; var fit := minf(Geometry3D.get_closest_point_to_segment(me, a, b).distance_to(me) * BIG / 2.2 / half, 1)   # 術者の足もとまではえぐらない。近ければ、細く浅くなる (2.2 は、盛り上がるふちの外)
 	if fit * half < 3: return
 	s.force.rend(s.position + s.basis * a, s.position + s.basis * b, half * fit, depth * fit, hot)
-	if g.on_foot(): g.settle_ship()
 	g.progress.save_soon()
 
 # 技を放つ合図。陣も光も出さず、足もとの土が舞うだけ

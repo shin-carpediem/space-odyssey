@@ -31,7 +31,7 @@ func panic(from: Vector3) -> void:
 	if want == Vector3.ZERO: want = fwd
 func _hop() -> float: return absf(sin(phase * .5)) * .7 * sc * clampf(absf(spd), 0, 1)
 
-# --- 野生 --- me はプレイヤー(惑星ローカル)、loud は走行や宇宙船など驚かせる動き
+# --- 野生 --- me はプレイヤー(惑星ローカル)、loud は走行や大きな鳥など驚かせる動き
 func roam(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 	var up := pos.normalized()
 	var to := (me - pos).slide(up)

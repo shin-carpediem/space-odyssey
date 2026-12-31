@@ -145,15 +145,6 @@ func _threat(pos: Vector3, col: Color) -> void:
 	var s := c.size / 2 + v * c.size.y * .34
 	c.draw_primitive(PackedVector2Array([s + v * 14, s + v.orthogonal() * 7, s - v.orthogonal() * 7]), [col, col, col], [])
 
-# 速さと高さは、数字ではなく目盛りの伸び (0〜1) で見せる。遅い所・低い所ほど細かく伸びる
-static func speed_k(v: float) -> float: return pow(clampf(absf(v) / (Loft.TOP * .7), 0, 1), .6)
-static func alt_k(v: float) -> float: return pow(clampf(v / Loft.TOP, 0, 1), .6)
-
-func bar(p: Vector2, w: float, k: float, col: Color, label: String) -> void:
-	c.draw_rect(Rect2(p - Vector2(8, 8), Vector2(w + 60, 24)), PLATE); text(c, p + Vector2(0, 9), label, SMALL)
-	c.draw_rect(Rect2(p + Vector2(44, 0), Vector2(w, 8)), PLATE)
-	c.draw_rect(Rect2(p + Vector2(44, 0), Vector2(w * clampf(k, 0, 1), 8)), col)
-
 # 触る操作のボタンが占める所
 func _pads() -> Array:
 	if not Controls.touch: return []

@@ -130,7 +130,7 @@ static func _sever(g: Game, p: Planet, line: Array[Vector3], n: Node3D, from: Ve
 	const SWEEP := Planet.SINK * Trench.RUN   # 溝が端まで走る秒と同じ
 	var long := line[0].distance_to(line[1]) * p.R; var mid := line[0].slerp(line[1], .5)
 	if loose.is_empty(): loose = _loose(p, line)
-	Trench.carve(p, line, HALF, DEPTH); g.settle_ship(); g.progress.save_soon()
+	Trench.carve(p, line, HALF, DEPTH); g.progress.save_soon()
 	var wood := _wood(p)
 	var b := Fx.beam(n, col); for q in b: Fx.put(q, "fray", 5.0)   # 地面に当たる先は、切った筒の口に見せない
 	var h := Fx.halo(n, from, col, 260); Fx.put(h, "fade", 0.0); var bright := lerpf(.35, 1, Settings.flash); var done := [0, 0, false]; var steps := maxi(int(long / 40), 1)   # 飛ばした木と岩の数 / 噴き上げた所の数 / 人に届いたか
