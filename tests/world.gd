@@ -301,8 +301,9 @@ func run() -> void:
 	for k in Themes.INFO: check(Species.TABLE.has(k), "生き物がいない: " + k)
 	var fa := Fauna.new()
 	var kinds := {}
-	for spot in [Planet.latlon(50, 60), Planet.latlon(45, 50), Planet.latlon(5, -140), p.cities[2].center, p.cities[0].beside(PI, 120)]:   # 終わりは、東京の西の草の野
-		for i in 900:
+	for spot in [Planet.latlon(50, 60), Planet.latlon(45, 50), Planet.latlon(5, -140), p.cities[2].center, p.cities[0].beside(PI, 120)]:   # 終わりは、東京の西の草の野。ノウサギに会うまで待つ
+		for i in (900 if spot != p.cities[0].beside(PI, 120) else 20000):
+			if i >= 900 and kinds.has("hop"): break
 			fa.tick(p, spot * (p.R + p.ground(spot)), .05, i % 200 > 150)
 			for c in fa.list:
 				kinds[c.species.move] = true

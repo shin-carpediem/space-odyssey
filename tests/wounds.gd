@@ -8,7 +8,7 @@ func run() -> void:
 	await heritage(); await marvel()
 
 func host(what: String) -> Breakage.Host: return w.hosts.get(w.name_of(what))
-func calm() -> void: await until(func(): w.settle(true); return get_nodes_in_group("spell").is_empty() and get_nodes_in_group("meteor").is_empty() and w._busy.is_empty(), 20)
+func calm() -> void: await until(func(): return get_nodes_in_group("spell").is_empty() and get_nodes_in_group("meteor").is_empty() and w._busy.is_empty(), 20)
 func whole() -> void: await calm(); w.heal(here(), 3000, 0); w.heal(here(), 3000, 1); await calm()
 
 func wonder(who: String) -> MeshInstance3D: return earth.wonders.filter(func(q): return q.get_meta("name") == who)[0]
@@ -74,7 +74,7 @@ func heritage() -> void:
 		check((spot - from).dot(across) > wide * 3.2 and held < 30 and sunk < 60, "%d: 穴の縁を越えて渡れる %.1f / %.1f m、止まった %d、埋まった %d" % [k, (spot - from).dot(across), wide * 3.2, held, sunk])
 		w.heal(here(), 3000, 0); w.heal(here(), 3000, 1); await calm(); await secs(3); check(n.mesh == mesh and on.call(), "%d: 戻っても、岩の中に残らない %.2f" % [k, here().length() - earth.R - earth.ground(here().normalized(), here().length() + .3)])
 	title = "滝の崖"; var f := earth.pools[0].node; h = host("wonder:" + f.get_meta("name")); mesh = f.mesh; check(range(mesh.get_surface_count()).all(func(i): return f.get_surface_override_material(i) == null and mesh.surface_get_material(i) != null), "材質は、形の側が持つ")
-	w.strike(f.transform * (mesh.get_aabb().get_center() + Vector3.UP * mesh.get_aabb().size.y * .2), 60); await calm(); check(not h.bites.is_empty() and f.mesh != mesh and f.mesh.get_aabb().size.y > mesh.get_aabb().size.y * .85, "崖も、一部だけが欠ける %d" % h.bites.size())
+	w.strike(f.transform * (mesh.get_aabb().get_center() + Vector3.UP * mesh.get_aabb().size.y * .2), 60); await until(func(): w.settle(true); return not h.bites.is_empty() and w._busy.is_empty()); await calm(); check(not h.bites.is_empty() and f.mesh != mesh and f.mesh.get_aabb().size.y > mesh.get_aabb().size.y * .85, "崖も、一部だけが欠ける %d" % h.bites.size())
 	for who: String in ["イグアスの滝", "プリトヴィツェ"]:   # 上の川と、段にたまる湖
 		h = host("wonder:" + who); f = wonder(who); var high: float = f.mesh.get_aabb().end.y; var far: float = f.get_meta("r")
 		for i in 6: w.hit(f.transform * Vector3(sin(i * 2.4) * far * .8, high * (.95 if i % 2 == 0 else .6), far * .4), 60); await calm()

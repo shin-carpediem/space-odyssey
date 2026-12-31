@@ -66,9 +66,9 @@ const FROM := Vector2(195.3, 108.5)   # 東京のどちら側か (度) と、縁
 func _start_by_city() -> void:
 	var p: Planet = planets[0]; var dir := Vector3.ZERO; var c: City
 	for q in p.cities:   # まわりが技でえぐれて、立てないか街が見えないときは、東京の別の側から。それもなければ次の街
-		for i in 36:
-			var turn := deg_to_rad(FROM.x + 10 * ((i + 1) / 2) * (1 if i % 2 else -1))
-			dir = q.beside(turn, FROM.y)
+		for i in 72:   # 二巡目は、街のすぐそばで
+			var turn := deg_to_rad(FROM.x + 10 * ((i % 36 + 1) / 2) * (1 if i % 2 else -1))
+			dir = q.beside(turn, FROM.y if i < 36 else 40.0)
 			if p.overlooks(dir, q): c = q; break
 		if c: break
 	if c == null: c = p.cities[0]; dir = c.beside(deg_to_rad(FROM.x), FROM.y)
