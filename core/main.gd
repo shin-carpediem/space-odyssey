@@ -212,7 +212,7 @@ func _wildlife(dt: float) -> void:
 func _fit_scale() -> void:
 	Settings.apply()
 	if Controls.touch or Controls.phone:   # スマホでは影を近くだけ・1枚で描いて軽くする。後から切りかえると、見えている物すべての描き方が作り直され、初めて開いた時は 5 秒止まる。スマホだと分かっていれば、始めからこの影にする
-		var one := DirectionalLight3D.SHADOW_ORTHOGONAL; heavens.sun.directional_shadow_max_distance = 120
+		var one := DirectionalLight3D.SHADOW_ORTHOGONAL; heavens.sun.directional_shadow_max_distance = 120; RenderingServer.directional_shadow_atlas_set_size(2048, true)
 		if heavens.sun.directional_shadow_mode != one: heavens.sun.directional_shadow_mode = one; Fx.glimpse_again(get_tree()); prewarm._done.clear()   # 敵の支度も、次に出る分からやり直す
 	# 画素の細かいスマホは、3Dだけ粗く描いて軽くする
 	get_viewport().scaling_3d_scale = clampf((720.0 if Controls.touch else 1200.0) / DisplayServer.window_get_size().y, .4 if Controls.touch else .5, 1.0) if DisplayServer.get_name() != "headless" else 1.0
