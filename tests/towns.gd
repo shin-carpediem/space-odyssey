@@ -126,7 +126,7 @@ func crystal(b: Body) -> void:
 	check(stuck == 0 and under == 0, "柱の束に挟まれない (挟まる %d, 沈む %d)" % [stuck, under])
 	var shelf := []; var step := 2.0 / (1 << p.max_depth - 2); for k in 6: for i in 4: shelf += Gem.ledges(p, Vector4i(k, p.max_depth - 2, i, i), -1 + i * step, -1 + i * step, step)
 	check(shelf.size() > 5 and shelf.all(func(x): return absf(x.origin.length() - p.R - p.height(x.origin.normalized())) < 3 and x.origin.length() > p.R + p.sea + 5), "割れた棚は、陸の地面から突き出る (%d)" % shelf.size())
-	var hold := Node3D.new(); var key := Vector4i(9, 9, 9, 9); p.gem.shelve(p, key, shelf, p.ledge_mesh, hold); var through := 0; var caught := 0; var held: Array = p.gem._shelves[key]
+	var hold := Node3D.new(); var key := Vector4i(9, 9, 9, 9); p.gem.shelve(p, key, shelf, p.ledge_mesh, hold); var through := 0; var caught := 0; var held: Array = p.gem.shelves[key]
 	for x in held:   # 棚は通り抜けられず、押し出された先はもう押されない
 		var d: Vector3 = x.foot.normalized(); var at: Vector3 = d * (p.R + p.wade(d)); var to := p.push_out(at, .6); through += int(to.distance_to(at) < 1); caught += int(p.push_out(to, .6).distance_to(to) > .01)
 	check(held.size() > 0 and through == 0 and caught == 0, "割れた棚は、通り抜けられず、挟まれもしない (棚 %d, 抜ける %d, 挟まる %d)" % [held.size(), through, caught])
@@ -137,6 +137,7 @@ func crystal(b: Body) -> void:
 		for i in 240: walker.step(p, Vector2.ZERO, Vector2.ZERO, false, false, 1 / 60.0)
 		var l: Vector3 = walker.pos - p.position - x.foot; off += int(l.dot(x.up) < x.h - .3)
 	check(off == 0, "棚の上に立てる (落ちる %d)" % off)
+	chipped(p, key, held[0], hold)
 	p.gem.unshelve(key); hold.free(); check(p.gem._near.values().all(func(l): return l.all(func(q): return not q.flat)), "地形をしまうと、棚の当たりも消える")
 	var sea := 0; var steep := 0
 	for i in 4000:
@@ -145,6 +146,19 @@ func crystal(b: Body) -> void:
 	check(sea > 200 and steep == 0, "海は固まった結晶で、その上を歩ける (%d)" % sea)
 	check(p.find_children("*", "MeshInstance3D", false, false).all(func(m): return not m.material_override is ShaderMaterial or not m.material_override.shader.resource_path.ends_with("water.gdshader")), "水の膜はない")
 	p.free()
+
+# 割れた棚も、柱と同じに欠ける
+func chipped(p: Planet, key: Vector4i, q: Gem.Pillar, hold: Node3D) -> void:
+	var w := p.grand; var d := q.foot.normalized(); var side := d.cross(Vector3(.3, .8, .5)).normalized()
+	for i in 4: w.strike(q.foot + q.up * q.h + side.rotated(d, i * TAU / 4) * q.w * .8, 70); while not w._busy.is_empty(): w.settle(true)
+	var id := w._shelf(q); check(w.hosts.has(id) and not w.hosts[id].bites.is_empty() and w.log.has(id), "割れた棚も欠けて、記録に残る"); var dips := 0; var shoved := 0; var many := 0
+	for i in 400:   # 欠けた所では、立つ高さが割れ口まで下がり、そこで押し出されない
+		var at := (q.foot + side.rotated(d, i * 2.4) * q.w * sqrt(i / 400.0) * .9 + q.up * q.h).normalized(); var top := at * ((q.h + q.foot.dot(q.up)) / at.dot(q.up)); var foot := p.perch(top)
+		if foot > top.length() - .3 or foot < p.R + p.ground(at): continue
+		many += 1; dips += int(Breakage._within(w.hosts[id].chunks, at * (foot + .1))); shoved += int(p.gem._hit(at * foot, .6).size() > 0 and p.gem._hit(at * foot, .6)[0] == q)
+	check(many > 5 and dips > many * .9 and shoved == 0, "欠けた棚の割れ口に立てる (欠けた所 %d、割れ口の上 %d、押される %d)" % [many, dips, shoved])
+	w.unshelved(key); check(not w.hosts.has(id) and w.log.has(id), "地形をしまっても、記録は残る"); w.shelved(key); while not w._busy.is_empty(): w.settle(true)
+	check(w.hosts.has(id) and hold.get_child_count() > 1, "また現れた時も、欠けたまま"); w.unshelved(key); check(w.heal(q.foot, 500, 0) and not w.log.has(id), "見えていない棚も、回復の技で戻る")
 
 # 街を減らす前の記録: なくなった街の建物が壊れ、敷地がえぐれている
 func old_save() -> void:

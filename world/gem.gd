@@ -157,9 +157,11 @@ class Pillar:
 	var foot: Vector3; var up: Vector3; var h: float; var w: float   # 星の座標。up は柱の向き
 	var flat := false   # 割れた棚: 先が細らず、張り出した下では頭がつかえる
 	var at: Transform3D; var form: int; var slot: int; var thick: float; var many: MultiMesh   # 描く側: 置き場所、形の番号、並びの番号、形の太さ (晶洞は 0)、並び
+	var root: Node3D   # 棚が載っている地形の升。欠けた棚もここに載せ、一緒に隠れ、消える
 var pillars: Array[Pillar] = []
 var _near := {}          # 立方の升 -> 柱と棚。当たりを調べる相手を絞る
-var _shelves := {}       # いま描いている地形の升 -> そこの棚
+var shelves := {}       # いま描いている地形の升 -> そこの棚
+var sag := func(top: Vector3) -> Vector3: return top   # 棚の上の面の一点を、欠けていれば割れ口の底まで下ろす (breakage.gd)
 const PLOT := 320.0
 
 func _init(p: Planet) -> void:
@@ -202,13 +204,13 @@ func _enter(q: Pillar) -> void: for c in _cells(q): _near.get_or_add(c, []).appe
 # 地形の升 k に棚を並べ、押し返すようにする。遺構と参道、扉のまわりには出さない
 func shelve(p: Planet, k: Vector4i, at: Array, mesh: Mesh, root: Node3D) -> void:
 	at = at.filter(func(x): return not p.ruin_near(x.origin, 190) and p.doors.all(func(d): return d.position.distance_to(x.origin) > 24)); if at.is_empty(): return
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = at.size(); _shelves[k] = []
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = at.size(); shelves[k] = []
 	for i in at.size():
-		mm.set_instance_transform(i, at[i]); var s: float = at[i].basis.y.length(); var q := Pillar.new(); q.foot = at[i].origin; q.up = at[i].basis.y / s; q.h = s * SHELF; q.w = s * .95; q.flat = true; _enter(q); _shelves[k].append(q)
+		mm.set_instance_transform(i, at[i]); var s: float = at[i].basis.y.length(); var q := Pillar.new(); q.foot = at[i].origin; q.up = at[i].basis.y / s; q.h = s * SHELF; q.w = s * .95; q.flat = true; q.at = at[i]; q.slot = i; q.many = mm; q.root = root; _enter(q); shelves[k].append(q)
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(n)
 func unshelve(k: Vector4i) -> void:
-	for q in _shelves.get(k, []): for c in _cells(q): _near[c].erase(q)
-	_shelves.erase(k)
+	for q in shelves.get(k, []): for c in _cells(q): _near[c].erase(q)
+	shelves.erase(k)
 
 # pos が柱の中か margin 以内なら、その柱と、軸からの隔たり
 func _hit(pos: Vector3, margin: float) -> Array:
@@ -216,16 +218,18 @@ func _hit(pos: Vector3, margin: float) -> Array:
 		var l := pos - q.foot; var t := l.dot(q.up)
 		if t < (-2.0 - q.h * 3.4 if q.flat else -q.h * .2) or t > (q.h - .4 if q.flat else q.h + margin): continue
 		var w := q.w * (1.0 if q.flat else minf(1.0, (q.h - t) / (q.h * .28) + .12)) + margin; var d := l - q.up * t   # 先は細る
-		if d.length_squared() < w * w: return [q, d, w]
+		if d.length_squared() < w * w and not (q.flat and pos.length() > _top(q, pos.normalized()) - .5): return [q, d, w]
 	return []
 
+# 棚の上の面の、向き up での高さ
+func _top(q: Pillar, up: Vector3) -> float: return (sag.call(up * ((q.h + q.foot.dot(q.up)) / up.dot(q.up))) as Vector3).length()
 # 足もとに棚の上の面があれば、その高さ (星の中心から)。脇から当たっただけでは乗らない
 func perch(pos: Vector3) -> float:
 	var out := 0.0; var up := pos.normalized()
 	for q: Pillar in _near.get(Vector3i((pos / PLOT).floor()), []):
 		if not q.flat: continue
-		var top := (q.h + q.foot.dot(q.up)) / up.dot(q.up); var l := up * top - q.foot
-		if pos.length() > top - .5 and (l - q.up * l.dot(q.up)).length() < q.w: out = maxf(out, top)
+		var l := up * ((q.h + q.foot.dot(q.up)) / up.dot(q.up)) - q.foot
+		if (l - q.up * l.dot(q.up)).length() < q.w: var top := _top(q, up); if pos.length() > top - .5: out = maxf(out, top)
 	return out
 
 # 柱から、地面に沿って押し出す。束の中で挟まれないよう、いちばん近い空きを外へ探す

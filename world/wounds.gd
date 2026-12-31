@@ -1,6 +1,6 @@
 class_name Wounds extends Breakage
 # 星に立つ大きな物を、欠けて戻る物として受け持つ。何が立っているかを知るのはここで、欠け方は breakage.gd。
-# 自然遺産と、ほかの星の異物は初めから載せる。遺構も同じ。数の多い扉と水晶の柱は、技がかかったときと、欠けた記録があるときだけ載せる
+# 自然遺産と、ほかの星の異物は初めから載せる。遺構も同じ。数の多い扉、水晶の柱と棚は、技がかかったときと、欠けた記録があるときだけ載せる
 const NEAR := 1500.0         # ここまで近づいた物は、狙いの線と最初の一撃に備えて、形を先に読んでおく
 
 var p: Planet
@@ -13,6 +13,7 @@ func _init(planet: Planet) -> void:
 	var land := func(d: Vector3) -> float: return p.R + p.solid(d)   # 山の斜面にも、崩れた岩が残る
 	broke = func(at: Vector3, out: Vector3, r: float, ma: Material) -> void: if ma and at.distance_to(_eye()) < 1500: Debris.burst(p, at, out, r, ma, land)
 	gather = func(spots: Array, k: float) -> void: if p.reborn: p.reborn.gather(spots, k)
+	if p.gem: p.gem.sag = sag
 	log = p.scars.bites; noted = p.scars.chip
 	p.healers.append(heal.bind(Rebirth.wave))
 	if p.body.theme == "earth": _sights()
@@ -64,16 +65,30 @@ func _door(i: int) -> void:
 	if h: drop(id); n.mesh = h.mesh
 	_node(id, n, n.transform, .9).low = maxf(p.R + p.natural_height(n.position.normalized()) - n.position.length(), 0)
 # 水晶の柱。見上げる峰と晶洞は欠けるだけで、ほかは中ほどから折れることがある
-func _pillar(i: int) -> void:
-	var q := p.gem.pillars[i]; var id := name_of("pillar:%d" % i)
-	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, maxf(q.w * 1.3, 1.5), 6, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0)
+func _pillar(i: int) -> void: _crystal(name_of("pillar:%d" % i), p.gem.pillars[i])
+func _crystal(id: String, q: Gem.Pillar) -> void:
+	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, q.h * 1.5 if q.flat else maxf(q.w * 1.3, 1.5), 10 if q.flat else 6, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0, q.root if q.root else self)
+# 水晶の割れた棚。地形の升と一緒に現れて消えるので、欠けた記録のある物だけ、現れるたびに載せ直す。名は、足もとの場所で決まる
+func _shelf(q: Gem.Pillar) -> String: return name_of("shelf:%d,%d,%d" % [roundi(q.foot.x), roundi(q.foot.y), roundi(q.foot.z)])
+func shelved(k: Vector4i) -> void: for q: Gem.Pillar in p.gem.shelves.get(k, []): if log.has(_shelf(q)): _crystal(_shelf(q), q)
+func unshelved(k: Vector4i) -> void: for q: Gem.Pillar in p.gem.shelves.get(k, []): var id := _shelf(q); if hosts.has(id): hosts[id].show.call(null); drop(id)
+# いま現れていない棚は、戻る姿を見せず、記録だけを消す
+func heal(at: Vector3, reach: float, k: float, wave := func(q: float, _far: float) -> float: return q) -> bool:
+	var gone := false; var head := name_of("shelf:")
+	if k <= 0: for id: String in log.keys():
+		if not id.begins_with(head) or hosts.has(id): continue
+		var c := id.trim_prefix(head).split_floats(","); if Vector3(c[0], c[1], c[2]).distance_to(at) < reach: log.erase(id); gone = true
+	return super(at, reach, k, wave) or gone
 
 # at から r 以内にかかった物を欠けさせる。技はこれを Force.chip から呼ぶ
 func strike(at: Vector3, r: float, safe := Callable()) -> void:
 	var hall := p._in_hall(at)
 	if not hall.is_empty() and hall[2] < Planet.HALL and hall[1].y < Planet.HALL_H: return   # 石室の中で放った技は、壁の外へ届かない
 	for i in p.doors.size(): if p.doors[i].position.distance_to(at) < r + 4: _door(i)
-	if p.gem: for i in p.gem.pillars.size(): var q := p.gem.pillars[i]; if Geometry3D.get_closest_point_to_segment(at, q.foot, q.foot + q.up * q.h).distance_to(at) < r + q.w: _pillar(i)
+	if p.gem:
+		var near := func(q: Gem.Pillar) -> bool: return Geometry3D.get_closest_point_to_segment(at, q.foot, q.foot + q.up * q.h).distance_to(at) < r + q.w
+		for i in p.gem.pillars.size(): if near.call(p.gem.pillars[i]): _pillar(i)
+		for k in p.gem.shelves: for q: Gem.Pillar in p.gem.shelves[k]: if near.call(q): _crystal(_shelf(q), q)
 	_turn(); hit(at, r, safe)
 
 func _process(dt: float) -> void:

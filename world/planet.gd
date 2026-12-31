@@ -666,7 +666,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 		Flora.plant(self, root, body.leaf, Flora.clear_of(self, r.wild, r.center, r.size, k))
 		if r.has("tree") and not tree_forms.is_empty(): Flora.plant_trees(self, root, r.tree, k, c.things)
 		if r.has("rock") and not rock_forms.is_empty(): Flora.plant_trees(self, root, r.rock, k, c.things, "rock", rock_forms)
-		if r.has("ledge"): gem.shelve(self, k, r.ledge, ledge_mesh, root)
+		if r.has("ledge"): gem.shelve(self, k, r.ledge, ledge_mesh, root); if grand: grand.shelved(k)
 		if ruin_near(r.center, (HALL + 15 if body.map else 112.0) + r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not _paved(x.origin))   # 石の床から草花を生やさない
 		if rocks and rocks.near(r.center, r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not sunken(x.origin))
 		for kind in ["tree", "rock", "grass", "flower", "flower2"]:
@@ -777,7 +777,9 @@ func _drop(k: Vector4i) -> void:
 	var c: Dictionary = chunks[k]
 	for n in [c.mi, c.props]:
 		if n: shown.erase(n); n.queue_free()
-	if gem: gem.unshelve(k)
+	if gem:
+		if grand: grand.unshelved(k)
+		gem.unshelve(k)
 	chunks.erase(k)
 
 # 始まりの場所の地面を、画面が出る前に作っておく。cam から見える細かさまでの全部を、粗い順に、裏の糸へいちどに頼む。

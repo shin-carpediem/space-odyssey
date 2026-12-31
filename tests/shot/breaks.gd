@@ -7,7 +7,7 @@ const REACH := 70.0   # 技が一度に壊す半径の上限 (Arcana.REACH)
 
 func run(stage: ShotStage) -> void:
 	t = stage; var what := t.arg("SHOW", "木")
-	if what == "柱": await t.boot(false, true); g = t.g; t.m = g.magic; p = g.planets.filter(func(q): return q.landable and q.body.gem and q.body.name.contains(t.arg("WHO", "エウロパ")))[0]
+	if what in ["柱", "棚"]: await t.boot(false, true); g = t.g; t.m = g.magic; p = g.planets.filter(func(q): return q.landable and q.body.gem and q.body.name.contains(t.arg("WHO", "エウロパ")))[0]
 	else: await t.start(); g = t.g; p = t.earth
 	g.monsters.wait = 1e9; g.fauna.wait = 1e9; g.hud.help = false; g.hud.visible = false
 	match what:
@@ -21,6 +21,7 @@ func run(stage: ShotStage) -> void:
 				way = ways.reduce(func(a, b): return b if seen.call(b) > seen.call(a) else a); await t.land(p, (up + way * 240 / p.R).normalized()); await wonder(n.get_meta("name")); await t.boarded()
 		"木": await wood()
 		"柱": await pillar(true); await pillar(false)
+		"棚": await shelf()
 		"扉": await door()
 		"遺構": await ruin()
 		"跡": await marks()

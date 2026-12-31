@@ -49,14 +49,14 @@ func add(id: String, mesh: Mesh, at: Transform3D, show: Callable, most := INF, l
 	if not h.bites.is_empty(): h.stale = true; _start(h)
 	return h
 # まとめて描いている中の i 番目を載せる。欠けている間だけ、一つ抜き出して別に描く
-func add_one(id: String, mm: MultiMesh, i: int, at: Transform3D, most := INF, limit := 24, posts := [], fell := 0) -> Host:
+func add_one(id: String, mm: MultiMesh, i: int, at: Transform3D, most := INF, limit := 24, posts := [], fell := 0, to: Node3D = self) -> Host:
 	var own: Array[MeshInstance3D] = [null]
 	return add(id, mm.mesh, at, func(m):
 		if (m != null) != (own[0] != null): mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), at.origin) if m else at)
 		if m == null:
 			if own[0]: own[0].queue_free(); own[0] = null
 			return
-		if own[0] == null: own[0] = MeshInstance3D.new(); own[0].transform = at; add_child(own[0])
+		if own[0] == null: own[0] = MeshInstance3D.new(); own[0].transform = at; to.add_child(own[0])
 		own[0].mesh = m, most, limit, posts, fell)
 # 回りつづける物の置き場所を、いまの向きに合わせる。欠けも一緒に回す。裏で削っている間は動かさない
 func move(h: Host, at: Transform3D) -> void:
@@ -209,7 +209,9 @@ func _corners(h: Host, found: Array, at: Vector3, r: float) -> Array:
 		var n: Vector3 = f[1]; var l: Vector3 = f[2]; var face := (h.at.basis.transposed() * n).normalized(); var d := Vector3.UP.cross(face).normalized()
 		if d == Vector3.ZERO: continue
 		var deep := h.solid.thick(l, -face)
-		if deep == INF: continue
+		if deep == INF:   # 地面に置いた、底のない板。土から出ている分を厚みとみなす
+			var q: Vector3 = f[0]; var land: float = ground.call(q.normalized()); deep = maxf(q.length() - land, 0) / h.at.basis.get_scale().x
+			if deep > h.solid.box.size.x / 2: continue
 		l -= face * deep / 2; var one := h.solid.thick(l, d); var two := h.solid.thick(l, -d)
 		if one == INF or two == INF: continue
 		var side := d if one < two else -d; l += side * minf(one, two) * .985; var p := h.at * l   # ちょうどふちの上からは、厚みを測れない
@@ -417,12 +419,22 @@ func ray(from: Vector3, dir: Vector3, far: float) -> Vector3:
 		if s.is_empty(): continue
 		var p: Vector3 = h.at * s[0]
 		for c in h.chunks:   # 欠けた所を通り抜けて、割れ口へ当たる
-			if not Cut.within(c, p, .05): continue
-			var out := INF
-			for f: Plane in c: if f.normal.dot(dir) > 1e-4: out = minf(out, -f.distance_to(p) / f.normal.dot(dir))
-			p += dir * maxf(out, 0)
+			if Cut.within(c, p, .05): p += dir * maxf(_through(c, p, dir), 0)
 		if p.distance_to(from) <= far and (best == Vector3.INF or p.distance_to(from) < best.distance_to(from)): best = p
 	return best
+
+# 立てる面の上の点 top を、そこが欠けていれば、割れ口の底まで下ろす
+func sag(top: Vector3) -> Vector3:
+	var down := -top.normalized(); var p := top
+	for h: Host in _open:
+		if h.mid.distance_to(top) > h.reach: continue
+		for c: Array[Plane] in h.chunks: if Cut.within(c, p, .05): p += down * maxf(_through(c, p, down), 0)
+	return p
+# 塊 c の中の p から、dir へ抜けるまでの長さ
+static func _through(c: Array[Plane], p: Vector3, dir: Vector3) -> float:
+	var out := INF
+	for f in c: if f.normal.dot(dir) > 1e-4: out = minf(out, -f.distance_to(p) / f.normal.dot(dir))
+	return out
 
 # 近くの物を、狙いの線と当たりに備えて支度しておく。時々呼ぶ。一度に一つ
 func ready_near(at: Vector3, far: float) -> void:
