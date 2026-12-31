@@ -9,16 +9,12 @@ func table() -> void:
 	title = "場所の表"; var only: Array = Haunts.PLACES.values().map(func(r): return r[0]); check(only.all(func(k): return Haunts.FORMS.has(k) and only.count(k) == 1 and Haunts.PLACES.values().all(func(r): return k not in r.slice(1))), "どの場所にも、ここでしか会えない姿がある")
 	eq(Haunts.FORMS.keys().filter(func(k): return k not in only), [], "使われない土地の姿はない"); check(Haunts.PLACES.values().all(func(r): return r.slice(1).all(func(k): return Monsters.KINDS.has(k) and k not in Monsters.WARDS and k != Monsters.VAST)), "ほかに出るものは、野の種類だけ")
 	check(EARTHLY.all(func(q): return Haunts.PLACES.has(q) and Haunts.PLACES[q].all(func(k): return Monsters.KINDS[Haunts.kind_of(k)][1] not in Monsters.ASTRAL)), "地球に、星の獣は出ない")
-	var land: Array = Monsters.KINDS.keys().filter(func(k): return k not in Monsters.WARDS and k not in [Monsters.VAST, "懸層岩"]); check(land.all(func(k): return Haunts.PLACES.values().any(func(r): return r.any(func(q): return Haunts.kind_of(q) == k))), "どの種類にも、出る場所がある")
+	var land: Array = Monsters.KINDS.keys().filter(func(k): return k not in Monsters.WARDS and k not in [Monsters.VAST, "懸層岩"]); check(land.all(func(k): return k in Haunts.ELSEWHERE or Haunts.PLACES.values().any(func(r): return r.any(func(q): return Haunts.kind_of(q) == k))), "どの種類にも、出る場所がある")
 
 func shares() -> void:
-	title = "割合"; seed(5); const N := 1200
-	for n in ["水星", "金星", "月", "火星", "ガニメデ", "トリトン"]: share(planet(n), N)
-	var ice := planet("エウロパ"); eq([Haunts.place(ice, Gem.CROWN), Haunts.place(ice, -Gem.CROWN)], ["水晶の峰", "エウロパ"], "エウロパは、水晶の峰の土地だけ、出るものがちがう")
-func share(p: Planet, N: int) -> void:
-	check(Haunts.PLACES.has(p.body.name), p.body.name + " の行がある"); if not Haunts.PLACES.has(p.body.name): return
-	var seen := {}; for i in N: var k := Haunts.pick(p, Vector3.UP); seen[k] = seen.get(k, 0) + 1
-	check(absf(seen["懸層岩"] / float(N) - 1 / 6.0) < .04, "%s: 垂れる岩の層は、今までどおり6回に1回 %s" % [p.body.name, seen]); check(seen[Haunts.PLACES[p.body.name][0]] > N * .35 and seen.size() == Haunts.PLACES[p.body.name].size() + 1, "ここだけの姿に、いちばんよく会う")
+	title = "割合"; seed(5); const N := 1200; var earth := planet("地球"); var seen := {}; var up := meadow(earth, Planet.latlon(50, 60)); var q := Haunts.place(earth, up)
+	for i in N: var k := Haunts.pick(earth, up); seen[k] = seen.get(k, 0) + 1
+	check(absf(seen["懸層岩"] / float(N) - 1 / 6.0) < .04, "%s: 垂れる岩の層は、6回に1回 %s" % [q, seen]); check(seen[Haunts.PLACES[q][0]] > N * .35 and seen.size() == Haunts.PLACES[q].size() + 1, "ここだけの姿に、いちばんよく会う")
 
 func lands(earth: Planet) -> void:
 	title = "地球の場所"; var seen := {}
@@ -45,5 +41,4 @@ func bodies(earth: Planet) -> void:
 		var skel := f._skel; var bare := ["head", "neck", "seg00"].map(func(b): return skel.find_bone(b)).filter(func(b): return b >= 0); var many := 0; var clean := true
 		for i in bits.mesh.get_surface_count(): var a := bits.mesh.surface_get_arrays(i); many += a[Mesh.ARRAY_VERTEX].size() / 3; for b in range(0, a[Mesh.ARRAY_BONES].size(), 4): clean = clean and bits.skin.get_bind_bone(a[Mesh.ARRAY_BONES][b]) not in bare and bits.skin.get_bind_name(a[Mesh.ARRAY_BONES][b]) not in ["head", "neck", "seg00"]
 		check(clean, k + ": 頭には何も付かない"); check(own != "泥甲獣" or Bits._perch.loam.all(func(q): return q[2] > -.9), k + ": 目の上にも、その前にも、とがった物は立たない"); check(many > 500 and many < 24000, "%s: 付くものは三角 %d" % [k, many]); f.held = 0; f.born = 9; await secs(.2)
-		if k == "真鍮獣": check(range(2).all(func(i): return Array(Bits._made[k].surface_get_arrays(i)[Mesh.ARRAY_VERTEX]).all(func(v): return v.z > -.3)), "管も歯車も、頭の近くには付かない")
 	mo.clear()

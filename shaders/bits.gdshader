@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "noise.gdshaderinc"
 #include "screen.gdshaderinc"
-// 体に付いたもの: 苔、草の根、葦、つらら、砂岩の板、結晶、歯車など (life/bits.gd)。体と同じ骨で動く
+// 体に付いたもの: 苔、草の根、葦、つらら、砂岩の板など (life/bits.gd)。体と同じ骨で動く
 // UV.x 垂れるものの、付け根から下がった長さ (TANGENT が、もとの垂れる向き) UV.y 付け根 0 〜 先 1 / 色 R 載っている泥の板の剝がれる順番 (板でなければ 0) G 板の上なら 1 B 一つずつの違い
 uniform vec4 base:source_color; uniform vec4 tip:source_color; uniform float gloss=0.0; uniform float metal=0.0; uniform float glow=0.0; uniform float sway=0.0; uniform float shed=0.0;
 global uniform float game_time;

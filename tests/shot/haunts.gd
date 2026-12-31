@@ -1,5 +1,5 @@
 extends RefCounted
-# その場所でしか会えない土地の姿を、その場所に立って撮る。 ARGS='PLACE=森,火星' tests/shot/run.sh haunts   (場所は haunts.gd の PLACES の名)。中ほどと近くの2枚ずつ。DO=頭 なら、頭を近くから3枚
+# その場所でしか会えない土地の姿を、その場所に立って撮る。 ARGS='PLACE=森,草原' tests/shot/run.sh haunts   (場所は haunts.gd の PLACES の名)。中ほどと近くの2枚ずつ。DO=頭 なら、頭を近くから3枚
 var t: ShotStage; var g: Game; var p: Planet
 func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, true); g = t.g; g.hud.visible = false; g.fauna.wait = 1e9
@@ -32,7 +32,7 @@ func spot(q: String) -> Vector3:
 	return best
 
 func one(q: String) -> void:
-	var star := q if t.planet(q) or q not in ["森", "草原", "砂漠と乾いた谷", "雪山と岩山", "岸と湿った所", "街の近く"] else "地球"; if q == "水晶の峰": star = "エウロパ"
+	var star := "地球"
 	if g.mode == g.Mode.WALK: await t.boarded()
 	p = t.planet(star); g.monsters.wait = 1e9; g.fauna.wait = 1e9; var d := spot(q); if d == Vector3.ZERO: print("見つからない ", q); return
 	await t.land(p, d); await t.stand(on(d)); await t.secs(5); await t.secs(1); var up := t.here().normalized(); var face := g.walker.facing.slide(up).normalized()

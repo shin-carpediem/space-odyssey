@@ -2,10 +2,8 @@ class_name Haunts
 # どこに何が現れるか。場所を足すのも変えるのも PLACES の一行で済む。出る数と間と、規格外の山嶽の割合は monsters.gd のまま
 # 場所: [ここでしか会えない土地の姿, ほかに出る種類や姿…]。懸層岩はどの場所にも、今までと同じ割合で出る。遺構の番人は ward.gd
 const PLACES := {
-	"森": ["苔巨神", "泥甲獣"], "草原": ["草根獣", "巨神"], "砂漠と乾いた谷": ["白土獣", "鉱脈蛇"], "雪山と岩山": ["霜鉱蛇", "巨神"], "岸と湿った所": ["葦泥獣", "巨神"], "街の近く": ["赤鉄蛇", "泥甲獣"],
-	"水星": ["鋼輪蛇", "創星輪"], "金星": ["真鍮獣", "冥星鎌"], "月": ["月塵獣", "虚星渦"], "火星": ["赤砂蛇", "創星輪"], "エウロパ": ["水晶蛇", "氷星嵐"], "ガニメデ": ["白亜神", "冥星鎌"], "トリトン": ["黒硝蛇", "虚星渦"],
-	"水晶の峰": ["晶星渦", "氷星嵐"]}
-const ELSEWHERE := ["冥星鎌", "氷星嵐", "創星輪", "虚星渦"]   # 表に無い星
+	"森": ["苔巨神", "泥甲獣"], "草原": ["草根獣", "巨神"], "砂漠と乾いた谷": ["白土獣", "鉱脈蛇"], "雪山と岩山": ["霜鉱蛇", "巨神"], "岸と湿った所": ["葦泥獣", "巨神"], "街の近く": ["赤鉄蛇", "泥甲獣"]}
+const ELSEWHERE := ["冥星鎌", "氷星嵐", "創星輪", "虚星渦"]   # 表に無い所
 const ONLY := .5                # 懸層岩を除いた出番のうち、ここだけの姿の分
 const OUTSKIRTS := 400.0        # 街の縁から、ここまでが「街の近く」
 
@@ -16,18 +14,9 @@ const FORMS := {
 	"白土獣": {"of": "泥甲獣", "look": {"muck": 0.25}, "skin": "5a4632", "soil": "e0d2b4", "stone": "c89a68", "vein": "ff9a40", "fall": "d8b888", "bits": [["slab", 46, .34, "up", "out", "a8784c", "e6c898", {}]]},
 	"霜鉱蛇": {"of": "鉱脈蛇", "skin": "3c5a78", "accent": "b8d4e4", "vein": "7ad0ff", "soil": "dfe8f0", "fall": "eef4fa", "bits": [["icicle", 90, .42, "low", "hang", "dcecf6", "9accec", {"gloss": .9, "glow": .05}], ["lump", 80, .42, "up", "up", "e8f0f6", "ffffff", {}]]},
 	"葦泥獣": {"of": "泥甲獣", "skin": "14140f", "soil": "3e3a26", "stone": "4a5048", "vein": "b0ff90", "fall": "3a3422", "look": {"wet": .75}, "bits": [["reed", 60, .46, "up", "up", "4c5a24", "8a6238", {"sway": .04}], ["strand", 70, .36, "low", "hang", "1e3014", "4a6a24", {"gloss": .5, "sway": .02}]]},
-	"赤鉄蛇": {"of": "鉱脈蛇", "skin": "4a2a22", "accent": "a83c1c", "vein": "ff8a3a", "fall": "8a3a1c", "look": {"shine": .45}, "bits": [["knob", 70, .80, "any", "out", "1e0f0c", "5c2418", {"gloss": .6, "metal": .5}]]},
-	"鋼輪蛇": {"of": "鉱脈蛇", "skin": "8a929c", "accent": "b8bec6", "vein": "ff7a20", "soil": "2a2c30", "fall": "c0c4cc", "look": {"shine": 2.0}, "bits": [["gear", 76, .95, "any", "out", "4a4e56", "d0d4da", {"gloss": .8, "metal": .9}]]},
-	"真鍮獣": {"of": "泥甲獣", "look": {"muck": 0.35}, "skin": "3a2414", "soil": "a87a34", "stone": "8a5a24", "vein": "ffc060", "fall": "c8a058", "bits": [["pipe", 34, .34, "up", "lay", "6a4418", "e0b050", {"gloss": .7, "metal": .8}], ["gear", 16, .30, "low", "lay", "5a3a18", "d09a3c", {"gloss": .6, "metal": .8}]]},
-	"月塵獣": {"of": "泥甲獣", "look": {"muck": 0.00}, "skin": "2c2c30", "soil": "8e8e92", "stone": "a4a4a8", "vein": "d8ecff", "fall": "9a9a9e", "bits": [["lump", 60, .36, "up", "out", "7a7a7e", "b4b4b8", {}], ["bead", 50, .16, "up", "out", "203038", "a8f0ff", {"gloss": 1.0, "glow": .8}]]},
-	"赤砂蛇": {"of": "鉱脈蛇", "skin": "8a4a2c", "accent": "c8683a", "vein": "ffd090", "soil": "b8582c", "fall": "c8683a", "look": {"shine": .2}, "bits": [["slab", 130, .80, "any", "back", "7a3418", "d8804c", {}]]},
-	"水晶蛇": {"of": "鉱脈蛇", "skin": "6a78b8", "accent": "c8c0ff", "vein": "b0a0ff", "soil": "8a90c0", "fall": "d0ccff", "look": {"shine": 1.6}, "bits": [["shard", 150, .85, "any", "back", "5a5ab0", "e0d8ff", {"gloss": 1.0, "glow": .35}]]},
-	"白亜神": {"of": "巨神", "skin": "d8d0c0", "accent": "c89a34", "vein": "ffd870", "fall": "e8e0d0", "look": {"coat": 15, "veins": 0.0}, "bits": [["slab", 60, .11, "up", "out", "c8b078", "f4e4b8", {"gloss": .3}], ["slab", 50, .15, "any", "out", "b8b0a0", "f0e8dc", {"gloss": .3}]]},
-	"黒硝蛇": {"of": "鉱脈蛇", "skin": "0c0c16", "accent": "2a1040", "vein": "ff30c0", "soil": "14141e", "fall": "c040ff", "look": {"shine": 2.0}, "bits": [["slab", 90, .70, "any", "back", "08080e", "20f0ff", {"gloss": 1.0, "glow": .7}], ["shard", 50, .55, "up", "back", "100818", "ff30c0", {"gloss": 1.0, "glow": 1.0}]]},
-	"晶星渦": {"of": "虚星渦", "skin": "4a3a8a", "accent": "b0a0ff", "vein": "e0b0ff", "fall": "d8c8ff", "bits": [["shard", 100, .24, "any", "out", "5040a0", "f0d8ff", {"gloss": 1.0, "glow": .6}]]}}
+	"赤鉄蛇": {"of": "鉱脈蛇", "skin": "4a2a22", "accent": "a83c1c", "vein": "ff8a3a", "fall": "8a3a1c", "look": {"shine": .45}, "bits": [["knob", 70, .80, "any", "out", "1e0f0c", "5c2418", {"gloss": .6, "metal": .5}]]}}
 
 static func place(p: Planet, dir: Vector3) -> String:
-	if p.body.gem and Gem.bloom(dir) > .5: return "水晶の峰"
 	if not p.body.map: return p.body.name
 	if p.in_city(dir, OUTSKIRTS): return "街の近く"
 	match p.ecotope(dir):
