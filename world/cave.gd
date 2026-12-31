@@ -43,3 +43,13 @@ func open_air(pos: Vector3) -> Array:
 	if not inside and l.length() > 44: return []
 	var far := 0.0 if inside else maxf(l.dot(out), 0); var half := clampf(far, 7, 22); var up := mouth.normalized(); var flat := out.slide(up).normalized()
 	return [Transform3D(Basis(up.cross(flat), up, flat), mouth + flat * maxf(far, half + 1) + (Vector3.ZERO if inside else l.slide(flat))), half]
+
+# --- 掘る --- 空洞の床が、足もとの地面より低い遺産に使う。Planet.pits に足すと、そこの地面が下がる (Planet.cut)。星を作り終える前に足すこと
+# 掘ってよいのは、遺産の形にすっかり隠れる所だけ。その範囲を share で答える形を、場所ごとに作る
+class Pit:
+	var dir: Vector3; var near: float; var base: float; var into: Basis; var bed: float   # bed: 掘った底の高さ (節の座標)
+	func _init(p: Planet, n: Node3D, low: float, reach: float) -> void: dir = n.position.normalized(); near = cos(reach / p.R); base = n.position.length(); into = n.basis.inverse(); bed = low
+	# 掘る度合い 0〜1。l は節の座標の、足もとの面の上の点。裏の糸からも呼ぶので、値の型を決めておく
+	func share(_l: Vector3) -> float: return 0.0
+	# land: いまの地面の、星の中心からの距離。戻り値は、そこを下げる深さ
+	func deep(d: Vector3, land: float) -> float: return 0.0 if d.dot(dir) < near else maxf(land - base - bed, 0) * share(into * d * base)

@@ -254,7 +254,9 @@ const RIDGE_W := 18   # 札の一辺 (16 と、両脇の重なり)
 # raw、gone: わかっているなら、街をならす前の高さと、_untrod の値。どちらも重い
 func cut(dir: Vector3, raw := NAN, gone := NAN) -> float:
 	if not carved: return 0.0 if body.map else _plain_height(dir) - _open_height(dir)
-	var g := _gully(dir) + (_untrod(dir, raw) if is_nan(gone) else gone); return g + (Falls.dug(self, dir, g) if pools else 0.0)
+	var g := _gully(dir) + (_untrod(dir, raw) if is_nan(gone) else gone); if pools: g += Falls.dug(self, dir, g)
+	for q in pits: if dir.dot(q.dir) >= q.near: g += q.deep(dir, R + _graded(dir, _city_c.size(), false, raw) - g)
+	return g
 # 滝を据える前に下がっている分: 谷と、街の建たない敷地や街のすそが、元の野山へ戻る分
 func worn(dir: Vector3) -> float: return _gully(dir) + _untrod(dir)
 var _held: Array[Vector4] = []   # 跡地のそばの自然遺産と扉: [向き, 半径]。ならした地面に据えてあるので、足もとは戻さず、離れるにつれて野山へつなぐ
@@ -1311,6 +1313,7 @@ func _make_ruin(dir: Vector3) -> void:
 
 # pos (星の座標) を、いちばん近い石室から見た位置にする: [遺構, 石室の中の座標, 中心軸からの距離]。近くになければ空
 var caves: Array[Cave] = []   # 自然遺産の中の空洞 (cave.gd)
+var pits: Array[Cave.Pit] = []   # 空洞のために、遺産の下で掘り下げた地面 (cave.gd)
 var dwellers := []            # そこに棲む相手: [空洞, 作る関数 (Game, Planet, Cave, 鍵) -> Denizen] (monsters.gd の _dwell)
 func cave_at(pos: Vector3) -> Cave: var i := caves.find_custom(func(c: Cave) -> bool: return c.into(pos) >= 0); return caves[i] if i >= 0 else null
 func _in_hall(pos: Vector3) -> Array:
