@@ -81,7 +81,7 @@ class Rock:
 	# 足の高さ foot の体が立つ面: [高さ, 当たった所]。頭がつかえずにくぐれる張り出しは、その下を答える。詰まった所にいるなら、その岩の上の面
 	# again: 部品の継ぎ目をかすめて、入った数と出た数が合わなかったので、3cm ずつ別の向きへずらして数え直した回数。異物だけ (自然遺産には底のない形がある)
 	func under(dir: Vector3, foot: float, again := 0) -> Array:
-		var r := high; var best := []; var deep := 0
+		var r := high; var best := []; var deep := 0; var last := []   # last: いま出た塊の、上の面
 		for i in 64:   # 歯車のように、部品が縦に何枚も重なるものもある
 			var hit := cast(dir * r, -dir)
 			if hit.is_empty():
@@ -92,9 +92,11 @@ class Rock:
 			if enter and deep == 0:
 				best = [r, hit]
 				if r <= foot + LIP: break
+			var lost := kind == "" and not enter and deep == 0   # 入らずに出た。欠けた異物では、重なった部品の切り口がぴったり重なり、二枚を一枚と数える。ここまで、まだ塊の中
 			deep = maxi(0, deep + (1 if enter else -1))
 			if deep == 0:
-				if r < foot + HEAD: break   # 体のある所まで詰まっている
+				if r < foot + HEAD: return last if lost and best.is_empty() else best   # 体のある所まで詰まっている
+				if not best.is_empty(): last = best
 				best = []
 			r -= .002
 		return best
