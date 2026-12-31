@@ -232,9 +232,13 @@ func sheet() -> ArrayMesh:
 		var wide: float = way[-1]; var cols := clampi(int(wide), 8, 120); var down := _steps(lip - .05, 0.0, clampi(int(lip / 2.3), 12, 56), 2.0)
 		var lie := range(cols + 1).map(func(j: int): var s: float = wide * j / cols; var i := clampi(way.bsearch(s), 1, 64); return lerpf(c.x - c.y, c.x + c.y, (i - 1 + (s - way[i - 1]) / (way[i] - way[i - 1])) / 64.0))
 		for inner in ([1.0, 0.0] if mist == 0 else [0.0]):
+			var held: Array[float] = []; held.resize(cols + 1); held.fill(-INF)   # 列ごとの、ここまでに岩が水を押し出した長さ
 			var at := func(i: int, j: int) -> Array:
 				var a: float = lie[j]; var h: float = down[i]; var y := lip - h; var k := sqrt(y / lip); var t := sqrt(2 * y / 9.8); var s := wide * j / cols - wide / 2
-				var from := heart + _to(a) * face(a, lip); var off := _off(a); var wall := (heart + _to(a) * face(a, h) - from).dot(off)
+				var from := heart + _to(a) * face(a, lip); var off := _off(a); var rock_: float = face(a, h); var beside := 1.8 / span
+				if steps: rock_ = maxf(rock_, maxf(face(a - beside, h), face(a + beside, h)))   # 崖の網は水の網より粗く、細いくぼみをまたぐ。となりの岩の角が、水の前へ出ないように
+				var wall := (heart + _to(a) * rock_ - from).dot(off)
+				if steps: wall = maxf(wall, held[j]); held[j] = wall   # 押し出された水は、岩のくぼみへ戻らず、そのまま落ちる。網は上の段から順に尋ねる
 				var thick := clampf((lip - summit(from)) / .6, 0, 1)   # 川底の岩が水より高い所では、途切れる
 				var fat := _noise(Vector3((s + c.x * 90) * .13, inner * 7, y * .012)) * 2.6 * k + thick * .8 * k   # 筋ごとに、手前へふくらむ
 				var out := maxf(lerpf(3, 4.4, mist) * t + fat - inner * 2 * k, wall + .15 + .9 * smoothstep(0, .2, k) - .1 * inner)   # 縁の岩で折れて、張り出した棚を伝い、下では壁から離れる
