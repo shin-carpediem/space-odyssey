@@ -23,8 +23,8 @@ vec4 trenched(vec3 d,float rad,float up,vec3 lie){ // xyz: 傾き、w: 高さ
 	}
 	return o;
 }
-float trench_burn(vec3 d,float rad,float edge,out float hot){ // 焼けて剝き出しになった度合い。edge は縁の乱れ。hot は、底に残る赤い熱
-	float o=0.0; hot=0.0; vec3 a; float w; for(int i=0;i<trench_n;i++){ float q=trench_q(i,d,rad,a,w)+edge, k=smoothstep(0.0,0.05,trench_b[i].w/trench_a[i].w); o=max(o,smoothstep(1.6,0.85,q)*k); hot=max(hot,trench_hot[i]*k*smoothstep(1.0,0.2,q)); } return o;
+float trench_burn(vec3 d,float rad,float edge,out float hot,out vec2 cut){ // 焼けて剝き出しになった度合い。edge は縁の乱れ。hot は、底に残る赤い熱。cut は、いちばん近い芯からの隔たり (半幅の何倍か) と、その溝の深さ
+	float o=0.0; hot=0.0; cut=vec2(9.0,0.0); vec3 a; float w; for(int i=0;i<trench_n;i++){ float q=trench_q(i,d,rad,a,w); if(q<cut.x) cut=vec2(q,trench_b[i].w); q+=edge; float k=smoothstep(0.0,0.05,trench_b[i].w/trench_a[i].w); o=max(o,smoothstep(1.6,0.85,q)*k); hot=max(hot,trench_hot[i]*k*smoothstep(1.0,0.2,q)); } return o;
 }
 float trench_stand(vec3 d,float rad,float up,out vec2 mark){ // 草木の一株が、上下に動く高さ。mark は、焼けた度合い (x) と、残る割合 (y)。溝の中ほどでは、草花は残らない。頂点の数だけ呼ばれるので、一度に求め、傾きは求めない
 	float o=0.0; mark=vec2(0.0,1.0); vec3 a; float w;
