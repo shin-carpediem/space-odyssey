@@ -215,7 +215,7 @@ func _init(p: Planet) -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = shapes[k]; mm.instance_count = at[k].size(); p.adopt(shapes[k])
 		for i in at[k].size(): mm.set_instance_transform(i, at[k][i])
 		for q in pillars: if q.form == k: q.many = mm
-		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.name = "柱%d" % k; n.visibility_range_end = Shattered.WIDE; p.add_child(n)
+		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.name = "柱%d" % k; n.visibility_range_end = 30000.0; p.add_child(n)
 
 # その柱がかかる升のすべて
 static func _cells(q: Pillar) -> Array:

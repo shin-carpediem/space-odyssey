@@ -154,7 +154,6 @@ func crystal(b: Body) -> void:
 	check(last == 1 and Gem.bloom(-core) == 0 and jump < .02, "峰の土地は、少しずつ始まる (%.1f m ごとに最大 %.3f)" % [1.2 * p.R / 1999, jump])
 	var tall := func(from: float, to: float) -> float: var l: Array = p.gem.pillars.filter(func(q): var c: float = q.foot.normalized().dot(core); return c > from and c <= to).map(func(q): return q.h); return l.max()
 	check(tall.call(Gem.FULL, 1.1) > tall.call(-1.0, Gem.FROM - .1) * 1.5, "いちばん高い峰は、低い大地の柱よりずっと高い")
-	var hides := Shattered.lane((-b.pos).normalized()); var jove: Vector3 = (Galaxy.bodies()[5].pos - b.pos).normalized(); check(hides[0].dot(core) > .3 and jove.dot(core) < -.1, "峰の土地の空には砕けた月があり、木星は地平の下")
 	var shelf := []; var step := 2.0 / (1 << p.max_depth - 2); for k in 6: for i in 4: shelf += Gem.ledges(p, Vector4i(k, p.max_depth - 2, i, i), -1 + i * step, -1 + i * step, step)
 	check(shelf.size() > 5 and shelf.all(func(x): return absf(x.origin.length() - p.R - p.height(x.origin.normalized())) < 3 and x.origin.length() > p.R + p.sea + 5), "割れた棚は、陸の地面から突き出る (%d)" % shelf.size())
 	var hold := Node3D.new(); var key := Vector4i(9, 9, 9, 9); p.gem.shelve(p, key, shelf, p.ledge_mesh, hold); var through := 0; var caught := 0; var held: Array = p.gem.shelves[key]

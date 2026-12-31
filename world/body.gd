@@ -19,7 +19,6 @@ var water := Color.BLACK
 var atmo := Color.BLACK      # 大気の色。黒なら大気なし
 var clouds := 0.0
 var ring := false
-var broken_moon := false   # 空に砕けた月が浮かぶ (world/shattered.gd)
 var tree := -1               # 木の種類(Flora.tree)。-1 なら生えない
 var leaf := Color.WHITE
 var gem := false             # 星ぜんたいが水晶 (world/gem.gd)

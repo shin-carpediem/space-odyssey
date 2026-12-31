@@ -202,7 +202,6 @@ func setup(b: Body, sys: int, wounds := Scars.new(), near := true) -> void:
 			Marvels.build(self); _spare_feet()
 			if not wonders.is_empty(): rocks = Footing.new(wonders, R)
 	if body.gem and landable: gem = Gem.new(self)
-	if body.broken_moon and landable: Shattered.build(self, sun)
 	if landable:   # みな据え終わってから
 		_crags = Footing.afield(rocks, R); for m: Mesh in rock_forms[0] if rock_forms else [rock_mesh]: _crags.learn(m)   # 面は、星を作る時に読む
 		grand = Wounds.new(self); add_child(grand); stumps = Stumps.new(); stumps.adopt = adopt; add_child(stumps)
