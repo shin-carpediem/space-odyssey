@@ -127,6 +127,9 @@ func music() -> void:
 	var w: Ward = g.monsters.list.filter(func(f): return f.ward != "" and f.home == n.position)[0]
 	w.asleep = false; w.slam = 1e9; await pass_time.call(6); check(m.heat > .4 and m.heat < .5, "目を覚ますと、拍が重なる %.2f" % m.heat)
 	w.moves = 1; await pass_time.call(6); check(m.heat > .95, "攻めてくると、戦いの曲になる %.2f" % m.heat)
+	var loud: float = m.player.volume_linear; m.hush(.8, .25); await pass_time.call(.5); near_eq(m.player.volume_linear / loud, .25, .03, "止まりの間は薄くなる"); await pass_time.call(2); near_eq(m.player.volume_linear / loud, 1, .03, "過ぎれば戻る")
+	m.hush(4, 0, .03); await pass_time.call(.1); check(m.player.volume_linear == 0 and not deaf.call(), "倒れた瞬間に切る。曲は止めずに回しておく"); await pass_time.call(6); near_eq(m.player.volume_linear / loud, 1, .03, "切っても、また戻る")
+	m.hush(6, 0, 1.5, 3); await pass_time.call(.75); check(m.dip > .4 and m.dip < .6, "ゆっくり引く %.2f" % m.dip); await pass_time.call(9)
 	w._die(); await pass_time.call(12); check(m.heat < .05 and not deaf.call(), "倒すと、静かな曲へ戻る %.2f" % m.heat); check(jump[0] < .02, "つなぎ目がない %.3f" % jump[0])
 	earth.scars.wards.clear(); g.monsters.clear(); await frames(3); w = g.monsters.list.filter(func(f): return f.ward != "" and f.home == n.position)[0]; w.asleep = false; w.slam = 1e9; w.moves = 1; await pass_time.call(8); check(m.heat > .9, "ふたたび戦う")
 	await stand(field); await pass_time.call(14); check(m.level == 0 and m.heat < .05, "離れると静まる"); check(m.song == "stone", "しばらくは持っておく"); m._away = Music.KEEP; await frames(2); play = null; check(m.song == "" and m.player.stream == null, "離れたままなら放す"); check(await real(func(): return not ResourceLoader.has_cached("res://sound/stone_calm.ogg")), "メモリからも消える")

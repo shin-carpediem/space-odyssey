@@ -13,6 +13,8 @@ var player := AudioStreamPlayer.new()
 var song := ""               # いま持っている曲。読み込み中も含む
 var level := 0.0             # 今の大きさ
 var heat := 0.0              # 盛り上がり。0 静か 〜 1 戦い
+var dip := 1.0               # hush で下げている度合い。1 なら下げていない
+var _hush := [0.0, 0.0, 1.0, 1.0]   # 下げておく残り秒、下げる先、下げきるまでの秒、戻るまでの秒
 var _away := 0.0             # 聞こえなくなってからの秒
 var _waiting := []           # 裏で読んでいる層
 
@@ -40,6 +42,10 @@ func _stirred(p: Planet, me: Vector3) -> float:
 		if f.dying < 0 and not f.asleep and not f.leaving and f.pos.distance_to(me) < 150 and p.gloom_at(f.pos) > 0: out = maxf(out, 1.0 if f.roused() else .45)
 	return out
 
+# 曲をひととき下げる。sec 秒のあいだ to (0〜1) にとどめ、fall 秒で下がり、back 秒で戻る。場所や敵の側から g.sound.music.hush(…) と呼ぶ
+#   攻めの前の止まり: hush(.8, .25)    倒れた瞬間に切る: hush(4, 0, .03)    倒した時に引いて、残る音を聞かせる: hush(6, 0, 1.5, 3)
+func hush(sec: float, to := 0.0, fall := .15, back := 1.5) -> void: _hush = [sec, to, maxf(fall, .01), maxf(back, .01)]
+
 func tick(p: Planet, me: Vector3, on_foot: bool, dt: float) -> void:
 	var at := place(p, me) if on_foot and p.landable else ["", 0.0]; var deep: float = at[1]
 	if at[0] != song and level == 0 and at[0] != "": _drop(); _fetch(at[0])
@@ -49,10 +55,11 @@ func tick(p: Planet, me: Vector3, on_foot: bool, dt: float) -> void:
 	level = move_toward(lerpf(level, to, 1 - exp(-dt / (2.5 if to > level else 1.3))), to, dt * .004)
 	var hot := _stirred(p, me) if here and p.gloom_at(me) > 0 else 0.0
 	heat = lerpf(heat, hot, 1 - exp(-dt / (1.2 if hot > heat else 2.2)))
+	_hush[0] -= dt; dip = move_toward(dip, _hush[1], dt / _hush[2]) if _hush[0] > 0 else move_toward(dip, 1, dt / _hush[3])
 	if level > 0:
 		_away = 0
 		if not player.playing and not player.stream_paused: player.play(1)   # 頭の 1 秒は、圧縮の余白
-		player.stream_paused = false; player.volume_linear = level * db_to_linear(LEVEL); _blend()
+		player.stream_paused = false; player.volume_linear = level * dip * db_to_linear(LEVEL); _blend()
 	elif song != "":
 		if player.playing: player.stream_paused = true
 		_away += dt; if _away > KEEP and at[0] != song: _drop()
