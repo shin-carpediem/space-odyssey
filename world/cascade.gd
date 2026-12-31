@@ -245,9 +245,11 @@ func sheet() -> ArrayMesh:
 # 一段ぶんの、短く細い水。低い滝でも白くほどけるよう、落ちた高さは 40 m に引きのばして伝える
 func _ribbon(c: Vector2, top: float, foot: float) -> ArrayMesh:
 	var wide: float = _along(c.x - c.y, c.x + c.y)[-1]; var cols := clampi(int(wide), 5, 30)
+	var brink := top - BRIM - 1.5 if top < lip else top; var near := face(c.x - c.y, brink); var end := face(c.x + c.y, brink); var bulge := 0.0
+	for i in 9: bulge = maxf(bulge, face(lerpf(c.x - c.y, c.x + c.y, i / 8.0), brink) - lerpf(near, end, i / 8.0))   # 両端を結ぶ線から、いちばん張り出した岩。岩のくぼみに沿って折れず、その前をまっすぐ落ちる
 	var at := func(i: int, j: int) -> Array:
 		var a := lerpf(c.x - c.y, c.x + c.y, float(j) / cols); var k := i / 12.0; var y := (top - foot) * k * k; var h := top - .05 - y; var t := sqrt(2 * y / 9.8); var s := wide * j / cols - wide / 2
-		var r := maxf(face(a, top - BRIM - 1.5 if top < lip else top) + .3 + 2.2 * t, face(a, h) + .25) + .5 * k * (1 + _noise(Vector3(s * .3, top, 0)))
+		var r := maxf(lerpf(face(a, brink), lerpf(near, end, float(j) / cols) + bulge, smoothstep(0, .3, k)) + .3 + 2.2 * t, face(a, h) + .25) + .5 * k * (1 + _noise(Vector3(s * .3, top, 0)))
 		var p := heart + _to(a) * r; return [Vector3(p.x, h, p.y), Color(.9, 0, 0), Vector2(s, y * 40 / (top - foot)), Vector2(t * 1.6, wide / 2)]
 	return Cascade.grid(cols, 12, at, false)
 

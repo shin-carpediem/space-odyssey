@@ -8,7 +8,8 @@ uniform sampler2D tex:repeat_enable,filter_linear_mipmap;
 float T(vec2 u){ return texture(tex,u).r; }
 uniform float drop=60.2; uniform float mist=0.0; uniform float bright=0.0; // 落ち口の高さ / 途中で霧にほどける強さ / 日陰でも白く見えるよう、水を厚く明るくする
 varying vec3 q; // 水の厚さ / 奥の幕なら1 / 奥の幕を描く濃さ
-void vertex(){ q=COLOR.rgb; q.b=1.0-q.g*smoothstep(90.0,130.0,length((MODELVIEW_MATRIX*vec4(VERTEX,1.0)).xyz)); if(q.b<=0.0) VERTEX=vec3(0.0); } // 奥の幕は、離れると見分けられないので描かない
+void vertex(){ q=COLOR.rgb; float far=length((MODELVIEW_MATRIX*vec4(VERTEX,1.0)).xyz); q.b=1.0-q.g*smoothstep(90.0,130.0,far); if(q.b<=0.0) VERTEX=vec3(0.0);
+	else VERTEX+=normalize((vec4(-MODELVIEW_MATRIX[3].xyz,0.0)*MODELVIEW_MATRIX).xyz-VERTEX)*min(0.9,far*0.12)*smoothstep(0.0,4.0,UV.y); } // 奥の幕は、離れると見分けられないので描かない。落ちる水は、目のほうへ少し寄せる。画面での場所は変わらず、岩の網の角が水を突き抜けて、ぎざぎざに切ることがなくなる。長く寄せると、すぐ手前の岩まで水に隠れる
 void fragment(){
 	float x=UV.x, d=UV.y, s=UV2.x-game_time; float k=smoothstep(2.0,42.0,d); float seed=q.g*0.37;
 	float sway=(textureLod(tex,vec2(x*0.012,UV2.x*0.05-game_time*0.04+seed),4.0).r-0.5)*6.0*k; // ゆれは大きくなめらかに。細かいと、筋が大理石の模様に見える
@@ -18,6 +19,8 @@ void fragment(){
 	float side=UV2.y*(1.0-0.1*smoothstep(0.0,drop,d))-abs(x)+(clump-0.5)*mix(4.0,11.0,k)-1.0; // 両端は、ちぎれながら細る
 	float body=mix(q.r*0.75+0.12,0.62,k)+(strand-0.5)*mix(0.7,1.1,k)+(run-0.5)*mix(0.35,0.7,k)+(clump-0.5)*mix(0.2,1.3,k)-0.1*k;
 	body+=0.22*bright; float veil_=max(smoothstep(0.12,0.75,body),smoothstep(0.5,0.75,thread)*smoothstep(-0.35,0.25,body)*0.55*max(q.r,k)*smoothstep(1.0,6.0,side))*smoothstep(-0.5,3.5,side); // 塊のすき間には、細い糸だけが落ちる
+	veil_*=smoothstep(0.0,min(2.5,UV2.y*0.5),UV2.y-abs(x)); // 網の端まで来たら、必ず透けきる。残ると、網の角がぎざぎざに見える
+	veil_*=mix(1.0,smoothstep(0.02,0.3,abs(dot(NORMAL,VIEW))),smoothstep(0.0,4.0,d)); // 幕が横を向いて裏へ回りこむ所も、固い線にせず薄れさせる
 	float thaw=mist*smoothstep(0.15,0.72,d/drop); veil_*=1.0-thaw*smoothstep(0.75,0.35,strand*0.5+clump*0.5+0.12-thaw*0.25); veil_*=1.0-0.93*thaw; // 高い滝は、落ちるにつれて霧へほどける
 	float white=clamp(k*0.75+smoothstep(0.35,0.75,run)*mix(0.35,0.5,k),0.0,1.0);
 	float lip=smoothstep(-6.0,0.0,d); white=mix(white*0.35*lip,white,smoothstep(-1.0,2.0,d)); // 上の川は暗く澄む
