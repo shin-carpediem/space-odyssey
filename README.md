@@ -267,7 +267,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | | `oddity.gd` | 地球でない星の「岩」 |
 | | `redwoods.gd` / `redwoods_bake.gd` / `redwoods.res` / `needle.py` / `needle.png` / `needles.png` | 巨木の森の形 / それを組み立てて保存する道具 (`godot --headless --path . -s world/redwoods_bake.gd`。形か、森の立つ地面を変えたら動かす) / 保存した形 (起動の時は読むだけ) / 針葉の絵を作る道具 (`uv run --with numpy --with pillow python world/needle.py`) / その絵 |
 | | `lava.gd` / `lava_bake.gd` / `lava_*.res` | 火山を流れる溶岩。山の高さを低い方へたどって道筋を決め、山の面そのものを細かく割って溶岩にする (描き方は `shaders/lava.gdshader`、煙と湯気は `shaders/smoke.gdshader`) / それを組み立てて保存する道具 (`godot --headless --path . -s world/lava_bake.gd`。溶岩か山の形、火山の立つ地面を変えたら動かす) / 保存した形 (起動の時は読むだけ) |
-| | `grove.gd` | 巨木の森が技で欠ける時の枝: 技の範囲の枝葉と太い枝を付け根から落とし、折れ口を残して、根もとに横たえる。どの枝が落ちたかは、削れた跡から決まる (記録は増えない) |
+| | `grove.gd` | 巨木の森が技で欠ける時の枝: 技の範囲の枝葉と太い枝を付け根から落とし、折れ口を残して、根もとに横たえる。先の方の枝がほとんど落ちた木は、若い梢も倒れて、幹の先がささくれる。どの枝が落ちたかは、削れた跡から決まる (記録は増えない) |
 | | `icefield.gd` | 氷河の形。割れ目で分かれた氷の塔の一つずつが閉じた立体 (描き方は `shaders/ice.gdshader`) |
 | | `ground.py` | 地面と葉の質感の絵 (`ground.png`、`leaf.png`、`clump.png`、木肌の `bark.png`) を作る道具 (`uv run --with numpy --with scipy --with pillow python world/ground.py`) |
 | | `scars.gd` / `fragile.gd` / `trench.gd` | 傷跡の記録 / 壊せるもの / 一直線にえぐれた溝 |

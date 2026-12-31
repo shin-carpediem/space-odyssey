@@ -39,9 +39,11 @@ func heritage() -> void:
 	check(gone == 0, "幹も太い枝も芯が残り、上の枝葉が宙に残らない (抜けた芯 %d / %d)" % [gone, core.size()])
 	var also := grove.also; var fell := also._shown.keys(); var laid := fell.filter(func(i): return also._shown[i] is Transform3D); var left := 0
 	for t in 10:   # 落ちた枝の葉が、宙に残っていない
-		var a := also._kids[t * 3].mesh.surface_get_arrays(1); for i in also._held(Grove._roots(a, .94), PackedInt32Array(fell.filter(func(i): return also._limbs[i][0] == t)), true): left += int(i >= 0)
+		var a := also._kids[t * 3].mesh.surface_get_arrays(1); for i in also._held(Grove._roots(a, .94), PackedInt32Array(fell.filter(func(i): return also._of(i) == t)), true): left += int(i >= 0)
 	check(fell.size() > 200 and laid.size() > 40 and left == 0, "欠けのまわりの枝が、葉ごと落ちて、根もとに横たわる (落ちた枝 %d、横たわる枝 %d、宙に残る葉 %d)" % [fell.size(), laid.size(), left])
-	var low := laid.filter(func(i): var top: Vector3 = tree.transform * (also._shown[i] * also._limbs[i][2][1]); return absf(top.length() - earth.R - earth.natural_height(top.normalized())) > 3); eq(low.size(), 0, "横たわる枝は、地面の上にある")
+	var toppled := fell.filter(func(i): return i < 0); var stem: Array = also._kids[-2].mesh.surface_get_arrays(0); var lead: PackedVector3Array = stem[Mesh.ARRAY_VERTEX]; var used := Array(stem[Mesh.ARRAY_INDEX])
+	check(toppled.size() > 0 and toppled.all(func(i): return also._shown[i] is Transform3D and range(0, used.size(), 3).all(func(j): return not also._young(-1 - i, (lead[used[j]] + lead[used[j + 1]] + lead[used[j + 2]]) / 3))), "枝がほとんど落ちた木は、若い梢も倒れて横たわる (%d 本)" % toppled.size())
+	var low := laid.filter(func(i): var top: Vector3 = tree.transform * (also._shown[i] * also._way(i)[1]); return absf(top.length() - earth.R - earth.natural_height(top.normalized())) > 3); eq(low.size(), 0, "横たわる枝は、地面の上にある")
 	var leaves := func(q: Grove) -> Array: return q._kids.map(func(k): return range(k.mesh.get_surface_count()).map(func(i): return k.mesh.surface_get_array_index_len(i)))
 	var note: Array = w.log[grove.id].duplicate(true); var torn: Array = leaves.call(also)
 	await whole(); check(tree.mesh == bark and also._shown.is_empty() and range(also._kids.size()).all(func(k): return also._kids[k].mesh == also._whole[k]), "森も、枝も戻る")
