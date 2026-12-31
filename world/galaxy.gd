@@ -19,7 +19,7 @@ static func bodies() -> Array[Body]:
 	var out: Array[Body] = []
 	var at := func(dist: float, deg: float) -> Vector3: return Vector3(cos(deg_to_rad(deg)) * dist, 0, -sin(deg_to_rad(deg)) * dist)
 	var world := func(n: String, theme: String, radius: float, pos: Vector3, over := {}) -> void:
-		out.append(_world(r, theme, radius, pos).with({"ruin": false, "name": n}).with(over))
+		out.append(_world(r, theme, radius, pos).with({"name": n}).with(over))
 	var gas := func(n: String, radius: float, pos: Vector3, cols: Array, ringed: bool) -> void:
 		out.append(_body(r, "gas", radius, pos).with({"name": n, "cols": cols, "atmo": cols[0], "ring": ringed}))
 	out.append(_body(r, "barren", 0.0, Vector3.ZERO))   # なくした星 (水星) の番
@@ -39,7 +39,7 @@ static func bodies() -> Array[Body]:
 	out.append(_body(r, "exotic", 0.0, Vector3.ZERO))   # なくした星 (チタニア) の番
 	var p: Vector3 = at.call(230000, 45)
 	gas.call("海王星", 4200.0, p, [Color(.22, .38, .9), Color(.12, .22, .65), Color(.6, .75, 1)], false)
-	world.call("トリトン", "cyber", 1500.0, p + Vector3(-9000, 1500, 10000), {"ruin": true})
+	world.call("トリトン", "cyber", 1500.0, p + Vector3(-9000, 1500, 10000))
 	for i in out.size(): out[i].index = i
 	return out.filter(func(b): return b.name != "")
 
@@ -49,7 +49,7 @@ static func _body(r: RandomNumberGenerator, type: String, radius: float, pos: Ve
 	var h := r.randf()
 	var b := Body.new(type, radius, pos)
 	b.seed = r.randi() % 100000
-	b.ruin = type != "gas" and r.randf() < .45
+	if type != "gas": r.randf()   # 引く数を減らすと、この後の星が変わる
 	b.ruin_dir = Vector3(r.randfn(), r.randfn() * .5, r.randfn()).normalized()
 	match type:
 		"terra":

@@ -34,17 +34,13 @@ func rise(x: float, z: float) -> float:
 	return lerpf(lerpf(lift[k], lift[k + 1], u - i), lerpf(lift[k + side], lift[k + side + 1], u - i), v - j)
 func at(x: float, z: float, alt := 0.0, yaw := 0.0) -> Transform3D: return super(x, z, alt + rise(x, z), yaw)
 
-# 道や家を置ける所か: 水の上、急な斜面、遺構と参道、野の扉の前には置かない
+# 道や家を置ける所か: 水の上、急な斜面、野の扉の前には置かない
 func open(x: float, z: float, room := 4.0) -> bool:
 	var a := rise(x, z); var up := at(x, z).origin
 	if h + a < land.sea + 2 or absf(rise(x + 6, z) - a) > TILT * 6 or absf(rise(x, z + 6) - a) > TILT * 6: return false
 	return clear(up, room)
-# 遺構と参道、野の扉の前を避けているか
-func clear(up: Vector3, room: float) -> bool:
-	for s in land._sites:
-		var l := (up - s.origin) * s.basis   # 遺構から見た位置。+Z が参道
-		if Vector2(l.x, l.z).length() < Planet.HALL + 40 + room or Vector2(l.x, l.z - clampf(l.z, 0, 125)).length() < 26 + room: return false
-	return _doors.all(func(d: Vector3) -> bool: return d.distance_to(up) > 9 + room)
+# 野の扉の前を避けているか
+func clear(up: Vector3, room: float) -> bool: return _doors.all(func(d: Vector3) -> bool: return d.distance_to(up) > 9 + room)
 var _doors: Array[Vector3]   # 野の扉の場所。裏の糸からは、節の位置を読めない
 func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	_doors.assign(land.doors.map(func(d): return d.position)); _style = style; crowd.visible = false; add_child(crowd)

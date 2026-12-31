@@ -1,7 +1,7 @@
 extends SceneTree
-# 広い街の下の野の起伏を書き出す。world/wide.py が、道と家を地形に沿わせるのに使う。地形や遺構の場所を変えたら、書き出し直す
+# 広い街の下の野の起伏を書き出す。world/wide.py が、道と家を地形に沿わせるのに使う。地形や扉の場所を変えたら、書き出し直す
 #   godot --headless --path . -s world/wide_ground.gd && uv run --with numpy --with pillow python -I world/wide.py
-# world/wide_ground.bin: 街 (Town.maps の順) ごとに CELLS × CELLS の 16 ビット整数。街の高さから測った起伏 (10cm 単位)。水の上・遺構と参道・野の扉の前は -32768
+# world/wide_ground.bin: 街 (Town.maps の順) ごとに CELLS × CELLS の 16 ビット整数。街の高さから測った起伏 (10cm 単位)。水の上・野の扉の前は -32768
 const CELLS := 160
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:

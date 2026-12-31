@@ -24,8 +24,7 @@ var ring := false
 var tree := -1               # 木の種類(Flora.tree)。-1 なら生えない
 var leaf := Color.WHITE
 var gem := false             # 星ぜんたいが水晶 (world/gem.gd)
-var ruin := false
-var ruin_dir := Vector3.UP
+var ruin_dir := Vector3.UP   # 一つめの遺構を探し始める向き
 
 func _init(kind: String, radius: float, at: Vector3) -> void:
 	type = kind; R = radius; pos = at; amp = radius * .085

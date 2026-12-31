@@ -17,7 +17,6 @@ uniform float vein=0.0; // 割れ口に走る、細い光の筋 (宙に止まっ
 uniform float fresh=0.0; // 割れ口 (breakage.gd)。地球の夜は、まわりの面より白く浮かないように沈める
 uniform vec2 inlay=vec2(0.0); // 11: 床の中心から縁まで (x, z)。縁に沿って金の帯がめぐる。負なら帯もずらしもない白い外板で、箱の面ごとの大きさで、継ぎ目を箱の向きに合わせる / 12: x が升の大きさ。y が 1 なら、升と線は上を向いた平らな面だけで、丸い所と横の面は黒いまま / 4: x が緑青の濃さ / 9: 負なら、箱の面ごとの長さと 1 (光る帯の枠と継ぎ目)
 uniform vec3 trace:source_color=vec3(0.1,0.55,1.0); // 黒い板の、光る線の色 / 金属パネルの、緑青の色
-uniform float star=0.0; // star: 空気のない星の遺構。日かげでも、切り石の上の縁と、基壇の段だけが星明かりで読める
 #include "dent.gdshaderinc"
 varying float char_; // 焼け跡の花と倒木は、草と一緒に焦げる
 #ifdef REBIRTH
@@ -77,8 +76,6 @@ void fragment(){
 		float s=max(seam(u,0.022),seam(v,0.045)); float f=fbm(p*5.0);
 		c*=(0.78+0.4*hash13(vec3(floor(u),row,9.0)))*mix(0.75,1.15,g)*mix(1.0,0.7+0.6*f,mid)*(1.0-0.5*s*mid);
 		h=(f*0.035-s*0.05)*mid;
-		if(star>0.0){ float tread=step(0.4,p.y)*step(p.y,1.6)*step(44.0,length(p.xz)); float lip=smoothstep(0.80,0.93,fract(v))*(1.0-a.y); lip=mix(lip,smoothstep(0.62,0.9,fract(p.y*2.0-0.01)),tread*(1.0-a.y));
-			stars=vec3(0.55,0.68,1.0)*star*(0.6+0.8*f)*(lip*(0.4+0.6*hash13(vec3(floor(u),row,3.0)))*mix(0.007*smoothstep(0.38,0.62,vnoise(p*vec3(1.3,0.7,1.3)+4.0)),0.022,tread)*mid+tread*a.y*0.012); }
 	}else if(kind==4){
 		vec2 e=vec2(q.x/1.5,q.y/0.85); vec2 id=floor(e); float s=max(seam(e.x,0.012),seam(e.y,0.02));
 		vec2 rv=abs(fract(e*vec2(6.0,4.0))-0.5)/vec2(6.0,4.0)*vec2(1.5,0.85); float edge=step(0.44,abs(fract(e.x)-0.5))+step(0.42,abs(fract(e.y)-0.5));

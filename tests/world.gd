@@ -257,16 +257,6 @@ func run() -> void:
 			var hit := stones.intersect_ray(foot + Vector3(0, 1.5, 0), Vector3.DOWN)
 			if not hit.is_empty() and hit.position.y > foot.y: rise.append(hit.position.y - foot.y)   # 石が低い所には、足と同じ高さの地面が見える
 		rise.sort(); check(rise.size() > 200 and rise[rise.size() * 9 / 10] < .06, "敷石の上の面は、歩く高さにそろう (%d 点、上から一割で %.3f m)" % [rise.size(), rise[rise.size() * 9 / 10] if rise.size() else -1.0])
-	title = "ほかの星の遺構"
-	for b in Galaxy.bodies().filter(func(q): return q.name in ["火星", "金星"]):   # 地面が石の床を突き抜けず、参道を埋めも浮かせもしない
-		var q := Planet.new(); q.setup(b, 1)
-		for n in q.ruins:
-			var land := func(x: float, z: float) -> float: var d := (n.transform * Vector3(x, 0, z)).normalized(); return (n.transform.affine_inverse() * (d * (q.R + q.natural_height(d)))).y
-			var hall := range(400).map(func(i): return land.call(sin(i * 2.4) * sqrt(i) * 2.5, cos(i * 2.4) * sqrt(i) * 2.5)); var way := range(60).map(func(i): return land.call(i % 3 * 7 - 7, 52 + i))
-			check(hall.max() < 1 and way.min() > -.5 and way.max() < .3, "%s: 石室の地面は %.2f m まで、参道は %.2f〜%.2f m" % [b.name, hall.max(), way.min(), way.max()])
-		var n0 := q.ruins[0]; var on := func(x: float, z: float) -> bool: return q._paved(n0.transform * Vector3(x, 0, z))
-		check(on.call(0, 80) and on.call(7.5, 110) and on.call(40, 0) and not on.call(10, 80) and not on.call(0, 114), "参道の敷石から草花を生やさない")
-		check(q.doors.all(func(d): return absf(d.position.length() - q.R - q.natural_height(d.position.normalized())) < .05), "扉は地面に立つ"); q.free()
 	title = "森"
 	var wood := Vector3.ZERO
 	for i in 20000:

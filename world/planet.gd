@@ -181,9 +181,9 @@ func setup(b: Body, sys: int, wounds := Scars.new(), near := true) -> void:
 		_atmosphere(sun)
 	_tell_wrecks()
 	if landable: _make_props(); _tell_craters()
-	if landable:   # 遺構はどの星にもいくつかある。場所は星ごとに決まっている
+	if body.map:   # 遺構は、地球の三か所
 		var rr := RandomNumberGenerator.new(); rr.seed = body.seed * 31 + 7
-		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
+		for i in 3: _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
 	if body.theme == "earth":
 		Wonders.build(self); rocks = Footing.new(wonders, R)
 		for n in wonders: if Wonders.kind_of(n) == "氷河": glaciers.append(n.position)
@@ -195,8 +195,7 @@ func setup(b: Body, sys: int, wounds := Scars.new(), near := true) -> void:
 		for n: Node3D in wonders + doors: var d := n.position.normalized(); var r: float = n.get_meta("r", 12) + 8; if lots.any(func(c): return c.distance(d) < c.radius + 240 + r): _held.append(Vector4(d.x, d.y, d.z, r))
 		Falls.settle(self)
 	if not body.map:
-		if body.gem: for n in ruins: var d := n.position.normalized(); n.position = d * (R + maxf(Gem.land(self, d), sea + 6))
-		for n in ruins: _sites.append(n.transform)
+		_wild = true
 		for n in doors: _settle_door(n)
 		if landable and body.theme != "earth":   # 街の建たない敷地が元の野山に戻り、扉も置き終えてから。先に置くと、ならした仮の地面に合わせてしまう
 			Marvels.build(self); _spare_feet()
@@ -279,17 +278,11 @@ func _gully(dir: Vector3) -> float:
 	var a := .5 * (.5 - x) * (.5 - x); var b := .75 - x * x; var c := .5 * (.5 + x) * (.5 + x)
 	return (ridge[o] * a + ridge[o + 1] * b + ridge[o + 2] * c) * .5 * (.5 - y) * (.5 - y) + (ridge[o + 18] * a + ridge[o + 19] * b + ridge[o + 20] * c) * (.75 - y * y) + (ridge[o + 36] * a + ridge[o + 37] * b + ridge[o + 38] * c) * .5 * (.5 + y) * (.5 + y)
 
-# 地球のほかの星では、遺構の床を突き抜ける地面を削り、参道の足もとを埋めて、一つの平らな面にのせる。周りはなだらかに元の地面へ戻す
-var _sites: Array[Transform3D] = []   # 遺構の置き場所。遺構と扉を置き終えてから入れる
+# 地球のほかの星の地面。扉を置き終えたら、街の建たない敷地は、ならさずに元の野山へ戻る
+var _wild := false
 func _open_height(dir: Vector3) -> float:
-	if _sites.is_empty(): return _plain_height(dir)
-	var h := Gem.land(self, dir) if body.gem else _graded(dir, cities.size())   # 街の建たない敷地は、ならさず、元の野山のまま
-	for at in _sites:
-		if dir.distance_squared_to(at.basis.y) * R * R > 36000: continue
-		var l := (dir * at.origin.length() - at.origin) * at.basis   # 遺構から見た位置。+Z が参道
-		var q := minf(Vector2(l.x, l.z).length() - HALL - 18, Vector2(l.x, l.z - clampf(l.z, 0, 111)).length() - 14)
-		if q < 60: return lerpf(h, (at.origin.length() - .1) / dir.dot(at.basis.y) - R, smoothstep(60, 0, q))
-	return h
+	if not _wild: return _plain_height(dir)
+	return Gem.land(self, dir) if body.gem else _graded(dir, cities.size())
 
 const ROCK_WIDE := 3.6   # 大きさ 1 の岩の幅 (Flora.rock)
 # 立っている尾根の幅: 両側とも 3m 下がるまでの差し渡しの、いちばん狭い向き。片側でも下がらない向きは尾根ではない (広いとみなす)
@@ -697,7 +690,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 		if r.has("tree") and not tree_forms.is_empty(): Flora.plant_trees(self, root, r.tree, k, c.things)
 		if r.has("rock") and not rock_forms.is_empty(): Flora.plant_trees(self, root, r.rock, k, c.things, "rock", rock_forms)
 		if r.has("ledge"): gem.shelve(self, k, r.ledge, ledge_mesh, root); if grand: grand.shelved(k)
-		if ruin_near(r.center, (HALL + 15 if body.map else 112.0) + r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not _paved(x.origin))   # 石の床から草花を生やさない
+		if ruin_near(r.center, HALL + 15 + r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not _paved(x.origin))   # 石の床から草花を生やさない
 		if rocks and rocks.near(r.center, r.size): for kind in ["grass", "flower", "flower2"]: if r.has(kind): r[kind] = r[kind].filter(func(x): return not sunken(x.origin))
 		for kind in ["tree", "rock", "grass", "flower", "flower2"]:
 			if r.has(kind) and not r[kind].is_empty() and not (kind == "tree" and not tree_forms.is_empty() or kind == "rock" and not rock_forms.is_empty()):
@@ -1280,7 +1273,6 @@ func _make_ruin(dir: Vector3) -> void:
 		var d := dir   # 下の無名関数に渡すため
 		if range(6).all(func(q): return absf(natural_height((d + t.rotated(d, q * TAU / 6) * 32 / R).normalized()) - h) < 1.3): break
 	var stone := Themes.mat(Color(.15, .15, .17), 0, .1, .9, 3)   # つやを消す。敷石が日を照り返すと、暗い神殿に見えない
-	if body.atmo == Color.BLACK: stone.set_shader_parameter("star", 1.0)   # 空気のない星の日かげは真っ黒なので、石の縁だけを星明かりで拾う
 	var parts := []
 	const N := 20
 	for i in range(1, N):   # 0 番は +Z。そこだけ壁がなく、入口になる
@@ -1307,7 +1299,7 @@ func _make_ruin(dir: Vector3) -> void:
 	var x := dir.cross(Vector3(.3, .8, .5)).normalized()
 	ruin.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
 	var mi := MeshInstance3D.new()
-	mi.mesh = Relic.weathered(self, ruin, parts, stone) if body.map else Shape.merge(parts)   # 地球の遺構だけ、長い時を重ねる
+	mi.mesh = Relic.weathered(self, ruin, parts, stone)
 	Crypt.line(ruin); ruin.add_child(mi)
 	var ivy: Array = ruin.get_meta("ivy", []); ruin.set_meta("body", mi); ruin.set_meta("posts", posts.filter(func(q): return not Vector2(q[0].x, q[0].z) in ivy))   # 蔦のからむ柱は折れない。蔦だけが宙に残るので
 	add_child(ruin); ruins.append(ruin)
@@ -1357,6 +1349,6 @@ func dusk_at(pos: Vector3) -> float:
 	return k
 
 # pos (星の座標) から r 以内に遺構があるか
-func _paved(pos: Vector3) -> bool:   # 石室と基壇、ほかの星では参道の敷石も (地球の敷石は、草に埋もれかけている)
-	return ruins.any(func(n): var l: Vector3 = (pos - n.position) * n.basis; return l.length() < HALL + 15 or not body.map and l.z > 0 and l.z < 112 and absf(l.x) < 8.5)
+func _paved(pos: Vector3) -> bool:   # 石室と基壇。参道の敷石は、草に埋もれかけている
+	return ruin_near(pos, HALL + 15)
 func ruin_near(pos: Vector3, r: float) -> bool: return ruins.any(func(n: Node3D): return n.position.distance_to(pos) < r)

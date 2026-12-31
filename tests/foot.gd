@@ -256,19 +256,18 @@ func town() -> void:
 func relic() -> void:
 	title = "遺構"
 	await boarded()
-	var moon := planet("火星")
-	check(moon.ruins.size() >= 3 and planet("地球").ruins.size() >= 3, "どの星にも遺構がいくつかある %d" % moon.ruins.size())
-	var at: Vector3 = moon.ruins[0].position; var side: Vector3 = moon.ruins[0].basis.z
-	await land(moon, at + side * 120)
+	eq(earth.ruins.size(), 3, "地球の遺構は三か所")
+	var at: Vector3 = earth.ruins[0].position; var side: Vector3 = earth.ruins[0].basis.z
+	await land(earth, at + side * 120)
 	await stand(at + side * 100); await frames(3)
 	var w: Array = g.monsters.list.filter(func(f): return f.ward != "" and f.home.distance_to(at) < 1)
 	check(w.size() == 1 and w[0].asleep and w[0].big() > 4 and w[0].pos.distance_to(at) < 3, "遺構の中心に、大きな番人が眠っている %d %s" % [w.size(), g.monsters.list.map(func(f): return f.ward)])
 	if w.is_empty(): return
 	var was: Vector3 = w[0].pos; await secs(1); check(w[0].asleep and w[0].pos.distance_to(was) < .01, "離れているあいだは動かない")
 	await stand(at + side * 30); await frames(3)
-	check(w[0].asleep and moon.gloom_at(at + side * 30) > .3 and moon.gloom_at(at + side * 60) == 0, "石室に入っただけでは起きない。中は暗い")
-	var wall: Vector3 = at + moon.ruins[0].basis.x * (Planet.HALL + 2)
-	check(moon.push_out(wall, .6) != wall and moon.push_out(at + side * (Planet.HALL + 2), .6) == at + side * (Planet.HALL + 2), "壁は通れず、入口だけ通れる")
+	check(w[0].asleep and earth.gloom_at(at + side * 30) > .3 and earth.gloom_at(at + side * 60) == 0, "石室に入っただけでは起きない。中は暗い")
+	var wall: Vector3 = at + earth.ruins[0].basis.x * (Planet.HALL + 2)
+	check(earth.push_out(wall, .6) != wall and earth.push_out(at + side * (Planet.HALL + 2), .6) == at + side * (Planet.HALL + 2), "壁は通れず、入口だけ通れる")
 	await stand(at + side * 18); await frames(3)
 	check(not w[0].asleep and said("目を覚ました"), "奥へ進むと目を覚ます")
 	await secs(4); check(w[0].pos.distance_to(at) < 25, "番人は石室を出ない %s" % w[0].pos.distance_to(at))

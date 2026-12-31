@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 地球以外の星の街: 減らしたあとも、残る街・扉・遺構の番号がずれず、街のなくなった所に立てること。水晶の星 (Body.gem)
+# 地球以外の星の街: 減らしたあとも、残る街と扉の番号がずれず、街のなくなった所に立てること。水晶の星 (Body.gem)
 var gems := []
 
 func run() -> void:
@@ -14,7 +14,7 @@ func run() -> void:
 		check(p.doors.size() % 2 == 0 and p.doors.size() > 20 and p.doors.all(func(d): var up: Vector3 = d.basis.y; return absf(d.position.length() - p.R - p.height(up)) < .05 and p.height(up) >= p.sea + 8 and p.push_out(d.position + d.basis.z * 4.5, .6) == d.position + d.basis.z * 4.5), b.name + ": 扉は陸の地面に立ち、前がふさがれない")
 		var bad := 0   # 建たない敷地には、ならした跡も当たりも残らない
 		for c in p.lots.slice(p.cities.size()):
-			for q in 9: var at: Vector3 = c.at(cos(q * .7) * q * 20, sin(q * .7) * q * 20).origin.normalized(); bad += int(p.in_city(at) or not is_equal_approx(p.natural_height(at), Gem.land(p, at) if b.gem else p._raw_height(at)) and p._sites.all(func(s): return s.origin.distance_to(at * p.R) > 200) and p.cities.all(func(o): return o.distance(at) > o.radius + 180))
+			for q in 9: var at: Vector3 = c.at(cos(q * .7) * q * 20, sin(q * .7) * q * 20).origin.normalized(); bad += int(p.in_city(at) or not is_equal_approx(p.natural_height(at), Gem.land(p, at) if b.gem else p._raw_height(at)) and p.cities.all(func(o): return o.distance(at) > o.radius + 180))
 		check(bad == 0, "%s: 街の建たない敷地は、元の野山に戻る (外れ %d)" % [b.name, bad])
 		if b.gem: gems.append(b)
 		elif Marvels.KINDS.has(b.theme): marvels(p)
@@ -66,7 +66,7 @@ func hem(p: Planet) -> void:
 		check(range(48).all(func(i): var d: Vector3 = c.at(cos(i * TAU / 48) * c.span() * 1.0, sin(i * TAU / 48) * c.span()).origin.normalized(); return c.R + c.h + c.sill(d) >= p.R + p.natural_height(d) - .3), c.title + ": 円のすそは、縁の地面に沿う")
 
 # 星の姿と、置いた物の場所の指紋: 性質・地形・遺構・扉・水晶の柱。ほかの星をなくしても、足しても、変わらない。わざと変えたときは、出た値に書きかえる
-const KEPT := {"金星": "35e1b2bb1f449f23f52a0209f29f540f", "地球": "c11463df3c252f4fd9a08327b4c51e82", "火星": "da616fb37a480a56c0cc91b741d8430d", "エウロパ": "a5fb3a57aeb580a06cee88a0a14bfcb8", "トリトン": "34465f218f94015797208d504741ea95"}
+const KEPT := {"金星": "1e26d5abb67f4094d7469fedb36f4ad5", "地球": "c11463df3c252f4fd9a08327b4c51e82", "火星": "960d452c432da7085574128446beb14c", "エウロパ": "98c3322c3affb35b11d0635d6cbf2703", "トリトン": "ce2b247ae26ea0a66c85c29caa4aefdc"}
 func kept() -> void:
 	title = "残した星"
 	for b in Galaxy.bodies().filter(func(q): return q.landable()):
@@ -86,7 +86,7 @@ func made(b: Body) -> Planet:
 # 先に木から外す。街が敷地を測る裏の糸は、外す時に待つ。測っている最中の星は、free が断られて残る
 func away(p: Planet) -> void: root.remove_child(p); p.free()
 
-# 広い街: 道も遺構も野の扉もふさがず、外れまで建物と住人があり、目印がいちばん高い
+# 広い街: 道も野の扉もふさがず、外れまで建物と住人があり、目印がいちばん高い
 func wide(p: Planet, c: Town) -> void:
 	var name := "%s %s" % [p.body.name, c.title]; var N: Array = c.map.n; var E: Array = c.map.e; var walls := 0; var on_road := 0; var steps := 0; var lost := 0
 	for i in range(0, E.size(), 3):
@@ -116,9 +116,8 @@ func wide(p: Planet, c: Town) -> void:
 		check(jamb < up_.size() * .03 and shut < up_.size() * .03, "%s: 岩の口に入れて、脇の岩には当たる (抜ける %d、ふさがる %d / %d)" % [name, jamb, shut, up_.size()])
 		check(up_.size() > 60 and wrong == 0, "%s: 浮く塔 %d の下は歩いて通れ、岩と塔には当たる (外れ %d)" % [name, up_.size(), wrong]); check(c.porches.size() > 60, "%s: 岩の口に、住人の道筋が通る (%d)" % [name, c.porches.size()])
 	check(steps > 500 and on_road < steps * .01, "%s: 道は歩いて通れる (%d か所のうち、ふさがる %d)" % [name, steps, on_road])
-	for r in p.ruins: for z in range(40, 125, 5): var at: Vector3 = r.transform * Vector3(0, 0, z); walls += int(c.push_out(at, .6).distance_to(at) > .01)
 	for d in p.doors: var at := d.position + d.basis.z * 4.5; walls += int(c.push_out(at, .6).distance_to(at) > .01)
-	eq(walls, 0, name + ": 遺構の参道も、野の扉の前も、建物でふさがない")
+	eq(walls, 0, name + ": 野の扉の前を、建物でふさがない")
 	var far := c.buildings.filter(func(b): return Vector2(b.x, b.z).length() > c.wide * .6); var tops := c.buildings.map(func(b): return b.top); tops.sort()
 	check(c.wide >= 300 and far.size() > maxi(c.buildings.size() / 16, 20) and c.buildings[0].top >= tops[-2], "%s: 半径 %d、建物 %d (外れに %d)。中心の目印 %d m がいちばん高い" % [name, c.wide, c.buildings.size(), far.size(), c.buildings[0].top])
 	check(c.buildings.all(func(b): return b.id.begins_with("w:")) and c.people.size() >= 40 and c.vehicles.size() > 0 and c.routes.size() >= 20, "%s: 前の記録の建物と鍵が重ならず、住人 %d と乗り物 %d が道筋 %d を行く" % [name, c.people.size(), c.vehicles.size(), c.routes.size()])
@@ -141,7 +140,6 @@ func marvels(p: Planet) -> void:
 func crystal(b: Body) -> void:
 	var p := made(b)
 	check(p.cities.is_empty() and p.gem.pillars.size() > 200, "街がなく、大きな柱が立つ")
-	check(p.ruins.size() >= 3 and p.ruins.all(func(n): return range(30).all(func(i): var at: Vector3 = n.transform * Vector3(0, 0, 150 - i * 5); at = at.normalized() * (p.R + p.wade(at.normalized())); return p.push_out(at, .6).distance_to(at) < .01)), "遺構へは、参道から中心まで、何にも当たらずに歩ける")
 	var stuck := 0; var under := 0
 	for i in p.gem.pillars.size():   # どの柱のそばからでも、押し出された先はもう押されない
 		var q: Gem.Pillar = p.gem.pillars[i]; var t := q.foot.normalized().cross(Vector3(.3, .8, .5)).normalized()
