@@ -27,6 +27,7 @@ class Host:
 	var solid: Cut.Solid; var bites := []   # [星の座標の中心, 半径, 種, 平たさ]。平たさは、表面の向き × 深さの割合 (1 なら丸い)。薄い物は、突き抜けずに広く浅く剥がれる。種が負なら、-種-1 番の柱が、頂から半径の長さだけ折れて無くなった所
 	var chunks: Array[Array] = []           # いま見えている欠けの塊 (星の座標)
 	var now := []; var local := []          # 削りかけの形と、その塊 (物の座標)。次の当たりは、ここに足して削る
+	var late := []            # 決まったが、まだ削っていない欠け。異物は一つ削るごとに見せる
 	var hits := []; var task := -1; var made := {}; var stale := false   # 待っている当たり / 裏の糸の仕事とその結果 / 描き直しが要るか
 	var level := 0; var full := []          # 戻る途中の段と、戻り始める前の欠け
 	var from := Vector3.INF; var told := false   # どの所から唱えた流れで戻っているか / 塵と光を呼んだか
@@ -86,17 +87,18 @@ func _start(h: Host) -> void:
 			for q in s.parts: if q[2] is Material and q[2].has_meta("tuft"): s.tufts[q[1]] = PackedInt32Array(); q[2] = null
 		h.solid = _solids[h.mesh]
 	var hits := h.hits; h.hits = []; h.stale = false
-	h.task = WorkerThreadPool.add_task(_work.bind(h, h.bites.duplicate(), hits, h.now, h.chunks.duplicate(), h.local.duplicate())); _busy.append(h)
+	h.task = WorkerThreadPool.add_task(_work.bind(h, h.bites.duplicate(), hits, h.now, h.chunks.duplicate(), h.local.duplicate(), h.late)); h.late = []; _busy.append(h)
 
 # 裏の糸で: 当たった所を探し、新しい欠けだけをくり抜く。戻る途中など、now が空なら、無傷の形から削り直す。
 # now、chunks、local は、始める時に表の糸が渡す。h から読むと、その間に heal が差し替えて、エンジンごと落ちる
-func _work(h: Host, bites: Array, hits: Array, now: Array, chunks: Array, local: Array) -> void:
+func _work(h: Host, bites: Array, hits: Array, now: Array, chunks: Array, local: Array, late: Array) -> void:
 	h.solid.mold(); var fresh := []; var add: bool = not now.is_empty(); var had := bites.size() if add else 0   # 今の形に、もう入っている欠けの数
 	for q: Array in hits:   # 型については、cut.gd のはじめを参照
 		for find: Callable in [_snaps, _spots]:
-			var got: Array = find.call(h, bites, q[0], q[1]); fresh.append_array(got)
-			for f: Array in got: var b: Array = f[0]; if b.size() > 2: bites.append(b)
+			var got: Array = find.call(h, bites + late, q[0], q[1]); fresh.append_array(got)
+			for f: Array in got: var b: Array = f[0]; if b.size() > 2: late.append(b)
 	_lock.lock(); _told.append([h, fresh]); _lock.unlock()
+	var once := 1 if h.solid.closed else late.size(); var struck := not late.is_empty(); bites.append_array(late.slice(0, once)); late = late.slice(once)
 	var into := h.at.affine_inverse(); var parts: Array = now if add else h.solid.parts
 	if not add: chunks = []; local = []
 	for b: Array in bites.slice(had):
@@ -110,7 +112,7 @@ func _work(h: Host, bites: Array, hits: Array, now: Array, chunks: Array, local:
 			var m: Array[Plane] = one
 			parts = Cut.carve(parts, h.solid, m, local, clampf(_wide(h, b) / (14.0 if h.solid.soft else 7.0), .12, 2.4 if h.solid.steps else 4.0) / h.at.basis.get_scale().length() * sqrt(3)); local.append(m)
 		Cut.rejoin(parts, split[1])
-	h.made = {"now": parts, "local": local, "parts": Cut.tidy(parts), "bites": bites, "chunks": chunks, "fresh": fresh}
+	h.made = {"now": parts, "local": local, "parts": Cut.tidy(parts), "bites": bites, "chunks": chunks, "struck": struck, "late": late}
 
 static func _wide(h: Host, b: Array) -> float:   # 割れ口の細かさを決める、欠けの幅
 	var r: float = b[1]; var sd: int = b[2]
@@ -350,7 +352,7 @@ func _finish(h: Host, use: bool) -> void:
 	WorkerThreadPool.wait_for_task_completion(h.task); h.task = -1; _busy.erase(h)
 	if not use: h.made = {}; return
 	_burst()
-	var fresh: Array = h.made.fresh; var struck := fresh.any(func(f): return f[0].size() > 2)
+	var struck: bool = h.made.struck; h.late = h.made.late
 	if h.stale and not struck:   # 裏で削っている間に、戻る段が進んだ。一つ前の段として見せてから、削り直す。捨てると、計算が遅い時に、終わりまで姿が変わらない
 		h.chunks.assign(h.made.chunks); h.show.call(Cut.mesh(h.made.parts, true)); h.made = {}; h.now = []; _start(h); return
 	h.stale = false; h.bites = h.made.bites; h.chunks.assign(h.made.chunks); h.now = h.made.now; h.local = h.made.local
@@ -358,7 +360,7 @@ func _finish(h: Host, use: bool) -> void:
 	else: _open[h] = true
 	if struck: h.full = []; h.level = 0; _healing.erase(h); _note(h)   # 戻る途中でまた壊れたら、そこで止まる
 	h.show.call(Cut.mesh(h.made.parts, true) if not h.bites.is_empty() else null); h.made = {}
-	if not h.hits.is_empty(): _start(h)
+	if not h.hits.is_empty() or not h.late.is_empty(): _start(h)
 # 破片と土煙は、欠ける所が決まりしだい飛ばす。くり抜くのに時間のかかる物でも、当たってすぐに壊れ始め、形の変わる瞬間は煙の中になる
 func _burst() -> void:
 	_lock.lock(); var told := _told; _told = []; _lock.unlock()
@@ -380,7 +382,7 @@ func heal(at: Vector3, reach: float, k: float, wave := func(q: float, _far: floa
 		var woke := false
 		for h: Host in hosts.values():
 			if h.mid.distance_to(at) > reach + h.reach: continue
-			_finish(h, true); h.hits = []; _finish(h, false)
+			_finish(h, true); h.hits = []; h.late = []; _finish(h, false)
 			if h.bites.is_empty() or h in _healing: continue
 			h.full = h.bites.duplicate(true); h.level = 0; h.from = at; h.told = false; _healing.append(h); log.erase(h.id); woke = true
 		return woke
@@ -437,11 +439,11 @@ func ray(from: Vector3, dir: Vector3, far: float) -> Vector3:
 		if p.distance_to(from) <= far and (best == Vector3.INF or p.distance_to(from) < best.distance_to(from)): best = p
 	return best
 
-# 立てる面の上の点 top を、そこが欠けていれば、割れ口の底まで下ろす
-func sag(top: Vector3) -> Vector3:
+# 置き場所 at の物の、立てる面の上の点 top を、そこが欠けていれば、割れ口の底まで下ろす
+func sag(top: Vector3, at: Transform3D) -> Vector3:
 	var down := -top.normalized(); var p := top
 	for h: Host in _open:
-		if h.mid.distance_to(top) > h.reach: continue
+		if h.at != at: continue
 		for c: Array[Plane] in h.chunks: if Cut.within(c, p, .05): p += down * maxf(_through(c, p, down), 0)
 	return p
 # 塊 c の中の p から、dir へ抜けるまでの長さ

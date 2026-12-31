@@ -161,7 +161,7 @@ class Pillar:
 var pillars: Array[Pillar] = []
 var _near := {}          # 立方の升 -> 柱と棚。当たりを調べる相手を絞る
 var shelves := {}       # いま描いている地形の升 -> そこの棚
-var sag := func(top: Vector3) -> Vector3: return top   # 棚の上の面の一点を、欠けていれば割れ口の底まで下ろす (breakage.gd)
+var sag := func(top: Vector3, _at: Transform3D) -> Vector3: return top   # 棚の上の面の一点を、欠けていれば割れ口の底まで下ろす (breakage.gd)
 const PLOT := 320.0
 
 func _init(p: Planet) -> void:
@@ -222,7 +222,7 @@ func _hit(pos: Vector3, margin: float) -> Array:
 	return []
 
 # 棚の上の面の、向き up での高さ
-func _top(q: Pillar, up: Vector3) -> float: return (sag.call(up * ((q.h + q.foot.dot(q.up)) / up.dot(q.up))) as Vector3).length()
+func _top(q: Pillar, up: Vector3) -> float: return (sag.call(up * ((q.h + q.foot.dot(q.up)) / up.dot(q.up)), q.at) as Vector3).length()
 # 足もとに棚の上の面があれば、その高さ (星の中心から)。脇から当たっただけでは乗らない
 func perch(pos: Vector3) -> float:
 	var out := 0.0; var up := pos.normalized()
