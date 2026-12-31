@@ -8,8 +8,8 @@ const COUNT := 3
 const SPOTS := 600   # 置き場所の候補の数
 
 static func build(p: Planet) -> void:
-	if not KINDS.has(p.body.theme): return
-	var k: Array = KINDS[p.body.theme]; var still: Mesh; var turning := []
+	if not KINDS.has(p.body.odd): return
+	var k: Array = KINDS[p.body.odd]; var still: Mesh; var turning := []
 	for i in COUNT:   # 本当の地面で、足もとのいちばん平らな所。高低差が 9m もなければ、そこに決める
 		var best := Vector3.ZERO; var flat := 45.0; var low := 0.0
 		for j in SPOTS + 90:   # 星じゅうに散る候補をとびとびの順に見てから、見つけた所のまわりを細かく詰める
@@ -19,7 +19,7 @@ static func build(p: Planet) -> void:
 			if seat.x < flat: flat = seat.x; low = seat.y; best = dir
 			if flat < 9 or j == SPOTS - 1 and best == Vector3.ZERO: break
 		if best == Vector3.ZERO: continue
-		if still == null: var made := shape(p.body.theme); still = made[0]; turning = made[1]; for m: Mesh in [still] + turning.map(func(q): return q[0]): m.set_meta("closed", true)   # 箱や筒のような、閉じた部品だけで組んである (cut.gd)
+		if still == null: var made := shape(p.body.odd); still = made[0]; turning = made[1]; for m: Mesh in [still] + turning.map(func(q): return q[0]): m.set_meta("closed", true)   # 箱や筒のような、閉じた部品だけで組んである (cut.gd)
 		var n := MeshInstance3D.new(); var x := best.cross(Vector3(.3, .8, .5)).normalized().rotated(best, p.body.seed + i * 1.7); n.mesh = still
 		n.transform = Transform3D(Basis(x, best, x.cross(best)), best * (p.R + low)); n.set_meta("name", k[0]); n.set_meta("r", k[1]); n.set_meta("wall", k[2]); n.set_meta("top", k[3]); p.add_child(n); p.wonders.append(n)
 		for q in turning:   # ゆっくり回りつづける部分: [形, 姿勢, 一回りの秒数 (負なら逆回り)]
@@ -35,9 +35,9 @@ static func turn(p: Planet, dt: float, bodies: Array) -> void:
 		var go := minf(float(n.get_meta("go", 1.0)) + dt, 1)
 		for b in bodies: go = minf(go, clampf((p.rocks.gap(n, b[0], b[1], b[2] + 5) - b[2] - .8) / 3, 0, 1))
 		var pace: float = n.get_meta("pace", 1.0)
-		if STIR.has(p.body.theme):   # 背のある体だけが人 (bodies)
+		if STIR.has(p.body.odd):   # 背のある体だけが人 (bodies)
 			var want := 1.0; var r: float = n.get_meta("r")
-			for b in bodies: if b[1] > 0: want = lerpf(1, STIR[p.body.theme], smoothstep(r * 2.4, r, n.position.distance_to(b[0])))
+			for b in bodies: if b[1] > 0: want = lerpf(1, STIR[p.body.odd], smoothstep(r * 2.4, r, n.position.distance_to(b[0])))
 			pace = lerpf(want, pace, exp(-dt / 3)); n.set_meta("pace", pace)
 		n.set_meta("go", go); if go == 0: continue
 		var t: float = n.get_meta("t", 0.0) + dt * go * pace; n.set_meta("t", t)

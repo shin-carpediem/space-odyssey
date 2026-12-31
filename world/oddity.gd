@@ -6,7 +6,7 @@ static func facet(m: Mesh) -> Mesh:   # 面ごとに平らに光を返す、角�
 static func rock(b: Body, far: bool) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = b.seed
 	var base: Color = b.cols[3].lightened(.12); var o := []
-	match b.theme:
+	match b.odd:
 		"machine":   # 半ば埋もれた機械の残骸: 筐体、突き出た軸、灯の残る継ぎ目
 			var hull := Themes.mat(Color(.3, .31, .34), 0, .12, .5, 4); var dark := Themes.mat(Color(.1, .1, .12), 0, .12, .4, 8); var lamp := Themes.mat(Color(1, .42, .08), 1.6, 0, .4, 9)
 			for i in 4:

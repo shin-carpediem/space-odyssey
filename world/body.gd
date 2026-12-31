@@ -8,6 +8,8 @@ var name := ""
 var index := 0               # 星系内の番号
 var type := ""
 var theme := ""              # 文明。降りられる星には必ずある
+var odd := "":               # 野に転がる物と、立つ異物の種類 (Oddity、Marvels)。決めなければ、文明と同じ
+	get: return odd if odd else theme
 var pos := Vector3.ZERO
 var R := 0.0
 var seed := 0
