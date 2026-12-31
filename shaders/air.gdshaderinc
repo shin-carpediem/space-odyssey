@@ -12,7 +12,7 @@ vec3 earth_air(vec3 d){
 	vec3 air=mix(noon,dusk*smoothstep(-0.32,0.08,e),smoothstep(0.42,0.04,e)*0.9);
 	air+=vec3(1.0,0.9,0.7)*pow(max(s,0.0),60.0)*day*0.35; // 日のまわりのまぶしさ
 	float m=max(dot(d,air_moon.xyz),0.0); // 夜: 天頂は黒に近い藍、地平だけわずかに明るい。月のまわりに淡い光
-	return air+smoothstep(0.05,-0.25,e)*(mix(vec3(0.0021,0.0026,0.0088),vec3(0.0062,0.0088,0.0215),hz*hz)+vec3(0.45,0.60,0.95)*air_moon.w*(0.020*pow(m,24.0)+0.002*m));
+	return air+smoothstep(0.05,-0.25,e)*(mix(vec3(0.0021,0.0026,0.0088),vec3(0.0062,0.0088,0.0215),hz*hz)+vec3(0.45,0.60,0.95)*air_moon.w*(0.011*pow(m,220.0)+0.004*pow(m,24.0)+0.002*m));
 }
 float starlit(vec3 air){ return smoothstep(0.055,0.014,dot(air,vec3(0.2,0.7,0.1))); } // 明るい空では星は見えない。暮れると、先に暗くなる天頂から現れる
 // 夜は画面全体の彩度を落として、月明かりの下の地面の色を沈めている (heavens.gd)。空にあるものは、その分を先に足しておき、色を残す

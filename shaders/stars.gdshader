@@ -11,10 +11,10 @@ void vertex(){
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	POSITION.z=POSITION.w*-0.999999; // OpenGL の奥は -1
 #endif
-	POINT_SIZE=2.0+COLOR.a*7.0;
+	POSITION.xy+=(UV*2.0-1.0)*(3.0+COLOR.a*7.0)*max(VIEWPORT_SIZE.y/720.0,1.0)/VIEWPORT_SIZE*2.0*POSITION.w; // 点の大きさの指定は、ブラウザによって効かないので、向きを変えない板を置く
 }
 void fragment(){
-	float r=length(POINT_COORD-0.5)*2.0;
-	ALBEDO=COLOR.rgb*(0.4+COLOR.a*2.0)*fade*seen; ALPHA=pow(max(1.0-r,0.0),1.5);
+	float r=length(UV-0.5)*2.0;
+	ALBEDO=COLOR.rgb*(0.5+COLOR.a)*fade*seen; ALPHA=min(smoothstep(0.40,0.15,r)+0.35*pow(max(1.0-r,0.0),2.0),1.0);
 	ALBEDO=enc(ALBEDO);
 }

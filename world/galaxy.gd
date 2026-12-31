@@ -3,8 +3,6 @@ class_name Galaxy
 const SEED := 20261226
 const EARTH := 2                                    # 地球の番号
 const SUN := Color(1, .93, .78)                     # 日の色
-const CORE := Vector3(-150, 0, -85)                 # 夜空にひときわ明るい、銀河のまん中の向き
-const CORE_COL := Color(1, .6, .25)
 
 static func _rng(s: int) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()

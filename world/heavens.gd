@@ -61,33 +61,30 @@ func _ready() -> void:
 	_stars.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	add_child(_stars)
 
-# 星雲と夜空。ひときわ明るい星は、銀河のまん中
+# 月と惑星は、地球から見た向きだけを持つ景色。月は空に描き (sky.gdshader)、惑星は、またたかない明るい星として、日の通り道に沿って並ぶ
+const MOON := Vector3(-.26, .89, .37)       # 日から 115° 離れた、半月より少しふくらんだ月。昼の東京にも、夜のニューヨークにも出ている
+const WANDERERS := [[Vector3(.839, .035, -.544), Color(1, .97, .88, .5)], [Vector3(-.071, -.052, -.996), Color(.9, .84, .76, .2)], [Vector3(-.92, .052, .39), Color(1, .55, .32, .32)],
+	[Vector3(.259, -.035, .965), Color(1, .92, .78, .42)], [Vector3(.932, .035, .361), Color(1, .87, .62, .28)]]   # 金星、水星、火星、木星、土星
 func night() -> void:
-	_sky.set_shader_parameter("neb_a", Shape.v3(Color.from_hsv(.618, .75, .55)))
-	_sky.set_shader_parameter("neb_b", Shape.v3(Color.from_hsv(.948, .7, .5)))
-	_sky.set_shader_parameter("seed", 3.7)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Galaxy.CORE.normalized() * 1000]); arr[Mesh.ARRAY_COLOR] = PackedColorArray([Galaxy.CORE_COL])
+	_sky.set_shader_parameter("moon", MOON.normalized()); _sky.set_shader_parameter("milky", load("res://world/milky.png"))
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	var at := PackedVector3Array(); var tone := PackedColorArray(); var uv := PackedVector2Array()
+	for w in WANDERERS: for q in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]: at.append(w[0].normalized() * 1000); tone.append(w[1]); uv.append(q)
+	arr[Mesh.ARRAY_VERTEX] = at; arr[Mesh.ARRAY_COLOR] = tone; arr[Mesh.ARRAY_TEX_UV] = uv
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, arr)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_stars.mesh = mesh
 
-# 地球の夜: 太陽の光源は地面に遮られて空いているので、その夜の空でいちばん明るい星 (月や土星) の向きへ回して月明かりにする。光源も影も増やさない。
-# どの星も見えない所では、天の川の側からの弱い星明かり
-func _moonlight(eye: Vector3, light: Vector3, up: Vector3, near: Planet, planets: Array[Planet], dim: float) -> void:
-	var sum := (up + up.cross(Vector3(.3, .8, .52)).normalized() * .7).normalized() * .35; var moon := 0.0; pale = Vector4(0, 1, 0, 2)
-	for p in planets:
-		if p == near: continue
-		var to := p.position - eye; var d := to.normalized()
-		var lum := p.R * p.R / to.length_squared() * (1 - (light - p.position).normalized().dot(d)) * 180 * smoothstep(.0, .2, up.dot(d))   # 見かけの広さ × 満ち欠け
-		sum += d * lum * lum; if lum > moon: moon = lum; pale = Vector4(d.x, d.y, d.z, cos(minf(p.R / to.length() * 1.2, 1)))   # いちばん明るい一つだけ。葉がすき間をふさぐ (leaf.gdshader)
-	moon = minf(moon, 1); var dir := sum.normalized()
+# 地球の夜: 太陽の光源は地面に遮られて空いているので、月の向きへ回して月明かりにする。光源も影も増やさない。月の沈んだ所では、頭上からの弱い星明かり
+func _moonlight(up: Vector3, dim: float) -> void:
+	var d := MOON.normalized(); var moon := smoothstep(.0, .2, up.dot(d))
+	var dir := ((up + up.cross(Vector3(.3, .8, .52)).normalized() * .7).normalized() * .35 + d * moon).normalized()
+	pale = Vector4(d.x, d.y, d.z, cos(.045)) if moon > 0 else Vector4(0, 1, 0, 2)   # 葉がすき間をふさぐ (leaf.gdshader)
 	sun.look_at_from_position(Vector3.ZERO, -dir, Vector3.UP if absf(dir.y) < .95 else Vector3.RIGHT)
 	sun.light_color = Color(.62, .77, 1); sun.light_energy = lerpf(.20, .31, moon) * dim
-	RenderingServer.global_shader_parameter_set("air_moon", Vector4(dir.x, dir.y, dir.z, moon * dim))
+	RenderingServer.global_shader_parameter_set("air_moon", Vector4(d.x, d.y, d.z, moon * dim))
 
-var pale := Vector4(0, 1, 0, 2)   # 地球の夜空でいちばん明るい星の向きと、その広がり (cos)。2 は、ない
+var pale := Vector4(0, 1, 0, 2)   # 夜空の月の向きと、その広がり (cos)。2 は、ない
 var crypt := 0.0   # 神殿のまわりの薄暗さ 0〜1。main が毎コマ入れる
 var shelter := 0.0   # 石室の奥にいる度合い 0〜1。同上。中の暗さは石の側 (shaders/crypt.gdshaderinc) が作るので、ここでは外の景色を変えない
 # eye: カメラの位置、light: 恒星の位置 。戻り値は、灯りが要る暗さか
@@ -137,7 +134,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	_star_mat.set_shader_parameter("fade", 1 - a * day)
 	var earth := near != null and near.body.map
 	var dim := smoothstep(-.12, -.3, e) * a if earth else 0.0   # 地球の夜の深さ
-	if dim > 0: _moonlight(eye, light, up, near, planets, dim)
+	if dim > 0: _moonlight(up, dim)
 	else: RenderingServer.global_shader_parameter_set("air_moon", Vector4(0, 1, 0, 0)); pale = Vector4(0, 1, 0, 2)
 	RenderingServer.global_shader_parameter_set("pale", pale)
 	var haze := (col * .75).lerp(Color(.9, .5, .3), .35 * smoothstep(.35, 0, e)) * day
