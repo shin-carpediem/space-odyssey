@@ -179,7 +179,7 @@ func _draw_marks() -> void:
 		c.draw_rect(Rect2(box.position, Vector2(w, 23)), Color(PLATE, .7 * col.a)); text(c, s + Vector2(0, -21), m[2], SMALL, col.lerp(Color(1, 1, 1, col.a), .35), true, -1, false)   # 淡いとき、縁取りは字をつぶすので付けない
 
 func _diamond(s: Vector2, r: float, col: Color) -> void:
-	c.draw_polyline(PackedVector2Array([s + Vector2(0, -r), s + Vector2(r, 0), s + Vector2(0, r), s + Vector2(-r, 0), s + Vector2(0, -r)]), col, 1.5, true)
+	ring(c, s, r, col, 1.5, 4)
 
 # 画面の外の敵は、来る向きだけを小さな三角で示す
 func _threat(pos: Vector3, col: Color) -> void:
@@ -188,7 +188,7 @@ func _threat(pos: Vector3, col: Color) -> void:
 	var v := Vector2(local.x, -local.y).normalized()
 	if v == Vector2.ZERO: v = Vector2.DOWN
 	var s := c.size / 2 + v * c.size.y * .34
-	c.draw_colored_polygon(PackedVector2Array([s + v * 14, s + v.orthogonal() * 7, s - v.orthogonal() * 7]), col)
+	c.draw_primitive(PackedVector2Array([s + v * 14, s + v.orthogonal() * 7, s - v.orthogonal() * 7]), [col, col, col], [])
 
 func _aim() -> Vector2:   # 船の鼻先が向いている、画面の点
 	var at: Vector3 = g.ship.position - g.ship.basis.z * 700

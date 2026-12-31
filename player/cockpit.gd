@@ -1,19 +1,21 @@
 class_name Cockpit extends Node3D
-# 操縦席。原点がパイロットの目、正面が -Z。計器は SubViewport に毎フレーム描く。
+# 操縦席。原点がパイロットの目、正面が -Z。計器は SubViewport に描く。動く物だけを毎コマ、動かない線は一度だけ (わけは hud.gd の fresh)。
 const EYE := Vector3(0, 1.0, -1.4)   # 船体座標での目の位置
 const CY := Color(.45, .9, 1)
 var g: Game
 var vp := SubViewport.new()
 var ui := Control.new()
+var under := Control.new()   # 計器の、動かない物。下に敷く分と、上に重ねる分
+var over := Control.new()
 var stick := Node3D.new()
 var throttle := Node3D.new()
 
 func _ready() -> void:
 	position = EYE
 	vp.size = Vector2i(1500, 340); vp.disable_3d = true
-	ui.size = vp.size
-	ui.draw.connect(_draw_ui)
-	vp.add_child(ui); add_child(vp)
+	ui.draw.connect(_draw_ui); under.draw.connect(_draw_under); over.draw.connect(_draw_over)
+	for n in [under, ui, over]: n.size = vp.size; vp.add_child(n)
+	add_child(vp)
 	var T := Themes
 	var dark := T.mat(Color(.07, .075, .085), 0, 0, .7, 9)
 	var edge := T.mat(Color(.5, .5, .52), 0, .9, .28, 8)
@@ -93,46 +95,53 @@ func _t(p: Vector2, s: String, size: int, col := CY) -> void:
 func _tc(p: Vector2, s: String, size: int, col := CY) -> void:
 	_t(p - Vector2(g.hud.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2, 0), s, size, col)
 
+const LEVEL := Vector2(250, 172)   # 水平儀の真ん中と半径
+const RR := 112.0
+const RADAR := Vector2(750, 176)
+func _draw_under() -> void:
+	under.draw_rect(Rect2(0, 0, 1500, 340), Color(.008, .02, .03))
+	for i in 3: under.draw_rect(Rect2(i * 500 + 8, 8, 484, 324), Color(CY, .25), false, 2)
+	under.draw_circle(LEVEL, RR, Color(.03, .2, .36))
+	for i in 3: under.draw_arc(RADAR, 45.0 * (i + 1), 0, TAU, 48, Color(CY, .3), 1.5, true)
+	for i in 4: under.draw_line(RADAR, RADAR + Vector2.from_angle(i * PI / 2) * 135, Color(CY, .2), 1)
+
+func _draw_over() -> void:
+	var c := LEVEL; over.draw_arc(c, RR, 0, TAU, 64, CY, 3, true)
+	over.draw_polyline(PackedVector2Array([c + Vector2(-48, 0), c + Vector2(-16, 0), c + Vector2(0, 13), c + Vector2(16, 0), c + Vector2(48, 0)]), Color(1, .75, .2), 5, true)
+	c = RADAR; over.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -11), c + Vector2(8, 8), c + Vector2(-8, 8)]), Color.WHITE)
+
 func _draw_ui() -> void:
-	ui.draw_rect(Rect2(0, 0, 1500, 340), Color(.008, .02, .03))
-	for i in 3: ui.draw_rect(Rect2(i * 500 + 8, 8, 484, 324), Color(CY, .25), false, 2)
 	var dim := Color(CY, .5)
 	var ship := g.ship
 	var up := Vector3.UP
 	var land: bool = g.near != null and g.near.landable and g.alt < 2500
 	if land: up = (ship.position - g.near.position).normalized()
 	# 左: 水平儀と速度・高度
-	var c := Vector2(250, 172)
+	var c := LEVEL
 	var pit := asin(clampf(-ship.basis.z.dot(up), -1, 1)); var rol := atan2(ship.basis.x.dot(up), ship.basis.y.dot(up))
 	var across := Vector2(cos(rol), sin(rol)); var down := Vector2(-across.y, across.x)
-	const RR := 112.0
 	var off := clampf(pit * 170, -RR + 2, RR - 2)
-	var ground := PackedVector2Array(); var half := acos(clampf(off / RR, -1, 1))
-	for i in 25:
-		var a := lerpf(-half, half, i / 24.0)
-		ground.append(c + down * cos(a) * RR + across * sin(a) * RR)
-	ui.draw_circle(c, RR, Color(.03, .2, .36)); ui.draw_colored_polygon(ground, Color(.27, .17, .07))
+	var half := acos(clampf(off / RR, -1, 1)); var mud := Color(.27, .17, .07); var was := PackedVector2Array()
+	for i in 13:   # 地面。横に切った帯を並べる
+		var a := half * i / 12.0; var y := c + down * cos(a) * RR; var x := across * sin(a) * RR
+		if i > 0: ui.draw_primitive(PackedVector2Array([was[0], was[1], y + x, y - x]), [mud, mud, mud, mud], [])
+		was = PackedVector2Array([y - x, y + x])
 	for i in range(-3, 4):
 		var y := pit * 170 + i * 34
 		var w := 60.0 if i == 0 else 26.0
 		if absf(y) < 92: ui.draw_line(c + down * y - across * w, c + down * y + across * w, Color(1, 1, 1, .8), 2, true)
-	ui.draw_arc(c, RR, 0, TAU, 64, CY, 3, true)
-	ui.draw_polyline(PackedVector2Array([c + Vector2(-48, 0), c + Vector2(-16, 0), c + Vector2(0, 13), c + Vector2(16, 0), c + Vector2(48, 0)]), Color(1, .75, .2), 5, true)
 	# 速さと高さは、数字ではなく目盛りの伸びで見せる
 	for q in [["速度", 28.0, Hud.speed_k(ship.speed)], ["高度", 426.0, Hud.alt_k(g.alt)]]:
 		_t(Vector2(q[1] - 4, 44), q[0], 20, dim)
 		for i in 18: ui.draw_rect(Rect2(q[1], 305 - i * 14, 46, 10), (Color(1, .5, .15) if i > 14 and q[0] == "速度" else CY) if q[2] > i / 18.0 else Color(CY, .12))
 	# 中央: レーダー(上が前方)
-	c = Vector2(750, 176)
-	for i in 3: ui.draw_arc(c, 45.0 * (i + 1), 0, TAU, 48, Color(CY, .3), 1.5, true)
-	for i in 4: ui.draw_line(c, c + Vector2.from_angle(i * PI / 2) * 135, Color(CY, .2), 1)
+	c = RADAR
 	var sw := Time.get_ticks_msec() * .0022
 	for i in 14: ui.draw_line(c, c + Vector2.from_angle(sw - i * .035) * 135, Color(.3, 1, .7, .3 - i * .02), 3)
-	ui.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -11), c + Vector2(8, 8), c + Vector2(-8, 8)]), Color.WHITE)
 	var blip := func(pos: Vector3, col: Color, size: float) -> Vector2:
 		var l: Vector3 = ship.basis.inverse() * (pos - ship.position)
 		var q := c + Vector2(l.x, l.z).normalized() * 135 * clampf(log(1 + l.length() / 60) / log(1 + 2e5 / 60), .1, 1)
-		ui.draw_circle(q, size, col)
+		Hud.disc(ui, q, size, col)
 		return q
 	for p in g.planets:
 		blip.call(p.position, Color(.45, .7, 1), 7.0)

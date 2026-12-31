@@ -86,12 +86,12 @@ func _draw() -> void:
 		if map and not b[0] in ["map", "pause"]: continue
 		var on: bool = b[0] in _roles.values() or (b[0] == "boost" and _run)
 		var lit: float = 1 - .65 * g.magic.hush if b[0] == "cast" else 1.0   # 技を使えない街の中では、静かに暗くなる
-		draw_circle(b[2], b[3], Color(1, 1, 1, (.3 if on else .1) * lit)); draw_arc(b[2], b[3], 0, TAU, 40, Color(1, 1, 1, (.9 if on else .45) * lit), 3 if on else 2, true)
+		Hud.disc(self, b[2], b[3], Color(1, 1, 1, (.3 if on else .1) * lit)); Hud.ring(self, b[2], b[3], Color(1, 1, 1, (.9 if on else .45) * lit), 3 if on else 2)
 		var fs := int(b[3] * (.75 if b[1].length() == 1 else .42)); var w := font.get_string_size(b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string(font, b[2] + Vector2(-w / 2, fs * .36), b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, .85 * lit))
 	if map: return
 	if "stick" in _roles.values():
-		draw_arc(_from, STICK, 0, TAU, 48, Color(1, 1, 1, .4), 2, true); draw_circle(_from + _tilt * STICK, 42, Color(1, 1, 1, .3))
+		Hud.ring(self, _from, STICK, Color(1, 1, 1, .4), 2); Hud.disc(self, _from + _tilt * STICK, 42, Color(1, 1, 1, .3))
 	if size.y > size.x:
 		var t := "横向きにすると遊びやすくなります"; var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 		draw_string(font, Vector2((size.x - w) / 2, size.y * .42), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22)

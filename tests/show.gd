@@ -80,12 +80,20 @@ func marking(earth: Planet) -> void:
 	var up := (g.walker.pos - earth.position).normalized()
 	for i in 12: g.walker.facing = g.walker.facing.rotated(up, TAU / 12); await quiet("歩いているとき"); apart()
 
+func gauges() -> void:   # 計器。動かない線は、乗り降りしても描き直さない。毎コマ描く側は、番号を使う形 (丸、輪、折れ線、多角形) を使わない
+	var pit: Cockpit = g.ship.pit; var drew := [0, 0]; pit.under.draw.connect(func(): drew[0] += 1); pit.over.draw.connect(func(): drew[0] += 1); pit.ui.draw.connect(func(): drew[1] += 1)
+	await frames(20); check(drew[0] == 0 and pit.visible and drew[1] >= 18, "動く物は毎コマ描き、動かない線は描き直さない %s" % [drew])
+	for q in [["res://player/cockpit.gd", "ui\\."], ["res://ui/hud.gd", "c\\."], ["res://ui/touch.gd", ""]]:
+		var costly := RegEx.create_from_string("(?m)^[^#\\n]*(?<![\\w.])" + q[1] + "draw_(circle|arc|polyline|polygon|colored_polygon)\\(").search(FileAccess.get_file_as_string(q[0]))
+		check(costly == null, "%s は、毎コマ番号を使わない %s" % [q[0], costly.get_string() if costly else ""])
+
 func flying(earth: Planet) -> void:
 	title = "船"
 	g.settle_ship(); await boarded(); var sun: Vector3 = (g.star.global_position - earth.global_position).normalized()
 	await ship_at(earth, sun, 9000); var most := 0
 	for inside in [true, false]:
 		g.ship.cockpit = inside; await frames(3)
+		if inside: await gauges()
 		for i in 10:
 			var f := sun.rotated(sun.cross(Vector3.UP).normalized(), sin(i) * .3).rotated(Vector3.UP, i * TAU / 10); g.ship.basis = Basis.looking_at(f); g.ship.speed = 300 * i
 			g.ship.cam_rot = g.ship.quaternion; var all := await quiet("船"); apart(); most = maxi(most, g.hud._seen.size())
@@ -119,4 +127,5 @@ func touching() -> void:
 	var z: float = g.hud.zoom; check(not g.hud.solar, "狭めると、銀河の図")
 	for q in [[0, Vector2(300, 200)], [1, Vector2(400, 200)]]: var e := InputEventScreenTouch.new(); e.index = q[0]; e.position = q[1]; e.pressed = true; pads._input(e)
 	var d := InputEventScreenDrag.new(); d.index = 1; d.position = Vector2(500, 200); pads._input(d); near_eq(g.hud.zoom / z, 2, .01, "二本の指を広げると拡大"); g.hud.zoom_by(9); check(g.hud.solar, "寄ると、太陽系の図")
+	for q in [[340, false, "二本の指で縮めると、銀河の図"], [1200, true, "二本の指で広げると、太陽系の図"]]: d.position.x = q[0]; pads._input(d); eq(g.hud.solar, q[1], q[2])
 	g.set_map(false); Controls.touch = false
