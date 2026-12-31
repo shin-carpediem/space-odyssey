@@ -180,11 +180,11 @@ func _foot(i: int, a: float) -> float:
 	for k in range(i, steps.size()): if _on(k, a) > .5: return steps[k].x + BRIM
 	return 0.0
 
-# 段にたまる湖。崖の裾から堰の内側まで
+# 段にたまる湖。崖の裾から堰の内側まで。網を細かくするのは、堰の欠け方 (breakage.gd) が、この点を見て水の抜ける欠けを避けるため
 func _lake(q: Vector3) -> ArrayMesh:
 	var at := func(i: int, j: int) -> Array:
-		var a := lerpf(-flank.y, flank.y, j / 90.0); var p := heart + _to(a) * lerpf(face(a, q.x + 1.6) - 3, _brim(q, a) - .3, i / 3.0) - _to(a) * 5 * (1 - _on(steps.find(q), a)); return [Vector3(p.x, q.x + BRIM, p.y), Color.WHITE, Vector2.ZERO, Vector2.ZERO]
-	return Cascade.grid(90, 3, at, false)
+		var a := lerpf(-flank.y, flank.y, j / 160.0); var p := heart + _to(a) * lerpf(face(a, q.x + 1.6) - 3, _brim(q, a) - .3, i / 6.0) - _to(a) * 5 * (1 - _on(steps.find(q), a)); return [Vector3(p.x, q.x + BRIM, p.y), Color.WHITE, Vector2.ZERO, Vector2.ZERO]
+	return Cascade.grid(160, 6, at, false)
 
 # 茂る木の立つ所: 段の上、滝つぼの岸、落ち口のあいだの岩と崖の上の縁
 func grove() -> Array:
