@@ -1,30 +1,17 @@
 // 地球でない星の地表。文明ごとに、地面そのものが見慣れない理屈でできている。模様は歩く目の高さから宇宙まで、同じものが続いて見える
 // 地球の土の絵 (terrain.gdshader) には入れず、地球でない星だけが読む (Shape.variant の ELSE)。style は Themes.LOOK の番号
-// 1近未来: 等高線に光を通した段丘  2電脳: 黒曜石の六角と走る信号  3古代: 金の筋の走る大理石  4蒸気: 緑青と錆に埋もれた歯車の化石
-// 6機械: 継ぎ合わせた鋼板と回路  7水晶: gem_ground.gdshaderinc
+// 1近未来: 等高線に光を通した段丘  2電脳: 黒曜石の六角と走る信号  4蒸気: 緑青と錆に埋もれた歯車の化石  7水晶: gem_ground.gdshaderinc
 vec2 cube_uv(vec3 d){ vec3 a=abs(d); return a.y>=max(a.x,a.z)?d.xz/a.y:(a.x>=a.z?d.zy/a.x:d.xy/a.z); } // 面の境でしか途切れない平らな座標
 float hash2(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float line(float x,float w,float aa){ return smoothstep(w+aa,w,abs(x))*clamp(w*2.5/(w+aa),0.0,1.0); } // 遠くでは細らせず、淡くする
 vec4 hexes(vec2 p){ const vec2 s=vec2(1.0,1.7320508); vec4 c=floor(vec4(p,p-vec2(0.5,1.0))/s.xyxy)+0.5; vec4 h=vec4(p-c.xy*s,p-(c.zw+0.5)*s);
 	vec4 o=dot(h.xy,h.xy)<dot(h.zw,h.zw)?vec4(h.xy,c.xy):vec4(h.zw,c.zw+0.5); vec2 q=abs(o.xy); return vec4(0.5-max(dot(q,s*0.5),q.x),o.zw,0.0); } // 縁までの距離、番号
-vec3 rainbow(float t){ return 0.5+0.5*cos(6.2832*(t+vec3(0.0,0.33,0.67))); }
 
 void alien(int style,vec3 up,vec3 view,float R,float h,float dist,float rocky,float big,float mid,float patch_n,vec4 g1,vec4 g2,vec4 g3,float t,inout vec3 col,inout float bh,inout float ro,inout float metal,inout vec3 glow){
 	vec2 q=cube_uv(up)*R; vec2 fw=fwidth(q); float aa=clamp(max(fw.x,fw.y),0.004,200.0); // 面の境で跳ねた値は使わない
 	if(aa>100.0) aa=dist*0.002;
 	float flat_k=1.0-rocky; float fine_k=smoothstep(0.6,0.05,aa); float lum=dot(col,vec3(0.3,0.6,0.1));
-	if(style==6){
-		vec2 c=floor(q/9.0); vec2 f=fract(q/9.0)*9.0; float s=hash2(c); float n=s<0.35?1.0:(s<0.7?2.0:4.0); // 大板・四つ割り・小板
-		vec2 sub=floor(f/(9.0/n)); vec2 sf=fract(f/(9.0/n))*(9.0/n); vec2 e=min(sf,9.0/n-sf); float d=min(e.x,e.y); float id=hash2(c*7.0+sub+3.0); float far_k=smoothstep(0.8,4.0,aa); vec2 w2=q/520.0; float hb=hash2(floor(w2)+11.0); float nb=hb<0.25?1.0:(hb<0.6?2.0:4.0); vec2 w3=fract(w2)*nb; float slab=hash2(floor(w2)*5.0+floor(w3)+2.0); float gap=line((0.5-max(abs(fract(w3.x)-0.5),abs(fract(w3.y)-0.5)))*520.0/nb,2.5,aa); // 遠くでは小さな板をならし、大小の大板の継ぎ目に替える
-		float seam=line(d,0.045,aa); float bolt=smoothstep(0.09,0.05,length(e-0.45))*fine_k;
-		vec3 plate=vec3(0.13,0.14,0.16)*mix(0.35+1.5*id*id,0.45+1.1*slab,far_k)*(1.0-0.6*gap)*(0.75+0.5*g2.b); plate=mix(plate,vec3(0.24,0.11,0.05)*(0.6+0.8*g1.g),smoothstep(0.55,0.8,patch_n+(g2.g-0.4)*0.5)*0.7); // 錆
-		float bus=line(abs(sf.x-4.5/n)-0.35,0.06,aa)*step(0.62,id)+line(abs(sf.y-4.5/n)-0.35,0.06,aa)*step(id,0.22);
-		float run=smoothstep(0.85,1.0,fract((sf.x+sf.y)*0.05+id*9.0-t*0.25));
-		vec3 cliff=vec3(0.15,0.16,0.18)*(0.6+0.8*g2.b)*(0.7+0.5*step(0.5,fract(h/3.0))); // 切り立った所は、機関の断面のような層
-		col=mix(plate*(1.0-0.75*seam)*(1.0+0.6*bolt),cliff,rocky);
-		glow+=vec3(1.0,0.42,0.08)*(bus*(0.25+1.6*run)*(1.0-far_k)+gap*far_k*step(0.55,slab)*0.35)*flat_k+vec3(1.0,0.35,0.06)*line(fract(h/12.0)-0.5,0.012,aa*0.1)*rocky*0.9;
-		bh+=(id*0.10*fine_k-seam*0.05*fine_k+bolt*0.03+bus*0.02)*flat_k+rocky*0.25*step(0.5,fract(h/3.0)); ro=mix(0.42,0.6,g1.g); metal=0.12;
-	}else if(style==4){
+	if(style==4){
 		vec2 c=floor(q/150.0); vec2 o=vec2(hash2(c),hash2(c+17.0))*0.4+0.3; vec2 f=q-(c+o)*150.0; float r=22.0+24.0*hash2(c+5.0); float d=length(f); float an=atan(f.y,f.x)+hash2(c+9.0)*6.28;
 		float n=floor(r*0.7); float tooth=smoothstep(-0.35,0.35,sin(an*n)); float rim=r+3.2*tooth; float gear=smoothstep(aa+0.4,-aa-0.4,d-rim); float hole=smoothstep(aa+0.4,-aa-0.4,d-r*0.16);
 		float spoke=smoothstep(0.55,0.75,abs(sin(an*3.0))); float web=smoothstep(r*0.24,r*0.24+1.0,d)*smoothstep(r*0.78,r*0.78-1.0,d)*spoke; gear*=(1.0-hole)*(1.0-web); gear*=step(0.25,hash2(c+31.0))*flat_k; // 歯車の化石
@@ -40,10 +27,6 @@ void alien(int style,vec3 up,vec3 view,float R,float h,float dist,float rocky,fl
 		col=mix(col,lay*(0.55+0.6*mix(g2.g,g2.b,rocky)+0.3*g1.g),mix(0.72,0.95,rocky)); col*=mix(1.0,0.62,smoothstep(0.25,0.0,band)); // 段の影
 		glow+=mix(vec3(0.05,0.75,0.95),vec3(0.4,1.0,1.0),main_k)*ring*(0.10+0.9*main_k*smoothstep(0.55,1.0,vnoise(vec3(q*0.02,t*0.4))))*smoothstep(0.7,0.2,aw);
 		bh+=smoothstep(0.1,0.6,band)*mix(0.1,0.7,rocky)*smoothstep(500.0,60.0,dist);
-	}else if(style==3){
-		float m1=abs((vnoise(vec3(q*0.011,3.0))+0.6*(big-0.5))-0.5), m2=abs(vnoise(vec3(q*0.09,4.0))+0.5*(mid-0.5)-0.5);
-		vec3 marble=mix(vec3(0.56,0.53,0.48),vec3(0.30,0.31,0.34),smoothstep(0.16,0.0,m2)*0.55)*(0.6+0.55*g2.b); float gold=max(line(m1,0.010,aa*0.012),line(m2,0.012,aa*0.09)*0.6);
-		float bare=max(rocky,smoothstep(0.56,0.66,patch_n)*0.9); col=mix(col,marble,bare*0.92); col=mix(col,vec3(0.75,0.48,0.12)*(0.7+0.5*g1.b),gold*bare); metal=0.2*gold*bare; ro=mix(ro,0.35,gold*bare); glow+=vec3(0.9,0.55,0.12)*gold*bare*0.10;
 	}else if(style==2){
 		vec4 x=hexes(q/7.0); float id=mix(hash2(x.yz),0.5,smoothstep(0.8,3.0,aa)); float e=x.x*7.0; float edge=line(e,0.05,aa); float wave=pow(max(0.0,sin(length(q-floor(q/600.0)*600.0-300.0)*0.035-t*1.6+hash2(floor(q/600.0))*6.28)),18.0)*step(0.45,hash2(floor(q/600.0)+3.0)); float on=step(0.86,id);
 		vec3 glass=vec3(0.035,0.025,0.06)*(0.6+1.2*id)+col*0.18; col=mix(glass*(0.7+0.5*g1.b),vec3(0.05,0.03,0.09)*(0.4+1.1*g2.b),rocky);
