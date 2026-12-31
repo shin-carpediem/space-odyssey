@@ -13,9 +13,8 @@ func table() -> void:
 
 func shares() -> void:
 	title = "割合"; seed(5); const N := 1200
-	for id in [Galaxy.START] + Galaxy.KEEP.keys():
-		if id != g.progress.sys_id: g.load_system(id); await frames(2)
-		for p: Planet in g.planets.filter(func(q): return q.landable and not q.body.map): share(p, N)
+	for p: Planet in g.planets.filter(func(q): return q.landable and not q.body.map): share(p, N)
+	var ice := planet("エウロパ"); eq([Haunts.place(ice, Gem.CROWN), Haunts.place(ice, -Gem.CROWN)], ["水晶の峰", "エウロパ"], "エウロパは、水晶の峰の土地だけ、出るものがちがう")
 func share(p: Planet, N: int) -> void:
 	check(Haunts.PLACES.has(p.body.name), p.body.name + " の行がある"); if not Haunts.PLACES.has(p.body.name): return
 	var seen := {}; for i in N: var k := Haunts.pick(p, Vector3.UP); seen[k] = seen.get(k, 0) + 1

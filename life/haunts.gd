@@ -3,8 +3,8 @@ class_name Haunts
 # 場所: [ここでしか会えない土地の姿, ほかに出る種類や姿…]。懸層岩はどの場所にも、今までと同じ割合で出る。遺構の番人は ward.gd
 const PLACES := {
 	"森": ["苔巨神", "泥甲獣"], "草原": ["草根獣", "巨神"], "砂漠と乾いた谷": ["白土獣", "鉱脈蛇"], "雪山と岩山": ["霜鉱蛇", "巨神"], "岸と湿った所": ["葦泥獣", "巨神"], "街の近く": ["赤鉄蛇", "泥甲獣"],
-	"水星": ["鋼輪蛇", "創星輪"], "金星": ["真鍮獣", "冥星鎌"], "月": ["月塵獣", "虚星渦"], "火星": ["赤砂蛇", "創星輪"], "エウロパ": ["水晶蛇", "氷星嵐"], "ガニメデ": ["白亜神", "冥星鎌"], "チタニア": ["糖殻獣", "創星輪"], "トリトン": ["黒硝蛇", "虚星渦"],
-	"ミララン V": ["砂岩鎌", "鉱脈蛇"], "リゲタイル V": ["氷殻獣", "氷星嵐"], "シリディア I": ["晶星渦", "氷星嵐"], "ケルノス II": ["熔岩蛇", "冥星鎌"], "ケルノス III": ["緑星輪", "虚星渦"]}
+	"水星": ["鋼輪蛇", "創星輪"], "金星": ["真鍮獣", "冥星鎌"], "月": ["月塵獣", "虚星渦"], "火星": ["赤砂蛇", "創星輪"], "エウロパ": ["水晶蛇", "氷星嵐"], "ガニメデ": ["白亜神", "冥星鎌"], "トリトン": ["黒硝蛇", "虚星渦"],
+	"水晶の峰": ["晶星渦", "氷星嵐"]}
 const ELSEWHERE := ["冥星鎌", "氷星嵐", "創星輪", "虚星渦"]   # 表に無い星
 const ONLY := .5                # 懸層岩を除いた出番のうち、ここだけの姿の分
 const OUTSKIRTS := 400.0        # 街の縁から、ここまでが「街の近く」
@@ -23,15 +23,11 @@ const FORMS := {
 	"赤砂蛇": {"of": "鉱脈蛇", "skin": "8a4a2c", "accent": "c8683a", "vein": "ffd090", "soil": "b8582c", "fall": "c8683a", "look": {"shine": .2}, "bits": [["slab", 130, .80, "any", "back", "7a3418", "d8804c", {}]]},
 	"水晶蛇": {"of": "鉱脈蛇", "skin": "6a78b8", "accent": "c8c0ff", "vein": "b0a0ff", "soil": "8a90c0", "fall": "d0ccff", "look": {"shine": 1.6}, "bits": [["shard", 150, .85, "any", "back", "5a5ab0", "e0d8ff", {"gloss": 1.0, "glow": .35}]]},
 	"白亜神": {"of": "巨神", "skin": "d8d0c0", "accent": "c89a34", "vein": "ffd870", "fall": "e8e0d0", "look": {"coat": 15, "veins": 0.0}, "bits": [["slab", 60, .11, "up", "out", "c8b078", "f4e4b8", {"gloss": .3}], ["slab", 50, .15, "any", "out", "b8b0a0", "f0e8dc", {"gloss": .3}]]},
-	"糖殻獣": {"of": "泥甲獣", "look": {"muck": 0.80}, "skin": "4a2616", "soil": "f4dce0", "stone": "f8f0e4", "vein": "ff70b0", "fall": "ffe4ec", "bits": [["bead", 90, .34, "up", "out", "ff5a90", "ffd04a", {"gloss": .9}], ["icicle", 70, .34, "low", "hang", "fff4f0", "ffc0d8", {"gloss": .8}], ["lump", 30, .40, "up", "up", "ffffff", "fff0f4", {"gloss": .4}]]},
 	"黒硝蛇": {"of": "鉱脈蛇", "skin": "0c0c16", "accent": "2a1040", "vein": "ff30c0", "soil": "14141e", "fall": "c040ff", "look": {"shine": 2.0}, "bits": [["slab", 90, .70, "any", "back", "08080e", "20f0ff", {"gloss": 1.0, "glow": .7}], ["shard", 50, .55, "up", "back", "100818", "ff30c0", {"gloss": 1.0, "glow": 1.0}]]},
-	"砂岩鎌": {"of": "冥星鎌", "skin": "a87a4c", "accent": "e0b880", "vein": "ffb040", "fall": "e0c090", "bits": [["slab", 60, .20, "any", "out", "8a5a30", "e8c490", {}], ["lump", 40, .16, "any", "out", "b88a58", "e8cca0", {}]]},
-	"氷殻獣": {"of": "泥甲獣", "look": {"muck": 0.30}, "skin": "2a4a6a", "soil": "c0dcee", "stone": "a0c8e0", "vein": "70e0ff", "fall": "e8f4fc", "bits": [["icicle", 90, .44, "low", "hang", "d8ecf8", "80c4ec", {"gloss": 1.0, "glow": .12}], ["shard", 80, .26, "up", "back", "80b0d8", "e8f8ff", {"gloss": 1.0, "glow": .2}]]},
-	"晶星渦": {"of": "虚星渦", "skin": "4a3a8a", "accent": "b0a0ff", "vein": "e0b0ff", "fall": "d8c8ff", "bits": [["shard", 100, .24, "any", "out", "5040a0", "f0d8ff", {"gloss": 1.0, "glow": .6}]]},
-	"熔岩蛇": {"of": "鉱脈蛇", "skin": "1c1412", "accent": "3a1408", "vein": "ff5a10", "soil": "241814", "fall": "ff7a20", "look": {"shine": .3}, "bits": [["slab", 110, .75, "any", "out", "ff4a08", "1a1210", {"glow": .0}], ["bead", 70, .40, "any", "out", "ff3000", "ffb030", {"glow": 1.6}]]},
-	"緑星輪": {"of": "創星輪", "skin": "2c5a34", "accent": "a0d060", "vein": "e0ff80", "fall": "70b040", "bits": [["leaf", 80, .26, "any", "out", "1c4a24", "9ade58", {"sway": .02}], ["strand", 50, .34, "low", "hang", "244a20", "ffa0d0", {"sway": .04, "glow": .15}]]}}
+	"晶星渦": {"of": "虚星渦", "skin": "4a3a8a", "accent": "b0a0ff", "vein": "e0b0ff", "fall": "d8c8ff", "bits": [["shard", 100, .24, "any", "out", "5040a0", "f0d8ff", {"gloss": 1.0, "glow": .6}]]}}
 
 static func place(p: Planet, dir: Vector3) -> String:
+	if p.body.gem and Gem.bloom(dir) > .5: return "水晶の峰"
 	if not p.body.map: return p.body.name
 	if p.in_city(dir, OUTSKIRTS): return "街の近く"
 	match p.ecotope(dir):

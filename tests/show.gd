@@ -92,7 +92,7 @@ func flying(earth: Planet) -> void:
 			check(all.has("速度") and all.has("高度") and not all.any(func(t): return t.contains("訪れた")), "速さと高さは目盛りで出る")
 	check(most > 0, "宇宙でも、視線の先の星の名は出る"); credit("船")
 	check(Hud.speed_k(9000) == 1 and Hud.speed_k(400) > Hud.speed_k(100) and Hud.alt_k(20000) == 1 and Hud.alt_k(500) > Hud.alt_k(50), "目盛りは速さと高さで伸びる")
-	g.set_map(true); g.hud.sel = 3; g.hud._refresh(); await frames(2); check(not digit.search(g.hud.info.text) and not digit.search(g.hud.jump_btn.text), "星図に数字が出ない " + g.hud.info.text); await quiet("星図"); credit("星図"); g.set_map(false)
+	g.set_map(true); g.hud.sel = 0; g.hud._refresh(); await frames(2); check(not digit.search(g.hud.info.text) and not digit.search(g.hud.jump_btn.text), "星図に数字が出ない " + g.hud.info.text); await quiet("星図"); credit("星図"); g.set_map(false)
 	g.hud.menu.open(); await frames(2); credit("設定")
 	for l in g.hud.menu.find_children("*", "Label", true, false): check(not digit.search(l.text), "設定に数字が出ない " + l.text)
 	g.hud.menu.close()

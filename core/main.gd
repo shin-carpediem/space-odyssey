@@ -57,8 +57,8 @@ func _ready() -> void:
 	cam.add_child(lamp)
 	var warm := OmniLight3D.new(); warm.omni_range = 220; warm.light_energy = .0001; cam.add_child(warm)   # 見えない灯り。技の灯りが初めて点く瞬間に、見えている物すべての描き方を作り直して画面が止まるのを防ぐ
 	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam); Pelt.warm(cam); Rebirth.warm(cam); Town.warm(cam); Crash.warm_first(cam); heavens.warm(cam)
-	load_system(progress.sys_id)
-	if progress.sys_id == Galaxy.START: _start_by_city()
+	load_system(progress.sys_id, progress.wake)
+	if progress.sys_id == Galaxy.START and progress.wake == Progress.EARTH: _start_by_city()
 	if not OS.has_feature("web"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # ブラウザは、クリックされる前にマウスを捕まえようとすると断ってエラーを出す。クリックは _input が受ける
 	if progress.visited.size() > 1: hud.say(progress.here().name + " に帰還", 6)
 
@@ -84,7 +84,7 @@ func _start_by_city() -> void:
 	hud.say(p.body.label(), 5)
 
 # --- 星系 ---
-func load_system(id: int) -> void:
+func load_system(id: int, at := Progress.EARTH) -> void:
 	progress.arrive(id)
 	var s := progress.here()
 	fauna.clear(); monsters.clear()
@@ -96,19 +96,18 @@ func load_system(id: int) -> void:
 		star.free()
 		star = null
 	if id != 0: _make_star(s.col)
-	for b in Galaxy.bodies(id, s.name):
+	for b in Galaxy.bodies(id):
 		var p := Planet.new()
 		world.add_child(p)
 		p.setup(b, id, progress.scars)
 		planets.append(p)
 	_make_wormholes()
 	# 目的の天体を正面に見る位置に出現
-	var landables := planets.filter(func(p): return p.landable)
-	var tgt: Planet = planets[2] if id == Galaxy.START else (planets[0] if landables.is_empty() else landables[0])
+	var tgt := planets[at if id == Galaxy.START else 0]
 	var to_sun := -tgt.position.normalized() if tgt.position.length() > 1 else Vector3(.3, .25, 1).normalized()
 	var side := to_sun.cross(Vector3.UP).normalized()
 	var dist := tgt.R * (3.0 if id != 0 else 9.0)
-	ship.position = tgt.position + (to_sun * .75 + side * .75 + Vector3.UP * .25).normalized() * dist
+	ship.position = tgt.position + (Gem.CROWN * tgt.R * 2.2 if tgt.body.gem else (to_sun * .75 + side * .75 + Vector3.UP * .25).normalized() * dist)   # エウロパでは、水晶の峰の土地の真上
 	ship.look_at_from_position(ship.position, tgt.position + side * tgt.R * .5)
 	ship.cam_rot = ship.quaternion
 	ship.speed = 60; ship.vel = Vector3.ZERO

@@ -351,7 +351,7 @@ static func plant(p: Planet, root: Node3D, c: Color, wilds: Dictionary) -> void:
 # 木は齢と枝ぶりごとに形が違うので、形ごとに分けて描く。場所も大きさも番号も、分けない時と同じ
 static func plant_trees(p: Planet, root: Node3D, list: Array, k: Vector4i, things: Array, kind := "tree", forms := p.tree_forms) -> void:
 	for v in forms[0].size():
-		var own := range(list.size()).filter(func(i): return (form_of(list[i]) if kind == "tree" else Gem.form_of(p.body, list[i].origin, hash([k, i]))) == v); var slots := []
+		var own := range(list.size()).filter(func(i): return (form_of(list[i]) if kind == "tree" else Gem.form_of(list[i].origin, hash([k, i]))) == v); var slots := []
 		if own.is_empty(): continue
 		var box := Planet.same_box(own.map(func(i): return list[i]), forms[0][v], forms[1][v])
 		for far in 2:

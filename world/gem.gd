@@ -6,7 +6,7 @@ static func _tri(x: float) -> float: return absf(fposmod(x, 2.0) - 1.0)
 
 # まっすぐな面だけでできた起伏。割れて段のついた台地と、面の立った峰。海は、海面の高さで平らに固まった結晶なので、地面と同じに歩ける
 static func land(p: Planet, dir: Vector3) -> float:
-	var w := bloom(p.body, dir) * smoothstep(62, 140, dir.distance_to(DOOR) * p.R); var q := dir * p.R; var c := p.n_cont.get_noise_3dv(q) + .06 + .05 * w
+	var w := swell(p, dir); var q := dir * p.R; var c := p.n_cont.get_noise_3dv(q) + .06 + .05 * w
 	var on := smoothstep(-.03, .05, c); var h := c * 1.1 * p.amp
 	if on > 0:
 		var v := p.n_crater.get_noise_3dv(q); var i := int((v + 1) * 499.0)   # 割れた区画ごとに一つの値 (-1〜1)
@@ -23,7 +23,7 @@ static func land(p: Planet, dir: Vector3) -> float:
 static func rift(p: Planet, q: Vector3) -> float: return smoothstep(-.12, .12, p.n_mtn.get_noise_3dv(q * .5))
 # 割れ目の底への近さ (底で1)。地形の網の色に載せ、gem_ground.gdshaderinc が奥の光を描く
 static func glowing(p: Planet, dir: Vector3) -> float:
-	var q := dir * p.R; var w := bloom(p.body, dir)
+	var q := dir * p.R; var w := swell(p, dir)
 	return 0.0 if p.n_cont.get_noise_3dv(q) + .06 + .05 * w < .01 else clampf(1 - (p.n_rift.get_noise_3dv(q) + 1) * .5 / p.n_rift.frequency / lerpf(LOW_CRACK, HIGH_CRACK, w), 0, 1) * rift(p, q)
 
 # --- 二つの土地 --- 薄い板が重なって傾く、低く割れた大地 (LOW) と、その中の一地方だけに立つ、太い柱と尖った峰の土地 (HIGH)。境目に線はなく、重み bloom で少しずつ移る
@@ -40,11 +40,12 @@ const CROWN := Vector3(.4168, .5708, .7074)        # HIGH のまん中。扉と�
 const DOOR := Vector3(.2430, .8724, .4241)          # 峰の土地に前からある扉の候補地。扉はここから渦を巻いて立てる所を探す (Planet._settle_door) ので、まわりの地面だけは変えず、同じ所に立たせる
 const FROM := .765; const FULL := .945             # まん中との向きの近さ (cos)。ここから変わり始め、ここで変わりきる。半径およそ 900m と 430m
 # HIGH の重み 0〜1。shaders/gem.gdshaderinc の gem_bloom と同じ式
-static func bloom(b: Body, d: Vector3) -> float: return 1.0 if b.gem == 1 else smoothstep(FROM, FULL, d.dot(CROWN) + .0175 * (sin(d.x * 23 + d.y * 11) + sin(d.z * 19 - d.x * 13)))
-static func dye(b: Body, m: ShaderMaterial) -> ShaderMaterial:
+static func bloom(d: Vector3) -> float: return smoothstep(FROM, FULL, d.dot(CROWN) + .0175 * (sin(d.x * 23 + d.y * 11) + sin(d.z * 19 - d.x * 13)))
+static func swell(p: Planet, dir: Vector3) -> float: return bloom(dir) * smoothstep(62, 140, dir.distance_to(DOOR) * p.R)   # 地面の形に使う重み
+static func dye(m: ShaderMaterial) -> ShaderMaterial:
 	var hues := func(w: Dictionary) -> PackedVector3Array: return PackedVector3Array(w.stone.map(func(c): return Shape.v3(c)))
 	m.set_shader_parameter("facets", load("res://world/facets.png")); m.set_shader_parameter("stone", hues.call(LOW)); m.set_shader_parameter("stone_high", hues.call(HIGH)); m.set_shader_parameter("lamp", Shape.v3(LAMP))
-	m.set_shader_parameter("crown", CROWN); m.set_shader_parameter("crown_edge", Vector2(FROM, FULL) if b.gem != 1 else Vector2(-9, -8)); return m
+	m.set_shader_parameter("crown", CROWN); m.set_shader_parameter("crown_edge", Vector2(FROM, FULL)); return m
 
 # --- 形 ---
 # 一本の結晶。面ごとに平らで、六角の幅も肩の高さも不ぞろい。cut が 0 より大きければ、先は斜めに割れた一枚の面。色は gem.gdshader が読む
@@ -73,7 +74,7 @@ static func _face(st: SurfaceTool, v: Array, g: Array, luck: float, core: Vector
 		for q in tri: st.set_color(Color(luck, q[1], q[2])); st.add_vertex(q[0])
 
 static func _done(st: SurfaceTool, b: Body, grain: float) -> ArrayMesh:
-	st.set_material(dye(b, Shape.shader("gem", {"grain": grain}))); st.index(); return st.commit()
+	st.set_material(dye(Shape.shader("gem", {"grain": grain}))); st.index(); return st.commit()
 
 # 割れて口を開けた丸い晶洞。殻の内側から、結晶が中心へ向かって生える
 static func geode(st: SurfaceTool, r: RandomNumberGenerator, at: Vector3, s: float, fine: bool) -> void:
@@ -123,7 +124,7 @@ static func cluster(form: int, body: Body, luck: int, far: bool) -> ArrayMesh:
 	return _done(st, body, 1.0)
 static func forms(b: Body, far: bool) -> Array: var f: Array = LOW.forms + HIGH.forms; return range(f.size()).map(func(i): return cluster(f[i], b, i, far))   # LOW の並びを先に。後ろに足すかぎり、前からある群れの形は変わらない
 # 群れの形の番号。luck は一つごとの乱数
-static func form_of(b: Body, at: Vector3, luck: int) -> int: return posmod(luck, 4) if posmod(luck >> 8, 1000) >= bloom(b, at.normalized()) * 1000 else 4 + posmod(luck, 8)
+static func form_of(at: Vector3, luck: int) -> int: return posmod(luck, 4) if posmod(luck >> 8, 1000) >= bloom(at.normalized()) * 1000 else 4 + posmod(luck, 8)
 
 # 草の代わりに床を覆う、指ほどの結晶。花の代わりの、少し大きく澄んだひと株
 static func floor_bits(body: Body, luck: int, big: bool) -> ArrayMesh:
@@ -201,13 +202,13 @@ func _init(p: Planet) -> void:
 	for i in many:
 		var y := 1.0 - (i + .5) * 2.0 / many; var a := i * 2.399963 + p.body.seed % 11; var dir := (Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)) + Vector3(r.randfn(), r.randfn(), r.randfn()) * .05).normalized()
 		var grand := i % 9 == 4; var size := r.randf_range(150, 270) if grand else r.randf_range(38, 105)
-		_bunch(p, r, dir, i, size, grand, LOW if p.body.gem != 1 else HIGH, at)
-	if p.body.gem != 1:   # HIGH の柱は後ろに足す。主の一本 (i = 0) は、1 km 離れた大地の丸みの向こうからも見える高さ。前からある柱の番号と場所を変えない
-		var side := CROWN.cross(Vector3.UP).normalized(); var wide := acos(FROM) * 1.05
-		for i in HERD:   # まん中ほど混み、背が高い。外へ向かって、まばらに低くなる
-			var dir := (CROWN + side.rotated(CROWN, i * 2.399963) * tan(wide * sqrt((i + .2) / HERD))).normalized(); dir = (dir + Vector3(r.randfn(), r.randfn(), r.randfn()) * .012).normalized()
-			var w := bloom(p.body, dir); var keep := r.randf() < .10 + .90 * w; var grand := w > .55 and i % 6 == 0; var size := (r.randf_range(230, 400) if i > 0 else 580.0) if grand else lerpf(26, r.randf_range(60, 150), w)
-			if keep: _bunch(p, r, dir, i, size, grand, HIGH, at)
+		_bunch(p, r, dir, i, size, grand, LOW, at)
+	# HIGH の柱は後ろに足す。主の一本 (i = 0) は、1 km 離れた大地の丸みの向こうからも見える高さ。前からある柱の番号と場所を変えない
+	var side := CROWN.cross(Vector3.UP).normalized(); var wide := acos(FROM) * 1.05
+	for i in HERD:   # まん中ほど混み、背が高い。外へ向かって、まばらに低くなる
+		var dir := (CROWN + side.rotated(CROWN, i * 2.399963) * tan(wide * sqrt((i + .2) / HERD))).normalized(); dir = (dir + Vector3(r.randfn(), r.randfn(), r.randfn()) * .012).normalized()
+		var w := bloom(dir); var keep := r.randf() < .10 + .90 * w; var grand := w > .55 and i % 6 == 0; var size := (r.randf_range(230, 400) if i > 0 else 580.0) if grand else lerpf(26, r.randf_range(60, 150), w)
+		if keep: _bunch(p, r, dir, i, size, grand, HIGH, at)
 	for q in pillars: _enter(q)
 	for k in shapes.size():
 		if at[k].is_empty(): continue

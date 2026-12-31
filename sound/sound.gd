@@ -64,7 +64,7 @@ func _init(game: Game) -> void:
 	for n in SHARED: _voice(n, &"Out", 40.0 if n == "insects" else 0.0).tune(n)
 	_voice("cabin", &"Master").tune("cabin")
 	_voice("own", &"Out", 36.0)
-	for h in Themes.INFO.keys() + Body.LANDABLE: if h != "earth": loop(h)   # 着いた瞬間に読み込んで画面が止まらないように
+	for h in Themes.INFO: if h != "earth": loop(h)   # 着いた瞬間に読み込んで画面が止まらないように
 	for s in ["grass", "soil", "stone", "snow", "water"]:
 		var p := AudioStreamPlayer.new(); p.stream = cut(load("res://sound/step_%s.wav" % s)); p.bus = STEP_BUS; p.max_polyphony = 4
 		add_child(p); steps[s] = p
@@ -145,7 +145,7 @@ func _listen() -> void:
 	var fire := 0.0; for n in p.wonders: if n.has_meta("lava"): fire = maxf(fire, smoothstep(230, 60, me.distance_to(n.position + n.basis.y * clampf((me - n.position).dot(n.basis.y), 0, 150))))   # 火山の軸からの近さ
 	_aim("lava", out * fire * .5)
 	# その星だけの音。空気のない星では、足の裏から伝わる
-	var own: Voice = voices.own; var key := p.body.habitat() if p.landable and p.body.habitat() != "earth" else ""
+	var own: Voice = voices.own; var key := p.body.theme if p.landable and not p.body.map else ""
 	if own.name != key and own.level < .0005:
 		own.name = key
 		if key != "": own.tune(key); own.player.pitch_scale = lerpf(.9, 1.1, fposmod(p.body.seed * .618, 1))   # 同じ文明の星でも、星ごとに高さが違う
@@ -211,8 +211,7 @@ static func surface(p: Planet, at: Vector3) -> String:
 	if rock != "": return "water" if r < p.water(up) - .05 else rock   # 自然遺産と野の岩の上
 	var h := p.height(up)
 	if p.body.has_sea() and h < p.water(up) - .05 and r < p.water(up) + .5: return "water"
-	if p.in_city(up, 0) or p.body.habitat() == "machine": return "stone"
-	if p.body.type == "ice": return "snow"
+	if p.in_city(up, 0) or p.body.theme == "machine": return "stone"
 	var eco := p.ecotope(up)
 	var top: Color = p.body.cols[2]
 	if eco == Planet.Eco.SNOW and minf(top.r, minf(top.g, top.b)) > .8: return "snow"

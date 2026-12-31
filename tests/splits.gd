@@ -59,7 +59,7 @@ func gate() -> void:
 	await calm(); check(w.hosts.keys().all(func(k): return k.split(":")[2] in ["wonder", "ruin", "door"]), "街の扉や建物は、載らない")
 
 func crystal() -> void:
-	title = "水晶の柱"; var p := planet("エウロパ"); if p == null or p.gem == null: p = g.planets.filter(func(q): return q.gem != null)[0]
+	title = "水晶の柱"; var p := planet("エウロパ")
 	w = p.grand; var gem := p.gem; var i := range(gem.pillars.size()).filter(func(k): return gem.pillars[k].thick > 0 and gem.pillars[k].h < 100)[0] as int; var q := gem.pillars[i]
 	check(w.hosts.keys().all(func(k): return not "pillar" in k), "当たるまでは、載せない")
 	var side := q.up.cross(Vector3(.3, .8, .5)).normalized(); w.strike(q.foot + q.up * q.h * .5 + side * q.w, maxf(q.w * 1.6, 10)); var t0 := Time.get_ticks_msec(); await calm(); var h := host("pillar:%d" % i)

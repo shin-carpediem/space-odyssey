@@ -87,7 +87,7 @@ func star_map() -> void:
 	g.hud.sel = -1
 	for s in g.progress.systems:   # 星図に出る星は、どれも行ける
 		g.hud.sel = s.id; g.hud._refresh(); check(s.id == g.progress.sys_id or not g.hud.jump_btn.disabled and (s.id == 0 or g.hud.info.text.contains("・")), s.name + " へ行ける")
-	g.hud.sel = g.progress.systems[2].id
+	g.hud.sel = 0
 	g.hud._refresh(); check(not g.hud.jump_btn.disabled, "行ける星を選んだ")
 	await push(JOY_BUTTON_DPAD_UP); eq(root.gui_get_focus_owner(), g.hud.jump_btn, "十字キーでワープを選べる")
 	var want: int = g.hud.sel

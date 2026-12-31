@@ -4,6 +4,9 @@ const SAVE := "user://save.json"
 const VERSION := 1           # 形を変えたら上げ、restore で古い形から直す。版のない記録は 0
 var systems := Galaxy.systems()
 var save_enabled := true
+const EARTH := 2
+const MOVED := {14: 6}       # なくなった星系 -> その土地を移した、太陽系の星の番号。水晶の星シリディア I は、エウロパの一地方になった
+var wake := EARTH            # 太陽系で始めるときの星。地球のほかなら、そのそばの宇宙から
 var notice := ""             # 遊ぶ人に知らせること。画面側が読んで消す
 # --- セーブ対象 ---
 var sys_id := Galaxy.START
@@ -71,7 +74,8 @@ func restore() -> void:
 	# 種類の違う値が入っていたら、その項目だけ初期値にする
 	var pick := func(k: String, normal): return j[k] if typeof(j.get(k)) == typeof(normal) else normal
 	var at := int(pick.call("sys", float(sys_id)))
-	if systems.any(func(s): return s.id == at): sys_id = at   # なくなった星系での記録は、地球から始める。壊したものなどの記録は、そのまま持ちつづける
+	if systems.any(func(s): return s.id == at): sys_id = at
+	else: wake = MOVED.get(at, EARTH)   # なくなった星系での記録は、土地の移った先か、地球から始める。壊したものなどの記録は、そのまま持ちつづける
 	visited = pick.call("visited", {})
 	scars.broken = pick.call("broken", {})
 	for id in scars.broken.keys(): if id.begins_with(City.MARK): scars.broken.erase(id)   # 街は壊れない。街が壊れえた頃の記録は、元の姿に戻す

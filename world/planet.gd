@@ -148,13 +148,12 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 			raw = raw.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE)
 			ridge_at = raw.slice(0, 131072).to_int32_array(); raw = raw.slice(131072)
 			var im := Image.create_from_data(RIDGE_W * RIDGE_W, raw.size() / (2 * RIDGE_W * RIDGE_W), false, Image.FORMAT_RH, raw); im.convert(Image.FORMAT_RF); ridge = im.get_data().to_float32_array()
-	if body.theme != "":
-		_plan_cities()
+	if landable: _plan_cities()
 	_spare_towns(); _read_craters()   # 避ける街が決まってから読む
 	for c in craters: c.depth = c.goal; c.t = 1.0
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
-		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "dunes": 1.0 if body.type == "desert" else 0.0, "frost": 1.0 if body.type == "ice" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
-	if body.gem: Gem.dye(body, mat)
+		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "dunes": 1.0 if body.type == "desert" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
+	if body.gem: Gem.dye(mat)
 	if not cities.is_empty():
 		var th: Dictionary = Themes.INFO[body.theme]
 		mat.set_shader_parameter("earth", 1.0 if body.map else 0.0)
@@ -604,7 +603,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 		var n: int = {"grass": 700 if body.gem else 340, "flower": 16, "tree": 60, "rock": 60 if body.gem else 20}[kind]
 		if (kind == "tree" and body.tree < 0) or (kind in ["grass", "flower"] and not body.type in ["terra", "exotic"]):
 			n = 0
-		if n > 0 and kind == "tree" and body.type in ["desert", "ice"]:
+		if n > 0 and kind == "tree" and body.type == "desert":
 			n = 8
 		var fixed: bool = kind in ["tree", "rock"]   # 壊せるものの並びは、谷を刻む前の地面と、敷地の計画の全部で決める。番号がずれると記録と合わなくなる
 		var first := rng

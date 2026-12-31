@@ -6,7 +6,7 @@ const CELLS := 160
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	var made := {}
-	for b in Galaxy.bodies(Galaxy.START, "x"):
+	for b in Galaxy.bodies(Galaxy.START):
 		if not b.landable() or b.map or Themes.TOWNS.get(b.theme, 0) == 0: continue
 		var p := Planet.new(); root.add_child(p); p.setup(b, 1)
 		for i in p.cities.size():

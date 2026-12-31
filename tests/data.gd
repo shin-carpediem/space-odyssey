@@ -4,16 +4,13 @@ extends "res://tests/base.gd"
 func run() -> void:
 	title = "銀河"
 	var s := Galaxy.systems()
-	eq(s.map(func(o): return o.id), [0, 1, 3, 9, 14, 15], "残る星系の番号は、減らす前と同じ")
-	eq(s.map(func(o): return o.name), ["銀河中心核", "太陽系", "ミララン", "リゲタイル", "シリディア", "ケルノス"])
-	var far := []
-	for o in s.slice(2): for b in Galaxy.bodies(o.id, o.name): far.append([b.name, o.id, b.index, b.label()]); check(b.landable(), b.name + " に降りられる")
-	eq(far, [["ミララン V", 3, 4, "砂漠惑星"], ["リゲタイル V", 9, 4, "氷雪惑星"], ["シリディア I", 14, 0, "水晶の聖域"], ["ケルノス III", 15, 2, "海洋惑星"]], "太陽系の外の星と、その番号")
-	for id in Galaxy.COUNT: check(s.any(func(o): return o.id == id) or Galaxy.bodies(id, "x").is_empty(), "外した星系 %d には何も残らない" % id)
+	eq(s.map(func(o): return [o.id, o.name]), [[0, "銀河中心核"], [1, "太陽系"]], "行けるのは、銀河の中心と太陽系")
+	for id in range(2, 17): check(Galaxy.bodies(id).is_empty(), "なくした星系 %d には何も残らない" % id)
 	var ts := {}
-	for b in Galaxy.bodies(Galaxy.START, "x"): ts[b.theme] = true
+	for b in Galaxy.bodies(Galaxy.START): ts[b.theme] = true
 	ts.erase(""); eq(ts.size(), Themes.INFO.size(), "すべての文明が太陽系にある")
-	var solar := Galaxy.bodies(Galaxy.START, "")
+	var solar := Galaxy.bodies(Galaxy.START)
+	eq(solar.filter(func(b): return b.landable()).map(func(b): return b.name), ["水星", "金星", "地球", "月", "火星", "エウロパ", "ガニメデ", "トリトン"], "降りられる星は八つ"); check(solar.all(func(b): return b.landable() == (b.theme != "")), "降りられる星には、どれも文明がある")
 	check(solar[2].name == "地球")
 	eq(solar.map(func(b): return [b.name, b.index]), [["水星", 0], ["金星", 1], ["地球", 2], ["月", 3], ["火星", 4], ["木星", 5], ["エウロパ", 6], ["ガニメデ", 7], ["土星", 8], ["天王星", 9], ["海王星", 11], ["トリトン", 12]], "太陽系の星の番号は、チタニアをなくす前と同じ")
 	eq(str(solar.map(func(b): return [b.seed, "%.0v" % b.pos, roundi(b.R), b.ruin, "%.3v" % b.ruin_dir, b.cols])).md5_text(), "c3e9335f7a04e621c1164f219d8cc2da", "太陽系の星の姿も、チタニアをなくす前と同じ")

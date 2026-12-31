@@ -1,9 +1,8 @@
 extends RefCounted
-# 水晶の星を、宇宙・上空・地上 (昼・夕・夜)・足もと・海から撮る。 SYS=星系 NAME=惑星の名の一部
+# 水晶の星を、宇宙・上空・地上 (昼・夕・夜)・足もと・海から撮る。
 func run(t: ShotStage) -> void:
 	await t.boot(false, true); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
-	if int(t.arg("SYS", "1")) != g.progress.sys_id: g.load_system(int(t.arg("SYS"))); await t.frames(3)
-	var p: Planet = g.planets.filter(func(q): return q.landable and q.body.name.contains(t.arg("NAME", "エウロパ")))[0]
+	var p: Planet = t.planet("エウロパ")
 	var sun: Vector3 = (g.star.global_position - p.global_position).normalized(); var only := t.arg("ONLY").split(",", false)
 	var on := func(n: String) -> bool: return only.is_empty() or n in only
 	var find := func(lo: float, hi: float) -> Vector3:   # 日の高さがこの間の、平らな陸

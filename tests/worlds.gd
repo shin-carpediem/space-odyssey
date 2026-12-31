@@ -17,7 +17,7 @@ func rise(a: AudioStream) -> float:
 func run() -> void:
 	title = "星だけの音"
 	var seen := {}
-	for h in Themes.INFO.keys() + Body.LANDABLE:
+	for h in Themes.INFO:
 		if h == "earth": continue
 		var a := Sound.loop(h); check(a != null and a.loop, h + " の音がある"); check(not seen.has(a), h + " はほかと同じでない"); seen[a] = 1
 	for h in ROUSE: var up := rise(Sound.loop(h)); check(up < ROUSE[h], "%s は静けさからゆるやかに鳴り出す (0.5 秒で %.1f dB)" % [h, up])

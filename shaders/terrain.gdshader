@@ -9,7 +9,7 @@ shader_type spatial;
 #include "layers.gdshaderinc"
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9;
-uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform float frost=0.0; uniform vec4 oasis[3]; // oasis: 土の色を決めておく滝のまわり。w が 1 なら、しぶきで湿る (falls.gd の lush と同じ範囲)。-1 なら、土がのぞかず雪に覆われる
+uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform vec4 oasis[3]; // oasis: 土の色を決めておく滝のまわり。w が 1 なら、しぶきで湿る (falls.gd の lush と同じ範囲)。-1 なら、土がのぞかず雪に覆われる
 uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24]; uniform float city_r[24]; uniform float city_k[24]; uniform float city_m[24]; uniform float city_s[24]; uniform float tile_px=256.0; uniform sampler2D streets: filter_linear,repeat_disable;
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 #include "dent.gdshaderinc"
@@ -104,7 +104,7 @@ void fragment(){
 	ALBEDO=col; METALLIC=metal; ROUGHNESS=mix(ro,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=mix(0.2,0.5,step(ro,0.7)); // 濡れた砂は光る
 	float bh=(fine*mix(0.02,0.05,rocky)+relief+g1.b*0.07*rocky+grain*0.004)*smoothstep(70.0,8.0,dist)+mid*mix(0.35,1.1,rocky)*smoothstep(700.0,100.0,dist)*smoothstep(15.0,100.0,dist)+rocky*(g2.b*0.55*smoothstep(260.0,30.0,dist)+(g3.b*(1.0-0.75*wall)+bed*0.6*wall)*3.2*smoothstep(1500.0,250.0,dist)*smoothstep(12.0,60.0,dist)); // 大きな起伏は近くで消す。模様の画素が引き伸ばされて、斜めの日で黒い角ばった斑点になる
 	bh+=ab; if(style>0) bh*=1.0-0.6*smoothstep(8.0,120.0,dist);
-	bh*=1.0-0.9*smoothstep(0.0,0.25,max(snow,frost))*(1.0-0.6*rocky); // 雪面はなめらか。細かな凹凸を付けると斜めの日でざらつく
+	bh*=1.0-0.9*smoothstep(0.0,0.25,snow)*(1.0-0.6*rocky); // 雪面はなめらか。細かな凹凸を付けると斜めの日でざらつく
 	if(dunes>0.5){ // 砂漠: 風紋と、砂丘の明暗
 		float rp=sin(dot(lp,vec3(0.9,0.3,0.5))*3.2+mid*9.0+big*30.0); float flat_k=(1.0-rocky)*smoothstep(160.0,12.0,dist);
 		bh+=rp*0.13*flat_k; ALBEDO*=1.0+0.13*rp*flat_k; ALBEDO*=mix(0.82,1.12,smoothstep(0.35,0.65,dot(tri(lp*0.004),w)));
@@ -201,12 +201,6 @@ void fragment(){
 			ALBEDO=mix(ALBEDO,raw,s*0.97); SPECULAR*=1.0-s; burnt=max(burnt,s); EMISSION*=1.0-s;
 			EMISSION+=mix(vec3(0.16,0.008,0.001),vec3(0.55,0.09,0.012),hot)*hot*(0.08+1.5*fine*fine)*mix(0.08,1.0,smoothstep(0.1,-0.1,dot(up,sun_l)))*step(R+sea,length(lp)); // 放たれた熱が、暗い赤へ冷めていく。夜でも、一線の跡が読める。水の中では残らない
 		}
-	}
-	if(frost>0.5){ // 雪面のきらめき: 歩くと粒がまたたく
-		ALBEDO*=vec3(0.6,0.65,0.72); // 雪は白飛びしないよう抑え、陰に青みを残す
-		vec3 cell=floor(lp*22.0); float gh=fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453);
-		float tw=pow(max(sin(gh*60.0+dot(VIEW,vec3(1.0,2.0,3.0))*22.0),0.0),40.0)*step(0.6,gh);
-		EMISSION+=vec3(0.75,0.88,1.0)*tw*0.9*smoothstep(45.0,4.0,dist)*(1.0-rocky);
 	}
 	ALBEDO*=1.0-0.3*wetness; ROUGHNESS=mix(ROUGHNESS,0.3,wetness*0.8); // 雨に濡れた地面は暗く、光る
 	FOG=haze_to(dist,normalize((INV_VIEW_MATRIX*vec4(-VIEW,0.0)).xyz));

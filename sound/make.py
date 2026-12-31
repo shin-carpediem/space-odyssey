@@ -148,9 +148,6 @@ def endless(sec, up, bw, low=55.0, octs=7):
 def future(): return endless(16, True, 0) * (1 + .15 * wide(16 * SR, band(1, 6)))   # 空へ昇りつづける唸り
 
 
-def terra(): return endless(15, False, 22, 90, 6)   # 降りつづける風
-
-
 def cyber():   # 粗い目で写し取った雨。空気の揺れが、段々の階段になっている
     n = 14 * SR; out = np.zeros((n, 2)); src = wide(n, band(200, 3000, -3), 1)
     step = np.repeat(rng.choice([8, 16, 32, 64], 14 * 5), SR // 5)   # 0.2 秒ごとに目の粗さが変わる
@@ -204,39 +201,11 @@ def colony():   # 空気のない月。足の裏から骨へ伝わる、鳴り�
     return sum(pan(np.sin(TAU * round(f * 20) / 20 * t + 1.5 * sway(n, 1)), p) * (sway(n, .2) ** 2)[:, None] for f, p in [(73, 0), (81.3, -.4), (97.6, .4), (118.9, -.2), (141.2, .2)])
 
 
-def desert():   # 広さの変わる見えない筒を、風が抜ける
-    n = 14 * SR; i = np.arange(n); src = wide(n, band(250, 2600, -4), .7); d = SR / (190 + 110 * np.sin(TAU * i / n) + 45 * np.sin(TAU * 3 * i / n)); out = src.copy()
-    for k in range(1, 9): out += src[np.round(i - k * d).astype(int) % n] * .84 ** k
-    return out * sway(n, .3, .3)[:, None]
-
-
-def ice():   # 氷の板を渡る響き。地球の氷とは逆に、低い音から先に届いて跳ね上がる
-    n = 16 * SR; out = np.zeros((n, 2))
-    for _ in range(11):
-        s = rng.uniform(.5, 1.1); t = t_of(s); top = rng.uniform(900, 1900); a = rng.uniform(.3, 1)
-        ph = TAU * (120 * t + top * s * (t / s) ** 4 / 4); at = rng.integers(n); p = rng.uniform(-.8, .8)
-        for e in range(4): put(out, at + e * .27 * SR, np.sin(ph) * hump(len(t), .45) * a * .45 ** e, p * (-1) ** e)
-    return out
-
-
 def lava():   # 吸うばかりで、吐かない息
     n = 19 * SR; e = np.zeros(n)
     for at, s, a in [(0, 5.2, 1), (6.1, 4.3, .7), (11.2, 6.0, .9)]:
         m = int(s * SR); e[(int(at * SR) + np.arange(m)) % n] += hump(m, .88) ** 1.5 * a
     return wide(n, band(90, 350, -3)) * e[:, None] + wide(n, band(400, 1100, -5), .9) * (.5 * e ** 2)[:, None]
-
-
-def barren():   # 空気のない岩の星。二つの響きのうなりが、速まりも緩みもせず裏返る
-    n = 18 * SR; t = np.arange(n) / SR; w = 14 * np.sin(TAU * t / 18)
-    return sum(pan(np.sin(TAU * round(f * 18) / 18 * t + s * w), s * .7) * a for f, a in [(88, 1), (133, .5), (177, .25)] for s in (-1, 1))
-
-
-def exotic():   # 一滴が、昇る音と降りる音に分かれて落ちる
-    n = 15 * SR; out = np.zeros((n, 2))
-    for _ in range(20):
-        t = t_of(.8); f = rng.uniform(420, 900); at = rng.integers(n); a = rng.uniform(.3, 1)
-        for s in (-1, 1): put(out, at, np.sin(TAU * f * (t + s * .3 * t * t)) * np.exp(-t * 5) * np.minimum(t / .03, 1) * np.minimum((.8 - t) / .2, 1) * a, s * .8)
-    return out
 
 
 # --- 足音 --- それぞれ違う 6 歩。かかとが着き、少し遅れてつま先が着く
@@ -438,9 +407,9 @@ def soften(x, up):
 # --- 書き出し ---
 # None は、なくした音の番。詰めると、後ろの音の乱数が変わる
 LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, cabin, future,
-    terra, cyber, ancient, steam, None,
-    machine, crystal, colony, desert,
-    ice, lava, barren, exotic]
+    None, cyber, ancient, steam, None,
+    machine, crystal, colony, None,
+    None, lava, None, None]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
 SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1}   # 技の音と、違う形の数
 

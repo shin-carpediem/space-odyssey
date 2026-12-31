@@ -234,7 +234,7 @@ func town() -> void:
 func map() -> void:
 	title = "星図"
 	await tap(KEY_M)
-	g.hud.sel = 3; g.hud._refresh()
+	g.hud.sel = 0; g.hud._refresh()
 	check(g.hud.map_open and g.hud.jump_btn.disabled and g.hud.jump_btn.text.contains("宇宙船に乗っている"), "徒歩ではワープできない")
 	await frames(2)
 	await tap(KEY_M)

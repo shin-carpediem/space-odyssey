@@ -103,7 +103,7 @@ func walking() -> void:
 func wildlife() -> void:
 	title = "動物"
 	await stand(off(c, c.span() + 40) * c.R); await look(c.origin())
-	var kind: Species = Species.of(earth.body.habitat()).filter(func(q): return q.move == "walk")[0]; var pets := []
+	var kind: Species = Species.of(earth.body.theme).filter(func(q): return q.move == "walk")[0]; var pets := []
 	for d in [c.span() - 30, c.span() + 25]: var pet := Creature.new(kind, off(c, d, .1) * earth.R, c.center.slide(off(c, d)).normalized(), 1.0); pet.follow = 60; earth.add_child(pet); g.fauna.planet = earth; g.fauna.list.append(pet); pets.append(pet)
 	await frames(2); pick("万剣降臨"); await tap(KEY_Q); var inner := 0.0; var outer := 0.0
 	for i in 400: await frames(1); inner = maxf(inner, pets[0].scared); outer = maxf(outer, pets[1].scared)
@@ -184,4 +184,4 @@ func elsewhere() -> void:
 	var p := planet("火星"); var q: City = p.cities[0]; await clean(earth); g.mode = g.Mode.FLY; await ship_at(p, off(q, q.span() + 60), 30); check(await until(func(): return raised(q), 40), "街が立ち終わる")
 	g.ship.show_outside(); g.mode = g.Mode.WALK; await stand(off(q, q.span() + 60) * p.R); await look(q.origin()); await frames(5)
 	var was := look_of(p, q); pick("暗黒太陽崩壊"); m.cast(); await secs(1.2); check(m.haven._ring(q) != null, "囲む"); await until(func(): return stages() == 0, 12); await secs(1); same(p, q, was, "火星の街")
-	g.load_system(3); await frames(5); check(m.haven._rings.is_empty(), "星系を移れば、円も片づく")
+	g.load_system(0); await frames(5); check(m.haven._rings.is_empty(), "星系を移れば、円も片づく")

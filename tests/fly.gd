@@ -122,19 +122,12 @@ func wormholes() -> void:
 
 func warp() -> void:
 	title = "ワープ"
-	var here: Vector3 = g.progress.system(1).pos
-	var by: Array = g.progress.systems.slice(2)
-	by.sort_custom(func(a, b): return a.pos.distance_to(here) < b.pos.distance_to(here))
-	var close: int = by[0].id
-	var edge: int = by[-1].id
-	eq(g.jump_error(1), "現在地"); eq(g.jump_error(edge), "", "どんなに遠い星系へも跳べる")
-	eq(g.jump_error(0), "", "中心核へもはじめから行ける")
+	eq(g.jump_error(1), "現在地"); eq(g.jump_error(0), "", "中心核へもはじめから行ける")
 	var old: Planet = g.planets[0]
-	g.jump(close)
+	g.jump(0)
 	eq(g.mode, g.Mode.WARP)
 	check(await until(func(): return g.mode == g.Mode.FLY, 8), "到着する")
-	eq(g.progress.sys_id, close); check(not is_instance_valid(old), "前の星系は片づく")
-	check(g.planets.any(func(p): return p.landable), "着陸できる星がある")
+	eq(g.progress.sys_id, 0); check(not is_instance_valid(old), "前の星系は片づく")
 	g.jump(1)
 	await until(func(): return g.mode == g.Mode.FLY, 8)
 	await frames(2)

@@ -5,7 +5,7 @@ func run() -> void:
 	title = "地形"
 	# 描画メッシュと当たり判定の高さが一致すること
 	var p := Planet.new()
-	p.setup(Galaxy.bodies(Galaxy.START, "x")[2], 1)
+	p.setup(Galaxy.bodies(Galaxy.START)[2], 1)
 	var m := p._build(Vector4i(2, p.max_depth, 3, 5))
 	var v: Vector3 = m.v[13 * Planet.W + 13]
 	check(absf(v.length() - p.R - p.height(v.normalized())) < .05, "地形の高さ")
@@ -253,7 +253,7 @@ func run() -> void:
 			if not hit.is_empty() and hit.position.y > foot.y: rise.append(hit.position.y - foot.y)   # 石が低い所には、足と同じ高さの地面が見える
 		rise.sort(); check(rise.size() > 200 and rise[rise.size() * 9 / 10] < .06, "敷石の上の面は、歩く高さにそろう (%d 点、上から一割で %.3f m)" % [rise.size(), rise[rise.size() * 9 / 10] if rise.size() else -1.0])
 	title = "ほかの星の遺構"
-	for b in Galaxy.bodies(Galaxy.START, "x").filter(func(q): return q.name in ["火星", "月"]):   # 地面が石の床を突き抜けず、参道を埋めも浮かせもしない
+	for b in Galaxy.bodies(Galaxy.START).filter(func(q): return q.name in ["火星", "月"]):   # 地面が石の床を突き抜けず、参道を埋めも浮かせもしない
 		var q := Planet.new(); q.setup(b, 1)
 		for n in q.ruins:
 			var land := func(x: float, z: float) -> float: var d := (n.transform * Vector3(x, 0, z)).normalized(); return (n.transform.affine_inverse() * (d * (q.R + q.natural_height(d)))).y
@@ -289,7 +289,7 @@ func run() -> void:
 	# 生き物: 全種が組み立てられ、陸の種は水や街に、海の種は陸に入らないこと
 	var names := {}
 	for k in Species.TABLE:
-		check(k in Themes.INFO or k in Body.LANDABLE, "生き物の表 " + k)
+		check(k in Themes.INFO, "生き物の表 " + k)
 		for sp in Species.of(k):
 			names[sp.id] = true
 			var model: Node3D = sp.sculpt()
@@ -297,7 +297,7 @@ func run() -> void:
 			check(sk.size() == 1 and sp.moves().keys().all(func(b): return sk[0].find_bone(b) >= 0), "体型 " + sp.name)
 			model.free()
 	check(names.size() == Species.total(), "種名の重複")
-	for k in Themes.INFO.keys() + Body.LANDABLE: check(Species.TABLE.has(k), "生き物がいない: " + k)
+	for k in Themes.INFO: check(Species.TABLE.has(k), "生き物がいない: " + k)
 	var fa := Fauna.new()
 	var kinds := {}
 	for spot in [Planet.latlon(50, 60), Planet.latlon(45, 50), Planet.latlon(5, -140), p.cities[2].center]:

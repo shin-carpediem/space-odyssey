@@ -1,5 +1,5 @@
 class_name Species
-# 生き物の種。世界観(または地形タイプ)ごとの表で決まる。
+# 生き物の種。世界観ごとの表で決まる。
 # [名前, 体型, 体色, 差し色, 大きさ, 性格, ひとこと, (体型の変種)]
 const TABLE := {
 	"earth": [["シカ", "deer", "9a6a3c", "efe2cc", 1.0, 0, "物音に敏感。群れで森のへりを歩く。"], ["ノウサギ", "hopper", "a88d6c", "f2ebe0", .45, 0, "危険を感じると跳ねて逃げる。"], ["ゾウ", "elephant", "7f7d7a", "f3eee0", 2.1, 1, "陸でいちばん大きな動物。家族の絆が強い。"],
@@ -20,24 +20,13 @@ const TABLE := {
 	"crystal": [["晶角獣", "deer", "a8a4ff", "ff9af0", 1.2, 0, "角が共鳴して歌をうたう。"], ["光クラゲ", "jelly", "c9a8ff", "8ff0ff", 1.3, 1, "星の光をたべて、夜に吐き出す。"], ["プリズムガニ", "crab", "8fe0ff", "ff9af0", .7, 1, "殻を通った光は虹になる。"],
 		["宝石ウサギ", "hopper", "c8f0ff", "ff9af0", .5, 2, "跳ねるたびに、澄んだ音が鳴る。"], ["結晶ドリ", "bird", "d0c8ff", "8ff0ff", .6, 1, "羽ばたきが、光の粉をまく。"]],
 	"colony": [["月ウサギ", "hopper", "f4f4f6", "ffb8c8", .6, 2, "本当にいた。餅はつかない。"], ["クレーターガニ", "crab", "a8a6a2", "5a5a60", .8, 0, "岩のふりをして何日も動かない。"], ["ドームネコ", "quad", "e8e8ec", "8ab0ff", .5, 2, "低重力で、天井まで跳ぶ。"],
-		["荷運びガメ", "turtle", "b0b0b4", "ffcc50", .9, 1, "基地の資材を、文句も言わずに運ぶ。"], ["観測ドリ", "crane", "e0e0e4", "8ab0ff", .8, 1, "アンテナの向きを、首で指して教える。"]],
-	"terra": [["草原ラマ", "deer", "c9b48a", "6a4f36", 1.1, 0, "見慣れない生き物には首をかしげる。"], ["マルミミ", "hopper", "8fae7a", "e8f0c8", .5, 2, "耳で体温を調節する。"], ["アオツバメ", "bird", "3f6fc0", "e8eef8", .4, 0, "大陸をひとっ飛びで渡る。"],
-		["ヒレナガ", "fish", "4f8fb0", "f0d060", .9, 1, "長いひれは求愛のしるし。"], ["ワタヒツジ", "sheep", "e8e4d8", "5a5048", .8, 1, "風が吹くと、綿毛が少し飛んでいく。"]],
-	"desert": [["ソリコブ", "camel", "b07a48", "6a3f24", 1.5, 1, "砂丘を腹ですべって下りる。"], ["スナモグリガニ", "crab", "d8a868", "8a4f2c", .7, 0, "振動を感じると砂にもぐる。"], ["ネツドリ", "bird", "c85a34", "f0c060", .8, 1, "上昇気流だけで一生飛びつづける。"],
-		["スナトビ", "hopper", "d8b078", "8a6038", .5, 0, "熱い砂に触れる時間を、跳ねて減らす。"], ["イワガメ", "turtle", "a08860", "6a5038", 1.0, 1, "岩かげで昼をやりすごし、夜に歩く。"]],
-	"ice": [["ユキゾウ", "elephant", "dfe8f0", "9ab0c8", 1.7, 1, "長い毛の下は、とても温かい。", "mammoth"], ["コオリペンギン", "crane", "2a3444", "f4f8fc", .6, 2, "一列に並ばないと落ち着かない。", "penguin"], ["オーロラフィッシュ", "fish", "7fe0d8", "b89aff", 1.0, 1, "氷の下で群れがゆらめく。"],
-		["ユキウサギ", "hopper", "f8fafc", "c8d8e8", .5, 0, "雪原では、影だけが跳ねて見える。"], ["シロギツネ", "quad", "f4f6f8", "a8b8c8", .6, 2, "雪の下の物音へ、頭から飛びこむ。"]],
-	"barren": [["イワコロガシ", "crab", "8a8682", "4a4846", .9, 1, "小石を並べて巣を飾る。"], ["ホシミミ", "hopper", "b8b4c0", "8fd0ff", .55, 2, "大きな耳で星の電波を聴く。"], ["イシガメ", "turtle", "7a7672", "b0aca8", .9, 1, "動かなければ、岩と見分けがつかない。"],
-		["ホシクラゲ", "jelly", "c8d0e8", "8fd0ff", .9, 1, "薄い大気を、星明かりだけで漂う。"], ["イワジカ", "deer", "8a8680", "c8c4c0", 1, 0, "岩かげの苔だけで生きている。"]],
-	"exotic": [["ニジイロジカ", "deer", "e08ad0", "80f0d0", 1.1, 0, "見る角度で色が変わる。"], ["ユメクラゲ", "jelly", "ffc0f0", "a0a0ff", 1.2, 1, "近くで眠ると、海の夢を見る。"], ["タマゴリュウ", "turtle", "70c8b0", "ffe070", .9, 2, "殻を脱ぐのがもったいない。"],
-		["ソラウオ", "fish", "a080f0", "ffd070", .9, 1, "ときどき海から空へ出てしまう。"], ["ハナウサギ", "hopper", "ffb0e0", "80f0d0", .5, 2, "耳の先に、小さな花が咲く。"]]}
+		["荷運びガメ", "turtle", "b0b0b4", "ffcc50", .9, 1, "基地の資材を、文句も言わずに運ぶ。"], ["観測ドリ", "crane", "e0e0e4", "8ab0ff", .8, 1, "アンテナの向きを、首で指して教える。"]]}
 enum { TIMID, CALM, FRIENDLY }   # 性格: 臆病 / のんびり / 人なつこい
 # 体型ごとの動き方。書いていないものは walk
 const MOVE := {"bird": "fly", "jelly": "float", "fish": "swim", "dolphin": "swim", "whale": "swim", "hopper": "hop"}
 
 # 肌の描き方(shaders/fur.gdshader の coat)。書いていないものは短い毛
-const COAT := {"giraffe": 1, "fish": 2, "sheep": 3, "elephant": 4, "turtle": 4, "crab": 4, "dolphin": 5, "whale": 5, "crane": 6, "bird": 6,
-	"mammoth": 3}
+const COAT := {"giraffe": 1, "fish": 2, "sheep": 3, "elephant": 4, "turtle": 4, "crab": 4, "dolphin": 5, "whale": 5, "crane": 6, "bird": 6}
 static var _moves := {}     # 体型 -> 骨の動かし方
 static var _known := {}      # 生息地 -> Array[Species]
 var home: String; var name: String; var plan: String; var variant := ""
@@ -68,7 +57,6 @@ func flies() -> bool: return move in ["fly", "float"]
 const NICHE := {"deer": [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.FOREST], "quad": [Planet.Eco.EDGE, Planet.Eco.FOREST, Planet.Eco.GRASS, Planet.Eco.SNOW], "bear": [Planet.Eco.FOREST, Planet.Eco.EDGE, Planet.Eco.SNOW],
 	"hopper": [Planet.Eco.GRASS, Planet.Eco.EDGE], "crane": [Planet.Eco.WETLAND, Planet.Eco.SHORE, Planet.Eco.GRASS], "turtle": [Planet.Eco.WETLAND, Planet.Eco.SHORE],
 	"sheep": [Planet.Eco.ALPINE, Planet.Eco.GRASS], "camel": [Planet.Eco.DRY], "lizard": [Planet.Eco.DRY, Planet.Eco.SHORE], "spider": [Planet.Eco.FOREST, Planet.Eco.EDGE], "crab": [Planet.Eco.SHORE],
-	"penguin": [Planet.Eco.SNOW, Planet.Eco.SHORE], "mammoth": [Planet.Eco.SNOW, Planet.Eco.ALPINE, Planet.Eco.GRASS],
 	"horse": [Planet.Eco.GRASS, Planet.Eco.EDGE], "giraffe": [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.DRY], "elephant": [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.DRY]}
 func suits(eco: int) -> bool:
 	if move == "swim": return eco == Planet.Eco.WATER

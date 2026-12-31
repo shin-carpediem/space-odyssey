@@ -20,10 +20,10 @@ func run() -> void:
 	title = "以前の形式"   # クリスタルや図鑑があった頃の記録
 	write('{"sys":14,"crystals":31,"upg":{"range":1},"relics":["1:3"],"visited":{"1":true,"14":true},"collected":{},"fauna":{"earth:イヌ":true},"hunts":12}')
 	await boot(true)
-	eq([g.progress.sys_id, g.progress.visited.has("14")], [14, true], "いまは使わない項目があっても読める")
-	title = "なくなった星の記録"   # 星系ごとなくなった 7 と、惑星だけなくなった 14 の 1 番
+	eq([g.progress.sys_id, g.progress.visited.has("14")], [Galaxy.START, true], "いまは使わない項目があっても読める")
+	title = "なくなった星の記録"   # 早くになくなった 7、2、13 と、あとからなくなったミララン (3)、リゲタイル (9)、ケルノス (15)
 	var kept := {"tree:7:1:0:5:5:3": true, "b:14:1:0:4": true, "tree:1:2:0:5:5:3": true}
-	for id in [7, 2, 13]:
+	for id in [7, 2, 13, 3, 9, 15]:
 		write(JSON.stringify({"version": 1, "sys": id, "visited": {"1": true, "7": true, "14": true}, "broken": kept, "wards": {"7:0:1": true, "1:3:0": true}, "craters": {"7:0": [[0, 1, 0, 20, 8]], "1:4": [[0, 1, 0, 20, 8]]}}))
 		await boot(true, false)
 		check(g.progress.sys_id == Galaxy.START and g.mode == g.Mode.WALK and g.near.body.name == "地球", "なくなった星系 %d の記録は、地球から始まる" % id)
@@ -40,10 +40,14 @@ func run() -> void:
 	for i in 60: await frames(1); var at: Vector3 = g.walker.pos - g.near.position; stood = stood and absf(at.length() - g.near.R - g.near.wade(at.normalized())) < .7
 	check(g.mode == g.Mode.WALK and stood and absf(g.ship.position.distance_to(g.near.position) - g.near.R - g.near.ground((g.ship.position - g.near.position).normalized())) < 4, "以前の記録でも、地中や空中ではなく地面から始まる")
 
-	write(JSON.stringify({"version": 1, "sys": 15, "visited": {"1": true, "15": true}, "broken": {"rock:15:1:2:3:4:1": true}, "craters": {"15:1": [[0, 1, 0, 20, 8]]}, "wards": {"15:1:0": true}}))   # 星系は残り、なくなったケルノス II のそばで終えた記録
-	await boot(true, false); await frames(30)
-	check(g.progress.sys_id == 15 and g.mode == g.Mode.FLY and g.near.body.name == "ケルノス III" and g.near.craters.is_empty(), "なくなったケルノス II の記録は、同じ星系のケルノス III のそばの宇宙から始まる")
-	check(g.ship.position.distance_to(g.near.position) > g.near.R * 1.5 and g.progress.scars.broken.size() == 1 and g.progress.scars.craters.size() == 1 and g.progress.scars.wards.size() == 1, "ケルノス II の記録も、捨てずに持ちつづける")
+	var gems := {"rock:14:0:2:3:4:1": true}   # 水晶の星シリディア I (14 の 0 番) は、エウロパの一地方になった
+	write(JSON.stringify({"version": 1, "sys": 14, "visited": {"1": true, "14": true}, "broken": gems, "craters": {"14:0": [[0, 1, 0, 20, 8]]}, "wards": {"14:0:0": true}}))
+	await boot(true, false); await frames(30); var ice := planet("エウロパ")
+	check(g.progress.sys_id == Galaxy.START and g.mode == g.Mode.FLY and g.near == ice and ice.craters.is_empty(), "シリディア I の記録は、エウロパのそばの宇宙から始まる"); check((g.ship.position - ice.position).normalized().dot(Gem.CROWN) > .95, "水晶の峰の土地の上")
+	var lumps := ice.get_children().filter(func(n): return n is Shattered.Chunk); check(lumps.size() == 3 and await until(func(): return lumps.all(func(n): return n.mesh != null), 60), "砕けた月の塊が、裏で三つともできる")
+	check(g.planets.all(func(p): return g.ship.position.distance_to(p.position) > p.R * 1.5) and g.ship.position.distance_to(ice.position) < ice.R * 4, "どの星にもめりこまず、エウロパの近く")
+	check(g.progress.scars.broken.has_all(gems.keys()) and g.progress.scars.craters.size() == 1 and g.progress.scars.wards.size() == 1, "シリディア I の記録も、捨てずに持ちつづける")
+	g.jump(0); check(await until(func(): return g.mode == g.Mode.FLY, 8), "中心核へ着く"); g.jump(Galaxy.START); check(await until(func(): return g.mode == g.Mode.FLY, 8) and g.ship.position.distance_to(planet("地球").position) < planet("地球").R * 4, "そのあとの太陽系への旅は、地球のそばへ着く")
 
 	title = "始まる場所"   # 記録に場所はない。初めてでも続きでも、太陽系では東京のすぐ外から始まる
 	var spot := func() -> Vector3: return g.walker.pos - g.near.position
@@ -56,7 +60,7 @@ func run() -> void:
 		write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true}, "craters": {"1:2": [[d.x, d.y, d.z, q[2], q[3]]]}})); await boot(true, false)
 		var at: Vector3 = spot.call(); var dir := at.normalized(); var near: City = g.near.cities.reduce(func(a, b): return a if a.distance(dir) < b.distance(dir) else b)
 		check(at.distance_to(first) > 20 and not g.magic.hushed() and g.near.overlooks(dir, near) and (near == g.near.cities[0]) == (q[1] > 0), "%s: 立てて街の見える所から始まる (%s)" % [q[0], near.title])
-	write('{"version":1,"sys":14,"visited":{"1":true,"14":true}}'); await boot(true, false); check(g.mode == g.Mode.FLY and g.progress.sys_id == 14, "ほかの星系の続きは、今までどおり宇宙から")
+	write('{"version":1,"sys":0,"visited":{"0":true,"1":true}}'); await boot(true, false); check(g.mode == g.Mode.FLY and g.progress.sys_id == 0, "銀河の中心での続きは、今までどおり宇宙から")
 
 	title = "欠けた物"
 	var dent := func(y: float, r: float, sd := 7) -> Array: return [0, y, .3, r, sd, 0, 0, 1, .5]
@@ -80,9 +84,9 @@ func run() -> void:
 	write('{"sys":99999,"relics":["a"]}')
 	await boot(true)
 	eq(g.progress.sys_id, Galaxy.START, "ない番号の星系は、地球から")
-	write('{"sys":14,"relics":7,"visited":"x","music":3}')
+	write('{"sys":0,"relics":7,"visited":"x","music":3}')
 	await boot(true)
-	eq([g.progress.sys_id, g.progress.visited.keys()], [14, ["14"]], "種類の違う値だけ初期値にする")
+	eq([g.progress.sys_id, g.progress.visited.keys()], [0, ["0"]], "種類の違う値だけ初期値にする")
 
 	title = "控え"
 	g.progress.visited = {"a": true}; g.progress.save(); g.progress.visited["b"] = true; g.progress.save()

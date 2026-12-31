@@ -322,6 +322,12 @@ func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
 			for k in 3: var x := (k - 1) * .65; var y := absf(k - 1) * -.25; L.call([Vector2(x, y - .7), Vector2(x, y + .9)], 2.5); L.call([Vector2(x - .22, y - .35), Vector2(x + .22, y - .35)])
 
 # --- 星図 ---
+static var _arms := _spiral()
+static func _spiral() -> PackedVector3Array:   # (x, z, 明るさ)。四本の腕が、中心から巻いて開く
+	var out := PackedVector3Array(); var r := RandomNumberGenerator.new(); r.seed = 7
+	for i in 420:
+		var d := Galaxy.RADIUS * (.12 + .95 * sqrt(r.randf())); var a := (i % 4) * PI / 2 + d / Galaxy.RADIUS * 4.8 + r.randfn() * .2; out.append(Vector3(cos(a) * d, sin(a) * d, r.randf() ** 3))
+	return out
 func set_map(on: bool) -> void:
 	map_open = on
 	map.visible = on
@@ -360,7 +366,7 @@ func _refresh() -> void:
 		var err: String = g.jump_error(sel)
 		info.text = "%s\n%s" % [s.name, ("訪問済み" if g.progress.has_visited(sel) else "未踏の星系")]
 		var ws := []
-		for b in Galaxy.bodies(sel, ""): if b.landable(): ws.append("・" + b.label())
+		for b in Galaxy.bodies(sel): if b.landable(): ws.append("・" + b.label())
 		info.text += "\n" + "\n".join(ws.slice(0, 6)) + ("\n  ほか" if ws.size() > 6 else "")
 		jump_btn.disabled = err != ""
 		jump_btn.text = err if err != "" else "ワープする"
@@ -382,6 +388,8 @@ func _draw_map() -> void:
 	map.draw_rect(Rect2(Vector2.ZERO, map.size), Color(.01, .015, .04, .94))
 	var core := _scr(Vector3.ZERO)
 	for i in 12: map.draw_circle(core, (12 - i) * 16 * zoom, Color(1, .6, .3, .018))
+	for q in _arms:   # 銀河の腕のかすかな星々。選べない
+		var p := _scr(Vector3(q.x, 0, q.y)); map.draw_rect(Rect2(p, Vector2.ONE * (1 + 1.5 * q.z)), Color(.62, .7, .95, .10 + .28 * q.z))
 	var here: Galaxy.System = g.progress.here()
 	var hp := _scr(here.pos)
 	for s in g.progress.systems:

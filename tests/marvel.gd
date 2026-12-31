@@ -13,7 +13,7 @@ func trials() -> void: grow(); closed(); open_(); spin(); stir(); walk(); wait()
 
 func run() -> void:
 	var only := OS.get_environment("ONLY"); var names := [only] if only else stars(); var kinds := 0
-	for b in Galaxy.bodies(Galaxy.START, "x"):
+	for b in Galaxy.bodies(Galaxy.START):
 		if not Marvels.KINDS.has(b.theme) or b.name not in names: continue
 		p = Planet.new(); p.setup(b, 1); p.position = Vector3.ZERO; kinds += 1; title = b.name
 		check(p.wonders.size() > 0 and p.rocks != null, "異物があり、面を読んでいる")

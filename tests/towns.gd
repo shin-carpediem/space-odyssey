@@ -4,7 +4,7 @@ var gems := []
 
 func run() -> void:
 	title = "街の数"
-	var solar := Galaxy.bodies(Galaxy.START, "x")
+	var solar := Galaxy.bodies(Galaxy.START)
 	for b in solar:
 		if not b.landable(): continue
 		var p := made(b); var want: int = 24 if b.map else Themes.TOWNS.get(b.theme, 0)
@@ -35,27 +35,20 @@ func run() -> void:
 	await old_save()
 	kept()
 
-# 太陽系の外に残した星は、星を減らす前とひとつも変わらない: 性質・地形・遺構・扉の指紋を、減らす前のものと比べる。わざと姿を変えたときは、出た値に書きかえる
-const KEPT := {"3:4": "520124633b254564006c0862e57344a8", "9:4": "651db70d3368a7ba9586a8a3f2c726fd", "14:0": "5e3ae56c439c68f316742e60f0950679", "15:2": "839e69157af3025add33ef25bab24b6b"}
+# 星の姿と、置いた物の場所の指紋: 性質・地形・遺構・扉・水晶の柱。ほかの星をなくしても、足しても、変わらない。わざと変えたときは、出た値に書きかえる
+const KEPT := {"水星": "e194a42662cd5e2f226b7177cbb09cd2", "金星": "35e1b2bb1f449f23f52a0209f29f540f", "地球": "c11463df3c252f4fd9a08327b4c51e82", "月": "c1301dc3a1e737d90b2a610f26d6f906", "火星": "4ba89801b20aa3c81b807413fa206d08", "エウロパ": "a5fb3a57aeb580a06cee88a0a14bfcb8", "ガニメデ": "fe84ef0cb90666c59299d51286be9ee9", "トリトン": "8dc0c49ed0f7986338f3dc02073395a7"}
 func kept() -> void:
 	title = "残した星"
-	var found := []
-	for s in Galaxy.systems():
-		if s.id == Galaxy.START: continue
-		for b in Galaxy.bodies(s.id, s.name):
-			if not b.landable(): continue   # 銀河中心核
-			var key := "%d:%d" % [s.id, b.index]; var p := Planet.new(); root.add_child(p); p.setup(b, s.id); var got := mark(p); var moon := p.get_children().filter(func(n): return n is GeometryInstance3D and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("moon.gdshader")).size(); p.free(); found.append(key)
-			check((moon > 0) == (key == "3:4"), "%s の空に、砕けた月が%s" % [b.name, "ある" if key == "3:4" else "ない"])
-			check(KEPT.get(key) == got, "%s は、減らす前と同じ (%s)" % [b.name, got])
-	check(found.size() == KEPT.size(), "太陽系の外の惑星は %d" % found.size())
+	for b in Galaxy.bodies(Galaxy.START).filter(func(q): return q.landable()):
+		var p := made(b); var got := mark(p); check(KEPT.get(b.name) == got, "%s は、星を減らす前と同じ (%s)" % [b.name, got]); p.free()
 
-static func mark(p: Planet) -> String:   # 水晶の星は姿を作り直したので、性質と遺構だけ
-	var b := p.body; var gem := b.theme == "crystal"
+static func mark(p: Planet) -> String:
+	var b := p.body; var gem := b.theme == "crystal"   # エウロパは、一地方だけを作り替えた。空の色と、その地方の高さは問わない
 	var it := [b.name, b.index, b.type, b.theme, "%.0v" % b.pos, roundi(b.R), b.seed, b.sea, b.cols, b.water, b.ring, b.tree, b.leaf] + ([] if gem else [b.atmo, b.clouds])
-	for n in p.ruins: it.append("%.3v" % n.position.normalized())
-	if not gem:
-		for n in p.doors: it.append("%.1v" % n.position)
-		for i in 400: var y := 1.0 - (i + .5) / 200.0; var a := i * 2.399963; it.append("%.1f" % p.height(Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))))
+	for n in p.ruins + p.doors: it.append("%.3v" % n.position.normalized())
+	if gem: for q in p.gem.pillars.filter(func(q): return q.foot.normalized().dot(Gem.CROWN) < .5): it.append(["%.0v" % q.foot, q.form, roundi(q.h)])
+	elif not b.map: for i in 400:   # 地球の地形は、名所の手入れでよく変わるので問わない。置いた物の場所だけを見る
+		var y := 1.0 - (i + .5) / 200.0; var a := i * 2.399963; it.append("%.1f" % p.height(Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))))
 	return str(it).md5_text()
 
 func made(b: Body) -> Planet:
@@ -124,6 +117,12 @@ func crystal(b: Body) -> void:
 			var d := (q.foot + t.rotated(q.foot.normalized(), k * 1.05) * q.w * (k % 3) * .5).normalized(); var at := d * (p.R + p.wade(d)); var to := p.push_out(at, .6)
 			stuck += int(p.push_out(to, .6).distance_to(to) > .01); under += int(to.length() < at.length() - .1)
 	check(stuck == 0 and under == 0, "柱の束に挟まれない (挟まる %d, 沈む %d)" % [stuck, under])
+	var core := Gem.CROWN; var side := core.cross(Vector3.UP).normalized(); var last := 0.0; var jump := 0.0   # 峰の土地へは、線で切れずに移る
+	for i in 2000: var w := Gem.bloom(core.rotated(side, 1.2 * (1 - i / 1999.0))); jump = maxf(jump, absf(w - last)); last = w
+	check(last == 1 and Gem.bloom(-core) == 0 and jump < .02, "峰の土地は、少しずつ始まる (%.1f m ごとに最大 %.3f)" % [1.2 * p.R / 1999, jump])
+	var tall := func(from: float, to: float) -> float: var l: Array = p.gem.pillars.filter(func(q): var c: float = q.foot.normalized().dot(core); return c > from and c <= to).map(func(q): return q.h); return l.max()
+	check(tall.call(Gem.FULL, 1.1) > tall.call(-1.0, Gem.FROM - .1) * 1.5, "いちばん高い峰は、低い大地の柱よりずっと高い")
+	var hides := Shattered.lane((-b.pos).normalized()); var jove: Vector3 = (Galaxy.bodies(Galaxy.START)[5].pos - b.pos).normalized(); check(hides[0].dot(core) > .3 and jove.dot(core) < -.1, "峰の土地の空には砕けた月があり、木星は地平の下")
 	var shelf := []; var step := 2.0 / (1 << p.max_depth - 2); for k in 6: for i in 4: shelf += Gem.ledges(p, Vector4i(k, p.max_depth - 2, i, i), -1 + i * step, -1 + i * step, step)
 	check(shelf.size() > 5 and shelf.all(func(x): return absf(x.origin.length() - p.R - p.height(x.origin.normalized())) < 3 and x.origin.length() > p.R + p.sea + 5), "割れた棚は、陸の地面から突き出る (%d)" % shelf.size())
 	var hold := Node3D.new(); var key := Vector4i(9, 9, 9, 9); p.gem.shelve(p, key, shelf, p.ledge_mesh, hold); var through := 0; var caught := 0; var held: Array = p.gem.shelves[key]
@@ -164,7 +163,7 @@ func chipped(p: Planet, key: Vector4i, q: Gem.Pillar, hold: Node3D) -> void:
 func old_save() -> void:
 	title = "前の記録"
 	await boot(false, true); g.monsters.wait = 1e9; g.fauna.wait = 1e9
-	for b in Galaxy.bodies(Galaxy.START, "x"):
+	for b in Galaxy.bodies(Galaxy.START):
 		if not b.landable() or b.map: continue
 		var p := planet(b.name)
 		if p.lots.size() <= p.cities.size(): continue

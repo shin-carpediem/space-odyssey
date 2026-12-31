@@ -170,7 +170,7 @@ func meteor() -> void:
 	await cast("巨星隕墜")
 	var hits: Array = g.progress.scars.craters.get("1:2", [])
 	eq(hits.size(), 0, "落ちてくるまで間がある")
-	var kind: Species = Species.of(earth.body.habitat()).filter(func(q): return q.move == "walk")[0]
+	var kind: Species = Species.of(earth.body.theme).filter(func(q): return q.move == "walk")[0]
 	var pet := Creature.new(kind, spot * earth.R, Vector3.UP.slide(spot).normalized(), 1.0); pet.cruise = 5
 	earth.add_child(pet); g.fauna.planet = earth; g.fauna.list.append(pet)
 	g.walker.pos = earth.position + spot * (earth.R + earth.ground(spot) + 60)
@@ -185,7 +185,7 @@ func meteor() -> void:
 	var c: Planet.Crater = earth.craters[0]
 	check(await until(earth.still, 5) and earth.dip(c.dir) < -60 and c.r > 400, "地面が広く深くえぐれる")
 	check(earth.falling.is_empty() and earth.danger(c.dir * earth.R) != Vector3.ZERO and earth.danger(here()) == Vector3.ZERO, "落ちた後は、えぐれた跡だけが危ない所")
-	check(Species.of(earth.body.habitat()).all(func(s): return not s.lives_at(earth, c.dir)), "えぐれた跡には、どの生き物も寄りつかない")
+	check(Species.of(earth.body.theme).all(func(s): return not s.lives_at(earth, c.dir)), "えぐれた跡には、どの生き物も寄りつかない")
 	check(earth.things_near(c.dir * (earth.R + before), 40).all(broken), "一帯の木が消える")
 	await stand(c.dir * earth.R)
 	await secs(1)
@@ -227,7 +227,7 @@ func living() -> void:
 	title = "生命"
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)
 	g.fauna.clear(); g.fauna.wait = 1e9
-	var c := Creature.new(Species.of(earth.body.habitat()).filter(func(q): return q.move == "walk")[0], (here().normalized() + g.walker.facing * 7 / earth.R).normalized() * earth.R, -g.walker.facing, 1.0); c.follow = 60
+	var c := Creature.new(Species.of(earth.body.theme).filter(func(q): return q.move == "walk")[0], (here().normalized() + g.walker.facing * 7 / earth.R).normalized() * earth.R, -g.walker.facing, 1.0); c.follow = 60
 	earth.add_child(c); g.fauna.planet = earth; g.fauna.list.append(c); await frames(2)
 	g.fauna.scatter(here(), 50)
 	var d := c.pos.distance_to(here())

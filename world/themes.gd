@@ -38,11 +38,6 @@ const CITY := {
 static func city_name(theme: String, i: int, sys_id: int) -> String:
 	return CITY[theme][0][i % 8] + CITY[theme][1][(i * 3 + i / 8 + sys_id) % 8]
 
-static func key(id: int, i: int) -> String:
-	# 地球と基地は太陽系側で指定し、それ以外の星へ偏りなく割り振る
-	const ks := ["future", "cyber", "ancient", "steam", "candy", "machine", "crystal", "colony"]   # なくした文明も数える。詰めると、残る星が別の星になる
-	return ks[posmod(id * 5 + i * 3, ks.size())]
-
 static func mat(c: Color, emit := 0.0, metal := 0.0, rough := .85, kind := -1) -> ShaderMaterial:
 	# 質感(surface.gdshader の kind)は指定がなければ色と光沢から推定する
 	if kind < 0:
