@@ -19,6 +19,7 @@ class Host:
 	var tall := 1.0           # 欠けを、物の縦の向きへ引き伸ばす倍率。太い幹は、木目に沿って縦に長く裂ける
 	var flat := 1.0           # 欠けの深さの、広さに対する割合の上限 (1 なら半球)。山の斜面は、浅く広く崩れる
 	var worn := false         # なだらかな山肌。くぼみの縁の二か所を崩す
+	var hollow := false       # 中に洞窟がある
 	var slim := false         # 細い脚や棒を組んだ物。端の面に当たると、長さを厚みと取り違えて断ち切るので、そこの太さに合わせて小さく欠けさせる
 	var tide := 0.0           # 海に立つ物の、海面の高さ (星の中心から)。欠けは水面のすぐ上で止める。底が水をかぶると、海の色の透けた面に見える
 	var bed := 0.0; var ground := func(_dir: Vector3) -> float: return -INF   # ふもとに薄い土砂を敷いた物。欠けは、地面 (Breakage.ground と同じ) からこの高さで止める。敷物に穴があくと、下の草地が見える
@@ -147,7 +148,7 @@ static func _chunk(h: Host, b: Array, lid := 0.0) -> Array[Plane]:   # lid: 上�
 			laid.append(flat * f)
 		if h.tide > 0: laid.append(Plane(-mid.normalized(), -.3 - h.tide))
 		if h.bed > 0: laid.append(_bed(h, mid, maxf(r, lid)))
-		if open: laid.append(flat * Plane(n, maxf(r, lid) / k))
+		if open or h.worn and h.hollow: laid.append(flat * Plane(n, maxf(r, lid) / k))   # 縁を崩した塊は外へ開くので、洞窟では向かいの壁まで届いてしまう
 		return laid
 	var post: Array = h.posts[-sd - 1]; var foot: Vector3 = post[0]; var top: Vector3 = post[1]; var w: float = post[2]; w *= h.at.basis.get_scale().x * 1.5; var y := (h.at.basis * (top - foot)).normalized(); var x := y.cross(Vector3(.21, .32, .93)).normalized(); var out: Array[Plane] = []
 	for i in 6: out.append(Plane(x.rotated(y, i * TAU / 6), mid + x.rotated(y, i * TAU / 6) * w))
@@ -513,6 +514,7 @@ static func _core(m: Material) -> Material:
 		"cliff": var o := m.duplicate(); o.set_meta("bare", true); return o
 		"grotto", "grotto_gem": var o := m.duplicate(); o.set_shader_parameter("fresh_cut", true); return o   # 氷河の奥の水晶も、中まで同じ石
 		"gem": m.set_meta("gem", true); return m   # 水晶は、中まで同じ石
+		"lava" when m.has_meta("hole"): return m.duplicate()   # 中に洞窟のある火山。割れ口も、洞窟の明かりで見せる
 		"lava": var o := Themes.mat(Color(.2, .18, .17), 0, 0, .95, 7); o.set_meta("deep", true); o.set_shader_parameter("moss", 0.0); return o   # 皮の下は、冷えた黒い岩
 		"ice": return _frozen(Color(.42, .7, .86))   # 氷河の肌は、頂点の色で雪と土砂を分けるので、割れ口にはそのまま使えない
 		"spring": return rock.call(Color(.62, .59, .53))   # 湯の華の白い岩。色の帯は、泉の表だけのもの
