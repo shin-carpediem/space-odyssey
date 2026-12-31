@@ -106,7 +106,8 @@ func _work(h: Host, bites: Array, hits: Array, now: Array, chunks: Array, local:
 			for f in c: m.append(into * f)
 			own.append(m); chunks.append(c)
 		var split := Cut.aside(parts, h.solid, own); parts = split[0]
-		for m: Array[Plane] in own:
+		for one: Array in own:
+			var m: Array[Plane] = one
 			parts = Cut.carve(parts, h.solid, m, local, clampf(_wide(h, b) / (14.0 if h.solid.soft else 7.0), .12, 2.4 if h.solid.steps else 4.0) / h.at.basis.get_scale().length() * sqrt(3)); local.append(m)
 		Cut.rejoin(parts, split[1])
 	h.made = {"now": parts, "local": local, "parts": Cut.tidy(parts), "bites": bites, "chunks": chunks, "fresh": fresh}

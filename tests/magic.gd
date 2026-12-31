@@ -147,7 +147,7 @@ func falls() -> void:
 	check(step.size() > 60 and step[-5] > step[step.size() / 2] * 1.2, "抜けきると加速する"); check(big * gate.disc.scale.x > 0 and gate.disc.scale.x > big * 1.3, "陣は岩より一回り大きい")
 
 func meteor() -> void:
-	title = "隕石"
+	title = "隕石"; g.progress.scars.trenches.clear(); earth._reshape(); await until(func(): return earth.craters.is_empty(), 5)   # 大刃の残した溝
 	earth.falling.clear()   # 前の技の、離れるべき所が残っている
 	await stand(spot * earth.R)
 	var at := (here() + here().normalized().cross(Vector3.UP).normalized() * 1100).normalized() * earth.R

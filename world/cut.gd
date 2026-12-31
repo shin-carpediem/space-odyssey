@@ -201,8 +201,8 @@ static func aside(parts: Array, solid: Solid, all: Array[Array]) -> Array:
 	return [near, rest]
 static func rejoin(parts: Array, rest: Array[PackedInt32Array]) -> void:   # 頂点の番号は変わらず、新しい割れ口は後ろに付くので、番号を足すだけでよい
 	for i in rest.size():
-		var src: Array = parts[i][0]; var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]
-		if not rest[i].is_empty(): src = src.duplicate(); idx.append_array(rest[i]); src[Mesh.ARRAY_INDEX] = idx; parts[i] = [src] + parts[i].slice(1)
+		var q: Array = parts[i]; var src: Array = q[0]; var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+		if not rest[i].is_empty(): src = src.duplicate(); idx.append_array(rest[i]); src[Mesh.ARRAY_INDEX] = idx; parts[i] = [src] + q.slice(1)
 
 # 箱 lo〜hi の中の点を inside で調べる時に、通りうる所のすべて
 static func _swept(solid: Solid, lo: Vector3, hi: Vector3) -> AABB:
@@ -439,9 +439,9 @@ static func _round(c: Array[Plane], p: Vector3, cell: float, runs: bool) -> Vect
 	n = n.normalized(); return (n + Vector3.UP.cross(n) * .5 * _run(p, n, cell)).normalized() if runs else n
 # 砂が下へ流れた筋。坂を下る向きには変わらず、横へだけ波打つ
 static func _run(p: Vector3, n: Vector3, cell: float) -> float: var side := Vector3.UP.cross(n); return _n.get_noise_2d(p.dot(side.normalized()) / cell * 1.4, p.y / cell * .12) * clampf(side.length() * 1.6, 0, 1)
-static func _grain(p: Vector3, n: Vector3, cell: float, ma: Material) -> Color:   # 崩れたばかりの砂は、わずかに濃い
+static func _grain(p: Vector3, n: Vector3, cell: float, ma: Material) -> Color:   # 崩れたばかりの、日に焼けていない砂は濃い
 	var got: Variant = ma.get_shader_parameter("base") if ma is ShaderMaterial else null; var base := Color.WHITE; if got is Color: base = got
-	var o := base * (.88 + .16 * _run(p, n, cell)); o.a = 0; return o
+	var o := base * (.66 + .16 * _run(p, n, cell)); o.a = 0; return o
 # 水晶の割れ口の色。意味は gem.gdshader: 面ごとの濃さ、根もとから先への高さ、面のふちで 0 (角が日を返して光る)
 static func _glint(c: Array[Plane], i: int, p: Vector3, box: AABB) -> Color:
 	var edge := INF; var wide := 0.0

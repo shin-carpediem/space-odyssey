@@ -67,7 +67,7 @@ func _door(i: int) -> void:
 # 水晶の柱。見上げる峰と晶洞は欠けるだけで、ほかは中ほどから折れることがある
 func _pillar(i: int) -> void: _crystal(name_of("pillar:%d" % i), p.gem.pillars[i])
 func _crystal(id: String, q: Gem.Pillar) -> void:
-	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, q.h * 1.5 if q.flat else maxf(q.w * 1.3, 1.5), 10 if q.flat else 6, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0, q.root if q.root else self)
+	if not hosts.has(id): add_one(id, q.many, q.slot, q.at, q.h * 1.1 if q.flat else maxf(q.w * 1.3, 1.5), 5 if q.flat else 6, [[Vector3.ZERO, Vector3.UP, q.thick]] if q.thick > 0 else [], 1 if q.thick > 0 and q.h < 120 else 0, q.root if q.root else self)
 # 水晶の割れた棚。地形の升と一緒に現れて消えるので、欠けた記録のある物だけ、現れるたびに載せ直す。名は、足もとの場所で決まる
 func _shelf(q: Gem.Pillar) -> String: return name_of("shelf:%d,%d,%d" % [roundi(q.foot.x), roundi(q.foot.y), roundi(q.foot.z)])
 func shelved(k: Vector4i) -> void: for q: Gem.Pillar in p.gem.shelves.get(k, []): if log.has(_shelf(q)): _crystal(_shelf(q), q)

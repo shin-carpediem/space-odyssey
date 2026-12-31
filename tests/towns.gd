@@ -153,9 +153,9 @@ func chipped(p: Planet, key: Vector4i, q: Gem.Pillar, hold: Node3D) -> void:
 	for i in 4: w.strike(q.foot + q.up * q.h + side.rotated(d, i * TAU / 4) * q.w * .8, 70); while not w._busy.is_empty(): w.settle(true)
 	var id := w._shelf(q); check(w.hosts.has(id) and not w.hosts[id].bites.is_empty() and w.log.has(id), "割れた棚も欠けて、記録に残る"); var dips := 0; var shoved := 0; var many := 0
 	for i in 400:   # 欠けた所では、立つ高さが割れ口まで下がり、そこで押し出されない
-		var at := (q.foot + side.rotated(d, i * 2.4) * q.w * sqrt(i / 400.0) * .9 + q.up * q.h).normalized(); var top := at * ((q.h + q.foot.dot(q.up)) / at.dot(q.up)); var foot := p.perch(top)
+		var at := (q.foot + side.rotated(d, i * 2.4) * q.w * sqrt(i / 400.0) * .9 + q.up * q.h).normalized(); var top := at * ((q.h + q.foot.dot(q.up)) / at.dot(q.up)); var foot := p.gem._top(q, at)
 		if foot > top.length() - .3 or foot < p.R + p.ground(at): continue
-		many += 1; dips += int(Breakage._within(w.hosts[id].chunks, at * (foot + .1))); shoved += int(p.gem._hit(at * foot, .6).size() > 0 and p.gem._hit(at * foot, .6)[0] == q)
+		many += 1; dips += int(Breakage._within(w.hosts[id].chunks, at * (foot + .1))); shoved += int(p.perch(top) < foot - .01 or p.gem._hit(at * foot, .6).size() > 0 and p.gem._hit(at * foot, .6)[0] == q)
 	check(many > 5 and dips > many * .9 and shoved == 0, "欠けた棚の割れ口に立てる (欠けた所 %d、割れ口の上 %d、押される %d)" % [many, dips, shoved])
 	w.unshelved(key); check(not w.hosts.has(id) and w.log.has(id), "地形をしまっても、記録は残る"); w.shelved(key); while not w._busy.is_empty(): w.settle(true)
 	check(w.hosts.has(id) and hold.get_child_count() > 1, "また現れた時も、欠けたまま"); w.unshelved(key); check(w.heal(q.foot, 500, 0) and not w.log.has(id), "見えていない棚も、回復の技で戻る")

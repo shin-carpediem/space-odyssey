@@ -102,7 +102,9 @@ func _mark(s: Stage, r: float, mark: Scars.Mark) -> void:
 # 薙いだり貫いたりする技が、通り道 a から b (s の中の点) に残す浅い溝。half と depth は m
 func _rend(s: Stage, a: Vector3, b: Vector3, half: float, depth: float, hot := false) -> void:
 	if not s.p or s.p != g.near or absf(s.position.length() - s.p.R - s.p.ground(s.position.normalized())) > 4: return
-	s.force.rend(s.position + s.basis * a, s.position + s.basis * b, half, depth, hot)
+	var me := s.to_local(g.cam.global_position); me.y = 0; var fit := minf(Geometry3D.get_closest_point_to_segment(me, a, b).distance_to(me) * BIG / 2.2 / half, 1)   # 術者の足もとまではえぐらない。近ければ、細く浅くなる (2.2 は、盛り上がるふちの外)
+	if fit * half < 3: return
+	s.force.rend(s.position + s.basis * a, s.position + s.basis * b, half * fit, depth * fit, hot)
 	if g.on_foot(): g.settle_ship()
 	g.progress.save_soon()
 
