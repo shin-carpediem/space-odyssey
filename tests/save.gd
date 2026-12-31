@@ -46,7 +46,9 @@ func run() -> void:
 	for q in [["そばの穴", 60.0, 100.0, 30.0], ["東京をめぐる大きな穴", 0.0, 576.0, 173.0]]:   # 始まる所がえぐれていたら、別の側か、次の街から
 		var d: Vector3 = first.normalized() if q[1] > 0 else tokyo
 		write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true}, "craters": {"1:2": [[d.x, d.y, d.z, q[2], q[3]]]}})); await boot(true, false)
-		var at: Vector3 = spot.call(); var dir := at.normalized(); var near: City = g.near.cities.reduce(func(a, b): return a if a.distance(dir) < b.distance(dir) else b)
+		check(not g.near.in_crater(spot.call()) and g.near.overlooks(spot.call().normalized(), g.near.cities[0]), q[0] + ": 始まる所は富士山の足もとで、えぐれずに残る")
+		for c in g.near.craters: c.kept.assign(c.kept.filter(func(k): return k is City))   # 足もとの守りがない所でも、逃げ場を選べるか
+		g._start_by_city(); var at: Vector3 = spot.call(); var dir := at.normalized(); var near: City = g.near.cities.reduce(func(a, b): return a if a.distance(dir) < b.distance(dir) else b)
 		check(at.distance_to(first) > 20 and not g.magic.hushed() and g.near.overlooks(dir, near) and (near == g.near.cities[0]) == (q[1] > 0), "%s: 立てて街の見える所から始まる (%s)" % [q[0], near.title])
 
 	title = "欠けた物"
