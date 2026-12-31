@@ -1,0 +1,55 @@
+extends "res://tests/play.gd"
+# 水晶の大空洞の、無数の輪 (life/hoops.gd)。静かにいて、攻めは前もって分かり、よけられ、傷は輪の数に出る。共通の流れは tests/denizen.gd
+const STEP := 1 / 30.0
+var p: Planet; var c: Cave; var h: Hoops
+func run() -> void:
+	await boot(); p = planet("地球"); c = p.caves.filter(func(q): return q.node.get_meta("name") == Grotto.WHERE)[0]; var n := c.node
+	await land(p, c.mouth + c.out * 60); await stand(c.mouth + c.out * 60); var mo := g.monsters; g.set_process(false); mo.clear(); mo.wait = 1e9
+	var hall: Vector3 = n.mesh.get_meta("spots").heart; var posts: Array = n.mesh.get_meta("spots").pillars; var at := func(x: float, z: float) -> Vector3: return n.transform * (hall + Vector3(x, .3, z))
+	var go := func(me: Vector3, sec: float) -> void: for i in int(sec / STEP): mo.tick(p, me, STEP)
+	title = "いる所"; go.call(n.transform * _on(20), 1); check(not mo.list.any(func(q): return q is Hoops) or mo.list.filter(func(q): return q is Hoops)[0].asleep, "通路では静か")
+	go.call(c.mouth + c.out * 30, .2); check(mo.list.filter(func(q): return q is Hoops).all(func(q): return q._sets.all(func(m): return not m.visible)), "外からは見えないので、描かない")
+	go.call(at.call(-2, -29), 1); h = mo.list.filter(func(q): return q is Hoops)[0]; check(h.asleep, "口に立っただけでは、動かない")
+	check(h.home.distance_to(n.transform * (hall + Vector3(0, 14, 0))) < 1 and h.wide > 30, "部屋の真ん中を受け持つ"); check(h.rest.size() == Hoops.MANY, "輪がそろっている (%d)" % h.rest.size())
+	var hit := 0; for i in h.rest.size(): for q: Array in posts: if Geometry3D.get_closest_point_to_segment(h.rest[i], q[0], q[1]).distance_to(h.rest[i]) < h.size[i] + float(q[3]) * .8: hit += 1
+	eq(hit, 0, "柱に重ならない")
+	title = "気づく"; h.wake(); var me: Vector3 = at.call(0, -12); g.walker.vel = Vector3.ZERO; var acts := {}; var first := -1.0; var sec := 0.0
+	while first < 0 and sec < 20: mo.tick(p, me, STEP); sec += STEP; acts[h.act] = true; if h.act == "strike": first = sec
+	check(first > h.wake_sec + 3.3 and g.walker.vel == Vector3.ZERO, "攻めるまで、%.1f 秒ある (押し %s)" % [first, g.walker.vel])
+	title = "印"
+	var look := func(eye: Vector3) -> Vector3: return (h.heart() - eye).normalized()
+	var high := func(q: Vector3) -> Vector3: return q + q.normalized() * 1.6
+	var outs: Array = [n.transform * (_on(5)), n.transform * _on(40), n.transform * _on(90), n.transform * _on(130), c.mouth + c.out * 5, c.mouth + c.out * 60, c.mouth + c.out * 200, n.transform * (hall + Vector3(60, 5, 0)), n.transform * (hall + Vector3(0, 60, 0))]
+	for q: Vector3 in outs: check(mo.ahead(high.call(q), look.call(high.call(q)), 1000) == null and mo.threats(high.call(q)).is_empty(), "外と壁の向こうからは、狙わず、向きの印も出ない %s" % [n.transform.affine_inverse() * q])
+	var seen := []
+	for k in 40: var eye: Vector3 = high.call(at.call(sin(k * 2.4) * sqrt(k / 40.0) * 15, cos(k * 2.4) * sqrt(k / 40.0) * 20)); seen.append(mo.ahead(eye, look.call(eye), 1000) == h and mo.threats(eye) == [h])
+	check(seen.all(func(ok: bool) -> bool: return ok), "部屋の中のどこに立っても、起きている輪を狙える (40 か所のうち %d)" % seen.count(true))
+	# 立ち止まれば当たり、予兆を見て横へ走ればよけられる。どの攻めも
+	title = "攻め"
+	for q: Array in [["barrel", 0, 1], ["drop", 1, 1], ["twin", 2, 1]]:
+		h.stage = q[1]; var still := 0; var dodged := 0; var tries := 12
+		for k in tries: still += int(_round(q, at.call(sin(k * 2.4) * 11, cos(k * 2.4) * 11), false)); dodged += int(not _round(q, at.call(sin(k * 2.4) * 11, cos(k * 2.4) * 11), true))
+		eq(h.move, q[0], "攻めの順"); check(still == tries and dodged == tries, "%s: 立ち止まると %d 回当たり、走れば %d 回よけられる (%d 回ずつ)" % [q[0], still, dodged, tries])
+	h.stage = 0; g.walker.vel = Vector3.ZERO; g.walker.dodging = 0; h.turn = 1; h._do("warn"); go.call(me, h.warn_sec + 1.6); check(g.walker.vel != Vector3.ZERO and h.act == "strike" and not h._bolts[0].visible, "人に当たっても、輪は宙に残らない")
+	title = "傷"; var floor_ := h.room_.floor_; h._do(""); h.stage = 0; h.hp = h.row[5]; g.walker.vel = Vector3.ZERO; var was := h.bodies().size(); eq(was, Hoops.MANY); var left := [was]
+	for k in 3: mo.hit_near(h.heart(), 40, 1e6, 50 + k); go.call(me, .5); left.append(h.bodies().size())
+	check(left[1] < left[0] - 30 and left[2] < left[1] - 30 and left[3] <= left[2], "傷むほど、輪が減る %s" % [left]); eq(h.stage, 3); check(h.dying >= 0 and h._bolts.all(func(b): return not b.visible) and int(floor_.get_shader_parameter("marked")) == 0, "三段で終わり、攻めの印も消える")
+	var gems: Grotto.Glitter = h.room_.gems; go.call(me, 5); check(not gems.waves.is_empty() or gems.answered > 0 or gems._hush > 0, "最期に、大空洞が鳴る"); go.call(me, 5); check(not mo.list.has(h), "消える")
+	await secs(.2); check(int(floor_.get_shader_parameter("marked")) == 0, "床の印を残さない"); check(_open(), "入口への道は開いている"); g.set_process(true)
+
+func _on(s: float) -> Vector3:
+	var way := Curve3D.new(); for v in c.path.slice(0, -1): way.add_point(Vector3(v.x, v.y, v.z))
+	return way.sample_baked(s)
+func _open() -> bool: var tri: TriangleMesh = c.node.mesh.generate_triangle_mesh(); return range(8, 230, 4).all(func(s: int) -> bool: var d := _on(s).direction_to(_on(s + 2)); return tri.intersect_segment(_on(s) + Vector3.UP * .3, _on(s) + d * 2 + Vector3.UP * .3).is_empty())
+# 予兆から攻めの終わりまで。run なら、印を見て、いちばん近い安全な所へ走る (人の走る速さ)。押されたら真
+func _round(q: Array, me: Vector3, run: bool) -> bool:
+	h._do(""); h.asleep = false; h.turn = int(q[2]) - 1 if q[0] != "barrel" else 1; h._me = h.into * me; h._do("warn"); if h.move != q[0]: h.move = q[0]
+	g.walker.vel = Vector3.ZERO; g.walker.dodging = 0; var l := h.into * me; var home := h.heart_; var hit := false
+	for i in int((h.warn_sec + h.strike_sec) / STEP):
+		if run:
+			var away := Vector3.ZERO; for m in _circles(): var o := (l - Vector3(m.x, l.y, m.y)); if o.length() < m.z + 1.2: away += (o + Vector3(.05, 0, .02)).normalized()
+			if away != Vector3.ZERO: l += away.normalized() * 7 * STEP; l = home + ((l - home) * Vector3(1, 0, 1)).limit_length(20) + Vector3.UP * .3
+		h.t += STEP; if h.act == "warn" and h.t > h.warn_sec: h._do("strike")
+		h.pose(c.node.transform * l, STEP); if h.act == "strike" and h.reach(Vector3.ZERO) != Vector3.ZERO: hit = true
+	return hit
+func _circles() -> Array: return h.guns.map(func(q: Array) -> Vector4: return Vector4(q[1].x, q[1].z, Hoops.WIDE, 0)) + h.drops.map(func(q: Array) -> Vector4: return Vector4(q[0].x, q[0].z, h.size[q[1]] + .3, 0))

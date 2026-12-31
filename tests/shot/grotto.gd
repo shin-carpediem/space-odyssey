@@ -18,6 +18,7 @@ func run(t: ShotStage) -> void:
 		await see.call(q[0], a + side * (1.6 if q[0].begins_with("05") else 0.0), a + side * 3 + Vector3.UP * 1.7 + (b - a) * .1 if q[0].begins_with("05") else b)
 	var by := (peep[1] as Vector3).direction_to(peep[2]); await see.call("10窓", floor_.call(peep[1] - by * 1.2), peep[2] + Vector3(14, 2, 2))
 	await see.call("11大空洞に出る", floor_.call(hall + Vector3(0, 1, -27)), hall + Vector3(0, 11, 4)); await see.call("12柱を見上げる", floor_.call(hall + Vector3(9, 1, -5)), hall + Vector3(-20, 15, 2)); await see.call("13床", floor_.call(hall + Vector3(-4, 1, 8)), hall + Vector3(3, 0, 20)); await see.call("14奥から口を振り返る", floor_.call(hall + Vector3(3, 1, 24)), hall + Vector3(-1, 8, -30))
+	if t.arg("ONLY") == "3": await _hoops(t, n, hall, floor_); return
 	if t.arg("ONLY") != "" and not t.arg("ONLY").split(",").has("2"): return
 	# 応える水晶: 通路で鳴らし、光が走るところと、大空洞が応えるところ
 	var q: Grotto.Glitter = n.get_children().filter(func(o): return o is Grotto.Glitter)[0]; var from := gate * .5; var a := on.call(from) as Vector3
@@ -28,3 +29,14 @@ func run(t: ShotStage) -> void:
 	for l: Vector3 in [Vector3(24, 6, -8), Vector3(20, 0, 6), Vector3(23, 9, 8)]: p.grand.strike(n.transform * (hall + l), 24)
 	await t.secs(8); await see.call("25技の跡", floor_.call(hall + Vector3(8, 1, 0)), hall + Vector3(24, 5, 0))
 
+# 無数の輪: 眠る、向く、三つの攻めの予兆と当たる所、最期。 ARGS='ONLY=3'
+func _hoops(t: ShotStage, n: Node3D, hall: Vector3, floor_: Callable) -> void:
+	var g := t.g; var p: Planet = t.earth; var foot: Vector3 = floor_.call(hall + Vector3(-2, 1, -20)); var to := hall + Vector3(0, 9, 3); await t.stand(n.transform * foot); g.walker.place(p.position + n.transform * foot, p.global_basis * n.basis.x)
+	for i in 60: await t.look(n.transform * to); if not g.monsters.list.any(func(q): return q is Hoops): await t.secs(.1)
+	var h: Hoops = g.monsters.list.filter(func(q): return q is Hoops)[0]; await t.secs(1); await t.shot("30眠る"); h.wake()
+	var snap := func(name: String, act: String, sec: float) -> void:
+		for i in 900: if h.act != act or h.t < sec: await t.frames(1)
+		g.walker.place(p.position + n.transform * foot, p.global_basis * n.basis.x); await t.look(n.transform * to); await t.shot(name)
+	await snap.call("31向く", "wake", 1.5); await snap.call("32みな向いた", "wake", 2.9); await snap.call("33筒の予兆", "warn", 2.4); await snap.call("35光の輪", "strike", .15); to = hall + Vector3(-2, 2, -10)
+	h.stage = 1; h.hp = h.row[5] * .62; h.turn = 1; h._do("warn"); await snap.call("40入れ子の球", "warn", 1.7); await snap.call("41床の印", "warn", 3.2); await snap.call("42降る", "strike", .5)
+	h.stage = 2; h.hp = h.row[5] * .3; h.turn = 1; h._do("warn"); await snap.call("50二本", "warn", 2.8); to = hall + Vector3(0, 9, 3); g.monsters.hit_near(h.heart(), 40, 1e6, 99); await t.secs(3.0); await t.shot("60降りる"); await t.secs(1.6); await t.shot("61鳴る")
