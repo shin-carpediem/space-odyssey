@@ -17,25 +17,31 @@ func settle() -> void:   # 沈んで、消える
 func _process(dt: float) -> void: _jolt = maxf(0, _jolt - dt * 4); _m.set_shader_parameter("jolt", _jolt)
 
 # 割れて起き上がった土のひとかけ。上は地表、その下に土の段と石、縁には草がはみ出し、下へは根が垂れる。一つずつの違いは clod.gdshader が付ける。大きさ 1、上の面が y=.35
+# 面は細かく、大小の粒でいびつに崩す。土は岩と違い、大きな平らな面では割れない (技の溝の縁と同じ)
 # UV.x: 0 土 1 草の縁 2 根
+const ROWS := [[.38, .34], [.36, .70], [.33, .93], [.18, 1.0], [.02, .90], [-.14, .92], [-.36, .72], [-.62, .42], [-.86, .14]]   # [高さ, 半径]
 static func _clod() -> ArrayMesh:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1); const N := 11; const ROWS := [[.35, .90], [.24, 1.02], [.02, .88], [-.18, .93], [-.46, .58], [-.80, .22]]; var ring := []   # [高さ, 半径]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(0); const N := 18; var ring := []; var lump := FastNoiseLite.new(); lump.seed = 5; lump.noise_type = FastNoiseLite.TYPE_CELLULAR; lump.frequency = 2.6; var grit := FastNoiseLite.new(); grit.seed = 9; grit.frequency = 4.5
 	for r in ROWS.size():
-		var row := []; for i in N: var a := TAU * i / N + sin(i * 5.1 + r * 1.7) * .16; var far: float = ROWS[r][1] * (.86 + .16 * sin(i * 3.7) + .08 * sin(i * 7.3 + r * 2.9)); row.append(Vector3(cos(a) * far, ROWS[r][0] + .045 * sin(i * 2.3 + r * 4.1), sin(a) * far))
+		var row := []
+		for i in N:
+			var a := TAU * i / N + sin(i * 5.1 + r * 1.7) * .07; var far: float = ROWS[r][1] * (.92 + .12 * sin(a * 3 + 1.0) + .06 * sin(a * 7 + r * .4)); var at := Vector3(cos(a) * far, ROWS[r][0], sin(a) * far)
+			var side := smoothstep(.36, .25, at.y); at += Vector3(cos(a), .35, sin(a)) * (lump.get_noise_3dv(at) * .30 + .12 + grit.get_noise_3dv(at) * .16) * side; at.y += grit.get_noise_3dv(at * 1.3) * .10 * (1 - side); row.append(at)
 		ring.append(row)
 	var tri := func(a: Vector3, b: Vector3, c: Vector3, kind: float) -> void: st.set_uv(Vector2(kind, 0)); st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
 	for i in N:
-		var j := (i + 1) % N; tri.call(Vector3(.05, .39, .03), ring[0][i], ring[0][j], 0.0); tri.call(ring[-1][j], ring[-1][i], Vector3(0, -.92, 0), 0.0)
+		var j := (i + 1) % N; tri.call(Vector3(.02, .39, .01), ring[0][i], ring[0][j], 0.0); tri.call(ring[-1][j], ring[-1][i], Vector3(0, -.95, 0), 0.0)
 		for r in ROWS.size() - 1: tri.call(ring[r][i], ring[r + 1][i], ring[r][j], 0.0); tri.call(ring[r][j], ring[r + 1][i], ring[r + 1][j], 0.0)
+	st.set_smooth_group(-1)
 	for i in 60:   # 縁からはみ出す草。塊は角ごとにいびつにするので、辺の途中に生やすと宙に浮く
-		var a := i * 2.4; var d := Vector3(cos(a), 0, sin(a)); var at: Vector3 = ring[0][i % N].lerp(ring[0][(i * 7 + 1) % N], .02); d = (at * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, sin(i * 2.1) * .9); var w := d.cross(Vector3.UP) * .009; tri.call(at - w, at + w, at + d * (.03 + .06 * absf(sin(i * 2.9))) + Vector3.UP * (.07 * sin(i * 1.3) + .03), 1.0)
+		var a := i * 2.4; var d := Vector3(cos(a), 0, sin(a)); var at: Vector3 = ring[2][i % N] * Vector3(.99, 1, .99); d = (at * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, sin(i * 2.1) * .9); var w := d.cross(Vector3.UP) * .009; tri.call(at - w, at + w, at + d * (.03 + .06 * absf(sin(i * 2.9))) + Vector3.UP * (.07 * sin(i * 1.3) + .03), 1.0)
 	for i in 12:   # 切れた根
-		var at: Vector3 = ring[3][(i * 5) % N] * Vector3(.95, 1, .95); var d := (at * Vector3(1, 0, 1)).normalized(); var w := d.cross(Vector3.UP) * .014; tri.call(at - w, at + w, at + d * .12 + Vector3.DOWN * (.22 + .16 * sin(i * 2.7)), 2.0)
+		var at: Vector3 = ring[5][(i * 5) % N] * Vector3(.95, 1, .95); var d := (at * Vector3(1, 0, 1)).normalized(); var w := d.cross(Vector3.UP) * .014; tri.call(at - w, at + w, at + d * .12 + Vector3.DOWN * (.22 + .16 * sin(i * 2.7)), 2.0)
 	st.generate_normals(); return st.commit()
 
-# 飛ぶ土くれ。すぐ落ちる小さなものなので、草も根も付けず、角も粗い
+# 飛ぶ土くれ。すぐ落ちる小さなものなので、草も根も付けず、面も少ない。面の境はなだらかにつなぐ
 static func _crumb() -> Mesh:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1); const N := 7; const ROWS := [Vector2(.80, .35), Vector2(1.0, .12), Vector2(.72, -.42)]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(0); const N := 9; const ROWS := [Vector2(.80, .35), Vector2(1.0, .12), Vector2(.72, -.42)]
 	var at := func(r: int, i: int) -> Vector3: var a := TAU * i / N + sin(i % N * 5.1 + r * 1.7) * .2; var far: float = ROWS[r].x * (.88 + .2 * sin(i % N * 3.7 + r * 2.9)); return Vector3(cos(a) * far, ROWS[r].y + .07 * sin(i % N * 2.3 + r * 4.1), sin(a) * far)
 	for i in N:
 		for v: Vector3 in [Vector3(.05, .42, .03), at.call(0, i), at.call(0, i + 1), at.call(2, i + 1), at.call(2, i), Vector3(0, -.85, 0)]: st.add_vertex(v)
