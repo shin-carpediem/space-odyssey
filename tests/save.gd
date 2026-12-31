@@ -31,6 +31,16 @@ func run() -> void:
 		var after: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		check(g.near.craters.size() == 1 and g.progress.scars.broken.has("tree:1:2:0:5:5:3") and after.wards.has("1:2:1") and after.craters.has("1:2"), "地球で壊したものは残る")
 		g.progress.save(); check((JSON.parse_string(FileAccess.get_file_as_string(PATH)) as Dictionary).wards.has("1:3:0"), "ほかの星の番人を倒した記録も、保存し直して残る")
+	title = "なくした星の記録"   # どの星 (0〜12) にも、番人、野、遺構の欠け、穴、溝、もう無い街の物の記録がある
+	var all := {"version": 1, "sys": 1, "broken": {}, "wards": {}, "craters": {}, "trenches": {}, "wrecks": {}, "bites": {}}
+	for i in 13:
+		if i == Galaxy.EARTH: continue
+		var key := "1:%d" % i; all.broken["rock:%s:2:3:4:1" % key] = true; all.broken["%s%s:0:5" % [City.MARK, key]] = true
+		for n in 5: all.wards["%s:%d" % [key, n]] = true
+		all.craters[key] = [[0, 1, 0, 20, 8]]; all.wrecks[key] = [[0, 1, 0, 20]]; all.bites[key + ":ruin:4"] = [[0, 5, 0, 3, 1, 0, 0, 0, 1]]; all.bites[key + ":wonder:2"] = [[0, 5, 0, 3, 1, 0, 0, 0, 1]]
+	write(JSON.stringify(all)); await boot(true, false); check(g.on_foot() and g.near.body.name == "地球" and g.near.craters.is_empty() and g.progress.save_enabled, "地球で始まり、地球には傷がない")
+	g.progress.save(); var again: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	eq([again.wards.size(), again.broken.size(), again.craters.size(), again.wrecks.size(), again.bites.size()], [60, 12, 12, 12, 24], "倒した番人と、野の記録は、保存し直しても残る。無い街の物だけが消える")
 
 	write('{"sys":1,"visited":{"1":true},"broken":{"tree:1:2:0:5:5:3":true},"craters":{"1:2":[[0.1,0.7,0.7,20,8]]}}')   # 山に谷が刻まれる前の、地球での記録
 	await boot(true, false); var stood := true
