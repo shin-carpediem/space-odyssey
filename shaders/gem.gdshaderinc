@@ -15,5 +15,4 @@ vec3 gem_env(vec3 r,float sharp){ // 映り込む空と、まわりの結晶。�
 	float u=dot(r,sky_up); vec3 e=mix(sky_col*0.5+air_col*air_col*0.2*atmo_amount,haze_col*0.8,pow(1.0-abs(u),3.0)); e=mix(sky_col*0.05,e,smoothstep(-0.25,0.10,u));
 	return e*mix(1.0,0.30+1.5*hash13(floor(r*vec3(3.1,2.3,2.7)+7.0)),sharp);
 }
-float crack(float f,float w){ float g=max(fwidth(f),1e-4); return smoothstep(w+g*1.5,max(w-g*0.5,0.0),abs(f-0.5))*min(1.0,(w+g*0.25)/g); } // 雑音の等しい高さの線を、ひびにする。閉じた網にならず、傾きの急な所ほど細い。g は一画素ぶんで、それより細い線は薄くする
 float split(float b,float w,float a){ a=clamp(a,0.003,0.04); return smoothstep(w+a,w-a,b); } // 縁までの距離から、近くでもぼやけない線を引く。a は一画素ぶんのならし
