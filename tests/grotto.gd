@@ -88,4 +88,7 @@ func _answer() -> void:
 	near_eq(sec, (q.spots.gate - q._all[i][4]) / 48 + .3, .4, "光が届いてから応える (%.1f 秒)" % sec); eq(heard.filter(func(h): return h[0] == "chorus").size(), 1, "和音は一度")
 	for k in 60 * 10: q._flow(STEP)
 	check(q.waves.is_empty() and q.answered == 1, "光は消える"); heard.clear(); p.grand.strike(_at(q.spots.heart + Vector3(-15, 2, -8)), 20); check(not q.waves.is_empty() or q._hush > 0, "技でも応える")
+	title = "遠くの描き方"; n.mesh = Grotto.mesh(); q._new = true; q._process(0); check(q.bare and n.get_surface_override_material(2) == n.mesh.surface_get_material(0) and n.get_surface_override_material(3) == n.mesh.surface_get_material(0), "支度が済むまで、中の面は外の氷と同じ描き方")
+	q._grow(); check(not q.bare and n.get_surface_override_material(2) == null and n.get_surface_override_material(3) == null, "近づけば、ほんものになる")
+	q._new = true; q._process(0); n.mesh = n.mesh.duplicate(); q._process(0); check(not q.bare and n.get_surface_override_material(2) == null, "欠けたら、すぐほんものになる")
 	check(q._all.all(func(g: Array) -> bool: var semi: int = Grotto.Glitter.NOTES.filter(func(o): return g[2] >= o[0])[0][1]; return semi % 12 in [0, 2, 5, 7, 10]), "どの結晶も、曲に合う五音で鳴る")

@@ -28,6 +28,9 @@ func run() -> void:
 			await run.call(1.01 / 60, false, true)
 	w.want(some_steps, need + 6); await walk.call(3.0); eq(log.size(), 0, "見回している間は、待つ")
 	turn[0] = false; await walk.call(1.0); eq(log.size(), 1, "立ち止まれば、始める"); turn[0] = true; await walk.call(need + 2); check(w.ready(some_steps), "立ち止まらなくても、出る前に済む")
+	title = "近づいている場所の物"
+	w._done.clear(); log.clear(); var place := Prewarm.steps(Grotto.kit) + Prewarm.steps(Hoops.kit); eq(place.size(), 10, "中の面と、柱と、群れと、輪と、光の輪を、色と奥行きの2回ずつ")
+	turn[0] = true; w.also(place); w.want(some_steps, need + 6); await walk.call(need + 6); check(w.ready(some_steps), "次に出る物が先"); await walk.call(place.size() * Prewarm.EACH + 2); check(w.ready(place), "後から頼んだ物に消されず、歩いていても済む")
 	g.cam.transform = home
 	title = "描き方を拾う"
 	var names := func(steps: Array): return steps.map(func(q): return q[0])

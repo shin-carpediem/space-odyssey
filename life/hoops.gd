@@ -16,7 +16,7 @@ var at := PackedVector3Array(); var face := PackedVector3Array(); var heat := Pa
 var move := ""; var turn := 0            # いまの攻め "barrel" "twin" "drop" と、何回目か
 var guns: Array[Array] = []              # 筒 [根もと, 狙う床, 並ぶ輪の番号, 放つ秒]
 var drops: Array[Array] = []             # 降る輪 [床の印, 輪の番号]
-var _me := Vector3.ZERO; var _gave := Vector3.ZERO; var _near := PackedInt32Array(); var _clock := 0.0; var _skip := 0; var _said := {}
+var _me := Vector3.ZERO; var _gave := Vector3.ZERO; var _near := PackedInt32Array(); var _clock := 0.0; var _skip := 0; var _said := {}; var _need: Array = []   # 中の面の支度
 var _sets: Array[MultiMeshInstance3D] = []; var _bolts: Array[MeshInstance3D] = []; var _skins: Array[ShaderMaterial] = []
 
 # 部屋の側のこと: 床と水晶 (grotto.gd の Glitter)
@@ -29,6 +29,12 @@ class Glade:
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
 	super(game, planet, c, key); near = 5; wake_sec = 3.2; warn_sec = 3.4; strike_sec = 2.4; open_sec = 3.6; rest_sec = 3.0; gone = 9.0
 	back = c.node.transform; into = back.affine_inverse(); room_ = Glade.new(c.node); heart_ = c.node.mesh.get_meta("spots").heart; _scatter(c.node.mesh.get_meta("spots").pillars); _build()
+	_need = Prewarm.steps(Grotto.kit)
+	if g: g.prewarm.also(_need + Prewarm.steps(kit))
+# 初めて描く時に止まる物の見本。中へ入る前に、離れた所で一つずつ支度しておく (prewarm.gd)
+static func kit() -> Node3D:
+	var ring: Mesh = Fx._keep("hoops1", _hoop.bind(24, 1.5)); var top := Grotto.flock(ring, Shape.shader("hoops", {})); var b := MeshInstance3D.new(); b.mesh = ring; b.material_override = Shape.shader("hoops", {"light": true})
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; top.add_child(b); return top
 
 # --- 姿 ---
 func _scatter(posts: Array) -> void:
@@ -68,6 +74,7 @@ func soft() -> float: return 1.6 if act == "open" else 1.0
 func pose(me: Vector3, dt: float) -> void:
 	var l := into * me; _me = l; _clock += dt; _skip += 1
 	var here := cave.into(me) >= 0; for m in _sets: m.visible = here
+	if room_.gems and room_.gems.bare and g and g.prewarm.ready(_need): room_.gems.clad()
 	if asleep and act == "" and dying < 0 and (not here or l.distance_to(heart_) > 60 and _skip % 6): return   # 洞窟の外からは見えない。遠い窓から見える間は、たまに動かせば足りる
 	if dying < 0: _shed()
 	if act == "strike" and dying < 0: _fly(l)

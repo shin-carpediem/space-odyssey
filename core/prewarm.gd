@@ -9,6 +9,7 @@ const SHOWN := 4             # 1つを描いておくコマ数。影は、描か
 var _later: Array = []       # 始まりの画面で済ませる物の、まだ開いていない分。呼ぶと、支度 [名, 作り方] の列を返す。作り方は、置き場を受け取って、描き方1つ分の物を置く
 var _first: Array = []       # そのうち、開いた分
 var _next: Array = []        # 次に出ると決まった物
+var _side: Array = []        # 近づいている場所の物。次に出る物の分が済んでから
 var _done := {}
 var _wait := SETTLE
 var _root: Node3D            # いま描いている置き場
@@ -23,6 +24,9 @@ func _init(later: Array = []) -> void: _later = later
 # sec 秒後に出る。それまでの、立ち止まっている間を選んで支度する。立ち止まらなければ、間に合うぎりぎりから進める
 func want(steps: Array, sec := 0.0) -> void: _next = steps.filter(func(s): return not _done.has(s[0])); _due = sec
 
+# 近づいている場所にある物。want と違い、後から頼んでも、前に頼んだ分は残る。歩いていても進める
+func also(steps: Array) -> void: _side.append_array(steps.filter(func(s): return not _done.has(s[0])))
+
 func ready(steps: Array) -> bool: return steps.all(func(s): return _done.has(s[0]))   # もう済んでいるか
 
 # 毎コマ呼ぶ。waiting は始まりの画面か。calm は、支度を重ねてよい時か (空の支度が済み、技も攻めもない)
@@ -36,9 +40,9 @@ func tick(cam: Node3D, waiting: bool, calm: bool, dt: float) -> void:
 	_wait -= minf(dt, .1)   # 読み込みの長い一コマは、画面が出てからの秒に数えない
 	if _wait > 0 or not calm: return
 	if waiting and _first.is_empty() and _later: _first = _later.pop_front().call(); return   # 体を読む一コマと、描く一コマを分ける
-	var todo := _first if waiting else _next
+	var side := not waiting and ready(_next); var todo := _first if waiting else _side if side else _next
 	while not todo.is_empty() and _done.has(todo[0][0]): todo.pop_front()
-	if not waiting and _still < CALM and _due > (todo.size() + 1) * EACH: return
+	if not waiting and not side and _still < CALM and _due > (todo.size() + 1) * EACH: return
 	if todo.is_empty() or not _pace.ready(dt, 2 if waiting else 10): return
 	var s: Array = todo.pop_front(); _done[s[0]] = true; _left = SHOWN
 	_root = Node3D.new(); _root.position = Vector3(0, 0, -2); _root.scale = Vector3.ONE * 1e-5; cam.add_child(_root); s[1].call(_root)

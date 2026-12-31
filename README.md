@@ -259,7 +259,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 | | `progress.gd` | 航路の規則とセーブ |
 | | `resume.gd` | ページが読み込み直された時に、いた所から続ける。続けて止められたら、軽い設定で始める |
 | | `controls.gd` / `settings.gd` | 操作の割り当てと案内 / 遊ぶ人の設定 |
-| | `prewarm.gd` | 次に現れる敵の描き方を、現れる前に1つずつ組み立てる支度。何を支度するかは `life/monsters.gd` の `steps` |
+| | `prewarm.gd` | 次に現れる敵の描き方を、現れる前に1つずつ組み立てる支度。何を支度するかは `life/monsters.gd` の `steps`。棲む相手のいる洞窟の分は、近づいた時に `also` で頼む (`life/hoops.gd`) |
 | `world/` | `galaxy.gd` / `body.gd` / `planet.gd` / `city.gd` / `gem.gd` | 空に見える太陽系 / 天体の性質 / 地形と当たり判定 / 街と建物 / 水晶の星 |
 | | `themes.gd` | 文明ごとの見た目 |
 | | `heavens.gd` / `blizzard.gd` / `flora.gd` / `shape.gd` | 空と光 / 地球の吹雪 / 植物・岩・結晶 / 形の部品 |
