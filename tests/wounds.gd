@@ -8,7 +8,9 @@ func run() -> void:
 	await heritage(); await marvel()
 
 func host(what: String) -> Breakage.Host: return w.hosts.get(w.name_of(what), w.hosts.get(w.name_of(what + "/2")))   # /2: 形を作り直した遺産
-func calm() -> void: await until(func(): return get_nodes_in_group("spell").is_empty() and get_nodes_in_group("meteor").is_empty() and w._busy.is_empty(), 20)
+func calm() -> void:   # 欠けた形は裏の糸が作るので、早回しのゲームの中のコマの数でなく、実際の時間で待つ
+	var late := Time.get_ticks_msec() + 60000
+	while Time.get_ticks_msec() < late and not (get_nodes_in_group("spell").is_empty() and get_nodes_in_group("meteor").is_empty() and w._busy.is_empty()): OS.delay_msec(1); await process_frame
 func whole() -> void: await calm(); w.heal(here(), 3000, 0); w.heal(here(), 3000, 1); await calm()
 
 func wonder(who: String) -> MeshInstance3D: return earth.wonders.filter(func(q): return q.get_meta("name") == who)[0]
