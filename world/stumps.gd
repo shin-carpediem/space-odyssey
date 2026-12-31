@@ -9,7 +9,7 @@ class Form:
 
 # 横たわる上の部分の一つ
 class Fallen:
-	var heap: Heap; var i: int; var xf: Transform3D; var t: Tween; var sinking := false
+	var heap: Heap; var i: int; var xf: Transform3D; var t: Tween; var sinking := false; var root: Vector3   # root: 生えていた所
 
 # 同じ形の根もと。at は、折れたものの id -> [元の MultiMesh への弱い参照, 置き方]
 class Row:
@@ -104,7 +104,7 @@ func fell(f: Fragile, away: Vector3, wait := 0.0) -> bool:
 	if made == null: return false
 	while _lying.size() >= LYING: _gone(_lying[0])
 	if made.heap == null: made.heap = Heap.new(made.top, LYING); add_child(made.heap)
-	var xf := f.at; var up := xf.origin.normalized(); var axis := up.cross(away.slide(up)).normalized(); var q := Fallen.new(); _lying.append(q)
+	var xf := f.at; var up := xf.origin.normalized(); var axis := up.cross(away.slide(up)).normalized(); var q := Fallen.new(); q.root = xf.origin; _lying.append(q)
 	if axis == Vector3.ZERO: axis = xf.basis.x.normalized()
 	var hinge := xf * Vector3(0, made.high, 0); var wide := made.top.get_aabb().size.length() * xf.basis.get_scale().x + 1   # 折れ目のまわりを、どちらへ倒れても入る広さ
 	q.heap = made.heap; q.i = q.heap.take(AABB(hinge, Vector3.ZERO).grow(wide)); _lay(q, xf); var turn := func(a: float, drop: float) -> void: var b := Basis(axis, a); _lay(q, Transform3D(b * xf.basis, hinge + b * (xf.origin - hinge) - up * drop))
@@ -116,6 +116,16 @@ func fell(f: Fragile, away: Vector3, wait := 0.0) -> bool:
 	return true
 func _lay(q: Fallen, xf: Transform3D) -> void: q.xf = xf; q.heap.put(q.i, xf)
 func _gone(q: Fallen) -> void: q.t.kill(); q.heap.give(q.i); _lying.erase(q)
+# 生えていた地面ごと、溝にえぐられたもの。外へ跳ね飛んで消える。残すと、溝の底に立つ木に見える
+func hurl(line: Trench, R: float) -> void:
+	for q: Fallen in _lying.duplicate():
+		var d := q.root.normalized(); var core := Trench.under([line], d, R)
+		if q.sinking or core == Vector3.ZERO: continue
+		var was := q.xf; var size := q.heap.multimesh.mesh.get_aabb().size.length() * was.basis.get_scale().x; var out := (d - core).slide(d).normalized(); if out == Vector3.ZERO: out = line.a.cross(line.b).normalized()
+		var sec := randf_range(1.5, 1.9); var v := out * (line.r * 1.6 + size) / sec + d * 13 * sec; var axis := d.cross(out); var turn := randf_range(1.5, 3); q.sinking = true; q.t.kill(); q.t = create_tween()
+		q.heap.custom_aabb = q.heap.custom_aabb.merge(AABB(was.origin, Vector3.ZERO).expand(was.origin + v * sec).grow(size + 13 * sec * sec / 4))
+		q.t.tween_method(func(s: float): _lay(q, Transform3D(Basis(axis, turn * s) * was.basis, was.origin + v * s - d * 13 * s * s)), 0.0, sec, sec)
+		q.t.tween_callback(func(): var end := q.xf; q.t = create_tween(); q.t.tween_method(func(k: float): _lay(q, Transform3D(end.basis.scaled(Vector3.ONE * k), end.origin)), 1.0, .01, .7); q.t.tween_callback(_gone.bind(q)))
 # 戻すとき: 横たわっているものは、すぐに土へ沈む
 func clear_near(at: Vector3, r: float) -> void:
 	for q in _lying:

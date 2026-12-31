@@ -31,9 +31,10 @@ static func carve(p: Planet, line: Array[Vector3], half: float, depth: float, ho
 	var list: Array = p.scars.trenches.get_or_add(p._crater_key(), []); var u := line[0]; var v := line[1]
 	list.append([u.x, u.y, u.z, v.x, v.y, v.z, half, depth])
 	if list.size() > Scars.MAX_TRENCHES: list.pop_front()   # 古いものから風化する
-	p._reshape()
+	p._reshape(); var made: Array = p.craters.filter(func(c): return c is Trench and c.goal > 0 and c.a.is_equal_approx(u) and c.b.is_equal_approx(v))
+	if p.stumps: for c: Trench in made: p.stumps.hurl(c, p.R)
 	if not hot: return
-	for c in p.craters: if c is Trench and c.goal > 0 and c.a.is_equal_approx(u) and c.b.is_equal_approx(v): p.create_tween().tween_method(func(q: float): c.heat = 1 - q * q; _glow([p.mat], _some(p.craters)), 0.0, 1.0, COOL)
+	for c: Trench in made: p.create_tween().tween_method(func(q: float): c.heat = 1 - q * q; _glow([p.mat], _some(p.craters)), 0.0, 1.0, COOL)
 
 # --- 穴の仕組み (Planet) から呼ばれる ---
 # 記録を読む。old にある同じ溝は使い回し、見つかったものを old から抜く

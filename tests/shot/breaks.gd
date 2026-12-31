@@ -26,6 +26,7 @@ func run(stage: ShotStage) -> void:
 		"遺構": await ruin()
 		"跡": await marks()
 		"溝": await rents()
+		"地面": await grounds()
 
 func light(at: Vector3, to: Vector3) -> void:   # 見る側から、斜めに日を当てる
 	var up := at.normalized(); var side := (at - to).slide(up).normalized(); side = side.rotated(up, .7)
@@ -135,6 +136,21 @@ func ruin() -> void:
 	for i in 12: w.strike(n.position + n.basis.z * (55 + i * 6) + up * 7 + n.basis.x * sin(i * 2.4) * 12, REACH); await calm()
 	for i in 6: w.strike(post + off * 3 + up * (i * 3 - 6), 40); await calm()
 	await t.secs(4); await snap("参道_3何度も", way, to, 6); await snap("蔦_3何度も", close, post); var far := n.position + n.basis.z * 90 + n.basis.x * 70; await snap("石室_3何度も", far, n.position + up * 14, 12); await back("参道", way, to, 6)
+
+func grounds() -> void:   # 雪、砂、火星、月の地面の溝。茶色い土は出ない
+	for who in t.arg("WHO", "雪,砂,火星").split(","):
+		var spot: Vector3; await t.boarded()
+		if who in ["雪", "砂"]:
+			var best := -INF; var img: Image = p.mat.get_shader_parameter("tex").get_image(); if img.is_compressed(): img.decompress()
+			for i in 6000:   # 砂漠は、terrain.gdshader の dry がいちばん濃い所
+				var d := Planet.latlon(rad_to_deg(asin(1 - i / 6000.0 * .04 if who == "雪" else lerpf(.33, .43, fposmod(i * .618, 1)))), i * 137.5); var h := p.height(d)
+				if h < p.sea + 12 or p.normal_at(d).dot(d) < .985 or p.in_city(d, 300) or p.ruin_near(d * p.R, 300) or p.wonders.any(func(n): return n.position.normalized().distance_to(d) * p.R < 400): continue
+				var uv := Vector2(d.x, d.z) * p.R * .00021; var k := img.get_pixel(int(fposmod(uv.x, 1) * img.get_width()), int(fposmod(uv.y, 1) * img.get_height())).r if who == "砂" else -h * .001
+				if k > best: best = k; spot = d
+			print("  %s: %.2f" % [who, best])
+		else: p = g.planets.filter(func(q): return q.body.name.contains(who))[0]; spot = t.meadow(p, Planet.latlon(20, 40))
+		await t.land(p, spot); spot *= p.R; var up := spot.normalized(); var at := (spot + up.cross(Vector3.UP).normalized() * 90).normalized(); at *= p.R + p.ground(at); light(spot, at); await view(spot, at); await settle(); await snap(who + "_0前", spot, at, 25)
+		await view(spot, at); await t.cast("天断大刃"); await t.secs(6); await snap(who + "_1後", spot, at, 12); await snap(who + "_2上から", spot, at, 45)
 
 func rents() -> void:   # 三つの技の溝を、少し高い所から。一つずつ埋めて、同じ野で
 	var spot := t.meadow(p, Planet.latlon(50, 60)) * p.R; var up := spot.normalized(); var side := up.cross(Vector3.UP).normalized(); var at := (spot + side * 90).normalized(); at *= p.R + p.ground(at); light(spot, at)
