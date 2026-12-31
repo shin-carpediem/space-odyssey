@@ -36,7 +36,7 @@ func _sights() -> void:
 		if kind == "滝": n.mesh.set_meta("cover", n.get_children().filter(func(c): return c is MeshInstance3D and c.visibility_range_end == 0).map(func(c): return c.mesh))   # 前にかかる水。遠くで消える霧は除く
 		var dress := func(h: Host) -> void:
 			h.flat = {"火山": .42, "高峰": .42, "砂丘": .5, "熱水泉": .4, "滝": .6, "珊瑚礁": .3}.get(kind, 1.0); h.worn = kind == "火山"
-			if kind == "卓状台地": h.limit = INSIDE + 26   # 洞窟の中に付いた跡で、外の崖の分を使いきらない
+			if kind != "氷河" and p.caves.any(func(c: Cave) -> bool: return c.node == n): h.limit = INSIDE + 26; h.hollow = true   # 洞窟の中に付いた跡で、外の崖の分を使いきらない
 			if kind == "巨木の森": h.also = Grove.new(n, ground); _grove = h
 			if kind == "珊瑚礁": h.tide = p.R + p.sea
 			if kind == "氷河": h.bed = 1.2; h.ground = ground
