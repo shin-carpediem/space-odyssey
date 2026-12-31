@@ -1,9 +1,10 @@
 extends "res://tests/magic.gd"
-# 攻めない種類 (assault.gd の表に無いもの) は、そばに長くいても、触れても、技を当てても、弱らせても、人・宇宙船を傷つけず、押さず、はさまない。それでも技で倒せる。ここでは巨神。星の獣と小さい番兵は calm_star.gd。攻める五種は assault.gd と assault_ward.gd (別に走らせて、早く済ませる)
+# 攻めない種類 (assault.gd の表に無いもの) は、そばに長くいても、触れても、技を当てても、弱らせても、人・宇宙船を傷つけず、押さず、はさまない。それでも技で倒せる。ここでは巨神と小さい番兵。星の獣は calm_star.gd。攻める五種は assault.gd と assault_ward.gd (別に走らせて、早く済ませる)
+const HERE := ["巨神", "石番兵", "氷晶兵", "鋼球兵"]
 var _at: Vector3; var _ship: Transform3D; var _worst := 0.0; var _slow := false; var _flash := 0.0
 
 func run() -> void:
-	var base := await field(); await beside("巨神", base)
+	var base := await field(); for k in HERE: await beside(k, base)
 
 func field() -> Vector3:
 	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9
