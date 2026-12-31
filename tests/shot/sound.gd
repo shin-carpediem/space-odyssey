@@ -2,7 +2,7 @@ extends "res://tests/play.gd"
 # 音の録り: 場面ごとに全体の出口を録って wav に書く。画面は要らず、ブラウザも使わない (実時間で進む)。
 # 使い方: SCENE=meadow OUT=/置き場 godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd
 #   --headless だけだと音が約 0.09 秒刻みでしか出始めず、足音の間が狂って録れるので、本物の出力 (Mac は CoreAudio) を使う。スピーカーには出ない
-#   SCENE: start (始まりから8秒を10回、start_0〜9.wav) startlong (始まりから75秒) meadow forest shore rain night gale step_grass step_soil step_stone step_snow step_water hall world_<文明> space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい) spells (九つの技を順に) mend (森を壊して元へ戻す。見た目の節目も書く) barrage (嵐の岸を走りながら技を連発)
+#   SCENE: start (始まりから8秒を10回、start_0〜9.wav) startlong (始まりから75秒) meadow forest shore rain night gale step_grass step_soil step_stone step_snow step_water hall space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい) spells (九つの技を順に) mend (森を壊して元へ戻す。見た目の節目も書く) barrage (嵐の岸を走りながら技を連発)
 var out := OS.get_environment("OUT")
 var earth: Planet
 var rec := AudioEffectRecord.new()
@@ -61,15 +61,13 @@ func run() -> void:
 		else: g.walker.facing = Vector3.UP.slide(d).normalized()
 		AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Out"), true)   # 足音だけを測る
 	elif scene == "hall": var n: Node3D = earth.ruins[0]; await down(earth, n.position.normalized()); await stand(n.position + n.basis.z * 90); g.walker.facing = -n.basis.z
-	elif scene.begins_with("world_"):
-		for p in g.planets: if p.body.theme == scene.trim_prefix("world_"): await down(p, Vector3(.3, .4, .8).normalized() if p.body.atmo == Color.BLACK else meadow(p, (g.star.position - p.position).normalized()))
 	elif scene == "space": await fly_at(earth, Vector3(-1, .2, .3), earth.R * 2)
 	elif scene == "transit": await land(earth, eco.call(Planet.Eco.FOREST, .4))
 	if scene == "rain": g.heavens.weather = false; g.heavens.rain = 1
 	if scene in ["rain", "gale", "loud", "barrage"]:
 		process_frame.connect(func(): for k in ["rain", "gale"]: if scene in [k, "loud", "barrage"]: g.heavens.set(k, 1.0))
 	if scene != "transit": for i in 40: g.sound._listen(); g.sound._open = 0.0 if scene == "space" else 1.0; for v in g.sound.voices.values(): v.tick(.05, 1)
-	g.sound.voices.own.awake = true; g.sound.voices.own.wait = 99; g.sound.voices.insects.awake = true; g.sound.voices.insects.wait = 99
+	g.sound.voices.insects.awake = true; g.sound.voices.insects.wait = 99
 	await secs(3)
 	match scene:
 		"spells":   # 剣の雨と光条を初めに。最後に元へ戻す

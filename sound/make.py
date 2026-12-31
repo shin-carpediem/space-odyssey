@@ -417,9 +417,9 @@ def soften(x, up):
 
 # --- 書き出し ---
 # None は、なくした音の番。詰めると、後ろの音の乱数が変わる
-LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, None, future,
-    None, cyber, ancient, steam, None,
-    machine, crystal, colony, None,
+LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, None, None,
+    None, None, None, steam, None,   # None: 使わなくなった番。詰めると、後ろの音の乱数が変わる。future、cyber、ancient、colony は式だけ残してあり、番に戻せば作り直せる
+    machine, crystal, None, None,
     None, lava, None, None]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
 SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1}   # 技の音と、違う形の数

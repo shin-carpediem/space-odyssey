@@ -51,7 +51,7 @@ func sky() -> void:
 	title = "高い空"
 	await fly_at(earth, Vector3(-1, .2, .3), 900)
 	await settle(12)
-	for n in ["own", "insects", "waves", "leaves"]: check(not g.sound.voices[n].player.playing, n + " は聞こえない")
+	for n in ["insects", "waves", "leaves"]: check(not g.sound.voices[n].player.playing, n + " は聞こえない")
 	var calm := want("wind_high"); g.bird.speed = 400; g.sound._listen(); check(want("wind_high") > calm + .1, "速く飛ぶほど、風を切る音が増す %.2f %.2f" % [calm, want("wind_high")])
 
 func outside() -> void:
@@ -60,7 +60,6 @@ func outside() -> void:
 	await land(earth, spot)
 	var jump := await settle(10)
 	check(jump < .03, "降り立っても急に大きくならない %.3f" % jump)
-	eq(want("own"), 0.0, "地球に、よその星の音はない")
 	g.heavens.rain = 1; await frames(5); check(want("rain") > .2, "雨"); eq(want("insects"), 0.0, "雨に虫は鳴かない"); g.heavens.rain = 0
 	var low := 0.0; var high := 0.0; var calm := 1.0
 	for i in 60: g.sound._t = i * 7.3; await frames(5); low += want("wind_low"); calm = minf(calm, want("wind_low"))

@@ -37,7 +37,7 @@ const STEP_BUS := &"Step"
 var g: Game
 var spells: SpellSound       # 技の音。外から呼ぶのは hit、meteor、mend だけ
 var music: Music             # 閉じた場所の曲
-var voices := {}             # 名前 → Voice。own は、その星だけの音
+var voices := {}             # 名前 → Voice
 var steps := {}              # 地面 → AudioStreamPlayer
 var gain := 0.0              # 全体の大きさ
 var _t := _breeze()        # 風の波の時計。音が通るまでは進まない
@@ -62,8 +62,6 @@ static func loop(n: String) -> AudioStream:
 func _init(game: Game) -> void:
 	g = game; process_mode = PROCESS_MODE_ALWAYS   # 一時停止中も、音量を耳で確かめられるように
 	for n in SHARED: _voice(n, &"Out", 40.0 if n == "insects" else 0.0).tune(n)
-	_voice("own", &"Out", 36.0)
-	for h in Themes.INFO: if h != "earth": loop(h)   # 着いた瞬間に読み込んで画面が止まらないように
 	for s in ["grass", "soil", "stone", "snow", "water"]:
 		var p := AudioStreamPlayer.new(); p.stream = cut(load("res://sound/step_%s.wav" % s)); p.bus = STEP_BUS; p.max_polyphony = 4
 		add_child(p); steps[s] = p
@@ -113,7 +111,7 @@ func _process(dt: float) -> void:
 	_look -= dt
 	if _look <= 0: _look = 1 / 15.0; _listen()   # まわりを見るのは毎秒 15 回。大きさは毎コマなめらかに動かす
 	_hall = lerpf(_hall, _deep, 1 - exp(-dt / .6))
-	for n in voices: voices[n].tick(dt, 1.4 if n in ["wind_low", "own", "insects", "rain"] else .8)
+	for n in voices: voices[n].tick(dt, 1.4 if n in ["wind_low", "insects", "rain"] else .8)
 	_muffle(g.near.body.atmo == Color.BLACK)
 	spells.surround(g.near.body.atmo == Color.BLACK, _hall)
 	music.tick(g.near, g.cam.position - g.near.position, g.on_foot(), dt)
@@ -145,13 +143,6 @@ func _listen() -> void:
 	_aim("insects", out * low * night * float(alive) * (1 - rain) * (1 - p.dusk_at(me)) * (1 - sea) * .28)
 	var fire := 0.0; for n in p.wonders: if n.has_meta("lava"): fire = maxf(fire, smoothstep(230, 60, me.distance_to(n.position + n.basis.y * clampf((me - n.position).dot(n.basis.y), 0, 150))))   # 火山の軸からの近さ
 	_aim("lava", out * fire * .5)
-	# その星だけの音。空気のない星では、足の裏から伝わる
-	var own: Voice = voices.own; var key := p.body.theme if p.landable and not p.body.map else ""
-	if own.name != key and own.level < .0005:
-		own.name = key
-		if key != "": own.tune(key); own.player.pitch_scale = lerpf(.9, 1.1, fposmod(p.body.seed * .618, 1))   # 同じ文明の星でも、星ごとに高さが違う
-	var reach := thick if p.body.atmo != Color.BLACK else float(foot)
-	_aim("own", reach * low * (1 - _hall) * .32 if key != "" and own.name == key else 0.0)
 
 # 風の強まりと凪の波。0〜1
 static func _gust(t: float) -> float: return .5 + .5 * sin(t * .23 + 2 * sin(t * .071))
