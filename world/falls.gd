@@ -48,6 +48,7 @@ static func dress(p: Planet, n: MeshInstance3D) -> void:
 		var c := MeshInstance3D.new(); c.mesh = wet[i]; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.sorting_offset = [20, 0, 40][i]; n.add_child(c)
 		if i == 2: c.extra_cull_margin = 12; c.visibility_range_end = 900
 
+	var feet := form.veil(); n.add_child(Lava.plume(feet, 5, [60.0, .5] if form.lakes else [120.0, .95], 1, 0, 0, null if form.lakes else feet[2]))   # 滝の幅いっぱいの霧と、日を背にすると見える虹が、遠くから滝のありかを知らせる
 	_plant(p, n, form.grove())
 
 # 崖と岸に茂る木。形は地球の木と同じで、近くと遠くで使い分ける。飾りなので、番号も記録もない

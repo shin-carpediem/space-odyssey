@@ -25,7 +25,7 @@ func _init(planets: Array[Planet], star: Node3D, eye: Vector3) -> void:   # eye 
 			if c is City: continue   # 街の人や車は、小さくて数が多いので、対象にしない
 			var kin := ([c] + c.find_children("*", "", true, false)).filter(func(n): return n is GeometryInstance3D and n.visibility_range_end == 0 and _mesh(n) and not (p and n.material_override == p.mat))   # 近くでしか描かない物は、もともといちどには出ない。地面は決して隠さない。始めに描いてもいる
 			var set_ := []   # 自然遺産は、幹と葉、崖と水が別の節。そろってから、同じコマで出す
-			for n in kin: all.append([n, kin, set_] if p and c in p.wonders else [n, [n], []])
+			for n in kin: all.append([n, kin, set_] if p and c in p.wonders and not Shape.glows(n) else [n, [n], []])   # 滝の霧や火口の煙は、遠くから見せる。崖や水まで、いっしょに始まりへ急がせない
 		for one: Array in all:
 			var n: GeometryInstance3D = one[0]; var lead: GeometryInstance3D = one[1][0]
 			var big := _span(lead); var at: Variant = null if lead is MultiMeshInstance3D else lead.global_transform * _mesh(lead).get_aabb().get_center() - root.global_position; var small := p != null and _look(root, big, at, eye) < SPECK and not _shines(n)   # 光る物は、遠くから人を誘う。小さくても隠さない

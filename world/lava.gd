@@ -5,10 +5,10 @@ class_name Lava
 # 名: {file: 作り置き, lake: 湖がふちの何 m 下か, smoke: [煙の高さ, 太さ], steam: 湯気の [高さ, 太さ, これより低い所に立つ, これより高い所に立つ (頂との割合)], old: 古い流れの跡の本数, soot: 縁から外へ焦げる幅, fine: 面の細かさ, tip: 先端の熱さ,
 # runs: 流れを、山をひと回りする順に [幅の半分, 止まる高さ (頂との割合), 曲がりくねり, すそで分かれる指の数, 脇へ分かれる枝の数, 途切れない赤い筋が通るか]}
 const FORMS := {
-	"キリマンジャロ": {"file": "kilimanjaro", "lake": 3.0, "smoke": [380.0, 1.35], "steam": [], "old": 6, "soot": 10.0, "fine": 2.3, "tip": .78,   # いちばん激しい山
+	"キリマンジャロ": {"file": "kilimanjaro", "lake": 3.0, "smoke": [620.0, 1.9], "steam": [], "old": 6, "soot": 10.0, "fine": 2.3, "tip": .78,   # いちばん激しい山
 		"runs": [[5.4, .10, .30, 3, 0, true], [2.3, .58, .12, 0, 0, false], [4.0, .26, .50, 0, 1, true], [2.9, .42, .22, 0, 0, false], [5.0, .06, .20, 3, 1, true], [2.0, .70, .10, 0, 0, false], [3.4, .18, .38, 0, 0, true]]},
-	"富士山": {"file": "fuji", "lake": 3.5, "smoke": [150.0, .40], "steam": [17.0, .17, 1.0, .62], "old": 0, "soot": 3.5, "fine": 1.3, "tip": .12, "runs": [[1.6, .45, .20, 0, 0, true]]},   # 静かな山。雪の中を細く一本だけ流れ、中腹で黒く固まる
-	"ガラパゴス諸島": {"file": "galapagos", "lake": 5.0, "smoke": [260.0, 1.0], "steam": [52.0, .38, .02, -1.0], "old": 4, "soot": 10.0, "fine": 2.3, "tip": .95, "runs": [[5.2, -.012, .30, 2, 0, true], [3.9, -.012, .42, 0, 1, true]]}}   # 海へ落ちる山
+	"富士山": {"file": "fuji", "lake": 3.5, "smoke": [330.0, .75], "steam": [17.0, .17, 1.0, .62], "old": 0, "soot": 3.5, "fine": 1.3, "tip": .12, "runs": [[1.6, .45, .20, 0, 0, true]]},   # 静かな山。雪の中を細く一本だけ流れ、中腹で黒く固まる
+	"ガラパゴス諸島": {"file": "galapagos", "lake": 5.0, "smoke": [460.0, 1.5], "steam": [52.0, .38, .02, -1.0], "old": 4, "soot": 10.0, "fine": 2.3, "tip": .95, "runs": [[5.2, -.012, .30, 2, 0, true], [3.9, -.012, .42, 0, 1, true]]}}   # 海へ落ちる山
 const STEP := 1.5            # 流れをたどる歩幅
 const REACH := 10.0          # 縁から外へ、岩が焦げて、夜は照らされる幅。細い流れでは soot の幅に縮める
 const CELL := 18.0          # 筋を探す升目。いちばん太い流れの、中心から照り返しの端までより広く
@@ -131,13 +131,15 @@ static func _trace(hill: Hill, from: Vector2, way: Vector2, w: float, heat: floa
 # 火口の煙と、雪や海に触れる所の湯気。滝の水煙 (spray) と同じ、いつもこちらを向く板。昇って流れて消えるのは描き方の側 (smoke.gdshader)
 static func dress(n: MeshInstance3D) -> void:
 	var form: Dictionary = FORMS[n.get_meta("name")]; var wet: PackedVector3Array = n.mesh.get_meta("steam"); n.set_meta("lava", true)   # 音 (sound.gd) が尋ねる
-	n.add_child(_smoke([Vector3(0, n.mesh.get_meta("lake"), 0)], 22, form.smoke, 0.0))
-	if wet: n.add_child(_smoke(Array(wet).map(func(q): return q + Vector3(q.x, 0, q.z).normalized() * (6.0 if form.steam[2] < .1 else 0.0)), 9 if form.steam[2] < .1 else 5, form.steam, 1.0))   # 海の湯気は、溶岩が水に触れる、岸のすぐ外から
-static func _smoke(from: Array, many: int, size: Array, pale: float) -> MeshInstance3D:
+	n.add_child(plume([Vector3(0, n.mesh.get_meta("lake"), 0)], 30, form.smoke, 0.0))
+	if wet: n.add_child(plume(Array(wet).map(func(q): return q + Vector3(q.x, 0, q.z).normalized() * (6.0 if form.steam[2] < .1 else 0.0)), 9 if form.steam[2] < .1 else 5, form.steam, 1.0))   # 海の湯気は、溶岩が水に触れる、岸のすぐ外から
+# 滝の霧と熱水泉の湯気も、同じ板で描く。glow: 溶岩に照らされる赤み / root: 湯気の立つ水面の半径 / bow: 虹のかかる所 (あれば)
+static func plume(from: Array, many: int, size: Array, pale: float, glow := 1.0, root := 0.0, bow: Variant = null) -> MeshInstance3D:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var box := AABB(from[0], Vector3.ZERO)
 	for k in from.size():
 		box = box.expand(from[k])
 		for i in many: for q in [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]:
 			st.set_uv(Vector2(q[0], q[1])); st.set_color(Color(fposmod(float(i) / many + k * .37, 1), float(i % 2), fposmod(i * .618 + k * .41, 1))); st.add_vertex(from[k])
-	st.set_material(Shape.shader("smoke", {"tex": Planet.detail_tex, "tall": size[0], "wide": size[1], "pale": pale})); var n := MeshInstance3D.new(); n.mesh = st.commit()
+	if bow != null: for q in [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]: st.set_uv(Vector2(q[0], q[1])); st.set_color(Color(0, 0, 0, 0)); st.add_vertex(bow)
+	st.set_material(Shape.shader("smoke", {"tex": Planet.detail_tex, "tall": size[0], "wide": size[1], "pale": pale, "glow": glow, "root": root})); var n := MeshInstance3D.new(); n.mesh = st.commit()
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.custom_aabb = box.grow(size[0] * .5 + 60 * size[1]); n.custom_aabb.size.y += size[0]; return n

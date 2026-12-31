@@ -271,6 +271,11 @@ func basin() -> ArrayMesh:
 	if lakes: var still := Falls.water(Vector3(.035, .24, .20), 0.0); for q in steps: parts.append([_lake(q), Transform3D(), still])
 	return Shape.merge(parts)
 
+# 滝の幅いっぱいに立つ霧の、根もとの五か所
+func veil() -> Array:
+	var ends := Vector2(chutes[0].x - chutes[0].y, chutes[-1].x + chutes[-1].y) * .85
+	return [0.0, .25, .5, .75, 1.0].map(func(k: float) -> Vector3: var a := lerpf(ends.x, ends.y, k); var q := heart + _to(a) * edge(a) + _off(a) * (11 + 5 * sin(k * 9)); return Vector3(q.x, 4, q.y))
+
 # 滝の足もとから立つ水煙。いつもこちらを向く板。UV2 が板の中心からのずれ、色の g は濃さ
 func spray() -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var boards := []   # [場所, 幅と高さの半分, 濃さ]
