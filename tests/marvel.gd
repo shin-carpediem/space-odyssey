@@ -6,18 +6,23 @@ var n: MeshInstance3D
 var trail := []            # 直前の足もとの [位置, 立つ面までの高さ, 手をかけた壁]。落ちた時に出す
 var parts: Array            # n の、動かない形と回る部分
 
+# 調べる星。長いので、二つずつ marvel_*.gd に分ける
+func stars() -> Array: return ["水星", "月"]
+
+func trials() -> void: grow(); closed(); open_(); spin(); walk(); wait(); top(); ram()
+
 func run() -> void:
-	var only := OS.get_environment("ONLY"); var kinds := 0
+	var only := OS.get_environment("ONLY"); var names := [only] if only else stars(); var kinds := 0
 	for b in Galaxy.bodies(Galaxy.START, "x"):
-		if not Marvels.KINDS.has(b.theme) or only != "" and b.name != only: continue
+		if not Marvels.KINDS.has(b.theme) or b.name not in names: continue
 		p = Planet.new(); p.setup(b, 1); p.position = Vector3.ZERO; kinds += 1; title = b.name
 		check(p.wonders.size() > 0 and p.rocks != null, "異物があり、面を読んでいる")
 		if p.wonders.is_empty(): continue
 		n = p.wonders[0]; for q in p.rocks.rocks: q.read(true)
 		check(p.rocks.rocks.all(func(q): return q._mesh == q.node.mesh and not q._faces.is_empty()), "同じ形を分け合っても、どれも面を持つ")
 		parts = p.rocks.rocks.filter(func(q): return q.node == n or q.node.get_parent() == n)
-		grow(); closed(); open_(); spin(); walk(); wait(); top(); ram(); p.rocks.drop(); p.free()
-	if only == "": eq(kinds, 6, "異物のある星の数")
+		trials(); p.rocks.drop(); p.free()
+	eq(kinds, names.size(), "異物のある星の数"); eq(Marvels.KINDS.size(), 6, "marvel_*.gd に分けた星の合計")
 
 # 見えている面に、a から b までが当たるか。いまの節の向きから、じかに調べる
 func hit(a: Vector3, b: Vector3) -> bool:
