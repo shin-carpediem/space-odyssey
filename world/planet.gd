@@ -425,14 +425,14 @@ func update_cities(cam: Vector3, t: float) -> void:
 	if cities.is_empty() or cam.length() > R * 5: return
 	for i in cities.size():   # 近づいた街から建てる
 		if not cities[i].begun and cam.distance_to(cities[i].origin()) < 9000: _build_city(_style(), i)
-	var zs := zones()
-	for c in cities: c.animate(cam, t, ground, dip, zs)
+	var zs := zones(); var gate := gate_near(cam, 25)   # 扉をくぐった先の住人は、扉に近づいた時から作り始める
+	for c in cities: c.due = not gate.is_empty() and gate[0] == c; c.animate(cam, t, ground, dip, zs)
 
 # そばの扉がつながる先: [行き先の街 (野なら null), 出る所(惑星ローカル)]。扉ごとに違う街へ出る。街が一つきりの星では、扉ごとに違う遠い野の扉の前へ出る。なければ []
-func gate_near(pos: Vector3) -> Array:
+func gate_near(pos: Vector3, near := 3.2) -> Array:
 	var n := cities.size()
 	for i in n:
-		var k := cities[i].gate_near(pos)
+		var k := cities[i].gate_near(pos, near)
 		if k < 0: continue
 		if n < 2: var far := doors[k * doors.size() / 4]; return [null, far.position + far.basis.z * 4.5]
 		var to := cities[(i + [1, n - 1, n / 2, maxi(n / 3, 2)][k]) % n]
@@ -440,7 +440,7 @@ func gate_near(pos: Vector3) -> Array:
 		var out := City.GATE * Vector2(1 if k & 1 else -1, 1 if k & 2 else -1) + Vector2(-4.5 if k & 1 else 4.5, 0)   # 同じ角の扉の前(通りの側)へ出る
 		return [to, to.at(out.x, out.y).origin]
 	for i in doors.size():   # 野の扉は二つ一組。相方の前へ出る
-		if pos.distance_to(doors[i].position) < 3.2: var o := doors[i ^ 1]; return [null, o.position + o.basis.z * 4.5]
+		if pos.distance_to(doors[i].position) < near: var o := doors[i ^ 1]; return [null, o.position + o.basis.z * 4.5]
 	return []
 
 # 街の外の扉: 星じゅうの陸に散らばり、二つ一組でつながる

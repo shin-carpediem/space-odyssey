@@ -237,8 +237,8 @@ func _traffic(style: Dictionary, index: int, rng: RandomNumberGenerator, from: i
 		var mi := MeshInstance3D.new(); mi.mesh = wheels[-1] if bike else wheels[(i + index * 5) % (wheels.size() - 1)]; r.node.add_child(mi)
 		if bike:   # 乗り手は腰を落として前を起こし、脚でこぐ
 			r.who = Person.new(style.theme, rng.randi()); r.who.node.scale = Vector3.ONE * .6; r.size = .7
-			var s: float = .6 * r.who.body.sc
-			if r.who.body.species.plan in ["crane", "hopper"]: r.who.node.position = Vector3(0, 1.05 - .62 * s, .28)   # 二本足は、そのままサドルにまたがる
+			var s: float = .6 * r.who.sc
+			if r.who.species.plan in ["crane", "hopper"]: r.who.node.position = Vector3(0, 1.05 - .62 * s, .28)   # 二本足は、そのままサドルにまたがる
 			else: r.who.node.rotation.x = 1.0; r.who.node.position = Vector3(0, 1.05 - .08 * s, .32 - .96 * s)   # 四つ足は体を起こし、腰をサドルに、前脚をハンドルに、後ろ脚をペダルへ
 		elif not style.theme in MODERN:   # 荷車は、その土地の生き物が引く
 			r.who = Person.new(style.theme, rng.randi()); r.who.node.position.z = -3.4
@@ -437,9 +437,25 @@ static func _zone(q: Vector2, zs: Array) -> Array:
 		if q.distance_to(z[0]) < z[1]: return z
 	return []
 
+# 住人と乗り手の体を、見える手前で作り、離れたら片づける。止まらないよう、一コマに少しずつ。はじめから見える所に建った街 (始まりの街) では、一度に
+var _held := 0               # 体をそろえた数 (人と乗り物)。0 なら、だれも体を持たない。-1 は、作るか片づける途中
+var _fresh := true           # 建ったばかりか
+var due := false             # この街へつながる扉に、人が近づいている (planet.gd)
+func _bodies(dist: float) -> void:
+	var on := due or dist < sight() + (150.0 if _held == 0 else 400.0); var want := people.size() + rides.size() if on else 0
+	var all := _fresh; _fresh = false
+	if want == _held: return
+	_held = -1; var t0 := Time.get_ticks_usec()
+	for who: Person in people + rides.map(func(r): return r.who).filter(func(w): return w != null):
+		if (who.body != null) == on: continue
+		if not all and Time.get_ticks_usec() - t0 > 1500: return
+		if on: who.wake()
+		else: who.rest()
+	_held = want
 func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Array) -> void:
 	var dist := cam.distance_to(origin())
 	visible = dist < 9000
+	_bodies(dist)
 	if dist > 2200: return
 	var dt := clampf(t - _t, 0, .1); _t = t
 	var zs := zones.filter(func(z): return not self in z[3] and z[0].distance_to(center) * R < z[1] + span() + 400).map(func(z): return [_flat(z[0]), z[1], z[2]])
@@ -530,11 +546,11 @@ static func door_mesh(glow: Color) -> Mesh:
 	var stone := Themes.mat(Color(.5, .48, .45)); var veil := Themes.mat(glow, 3.0)
 	return Shape.merge([Themes.B(.6, 4.4, .6, -1.5, 0, 0, stone), Themes.B(.6, 4.4, .6, 1.5, 0, 0, stone), Themes.B(4.2, .6, .7, 0, 4.4, 0, stone), Themes.B(2.4, 4.3, .08, 0, .05, 0, veil)])
 
-func gate_near(pos: Vector3) -> int:
+func gate_near(pos: Vector3, near := 3.2) -> int:
 	if distance(pos.normalized()) > REACH or pos.length() - R - h > 4: return -1
 	var q := _flat(pos.normalized())
 	for i in gates.size():
-		if q.distance_to(gates[i]) < 3.2: return i
+		if q.distance_to(gates[i]) < near: return i
 	return -1
 
 func person_near(pos: Vector3) -> Passerby:

@@ -51,7 +51,8 @@ func run() -> void:
 	await ship_at(home, Vector3.UP, 1500); var rock: MeshInstance3D = home.wonders.filter(func(n): return n.get_meta("name") == "ウルル")[0]; var odd: Array = g.planets.filter(func(p): return p != home).map(func(p): return p.wonders.filter(func(n): return n.mesh.get_surface_count() > 0 and not Ahead._shines(n)).map(func(n): return [p, n])).reduce(func(a, b): return a + b, []); var gear: MeshInstance3D = odd[0][1]; var whole := rock.mesh; var seat := gear.basis
 	gear.basis = seat * .02; fresh.call(); gear.basis = seat; g.magic._spell_t = 99.0; Crash.rush = true; check(rock.layers == 0 and gear.layers == 0, "支度の前は、どちらも隠してある")
 	check(g.ahead._held[odd[0][0]][1].any(func(h): return h[0] == gear and h[3] >= gear.mesh.get_aabb().size.length() * .99), "点の大きさの時に隠しても、元の大きさで測っておく")
-	home.grand.strike(rock.position + rock.position.normalized() * 20, 60); check(await until(func(): return rock.mesh != whole, 12) and rock.layers == 0, "隠している間に技が当たって、形が差し替わる"); g.magic._spell_t = 0.0
+	home.grand.strike(rock.position + rock.position.normalized() * 20, 60); var swapped := func() -> bool: home.grand.settle(true); return rock.mesh != whole   # 裏の糸の削りは、終わるまで待つ (tests/wounds.gd と同じ)
+	check(await until(swapped, 12) and rock.layers == 0, "隠している間に技が当たって、形が差し替わる"); g.magic._spell_t = 0.0
 	await ship_at(home, rock.position.normalized(), 900); check(await until(func(): return rock.layers != 0, 20), "差し替わった形も、近づけば必ず現れる")
 	await ship_at(odd[0][0], gear.position.normalized(), 5000); check(await until(func(): return gear.layers != 0, 20), "点の大きさの時に隠した異物も、元の大きさで見える所まで近づけば必ず現れる")
 	fresh.call(); await until(func(): return g.planets.all(func(p): return p._crew.is_empty()), 20); Fx.Pace.calm = 99; g.ahead.hop(); g.ahead._due[g.ahead._todo.keys()[0]] = 1.0; var before: int = g.ahead._todo.size(); g.ahead.tick(g.cam, g.planets, 0.0)
@@ -212,6 +213,16 @@ func town() -> void:
 		check(to.distance((g.walker.pos - g.near.position).normalized()) < to.radius and said("扉を抜けた"), "扉をくぐると別の街に出る %s" % to.title)
 		check(earth.gate_near((g.walker.pos - g.near.position)).is_empty(), "出た先で、すぐまた扉に入らない")
 	eq(ends.size(), 4, "扉ごとに行き先が違う")
+	# 骨で動く体は、一つごとに頂点の写しを持つ。見えない街の分まで持つと、スマホのページが落ちる
+	var folk := func(q: City) -> Array: return q.people + q.rides.map(func(r): return r.who).filter(func(w): return w != null)
+	var full := func(q: City) -> bool: return folk.call(q).all(func(w): return w.body != null)
+	var bare := func(q: City) -> bool: return folk.call(q).all(func(w): return w.body == null)
+	await stand(c.at(17, 60).origin); check(await until(func(): return full.call(c) and earth.cities.all(func(q): return q == c or bare.call(q)), 20), "体を持つ住人は、いる街の分だけ")
+	var bones := g.find_children("*", "Skeleton3D", true, false).size(); check(bones < 250, "骨で動く体は、星系の全部で 250 より少ない (%d)" % bones)
+	var kin: Array = folk.call(c).map(func(w): return w.species.name); await stand(c.at(c.gates[0].x, c.gates[0].y).origin); var there: City = earth.gate_near(g.walker.pos - g.near.position)[0]
+	check(await until(func(): return full.call(there), 20), "扉に近づくと、くぐる前に、行き先の住人の体がそろう")
+	await tap(KEY_F); check(await until(func(): return bare.call(c) and full.call(there), 20), "去った街の体は片づける")
+	await stand(c.at(17, 60).origin); check(await until(func(): return full.call(c), 20) and folk.call(c).map(func(w): return w.body.species.name) == kin, "戻れば、同じ住人が同じ所にいる")
 	await stand(c.at(17, 60).origin)
 	check(await until(func(): return not c.people.is_empty(), 3), "街ができる")
 	await frames(3)
