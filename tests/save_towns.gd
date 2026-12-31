@@ -5,7 +5,7 @@ func run() -> void:
 	if home == "" or not OS.get_user_data_dir().begins_with(home): check(false, "本物のセーブを守るため tests/run.sh から実行すること"); return
 	title = "壊れた街の記録"
 	await boot(false, false); var broken := {}; var pits := {}; var burns := {}; var rest := {"rock:1:2:3:4:1": true, "tree:1:2:0:5:5:3": true}
-	for p: Planet in g.planets.filter(func(q): return not q.cities.is_empty()):
+	for p: Planet in [planet("地球"), planet("火星")]:
 		var c: City = p.cities[0]; var a := c.center; var side := c.east; var key := p._crater_key()
 		var at := func(d: float) -> Array: var v := (a + side * d / p.R).normalized(); return [v.x, v.y, v.z]
 		raise(p, c)
@@ -16,8 +16,8 @@ func run() -> void:
 	write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true, "9": true}, "broken": all, "wards": {"1:3:0": true}, "craters": pits, "wrecks": burns}))
 	for turn in ["読んだとき", "書いて読み直しても"]:
 		await boot(true, false)
-		eq(g.progress.scars.broken, rest, turn + ": 街の壊れた記録は消え、外のものは残る"); check(g.progress.scars.wards.size() == 1 and g.progress.visited.has("9"), turn + ": ほかの記録は失われない")
-		for p: Planet in g.planets.filter(func(q): return not q.cities.is_empty()):
+		eq(g.progress.scars.broken, rest, turn + ": 街の壊れた記録は消え、外のものは残る"); check(g.progress.scars.wards.size() == 1, turn + ": ほかの記録は失われない")
+		for p: Planet in [planet("地球"), planet("火星")]:
 			var c: City = p.cities[0]; var on := func(d: float) -> Vector3: return (c.center + c.east * d / p.R).normalized()
 			raise(p, c)
 			check(c.buildings.all(func(b): return not b.broken) and c._rubble.is_empty() and c.things.all(func(f): return not p.scars.has(f.id)), turn + ": 建物も街路樹も街灯も元の姿 " + p.body.name)

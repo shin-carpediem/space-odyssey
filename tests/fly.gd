@@ -1,32 +1,30 @@
 extends "res://tests/play.gd"
-# 宇宙船: 飛行・着陸・事故・ワープ
+# 宇宙船: 飛行・昇れる高さ・着陸・事故
 
 func run() -> void:
 	await boot()
 	await flying()
 	await accidents()
 	await landing()
-	await wormholes()
-	await warp()
-	await core()
+	await lofty()
 	await crag()
 	await arch()
 
 func flying() -> void:
 	title = "飛行"
-	eq(g.mode, g.Mode.FLY, "宇宙から始まる"); eq(g.near.body.name, "地球", "最初は地球のそば")
+	eq(g.near.body.name, "地球", "地球の空")
 	var earth := planet("地球")
 	var gap: Vector3 = g.ship.position - earth.position
 	g.shift_origin(Vector3(5000, -300, 20))
 	check((g.ship.position - earth.position).distance_to(gap) < .1, "原点をずらしても位置関係は同じ")
-	await ship_at(earth, Vector3(-1, .2, .3), 4000)
+	await ship_at(earth, Vector3(-1, .2, .3), 1000)
 	var from: Vector3 = g.ship.position - earth.position
 	var ahead: Vector3 = -g.ship.basis.z
 	await hold([KEY_W], 4)
 	var went: Vector3 = g.ship.position - earth.position - from
-	check(g.ship.speed > 150 and g.ship.speed <= 261 and went.normalized().dot(ahead) > .99, "Wで前へ進む %s" % g.ship.speed)
+	check(g.ship.speed > 150 and g.ship.speed <= 261 and went.normalized().dot(ahead) > .98, "Wで前へ進む %s" % g.ship.speed)
 	await hold([KEY_SHIFT], 3)
-	check(g.ship.speed > 1000, "Shiftでブースト %s" % g.ship.speed)
+	check(g.ship.speed > 500, "Shiftでブースト %s" % g.ship.speed)
 	check(g.ship.position.length() < 1200, "浮動原点が船を追う")
 	await hold([KEY_S], 6)
 	check(g.ship.speed < 0 and g.ship.speed >= -25, "Sで減速して後退 %s" % g.ship.speed)
@@ -42,14 +40,6 @@ func flying() -> void:
 	await tap(KEY_V)
 	check(not g.ship.pit.visible and g.ship.ext.visible, "Vで外からの眺め")
 	await tap(KEY_V)
-	await tap(KEY_M)
-	check(g.hud.map_open, "Mで星図")
-	from = g.ship.position
-	await hold([KEY_W], .5)
-	eq(g.ship.position, from, "星図を開いている間は止まる")
-	await tap(KEY_ESCAPE)
-	check(not g.hud.map_open, "Escで星図を閉じる")
-	await ship_at(earth, Vector3(-1, .2, .3), 30000)
 
 func accidents() -> void:
 	var earth := planet("地球")
@@ -62,13 +52,6 @@ func accidents() -> void:
 		var up: Vector3 = (g.ship.position - earth.position).normalized()
 		if g.ship.position.distance_to(earth.position) < earth.R + earth.ground(up) + 2.4: check(false, "地面にめり込む"); break
 	eq(g.mode, g.Mode.FLY, "激突しても飛びつづけられる")
-	title = "倒れない"
-	g.ship.position = g.star.position + Vector3(0, 7000, 0); g.ship.speed = 0; g.ship.vel = Vector3.ZERO
-	await secs(1); eq(g.mode, g.Mode.FLY, "恒星のそばでも燃え尽きない")
-	var jupiter := planet("木星")
-	await ship_at(jupiter, Vector3.UP, 20, true)
-	press(KEY_W, true); await secs(3); press(KEY_W, false)
-	check(g.mode == g.Mode.FLY and g.ship.position.distance_to(jupiter.position) > jupiter.R - 1, "ガス惑星には沈まない")
 
 func landing() -> void:
 	title = "着陸"
@@ -77,8 +60,6 @@ func landing() -> void:
 	check(not g.prompt().begins_with("[F]"), "海には着陸できない")
 	await tap(KEY_F)
 	eq(g.mode, g.Mode.FLY, "海では何も起きない")
-	await ship_at(planet("木星"), Vector3.UP, 40)
-	eq(g.prompt(), "", "ガス惑星には着陸できない")
 	var spot := meadow(earth, Planet.latlon(50, 60))
 	await ship_at(earth, spot, 200)
 	eq(g.prompt(), "", "高すぎると着陸できない")
@@ -92,65 +73,24 @@ func landing() -> void:
 	await land(earth, spot)
 	await boarded()
 
-func wormholes() -> void:
-	title = "ワームホール"
-	check(g.wormholes.size() >= 20, "宇宙に何十も浮かぶ %d" % g.wormholes.size())
-	var w: Dictionary = g.wormholes.filter(func(o): return o.from == planet("地球"))[0]
-	var at: Vector3 = w.node.global_position; var out: Vector3 = (at - w.from.position).normalized()
-	g.ship.position = at + out * 500; g.ship.basis = Basis.looking_at(-out, out.cross(Vector3.UP).normalized()); g.ship.speed = 300; g.ship.vel = -out * 300
-	check(await until(func(): return said("ワームホールを抜けた"), 6), "操縦して飛びこむと抜ける")
-	check(g.ship.position.distance_to(w.to.position) < w.to.R * 4 + 2000, "隣の天体のそばに出る %s" % w.to.body.name)
-	g.ship.vel = Vector3.ZERO; await secs(1); check(g.ship.position.distance_to(w.to.position) < w.to.R * 4 + 2000, "出た口へ吸い戻されない")
-
-	var back: Dictionary = g.wormholes.filter(func(o): return o.from == planet("地球"))[1]
-	at = back.node.global_position; out = (at - back.from.position).normalized()
-	await secs(4.2)
-	g.ship.position = at + out * 400; g.ship.basis = Basis.looking_at(-out, out.cross(Vector3.UP).normalized()); g.ship.speed = 9000; g.ship.vel = -out * 9000
-	await frames(4)
-	check(g.ship.position.distance_to(back.to.position) < back.to.R * 4 + 3000, "全速でも通りぬけずに抜ける %s" % back.to.body.name)
-	g.ship.speed = 0; g.ship.vel = Vector3.ZERO
-	for id in g.progress.systems.slice(1).map(func(s): return s.id):   # どの星系でも、口は星にめりこまず、戻りの口と対になる
-		g.load_system(id); await frames(3)
-		var bad := 0
-		for o in g.wormholes:
-			if g.planets.any(func(p): return o.node.global_position.distance_to(p.position) < p.R * 1.3 + 250): bad += 1
-			if g.planets.size() > 2 and not g.wormholes.any(func(b): return b.from == o.to and b.to == o.from): bad += 1
-		check(bad == 0, "星系%d: 口 %d のうち不良 %d" % [id, g.wormholes.size(), bad])
-		for p in g.planets:
-			if p.landable: check(p.doors.size() % 2 == 0 and p.doors.all(func(d): return absf(d.position.length() - p.R - p.height(d.basis.y)) < .5 and p.height(d.basis.y) >= p.sea + 8), "%s の扉 %d は陸の地面に立つ" % [p.body.name, p.doors.size()])
-	g.load_system(1); await frames(3)
-
-func warp() -> void:
-	title = "ワープ"
-	eq(g.jump_error(1), "現在地"); eq(g.jump_error(0), "", "中心核へもはじめから行ける")
-	var old: Planet = g.planets[0]
-	g.jump(0)
-	eq(g.mode, g.Mode.WARP)
-	check(await until(func(): return g.mode == g.Mode.FLY, 8), "到着する")
-	eq(g.progress.sys_id, 0); check(not is_instance_valid(old), "前の星系は片づく")
-	g.jump(1)
-	await until(func(): return g.mode == g.Mode.FLY, 8)
-	await frames(2)
-	eq(g.near.body.name, "地球", "地球に帰る")
-	eq(Orrery.AT.keys(), Galaxy.bodies(Galaxy.START).map(func(b): return b.name).filter(func(n): return n in Orrery.AT), "星図の並びは、本物の並び"); eq(Orrery.AT.size(), g.planets.size(), "星図に、太陽系の星がすべて出る")
-	old = g.planets[0]; var star: Node3D = g.star; var home := planet("地球"); var gap: Vector3 = old.position - home.position; eq(g.landmark(), "地球"); eq(g.jump_error(1, "地球"), "現在地")
-	for n: String in Orrery.AT.keys().filter(func(q): return q != "地球") + ["地球"]:
-		eq(g.jump_error(1, n), "", n + "へ行ける"); g.jump(1, n); check(await until(func(): return g.mode == g.Mode.FLY, 8), "着く"); await frames(2); var p := planet(n)
-		eq(g.landmark(), n, "選んだ星のそばに出る"); eq(g.jump_error(1, n), "現在地"); check((-g.ship.basis.z).dot((p.position - g.ship.position).normalized()) > .9 and g.planets.all(func(q): return g.ship.position.distance_to(q.position) > q.R * 1.5), "%s を正面に見て、どの星にもめりこまない" % n)
-	check(is_instance_valid(old) and g.star == star and (old.position - home.position).distance_to(gap) < 1, "同じ太陽系の中なら、星を作り直さない")
-	var at: Vector3 = g.ship.position - home.position; await hold([KEY_W], 1); check((g.ship.position - home.position).distance_to(at) > 10, "着いたら、自分で飛べる")
-	g.jump(0); await until(func(): return g.mode == g.Mode.FLY, 8); g.jump(1, "土星"); await until(func(): return g.mode == g.Mode.FLY, 8); await frames(2); eq(g.landmark(), "土星", "銀河の中心からも、星を選んで行ける")
-
-func core() -> void:
-	title = "中心核"
-	g.jump(0)
-	await until(func(): return g.mode == g.Mode.FLY, 8)
-	await frames(2)
-	var hole: Planet = g.planets[0]
-	g.ship.position = hole.position + (g.ship.position - hole.position).normalized() * hole.R * 1.1
-	await frames(3)
-	check(g.mode == g.Mode.FLY and g.ship.position.distance_to(hole.position) >= hole.R * 1.14, "黒い穴の中へは入れず、押し返される。結末はない")
-	g.jump(1); await until(func(): return g.mode == g.Mode.FLY, 8)
+# 高く昇ると、壁に当たらずに水平になり、地球の空から出られない。ほかの星は、景色として空にある
+func lofty() -> void:
+	title = "昇れる高さ"; var earth := planet("地球"); var top := earth.R + Loft.TOP; var high := func() -> float: return g.ship.position.distance_to(earth.position)
+	for q in [["ふつうに", [KEY_W], 1.0], ["全速で", [KEY_W, KEY_SHIFT], 1.0], ["真上へ全速で", [KEY_W, KEY_SHIFT], 0.0]]:
+		var dir := meadow(earth, Planet.latlon(50, 60)); await ship_at(earth, dir, 300); var side := g.ship.basis.z
+		g.ship.basis = Basis.looking_at((dir - side * q[2]).normalized(), side if q[2] == 0 else dir); var worst := 0.0; var was: float = high.call(); var up_was := 0.0; var jolt := 0.0; var over := 0.0
+		for k in q[1]: press(k, true)
+		for i in 60 * 14:
+			await frames(1); var now: float = high.call(); var rise := (now - was) * 60; worst = maxf(worst, now); if i > 30: jolt = maxf(jolt, up_was - rise)
+			up_was = rise; was = now
+		for k in q[1]: press(k, false)
+		var up := (g.ship.position - earth.position).normalized(); over = rad_to_deg(asin(-g.ship.basis.z.dot(up)))
+		check(worst < top + 3 and high.call() > top - 40, "%s昇ると、雲の上の決まった高さに落ちつく (いちばん上 %.0f m、終わり %.0f m)" % [q[0], worst - earth.R, high.call() - earth.R])
+		check(absf(over) < 4 and g.ship.basis.y.dot(up) > .95, "%s: ひとりでに水平になる (%.1f 度)" % [q[0], over]); check(g.ship.speed > 200, "%s: 止められず、前へ飛びつづける %.0f" % [q[0], g.ship.speed])
+		check(jolt < 60, "%s: 壁に当たったようには止まらない (一コマに変わる昇る速さ %.0f m/秒)" % [q[0], jolt])
+	g.ship.basis = Basis.looking_at(-(g.ship.position - earth.position).normalized(), g.ship.basis.z); await hold([KEY_W], 2); check(high.call() < top - 100, "下へは、すぐ降りられる")
+	check(g.planets.size() == 12 and g.planets.all(func(p): return p.landable == (p.body.name == "地球")), "降りられるのは地球だけ"); check(g.planets.all(func(p): return p.landable or p.cities.is_empty() and p.doors.is_empty() and p.ruins.is_empty() and p.wonders.is_empty() and p.visible), "ほかの星は、街も扉も遺構もない景色")
+	var shown := g.planets.filter(func(p): return p.body.landable() and not p.landable); check(shown.all(func(p): return p.chunks.size() == 6 and p.chunks.values().all(func(c): return c.mi.visible and c.things.is_empty())), "ほかの星の地面は、粗い球だけで、空に見える")
 
 # 自然遺産の上に降り、歩き、また乗る。脇から突っ込んでも、岩の中には入らない
 func crag() -> void:
@@ -170,7 +110,7 @@ func crag() -> void:
 
 # 張り出しの下 (地球のアーチと、宙に浮く異物) でも、高さは下の地面から測る。上の面にも下の面にも飛ばされずに、飛んで、降りられる
 func arch() -> void:
-	for name in ["地球", "ガニメデ", "トリトン"]:
+	for name in ["地球"]:
 		var p := planet(name); var spots := []
 		for n in p.wonders:
 			var best := []; var side: Vector3 = n.basis.x.normalized(); var up: Vector3 = n.position.normalized()

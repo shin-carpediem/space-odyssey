@@ -4,7 +4,7 @@ var gems := []
 
 func run() -> void:
 	title = "街の数"
-	var solar := Galaxy.bodies(Galaxy.START)
+	var solar := Galaxy.bodies()
 	for b in solar:
 		if not b.landable(): continue
 		var p := made(b); var want: int = 24 if b.map else Themes.TOWNS.get(b.theme, 0)
@@ -39,7 +39,7 @@ func run() -> void:
 const KEPT := {"水星": "e194a42662cd5e2f226b7177cbb09cd2", "金星": "35e1b2bb1f449f23f52a0209f29f540f", "地球": "c11463df3c252f4fd9a08327b4c51e82", "月": "c1301dc3a1e737d90b2a610f26d6f906", "火星": "4ba89801b20aa3c81b807413fa206d08", "エウロパ": "a5fb3a57aeb580a06cee88a0a14bfcb8", "ガニメデ": "fe84ef0cb90666c59299d51286be9ee9", "トリトン": "8dc0c49ed0f7986338f3dc02073395a7"}
 func kept() -> void:
 	title = "残した星"
-	for b in Galaxy.bodies(Galaxy.START).filter(func(q): return q.landable()):
+	for b in Galaxy.bodies().filter(func(q): return q.landable()):
 		var p := made(b); var got := mark(p); check(KEPT.get(b.name) == got, "%s は、星を減らす前と同じ (%s)" % [b.name, got]); p.free()
 
 static func mark(p: Planet) -> String:
@@ -122,7 +122,7 @@ func crystal(b: Body) -> void:
 	check(last == 1 and Gem.bloom(-core) == 0 and jump < .02, "峰の土地は、少しずつ始まる (%.1f m ごとに最大 %.3f)" % [1.2 * p.R / 1999, jump])
 	var tall := func(from: float, to: float) -> float: var l: Array = p.gem.pillars.filter(func(q): var c: float = q.foot.normalized().dot(core); return c > from and c <= to).map(func(q): return q.h); return l.max()
 	check(tall.call(Gem.FULL, 1.1) > tall.call(-1.0, Gem.FROM - .1) * 1.5, "いちばん高い峰は、低い大地の柱よりずっと高い")
-	var hides := Shattered.lane((-b.pos).normalized()); var jove: Vector3 = (Galaxy.bodies(Galaxy.START)[5].pos - b.pos).normalized(); check(hides[0].dot(core) > .3 and jove.dot(core) < -.1, "峰の土地の空には砕けた月があり、木星は地平の下")
+	var hides := Shattered.lane((-b.pos).normalized()); var jove: Vector3 = (Galaxy.bodies()[5].pos - b.pos).normalized(); check(hides[0].dot(core) > .3 and jove.dot(core) < -.1, "峰の土地の空には砕けた月があり、木星は地平の下")
 	var shelf := []; var step := 2.0 / (1 << p.max_depth - 2); for k in 6: for i in 4: shelf += Gem.ledges(p, Vector4i(k, p.max_depth - 2, i, i), -1 + i * step, -1 + i * step, step)
 	check(shelf.size() > 5 and shelf.all(func(x): return absf(x.origin.length() - p.R - p.height(x.origin.normalized())) < 3 and x.origin.length() > p.R + p.sea + 5), "割れた棚は、陸の地面から突き出る (%d)" % shelf.size())
 	var hold := Node3D.new(); var key := Vector4i(9, 9, 9, 9); p.gem.shelve(p, key, shelf, p.ledge_mesh, hold); var through := 0; var caught := 0; var held: Array = p.gem.shelves[key]
@@ -163,14 +163,14 @@ func chipped(p: Planet, key: Vector4i, q: Gem.Pillar, hold: Node3D) -> void:
 func old_save() -> void:
 	title = "前の記録"
 	await boot(false, true); g.monsters.wait = 1e9; g.fauna.wait = 1e9
-	for b in Galaxy.bodies(Galaxy.START):
+	for b in Galaxy.bodies():
 		if not b.landable() or b.map: continue
 		var p := planet(b.name)
 		if p.lots.size() <= p.cities.size(): continue
 		var i := p.cities.size(); var c: City = p.lots[i]; var key := "%d:%d" % [1, b.index]
 		g.progress.scars.broken = {"b:%s:%d:0" % [key, i]: true, "b:%s:%d:12" % [key, i]: true, "xb:%s:%d:3" % [key, i]: true, "rock:%s:2:3:4:1" % key: true}
 		g.progress.scars.craters = {key: [[c.center.x, c.center.y, c.center.z, 40, 12]]}; g.progress.scars.wrecks = {key: [[c.center.x, c.center.y, c.center.z, 30]]}
-		g.load_system(1); await frames(3); p = planet(b.name); c = p.lots[i]
+		p = remade(b.name); await frames(3); c = p.lots[i]
 		await ship_at(p, c.center, 60); await frames(30)
 		check(g.ship.position.distance_to(p.position) - p.R > p.ground((g.ship.position - p.position).normalized()), p.body.name + ": なくなった街の上から飛べる")
 		var spot := c.center; var t := c.east

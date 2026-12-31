@@ -7,7 +7,7 @@ func run() -> void:
 	await flying()
 	await walking()
 	await spells()
-	await star_map()
+	await boarded()
 	await pausing()
 	await settings()
 	await touching()
@@ -78,27 +78,6 @@ func spells() -> void:
 	m.current = m.spells.filter(func(s): return s.name == "天断大刃")[0]; var n0 := m.casts
 	await push(JOY_BUTTON_RIGHT_SHOULDER); eq(m.casts, n0 + 1, "RBで唱える")
 
-func star_map() -> void:
-	title = "パッドで星図"
-	await boarded()
-	await push(JOY_BUTTON_BACK); check(g.hud.map_open, "VIEWで開く")
-	check(g.hud.solar and g.hud.goal == "", "太陽系の図で開く"); await lean(JOY_AXIS_RIGHT_X, 1, .1); check(g.hud.goal not in ["", "地球"] and not g.hud.jump_btn.disabled, "右スティックで、隣の星へ移る " + g.hud.goal)
-	var got := {"地球": true}   # どの星へも、隣へ隣へと移って届く
-	for turn in 12: for n: String in got.keys(): for i in 16: got[Orrery.beside(n, Vector2.from_angle(i * TAU / 16), g.hud.map.size)] = true
-	eq(got.size(), Orrery.AT.size(), "どの星も選べる"); g.hud.zoom_by(.5); check(not g.hud.solar, "引くと、銀河の図")
-	g.hud.map_c = Vector2(g.progress.systems[-1].pos.x, g.progress.systems[-1].pos.z)
-	await lean(JOY_AXIS_RIGHT_X, 1, .1); check(g.hud.sel > 0, "右スティックで星を選ぶ")
-	g.hud.sel = -1
-	for s in g.progress.systems:   # 星図に出る星は、どれも行ける
-		g.hud.sel = s.id; g.hud._refresh(); check(s.id == g.progress.sys_id or not g.hud.jump_btn.disabled and (s.id == 0 or g.hud.info.text.contains("・")), s.name + " へ行ける")
-	g.hud.sel = 0
-	g.hud._refresh(); check(not g.hud.jump_btn.disabled, "行ける星を選んだ")
-	await push(JOY_BUTTON_DPAD_UP); eq(root.gui_get_focus_owner(), g.hud.jump_btn, "十字キーでワープを選べる")
-	var want: int = g.hud.sel
-	await push(JOY_BUTTON_A); check(not g.hud.map_open and g.mode == g.Mode.WARP, "Aでワープ")
-	check(await until(func(): return g.mode == g.Mode.FLY, 10), "到着"); eq(g.progress.sys_id, want)
-	await push(JOY_BUTTON_BACK); await push(JOY_BUTTON_B); check(not g.hud.map_open, "Bで閉じる")
-
 func pausing() -> void:
 	title = "一時停止"
 	for way in ["ESC", "MENU"]:
@@ -136,7 +115,7 @@ func finger(i: int, at: Vector2, down: bool) -> void:
 # スマホ: 画面に触れるだけで遊べるか
 func touching() -> void:
 	title = "触る操作"
-	g.progress.sys_id = Galaxy.START; await boot(); root.content_scale_factor = 1.0; await frames(2)
+	await boot(); root.content_scale_factor = 1.0; await frames(2)
 	var earth := planet("地球"); await land(earth, meadow(earth, Planet.latlon(50, 60))); g.monsters.clear()
 	var sz := root.get_visible_rect().size; var pads: Touch = g.hud.get_children().filter(func(n): return n is Touch)[0]
 	check(not Controls.touch and not pads.visible, "触れるまでは出ない")

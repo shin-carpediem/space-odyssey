@@ -8,19 +8,19 @@ func run() -> void:
 	for i in range(p.cities.size(), p.lots.size()): for k in 40: broken["%s1:%d:%d:%d" % [City.MARK, p.body.index, i, k]] = true
 	write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true, "9": true}, "broken": broken, "wards": {"1:%d:0" % p.body.index: true}, "craters": {p._crater_key(): pits}, "wrecks": {}}))
 	await boot(true, false); p = planet("火星")
-	eq(g.progress.scars.broken, {"rock:1:2:3:4:1": true}, "なくなった街の壊れた物の記録は消え、外のものは残る"); check(g.progress.has_visited(9) and g.progress.scars.wards.size() == 1 and p.craters.size() == pits.size() and p.dip(gone[0]) < -5, "訪れた所、扉、跡地の穴の記録は残る")
+	eq(g.progress.scars.broken, {"rock:1:2:3:4:1": true}, "なくなった街の壊れた物の記録は消え、外のものは残る"); check(g.progress.scars.wards.size() == 1 and p.craters.size() == pits.size() and p.dip(gone[0]) < -5, "扉、跡地の穴の記録は残る")
 	var from := g.walker.pos - g.near.position; await hold([KEY_W], 2.0); var at := g.walker.pos - g.near.position
 	check(g.mode == g.Mode.WALK and g.near.body.name == "地球" and from.distance_to(at) > 3 and absf(at.length() - g.near.R - g.near.wade(at.normalized())) < 1, "地面を普通に歩き始められる (%.1f m)" % from.distance_to(at))
 	title = "途中で読み込み直された時"   # 控えを取り、開き直した所へ置く。控えの出し入れ (ブラウザ) は、ここには無い
-	await boot(false, false); p = planet("火星"); await boarded(); await land(p, meadow(p, Vector3(.3, .5, .8))); await stand(g.walker.pos - p.position + g.walker.facing * 60); g.walker.pitch = .3; g.clock = 777; g.magic.step(2)
+	await boot(false, false); p = planet("地球"); await boarded(); await land(p, meadow(p, Vector3(.3, .5, .8))); await stand(g.walker.pos - p.position + g.walker.facing * 60); g.walker.pitch = .3; g.clock = 777; g.magic.step(2)
 	var again := func() -> Dictionary:
 		var d: Dictionary = JSON.parse_string(JSON.stringify(Resume.pack(g))); await boot(false, false); check(Resume.return_to(g, d), "控えから置ける"); await frames(5); return d
-	var was: Dictionary = await again.call(); p = planet("火星"); from = Vector3(was.at[0], was.at[1], was.at[2])
+	var was: Dictionary = await again.call(); p = planet("地球"); from = Vector3(was.at[0], was.at[1], was.at[2])
 	check(g.on_foot() and g.near == p and (g.walker.pos - p.position).distance_to(from) < 2 and absf(g.walker.pitch - .3) < .01 and absf(g.clock - 777) < 2 and g.magic.current.name == was.spell, "歩いていた所、向き、時刻、技が続く (%.2f m)" % (g.walker.pos - p.position).distance_to(from))
 	check((g.ship.position - p.position).distance_to(Vector3(was.ship[0], was.ship[1], was.ship[2])) < 3, "船は、停めた所にある")
-	await boarded(); await ship_at(p, Vector3(.3, .5, .8), 5000); was = await again.call(); p = planet("火星"); from = Vector3(was.ship[0], was.ship[1], was.ship[2])
+	await boarded(); await ship_at(p, Vector3(.3, .5, .8), 900); was = await again.call(); p = planet("地球"); from = Vector3(was.ship[0], was.ship[1], was.ship[2])
 	check(g.mode == g.Mode.FLY and (g.ship.position - p.position).distance_to(from) < 60, "飛んでいた所が続く (%.1f m)" % (g.ship.position - p.position).distance_to(from))
-	for bad in [{}, {"p": 99}, was.merged({"p": 99.0}, true), was.merged({"at": []}, true)]: check(not Resume.return_to(g, bad), "読めない控えでは、いつもどおり始める")
-	var r := Resume.new(); var text := JSON.stringify(was); var seen: Array = [0, 1, 2, 3, 4].map(func(n): return [not r.heed(n, text).is_empty(), Controls.light, r.home]); Controls.light = false
-	eq(seen, [[true, false, false], [true, false, false], [true, true, false], [false, true, true], [false, true, true]], "続けて2回止められたら軽くし、3回からは控えを使わず東京から")
+	for bad in [{}, was.merged({"sys": 0.0}, true), was.merged({"sys": 1.0, "p": 4.0}, true), was.merged({"ship": [0, 9000, 0]}, true), was.merged({"at": []}, true)]: check(not Resume.return_to(g, bad), "読めない控えと、よその星や宇宙の控えでは、東京から始める")
+	var r := Resume.new(); var text := JSON.stringify(was); var seen: Array = [0, 1, 2, 3, 4].map(func(n): return [not r.heed(n, text).is_empty(), Controls.light]); Controls.light = false
+	eq(seen, [[true, false], [true, false], [true, true], [false, true], [false, true]], "続けて2回止められたら軽くし、3回からは控えを使わず東京から")
 	check(r.heed(1, "").is_empty(), "控えが無ければ、いつもどおり始める")

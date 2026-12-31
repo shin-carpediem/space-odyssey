@@ -91,10 +91,11 @@ func sphere(radius: float, m: Material, seg := 128) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
-func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
+# near: 降りられる星として作る。いいえなら、空に見えるだけの星。粗い球の地形と、海、雲、空気だけで、街も草木も生き物もいない
+func setup(b: Body, sys: int, wounds := Scars.new(), near := true) -> void:
 	body = b; R = b.R; sys_id = sys; scars = wounds
 	position = body.pos
-	landable = body.landable()
+	landable = near and body.landable()
 	sea = body.sea
 	amp = body.amp
 	var sun: Vector3 = -body.pos.normalized()
@@ -148,8 +149,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 			raw = raw.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE)
 			ridge_at = raw.slice(0, 131072).to_int32_array(); raw = raw.slice(131072)
 			var im := Image.create_from_data(RIDGE_W * RIDGE_W, raw.size() / (2 * RIDGE_W * RIDGE_W), false, Image.FORMAT_RH, raw); im.convert(Image.FORMAT_RF); ridge = im.get_data().to_float32_array()
-	if landable: _plan_cities()
-	_spare_towns(); _read_craters()   # 避ける街が決まってから読む
+	if landable: _plan_cities(); _spare_towns(); _read_craters()   # 避ける街が決まってから読む
 	for c in craters: c.depth = c.goal; c.t = 1.0
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
 		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "dunes": 1.0 if body.type == "desert" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
@@ -177,7 +177,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if body.atmo != Color.BLACK:
 		_atmosphere(sun)
 	_tell_wrecks()
-	_make_props(); _tell_craters()
+	if landable: _make_props(); _tell_craters()
 	if landable:   # 遺構はどの星にもいくつかある。場所は星ごとに決まっている
 		var rr := RandomNumberGenerator.new(); rr.seed = body.seed * 31 + 7
 		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
@@ -195,14 +195,14 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		if landable and body.theme != "earth":   # 街の建たない敷地が元の野山に戻り、扉も置き終えてから。先に置くと、ならした仮の地面に合わせてしまう
 			Marvels.build(self); _spare_feet()
 			if not wonders.is_empty(): rocks = Footing.new(wonders, R)
-	if body.gem: gem = Gem.new(self)
-	if body.broken_moon: Shattered.build(self, sun)
+	if body.gem and landable: gem = Gem.new(self)
+	if body.broken_moon and landable: Shattered.build(self, sun)
 	if landable:   # みな据え終わってから
 		_crags = Footing.afield(rocks, R); for m: Mesh in rock_forms[0] if rock_forms else [rock_mesh]: _crags.learn(m)   # 面は、星を作る時に読む
 		grand = Wounds.new(self); add_child(grand); stumps = Stumps.new(); stumps.adopt = adopt; add_child(stumps)
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
-		_install(k, _build(k))
+		_install(k, _build(k)); chunks[k].mi.visible = not landable   # 近づかない星は、この粗い地形のまま
 
 func _flat(c: Color, emit := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

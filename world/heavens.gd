@@ -61,23 +61,14 @@ func _ready() -> void:
 	_stars.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	add_child(_stars)
 
-# その星系から見た星雲と夜空。明るい星は実在する他の星系
-func enter_system(systems: Array[Galaxy.System], s: Galaxy.System) -> void:
-	var h := fposmod(s.id * .6180339, 1.0)
-	_sky.set_shader_parameter("neb_a", Shape.v3(Color.from_hsv(h, .75, .55)))
-	_sky.set_shader_parameter("neb_b", Shape.v3(Color.from_hsv(fposmod(h + .33, 1), .7, .5)))
-	_sky.set_shader_parameter("seed", float(s.id % 97) * 3.7)
-	var v := PackedVector3Array()
-	var c := PackedColorArray()
-	for o in systems:
-		if o.id == s.id: continue
-		var rel := o.pos - s.pos
-		var col := o.col
-		col.a = clampf(45.0 / rel.length(), .06, 1.0) if o.id != 0 else 1.0
-		v.append(rel.normalized() * 1000); c.append(col)
+# 星雲と夜空。ひときわ明るい星は、銀河のまん中
+func night() -> void:
+	_sky.set_shader_parameter("neb_a", Shape.v3(Color.from_hsv(.618, .75, .55)))
+	_sky.set_shader_parameter("neb_b", Shape.v3(Color.from_hsv(.948, .7, .5)))
+	_sky.set_shader_parameter("seed", 3.7)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Galaxy.CORE.normalized() * 1000]); arr[Mesh.ARRAY_COLOR] = PackedColorArray([Galaxy.CORE_COL])
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, arr)
 	_stars.mesh = mesh

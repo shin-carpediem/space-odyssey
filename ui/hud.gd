@@ -2,9 +2,6 @@ class_name Hud extends CanvasLayer
 var g: Game
 var c := Control.new()
 var book := Control.new()    # 左上の技の板。毎コマは変わらないので、変わった時だけ描き直す (fresh)
-var warp := ColorRect.new()
-var map := Control.new()
-var panel := VBoxContainer.new()
 var font := SystemFont.new()
 var msgs: Array = []
 var _dt := 0.0
@@ -20,58 +17,24 @@ var drawn := []              # テストだけが使う: ここへ、画面に�
 var listening := false
 var _seen := {}              # いま見えている名札の鍵 → 濃さ
 var credit := Label.new()    # 地図データの表示。使う条件なので、どの画面でも消さない
-var map_open := false
 var menu := Menu.new()
-var map_c := Vector2.ZERO
-var zoom := 2.2
-var sel := -1
-var solar := false           # 星図が、太陽系の図か。引くと銀河の図、寄るとまた太陽系の図
-var goal := ""              # 太陽系の図で選んだ星
-var _turn := 1.0             # 図が切りかわってからの明るさ
-var _flick := 0.0            # パッドで次の星へ移るまでの秒
-var jump_btn := Button.new()
-var info := Label.new()
 const HELP := 25.0
-const CLOSE := 3.5           # 銀河の図でここまで寄ると、太陽系の図になる
 const FAINT := .8            # いちばん遠い名札の濃さ。これより淡いと、昼の空で読めない
 const CY := Color(.55, .88, 1)
 const PLATE := Color(.02, .02, .08, .5)   # 文字の下に敷く板。明るい空の上でも読めるように
 const SMALL := 15            # これより小さい文字は使わない(1080pで18px相当)
-const GOLD := Color(1, .76, .35)
 
 func _ready() -> void:
 	font.font_names = ["Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP", "sans-serif"]
 	font.fallbacks = [load("res://fonts/NotoSansJP.woff2")]   # ブラウザからはOSのフォントが使えない
 	var th := Theme.new()
 	th.default_font = font; th.default_font_size = 17
-	warp.material = ShaderMaterial.new()
-	warp.material.shader = load("res://shaders/warp.gdshader")
-	for n in [warp, book, c, map]:
+	for n in [book, c]:
 		add_child(n)
 		n.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		n.theme = th
-	warp.visible = false
 	c.draw.connect(_draw_hud); book.draw.connect(_draw_magic)
-	map.draw.connect(_draw_map)
-	map.gui_input.connect(_map_input)
-	map.mouse_filter = Control.MOUSE_FILTER_STOP
-	map.visible = false
-	map.add_child(panel)
-	panel.position = Vector2(30, 90)
-	panel.custom_minimum_size.x = 330
-	panel.add_theme_constant_override("separation", 8)
-	info.custom_minimum_size.y = 250
-	panel.add_child(info)
-	jump_btn.pressed.connect(func():
-		var id := sel; var to := _to()
-		g.set_map(false)
-		g.jump(id, to))
-	panel.add_child(jump_btn)
-	var home := Button.new()
-	home.text = "地球へ帰還する"
-	home.pressed.connect(func(): sel = Galaxy.START; goal = "地球"; _refresh(); if not jump_btn.disabled: jump_btn.pressed.emit())
-	panel.add_child(home)
 	menu.g = self.g; menu.theme = th
 	add_child(menu)
 	credit.text = "街の道: © OpenStreetMap contributors"; credit.theme = th; credit.add_theme_font_size_override("font_size", SMALL)
@@ -84,19 +47,13 @@ func say(t: String, sec: float, show := false) -> void:
 	msgs.append([t, sec, show])
 	if msgs.size() > 5: msgs.pop_front()
 
-func set_warp(k: float, white: float) -> void:
-	warp.visible = k > 0 or white > 0
-	warp.material.set_shader_parameter("k", k)
-	warp.material.set_shader_parameter("white", white)
-	warp.material.set_shader_parameter("size", c.size)
-
 # H: 消えていれば出し、出ていれば消す
 func toggle_help() -> void:
 	help = not help or help_t <= 0
 	help_t = HELP
 
 func _waiting() -> bool:   # ブラウザはクリックするまでマウスを使わせてくれない
-	return OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not map_open and not (Controls.pad and touched) and not Controls.touch
+	return OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not (Controls.pad and touched) and not Controls.touch
 
 func tick(dt: float) -> void:
 	var way := int(g.on_foot())
@@ -106,11 +63,10 @@ func tick(dt: float) -> void:
 	_dt = dt; flash = maxf(0, flash - dt * 2)
 	for m in msgs: m[1] -= dt
 	msgs = msgs.filter(func(m): return m[1] > 0)
-	c.queue_redraw(); book.visible = g.mode != Game.Mode.WARP and not map_open
+	c.queue_redraw()
 	if listening or fresh(book, [g.magic.current, g.magic.hush, Controls.pad, get_tree().root.size, get_tree().root.content_scale_factor]):   # 画面の大きさと文字の大きさが変わっても、古い字を残さない
 		book.queue_redraw()
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: touched = true
-	if map_open: _turn = minf(1, _turn + dt * 4); _pad_map(dt); map.queue_redraw()
 
 # 前に描いた時から、見た目を決める値が変わったか。
 # ブラウザ版のエンジンは、丸や多角形を描き直すたびに新しい番号を使い、番号の表は二度と縮まない。板とボタンを毎コマ描き直すと、遊ぶほどページのメモリが増え、スマホではページごと止められる
@@ -195,8 +151,8 @@ func _aim() -> Vector2:   # 船の鼻先が向いている、画面の点
 	return c.size / 2 if g.cam.is_position_behind(at) else g.cam.unproject_position(at)
 
 # 速さと高さは、数字ではなく目盛りの伸び (0〜1) で見せる。遅い所・低い所ほど細かく伸びる
-static func speed_k(v: float) -> float: return pow(clampf(absf(v) / 9000, 0, 1), .45)
-static func alt_k(v: float) -> float: return pow(clampf(v / 20000, 0, 1), .45)
+static func speed_k(v: float) -> float: return pow(clampf(absf(v) / (Loft.TOP * .7), 0, 1), .6)
+static func alt_k(v: float) -> float: return pow(clampf(v / Loft.TOP, 0, 1), .6)
 
 func bar(p: Vector2, w: float, k: float, col: Color, label: String) -> void:
 	c.draw_rect(Rect2(p - Vector2(8, 8), Vector2(w + 60, 24)), PLATE); text(c, p + Vector2(0, 9), label, SMALL)
@@ -214,32 +170,26 @@ func _draw_hud() -> void:
 	if _waiting():
 		c.draw_rect(Rect2(0, sz.y / 2 - 50, sz.x, 84), Color(.02, .02, .08, .7))
 		text(c, Vector2(sz.x / 2, sz.y / 2), "画面に触れて操作を始める" if DisplayServer.is_touchscreen_available() else "画面をクリックして操作を始める", 28, Color.WHITE, true)
-	if g.mode == Game.Mode.WARP or map_open: return
 	var me: Vector3 = g.cam.position
 	var walking: bool = g.on_foot()
 	var pit: bool = g.ship.pit.visible
 	marks.clear()
-	for p in g.planets:
-		var here: bool = p == g.near and p.landable and me.distance_to(p.position) < p.R * 2.2
-		if here:
-			var best: City
-			for ct in p.cities:
-				if best == null or me.distance_to(p.position + ct.origin()) < me.distance_to(p.position + best.origin()): best = ct
-			for ct in p.cities:
-				var cp: Vector3 = p.position + ct.center * (p.R + ct.h + 60)
-				if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 1500): mark(ct, cp, ct.title, Color(1, .85, .95), 5000)
-			var sight: Node3D   # いちばん近い自然遺産の名前
-			for n in p.wonders:
-				if sight == null or me.distance_to(p.position + n.position) < me.distance_to(p.position + sight.position): sight = n
-			if sight and me.distance_to(p.position + sight.position) < 2500: mark(sight, p.position + sight.position + sight.basis.y * (sight.get_meta("top") + 15.0), sight.get_meta("name"), Color(.8, 1, .85), 2500)
-			var lair: Node3D   # 番人がまだ眠っている遺構のうち、いちばん近いものだけ
-			for i in p.ruins.size():
-				if not p.scars.wards.has("%d:%d:%d" % [p.sys_id, p.body.index, i]) and (lair == null or me.distance_to(p.position + p.ruins[i].position) < me.distance_to(p.position + lair.position)): lair = p.ruins[i]
-			if lair and me.distance_to(p.position + lair.position) > 60: mark(lair, p.position + lair.position * (1 + 50 / p.R), "遺構", Color(.75, .85, .95), 5000)
-		elif not walking and not (g.near and g.near.landable and g.alt < 300 and (p.position - me).dot(me - g.near.position) < 0):  # 地平線の下は出さない。歩いているときは景色を優先して出さない
-			mark(p, p.position, "%s  %s" % [p.body.name, p.body.label()], CY, 200000)
-	for w in g.wormholes if not walking else []:   # 近くのワームホールだけ
-		if is_instance_valid(w.node) and is_instance_valid(w.to) and me.distance_to(w.node.global_position) < 40000: mark(w.node, w.node.global_position, "ワームホール ── %sへ" % w.to.body.name, Color(.8, .6, 1), 40000)
+	if g.near:
+		var p := g.near
+		var best: City
+		for ct in p.cities:
+			if best == null or me.distance_to(p.position + ct.origin()) < me.distance_to(p.position + best.origin()): best = ct
+		for ct in p.cities:
+			var cp: Vector3 = p.position + ct.center * (p.R + ct.h + 60)
+			if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 600): mark(ct, cp, ct.title, Color(1, .85, .95), 5000)
+		var sight: Node3D   # いちばん近い自然遺産の名前
+		for n in p.wonders:
+			if sight == null or me.distance_to(p.position + n.position) < me.distance_to(p.position + sight.position): sight = n
+		if sight and me.distance_to(p.position + sight.position) < 2500: mark(sight, p.position + sight.position + sight.basis.y * (sight.get_meta("top") + 15.0), sight.get_meta("name"), Color(.8, 1, .85), 2500)
+		var lair: Node3D   # 番人がまだ眠っている遺構のうち、いちばん近いものだけ
+		for i in p.ruins.size():
+			if not p.scars.wards.has("%d:%d:%d" % [p.sys_id, p.body.index, i]) and (lair == null or me.distance_to(p.position + p.ruins[i].position) < me.distance_to(p.position + lair.position)): lair = p.ruins[i]
+		if lair and me.distance_to(p.position + lair.position) > 60: mark(lair, p.position + lair.position * (1 + 50 / p.R), "遺構", Color(.75, .85, .95), 5000)
 	if g.near and g.near.landable and g.alt < 500:
 		for d in g.near.doors:
 			var dd := me.distance_to(g.near.position + d.position)
@@ -346,110 +296,3 @@ func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
 			book.draw_circle(p + Vector2(-.7, .55) * r, r * .28, col); F.call([Vector2(-.6, .35), Vector2(.95, -.95), Vector2(.95, -.3), Vector2(-.45, .65)])
 		"万剣降臨":   # 切っ先を下に降る三本の剣
 			for k in 3: var x := (k - 1) * .65; var y := absf(k - 1) * -.25; L.call([Vector2(x, y - .7), Vector2(x, y + .9)], 2.5); L.call([Vector2(x - .22, y - .35), Vector2(x + .22, y - .35)])
-
-# --- 星図 ---
-static var _arms := _spiral()
-static func _spiral() -> PackedVector3Array:   # (x, z, 明るさ)。四本の腕が、中心から巻いて開く
-	var out := PackedVector3Array(); var r := RandomNumberGenerator.new(); r.seed = 7
-	for i in 420:
-		var d := Galaxy.RADIUS * (.12 + .95 * sqrt(r.randf())); var a := (i % 4) * PI / 2 + d / Galaxy.RADIUS * 4.8 + r.randfn() * .2; out.append(Vector3(cos(a) * d, sin(a) * d, r.randf() ** 3))
-	return out
-func set_map(on: bool) -> void:
-	map_open = on
-	map.visible = on
-	if on:
-		_show_map(g.progress.sys_id == Galaxy.START)
-		panel.get_child(2).grab_focus()   # パッドの十字キーで選べるように
-
-func _show_map(near: bool) -> void:
-	solar = near; sel = -1; goal = ""; _turn = 0
-	zoom = CLOSE if solar else minf(map.size.x - 400, map.size.y) / (Galaxy.RADIUS * 2.3)   # 銀河がまるごと、左の説明の右に収まるように開く
-	map_c = Vector2(-200 / zoom, 0)
-	_refresh()
-func zoom_by(by: float) -> void:
-	zoom = clampf(zoom * by, .35, CLOSE)
-	if solar and zoom < CLOSE * .8 or not solar and zoom == CLOSE: _show_map(not solar)
-func _to() -> String: return goal if sel == Galaxy.START else ""
-
-# パッド: 右スティックで星図を動かし、中央にいちばん近い星を選ぶ (太陽系の図では、倒した向きの隣の星へ移る)。引き金で拡大縮小
-func _pad_map(dt: float) -> void:
-	var zoom_in := Input.get_axis("boost", "fire") if Controls.pad else 0.0
-	if zoom_in != 0: zoom_by(exp(zoom_in * dt * 1.5))
-	var v := Input.get_vector("look_left", "look_right", "look_up", "look_down")
-	_flick = maxf(0, _flick - dt) if v.length() > .3 else 0.0
-	if solar:
-		if v.length() > .5 and _flick == 0: _flick = .35; sel = Galaxy.START; goal = Orrery.beside(goal if goal else g.landmark() if g.landmark() else "地球", v, map.size); _refresh()
-		return
-	if v == Vector2.ZERO: return
-	map_c += v * 500 * dt / zoom
-	_select(map.size / 2)
-
-func _select(at: Vector2) -> void:
-	if solar:
-		var hit := Orrery.pick(at, map.size); if hit: sel = Galaxy.START; goal = hit; _refresh()
-		return
-	var best := 22.0 if not Controls.pad else 60.0
-	for s in g.progress.systems:
-		var q: float = _scr(s.pos).distance_to(at)
-		if q < best: best = q; sel = s.id
-	_refresh()
-
-func _scr(p: Vector3) -> Vector2:
-	return (Vector2(p.x, p.z) - map_c) * zoom + map.size / 2
-
-func _refresh() -> void:
-	jump_btn.disabled = true
-	jump_btn.text = "行き先の星を選択"
-	var how := ["右スティックで星を選択", "LT", "LT/RT: 拡大縮小\n十字キーと決定で実行"] if Controls.pad else ["星に触れて選択", "二本の指を狭める", "二本の指を広げる・狭める: 拡大縮小\n指でなぞる: 移動"] if Controls.touch else ["星をクリックして選択", "ホイールを手前に回す", "ホイール: 拡大縮小\nドラッグ: 移動"]
-	info.text = how[0] + "\n" + (how[1] + ": 銀河の図" + ("\n十字キーと決定で実行" if Controls.pad else "") if solar else how[2])
-	if sel >= 0:
-		var s: Galaxy.System = g.progress.system(sel)
-		var err: String = g.jump_error(sel, _to())
-		info.text = "%s\n%s" % [s.name, ("訪問済み" if g.progress.has_visited(sel) else "未踏の星系")]
-		var ws := []; var all := Galaxy.bodies(sel)
-		if _to(): var b: Body = all.filter(func(q): return q.name == goal)[0]; info.text = "%s\n%s\n%s" % [b.name, b.label(), "降りられる星" if b.landable() else "降りられない、ガスの星"]
-		else:
-			for b in all: if b.landable(): ws.append("・" + b.label())
-			info.text += "\n" + "\n".join(ws.slice(0, 6)) + ("\n  ほか" if ws.size() > 6 else "")
-		jump_btn.disabled = err != ""
-		jump_btn.text = err if err != "" else "ワープする"
-
-func _map_input(ev: InputEvent) -> void:
-	if ev is InputEventMouseMotion and ev.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		if not solar: map_c -= ev.relative / zoom
-	elif ev is InputEventPanGesture:
-		zoom_by(1 - ev.delta.y * .05)
-	elif ev is InputEventMagnifyGesture:
-		zoom_by(ev.factor)
-	elif ev is InputEventMouseButton and ev.pressed:
-		if ev.button_index == MOUSE_BUTTON_WHEEL_UP: zoom_by(1.1)
-		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: zoom_by(1 / 1.1)
-		elif ev.button_index == MOUSE_BUTTON_LEFT:
-			_select(ev.position)
-
-func _draw_map() -> void:
-	var night := Color(.01, .015, .04, .94); map.draw_rect(Rect2(Vector2.ZERO, map.size), night)
-	if solar: Orrery.draw(self, goal, g.landmark())
-	else: _draw_galaxy()
-	if _turn < 1: map.draw_rect(Rect2(Vector2.ZERO, map.size), Color(night, 1 - _turn))   # 図が切りかわる時は、暗い所から浮かび上がる
-	map.draw_rect(Rect2(15, 15, 370, 440), Color(.03, .06, .12, .85))
-	text(map, Vector2(30, 55), "星図", 24, CY)
-func _draw_galaxy() -> void:
-	var core := _scr(Vector3.ZERO)
-	for i in 12: map.draw_circle(core, (12 - i) * 16 * zoom, Color(1, .6, .3, .018))
-	for q in _arms:   # 銀河の腕のかすかな星々。選べない
-		var p := _scr(Vector3(q.x, 0, q.y)); map.draw_rect(Rect2(p, Vector2.ONE * (1 + 1.5 * q.z)), Color(.62, .7, .95, .10 + .28 * q.z))
-	var here: Galaxy.System = g.progress.here()
-	var hp := _scr(here.pos)
-	for s in g.progress.systems:
-		var p := _scr(s.pos)
-		if not Rect2(Vector2.ZERO, map.size).has_point(p): continue
-		map.draw_circle(p, 3.2 * clampf(zoom, .8, 2), s.col)
-		if g.progress.has_visited(s.id): map.draw_arc(p, 6 * clampf(zoom, .8, 1.6), 0, TAU, 20, Color(.5, 1, .6, .7), 1, true)
-	map.draw_arc(core, 14 + sin(Time.get_ticks_msec() * .004) * 3, 0, TAU, 32, GOLD, 2, true)
-	text(map, core + Vector2(0, -24), "銀河中心核", 15, GOLD, true)
-	text(map, hp + Vector2(0, -14), here.name + "(現在地)", 14, CY, true)
-	if sel >= 0:
-		var p := _scr(g.progress.system(sel).pos)
-		map.draw_arc(p, 12, 0, TAU, 32, Color.WHITE, 2, true)
-		map.draw_line(hp, p, Color(1, 1, 1, .4), 1, true)

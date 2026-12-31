@@ -3,7 +3,7 @@ extends SceneTree
 func _init() -> void: _go()
 func _go() -> void:
 	await process_frame
-	var p := Planet.new(); p.setup(Galaxy.bodies(Galaxy.START, "x")[2], 1)
+	var p := Planet.new(); p.setup(Galaxy.bodies()[2], 1)
 	for who: String in Lava.FORMS:
 		var n: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == who)[0]; var m := Wonders._carved("火山", who, func(a: float, far := 128.0) -> Array: return Wonders._ground(p, n.transform, a, far)); m.surface_set_material(0, null)
 		print("保存 %s %d 頂点 %d 面 %d" % [who, ResourceSaver.save(m, Lava.baked(who), ResourceSaver.FLAG_COMPRESS), m.surface_get_array_len(0), m.surface_get_array_index_len(0) / 3])

@@ -1,5 +1,5 @@
 extends RefCounted
-# 数字のない画面。 ARGS='PART=巨神' tests/shot/run.sh quiet   PART は 敵の名 (弱っていく段と、ふつうの一撃・弱点の一撃) / town (街の中の名札) / walk (名札と説明の消え方) / ship (船・宇宙の名札・星図・設定)。スマホは PHONE=1 と TOUCH=1
+# 数字のない画面。 ARGS='PART=巨神' tests/shot/run.sh quiet   PART は 敵の名 (弱っていく段と、ふつうの一撃・弱点の一撃) / town (街の中の名札) / walk (名札と説明の消え方) / ship (船・名札・設定)。スマホは PHONE=1 と TOUCH=1
 func run(t: ShotStage) -> void:
 	var part := t.arg("PART", "walk")
 	if part == "town": await t.boot(false, false); t.m = t.g.magic; t.earth = t.planet("地球")
@@ -41,9 +41,8 @@ func ship(t: ShotStage) -> void:
 	var g := t.g; await t.boarded(); g.ship.speed = 120; await t.secs(.5); await t.shot("s1操縦席")
 	g.ship.cockpit = false; await t.secs(1); await t.shot("s2外から")
 	var sun: Vector3 = (g.star.global_position - t.earth.global_position).normalized()
-	await t.ship_at(t.earth, sun, 9000); g.ship.basis = Basis.looking_at(sun, sun.cross(Vector3.RIGHT)); await t.secs(1.5); await t.shot("s3太陽へ")
+	await t.ship_at(t.earth, sun, 1000); g.ship.basis = Basis.looking_at(sun, sun.cross(Vector3.RIGHT)); await t.secs(1.5); await t.shot("s3太陽へ")
 	g.ship.cockpit = true; await t.secs(1); await t.shot("s4太陽へ操縦席")
 	var mo: Vector3 = (t.planet("月").global_position - g.ship.global_position).normalized(); g.ship.basis = Basis.looking_at(mo, sun); await t.secs(1); await t.shot("s5月へ")
-	g.set_map(true); await t.secs(.4); await t.shot("t0星図"); g.hud.sel = 3; g.hud._refresh(); await t.secs(.3); await t.shot("t1星図"); g.set_map(false)
 	print("SHOT:u設定"); for i in 90: g.hud.menu.open(); await t.process_frame   # shot() は一時停止を閉じてしまうので、開いたまま待つ
 	g.hud.menu.close()

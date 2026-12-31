@@ -1,33 +1,22 @@
 class_name Galaxy
-# 銀河の中心核と、太陽系。同じ番号からは、いつも同じ星ができる。
-class System:
-	var id: int
-	var name: String
-	var pos: Vector3         # 光年
-	var col: Color           # 恒星の色
-	func _init(i: int, n: String, at: Vector3, c: Color) -> void: id = i; name = n; pos = at; col = c
-
+# 空に浮かぶ太陽系。旅ができるのは地球だけで、ほかの星は景色。同じ番号からは、いつも同じ星ができる。
 const SEED := 20261226
-const RADIUS := 200.0
-const START := 1
+const EARTH := 2                                    # 地球の番号
+const SUN := Color(1, .93, .78)                     # 日の色
+const CORE := Vector3(-150, 0, -85)                 # 夜空にひときわ明るい、銀河のまん中の向き
+const CORE_COL := Color(1, .6, .25)
 
 static func _rng(s: int) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(SEED + s * 7919)
 	return r
 
-# 番号は記録に残るので、詰めたり使い回したりしない (3、9、14、15 などは、なくした星系)
-static func systems() -> Array[System]: return [System.new(0, "銀河中心核", Vector3.ZERO, Color(1, .6, .25)), System.new(START, "太陽系", Vector3(150, 0, 85), Color(1, .93, .78))]
-static func bodies(id: int) -> Array[Body]:
-	if id == 0: return [Body.new("hole", 5000, Vector3.ZERO).with({"name": "銀河中心核"})]
-	return _solar() if id == START else [] as Array[Body]
-
 # 文明のある星
 static func _world(r: RandomNumberGenerator, theme: String, radius: float, pos: Vector3) -> Body:
 	var info: Dictionary = Themes.INFO[theme]; return _body(r, info.type, radius, pos).with({"theme": theme}).with(info.get("over", {}))
 
-# 太陽系。距離と大きさは遊びやすく縮めてあるが、並び順は実物どおり。
-static func _solar() -> Array[Body]:
+# 距離と大きさは見やすく縮めてあるが、並び順は実物どおり。番号は記録に残るので、詰めたり使い回したりしない
+static func bodies() -> Array[Body]:
 	var r := _rng(4242)
 	var out: Array[Body] = []
 	var at := func(dist: float, deg: float) -> Vector3: return Vector3(cos(deg_to_rad(deg)) * dist, 0, -sin(deg_to_rad(deg)) * dist)

@@ -6,7 +6,8 @@ const BEFORE := {"水星": 148, "金星": 164, "地球": 83, "月": 135, "火星
 
 func run() -> void:
 	await boot(); await land(planet("地球"), Planet.latlon(20, 30)); title = "野で出会う回数"; var hours := float(OS.get_environment("HOURS")) if OS.get_environment("HOURS") else 2.0; var sum := [0, 0]; g.monsters.clear(); g.set_process(false); g.set_physics_process(false)
-	for p: Planet in g.planets.filter(func(q): return q.landable):
+	for name: String in BEFORE:
+		var p := planet(name)
 		var n := walk(p, int(hours * 3600 / SEC)); print("%s %d 回 (%d)" % [p.body.name, n, BEFORE[p.body.name]]); await process_frame
 		sum[0] += BEFORE[p.body.name]; sum[1] += n; check(n > BEFORE[p.body.name] * .3 and n < BEFORE[p.body.name] * .7, "%s で出会うのは、前のおよそ半分 %d → %d 回" % [p.body.name, BEFORE[p.body.name], n])
 	check(sum[1] > sum[0] * .45 and sum[1] < sum[0] * .55, "どの星も合わせて、ちょうど半分ほど %d → %d 回" % sum)

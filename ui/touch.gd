@@ -8,13 +8,12 @@ const PADS := [
 	["jump", "跳", Vector2(-330, -105), 60.0], ["cast", "技", Vector2(-150, -150), 82.0],
 	["dodge", "避", Vector2(-300, -265), 50.0], ["interact", "F", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
 const LOW := Vector2(-420, -230)   # 縦が短い時の F の場所。「避」の左
-const TOP := [["pause", "≡", Vector2(-60, 60)], ["map", "図", Vector2(-155, 60)], ["view", "視", Vector2(-250, 60)], ["help", "説", Vector2(-345, 60)]]
+const TOP := [["pause", "≡", Vector2(-60, 60)], ["view", "視", Vector2(-155, 60)], ["help", "説", Vector2(-250, 60)]]
 var g: Game
 var font: Font
 var _roles := {}             # 指の番号 → "stick" / "look" / ボタンの動作名
 var _from := Vector2.ZERO    # スティックの中心
 var _tilt := Vector2.ZERO
-var _pinch := {}            # 星図に触れている指の番号 → 場所。二本の間を広げると拡大
 var _run := false            # 「走」は押すたびに切り替わる
 
 func _ready() -> void:
@@ -50,18 +49,9 @@ func _input(ev: InputEvent) -> void:
 	if g.hud.menu.visible:
 		if not _roles.is_empty(): _drop()
 		return
-	if not g.hud.map_open: _pinch.clear()
-	elif ev is InputEventScreenTouch and not ev.pressed: _pinch.erase(ev.index)
-	elif ev is InputEventScreenTouch: _pinch[ev.index] = ev.position
-	elif ev is InputEventScreenDrag and _pinch.has(ev.index):
-		var gap := func() -> float: var at := _pinch.values(); return maxf(at[0].distance_to(at[1]), 1)
-		var two := _pinch.size() == 2; var was: float = gap.call() if two else 1.0
-		_pinch[ev.index] = ev.position
-		if two: g.hud.zoom_by(gap.call() / was)
 	if ev is InputEventScreenTouch and ev.pressed:
 		var hit := _buttons().filter(func(b): return ev.position.distance_to(b[2]) < b[3] * 1.15)
-		if g.hud.map_open and (hit.is_empty() or not hit[0][0] in ["map", "pause"]): return   # 星図は星図の操作にまかせる
-		var spell := g.hud.spell_at(ev.position) if not g.hud.map_open else null   # 魔法は、左上の一覧の絵をじかに触って選ぶ
+		var spell := g.hud.spell_at(ev.position)   # 魔法は、左上の一覧の絵をじかに触って選ぶ
 		if spell: g.magic.current = spell
 		elif not hit.is_empty():
 			var a: String = hit[0][0]
@@ -78,19 +68,16 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventScreenDrag and _roles.get(ev.index) == "look": g.mouse += Controls._tune(ev.relative * 1.3)
 
 func _process(_dt: float) -> void:
-	if visible and Hud.fresh(self, [size, get_tree().root.content_scale_factor, g.mode == Game.Mode.FLY, g.hud.menu.visible, g.hud.map_open, g.magic.hush, _run, _roles.values(), _from, _tilt]): queue_redraw()   # 毎コマは描き直さない (わけは hud.gd)
+	if visible and Hud.fresh(self, [size, get_tree().root.content_scale_factor, g.mode == Game.Mode.FLY, g.hud.menu.visible, g.magic.hush, _run, _roles.values(), _from, _tilt]): queue_redraw()   # 毎コマは描き直さない (わけは hud.gd)
 
 func _draw() -> void:
 	if g.hud.menu.visible: return
-	var map: bool = g.hud.map_open
 	for b in _buttons():
-		if map and not b[0] in ["map", "pause"]: continue
 		var on: bool = b[0] in _roles.values() or (b[0] == "boost" and _run)
 		var lit: float = 1 - .65 * g.magic.hush if b[0] == "cast" else 1.0   # 技を使えない街の中では、静かに暗くなる
 		Hud.disc(self, b[2], b[3], Color(1, 1, 1, (.3 if on else .1) * lit)); Hud.ring(self, b[2], b[3], Color(1, 1, 1, (.9 if on else .45) * lit), 3 if on else 2)
 		var fs := int(b[3] * (.75 if b[1].length() == 1 else .42)); var w := font.get_string_size(b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string(font, b[2] + Vector2(-w / 2, fs * .36), b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, .85 * lit))
-	if map: return
 	if "stick" in _roles.values():
 		Hud.ring(self, _from, STICK, Color(1, 1, 1, .4), 2); Hud.disc(self, _from + _tilt * STICK, 42, Color(1, 1, 1, .3))
 	if size.y > size.x:

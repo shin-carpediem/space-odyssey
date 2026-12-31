@@ -117,7 +117,7 @@ func _process(dt: float) -> void:
 	for n in voices: voices[n].tick(dt, 1.4 if n in ["wind_low", "own", "insects", "rain"] else .8)
 	_muffle(g.near.body.atmo == Color.BLACK)
 	spells.surround(g.near.body.atmo == Color.BLACK, _open, _hall)
-	if not get_tree().paused and not g.hud.map_open: _walk(dt)
+	if not get_tree().paused: _walk(dt)
 
 # --- まわりの音 ---
 func _listen() -> void:

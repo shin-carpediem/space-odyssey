@@ -191,10 +191,9 @@ func meteor() -> void:
 	await secs(1)
 	check(earth.height(here().normalized()) < earth.sea, "海面より深くえぐれる")
 	near_eq(here().length() - earth.R, earth.wade(here().normalized()), .1, "水のたまった底に立てる")
-	g.load_system(1)
+	earth = remade("地球")
 	await frames(2)
-	earth = planet("地球")
-	eq(earth.craters.size(), 1, "星系を出入りしても残る")
+	eq(earth.craters.size(), 1, "記録から作り直しても残る")
 	await land(earth, spot)
 	g.fauna.wait = 1e9
 	await stand(earth.craters[0].dir * earth.R)
@@ -243,20 +242,11 @@ func foe(k: String, far: float) -> Monsters.Foe:
 	return f
 
 func planets() -> void:
-	title = "惑星"
+	title = "空へ放つ"
 	earth.fill(here(), 3000)   # 大技の跡を埋めて、あとでまた降りられるように
 	await boarded()
-	var aim := func(p: Planet, far: float) -> void:
-		var dir := Vector3(-1, .3, .2).normalized()
-		g.ship.position = p.position + dir * p.R * far
-		g.ship.basis = Basis.looking_at(-dir)
-		g.ship.stop(); g.ship.turn = Vector2.ZERO
-		await frames(3)
-	await aim.call(planet("火星"), 9)
-	g.ship.position = planet("火星").position + (g.ship.position - planet("火星").position).normalized() * planet("火星").R * 1.7; g.ship.stop()
-	var from: Vector3 = g.ship.position - planet("火星").position
-	g.ship.basis = Basis.looking_at(from.normalized()); await frames(3)
-	var marks: int = g.progress.scars.broken.size(); await cast("蒼穹貫光"); await secs(4); check(g.mode == g.Mode.FLY and g.progress.scars.broken.size() == marks, "宇宙では、技は光るだけで何も壊れない")
+	await ship_at(earth, Vector3(-1, .3, .2), 900); g.ship.basis = Basis.looking_at((g.ship.position - earth.position).normalized(), g.ship.basis.z); await frames(3)
+	var marks: int = g.progress.scars.broken.size(); await cast("蒼穹貫光"); await secs(4); check(g.mode == g.Mode.FLY and g.progress.scars.broken.size() == marks, "空へ放った技は、光るだけで何も壊れない")
 	Fx.fires = 0
 	for i in Fx.FIRES + 5: Fx.fire(g, Vector3.UP * i, 1.0, 1.0)
 	eq(Fx.fires, Fx.FIRES, "火事の数には上限がある")

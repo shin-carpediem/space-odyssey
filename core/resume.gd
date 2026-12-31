@@ -5,7 +5,6 @@ const EVERY := 4000          # 控えを取る間隔 (ミリ秒)。本物の時�
 const SOON := 180000          # 開いてからこの時間 (ミリ秒) のうちに、また止められたら「続けて」と数える
 var _next := 0
 var _until := 0               # ここまでに止められたら、続けて。0 なら、もう過ぎた
-var home := false             # 続けて3回止められた。いた所そのものが重いので、東京の外から始める
 var _g: Game
 var _hidden: JavaScriptObject
 
@@ -19,10 +18,10 @@ func open(g: Game) -> Dictionary:
 	if not was is String or not was.contains("|"): return {}
 	return heed(int(was.get_slice("|", 0)), was.substr(was.find("|") + 1))
 
-# 続けて止められた回数で決める。2回からは軽い設定。3回からは、控えも使わない
+# 続けて止められた回数で決める。2回からは軽い設定。3回からは、いた所そのものが重いとみて、控えを使わず東京の外から
 func heed(fell: int, text: String) -> Dictionary:
-	Controls.light = fell >= 2; home = fell >= 3
-	if home: return {}
+	Controls.light = fell >= 2
+	if fell >= 3: return {}
 	var j = JSON.parse_string(text) if text != "" else null; return j if j is Dictionary else {}
 
 func close() -> void: if _hidden: JavaScriptBridge.get_interface("document").removeEventListener("visibilitychange", _hidden)
@@ -46,20 +45,20 @@ static func _list(v: Vector3) -> Array: return [v.x, v.y, v.z]
 static func _spot(d: Dictionary, k: String) -> Vector3:   # 読めなければ INF
 	var a: Array = d[k] if d.get(k) is Array else []; return Vector3(float(a[0]), float(a[1]), float(a[2])) if a.size() == 3 else Vector3.INF
 
-# いまの場所、向き、船、時刻。乗り降りやワープの途中なら {}
+# いまの場所、向き、船、時刻。乗り降りの途中なら {}
 static func pack(g: Game) -> Dictionary:
 	if not g.mode in [Game.Mode.WALK, Game.Mode.FLY] or g.near == null: return {}
 	var s := g.ship; var w := g.walker; var o := g.near.position
-	return {"sys": g.progress.sys_id, "p": g.planets.find(g.near), "walk": g.on_foot(), "clock": g.clock, "spell": g.magic.current.name,
+	return {"walk": g.on_foot(), "clock": g.clock, "spell": g.magic.current.name,
 		"at": _list(w.pos - o), "face": _list(w.facing), "pitch": w.pitch, "ship": _list(s.position - o), "nose": _list(-s.basis.z), "top": _list(s.basis.y), "pit": s.cockpit}
 
-# その星系にもう居て、控えの場所へ置く。控えが使えなければ false
+# 控えの場所へ置く。控えが使えないか、宇宙が開いていた頃の、よその星や宇宙の控えなら false
 static func return_to(g: Game, d: Dictionary) -> bool:
-	var i := int(d.get("p", -1)); var walk: bool = d.get("walk", false) == true
+	var walk: bool = d.get("walk", false) == true
 	var at := _spot(d, "at"); var face := _spot(d, "face"); var berth := _spot(d, "ship"); var nose := _spot(d, "nose"); var top := _spot(d, "top")
-	if i < 0 or i >= g.planets.size() or not (at.is_finite() and face.is_finite() and berth.is_finite() and nose.is_finite() and top.is_finite()): return false
-	var p: Planet = g.planets[i]; var s := g.ship; var w := g.walker
-	if walk and not p.landable or nose.cross(top).length() < .1: return false
+	if d.get("sys", 1) != 1 or d.get("p", Galaxy.EARTH) != Galaxy.EARTH or not (at.is_finite() and face.is_finite() and berth.is_finite() and nose.is_finite() and top.is_finite()): return false
+	var p: Planet = g.planets[Galaxy.EARTH]; var s := g.ship; var w := g.walker
+	if not walk and berth.length() > p.R + Loft.TOP + 50 or nose.cross(top).length() < .1: return false
 	var kin := g.magic.spells.filter(func(q): return q.name == d.get("spell"))
 	if not kin.is_empty(): g.magic.current = kin[0]
 	g.clock = float(d.get("clock", 0.0)); g.near = p
@@ -69,5 +68,5 @@ static func return_to(g: Game, d: Dictionary) -> bool:
 		g.cam.fov = 75; g.mode = Game.Mode.WALK; g.settle_ship(); p.prepare_ground(w.eye(p).origin - p.position)
 	else:
 		g.mode = Game.Mode.FLY
-		if p.landable: p.prepare_ground(berth)
+		p.prepare_ground(berth)
 	g.shift_origin(w.pos if walk else s.position); return true

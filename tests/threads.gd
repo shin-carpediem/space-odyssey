@@ -15,7 +15,7 @@ func run() -> void:
 	check(from > 0 and body.length() > 2000, "木や草を並べる関数が見つかる")
 	var s := GDScript.new(); s.source_code = 'extends "res://world/planet.gd"\n' + "\n".join(range(COPIES).map(func(i): return body.replace("func _scatter(", "func copy_%d(" % i)))
 	check(s.reload() == OK, "写しを読める")
-	var p: Planet = s.new(); root.add_child(p); p.setup(Galaxy.bodies(Galaxy.START)[2], 1)
+	var p: Planet = s.new(); root.add_child(p); p.setup(Galaxy.bodies()[2], 1)
 	var spots := []   # [地形の番号, 左下, 一辺]
 	for i in p.doors.size(): var k := key(p.doors[i].position.normalized(), p.max_depth - i % 2 * 2); var step := 2.0 / (1 << k.y); spots.append([k, -1.0 + k.z * step, -1.0 + k.w * step, step])
 	var work := func() -> Array:   # この中の演算も裏の糸で走るので、型を決めておく

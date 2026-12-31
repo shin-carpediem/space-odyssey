@@ -12,7 +12,6 @@ func run() -> void:
 	await walking()
 	await creatures()
 	await town()
-	await map()
 	await relic()
 	await boarded()
 	await calling()
@@ -29,7 +28,7 @@ func run() -> void:
 	check(ahead.is_empty(), "正面の街を隠すほど、大きく見える木はない %s" % [ahead.map(func(f): return "%.0f m 大きさ %.2f" % [f.pos().distance_to(eye), f.at.basis.y.length()])])
 	check(g.walker.pos.distance_to(g.ship.position) < 15 and g.prompt().contains("宇宙船に乗る"), "船はそばに停めてある " + g.prompt())
 	var held := []; for p in g.ahead._held: for h in g.ahead._held[p][1]: if h[0].layers == 0: held.append([p] + h)
-	check(g.wormholes.size() > 9 and g.wormholes.all(func(w): return w.node.get_children().all(func(n): return n.layers != 0)) and g.planets.all(func(p): return p.find_children("*", "MultiMeshInstance3D", true, false).all(func(n): return n.layers != 0)), "遠くで光るワームホールと水晶は、始めから隠さない")
+	check(g.planets.all(func(p): return p.find_children("*", "MultiMeshInstance3D", true, false).all(func(n): return n.layers != 0)), "束で描く物は、始めから隠さない")
 	check(held.size() > 9 and held.all(func(h): return Ahead._look(h[0], h[4], h[5], g.cam.global_position) < Ahead.PLAIN), "遠くて点にもならない物だけを、支度がすむまで描かない %d" % held.size())
 	check(g.planets.all(func(p): return p.chunks.values().all(func(c): return c.mi.layers != 0)) and held.all(func(h): return h[5] == null or (h[0].global_position + h[5]).distance_to(g.cam.global_position) > 100), "地面と、近くの物は隠さない")
 	check(not g.magic.hushed() and g.magic.hush == 0, "技の印は明るい"); g.monsters.wait = 1e9; await tap(KEY_Q)
@@ -39,9 +38,9 @@ func run() -> void:
 	check(seen.call().size() > 0 and seen.call().any(func(h): return h[0].layers == 0), "宇宙から地球を見ると、見え始めた物の支度が始まる %d 個のうち %d" % [held.size(), seen.call().size()])
 	check(await until(func(): return seen.call().all(func(h): return h[0].layers == h[1]), 20), "支度がすむと、見える物はどれも描く")
 	Ahead._made.clear(); await boot(false, false); home = planet("地球"); held = g.ahead._held[home][1].duplicate(); await tap(KEY_F); await until(func(): return g.mode == g.Mode.FLY, 5)
-	var left: int = g.ahead._todo.size(); g.mode = g.Mode.WARP; await frames(40); eq(g.ahead._todo.size(), left, "星図で飛んでいる間は、離れる星系の支度をしない"); g.mode = g.Mode.FLY
+	var left: int = g.ahead._todo.size()
 	g.ahead._due[g.ahead._todo.keys()[0]] = 1.0; g.magic._spell_t = 2.0; await frames(40); check(Crash.rush and g.ahead._todo.size() == left, "技のあいだは、空や遺構の支度を止める"); check(await until(func(): return not Crash.rush and g.ahead._todo.size() < left, 10), "技が終われば、続ける")
-	await ship_at(home, Vector3.UP, home.R * 3); check(Ahead.busy, "地面から遠い宇宙では、氷の支度を待たせる"); g.ahead.hop(); await ship_at(home, Vector3.UP, 1500)
+	g.ahead.hop(); await ship_at(home, Vector3.UP, 1000)
 	var now := func() -> Array: return held.filter(func(h): return Ahead._look(home, h[3], h[4], g.cam.global_position) > Ahead.SPECK)
 	var bare := func() -> Array: return held.filter(func(h): return h[0].layers != 0 and h[2].any(func(k): return not Ahead._made.has(k)) and (g.cam.global_position - home.global_position - h[4]).length() < 6000)
 	check(bare.call().is_empty() and now.call().any(func(h): return h[0].layers == 0), "一気に移った先では、描き方のない物を、いちどに出さない %s" % [bare.call().map(func(h): return h[0].name)])
@@ -241,14 +240,6 @@ func town() -> void:
 	await hold([KEY_W, KEY_SHIFT], 4)
 	var me: Vector3 = g.walker.pos - earth.position
 	check(earth.push_out(me, .5).distance_to(me) < .01, "壁で止まる")
-
-func map() -> void:
-	title = "星図"
-	await tap(KEY_M)
-	g.hud.sel = 0; g.hud._refresh()
-	check(g.hud.map_open and g.hud.jump_btn.disabled and g.hud.jump_btn.text.contains("宇宙船に乗っている"), "徒歩ではワープできない")
-	await frames(2)
-	await tap(KEY_M)
 
 func relic() -> void:
 	title = "遺構"

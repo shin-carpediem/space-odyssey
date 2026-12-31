@@ -26,12 +26,9 @@ func quiet(what: String) -> Array:
 
 func names() -> void:
 	title = "名"
-	var s := Galaxy.systems(); var seen := {}
-	for o in s: seen[o.name] = true; check(not digit.search(o.name), o.name)
-	eq(seen.size(), s.size(), "星系の名は重ならない")
-	seen.clear()
+	var seen := {}
 	for k in Themes.CITY:
-		for i in 16: var n := Themes.city_name(k, i, Galaxy.START); check(not digit.search(n) and not seen.has(n), "街の名が重なる " + n); seen[n] = true
+		for i in 16: var n := Themes.city_name(k, i, 1); check(not digit.search(n) and not seen.has(n), "街の名が重なる " + n); seen[n] = true
 	check(Themes.INFO.keys().all(func(k): return k == "earth" or Themes.CITY.has(k) == Themes.TOWNS.has(k)), "街のある文明には、街の名がある")
 
 func helping() -> void:
@@ -90,7 +87,7 @@ func gauges() -> void:   # 計器。動かない線は、乗り降りしても�
 func flying(earth: Planet) -> void:
 	title = "船"
 	g.settle_ship(); await boarded(); var sun: Vector3 = (g.star.global_position - earth.global_position).normalized()
-	await ship_at(earth, sun, 9000); var most := 0
+	await ship_at(earth, earth.cities[0].beside(0, 300), 900); var most := 0
 	for inside in [true, false]:
 		g.ship.cockpit = inside; await frames(3)
 		if inside: await gauges()
@@ -98,9 +95,8 @@ func flying(earth: Planet) -> void:
 			var f := sun.rotated(sun.cross(Vector3.UP).normalized(), sin(i) * .3).rotated(Vector3.UP, i * TAU / 10); g.ship.basis = Basis.looking_at(f); g.ship.speed = 300 * i
 			g.ship.cam_rot = g.ship.quaternion; var all := await quiet("船"); apart(); most = maxi(most, g.hud._seen.size())
 			check(all.has("速度") and all.has("高度") and not all.any(func(t): return t.contains("訪れた")), "速さと高さは目盛りで出る")
-	check(most > 0, "宇宙でも、視線の先の星の名は出る"); credit("船")
+	check(most > 0, "空の上でも、視線の先の街の名は出る"); credit("船")
 	check(Hud.speed_k(9000) == 1 and Hud.speed_k(400) > Hud.speed_k(100) and Hud.alt_k(20000) == 1 and Hud.alt_k(500) > Hud.alt_k(50), "目盛りは速さと高さで伸びる")
-	g.set_map(true); g.hud.sel = 0; g.hud._refresh(); await frames(2); check(not digit.search(g.hud.info.text) and not digit.search(g.hud.jump_btn.text), "星図に数字が出ない " + g.hud.info.text); await quiet("星図"); credit("星図"); g.set_map(false)
 	g.hud.menu.open(); await frames(2); credit("設定")
 	for l in g.hud.menu.find_children("*", "Label", true, false): check(not digit.search(l.text), "設定に数字が出ない " + l.text)
 	g.hud.menu.close()
@@ -125,14 +121,4 @@ func touching() -> void:
 	var bs := g.hud._pads(); check(bs.size() > 5, "ボタンがある")
 	for r in g.hud.taken.filter(func(r): return r not in bs and r.size.x < 1000): check(bs.all(func(b): return not b.intersects(r)), "ボタンに何も重ならない %s" % r)
 	apart(); credit("スマホ")
-	for s: Vector2 in [Vector2(1600, 900), Vector2(1280, 900), Vector2(2100, 900), Vector2(1298, 600), Vector2(1039, 480), g.hud.map.size]:   # パソコン、縦に長い画面、横に長い画面、スマホ (文字の大きさは、ふつうと、いちばん大きい時)
-		var all := Orrery.AT.keys(); var names := {}; for n: String in all: names[n] = Orrery.label(n, s, g.hud.width(Orrery.called(n, n), Orrery.FONT))
-		for n: String in all:
-			var r: Rect2 = names[n]; var p := Orrery.spot(n, s); eq(Orrery.pick(p, s), n, "指で選べる %s" % s); check(Rect2(Vector2.ZERO, s - Vector2(0, 4)).encloses(r) and not r.intersects(Rect2(15, 15, 370, 440)) and not Rect2(15, 15, 370, 440).has_point(p), "%s の名が、画面の中で、板に隠れない %s" % [n, s])
-			for o: String in all: if o != n: check(not r.intersects(names[o]) and (p.distance_to(Orrery.spot(o, s)) > Orrery.half(n, s) + Orrery.half(o, s)) and Orrery.spot(o, s).distance_to(Orrery.spot(o, s).clamp(r.position, r.end)) > Orrery.half(o, s), "%s と %s が重ならない %s" % [n, o, s])
-	g.set_map(true); await frames(2); check(g.hud.solar and g.hud.info.text.contains("触れて") and not g.hud.info.text.contains("ホイール"), "太陽系の図の説明も、触る操作のもの"); g.hud.zoom_by(.5); check(g.hud.info.text.contains("触れて") and not g.hud.info.text.contains("クリック") and not g.hud.info.text.contains("ホイール"), "星図の説明も、触る操作のもの")
-	var z: float = g.hud.zoom; check(not g.hud.solar, "狭めると、銀河の図")
-	for q in [[0, Vector2(300, 200)], [1, Vector2(400, 200)]]: var e := InputEventScreenTouch.new(); e.index = q[0]; e.position = q[1]; e.pressed = true; pads._input(e)
-	var d := InputEventScreenDrag.new(); d.index = 1; d.position = Vector2(500, 200); pads._input(d); near_eq(g.hud.zoom / z, 2, .01, "二本の指を広げると拡大"); g.hud.zoom_by(9); check(g.hud.solar, "寄ると、太陽系の図")
-	for q in [[340, false, "二本の指で縮めると、銀河の図"], [1200, true, "二本の指で広げると、太陽系の図"]]: d.position.x = q[0]; pads._input(d); eq(g.hud.solar, q[1], q[2])
-	g.set_map(false); Controls.touch = false
+	Controls.touch = false

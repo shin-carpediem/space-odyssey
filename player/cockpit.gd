@@ -143,11 +143,9 @@ func _draw_ui() -> void:
 		var q := c + Vector2(l.x, l.z).normalized() * 135 * clampf(log(1 + l.length() / 60) / log(1 + 2e5 / 60), .1, 1)
 		Hud.disc(ui, q, size, col)
 		return q
-	for p in g.planets:
-		blip.call(p.position, Color(.45, .7, 1), 7.0)
+	for t in g.near.cities if g.near else []: blip.call(g.near.position + t.origin(), Color(.45, .7, 1), 5.0)   # 街
 	_t(Vector2(524, 44), "航法", 20, dim)
-	if g.near: _tc(Vector2(750, 36), g.near.body.name, 24, Color.WHITE)
 	# 右: いまいる所
-	_t(Vector2(1024, 44), "現在地", 20, dim); _t(Vector2(1024, 90), g.progress.here().name, 36, Color.WHITE)
+	_t(Vector2(1024, 44), "現在地", 20, dim); _t(Vector2(1024, 90), "地球", 36, Color.WHITE)
 	var st := "着陸可能" if g.can_act() else ("大気圏内" if land and g.alt < 900 else "巡航中")
 	ui.draw_rect(Rect2(1024, 282, 450, 36), Color(CY, .14)); _tc(Vector2(1249, 309), st, 24, Color.WHITE)

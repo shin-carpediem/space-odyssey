@@ -20,10 +20,10 @@ func _init() -> void:
 func stop() -> void:
 	speed = 0; vel = Vector3.ZERO
 
-# 舵と加減速。clear は障害物までの距離で、最高速を決める → 減速操作なしで惑星に近づける
-func steer(mouse: Vector2, clear: float, near: Planet, alt: float, dt: float) -> void:
+# 舵と加減速。最高速は地面までの近さで決める → 減速操作なしで地面に近づける
+func steer(mouse: Vector2, near: Planet, alt: float, dt: float) -> void:
 	var boost := Controls.on("boost")
-	var top := clampf(clear * .7, 260, 9000) if boost else clampf(clear * .5, 90, 260)
+	var top := clampf(alt * .7, 260, 9000) if boost else clampf(alt * .5, 90, 260)
 	var move := Controls.move()
 	var target := top if boost else move.y * (top if move.y > 0 else 25.0)
 	var rate := 1.6 if target > speed or move.y < 0 or speed > top else .35
@@ -31,12 +31,12 @@ func steer(mouse: Vector2, clear: float, near: Planet, alt: float, dt: float) ->
 	turn = turn.lerp(mouse * .0022 / maxf(dt, .004), 1 - exp(-9 * dt)).limit_length(2.4)
 	var roll := -move.x if absf(move.x) > .35 else 0.0   # スティックを前に倒したときの少しの傾きでは回らない
 	basis = (basis * Basis.from_euler(Vector3(-turn.y * dt, -turn.x * dt, roll * 1.9 * dt))).orthonormalized()
-	if near.landable and alt < 900 and roll == 0:  # 大気圏内は自動で水平に
-		var up := (position - near.position).normalized()
+	var up := (position - near.position).normalized(); basis = Loft.level(basis, up, Loft.room(near, position), speed, dt)
+	if roll == 0:  # 自動で水平に
 		var level := basis.x.slide(up)
 		if level.length() > .15 and basis.y.dot(up) > -.3:
 			rotate_object_local(Vector3.BACK, basis.x.signed_angle_to(level.normalized(), basis.z) * minf(1, dt * 1.5))
-	vel = vel.lerp(-basis.z * speed, 1 - exp(-4 * dt))
+	vel = Loft.hold(vel.lerp(-basis.z * speed, 1 - exp(-4 * dt)), up, Loft.room(near, position))
 
 func burn() -> void:
 	for f in flames:

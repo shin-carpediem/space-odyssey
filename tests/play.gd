@@ -2,7 +2,7 @@ extends "res://tests/base.gd"
 # 実際のゲーム画面(main.tscn)をキー入力で動かすテストの土台。--fixed-fps 60 で実時間より速く進む
 var g: Game
 
-# aboard: 東京のすぐ外から始まるので、船に乗って宇宙へ出たところまで進めておく
+# aboard: 東京のすぐ外から始まるので、船に乗って、高い空へ上がったところまで進めておく
 func boot(saving := false, aboard := true) -> void:
 	if g: g.free()
 	Heavens.weather = false   # 天気は時刻で変わるので、テストでは晴れに固定
@@ -11,7 +11,7 @@ func boot(saving := false, aboard := true) -> void:
 	root.add_child(g)
 	g.monsters.wait = 1e9   # 敵は、試すテストが自分で起こす
 	await frames(3)
-	if aboard and g.mode == g.Mode.WALK: await boarded(); g.load_system(g.progress.sys_id); await frames(2)
+	if aboard: await boarded(); await ship_at(planet("地球"), Vector3(.3, .5, .8), 900)
 
 func frames(n: int) -> void:
 	for i in n: await process_frame
@@ -46,8 +46,17 @@ func hold(keys: Array, sec: float) -> void:
 
 # --- 場面づくり ---
 func planet(n: String) -> Planet:
-	for p in g.planets: if p.body.name == n: return p
+	for p in g.planets: if p.body.name == n: return p if p.landable or not p.body.landable() else remade(n)
 	return null
+
+# 星を、いまの記録のとおりに作り直す。空に見えるだけの星も、降りられる姿にする。
+# ponytail: ほかの星の街や地形は、もうゲームの中では作らない。地球へ移すか消すまでのあいだ、こわれていないことをここで見る
+func remade(n: String) -> Planet:
+	var i := g.planets.find_custom(func(q): return q.body.name == n); var old := g.planets[i]; var p := Planet.new()
+	g.fauna.clear(); g.monsters.clear(); g.ahead = null
+	g.world.add_child(p); p.setup(old.body, 1, g.progress.scars); p.position = old.position; g.planets[i] = p
+	if g.near == old: g.near = p
+	old.free(); return p
 
 # 天体 p の dir 方向、地表から alt の高さに宇宙船を置く
 func ship_at(p: Planet, dir: Vector3, alt: float, down := false) -> void:

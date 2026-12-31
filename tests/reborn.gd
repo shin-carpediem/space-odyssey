@@ -84,5 +84,5 @@ func away() -> void:
 	var home := here(); var all := ruin(earth); await cast("万象再生"); await wait(6); await stand((home.normalized() + home.normalized().cross(Vector3.UP).normalized() * 5000 / earth.R).normalized() * earth.R)
 	check(await until(func(): return earth.reborn == null, 3) and all.size() > 5 and all.all(func(f): return not broken(f)), "遠くへ離れれば、すぐ戻り終わる")
 	await settle(earth); all = ruin(earth); var ids := all.map(func(f): return f.id); await cast("万象再生"); await frames(1); check(ids.all(func(i): return not earth.scars.has(i)), "唱えた時に、記録は戻っている (途中でセーブしても半端に残らない)")
-	await wait(6); g.load_system(1); await frames(3); earth = planet("地球"); await land(earth, home.normalized()); await settle(earth)
-	check(earth.reborn == null and earth.things_near(here(), 200).filter(func(f): return f.id in ids and f.shown).size() > ids.size() / 2, "星を離れて戻ると、木は元のまま")
+	await wait(6); earth = remade("地球"); await frames(3); await boarded(); await land(earth, home.normalized()); await settle(earth)
+	check(earth.reborn == null and earth.things_near(here(), 200).filter(func(f): return f.id in ids and f.shown).size() > ids.size() / 2, "記録から作り直しても、木は元のまま")

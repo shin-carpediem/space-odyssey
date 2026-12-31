@@ -10,14 +10,14 @@ const MAP := {
 	"boost": [KEY_SHIFT, 0, NONE, JOY_AXIS_TRIGGER_LEFT + 1], "fire": [0, MOUSE_BUTTON_LEFT, NONE, JOY_AXIS_TRIGGER_RIGHT + 1],
 	"jump": [KEY_SPACE, 0, JOY_BUTTON_A, 0], "interact": [KEY_F, 0, JOY_BUTTON_X, 0],
 	"dodge": [KEY_E, 0, JOY_BUTTON_B, 0], "cast": [KEY_Q, MOUSE_BUTTON_RIGHT, JOY_BUTTON_RIGHT_SHOULDER, 0], "view": [KEY_V, 0, JOY_BUTTON_Y, 0],
-	"map": [KEY_M, 0, JOY_BUTTON_BACK, 0], "pause": [KEY_ESCAPE, 0, JOY_BUTTON_START, 0],
+	"pause": [KEY_ESCAPE, 0, JOY_BUTTON_START, 0],
 	"school_prev": [0, 0, JOY_BUTTON_DPAD_LEFT, 0], "school_next": [0, 0, JOY_BUTTON_DPAD_RIGHT, 0],
 	"spell_prev": [0, 0, JOY_BUTTON_DPAD_UP, 0], "spell_next": [0, 0, JOY_BUTTON_DPAD_DOWN, 0],
 	"school_1": [KEY_1, 0, NONE, 0], "school_2": [KEY_2, 0, NONE, 0], "school_3": [KEY_3, 0, NONE, 0],
 	"help": [KEY_H, 0, JOY_BUTTON_LEFT_SHOULDER, 0]}
 # 文中の [F] などを、手元のパッドのボタン名に読み替える。[Xbox系, PlayStation系]
 # ponytail: 任天堂系の配置(AとBが逆)は Xbox 名のまま。要望が出たら列を足す
-const GLYPH := {"[F]": ["[X]", "[□]"], "[M]": ["[VIEW]", "[CREATE]"], "[Enter]": ["[A]", "[×]"]}
+const GLYPH := {"[F]": ["[X]", "[□]"], "[Enter]": ["[A]", "[×]"]}
 const MOUSE := .6            # マウスの動き(画面の画素)から視点の動きへ
 const STICK := 1000.0        # スティックを倒しきったときの、1秒あたりの視点の動き
 
@@ -41,7 +41,7 @@ static func setup() -> void:
 		if m[3]: var x := InputEventJoypadMotion.new(); x.axis = absi(m[3]) - 1; x.axis_value = signf(m[3]); x.device = -1; InputMap.action_add_event(a, x)
 	for q in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:   # 標準のメニュー操作には決定と戻るのパッドボタンがない
 		var e := InputEventJoypadButton.new(); e.button_index = q[1]; e.device = -1; InputMap.action_add_event(q[0], e)
-	for q in [["map", KEY_TAB], ["forward", KEY_UP], ["back", KEY_DOWN], ["left", KEY_LEFT], ["right", KEY_RIGHT]]:   # 2つめのキー。移動は矢印キーでも
+	for q in [["forward", KEY_UP], ["back", KEY_DOWN], ["left", KEY_LEFT], ["right", KEY_RIGHT]]:   # 2つめのキー。移動は矢印キーでも
 		var k := InputEventKey.new(); k.physical_keycode = q[1]; InputMap.action_add_event(q[0], k)
 
 # どの機器を使っているか。スティックの微かな揺れでは切り替えない
@@ -68,8 +68,8 @@ static func _tune(v: Vector2) -> Vector2: return v * Settings.look * Vector2(1, 
 static func guide(walking: bool) -> Array:
 	var a := ["×", "△", "L1", "R1", "L2", "R2", "OPTIONS"] if sony else ["A", "Y", "LB", "RB", "LT", "RT", "MENU"]
 	var o := []
-	if touch or phone: return ["左側をなぞる 移動 / 右側をなぞる 視点 ・ 走 走る・ブースト", "技 唱える ・ 跳 ジャンプ/噴射 ・ 避 回避", "F 話す・なでる・着陸 ・ 左上の絵に触れる 魔法を選ぶ", "図 星図 ・ ≡ 設定 ・ 説 説明を出す・隠す" + (" ・ 船 どこからでも船に乗る" if walking else " ・ 視 視点")]
+	if touch or phone: return ["左側をなぞる 移動 / 右側をなぞる 視点 ・ 走 走る・ブースト", "技 唱える ・ 跳 ジャンプ/噴射 ・ 避 回避", "F 話す・なでる・着陸 ・ 左上の絵に触れる 魔法を選ぶ", "≡ 設定 ・ 説 説明を出す・隠す" + (" ・ 船 どこからでも船に乗る" if walking else " ・ 視 視点")]
 	if walking: o = ["左スティック 移動 / 右スティック 視点", a[4] + " 走る(水の上も) ・ " + a[0] + " ジャンプ/噴射 ・ " + ("○" if sony else "B") + " 回避", "[F] 話す・なでる ・ " + a[1] + " どこからでも船に乗る"] if pad else ["WASD・矢印キー 移動 / マウス 視点", "Shift 走る(水の上も) ・ Space ジャンプ/噴射 ・ E 回避", "F 話す・なでる ・ V どこからでも船に乗る"]
 	else: o = ["右スティック 旋回 / 左スティック 左右 ロール", "左スティック 上 前進 ・ 下 減速 ・ %s ブースト" % a[4], "[F] 着陸", a[1] + " 操縦席 / 外からの視点"] if pad else ["マウス 旋回 / A D・← → ロール", "W・↑ 前進 ・ S・↓ 減速 ・ Shift ブースト", "F 着陸", "V 操縦席 / 外からの視点"]
-	o.append_array(["十字キー 魔法を選ぶ ・ %s 唱える" % a[3], "[M] 星図 ・ %s 設定 ・ %s 説明を出す・隠す" % [a[6], a[2]]] if pad else ["1〜3 / ホイール 魔法を選ぶ ・ Q / 右クリック 唱える", "M 星図 ・ ESC 設定 ・ H 説明を出す・隠す"])
+	o.append_array(["十字キー 魔法を選ぶ ・ %s 唱える" % a[3], "%s 設定 ・ %s 説明を出す・隠す" % [a[6], a[2]]] if pad else ["1〜3 / ホイール 魔法を選ぶ ・ Q / 右クリック 唱える", "ESC 設定 ・ H 説明を出す・隠す"])
 	return o

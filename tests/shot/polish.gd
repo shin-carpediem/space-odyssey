@@ -1,6 +1,6 @@
 extends RefCounted
 # 決まったカメラから世界の見た目を撮り、そのつどコマ時間も測る。変える前と後で同じ画を見比べるために。
-# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花を、同じ所の昼と夕で) か SET=light (同じ場所の朝・昼・夕・夜) か SET=small (夕の岩山・薄明の星・赤い岩・遠くの海・昼のワームホール) か SET=walk (森と参道を歩く連写と、老木の幹の間近) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
+# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花を、同じ所の昼と夕で) か SET=light (同じ場所の朝・昼・夕・夜) か SET=small (夕の岩山・薄明の星・赤い岩・遠くの海) か SET=walk (森と参道を歩く連写と、老木の幹の間近) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
 var t: ShotStage; var g: Game; var only: PackedStringArray
 
 func run(stage: ShotStage) -> void:
@@ -44,9 +44,8 @@ func frame(n: String, p: Planet, at: Vector3, fwd: Vector3, head: Vector3, up_m:
 func tick(p: Planet, alt: float) -> void:
 	g.near = p; g.alt = alt; g.clock = 100.0; RenderingServer.global_shader_parameter_set("game_time", 100.0)
 	g.heavens.crypt = p.dusk_at(g.cam.position - p.position) * .4 if p.landable else 0.0; g.heavens.shelter = p.gloom_at(g.cam.position - p.position) if p.landable else 0.0   # main.gd と同じ
-	g.heavens.shoot = 0; g.heavens.update(g.cam.position, p, alt, g.star.position, g.progress.here().col, g.planets)
+	g.heavens.shoot = 0; g.heavens.update(g.cam.position, p, alt, g.star.position, Galaxy.SUN, g.planets)
 	for q in g.planets: q.update_lod(g.cam.position - q.position, 100.0)
-	if g.has_method("_pale_holes"): g._pale_holes()
 
 func sun_of(p: Planet) -> Vector3: return (g.star.position - p.position).normalized()
 
@@ -204,6 +203,3 @@ func small() -> void:
 	await view("4海岸の上", p, find(p, func(d): return d.dot(sun_of(p)) > .5 and p.ecotope(d) == Planet.Eco.SHORE), 1200, 0, -35)
 	await view("4軌道の海", p, (sun_of(p) + sun_of(p).cross(Vector3.UP) * .6 + Vector3(0, .35, 0)).normalized(), 7000, 0, -90, 55)
 	var m := t.planet("水星"); var to := (p.position - m.position).normalized(); await frame("4水星から見た地球", m, to * (m.R + 60), to, Vector3.UP, 60, 14)
-	var moon: Vector3 = (t.planet("月").position - p.position).normalized(); await view("5昼のワームホール", p, grass, 1.75, yaw_to(grass, moon), rad_to_deg(asin(grass.normalized().dot(moon))) * .7, 60)
-	var eye: Vector3 = p.position + grass.normalized() * (p.R + p.ground(grass.normalized()) + 1.75); var holes := g.wormholes.filter(func(w): return w.from == p); holes.sort_custom(func(a, b): return (a.node.global_position - eye).normalized().dot(grass) > (b.node.global_position - eye).normalized().dot(grass))
-	await frame("5ねらったとき", p, eye - p.position, (holes[0].node.global_position - eye).normalized(), grass.normalized(), 1.75, 60)
