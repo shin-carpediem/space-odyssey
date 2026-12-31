@@ -9,7 +9,7 @@ static func play(f: Monsters.Foe) -> void:
 	var col := Color(f.row[3]); var sec: float = LENGTH.get(f.row[1], 0.0)
 	match f.row[1]:
 		"titan":   # 天を仰ぐ。目の光が、細く空へ立ちのぼる
-			f.rear(sec); _skyward(f, EYE, col, 14, .14, sec, 0.0)
+			f.rear(sec); _skyward(f, EYE, col, 14, .14, sec)
 			Shape.spray(f.get_parent(), f.pos, Color(.4, .36, .32), 30, f.big() * 2, 2.0, f.pos.normalized())
 		"dusk", "frost", "nova", "abyss":   # まわりの光を吸い込んで、静かに放つ
 			var k := lerpf(.35, 1, Settings.flash); _glow(f, CORE, col, 1.5, sec)
@@ -17,13 +17,13 @@ static func play(f: Monsters.Foe) -> void:
 			f.create_tween().tween_callback(func(): Fx.motes(f, CORE, col, int(70 * k), 3.2, sec * .7, 0, .03)).set_delay(sec * .5)
 
 # at から空へ、淡い光が立ちのぼり、消える。high と wide は体の大きさを1として
-static func _skyward(f: Node3D, at: Vector3, col: Color, high: float, wide: float, sec: float, wait: float) -> void:
+static func _skyward(f: Node3D, at: Vector3, col: Color, high: float, wide: float, sec: float) -> void:
 	var b := Fx.beam(f, col); for n in b: n.scale = Vector3.ONE * .001; Fx.put(n, "fade", 0.0)
-	_glow(f, at, col, maxf(wide * 2.4, .4), sec, wait)
+	_glow(f, at, col, maxf(wide * 2.4, .4), sec)
 	Fx.flow(b[0], func(q: float):
 		var k := sin(PI * q); Fx.span(b, at, at + Vector3.UP * high * smoothstep(0, .45, q), wide * (.4 + .6 * k))
-		Fx.put(b[0], "fade", k * .10); Fx.put(b[1], "fade", k * lerpf(.2, .42, Settings.flash)), sec, wait).tween_callback(func(): for n in b: n.queue_free())   # 芯は淡く。硬い光線に見せない
+		Fx.put(b[0], "fade", k * .10); Fx.put(b[1], "fade", k * lerpf(.2, .42, Settings.flash)), sec).tween_callback(func(): for n in b: n.queue_free())   # 芯は淡く。硬い光線に見せない
 
-static func _glow(f: Node3D, at: Vector3, col: Color, r: float, sec: float, wait := 0.0) -> void:
+static func _glow(f: Node3D, at: Vector3, col: Color, r: float, sec: float) -> void:
 	var h := Fx.halo(f, at, col, r); Fx.put(h, "fade", 0.0)
-	Fx.flow(h, func(q: float): Fx.put(h, "fade", sin(PI * q) * lerpf(.35, .9, Settings.flash)), sec, wait).tween_callback(h.queue_free)
+	Fx.flow(h, func(q: float): Fx.put(h, "fade", sin(PI * q) * lerpf(.35, .9, Settings.flash)), sec).tween_callback(h.queue_free)
