@@ -42,6 +42,7 @@ void fragment(){
 		vec3 turf=mix(mix(vec3(0.026,0.032,0.010),vec3(0.066,0.074,0.026),ff*0.4+f*0.6)*(0.7+0.6*g),vec3(0.078,0.060,0.040)*(0.6+0.6*f),0.7*smoothstep(0.5,0.6,textureLod(tex,p.xz*0.0031+0.2,1.0).r+(f-0.5)*0.12)*flat_*step(8.0,p.y)); // 上の面では、まわりの地面と同じく、草のあいだに土がのぞく
 		vec3 pelt=mix(mix(vec3(0.030,0.058,0.017),vec3(0.076,0.064,0.028),0.85*smoothstep(0.48,0.6,f*0.6+drip*0.4)),vec3(0.014,0.020,0.011),0.9*smoothstep(0.49,0.64,drip*0.5+g*0.3+ff*0.2)); // 濃い緑 / 枯れた茶緑 / 水のしみ出す黒い筋
 		turf=mix(turf,pelt*(0.6+0.8*ff),velvet*(1.0-0.4*flat_));
+		turf*=1.0+velvet_*vec3(0.55,1.0,0.45)*smoothstep(0.2,-0.15,dot(n,air_sun*mat3(MODEL_MATRIX))); // 日の当たらない壁でも、苔だと分かる緑
 		vec3 soil=mix(vec3(0.30,0.22,0.12),vec3(0.40,0.29,0.14),g)*(0.45+0.5*f+0.4*ff);
 		c=mix(c,mix(turf,soil,land.y*smoothstep(0.75,0.35,damp.g*(1.0-flat_)+(g-0.5)*0.6)),moss*(1.0-0.75*front*(1.0-flat_)*(1.0-0.7*velvet_)));
 	}
