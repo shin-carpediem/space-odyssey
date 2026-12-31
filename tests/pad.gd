@@ -40,7 +40,7 @@ func bindings() -> void:
 func flying() -> void:
 	title = "パッドで飛ぶ"
 	var earth := planet("地球")
-	await ship_at(earth, Vector3(-1, .2, .3), 4000)
+	await ship_at(earth, Vector3(-1, .2, .3), 400)
 	await lean(JOY_AXIS_LEFT_Y, -1, 3); var full: float = g.ship.speed
 	check(full > 60, "左スティックの上で前進"); check(Controls.pad, "パッドを使っていると分かる")
 	g.ship.speed = 0; await lean(JOY_AXIS_LEFT_Y, -.5, 3)

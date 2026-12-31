@@ -143,7 +143,7 @@ func within() -> void:
 
 # どの街でも、縁のすぐ中では九つの技がどれも出ず、すぐ外では出せて、その街が囲まれる
 func everywhere() -> void:
-	var n := 0
+	var n := 0; await until(func(): return m.haven._rings.is_empty(), 12)   # 前の技の円が消えてから
 	for name in ["地球", "水星", "金星", "月", "火星", "ガニメデ", "トリトン"]:
 		var p := planet(name)
 		title = "どの街でも %s" % p.body.name; g.near = p; g.alt = 2; n += p.cities.size(); var bad := []; var deaf := []

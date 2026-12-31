@@ -38,8 +38,8 @@ func choosing() -> void:
 	await tap(KEY_1); await tap(KEY_1); eq(m.current.name, "巨星隕墜", "一周する")
 	for i in Magic.SCHOOLS.size(): check(m.spells.any(func(s): return s.school == i), "空の系統がない")
 	check(g.hud.spell_at(g.hud.spell_rect(1, 2).get_center()).name == "次元断裂" and g.hud.spell_at(g.hud.spell_rect(1, 3).get_center()) == null, "一覧の絵の位置から技が分かる (触る操作で、絵をじかに選ぶ)")
-	var n0 := m.casts; await cast("巨星隕墜"); eq(m.casts, n0, "失敗は唱えた数に入らない")
-	check(said("大地"), "失敗の理由が出る")
+	var n0 := m.casts; var home := planet("地球"); var n := home.ruins[0]; await ship_at(home, n.position.normalized(), 200); g.ship.basis = Basis.looking_at(-n.basis.y, n.basis.z); await cast("巨星隕墜"); eq(m.casts, n0, "失敗は唱えた数に入らない")
+	check(said("遺構"), "失敗の理由が出る")
 
 # 描き方の支度は、済めば隠れる。手もとの灯りが切りかわると、違う描き方が要るので、もう一度だけ描く (Fx.glimpse)
 func glimpses() -> void:

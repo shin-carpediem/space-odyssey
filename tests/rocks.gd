@@ -11,7 +11,7 @@ func run() -> void:
 	p = planet("地球"); await ship_at(p, meadow_(p), 60); await calm_down()
 	await landing(); await broken(); await saved()
 
-func calm_down() -> void: await until(func(): return p.pending.is_empty() and p.done.is_empty(), 15); await frames(20)
+func calm_down() -> void: await frames(20); await until(func(): return p.pending.is_empty() and p.done.is_empty(), 15); await frames(20)
 func meadow_(q: Planet) -> Vector3:   # 街、遺構、自然遺産から離れた、ゆるい野
 	for i in 4000:
 		var d := Vector3(sin(i * 1.3), sin(i * 2.7) * .7, cos(i * 1.9)).normalized(); var h := q.height(d)
