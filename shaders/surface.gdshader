@@ -36,6 +36,16 @@ void vertex(){
 	char_=0.0; if(dent_n>0||trench_near(MODEL_MATRIX[3].xyz-dent_at,dent_R)){ vec2 cut; vec3 move=dent_stand(MODEL_MATRIX,cut); if(reach>0.0||sway>0.0){ char_=max(charred(MODEL_MATRIX[3].xyz),cut.x); if(sway>0.0) VERTEX*=burnt_off(MODEL_MATRIX[3].xyz)*cut.y; } VERTEX+=move; }
 }
 float seam(float x,float w){ return smoothstep(w,w*0.35,0.5-abs(fract(x)-0.5)); }
+// 岩のひび。升 (1 升 = 1) ごとに、傾いた割れ面を一枚、広さを限って置く。岩の肌と交わる所は、先が細って途切れる短い線になり、輪にならない。bend: 割れ面の折れ曲がり
+float splits(vec3 q,float bend,float thick){
+	vec3 b=floor(q-0.5); float most=0.0;
+	for(int i=0;i<8;i++){
+		vec3 cell=b+vec3(float(i&1),float((i>>1)&1),float(i>>2)); vec3 r=vec3(hash13(cell+7.3),hash13(cell+31.7),hash13(cell+59.1)); vec3 d=q-cell-0.5-(r-0.5)*0.4;
+		float way=r.x*17.0, tip=fract(r.y*13.0)*1.6-0.8, k=1.0-length(d)/mix(0.45,0.8,fract(r.z*11.0)); if(k<=0.0) continue;
+		vec3 v=vec3(cos(way)*sqrt(1.0-tip*tip),tip,sin(way)*sqrt(1.0-tip*tip)); float w=thick*sqrt(k); most=max(most,smoothstep(w,w*0.3,abs(dot(d,v)+bend))*smoothstep(0.0,0.25,k));
+	}
+	return most;
+}
 // 木肌の絵を一枚読む。x 割れ目の高さ y 苔の毛 zw 画面の一画素ぶんの高さの差 (絵が持つ傾きから解くので、画素の四角が出ない)
 vec4 peel(vec2 q,vec2 dx,vec2 dy){ vec4 t=textureGrad(ground,q,dx,dy); vec2 s=(t.gb-0.5)*240.0; return vec4(t.r,t.a,dot(s,dx),dot(s,dy)); }
 void fragment(){
@@ -100,7 +110,7 @@ void fragment(){
 			vec3 w=pow(a,vec3(6.0)); w/=w.x+w.y+w.z; vec3 u=p*0.021, v=p.yzx*0.12; ff=texture(ground,v.yz).b*w.y+texture(ground,v.zx).b*w.z+texture(ground,v.xy).b*w.x; f=texture(ground,u.yz).b*w.x+texture(ground,u.zx).b*w.y+texture(ground,u.xy).b*w.z;
 			c*=mix(1.0,0.52+0.48*f+0.56*ff,crag); if(near>0.0) c*=mix(1.0,0.7+0.6*vnoise(p*3.0),near); wall=(f*2.4*smoothstep(1500.0,250.0,dist)+ff*0.55*mid)*crag;
 		}else{
-			f=fbm(p*2.4); ff=fbm(p*9.0); float fg=fbm(p*38.0); float cr=smoothstep(0.025,0.0,abs(fbm(p*1.7+5.0)+(ff-0.5)*0.12-0.5)); // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
+			f=fbm(p*2.4); ff=fbm(p*9.0); float fg=fbm(p*38.0); float cr=mid>0.0?splits(p*0.55,abs(fract(vnoise(p*1.3)*2.0)-0.5)*0.14+(ff-0.5)*0.03,0.012+dist*0.00025):0.0; // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
 			c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*mix(1.0,0.7+0.6*fg,near)*(1.0-0.4*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid+fg*0.012*near;
 		}
 		if(strata>0.0){ float y=p.y+(g-0.5)*2.0+vnoise(p*0.05)*5.0; c*=mix(1.0,mix(0.64,1.28,smoothstep(0.25,0.75,vnoise(vec3(y*0.33,3.0,1.0))*0.65+vnoise(vec3(y*1.1,7.0,1.0))*0.35)),strata*smoothstep(0.97,0.8,n.y)); } // 色の濃い層と薄い層が、壁に水平に重なる
