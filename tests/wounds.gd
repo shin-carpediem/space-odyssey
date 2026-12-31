@@ -86,3 +86,7 @@ func marvel() -> void:
 	var into := h.at.affine_inverse(); var was: Vector3 = into * h.bites[0][0]; p.wonders[0].visible = true; Marvels.turn(p, 2, []); b._turn(); var now: Vector3 = h.at.affine_inverse() * h.bites[0][0]
 	check(was.distance_to(now) < .1 and not h.at.is_equal_approx(into.affine_inverse()), "欠けは、歯車と一緒に回る"); check(range(3, b._spun.size()).all(func(i): return b._spun[i][0].bites.is_empty()), "ほかの場所の異物は、欠けない")
 	b.heal(edge, 200, 0); b.heal(edge, 200, 1); check(h.bites.is_empty() and n.mesh == mesh, "戻る")
+	title = "細い棒"; var rod := BoxMesh.new(); rod.size = Vector3(4, 60, 4); rod.material = Themes.mat(Color.GRAY, 0, 0, .9, 4); var hold := Breakage.new(); root.add_child(hold)   # 細い脚の端の面に当たっても、長さを厚みと取り違えて、大きく断ち切らない
+	h = hold.add("棒", rod, Transform3D(Basis(), Vector3(0, 1000, 0)), func(_m): pass, 17); h.slim = true
+	for i in 6: hold.hit(Vector3(cos(i) * 3, 1034, sin(i) * 3), 70); await until(func(): return h.task < 0 and h.hits.is_empty(), 20)
+	check(not h.bites.is_empty() and h.bites.all(func(q): return q[1] < 4.5), "端の欠けは、棒の太さに見合う %s" % [h.bites.map(func(q): return snappedf(q[1], .1))]); hold.queue_free()

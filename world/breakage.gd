@@ -19,6 +19,7 @@ class Host:
 	var tall := 1.0           # 欠けを、物の縦の向きへ引き伸ばす倍率。太い幹は、木目に沿って縦に長く裂ける
 	var flat := 1.0           # 欠けの深さの、広さに対する割合の上限 (1 なら半球)。山の斜面は、浅く広く崩れる
 	var worn := false         # なだらかな山肌。くぼみの縁の二か所を崩す
+	var slim := false         # 細い脚や棒を組んだ物。端の面に当たると、長さを厚みと取り違えて断ち切るので、そこの太さに合わせて小さく欠けさせる
 	var tide := 0.0           # 海に立つ物の、海面の高さ (星の中心から)。欠けは水面のすぐ上で止める。底が水をかぶると、海の色の透けた面に見える
 	var bed := 0.0; var ground := func(_dir: Vector3) -> float: return -INF   # ふもとに薄い土砂を敷いた物。欠けは、地面 (Breakage.ground と同じ) からこの高さで止める。敷物に穴があくと、下の草地が見える
 	var low := 0.0            # えぐれた跡で、置き場所が元の地面より下がっている分
@@ -224,6 +225,7 @@ func _pick(h: Host, bites: Array, found: Array, r: float, worth: float, most_new
 		var way: Vector3 = (into.basis * -n).normalized(); var deep := h.solid.thick(l, way, h.solid.box.size.length() * .012)
 		if h.solid.smooth and deep == INF: continue
 		var most := minf(h.most, INF if deep == INF else (h.at.basis * way * deep).length() * (CLEAN if h.solid.smooth else SHARE)); var size := minf(r * BITE * rng.randf_range(.8, 1.1) * (1.5 if h.solid.smooth else 1.0), minf(most * FLAKE, h.most))
+		if h.slim: size = minf(size, _tip(h, l, way, deep) * SHARE)
 		if size < maxf(minf(r * BITE, h.most) * worth, .2) or bites.any(_near.bind(h, p, size)) or out.any(func(o: Array) -> bool: return _near(o[0], h, p, size)): continue   # もう欠けている所は、深くしない
 		var flat := minf(h.flat, most / size); var sd := posmod(rng.randi(), 100000); var tried := 0; var old := bites + out.map(func(o: Array) -> Array: return o[0])
 		while tried < 3 and not h.solid.smooth and (_dries(h, [p, size, sd, n * flat]) or _severs(h, [p, size, sd, n * flat], old)): size *= .7; sd = posmod(sd + 7919, 100000); flat = minf(h.flat, most / size); tried += 1
@@ -270,6 +272,11 @@ func _severs(h: Host, b: Array, old: Array) -> bool:
 	for k in low.size(): var one: int = head.call(k); var had: float = tall.get(one, 0.0); tall[one] = had + high[k] - low[k]
 	for k: int in tall: var sum: float = tall[k]; if held[k] == 0 and hurt[k] == 1 and sum > step * .15: return true
 	return false
+# 棒の端の面に当たった時の、そこの太さ。横腹や、広い所なら INF
+static func _tip(h: Host, l: Vector3, way: Vector3, deep: float) -> float:
+	var q := l + way * minf(deep, 2.5) * SHARE; var x := way.cross(Vector3(.21, .32, .93)).normalized(); var wide := 0.0
+	for d: Vector3 in [x, x.cross(way)]: wide = maxf(wide, h.solid.thick(q, d) + h.solid.thick(q, -d))
+	return wide if wide < deep * .7 else INF
 # 欠け b が、上を流れる川の底や、幹の芯を抜くか
 func _dries(h: Host, b: Array) -> bool:
 	if h.solid.bed.is_empty(): return false

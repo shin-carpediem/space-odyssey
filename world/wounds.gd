@@ -38,10 +38,10 @@ func _sights() -> void:
 # ほかの星の異物
 func _marvels() -> void:
 	for i in p.wonders.size():   # 異物は、同じ名の物が三つある
-		var n: MeshInstance3D = p.wonders[i]; var id := name_of("wonder:%s#%d" % [n.get_meta("name"), i]); var most := float(n.get_meta("r")) * .16
-		if n.mesh.get_surface_count() > 0: _node(id, n, n.transform, most)
+		var n: MeshInstance3D = p.wonders[i]; var id := name_of("wonder:%s#%d" % [n.get_meta("name"), i]); var most := (maxf(n.get_meta("r"), float(n.get_meta("top")) * .5) if p.body.theme == "future" else float(n.get_meta("r"))) * .16   # 輪は、足もとの広さより背が高い
+		if n.mesh.get_surface_count() > 0: _node(id, n, n.transform, most).slim = p.body.theme == "machine"
 		var turning := n.get_children().filter(func(c): return c is MeshInstance3D)
-		for j in turning.size(): var m: MeshInstance3D = turning[j]; _spun.append([_node("%s/%d" % [id, j], m, n.transform * m.transform, most), m])
+		for j in turning.size(): var m: MeshInstance3D = turning[j]; var h := _node("%s/%d" % [id, j], m, n.transform * m.transform, most); _spun.append([h, m])
 
 func name_of(what: String) -> String: return "%d:%d:%s" % [p.sys_id, p.body.index, what]
 func _eye() -> Vector3: var c := p.get_viewport().get_camera_3d() if p.is_inside_tree() else null; return p.to_local(c.global_position) if c else Vector3.INF
