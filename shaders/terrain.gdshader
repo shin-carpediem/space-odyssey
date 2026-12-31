@@ -77,7 +77,7 @@ void fragment(){
 		col=mix(col,vec3(0.33,0.255,0.14)*(0.6+0.8*patch_n),soft*smoothstep(-0.26,-0.50,wv+(g3.g-0.35)*0.25)*0.7);
 	}
 	float beach=0.0;
-	if(sea>-1e8&&earth>0.5){ beach=smoothstep(sea+3.6,sea+1.4,h+(mid-0.5)*2.5)*(1.0-rocky)*(1.0-smoothstep(0.7,1.0,lush)); col=mix(col,vec3(0.34,0.28,0.18),beach); } // 波打ち際の砂浜
+	if(sea>-1e8&&earth>0.5){ beach=smoothstep(sea+3.6,sea+1.4,h+(mid-0.5)*2.5)*(1.0-rocky)*(1.0-smoothstep(0.7,1.0,lush)); col=mix(col,vec3(0.34,0.28,0.18),beach); sandy=max(sandy,beach); } // 波打ち際の砂浜
 	float turf=0.0, litter=0.0, relief=0.0; float ro=0.95, metal=0.0; vec3 glow=vec3(0.0);
 	bool plain=style==0||style==3;
 	if(plain){ // 遠くからは一帯の色 (森は樹冠の緑) に戻す。土の上に、芝と落ち葉と小石。高さを比べて混ぜるので、葉のすき間から土がのぞき、石は芝から頭を出す
@@ -165,12 +165,13 @@ void fragment(){
 		}
 	}
 	if(wreck_n>0){ // 壊した跡: 道も地面も砕けて粉をかぶり、かすれる。模様はどの跡でも同じなので、一度だけ読む
-		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(0.03,0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist); int last=-1;
+		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(0.03,0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist)*(1.0-0.9*max(icy*earth,sandy)); int last=-1;
+		vec3 dust=mix(mix(vec3(0.118,0.102,0.084),vec3(0.27,0.185,0.095),sandy),vec3(0.28,0.305,0.35),icy*earth); // 地球の砂と雪は、砕けてもその色のまま
 		for(int i=0;i<wreck_n;i++){
 			float s=smoothstep(1.1,0.5,distance(up,wreck_c[i])*R/wreck_r[i]+(mid-0.5)*0.5); if(s<=0.0) continue;
 			bool safe=false; if(wreck_k[i]!=0) for(int j=0;j<city_n;j++) if((wreck_k[i]&(1<<j))!=0&&distance(up,city_c[j])*R<city_r[j]) safe=true;
 			if(safe) continue;
-			ALBEDO=mix(ALBEDO,vec3(0.118,0.102,0.084)*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
+			ALBEDO=mix(ALBEDO,dust*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
 			if(wreck_m[i]>0) last=i;
 		}
 		if(last>=0){ // 浅い跡が重なる所では、新しいものだけを刻む。跡の数だけ計算すると重い
@@ -194,7 +195,7 @@ void fragment(){
 				float gravel=smoothstep(0.62,0.72,g1.g*0.55+g2.b*0.25+min(low,0.8)*0.4)*(1.0-0.8*max(icy,sandy));
 				vec3 soil=mix(mix(crust,under,smoothstep(0.25,0.6,low)),vec3(0.2,0.185,0.16),gravel)*(0.45+0.55*fine+0.45*grain)*mix(1.0,0.5,smoothstep(0.75,1.0,low)*(1.0-0.6*icy));
 				float turfy=smoothstep(0.86,0.96,q)*smoothstep(1.2,1.05,q)*smoothstep(0.52,0.62,patch_n)*(1.0-max(icy,sandy)); // 縁から垂れる、草のついた土の塊
-				raw=mix(soil,vec3(0.045,0.055,0.018)*(0.35+1.1*g1.r),turfy); s*=smoothstep(1.35,1.0,q); // 外へは、こぼれた土だけ。草は残る
+				raw=mix(soil,vec3(0.045,0.055,0.018)*(0.35+1.1*g1.r),turfy); float clod=icy*smoothstep(0.5,0.58,g2.b*0.5+patch_n*0.5-(cut.x-1.25)*0.35); s=max(s*smoothstep(1.35,1.0,q),clod*smoothstep(0.0,0.3,s)); // 外へは、こぼれた土だけ。草は残る。雪は、掘り出された塊が縁に散る
 				NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),0.75*s)); // 土は岩よりなめらか。岩の凹凸のままだと、日がかすめる壁が黒い点々になる
 			}
 			ALBEDO=mix(ALBEDO,raw,s*0.97); SPECULAR*=1.0-s; burnt=max(burnt,s); EMISSION*=1.0-s;
