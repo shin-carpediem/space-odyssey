@@ -18,7 +18,7 @@ void fragment(){
 		float lash=(along*96.0-abs(x)*18.0)+sign(x)*37.0+tone*91.0; float k=floor(lash); float slit=abs(fract(lash)-0.5)*2.0; // 羽枝の一本ずつ
 		float split=fract(sin(floor(lash/7.0)*78.2+tone*40.0)*437.58); split=split*split*smoothstep(0.75,1.0,abs(fract(lash/7.0)-0.5)*2.0); // ところどころ、束ごとに割れる
 		float full=1.0-(0.035*fract(sin(k*12.99)*437.58)+0.018*slit)*fine-0.13*split*smoothstep(0.3,0.9,r);
-		if(along>0.03&&r>full) discard;
+		if(along>0.03&&r>full||abs(x)>0.25+along*7.0) discard; // 根もとは細く。角を見せない
 		c*=(0.74+0.42*tone)*mix(0.62,1.0,smoothstep(0.05,0.55,max(along,0.25)*1.6))*(1.0-0.07*slit*fine); // 前の羽に隠れる根もとは暗い
 	}
 	c=tame(c); float fr=pow(1.0-max(dot(NORMAL,VIEW),0.0),3.0); c=mix(c,c*1.3+0.01,fr*(1.0-gloss)*0.5);

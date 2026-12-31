@@ -29,15 +29,16 @@ def eagle():
     arm = b.tube([(.04, .050, -.03, .165, .042), (.18, .085, -.075, .140, .042), (.36, .095, -.115, .112, .034), (.52, .090, -.145, .092, .028), (.68, .078, -.150, .078, .023), (.80, .070, -.125, .054, .016), (.90, .064, -.092, .030, .010), (.97, .060, -.062, .012, .006)], ["root", w, f, f, t, t, t, t], "wing", .035, side=(0, 0, 1), flat=True)
     # 三つめの数は、先へ向かう縁のほどけ方。体の羽は 1 で丸く切れ、風切羽は小さくして、形のまま縁だけが少しほつれる
     b.swatch = {"sec": (plume("3b2e25", "2a221c", "4a392d", .93, shaft="55463a"), 0, .19, .5), "prim": (plume("3a2e27", "1c1815", "14110f", .5, shaft="4a3e34"), .20, .50, .5), "tail": (plume("b9ac98", "e9e6de", "f4f2ec", .6, shaft="b9b09f"), .51, .68, .5), "cov": (down("30251d", "49382b", "715a44", .55), .69, .80, 1), "nape": (down("6a5440", "a38a68", "cdb993", .6), .81, .87, 1), "mantle": (down("3f3126", "6a533e", "947a5a", .6), .88, .93, 1), "leg": (down("33261d", "4a3829", "5d4937"), .94, .99, 1)}
-    for i in range(15): x = .075 + i * .042; L = .375 - .0011 * (i - 5) ** 2; b.blades.append((bone(x), [(x, .066, .0 - .10 * smooth(.2, .6, x)), (x + .008, .070, .16), (x + .014, .052, L)], .037, (0, 1, .1), "sec", True, QUILL, .05))
+    for i in range(15): x = .075 + i * .042; L = .375 - .0011 * (i - 5) ** 2; b.blades.append((bone(x), [(x, .052, .0 - .10 * smooth(.2, .6, x)), (x + .008, .057, .16), (x + .014, .048, L)], .037, (0, 1, .1), "sec", True, QUILL, .05))
     for i in range(10):
-        u = i / 9; a = V(.69 + .25 * u, .070 - .010 * u, -.10 + .030 * u); ang = mix(.02, 1.26, u ** .9); L = mix(.37, .47, np.sin(np.pi * min(u * .7 + .15, 1))); d = V(np.sin(ang), -.03, np.cos(ang)); b.blades.append((t, [a, a + d * L * .5 + V(0, .010, 0), a + d * L + V(0, .030 * u, 0)], .036 - .005 * u, (0, 1, .02 + .05 * u), "prim", True, FINGER if i > 2 else QUILL, .05))
-    for row, (z, L, wide, lift, n) in enumerate(((.045, .150, .030, .020, 19),)):   # 雨覆: 風切羽の根もとに重なる大きな一列
+        u = i / 9; a = V(.69 + .25 * u, .056 - .006 * u, -.10 + .030 * u); ang = mix(.02, 1.26, u ** .9); L = mix(.37, .47, np.sin(np.pi * min(u * .7 + .15, 1))); d = V(np.sin(ang), -.03, np.cos(ang)); b.blades.append((t, [a, a + d * L * .5 + V(0, .010, 0), a + d * L + V(0, .030 * u, 0)], .036 - .005 * u, (0, 1, .02 + .05 * u), "prim", True, FINGER if i > 2 else QUILL, .05))
+    for row, (z, L, wide, lift, n) in enumerate(((.045, .150, .030, .020, 19), (.085, .165, .036, .012, 18))):   # 雨覆: 風切羽の根もとに重なる大きな二列。後ろの列は下に敷き、翼を振り上げてもすき間を見せない
         for i in range(n):
             x = .07 + (i + .5 * (row % 2)) * ((.84 - .035 * row) / n); k = smooth(.55, .95, x); zz = z - .075 * smooth(.2, .62, x) + .055 * k; yy = .066 + lift * (1 - .55 * k) + .014 * np.sin(np.pi * min(x / .7, 1)); q = .42 * k + r.normal(0, .03); l = L * (1 - .25 * k) * r.uniform(.92, 1.08); d = V(np.sin(q), 0, np.cos(q))
-            b.blades.append((bone(x), [(x, yy, zz), V(x, yy + .006, zz) + d * l * .5, V(x, yy - .012, zz) + d * l], wide, (r.normal(0, .06), 1, .15), "cov", True, STEM, .03))
+            b.blades.append((bone(x), [(x, yy - .024, zz), V(x, yy + .002, zz) + d * l * .5, V(x, yy - .004, zz) + d * l], wide, (r.normal(0, .06), 1, .15), "cov", True, STEM, .03))
     arms = len(b.blades)
     for row, at in enumerate(np.linspace(.94, -.97, 15)):   # その前は、腕の肉の上を前の縁まで葺く。前ほど小さい
+        if at > .45: continue   # 後ろの縁の近くは、縁を回りこんで根もとが浮く。下の back_ の長い羽がおおう
         n = 29 + row
         for i in range(n):
             j = np.clip((i + .5 * (row % 2)) / n * .93 + .01, 0, 1) * (len(arm.c) - 1); m, e = int(j), j - int(j); c = mix(arm.c[m], arm.c[min(m + 1, len(arm.c) - 1)], e); w2 = mix(arm.r[m], arm.r[min(m + 1, len(arm.r) - 1)], e); over = max(abs(at) * w2[0] - w2[0] + w2[1], 0); y = np.sqrt(max(w2[1] ** 2 - over ** 2, 0)); swell = .020 * smooth(.30, .06, c[0]); p0 = c + V(0, y + swell + .002, at * w2[0])

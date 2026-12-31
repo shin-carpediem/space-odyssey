@@ -1,5 +1,5 @@
 extends RefCounted
-# PART=背 なら、背からの眺めだけ。大きな鳥を、ゲームの流れのまま撮る: 呼ぶ、舞い降りる、乗る、羽ばたく、滑空、旋回、急降下、引き起こし、降りる、飛び去る。 tests/shot/run.sh eagle
+# PART=背 なら、背からの眺めだけ。PART=呼び直す なら、離れて待つ鳥が飛んで来る所だけ。大きな鳥を、ゲームの流れのまま撮る: 呼ぶ、舞い降りる、乗る、羽ばたく、滑空、旋回、急降下、引き起こし、降りる、飛び去る。 tests/shot/run.sh eagle
 func run(t: ShotStage) -> void:
 	await t.start(); var g := t.g; var p := t.earth; g.hud.visible = t.arg("HUD", "") != ""; await t.secs(3)
 	if t.arg("PART", "") == "背":
@@ -9,6 +9,11 @@ func run(t: ShotStage) -> void:
 		b.stop()
 		b._work = 0; b._bend(Bird.GLIDE, 99, 1); g.cam.global_position = b.position + b.basis * Vector3(9, 7, -9); g.cam.look_at(b.position, b.basis.y); g.cam.fov = 60; await t.secs(.3); await t.shot("背_外"); return
 	var me := t.here(); var up := me.normalized(); g.walker.pitch = .22; var see := func(high: float) -> void: await t.look(g.bird.position - p.position + up * high)
+	if t.arg("PART", "") == "呼び直す":   # 離れて待つ鳥を、もう一度呼ぶ
+		t.press(KEY_V, true); await t.frames(2); t.press(KEY_V, false); await t.until(func(): return g.bird.way == Bird.Way.WAIT, 12)
+		await t.stand((me + g.walker.facing.cross(up).normalized() * 110).normalized() * p.R); await see.call(0.0); await t.shot("12待つ"); t.press(KEY_V, true); await t.frames(2); t.press(KEY_V, false); Engine.time_scale = .12
+		for i in 11: var at := g.bird._need * i / 11.0; await t.until(func(): return g.bird._t >= at or g.bird.way != Bird.Way.COME, 90); await see.call(0.0); await t.shot("13来る%02d" % i)
+		Engine.time_scale = 1; await t.until(func(): return g.bird.way == Bird.Way.WAIT, 12); await t.secs(.5); await see.call(0.0); await t.shot("14着く"); return
 	t.press(KEY_V, true); await t.frames(2); t.press(KEY_V, false); await t.secs(.1)
 	print("呼んだ: %s 隔たり %.0f m 秒" % [Bird.Way.keys()[g.bird.way], g.bird._goal.distance_to(me)])
 	Engine.time_scale = .12
