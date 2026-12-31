@@ -9,6 +9,7 @@ render_mode cull_back;
 uniform sampler2D tex:repeat_enable,filter_linear_mipmap;
 uniform vec2 heart; uniform vec3 at=vec3(0.0,1.0,0.0); uniform float arid=0.0; uniform float lush=0.0; // 崖の中心 (x,z) / 星の中心から見た節の場所 / 乾いた土地か浜なら1
 global uniform vec3 air_sun; uniform float span=85.0; uniform float R=4000.0; // 岩の割れ目を刻む半径 / 星の半径
+uniform float fresh=0.0; // 割れ口 (breakage.gd) なら1。崩れたばかりの岩には、苔も土もない
 varying vec3 p; varying vec3 star; varying vec3 n; varying vec2 land; varying vec3 damp; // land: 雪 / 乾いた土
 void vertex(){
 	p=VERTEX; n=NORMAL; damp=COLOR.rgb;
@@ -34,7 +35,7 @@ void fragment(){
 	float front=smoothstep(0.3,0.7,damp.r+(0.5-g)*0.5*step(0.01,damp.r)); // 滝の裏と両脇
 	float wet=clamp(max(front,smoothstep(2.6,0.4,p.y+(f-0.5)*2.5)*step(0.0,p.z)),0.0,1.0);
 	float ledge=smoothstep(0.3,0.75,n.y+(f-0.5)*1.1); // 上の面と棚
-	float moss=max(ledge*0.9,damp.g*smoothstep(0.45,0.6,g*0.5+f*0.5)*0.8*(1.0-0.75*land.y))*(1.0-0.8*land.x); // しぶきのかかる壁にも。乾いた土地や雪の中では少ない
+	float moss=(1.0-fresh)*max(ledge*0.9,damp.g*smoothstep(0.45,0.6,g*0.5+f*0.5)*0.8*(1.0-0.75*land.y))*(1.0-0.8*land.x); // しぶきのかかる壁にも。乾いた土地や雪の中では少ない
 	if(moss>0.0){ // 裸の岩では読まない
 		vec3 turf=mix(mix(vec3(0.026,0.032,0.010),vec3(0.066,0.074,0.026),ff*0.4+f*0.6)*(0.7+0.6*g),vec3(0.078,0.060,0.040)*(0.6+0.6*f),0.7*smoothstep(0.5,0.6,textureLod(tex,p.xz*0.0031+0.2,1.0).r+(f-0.5)*0.12)*flat_*step(8.0,p.y)); // 上の面では、まわりの地面と同じく、草のあいだに土がのぞく
 		vec3 soil=mix(vec3(0.30,0.22,0.12),vec3(0.40,0.29,0.14),g)*(0.45+0.5*f+0.4*ff);

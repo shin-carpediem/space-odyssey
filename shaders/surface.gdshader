@@ -12,6 +12,7 @@ uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; unifo
 uniform float crag=0.0; // 名のある高峰と花こう岩の一枚岩 (wonders.gd) を、遠くからも割れた岩に見せる強さ
 uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌の割れ目と苔 (bark.png) か、高峰と花こう岩の割れ (ground.png。まわりの山 terrain.gdshader と同じ絵)。どちらも world/ground.py が作る
 #include "emerge.gdshaderinc"
+uniform float fresh=0.0; // 割れ口 (breakage.gd)。地球の夜は、まわりの面より白く浮かないように沈める
 uniform float star=0.0; // star: 空気のない星の遺構。日かげでも、切り石の上の縁と、基壇の段だけが星明かりで読める
 #include "dent.gdshaderinc"
 varying float char_; // 焼け跡の花と倒木は、草と一緒に焦げる
@@ -26,6 +27,7 @@ void vertex(){
 	p=VERTEX; n=NORMAL; mossy=0.0; if(reach>0.0) VERTEX*=emerge(MODEL_MATRIX[3].xyz+INSTANCE_CUSTOM.xyz+dent_mid(MODEL_MATRIX[3].xyz+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
 	if(lush>0.0){ vec3 u=normalize(MODEL_MATRIX[1].xyz), w=normalize(mat3(MODEL_MATRIX)*NORMAL); grain=vec3(vec2(cos(UV2.x),sin(UV2.x))*COLOR.r*2.0,UV2.y)*length(MODEL_MATRIX[0].xyz); peel_at=vec2(UV2.x/6.2831853*floor(COLOR.a*16.0+0.5),grain.z*0.7); mossy=dot(w,normalize(vec3(0.0,1.0,0.0)-u*u.y+1e-4))*0.6+dot(w,u)*0.9; }
 	if(kind==7) p*=length(MODEL_MATRIX[0].xyz); // 岩の模様は実寸で。大岩で模様が引き伸びない
+	if(mess_n>0&&sway>0.0) VERTEX.y*=crushed(MODEL_MATRIX[3].xyz);
 	if(sway>0.0){ vec3 o=MODEL_MATRIX[3].xyz; float ph=game_time*1.7+o.x*0.9+o.z*0.7; float k=VERTEX.y*VERTEX.y*sway; VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+0.8)*k; VERTEX.z+=cos(ph*0.8)*k; }
 	char_=0.0; if(dent_n>0||trench_near(MODEL_MATRIX[3].xyz-dent_at,dent_R)){ vec2 cut; vec3 move=dent_stand(MODEL_MATRIX,cut); if(reach>0.0||sway>0.0){ char_=max(charred(MODEL_MATRIX[3].xyz),cut.x); if(sway>0.0) VERTEX*=burnt_off(MODEL_MATRIX[3].xyz)*cut.y; } VERTEX+=move; }
 }
@@ -107,6 +109,7 @@ void fragment(){
 	}else if(kind==8){
 		float sc=vnoise(vec3(q.x*4.0,q.y*120.0,2.0)); ro=clamp(rough+(g-0.45)*0.35+(sc-0.5)*0.1*near,0.05,1.0); c*=mix(0.8,1.1,g);
 	}else{ c*=mix(0.93,1.05,g); }
+	if(fresh>0.0){ float dark=earthly*smoothstep(0.05,-0.25,dot(sky_up,air_sun)); c=mix(c,vec3(dot(c,vec3(0.25,0.55,0.2)))*vec3(0.92,1.0,1.1),dark)*(1.0-0.45*dark); }
 	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い壁や石も、日なたで陰影が残る明るさに収める
 	c=mix(c,vec3(0.030,0.026,0.022),char_*0.85);
 	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit+stars;

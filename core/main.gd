@@ -213,7 +213,7 @@ func _find_near(pos: Vector3) -> void:
 		var a := pos.distance_to(p.position) - p.R
 		if a < alt: near = p; alt = a
 	if near.landable and alt < near.R:
-		alt -= near.ground((pos - near.position).normalized())
+		alt -= near.ground((pos - near.position).normalized(), pos.distance_to(near.position))   # 宙に浮くものの下では、下の地面から測る
 
 func _fly(dt: float) -> void:
 	_find_near(ship.position)
@@ -237,6 +237,7 @@ func _fly(dt: float) -> void:
 # えぐれていく地面を一コマ分進め、立っている人と、停めた船を一緒に運ぶ。落ちるのに任せると、コマの遅い機械で宙に浮く
 func _stir(dt: float) -> void:
 	for p in planets:
+		if not p.body.map: Marvels.turn(p, dt, [] if p != near else [[ship.position - p.position, 0.0, 4.0]] + ([[walker.pos - p.position, Footing.HEAD, 0.0]] if on_foot() else []))
 		var up := (walker.pos - p.position).normalized(); var was := p.wade(up) if p == near and on_foot() and not p.still() else 0.0
 		if not p.stir(dt) or p != near or not on_foot(): continue
 		var by := up * (p.wade(up) - was)

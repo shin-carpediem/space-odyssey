@@ -29,7 +29,7 @@ var n_rift := FastNoiseLite.new()   # 水晶の星の、割れ目からの隔た
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
 var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)。ほかの星では、野に立つ異物 (marvels.gd)
-var rocks: Footing           # 自然遺産の上の、立つ面 (footing.gd)
+var rocks: Footing           # 自然遺産と異物の上の、立つ面 (footing.gd)
 var pools: Array[Falls.Site] = []   # 地球の滝 (falls.gd)
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
@@ -69,14 +69,16 @@ class Crater:
 	func core(_d: Vector3) -> Vector3: return dir   # 向き d に、いちばん近い芯
 	func lift(d: Vector3, big: float) -> float: return rim(far(d, big))   # 向き d での上げ下げ。big は星の半径
 	func rim(q: float) -> float: return depth * (.24 * exp(-pow((q - 1.08) / .22, 2)) - maxf(0, 1 - q * q)) if q < 1.7 else 0.0   # q は、芯からの隔たりが半径の何倍か
-	var kept: Array[City] = []   # 守られていて、この穴が及ばなかった街
-	func bank(d: Vector3) -> float: return kept.reduce(func(k: float, c: City): return k * c.bank(d, r), 1.0) if kept else 1.0
+	var kept: Array[Isle] = []   # この穴が及ばなかった所。守られていた街と、自然遺産の足もと
+	func bank(d: Vector3) -> float: return kept.reduce(func(k: float, c: Isle): return k * c.bank(d, r), 1.0) if kept else 1.0
 	func burns(d: Vector3) -> bool: return goal > 0 and not kept.any(func(c): return c.covers(d))
 	func aim(to: float, over := SINK, wait := 0.0) -> void: if to != goal: from = depth; goal = to; sec = over; t = -wait / over
 var craters: Array[Crater] = []   # 記録 (scars.craters) にあるものと、消えて埋まりかけているもの
 var gem: Gem                 # 水晶の星の、見上げる大きさの柱と峰
 var plants: Array[ShaderMaterial] = []   # 草木と岩の材質。地面と一緒に上げ下げする
 var _told := Vector3.INF      # 草木に伝えてある、星の中心
+var stumps: Stumps         # 折れた木の根もとと、割れた岩
+var grand: Wounds           # 自然遺産のような大きな物の、欠けた所。降りられない星では null
 var falling := []            # 落ちてくる隕石や、放たれた技: [その向き, 逃げるべき半径, 守られている街 (なくてもよい)]
 
 func sphere(radius: float, m: Material, seg := 128) -> MeshInstance3D:
@@ -179,7 +181,9 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if landable:   # 遺構はどの星にもいくつかある。場所は星ごとに決まっている
 		var rr := RandomNumberGenerator.new(); rr.seed = body.seed * 31 + 7
 		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
-	if body.theme == "earth": Wonders.build(self); rocks = Footing.new(wonders, R)
+	if body.theme == "earth":
+		Wonders.build(self); rocks = Footing.new(wonders, R)
+		_spare_feet()
 	if landable: _make_doors()
 	carved = body.map and not ridge_at.is_empty()
 	if body.theme == "earth": _free_doors(); Falls.settle(self)
@@ -187,9 +191,13 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		if body.gem: for n in ruins: var d := n.position.normalized(); n.position = d * (R + maxf(Gem.land(self, d), sea + 6))
 		for n in ruins: _sites.append(n.transform)
 		for n in doors: _settle_door(n)
-		if landable: Marvels.build(self)   # 街の建たない敷地が元の野山に戻り、扉も置き終えてから。先に置くと、ならした仮の地面に合わせてしまう
+		if landable and body.theme != "earth":   # 街の建たない敷地が元の野山に戻り、扉も置き終えてから。先に置くと、ならした仮の地面に合わせてしまう
+			Marvels.build(self); _spare_feet()
+			if not wonders.is_empty(): rocks = Footing.new(wonders, R)
 	if body.gem: gem = Gem.new(self)
 	if body.broken_moon: Shattered.build(self, sun)
+	if landable:   # みな据え終わってから
+		grand = Wounds.new(self); add_child(grand); stumps = Stumps.new(); stumps.adopt = adopt; add_child(stumps)
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
 		_install(k, _build(k))
@@ -485,8 +493,10 @@ func person_near(pos: Vector3) -> Person:
 		if p: return p
 	return null
 
-# 建物から押し戻す。pos は惑星ローカル
+# 建物や岩から押し戻す。欠けた所へは入れる。pos は惑星ローカル
 func push_out(pos: Vector3, margin: float) -> Vector3:
+	var to := _shove(pos, margin); return to if to == pos or grand == null else grand.slip(pos, to, margin)
+func _shove(pos: Vector3, margin: float) -> Vector3:
 	for c in cities:
 		var q := c.push_out(pos, margin)
 		if q != pos: return q
@@ -704,13 +714,17 @@ func _add_thing(things: Array, kind: String, k: Vector4i, i: int, at: Transform3
 	var f := Fragile.new(Fragile.TREE if kind == "tree" else Fragile.ROCK, "%s:%d:%d:%d:%d:%d:%d" % [kind, sys_id, body.index, k.x, k.z, k.w, i], at, slots, slot); f.land = self
 	if ruin_near(at.origin, HALL + 20): f.draw(false); return   # 石室の中と基壇の上の木や岩は、はじめから無い。壊す・戻すの対象にも入れない (入れると、技のたびに中へ現れる)
 	things.append(f)
-	if not stands(f): f.draw(false)
+	stumps.want(f.mesh(), kind == "rock")
+	if not stands(f): f.draw(false); root(f)
 
 # 立っていて見えるか。壊れたもの、えぐれた跡・自然遺産の中のものは描かない
 func stands(f: Fragile) -> bool:
 	if scars.has(f.id) or reborn and reborn.held.has(f.id): return false
-	return f.land == null or not (in_crater(f.at.origin) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")) or sunken(f.at.origin))
-func sunken(pos: Vector3) -> bool: return rocks != null and rocks.close(pos) and rocks.under(pos.normalized()) > pos.length() + .3   # 自然遺産の岩に埋もれているか
+	return f.land == null or not _cleared(f)
+func _cleared(f: Fragile) -> bool: return in_crater(f.at.origin) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")) or sunken(f.at.origin)
+# 折れた根もと、割れた岩を見せるか決め直す。街の物には無い。えぐれた跡には残らない。戻る途中は、戻りきるまでそのまま (Rebirth がまた呼ぶ)
+func root(f: Fragile) -> void: if f.land and not (reborn and reborn.held.has(f.id)): stumps.show_at(f, scars.has(f.id) and not _cleared(f))
+func sunken(pos: Vector3) -> bool: return rocks != null and rocks.close(pos) and rocks.under(pos.normalized(), INF if body.map else pos.length()) > pos.length() + .3   # 自然遺産の岩か、異物に埋もれているか。宙に浮く異物の下は、埋もれていない
 
 # t は魔法で止まるゲーム内の時計
 func update_lod(cam: Vector3, t: float) -> void:
@@ -723,7 +737,9 @@ func update_lod(cam: Vector3, t: float) -> void:
 	if _told != position:   # 原点が動いたら、草木に星の中心を伝え直す
 		_told = position
 		for m in plants + _calm.values(): if m: m.set_shader_parameter("dent_at", _told)
+		_mess = [null]
 	if craters or _close: _pick_close(cam)
+	_pick_mess(cam)
 	frame += 1
 	var whole := _patience > 0 and _ground_ready()
 	mutex.lock()
@@ -850,15 +866,23 @@ func _read_craters(over := SINK, wait := 0.0) -> void:
 	for a in scars.craters.get(_crater_key(), []):
 		var d := Vector3(a[0], a[1], a[2]).normalized(); var i := old.find_custom(func(c): return c.dir.is_equal_approx(d) and is_equal_approx(c.r, a[3]))
 		var c: Crater = old.pop_at(i) if i >= 0 else Crater.new()
-		c.dir = d; c.r = a[3]; c.aim(a[4]); c.kept = _named(a[5] if a.size() > 5 else []); now.append(c)
+		c.dir = d; c.r = a[3]; c.aim(a[4]); c.kept.assign(_named(a[5] if a.size() > 5 else [])); _keep_isles(c); now.append(c)
 	for c in old: c.aim(0.0, over, wait)
 	now.append_array(old.slice(0, DENTS - now.size())); craters = now   # ponytail: 埋まりかけが五つ以上重なったら、余りはその場で消す。二秒に五つ埋める技はない
+
+# 自然遺産の足もとは、えぐれずに島のように残る。地面だけが下がると、岩が宙に浮く。場所は決まっているので、記録には書かない
+var isles: Array[Isle] = []
+func _spare_feet() -> void:
+	for n in wonders: isles.append(Isle.around(n.position, n.get_meta("r"), R)); add_child(isles[-1])
+	for c in craters: _keep_isles(c)
+	_tell_craters()
+func _keep_isles(c: Crater) -> void: c.kept.append_array(isles.filter(func(q): return _reaches(q, c.dir, c.r)))
 
 func _tell_craters() -> void: _tell_dents([mat], craters); _tell_dents(plants, _close)
 func _tell_dents(to: Array, list: Array) -> void:
 	list = Trench.tell(to, list)
 	var at := PackedVector4Array(list.map(func(c): return Vector4(c.dir.x, c.dir.y, c.dir.z, c.r)))
-	var held: Array = list.reduce(func(a, c): return a + c.kept.filter(func(q): return not q in a), []); var mask := PackedInt32Array(list.map(func(c): return _mask(c.kept, held)))
+	var held: Array = list.reduce(func(a, c): return a + c.kept.filter(func(q): return not q in a), []).slice(0, 24); var mask := PackedInt32Array(list.map(func(c): return _mask(c.kept, held)))
 	for m in to:
 		m.set_shader_parameter("dent_n", list.size()); m.set_shader_parameter("dent", at)
 		if not held.is_empty(): m.set_shader_parameter("held", PackedVector4Array(held.map(func(c): return Vector4(c.center.x, c.center.y, c.center.z, c.span()))))
@@ -874,7 +898,8 @@ static func _marks(kept: Array) -> Array: return kept.map(func(c): return [c.cen
 func _named(list: Array) -> Array[City]:
 	return cities.filter(func(c): return list.any(func(q): return c.distance(Vector3(q[0], q[1], q[2])) < 40))
 # list のうち、dir を中心に半径 r の穴が、ふちの盛り上がりや土手まで含めて届く街。届かなかった街まで覚えない
-func _met(list: Array[City], dir: Vector3, r: float) -> Array[City]: return list.filter(func(c): return c.distance(dir) < c.span() + r * 1.7 + 4 + maxf(12, r * .2))
+func _met(list: Array[City], dir: Vector3, r: float) -> Array[City]: return list.filter(func(c): return _reaches(c, dir, r))
+static func _reaches(c: Isle, dir: Vector3, r: float) -> bool: return c.distance(dir) < c.span() + r * 1.7 + 4 + maxf(12, r * .2)
 
 # 街は壊れない。街が壊れえた頃の記録から、街の中の穴と跡を消す。縁にかかるものは、街を避けたものとして覚え直し、外の側だけを残す。何度通しても同じ
 func _spare_towns() -> void:
@@ -884,9 +909,9 @@ func _spare_towns() -> void:
 		for a in q[0][_crater_key()]:
 			var d := Vector3(a[0], a[1], a[2]).normalized(); var hit := _met(cities, d, a[3])
 			if hit.any(func(c): return c.distance(d) + a[3] * 1.7 <= c.span()): continue
-			left.append(a.slice(0, q[1]) + ([_marks(hit)] if hit else []))
+			left.append(a.slice(0, q[1]) + ([_marks(hit)] if hit or a.size() > q[1] + 1 else []) + a.slice(q[1] + 1))   # 街のあとに、浅い跡の種類が続く
 		q[0][_crater_key()] = left
-static func _mask(kept: Array, held: Array) -> int: return kept.reduce(func(m, c): return m | (1 << held.find(c)), 0)   # held の何番目かを、桁で表す。街は 24 まで (EARTH_CITIES)
+static func _mask(kept: Array, held: Array) -> int: return kept.reduce(func(m, c): return m | (1 << held.find(c)) if c in held else m, 0)   # held の何番目かを、桁で表す。24 まで (dent.gdshaderinc の held の長さ)
 
 # 草木に伝える穴は、カメラのまわりに描く草木へ届くものだけ。頂点ごとに全部の穴を調べるので、遠い穴まで渡すとスマホで重い
 var _close: Array[Crater] = []
@@ -895,20 +920,29 @@ func _pick_close(cam: Vector3) -> void:
 	var now := craters.filter(func(c): return c.away(up) * R < c.r * 1.7 + reach)
 	if now != _close: _close = now; _tell_dents(plants, _close)
 
+# 壊した跡のうち、草花の描かれる近さにあるもの。頂点ごとに調べるので、八つまで。草花はえぐれる前の高さで置いてあるので、跡の中心もその高さで伝える
+var _mess := []   # いま伝えてあるもの。[null] なら、伝え直す
+func _pick_mess(cam: Vector3) -> void:
+	var up := cam.normalized(); var now: Array = (scars.wrecks.get(_crater_key(), []) + _healing).filter(func(w): return Vector3(w[0], w[1], w[2]).distance_to(up) * R < w[3] + 220).map(func(w): return [Vector3(w[0], w[1], w[2]), w[3]]).slice(-8)
+	if now == _mess: return
+	_mess = now; var list := PackedVector4Array(now.map(func(w): var at: Vector3 = position + w[0] * (R + natural_height(w[0])); return Vector4(at.x, at.y, at.z, maxf(w[1], .01))))
+	for m in plants + _calm.values(): if m: m.set_shader_parameter("mess_n", now.size()); if now: m.set_shader_parameter("mess", list)
+
 # 地面と一緒に上げ下げする形。その材質に、えぐれた跡を伝える
 func adopt(mesh: Mesh) -> void:
 	for i in (mesh.get_surface_count() if mesh else 0):
 		var m := mesh.surface_get_material(i) as ShaderMaterial
 		if m == null or m in plants: continue
-		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_sea", Body.NO_SEA if body.gem else sea); m.set_shader_parameter("dent_at", _told); _tell_dents([m], _close)
+		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_sea", Body.NO_SEA if body.gem else sea); m.set_shader_parameter("dent_at", _told); _tell_dents([m], _close); _mess = [null]
 
 # 壊した跡を残す。同じ所なら広げるだけ
-func wreck(pos: Vector3, r: float, kept: Array[City] = []) -> void:
+func wreck(pos: Vector3, r: float, kept: Array[City] = [], mark := Scars.Mark.NONE) -> void:
 	var a: Array = scars.wrecks.get_or_add(_crater_key(), []); var d := pos.normalized()
 	kept = _met(kept, d, r); var spare := _marks(kept)
 	var near := a.filter(func(w): return Vector3(w[0], w[1], w[2]).distance_to(d) * R < w[3] * .5 and _named(w[4] if w.size() > 4 else []) == kept)
-	if near.is_empty(): a.append([d.x, d.y, d.z, r] + ([spare] if spare else []))
+	if near.is_empty(): near = [[d.x, d.y, d.z, r] + ([spare] if spare else [])]; a.append(near[0])
 	else: near[0][3] = maxf(near[0][3], r)
+	if mark: near[0].resize(6); near[0][4] = spare; near[0][5] = mark
 	if a.size() > Scars.MAX_CRATERS: a.pop_front()   # 古いものから風化する
 	_tell_wrecks()
 
@@ -932,6 +966,7 @@ func _tell_wrecks() -> void:
 	mat.set_shader_parameter("wreck_n", a.size())
 	mat.set_shader_parameter("wreck_c", PackedVector3Array(a.map(func(w): return Vector3(w[0], w[1], w[2]))))
 	mat.set_shader_parameter("wreck_r", PackedFloat32Array(a.map(func(w): return w[3])))
+	mat.set_shader_parameter("wreck_m", PackedInt32Array(a.map(func(w): return int(w[5]) if w.size() > 5 else 0)))
 	mat.set_shader_parameter("wreck_k", PackedInt32Array(a.map(func(w): return _mask(_named(w[4]), cities) if w.size() > 4 else 0)))   # こちらの桁は、街の番号 (city_c の並び)
 
 # 誰も寄りつかない所: [向き, 半径, 落下中か, 守られていて逃げなくてよい街]。隕石が落ちてくる一帯と、えぐれた跡
@@ -953,6 +988,7 @@ func in_crater(pos: Vector3) -> bool:
 func dig(pos: Vector3, r: float, depth: float, kept: Array[City] = []) -> void:
 	var a: Array = scars.craters.get_or_add(_crater_key(), [])
 	var dir := pos.normalized()
+	if isles.any(func(c): return c.distance(dir) + r * 1.7 <= c.span()): return   # 自然遺産の足もとに収まる穴は、できない
 	kept = _met(kept, dir, r)
 	a.append([dir.x, dir.y, dir.z, r, depth] + ([_marks(kept)] if kept else []))
 	if a.size() > Scars.MAX_CRATERS: a.pop_front()   # 古いものから風化する
@@ -1013,6 +1049,7 @@ func stir(dt: float) -> bool:
 			elif stands(f):   # 埋まった穴の木。戻る途中なら、その流れに合わせて生える
 				if reborn: reborn.sprout(f)
 				else: f.draw(true)
+			else: root(f)
 	_redraw = _redraw.slice(4)
 	for k in _trail.slice(0, 12): if chunks.has(k): _follow(chunks[k])
 	_trail = _trail.slice(12)
@@ -1129,7 +1166,7 @@ func recheck(pos: Vector3, r: float) -> void:
 func set_broken(f: Fragile, on: bool) -> void:
 	scars.mark(f.id, on)
 	if on and reborn: reborn.drop(f)
-	f.draw(stands(f))
+	f.draw(stands(f)); root(f)
 	if f.kind in [Fragile.LAMP, Fragile.BUILDING]:
 		for c in cities:
 			if f in c.things:
@@ -1149,13 +1186,15 @@ func _seat_rubble() -> void:
 
 # 視線が地面か建物に当たる点(惑星ローカル)。届かなければ INF
 func raycast(from: Vector3, dir: Vector3, far: float) -> Vector3:
+	var big := grand.ray(from, dir, far) if grand else Vector3.INF   # 押し返さない石柱なども、見えている形に当たる
+	if big != Vector3.INF: far = from.distance_to(big)
 	var t := 0.0; var rock := rocks.reach(from, dir, far) if rocks else far
 	while t < rock:
 		var p := from + dir * t
 		var h := p.length() - R - open_ground(p.normalized())
 		if h < .15 or push_out(p, 0) != p: return p
 		t += clampf(h * .4, .4, 2.5 if h < 180 and in_city(p.normalized(), 50) else 60.0)
-	return from + dir * rock if rock < far else Vector3.INF
+	return from + dir * rock if rock < far else big
 
 # --- 小物メッシュ ---
 func _make_props() -> void:
@@ -1200,8 +1239,9 @@ func _make_ruin(dir: Vector3) -> void:
 	var lintel := BoxMesh.new(); lintel.size = Vector3(12.6, HALL_H - 9, 4); parts.append([lintel, Shape.at((HALL_H + 17) / 2.0, 0, HALL + 2), stone])   # 入口の上をふさぐ楣。口は高さ 13 に狭まる
 	var way := BoxMesh.new(); way.size = Vector3(15, 9, 60); parts.append([way, Shape.at(-4.2, 0, HALL + 15 + 30), stone])   # 参道の敷石
 	var old := RandomNumberGenerator.new(); old.seed = body.seed * 13 + ruins.size()
+	var posts := []   # 技で折れる柱 [足もと, 頂, 太さの半径]
 	for j in 12:   # 参道の両脇の柱。いくつかは折れ、胴が転がっている
-		var x := (j % 2 * 2 - 1) * 9.5; var z := HALL + 22 + (j / 2) * 9.5; var tall := 16.0 if old.randf() < .55 else old.randf_range(3, 9)
+		var x := (j % 2 * 2 - 1) * 9.5; var z := HALL + 22 + (j / 2) * 9.5; var tall := 16.0 if old.randf() < .55 else old.randf_range(3, 9); posts.append([Vector3(x, 0, z), Vector3(x, tall, z), 1.5])
 		parts.append([Shape.cyl(1.2, 1.5, tall + 8, 10), Shape.at(tall / 2 - 4, x, z), stone])
 		if tall > 15: var cap := BoxMesh.new(); cap.size = Vector3(3.4, 1.2, 3.4); parts.append([cap, Shape.at(tall + .6, x, z), stone])
 		else: parts.append([Shape.cyl(1.2, 1.3, 5, 10), Transform3D(Basis(Vector3(1, 0, .3).normalized(), PI / 2).rotated(Vector3.UP, old.randf() * TAU), Vector3(x * 1.45, 1.0, z + old.randf_range(-2, 2))), stone])
@@ -1212,6 +1252,7 @@ func _make_ruin(dir: Vector3) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = Relic.weathered(self, ruin, parts, stone) if body.map else Shape.merge(parts)   # 地球の遺構だけ、長い時を重ねる
 	Crypt.line(ruin); ruin.add_child(mi)
+	var ivy: Array = ruin.get_meta("ivy", []); ruin.set_meta("body", mi); ruin.set_meta("posts", posts.filter(func(q): return not Vector2(q[0].x, q[0].z) in ivy))   # 蔦のからむ柱は折れない。蔦だけが宙に残るので
 	add_child(ruin); ruins.append(ruin)
 
 # pos (星の座標) を、いちばん近い石室から見た位置にする: [遺構, 石室の中の座標, 中心軸からの距離]。近くになければ空

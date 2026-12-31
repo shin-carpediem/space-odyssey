@@ -100,6 +100,7 @@ static func _overgrow(p: Planet, ruin: Node3D, r: RandomNumberGenerator, land: C
 		var side := out.cross(Vector3.UP).normalized().rotated(out, r.randfn() * .7); cards.append([at + out * r.randf_range(.04, .16), side * s, side.cross(out).normalized() * -s, (out + Vector3(0, .35, 0) + Vector3(r.randfn(), r.randfn(), r.randfn()) * .2).normalized(), Color(1, deep, 1)])
 	for q in shafts:
 		if r.randf() > .4: continue
+		ruin.set_meta("ivy", ruin.get_meta("ivy", []) + [Vector2(q[0].x, q[0].z)])
 		var top: float = q[0].y + q[3] - .3; var face := r.randf() * TAU
 		for j in r.randi_range(3, 7):
 			var a := face + r.randfn() * .7; var y := -.6 if Vector2(q[0].x, q[0].z).length() > H + 12 else 1.5; if y < 0: y = land.call(q[0].x, q[0].z)

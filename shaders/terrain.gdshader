@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "fog.gdshaderinc"
+#include "gash.gdshaderinc"
 #include "bump.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "alien.gdshaderinc"
@@ -12,7 +13,7 @@ uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform fl
 uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24]; uniform float city_r[24]; uniform float city_k[24]; uniform float city_m[24]; uniform float city_s[24]; uniform float tile_px=256.0; uniform sampler2D streets: filter_linear,repeat_disable;
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 #include "dent.gdshaderinc"
-uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16]; uniform int wreck_k[16]; // wreck_k: 守られていて、汚れなかった街 (city_c の番号の桁)
+uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16]; uniform int wreck_k[16]; uniform int wreck_m[16]; // wreck_m: 浅い跡の種類 (gash.gdshaderinc)。 wreck_k: 守られていて、汚れなかった街 (city_c の番号の桁)
 global uniform float game_time; global uniform float wetness;
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; uniform int style=0; // 質感の型 (world/ground.py) と、星ごとの地表の理屈 (alien.gdshaderinc)
@@ -163,12 +164,19 @@ void fragment(){
 			}
 		}
 	}
-	for(int i=0;i<wreck_n;i++){ // 壊した跡: 道も地面も砕けて粉をかぶり、かすれる
-		bool safe=false; if(wreck_k[i]!=0) for(int j=0;j<city_n;j++) if((wreck_k[i]&(1<<j))!=0&&distance(up,city_c[j])*R<city_r[j]) safe=true;
-		if(safe) continue;
-		float s=smoothstep(1.1,0.5,distance(up,wreck_c[i])*R/wreck_r[i]+(mid-0.5)*0.5);
-		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(0.03,0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist);
-		ALBEDO=mix(ALBEDO,vec3(0.2,0.185,0.17)*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
+	if(wreck_n>0){ // 壊した跡: 道も地面も砕けて粉をかぶり、かすれる。模様はどの跡でも同じなので、一度だけ読む
+		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(0.03,0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist); int last=-1;
+		for(int i=0;i<wreck_n;i++){
+			float s=smoothstep(1.1,0.5,distance(up,wreck_c[i])*R/wreck_r[i]+(mid-0.5)*0.5); if(s<=0.0) continue;
+			bool safe=false; if(wreck_k[i]!=0) for(int j=0;j<city_n;j++) if((wreck_k[i]&(1<<j))!=0&&distance(up,city_c[j])*R<city_r[j]) safe=true;
+			if(safe) continue;
+			ALBEDO=mix(ALBEDO,vec3(0.118,0.102,0.084)*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
+			if(wreck_m[i]>0) last=i;
+		}
+		if(last>=0){ // 浅い跡が重なる所では、新しいものだけを刻む。跡の数だけ計算すると重い
+			vec3 at=wreck_c[last], gx=normalize(cross(at,vec3(0.31,0.8,0.52))), gy=cross(at,gx); vec3 soil=ALBEDO; vec2 tip=gash(wreck_m[last],vec2(dot(up,gx),dot(up,gy))*R,wreck_r[last],mid,fine,grain,dist,soil);
+			ALBEDO=soil; NORMAL=normalize(NORMAL-(VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*(gx*tip.x+gy*tip.y),0.0)).xyz);
+		}
 	}
 	float burnt=0.0; for(int i=0;i<dent_n;i++){ // 焼け跡
 		if(dent_k[i]!=0&&spared(dent_k[i],up)) continue;

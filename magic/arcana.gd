@@ -82,7 +82,7 @@ func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
 	if not s.p: return
 	var w := s.position + s.basis * at; r = minf(r * BIG * AREA, REACH)
 	m._break(s.p, s.force.targets(w, r), save, w, r, s.burn if s.burn >= 0 else {FIRE: .9, THUNDER: .5}.get(m._tint, .25), s.force)   # 火の技はよく燃え、雷も火を呼ぶ
-	s.force.scatter(g.fauna, w, r * 4); _hit(s, w, r, 70 * s.k)
+	s.force.chip(w, r); s.force.scatter(g.fauna, w, r * 4); _hit(s, w, r, 70 * s.k)
 
 # 大地をえぐる。遺構のそばと空中では何も起きない
 func _crater(s: Stage, r: float) -> void:
@@ -93,6 +93,11 @@ func _crater(s: Stage, r: float) -> void:
 	s.force.dig(s.position, r, r * .28)
 	if g.on_foot(): g.settle_ship()
 	g.progress.save_soon()
+
+# 穴を開けない技が、地面に残す浅い跡 (見た目だけ)。壊す物が無い野原でも残る
+func _mark(s: Stage, r: float, mark: Scars.Mark) -> void:
+	if not s.p or absf(s.position.length() - s.p.R - s.p.ground(s.position.normalized())) > 4 or s.p.ruin_near(s.position, Planet.HALL + 15): return
+	s.force.wreck(s.position, minf(r * BIG * AREA, REACH), mark); g.progress.save_soon()
 
 # 技を放つ合図。陣も光も出さず、足もとの土が舞うだけ
 func _launch(s: Stage) -> void:
@@ -168,8 +173,8 @@ func boulder() -> void:
 	if s.p:
 		var things := s.force.targets(s.position, minf(26 * k * BIG * AREA, REACH))
 		Fx.script(s, [[.7, func(): _lift(s, things, c)]])
-	Fx.script(s, [[4.0, func():   # 岩塊は砕けず、そのまま縮んで消える。かけらも降らず、穴も残らない
-		_smite(s, Vector3.ZERO, 28 * k)
+	Fx.script(s, [[4.0, func():   # 岩塊は砕けず、そのまま縮んで消える。かけらも降らず、はがされた所が浅くくぼむだけ
+		_smite(s, Vector3.ZERO, 28 * k); _mark(s, 28 * k, Scars.Mark.HOLLOW)
 		Fx.flow(core, func(q): core.scale = Vector3.ONE * r * (1 - q) * (1 - q), .7).tween_callback(core.queue_free)]])
 
 # 黒陽: 光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる
@@ -213,7 +218,7 @@ func _lift(s: Stage, things: Array, c: Vector3) -> void:
 		if s.p.scars.has(f.id): continue
 		s.p.set_broken(f, true)
 		if i >= 28: continue
-		var n := MeshInstance3D.new(); n.mesh = f.mesh(); s.add_child(n)
+		var n := MeshInstance3D.new(); n.mesh = s.p.stumps.upper(f); s.add_child(n)
 		var at := s.transform.affine_inverse() * f.at; var spin := Vector3(randf(), randf(), randf()).normalized(); var turn := randf_range(3, 7)
 		Fx.flow(n, func(q):
 			var out: Vector3 = (at.origin - Vector3(0, at.origin.y, 0)).rotated(Vector3.UP, q * q * 4) * (1 - q * q)
@@ -245,7 +250,7 @@ func lance() -> void:
 			Fx.flow(s, func(q): Fx.span(b, from, from + dir * far, r * (1 - q)), .3).tween_callback(func():
 				for n in b: n.queue_free())]])
 
-# 万剣降臨: 身の丈をはるかに超える鋼の剣が次々に降って突き立つ。土も石も舞わず、穴も残さず、剣は地に沈んで消える
+# 万剣降臨: 身の丈をはるかに超える鋼の剣が次々に降って突き立つ。土も石も舞わず、細い刺し跡だけを残して、剣は地に沈んで消える
 func blades() -> void:
 	var s := _stage(5.0); s.burn = 0; var k := s.k; var z := minf(k, maxf(s.dist / BIG / 55, 1)); var r := minf(22.0 * z, s.dist / BIG * .45); var long := minf(minf(15.0 * z, s.dist / BIG * .4), s.cap * .6)   # 剣の大きさと散る広さは、的までの距離に収める。自分のそばには降らせない
 	_launch(s); _say(s, [[0, "cast", s.grip(), .35], [2.9, "crumble", Vector3.ZERO, .5, .85]])
@@ -260,12 +265,12 @@ func blades() -> void:
 			_shake(.6); if s.p: _hit(s, s.position, r * BIG, 4 * k))
 	_volley(s, tips)
 	Fx.script(s, [[2.9, func():
-		var ash := Shape.shader("steel")   # 剣は柄頭から塵芥になって崩れ、風に散って消える。穴も残さない
+		var ash := Shape.shader("steel")   # 剣は柄頭から塵芥になって崩れ、風に散って消える。残るのは刺し跡だけ
 		for b: MeshInstance3D in swords:
 			b.material_override = ash
 			for j in 2: Shape.spray(s, b.position + b.basis.y * (.2 + .3 * j), Color(.42, .43, .45), 10, long * .3, 1.4, Vector3.UP)
 		Fx.flow(s, func(q): ash.set_shader_parameter("gone", q), 1.1).tween_callback(func(): for b in swords: b.queue_free())
-		_smite(s, Vector3.ZERO, r); if s.p: _hit(s, s.position, r * BIG, 100 * k)]])
+		_smite(s, Vector3.ZERO, r); _mark(s, r, Scars.Mark.STABS); if s.p: _hit(s, s.position, r * BIG, 100 * k)]])
 
 # 片刃の刃を、進む向き way へ立てる。along は根もとから切っ先への向き。刃先 (greatblade の +X) が先頭になり、峰は後ろ、平らな面は進む向きと平行になる
 static func leading(along: Vector3, way: Vector3) -> Basis:
@@ -310,7 +315,7 @@ func roots() -> void:
 		Fx.flow(rb, func(q): Fx.put(rb, "k", minf(q * 3.5, 1.2)); Fx.put(rb, "fade", 1 - smoothstep(.8, 1, q)), 4.5, j * .07).tween_callback(rb.queue_free)
 	if s.p: m._dust(s.p, s.position, Color(.3, .26, .2), 80, r * BIG, 2.0)
 	var steps := [[.3, func():
-		_shake(1.6); _smite(s, Vector3.ZERO, r)
+		_shake(1.6); _smite(s, Vector3.ZERO, r); _mark(s, r, Scars.Mark.ROOTS)
 		for f in g.monsters.list: if s.p and f.pos.distance_to(s.position) < r * BIG + f.big(): f.held = 5.0]]
 	for i in 6: steps.append([.6, func(): _shake(.5); if s.p: _hit(s, s.position, r * BIG, 45 * k)])   # 締め上げる
 	steps.append([.3, func(): _shake(1.8); if s.p: m._dust(s.p, s.position, Color(.3, .26, .2), 120, r * BIG * 1.5, 2.0); _hit(s, s.position, r * BIG, 120 * k)])   # 締め切る。光は出さず、土だけが舞う

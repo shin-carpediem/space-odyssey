@@ -152,7 +152,7 @@ func run() -> void:
 		for wv: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if wv.y > form.lip - 12 and wv.z < form.front() - form.shelf(0) - form.skirt.y - 70 and absf(wv.x / form.spread(-99) - form._river(wv.z / form.spread(-99)).x) > form._reach(wv.z / form.spread(-99)) + .1: dry.append([q.node.get_meta("name"), "網", wv]); break
 	check(dry.is_empty(), "滝の上の川の水面は、川底のすぐ上にある %s" % [dry.slice(0, 8)])
 	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
-	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.get_surface_override_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
+	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.mesh.surface_get_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
 	var blocked := []   # 滝の岩が、扉や街の道にかかる所
 	for q in p.pools:
 		var rock: PackedVector3Array = q.node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var by: Array = p.doors.filter(func(d): return d.position.distance_to(q.node.position) < 400)
@@ -266,7 +266,7 @@ func run() -> void:
 	check(p.chunks[key].things.size() == plot.tree.size() + plot.rock.size() and not plot.wild.is_empty(), "倒木は飾りで、壊せるものには数えない")
 	var big: Array = plot.tree.filter(func(x): return x.basis.y.length() > 1.4 and p.ecotope(x.origin.normalized()) == Planet.Eco.FOREST and p.normal_at(x.origin.normalized()).dot(x.origin.normalized()) > .85)
 	check(big.size() > 0 and big.all(func(x): return plot.wild.litter.any(func(q): return q.origin.distance_to(x.origin) < 1.5)) and plot.wild.fern.any(func(q): return q.origin.distance_to(big[0].origin) < 8), "落ち葉と下草は、大きな木の根もとに集まる")
-	var fine := Vector4i(key.x, p.max_depth, key.z * 4, key.w * 4); var bare := func(w: Dictionary) -> bool: return plot.tree.filter(func(x): return Flora.form_of(x) == 4).all(func(x): return ["shrub", "sprout"].all(func(n): return w.get(n, []).all(func(q): return q.origin.distance_to(x.origin) > 2.6 * x.basis.y.length())))
+	var fine := Vector4i(key.x, p.max_depth, key.z * 4, key.w * 4); var bare := func(w: Dictionary) -> bool: return plot.tree.all(func(x): return ["shrub", "sprout"].all(func(n): return w.get(n, []).all(func(q): return q.origin.distance_to(x.origin) > (2.6 if Flora.form_of(x) == 4 else .7) * x.basis.y.length())))
 	check(bare.call(plot.wild) and range(16).all(func(i): var q := fine + Vector4i(0, 0, i % 4, i / 4); return bare.call(Flora.clear_of(p, p._build(q).wild, Vector3.ZERO, 0.0, q))), "大きな老木の幹に、低木や若木は重ならない")
 	var zig := [Vector3.ZERO, Vector3(0, 1, 0), Vector3(1, 2, 0), Vector3(0, 3, 0)]; var way: Array = Flora.smooth(zig, [4.0, 3.0, 2.0, 1.0])[0]; var turn := func(l: Array) -> float: return range(1, l.size() - 1).map(func(i): return (l[i] - l[i - 1]).angle_to(l[i + 1] - l[i])).max()
 	check(zig.all(func(q): return way.any(func(x): return x.distance_to(q) < .4)) and turn.call(way) < turn.call(zig) * .3, "間近の幹は、点のそばを通る曲線になり、折れて見えない")

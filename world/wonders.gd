@@ -114,10 +114,11 @@ static func _carved(kind: String, name: String, ground: Callable) -> ArrayMesh:
 	if not _made.has(skin):
 		var m := Themes.mat(rock, 0, 0, .95, 7); m.set_shader_parameter("vivid", true); _made[skin] = m
 		if not fire: m.set_shader_parameter("crag", 1.0); m.set_shader_parameter("ground", load("res://world/ground.png"))
+		else: m.set_meta("deep", true)   # 割れ口の色は、頂点の色の平均より濃い溶岩 (cut.gd)
 	st.set_material(_made[skin]); var out := st.commit(); out.set_meta("snow", [at, c]); return out
 
 # --- 立つ面 (footing.gd が尋ねる) --- l は節の座標で、足もとの面に当たった所
-static func kind_of(n: Node3D) -> String: return SITES[SITES.find_custom(func(s): return s[0] == n.get_meta("name"))][3]
+static func kind_of(n: Node3D) -> String: var i := SITES.find_custom(func(s): return s[0] == n.get_meta("name")); return SITES[i][3] if i >= 0 else ""   # 地球のほかの星の異物には、種類がない
 # 湯に浸かる分だけ、足の高さを上げ下げする。石灰棚の湯には胸まで、熱水泉には膝まで
 static func wet(kind: String, l: Vector3) -> float:
 	if kind == "熱水泉": return -.45 * smoothstep(26.0, 14.0, Vector2(l.x, l.z).length())
@@ -171,7 +172,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 			parts.append(_mound(72, func(u, w): return 2.5 * smoothstep(.45, .8, u) * (1 + .3 * w) + 30 * u * u * smoothstep(1.0, .86, u), Shape.shader("spring"), 6, Vector3.ZERO, 40))
 		"氷河": _made[kind] = _upright(Icefield.build(ground)); return _made[kind]
 		"珊瑚礁":   # 浅い海に、色とりどりの珊瑚が輪になって水面へ顔を出す。輪の中は明るい礁湖
-			parts.append(Themes.C(70, 82, 6, 0, -7, 0, Themes.mat(Color(.78, .8, .68), 0, 0, .8, 0), 30)); parts.append(Themes.C(46, 46, .5, 0, -.9, 0, Themes.mat(Color(.3, .8, .78), 0, 0, .1, 9), 30))
+			parts.append(Themes.C(70, 82, 6, 0, -7, 0, Themes.mat(Color(.78, .8, .68), 0, 0, .8, 0), 30)); var lagoon := Themes.mat(Color(.3, .8, .78), 0, 0, .1, 9); lagoon.set_meta("water", true); parts.append(Themes.C(46, 46, .5, 0, -.9, 0, lagoon, 30))   # 水は割れない (breakage.gd)
 			var cols := [Color(.9, .45, .5), Color(.95, .6, .25), Color(.6, .35, .75), Color(.92, .88, .8), Color(.3, .7, .6)]
 			for i in 34:
 				var a := i * TAU / 34 + r.randfn() * .05; var d := r.randf_range(47, 66); var w := r.randf_range(3, 7)
@@ -192,7 +193,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 				var at := Vector3(q * 5.2 + s * 2.6, 0, s * 4.5)
 				if at.length() < 46: parts.append(Themes.C(3.02, 3.02, 22 + 20 * smoothstep(40.0, -30.0, at.x) + r.randf() * 3, at.x, -22, at.z, basalt, 6))
 		"砂丘":   # 風に削られた、稜の立つ大きな砂の山が連なる
-			var sand := Themes.mat(Color(.86, .7, .45), 0, 0, .9, 9)
+			var sand := Themes.mat(Color(.86, .7, .45), 0, 0, .9, 9); sand.set_meta("sand", true)   # 角ばって割れず、なめらかに崩れる (breakage.gd)
 			for i in 6:
 				var at: Vector3 = spot.call(85)
 				parts.append(_mound(r.randf_range(50, 75), func(u, w): return 26 * pow(1 - u, .9) * (1 + .15 * w), sand, i, at))

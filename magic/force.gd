@@ -29,7 +29,9 @@ func _within(c: City, pos: Vector3) -> bool: return c.covers(pos.normalized()) a
 func targets(at: Vector3, r: float) -> Array: return p.things_near(at, r).filter(func(f): return not p.scars.has(f.id) and not spares(f.pos().normalized()))
 
 func dig(at: Vector3, r: float, depth: float) -> void: p.dig(at, r, depth, kept)
-func wreck(at: Vector3, r: float) -> void: p.wreck(at, r, kept)
+# 自然遺産のような大きな物を、かかった所だけ欠けさせる
+func chip(at: Vector3, r: float) -> void: if p.grand: p.grand.strike(at, r, spares)
+func wreck(at: Vector3, r: float, mark := Scars.Mark.NONE) -> void: p.wreck(at, r, kept, mark)
 
 # 逃げるべき所を告げる。戻り値を calm に渡すと、取り消す
 func warn(up: Vector3, r: float) -> Array:

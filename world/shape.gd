@@ -103,6 +103,7 @@ static func spray(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec
 	if col.v > .75: m = spark(col)
 	var chip := PrismMesh.new(); chip.size = Vector3(1.7, 1.2, .8); chip.left_to_right = .3; p.mesh = chip; chip.material = m   # 角ばったかけら。丸い粒だと近くで平たい六角形に見える
 	p.particle_flag_align_y = true   # 飛ぶ向きに寝かせる。でないと全部が同じ向きに並ぶ
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # すぐ消える小さな粒の影は見えないのに、描く回数が倍になる
 	p.one_shot = true; p.amount = n; p.explosiveness = 1; p.lifetime = sec; p.local_coords = true
 	p.spread = 180 if up == Vector3.ZERO else 80; p.direction = Vector3.UP if up == Vector3.ZERO else up
 	p.gravity = -up * speed * .6

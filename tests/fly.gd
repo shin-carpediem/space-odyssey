@@ -10,6 +10,7 @@ func run() -> void:
 	await warp()
 	await core()
 	await crag()
+	await arch()
 
 func flying() -> void:
 	title = "飛行"
@@ -165,3 +166,29 @@ func crag() -> void:
 		check(absf(deep.call(me)) < .1 and absf(deep.call(ship) + 1.5) < .1 and me.distance_to(ship) < 25, "人も船も、岩の面の上にいる (人 %.2f 船 %.2f)" % [deep.call(me), deep.call(ship)])
 		await hold([KEY_W], 1.5); me = g.walker.pos - p.position; check(deep.call(me) < .1, "降りてから歩いても沈まない")
 		await boarded(); check(g.mode == g.Mode.FLY, "また乗って飛べる"); await secs(1)
+
+# 張り出しの下 (地球のアーチと、宙に浮く異物) でも、高さは下の地面から測る。上の面にも下の面にも飛ばされずに、飛んで、降りられる
+func arch() -> void:
+	for name in ["地球", "ガニメデ", "トリトン"]:
+		var p := planet(name); var spots := []
+		for n in p.wonders:
+			var best := []; var side: Vector3 = n.basis.x.normalized(); var up: Vector3 = n.position.normalized()
+			for i in 400:   # 上にも下にも、船の通れるすき間がある所
+				var d: Vector3 = (n.position + side.rotated(up, i * 2.4) * sqrt(i) * 3).normalized(); var low := p.open_ground(d); var top := p.ground(d)
+				if top - low < 16 or absf(p.ground(d, p.R + low + 9) - low) > .1 or low < p.sea + 2: continue
+				var room_: float = p.rocks.reach(d * (p.R + low + 9), d, 200.0); if room_ < 5 or best and best[1] >= room_: continue
+				best = [d, room_, low, top]
+			if best: spots.append([n.get_meta("name")] + best)
+		title = "%sの張り出しの下" % name; print("%s %s" % [title, spots.map(func(q): return "%s %.0f m" % [q[0], q[2]])]); check(not spots.is_empty(), "張り出しがある")
+		for q in spots.slice(0, 4):
+			title = "%s %s" % [name, q[0]]; var dir: Vector3 = q[1]; await ship_at(p, dir, 100)
+			g.ship.position = p.position + dir * (p.R + q[3] + 9); g.ship.speed = 0; g.ship.vel = Vector3.ZERO; await frames(3); var at: Vector3 = g.ship.position - p.position
+			check(absf(g.alt - 9) < 1.5 and absf(at.length() - p.R - q[3] - 9) < 1.5, "高さは下の地面から (計器 %.1f)" % g.alt)
+			var worst := 0.0; var fast := 0.0; var was: Vector3 = at; press(KEY_W, true)
+			for i in 60: await frames(1); at = g.ship.position - p.position; worst = maxf(worst, absf(at.length() - was.length())); fast = maxf(fast, g.ship.speed); was = at
+			press(KEY_W, false); print("%s: 計器 %.1f 一コマの上下 %.2f 一秒後の速さ %.0f" % [title, g.alt, worst, fast]); check(worst < 3, "くぐるあいだに、上下へ飛ばされない (%.2f m)" % worst)
+			await ship_at(p, dir, 100); g.ship.position = p.position + dir * (p.R + q[3] + 9); g.ship.speed = 0; g.ship.vel = Vector3.ZERO; await frames(3); await tap(KEY_F)
+			check(await until(func(): return g.mode == g.Mode.WALK, 5), "張り出しの下に降りられる"); if g.mode != g.Mode.WALK: continue
+			at = g.ship.position - p.position; var me: Vector3 = g.walker.pos - p.position
+			check(absf(at.length() - p.R - p.ground(at.normalized(), at.length()) - 1.5) < .2 and at.length() < p.R + q[4] - 5, "船は張り出しの下の面に立つ"); check(absf(me.length() - p.R - p.wade(me.normalized(), me.length())) < .2 and me.length() < p.R + q[4] - 5, "人も下に立つ (面から %.2f 船から %.1f 上の面まで %.1f 地面 %.1f 海 %.1f)" % [me.length() - p.R - p.wade(me.normalized(), me.length()), me.distance_to(at), p.R + q[4] - me.length(), p.open_ground(me.normalized()) + p.R - me.length(), p.sea])
+			await boarded()
