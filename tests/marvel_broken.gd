@@ -7,11 +7,11 @@ func trials() -> void: hurt(); fit(); spin(); walk(); wait(); ram()
 func hurt() -> void:
 	var w := p.grand; var was := parts.map(func(q): return q.node.mesh); var up := n.position.normalized()
 	for i in 8:
-		var side := n.basis.x.rotated(up, i * TAU / 8 + .3); var from := n.position + up * [6.0, 45.0][i % 2]; var far := from + side * 200; var way := -side; var d := 400.0
+		var side := n.basis.x.rotated(up, i * TAU / 8 + .3); var from: Vector3 = n.position + up * [6.0, 45.0][i % 2]; var far: Vector3 = from + side * 200; var way := -side; var d := 400.0
 		for q in parts: var h: Dictionary = q.cast(far, way); if not h.is_empty(): d = minf(d, far.distance_to(q.at * (h.position as Vector3)))
 		if d < 400: w.strike(far + way * d, 25)
 		for k in 20: if not w._busy.is_empty(): w.settle(true)
-	for q in parts: q.read(true)
+	for q in parts: q.drop(); q.read(true)   # 欠けている途中の形を裏で読んでいたら、終わりの形を読み直す
 	var cut := range(parts.size()).filter(func(i): return parts[i].node.mesh != was[i]).size()
 	print("%s 欠けた部品 %d / %d" % [title, cut, parts.size()]); check(cut > 0, "異物が欠ける"); check(parts.size() == 1 or range(1, parts.size()).any(func(i): return parts[i].node.mesh != was[i]), "回る部分も欠ける")
 

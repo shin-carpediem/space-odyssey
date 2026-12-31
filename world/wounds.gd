@@ -53,7 +53,7 @@ func _node(id: String, n: MeshInstance3D, at: Transform3D, most: float, posts :=
 		n.mesh = whole
 	return add(id, whole, at, func(m: Mesh) -> void: n.mesh = m if m else whole, most, 24, posts, fell, tall)
 
-func _turn() -> void: for q in _spun: var m: MeshInstance3D = q[1]; move(q[0], (m.get_parent() as Node3D).transform * m.transform)
+func _turn() -> void: for q in _spun: var m: MeshInstance3D = q[1]; move(q[0], (m.get_parent() as Node3D).transform.orthonormalized() * m.transform)   # 遠くでは小さく見せているので (Marvels.look)、元の大きさで
 func ray(from: Vector3, dir: Vector3, far: float) -> Vector3: _turn(); return super(from, dir, far)
 
 # 野の扉。えぐれた地面と一緒に動くので、技がかかるたびに、いまの置き場所で載せ直す

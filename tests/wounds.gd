@@ -76,6 +76,6 @@ func marvel() -> void:
 	var h: Breakage.Host = b._spun[0][0]; var n: MeshInstance3D = b._spun[0][1]; var mesh := n.mesh; b._turn(); var edge: Vector3 = range(12).map(func(i): return h.at * Vector3(88, 0, 0).rotated(Vector3.UP, i * TAU / 12)).reduce(func(a, c): return a if a.length() > c.length() else c); b.strike(edge, 20)   # 回るので、縁の決まった点は土の中に来ることがある。いちばん高い所へ
 	check(await until(func(): return h.task < 0 and not h.bites.is_empty(), 20) and n.mesh != mesh, "回る歯車が欠ける")
 	if h.bites.is_empty(): return
-	var into := h.at.affine_inverse(); var was: Vector3 = into * h.bites[0][0]; await secs(2); b._turn(); var now: Vector3 = h.at.affine_inverse() * h.bites[0][0]
+	var into := h.at.affine_inverse(); var was: Vector3 = into * h.bites[0][0]; p.wonders[0].visible = true; Marvels.turn(p, 2, []); b._turn(); var now: Vector3 = h.at.affine_inverse() * h.bites[0][0]
 	check(was.distance_to(now) < .1 and not h.at.is_equal_approx(into.affine_inverse()), "欠けは、歯車と一緒に回る"); check(range(3, b._spun.size()).all(func(i): return b._spun[i][0].bites.is_empty()), "ほかの場所の異物は、欠けない")
 	b.heal(edge, 200, 0); b.heal(edge, 200, 1); check(h.bites.is_empty() and n.mesh == mesh, "戻る")
