@@ -292,7 +292,7 @@ func run() -> void:
 			check(sk.size() == 1 and sp.moves().keys().all(func(b): return sk[0].find_bone(b) >= 0), "体型 " + sp.name)
 			model.free()
 	check(names.size() == Species.total(), "種名の重複")
-	for k in Themes.INFO: check(Species.TABLE.has(k), "生き物がいない: " + k)
+	for k in Themes.TOWNS: check(Species.TABLE.has(k), "生き物がいない: " + k)
 	var fa := Fauna.new()
 	var kinds := {}
 	for spot in [Planet.latlon(50, 60), Planet.latlon(45, 50), Planet.latlon(5, -140), p.cities[2].center, p.cities[0].beside(PI, 120)]:   # 終わりは、東京の西の草の野。ノウサギに会うまで待つ

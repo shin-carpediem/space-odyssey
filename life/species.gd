@@ -11,16 +11,8 @@ const TABLE := {
 		["エアホッパー", "hopper", "cfe8ff", "4fd0ff", .5, 2, "反重力の脚で、ビルの谷間を跳ねまわる。"], ["ネオンフィッシュ", "fish", "9fe8ff", "ff7ad0", .7, 1, "運河を光の帯にして泳ぐ。"]],
 	"cyber": [["ネオンドブネズミ", "hopper", "2a2438", "ff2aa8", .4, 0, "ケーブルをかじって光るようになった。"], ["電脳ガラス", "bird", "17171f", "20e8ff", .7, 0, "目に映ったものを記録しているという噂。"], ["六脚サイバークラブ", "crab", "34304a", "ff2aa8", .9, 1, "廃棄部品で殻を作る。"],
 		["ホロネコ", "quad", "20203a", "20e8ff", .5, 2, "半分は映像。なでると少しだけ手がすり抜ける。"], ["データクラゲ", "jelly", "301848", "ff2aa8", .9, 1, "街の電波を食べて、ゆっくり明滅する。"]],
-	"ancient": [["金角の聖鹿", "deer", "f3ead6", "f0b73a", 1.2, 1, "神殿の使いとされ、狩る者はいない。"], ["石背ガメ", "turtle", "8f8a72", "5e7a4c", 1.1, 1, "背中の苔は数百年もの。"], ["オリーブバト", "bird", "d6dcc6", "7d8f56", .4, 0, "祭りの日にいっせいに放たれる。"],
-		["神殿ネコ", "quad", "d8c8a8", "8a6a3a", .5, 2, "柱の影で昼寝をするのが仕事。"], ["白ヒツジ", "sheep", "f5f0e2", "6a5a48", .8, 1, "丘の神殿まで、列になって登っていく。"]],
 	"steam": [["真鍮ヤモリ", "turtle", "b9823a", "4a3322", .6, 1, "配管のぬくもりが大好き。", "lizard"], ["ススウサギ", "hopper", "3a3431", "d08a3a", .5, 0, "煙突のすすで真っ黒。洗うと白い。"], ["歯車バト", "bird", "8f8378", "d9a54a", .5, 1, "体内時計が本物の時計。"],
-		["蒸気ネコ", "quad", "4a4038", "d08a3a", .5, 2, "ボイラーの上がお気に入りの寝床。"], ["ブリキガニ", "crab", "9a7a48", "5a4030", .8, 1, "関節に油をさすと、機嫌よく横歩きする。"]],
-	"machine": [["掃除機アルマジロ", "turtle", "8a9099", "ff8a20", .7, 1, "塵を求めて歩きつづける。"], ["溶接グモ", "crab", "4a4f58", "ff8a20", 1.1, 0, "壊れた仲間を見つけると直す。", "spider"], ["ドローンバード", "bird", "b8bec6", "ff6a10", .7, 1, "羽ばたく必要はないが、気分で羽ばたく。"],
-		["四足運搬機", "quad", "6f757e", "ffb040", 1.4, 2, "荷物がないと、少しさびしそう。"], ["歯車ガニ", "crab", "7a7068", "ffb040", .8, 1, "かみ合う相手を探して、横に歩きつづける。"]],
-	"crystal": [["晶角獣", "deer", "a8a4ff", "ff9af0", 1.2, 0, "角が共鳴して歌をうたう。"], ["光クラゲ", "jelly", "c9a8ff", "8ff0ff", 1.3, 1, "星の光をたべて、夜に吐き出す。"], ["プリズムガニ", "crab", "8fe0ff", "ff9af0", .7, 1, "殻を通った光は虹になる。"],
-		["宝石ウサギ", "hopper", "c8f0ff", "ff9af0", .5, 2, "跳ねるたびに、澄んだ音が鳴る。"], ["結晶ドリ", "bird", "d0c8ff", "8ff0ff", .6, 1, "羽ばたきが、光の粉をまく。"]],
-	"colony": [["月ウサギ", "hopper", "f4f4f6", "ffb8c8", .6, 2, "本当にいた。餅はつかない。"], ["クレーターガニ", "crab", "a8a6a2", "5a5a60", .8, 0, "岩のふりをして何日も動かない。"], ["ドームネコ", "quad", "e8e8ec", "8ab0ff", .5, 2, "低重力で、天井まで跳ぶ。"],
-		["荷運びガメ", "turtle", "b0b0b4", "ffcc50", .9, 1, "基地の資材を、文句も言わずに運ぶ。"], ["観測ドリ", "crane", "e0e0e4", "8ab0ff", .8, 1, "アンテナの向きを、首で指して教える。"]]}
+		["蒸気ネコ", "quad", "4a4038", "d08a3a", .5, 2, "ボイラーの上がお気に入りの寝床。"], ["ブリキガニ", "crab", "9a7a48", "5a4030", .8, 1, "関節に油をさすと、機嫌よく横歩きする。"]]}
 enum { TIMID, CALM, FRIENDLY }   # 性格: 臆病 / のんびり / 人なつこい
 # 体型ごとの動き方。書いていないものは walk
 const MOVE := {"bird": "fly", "jelly": "float", "fish": "swim", "dolphin": "swim", "whale": "swim", "hopper": "hop"}
@@ -43,7 +35,7 @@ func _init(habitat: String, row: Array) -> void:
 	move = MOVE.get(plan, "walk"); id = home + ":" + name
 
 static func of(habitat: String) -> Array:
-	if not _known.has(habitat): _known[habitat] = TABLE[habitat].map(func(row): return Species.new(habitat, row))
+	if not _known.has(habitat): _known[habitat] = TABLE.get(habitat, []).map(func(row): return Species.new(habitat, row))
 	return _known[habitat]
 
 static func total() -> int:
@@ -81,7 +73,7 @@ func sculpt() -> Node3D:
 			var g := Themes.glass(Color(Color(skin), .55)); g.emission_energy_multiplier = .8
 			_mats = [g, Themes.mat(Color(accent), 1.6)]
 		else:
-			_mats = [Shape.shader("fur", {"skin": Color(skin), "accent": Color(accent), "coat": COAT.get(model(), COAT.get(plan, 0)), "glow": .35 if home in ["crystal", "cyber", "machine"] else 0.0, "seed": float(id.hash() % 97)}), Themes.mat(Color(.02, .02, .025), 0, 0, .12)]
+			_mats = [Shape.shader("fur", {"skin": Color(skin), "accent": Color(accent), "coat": COAT.get(model(), COAT.get(plan, 0)), "glow": .35 if home == "cyber" else 0.0, "seed": float(id.hash() % 97)}), Themes.mat(Color(.02, .02, .025), 0, 0, .12)]
 	var n: Node3D = load("res://creatures/%s.glb" % model()).instantiate()
 	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, _mats[i])
