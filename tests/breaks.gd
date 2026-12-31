@@ -99,12 +99,14 @@ var told := []
 var slow := 0   # いちばん長くかかった削りのミリ秒
 var shown: Mesh
 const TALL := 60.0
-# 星の中心から 1000m の地面に立つ、高さ 60・幅 40 の岩山
-func hill(note := {}) -> Breakage.Host:
+func fresh(note := {}) -> void:
 	if b: b.free()
 	told = []; shown = null; b = Breakage.new(); b.log = note; root.add_child(b)
 	b.ground = func(_d): return 1000.0
 	b.broke = func(at, out, r, ma): told.append([at, out, r, ma])
+# 星の中心から 1000m の地面に立つ、高さ 60・幅 40 の岩山
+func hill(note := {}) -> Breakage.Host:
+	fresh(note)
 	var ma := Themes.mat(Color(.4, .3, .2), 0, 0, .9, 7)
 	return b.add("山", Shape.merge([[Shape.box(40, TALL, 40), Shape.at(TALL / 2 - 5), ma]]), Transform3D(Basis(), Vector3(0, 1000, 0)), func(m): shown = m)
 func done() -> void:
@@ -193,9 +195,7 @@ func rows() -> void:
 	var ball := SphereMesh.new(); ball.radius = 10; ball.height = 20; var a := ball.get_mesh_arrays(); var of := Cut.Solid._clumps(a); var full: int = a[Mesh.ARRAY_INDEX].size()
 	var shed := func(r: float) -> int: var o := Vector3.ONE * r * 2; return Cut._shed(a, of, Cut.chunk(Vector3(10, 0, 0), r, 3), Vector3(10, 0, 0) - o, Vector3(10, 0, 0) + o)[Mesh.ARRAY_INDEX].size()
 	var few: int = shed.call(4.0); check(few < full and few > full * .7, "緑は、かかった所だけが欠ける %d / %d" % [few, full]); eq(shed.call(24.0), 0, "大きくかかれば、塊ごと落ちる")
-	if b: b.free()
-	b = Breakage.new(); root.add_child(b); told = []; b.ground = func(_d): return 1000.0
-	b.broke = func(at, out, r, ma): told.append([at, out, r, ma])
+	fresh()
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Shape.merge([[Shape.box(.3, 1.2, .3), Shape.at(.5), Themes.mat(Color(.4, .3, .2), 0, 0, .9, 7)]]); mm.instance_count = 3
 	var at := range(3).map(func(i): return Transform3D(Basis.from_scale(Vector3(60, 80, 40)), Vector3(i * 60, 1000, 0)))   # 画面のない試験では、MultiMesh に置いた場所を読み戻せない。元の一つが隠れることは、撮影で見る
 	var all := range(3).map(func(i): return b.add_one("柱%d" % i, mm, i, at[i]))
@@ -209,9 +209,7 @@ func rows() -> void:
 
 func posts() -> void:
 	title = "折れる柱"
-	if b: b.free()
-	told = []; shown = null; b = Breakage.new(); root.add_child(b); b.ground = func(_d): return 1000.0
-	b.broke = func(at, out, r, ma): told.append([at, out, r, ma])
+	fresh()
 	var ma := Themes.mat(Color(.5, .48, .4), 0, 0, .9, 7); var h := b.add("列", Shape.merge(range(6).map(func(i): return [Shape.box(2, 14, 2), Shape.at(6, i * 10), ma])), Transform3D(Basis(), Vector3(0, 1000, 0)), func(m): shown = m, INF, 4, range(6).map(func(i): return [Vector3(i * 10, 0, 0), Vector3(i * 10, 13, 0), 1.0]), 3)
 	var snapped := func() -> Array: return h.bites.filter(func(q): return q[2] < 0)
 	b.hit(Vector3(10, 1005, 1), .9); await done(); eq(snapped.call().size(), 0, "幹より小さな技では折れない")
