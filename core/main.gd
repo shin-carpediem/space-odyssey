@@ -106,20 +106,22 @@ func load_system(id: int, at := Progress.EARTH) -> void:
 		p.setup(b, id, progress.scars)
 		planets.append(p)
 	_make_wormholes()
-	# 目的の天体を正面に見る位置に出現
-	var tgt := planets[at if id == Galaxy.START else 0]
-	var to_sun := -tgt.position.normalized() if tgt.position.length() > 1 else Vector3(.3, .25, 1).normalized()
+	heavens.enter_system(progress.systems, s)
+	_appear(planets.filter(func(p): return p.body.index == at)[0] if id == Galaxy.START else planets[0])
+	progress.save()
+
+# その天体を正面に見る宇宙に、船を出す
+func _appear(tgt: Planet) -> void:
+	var to_sun := (star.position - tgt.position if star else Vector3(.3, .25, 1)).normalized()
 	var side := to_sun.cross(Vector3.UP).normalized()
-	var dist := tgt.R * (3.0 if id != 0 else 9.0)
+	var dist := tgt.R * (9.0 if tgt.body.type == "hole" else 3.0)
 	ship.position = tgt.position + (Gem.CROWN * tgt.R * 2.2 if tgt.body.gem else (to_sun * .75 + side * .75 + Vector3.UP * .25).normalized() * dist)   # エウロパでは、水晶の峰の土地の真上
 	ship.look_at_from_position(ship.position, tgt.position + side * tgt.R * .5)
 	ship.cam_rot = ship.quaternion
 	ship.speed = 60; ship.vel = Vector3.ZERO
 	mode = Mode.FLY
-	heavens.enter_system(progress.systems, s)
 	shift_origin(ship.position)
 	near = null
-	progress.save()
 
 func _make_star(col: Color) -> void:
 	star = Node3D.new()
@@ -145,23 +147,34 @@ func shift_origin(by: Vector3) -> void:
 		c.position -= by
 	walker.pos -= by
 
-func jump_error(id: int) -> String:
-	return progress.jump_error(id) if mode == Mode.FLY else "宇宙船に乗っている時だけワープできる"
+# いま、そのそばにいる星の名。いちばん大きく見える星で、どの星からも離れていれば空
+func landmark() -> String:
+	var far := func(p: Planet) -> float: return cam.position.distance_to(p.position) / p.R
+	var p: Planet = planets.reduce(func(a, b): return a if far.call(a) < far.call(b) else b); return p.body.name if far.call(p) < 5 else ""
 
-func jump(id: int) -> void:
-	if jump_error(id) != "": return
+# to は、太陽系の中の行き先。空なら、星系だけを選んでいる
+func jump_error(id: int, to := "") -> String:
+	if mode != Mode.FLY: return "宇宙船に乗っている時だけワープできる"
+	return progress.jump_error(id) if to == "" or id != progress.sys_id else "現在地" if to == landmark() else ""
+
+func jump(id: int, to := "") -> void:
+	if jump_error(id, to) != "": return
+	var inside := id == progress.sys_id
 	mode = Mode.WARP
 	var t := create_tween()
 	t.tween_method(hud.set_warp.bind(0.0), 0.0, 1.0, .9)
 	t.tween_interval(1.0)
 	t.tween_method(func(w): hud.set_warp(1.0, w), 0.0, 1.0, .35)
 	t.tween_callback(func():
-		load_system(id); ahead = Ahead.new(planets, star, null, ship.global_position); ahead.hop()
+		if inside: fauna.clear(); monsters.clear(); _appear(planets.filter(func(p): return p.body.name == to)[0])   # 同じ星系の中なら、作り直さずに船だけを移す
+		else:
+			load_system(id, Galaxy.bodies(id).filter(func(b): return b.name == to)[0].index if to else Progress.EARTH); ahead = Ahead.new(planets, star, null, ship.global_position)
+		ahead.hop()
 		mode = Mode.WARP)
 	t.tween_interval(.15)
 	t.tween_callback(func():
 		mode = Mode.FLY
-		hud.say(progress.here().name + (" ── 銀河の中心" if id == 0 else " に到着"), 5)
+		hud.say((to if to else progress.here().name) + (" ── 銀河の中心" if id == 0 else " に到着"), 5)
 		if id == 0: hud.say("恐れるな。光の輪の中心へ飛び込め", 10))
 	t.tween_method(func(w): hud.set_warp(w, w), 1.0, 0.0, .8)
 

@@ -132,6 +132,14 @@ func warp() -> void:
 	await until(func(): return g.mode == g.Mode.FLY, 8)
 	await frames(2)
 	eq(g.near.body.name, "地球", "地球に帰る")
+	eq(Orrery.AT.keys(), Galaxy.bodies(Galaxy.START).map(func(b): return b.name).filter(func(n): return n in Orrery.AT), "星図の並びは、本物の並び"); eq(Orrery.AT.size(), g.planets.size(), "星図に、太陽系の星がすべて出る")
+	old = g.planets[0]; var star: Node3D = g.star; var home := planet("地球"); var gap: Vector3 = old.position - home.position; eq(g.landmark(), "地球"); eq(g.jump_error(1, "地球"), "現在地")
+	for n: String in Orrery.AT.keys().filter(func(q): return q != "地球") + ["地球"]:
+		eq(g.jump_error(1, n), "", n + "へ行ける"); g.jump(1, n); check(await until(func(): return g.mode == g.Mode.FLY, 8), "着く"); await frames(2); var p := planet(n)
+		eq(g.landmark(), n, "選んだ星のそばに出る"); eq(g.jump_error(1, n), "現在地"); check((-g.ship.basis.z).dot((p.position - g.ship.position).normalized()) > .9 and g.planets.all(func(q): return g.ship.position.distance_to(q.position) > q.R * 1.5), "%s を正面に見て、どの星にもめりこまない" % n)
+	check(is_instance_valid(old) and g.star == star and (old.position - home.position).distance_to(gap) < 1, "同じ太陽系の中なら、星を作り直さない")
+	var at: Vector3 = g.ship.position - home.position; await hold([KEY_W], 1); check((g.ship.position - home.position).distance_to(at) > 10, "着いたら、自分で飛べる")
+	g.jump(0); await until(func(): return g.mode == g.Mode.FLY, 8); g.jump(1, "土星"); await until(func(): return g.mode == g.Mode.FLY, 8); await frames(2); eq(g.landmark(), "土星", "銀河の中心からも、星を選んで行ける")
 
 func core() -> void:
 	title = "中心核"

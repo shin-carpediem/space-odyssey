@@ -32,7 +32,7 @@ Godot 4 製の3Dオープンワールド宇宙探査ゲーム。地球から宇�
 
 赤い一枚岩 (ウルル) の壁には、浅い縦の溝と、水平の地層の帯があります。ヨセミテは、頂の丸い灰色の花こう岩です。
 
-降りられる星は、太陽系の8つです: 地球、月、水星、金星、火星、ガニメデ、トリトン、エウロパ。それぞれに違う文明があります。太陽系の外にあるのは、銀河の真ん中の中心核だけです。星図 (M) で行き先を選べます。
+降りられる星は、太陽系の8つです: 地球、月、水星、金星、火星、ガニメデ、トリトン、エウロパ。それぞれに違う文明があります。太陽系の外にあるのは、銀河の真ん中の中心核だけです。星図 (M) を開くと、太陽と、降りられる8つの星と、4つのガスの星が、それぞれの姿の小さな絵で並びます。星を選んで「ワープする」と、そのそばの宇宙へ出ます (ガスの星へも行けますが、降りられません)。引くと銀河の図になり、寄ると太陽系の図に戻ります。自分で船を飛ばして行くこともできます。
 
 地球の極地と氷河のあたりの夜空には、オーロラがかかります。緑の光の幕が何枚も、空を横切ってゆっくり波打ち、雪と氷にうっすら映ります。ほかの土地には出ません。
 
@@ -195,7 +195,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | X / □ | 着陸 | 話す・なでるなど |
 | Y / △ | 視点の切り替え | |
 | 十字キー、RB / R1 | 魔法を選ぶ、唱える | 同じ |
-| VIEW / CREATE | 星図 (右スティックで星、十字キーと A で決定) | 同じ |
+| VIEW / CREATE | 星図 (右スティックを倒した向きの星へ移る、十字キーと A で決定、LT / RT で銀河の図と太陽系の図) | 同じ |
 | MENU / OPTIONS | 一時停止と設定 | 同じ |
 | LB / L1 | 説明の表示 | 同じ |
 
@@ -211,7 +211,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | 跳 / 避 / 走 | ジャンプ・噴射 / 回避 / 走る・ブースト (押すたびに切り替え) |
 | F | 話す・なでる・着陸 |
 | 左上の技の絵に触れる | その技を選ぶ |
-| 星図で、二本の指を広げる・狭める | 拡大・縮小 |
+| 星図で、二本の指を広げる・狭める | 太陽系の図・銀河の図、拡大・縮小 |
 | 図 / ≡ / 説 / 視 | 星図 / 設定 / 操作の説明を出す・隠す / 船の視点 |
 
 小さな画面では文字とボタンが大きくなります。ブラウザの「ホーム画面に追加」で入れると、アドレスバーのない全画面・横向きで開きます。3D は軽くするために粗めに描きます。古い機種では重いことがあります。
@@ -238,6 +238,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 - セーブの形: 変えたら `core/progress.gd` の `VERSION` を上げます。ひとつ前の記録は `save.json.bak` に残ります
 - 生き物の追加: `life/species.gd` の `TABLE` に1行。地球の動物は、加えて `creatures/earth/animals.py` に体と塗りを1つ、`life/pelt.gd` の `LOOK` に毛並みと目を1行
 - 地球の動物の見た目: `ARGS='KIND=bear&VIEW=顔,全身' tests/shot/run.sh pelts` で一種ずつ、顔・全身・10m から撮ります (`OLD=1` で前の体)。群れのそばの重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh herd`
+- 星図の見た目と、星図で飛んだ先の眺め: `tests/shot/run.sh map` (`ARGS='ONLY=図'` で星図だけ)。星の姿を変えたら、`tests/shot/run.sh orbs` のあとで `uv run --with pillow --with numpy python tests/shot/orbs.py build/shot/orbs` と打つと、星図の小さな絵 (`ui/orbs.webp`) が新しくなります
 - 音を録る: `SCENE=forest OUT=/tmp godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd` で、その場面の音を wav に書きます (音量のつまみの手前の大きさ)
 - 音を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]`。ほかの星の音の、鳴り出しのゆるやかさは `GENTLE`。環境音と足音それぞれの全体の大きさは `sound/sound.gd` の先頭の `AROUND` と `STEPS` (dB。両方を動かすときは `default_bus_layout.tres` の `ceiling_db` も同じだけ)、場面ごとの音量は `_listen`
 - 技の音: 素は `sound/make.py` の `SPELLS`、全体の大きさと同時に鳴る数は `sound/spells.gd` の `LEVEL` と `MOST`、鳴る時刻は `magic/arcana.gd` の各技の `_say` の行 (見た目と同じ時計で進む)、隕石と再生だけは、`magic/magic.gd` から `sound/spells.gd` の `meteor` と `mend` へ渡す時刻表 (陣が開く・押し出される・落ちる・当たる、塵が浮く・集まる・組み上がる・終わる)。録るときは `SCENE=spells` (全部の技を順に) か `SCENE=barrage` (嵐の岸で連発)
@@ -279,7 +280,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | `player/` | `ship.gd` / `cockpit.gd` / `walker.gd` | 操縦と船体 / 操縦席 / 徒歩 |
 | `magic/` | `magic.gd` / `arcana.gd` / `fx.gd` / `force.gd` / `haven.gd` / `dome.gd` | 呪文 / 岩・水・鋼・光条などの大技 / 技の部品 / 技の力が大地へ届く出口 / 守りの円の決まり / 円の姿 |
 | `sound/` | `sound.gd` / `spells.gd` / `make.py` / `*.ogg`・`*.wav` | 場面に合わせた音の出し入れと足音 / 技の音 (左右、遠さ、重なり) / 音を式から作る道具 / その結果 |
-| `ui/` | `hud.gd` / `menu.gd` / `touch.gd` | 画面表示と星図 / 一時停止の画面 / 画面のボタン |
+| `ui/` | `hud.gd` / `orrery.gd` / `menu.gd` / `touch.gd` | 画面表示と星図 / 星図の太陽系の図 / 一時停止の画面 / 画面のボタン |
 | `creatures/` | `*.glb` / `moves.json` / `make.py`・`beasts.py` / `perch.json`・`perch.py` | 生き物の体と動き / それを彫って骨を入れる道具 (`beasts.py` は鉱脈蛇と泥甲獣) / 体に物を付ける位置と、それを拾う道具 (`uv run --with numpy --with scikit-image --with fast-simplification python creatures/make.py creatures` で作り直せる) |
 | `creatures/earth/` | `*.glb` / `*.png` / `animals.py` ほか | 地球の動物の体と、毛並みや模様の絵 / それを彫って塗る道具。素材はすべてこの道具で自作 (`uv run --with numpy --with scipy --with scikit-image --with fast-simplification --with xatlas --with pillow python creatures/earth/animals.py` で作り直せる) |
 | `shaders/` / `fonts/` | | 地形・光・毛並みなどの描き方 / 文字 |

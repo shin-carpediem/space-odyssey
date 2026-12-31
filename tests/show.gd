@@ -104,8 +104,13 @@ func touching() -> void:
 	var bs := g.hud._pads(); check(bs.size() > 5, "ボタンがある")
 	for r in g.hud.taken.filter(func(r): return r not in bs and r.size.x < 1000): check(bs.all(func(b): return not b.intersects(r)), "ボタンに何も重ならない %s" % r)
 	apart(); credit("スマホ")
-	g.set_map(true); await frames(2); check(g.hud.info.text.contains("触れて") and not g.hud.info.text.contains("クリック") and not g.hud.info.text.contains("ホイール"), "星図の説明も、触る操作のもの")
-	var z: float = g.hud.zoom
+	for s: Vector2 in [Vector2(1600, 900), Vector2(1280, 900), Vector2(2100, 900), Vector2(1298, 600), Vector2(1039, 480), g.hud.map.size]:   # パソコン、縦に長い画面、横に長い画面、スマホ (文字の大きさは、ふつうと、いちばん大きい時)
+		var all := Orrery.AT.keys(); var names := {}; for n: String in all: names[n] = Orrery.label(n, s, g.hud.width(Orrery.called(n, n), Orrery.FONT))
+		for n: String in all:
+			var r: Rect2 = names[n]; var p := Orrery.spot(n, s); eq(Orrery.pick(p, s), n, "指で選べる %s" % s); check(Rect2(Vector2.ZERO, s - Vector2(0, 4)).encloses(r) and not r.intersects(Rect2(15, 15, 370, 440)) and not Rect2(15, 15, 370, 440).has_point(p), "%s の名が、画面の中で、板に隠れない %s" % [n, s])
+			for o: String in all: if o != n: check(not r.intersects(names[o]) and (p.distance_to(Orrery.spot(o, s)) > Orrery.half(n, s) + Orrery.half(o, s)) and Orrery.spot(o, s).distance_to(Orrery.spot(o, s).clamp(r.position, r.end)) > Orrery.half(o, s), "%s と %s が重ならない %s" % [n, o, s])
+	g.set_map(true); await frames(2); check(g.hud.solar and g.hud.info.text.contains("触れて") and not g.hud.info.text.contains("ホイール"), "太陽系の図の説明も、触る操作のもの"); g.hud.zoom_by(.5); check(g.hud.info.text.contains("触れて") and not g.hud.info.text.contains("クリック") and not g.hud.info.text.contains("ホイール"), "星図の説明も、触る操作のもの")
+	var z: float = g.hud.zoom; check(not g.hud.solar, "狭めると、銀河の図")
 	for q in [[0, Vector2(300, 200)], [1, Vector2(400, 200)]]: var e := InputEventScreenTouch.new(); e.index = q[0]; e.position = q[1]; e.pressed = true; pads._input(e)
-	var d := InputEventScreenDrag.new(); d.index = 1; d.position = Vector2(500, 200); pads._input(d); near_eq(g.hud.zoom / z, 2, .01, "二本の指を広げると拡大")
+	var d := InputEventScreenDrag.new(); d.index = 1; d.position = Vector2(500, 200); pads._input(d); near_eq(g.hud.zoom / z, 2, .01, "二本の指を広げると拡大"); g.hud.zoom_by(9); check(g.hud.solar, "寄ると、太陽系の図")
 	g.set_map(false); Controls.touch = false

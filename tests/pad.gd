@@ -82,6 +82,10 @@ func star_map() -> void:
 	title = "パッドで星図"
 	await boarded()
 	await push(JOY_BUTTON_BACK); check(g.hud.map_open, "VIEWで開く")
+	check(g.hud.solar and g.hud.goal == "", "太陽系の図で開く"); await lean(JOY_AXIS_RIGHT_X, 1, .1); check(g.hud.goal not in ["", "地球"] and not g.hud.jump_btn.disabled, "右スティックで、隣の星へ移る " + g.hud.goal)
+	var got := {"地球": true}   # どの星へも、隣へ隣へと移って届く
+	for turn in 12: for n: String in got.keys(): for i in 16: got[Orrery.beside(n, Vector2.from_angle(i * TAU / 16), g.hud.map.size)] = true
+	eq(got.size(), Orrery.AT.size(), "どの星も選べる"); g.hud.zoom_by(.5); check(not g.hud.solar, "引くと、銀河の図")
 	g.hud.map_c = Vector2(g.progress.systems[-1].pos.x, g.progress.systems[-1].pos.z)
 	await lean(JOY_AXIS_RIGHT_X, 1, .1); check(g.hud.sel > 0, "右スティックで星を選ぶ")
 	g.hud.sel = -1

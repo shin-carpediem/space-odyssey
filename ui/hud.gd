@@ -24,9 +24,14 @@ var menu := Menu.new()
 var map_c := Vector2.ZERO
 var zoom := 2.2
 var sel := -1
+var solar := false           # 星図が、太陽系の図か。引くと銀河の図、寄るとまた太陽系の図
+var goal := ""              # 太陽系の図で選んだ星
+var _turn := 1.0             # 図が切りかわってからの明るさ
+var _flick := 0.0            # パッドで次の星へ移るまでの秒
 var jump_btn := Button.new()
 var info := Label.new()
 const HELP := 25.0
+const CLOSE := 3.5           # 銀河の図でここまで寄ると、太陽系の図になる
 const FAINT := .8            # いちばん遠い名札の濃さ。これより淡いと、昼の空で読めない
 const CY := Color(.55, .88, 1)
 const PLATE := Color(.02, .02, .08, .5)   # 文字の下に敷く板。明るい空の上でも読めるように
@@ -58,13 +63,13 @@ func _ready() -> void:
 	info.custom_minimum_size.y = 250
 	panel.add_child(info)
 	jump_btn.pressed.connect(func():
-		var id := sel
+		var id := sel; var to := _to()
 		g.set_map(false)
-		g.jump(id))
+		g.jump(id, to))
 	panel.add_child(jump_btn)
 	var home := Button.new()
 	home.text = "地球へ帰還する"
-	home.pressed.connect(func(): sel = Galaxy.START; _refresh(); if not jump_btn.disabled: jump_btn.pressed.emit())
+	home.pressed.connect(func(): sel = Galaxy.START; goal = "地球"; _refresh(); if not jump_btn.disabled: jump_btn.pressed.emit())
 	panel.add_child(home)
 	menu.g = self.g; menu.theme = th
 	add_child(menu)
@@ -102,7 +107,7 @@ func tick(dt: float) -> void:
 	msgs = msgs.filter(func(m): return m[1] > 0)
 	c.queue_redraw()
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: touched = true
-	if map_open: _pad_map(dt); map.queue_redraw()
+	if map_open: _turn = minf(1, _turn + dt * 4); _pad_map(dt); map.queue_redraw()
 
 func text(ci: Control, p: Vector2, t: String, size := 17, col := Color.WHITE, center := false, wrap := -1.0, edge := true) -> void:
 	t = Controls.glyphs(t); size = maxi(size, SMALL)
@@ -332,22 +337,36 @@ func set_map(on: bool) -> void:
 	map_open = on
 	map.visible = on
 	if on:
-		zoom = minf(map.size.x - 400, map.size.y) / (Galaxy.RADIUS * 2.3)   # 銀河がまるごと、左の説明の右に収まるように開く
-		map_c = Vector2(-200 / zoom, 0)
-		sel = -1
-		_refresh()
+		_show_map(g.progress.sys_id == Galaxy.START)
 		panel.get_child(2).grab_focus()   # パッドの十字キーで選べるように
 
-# パッド: 右スティックで星図を動かし、中央にいちばん近い星を選ぶ。引き金で拡大縮小
+func _show_map(near: bool) -> void:
+	solar = near; sel = -1; goal = ""; _turn = 0
+	zoom = CLOSE if solar else minf(map.size.x - 400, map.size.y) / (Galaxy.RADIUS * 2.3)   # 銀河がまるごと、左の説明の右に収まるように開く
+	map_c = Vector2(-200 / zoom, 0)
+	_refresh()
+func zoom_by(by: float) -> void:
+	zoom = clampf(zoom * by, .35, CLOSE)
+	if solar and zoom < CLOSE * .8 or not solar and zoom == CLOSE: _show_map(not solar)
+func _to() -> String: return goal if sel == Galaxy.START else ""
+
+# パッド: 右スティックで星図を動かし、中央にいちばん近い星を選ぶ (太陽系の図では、倒した向きの隣の星へ移る)。引き金で拡大縮小
 func _pad_map(dt: float) -> void:
 	var zoom_in := Input.get_axis("boost", "fire") if Controls.pad else 0.0
-	if zoom_in != 0: zoom = clampf(zoom * exp(zoom_in * dt * 1.5), .35, 8)
+	if zoom_in != 0: zoom_by(exp(zoom_in * dt * 1.5))
 	var v := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	_flick = maxf(0, _flick - dt) if v.length() > .3 else 0.0
+	if solar:
+		if v.length() > .5 and _flick == 0: _flick = .35; sel = Galaxy.START; goal = Orrery.beside(goal if goal else g.landmark() if g.landmark() else "地球", v, map.size); _refresh()
+		return
 	if v == Vector2.ZERO: return
 	map_c += v * 500 * dt / zoom
 	_select(map.size / 2)
 
 func _select(at: Vector2) -> void:
+	if solar:
+		var hit := Orrery.pick(at, map.size); if hit: sel = Galaxy.START; goal = hit; _refresh()
+		return
 	var best := 22.0 if not Controls.pad else 60.0
 	for s in g.progress.systems:
 		var q: float = _scr(s.pos).distance_to(at)
@@ -360,32 +379,41 @@ func _scr(p: Vector3) -> Vector2:
 func _refresh() -> void:
 	jump_btn.disabled = true
 	jump_btn.text = "行き先の星を選択"
-	info.text = "右スティックで星を選択\nLT/RT: 拡大縮小\n十字キーと決定で実行" if Controls.pad else "星に触れて選択\n二本の指を広げる・狭める: 拡大縮小\n指でなぞる: 移動" if Controls.touch else "星をクリックして選択\nホイール: 拡大縮小\nドラッグ: 移動"
+	var how := ["右スティックで星を選択", "LT", "LT/RT: 拡大縮小\n十字キーと決定で実行"] if Controls.pad else ["星に触れて選択", "二本の指を狭める", "二本の指を広げる・狭める: 拡大縮小\n指でなぞる: 移動"] if Controls.touch else ["星をクリックして選択", "ホイールを手前に回す", "ホイール: 拡大縮小\nドラッグ: 移動"]
+	info.text = how[0] + "\n" + (how[1] + ": 銀河の図" + ("\n十字キーと決定で実行" if Controls.pad else "") if solar else how[2])
 	if sel >= 0:
 		var s: Galaxy.System = g.progress.system(sel)
-		var err: String = g.jump_error(sel)
+		var err: String = g.jump_error(sel, _to())
 		info.text = "%s\n%s" % [s.name, ("訪問済み" if g.progress.has_visited(sel) else "未踏の星系")]
-		var ws := []
-		for b in Galaxy.bodies(sel): if b.landable(): ws.append("・" + b.label())
-		info.text += "\n" + "\n".join(ws.slice(0, 6)) + ("\n  ほか" if ws.size() > 6 else "")
+		var ws := []; var all := Galaxy.bodies(sel)
+		if _to(): var b: Body = all.filter(func(q): return q.name == goal)[0]; info.text = "%s\n%s\n%s" % [b.name, b.label(), "降りられる星" if b.landable() else "降りられない、ガスの星"]
+		else:
+			for b in all: if b.landable(): ws.append("・" + b.label())
+			info.text += "\n" + "\n".join(ws.slice(0, 6)) + ("\n  ほか" if ws.size() > 6 else "")
 		jump_btn.disabled = err != ""
 		jump_btn.text = err if err != "" else "ワープする"
 
 func _map_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion and ev.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		map_c -= ev.relative / zoom
+		if not solar: map_c -= ev.relative / zoom
 	elif ev is InputEventPanGesture:
-		zoom = clampf(zoom * (1 - ev.delta.y * .05), .35, 8)
+		zoom_by(1 - ev.delta.y * .05)
 	elif ev is InputEventMagnifyGesture:
-		zoom = clampf(zoom * ev.factor, .35, 8)
+		zoom_by(ev.factor)
 	elif ev is InputEventMouseButton and ev.pressed:
-		if ev.button_index == MOUSE_BUTTON_WHEEL_UP: zoom = minf(8, zoom * 1.1)
-		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: zoom = maxf(.35, zoom / 1.1)
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP: zoom_by(1.1)
+		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: zoom_by(1 / 1.1)
 		elif ev.button_index == MOUSE_BUTTON_LEFT:
 			_select(ev.position)
 
 func _draw_map() -> void:
-	map.draw_rect(Rect2(Vector2.ZERO, map.size), Color(.01, .015, .04, .94))
+	var night := Color(.01, .015, .04, .94); map.draw_rect(Rect2(Vector2.ZERO, map.size), night)
+	if solar: Orrery.draw(self, goal, g.landmark())
+	else: _draw_galaxy()
+	if _turn < 1: map.draw_rect(Rect2(Vector2.ZERO, map.size), Color(night, 1 - _turn))   # 図が切りかわる時は、暗い所から浮かび上がる
+	map.draw_rect(Rect2(15, 15, 370, 440), Color(.03, .06, .12, .85))
+	text(map, Vector2(30, 55), "星図", 24, CY)
+func _draw_galaxy() -> void:
 	var core := _scr(Vector3.ZERO)
 	for i in 12: map.draw_circle(core, (12 - i) * 16 * zoom, Color(1, .6, .3, .018))
 	for q in _arms:   # 銀河の腕のかすかな星々。選べない
@@ -404,5 +432,3 @@ func _draw_map() -> void:
 		var p := _scr(g.progress.system(sel).pos)
 		map.draw_arc(p, 12, 0, TAU, 32, Color.WHITE, 2, true)
 		map.draw_line(hp, p, Color(1, 1, 1, .4), 1, true)
-	map.draw_rect(Rect2(15, 15, 370, 440), Color(.03, .06, .12, .85))
-	text(map, Vector2(30, 55), "星図", 24, CY)

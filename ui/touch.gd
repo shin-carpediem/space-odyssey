@@ -56,7 +56,7 @@ func _input(ev: InputEvent) -> void:
 		var gap := func() -> float: var at := _pinch.values(); return maxf(at[0].distance_to(at[1]), 1)
 		var two := _pinch.size() == 2; var was: float = gap.call() if two else 1.0
 		_pinch[ev.index] = ev.position
-		if two: g.hud.zoom = clampf(g.hud.zoom * gap.call() / was, .35, 8)
+		if two: g.hud.zoom_by(gap.call() / was)
 	if ev is InputEventScreenTouch and ev.pressed:
 		var hit := _buttons().filter(func(b): return ev.position.distance_to(b[2]) < b[3] * 1.15)
 		if g.hud.map_open and (hit.is_empty() or not hit[0][0] in ["map", "pause"]): return   # 星図は星図の操作にまかせる
