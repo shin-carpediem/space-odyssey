@@ -7,6 +7,7 @@ const STICK := 95.0          # スティックを倒しきる距離
 const PADS := [
 	["jump", "跳", Vector2(-330, -105), 60.0], ["cast", "技", Vector2(-150, -150), 82.0],
 	["dodge", "避", Vector2(-300, -265), 50.0], ["interact", "F", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
+const LOW := Vector2(-420, -230)   # 縦が短い時の F の場所。「避」の左
 const TOP := [["pause", "≡", Vector2(-60, 60)], ["map", "図", Vector2(-155, 60)], ["view", "視", Vector2(-250, 60)], ["help", "説", Vector2(-345, 60)]]
 var g: Game
 var font: Font
@@ -24,7 +25,7 @@ func _buttons() -> Array:    # [動作, ラベル, 中心, 半径]
 	var o := []
 	var fly: bool = g.mode == Game.Mode.FLY
 	for b in PADS:   # 船では使わないものは出さない
-		if not (fly and b[0] in ["jump", "dodge"]): o.append([b[0], b[1], size + b[2], b[3]])
+		if not (fly and b[0] in ["jump", "dodge"]): o.append([b[0], b[1], size + (LOW if b[0] == "interact" and size.y < 570 else b[2]), b[3]])   # 文字を大きくすると画面の縦が短くなり、F が上段の「船」に重なる
 	for b in TOP: o.append([b[0], "船" if b[0] == "view" and not fly else b[1], Vector2(size.x + b[2].x, b[2].y), 42.0])   # 船の外では、視点の代わりに「船に乗る」
 	return o
 

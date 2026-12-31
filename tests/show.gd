@@ -114,6 +114,13 @@ func touching() -> void:
 	eq(drew, [2, 2], "変われば描き直す")
 	var k0 := root.content_scale_factor; root.content_scale_factor = k0 * 1.2; await frames(3); check(drew[0] > 2 and drew[1] > 2, "文字の大きさが変われば描き直す"); drew[0] = 0; drew[1] = 0
 	root.size = Vector2i(390, 844); await frames(3); check(drew[0] > 0 and drew[1] > 0, "画面を回せば描き直す"); root.content_scale_factor = k0; root.size = Vector2i(844, 390); await frames(3)
+	var mode0 := g.mode; var text0 := Settings.text
+	for big in [1.0, 1.25]:   # 文字の大きさが、ふつうの時と、いちばん大きい時
+		Settings.text = big; Settings.apply(); await frames(3)
+		for mode in [Game.Mode.WALK, Game.Mode.FLY]:
+			g.mode = mode; var all := pads._buttons(); g.mode = mode0
+			for i in all.size(): for j in i: check(all[i][2].distance_to(all[j][2]) > all[i][3] + all[j][3], "%s と %s のボタンが重ならない %s" % [all[i][1], all[j][1], pads.size])
+	check(pads.size.y < 500, "文字を大きくすると、画面の縦が短くなる"); Settings.text = text0; Settings.apply(); await frames(3)
 	g.hud.help = false; g.hud.toggle_help(); await frames(3)
 	var bs := g.hud._pads(); check(bs.size() > 5, "ボタンがある")
 	for r in g.hud.taken.filter(func(r): return r not in bs and r.size.x < 1000): check(bs.all(func(b): return not b.intersects(r)), "ボタンに何も重ならない %s" % r)
