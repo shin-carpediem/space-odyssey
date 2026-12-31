@@ -13,14 +13,18 @@ const KINDS := {
 	"氷星嵐": ["ひょうせいらん", "frost", "9cd0ea", "7af0ff", 10.0, 650.0, 3.0, 6.0],
 	"創星輪": ["そうせいりん", "nova", "6a5a3a", "ffe07a", 12.0, 800.0, 2.6, 6.0],
 	"虚星渦": ["きょせいか", "abyss", "1a1626", "c07aff", 12.0, 800.0, 2.6, 6.0],
+	# 大地から生まれた二種。予兆のあとに攻める (beasts.gd)
+	"鉱脈蛇": ["こうみゃくだ", "lode", "4a4d57", "ffc27a", 11.0, 850.0, 41.0, 0.0],
+	"泥甲獣": ["でいこうじゅう", "loam", "2b241e", "ffb35a", 14.0, 800.0, 3.4, 0.0],
 	# 地平に立つ、山のような一体
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0, 0.0],
 	# 規格外。山そのものの姿をした、高さ740mほどの一体。手も足もなく、山のまま地を割って進む。大地や海が山のように盛り上がって、その中から立ち上がる
 	"山嶽": ["さんがく", "massif", "6a6d5e", "ffb45a", 125.0, 9000.0, 14.0, 0.0]}
 # 大きさの倍率。KINDS の大きさに掛かる。技の大きさに見合うように、ここだけで変える。速さはこの平方根だけ増え、歩みはそのぶんゆっくりになる
 # 番兵の姿は、遺構の石室の天井に触れない、いちばん大きい倍率 (tests/assault_ward.gd が、体の点を一つずつ確かめる)
-const GROW := {"石番兵": 1.35, "氷晶兵": 1.35, "鋼球兵": 1.35, "懸層岩": 1.4, "冥星鎌": 1.5, "氷星嵐": 1.5, "創星輪": 1.5, "虚星渦": 1.5, "巨神": 1.4, "山嶽": 1.3}
+const GROW := {"石番兵": 1.35, "氷晶兵": 1.35, "鋼球兵": 1.35, "懸層岩": 1.4, "冥星鎌": 1.5, "氷星嵐": 1.5, "創星輪": 1.5, "虚星渦": 1.5, "鉱脈蛇": 1.5, "泥甲獣": 1.5, "巨神": 1.4, "山嶽": 1.3}
 const BOSS := "巨神"
+const BRIEF := 1.3   # 鉱脈蛇と泥甲獣は早く去るので、そのぶん次までの間をあける。出会う回数を増やさないため
 const VAST := "山嶽"
 const RISE := 10.0             # 規格外の巨体が立ち上がりきるまでの秒
 const ASTRAL := ["dusk", "frost", "nova", "abyss"]   # 星の獣の姿
@@ -52,13 +56,13 @@ func clear() -> void:
 
 func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	if planet != p: clear(); planet = p
-	var f := Foe.new(k, at, face)
+	var f := Beasts.body(k, at, face)
 	if k == VAST: f.rise = RISE
 	p.add_child(f); list.append(f); f.held = maxf(EMERGE, f.rise); f.tick(p, at + face, 0)
 	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[7]
 	if k == VAST: _swell(p, f); Assault.ready(g, p, f)
-	else: g.hush = EMERGE; rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, smoothstep(.1, -.15, (g.star.position - p.position).normalized().dot(up)))
-	if f.giant():   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
+	elif not f is Lode: g.hush = EMERGE; rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, smoothstep(.1, -.15, (g.star.position - p.position).normalized().dot(up)))
+	if f.giant() and not f is Lode:   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
 		f.create_tween().tween_callback(func():   # 歪みから出きってから吠える
 			Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, up)   # 足もとの土が吹き飛ぶ
 			g.shake = maxf(g.shake, 1.2)).set_delay(f.held)
@@ -151,6 +155,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		wait = randf_range(60, 132) * (.6 if night else 1.0)
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var k: String = KINDS.keys().filter(func(n): return n != VAST and n not in WARDS).pick_random()   # どの敵も、どの星でも、同じ割合で出る
+		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
 		if randf() < rare and not list.any(func(f): return f.kind == VAST): k = VAST   # 規格外の巨体だけは、まれに。陸にも海にも現れる
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
 		var god := k == BOSS; var vast := k == VAST; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (870.0 if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層と星の獣は見上げる高さなので、離れて現れる
@@ -172,6 +177,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			f.asleep = false; g.hud.say("遺構の番人が目を覚ました", 4); g.shake = maxf(g.shake, 1.2); Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, f.pos.normalized())
 		else:
 			f.tick(p, me, dt, g.ship.position - p.position if g.on_foot() else me)
+			f.live(g, me, dt)
 			if f.ward != "" or f.held > 0 or f.dying >= 0: continue
 			if f.fierce(): Assault.tick(g, p, f, me, dt); continue
 			f.mood -= dt
@@ -179,7 +185,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.towering() and f.rise <= 0 and f.dying < 0) else 0.0, minf(dt * .7, 1))
 
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
-const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "titan": Arcana.VOID, "massif": Arcana.MOON, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "shroud": Arcana.GOLD}
+const WEAK := {"dusk": Arcana.GOLD, "frost": Arcana.FIRE, "nova": Arcana.VOID, "abyss": Arcana.MOON, "titan": Arcana.VOID, "massif": Arcana.MOON, "lode": Arcana.THUNDER, "loam": Arcana.JADE, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "shroud": Arcana.GOLD}
 
 # by は何回目に唱えた技か、crush は番人の殻を一度の当たりで砕く重い技か (どちらも番人だけが使う)
 func _hit(f: Foe, dmg: float, by := -1, crush := false) -> void:
@@ -266,12 +272,13 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
 const COAT := {"dusk": 9, "frost": 7, "nova": 5, "abyss": 5, "titan": 10, "massif": 12, "sentinel": 9, "prism": 7, "orb": 10, "shroud": 13}   # 姿ごと: 石・氷・鋼板・なめらか・山・垂れる岩の層
 const VEINS := {"titan": .1, "dusk": .2, "abyss": .2}   # 肌を光のひびが走る姿と、その強さ。無傷のうちはほのかに。傷みの光 (wear) と見分けがつくように。ほかは素材の肌理だけで見せる
-const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "titan": "8a6a3a", "massif": "e4e8ec", "prism": "e6f8ff", "orb": "c8ccd4", "shroud": "71675c"}   # 無ければ体色を少し明るく
+const ACCENT := {"dusk": "8a7f96", "frost": "e6f8ff", "nova": "ffd98a", "abyss": "6a4a9a", "titan": "8a6a3a", "massif": "e4e8ec", "lode": "6e4228", "prism": "e6f8ff", "orb": "c8ccd4", "shroud": "71675c"}   # 無ければ体色を少し明るく
 static func visor(c: Color) -> ShaderMaterial: var m := Themes.mat(c.darkened(.15), 1.5); m.set_shader_parameter("gather", 60.0); return m   # 巨神の、兜の割れ目の奥の光。明るすぎると、色が白く飛ぶ
 static func sculpt(k: String) -> Node3D:
 	var row: Array = KINDS[k]
 	if not _made.has(k):
-		_made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": VEINS.get(row[1], 0.0), "size": row[4], "grow": GROW[k]}), Themes.mat(Color(row[3]), 3.5) if k != BOSS else visor(Color(row[3]))]
+		if Beasts.SKIN.has(row[1]): _made[k] = [Beasts.skin(k, Color(ACCENT.get(row[1], row[2]))), Themes.mat(Color(row[3]).darkened(.5), .5)]   # 目は、影の奥の鈍い光
+		else: _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": VEINS.get(row[1], 0.0), "size": row[4], "grow": GROW[k]}), Themes.mat(Color(row[3]), 3.5) if k != BOSS else visor(Color(row[3]))]
 		if k == VAST:   # 山ほどの体は、霞に溶けて青い影になってしまう。この一体だけ霞をかけない
 			var sh := Shader.new(); sh.code = _made[k][0].shader.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode fog_disabled;").replace("#include \"", "#include \"res://shaders/"); _made[k][0].shader = sh   # ponytail: 肌のシェーダーを文字で差し替えている。霞を弱めてかけたくなったら、fur に強さの値を足す
 		if row[1] in ASTRAL:   # 星の獣は硝子のように透ける。正面は向こうの空がうっすら見え、輪郭ほど濃い

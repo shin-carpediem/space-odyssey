@@ -26,6 +26,7 @@ func foes() -> void:
 	for k in Monsters.KINDS.keys().slice(Monsters.HUGE):   # 巨体にも、出てくる距離から当たる
 		for n in ["蒼穹貫光", "万剣降臨"]:
 			var f := await foe(k, 110)
+			if f is Lode: check(await until(func(): return f._s > f._len * .6, 20), "土の中から飛び出す"); await look(f.heart())
 			await cast(n)
 			check(await until(func(): return f.hp < 1e6, 9), "%s が %s に当たる" % [n, k])
 			await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
@@ -99,7 +100,7 @@ func foes() -> void:
 	var still := g.clock; await secs(.3); check(g.clock - still < .05, "敵が抜け出てくるあいだ、草も塵も止まる %s" % (g.clock - still))
 	await secs(Monsters.EMERGE); still = g.clock; await secs(.3); check(g.clock - still > .2, "出きると、また動きだす %s" % (g.clock - still)); check(nb.scale.x > 2.5 and nb.held <= 0, "出きると元の大きさで動き出す %s" % nb.scale.x)
 	for k in Monsters.KINDS:   # 透ける体は、後から描かれる裂け目に塗りつぶされる
-		if k == Monsters.VAST: continue
+		if k in [Monsters.VAST, "鉱脈蛇"]: continue   # 地面から出るもの
 		mo.clear(); for n in earth.get_children(): if n is MeshInstance3D and n.material_override and n.material_override.shader.resource_path.ends_with("still.gdshader"): n.free()
 		var out := g.monsters.spawn(earth, k, (here() + g.walker.facing * 130).normalized() * earth.R, -g.walker.facing)
 		var gate := earth.get_children().filter(func(n): return n is MeshInstance3D and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("still.gdshader"))

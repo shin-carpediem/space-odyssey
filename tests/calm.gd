@@ -1,5 +1,5 @@
 extends "res://tests/magic.gd"
-# 攻めない種類 (assault.gd の表に無いもの) は、そばに長くいても、触れても、技を当てても、弱らせても、人・宇宙船を傷つけず、押さず、はさまない。それでも技で倒せる。ここでは巨神。星の獣と小さい番兵は calm_star.gd。攻める三種は assault.gd と assault_ward.gd (別に走らせて、早く済ませる)
+# 攻めない種類 (assault.gd の表に無いもの) は、そばに長くいても、触れても、技を当てても、弱らせても、人・宇宙船を傷つけず、押さず、はさまない。それでも技で倒せる。ここでは巨神。星の獣と小さい番兵は calm_star.gd。攻める五種は assault.gd と assault_ward.gd (別に走らせて、早く済ませる)
 var _at: Vector3; var _ship: Transform3D; var _worst := 0.0; var _slow := false; var _flash := 0.0
 
 func run() -> void:
@@ -27,4 +27,4 @@ func beside(k: String, base: Vector3) -> void:
 	await stand(base); var from := here(); await hold([KEY_W], 2); check(here().distance_to(from) > 8, "そばでも、いつもの速さで歩いて離れられる %.1f m" % here().distance_to(from)); await stand(base); await secs(.5)
 	for left in [.65, .35, .1]: f.hp = f.row[5] * left + 1; g.monsters._hit(f, 1); f.held = 0; f.down = 0; await still(8); calm("体力が %d 割でも" % int(left * 10 + .5))
 	check(not g.hud.msgs.any(func(q): return "怒" in q[0] or "襲" in q[0]), "怒らない")
-	f.hp = 1; g.monsters._hit(f, 10); check(f.dying >= 0, "技で倒せる"); Engine.time_scale = 1; await secs(1.5); check(g.monsters.list.is_empty(), "倒れたものは消える"); Engine.time_scale = 1; g.monsters.clear()
+	f.hp = 1; g.monsters._hit(f, 10); check(f.dying >= 0, "技で倒せる"); Engine.time_scale = 1; await secs(f.gone + .9); check(g.monsters.list.is_empty(), "倒れたものは消える"); Engine.time_scale = 1; g.monsters.clear()

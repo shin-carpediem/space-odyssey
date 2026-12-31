@@ -23,5 +23,10 @@ func walk(p: Planet, steps: int) -> int:
 			for k in ["slam", "mood", "bite"]: f.set(k, 1e9)
 			f.held = 0; f.rise = 0
 			if f.ward == "" and not known.has(f.get_instance_id()): known[f.get_instance_id()] = 1; count += 1
-		if i % 40 == 0: for n in p.get_children(): if n not in was and n not in p.ruins and not n is Monsters.Foe: n.free()
+		if i % 40 == 0:
+			var used := []
+			for f in mo.list:
+				if f is Lode: used.append_array(f._mouths); used.append_array(f._dust); used.append_array([f._ridge, f._mark])
+				elif f is Loam: used.append_array([f._dust, f._plow])   # まだ動かしている割れ目と土煙は残す
+			for n in p.get_children(): if n not in was and n not in p.ruins and not n is Monsters.Foe and n not in used: n.free()
 	mo.clear(); return count

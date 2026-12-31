@@ -62,6 +62,7 @@ func heart() -> Vector3: return pos + pos.normalized() * big() * .9    # 狙う�
 func crown() -> Vector3: return pos + pos.normalized() * (big() * tall + row[7] + .4)   # 名札を出す所
 
 func within(at: Vector3, r: float) -> bool: return pos.distance_to(at) < r + big() + row[7]   # 技の当たる所に、体があるか
+func live(_g: Game, _me: Vector3, _dt: float) -> void: pass   # 動くたびに、まわりの地面や木に起きること (lode.gd, loam.gd)
 
 func take(dmg: float) -> void:
 	hp -= dmg; hurt = .35; poise += dmg

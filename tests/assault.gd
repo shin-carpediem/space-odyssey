@@ -4,7 +4,7 @@ var base: Vector3
 func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1); base = here()
 	title = "描き方の支度"; var kit: Node3D = g.cam.get_node("warm_assault"); check(kit.get_child_count() == 10 and not kit.visible, "始めに少しだけ描いて、あとは隠れている")
-	title = "攻める種類"; eq(Monsters.KINDS.keys().filter(func(k): return Assault.FIERCE.has(k)), ["石番兵", "氷晶兵", "鋼球兵", "懸層岩", "山嶽"], "攻めるのは三種だけ")
+	title = "攻める種類"; eq(Monsters.KINDS.keys().filter(func(k): return Assault.FIERCE.has(k)), ["石番兵", "氷晶兵", "鋼球兵", "懸層岩", "鉱脈蛇", "泥甲獣", "山嶽"], "攻めるのは、遺構の番人と、大きな四種だけ")
 	await pillar(); await fury(); await gathering(); await flares(); await cleaving(); await sparing(); await turns(); await vanishing()
 
 func put(k: String, far: float) -> Monsters.Foe:
@@ -110,13 +110,22 @@ func sparing() -> void:
 # 何体いても、放つのは一度に一体だけ。待たされたものは、順に放つ。山の一撃は、続けて来ない (番人の番は assault_ward.gd)
 func turns() -> void:
 	title = "一度に一体だけ"; var out := [await put("懸層岩", 130.0)]; var up := here().normalized(); g.monsters.busy = 0; g.monsters.rest = 0
-	for q in [["懸層岩", 200.0, .5], ["山嶽", 870.0, .2], ["山嶽", 870.0, -.6]]:
+	for q in [["懸層岩", 200.0, .5], ["山嶽", 870.0, .2], ["山嶽", 870.0, -.6], ["鉱脈蛇", 150.0, 1.2], ["泥甲獣", 100.0, -1.2]]:
 		var f := g.monsters.spawn(earth, q[0], (base + g.walker.facing.rotated(up, q[2]) * q[1]).normalized() * earth.R, -g.walker.facing); f.rise = 0; f.held = 0; f.born = 9; out.append(f)
 	for f in out: f.slam = 0
+	var on := func(f) -> bool: return f.striking() if f is Lode or f is Loam else f.brace > 0
 	var most := 0; var did := {}
 	for i in 900:
-		await frames(1); var now := out.filter(func(f): return f.brace > 0); most = maxi(most, now.size()); for f in now: did[f] = true
-	eq(most, 1, "同時に放つ数"); check(did.size() == 3 and did.has(out[0]) and did.has(out[1]), "待ってから順に放ち、二つ目の山の一撃は来ない %d" % did.size()); check(g.monsters.rest > 20, "次の一撃まで、間があく %.0f 秒" % g.monsters.rest)
+		await frames(1); var now := out.filter(on); most = maxi(most, now.size()); for f in now: did[f] = true
+	eq(most, 1, "同時に放つ数"); check(did.size() == 3 and did.has(out[0]) and did.has(out[1]), "待ってから順に放ち、大地を崩す攻めは、続けて来ない %d" % did.size()); check(g.monsters.rest > 20, "次の一撃まで、間があく %.0f 秒" % g.monsters.rest)
+	title = "新しい二種も、順に放つ"; most = 0; did.clear(); g.monsters.clear(); earth.fill(here(), 5000); await stand(base + base.cross(Vector3.UP).normalized() * 160); await secs(1); out.clear()   # 船のそばでは襲わないので、離れて立つ
+	for q in [["鉱脈蛇", .9, 120], ["泥甲獣", -.9, 100]]: var d: Vector3 = (here() + g.walker.facing.rotated(up, q[1]) * q[2]).normalized(); out.append(g.monsters.spawn(earth, q[0], d * (earth.R + earth.ground(d)), -g.walker.facing))
+	await secs(2); g.monsters.busy = 0; g.monsters.rest = 0
+	for f in out: f.slam = 0
+	await until(func(): return out.any(on), 20)
+	for i in 1200:
+		await frames(1); var now := out.filter(on); most = maxi(most, now.size()); for f in now: did[f] = true
+	eq([most, did.size()], [1, 1], "片方が放てば、もう片方は待つ")
 	g.monsters.clear(); g.monsters.busy = 0; g.monsters.rest = 0; await secs(1); earth.fill(base, 5000); await until(earth.still, 5)
 
 # 放つ本人が、予兆の途中や放った直後に消えても、倒されても、落ちず、何も残らない。人も揺さぶられない

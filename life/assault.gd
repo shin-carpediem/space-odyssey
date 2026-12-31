@@ -4,20 +4,29 @@ class_name Assault
 # 次に攻めるまでの秒 (短い, 長い)、届く距離、怒ったときに間が縮む割合
 const FIERCE := {"懸層岩": [15.0, 24.0, 420.0, .45],
 	"山嶽": [45.0, 70.0, 1400.0, .8],   # 地形が変わるので、間は長い
+	"鉱脈蛇": [40.0, 54.0, 330.0, .8], "泥甲獣": [38.0, 50.0, 120.0, .8],   # 重い一撃なので、怒っていても 30 秒はあける。泥甲獣は、遠くから長く走らせない。予兆と動きは lode.gd と loam.gd
 	"石番兵": [], "氷晶兵": [], "鋼球兵": []}   # 遺構の番人。間も攻め方も ward.gd が持つ
 const GAPS := [Vector3(.1, 3.2, -.85), Vector3(.85, 4.05, -.5), Vector3(.35, .9, -.75)]   # 垂れる岩の層の、正面から見えるすきま (姿の座標)
 const DUST := Color(.4, .36, .32)
 
 static func tick(g: Game, p: Planet, f: Monsters.Foe, me: Vector3, dt: float) -> void:
 	var q: Array = FIERCE[f.kind]; f.slam -= dt; var far := f.pos.distance_to(me)
-	if f.slam > 0 or far > q[2] or g.monsters.busy > 0 or f.kind == Monsters.VAST and g.monsters.rest > 0: return   # 放つのは一度に一体だけ。ほかは、済むまで待つ
+	if (f is Lode or f is Loam) and f.striking(): _hold(g); return
+	if f.slam > 0 or far > q[2] or g.monsters.busy > 0 or f.kind in BREAKERS and g.monsters.rest > 0: return   # 放つのは一度に一体だけ。ほかは、済むまで待つ
 	f.slam = randf_range(q[0], q[1]) * (q[3] if f.rage else 1.0)
 	if f.kind == Monsters.VAST:
 		_cleave(g, p, f, me); if f.brace > 0: g.monsters.rest = f.brace + REST
+	elif f is Lode or f is Loam:
+		if f.hunt(g, p, me): _hold(g)   # 同じコマに、ほかの一体も放たないように、すぐ待たせる
+		else: f.slam = 3.0   # 街のそばなど、放てない所なら、少しおいて見直す
+		return
 	elif far > 240 or randf() < .5: _gaze(g, p, f, me)
 	elif far > 45 + f.big() * 2: _volley(g, p, f, me)
 	else: _stomp(g, p, f)
 	g.monsters.busy = f.brace
+
+# 新しい二種が放ち終わるまで、ほかを待たせる
+static func _hold(g: Game) -> void: g.monsters.busy = maxf(g.monsters.busy, .5); g.monsters.rest = REST
 
 # 惑星の上の at から r 以内に、人がいるか
 static func _near(g: Game, p: Planet, at: Vector3, r: float) -> bool: return g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r
@@ -83,7 +92,8 @@ static func _stomp(g: Game, p: Planet, f: Monsters.Foe) -> void:
 const HALF := 26.0; const DEPTH := 18.0; const HIT := 18.0   # 溝の半幅と深さ / 当たる半幅。帯が見えてから歩いて (秒速 7m) 出られる広さ
 const CRACK := Vector3(0, 1.45, -2.1)    # 正面の裂け目 (姿の座標)
 const CHARGE := 4.0; const LOCK := .8; const CREEP := 2.0   # 予兆の長さ / 狙いを固めてから放つまで / それまで狙いが人を追う秒速。歩くより遅い
-const REST := 30.0                       # 一撃は重いので、何体いても、次の一撃までこれだけあける
+const REST := 30.0                       # 大地を崩す攻めは重いので、何体いても、次の一つまでこれだけあける
+const BREAKERS := ["山嶽", "鉱脈蛇", "泥甲獣"]
 const BEYOND := 450.0                    # 狙った人の、向こうまで届く長さ
 static func _cleave(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 	var col := Color(f.row[3]); var up := f.pos.normalized(); var skirt := f.big() * f.girth * .9; var from: Vector3 = f.transform * CRACK; var aim := {"at": me.normalized(), "line": _lane(p, up, skirt, me.normalized())}
@@ -201,7 +211,7 @@ static func toss(g: Game, to: Vector3, k: float) -> void:
 	w.vel = to.normalized() * 60 * k; w.rise = 24 * k; w.grounded = false; w.soft = true; g.shake = maxf(g.shake, 7.0 * k); g.hud.flash = maxf(g.hud.flash, .8 * k * lerpf(.3, 1, Settings.flash))
 
 # 土煙の材質。一つを使い回す。放つたびに作ると、消えるたびに描き方の支度がやり直しになり、画面が止まる
-static func _haze() -> Material: return Fx._keep("haze", func(): return Shape.shader("dust", {"col": Color(.43, .36, .28), "tex": load("res://life/dust.png")}))   # 大きな板が画面を何枚も覆うので、重い計算はしない
+static func _haze(col := Color(.43, .36, .28), hot := 0.0) -> Material: return Fx._keep("haze%s%d" % [col.to_html(), hot], func(): return Shape.shader("dust", {"col": col, "hot": hot, "tex": load("res://life/dust.png")}))   # 大きな板が画面を何枚も覆うので、重い計算はしない
 
 # 噴き上がる土くれ。どこから出る分も、同じ形と材質。目のすぐ前に来た塊は描かない。人の足もとで噴く時は、人を囲む輪から外へ散らし、顔の高さを横切らせない
 static func _dirt(g: Game, p: Planet, at: Vector3, n: int, speed: float, sec: float, up: Vector3, big := 1.0, ember := Color.BLACK) -> CPUParticles3D:
@@ -216,7 +226,7 @@ static func _dirt(g: Game, p: Planet, at: Vector3, n: int, speed: float, sec: fl
 
 # 溝に沿って低く湧き上がり、ゆっくり流れる土煙
 static func _smoke(to: Node3D, p: Planet, line: Array[Vector3]) -> void:
-	var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.size = Vector2(1.8, .75); q.center_offset.y = .27; q.material = _haze(); s.mesh = q; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var mid := line[0].slerp(line[1], .5); var along := (line[1] - line[0]).slide(mid).normalized()
+	var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.size = Vector2(1.8, .75); q.center_offset.y = .27; q.material = _haze(Color(.43, .36, .28), 1.0); s.mesh = q; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var mid := line[0].slerp(line[1], .5); var along := (line[1] - line[0]).slide(mid).normalized()
 	s.amount = 28; s.lifetime = 6.5; s.one_shot = true; s.explosiveness = .85; s.local_coords = true; s.basis = Basis(along, mid, along.cross(mid)); s.position = mid * (p.R + p.ground(mid) + 6)
 	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; s.emission_box_extents = Vector3(line[0].distance_to(line[1]) * p.R / 2, 4, HALF * .8); s.direction = Vector3.UP; s.spread = 50; s.gravity = Vector3.ZERO; s.initial_velocity_min = 3; s.initial_velocity_max = 11; s.damping_min = 3; s.damping_max = 5; s.scale_amount_min = 48; s.scale_amount_max = 96; s.angle_min = -24; s.angle_max = 24; s.anim_offset_max = 1   # 横に長い板を少しだけ並べ、途切れない低い壁にする。向き・大きさ・形は一枚ずつ違う。絵の下の薄い縁が地面に来るよう、板を少し持ち上げて、境に線を出さない
 	var c := Gradient.new(); c.colors = [Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)]; c.offsets = [0.0, .1, .4, 1.0]; s.color_ramp = c; to.add_child(s); s.emitting = true
@@ -225,7 +235,7 @@ static func _smoke(to: Node3D, p: Planet, line: Array[Vector3]) -> void:
 static func warm(cam: Node3D) -> void:
 	var root := Fx.glimpse(cam); root.name = "warm_assault"
 	for sh in ["omen", "beam", "glow", "orb", "flash", "fissure"]: Fx.part(root, Fx._keep("quad", func(): return QuadMesh.new()), sh, Color.WHITE).scale = Vector3.ONE * 1e-5
-	for m in [_haze(), Fx._mote(Color.WHITE), Shape.shader("rubble")]:
+	for m in [_haze(Color(.43, .36, .28), 1.0), Fx._mote(Color.WHITE), Shape.shader("rubble")]:
 		var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * 1e-5; q.material = m; s.mesh = q; s.amount = 1; s.local_coords = true; s.gravity = Vector3.ZERO; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(s)
 	var many := MultiMesh.new(); many.transform_format = MultiMesh.TRANSFORM_3D; many.mesh = Fx._keep("quad", func(): return QuadMesh.new()); many.instance_count = 1; many.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO))
 	var pillars := MultiMeshInstance3D.new(); pillars.multimesh = many; pillars.material_override = Shape.shader("ward", {"raw": true}); root.add_child(pillars)   # 番人の柱・棘・刃
