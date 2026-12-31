@@ -69,17 +69,15 @@ func _input(ev: InputEvent) -> void:
 			_roles[ev.index] = a
 		elif ev.position.x < size.x * .4 and ev.position.y > size.y * .3 and not "stick" in _roles.values(): _roles[ev.index] = "stick"; _from = ev.position
 		else: _roles[ev.index] = "look"
-		queue_redraw()
 	elif ev is InputEventScreenTouch and _roles.has(ev.index):
 		var r: String = _roles[ev.index]; _roles.erase(ev.index)
 		if r == "stick": _move(Vector2.ZERO)
 		elif not r in ["look", "boost"]: _send(r, false)
-		queue_redraw()
-	elif ev is InputEventScreenDrag and _roles.get(ev.index) == "stick": _move(((ev.position - _from) / STICK).limit_length(1)); queue_redraw()
+	elif ev is InputEventScreenDrag and _roles.get(ev.index) == "stick": _move(((ev.position - _from) / STICK).limit_length(1))
 	elif ev is InputEventScreenDrag and _roles.get(ev.index) == "look": g.mouse += Controls._tune(ev.relative * 1.3)
 
 func _process(_dt: float) -> void:
-	if visible: queue_redraw()   # 乗り降りで、出るボタンが変わる
+	if visible and Hud.fresh(self, [size, get_tree().root.content_scale_factor, g.mode == Game.Mode.FLY, g.hud.menu.visible, g.hud.map_open, g.magic.hush, _run, _roles.values(), _from, _tilt]): queue_redraw()   # 毎コマは描き直さない (わけは hud.gd)
 
 func _draw() -> void:
 	if g.hud.menu.visible: return

@@ -100,6 +100,12 @@ func flying(earth: Planet) -> void:
 func touching() -> void:
 	title = "触る操作"
 	Controls.touch = true; root.size = Vector2i(844, 390); root.content_scale_factor = 1.5; var pads: Touch = g.hud.get_children().filter(func(n): return n is Touch)[0]; pads.visible = true; await frames(3)
+	var drew := [0, 0]; g.hud.book.draw.connect(func(): drew[0] += 1); pads.draw.connect(func(): drew[1] += 1); await frames(30)
+	eq(drew, [0, 0], "技の板とボタンは、変わらない間は描き直さない (描き直すたびに、ブラウザ版のメモリが増える)")
+	g.magic.step(1); await frames(3); g.magic.step(-1); pads._run = true; await frames(3); pads._run = false; await frames(3)
+	eq(drew, [2, 2], "変われば描き直す")
+	var k0 := root.content_scale_factor; root.content_scale_factor = k0 * 1.2; await frames(3); check(drew[0] > 2 and drew[1] > 2, "文字の大きさが変われば描き直す"); drew[0] = 0; drew[1] = 0
+	root.size = Vector2i(390, 844); await frames(3); check(drew[0] > 0 and drew[1] > 0, "画面を回せば描き直す"); root.content_scale_factor = k0; root.size = Vector2i(844, 390); await frames(3)
 	g.hud.help = false; g.hud.toggle_help(); await frames(3)
 	var bs := g.hud._pads(); check(bs.size() > 5, "ボタンがある")
 	for r in g.hud.taken.filter(func(r): return r not in bs and r.size.x < 1000): check(bs.all(func(b): return not b.intersects(r)), "ボタンに何も重ならない %s" % r)

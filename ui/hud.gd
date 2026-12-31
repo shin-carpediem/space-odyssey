@@ -1,6 +1,7 @@
 class_name Hud extends CanvasLayer
 var g: Game
 var c := Control.new()
+var book := Control.new()    # 左上の技の板。毎コマは変わらないので、変わった時だけ描き直す (fresh)
 var warp := ColorRect.new()
 var map := Control.new()
 var panel := VBoxContainer.new()
@@ -45,13 +46,13 @@ func _ready() -> void:
 	th.default_font = font; th.default_font_size = 17
 	warp.material = ShaderMaterial.new()
 	warp.material.shader = load("res://shaders/warp.gdshader")
-	for n in [warp, c, map]:
+	for n in [warp, book, c, map]:
 		add_child(n)
 		n.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		n.theme = th
 	warp.visible = false
-	c.draw.connect(_draw_hud)
+	c.draw.connect(_draw_hud); book.draw.connect(_draw_magic)
 	map.draw.connect(_draw_map)
 	map.gui_input.connect(_map_input)
 	map.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -105,9 +106,30 @@ func tick(dt: float) -> void:
 	_dt = dt; flash = maxf(0, flash - dt * 2)
 	for m in msgs: m[1] -= dt
 	msgs = msgs.filter(func(m): return m[1] > 0)
-	c.queue_redraw()
+	c.queue_redraw(); book.visible = g.mode != Game.Mode.WARP and not map_open
+	if listening or fresh(book, [g.magic.current, g.magic.hush, Controls.pad, get_tree().root.size, get_tree().root.content_scale_factor]):   # 画面の大きさと文字の大きさが変わっても、古い字を残さない
+		book.queue_redraw()
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: touched = true
 	if map_open: _turn = minf(1, _turn + dt * 4); _pad_map(dt); map.queue_redraw()
+
+# 前に描いた時から、見た目を決める値が変わったか。
+# ブラウザ版のエンジンは、丸や多角形を描き直すたびに新しい番号を使い、番号の表は二度と縮まない。板とボタンを毎コマ描き直すと、遊ぶほどページのメモリが増え、スマホではページごと止められる
+static func fresh(ci: Control, now: Array) -> bool:
+	if ci.get_meta("shown", []) == now: return false
+	ci.set_meta("shown", now); return true
+
+# 毎コマ動く丸と輪は、形を一度だけ作って置く。draw_circle などと違い、番号を使わない (わけは fresh)。輪の縁は、外と内へ薄める
+static var _shapes := {}
+static func disc(ci: Control, p: Vector2, r: float, col: Color) -> void: ci.draw_mesh(_shape(0, 1, 64), null, Transform2D(0, Vector2(r, r), 0, p), col)
+static func ring(ci: Control, p: Vector2, r: float, col: Color, w: float, n := 48) -> void: ci.draw_mesh(_shape(r, w, n), null, Transform2D(0, p), col)
+static func _shape(r: float, w: float, n: int) -> ArrayMesh:   # r が 0 なら、半径 w の丸
+	if _shapes.has([r, w, n]): return _shapes[[r, w, n]]
+	var at := PackedVector2Array(); var col := PackedColorArray(); var ix := PackedInt32Array(); var rows := [[0.0, 1], [w, 1]] if r == 0 else [[r - w / 2 - 1.25, 0], [r - w / 2, 1], [r + w / 2, 1], [r + w / 2 + 1.25, 0]]
+	for row in rows: for i in n: at.append(Vector2.UP.rotated(i * TAU / n) * row[0]); col.append(Color(1, 1, 1, row[1]))
+	for k in rows.size() - 1:
+		for i in n: var a := k * n + i; var b := k * n + (i + 1) % n; ix.append_array([a, b, a + n, b, b + n, a + n])
+	var all := []; all.resize(Mesh.ARRAY_MAX); all[Mesh.ARRAY_VERTEX] = at; all[Mesh.ARRAY_COLOR] = col; all[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all); _shapes[[r, w, n]] = m; return m
 
 func text(ci: Control, p: Vector2, t: String, size := 17, col := Color.WHITE, center := false, wrap := -1.0, edge := true) -> void:
 	t = Controls.glyphs(t); size = maxi(size, SMALL)
@@ -249,17 +271,16 @@ func _draw_hud() -> void:
 			var at := g.cam.unproject_position(g.near.position + aim.heart())
 			for i in 4: var d := Vector2(1, 0).rotated(i * PI / 2 + PI / 4); c.draw_line(at + d * 26, at + d * 40, Color(1, .85, .4, .9), 3)
 	# 照準
-	if walking: c.draw_circle(sz / 2, 2, Color(1, 1, 1, .7))
+	if walking: disc(c, sz / 2, 2, Color(1, 1, 1, .7))
 	elif g.mode == Game.Mode.FLY:
 		var s := _aim()
-		c.draw_arc(s, 13, 0, TAU, 32, Color(CY, .8), 1.5, true)
-		c.draw_circle(s, 1.8, CY)
+		ring(c, s, 13, Color(CY, .8), 1.5)
+		disc(c, s, 1.8, CY)
 	# 計器
 	if not walking and not pit:
 		var at := Vector2(40 if Controls.touch else sz.x - 250, sz.y - 84)
 		bar(at, 180, speed_k(g.ship.speed), CY, "速度")
 		bar(at + Vector2(0, 24), 180, alt_k(maxf(0, g.alt)), Color(1, .76, .35), "高度")
-	_draw_magic()
 	if pr != "": caption(pat, pr, 22)
 	for l in lines: caption(Vector2(sz.x / 2, l[1]), l[0], 20, Color(1, 1, 1, l[2]))
 	if help_a > 0:
@@ -274,17 +295,17 @@ const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
 	var m := g.magic; var lit := 1 - .65 * m.hush   # 街の中では使えないので、静かに暗くなる
 	const ROW := 42.0; const BOX := 36.0
-	c.draw_rect(Rect2(28, 24, 310, _magic_h()), PLATE)
+	book.draw_rect(Rect2(28, 24, 310, _magic_h()), PLATE)
 	for i in Magic.SCHOOLS.size():   # 系統ごとに一段。技は名前ではなく絵で並べ、選んでいるものを枠と地で示す
 		var on := m.current.school == i; var y := 34.0 + i * ROW
-		text(c, Vector2(40, y + 24), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]], 15, Color(VIOLET, lit) if on else Color(1, 1, 1, .75 * lit))
+		text(book, Vector2(40, y + 24), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]], 15, Color(VIOLET, lit) if on else Color(1, 1, 1, .75 * lit))
 		var own := m.spells.filter(func(s): return s.school == i)
 		for k in own.size():
 			var r := spell_rect(i, k); var pick: bool = own[k] == m.current
-			if pick: c.draw_rect(r.grow(3), Color(.8, .7, 1, .4 * lit)); c.draw_rect(r.grow(3), Color(1, 1, 1, lit), false, 2)
-			else: c.draw_rect(r, Color(1, 1, 1, .08))
+			if pick: book.draw_rect(r.grow(3), Color(.8, .7, 1, .4 * lit)); book.draw_rect(r.grow(3), Color(1, 1, 1, lit), false, 2)
+			else: book.draw_rect(r, Color(1, 1, 1, .08))
 			_icon(own[k].name, r.get_center(), BOX * .36, Color(1, 1, 1, lit if pick else .6 * lit))
-	text(c, Vector2(40, 34 + Magic.SCHOOLS.size() * ROW + 16), m.current.note, 13, Color(1, 1, 1, .75 * lit), false, 276)   # 説明は二行ぶん
+	text(book, Vector2(40, 34 + Magic.SCHOOLS.size() * ROW + 16), m.current.note, 13, Color(1, 1, 1, .75 * lit), false, 276)   # 説明は二行ぶん
 
 # 技の一覧の、i 段目 k 番目の絵の枠
 func spell_rect(i: int, k: int) -> Rect2: return Rect2(160 + k * 44, 34 + i * 42, 36, 36)
@@ -298,20 +319,20 @@ func spell_at(p: Vector2) -> Magic.Spell:
 
 # 技の絵。p を中心に、半径 r の中へ描く。色ではなく形で見分ける
 func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
-	var L := func(pts: Array, w := 2.0): c.draw_polyline(PackedVector2Array(pts.map(func(q): return p + q * r)), col, w)
-	var F := func(pts: Array): c.draw_colored_polygon(PackedVector2Array(pts.map(func(q): return p + q * r)), col)
+	var L := func(pts: Array, w := 2.0): book.draw_polyline(PackedVector2Array(pts.map(func(q): return p + q * r)), col, w)
+	var F := func(pts: Array): book.draw_colored_polygon(PackedVector2Array(pts.map(func(q): return p + q * r)), col)
 	match id:
 		"巨星隕墜":   # 尾を引いて落ちる隕石
-			c.draw_circle(p + Vector2(-.3, .35) * r, r * .55, col)
+			book.draw_circle(p + Vector2(-.3, .35) * r, r * .55, col)
 			for k in 3: L.call([Vector2(.1 + k * .3, -.05 + k * .12), Vector2(.75 + k * .12, -.95 + k * .3)])
 		"暗黒太陽崩壊":   # 輪だけの黒い太陽と、吸いこまれる筋
-			c.draw_arc(p, r * .55, 0, TAU, 24, col, 2.5)
+			book.draw_arc(p, r * .55, 0, TAU, 24, col, 2.5)
 			for k in 8: var d := Vector2.RIGHT.rotated(k * TAU / 8); L.call([d * .8, d * 1.1])
 		"岩塊崩落":   # 角ばった岩と、こぼれるかけら
 			F.call([Vector2(-.8, -.1), Vector2(-.35, -.85), Vector2(.5, -.8), Vector2(.9, -.15), Vector2(.4, .4), Vector2(-.45, .35)])
 			F.call([Vector2(-.6, .65), Vector2(-.3, .6), Vector2(-.45, .95)]); F.call([Vector2(.2, .7), Vector2(.55, .65), Vector2(.4, 1)])
 		"万象再生":   # 陣の輪と、芽
-			c.draw_arc(p, r * .95, 0, TAU, 24, col, 1.5)
+			book.draw_arc(p, r * .95, 0, TAU, 24, col, 1.5)
 			L.call([Vector2(0, .6), Vector2(0, -.1)]); L.call([Vector2(0, .1), Vector2(-.5, -.4)]); L.call([Vector2(0, -.1), Vector2(.5, -.6)])
 		"千樹縛鎖":   # 地面から噴き上がる根
 			L.call([Vector2(-1, .9), Vector2(1, .9)], 1.5)
@@ -319,10 +340,10 @@ func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
 		"次元断裂":   # 斜めに断たれてずれた面
 			F.call([Vector2(-.9, -.75), Vector2(.35, -.75), Vector2(-.9, .5)]); F.call([Vector2(.9, .75), Vector2(-.35, .75), Vector2(.9, -.5)])
 		"天断大刃":   # 横一文字の弧
-			c.draw_arc(p + Vector2(0, .9) * r, r * 1.3, PI * 1.2, PI * 1.8, 16, col, 4)
+			book.draw_arc(p + Vector2(0, .9) * r, r * 1.3, PI * 1.2, PI * 1.8, 16, col, 4)
 			L.call([Vector2(-.9, .55), Vector2(.9, .55)], 1.5)
 		"蒼穹貫光":   # 手もとの玉から、先へ広がって伸びる光条
-			c.draw_circle(p + Vector2(-.7, .55) * r, r * .28, col); F.call([Vector2(-.6, .35), Vector2(.95, -.95), Vector2(.95, -.3), Vector2(-.45, .65)])
+			book.draw_circle(p + Vector2(-.7, .55) * r, r * .28, col); F.call([Vector2(-.6, .35), Vector2(.95, -.95), Vector2(.95, -.3), Vector2(-.45, .65)])
 		"万剣降臨":   # 切っ先を下に降る三本の剣
 			for k in 3: var x := (k - 1) * .65; var y := absf(k - 1) * -.25; L.call([Vector2(x, y - .7), Vector2(x, y + .9)], 2.5); L.call([Vector2(x - .22, y - .35), Vector2(x + .22, y - .35)])
 
