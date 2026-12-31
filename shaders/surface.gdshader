@@ -8,7 +8,7 @@ uniform vec4 base:source_color=vec4(1.0);
 global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 air_sun; global uniform float earthly;
 uniform bool vivid=false; // 色を頂点から取る (花、名のある山)
 uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大きく揺れる
-uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; uniform float strata=0.0; // 木肌の苔 (地球の森) / 水平の地層の帯 (赤い一枚岩)
+uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; uniform float strata=0.0; // 木肌の苔 (地球の森) / 水平の地層の帯 (赤い一枚岩)。1 を超えると、うねらない
 uniform float gather=0.0; // 巨神の割れ目の光を、中ほどに集めて端を暗くする強さ (UV.x が、彫ったときの横の位置)
 uniform float crag=0.0; // 名のある高峰と花こう岩の一枚岩 (wonders.gd) を、遠くからも割れた岩に見せる強さ
 uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌の割れ目と苔 (bark.png) か、高峰と花こう岩の割れ (ground.png。まわりの山 terrain.gdshader と同じ絵)。どちらも world/ground.py が作る
@@ -110,10 +110,11 @@ void fragment(){
 			vec3 w=pow(a,vec3(6.0)); w/=w.x+w.y+w.z; vec3 u=p*0.021, v=p.yzx*0.12; ff=texture(ground,v.yz).b*w.y+texture(ground,v.zx).b*w.z+texture(ground,v.xy).b*w.x; f=texture(ground,u.yz).b*w.x+texture(ground,u.zx).b*w.y+texture(ground,u.xy).b*w.z;
 			c*=mix(1.0,0.52+0.48*f+0.56*ff,crag); if(near>0.0) c*=mix(1.0,0.7+0.6*vnoise(p*3.0),near); wall=(f*2.4*smoothstep(1500.0,250.0,dist)+ff*0.55*mid)*crag;
 		}else{
-			f=fbm(p*2.4); ff=fbm(p*9.0); float fg=fbm(p*38.0); float cr=mid>0.0?splits(p*0.55,abs(fract(vnoise(p*1.3)*2.0)-0.5)*0.14+(ff-0.5)*0.03,0.012+dist*0.00025):0.0; // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
+			if(strata>1.0) mid=smoothstep(110.0,30.0,dist); // 地層を刻んだ谷は、画面を広く占める。形と縞で見せ、細かな模様は近くだけにして、ひびは入れない
+			f=strata>1.0&&mid==0.0?vnoise(p*2.4)*0.5+vnoise(p*4.87+17.1)*0.25+0.11:fbm(p*2.4); ff=mid>0.0?fbm(p*9.0):0.5; float fg=near>0.0?fbm(p*38.0):0.5; float cr=mid>0.0&&strata<=1.0?splits(p*0.55,abs(fract(vnoise(p*1.3)*2.0)-0.5)*0.14+(ff-0.5)*0.03,0.012+dist*0.00025):0.0; // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
 			c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*mix(1.0,0.7+0.6*fg,near)*(1.0-0.4*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid+fg*0.012*near;
 		}
-		if(strata>0.0){ float y=p.y+(g-0.5)*2.0+vnoise(p*0.05)*5.0; c*=mix(1.0,mix(0.64,1.28,smoothstep(0.25,0.75,vnoise(vec3(y*0.33,3.0,1.0))*0.65+vnoise(vec3(y*1.1,7.0,1.0))*0.35)),strata*smoothstep(0.97,0.8,n.y)); } // 色の濃い層と薄い層が、壁に水平に重なる
+		if(strata>0.0){ float y=p.y+((g-0.5)*2.0+vnoise(p*0.05)*5.0)*(strata>1.0?0.22:1.0); c*=mix(1.0,mix(0.64,1.28,smoothstep(0.25,0.75,vnoise(vec3(y*0.33,3.0,1.0))*0.65+vnoise(vec3(y*1.1,7.0,1.0))*0.35)),min(strata,1.0)*smoothstep(0.97,0.8,n.y)); } // 色の濃い層と薄い層が、壁に水平に重なる
 		c=mix(c,vec3(0.10,0.14,0.04),smoothstep(0.55,0.75,f)*smoothstep(0.3,0.9,n.y)*0.5*moss); // 苔
 		if(vivid){ float s=smoothstep(0.4,0.6,COLOR.a+((f-0.5)*0.4+(ff-0.5)*0.25)*mid); vec3 white=vec3(0.80,0.86,0.95)*mix(0.86,1.06,f);
 			if(crag>0.0){ float fold=smoothstep(0.75,1.25,COLOR.g/0.31), day=smoothstep(0.05,0.45,dot(sky_up,air_sun)); // 高峰の雪: 日に背く面とくぼみ (頂点の明るさ) は淡い青に沈み、尾根の筋が雪の中でも読める。日が低いときと夜は、もともと白飛びしないので明るいまま

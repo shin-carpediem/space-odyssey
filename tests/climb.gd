@@ -24,6 +24,7 @@ func run() -> void:
 	if only == "": check(kinds.size() == 14 and walked == 24, "すべての種類と場所 (%d 種類、%d か所)" % [kinds.size(), walked])
 	if only == "" or only == "形が変わる": reshape()
 	if only == "" or only == "急に近づく": rush()
+	if only == "" or only == "谷": gorge()
 	if only == "" or only == "出っぱりの下": wedge()
 	p.rocks.drop(); p.free()
 
@@ -97,6 +98,18 @@ func wedge() -> void:
 				for f in 60 * 4: w.step(p, Vector2.ZERO, Vector2(0, 1), run_, false, STEP); frame += 1
 				back = minf(back, at.distance_to(w.pos))
 			check(worst < Footing.LIP + .05, "%s: %s、一コマで跳ね上がらない (%.2f m)" % [name_, "走っても" if run_ else "歩いても", worst]); check(back > 2, "%s: 引き返せる (%.1f m)" % [name_, back])
+
+# グランドキャニオンの谷は、元の地面より高い床が、端から端まで続く。両側には、高い壁が立つ
+func gorge() -> void:
+	title = "谷"; var n: MeshInstance3D = p.wonders.filter(func(q): return q.get_meta("name") == "グランドキャニオン")[0]; var buried := 0; var low := INF; var wall := INF
+	var h := func(x: float, z: float) -> float: var d := (n.transform * Vector3(x, 0, z)).normalized(); return p.rocks.under(d) - n.position.length()
+	for x in range(-84, 85, 2):   # 谷を横切って、いちばん低い所を床とみなす
+		var floor_ := INF; var at := 0.0; var most := -INF
+		for z in range(-40, 41, 2):
+			var y: float = h.call(x, z); most = maxf(most, y); if y < floor_: floor_ = y; at = z
+		var dir := (n.transform * Vector3(x, 0, at)).normalized(); buried += int(p.R + p.height(dir) > p.rocks.under(dir)); low = minf(low, most - floor_)
+		if absf(x) < 50: wall = minf(wall, most - floor_)
+	check(buried == 0, "床は、元の地面に埋もれない (%d か所)" % buried); check(low > 8 and wall > 35, "谷の深さ (端まで %.0f m、中ほど %.0f m)" % [low, wall])
 
 # 裏の糸が地形づくりで埋まっていても、まだ読んでいない岩に急に近づいた時、列に並んで待たない
 func rush() -> void:

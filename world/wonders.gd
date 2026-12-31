@@ -39,7 +39,7 @@ const GONE := [   # 種類ごとに、姿のはっきり違うものだけを残
 	"済州の溶岩", "デビルスタワー",
 	"ルート砂漠", "タクラマカン"]
 # 種類: [置ける所 (1 陸 / -1 海 / 0 どちらでも), 足もとの半径 (草木を生やさない), 扉を置かない半径 (0 なら岩の真下だけ), 高さ (目印を出す所)]
-const KINDS := {"火山": [0, 135, 118, 160], "高峰": [1, 120, 85, 230], "一枚岩": [1, 110, 80, 50], "卓状台地": [1, 110, 0, 110], "石柱林": [1, 75, 0, 120], "海の奇岩": [-1, 75, 0, 90],
+const KINDS := {"火山": [0, 135, 118, 160], "高峰": [1, 120, 85, 230], "一枚岩": [1, 110, 80, 50], "卓状台地": [1, 110, 0, 85], "石柱林": [1, 75, 0, 120], "海の奇岩": [-1, 75, 0, 90],
 	"滝": [1, 125, 0, 75], "石灰棚": [1, 70, 0, 40], "熱水泉": [1, 65, 0, 12], "氷河": [0, 85, 0, 60], "珊瑚礁": [-1, 75, 0, 8], "巨木の森": [1, 70, 0, 110], "柱状節理": [1, 55, 0, 30], "砂丘": [1, 130, 0, 30]}
 static var _made := {}
 
@@ -122,6 +122,20 @@ static func _carved(kind: String, name: String, ground: Callable) -> ArrayMesh:
 	st.set_material(_made[skin]); var out := st.commit(); out.set_meta("snow", [at, c])
 	return Lava.pour(name, out, v, RINGS, SEGS, wide) if Lava.FORMS.has(name) else out
 
+# グランドキャニオン。world/canyon.py が彫った、閉じた一つの立体。谷は、元の地面を掘らずに、台地の中を通る。外のすそだけ、その場所の地面の色へなじませる
+static func _canyon(ground: Callable) -> ArrayMesh:
+	var b := FileAccess.get_file_as_bytes("res://world/canyon.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE); var n := b.decode_s32(0); var o := 8
+	var v := b.slice(o, o + n * 12).to_vector3_array(); var c := b.slice(o + n * 24, o + n * 40).to_color_array()
+	if ground.is_valid():
+		var foot := range(25).map(func(q): return ground.call(q * TAU / 24, 100.0))
+		for i in n:
+			var p := v[i]; var far := Vector2(p.x, p.z).length(); if far < 90 or p.y > 14: continue
+			var g := fposmod(atan2(p.z, p.x), TAU) * 24 / TAU; var f0: Array = foot[int(g)]; var f1: Array = foot[int(g) + 1]; var y: float = lerpf(f0[1], f1[1], fmod(g, 1))
+			var soil: Color = f0[0].lerp(f1[0], fmod(g, 1)); soil.a = 0; c[i] = c[i].lerp(soil, smoothstep(90, 98, far) * smoothstep(y + 9, y + 1, p.y))
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = b.slice(o + n * 12, o + n * 24).to_vector3_array(); a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = b.slice(o + n * 40).to_int32_array()
+	var m := Themes.mat(Color(.56, .3, .19), 0, 0, .95, 7); m.set_shader_parameter("vivid", true); m.set_shader_parameter("strata", 2.0); m.set_shader_parameter("moss", 0.0)
+	var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.surface_set_material(0, m); out.set_meta("closed", true); return out
+
 # --- 立つ面 (footing.gd が尋ねる) --- l は節の座標で、足もとの面に当たった所
 static func kind_of(n: Node3D) -> String: var i := SITES.find_custom(func(s): return s[0] == n.get_meta("name")); return SITES[i][3] if i >= 0 else ""   # 地球のほかの星の異物には、種類がない
 # 湯に浸かる分だけ、足の高さを上げ下げする。石灰棚の湯には胸まで、熱水泉には膝まで
@@ -146,9 +160,12 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 	if kind == "一枚岩" and name == "ヨセミテ":
 		if not _made.has(name): _made[name] = Shape.merge([_monolith(name)])
 		return _made[name]
+	if name == "グランドキャニオン" or kind == "卓状台地" and name == "":
+		if not _made.has(kind): _made[kind] = _canyon(ground)
+		return _made[kind]
 	if _made.has(kind): return _made[kind]
 	var rock := func(c: Color) -> Material: return Themes.mat(c, 0, 0, .95, 7)
-	var grey: Material = rock.call(Color(.33, .31, .29)); var red: Material = rock.call(Color(.5, .25, .14)); var snow := Themes.mat(Color(.92, .95, 1), 0, 0, .6, 9)
+	var grey: Material = rock.call(Color(.33, .31, .29)); var snow := Themes.mat(Color(.92, .95, 1), 0, 0, .6, 9)
 	var leaf := Themes.mat(Color(.13, .33, .1), 0, 0, .8, 5)
 	var r := RandomNumberGenerator.new(); r.seed = kind.hash()
 	var spot := func(far: float) -> Vector3: var a := r.randf() * TAU; return Vector3(cos(a), 0, sin(a)) * sqrt(r.randf()) * far
@@ -156,10 +173,6 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 	match kind:
 		"一枚岩":   # 平原にただ一つ盛り上がる、赤い岩
 			parts = [_monolith()]
-		"卓状台地":   # 頂が平らで、壁の切り立つ赤い岩山がいくつも立つ
-			for i in 6:
-				var at: Vector3 = spot.call(70); var w := r.randf_range(26, 52) if i < 4 else r.randf_range(10, 15); var h := r.randf_range(45, 70)   # 広い台地が四つと、細い岩塔が二つ
-				parts.append(_mound(w * 1.45, func(u, n): return h * .5 * pow(1 - u, .8) + 30 * u * u - 20 * u, red, i, at, 14)); parts.append(_mound(w, func(u, n): return (h * (1 + .03 * n) + 30 * u * u) * smoothstep(1.0, .9, u), red, i + 9, at, 16))   # 崩れた岩のすそと、その上の台地
 		"石柱林", "海の奇岩":   # 細く高い岩の柱が林のように立つ。海のものは頂に木が茂る
 			for i in 16:
 				var isle := kind == "海の奇岩"; var at: Vector3 = spot.call(62); var w := r.randf_range(13, 22) if isle else r.randf_range(8, 14); var h := r.randf_range(30, 75) if isle else r.randf_range(50, 115)
