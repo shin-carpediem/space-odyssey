@@ -27,6 +27,7 @@ class Host:
 	var solid: Cut.Solid; var bites := []   # [星の座標の中心, 半径, 種, 平たさ]。平たさは、表面の向き × 深さの割合 (1 なら丸い)。薄い物は、突き抜けずに広く浅く剥がれる。種が負なら、-種-1 番の柱が、頂から半径の長さだけ折れて無くなった所
 	var chunks: Array[Array] = []           # いま見えている欠けの塊 (星の座標)
 	var now := []; var local := []          # 削りかけの形と、その塊 (物の座標)。次の当たりは、ここに足して削る
+	var also: Grove           # 欠けと一緒に、まわりの枝も落ちる物 (巨木の森)
 	var late := []            # 決まったが、まだ削っていない欠け。異物は一つ削るごとに見せる
 	var hits := []; var task := -1; var made := {}; var stale := false   # 待っている当たり / 裏の糸の仕事とその結果 / 描き直しが要るか
 	var level := 0; var full := []          # 戻る途中の段と、戻り始める前の欠け
@@ -86,6 +87,7 @@ func _start(h: Host) -> void:
 			var s := Cut.read(h.mesh, core_of); _solids[h.mesh] = s
 			for q in s.parts: if q[2] is Material and q[2].has_meta("tuft"): s.tufts[q[1]] = PackedInt32Array(); q[2] = null
 		h.solid = _solids[h.mesh]
+	if h.also: h.also.wood = h.solid.parts[0][0]; h.also.bark = h.solid.parts[0][1]; h.also.read(not h.bites.is_empty() or not h.hits.is_empty())
 	var hits := h.hits; h.hits = []; h.stale = false
 	h.task = WorkerThreadPool.add_task(_work.bind(h, h.bites.duplicate(), hits, h.now, h.chunks.duplicate(), h.local.duplicate(), h.late)); h.late = []; _busy.append(h)
 
@@ -112,7 +114,9 @@ func _work(h: Host, bites: Array, hits: Array, now: Array, chunks: Array, local:
 			var m: Array[Plane] = one
 			parts = Cut.carve(parts, h.solid, m, local, clampf(_wide(h, b) / (14.0 if h.solid.soft else 7.0), .12, 2.4 if h.solid.steps else 4.0) / h.at.basis.get_scale().length() * sqrt(3)); local.append(m)
 		Cut.rejoin(parts, split[1])
-	h.made = {"now": parts, "local": local, "parts": Cut.tidy(parts), "bites": bites, "chunks": chunks, "struck": struck, "late": late}
+	var seen := Cut.tidy(parts); var also := []
+	if h.also and not bites.is_empty(): also = h.also.shear(seen, bites.map(func(b: Array) -> Array: var at: Vector3 = b[0]; return [into * at, b[1]])); seen = also[0]
+	h.made = {"now": parts, "local": local, "parts": seen, "also": also, "bites": bites, "chunks": chunks, "struck": struck, "late": late}
 
 static func _wide(h: Host, b: Array) -> float:   # 割れ口の細かさを決める、欠けの幅
 	var r: float = b[1]; var sd: int = b[2]
@@ -353,6 +357,7 @@ func _finish(h: Host, use: bool) -> void:
 	if not use: h.made = {}; return
 	_burst()
 	var struck: bool = h.made.struck; h.late = h.made.late
+	if h.also: h.also.show(h.made.also, struck)
 	if h.stale and not struck:   # 裏で削っている間に、戻る段が進んだ。一つ前の段として見せてから、削り直す。捨てると、計算が遅い時に、終わりまで姿が変わらない
 		h.chunks.assign(h.made.chunks); h.show.call(Cut.mesh(h.made.parts, true)); h.made = {}; h.now = []; _start(h); return
 	h.stale = false; h.bites = h.made.bites; h.chunks.assign(h.made.chunks); h.now = h.made.now; h.local = h.made.local
@@ -399,7 +404,7 @@ func heal(at: Vector3, reach: float, k: float, wave := func(q: float, _far: floa
 		h.now = []
 		if to >= STEPS:
 			var later := h.hits; h.hits = []; h.stale = false; _finish(h, true)
-			if h in _healing: _healing.erase(h); h.bites = []; h.now = []; h.local = []; h.full = []; h.level = 0; h.chunks.clear(); _open.erase(h); h.show.call(null)   # 外れていれば、計算していた間に、また壊れた
+			if h in _healing: _healing.erase(h); h.bites = []; h.now = []; h.local = []; h.full = []; h.level = 0; h.chunks.clear(); _open.erase(h); h.show.call(null); if h.also: h.also.show([], false)   # 外れていれば、計算していた間に、また壊れた
 			h.hits = later
 			if not later.is_empty(): _start(h)
 		elif h.task >= 0: h.stale = true
@@ -481,6 +486,7 @@ static func _core(m: Material) -> Material:
 			var emit: float = m.get_shader_parameter("emit")
 			if emit > .5: return Themes.mat(c.darkened(.5), 0, 0, .3, 9)
 			match kind:
+				1, 6 when m.has_meta("grain"): var o := Themes.mat(WOOD, 0, 0, .9, 13); o.set_meta("grain", true); return o   # 巨木。はがれた樹皮の下に、縦の繊維が見える
 				1, 6:   # 木の芯。どの木も同じ物を使うと、飛んだかけらをまとめて描ける。色を頂点が持つ木は、中身の色が一つずつ決まる (cut.gd の _tone) ので分ける
 					var own: Variant = m.get_shader_parameter("vivid")
 					if own is bool and own: return Themes.mat(WOOD, 0, 0, .9, 6)

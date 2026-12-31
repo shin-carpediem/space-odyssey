@@ -7,6 +7,7 @@ const RINGS := [-12.0, -2.0, .5, 1.6, 3.0, 5.0, 8.0]   # 根もとの輪の高�
 
 const BAKED := "res://world/redwoods.res"
 static var _core: PackedVector3Array   # 幹と太い枝の芯の点。欠けはここまで届かないので、何度当てても、上の枝葉が宙に残らない (cut.gd の bed)
+static var limbs: Array   # 枝の軸: [木の番号, 太さ, 幹の中から先までの点]。技で落とす枝と、その葉を見分ける。葉の板の付け根は、必ず枝の軸の上にある
 static var _crowns := []   # 木ごとの [近くの枝と葉, 外側の葉の房, 登る人の顔の前に来る房] と、最後に [若い梢, 葉の影]。立つ面ではないので、幹の mesh とは分ける
 const FAR := 45.0          # 小枝を一本ずつ描くのは、ここまで
 const NEAR_A := Vector2(-.96, -.76)   # 小枝の絵 (needle.png) の、透ける余白を除いた四角
@@ -15,8 +16,8 @@ const FULL := 38.0         # 登る人の顔の前に来る、幹のそばと頂
 
 # 作り置きの形を読む。起動のたびに組み立てると 0.4 秒かかる。近くの葉だけは、受け取る量を減らすため、板ごとの 16 バイトから広げる
 static func mesh(m: ArrayMesh = load(BAKED)) -> ArrayMesh:
-	_crowns = m.get_meta("crowns"); var leaves: Array = m.get_meta("leaves"); for i in leaves.size(): _unfold(leaves[i], _crowns[i][0])
-	var bark := Flora.bark(.22); bark.set_shader_parameter("base", Color(.45, .31, .235))
+	_crowns = m.get_meta("crowns"); limbs = _open(m.get_meta("limbs", PackedByteArray())); var leaves: Array = m.get_meta("leaves"); for i in leaves.size(): _crowns[i][0].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, unfold(leaves[i])); _crowns[i][0].set_meta("leaves", leaves[i])
+	var bark := Flora.bark(.22); bark.set_meta("grain", true); bark.set_shader_parameter("base", Color(.45, .31, .235))
 	var leaf := Flora.woodland(Color(.15, .35, .14)); leaf.set_shader_parameter("twig", load("res://world/needle.png")); leaf.set_shader_parameter("clump", load("res://world/needles.png"))
 	leaf.set_shader_parameter("wind", .1)   # 高い梢でも、幹から離れるほどは揺れない
 	for q in _crowns + [[m]]: for o: ArrayMesh in q: for i in o.get_surface_count(): o.surface_set_material(i, bark if o.surface_get_format(i) & Mesh.ARRAY_FORMAT_TEX_UV2 else leaf)
@@ -32,7 +33,7 @@ static func build(ground: Callable) -> ArrayMesh:
 	var land := func(q: Vector3) -> float: return minf(ground.call(atan2(q.z, q.x), Vector2(q.x, q.z).length())[1], 12) if ground.is_valid() else 0.0
 	for t in trees: t[0].y = land.call(t[0])   # 一本ずつ、その場所の地面から生える
 	tall[1] = trees.map(func(t): return t[0].y + t[1]).max() + 1.5 - tall[0].y   # 坂の上の木に抜かれない
-	_core = PackedVector3Array(); var crowns := []; var leaves := []; var lead := _begin(); var shade := []   # shade: 影だけを落とす房。10 本を一つにまとめ、一つおきに大きめに描く。木ごとに落とすと、描く回数が 50 ほど増える
+	_core = PackedVector3Array(); limbs = []; var crowns := []; var leaves := []; var lead := _begin(); var shade := []   # shade: 影だけを落とす房。10 本を一つにまとめ、一つおきに大きめに描く。木ごとに落とすと、描く回数が 50 ほど増える
 	for i in 10:
 		var twigs := _begin(); var near := []; var far := []; _tree(trees[i][0], trees[i][1], i, wood, lead, twigs, near, far, land); var eye: Vector3 = trees[i][0] + Vector3.UP * (trees[i][1] + 1.5); near = near.filter(func(c): return c[0].distance_to(eye) > 5.5)   # 頂に立つ人の眺めをあける
 		var foot: Vector3 = trees[i][0]; var face := func(c: Array) -> bool: return c[0].distance_to(eye) < 8 or Vector2(c[0].x - foot.x, c[0].z - foot.z).length() < 6
@@ -43,8 +44,21 @@ static func build(ground: Callable) -> ArrayMesh:
 		crowns.append([Shape.merge([[twigs.commit(), Transform3D(), bark]]), Shape.merge([_cards(far.filter(func(c): return not face.call(c)), leaf)]), Shape.merge([_cards(far.filter(face), leaf)])].map(func(m): return Wonders._upright(Flora.tight(m)))); leaves.append(_fold(near))
 	wood.generate_normals(); lead.generate_normals(); crowns.append([[[_long(lead.commit()), Transform3D(), bark]], [_cards(shade, leaf)]].map(func(m): return Wonders._upright(Shape.merge(m))))
 	var out := Wonders._upright(Flora.tight(Shape.merge([[_long(wood.commit()), Transform3D(), bark]]))); out.set_meta("crowns", crowns); out.set_meta("leaves", leaves); for i in _core.size(): var o := _core[i]; var wide_ := 1 + o.y / 4000; _core[i] = Vector3(o.x * wide_, o.y, o.z * wide_)
-	out.set_meta("core", _core)
+	out.set_meta("core", _core); out.set_meta("limbs", _close(limbs)); limbs = _open(out.get_meta("limbs"))
 	for q in crowns + [[out]]: for o: ArrayMesh in q: for i in o.get_surface_count(): o.surface_set_material(i, null)   # 材質は mesh() が付ける
+	return out
+# 枝の軸を 32 バイトずつに: 木の番号、太さ、五つの点 (1/128 m)。星の丸みの分も入れる
+static func _close(list: Array) -> PackedByteArray:
+	var out := PackedByteArray(); out.resize(list.size() * 32)
+	for k in list.size():
+		out[k * 32] = list[k][0]; out[k * 32 + 1] = roundi(list[k][1] * 200)
+		for j in 5: var o: Vector3 = list[k][2][j]; o *= Vector3(1 + o.y / 4000, 1, 1 + o.y / 4000); for i in 3: out.encode_s16(k * 32 + 2 + j * 6 + i * 2, roundi(o[i] * 128))
+	return out
+static func _open(b: PackedByteArray) -> Array:
+	var out := []
+	for k in b.size() / 32:
+		var q := range(5).map(func(j): return Vector3(b.decode_s16(k * 32 + 2 + j * 6), b.decode_s16(k * 32 + 4 + j * 6), b.decode_s16(k * 32 + 6 + j * 6)) / 128); var way: Array = _curve(q.slice(1), [0.0, 0.0, 0.0, 0.0])[0]; way.push_front(q[0])
+		out.append([b[k * 32], b[k * 32 + 1] / 200.0, PackedVector3Array(way)])
 	return out
 # 葉の板を 16 バイトずつに: 真ん中 (1/256 m)、二つの向き (1/48 m)、法線、樹冠の奥の暗さ。星の丸みの分 (Wonders._upright) も先に入れる
 static func _fold(cards: Array) -> PackedByteArray:
@@ -55,15 +69,15 @@ static func _fold(cards: Array) -> PackedByteArray:
 		for i in 3: out.encode_s16(k * 16 + i * 2, roundi(o[i])); out.encode_s8(k * 16 + 6 + i, clampi(roundi(u[i]), -127, 127)); out.encode_s8(k * 16 + 9 + i, clampi(roundi(w[i]), -127, 127)); out.encode_s8(k * 16 + 12 + i, roundi(n[i]))
 		out[k * 16 + 15] = roundi(c[4].g * 255)
 	return out
-static func _unfold(b: PackedByteArray, m: ArrayMesh) -> void:   # 四つの角は _cards と同じ
-	var N := b.size() / 16; var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var uv := PackedVector2Array(); var at := PackedInt32Array(); v.resize(N * 4); n.resize(N * 4); c.resize(N * 4); uv.resize(N * 4); at.resize(N * 6)
+static func unfold(b: PackedByteArray) -> Array:   # 四つの角は _cards と同じ
+	var N := b.size() >> 4; var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var uv := PackedVector2Array(); var at := PackedInt32Array(); v.resize(N * 4); n.resize(N * 4); c.resize(N * 4); uv.resize(N * 4); at.resize(N * 6)
 	for k in N:
 		var i := k * 16; var j := k * 4; var t := k * 6; var o := Vector3(b.decode_s16(i), b.decode_s16(i + 2), b.decode_s16(i + 4)) / 256; var x := Vector3(b.decode_s8(i + 6), b.decode_s8(i + 7), b.decode_s8(i + 8)) / 48; var y := Vector3(b.decode_s8(i + 9), b.decode_s8(i + 10), b.decode_s8(i + 11)) / 48
 		v[j] = o + x * NEAR_A.x + y * NEAR_A.y; v[j + 1] = o + x * NEAR_B.x + y * NEAR_B.y; v[j + 2] = o + x * NEAR_B.x + y * NEAR_A.y; v[j + 3] = o + x * NEAR_A.x + y * NEAR_B.y
 		var up := Vector3(b.decode_s8(i + 12), b.decode_s8(i + 13), b.decode_s8(i + 14)).normalized(); var tint := Color(0, b[i + 15] / 255.0, 1); for q in 4: n[j + q] = up; c[j + q] = tint
-		var tile := Vector2(.5 + k % 2, .5 + k / 2 % 2); uv[j] = NEAR_A * .498 + tile; uv[j + 1] = NEAR_B * .498 + tile; uv[j + 2] = Vector2(NEAR_B.x, NEAR_A.y) * .498 + tile; uv[j + 3] = Vector2(NEAR_A.x, NEAR_B.y) * .498 + tile
+		var tile := Vector2(.5 + (k & 1), .5 + (k >> 1 & 1)); uv[j] = NEAR_A * .498 + tile; uv[j + 1] = NEAR_B * .498 + tile; uv[j + 2] = Vector2(NEAR_B.x, NEAR_A.y) * .498 + tile; uv[j + 3] = Vector2(NEAR_A.x, NEAR_B.y) * .498 + tile
 		at[t] = j; at[t + 1] = j + 1; at[t + 2] = j + 2; at[t + 3] = j; at[t + 4] = j + 3; at[t + 5] = j + 1
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = at; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = at; return a
 # 木肌の筋を縦に伸ばす。老木のままの長さだと、離れて見た時に、短く切れてうろこに見える
 static func _long(m: ArrayMesh) -> ArrayMesh:
 	var a := m.surface_get_arrays(0); var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
@@ -85,15 +99,15 @@ static func _tree(at: Vector3, top: float, i: int, wood: SurfaceTool, lead: Surf
 		var knee := at + d * 7.4 + s * .5; var end := at + d * out + s; knee.y = minf(at.y, land.call(knee)) - .9; end.y = minf(at.y, land.call(end)) - 4   # 下り坂でも、先が宙に出ない
 		var way := _curve([at + d * 1.6 + Vector3.UP * 4.0, at + d * 4.4 + Vector3.UP * .9, knee, end], [1.5, 1.7, 1.4, .7]); Flora.tube(wood, way[0], way[1], 8)
 	for j in BIG:   # 人が乗れる太い枝。幹を巡りながら上がる
-		var a := j * 2.4 + i; var y := lerpf(9, top * .5, j / (BIG - 1.0)); _limb(at, y, wide(y, top), Vector3(cos(a), 0, sin(a)), r.randf_range(8.5, 11.5), r.randf_range(.5, .7), .16, y / tip, r, wood, near, far)
+		var a := j * 2.4 + i; var y := lerpf(9, top * .5, j / (BIG - 1.0)); _limb(i, at, y, wide(y, top), Vector3(cos(a), 0, sin(a)), r.randf_range(8.5, 11.5), r.randf_range(.5, .7), .16, y / tip, r, wood, near, far)
 	var n := 84
 	for j in n:   # 樹冠の枝。高さも長さも向きも不ぞろいで、段にならない
-		var y := lerpf(top * .38, top - 1.2, pow((j + r.randf()) / n, .9)); var a := j * 2.4 + r.randfn() * .6; var k := y / tip; _limb(at, y, wide(y, top), Vector3(cos(a), 0, sin(a)), _reach(k) * r.randf_range(.7, 1.12), lerpf(.34, .13, k), lerpf(-.22, .30, k) + r.randfn() * .16, k, r, twigs, near, far)
+		var y := lerpf(top * .38, top - 1.2, pow((j + r.randf()) / n, .9)); var a := j * 2.4 + r.randfn() * .6; var k := y / tip; _limb(i, at, y, wide(y, top), Vector3(cos(a), 0, sin(a)), _reach(k) * r.randf_range(.7, 1.12), lerpf(.34, .13, k), lerpf(-.22, .30, k) + r.randfn() * .16, k, r, twigs, near, far)
 	var a0 := turn + 2.0; var d0 := Vector3(cos(a0), 0, sin(a0)); var foot := at + d0 * wide(top, top) * .75 + Vector3.UP * (top - 3)   # 折れ口の脇から立ち上がって、いまの木の先になった若い梢。反対側の眺めはあく
 	var up := Flora.smooth([foot, foot + d0 * .9 + Vector3.UP * 1.6, foot + d0 * 1.5 + Vector3.UP * (tip - top) * .45, foot + d0 * 1.0 + Vector3.UP * (tip - top + 3)], [.42, .32, .19, .02]); Flora.tube(lead, [at + Vector3.UP * (top - 12)] + up[0], [.42] + up[1], 9, .15, 0, 2)   # これも幹の芯から
 	for j in 30:
 		var u := lerpf(.17, .98, (j + r.randf()) / 30); var o: Vector3 = up[0][int(u * 12)].lerp(up[0][int(u * 12) + 1], fmod(u * 12, 1)); var a := a0 + j * 2.4 + r.randfn() * .5; var k := (o.y - at.y) / tip; var low := o.y - at.y < top + 4.5   # 頂に立つ人の頭のまわりの枝は、遠くの房だけに描く
-		_limb(o - Vector3.UP * (o.y - at.y), o.y - at.y, .12, Vector3(cos(a), 0, sin(a)), _reach(k) * r.randf_range(.6, 1.1), lerpf(.09, .03, u), .18 + r.randfn() * .15, k, r, _begin() if low else twigs, [] if low else near, far)
+		_limb(i, o - Vector3.UP * (o.y - at.y), o.y - at.y, .12, Vector3(cos(a), 0, sin(a)), _reach(k) * r.randf_range(.6, 1.1), lerpf(.09, .03, u), .18 + r.randfn() * .15, k, r, _begin() if low else twigs, [] if low else near, far)
 	for j in 7:   # 梢の先。向きも長さも不ぞろいな小さな房で、十字に開いて見えない
 		var a := j * 2.4 + r.randfn() * .4; var out := Vector3(cos(a), r.randf_range(.2, 2.2), sin(a)).normalized(); var s := r.randf_range(.7, 1.5); var flat := out.cross(Vector3.UP.rotated(out, r.randf_range(-1.4, 1.4))).normalized()
 		far.append([up[0][-1] - Vector3.UP * r.randf_range(.1, 1.3) + out * s * .6, out * s, flat * s * .8, Vector3.UP, Color(1, r.randf_range(.75, 1), .5)])
@@ -102,9 +116,10 @@ static func _tree(at: Vector3, top: float, i: int, wood: SurfaceTool, lead: Surf
 static func _reach(k: float) -> float: return lerpf(13.0, 1.0, pow(clampf((k - .3) / .7, 0, 1), 1.1)) * lerpf(.55, 1, smoothstep(.26, .4, k))
 
 # 一本の枝と、その葉。wide_: 幹の太さ / k: 木の中での高さ
-static func _limb(at: Vector3, y: float, wide_: float, d: Vector3, L: float, w: float, rise: float, k: float, r: RandomNumberGenerator, st: SurfaceTool, near: Array, far: Array) -> void:
+static func _limb(tree: int, at: Vector3, y: float, wide_: float, d: Vector3, L: float, w: float, rise: float, k: float, r: RandomNumberGenerator, st: SurfaceTool, near: Array, far: Array) -> void:
 	var big := w >= .5; var from := at + Vector3.UP * y + d * wide_ * .55; var side := d.cross(Vector3.UP) * r.randfn() * L * .1
-	var way := _curve([from - Vector3.UP * w * .6, from + d * (wide_ * .45 + w * .8) + Vector3.UP * L * rise * .1, from + d * L * .55 + side + Vector3.UP * L * rise * .6, from + d * L + side * 2 + Vector3.UP * L * (rise + .06)], [w * 1.35, w * 1.1, w * .72, w * .16]); Flora.tube(st, [from - d * wide_ * .45] + way[0], [way[1][0]] + way[1], 8 if big else 4)   # 付け根は、幹へ溶け込むように太る。幹の芯から始めて、技で幹がえぐれても宙に浮かない
+	var bend := [from - Vector3.UP * w * .6, from + d * (wide_ * .45 + w * .8) + Vector3.UP * L * rise * .1, from + d * L * .55 + side + Vector3.UP * L * rise * .6, from + d * L + side * 2 + Vector3.UP * L * (rise + .06)]; limbs.append([tree, w, [from - d * wide_ * .45] + bend])
+	var way := _curve(bend, [w * 1.35, w * 1.1, w * .72, w * .16]); Flora.tube(st, [from - d * wide_ * .45] + way[0], [way[1][0]] + way[1], 8 if big else 4)   # 付け根は、幹へ溶け込むように太る。幹の芯から始めて、技で幹がえぐれても宙に浮かない
 	if big: for i in way[0].size() - 1: for q in 4: _core.append(way[0][i].lerp(way[0][i + 1], q / 4.0))
 	_sprays(way[0], L, .3 if big else .15, k, at, r, near)
 	var x := d.cross(Vector3.UP)

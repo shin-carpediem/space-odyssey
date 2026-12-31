@@ -5,6 +5,7 @@ const NEAR := 1500.0         # ここまで近づいた物は、狙いの線と�
 
 var p: Planet
 var _tick := 0
+var _grove: Host              # 巨木の森
 var _spun := []              # 異物の、回りつづける部分: [載せた物, 節]
 
 func _init(planet: Planet) -> void:
@@ -31,9 +32,10 @@ func _sights() -> void:
 	for n: MeshInstance3D in p.wonders:
 		var kind := Wonders.kind_of(n)
 		if kind == "滝": n.mesh.set_meta("cover", n.get_children().filter(func(c): return c is MeshInstance3D and c.visibility_range_end == 0).map(func(c): return c.mesh))   # 前にかかる水。遠くで消える霧は除く
-		var h := _node(name_of("wonder:" + n.get_meta("name") + ("/2" if kind == "巨木の森" else "")), n, n.transform, float(n.get_meta("r")) * float({"火山": .2, "高峰": .2, "熱水泉": .28, "砂丘": .24, "巨木の森": .05}.get(kind, .16)), [], 0, 2.6 if kind == "巨木の森" else 1.0)
+		var h := _node(name_of("wonder:" + n.get_meta("name") + ("/2" if kind == "巨木の森" else "")), n, n.transform, float(n.get_meta("r")) * float({"火山": .2, "高峰": .2, "熱水泉": .28, "砂丘": .24, "巨木の森": .05}.get(kind, .16)), [], 0, 4.2 if kind == "巨木の森" else 1.0)
 		# /2: 形を作り直した遺産。前の形に付いた欠けの記録は、いまの幹に合わず、切り倒すことがあるので使わない
 		h.flat = {"火山": .42, "高峰": .42, "砂丘": .5, "熱水泉": .4, "滝": .6, "珊瑚礁": .3}.get(kind, 1.0); h.worn = kind == "火山"
+		if kind == "巨木の森": h.also = Grove.new(n, ground); _grove = h
 		if kind == "珊瑚礁": h.tide = p.R + p.sea
 		if kind == "氷河": h.bed = 1.2; h.ground = ground
 # ほかの星の異物
@@ -94,3 +96,4 @@ func strike(at: Vector3, r: float, safe := Callable()) -> void:
 func _process(dt: float) -> void:
 	super(dt); _tick += 1
 	if _tick % 30 == 0: ready_near(_eye(), NEAR)
+	if _grove and _grove.solid and _grove.task < 0: _grove.also.read()

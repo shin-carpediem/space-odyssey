@@ -451,5 +451,6 @@ static func _glint(c: Array[Plane], i: int, p: Vector3, box: AABB) -> Color:
 static func _shade(p: Vector3, cell: float, ma: Material) -> Color:
 	if ma.has_meta("bare"): return Color(0, 0, 0, 0)   # 頂点の色を、色ではなく濡れ方などに使う材質
 	var got: Variant = ma.get_shader_parameter("base") if ma is ShaderMaterial else null; var base := Color.WHITE; if got is Color: base = got
+	if ma.has_meta("grain"): var g := base * (.9 + .3 * _n.get_noise_3dv(p / cell * Vector3(2.2, .12, 2.2))); g.a = 0; return g   # 縦に通る繊維
 	var k := lerpf(.62 if ma.has_meta("light") or ma.has_meta("deep") else .42, 1.18, _bump(p, cell)) * (1 + .3 * _n.get_noise_3dv(p / cell * Vector3(.4, 2.2, .4) + Vector3.ONE * 40))
 	var o := base * k; o.a = 0; return o

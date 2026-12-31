@@ -36,7 +36,13 @@ func heritage() -> void:
 	check(core.size() > 3000 and tree.mesh != bark and grove.chunks.size() > 12, "四方から当てつづけると、いくつも欠ける (芯 %d、欠け %d、抜けた形 %d)" % [core.size(), grove.bites.size(), grove.chunks.size()])
 	var gone := 0
 	for q in core: if Breakage._within(grove.chunks, grove.at * q): gone += 1
-	check(gone == 0, "幹も太い枝も芯が残り、上の枝葉が宙に残らない (抜けた芯 %d / %d)" % [gone, core.size()]); await whole(); check(tree.mesh == bark, "森も戻る")
+	check(gone == 0, "幹も太い枝も芯が残り、上の枝葉が宙に残らない (抜けた芯 %d / %d)" % [gone, core.size()])
+	var also := grove.also; var fell := also._shown.keys(); var laid := fell.filter(func(i): return also._shown[i] is Transform3D); var left := 0
+	for t in 10:   # 落ちた枝の葉が、宙に残っていない
+		var a := also._kids[t * 3].mesh.surface_get_arrays(1); for i in also._held(Grove._roots(a, .94), PackedInt32Array(fell.filter(func(i): return also._limbs[i][0] == t)), true): left += int(i >= 0)
+	check(fell.size() > 200 and laid.size() > 40 and left == 0, "欠けのまわりの枝が、葉ごと落ちて、根もとに横たわる (落ちた枝 %d、横たわる枝 %d、宙に残る葉 %d)" % [fell.size(), laid.size(), left])
+	var low := laid.filter(func(i): var top: Vector3 = tree.transform * (also._shown[i] * also._limbs[i][2][1]); return absf(top.length() - earth.R - earth.natural_height(top.normalized())) > 3); eq(low.size(), 0, "横たわる枝は、地面の上にある")
+	await whole(); check(tree.mesh == bark and also._shown.is_empty() and range(also._kids.size()).all(func(k): return also._kids[k].mesh == also._whole[k]), "森も、枝も戻る")
 	title = "溶岩"; var fire := host("wonder:キリマンジャロ"); var hill := wonder("キリマンジャロ"); var whole_ := hill.mesh
 	await stand(hill.position + hill.basis.x * 230); await until(func(): return fire.solid != null and fire.task < 0, 10)
 	for i in 12: w.strike(hill.transform * (Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (30 + i * 6) + Vector3.UP * (120 - i * 9)), 70); await calm()
