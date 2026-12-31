@@ -38,7 +38,7 @@ func tick(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 	if planet != p:
 		clear(); planet = p
 	wait -= dt
-	if wait < 0 and list.size() < MAX:
+	if wait < 0 and list.size() < (MAX / 3 if Controls.light else MAX):
 		wait = .08
 		_spawn(p, me)
 	for c in list.duplicate():

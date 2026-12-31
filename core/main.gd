@@ -9,6 +9,7 @@ class Action:
 	func _init(t: String, r := Callable()) -> void: text = t; run = r
 
 var progress := Progress.new()
+var resume := Resume.new()
 var mode := Mode.FLY
 var world := Node3D.new()    # 浮動原点: 直下の子をまとめてずらす
 var planets: Array[Planet] = []
@@ -40,7 +41,7 @@ func _ready() -> void:
 	Controls.setup(); Settings.restore()
 	if not get_tree().node_added.is_connected(Shape.unlit): get_tree().node_added.connect(Shape.unlit)   # いちばん先に。この後に置く物すべてを見る
 	get_tree().paused = false
-	progress.restore()
+	progress.restore(); var was := resume.open(self)
 	get_viewport().size_changed.connect(_fit_scale)
 	_fit_scale()
 	hud = Hud.new()
@@ -57,10 +58,13 @@ func _ready() -> void:
 	cam.add_child(lamp)
 	var warm := OmniLight3D.new(); warm.omni_range = 220; warm.light_energy = .0001; cam.add_child(warm)   # 見えない灯り。技の灯りが初めて点く瞬間に、見えている物すべての描き方を作り直して画面が止まるのを防ぐ
 	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam); Pelt.warm(cam); Rebirth.warm(cam); Town.warm(cam); Crash.warm_first(cam); heavens.warm(cam)
+	if was.get("sys") is float and progress.systems.any(func(q): return q.id == int(was.sys)): progress.sys_id = int(was.sys)
+	if resume.home: progress.sys_id = Galaxy.START; progress.wake = Progress.EARTH
 	load_system(progress.sys_id, progress.wake)
-	if progress.sys_id == Galaxy.START and progress.wake == Progress.EARTH: _start_by_city()
+	var again := not was.is_empty() and Resume.return_to(self, was)   # 途中で読み込み直されたら、いた所から
+	if not again and progress.sys_id == Galaxy.START and progress.wake == Progress.EARTH: _start_by_city()
 	if not OS.has_feature("web"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # ブラウザは、クリックされる前にマウスを捕まえようとすると断ってエラーを出す。クリックは _input が受ける
-	if progress.visited.size() > 1: hud.say(progress.here().name + " に帰還", 6)
+	if not again and progress.visited.size() > 1: hud.say(progress.here().name + " に帰還", 6)
 
 
 # 太陽系での旅は、いつも東京のすぐ外から始まる。街の全体を見渡して立ち、船はすぐ後ろに停めてある。街の外なので、すぐ技を使える
@@ -175,7 +179,7 @@ func _process(dt: float) -> void:
 		match mode:
 			Mode.FLY: _fly(dt)
 			Mode.WALK: _walk(dt)
-		magic.tick(dt); progress.tick(dt)
+		magic.tick(dt); progress.tick(dt); resume.tick()
 		hush = maxf(0, hush - dt); var stir := 1 - smoothstep(0, .4, hush); clock += dt * stir; heavens.air.speed_scale = stir
 		_wildlife(dt)
 		shake = maxf(0, shake - shake * 2.5 * dt - .05 * dt)
@@ -212,6 +216,7 @@ func _fit_scale() -> void:
 		if heavens.sun.directional_shadow_mode != one: heavens.sun.directional_shadow_mode = one; Fx.glimpse_again(get_tree()); prewarm._done.clear()   # 敵の支度も、次に出る分からやり直す
 	# 画素の細かいスマホは、3Dだけ粗く描いて軽くする
 	get_viewport().scaling_3d_scale = clampf((720.0 if Controls.touch else 1200.0) / DisplayServer.window_get_size().y, .4 if Controls.touch else .5, 1.0) if DisplayServer.get_name() != "headless" else 1.0
+	if Controls.light: get_viewport().scaling_3d_scale *= .7; heavens.sun.directional_shadow_max_distance = 60   # 続けて止められた後は、3D をさらに粗く、影は近くだけ
 
 func on_foot() -> bool: return mode == Mode.WALK
 
@@ -454,6 +459,7 @@ func set_map(on: bool) -> void:
 	if on: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	else: Controls.grab()
 
+func _exit_tree() -> void: resume.close()
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST: progress.save()
 	elif w == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not hud.map_open and not hud.menu.visible: hud.menu.open()   # よそ見の間に墜落しない

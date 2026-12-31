@@ -24,6 +24,7 @@ const STICK := 1000.0        # スティックを倒しきったときの、1秒
 static var pad := false      # 最後に触ったのがゲームパッドか
 static var touch := false    # 画面に触れて操作しているか (touch.gd)
 static var phone := false    # 触れる前から、指で操作する機器だと分かっているか (スマホ、タブレット)。触れる画面が付いていても、おもにマウスで操作する PC は含まない
+static var light := false    # 続けて止められたので、軽い設定で始めたか (resume.gd)
 static func grab() -> void:  # マウスを視点操作に使う。触る操作では要らない
 	if not touch: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 static var sony := false
