@@ -57,7 +57,7 @@ static func return_to(g: Game, d: Dictionary) -> bool:
 	var walk: bool = d.get("walk", false) == true
 	var at := _spot(d, "at"); var face := _spot(d, "face"); var berth := _spot(d, "ship"); var nose := _spot(d, "nose"); var top := _spot(d, "top")
 	if d.get("sys", 1) != 1 or d.get("p", Galaxy.EARTH) != Galaxy.EARTH or not (at.is_finite() and face.is_finite() and berth.is_finite() and nose.is_finite() and top.is_finite()): return false
-	var p: Planet = g.planets[Galaxy.EARTH]; var s := g.ship; var w := g.walker
+	var p: Planet = g.planets[0]; var s := g.ship; var w := g.walker
 	if not walk and berth.length() > p.R + Loft.TOP + 50 or nose.cross(top).length() < .1: return false
 	var kin := g.magic.spells.filter(func(q): return q.name == d.get("spell"))
 	if not kin.is_empty(): g.magic.current = kin[0]

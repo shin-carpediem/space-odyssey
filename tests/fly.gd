@@ -89,8 +89,7 @@ func lofty() -> void:
 		check(absf(over) < 4 and g.ship.basis.y.dot(up) > .95, "%s: ひとりでに水平になる (%.1f 度)" % [q[0], over]); check(g.ship.speed > 200, "%s: 止められず、前へ飛びつづける %.0f" % [q[0], g.ship.speed])
 		check(jolt < 60, "%s: 壁に当たったようには止まらない (一コマに変わる昇る速さ %.0f m/秒)" % [q[0], jolt])
 	g.ship.basis = Basis.looking_at(-(g.ship.position - earth.position).normalized(), g.ship.basis.z); await hold([KEY_W], 2); check(high.call() < top - 100, "下へは、すぐ降りられる")
-	check(g.planets.size() == 12 and g.planets.all(func(p): return p.landable == (p.body.name == "地球")), "降りられるのは地球だけ"); check(g.planets.all(func(p): return p.landable or p.cities.is_empty() and p.doors.is_empty() and p.ruins.is_empty() and p.wonders.is_empty() and p.visible), "ほかの星は、街も扉も遺構もない景色")
-	var shown := g.planets.filter(func(p): return p.body.landable() and not p.landable); check(shown.all(func(p): return p.chunks.size() == 6 and p.chunks.values().all(func(c): return c.mi.visible and c.things.is_empty())), "ほかの星の地面は、粗い球だけで、空に見える")
+	check(g.planets.size() == 1 and g.planets[0].body.name == "地球", "旅の舞台は地球だけ。月と惑星は、空の絵")
 
 # 自然遺産の上に降り、歩き、また乗る。脇から突っ込んでも、岩の中には入らない
 func crag() -> void:

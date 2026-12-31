@@ -64,7 +64,7 @@ func _ready() -> void:
 # 旅は、いつも東京のすぐ外から始まる。街の全体を見渡して立ち、船はすぐ後ろに停めてある。街の外なので、すぐ技を使える
 const FROM := Vector2(190, 40)   # 東京のどちら側か (度) と、縁からの隔たり (m)。日を背にして、木にも丘にもさえぎられず、富士山の影も届かない所
 func _start_by_city() -> void:
-	var p: Planet = planets[Galaxy.EARTH]; var dir := Vector3.ZERO; var c: City
+	var p: Planet = planets[0]; var dir := Vector3.ZERO; var c: City
 	for q in p.cities:   # まわりが技でえぐれて、立てないか街が見えないときは、東京の別の側から。それもなければ次の街
 		for i in 36:
 			var turn := deg_to_rad(FROM.x + 10 * ((i + 1) / 2) * (1 if i % 2 else -1))
@@ -81,14 +81,10 @@ func _start_by_city() -> void:
 	shift_origin(walker.pos)
 	hud.say(p.body.label(), 5)
 
-# 降りられるのは地球だけ。ほかの星は、空に見える景色として置く
+# 旅の舞台は地球だけ。月と惑星は、空の絵 (heavens.gd)
 func _make_world() -> void:
 	_make_star(Galaxy.SUN)
-	for b in Galaxy.bodies():
-		var p := Planet.new()
-		world.add_child(p)
-		p.setup(b, 1, progress.scars, b.index == Galaxy.EARTH)
-		planets.append(p)
+	var p := Planet.new(); world.add_child(p); p.setup(Galaxy.bodies()[Galaxy.EARTH], 1, progress.scars); planets.append(p)
 	heavens.night()
 	progress.save()
 

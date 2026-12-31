@@ -51,16 +51,17 @@ func settled(p: Planet) -> void:
 	while calm < 40 and Time.get_ticks_msec() < late: OS.delay_msec(1); await process_frame; calm = calm + 1 if p.pending.is_empty() and p.done.is_empty() else 0
 
 func planet(n: String) -> Planet:
-	for p in g.planets: if p.body.name == n: return p if p.landable or not p.body.landable() else remade(n)
-	return null
+	for p in g.planets: if p.body.name == n: return p
+	return remade(n)
 
-# 星を、いまの記録のとおりに作り直す。空に見えるだけの星も、降りられる姿にする。
-# ponytail: ほかの星の街や地形は、もうゲームの中では作らない。地球へ移すか消すまでのあいだ、こわれていないことをここで見る
+# いまはゲームに出てこない星を、いまの記録のとおりに作って、宇宙の元の所に置く
+# ponytail: ほかの星の街や地形は、地球へ移すか消すまでのあいだ、こわれていないことをここで見る
 func remade(n: String) -> Planet:
-	var i := g.planets.find_custom(func(q): return q.body.name == n); var old := g.planets[i]; var p := Planet.new()
+	var all := Galaxy.bodies(); var b: Body = all[all.find_custom(func(q): return q.name == n)]; var home := g.planets[0]; var p := Planet.new()
 	g.fauna.clear(); g.monsters.clear(); g.ahead = null
-	g.world.add_child(p); p.setup(old.body, 1, g.progress.scars); p.position = old.position; g.planets[i] = p
-	if g.near == old: g.near = p
+	g.world.add_child(p); p.setup(b, 1, g.progress.scars); p.position = home.position + b.pos - home.body.pos
+	var i := g.planets.find_custom(func(q): return q.body.name == n); if i < 0: g.planets.append(p); return p
+	var old := g.planets[i]; g.planets[i] = p; if g.near == old: g.near = p
 	old.free(); return p
 
 # 天体 p の dir 方向、地表から alt の高さに宇宙船を置く
