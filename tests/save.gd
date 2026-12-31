@@ -30,6 +30,7 @@ func run() -> void:
 		check(g.mode == g.Mode.WALK and g.near.body.name == "地球" and (g.walker.pos - g.near.position).distance_to(began) < 1, "星系 %d での記録は、東京のすぐ外から始まる" % id)
 		var after: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		check(g.near.craters.size() == 1 and g.progress.scars.broken.has("tree:1:2:0:5:5:3") and after.wards.has("1:2:1") and after.craters.has("1:2"), "地球で壊したものは残る")
+		g.progress.save(); check((JSON.parse_string(FileAccess.get_file_as_string(PATH)) as Dictionary).wards.has("1:3:0"), "ほかの星の番人を倒した記録も、保存し直して残る")
 
 	write('{"sys":1,"visited":{"1":true},"broken":{"tree:1:2:0:5:5:3":true},"craters":{"1:2":[[0.1,0.7,0.7,20,8]]}}')   # 山に谷が刻まれる前の、地球での記録
 	await boot(true, false); var stood := true
