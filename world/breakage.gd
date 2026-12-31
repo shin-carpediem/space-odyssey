@@ -45,10 +45,12 @@ var _solids := {}            # Mesh -> 中身の詰まった形。同じ形の�
 var _busy: Array[Host] = []
 var _told: Array[Array] = []; var _lock := Mutex.new()   # 裏の糸が見つけた、これから欠ける所: [物, 欠け]。破片を先に飛ばす
 
-func add(id: String, mesh: Mesh, at: Transform3D, show: Callable, most := INF, limit := 24, posts := [], fell := 0, tall := 1.0) -> Host:
+# dress: 欠け方の決まりを h に持たせる。前のセーブの欠けは、載せるとすぐ裏の糸で削り始めるので、その前に呼ぶ
+func add(id: String, mesh: Mesh, at: Transform3D, show: Callable, most := INF, limit := 24, posts := [], fell := 0, tall := 1.0, dress := Callable()) -> Host:
 	var h := Host.new(); h.tall = tall; h.posts = posts; h.fell = fell; h.id = id; h.mesh = mesh; h.at = at; h.show = show; h.most = most; h.limit = limit
 	var box := at * mesh.get_aabb(); h.mid = box.get_center(); h.reach = box.size.length() / 2; hosts[id] = h
 	for b in log.get(id, []): if int(b[4]) >= -posts.size(): h.bites.append([at * Vector3(b[0], b[1], b[2]), float(b[3]), int(b[4]), (at.basis * Vector3(b[5], b[6], b[7])).normalized() * float(b[8])])
+	if dress: dress.call(h)
 	if not h.bites.is_empty(): h.stale = true; _start(h)
 	return h
 # まとめて描いている中の i 番目を載せる。欠けている間だけ、一つ抜き出して別に描く

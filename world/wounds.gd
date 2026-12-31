@@ -32,12 +32,13 @@ func _sights() -> void:
 	for n: MeshInstance3D in p.wonders:
 		var kind := Wonders.kind_of(n)
 		if kind == "滝": n.mesh.set_meta("cover", n.get_children().filter(func(c): return c is MeshInstance3D and c.visibility_range_end == 0).map(func(c): return c.mesh))   # 前にかかる水。遠くで消える霧は除く
-		var h := _node(name_of("wonder:" + n.get_meta("name") + ("/2" if kind == "巨木の森" else "")), n, n.transform, float(n.get_meta("r")) * float({"火山": .2, "高峰": .2, "熱水泉": .28, "砂丘": .24, "巨木の森": .05}.get(kind, .16)), [], 0, 4.2 if kind == "巨木の森" else 1.0)
+		var dress := func(h: Host) -> void:
+			h.flat = {"火山": .42, "高峰": .42, "砂丘": .5, "熱水泉": .4, "滝": .6, "珊瑚礁": .3}.get(kind, 1.0); h.worn = kind == "火山"
+			if kind == "巨木の森": h.also = Grove.new(n, ground); _grove = h
+			if kind == "珊瑚礁": h.tide = p.R + p.sea
+			if kind == "氷河": h.bed = 1.2; h.ground = ground
+		_node(name_of("wonder:" + n.get_meta("name") + ("/2" if kind == "巨木の森" else "")), n, n.transform, float(n.get_meta("r")) * float({"火山": .2, "高峰": .2, "熱水泉": .28, "砂丘": .24, "巨木の森": .05}.get(kind, .16)), [], 0, 4.2 if kind == "巨木の森" else 1.0, dress)
 		# /2: 形を作り直した遺産。前の形に付いた欠けの記録は、いまの幹に合わず、切り倒すことがあるので使わない
-		h.flat = {"火山": .42, "高峰": .42, "砂丘": .5, "熱水泉": .4, "滝": .6, "珊瑚礁": .3}.get(kind, 1.0); h.worn = kind == "火山"
-		if kind == "巨木の森": h.also = Grove.new(n, ground); _grove = h
-		if kind == "珊瑚礁": h.tide = p.R + p.sea
-		if kind == "氷河": h.bed = 1.2; h.ground = ground
 # ほかの星の異物
 func _marvels() -> void:
 	for i in p.wonders.size():   # 異物は、同じ名の物が三つある
@@ -49,13 +50,13 @@ func _marvels() -> void:
 func name_of(what: String) -> String: return "%d:%d:%s" % [p.sys_id, p.body.index, what]
 func _eye() -> Vector3: var c := p.get_viewport().get_camera_3d() if p.is_inside_tree() else null; return p.to_local(c.global_position) if c else Vector3.INF
 
-func _node(id: String, n: MeshInstance3D, at: Transform3D, most: float, posts := [], fell := 0, tall := 1.0) -> Host:
+func _node(id: String, n: MeshInstance3D, at: Transform3D, most: float, posts := [], fell := 0, tall := 1.0, dress := Callable()) -> Host:
 	var whole := n.mesh; var dressed := range(n.get_surface_override_material_count()).filter(func(i): return n.get_surface_override_material(i) != null)
 	if not dressed.is_empty():   # 滝の崖。節の側の材質は面の番号に付くので、割れ口が増えるとずれる。形の側へ移す
 		whole = whole.duplicate()
 		for i in dressed: whole.surface_set_material(i, n.get_surface_override_material(i)); n.set_surface_override_material(i, null)
 		n.mesh = whole
-	return add(id, whole, at, func(m: Mesh) -> void: n.mesh = m if m else whole, most, 24, posts, fell, tall)
+	return add(id, whole, at, func(m: Mesh) -> void: n.mesh = m if m else whole, most, 24, posts, fell, tall, dress)
 
 func _turn() -> void: for q in _spun: var m: MeshInstance3D = q[1]; move(q[0], (m.get_parent() as Node3D).transform.orthonormalized() * m.transform)   # 遠くでは小さく見せているので (Marvels.look)、元の大きさで
 func ray(from: Vector3, dir: Vector3, far: float) -> Vector3: _turn(); return super(from, dir, far)

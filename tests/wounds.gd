@@ -42,7 +42,12 @@ func heritage() -> void:
 		var a := also._kids[t * 3].mesh.surface_get_arrays(1); for i in also._held(Grove._roots(a, .94), PackedInt32Array(fell.filter(func(i): return also._limbs[i][0] == t)), true): left += int(i >= 0)
 	check(fell.size() > 200 and laid.size() > 40 and left == 0, "欠けのまわりの枝が、葉ごと落ちて、根もとに横たわる (落ちた枝 %d、横たわる枝 %d、宙に残る葉 %d)" % [fell.size(), laid.size(), left])
 	var low := laid.filter(func(i): var top: Vector3 = tree.transform * (also._shown[i] * also._limbs[i][2][1]); return absf(top.length() - earth.R - earth.natural_height(top.normalized())) > 3); eq(low.size(), 0, "横たわる枝は、地面の上にある")
+	var leaves := func(q: Grove) -> Array: return q._kids.map(func(k): return range(k.mesh.get_surface_count()).map(func(i): return k.mesh.surface_get_array_index_len(i)))
+	var note: Array = w.log[grove.id].duplicate(true); var torn: Array = leaves.call(also)
 	await whole(); check(tree.mesh == bark and also._shown.is_empty() and range(also._kids.size()).all(func(k): return also._kids[k].mesh == also._whole[k]), "森も、枝も戻る")
+	also._bed.free(); w.log[grove.id] = note.duplicate(true); var next := Wounds.new(earth); root.add_child(next); next.settle(true); var again: Grove = next.hosts[grove.id].also   # 欠けた森のあるセーブを開く
+	check(leaves.call(again) == torn and w.log[grove.id] == note, "セーブを開き直しても、同じ枝が落ちていて、記録も変わらない (落ちた枝 %d / %d)" % [again._shown.size(), fell.size()])
+	again.show([], false); next.queue_free(); earth.healers.pop_back(); w.log.erase(grove.id); tree.mesh = bark
 	title = "溶岩"; var fire := host("wonder:キリマンジャロ"); var hill := wonder("キリマンジャロ"); var whole_ := hill.mesh
 	await stand(hill.position + hill.basis.x * 230); await until(func(): return fire.solid != null and fire.task < 0, 10)
 	for i in 12: w.strike(hill.transform * (Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (30 + i * 6) + Vector3.UP * (120 - i * 9)), 70); await calm()
