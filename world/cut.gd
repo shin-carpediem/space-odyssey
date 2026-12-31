@@ -11,7 +11,7 @@ class Solid:
 	var parts := []          # [頂点などの配列, 材質, 中身の材質 (null なら葉や水のような、中身のない板)]
 	var box: AABB; var smooth := false; var soft := false   # smooth: 水晶。割れ口は、凹凸のない大きな平らな面 / soft: 砂。割れ口は、丸くなめらかなくぼみ
 	var cover := PackedVector3Array(); var _veil: TriangleMesh   # 前にかかる水の幕や、水面の三角形。その裏の割れ口は、外から見えない
-	var bed := PackedVector3Array()   # 上を流れる水を支える、川底の岩の中の点と、土手にもぐった水の端。抜けると、水だけが宙に残る
+	var bed := PackedVector3Array()   # 抜いてはいけない点。上を流れる水を支える、川底の岩の中と、土手にもぐった水の端。森では、幹と太い枝の芯 (redwoods.gd)。抜けると、上だけが宙に残る
 	var steps := false        # 段のある崖 (滝)。割れ口のふちを細かく割らないと、段のへこみをまたいで、とげのように外へ出る
 	var tufts := {}          # 塊ごと落ちる緑 (材質 -> 頂点ごとの塊の番号)。岩のようには割れない
 	func scope() -> AABB: return box   # 割れ口を探すのは、この中だけ
@@ -102,7 +102,7 @@ class Solid:
 # core(材質) が中身の材質を返す
 static func read(m: Mesh, core: Callable) -> Solid:
 	var s := Solid.new(); s.box = m.get_aabb()
-	s.steps = m.has_meta("cover")
+	s.steps = m.has_meta("cover"); s.bed.append_array(m.get_meta("core", PackedVector3Array()))
 	for w: Mesh in m.get_meta("cover", []): for i in w.get_surface_count(): s.cover.append_array(faces(w.surface_get_arrays(i)))
 	for i in m.get_surface_count():
 		var a := m.surface_get_arrays(i); var ma := m.surface_get_material(i); a[Mesh.ARRAY_TANGENT] = null

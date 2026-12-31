@@ -55,7 +55,7 @@ func wood() -> void:
 func chipped() -> void:
 	title = "欠けた自然遺産"
 	var b := earth.grand; var h: Breakage.Host = b.hosts[b.name_of("wonder:ウルル")]; var n: MeshInstance3D = earth.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]; var whole := n.mesh; var up := n.position.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized()
-	await stand(n.position + side * 170); await wait(2); await look(n.position + side * 100); check(earth.wonders.all(func(q): return b.hosts.has(b.name_of("wonder:" + q.get_meta("name")))), "自然遺産は、すべて載っている")
+	await stand(n.position + side * 170); await wait(2); await look(n.position + side * 100); check(earth.wonders.all(func(q): return b.hosts.values().any(func(o): return o.id.begins_with(b.name_of("wonder:" + q.get_meta("name"))))), "自然遺産は、すべて載っている")
 	var chip := func() -> bool: b.hit(n.position + side * 70 + up * 20, 40); return await until(func(): return h.task < 0 and not h.bites.is_empty() and n.mesh != whole, 20)
 	check(await chip.call() and b.log.has(h.id), "欠ける"); var wide: float = h.bites[0][1]; var chipped := n.mesh; await cast("万象再生"); var r := earth.reborn
 	check(r != null and not b.log.has(h.id) and n.mesh != whole, "唱えた時に記録は戻り、姿はまだ欠けている")

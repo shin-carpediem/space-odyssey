@@ -29,6 +29,13 @@ func batter(who: String, names: Array) -> void:
 func heritage() -> void:
 	title = "自然遺産"
 	await batter("ウルル", BREAKERS.slice(0, 7)); await batter("ロス・グラシアレス", ["巨星隕墜"])   # 隕石は、遺構から遠い所でだけ落とせる
+	title = "巨木の森"; var grove := host("wonder:レッドウッド/2"); var tree := wonder("レッドウッド"); var bark := tree.mesh; var core: PackedVector3Array = bark.get_meta("core"); var sky := tree.position.normalized()
+	await stand(tree.position + sky.cross(Vector3(.3, .8, .5)).normalized() * 170); await until(func(): return grove.solid != null and grove.task < 0, 10)   # 形は、近くにいる時だけ作られる
+	for i in 24: w.strike(tree.position + sky * (6 + i * 37 % 60) + tree.basis.x.rotated(sky, i * 2.4) * 30, 70); await calm(); await until(func(): return grove.task < 0, 12)
+	check(core.size() > 3000 and tree.mesh != bark and grove.chunks.size() > 12, "四方から当てつづけると、いくつも欠ける (芯 %d、欠け %d、抜けた形 %d)" % [core.size(), grove.bites.size(), grove.chunks.size()])
+	var gone := 0
+	for q in core: if Breakage._within(grove.chunks, grove.at * q): gone += 1
+	check(gone == 0, "幹も太い枝も芯が残り、上の枝葉が宙に残らない (抜けた芯 %d / %d)" % [gone, core.size()]); await whole(); check(tree.mesh == bark, "森も戻る")
 	var wall := host("wonder:ロス・グラシアレス"); var ice := wonder("ロス・グラシアレス")
 	for i in 6: w.hit(ice.transform * Vector3(54, 2, (i - 2.5) * 12), 60); await calm()   # 壁のふもと
 	check(wall.bites.size() > 5, "氷の壁のふもとが欠ける %d" % wall.bites.size()); eq(holes(wall, ice), 0, "敷いてある土砂に、穴はあかない"); await whole()

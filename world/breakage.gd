@@ -270,13 +270,13 @@ func _severs(h: Host, b: Array, old: Array) -> bool:
 	for k in low.size(): var one: int = head.call(k); var had: float = tall.get(one, 0.0); tall[one] = had + high[k] - low[k]
 	for k: int in tall: var sum: float = tall[k]; if held[k] == 0 and hurt[k] == 1 and sum > step * .15: return true
 	return false
-# 欠け b が、上を流れる川の底を抜くか
+# 欠け b が、上を流れる川の底や、幹の芯を抜くか
 func _dries(h: Host, b: Array) -> bool:
 	if h.solid.bed.is_empty(): return false
 	var mid: Vector3 = b[0]; var r: float = b[1]; var all := _chunks(h, b)
 	for q in h.solid.bed:
 		var p := h.at * q
-		if p.distance_to(mid) < r * 2 and _within(all, p) and h.solid.inside(q) >= 0: return true
+		if p.distance_to(mid) < r * 2 * h.tall and _within(all, p) and h.solid.inside(q) >= 0: return true
 	return false
 static func _within(all: Array[Array], p: Vector3) -> bool:
 	for one: Array in all:
