@@ -114,7 +114,7 @@ void fragment(){
 		NORMAL=normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*face,0.0)).xyz); NORMAL=normalize(NORMAL-sv*max(dot(NORMAL,sv)-max(dot(n,sun_l),0.0)*4.0,0.0)*step(-0.12,dot(up,sun_l)));
 	} else { vec3 bare=NORMAL; NORMAL=bump(NORMAL,VERTEX,bh); if(earthly>0.0) NORMAL=graze(bare,NORMAL,sv); } // 地球だけ。ほかの星では、低い日が拾う割れ目が岩肌の見どころ
 	EMISSION=glow;
-	vec3 wild=ALBEDO; float orbit=smoothstep(1100.0,2600.0,dist); // 宇宙から見る街は、真円の色面ではなく、縁のほつれた淡い染み
+	vec3 wild=ALBEDO; float field=earth*(1.0-0.3*rocky)*(1.0-max(icy,sandy)); float orbit=smoothstep(1100.0,2600.0,dist); // 宇宙から見る街は、真円の色面ではなく、縁のほつれた淡い染み
 	for(int i=0;i<city_n;i++){
 		float cd=distance(up,city_c[i])*R;
 		float cr=city_r[i]+12.0;
@@ -154,7 +154,7 @@ void fragment(){
 			ALBEDO=mix(ALBEDO,(rl*0.9+0.08)*(0.7+0.5*grain)*(1.0-0.45*pj)*(1.0-0.5*smoothstep(0.25,0.05,abs(d-0.15))),smoothstep(aa,-aa,wd)*(1.0-rd)*(1.0-dirt)*in_c*seen);
 			float yard=paved*in_c*(1.0-rd)*mix(0.7,max(smoothstep(-aa,aa,wd),dirt),seen); // 街区の中は敷石の広場。芝を残すと、枯れ草の帯ではペンキをこぼしたように見える
 			vec2 sl=abs(fract(g/1.2)-0.5); float sj=smoothstep(0.45,0.49,max(sl.x,sl.y))*smoothstep(70.0,12.0,dist);
-			ALBEDO=mix(ALBEDO,min(lin(road)*0.5+0.14,vec3(0.27))*(0.72+0.3*grain+0.25*fine)*(1.0-0.35*sj)*(1.0-0.22*smoothstep(0.55,0.8,patch_n)),yard); // 明るい道の文明でも、敷石は白飛びさせない
+			ALBEDO=mix(ALBEDO,min(lin(road)*0.5+0.14,vec3(0.27))*(0.72+0.3*grain+0.25*fine)*(1.0-0.35*sj)*(1.0-0.22*smoothstep(0.55,0.8,patch_n)),yard); field*=1.0-max(rd,yard); // 明るい道の文明でも、敷石は白飛びさせない
 			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(d+0.2))*in_c*seen;
 			ALBEDO=mix(ALBEDO,wild,orbit*0.86);
 			if(orbit>0.0&&city_m[i]>-0.5){ // 夜の側では、街の灯が道の網の形に浮かぶ
@@ -165,13 +165,13 @@ void fragment(){
 		}
 	}
 	if(wreck_n>0){ // 壊した跡: 道も地面も砕けて粉をかぶり、かすれる。模様はどの跡でも同じなので、一度だけ読む
-		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(0.03,0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist)*(1.0-0.9*max(icy*earth,sandy)); int last=-1;
-		vec3 dust=mix(mix(vec3(0.118,0.102,0.084),vec3(0.27,0.185,0.095),sandy),vec3(0.28,0.305,0.35),icy*earth); // 地球の砂と雪は、砕けてもその色のまま
+		float worn=smoothstep(0.35,0.65,dot(tri(lp*0.11),w)), crack=smoothstep(mix(0.03,0.012,field),0.0,abs(dot(tri(lp*0.33),w)-0.5))*smoothstep(90.0,10.0,dist)*(1.0-0.9*max(icy*earth,sandy))*(1.0-0.55*field); int last=-1;
+		vec3 dust=mix(mix(mix(vec3(0.118,0.102,0.084),vec3(0.07,0.046,0.024),field),vec3(0.27,0.185,0.095),sandy),vec3(0.28,0.305,0.35),icy*earth); // 地球の砂と雪は、砕けてもその色のまま。草地 (field) は、焦げた草と土の茶色で、ひびは細く薄い
 		for(int i=0;i<wreck_n;i++){
 			float s=smoothstep(1.1,0.5,distance(up,wreck_c[i])*R/wreck_r[i]+(mid-0.5)*0.5); if(s<=0.0) continue;
 			bool safe=false; if(wreck_k[i]!=0) for(int j=0;j<city_n;j++) if((wreck_k[i]&(1<<j))!=0&&distance(up,city_c[j])*R<city_r[j]) safe=true;
 			if(safe) continue;
-			ALBEDO=mix(ALBEDO,dust*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
+			ALBEDO=mix(ALBEDO,dust*(0.55+0.5*fine+0.45*grain),s*(0.3+0.6*worn)*(1.0-0.3*field)); ALBEDO*=1.0-0.65*crack*s; EMISSION*=1.0-s*0.9;
 			if(wreck_m[i]>0) last=i;
 		}
 		if(last>=0){ // 浅い跡が重なる所では、新しいものだけを刻む。跡の数だけ計算すると重い
