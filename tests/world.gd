@@ -31,6 +31,7 @@ func run() -> void:
 			if tk.rides[i].node.visible: moving += 1; still += int(tk.rides[i].s == last[i])
 			last[i] = tk.rides[i].s
 	check(moving > 0 and still < moving * .3, "街の乗り物は、ほとんどの時間走っている (止まっていた割合 %d%%)" % (still * 100 / maxi(moving, 1)))
+	check(not tk.vehicles.is_empty() and tk.vehicles.all(func(v): return v.alt > 50), "街を巡る乗り物は、空を行くものだけ。道の外の地面を走る車はない")
 	title = "自然遺産"
 	var w := p.wonders; var wn := {}
 	for n in w: wn[n.get_meta("name")] = true
