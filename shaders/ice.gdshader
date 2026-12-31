@@ -6,20 +6,11 @@ render_mode cull_back;
 #include "dent.gdshaderinc"
 // 氷河の氷 (world/icefield.gd)。上向きの面には雪が積もり、切り立った面には青い氷と、年ごとの雪の層が見える。割れ目は奥ほど青く暗い
 // 頂点の色: r 空の見え方 (割れ目の底で 0) / g 流れに沿って運ばれる土砂の帯 / b 融け水で濡れた所
-uniform vec4 base:source_color=vec4(1.0); uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 割れて面の立った岩の絵 (ground.png の b)。氷の欠けた面と細かなひびに使う
+uniform vec4 base:source_color=vec4(1.0);
 global uniform vec3 sky_up; global uniform vec3 air_sun;
 varying vec3 p; varying vec3 n;
 void vertex(){ p=VERTEX; n=NORMAL; if(dent_n>0) VERTEX+=dent_local(MODEL_MATRIX); }
-float crack(vec3 q,vec3 w,vec3 dx,vec3 dy){ float h=0.0; if(w.x>0.05) h+=textureGrad(ground,q.yz,dx.yz,dy.yz).b*w.x; if(w.y>0.05) h+=textureGrad(ground,q.zx,dx.zx,dy.zx).b*w.y; if(w.z>0.05) h+=textureGrad(ground,q.xy,dx.xy,dy.xy).b*w.z; return h; }
-// 割れの高さと、画面の右と上へ一画素進んだ差。絵を少しずらして読み直して解くので、近くでも画素の四角が出ない
-vec3 chip(vec3 q,vec3 w,vec3 dx,vec3 dy){ float h=crack(q,w,dx,dy), k=max(1.0,0.003/max(max(length(dx),length(dy)),1e-7)); return vec3(h,(crack(q+dx*k,w,dx,dy)-h)/k,(crack(q+dy*k,w,dx,dy)-h)/k); }
-// 絵の一画素が画面で何画素にも広がる近さでは、ぼかして読む。細い線が数珠や階段に見えない。u: 絵の上で画面の一画素が進む長さ
-float blur(vec3 dx,vec3 dy){ float u=max(max(length(dx),length(dy)),1e-6)*512.0; return max(1.0,3.0*smoothstep(1.4,0.3,u)/u); }
-// 氷の中を通る割れ目の面。場所だけで決まるので、氷の面の境でも線がつながる。角で折れ、ところどころで細って消える。px: 画面の一画素の幅 (m)、v: 消える所を決めるむら
-float sheet(vec3 q,vec3 a,vec3 b,float gap,float px,float v){
-	float t=dot(q,b), s=dot(q,a)/gap+abs(fract(t*0.37)-0.5)*0.36+abs(fract(t*1.31+0.3)-0.5)*0.12+abs(fract(t*4.7)-0.5)*0.022, id=floor(s); float r=fract(sin(id*127.1+gap*31.7)*43758.5453);
-	float d=abs(s-id-0.3-0.4*r)/(fwidth(s)+1e-5), w=0.006*smoothstep(0.40,0.66,r<0.5?v:1.0-v)/px; return clamp((w+0.6-d)/1.2,0.0,1.0)*min(w,1.0)+0.22*exp(-d*px*22.0)*min(w,1.0); // d と w は画素で数える。面が割れ目に沿って傾いていても、帯に広がらない
-}
+#include "ice.gdshaderinc" // この場所に置く。組み上がる文の並びが、先に組み立てる表 (web/first.gz) と同じになる
 void fragment(){
 	float dist=length(VERTEX), near=smoothstep(30.0,4.0,dist), mid=smoothstep(260.0,30.0,dist); vec3 w=pow(abs(n),vec3(6.0)); w/=w.x+w.y+w.z; vec3 dx=dFdx(p), dy=dFdy(p); const vec3 wide=vec3(0.045,0.03,0.045);
 	float g=fbm(p*0.35), fine=0.5, air=0.0; if(near>0.0){ fine=vnoise(p*vec3(7.0,1.1,7.0)+g*4.0)*0.6+vnoise(p*vec3(23.0,5.0,23.0))*0.4; vec3 b=p*vec3(34.0,20.0,34.0); air=smoothstep(0.80,0.93,vnoise(b))*smoothstep(0.50,0.72,vnoise(p*vec3(2.2,0.35,2.2)+3.0)); } // 手の届く近さ: 融けて縦に流れた面と、筋になって閉じこめられた気泡
