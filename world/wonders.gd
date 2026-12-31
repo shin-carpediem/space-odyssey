@@ -71,7 +71,9 @@ static func build(p: Planet) -> void:
 			"卓状台地": var c := Cave.new(n, CAVE); c.song = "canyon"; p.caves.append(c); p.dwellers.append([c, Breather.new, Prewarm.steps.bind(Breather.kit)])   # 残っているのは、グランドキャニオンだけ
 			"石灰棚": Pamukkale.dress(p, n)
 			"海の奇岩": p.lumen = Lumen.new(p, n); p.add_child(p.lumen)
-			"火山": if n.mesh.has_meta("snow") and n.mesh.has_meta("lake"): Lava.dress(n)
+			"火山": if n.mesh.has_meta("snow") and n.mesh.has_meta("lake"):
+				Lava.dress(n)
+				if n.get_meta("name") == "キリマンジャロ": var c := Cave.new(n, Lava.CELLAR); var skin: ShaderMaterial = n.mesh.surface_get_material(0); skin.set_meta("hole", true); skin.set_shader_parameter("route", Lava.CELLAR); p.caves.append(c); p.dwellers.append([c, Umbra.new, Prewarm.steps.bind(Umbra.kit)])
 
 # 中心が高く、縁へ下がる山なりの面。f(中心からの割合 0〜1, その場所のゆらぎ -1〜1) が高さ。縁は地面の下へ沈めて、斜面でも浮かない
 static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZERO, RINGS := 26, only := 1.0) -> Array:   # only: 中心からこの割合までだけを作る
