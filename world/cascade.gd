@@ -100,7 +100,7 @@ func summit(at: Vector2) -> float:
 		h = lerpf(h, (floor_ + smoothstep(.15, .85, t - floor_)) * ledge, .65 * brow) - minf(3.5, top) * smoothstep(.9, 1, u) ** 2 * brow
 	var k := valley(at)
 	if k >= 1: return h
-	var bed := _river(at.y).z - .9 - 2.2 * smoothstep(45, 70, front() - at.y) + 3.4 * smoothstep(.22, .45, _noise(Vector3(at.x * .16, 5, at.y * .05))) * smoothstep(.84, .95, u) * brow   # 川は落ち口まで一続き。縁でだけ、川底の岩が水を分ける
+	var bed := _river(at.y).z - .9 - 2.2 * smoothstep(45, 70, front() - at.y) + 1.2 * smoothstep(.12, .5, _noise(Vector3(at.x * .12, 5, at.y * .05))) * smoothstep(.84, .95, u) * brow   # 川は落ち口まで一続き。縁でだけ、川底の岩が水を分ける。水に洗われて、丸く低い
 	if chutes.size() > 1: bed = lerpf(bed, lip + (1.0 if lakes else 1.6) + (.6 if lakes else 2.0) * _noise(Vector3(at.x * .2, 8, at.y * .2)), smoothstep(-.5, 2.5, aside(at)) * smoothstep(.72, .84, u) * brow)   # 落ち口のあいだの岩の島
 	var bank := _river(at.y).z + .4; var e := _shore(at); bank = lerpf(bed, bank, sqrt(e / .1)) if e < .1 else lerpf(bank, h, smoothstep(.1, 1, e))   # 水ぎわで水面の上へ出る土手。低い土地へは、なだらかに下りる
 	return maxf(lerpf(bed, h, k), lerpf(bank, h, _head(at.y)))
