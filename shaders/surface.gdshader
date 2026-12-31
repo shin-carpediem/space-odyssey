@@ -3,7 +3,7 @@ render_mode cull_back;
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
-// 0漆喰 1木材 2瓦 3石積み 4金属パネル 5布・毛 6樹皮 7岩 8磨いた金属 9なめらか 10屋内の壁 11大きな切り石 12黒い板
+// 0漆喰 1木材 2瓦 3石積み 4金属パネル 5布・毛 6樹皮 7岩 8磨いた金属 9なめらか 10屋内の壁 11大きな切り石 12黒い板 13裂けた木
 uniform vec4 base:source_color=vec4(1.0);
 global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 air_sun; global uniform float earthly;
 uniform bool vivid=false; // 色を頂点から取る (花、名のある山)
@@ -30,7 +30,7 @@ void vertex(){
 #endif
 	p=VERTEX; n=NORMAL; mossy=0.0; if(reach>0.0) VERTEX*=emerge(MODEL_MATRIX[3].xyz+INSTANCE_CUSTOM.xyz+dent_mid(MODEL_MATRIX[3].xyz+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
 	if(lush>0.0){ vec3 u=normalize(MODEL_MATRIX[1].xyz), w=normalize(mat3(MODEL_MATRIX)*NORMAL); grain=vec3(vec2(cos(UV2.x),sin(UV2.x))*COLOR.r*2.0,UV2.y)*length(MODEL_MATRIX[0].xyz); peel_at=vec2(UV2.x/6.2831853*floor(COLOR.a*16.0+0.5),grain.z*0.7); mossy=dot(w,normalize(vec3(0.0,1.0,0.0)-u*u.y+1e-4))*0.6+dot(w,u)*0.9; }
-	if(kind==7) p*=length(MODEL_MATRIX[0].xyz); // 岩の模様は実寸で。大岩で模様が引き伸びない
+	if(kind==7||kind==13) p*=length(MODEL_MATRIX[0].xyz); // 岩の模様は実寸で。大岩で模様が引き伸びない
 	if(mess_n>0&&sway>0.0) VERTEX.y*=crushed(MODEL_MATRIX[3].xyz);
 	if(sway>0.0){ vec3 o=MODEL_MATRIX[3].xyz; float ph=game_time*1.7+o.x*0.9+o.z*0.7; float k=VERTEX.y*VERTEX.y*sway; VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+0.8)*k; VERTEX.z+=cos(ph*0.8)*k; }
 	char_=0.0; if(dent_n>0||trench_near(MODEL_MATRIX[3].xyz-dent_at,dent_R)){ vec2 cut; vec3 move=dent_stand(MODEL_MATRIX,cut); if(reach>0.0||sway>0.0){ char_=max(charred(MODEL_MATRIX[3].xyz),cut.x); if(sway>0.0) VERTEX*=burnt_off(MODEL_MATRIX[3].xyz)*cut.y; } VERTEX+=move; }
@@ -126,6 +126,9 @@ void fragment(){
 		vec2 l=smoothstep(w*2.0,w,d)*min(vec2(0.007)/w,1.0); float line=max(l.x,l.y);
 		float flat_=n.y>0.98&&length(fwidth(n))<0.02*length(fwidth(p))?1.0:0.0, here=smoothstep(170.0,40.0,dist)*mix(1.0,flat_,step(0.5,inlay.y)); c*=1.0+hash13(vec3(id,4.0))*0.8*here; ro=clamp(rough+(0.10+0.34*hash13(vec3(id,5.0))+(wear-0.5)*0.2)*here,0.05,1.0); // 遠くでは、升も線も消えて、ただの黒
 		stars=mix(vec3(0.10,0.11,0.17),hue,0.08*(1.0-inlay.y))*(1.0-0.7*inlay.y)*here*(0.008+0.11*edge)*(0.6+0.8*wear)*(0.6+0.8*hash13(vec3(id,6.0)))+hue*line*0.15*here;
+	}else if(kind==13){ // 繊維は縦に通る。立った面では長い筋、上を向いた面では細かな木口になる
+		vec3 s=vec3(p.x,p.y*0.045,p.z); float fine=smoothstep(10.0,3.0,dist), slab=vnoise(s*11.0+2.0), thread=vnoise(s*42.0), hair=fine>0.0?vnoise(s*130.0):0.5;
+		c*=mix(0.85,1.12,g)*mix(1.0,0.5+0.95*slab,mid)*mix(1.0,0.32+1.3*thread,near)*mix(1.0,0.72+0.56*hair,fine); h=(slab*0.03+thread*0.012)*near+hair*0.003*fine; ro=0.92;
 	}else{ c*=mix(0.93,1.05,g);
 		if(inlay.x<0.0){ q=fract(UV*vec2(3.0,2.0))*-inlay; lamp=mix(0.10,1.0,smoothstep(0.10,0.26,min(q.y,1.0-q.y)))*(1.0-0.9*seam(q.x/2.6,0.04)*mid)*(0.75+0.25*cos(q.x*0.483)); c=mix(vec3(0.10,0.12,0.14),c*0.30,lamp); } // 光る帯: 縁の枠と、2.6m ごとの継ぎ目が、灯りより暗い
 	}

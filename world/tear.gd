@@ -7,10 +7,10 @@ class Torn extends Cut.Solid:
 	var whole: Cut.Solid; var wide := 1.0; var middle: Vector3   # 折れ目での幹の太さの半分と、その中心
 	func inside(p: Vector3) -> int: return whole.inside(p + Vector3.UP * lift(p))
 	func scope() -> AABB: return AABB(middle - Vector3.ONE * wide * 1.8, Vector3.ONE * wide * 3.6)
-	# その所の繊維が、折れ目からどれだけ立つか。繊維の束ごとに高さが違い、先は細る。片側は、倒れるときに引かれて長く裂ける
+	# その所の繊維が、折れ目からどれだけ立つか。繊維の束ごとに高さが違い、先は斜めに欠ける。大きなとげに見えないよう、低く不ぞろいに。片側は、倒れるときに引かれて少し長く裂ける
 	func lift(p: Vector3) -> float:
 		var q := Vector2(p.x - middle.x, p.z - middle.z) / wide; var out := maxf(q.length() - 1.15, 0); var s := q * Vector2(3.0, 6.5); var far := Tear._far.get_noise_2dv(s) + 1; var tall := (Tear._tall.get_noise_2dv(s) + 1) / 2   # 束は、裂けた板のように平たい
-		return wide * ((tall * tall * 1.2 * maxf(1 - far * .9, 0) + .22 * clampf(q.x, -1.2, 1.2)) * maxf(1 - out * 4, 0) - minf(out, .5))   # 幹の外では下がる。低い枝は、切れ端を宙に残さず、上に付いて倒れる
+		return wide * ((tall * tall * .6 * clampf(1.5 - far * 1.1, 0, 1) + .14 * clampf(q.x, -1.2, 1.2)) * maxf(1 - out * 4, 0) - minf(out, .5))   # 幹の外では下がる。低い枝は、切れ端を宙に残さず、上に付いて倒れる
 static var _far := _noise(FastNoiseLite.RETURN_DISTANCE)
 static var _tall := _noise(FastNoiseLite.RETURN_CELL_VALUE)
 static func _noise(what: FastNoiseLite.CellularReturnType) -> FastNoiseLite:
@@ -44,12 +44,23 @@ static func _back(parts: Array, t: Torn) -> Array:
 	for q: Array in parts:
 		_shift(q[0], t, 1)
 		if q.size() < 4: continue
+		var core: ShaderMaterial = q[1]; var got: Variant = core.get_shader_parameter("kind"); var kind := -1; if got is int: kind = got
+		var wood := kind == 6
+		if wood: q[1] = _split; q[2] = _split
 		var a: Array = q[0]; var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nor: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
 		for i in range(0, v.size(), 3):   # 割れ口は、立てた繊維の向きに。谷は暗い
 			var n := (v[i + 2] - v[i]).cross(v[i + 1] - v[i]).normalized()
-			for k in 3: var c: Color = col[i + k]; var s := lerpf(.5, 1.15, clampf(t.lift(v[i + k]) / t.wide * 2 + .3, 0, 1)); nor[i + k] = n; col[i + k] = Color(c.r * s, c.g * s, c.b * s, c.a)
+			for k in 3:
+				var p := v[i + k]; var c := _ring(Vector2(p.x - t.middle.x, p.z - t.middle.z).length() / t.wide) if wood else col[i + k]; var s := lerpf(.55, 1.15, clampf(t.lift(p) / t.wide * 2.5 + .2, 0, 1)); nor[i + k] = n; col[i + k] = Color(c.r * s, c.g * s, c.b * s, c.a)
 		a[Mesh.ARRAY_NORMAL] = nor; a[Mesh.ARRAY_COLOR] = col
 	return parts
+
+# 縦に裂けた木目の材質。裏の糸で材質を複製すると、ブラウザでは止まったまま戻らないので、読み込んだ時に作る。割れ口の材質の仲間に入れておくと、星ごとの写しは Stumps._own が作る
+static var _split := _grained()
+static func _grained() -> ShaderMaterial:
+	var m := Themes.mat(Breakage.WOOD, 0, 0, .9, 13); m.set_shader_parameter("vivid", true); Breakage._cores[m] = m; return m
+# 木の中の色。芯は赤みのある茶、まわりは明るい木肌、張り出した根の切り口は樹皮になじむ色
+static func _ring(far: float) -> Color: return Color(.44, .29, .18).lerp(Color(.58, .45, .3), smoothstep(.2, .6, far)).lerp(Color(.36, .3, .25), smoothstep(1.0, 1.25, far))
 
 # 高さ low から high にかかる三角形を、size より細かく分けた写し。大きな三角形のままでは、皮の側がぎざぎざにならない
 static func _fine(src: Array, low: float, high: float, size: float) -> Array:
