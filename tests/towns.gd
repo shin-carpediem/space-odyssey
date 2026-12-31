@@ -10,7 +10,7 @@ func run() -> void:
 		var p := made(b); var want: int = 6 if b.map else Themes.TOWNS.get(b.theme, 0)
 		check(p.cities.size() <= want and (p.cities.size() == want or p.lots.size() < want), "%s の街 %d" % [b.name, p.cities.size()])
 		check(range(p.cities.size()).all(func(i): return p.cities[i] == p.lots[i] and p.cities[i].title == (Planet.EARTH_CITIES[p.cities[i].no][0] if b.map else Themes.city_name(b.theme, i, 1)) and (b.map or p.cities[i].no == i)), b.name + ": 残る街の番号と名は、減らす前と同じ")
-		if b.map: fields(p); hem(p); p.free(); continue
+		if b.map: fields(p); hem(p); away(p); continue
 		check(p.doors.size() % 2 == 0 and p.doors.size() > 20 and p.doors.all(func(d): var up: Vector3 = d.basis.y; return absf(d.position.length() - p.R - p.height(up)) < .05 and p.height(up) >= p.sea + 8 and p.push_out(d.position + d.basis.z * 4.5, .6) == d.position + d.basis.z * 4.5), b.name + ": 扉は陸の地面に立ち、前がふさがれない")
 		var bad := 0   # 建たない敷地には、ならした跡も当たりも残らない
 		for c in p.lots.slice(p.cities.size()):
@@ -27,7 +27,7 @@ func run() -> void:
 			check(c.gates.size() == 4)
 			wide(p, c)
 		if p.cities.size() == 1: eq(ends.size(), 4, b.name + ": 扉ごとに行き先が違う")
-		p.free()
+		away(p)
 	eq(solar.filter(func(b): return b.landable()).map(func(b): return [b.name, Planet.STANDING.size() if b.map else Themes.TOWNS.get(b.theme, 0)]), [["水星", 1], ["金星", 1], ["地球", 6], ["月", 1], ["火星", 2], ["エウロパ", 0], ["ガニメデ", 1], ["トリトン", 2]], "星ごとの街の数")
 	title = "水晶の星"
 	check(not gems.is_empty(), "太陽系に水晶の星がある")
@@ -70,7 +70,7 @@ const KEPT := {"水星": "e194a42662cd5e2f226b7177cbb09cd2", "金星": "35e1b2bb
 func kept() -> void:
 	title = "残した星"
 	for b in Galaxy.bodies().filter(func(q): return q.landable()):
-		var p := made(b); var got := mark(p); check(KEPT.get(b.name) == got, "%s は、星を減らす前と同じ (%s)" % [b.name, got]); p.free()
+		var p := made(b); var got := mark(p); check(KEPT.get(b.name) == got, "%s は、星を減らす前と同じ (%s)" % [b.name, got]); away(p)
 
 static func mark(p: Planet) -> String:
 	var b := p.body; var gem := b.theme == "crystal"   # エウロパは、一地方だけを作り替えた。空の色と、その地方の高さは問わない
@@ -83,6 +83,8 @@ static func mark(p: Planet) -> String:
 
 func made(b: Body) -> Planet:
 	var p := Planet.new(); root.add_child(p); p.setup(b, 1); return p
+# 先に木から外す。街が敷地を測る裏の糸は、外す時に待つ。測っている最中の星は、free が断られて残る
+func away(p: Planet) -> void: root.remove_child(p); p.free()
 
 # 広い街: 道も遺構も野の扉もふさがず、外れまで建物と住人があり、目印がいちばん高い
 func wide(p: Planet, c: Town) -> void:
@@ -174,7 +176,7 @@ func crystal(b: Body) -> void:
 		if h <= p.sea: sea += 1; steep += int(absf(p.wade(d) - p.sea) > .01 or p.water(d) > -1e8)
 	check(sea > 200 and steep == 0, "海は固まった結晶で、その上を歩ける (%d)" % sea)
 	check(p.find_children("*", "MeshInstance3D", false, false).all(func(m): return not m.material_override is ShaderMaterial or not m.material_override.shader.resource_path.ends_with("water.gdshader")), "水の膜はない")
-	p.free()
+	away(p)
 
 # 割れた棚も、柱と同じに欠ける
 func chipped(p: Planet, key: Vector4i, q: Gem.Pillar, hold: Node3D) -> void:
