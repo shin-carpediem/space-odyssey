@@ -56,7 +56,7 @@ func glimpses() -> void:
 		g.star.position = earth.position + up; check(await until(func(): return roots.all(func(n): return n.visible), 2), "灯りが切りかわると、もう一度描く")
 	var kits := func() -> Array: return g.cam.get_children().filter(func(n): return n.get_child_count() > 0 and n.get_child(0).get("position") == Crash.NEAR)
 	var done := func(many: int) -> Array: return kits.call().filter(func(n): return n.get_child_count() == many and not n.visible)
-	check(await until(func(): return done.call(9).size() == 1 and done.call(5).size() == 1, 30), "初めての隕石の九つと、氷と溶岩の五つは、一つずつ支度して、済めば隠れる %s" % [kits.call().map(func(n): return n.get_child_count())]); var first: Array = done.call(9)
+	check(await until(func(): return done.call(14).size() == 1, 30), "初めての隕石の九つと、氷と溶岩の五つは、まとめて支度して、済めば隠れる %s" % [kits.call().map(func(n): return n.get_child_count())]); var first: Array = done.call(14)
 	check(first[0].get_children().all(func(n): return n.get_aabb().size.length() * n.scale.x < .01 or n is MultiMeshInstance3D and n.multimesh.get_instance_transform(0).basis.x.length() < .001), "支度の物は、見えない大きさ")
 	var again := roots.filter(func(n): return n.is_in_group("glimpse")); eq(again.size(), 5, "触れた時に描き直すのは、陣と動物と、大地の二種 (体と、土くれ) だけ")
 	Controls.touch = true; g._fit_scale(); var from := {}   # スマホで、初めて画面に触れた時

@@ -55,7 +55,7 @@ func _ready() -> void:
 	lamp.spot_range = 70; lamp.spot_angle = 38; lamp.light_energy = 4; lamp.light_cull_mask &= ~Shape.UNLIT
 	cam.add_child(lamp)
 	var warm := OmniLight3D.new(); warm.omni_range = 220; warm.light_energy = .0001; cam.add_child(warm)   # 見えない灯り。技の灯りが初めて点く瞬間に、見えている物すべての描き方を作り直して画面が止まるのを防ぐ
-	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam); Pelt.warm(cam); Beasts.warm(cam); Rebirth.warm(cam); Town.warm(cam); Crash.warm_first(cam, on_foot); heavens.warm(cam)
+	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam); Pelt.warm(cam); Beasts.warm(cam); Rebirth.warm(cam); Town.warm(cam); Crash.warm_first(cam); heavens.warm(cam)
 	load_system(progress.sys_id)
 	if progress.sys_id == Galaxy.START: _start_by_city()
 	if not OS.has_feature("web"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # ブラウザは、クリックされる前にマウスを捕まえようとすると断ってエラーを出す。クリックは _input が受ける
@@ -187,7 +187,7 @@ func _process(dt: float) -> void:
 	lamp.visible = on_foot() and dark
 	_pale_holes()
 	for p in planets: p.update_lod(cam.position - p.position, clock)
-	if ahead == null: ahead = Ahead.new(planets, star, ship, cam.global_position)
+	if ahead == null: ahead = Ahead.new(planets, star, ship, cam.global_position); ahead.open(cam)
 	if mode != Mode.WARP: ahead.tick(cam, planets, dt)   # 飛んでいる間は、離れる星系の分を作らない
 	if mode == Mode.WARP or not near or not near.landable or cam.position.distance_to(near.position) > near.R * 2: Ahead.busy = true   # 氷の支度 (magic/crash.gd) は、地面のそばで
 	ship.pit.tick(dt)

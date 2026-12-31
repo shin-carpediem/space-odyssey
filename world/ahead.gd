@@ -103,12 +103,20 @@ func tick(cam: Camera3D, planets: Array[Planet], dt: float) -> void:
 	if _late and _due.is_empty(): _late -= 1
 	busy = not _todo.is_empty() and (not _due.is_empty() or _todo[_todo.keys()[0]][1])
 	if not busy or Crash.rush and _late == 0: return   # 技のあいだは、技の支度だけ。一気に移った先の物は、消えたままにしない
-	var k: Array = _due.find_key(_due.values().max()) if _due else _todo.keys()[0]; var m: Material = _todo[k][0]
+	var k: Array = _due.find_key(_due.values().max()) if _due else _todo.keys()[0]
 	if planets.any(func(p): return not p._crew.is_empty()) or not _pace.ready(dt, 2 if _late else 5 if _todo[k][1] else 10): return   # 始まりの地面が先
-	_todo.erase(k)
+	_lay(cam, [k])
+
+# 始まりに必ず使う分 (船、空、遠くで光る物) は、読み込みの画面の下で描かれる初めの一コマに、まとめて描く。始まってから作ると、最初の6秒に短い停止が並ぶ。元の文は先に頼んである (web/first.gz) ので、読み込みは延びない
+func open(cam: Camera3D) -> void: _lay(cam, _todo.keys().filter(func(k): return _todo[k][1]))
+
+func _lay(cam: Camera3D, keys: Array) -> void:
+	if is_instance_valid(_plate): _plate.queue_free()
+	_plate = Node3D.new(); cam.add_child(_plate); _shown = 0
+	for k: Array in keys: _plate.add_child(_board(k)); _made[k] = _todo[k][0]; _todo.erase(k)
+func _board(k: Array) -> GeometryInstance3D:
 	var quad := QuadMesh.new()
 	var n: GeometryInstance3D = Shape.speck(quad) if k[-1] else MeshInstance3D.new()
 	if not k[-1]: n.mesh = quad
-	n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.transform = Transform3D(Basis.from_scale(Vector3.ONE * (1.0 if k[-1] else 1e-5)), Vector3(0, 0, -FAR))
-	if is_instance_valid(_plate): _plate.queue_free()
-	cam.add_child(n); _plate = n; _shown = 0; _made[k] = m
+	n.material_override = _todo[k][0]; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.transform = Transform3D(Basis.from_scale(Vector3.ONE * (1.0 if k[-1] else 1e-5)), Vector3(0, 0, -FAR))
+	return n

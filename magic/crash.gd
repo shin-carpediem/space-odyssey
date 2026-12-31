@@ -80,25 +80,17 @@ static func warm(cam: Node3D) -> void:
 		if m != chips: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # 初めての隕石と一緒に現れる物の支度。守りの幕、にじむ光、岩、尾、なぎ倒される木の葉、光る火の粉、灯りの届かない炎と煙。唱えた時や当たった時にまとめて作ると、画面が止まる。
-# 始めの読み込みは延ばさず、始まってから一つずつ間をあけて作る。灯りが当たる時と当たらない時の描き方は、書き出しの JavaScript が一つにまとめる (export_presets.cfg) ので、片方だけでよい。
+# 始まってすぐ唱える人もいるので、読み込みの画面の下で描かれる初めの一コマで、まとめて描く。元の文は先に頼んである (web/first.gz)。灯りが当たる時と当たらない時の描き方は、書き出しの JavaScript が一つにまとめる (export_presets.cfg) ので、片方だけでよい。
 # 置く奥行きは、手もとの灯り (70 m) の外で、スマホの影 (120 m) の内
 const NEAR := Vector3(0, 0, -100)
-# 進めるのは、空と船の支度 (world/ahead.gd) が済んで、地上に立っている時だけ。空から近づく間のなめらかさを先にする。まだ残っているうちに唱えたら (rush)、陣が開いて岩が落ちてくるまでの間に、短い間で一つずつ済ませる
 static var rush := false     # 唱えてから、当たり終わるまで (magic.gd)。隕石に要らない支度は、そのあいだ止める
-static func warm_first(cam: Node3D, on_foot: Callable) -> void:
+static func warm_first(cam: Node3D) -> void:
 	var quad: Mesh = Fx._keep("quad", func(): return QuadMesh.new())
 	var one := func(m: Material, shade := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) -> GeometryInstance3D:
 		var n := MeshInstance3D.new(); n.mesh = quad; n.material_override = m; n.cast_shadow = shade; n.position = NEAR; n.scale = Vector3.ONE * 1e-5; return n
 	var many := func(m: Material) -> GeometryInstance3D:   # 粒は束で描かれる
 		var n: MultiMeshInstance3D = Shape.speck(quad); n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.position = NEAR; return n
 	var dome := Shape.shader("haven", {"r": 1.0, "R": 1.0, "base": 1.0, "high": 1.0}); var glow := Shape.shader("glow", {"col": Vector3.ZERO}); var leaf := Flora.leaf(Color.GREEN)
-	_one_by_one(cam, [one.bind(dome), one.bind(glow), one.bind(Shape.shader("meteor")), one.bind(Shape.shader("beam")),
-			one.bind(leaf, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY), one.bind(leaf), many.bind(Shape.spark(Color.WHITE)), many.bind(Fx._blaze(true)), many.bind(Fx._blaze(false))], func() -> bool: return rush or on_foot.call() and not Ahead.busy)
-	_one_by_one(cam, [one.bind(Shape.shader("ice")), one.bind(Shape.shader("ice"), GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY),
-			one.bind(Shape.shader("smoke")), one.bind(Shape.shader("lava")), one.bind(Shape.shader("lava"), GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)], func() -> bool: return not Ahead.busy and not rush)   # 初めて近づく氷河の氷 (world/icefield.gd) と、火山の煙と溶岩 (world/lava.gd)。空から近づく間に要るので、地上を待たない
-static func _one_by_one(cam: Node3D, makes: Array, may: Callable) -> void:
-	var root := Node3D.new(); cam.add_child(root); root.hide(); var tree := root.get_tree(); var pace := Fx.Pace.new()
-	for make: Callable in makes:
-		while is_instance_valid(root) and not (may.call() and pace.ready(tree.root.get_process_delta_time(), 2 if rush else 10)): await tree.process_frame
-		if not is_instance_valid(root): return
-		root.add_child(make.call()); Fx._hide_soon(root)
+	var root := Node3D.new(); cam.add_child(root); Fx._hide_soon(root); var only := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for n: Node3D in [one.call(dome), one.call(glow), one.call(Shape.shader("meteor")), one.call(Shape.shader("beam")), one.call(leaf, only), one.call(leaf), many.call(Shape.spark(Color.WHITE)), many.call(Fx._blaze(true)), many.call(Fx._blaze(false)),
+			one.call(Shape.shader("ice")), one.call(Shape.shader("ice"), only), one.call(Shape.shader("smoke")), one.call(Shape.shader("lava")), one.call(Shape.shader("lava"), only)]: root.add_child(n)   # 終わりの五つは、初めて近づく氷河の氷 (world/icefield.gd) と、火山の煙と溶岩 (world/lava.gd)
