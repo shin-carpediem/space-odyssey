@@ -24,7 +24,7 @@ func run(stage: ShotStage) -> void:
 	for i in int(t.arg("N", "1")):
 		for k in [1, 2, 3]:
 			await t.secs(3); await t.stand(eye); await t.look(to); t.m.current = t.m.spells.filter(func(s): return s.name == "巨星隕墜")[0]
-			if k == 2: t.m.cast(); await t.secs(6.5); continue
+			if k == 2: t.m.cast(); await t.secs(6.5 if web else .5); continue
 			await part("%s %d-%d発目 唱えた瞬間" % [who, i, k], func(): t.m.cast(), .5); await part("%s %d-%d発目 当たって欠ける" % [who, i, k], Callable(), 6)
 		if not web: print("PERF 済み"); print("READY"); t.quit(); return
 		if slash: continue
@@ -35,6 +35,7 @@ func run(stage: ShotStage) -> void:
 func calm() -> void: await t.until(func(): return p.pending.is_empty() and p.done.is_empty(), 25); await t.secs(2)
 # 本当の時刻で sec 秒のあいだの、コマの長さ。計る道具 (heavy/hitch.mjs) が読む形で出す
 func part(what: String, first: Callable, sec: float) -> void:
+	if not OS.has_feature("web"): sec = minf(sec, .5)   # 画面なしでは、通しで動くことだけを確かめる
 	var from := Time.get_ticks_usec(); var last := from; var ms := []; var most := 0.0; var when := 0.0
 	if first: first.call()
 	while last - from < sec * 1e6:
