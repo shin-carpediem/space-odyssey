@@ -82,10 +82,10 @@ static func blob(rx: float, ry: float, rz: float, x: float, y: float, z: float, 
 	return [ball(1, 2, seg), Transform3D(Basis.from_scale(Vector3(rx, ry, rz)), Vector3(x, y, z)), m]
 
 # a から b へ伸びる、太さの変わる棒の部品
-static func bone(a: Vector3, b: Vector3, r0: float, r1: float, m: Material) -> Array:
+static func bone(a: Vector3, b: Vector3, r0: float, r1: float, m: Material, seg := 9) -> Array:
 	var y := (b - a).normalized()
 	var x := y.cross(Vector3(.2, .3, .93)).normalized()
-	return [cyl(r1, r0, a.distance_to(b), 9), Transform3D(Basis(x, y, x.cross(y)), (a + b) / 2), m]
+	return [cyl(r1, r0, a.distance_to(b), seg), Transform3D(Basis(x, y, x.cross(y)), (a + b) / 2), m]
 
 # 火花の材質。日に照らされず、自分で光る
 static func spark(col: Color) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = col; return m

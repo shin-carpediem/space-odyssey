@@ -18,6 +18,14 @@ static func tight(m: Mesh) -> ArrayMesh:
 	for i in m.get_surface_count(): var st := SurfaceTool.new(); st.create_from(m, i); st.index(); st.optimize_indices_for_cache(); st.set_material(m.surface_get_material(i)); st.commit(out)
 	return out
 
+# 遠くでは far の面で描く形。頂点は一つの入れ物に続けて入れ、面の表だけを替えるので、描く回数も材質も増えない。
+# slip: 二つの形のずれ (m)。画面で 1 画素より小さくなる遠さで替わる (PC でおよそ 35m 先、スマホでは 20m 先)
+static func with_far(near: ArrayMesh, far: ArrayMesh, slip := .05) -> ArrayMesh:
+	var a := near.surface_get_arrays(0); var b := far.surface_get_arrays(0); var n: int = a[Mesh.ARRAY_VERTEX].size()
+	for i in Mesh.ARRAY_INDEX: if a[i] != null: a[i].append_array(b[i])
+	var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {slip: PackedInt32Array(Array(b[Mesh.ARRAY_INDEX]).map(func(q: int) -> int: return q + n))})
+	out.surface_set_material(0, near.surface_get_material(0)); return out
+
 static func leaf(c: Color, mode := 0) -> ShaderMaterial:
 	return Shape.shader("leaf", {"col": c, "mode": mode, "twig": load("res://world/leaf.png")})
 
@@ -69,6 +77,8 @@ static func at(parts: Array, x: float, z: float) -> Array:
 	return parts.map(func(p): return [p[0], Transform3D(Basis(), Vector3(x, 0, z)) * p[1], p[2]])
 
 static func grass(c: Color) -> ArrayMesh:
+	var skin := leaf(c, 2); return with_far(_grass(skin, false), _grass(skin, true))
+static func _grass(skin: Material, far: bool) -> ArrayMesh:   # far: 葉の途中の曲がりを省いて、一枚を三角一つで
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
 	var st := SurfaceTool.new()
@@ -80,18 +90,21 @@ static func grass(c: Color) -> ArrayMesh:
 		var lean := Vector3(-sin(a), 0, cos(a)) * r.randf_range(.05, .3)
 		var m := o + Vector3(0, h * .55, 0) + lean * .35; var t := o + Vector3(0, h, 0) + lean
 		st.set_normal((Vector3.UP + lean * .8).normalized())
-		for v in [o - w, m - w * .8, o + w, o + w, m - w * .8, m + w * .8, m - w * .8, t, m + w * .8]: st.add_vertex(v)
-	st.set_material(leaf(c, 2))
+		for v in [o - w * 1.4, t, o + w * 1.4] if far else [o - w, m - w * .8, o + w, o + w, m - w * .8, m + w * .8, m - w * .8, t, m + w * .8]: st.add_vertex(v)
+	st.set_material(skin)
 	return tight(st.commit())
 
 static func flower(c: Color) -> ArrayMesh:
 	var pe := Themes.mat(c, 0, 0, .6, 9); var ye := Themes.mat(Color(1, .8, .2), 0, 0, .6, 9); var gr := Themes.mat(Color(.2, .38, .1), 0, 0, .8, 9)
 	for ma in [pe, ye, gr]: ma.set_shader_parameter("sway", .45)   # 風に揺れる
-	var o := []; const FINE := 8   # 花びらは数 cm。細かく割っても見分けがつかず、花の多い岸では草木でいちばん重くなる
+	return with_far(_flower([pe, ye, gr], false), _flower([pe, ye, gr], true))
+static func _flower(skins: Array, far: bool) -> ArrayMesh:   # far: 花びらを三角の薄い粒で。角ばって減る面の広さは、少し大きくして補う
+	var pe: ShaderMaterial = skins[0]; var ye: ShaderMaterial = skins[1]; var gr: ShaderMaterial = skins[2]
+	var o := []; var fine := 3 if far else 8; var big := 1.5 if far else 1.0   # 花びらは数 cm。細かく割っても見分けがつかず、花の多い岸では草木でいちばん重くなる
 	for f in 3:
 		var b := Vector3(cos(f * 2.1) * .22, 0, sin(f * 2.1) * .22); var h := .38 + f * .09
-		o.append_array([Shape.bone(b, b + Vector3(.02, h, .02), .009, .006, gr), Shape.blob(.022, .014, .022, b.x + .02, h + .008, b.z + .02, ye, FINE)])
-		for i in 6: o.append(Shape.blob(.034, .006, .034, b.x + .02 + cos(i * TAU / 6) * .045, h, b.z + .02 + sin(i * TAU / 6) * .045, pe, FINE))
+		o.append_array([Shape.bone(b, b + Vector3(.02, h, .02), .009, .006, gr, 3 if far else 9), Shape.blob(.022 * big, .014, .022 * big, b.x + .02, h + .008, b.z + .02, ye, fine)])
+		for i in 6: o.append(Shape.blob(.034 * big, .006, .034 * big, b.x + .02 + cos(i * TAU / 6) * .045, h, b.z + .02 + sin(i * TAU / 6) * .045, pe, fine))
 	var three := Shape.merge(o); var st := SurfaceTool.new(); pe.set_shader_parameter("vivid", true)   # 花びら・芯・茎を一枚にまとめ、色は頂点に持たせる。花は数が多いので、描く回数が三分の一で済む
 	for k in three.get_surface_count():
 		var a := three.surface_get_arrays(k); var dye := PackedColorArray(); dye.resize(a[Mesh.ARRAY_VERTEX].size()); dye.fill(three.surface_get_material(k).get_shader_parameter("base")); a[Mesh.ARRAY_COLOR] = dye
