@@ -99,6 +99,13 @@ func _mark(s: Stage, r: float, mark: Scars.Mark) -> void:
 	if not s.p or absf(s.position.length() - s.p.R - s.p.ground(s.position.normalized())) > 4 or s.p.ruin_near(s.position, Planet.HALL + 15): return
 	s.force.wreck(s.position, minf(r * BIG * AREA, REACH), mark); g.progress.save_soon()
 
+# 薙いだり貫いたりする技が、通り道 a から b (s の中の点) に残す浅い溝。half と depth は m
+func _rend(s: Stage, a: Vector3, b: Vector3, half: float, depth: float, hot := false) -> void:
+	if not s.p or s.p != g.near or absf(s.position.length() - s.p.R - s.p.ground(s.position.normalized())) > 4: return
+	s.force.rend(s.position + s.basis * a, s.position + s.basis * b, half, depth, hot)
+	if g.on_foot(): g.settle_ship()
+	g.progress.save_soon()
+
 # 技を放つ合図。陣も光も出さず、足もとの土が舞うだけ
 func _launch(s: Stage) -> void:
 	if s.p and g.on_foot(): m._dust(s.p, s.position + s.basis * _floor(s, s.grip()), Color(.42, .38, .33), 16, 4, .8)
@@ -153,6 +160,7 @@ func sever() -> void:
 				var at := axis * i * 7.0
 				if i % 3 == 0: Shape.spray(s, c + at, Color(.1, .1, .13), 14, half * .25, 1.3)   # 欠け落ちる、黒いかけら
 				_smite(s, Vector3(at.x, 0, at.z), 9 * k, false)
+			var flat := Vector3(axis.x, 0, axis.z) * half * .8; _rend(s, -flat, flat, 2.4 * k, 1.8 * k)
 			if s.p: m._dust(s.p, s.position, Color(.4, .36, .32), 90, half * BIG * .5, 2.4)
 			_shake(1.6 * k); g.progress.save_soon()]])
 
@@ -244,7 +252,9 @@ func lance() -> void:
 		[.3, func():
 			_smite(s, Vector3.ZERO, 3.2 * k, false); burn.call(hits.filter(func(at): return at.distance_to(from) <= near))
 			if s.p: m._dust(s.p, s.position, Color(.3, .3, .34), 60, 8 * BIG, 1.6)],
-		[.35, func(): burn.call(hits.filter(func(at): return at.distance_to(from) > near)); _shake(1.0)],
+		[.35, func():
+			burn.call(hits.filter(func(at): return at.distance_to(from) > near)); _shake(1.0)
+			if not hits.is_empty(): _rend(s, Vector3(hits[0].x, 0, hits[0].z), Vector3(hits[-1].x, 0, hits[-1].z), 1.8 * k, 1.1 * k, true)],
 		[.7, func():   # 細って消える
 			g.progress.save_soon()
 			Fx.flow(s, func(q): Fx.span(b, from, from + dir * far, r * (1 - q)), .3).tween_callback(func():
@@ -301,6 +311,7 @@ func sweep(back := _back) -> void:
 			var dir: Vector3 = turned.call(i / 8.0); var at := Vector3(hilt.x, 0, hilt.z) + dir * r * .9
 			if s.p and i % 2 == 0: m._dust(s.p, s.position + s.basis * _floor(s, at), Color(.4, .36, .32), 20, 10 * k, 1.2)
 			_smite(s, at, 9 * k, false); _smite(s, Vector3(hilt.x, 0, hilt.z) + dir * r * .55, 7 * k, false)])
+	steps.append([.01, func(): var ends := [0.0, 1.0].map(func(q): return Vector3(hilt.x, 0, hilt.z) + turned.call(q) * r * .9); _rend(s, ends[0], ends[1], 2.2 * k, 1.3 * k)])   # 切っ先の通った所
 	steps.append([.35, blade.queue_free]); steps.append([.01, g.progress.save])
 	Fx.script(s, steps)
 

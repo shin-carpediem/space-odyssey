@@ -1,6 +1,6 @@
 extends RefCounted
 # 壊す技で一部が壊れた姿を、遊ぶときと同じ場所と仕組みで撮る。  ARGS='SHOW=遺産&WHO=ウルル' tests/shot/run.sh breaks 400
-# SHOW: 遺産 (WHO に名前)、異物 (WHO に星の名)、木、柱、扉、遺構、跡 (浅い跡)。 N は続けて当てる回数、AIM は最初に狙う所の番号、NIGHT=1 で夜、HEAL=1 で回復の技で戻る途中も
+# SHOW: 遺産 (WHO に名前)、異物 (WHO に星の名)、木、柱、棚、扉、遺構、跡 (浅い跡)、溝 (技の通り道)。 N は続けて当てる回数、AIM は最初に狙う所の番号、NIGHT=1 で夜、HEAL=1 で回復の技で戻る途中も
 var t: ShotStage; var g: Game; var p: Planet
 var way := Vector3.ZERO   # 異物を見る側
 const REACH := 70.0   # 技が一度に壊す半径の上限 (Arcana.REACH)
@@ -24,6 +24,7 @@ func run(stage: ShotStage) -> void:
 		"扉": await door()
 		"遺構": await ruin()
 		"跡": await marks()
+		"溝": await rents()
 
 func light(at: Vector3, to: Vector3) -> void:   # 見る側から、斜めに日を当てる
 	var up := at.normalized(); var side := (at - to).slide(up).normalized(); side = side.rotated(up, .7)
@@ -130,3 +131,20 @@ func ruin() -> void:
 	for i in 12: w.strike(n.position + n.basis.z * (55 + i * 6) + up * 7 + n.basis.x * sin(i * 2.4) * 12, REACH); await calm()
 	for i in 6: w.strike(post + off * 3 + up * (i * 3 - 6), 40); await calm()
 	await t.secs(4); await snap("参道_3何度も", way, to, 6); await snap("蔦_3何度も", close, post); var far := n.position + n.basis.z * 90 + n.basis.x * 70; await snap("石室_3何度も", far, n.position + up * 14, 12); await back("参道", way, to, 6)
+
+func rents() -> void:   # 三つの技の溝を、少し高い所から。一つずつ埋めて、同じ野で
+	var spot := t.meadow(p, Planet.latlon(50, 60)) * p.R; var up := spot.normalized(); var side := up.cross(Vector3.UP).normalized(); var at := (spot + side * 90).normalized(); at *= p.R + p.ground(at); light(spot, at)
+	for n in ["天断大刃", "蒼穹貫光", "次元断裂"]:
+		await view(spot, at); await settle(); await t.cast(n); await t.secs(2.6); await snap(n + "_1直後", spot, at, 12); await t.secs(6); await snap(n + "_2後", spot, at, 12); await snap(n + "_3上から", spot, at, 45)
+		p.fill(spot, 3000, .1); await t.until(p.still, 5)
+
+func shelf() -> void:   # 水晶の星の割れた棚。大きな物を一つ選んで、上から見下ろす
+	var all := []; var step := 2.0 / (1 << p.max_depth - 2)
+	for k in 6: for i in 12: all += Gem.ledges(p, Vector4i(k, p.max_depth - 2, i, i), -1 + i * step, -1 + i * step, step)
+	all = all.filter(func(x): return not p.ruin_near(x.origin, 190) and p.doors.all(func(d): return d.position.distance_to(x.origin) > 24)); var x: Transform3D = all.reduce(func(a, b): return b if b.basis.y.length() > a.basis.y.length() else a); var s := x.basis.y.length(); var up := x.origin.normalized()
+	var at := (x.origin + x.basis.x.normalized() * s * 2.4).normalized(); at *= p.R + p.ground(at); var to := x.origin + up * s * .2; light(at, to); await t.land(p, at.normalized()); await view(at, to, s * .7); await settle()
+	await snap("棚_0無傷", at, to, s * .7); var w := p.grand; var eye := at + up * s * .7
+	for i in 6:
+		var hit := w.ray(eye, (to + up.cross(eye - to).normalized() * sin(i * 2.4) * s * .7 - eye).normalized(), 500); w.strike(hit if hit != Vector3.INF else to, REACH); await calm()
+		if i in [0, 5]: await t.secs(.3); await snap("棚_%d%s" % [i + 1, "度その時"], at, to, s * .7); await t.secs(3); await snap("棚_%d%s" % [i + 1, "度"], at, to, s * .7)
+	await back("棚", at, to, s * .7)

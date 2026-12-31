@@ -29,6 +29,11 @@ func _within(c: City, pos: Vector3) -> bool: return c.covers(pos.normalized()) a
 func targets(at: Vector3, r: float) -> Array: return p.things_near(at, r).filter(func(f): return not p.scars.has(f.id) and not spares(f.pos().normalized()))
 
 func dig(at: Vector3, r: float, depth: float) -> void: p.dig(at, r, depth, kept)
+# from から to へ、一直線にえぐる。街、遺構、自然遺産の手前で止まり、海の底と、短い切れはしになる所には刻まない
+func rend(from: Vector3, to: Vector3, half: float, depth: float, hot := false) -> void:
+	if p.sunk((from + to) / 2): return
+	var line := Trench.fit(p, from.normalized(), to.normalized(), half)
+	if not line.is_empty(): Trench.carve(p, line, half, depth, hot)
 # 自然遺産のような大きな物を、かかった所だけ欠けさせる
 func chip(at: Vector3, r: float) -> void: if p.grand: p.grand.strike(at, r, spares)
 func wreck(at: Vector3, r: float, mark := Scars.Mark.NONE) -> void: p.wreck(at, r, kept, mark)

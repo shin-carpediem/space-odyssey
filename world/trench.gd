@@ -27,11 +27,12 @@ static func fit(p: Planet, from: Vector3, to: Vector3, half: float) -> Array[Vec
 static func _free(p: Planet, d: Vector3, r: float) -> bool:
 	return not p.in_city(d, r + 15) and not p.ruin_near(d * p.R, r + 130) and p.wonders.all(func(n): return n.position.normalized().distance_to(d) * p.R > n.get_meta("r") + r + 10)
 
-static func carve(p: Planet, line: Array[Vector3], half: float, depth: float) -> void:
+static func carve(p: Planet, line: Array[Vector3], half: float, depth: float, hot := true) -> void:   # hot: 底に赤い熱が残る
 	var list: Array = p.scars.trenches.get_or_add(p._crater_key(), []); var u := line[0]; var v := line[1]
 	list.append([u.x, u.y, u.z, v.x, v.y, v.z, half, depth])
 	if list.size() > Scars.MAX_TRENCHES: list.pop_front()   # 古いものから風化する
 	p._reshape()
+	if not hot: return
 	for c in p.craters: if c is Trench and c.goal > 0 and c.a.is_equal_approx(u) and c.b.is_equal_approx(v): p.create_tween().tween_method(func(q: float): c.heat = 1 - q * q; _glow([p.mat], _some(p.craters)), 0.0, 1.0, COOL)
 
 # --- 穴の仕組み (Planet) から呼ばれる ---
