@@ -3,6 +3,7 @@ class_name Cave
 # 使い方: Planet.caves に足す。path は入口から奥へ並べた [中心 (節の座標), 半径]。網の空洞より少し大きく取る。中の面は、日の光を受けない自分の明かりで照らす (手本は shaders/crypt.gdshaderinc)
 const DARK := Vector2(2, 16)   # 入口からこの奥行きのあいだに、外の光と音が消える
 var node: Node3D; var path: Array[Vector4]; var _mid: Vector3; var _wide := 0.0
+var song := ""   # 中で流す曲の名 (sound/music.gd)。空なら曲なし
 var mouth: Vector3; var out: Vector3   # 入口と、そこから外への向き。星の座標
 
 func _init(n: Node3D, way: Array[Vector4]) -> void:

@@ -52,11 +52,12 @@ Godot 4 製の3Dオープンワールド探検ゲーム。地球の街と自然�
 
 ## 音
 
-控えめな環境音と足音と、技の音があります。音楽はありません。鳴りっぱなしにはせず、風が止み、虫が黙り、何も聞こえない間があります。旅の始まりだけは、いつも風の吹いている時です。ブラウザ版では、最初に画面に触れてから、ゆっくり聞こえはじめます。
+控えめな環境音と足音と、技の音があります。野に音楽はありません。音楽が鳴るのは、閉じた場所の中だけです。鳴りっぱなしにはせず、風が止み、虫が黙り、何も聞こえない間があります。旅の始まりだけは、いつも風の吹いている時です。ブラウザ版では、最初に画面に触れてから、ゆっくり聞こえはじめます。
 
 - 風 (高い所と荒れた天気ほど強い)、岸の波、森の葉ずれ、雨、夜の草むらの虫。空気のない星では、どれも聞こえません
 - 足音は、草・土・石・雪・水で違います。空気のない星では、こもって聞こえます
-- 遺構の石室では外の音が消え、足音だけが響きます
+- 遺構の石室では外の音が消え、足音が響きます
+- 石番兵の眠る石室には、その場所だけの曲があります。入るとゆっくり立ち上がり、出るとゆっくり消えます。番人が目を覚ますと拍が重なり、攻めてくると太鼓と角笛が加わり、倒すか離れると静かに戻ります。戸口を行き来しても、頭から鳴り直しません
 - 地球のほかの星には、地球ではありえない音が一つずつあります。昇りつづけるのにどこへも着かない唸り (近未来)、鳴りながら沈んでいく石の鐘 (古代神殿)、遅くなりつづけるのに止まらない蒸気の拍 (蒸気機関)、素数だけを数える拍 (機械)、打つ音のない結晶の響き (水晶) など。同じ文明の星でも、星ごとに高さが少し違います
 - 船の中では外の音がこもり、宇宙では船の中のくぐもった音だけが残ります
 - 技の音は、低く鈍い当たりが基本です。降る剣は、切っ先が地に触れるたびに、高さも強さも間も少しずつ違う「ドドドド」。光条だけが高く、照射と同じ長さだけ張りつめて鳴り、当たった先は鈍く崩れます。遠くの大きな衝撃は、光より少し遅れて低く届きます
@@ -239,6 +240,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 - 空の旅の眺め (低い空、昇りつめた所、見下ろす雲と大地、空の月): `tests/shot/run.sh loft`
 - 音を録る: `SCENE=forest OUT=/tmp godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd` で、その場面の音を wav に書きます (音量のつまみの手前の大きさ)
 - 音を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]`。ほかの星の音の、鳴り出しのゆるやかさは `GENTLE`。環境音と足音それぞれの全体の大きさは `sound/sound.gd` の先頭の `AROUND` と `STEPS` (dB。両方を動かすときは `default_bus_layout.tres` の `ceiling_db` も同じだけ)、場面ごとの音量は `_listen`
+- 曲を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/songs.py [名前 ...]`。`OUT=/置き場` を付けると、静か → 戦い → 静かを続けて聞ける mp3 も書きます。新しい曲は、作ったあと一度 `godot --headless --path . --import` で取り込ませ、もう一度作ると、繰り返す範囲が入ります。鳴らす場所は、遺構なら `sound/music.gd` の `GUARD`、洞窟なら `Cave.song`、曲全体の大きさは `LEVEL`、技が鳴る間に下げる量は `default_bus_layout.tres` の Music の圧縮。盛り上がりは、敵の `roused()` (戦っているか) で決まります
 - 技の音: 素は `sound/make.py` の `SPELLS`、全体の大きさと同時に鳴る数は `sound/spells.gd` の `LEVEL` と `MOST`、鳴る時刻は `magic/arcana.gd` の各技の `_say` の行 (見た目と同じ時計で進む)、隕石と再生だけは、`magic/magic.gd` から `sound/spells.gd` の `meteor` と `mend` へ渡す時刻表 (陣が開く・押し出される・落ちる・当たる、塵が浮く・集まる・組み上がる・終わる)。録るときは `SCENE=spells` (全部の技を順に) か `SCENE=barrage` (嵐の岸で連発)
 - 操作の割り当て: `core/controls.gd` の `MAP`
 - 魔法の追加: `magic/magic.gd` の `spells` に1行と、効果の関数を1つ (見た目の部品は `magic/fx.gd`)。大地や街に効かせるときは、必ず `magic/force.gd` を通します。守りの円に囲まれた街には、そこで止まります。円の時刻は `magic/haven.gd` の `BEAT` にあり、`beat` の合図で音などが知ることができます
@@ -278,7 +280,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 | | `monsters.gd` / `foe.gd` / `assault.gd` / `omen.gd` / `gesture.gd` / `ward.gd` / `person.gd` / `haunts.gd` / `beasts.gd` / `lode.gd`・`loam.gd` / `clods.gd` / `bits.gd` | 敵の現れ方・姿・当たり判定 / 敵一体の体と動き / 巨体の攻めと、攻める種類の表 / 攻めの前ぶれ / 静かなしぐさ / 遺構の番人 / 住人 (その土地の生き物) / どこに何が出るかと、土地の姿 / 鉱脈蛇と泥甲獣の体と肌 / それぞれの動きと攻め / 割れて飛ぶ地面の塊 / 体に付くもの |
 | `player/` | `ship.gd` / `loft.gd` / `cockpit.gd` / `walker.gd` | 操縦と船体 / 飛べる高さの決まり / 操縦席 / 徒歩 |
 | `magic/` | `magic.gd` / `arcana.gd` / `fx.gd` / `force.gd` / `haven.gd` / `dome.gd` | 呪文 / 岩・水・鋼・光条などの大技 / 技の部品 / 技の力が大地へ届く出口 / 守りの円の決まり / 円の姿 |
-| `sound/` | `sound.gd` / `spells.gd` / `make.py` / `*.ogg`・`*.wav` | 場面に合わせた音の出し入れと足音 / 技の音 (左右、遠さ、重なり) / 音を式から作る道具 / その結果 |
+| `sound/` | `sound.gd` / `spells.gd` / `music.gd` / `make.py` / `songs.py` / `*.ogg`・`*.wav` | 場面に合わせた音の出し入れと足音 / 技の音 (左右、遠さ、重なり) / 閉じた場所の曲 / 音を式から作る道具 / 曲を式から作る道具 / その結果 |
 | `ui/` | `hud.gd` / `menu.gd` / `touch.gd` | 画面表示 / 一時停止の画面 / 画面のボタン |
 | `creatures/` | `*.glb` / `moves.json` / `make.py`・`beasts.py` / `perch.json`・`perch.py` | 生き物の体と動き / それを彫って骨を入れる道具 (`beasts.py` は鉱脈蛇と泥甲獣) / 体に物を付ける位置と、それを拾う道具 (`uv run --with numpy --with scikit-image --with fast-simplification python creatures/make.py creatures` で作り直せる) |
 | `creatures/earth/` | `*.glb` / `*.png` / `animals.py` ほか | 地球の動物の体と、毛並みや模様の絵 / それを彫って塗る道具。素材はすべてこの道具で自作 (`uv run --with numpy --with scipy --with scikit-image --with fast-simplification --with xatlas --with pillow python creatures/earth/animals.py` で作り直せる) |
@@ -287,4 +289,4 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 
 地球の海岸線は [Natural Earth](https://www.naturalearthdata.com/) (パブリックドメイン) から作成。
 
-音は、すべて `sound/make.py` の数式から作ったものです。録音や、ほかから取ってきた素材は使っていません (出どころ: このリポジトリ)。
+音と曲は、すべて `sound/make.py` と `sound/songs.py` の数式から作ったものです。録音や、ほかから取ってきた素材は使っていません (出どころ: このリポジトリ)。

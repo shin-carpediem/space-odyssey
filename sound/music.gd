@@ -1,0 +1,73 @@
+class_name Music extends Node
+# 閉じた場所 (遺構の石室、洞窟、別世界) だけの曲。野では鳴らさない。曲は sound/songs.py が作る。
+# 一曲は、同じ長さの三つの層 (静か・動きだす・戦い)。いつも一緒に回しておき、重ねる大きさだけを変えるので、つなぎ目がない。
+# 外へ出ると小さくなって止まり、KEEP 秒のうちに戻れば続きから鳴る。曲は、入口へ近づいた時に裏の糸で読み、離れたら放す
+# 場所を足すには: 洞窟なら Cave.song に、遺構なら GUARD に、曲の名を書く。どれだけ盛り上がるかは、敵の roused() で決まる
+const LAYERS := ["calm", "stir", "fight"]
+const GUARD := {"石番兵": "stone"}   # 遺構の番人と、その石室の曲
+const LEVEL := 3.0           # 曲全体の大きさ (dB)。静かな時は足音より小さく、戦いでも技より小さい。技が鳴る間は、出口 (Music) がさらに下げる
+const KEEP := 60.0           # 外へ出てから、曲と続きの位置を持っておく秒
+const NEAR := 45.0           # 入口からこの近さで読み始める (m)
+var g: Game
+var player := AudioStreamPlayer.new()
+var song := ""               # いま持っている曲。読み込み中も含む
+var level := 0.0             # 今の大きさ
+var heat := 0.0              # 盛り上がり。0 静か 〜 1 戦い
+var _away := 0.0             # 聞こえなくなってからの秒
+var _waiting := []           # 裏で読んでいる層
+
+func _init(game: Game) -> void: g = game; player.bus = &"Music"; add_child(player)
+func _exit_tree() -> void: _drop()
+
+# 盛り上がりから、三つの層の大きさ。songs.py の mix と同じ
+static func mix(h: float) -> Array: return [1 - .5 * smoothstep(.4, 1, h), smoothstep(0, .45, h), smoothstep(.4, 1, h)]
+
+# me (星の座標) の場所の [曲の名, 奥にいる度合い]。入口のそばでは、奥の度合いが 0 のまま名だけが出る。曲のない所は ""
+static func place(p: Planet, me: Vector3) -> Array:
+	for c in p.caves: if c.song != "" and (c.into(me) >= 0 or c.mouth.distance_to(me) < NEAR): return [c.song, c.gloom(me)]
+	for i in p.ruins.size():
+		var name: String = GUARD.get(Monsters.guard(p, i), "")
+		if name != "" and p.ruins[i].position.distance_to(me) < Planet.HALL + NEAR: return [name, p.gloom_at(me)]
+	return ["", 0.0]
+
+# 同じ場所の中にいる敵で、いちばん激しいもの。起きて動いていれば .45、戦っていれば 1
+func _stirred(p: Planet, me: Vector3) -> float:
+	var out := 0.0
+	for f: Monsters.Foe in g.monsters.list if g.monsters.planet == p else []:
+		if f.dying < 0 and not f.asleep and not f.leaving and f.pos.distance_to(me) < 150 and p.gloom_at(f.pos) > 0: out = maxf(out, 1.0 if f.roused() else .45)
+	return out
+
+func tick(p: Planet, me: Vector3, on_foot: bool, dt: float) -> void:
+	var at := place(p, me) if on_foot and p.landable else ["", 0.0]; var deep: float = at[1]
+	if at[0] != song and level == 0 and at[0] != "": _drop(); _fetch(at[0])
+	if not _waiting.is_empty(): _ready_up()
+	var here: bool = at[0] == song and deep > 0
+	var to := deep if here and player.stream else 0.0
+	level = move_toward(lerpf(level, to, 1 - exp(-dt / (2.5 if to > level else 1.3))), to, dt * .004)
+	var hot := _stirred(p, me) if here else 0.0
+	heat = lerpf(heat, hot, 1 - exp(-dt / (1.2 if hot > heat else 2.2)))
+	if level > 0:
+		_away = 0
+		if not player.playing and not player.stream_paused: player.play(1)   # 頭の 1 秒は、圧縮の余白
+		player.stream_paused = false; player.volume_linear = level * db_to_linear(LEVEL); _blend()
+	elif song != "":
+		if player.playing: player.stream_paused = true
+		_away += dt; if _away > KEEP and at[0] != song: _drop()
+
+func _blend() -> void:
+	var m := mix(heat); var s: AudioStreamSynchronized = player.stream
+	for i in m.size(): s.set_sync_stream_volume(i, linear_to_db(maxf(m[i], .001)))   # 聞こえない層も回しておく
+
+func _fetch(name: String) -> void:
+	song = name; heat = 0; _away = 0; _waiting = LAYERS.map(func(l): return "res://sound/%s_%s.ogg" % [name, l])
+	for f in _waiting: ResourceLoader.load_threaded_request(f)
+
+func _ready_up() -> void:
+	if _waiting.any(func(f): return ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS): return
+	var s := AudioStreamSynchronized.new(); s.stream_count = _waiting.size()
+	for i in _waiting.size(): s.set_sync_stream(i, ResourceLoader.load_threaded_get(_waiting[i]))
+	_waiting = []; player.stream = s; _blend()
+
+func _drop() -> void:
+	for f in _waiting: ResourceLoader.load_threaded_get(f)   # 読みかけは、受け取ってから捨てる
+	player.stream_paused = false; player.stop(); player.stream = null; song = ""; _waiting = []; level = 0

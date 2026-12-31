@@ -426,7 +426,7 @@ def tune(name, **keys):
 def loud(x): return pyloudnorm.Meter(SR).integrated_loudness(np.concatenate([x, x]))
 
 
-for i, f in enumerate(LOOPS + STEPS + list(SPELLS)):
+for i, f in enumerate(LOOPS + STEPS + list(SPELLS) if __name__ == "__main__" else []):   # songs.py が部品だけを借りるときは、何も作らない
     if f is None or len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]: continue
     rng = np.random.default_rng(100 + i)   # 一つだけ作り直しても、ほかと同じ結果になる
     if f in LOOPS:   # 聞こえる大きさをそろえておき、場面ごとの音量は sound.gd で決める

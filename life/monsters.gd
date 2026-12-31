@@ -117,6 +117,8 @@ static func _clods() -> Array:   # 色の赤は、割れ目の深さ
 		nor[i] = Vector3((l.y - q.y) / (q.x - l.x), 1, (t.y - u.y) / (u.z - t.z)).normalized()
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_COLOR] = cuts; arr[Mesh.ARRAY_TANGENT] = null; arr[Mesh.ARRAY_TEX_UV] = null; return arr
 
+static func guard(p: Planet, i: int) -> String: return WARDS[(p.body.seed + i) % WARDS.size()]   # i 番目の遺構の番人
+
 # 遺構の輪の中心に、番人が像のように眠っている。近づくか打つと目を覚ます
 func _wards(p: Planet, me: Vector3, dt: float) -> void:
 	var beside := false
@@ -126,7 +128,7 @@ func _wards(p: Planet, me: Vector3, dt: float) -> void:
 		var here := list.any(func(f): return f.ward == key and (f.dying < 0 or p.scars.wards.has(key)))
 		beside = true; if p.scars.wards.has(key) and not here: Crypt.tell(n, Vector4.ZERO, Vector3.ZERO, move_toward(Crypt.lines, 1.9, dt * .7))   # 番人のいなくなった石室は、壁の光の筋が静かに明るくともる
 		if p.scars.wards.has(key) or here: continue
-		var f := Ward.new(g, p, n, WARDS[(p.body.seed + i) % WARDS.size()], key)
+		var f := Ward.new(g, p, n, guard(p, i), key)
 		p.add_child(f); list.append(f); f.tick(p, n.position + n.basis.z, 0)
 	if not beside: Crypt.leave()
 
