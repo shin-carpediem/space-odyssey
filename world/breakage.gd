@@ -493,7 +493,7 @@ static func _core(m: Material) -> Material:
 					if not m.has_meta("deep"): o.set_shader_parameter("moss", 0.0)   # 火山の肌の細かな粒は、中まで続ける
 					o.set_shader_parameter("base", c * Cut.FRESH); return o   # 地層も割れ目も、そのまま中へ続く
 				4, 8: return Themes.mat(c.darkened(.35), 0, .1, .6, 4)
-				9: return _frozen(c) if c.get_luminance() > .7 and c.b > c.r * .9 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い
+				9, 11, 12: return _frozen(c) if c.get_luminance() > .7 and c.b > c.r * .9 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い
 			if c.g > maxf(c.r, c.b) * 1.3: return tuft.call(Themes.mat(c.darkened(.3), 0, 0, .95, kind))   # 茂みは、中まで緑
 			return Themes.mat(c.lerp(Color(.5, .47, .43), .15), 0, 0, .95, 7)
 		"cliff": var o := m.duplicate(); o.set_meta("bare", true); return o
