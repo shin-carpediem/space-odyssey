@@ -256,7 +256,7 @@ func town() -> void:
 func relic() -> void:
 	title = "遺構"
 	await boarded()
-	var moon := planet("月")
+	var moon := planet("火星")
 	check(moon.ruins.size() >= 3 and planet("地球").ruins.size() >= 3, "どの星にも遺構がいくつかある %d" % moon.ruins.size())
 	var at: Vector3 = moon.ruins[0].position; var side: Vector3 = moon.ruins[0].basis.z
 	await land(moon, at + side * 120)

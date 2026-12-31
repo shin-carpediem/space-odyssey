@@ -392,14 +392,14 @@ func _plan_cities() -> void:
 					found = true; break
 		if not found and i >= 4: continue   # 小さな星には、入るだけ
 		var sz := RandomNumberGenerator.new(); sz.seed = body.seed + 177 + i   # 街の広さは大小さまざま。最初の街だけは決まった広さ
-		var no := plan.size(); var stands: bool = no < Themes.TOWNS.get(body.theme, 0); var c: City = (Town if stands else City).new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R, 250.0 if i == 0 else sz.randf_range(110, 320), 0.0 if earth else sz.randf() * TAU)
+		var no := plan.size(); var stands: bool = no in Themes.TOWNS.get(body.theme, []); var c: City = (Town if stands else City).new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R, 250.0 if i == 0 else sz.randf_range(110, 320), 0.0 if earth else sz.randf() * TAU)
 		if earth: c.map = City.streets().get(EARTH_CITIES[i][0], {}); c.title = EARTH_CITIES[i][0]   # 地球の街は、その街の実在の道
 		elif stands: c.map = Town.maps()["%s#%d" % [body.theme, no]]; c.wide = c.map.radius; c.skirt = c.wide; c.land = self; c.title = Themes.city_name(body.theme, no, sys_id)   # ほかの星の街は、world/wide.py の広い街
 		c.tile = c.map.get("tile", -1)
 		if c.map.has("full"): c._full = Marshalls.base64_to_raw(c.map.full); c.fringe = Marshalls.base64_to_raw(c.map.get("cover", ""))
 		if c.map.has("guard"): c.wide = c.map.guard; c.skirt = c.map.skirt; c._brink = PackedFloat32Array(c.map.brink); c.land = self
 		c.no = no; add_child(c); plan.append(c)
-	var built := func(c: City) -> bool: return c.title in STANDING if earth else c.no < Themes.TOWNS.get(body.theme, 0)
+	var built := func(c: City) -> bool: return c.title in STANDING if earth else c.no in Themes.TOWNS.get(body.theme, [])
 	cities = plan.filter(built); lots = cities + plan.filter(func(c): return not built.call(c))
 	for c in lots: _city_c.append(c.center); _city_near = maxf(_city_near, pow((c.radius + 181) / R, 2))
 

@@ -50,23 +50,6 @@ def arc(x, z): return math.atan2(z, x)
 def turn_to(a, b): return abs((a - b + math.pi) % math.tau - math.pi)   # 二つの向きの開き
 
 # --- 街ごとの形 --- 戻り値: その場所の区
-def future(t):   # 庭園都市: ゆるく渦を巻く大通りと、輪の道。外れは丸い庭を連ねた枝
-    for i in range(6): t.spoke(i * math.tau / 6, PLAZA, t.R * .62, SQ, .55)
-    for i in range(12): t.spoke((i + .5) * math.tau / 12, 128, t.R * .60, LANE, .55)
-    for f, w in ((128, RISE), (205, LANE), (285, SQ), (t.R * .60, RISE)): t.ring(f, w)
-    pods = []
-    for i in range(6):
-        a = i * math.tau / 6 + .55; c = t.R * .60 + 78; t.spoke(a, t.R * .60, c - 46, RISE); o = (math.cos(a) * c, math.sin(a) * c); t.ring(46, LANE, c=o); pods.append(o)
-        t.wander(a + .52, t.R * .60, t.R * .97, LANE); t.spoke(a, c + 46, c + 82, LANE); o2 = (math.cos(a) * (c + 109), math.sin(a) * (c + 109)); t.ring(27, LANE, c=o2); pods.append(o2)
-    def zone(x, z):
-        r = math.hypot(x, z); a = arc(x, z)
-        if any(math.hypot(x - o[0], z - o[1]) < q for o, q in zip(pods, (40, 21) * 6)): return 5
-        if r < 128: return 0
-        if r < 285: return 5 if turn_to(a, 2.2) < .32 and r > 205 else 1
-        if r < t.R * .60: return 3 if turn_to(a, -.6) < .5 else 2
-        return 4
-    return zone
-
 def steam(t):   # 工場の街: 斜めの大通りが広場を貫き、操車場の平行な線、煤けた長屋の列、外れは丘へ登る小道
     for a in (.35, .35 + math.pi, -1.05, -1.05 + math.pi): t.spoke(a, PLAZA, t.R * .8, SQ)
     old = lambda x, z: math.hypot(x, z) < 190; t.grid(.35, 48, 62, LANE, old, .18); t.ring(190, RISE)
@@ -85,73 +68,6 @@ def steam(t):   # 工場の街: 斜めの大通りが広場を貫き、操車場
         return 2 if r < t.R * .66 else 4
     return zone
 
-def colony(t):   # 基地: まん中の拠点から管のようにまっすぐ伸びる道と、その先の五つの丸い集落
-    t.ring(118, RISE); t.ring(175, LANE); hubs = []
-    for i in range(5):
-        a = i * math.tau / 5 + .3; far = t.R * (.68 if i % 2 else .58); o = (math.cos(a) * far, math.sin(a) * far); t.spoke(a, PLAZA, far - 62, SQ); t.ring(62, RISE, c=o); t.ring(98, LANE, c=o, a0=a - 2.0, a1=a + 2.0); hubs.append(o)
-        for k in range(3): b = a - 1 + k; t.line((o[0] + math.cos(b) * 62, o[1] + math.sin(b) * 62), (o[0] + math.cos(b) * 150, o[1] + math.sin(b) * 150), LANE)
-    for i in range(10): t.spoke(i * math.tau / 10 + .3, PLAZA, 175, LANE)
-    def zone(x, z):
-        r = math.hypot(x, z); d = [math.hypot(x - o[0], z - o[1]) for o in hubs]; k = int(np.argmin(d))
-        if r < 118: return 0
-        if r < 190: return 1
-        if d[k] < 56: return 5 if d[k] < 22 else 1
-        return (3 if k in (0, 3) else 2) if d[k] < 125 else 4
-    return zone
-
-def ancient(t):   # 都: 広い参道が一本貫き、その両脇に方形の区画。片側に半円の劇場の丘。外れは畑の畦のような道
-    ax = .5; ca, sa = math.cos(ax), math.sin(ax); uv = lambda x, z: (x * ca + z * sa, -x * sa + z * ca)
-    for a in (ax, ax + math.pi): t.spoke(a, PLAZA, t.R * .92, SQ)
-    for a in (ax + math.pi / 2, ax - math.pi / 2): t.spoke(a, PLAZA, t.R * .5, RISE)
-    core = lambda x, z: abs(uv(x, z)[0]) < 235 and abs(uv(x, z)[1]) < 140; t.grid(ax, 78, 70, LANE, core)
-    for v in (-140, 140): t.line((-235 * ca - v * -sa * -1, -235 * sa + v * ca), (235 * ca - v * sa, 235 * sa + v * ca), RISE)
-    fan = (-sa * 235, ca * 235)
-    for r in (45, 82, 120): t.ring(r, LANE, ax, ax + math.pi, fan)
-    for i in range(6): b = ax + (i + .5) * math.pi / 6; t.line((fan[0] + math.cos(b) * 45, fan[1] + math.sin(b) * 45), (fan[0] + math.cos(b) * 170, fan[1] + math.sin(b) * 170), LANE)
-    low = lambda x, z: uv(x, z)[1] < -140 and math.hypot(x, z) < t.R * .68; t.grid(ax + .12, 62, 50, LANE, low, .28); t.ring(t.R * .70, RISE)
-    t.grid(ax, 66, 47, LANE, lambda x, z: abs(uv(x, z)[0]) > 234 and abs(uv(x, z)[1]) < 142 and math.hypot(x, z) < t.R * .70, .12)
-    for i in range(8): t.wander(i * math.tau / 8 + .9, t.R * .70, t.R * .97, LANE)
-    def zone(x, z):
-        u, v = uv(x, z); r = math.hypot(x, z); f = math.hypot(x - fan[0], z - fan[1])
-        if f < 42 or abs(v) < 26 and 110 < abs(u) < 235: return 5
-        if r < 125: return 0
-        if core(x, z): return 1
-        if r > t.R * .70: return 4
-        return 3 if v > 140 and f > 125 else 2
-    return zone
-
-def machine(t):   # 基板: 直角と45度だけの道。太い母線から細い線が枝分かれし、外れでは線が途切れて端子だけが残る
-    for a in range(4): t.spoke(a * math.pi / 2, PLAZA, t.R * .9, SQ)
-    t.grid(0, 58, 58, LANE, lambda x, z: max(abs(x), abs(z)) < 150)
-    sq = lambda d, w: [t.line(p, q, w) for p, q in zip([(d, -d * .4), (d * .4, -d), (-d * .4, -d), (-d, -d * .4), (-d, d * .4), (-d * .4, d), (d * .4, d), (d, d * .4)], [(d * .4, -d), (-d * .4, -d), (-d, -d * .4), (-d, d * .4), (-d * .4, d), (d * .4, d), (d, d * .4), (d, -d * .4)])]
-    sq(210, RISE); sq(320, SQ)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            for i in range(5):
-                x, z = 210 - i * 22, 90 + i * 24; run = 120 + 40 * ((i * 3) % 4)
-                t.line((sx * x, sz * z), (sx * (x + 60), sz * (z + 60)), LANE); t.line((sx * (x + 60), sz * (z + 60)), (sx * (x + 60 + run * .8), sz * (z + 60)), LANE)
-                t.line((sx * (x + 60), sz * (z + 60)), (sx * (x + 60), sz * (z + 60 + run)), LANE)
-    def zone(x, z):
-        m = max(abs(x), abs(z)); r = math.hypot(x, z)
-        if m < 90: return 0
-        if m < 150: return 1
-        if r < 235: return 5 if x > 0 and z < 0 and m < 200 else 1
-        if r < t.R * .72: return 3 if x * z > 0 else 2
-        return 4
-    return zone
-
-def cyber(t):   # 密な街: 狭い升目を斜めの大通りが切り裂き、水路のような環が囲む。外れへ行くほど升目が欠けて、暗い空き地が広がる
-    for a in (.6, .6 + math.pi, 2.0, 2.0 + math.pi): t.spoke(a, PLAZA, t.R * .85, SQ)
-    t.grid(0, 40, 52, LANE, lambda x, z: math.hypot(x, z) < 165, .06); t.ring(165, SQ)
-    t.grid(.6, 66, 46, LANE, lambda x, z: 165 < math.hypot(x, z) < t.R * .62, .16); t.ring(t.R * .62, RISE)
-    t.grid(2.0, 92, 74, LANE, lambda x, z: t.R * .62 < math.hypot(x, z) < t.R * .93, .52)
-    def zone(x, z):
-        r = math.hypot(x, z); a = arc(x, z)
-        if r < 165: return 0
-        if r < t.R * .62: return 3 if turn_to(a, 1.3) < .55 else (5 if turn_to(a, -1.6) < .16 else 1 if r < t.R * .42 else 2)
-        return 4
-    return zone
-
 def hamlet(t):   # 二つめの小さな街: 広場をひと回りして、三本の道が野へ伸びる
     t.ring(112, RISE); t.ring(170, LANE, .4, 4.6)
     for i in range(7): t.spoke(i * math.tau / 7, PLAZA, 112, LANE)
@@ -162,8 +78,8 @@ def hamlet(t):   # 二つめの小さな街: 広場をひと回りして、三�
         return 0 if r < 84 else 1 if r < 118 else 2 if r < 185 else 4
     return zone
 
-# 街 (星の文明 # 街の番号) -> [半径, 形]
-TOWNS = {"future#0": (600, future), "future#1": (300, hamlet), "steam#0": (600, steam), "colony#0": (500, colony), "ancient#0": (560, ancient), "machine#0": (520, machine), "cyber#0": (540, cyber), "cyber#1": (300, hamlet)}
+# 街 (星の文明 # 街の番号) -> [乱数の種, 半径, 形]
+TOWNS = {"future#1": (12, 300, hamlet), "steam#0": (13, 600, steam), "cyber#1": (18, 300, hamlet)}
 
 class Ground:   # 街の下の野の起伏 (world/wide_ground.gd が書き出す)。道はなだらかな所だけを通り、家は、もう少し急な所まで段を組んで建つ
     CELLS = 160
@@ -239,8 +155,8 @@ def near(P, A, D, H):
 # 区ごとの空き地: [いちばん大きい半径, いちばん小さい半径, 隣とのすき間, 埋める割合, 道からの遠さの上限]
 ROOM = {0: (15, 7, 1.5, .95, 40), 1: (12, 5, 1.2, .92, 26), 2: (7.5, 4.6, .6, .95, 13), 3: (18, 9, 3, .85, 45), 4: (9, 5, 16, .42, 24), 5: (12, 9, 30, .5, 60)}
 
-def bake(i, name, radius, shape):
-    span = radius * 2 + 40; ground = Ground(i, span); t = Town(radius, i + 11, ground); t.ring(PLAZA, RISE); zone = shape(t); rng = t.rng
+def bake(i, name, seed, radius, shape):
+    span = radius * 2 + 40; ground = Ground(i, span); t = Town(radius, seed, ground); t.ring(PLAZA, RISE); zone = shape(t); rng = t.rng
     mids = np.array([(np.array(a) + np.array(b)) / 2 for a, b, _w in t.seg]); fit = ground.ok(mids, .45) & ground.ok([q[0] for q in t.seg], .45) & ground.ok([q[1] for q in t.seg], .45)
     pos, edges, ends = tidy(*knit([q for q, on in zip(t.seg, fit) if on]), ground, radius)   # 道は、なだらかな所だけに残る。だから街の形は、丘を避けて谷に沿う
     A = pos[[e[0] for e in edges]]; D = pos[[e[1] for e in edges]] - A; H = np.array([e[2] for e in edges]); ang = np.arctan2(D[:, 1], D[:, 0])

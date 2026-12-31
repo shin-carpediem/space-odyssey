@@ -1,7 +1,7 @@
 extends "res://tests/haven.gd"
 # 守りの円: 地形に沿う広い街。円のすそが縁の地面に沿い、街がすべて収まり、縁のいちばん低い所といちばん高い所の外で使った技も、下から抜けない
 func parts() -> void:
-	for q in [["金星", 0], ["トリトン", 1]]: await hills(planet(q[0]), q[1])
+	for q in [["金星", 0], ["トリトン", 0]]: await hills(planet(q[0]), q[1])
 
 func hills(p: Planet, i: int) -> void:
 	var q: City = p.cities[i]; title = "起伏する街 %s %s" % [p.body.name, q.title]; await clean(p)

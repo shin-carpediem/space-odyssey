@@ -7,12 +7,12 @@ func run() -> void:
 	for b in Galaxy.bodies(): ts[b.theme] = true
 	ts.erase(""); eq(ts.size(), Themes.INFO.size(), "すべての文明が太陽系にある")
 	var solar := Galaxy.bodies()
-	eq(solar.filter(func(b): return b.landable()).map(func(b): return b.name), ["水星", "金星", "地球", "月", "火星", "エウロパ", "ガニメデ", "トリトン"], "文明のある星は八つ"); check(solar.all(func(b): return b.landable() == (b.theme != "")), "降りられる星には、どれも文明がある")
-	eq(solar[Galaxy.EARTH].name, "地球")
-	eq(solar.map(func(b): return [b.name, b.index]), [["水星", 0], ["金星", 1], ["地球", 2], ["月", 3], ["火星", 4], ["木星", 5], ["エウロパ", 6], ["ガニメデ", 7], ["土星", 8], ["天王星", 9], ["海王星", 11], ["トリトン", 12]], "太陽系の星の番号は、チタニアをなくす前と同じ")
-	eq(str(solar.map(func(b): return [b.seed, "%.0v" % b.pos, roundi(b.R), b.ruin, "%.3v" % b.ruin_dir, b.cols])).md5_text(), "c3e9335f7a04e621c1164f219d8cc2da", "太陽系の星の姿も、チタニアをなくす前と同じ")
+	eq(solar.filter(func(b): return b.landable()).map(func(b): return b.name), ["金星", "地球", "火星", "エウロパ", "トリトン"], "文明のある星は五つ"); check(solar.all(func(b): return b.landable() == (b.theme != "")), "降りられる星には、どれも文明がある")
+	eq(Galaxy.earth().name, "地球")
+	eq(solar.map(func(b): return [b.name, b.index]), [["金星", 1], ["地球", 2], ["火星", 4], ["木星", 5], ["エウロパ", 6], ["土星", 8], ["天王星", 9], ["海王星", 11], ["トリトン", 12]], "残る星の番号は、ほかの星をなくす前と同じ")
+	eq(str(solar.map(func(b): return [b.seed, "%.0v" % b.pos, roundi(b.R), b.ruin, "%.3v" % b.ruin_dir, b.cols])).md5_text(), "c10cbb2fc7b0d32a9c741997be21aff7", "残る星の姿も、ほかの星をなくす前と同じ")
 	title = "住人と敵"
-	for k in Themes.INFO: check(Species.of(k).any(func(s): return s.move in ["walk", "hop"]), "街を歩ける住人がいない: " + k)
+	for k in ["earth"] + Themes.TOWNS.keys(): check(Species.of(k).any(func(s): return s.move in ["walk", "hop"]), "街を歩ける住人がいない: " + k)
 	for k in Monsters.KINDS:
 		var body := Monsters.sculpt(k); var sk: Array = body.find_children("*", "Skeleton3D", true, false)
 		check(sk.size() == 1 and Species.moves_of(Monsters.KINDS[k][1]).keys().all(func(b): return sk[0].find_bone(b) >= 0), "敵の姿: " + k)

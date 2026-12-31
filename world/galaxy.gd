@@ -13,7 +13,7 @@ static func _rng(s: int) -> RandomNumberGenerator:
 static func _world(r: RandomNumberGenerator, theme: String, radius: float, pos: Vector3) -> Body:
 	var info: Dictionary = Themes.INFO[theme]; return _body(r, info.type, radius, pos).with({"theme": theme}).with(info.get("over", {}))
 
-# 距離と大きさは見やすく縮めてあるが、並び順は実物どおり。番号は記録に残るので、詰めたり使い回したりしない
+# 距離と大きさは見やすく縮めてあるが、並び順は実物どおり。番号は記録に残るので、詰めたり使い回したりしない。なくした星の番も、引くのをやめると後の星が変わる
 static func bodies() -> Array[Body]:
 	var r := _rng(4242)
 	var out: Array[Body] = []
@@ -22,26 +22,28 @@ static func bodies() -> Array[Body]:
 		out.append(_world(r, theme, radius, pos).with({"ruin": false, "name": n}).with(over))
 	var gas := func(n: String, radius: float, pos: Vector3, cols: Array, ringed: bool) -> void:
 		out.append(_body(r, "gas", radius, pos).with({"name": n, "cols": cols, "atmo": cols[0], "ring": ringed}))
-	world.call("水星", "machine", 1300.0, at.call(24000, 200))
+	out.append(_body(r, "barren", 0.0, Vector3.ZERO))   # なくした星 (水星) の番
 	world.call("金星", "steam", 2300.0, at.call(40000, 100), {"clouds": .75})
 	var e: Vector3 = at.call(60000, 255)  # 東京・カイロ・パリ・シドニーが昼になる向き
 	world.call("地球", "earth", 4000.0, e, {"map": true, "amp": 240.0, "tree": 2, "leaf": Color(.14, .36, .1), "cols": [Color(.76, .68, .48), Color(.26, .3, .15), Color(.95, .97, 1), Color(.4, .36, .31)]})
-	world.call("月", "colony", 1200.0, e + Vector3(-3000, 2500, -13000), {"ruin": true})
+	out.append(_body(r, "barren", 0.0, Vector3.ZERO))   # なくした星 (月) の番
 	world.call("火星", "future", 1900.0, at.call(84000, 330), {"cols": [Color(.72, .36, .2), Color(.62, .28, .15), Color(.85, .7, .62), Color(.42, .2, .13)], "sea": -1e9, "atmo": Color(.9, .6, .45), "clouds": .2, "tree": -1})
 	var j: Vector3 = at.call(118000, 60)
 	gas.call("木星", 8000.0, j, [Color(.85, .7, .52), Color(.6, .38, .25), Color(.96, .9, .8)], false)
 	world.call("エウロパ", "crystal", 1300.0, j + Vector3(15000, 2000, 9000), {"gem": true, "atmo": Color(.30, .62, .74)})
-	world.call("ガニメデ", "ancient", 1700.0, j + Vector3(-17000, -1500, 14000), {"ruin": true})
+	out.append(_body(r, "terra", 0.0, Vector3.ZERO))   # なくした星 (ガニメデ) の番
 	var s: Vector3 = at.call(158000, 300)
 	gas.call("土星", 6500.0, s, [Color(.9, .78, .55), Color(.75, .6, .4), Color(.97, .92, .78)], true)
 	var u: Vector3 = at.call(195000, 150)
 	gas.call("天王星", 4200.0, u, [Color(.6, .87, .9), Color(.5, .78, .85), Color(.85, .97, .98)], false)
-	out.append(_body(r, "exotic", 0.0, Vector3.ZERO))   # なくした星 (チタニア) の番。引くのをやめると、この後の星が変わる
+	out.append(_body(r, "exotic", 0.0, Vector3.ZERO))   # なくした星 (チタニア) の番
 	var p: Vector3 = at.call(230000, 45)
 	gas.call("海王星", 4200.0, p, [Color(.22, .38, .9), Color(.12, .22, .65), Color(.6, .75, 1)], false)
 	world.call("トリトン", "cyber", 1500.0, p + Vector3(-9000, 1500, 10000), {"ruin": true})
 	for i in out.size(): out[i].index = i
 	return out.filter(func(b): return b.name != "")
+
+static func earth() -> Body: return bodies().filter(func(b): return b.index == EARTH)[0]
 
 static func _body(r: RandomNumberGenerator, type: String, radius: float, pos: Vector3) -> Body:
 	var h := r.randf()

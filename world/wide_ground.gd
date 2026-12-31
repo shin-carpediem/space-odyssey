@@ -7,10 +7,10 @@ func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	var made := {}
 	for b in Galaxy.bodies():
-		if not b.landable() or b.map or Themes.TOWNS.get(b.theme, 0) == 0: continue
+		if not b.landable() or b.map or not Themes.TOWNS.has(b.theme): continue
 		var p := Planet.new(); root.add_child(p); p.setup(b, 1)
 		for i in p.cities.size():
-			var key := "%s#%d" % [b.theme, i]; if made.has(key): continue   # 同じ文明の星が二つあれば、先の星に合わせる
+			var key := "%s#%d" % [b.theme, p.cities[i].no]; if made.has(key): continue   # 同じ文明の星が二つあれば、先の星に合わせる
 			var c: Town = p.cities[i]; c._doors = p.doors.map(func(d): return d.position); var step: float = c.map.span / CELLS; var out := PackedByteArray(); out.resize(CELLS * CELLS * 2)
 			for j in CELLS: for k in CELLS:
 				var x := (k + .5 - CELLS * .5) * step; var z := (j + .5 - CELLS * .5) * step; var up := (c.center + (c.east * x + c.south * z) / c.R).normalized(); var a := p.natural_height(up) - c.h

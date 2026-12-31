@@ -12,7 +12,7 @@ func seen_mesh(n: MeshInstance3D) -> TriangleMesh:
 	return am.generate_triangle_mesh()
 
 func run() -> void:
-	p = Planet.new(); p.setup(Galaxy.bodies()[2], 1); p.position = Vector3.ZERO
+	p = Planet.new(); p.setup(Galaxy.earth(), 1); p.position = Vector3.ZERO
 	check(p.rocks.rocks.all(func(q): return q._mesh == q.node.mesh or q._job >= 0), "星を作った時に、すべての岩を読みはじめている")
 	Walker.clock = func() -> float: return frame * 1000.0 / 60   # 揺れもコマ数で進め、いつも同じ結果にする
 	var kinds := {}; var walked := 0; var only := OS.get_environment("CLIMB")

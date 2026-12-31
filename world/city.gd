@@ -2,7 +2,6 @@ class_name City extends Isle
 # 都市。惑星の子として原点に置き、中心の接平面座標 (x, z) で街並みを並べる。
 const REACH := 300.0         # 建物の当たり判定を調べる範囲
 const WRAP := Themes.CELL * 2   # 住人を寄せる範囲の半分
-const MODERN := ["earth", "future", "cyber", "steam", "colony", "machine"]   # 車が走る文明。ほかは荷車
 
 class Building:
 	var city: City
@@ -280,7 +279,7 @@ func _gates() -> void:
 		if not map.is_empty(): q = Vector2(map.gates[i * 3], map.gates[i * 3 + 1]); turn = map.gates[i * 3 + 2] + PI / 2
 		gates.append(q)
 		var mi := MeshInstance3D.new(); mi.mesh = door; mi.transform = at(q.x, q.y, 0, turn); add_child(mi)
-# 通りを走る車(古い文明では荷車)と、住人がこぐ自転車。車は道の片側、自転車は端を行く
+# 通りを走る車と、住人がこぐ自転車。車は道の片側、自転車は端を行く
 func _traffic(style: Dictionary, index: int, rng: RandomNumberGenerator, from: int, to: int) -> void:
 	var wheels: Array = traffic(style.theme)
 	for i in range(from, to):
@@ -291,8 +290,6 @@ func _traffic(style: Dictionary, index: int, rng: RandomNumberGenerator, from: i
 			var s: float = .6 * r.who.sc
 			if r.who.species.plan in ["crane", "hopper"]: r.who.node.position = Vector3(0, 1.05 - .62 * s, .28)   # 二本足は、そのままサドルにまたがる
 			else: r.who.node.rotation.x = 1.0; r.who.node.position = Vector3(0, 1.05 - .08 * s, .32 - .96 * s)   # 四つ足は体を起こし、腰をサドルに、前脚をハンドルに、後ろ脚をペダルへ
-		elif not style.theme in MODERN:   # 荷車は、その土地の生き物が引く
-			r.who = Person.new(style.theme, rng.randi()); r.who.node.position.z = -3.4
 		if r.who: r.node.add_child(r.who.node)
 		if not bike: r.size = maxf(1.6, mi.mesh.get_aabb().size.z * .36)   # 長い車は、長さに見合う間合いを取る
 		r.lane = (rng.randi_range(-6, 5) + .5) * Themes.CELL; r.side = way * (3.0 if bike else 1.8); r.s = rng.randf_range(-200, 200)
@@ -448,7 +445,7 @@ static func traffic(theme: String) -> Array:
 				Themes.C(.55, .55, 1.2, 0, .5, -3.0, brass, 14, Vector3(PI / 2, 0, 0)), Themes.C(.14, .18, 1.6, 0, 1.6, -3.0, iron)] + axles.call(1.1, [1.9, -1.6], .6, .2)))   # 屋上席のある乗合
 		out.append(Shape.merge([Themes.C(1.0, 1.0, 2.0, -1.0, 0, -1.9, iron, 20, Vector3(0, 0, PI / 2)), Themes.B(1.5, .6, 3.6, 0, 1.1, .3, paint.call(Color(.12, .3, .22))), Themes.C(.6, .6, 1.8, 0, 1.0, -.8, brass, 14, Vector3(PI / 2, 0, 0)), Themes.C(.15, .2, 1.4, 0, 2.2, -1.2, iron), Themes.B(1.7, .08, 1.8, 0, 2.9, 1.2, iron),
 				Themes.B(.08, 1.2, .08, .8, 1.7, 2.0, iron), Themes.B(.08, 1.2, .08, -.8, 1.7, 2.0, iron)] + axles.call(.95, [1.3], .8, .3)))   # 道をならす大きな鉄の輪
-	elif theme in MODERN:   # 進んだ文明: 車輪のない、浮いて走る乗り物
+	else:   # 進んだ文明: 車輪のない、浮いて走る乗り物
 		var lit := Themes.mat(Color(.3, .9, 1), 2.5); var hull := Themes.mat(Color(.88, .9, .94), 0, .6, .25); var deep := Themes.mat(Color(.12, .14, .2), 0, .7, .3); var warm := Themes.mat(Color(1, .55, .2), 2.5); var dome := Themes.mat(Color(.3, .62, .75), .25, .5, .12)   # 明るい色の風防。黒いと塊にしか見えない
 		out.append(Shape.merge([ball.call(Vector3(1.0, .55, 2.4), 1.0, 0, hull), ball.call(Vector3(.75, .45, 1.1), 1.35, -.4, dome), Themes.B(1.2, .06, 3.2, 0, .42, 0, lit)]))   # 浮く繭
 		out.append(Shape.merge([Themes.C(1.9, 2.3, .35, 0, .7, 0, deep, 24), ball.call(Vector3(1.0, .6, 1.0), 1.2, 0, dome), Themes.C(1.5, 1.5, .06, 0, .62, 0, lit, 24)]))   # 円盤
@@ -464,18 +461,6 @@ static func traffic(theme: String) -> Array:
 		out.append(Shape.merge([Themes.C(.95, .95, .2, 0, .85, -1.5, deep, 20, Vector3(0, 0, PI / 2)), Themes.C(.75, .75, .22, 0, .84, -1.5, lit, 20, Vector3(0, 0, PI / 2)), Themes.C(.95, .95, .2, 0, .85, 1.5, deep, 20, Vector3(0, 0, PI / 2)), Themes.C(.75, .75, .22, 0, .84, 1.5, lit, 20, Vector3(0, 0, PI / 2)),
 				ball.call(Vector3(.45, .5, 1.5), 1.25, 0, hull), ball.call(Vector3(.35, .35, .6), 1.6, -.3, dome)]))   # 前後に光る輪
 		out.append(Shape.merge([ball.call(Vector3(.9, .9, .9), 1.2, -2.0, hull), ball.call(Vector3(1.0, 1.0, 1.0), 1.3, 0, dome), ball.call(Vector3(.9, .9, .9), 1.2, 2.0, hull), Themes.C(.3, .3, 4.0, 0, -.8, 0, deep, 12, Vector3(PI / 2, 0, 0)), Themes.B(.8, .05, 4.6, 0, .25, 0, warm)]))   # 玉を三つ連ねた車
-	else:   # 荷車。その土地の生き物が引く
-		for col in [Color(.8, .12, .1), Color(.9, .9, .92), Color(.12, .3, .7)]:
-			var wood := Themes.mat(Color(.45, .3, .18).lerp(col, .25))
-			out.append(Shape.merge([Themes.B(1.7, .45, 3.0, 0, .6, 0, wood), Themes.B(.12, .12, 1.8, 0, .7, -2.3, wood), Themes.B(.1, .5, 3.0, .85, 1.05, 0, wood), Themes.B(.1, .5, 3.0, -.85, 1.05, 0, wood)] + axles.call(.98, [.7, -.7], .55, .12)))
-		var plank := Themes.mat(Color(.45, .3, .18)); var cloth := Themes.mat(Color(.85, .8, .68))
-		out.append(Shape.merge([Themes.B(1.7, .45, 3.4, 0, .6, 0, plank), Themes.B(.12, .12, 1.8, 0, .7, -2.5, plank), Themes.C(.95, .95, 3.2, 0, .25, 0, cloth, 14, Vector3(PI / 2, 0, 0))] + axles.call(.98, [.9, -.9], .55, .12)))   # 幌つき
-		out.append(Shape.merge([Themes.B(1.4, .4, 1.5, 0, .7, .2, plank), Themes.B(.12, .12, 2.2, 0, .75, -1.6, plank), Themes.B(1.4, .7, .1, 0, 1.1, .9, plank)] + axles.call(.85, [.2], .7, .1)))   # 二輪
-		var hay := Themes.mat(Color(.8, .68, .3)); var cask := Themes.mat(Color(.5, .3, .15)); var band := Themes.mat(Color(.25, .22, .2), 0, .6, .5); var tile := Themes.mat(Color(.5, .16, .12))
-		out.append(Shape.merge([Themes.B(1.8, .4, 3.4, 0, .6, 0, plank), Themes.B(.12, .12, 1.8, 0, .7, -2.5, plank), ball.call(Vector3(1.0, .9, 1.7), 1.5, 0, hay), Themes.B(.1, 1.1, .1, .85, 1.0, 1.6, plank), Themes.B(.1, 1.1, .1, -.85, 1.0, 1.6, plank)] + axles.call(1.0, [.8, -.8], .55, .12)))   # 干し草の山
-		out.append(Shape.merge([Themes.B(1.7, .4, 3.2, 0, .6, 0, plank), Themes.B(.12, .12, 1.8, 0, .7, -2.4, plank), Themes.C(.55, .55, 1.2, -.4, 1.0, -.8, cask, 12), Themes.C(.55, .55, 1.2, .4, 1.0, .3, cask, 12), Themes.C(.55, .55, 1.2, -.3, 1.0, 1.1, cask, 12),
-			Themes.C(.57, .57, .1, -.4, 1.5, -.8, band, 12), Themes.C(.57, .57, .1, .4, 1.5, .3, band, 12), Themes.C(.57, .57, .1, -.3, 1.5, 1.1, band, 12)] + axles.call(.98, [.7, -.7], .55, .12)))   # 樽を運ぶ
-		out.append(Shape.merge([Themes.B(1.7, 1.5, 2.8, 0, .75, .2, cask), Themes.roof(1.9, .6, 3.0, 0, 2.25, .2, tile), Themes.B(1.74, .6, 1.2, 0, 1.4, .2, glass), Themes.B(.12, .12, 1.8, 0, .8, -2.2, plank), Themes.B(1.5, .12, .7, 0, 1.3, -1.5, plank)] + axles.call(.98, [1.0], .7, .12) + axles.call(.98, [-.8], .5, .12)))   # 屋根のある箱車
 	var frame := Themes.mat(Color(.75, .2, .15), 0, .5, .4)
 	out.append(Shape.merge([wheel.call(0, .52, .34, .05), wheel.call(0, -.52, .34, .05), Themes.B(.05, .05, 1.0, 0, .6, 0, frame), Themes.B(.05, .5, .05, 0, .6, .3, frame), Themes.B(.16, .05, .3, 0, 1.05, .32, dark),
 		Themes.B(.05, .75, .05, 0, .34, -.5, frame, Vector3(.25, 0, 0)), Themes.B(.5, .05, .05, 0, 1.05, -.42, dark)]))

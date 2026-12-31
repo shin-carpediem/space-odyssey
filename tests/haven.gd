@@ -144,7 +144,7 @@ func within() -> void:
 # どの街でも、縁のすぐ中では九つの技がどれも出ず、すぐ外では出せて、その街が囲まれる
 func everywhere() -> void:
 	var n := 0; await until(func(): return m.haven._rings.is_empty(), 12)   # 前の技の円が消えてから
-	for name in ["地球", "水星", "金星", "月", "火星", "ガニメデ", "トリトン"]:
+	for name in ["地球", "金星", "火星", "トリトン"]:
 		var p := planet(name)
 		title = "どの街でも %s" % p.body.name; g.near = p; g.alt = 2; n += p.cities.size(); var bad := []; var deaf := []
 		for q: City in p.cities:
@@ -154,7 +154,7 @@ func everywhere() -> void:
 			var out := off(q, q.span() + 2, 1.0); g.cam.position = p.position + out * (q.R + q.h + q.sill(out) + 1.7)
 			if m.hushed() or not q in m._guarded(m.spells[0]): deaf.append(q.title)
 		eq(bad, [], "%d の街の中で、九つの技がどれも出ない" % p.cities.size()); eq(deaf, [], "縁のすぐ外なら使えて、街は囲まれる"); check(m.haven._rings.is_empty() and p.scars.broken.is_empty(), "円も張られず、何も壊れない")
-	eq(n, Planet.STANDING.size() + Themes.TOWNS.values().reduce(func(a, b): return a + b), "調べた街の数")
+	eq(n, Planet.STANDING.size() + Themes.TOWNS.values().reduce(func(a, b): return a + b.size(), 0), "調べた街の数")
 
 # 巨体が街を踏み歩いても、街のものは倒れない
 func giants() -> void:

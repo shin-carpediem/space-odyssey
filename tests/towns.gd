@@ -7,9 +7,9 @@ func run() -> void:
 	var solar := Galaxy.bodies()
 	for b in solar:
 		if not b.landable(): continue
-		var p := made(b); var want: int = 6 if b.map else Themes.TOWNS.get(b.theme, 0)
+		var p := made(b); var want: int = 6 if b.map else Themes.TOWNS.get(b.theme, []).size()
 		check(p.cities.size() <= want and (p.cities.size() == want or p.lots.size() < want), "%s の街 %d" % [b.name, p.cities.size()])
-		check(range(p.cities.size()).all(func(i): return p.cities[i] == p.lots[i] and p.cities[i].title == (Planet.EARTH_CITIES[p.cities[i].no][0] if b.map else Themes.city_name(b.theme, i, 1)) and (b.map or p.cities[i].no == i)), b.name + ": 残る街の番号と名は、減らす前と同じ")
+		check(range(p.cities.size()).all(func(i): return p.cities[i] == p.lots[i] and p.cities[i].title == (Planet.EARTH_CITIES[p.cities[i].no][0] if b.map else Themes.city_name(b.theme, Themes.TOWNS[b.theme][i], 1)) and (b.map or p.cities[i].no == Themes.TOWNS[b.theme][i])), b.name + ": 残る街の番号と名は、減らす前と同じ")
 		if b.map: fields(p); hem(p); away(p); continue
 		check(p.doors.size() % 2 == 0 and p.doors.size() > 20 and p.doors.all(func(d): var up: Vector3 = d.basis.y; return absf(d.position.length() - p.R - p.height(up)) < .05 and p.height(up) >= p.sea + 8 and p.push_out(d.position + d.basis.z * 4.5, .6) == d.position + d.basis.z * 4.5), b.name + ": 扉は陸の地面に立ち、前がふさがれない")
 		var bad := 0   # 建たない敷地には、ならした跡も当たりも残らない
@@ -28,7 +28,7 @@ func run() -> void:
 			wide(p, c)
 		if p.cities.size() == 1: eq(ends.size(), 4, b.name + ": 扉ごとに行き先が違う")
 		away(p)
-	eq(solar.filter(func(b): return b.landable()).map(func(b): return [b.name, Planet.STANDING.size() if b.map else Themes.TOWNS.get(b.theme, 0)]), [["水星", 1], ["金星", 1], ["地球", 6], ["月", 1], ["火星", 2], ["エウロパ", 0], ["ガニメデ", 1], ["トリトン", 2]], "星ごとの街の数")
+	eq(solar.filter(func(b): return b.landable()).map(func(b): return [b.name, Planet.STANDING.size() if b.map else Themes.TOWNS.get(b.theme, []).size()]), [["金星", 1], ["地球", 6], ["火星", 1], ["エウロパ", 0], ["トリトン", 1]], "星ごとの街の数")
 	title = "水晶の星"
 	check(not gems.is_empty(), "太陽系に水晶の星がある")
 	for b in gems: crystal(b)
@@ -66,7 +66,7 @@ func hem(p: Planet) -> void:
 		check(range(48).all(func(i): var d: Vector3 = c.at(cos(i * TAU / 48) * c.span() * 1.0, sin(i * TAU / 48) * c.span()).origin.normalized(); return c.R + c.h + c.sill(d) >= p.R + p.natural_height(d) - .3), c.title + ": 円のすそは、縁の地面に沿う")
 
 # 星の姿と、置いた物の場所の指紋: 性質・地形・遺構・扉・水晶の柱。ほかの星をなくしても、足しても、変わらない。わざと変えたときは、出た値に書きかえる
-const KEPT := {"水星": "e194a42662cd5e2f226b7177cbb09cd2", "金星": "35e1b2bb1f449f23f52a0209f29f540f", "地球": "c11463df3c252f4fd9a08327b4c51e82", "月": "c1301dc3a1e737d90b2a610f26d6f906", "火星": "4ba89801b20aa3c81b807413fa206d08", "エウロパ": "a5fb3a57aeb580a06cee88a0a14bfcb8", "ガニメデ": "fe84ef0cb90666c59299d51286be9ee9", "トリトン": "8dc0c49ed0f7986338f3dc02073395a7"}
+const KEPT := {"金星": "35e1b2bb1f449f23f52a0209f29f540f", "地球": "c11463df3c252f4fd9a08327b4c51e82", "火星": "da616fb37a480a56c0cc91b741d8430d", "エウロパ": "a5fb3a57aeb580a06cee88a0a14bfcb8", "トリトン": "34465f218f94015797208d504741ea95"}
 func kept() -> void:
 	title = "残した星"
 	for b in Galaxy.bodies().filter(func(q): return q.landable()):
@@ -121,7 +121,7 @@ func wide(p: Planet, c: Town) -> void:
 	eq(walls, 0, name + ": 遺構の参道も、野の扉の前も、建物でふさがない")
 	var far := c.buildings.filter(func(b): return Vector2(b.x, b.z).length() > c.wide * .6); var tops := c.buildings.map(func(b): return b.top); tops.sort()
 	check(c.wide >= 300 and far.size() > maxi(c.buildings.size() / 16, 20) and c.buildings[0].top >= tops[-2], "%s: 半径 %d、建物 %d (外れに %d)。中心の目印 %d m がいちばん高い" % [name, c.wide, c.buildings.size(), far.size(), c.buildings[0].top])
-	check(c.buildings.all(func(b): return b.id.begins_with("w:")) and c.people.size() >= 40 and (c.vehicles.size() > 0 or p.body.theme == "ancient") and c.routes.size() >= 20, "%s: 前の記録の建物と鍵が重ならず、住人 %d と乗り物 %d が道筋 %d を行く" % [name, c.people.size(), c.vehicles.size(), c.routes.size()])
+	check(c.buildings.all(func(b): return b.id.begins_with("w:")) and c.people.size() >= 40 and c.vehicles.size() > 0 and c.routes.size() >= 20, "%s: 前の記録の建物と鍵が重ならず、住人 %d と乗り物 %d が道筋 %d を行く" % [name, c.people.size(), c.vehicles.size(), c.routes.size()])
 
 # 街のない野に立つ異物: 街・遺構・扉に重ならず、足もとは平らで、互いに離れている
 func marvels(p: Planet) -> void:

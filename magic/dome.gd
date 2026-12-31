@@ -2,8 +2,8 @@ class_name Dome extends MeshInstance3D
 # 守りの円の姿。街一つに一枚で、星の子として置く。いつ囲み、いつ消すかは haven.gd が決める。
 const HITS := 8              # 一度に見せる波紋の数。haven.gdshader の hit の長さと一致させること
 # 星ごとの膜の二つの色。地球は色を抑えた白と淡い青
-const LIGHT := {"earth": [Color(.86, .94, 1), Color(.62, .82, 1)], "future": [Color(.45, 1, .86), Color(.55, .5, 1)], "cyber": [Color(1, .35, .85), Color(.3, .55, 1)], "ancient": [Color(.5, .95, .85), Color(.95, .6, .85)],
-	"steam": [Color(.75, .95, .8), Color(.8, .6, .95)], "machine": [Color(.6, 1, .6), Color(.4, .8, 1)], "crystal": [Color(.7, .6, 1), Color(.5, 1, 1)], "colony": [Color(.8, .85, 1), Color(.65, 1, .9)]}
+const LIGHT := {"earth": [Color(.86, .94, 1), Color(.62, .82, 1)], "future": [Color(.45, 1, .86), Color(.55, .5, 1)], "cyber": [Color(1, .35, .85), Color(.3, .55, 1)],
+	"steam": [Color(.75, .95, .8), Color(.8, .6, .95)], "crystal": [Color(.7, .6, 1), Color(.5, 1, 1)]}
 static var _net := {}         # 半径1の半球と、縁の平らな輪。形も大きさも、描くときに街へ合わせる。true: 起伏に沿う細かい網
 var _mat: ShaderMaterial
 var _city: City

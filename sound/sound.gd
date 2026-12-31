@@ -200,7 +200,7 @@ static func surface(p: Planet, at: Vector3) -> String:
 	if rock != "": return "water" if r < p.water(up) - .05 else rock   # 自然遺産と野の岩の上
 	var h := p.height(up)
 	if p.body.has_sea() and h < p.water(up) - .05 and r < p.water(up) + .5: return "water"
-	if p.built(up) or p.body.theme == "machine": return "stone"
+	if p.built(up): return "stone"
 	var eco := p.ecotope(up)
 	var top: Color = p.body.cols[2]
 	if eco == Planet.Eco.SNOW and minf(top.r, minf(top.g, top.b)) > .8: return "snow"
