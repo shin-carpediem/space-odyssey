@@ -73,7 +73,7 @@ func bare(h: Breakage.Host) -> int:
 func marvel() -> void:
 	title = "異物"; var p: Planet = g.planets.filter(func(q): return Marvels.KINDS.has(q.body.theme) and q.body.theme == "steam" and not q.wonders.is_empty())[0]; var b := p.grand; var ids := b.hosts.keys().filter(func(id): return id.contains("wonder:"))
 	check(ids.size() == p.wonders.size() * 3 and b._spun.size() == p.wonders.size() * 2, "三つの異物と、その歯車が、別々に載っている %s" % [ids])
-	var h: Breakage.Host = b._spun[0][0]; var n: MeshInstance3D = b._spun[0][1]; var mesh := n.mesh; b._turn(); var edge := h.at * Vector3(88, 0, 0); b.strike(edge, 20)
+	var h: Breakage.Host = b._spun[0][0]; var n: MeshInstance3D = b._spun[0][1]; var mesh := n.mesh; b._turn(); var edge: Vector3 = range(12).map(func(i): return h.at * Vector3(88, 0, 0).rotated(Vector3.UP, i * TAU / 12)).reduce(func(a, c): return a if a.length() > c.length() else c); b.strike(edge, 20)   # 回るので、縁の決まった点は土の中に来ることがある。いちばん高い所へ
 	check(await until(func(): return h.task < 0 and not h.bites.is_empty(), 20) and n.mesh != mesh, "回る歯車が欠ける")
 	if h.bites.is_empty(): return
 	var into := h.at.affine_inverse(); var was: Vector3 = into * h.bites[0][0]; await secs(2); b._turn(); var now: Vector3 = h.at.affine_inverse() * h.bites[0][0]
