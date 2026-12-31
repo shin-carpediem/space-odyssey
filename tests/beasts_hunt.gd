@@ -38,8 +38,8 @@ func apart(base: Vector3) -> void:
 # 街の中と縁の人は襲わない。街のものも地面も、そのまま
 func towns() -> void:
 	var c := earth.cities[0]; var e := c.center.cross(Vector3.UP).normalized()
-	for k: String in ["鉱脈蛇", "泥甲獣"]: for far: float in [0.0, c.radius + 30]:
-		title = "%s、街の%s" % [k, "中" if far == 0 else "縁"]; var me := (c.center * earth.R + e * far).normalized(); await stand(me * (earth.R + earth.ground(me))); g.walker.facing = e; g.monsters.clear(); var d := (here() + e * (c.radius - far + 150)).normalized(); var f := g.monsters.spawn(earth, k, d * (earth.R + earth.ground(d)), -e); f.rise = 0; f.held = 0; f.born = 9; f.slam = 0; var lit := 0; await secs(1); _at = here(); _worst = 0
+	for k: String in ["鉱脈蛇", "泥甲獣"]: for far: float in [0.0, c.span() + 30]:
+		title = "%s、街の%s" % [k, "中" if far == 0 else "縁"]; var me := (c.center * earth.R + e * far).normalized(); await stand(me * (earth.R + earth.ground(me))); g.walker.facing = e; g.monsters.clear(); var d := (here() + e * (c.span() - far + 150)).normalized(); var f := g.monsters.spawn(earth, k, d * (earth.R + earth.ground(d)), -e); f.rise = 0; f.held = 0; f.born = 9; f.slam = 0; var lit := 0; await secs(1); _at = here(); _worst = 0
 		for i in 60 * 10: await frames(1); f.slam = minf(f.slam, .5); _worst = maxf(_worst, here().distance_to(_at)); if i % 20 == 0: lit += omens().size()
 		check(lit == 0 and _worst < .05, "襲わない %d %.2f" % [lit, _worst]); check(c.things.all(func(t): return not earth.scars.has(t.id)) and earth.craters.is_empty(), "街のものも地面も壊れない")
 	g.monsters.clear()

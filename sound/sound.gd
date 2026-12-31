@@ -175,7 +175,7 @@ func _probe(p: Planet, up: Vector3) -> void:
 	var side := up.cross(Vector3(.3, .8, .5)).normalized().rotated(up, _at * TAU / 8 + _at / 8 * .26)
 	var d: Vector3 = (up + side * float([12, 35, 80][_at / 8]) / p.R).normalized(); var h := p.height(d); var trees := 0.0
 	if p.body.gem: _field[_at] = [0.0, 0.0]; return   # 波も葉もない
-	if p.body.tree >= 0 and not p.in_city(d, 0) and not p.razed(d): trees = {Planet.Eco.FOREST: 1.0, Planet.Eco.EDGE: .5, Planet.Eco.WETLAND: .2}.get(p.ecotope(d), 0.0)
+	if p.body.tree >= 0 and not p.built(d) and not p.razed(d): trees = {Planet.Eco.FOREST: 1.0, Planet.Eco.EDGE: .5, Planet.Eco.WETLAND: .2}.get(p.ecotope(d), 0.0)
 	_field[_at] = [float(p.body.has_sea() and h < p.sea), trees]
 
 # --- 足音 ---
@@ -209,7 +209,7 @@ static func surface(p: Planet, at: Vector3) -> String:
 	if rock != "": return "water" if r < p.water(up) - .05 else rock   # 自然遺産と野の岩の上
 	var h := p.height(up)
 	if p.body.has_sea() and h < p.water(up) - .05 and r < p.water(up) + .5: return "water"
-	if p.in_city(up, 0) or p.body.theme == "machine": return "stone"
+	if p.built(up) or p.body.theme == "machine": return "stone"
 	var eco := p.ecotope(up)
 	var top: Color = p.body.cols[2]
 	if eco == Planet.Eco.SNOW and minf(top.r, minf(top.g, top.b)) > .8: return "snow"

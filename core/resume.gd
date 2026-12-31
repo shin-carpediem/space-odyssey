@@ -62,7 +62,7 @@ static func return_to(g: Game, d: Dictionary) -> bool:
 	if not kin.is_empty(): g.magic.current = kin[0]
 	g.clock = float(d.get("clock", 0.0)); g.near = p
 	if walk:
-		w.place(p.position + up * maxf(at.length(), p.R + p.deck(up, at.length())), face); w.pitch = float(d.get("pitch", 0.0))
+		w.place(p.position + up * (p.R + p.deck(up, at.length())), face); w.pitch = float(d.get("pitch", 0.0))
 		g.cam.fov = 75; g.mode = Game.Mode.WALK; p.prepare_ground(w.eye(p).origin - p.position)
 	else:
 		g.bird.ride(); g.bird.position = p.position + at; g.bird.basis = Basis.looking_at(face, up if absf(face.normalized().dot(up)) < .99 else up.cross(Vector3(.3, .8, .5))); g.bird.speed = 60

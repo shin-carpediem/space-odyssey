@@ -22,6 +22,12 @@ func run() -> void:
 	check(g.mode == g.Mode.FLY and (g.bird.position - p.position).distance_to(from) < 60, "飛んでいた所が、鳥の背から続く (%.1f m)" % (g.bird.position - p.position).distance_to(from))
 	var old := was.merged({"at": [1, 2, 3], "ship": was.at, "nose": was.face, "top": [0, 1, 0], "pit": true}, true); await boot(false, false); p = planet("地球"); check(Resume.return_to(g, old) and g.mode == g.Mode.FLY and (g.bird.position - p.position).distance_to(from) < 60, "鳥に替わる前の、飛んでいた控えも読める")
 	old.walk = true; old.at = old.ship; old.ship = [0, 0, 0]; await boot(false, false); check(Resume.return_to(g, old) and g.on_foot(), "鳥に替わる前の、歩いていた控えも読める")
+	p = planet("地球"); from = Vector3.ZERO   # 地球の、なくなった街の道ばたにいた記録。ならした地面はもうないので、戻った地面の上に立つ
+	for c in p.lots.slice(p.cities.size()):
+		var foot: Vector3 = c.at(60, 20).origin; var d := was.merged({"p": Galaxy.EARTH, "walk": true, "at": Resume._list(foot), "face": Resume._list(c.east)}, true)
+		check(Resume.return_to(g, d), c.title + ": 控えから置ける"); await frames(3); at = g.walker.pos - p.position
+		check(g.on_foot() and absf(at.length() - p.R - p.wade(at.normalized())) < .7 and at.normalized().distance_to(foot.normalized()) * p.R < 3, "%s: なくなった街に居た続きは、地面の上から (足 %.1f m、前から %.0f m)" % [c.title, at.length() - p.R - p.wade(at.normalized()), at.distance_to(foot)])
+		from = at; await hold([KEY_W], 1.0); check(from.distance_to(g.walker.pos - p.position) > 1, c.title + ": 歩ける")
 	for bad in [{}, was.merged({"sys": 0.0}, true), was.merged({"sys": 1.0, "p": 4.0}, true), was.merged({"at": [0, 9000, 0]}, true), was.merged({"at": []}, true)]: check(not Resume.return_to(g, bad), "読めない控えと、よその星や宇宙の控えでは、東京から始める")
 	var r := Resume.new(); var text := JSON.stringify(was); var seen: Array = [0, 1, 2, 3, 4].map(func(n): return [not r.heed(n, text).is_empty(), Controls.light]); Controls.light = false
 	eq(seen, [[true, false], [true, false], [true, true], [false, true], [false, true]], "続けて2回止められたら軽くし、3回からは控えを使わず東京から")

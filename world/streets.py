@@ -1,25 +1,28 @@
 """街の道を、実在の街の道の形から作る。
   uv run --with numpy --with pillow python -I world/streets.py <取得したデータを置く空のフォルダ>
-街の中心から 345m ぶんの道を取り、街の平面座標 (x 東, z 南, m) に直して、次の二つを書き出す。
+街の中心から 345m ぶんの道を取り、街の平面座標 (x 東, z 南, m) に直して、次の三つを書き出す。
   world/streets.png   道の地図 (街ごとに 256 画素角。描くのは shaders/terrain.gdshader)
-  world/streets.json  道の網 (交差点と区間)、建物を建てられる空き地、街灯・並木・扉の場所
-道のデータの出典: OpenStreetMap (c) OpenStreetMap contributors。Open Database License (ODbL) 1.0。この二つのファイルも同じ条件で使える。"""
+  world/fringe.png    街らしさと畑の絵 (街ごとに 128 画素角。同じく terrain.gdshader。作りは world/fringe.py)
+  world/streets.json  道の網 (交差点と区間)、建物を建てられる空き地、街灯・並木・扉の場所、守りの円、ならした台の縁
+外れの道と家は、街ごとに違う形に間引く。間引いた家は半径を負に、街灯と並木は null にして、並びの番号を変えない (壊した記録の鍵になる)。
+道のデータの出典: OpenStreetMap (c) OpenStreetMap contributors。Open Database License (ODbL) 1.0。この三つのファイルも同じ条件で使える。"""
 import json, math, subprocess, sys, time
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
 import numpy as np
 from PIL import Image
+from fringe import FAR, Fringe
 
-# 街の名前は world/planet.gd の EARTH_CITIES と同じ順。座標は、その街らしい道の形が見える中心街
-CITIES = [("東京", 35.6595, 139.7005), ("ニューヨーク", 40.7580, -73.9855), ("カイロ", 30.0478, 31.2386), ("パリ", 48.8738, 2.2950), ("リオデジャネイロ", -22.9035, -43.1790), ("シドニー", -33.8688, 151.2093),
-    ("モスクワ", 55.7600, 37.6250), ("デリー", 28.6315, 77.2167), ("北京", 39.8950, 116.3930), ("ロサンゼルス", 34.0522, -118.2437), ("ケープタウン", -33.9249, 18.4241), ("メキシコシティ", 19.4326, -99.1332),
-    ("シンガポール", 1.2840, 103.8510), ("ナイロビ", -1.2864, 36.8172), ("ブエノスアイレス", -34.6037, -58.3816), ("バンクーバー", 49.2827, -123.1207), ("リマ", -12.0464, -77.0428), ("ラゴス", 6.4541, 3.3947),
-    ("オークランド", -36.8485, 174.7633), ("パース", -31.9523, 115.8613), ("アンカレッジ", 61.2181, -149.9003), ("ノヴォシビルスク", 55.0302, 82.9204), ("ドバイ", 25.2700, 55.3075), ("レイキャビク", 64.1466, -21.9426)]
-R, PLAZA, TILE, SPAN, COLS = 345.0, 40.0, 256, 680.0, 9   # 取る半径 / 中心の広場を巡る道の半径 / 地図の画素 / 地図の一辺(m) / 地図を並べる列
+# 街 -> [敷地の番号 (world/planet.gd の EARTH_CITIES の並び。乱数の種なので、街が減っても変えない), 緯度, 経度, 街の広さ (world/planet.gd の _plan_cities が決める半径。tests/towns.gd が確かめる),
+#   ゲームの中の地形で、海か険しい山へ出る向き [東から南へ回る角度 (度), 片側の幅 (度)] …, 街並みを縁まで残す向き (度) …, 街並みが深く引っ込む向き [度, 幅] … (海辺では入り江になる)]。座標は、その街らしい道の形が見える中心街
+CITIES = {"東京": (0, 35.6595, 139.7005, 250, [(234, 44), (45, 112)], [170], [(48, 17), (296, 14), (232, 12)]), "ニューヨーク": (1, 40.7580, -73.9855, 129, [(45, 37)], [], [(50, 20), (168, 15), (262, 12)]), "カイロ": (2, 30.0478, 31.2386, 248.5, [(270, 50)], [], [(262, 16), (35, 13)]),
+    "パリ": (3, 48.8738, 2.2950, 248.8, [(172, 45), (105, 28), (240, 10)], [], [(150, 14), (268, 13)]), "リオデジャネイロ": (4, -22.9035, -43.1790, 198.9, [(67, 45)], [], [(78, 18), (300, 12)]), "シドニー": (5, -33.8688, 151.2093, 157.4, [(35, 44)], [], [(28, 18), (215, 14)])}
+R, PLAZA, TILE, SPAN, COLS = 345.0, 40.0, 256, 680.0, 6   # 取る半径 / 中心の広場を巡る道の半径 / 地図の画素 / 地図の一辺(m) / 地図を並べる列
 WIDE = {"motorway": 5.0, "trunk": 5.0, "primary": 5.0, "secondary": 3.6, "tertiary": 3.6}   # 道の半分の幅。ほかは 2.8
 KINDS = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian"
 CACHE = Path(sys.argv[1]); OUT = Path(__file__).parent
 
-def fetch(i, lat, lon):
+def fetch(lat, lon):
     f = CACHE / ("%.4f_%.4f.json" % (lat, lon))   # 場所で覚える。番号で覚えると、街を足し引きしたときに別の街のデータを読んでしまう
     if not f.exists():
         q = '[out:json][timeout:90];way["highway"~"^(%s)(_link)?$"](around:%d,%f,%f);out geom;' % (KINDS, R + 60, lat, lon)
@@ -70,16 +73,11 @@ def near(P, A, D, H):
         best[s:s + 2048] = e[r, k]; mid[s:s + 2048] = v[r, k]; idx[s:s + 2048] = k
     return best, mid, idx
 
-def bake(i, name, lat, lon, atlas):
-    pos, edges = graph(fetch(i, lat, lon), lat, lon); rng = np.random.default_rng(i)
-    A = pos[[e[0] for e in edges]]; D = pos[[e[1] for e in edges]] - A; H = np.array([e[2] for e in edges]); ang = np.arctan2(D[:, 1], D[:, 0])
-    # 道の地図: R・G 中心線のいちばん近い点へのずれ (x, z。±16m。なめらかに補間して読む), B いちばん近い交差点までの距離 (0〜32m), A 道の幅の種類 (上位2ビット) と道の向き (下位6ビット。0〜180度を64等分)。A は補間せずに読む
-    c = (np.arange(TILE) + .5) / TILE * SPAN - SPAN / 2; gx, gz = np.meshgrid(c, c); e, m, k = near(np.stack([gx.ravel(), gz.ravel()], 1), A, D, H)
-    deg = np.bincount(np.array([e_[:2] for e_ in edges]).ravel(), minlength=len(pos)); J = pos[deg >= 3]; G = np.stack([gx.ravel(), gz.ravel()], 1)   # 三つ以上の道が集まる所が交差点
-    jd = np.min([np.hypot(G[:, 0] - q[0], G[:, 1] - q[1]) for q in J], 0) if len(J) else np.full(len(G), 99.0)
-    px = np.stack([m[:, 0] / 32 + .5, m[:, 1] / 32 + .5, jd / 32], 1); code = np.searchsorted([3.2, 4.3], H[k]) * 64 + np.floor((ang[k] % math.pi) / math.pi * 64).astype(int) % 64
-    atlas[(i // COLS) * TILE:(i // COLS + 1) * TILE, (i % COLS) * TILE:(i % COLS + 1) * TILE, :3] = (np.clip(px, 0, 1) * 255 + .5).astype("u1").reshape(TILE, TILE, 3)
-    atlas[(i // COLS) * TILE:(i // COLS + 1) * TILE, (i % COLS) * TILE:(i % COLS + 1) * TILE, 3] = code.astype("u1").reshape(TILE, TILE)
+def spans(pos, edges): A = pos[[e[0] for e in edges]]; return A, pos[[e[1] for e in edges]] - A, np.array([e[2] for e in edges])
+
+def survey(no, lat, lon):
+    """街の全部の道と空き地と街灯。まだ間引かない"""
+    pos, edges = graph(fetch(lat, lon), lat, lon); rng = np.random.default_rng(no); A, D, H = spans(pos, edges)
     yaw = lambda j: math.atan2(-D[j, 1], D[j, 0])   # 建物の辺を、道の向きにそろえる回転
     # 扉: 中心を囲む四隅の、道ばたの歩道に立てる
     c = np.arange(-90, 90.1, 1.5); gx, gz = np.meshgrid(c, c); W = np.stack([gx.ravel(), gz.ravel()], 1); e, m, k = near(W, A, D, H); ok = (np.abs(e - 1.0) < .35) & (np.hypot(W[:, 0], W[:, 1]) > PLAZA + 8)
@@ -107,10 +105,32 @@ def bake(i, name, lat, lon, atlas):
         Q = np.array(items); e, m, k = near(Q[:, :2], A, D, H); r = np.hypot(Q[:, 0], Q[:, 1])
         return [q for q, d, c in zip(items, e, r) if d > lo and PLAZA + 4 < c < R - 10 and all(math.hypot(q[0] - g[0], q[1] - g[1]) > 3 for g in gates)]
     flat = lambda rows, n: [round(float(v), 2 if c >= n else 1) for row in rows for c, v in enumerate(row)]
-    return {"tile": i, "n": flat(pos, 9), "e": [v for a, b, h in edges for v in (a, b, h)], "lots": flat(lots, 3), "lamps": flat(clear(lamps, .5), 2), "trees": flat([t[:2] for t in clear(trees, .8)], 9), "gates": flat(gates, 2)}
+    return {"n": flat(pos, 9), "e": [v for a, b, h in edges for v in (a, b, h)], "lots": flat(lots, 3), "lamps": flat(clear(lamps, .5), 2), "trees": flat([t[:2] for t in clear(trees, .8)], 9), "gates": flat(gates, 2)}
 
-atlas = np.zeros((math.ceil(len(CITIES) / COLS) * TILE, COLS * TILE, 4), "u1"); atlas[..., :2] = 255; data = {}
-for i, (name, lat, lon) in enumerate(CITIES):
-    data[name] = bake(i, name, lat, lon, atlas); print(i, name, "交差点", len(data[name]["n"]) // 2, "区間", len(data[name]["e"]) // 3, "空き地", len(data[name]["lots"]) // 4, "街灯", len(data[name]["lamps"]) // 3)
-Image.fromarray(atlas, "RGBA").save(OUT / "streets.png", optimize=True)
+def fray(i, no, size, wet, toward, bays, m, atlas, rim):
+    """外れの道と家を間引き、残った道だけで地図を描く"""
+    rows = lambda key, n: np.array(m[key], float).reshape(-1, n); rad = np.radians; f = Fringe(size, no, toward=rad(toward), wet=[tuple(rad(q)) for q in wet], bays=[tuple(rad(q)) for q in bays])
+    pos, edges = f.roads(rows("n", 2), [(int(a), int(b), h) for a, b, h in rows("e", 3)]); A, D, H = spans(pos, edges); gap = lambda P: near(P, A, D, H)[0]; ang = np.arctan2(D[:, 1], D[:, 0])
+    # 道の地図: R・G 中心線のいちばん近い点へのずれ (x, z。±16m。なめらかに補間して読む), B いちばん近い交差点までの距離 (0〜32m), A 道の幅の種類 (上位2ビット) と道の向き (下位6ビット。0〜180度を64等分)。A は補間せずに読む
+    c = (np.arange(TILE) + .5) / TILE * SPAN - SPAN / 2; gx, gz = np.meshgrid(c, c); e, off, k = near(np.stack([gx.ravel(), gz.ravel()], 1), A, D, H)
+    deg = np.bincount(np.array([e_[:2] for e_ in edges]).ravel(), minlength=len(pos)); J = pos[deg >= 3]; G = np.stack([gx.ravel(), gz.ravel()], 1)   # 三つ以上の道が集まる所が交差点
+    jd = np.min([np.hypot(G[:, 0] - q[0], G[:, 1] - q[1]) for q in J], 0) if len(J) else np.full(len(G), 99.0)
+    px = np.stack([off[:, 0] / 32 + .5, off[:, 1] / 32 + .5, jd / 32], 1); code = np.searchsorted([3.2, 4.3], H[k]) * 64 + np.floor((ang[k] % math.pi) / math.pi * 64).astype(int) % 64
+    atlas[(i // COLS) * TILE:(i // COLS + 1) * TILE, (i % COLS) * TILE:(i % COLS + 1) * TILE] = np.dstack([(np.clip(px, 0, 1) * 255 + .5).astype("u1").reshape(TILE, TILE, 3), code.astype("u1").reshape(TILE, TILE)])
+    lots = rows("lots", 4); lots = lots[np.hypot(lots[:, 0], lots[:, 1]) <= size - 18]; on = f.stays(lots[:, :2], gap(lots[:, :2]), lots[:, 2]); homes = lots[on].copy(); lots[~on, 2] *= -1
+    guard = round(max(np.hypot(homes[:, 0], homes[:, 1]) + homes[:, 2]) + 5, 1); r = np.hypot(pos[:, 0], pos[:, 1])   # 守りの円: 家がみな収まる、いちばん小さな円
+    brink = f.brink([(x, z, q) for x, z, q, _ in homes] + [(x, z, 6) for (x, z), q in zip(pos, r) if q < guard]); flat = lambda P: np.hypot(P[..., 0], P[..., 1]) < np.interp(np.degrees(np.arctan2(P[..., 1], P[..., 0])) % 360, np.arange(73) * 5, np.append(brink, brink[0])) - 4
+    plots = f.fields(pos, edges, gap, homes); rim[:, i * PIX:(i + 1) * PIX] = f.paint(PIX, SPAN, plots)
+    def beside(key, n, edge):   # 道が残った所の街灯と並木だけを残す
+        q = rows(key, n); q = q[np.hypot(q[:, 0], q[:, 1]) < size - edge]; stay = (gap(q[:, :2]) < 2.2) & (f.at(q[:, :2]) > (.35 if key == "lamps" else .1)) & flat(q[:, :2]) & (np.hypot(q[:, 0], q[:, 1]) < guard - 3); return [round(v, 2) if s else None for r, s in zip(q.tolist(), stay) for v in r]
+    walk = [e for e in edges if flat(pos[list(e[:2])]).all() and max(r[list(e[:2])]) < guard]; skirt = round(min(FAR + 4, max(r.max(), max((math.hypot(q[0], q[1]) + math.hypot(q[2], q[3]) for q in plots), default=0)) + 6), 1)   # walk: 住人と車が通う、平らな所の道
+    return {"tile": i, "radius": size, "guard": guard, "skirt": skirt, "brink": [round(v, 1) for v in brink.tolist()], "n": [round(v, 1) for v in pos.ravel().tolist()], "e": [v for e in walk for v in e], "lots": [round(v, 2) for v in lots.ravel().tolist()], "lamps": beside("lamps", 3, 14), "trees": beside("trees", 2, 16), "gates": m["gates"],
+        **f.maps(skirt * 2 + 16, SPAN, gap, homes, plots)}, len(plots)
+
+PIX = 128   # 境目の絵の、街ごとの画素
+kept = CACHE / "survey.json"; full = json.loads(kept.read_text()) if kept.exists() else {name: survey(*at[:3]) for name, at in CITIES.items()}; kept.write_text(json.dumps(full))
+atlas = np.zeros((math.ceil(len(CITIES) / COLS) * TILE, COLS * TILE, 4), "u1"); atlas[..., :2] = 255; rim = np.zeros((PIX, len(CITIES) * PIX, 3), "u1"); data = {}
+for i, (name, at) in enumerate(CITIES.items()):
+    data[name], plots = fray(i, at[0], *at[3:], full[name], atlas, rim); m = data[name]; print(i, name, "区間", len(full[name]["e"]) // 3, "→", len(m["e"]) // 3, "家", len(m["lots"]) // 4, "→", sum(r > 0 for r in m["lots"][2::4]), "街灯", len(m["lamps"]) // 3 - m["lamps"][::3].count(None), "畑", plots, "広さ", at[3], "円", m["guard"], "すそ", m["skirt"], "台", min(m["brink"]), max(m["brink"]))
+Image.fromarray(atlas, "RGBA").save(OUT / "streets.png", optimize=True); Image.fromarray(rim, "RGB").save(OUT / "fringe.png", optimize=True)
 (OUT / "streets.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))

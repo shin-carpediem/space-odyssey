@@ -93,7 +93,7 @@ static func dug(p: Planet, dir: Vector3, gully := 0.0) -> float:   # gully: そ�
 	return cut
 
 # 滝つぼとその岸を、掘り下げた深さ。草と花の生え方は、木と岩と同じに、掘る前の地面で決める。低く据えた滝の岸だけが湿って、草と花だらけにならない
-static func dredged(p: Planet, dir: Vector3) -> float: return 0.0 if pool_at(p, dir).is_empty() else maxf(dug(p, dir, p._gully(dir)), 0.0)
+static func dredged(p: Planet, dir: Vector3) -> float: return 0.0 if pool_at(p, dir).is_empty() else maxf(dug(p, dir, p.worn(dir)), 0.0)
 
 # 扉の場所が決まったら、崖の後ろの土地を上げる。扉・街・遺構・ほかの遺産の地面は動かさない
 static func settle(p: Planet) -> void:

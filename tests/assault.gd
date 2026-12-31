@@ -93,13 +93,13 @@ func gathering() -> void:
 # 街と遺構のそばでは、手前で止める
 func sparing() -> void:
 	title = "街を壊さない"; var c := earth.cities[0]; var e := c.center.cross(Vector3.UP).normalized(); var broken := earth.scars.broken.size()
-	var out := (c.center * earth.R + e * (c.radius + 200)).normalized(); await stand(out * (earth.R + earth.ground(out))); g.walker.facing = e; g.monsters.clear(); var f := g.monsters.spawn(earth, "山嶽", (here() + e * 870).normalized() * earth.R, -e); f.rise = 0; f.held = 0; f.slam = 1e9; await frames(3)
-	var whole := func() -> bool: return c.things.all(func(t): return not earth.scars.has(t.id)) and range(60).all(func(i): return is_zero_approx(earth.dip((c.center * earth.R + e.rotated(c.center, i * 2.4) * c.radius * i / 60.0).normalized())))   # 建物・街灯・街路樹と、地面
-	Assault._cleave(g, earth, f, here()); await secs(7); check(whole.call(), "街のものは一つも壊れず、地面もへこまない"); var line: Array = earth.scars.trenches.get("1:2", []); check(line.is_empty() or range(30).all(func(i): return c.distance(Vector3(line[0][0], line[0][1], line[0][2]).slerp(Vector3(line[0][3], line[0][4], line[0][5]), i / 29.0)) > c.radius + 40), "溝は街の手前で止まる"); g.monsters.clear(); earth.fill(here(), 5000); await until(earth.still, 5)
+	var out := (c.center * earth.R + e * (c.span() + 200)).normalized(); await stand(out * (earth.R + earth.ground(out))); g.walker.facing = e; g.monsters.clear(); var f := g.monsters.spawn(earth, "山嶽", (here() + e * 870).normalized() * earth.R, -e); f.rise = 0; f.held = 0; f.slam = 1e9; await frames(3)
+	var whole := func() -> bool: return c.things.all(func(t): return not earth.scars.has(t.id)) and range(60).all(func(i): return is_zero_approx(earth.dip((c.center * earth.R + e.rotated(c.center, i * 2.4) * c.span() * i / 60.0).normalized())))   # 建物・街灯・街路樹と、地面
+	Assault._cleave(g, earth, f, here()); await secs(7); check(whole.call(), "街のものは一つも壊れず、地面もへこまない"); var line: Array = earth.scars.trenches.get("1:2", []); check(line.is_empty() or range(30).all(func(i): return c.distance(Vector3(line[0][0], line[0][1], line[0][2]).slerp(Vector3(line[0][3], line[0][4], line[0][5]), i / 29.0)) > c.span() + 40), "溝は街の手前で止まる"); g.monsters.clear(); earth.fill(here(), 5000); await until(earth.still, 5)
 	# 街の中の人を、縁に立つ岩の層と、向こうの山が狙う。大きな足が街の際で足踏みしても、何も壊れない
-	await stand(c.center * (earth.R + earth.ground(c.center))); var edge := (c.center * earth.R + e * (c.radius + 40)).normalized()
+	await stand(c.center * (earth.R + earth.ground(c.center))); var edge := (c.center * earth.R + e * (c.span() + 40)).normalized()
 	for a in ["光", "連弾", "踏みつけ", "足踏み", "一撃"]:
-		g.monsters.clear(); f = g.monsters.spawn(earth, "山嶽" if a == "一撃" else "懸層岩", edge * earth.R if a != "一撃" else (c.center * earth.R + e * (c.radius + 700)).normalized() * earth.R, -e); f.rise = 0; f.held = 0; f.slam = 1e9; await frames(3)
+		g.monsters.clear(); f = g.monsters.spawn(earth, "山嶽" if a == "一撃" else "懸層岩", edge * earth.R if a != "一撃" else (c.center * earth.R + e * (c.span() + 700)).normalized() * earth.R, -e); f.rise = 0; f.held = 0; f.slam = 1e9; await frames(3)
 		match a:
 			"光": Assault._gaze(g, earth, f, here())
 			"連弾": Assault._volley(g, earth, f, here())

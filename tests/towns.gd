@@ -7,10 +7,10 @@ func run() -> void:
 	var solar := Galaxy.bodies()
 	for b in solar:
 		if not b.landable(): continue
-		var p := made(b); var want: int = 24 if b.map else Themes.TOWNS.get(b.theme, 0)
+		var p := made(b); var want: int = 6 if b.map else Themes.TOWNS.get(b.theme, 0)
 		check(p.cities.size() <= want and (p.cities.size() == want or p.lots.size() < want), "%s の街 %d" % [b.name, p.cities.size()])
-		check(range(p.cities.size()).all(func(i): return p.cities[i] == p.lots[i] and p.cities[i].title == (Planet.EARTH_CITIES[i][0] if b.map else Themes.city_name(b.theme, i, 1))), b.name + ": 残る街の番号と名は、減らす前と同じ")
-		if b.map: p.free(); continue
+		check(range(p.cities.size()).all(func(i): return p.cities[i] == p.lots[i] and p.cities[i].title == (Planet.EARTH_CITIES[p.cities[i].no][0] if b.map else Themes.city_name(b.theme, i, 1)) and (b.map or p.cities[i].no == i)), b.name + ": 残る街の番号と名は、減らす前と同じ")
+		if b.map: fields(p); hem(p); p.free(); continue
 		check(p.doors.size() % 2 == 0 and p.doors.size() > 20 and p.doors.all(func(d): var up: Vector3 = d.basis.y; return absf(d.position.length() - p.R - p.height(up)) < .05 and p.height(up) >= p.sea + 8 and p.push_out(d.position + d.basis.z * 4.5, .6) == d.position + d.basis.z * 4.5), b.name + ": 扉は陸の地面に立ち、前がふさがれない")
 		var bad := 0   # 建たない敷地には、ならした跡も当たりも残らない
 		for c in p.lots.slice(p.cities.size()):
@@ -28,12 +28,42 @@ func run() -> void:
 			wide(p, c)
 		if p.cities.size() == 1: eq(ends.size(), 4, b.name + ": 扉ごとに行き先が違う")
 		p.free()
-	eq(solar.filter(func(b): return b.landable()).map(func(b): return [b.name, 24 if b.map else Themes.TOWNS.get(b.theme, 0)]), [["水星", 1], ["金星", 1], ["地球", 24], ["月", 1], ["火星", 2], ["エウロパ", 0], ["ガニメデ", 1], ["トリトン", 2]], "星ごとの街の数")
+	eq(solar.filter(func(b): return b.landable()).map(func(b): return [b.name, Planet.STANDING.size() if b.map else Themes.TOWNS.get(b.theme, 0)]), [["水星", 1], ["金星", 1], ["地球", 6], ["月", 1], ["火星", 2], ["エウロパ", 0], ["ガニメデ", 1], ["トリトン", 2]], "星ごとの街の数")
 	title = "水晶の星"
 	check(not gems.is_empty(), "太陽系に水晶の星がある")
 	for b in gems: crystal(b)
 	await old_save()
 	kept()
+
+# 地球の、街をなくした敷地: ならした跡が残らず、もとの野山に木と岩が生え、扉は戻った地面に立つ
+func fields(p: Planet) -> void:
+	var bad := 0; var most := 0.0
+	for c in p.lots.slice(p.cities.size()):
+		for q in 40:
+			var at: Vector3 = c.at(cos(q * 2.4) * q * 7, sin(q * 2.4) * q * 7).origin.normalized(); if p._held.any(func(h): return at.distance_to(Vector3(h.x, h.y, h.z)) * p.R < h.w + 60): continue
+			bad += int(p.in_city(at) or absf(p.natural_height(at) + p._gully(at) + (Falls.dug(p, at, p.worn(at)) if p.pools else 0.0) - p._raw_height(at)) > .01); most = maxf(most, absf(p.natural_height(at) - c.h))
+	check(bad == 0 and most > 5, "街の建たない敷地は、元の野山に戻る (外れ %d、ならした面との差は %.0f m まで)" % [bad, most])
+	check(p.doors.all(func(d): var up: Vector3 = d.position.normalized(); return absf(d.position.length() - p.R - p.natural_height(up)) < .05 and p.natural_height(up) >= p.sea + 2), "扉は地面に立つ"); check(p._held.size() > 3, "跡地のそばに、自然遺産と扉がある %d" % p._held.size())
+	for n in p.ruins + p.wonders:   # 足もとの地面は、街をなくす前と同じ
+		var r: float = n.get_meta("r", 105.0); var up: Vector3 = n.position.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized()
+		check(range(24).all(func(q): return p._untrod((up + side.rotated(up, q * 2.4) * r * (q / 24.0) / p.R).normalized()) == 0), "遺構と自然遺産の足もとは、変わらない %s" % n.get_meta("name", "遺構"))
+	var grown := 0; var deep: int = p.max_depth - 2; var n := 1 << deep   # 敷地の中の区画に、木か岩が立つ
+	for lot in p.lots.slice(p.cities.size()):
+		for f in 6:
+			for a in n: for b in n:
+				if Planet.face_dir(f, (a + .5) * 2.0 / n - 1, (b + .5) * 2.0 / n - 1).distance_to(lot.center) * p.R > lot.radius * .5: continue
+				var made_ := p._build(Vector4i(f, deep, a, b)); for t: Transform3D in made_.get("tree", []) + made_.get("rock", []): grown += int(lot.covers(t.origin.normalized()) and t.basis.x.length() > .01)
+	check(grown > 60, "跡地に木と岩が立つ (%d)" % grown)
+
+# 地球の街の縁: 家も街灯も並木も守りの円の中の、平らな台に立つ。円は街並みの広がりに合い、道と畑は円の外の野まで続く
+func hem(p: Planet) -> void:
+	p.build_cities()
+	for c in p.cities:
+		var out := c.buildings.filter(func(b): return Vector2(b.x, b.z).length() + b.radius > c.span()).size() + c.things.filter(func(f): return not c.covers(f.pos().normalized())).size()
+		var hang := c.things.filter(func(f): return absf(p.natural_height(f.pos().normalized()) - c.h) > .05).size(); var far: float = c.buildings.map(func(b): return Vector2(b.x, b.z).length() + b.radius).max()
+		check(out == 0 and hang == 0 and c.span() - far < 8 and c.span() < c.radius, "%s: 街の物は、みな円の中の平らな台に立つ (円 %.0f m、敷地 %.0f m、はみ出し %d、傾き %d)" % [c.title, c.span(), c.radius, out, hang])
+		var rim := range(72).map(func(i): return c.brink(c.at(cos(i * TAU / 72) * 100, sin(i * TAU / 72) * 100).origin.normalized())); check(rim.max() - rim.min() > 18 and c.skirt > c.span() + 60, "%s: 台の縁は円くなく、道と畑は円の外へ続く (%.0f〜%.0f m、すそ %.0f m)" % [c.title, rim.min(), rim.max(), c.skirt])
+		check(range(48).all(func(i): var d: Vector3 = c.at(cos(i * TAU / 48) * c.span() * 1.0, sin(i * TAU / 48) * c.span()).origin.normalized(); return c.R + c.h + c.sill(d) >= p.R + p.natural_height(d) - .3), c.title + ": 円のすそは、縁の地面に沿う")
 
 # 星の姿と、置いた物の場所の指紋: 性質・地形・遺構・扉・水晶の柱。ほかの星をなくしても、足しても、変わらない。わざと変えたときは、出た値に書きかえる
 const KEPT := {"水星": "e194a42662cd5e2f226b7177cbb09cd2", "金星": "35e1b2bb1f449f23f52a0209f29f540f", "地球": "c11463df3c252f4fd9a08327b4c51e82", "月": "c1301dc3a1e737d90b2a610f26d6f906", "火星": "4ba89801b20aa3c81b807413fa206d08", "エウロパ": "a5fb3a57aeb580a06cee88a0a14bfcb8", "ガニメデ": "fe84ef0cb90666c59299d51286be9ee9", "トリトン": "8dc0c49ed0f7986338f3dc02073395a7"}
@@ -167,10 +197,10 @@ func old_save() -> void:
 		if not b.landable() or b.map: continue
 		var p := planet(b.name)
 		if p.lots.size() <= p.cities.size(): continue
-		var i := p.cities.size(); var c: City = p.lots[i]; var key := "%d:%d" % [1, b.index]
+		var c: City = p.lots[p.cities.size()]; var i := c.no; var key := "%d:%d" % [1, b.index]
 		g.progress.scars.broken = {"b:%s:%d:0" % [key, i]: true, "b:%s:%d:12" % [key, i]: true, "xb:%s:%d:3" % [key, i]: true, "rock:%s:2:3:4:1" % key: true}
 		g.progress.scars.craters = {key: [[c.center.x, c.center.y, c.center.z, 40, 12]]}; g.progress.scars.wrecks = {key: [[c.center.x, c.center.y, c.center.z, 30]]}
-		p = remade(b.name); await frames(3); c = p.lots[i]
+		p = remade(b.name); await frames(3); c = p.lots[p.cities.size()]
 		await fly_at(p, c.center, 60); await frames(30)
 		check(g.bird.position.distance_to(p.position) - p.R > p.ground((g.bird.position - p.position).normalized()), p.body.name + ": なくなった街の上から飛べる")
 		var spot := c.center; var t := c.east

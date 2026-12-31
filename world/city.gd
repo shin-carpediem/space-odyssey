@@ -53,12 +53,33 @@ var gates: Array[Vector2] = []   # ほかの街へつながる扉(街の平面�
 const GATE := Vector2(55.6, 21.6)   # 中心を囲む交差点の角の歩道
 var _t := 0.0
 var title := ""
+var no := 0                  # 敷地の計画 (Planet.lots) を立てた時の番号。建物の並びと記録の鍵に使うので、街が減っても変えない
 var east: Vector3; var south: Vector3
 var h: float                 # 敷地の高さ
-var wide := 250.0          # 街の広さ。地球では敷地と同じ (広い街は Town)
+var wide := 250.0          # 街の広さ: 家がみな収まる円。守りの円もこれ。地球では敷地より小さく、広い街 (Town) では敷地より大きい
+var skirt := 250.0         # 道と畑が、野へ伸びている所まで
+var land: Planet            # 縁の地面が起伏する街だけ: のっている星
+var job := -1                # 裏の下ごしらえ
+func span() -> float: return wide
+# ならした土の台の縁までの隔たり。街並みの引っ込んだ向きでは、台も引っ込む (world/fringe.py の brink)
+var _brink := PackedFloat32Array()
+func brink(dir: Vector3) -> float:
+	if _brink.is_empty(): return radius + 10
+	var u := fposmod(atan2(dir.dot(south), dir.dot(east)) / TAU, 1) * _brink.size(); var i := int(u); return lerpf(_brink[posmod(i, _brink.size())], _brink[posmod(i + 1, _brink.size())], u - i)
 var begun := false         # 建て始めたか
 func reach() -> float: return REACH   # 建物の当たりを調べる範囲
-func taken(_dir: Vector3) -> bool: return true   # この向きが、道と家でふさがっているか
+# この向きが、道と家と畑でふさがっているか (world/fringe.py と world/wide.py が 8m の升で控えている)
+var _full := PackedByteArray()
+func taken(dir: Vector3) -> bool:
+	var q := _flat(dir); var n: int = map.cells; var i := int(q.x / 8 + n * .5); var j := int(q.y / 8 + n * .5)
+	if i < 0 or j < 0 or i >= n or j >= n: return false
+	return _full[(j * n + i) >> 3] >> ((j * n + i) & 7) & 1 == 1
+# 街らしさ: 1 街なか 〜 0 野。外れの形は、街ごとに違う (world/fringe.py)
+const GRID := 64             # 街らしさの地図の一辺の升
+var fringe := PackedByteArray()
+func cover(x: float, z: float) -> float:
+	var u := clampf((x / map.across + .5) * GRID - .5, 0, GRID - 1.01); var v := clampf((z / map.across + .5) * GRID - .5, 0, GRID - 1.01); var k := int(v) * GRID + int(u); var f := u - int(u)
+	return lerpf(lerpf(fringe[k], fringe[k + 1], f), lerpf(fringe[k + GRID], fringe[k + GRID + 1], f), v - int(v)) / 255
 func sight() -> float: return 500.0   # 住人と乗り物を描く距離
 var buildings: Array[Building] = []
 var people: Array[Passerby] = []
@@ -68,20 +89,38 @@ var _rubble := {}            # 壊れた建物の id -> 瓦礫
 static var _rubble_mesh: Mesh
 
 func _init(dir: Vector3, height: float, planet_r: float, size := 250.0, turn := 0.0) -> void:
-	center = dir; h = height; R = planet_r; radius = size; wide = size
+	center = dir; h = height; R = planet_r; radius = size; wide = size; skirt = size
 	east = Vector3.UP.cross(dir).normalized().rotated(dir, turn); south = east.cross(dir)
 
 func origin() -> Vector3: return center * (R + h)
 
 # --- 敷地の内と外 --- 守りの円も、技が街に効くかも、みなここで決める
-# 街の広さは span (isle.gd)。円も、穴や汚れの止まる縁も、これだけを読む。街が敷地より広くなったら、ここで替える
+# 街の広さは span。円も、穴や汚れの止まる縁も、これだけを読む
 # 縁から gap m 外の向き。turn は東から測った角度
 func beside(turn: float, gap: float) -> Vector3: return at(cos(turn) * (span() + gap), -sin(turn) * (span() + gap)).origin.normalized()
 # pos (星の座標) にいる者は、街の中にいるか。円の頂より高い空は、敷地の上でも街の外
 func holds(pos: Vector3) -> bool: return covers(pos.normalized()) and pos.length() - R - h - sill(pos.normalized()) < roof()
-# 円の床の、dir での高さ (街の高さから)。敷地の平らな地球の街では 0。縁の地面が起伏する広い街では Town が決める
-func sill(_dir: Vector3) -> float: return 0.0
-var brim: ImageTexture        # 縁の地面の高さを、東からの向きの順に並べた表。平らな街には無い
+var brim: ImageTexture        # 縁の地面の高さを、東からの向きの順に並べた表
+# --- 守りの円のすそ --- 縁の地面に沿わせる。街を作る時に、裏で一度だけ測る。平らな敷地のまん中では 0
+const RIM := 768             # 縁を測る数
+const HEM := 4.0             # 縁の高さが、中へ向かって薄れる速さ。shaders/haven.gdshaderinc の HEM と一致させること
+const LIP := 10.0            # 地面の光の輪の、縁から内と外への幅 (m)。同じく LIP と一致させること
+var _rim := PackedFloat32Array(); var _strip: Image   # 縁の地面の高さ (街の高さから)。東から南へ回る順 / 描く側へ渡す同じ表
+func sill(dir: Vector3) -> float:
+	if land == null: return 0.0
+	if brim == null:   # 絵の表は、描く側へ渡すので表の糸で作る
+		if _rim.is_empty(): _measure()
+		brim = ImageTexture.create_from_image(_strip)
+	var u := fposmod(atan2(dir.dot(south), dir.dot(east)) / TAU, 1) * RIM; var i := int(u)
+	return lerpf(_rim[i % RIM], _rim[(i + 1) % RIM], u - i) * pow(minf(distance(dir) / wide, 1), HEM)
+func _ground(a: float, r: float) -> float:
+	var th := 2 * asin(r / 2 / R); return land.natural_height(center * cos(th) + (east * cos(a) + south * sin(a)) * sin(th)) - h
+func _measure() -> void:
+	var rim := PackedFloat32Array(); rim.resize(RIM); var img := Image.create_empty(RIM, 3, false, Image.FORMAT_RH)
+	for i in RIM:
+		var a := i * TAU / RIM; rim[i] = snappedf(maxf(_ground(a, wide), maxf(_ground(a - PI / RIM, wide), _ground(a + PI / RIM, wide))) + .2, .125)   # 目盛りのあいだの盛り上がりにも埋もれないよう、隣との高いほうを採る
+		for j in 3: img.set_pixel(i, j, Color(rim[i] if j == 1 else _ground(a, wide + (j - 1) * LIP) + .3, 0, 0))
+	_strip = img; _rim = rim
 # 守りの円が受けているあいだ、近くの住人は空を見上げる。k は 0〜1
 var _awe := 0.0
 func marvel(k: float) -> void: _awe = k
@@ -115,16 +154,18 @@ func _add_building(prefix: String, x: float, z: float, radius: float, top: float
 	return b
 
 const MARK := "x"           # 街のものの id の頭。ほかの壊せるもの (tree: rock:) と見分ける
-# 同じ形を並べて描く。壊せるように1つずつ Fragile を付ける
+var _ids := 0               # 次に置くものの番号
+# 同じ形を並べて描く。壊せるように1つずつ Fragile を付ける。null は、野へ戻した家や街灯: 建てないが、番号だけは進める。残るものの番号がずれると、壊した記録と合わなくなる
 func _place(mesh: Mesh, places: Array, kind: int, prefix: String) -> Array[Fragile]:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh; mm.instance_count = places.size()
+	mm.mesh = mesh; mm.instance_count = places.size() - places.count(null)
 	var out: Array[Fragile] = []
 	for i in places.size():
-		mm.set_instance_transform(i, places[i])
-		out.append(Fragile.new(kind, "%s%s:%d" % [MARK, prefix, things.size() + i], places[i], [mm], i))
-	things.append_array(out)
+		if places[i] == null: continue
+		mm.set_instance_transform(out.size(), places[i])
+		out.append(Fragile.new(kind, "%s%s:%d" % [MARK, prefix, _ids + i], places[i], [mm], out.size()))
+	things.append_array(out); _ids += places.size()
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm; mi.visibility_range_end = 2500   # 宇宙からは建物の粒が点々の網に見えるので、遠くでは描かない(地面の色が街の跡を残す)
 	add_child(mi)
@@ -164,6 +205,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		var k := rng.randi() % place.size()
 		return rng.randi() % place.size() if style.solo[k] and rng.randf() < .8 else k
 	var n := int(radius / Themes.CELL) + 1
+	var low := RandomNumberGenerator.new(); low.seed = sd + index * 53   # 外れの低い家を選ぶ乱数。街なかの家並みを決める乱数とは分ける
 	var lots: Array = map.get("lots", [])   # 実在の道の街では、道のあいだの空き地に、道の向きにそろえて建てる
 	for j in range(0, lots.size(), 4):
 		var x: float = lots[j]; var z: float = lots[j + 1]
@@ -171,12 +213,17 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		var k: int = pick.call(); var k2: int = pick.call()
 		if (style.size[k2][1] > style.size[k][1]) == (Vector2(x, z).length() < radius * .55): k = k2
 		for tries in 4:   # 空き地に収まる形を引き直す。少し大きいだけなら、幅を詰めて建てる
-			if lots[j + 2] >= style.size[k][0] * .55: break
+			if absf(lots[j + 2]) >= style.size[k][0] * .55: break
 			k = pick.call()
-		var fit := minf(1.0, lots[j + 2] / style.size[k][0])
+		var fit := minf(1.0, absf(lots[j + 2]) / style.size[k][0])
 		if fit < .55: continue
-		var sc := rng.randf_range(.7, 1.4); var top: float = style.size[k][1] * sc
-		place[k].append(at(x, z, 0, lots[j + 3] + (rng.randi() % 4) * PI / 2).scaled_local(Vector3(fit, sc, fit)))
+		var sc := rng.randf_range(.7, 1.4); var turn := rng.randi() % 4; var rim := smoothstep(.75, .3, cover(x, z))
+		if lots[j + 2] < 0: place[k].append(null); owner[k].append(null); continue   # 野へ戻した空き地
+		if rim > 0: for tries in 6:   # 外れへ行くほど、低い家になる
+			var q: int = low.randi() % int(style.kinds.size()); var slim: float = lots[j + 2] / style.size[q][0]
+			if low.randf() < rim and not style.solo[q] and slim >= .55 and style.size[q][1] < style.size[k][1]: k = q; fit = minf(1, slim)
+		sc = lerpf(sc, minf(sc, .85), rim); var top: float = style.size[k][1] * sc
+		place[k].append(at(x, z, 0, lots[j + 3] + turn * PI / 2).scaled_local(Vector3(fit, sc, fit)))
 		owner[k].append([_add_building(prefix, x, z, style.size[k][0] * fit, top), style.size[k][0] * fit, top])
 	for ix in range(-n, n + 1):
 		for iz in range(-n, n + 1):
@@ -189,7 +236,8 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			owner[k].append([_add_building(prefix, x, z, style.size[k][0], top), style.size[k][0], top])
 	for k in place.size():
 		var made := _place(mesh_of(style, k), place[k], Fragile.BUILDING, prefix)
-		for i in made.size(): _attach(made[i], owner[k][i][0], owner[k][i][1], owner[k][i][2])
+		var own: Array = owner[k].filter(func(q): return q != null)
+		for i in made.size(): _attach(made[i], own[i][0], own[i][1], own[i][2])
 	# 街灯など: 交差点の角
 	var spots := []
 	for ix in range(-n, n):
@@ -198,7 +246,8 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			if map.is_empty() and Vector2(x, z).length() < radius - 14: spots.append(at(x, z, 0, -PI / 2 if (ix + iz) % 2 else PI))
 	var lamps: Array = map.get("lamps", [])
 	for j in range(0, lamps.size(), 3):
-		if Vector2(lamps[j], lamps[j + 1]).length() < radius - 14: spots.append(at(lamps[j], lamps[j + 1], 0, lamps[j + 2]))
+		if lamps[j] == null: spots.append(null)
+		elif Vector2(lamps[j], lamps[j + 1]).length() < radius - 14: spots.append(at(lamps[j], lamps[j + 1], 0, lamps[j + 2]))
 	_place(style.street, spots, Fragile.LAMP, prefix)
 	if style.has("tree"):   # 並木: 通りの縁に、ところどころ若木が立つ
 		var tr := RandomNumberGenerator.new(); tr.seed = sd + index * 77; var rows := []
@@ -208,10 +257,12 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 				if map.is_empty() and Vector2(x, z).length() < radius - 16 and tr.randf() < .55: rows.append(at(x, z, 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
 		var green: Array = map.get("trees", [])
 		for j in range(0, green.size(), 2):
-			if Vector2(green[j], green[j + 1]).length() < radius - 16: rows.append(at(green[j], green[j + 1], 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
+			if green[j] == null: rows.append(null)
+			elif Vector2(green[j], green[j + 1]).length() < radius - 16: rows.append(at(green[j], green[j + 1], 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
 		_place(style.tree, rows, Fragile.TREE, prefix)
 	if not map.is_empty(): _plan_routes(rng)
 	_people(style, rng, 60); _gates(); _traffic(style, index, rng, 0, 22); _movers(style, rng)
+	if land: job = WorkerThreadPool.add_task(_measure)
 
 # 通りを、その土地の生き物が行き交う
 func _people(style: Dictionary, rng: RandomNumberGenerator, count: int) -> void:
@@ -277,7 +328,7 @@ func _plan_routes(rng: RandomNumberGenerator) -> void:
 	var ends: Array = adj.keys().filter(func(k): return adj[k].size() == 1)
 	if ends.is_empty(): ends = adj.keys()
 	for tries in 300:
-		if routes.size() >= (40 if wide == radius else 120): break
+		if routes.size() >= (120 if self is Town else 40): break
 		var cur: int = ends[rng.randi() % ends.size()]; var prev := -1; var seen := {cur: true}
 		var pts := PackedVector2Array([pos.call(cur)]); var cum := PackedFloat32Array([0.0]); var half := PackedFloat32Array()
 		while cum[-1] < 700:
@@ -585,3 +636,6 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 			var l := maxf(sqrt(q), .01)
 			return (center + (east * (b.x + dx / l * r) + south * (b.z + dz / l * r)) / R).normalized() * pos.length()
 	return pos
+
+func _exit_tree() -> void:
+	if job >= 0: WorkerThreadPool.wait_for_task_completion(job); job = -1

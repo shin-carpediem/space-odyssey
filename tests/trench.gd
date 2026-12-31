@@ -43,7 +43,7 @@ func carving() -> void:
 
 func stopping() -> void:
 	title = "溝は手前で止まる"; var c := earth.cities[0]; var e := c.center.cross(Vector3.UP).normalized()
-	for q in [["街", c.center, func(d): return c.distance(d) - c.radius], ["遺構", earth.ruins[0].position.normalized(), func(d): return earth.ruins[0].position.normalized().distance_to(d) * earth.R - Planet.HALL], ["自然遺産", earth.wonders[0].position.normalized(), func(d): return earth.wonders[0].position.normalized().distance_to(d) * earth.R - earth.wonders[0].get_meta("r")]]:
+	for q in [["街", c.center, func(d): return c.distance(d) - c.span()], ["遺構", earth.ruins[0].position.normalized(), func(d): return earth.ruins[0].position.normalized().distance_to(d) * earth.R - Planet.HALL], ["自然遺産", earth.wonders[0].position.normalized(), func(d): return earth.wonders[0].position.normalized().distance_to(d) * earth.R - earth.wonders[0].get_meta("r")]]:
 		for turn in 6:
 			var way := e.slide(q[1]).normalized().rotated(q[1], turn * TAU / 6); var from: Vector3 = (q[1] * earth.R + way * 1500).normalized(); var line := Trench.fit(earth, from, (q[1] * earth.R - way * 900).normalized(), 26)
 			if not line.is_empty(): check(range(40).all(func(i): return q[2].call(line[0].slerp(line[1], i / 39.0)) > 26 * 1.7), "%sの足もとへは届かない" % q[0])

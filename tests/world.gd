@@ -14,7 +14,7 @@ func run() -> void:
 	check(p._raw_height(Planet.latlon(45, 90)) > 0 and p._raw_height(Planet.latlon(0, -150)) < 0, "大陸の位置")
 	p.build_cities()
 	for c in p.cities:
-		var e: Vector3 = c.at(c.radius * .6, c.radius * .36).origin   # 街の広さはまちまち
+		var e: Vector3 = c.at(c.wide * .5, c.wide * .3).origin   # 街の広さはまちまち
 		check(absf(e.length() - p.R - p.height(e.normalized())) < .1 and c.h > p.sea + 5, "都市の敷地")
 	check(p.cities.map(func(c): return c.radius).max() > p.cities.map(func(c): return c.radius).min() * 1.5, "街の広さは大小さまざま")
 	var c0: City = p.cities[0]
@@ -167,7 +167,7 @@ func run() -> void:
 	title = "山の谷と尾根"
 	# 街・遺構・扉・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない
 	var still_ground := func(at: Vector3, r: float) -> bool: return range(9).all(func(q): var d := (at.normalized() + at.normalized().cross(Vector3(.3, .8, .5)).normalized().rotated(at.normalized(), q * TAU / 8) * (r if q else 0.0) / p.R).normalized(); return p.natural_height(d) == p._plain_height(d))
-	check(p.cities.all(func(c): return still_ground.call(c.center, c.radius)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q.node == n) or still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない (滝つぼは別)")
+	check(p.cities.all(func(c): return still_ground.call(c.center, Array(c._brink).min() - 2)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q.node == n) or still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない (滝つぼは別)")
 	check(p.doors.all(func(n): return absf(n.position.length() - p.R - p.height(n.position.normalized())) < .01), "扉は地面に立つ")
 	var hidden := []
 	for n in p.wonders:   # 扉の足もと・まん中・まわりの真上に、岩も水もない

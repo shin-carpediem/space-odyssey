@@ -191,7 +191,7 @@ func town() -> void:
 		await look(hid.position); await hold([KEY_W], .7)
 	check(g.prompt().contains("扉をくぐる"), "山の真裏の扉へ歩いて着ける %.1f m" % (g.walker.pos - g.near.position).distance_to(hid.position))
 	var sangay := Vector3(-.202664, .034899, -.978626).normalized()   # 前にサンガイの山があった所の真裏
-	var by: City = earth.cities.filter(func(q): return q.distance(sangay) < q.radius)[0]
+	var by: City = earth.lots.filter(func(q): return q.distance(sangay) < q.radius)[0]
 	var rim := (sangay - by.center * sangay.dot(by.center)).normalized(); await stand((by.center + rim * (by.distance(sangay) + 150) / earth.R).normalized() * earth.R)
 	for i in 30:
 		await look(sangay * (earth.R + earth.ground(sangay))); await hold([KEY_W], .7)

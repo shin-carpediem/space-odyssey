@@ -50,7 +50,7 @@ static func build(p: Planet) -> void:
 		for j in 900:   # 実在の場所から渦を巻いて、置ける所を探す
 			dir = (from + t.rotated(from, j * 2.4) * sqrt(j) * 25 / p.R).normalized()
 			var h := p.natural_height(dir); var at := dir * (p.R + h)
-			if (k[0] > 0 and h < p.sea + 3) or (k[0] < 0 and h > p.sea - 4) or p.in_city(dir, k[1] + 40) or p.ruin_near(at, k[1] + 150): continue
+			if (k[0] > 0 and h < p.sea + 3) or (k[0] < 0 and h > p.sea - 4) or p.in_lot(dir, k[1] + 40) or p.ruin_near(at, k[1] + 150): continue
 			if k[0] > 0 and not range(6).all(func(q): return absf(p.natural_height((dir + t.rotated(dir, q * TAU / 6) * k[1] * .6 / p.R).normalized()) - h) < 14): continue   # 斜面には据えない。端が宙に浮く
 			if spots.all(func(q): return q[0].distance_to(at) > k[1] + q[1] + 30): ok = true; break
 		if not ok: continue

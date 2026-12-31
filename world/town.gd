@@ -17,37 +17,14 @@ class Plot:   # ひと升ぶん。下ごしらえは裏の糸が埋め、立て�
 	var mid: Vector2; var lots := {}      # 形の番号 -> [姿勢, 物] の列
 	var lamps := []; var trees := []; var blocks := []   # [姿勢, 物] / 粗い建物 [x, z, 高さの足もと, 幅, 高さ, 向き, 物]
 	var far: MeshInstance3D; var up := false
-var land: Planet
 var plots := {}
 var lift := PackedFloat32Array(); var side := 0   # 街の高さから測った、野の起伏の控え
 var bins := {}               # 升 -> 建物
-var job := -1                # 裏の下ごしらえ
 var _style := {}
 var porches := []            # 建物の口と道をつなぐ、短い道筋
 var steam: MultiMesh; var vents := []   # 街じゅうの湯気 [姿勢, 物]。壊れた建物からは出ない
 
 func reach() -> float: return wide + 40
-func span() -> float: return wide
-
-# --- 守りの円のすそ --- 縁の地面に沿わせる。街を作る時に、裏で一度だけ測る
-const RIM := 768             # 縁を測る数
-const HEM := 4.0             # 縁の高さが、中へ向かって薄れる速さ。shaders/haven.gdshaderinc の HEM と一致させること
-const LIP := 10.0            # 地面の光の輪の、縁から内と外への幅 (m)。同じく LIP と一致させること
-var _rim := PackedFloat32Array(); var _strip: Image   # 縁の地面の高さ (街の高さから)。東から南へ回る順 / 描く側へ渡す同じ表
-func sill(dir: Vector3) -> float:
-	if brim == null:   # 絵の表は、描く側へ渡すので表の糸で作る
-		if _rim.is_empty(): _measure()
-		brim = ImageTexture.create_from_image(_strip)
-	var u := fposmod(atan2(dir.dot(south), dir.dot(east)) / TAU, 1) * RIM; var i := int(u)
-	return lerpf(_rim[i % RIM], _rim[(i + 1) % RIM], u - i) * pow(minf(distance(dir) / wide, 1), HEM)
-func _ground(a: float, r: float) -> float:
-	var th := 2 * asin(r / 2 / R); return land.natural_height(center * cos(th) + (east * cos(a) + south * sin(a)) * sin(th)) - h
-func _measure() -> void:
-	var rim := PackedFloat32Array(); rim.resize(RIM); var img := Image.create_empty(RIM, 3, false, Image.FORMAT_RH)
-	for i in RIM:
-		var a := i * TAU / RIM; rim[i] = snappedf(maxf(_ground(a, wide), maxf(_ground(a - PI / RIM, wide), _ground(a + PI / RIM, wide))) + .2, .125)   # 目盛りのあいだの盛り上がりにも埋もれないよう、隣との高いほうを採る
-		for j in 3: img.set_pixel(i, j, Color(rim[i] if j == 1 else _ground(a, wide + (j - 1) * LIP) + .3, 0, 0))
-	_strip = img; _rim = rim
 func sight() -> float: return wide + 250
 
 # 野の起伏。控えから補間する
@@ -69,13 +46,6 @@ func clear(up: Vector3, room: float) -> bool:
 		if Vector2(l.x, l.z).length() < Planet.HALL + 40 + room or Vector2(l.x, l.z - clampf(l.z, 0, 125)).length() < 26 + room: return false
 	return _doors.all(func(d: Vector3) -> bool: return d.distance_to(up) > 9 + room)
 var _doors: Array[Vector3]   # 野の扉の場所。裏の糸からは、節の位置を読めない
-# 道と家でふさがっているか (world/wide.py が 8m の升で控えている)
-var _full := PackedByteArray()
-func taken(dir: Vector3) -> bool:
-	var q := _flat(dir); var n: int = map.cells; var i := int(q.x / 8 + n * .5); var j := int(q.y / 8 + n * .5)
-	if i < 0 or j < 0 or i >= n or j >= n: return false
-	return _full[(j * n + i) >> 3] >> ((j * n + i) & 7) & 1 == 1
-
 func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 	_doors.assign(land.doors.map(func(d): return d.position)); _style = style; crowd.visible = false; add_child(crowd)
 	# 目印: 遠くの空からも見分けられるよう、中心の一棟だけ大きく建てる
@@ -281,6 +251,3 @@ func push_out(pos: Vector3, margin: float) -> Vector3:
 			var off := _jamb(b, Vector2(dx, dz), margin); if off: return (center + (east * (x + off.x) + south * (z + off.y)) / R).normalized() * pos.length()
 		if q < r * r: var l := maxf(sqrt(q), .01); return (center + (east * (b.x + dx / l * r) + south * (b.z + dz / l * r)) / R).normalized() * pos.length()
 	return _off_rides(pos, x, z, alt - rise(x, z), margin)
-
-func _exit_tree() -> void:
-	if job >= 0: WorkerThreadPool.wait_for_task_completion(job); job = -1

@@ -154,7 +154,7 @@ func everywhere() -> void:
 			var out := off(q, q.span() + 2, 1.0); g.cam.position = p.position + out * (q.R + q.h + q.sill(out) + 1.7)
 			if m.hushed() or not q in m._guarded(m.spells[0]): deaf.append(q.title)
 		eq(bad, [], "%d の街の中で、九つの技がどれも出ない" % p.cities.size()); eq(deaf, [], "縁のすぐ外なら使えて、街は囲まれる"); check(m.haven._rings.is_empty() and p.scars.broken.is_empty(), "円も張られず、何も壊れない")
-	eq(n, 24 + Themes.TOWNS.values().reduce(func(a, b): return a + b), "調べた街の数")
+	eq(n, Planet.STANDING.size() + Themes.TOWNS.values().reduce(func(a, b): return a + b), "調べた街の数")
 
 # 巨体が街を踏み歩いても、街のものは倒れない
 func giants() -> void:
