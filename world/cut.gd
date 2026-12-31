@@ -135,11 +135,11 @@ static func mesh(parts: Array, keep := false) -> ArrayMesh:   # keep: 頂点を�
 	return out
 
 # at を中心に、およそ半径 r の割れた塊。どの頂点も r より大きくは外へ出ない
-static func chunk(at: Vector3, r: float, sd: int) -> Array[Plane]:
-	var rng := RandomNumberGenerator.new(); rng.seed = sd; var out: Array[Plane] = []; const N := 18
-	for i in N:
-		var y := 1 - (i + .5) * 2 / N; var a := i * 2.399963 + fmod(sd, 7.0); var n := (Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)) + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * .14).normalized()
-		out.append(Plane(n, n.dot(at) + r * minf(rng.randf_range(.42, .92), .8)))
+static func chunk(at: Vector3, r: float, sd: int, sides := 18, low := .42) -> Array[Plane]:   # sides: 面の数 / low: いちばん深く落とす面の、中心からの割合。小さいほど、一枚の面が大きくなる
+	var rng := RandomNumberGenerator.new(); rng.seed = sd; var out: Array[Plane] = []
+	for i in sides:
+		var y := 1 - (i + .5) * 2 / sides; var a := i * 2.399963 + fmod(sd, 7.0); var n := (Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)) + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * .14).normalized()
+		out.append(Plane(n, n.dot(at) + r * minf(rng.randf_range(low, .92), .8)))
 	return out
 # 塊 c を囲む箱。solid の箱と交わらなければ、大きさ 0
 static func bounds(c: Array[Plane], box: AABB) -> AABB:

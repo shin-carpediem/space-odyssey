@@ -119,8 +119,8 @@ static func _chunks(h: Host, b: Array) -> Array[Array]:
 static func _chunk(h: Host, b: Array, lid := 0.0) -> Array[Plane]:   # lid: 上へ開く高さ。小さなものも、大きな一つと同じ高さまで開く
 	var mid: Vector3 = b[0]; var r: float = b[1]; var sd: int = b[2]; var lay: Vector3 = b[3]
 	if sd >= 0 and h.solid.smooth: return _facets(h, mid, r, sd, lay)
-	if sd >= 0:
-		var c := Cut.chunk(Vector3.ZERO, r, sd); var k := lay.length(); var n := lay.normalized(); var x := n.cross(Vector3(.21, .32, .93) if h.tall == 1 else h.at.basis.y).normalized(); var turn := Basis(x, n, x.cross(n)); var flat := Transform3D(turn * Basis.from_scale(Vector3(1, k, h.tall)) * turn.inverse(), mid); var laid: Array[Plane] = []
+	if sd >= 0:   # 氷の壁は平らで広いので、一枚の大きな面が、まっすぐな長いふちになって見える。面を細かくして、丸みのあるふちにする
+		var c := Cut.chunk(Vector3.ZERO, r, sd, 28, .66) if h.bed > 0 else Cut.chunk(Vector3.ZERO, r, sd); var k := lay.length(); var n := lay.normalized(); var x := n.cross(Vector3(.21, .32, .93) if h.tall == 1 else h.at.basis.y).normalized(); var turn := Basis(x, n, x.cross(n)); var flat := Transform3D(turn * Basis.from_scale(Vector3(1, k, h.tall)) * turn.inverse(), mid); var laid: Array[Plane] = []
 		var open := n.dot(mid.normalized()) > .6   # 上を向いた面のくぼみは、上へ開く。せり上がった縁に、くぐれない薄いひさしを残さない
 		var down := (-mid.normalized()).slide(n).normalized(); var gap := down.rotated(n, 1.6 + sd * .37)   # なだらかな山肌では、縁の二か所をなだらかに崩す。まわりじゅうが切り立つと、皿を貼ったように見える
 		for f in c:
