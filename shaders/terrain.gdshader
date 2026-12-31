@@ -50,7 +50,7 @@ void fragment(){
 	vec3 col=mix(lin(c_low),lin(c_mid),max(smoothstep(0.02,0.14,t),earth*known*smoothstep(-0.42,-0.12,wv+(mid-0.5)*0.2)*0.9)); // 地球の平野は砂の色ではない。乾いた所にだけ土がのぞく
 	float peaky=smoothstep(0.55,0.8,t+gully.x*0.22-eco.b*known); // 谷には雪が吹きだまり、尾根より低い所まで残る
 	col=mix(col,lin(c_high),peaky);
-	snow=peaky*step(0.8,min(c_high.r,min(c_high.g,c_high.b))); float loam=earth*(1.0-peaky); // 高みの色が白い星では、そこは雪。むらも凹凸も淡くする
+	snow=peaky*step(0.8,min(c_high.r,min(c_high.g,c_high.b))); float icy=peaky, sandy=0.0; // 高みの色が白い星では、そこは雪。むらも凹凸も淡くする
 	float rocky=smoothstep(0.1,0.32,slope+(mid-0.5)*0.2+(g2.b-0.5)*0.16+(g3.b-0.5)*0.22); // 境目は広くぼかす。細かな模様で切ると、斜面に岩の色がごま塩に散る
 	float strata=mix(texture(tex,vec2(h*0.045+(mid-0.5)*0.14,0.3)).r,fine,0.35); // 地層の帯。うねらせすぎると木目に見える
 	snow*=smoothstep(0.42,0.2,slope+earth*0.03-0.13*gully.x+(g3.b-0.5)*0.35+(g2.b-0.5)*0.2); // 雪は棚に積もり、切り立った面からは落ちる
@@ -68,7 +68,7 @@ void fragment(){
 		float lat=abs(up.y)+(big-0.5)*0.25;
 		float dry=smoothstep(0.2,0.3,lat)*smoothstep(0.56,0.46,lat)*smoothstep(0.44,0.56,texture(tex,lp.xz*0.00021).r+(big-0.5)*0.3)*(1.0-lush)*(1.0-wall);
 		col=mix(col,vec3(0.50,0.34,0.165),dry*smoothstep(0.7,0.4,t));
-		float cap=smoothstep(0.86,0.93,lat); loam*=(1.0-dry)*(1.0-cap); snow=max(snow,cap); col=mix(col,vec3(0.62,0.68,0.78),snow); rocky*=1.0-cap; // 極地の雪は岩肌も覆う。岩の凹凸を残すと、低い日でまだらに光る
+		float cap=smoothstep(0.86,0.93,lat); icy=max(icy,cap); sandy=dry*smoothstep(0.7,0.4,t); snow=max(snow,cap); col=mix(col,vec3(0.62,0.68,0.78),snow); rocky*=1.0-cap; // 極地の雪は岩肌も覆う。岩の凹凸を残すと、低い日でまだらに光る
 	}
 	if(sea>-1e8){ // エコトープ (world/planet.gd の ecotope と同じ境目): 森の床は暗く、湿地は濡れた深い色、乾いた地は枯れ色
 		wv+=(patch_n-0.5)*0.05; float soft=(1.0-rocky)*(1.0-snow)*known*smoothstep(0.0,0.15,eco.g);
@@ -187,13 +187,15 @@ void fragment(){
 	if(trench_near(up,R)){ // 一直線の溝: 底は焼け、壁は割れたての土と岩がむき出しになる
 		vec2 cut; float hot, s=trench_burn(up,R,(mid-0.5)*0.5,hot,cut); if(s>0.0){ // 帯の端の、焼けていない所では、色を混ぜる計算をしない
 			vec3 raw=mix(vec3(0.034,0.029,0.026)*(0.6+fine*0.5+grain*0.3),mix(c_rock,vec3(0.16,0.12,0.09),0.5)*(0.35+0.5*fine+0.3*grain),clamp(rocky*0.8,0.0,0.8));
-			loam*=smoothstep(sea+1.4,sea+3.6,h+cut.y*max(1.0-cut.x*cut.x,0.0)); if(loam>0.0){ // 地球の草と土の地面 (loam。雪、砂、砂浜では0): 上は湿った茶色の土、下へ行くほど石まじり
+			if(earth>0.5){ // 地球: 草の地面は、上が湿った茶色の土、下へ行くほど石まじり。砂と雪 (sandy、icy) は、奥までその色のまま
+				sandy=max(sandy,smoothstep(sea+3.6,sea+1.4,h+cut.y*max(1.0-cut.x*cut.x,0.0)));
 				float q=cut.x+(mid-0.5)*0.5+(patch_n-0.5)*0.45+(g2.b-0.5)*0.3+(fine-0.5)*0.12, low=clamp(1.0-q*q,0.0,1.0); // 層の境も縁も、大小の模様を重ねて崩す
-				float gravel=smoothstep(0.62,0.72,g1.g*0.55+g2.b*0.25+min(low,0.8)*0.4);
-				vec3 earthy=mix(mix(vec3(0.036,0.021,0.011),vec3(0.105,0.074,0.046),smoothstep(0.25,0.6,low)),vec3(0.2,0.185,0.16),gravel)*(0.45+0.55*fine+0.45*grain)*mix(1.0,0.5,smoothstep(0.75,1.0,low));
-				vec3 sod=vec3(0.045,0.055,0.018)*(0.35+1.1*g1.r); // 縁から垂れる、草のついた土の塊
-				earthy=mix(earthy,sod,smoothstep(0.86,0.96,q)*smoothstep(1.2,1.05,q)*smoothstep(0.52,0.62,patch_n));
-				raw=mix(raw,earthy,loam); NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),0.75*s*loam)); /* 土は岩よりなめらか。岩の凹凸のままだと、日がかすめる壁が黒い点々になる */ s*=mix(1.0,smoothstep(1.35,1.0,q),loam); // 外へは、こぼれた土だけ。草は残る
+				vec3 crust=mix(mix(vec3(0.036,0.021,0.011),vec3(0.27,0.185,0.095),sandy),vec3(0.33,0.38,0.46),icy), under=mix(mix(vec3(0.105,0.074,0.046),vec3(0.19,0.128,0.066),sandy),vec3(0.21,0.26,0.34),icy);
+				float gravel=smoothstep(0.62,0.72,g1.g*0.55+g2.b*0.25+min(low,0.8)*0.4)*(1.0-0.8*max(icy,sandy));
+				vec3 soil=mix(mix(crust,under,smoothstep(0.25,0.6,low)),vec3(0.2,0.185,0.16),gravel)*(0.45+0.55*fine+0.45*grain)*mix(1.0,0.5,smoothstep(0.75,1.0,low)*(1.0-0.6*icy));
+				float turfy=smoothstep(0.86,0.96,q)*smoothstep(1.2,1.05,q)*smoothstep(0.52,0.62,patch_n)*(1.0-max(icy,sandy)); // 縁から垂れる、草のついた土の塊
+				raw=mix(soil,vec3(0.045,0.055,0.018)*(0.35+1.1*g1.r),turfy); s*=smoothstep(1.35,1.0,q); // 外へは、こぼれた土だけ。草は残る
+				NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),0.75*s)); // 土は岩よりなめらか。岩の凹凸のままだと、日がかすめる壁が黒い点々になる
 			}
 			ALBEDO=mix(ALBEDO,raw,s*0.97); SPECULAR*=1.0-s; burnt=max(burnt,s); EMISSION*=1.0-s;
 			EMISSION+=mix(vec3(0.16,0.008,0.001),vec3(0.55,0.09,0.012),hot)*hot*(0.08+1.5*fine*fine)*mix(0.08,1.0,smoothstep(0.1,-0.1,dot(up,sun_l)))*step(R+sea,length(lp)); // 放たれた熱が、暗い赤へ冷めていく。夜でも、一線の跡が読める。水の中では残らない
