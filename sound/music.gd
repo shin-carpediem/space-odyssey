@@ -4,7 +4,7 @@ class_name Music extends Node
 # 外へ出ると小さくなって止まり、KEEP 秒のうちに戻れば続きから鳴る。曲は、入口へ近づいた時に裏の糸で読み、離れたら放す
 # 場所を足すには: 洞窟なら Cave.song に、遺構なら GUARD に、曲の名を書く。どれだけ盛り上がるかは、敵の roused() で決まる
 const LAYERS := ["calm", "stir", "fight"]
-const GUARD := {"石番兵": "stone"}   # 遺構の番人と、その石室の曲
+const GUARD := {"石番兵": "stone", "氷晶兵": "ice", "鋼球兵": "steel"}   # 遺構の番人と、その石室の曲
 const LEVEL := 3.0           # 曲全体の大きさ (dB)。静かな時は足音より小さく、戦いでも技より小さい。技が鳴る間は、出口 (Music) がさらに下げる
 const KEEP := 60.0           # 外へ出てから、曲と続きの位置を持っておく秒
 const NEAR := 45.0           # 入口からこの近さで読み始める (m)
@@ -22,12 +22,15 @@ func _exit_tree() -> void: _drop()
 # 盛り上がりから、三つの層の大きさ。songs.py の mix と同じ
 static func mix(h: float) -> Array: return [1 - .5 * smoothstep(.4, 1, h), smoothstep(0, .45, h), smoothstep(.4, 1, h)]
 
-# me (星の座標) の場所の [曲の名, 奥にいる度合い]。入口のそばでは、奥の度合いが 0 のまま名だけが出る。曲のない所は ""
+# 入口のそばの大きさ。外から近づくと、小さく聞こえてくる
+static func _door(far: float) -> float: return .3 * smoothstep(28, 4, far)
+
+# me (星の座標) の場所の [曲の名, 大きさ]。大きさは奥へ入るほど 1 に近づく。まだ遠い入口では、0 のまま名だけが出る。曲のない所は ""
 static func place(p: Planet, me: Vector3) -> Array:
-	for c in p.caves: if c.song != "" and (c.into(me) >= 0 or c.mouth.distance_to(me) < NEAR): return [c.song, c.gloom(me)]
+	for c in p.caves: if c.song != "" and (c.into(me) >= 0 or c.mouth.distance_to(me) < NEAR): return [c.song, maxf(c.gloom(me), _door(c.mouth.distance_to(me)))]
 	for i in p.ruins.size():
-		var name: String = GUARD.get(Monsters.guard(p, i), "")
-		if name != "" and p.ruins[i].position.distance_to(me) < Planet.HALL + NEAR: return [name, p.gloom_at(me)]
+		var n := p.ruins[i]; var name: String = GUARD.get(Monsters.guard(p, i), "")
+		if name != "" and n.position.distance_to(me) < Planet.HALL + NEAR: return [name, maxf(p.gloom_at(me), _door((n.position + n.basis.z * Planet.HALL).distance_to(me)))]
 	return ["", 0.0]
 
 # 同じ場所の中にいる敵で、いちばん激しいもの。起きて動いていれば .45、戦っていれば 1
@@ -44,7 +47,7 @@ func tick(p: Planet, me: Vector3, on_foot: bool, dt: float) -> void:
 	var here: bool = at[0] == song and deep > 0
 	var to := deep if here and player.stream else 0.0
 	level = move_toward(lerpf(level, to, 1 - exp(-dt / (2.5 if to > level else 1.3))), to, dt * .004)
-	var hot := _stirred(p, me) if here else 0.0
+	var hot := _stirred(p, me) if here and p.gloom_at(me) > 0 else 0.0
 	heat = lerpf(heat, hot, 1 - exp(-dt / (1.2 if hot > heat else 2.2)))
 	if level > 0:
 		_away = 0

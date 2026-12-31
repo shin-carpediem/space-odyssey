@@ -105,9 +105,10 @@ func real(ok: Callable, step := true) -> bool:
 	return false
 
 func music() -> void:
+	title = "遺構の曲"; for k in Monsters.WARDS: check(Music.GUARD.has(k) and Music.LAYERS.all(func(l): return ResourceLoader.exists("res://sound/%s_%s.ogg" % [Music.GUARD[k], l])), k + " の石室に曲がある")
 	title = "石室の曲"; var m: Music = g.sound.music; var i := range(3).filter(func(q): return Monsters.guard(earth, q) == "石番兵")[0] as int; var n: Node3D = earth.ruins[i]
 	var field := meadow(earth, Planet.latlon(50, 60)); var inside := n.position + n.basis.z * 27;   # 24m まで寄ると、番人が起きる
-	m._drop(); var door := n.position + n.basis.z * (Planet.HALL + 14)
+	m._drop(); var door := n.position + n.basis.z * (Planet.HALL + 34)
 	var jump := [0.0]; var last := [0.0]
 	var pass_time := func(sec: float) -> void: last[0] = m.level; for q in int(sec * 60): await process_frame; jump[0] = maxf(jump[0], absf(m.level - last[0])); last[0] = m.level
 	var deaf := func() -> bool: return not m.player.playing or m.player.stream_paused
@@ -116,6 +117,7 @@ func music() -> void:
 	eq((m.player.stream as AudioStreamSynchronized).stream_count, 3, "三つの層")
 	var size := {}; for q in 3: var o: AudioStreamOggVorbis = (m.player.stream as AudioStreamSynchronized).get_sync_stream(q); check(o.loop and o.loop_offset == 1, "繰り返す"); size[o.beat_count] = 1
 	eq(size.size(), 1, "層の長さはどれも同じ")
+	await stand(n.position + n.basis.z * (Planet.HALL + 6)); await pass_time.call(12); check(m.level > .15 and m.level < .35, "入口の手前から、小さく聞こえる %.2f" % m.level); check(Music.place(earth, n.position - n.basis.z * (Planet.HALL + 6))[1] == 0, "裏手では聞こえない"); await stand(door); await pass_time.call(10); check(m.level == 0, "離れれば消える")
 	await stand(inside); await pass_time.call(1); check(m.level > 0 and m.level < .5, "ゆっくり立ち上がる %.2f" % m.level); await pass_time.call(12); check(m.level > .5 and not deaf.call() and m.heat < .01, "奥で鳴る。番人が眠っている間は静か %.2f" % m.level)
 	# 戸口を行き来しても、頭から鳴り直さない
 	var play: AudioStreamPlayback = m.player.get_stream_playback()
