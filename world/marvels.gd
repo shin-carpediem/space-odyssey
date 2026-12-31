@@ -25,14 +25,22 @@ static func build(p: Planet) -> void:
 		for q in turning:   # ゆっくり回りつづける部分: [形, 姿勢, 一回りの秒数 (負なら逆回り)]
 			var m := MeshInstance3D.new(); m.mesh = q[0]; m.transform = q[1]; m.set_meta("turn", [q[1], q[2]]); n.add_child(m)
 
+# 人が近づくと、動きがゆっくり変わる異物: 主題 -> そばにいる時の、いつもの何倍の速さか。離れれば、ゆっくり戻る。何も告げず、何も起こらない
+const STIR := {"colony": 4.0}
+
 # 回る部分を進める。bodies は人と船の [足もと (星の中心から), 背の高さ, 太さ]。体が触れる手前で、全体がなめらかに止まる。回る面が体を押すことも、巻き込むこともない
 static func turn(p: Planet, dt: float, bodies: Array) -> void:
 	for n in p.wonders:
 		if not n.visible or n.get_child_count() == 0: continue
 		var go := minf(float(n.get_meta("go", 1.0)) + dt, 1)
 		for b in bodies: go = minf(go, clampf((p.rocks.gap(n, b[0], b[1], b[2] + 5) - b[2] - .8) / 3, 0, 1))
+		var pace: float = n.get_meta("pace", 1.0)
+		if STIR.has(p.body.theme):   # 背のある体だけが人 (bodies)。船には応えない
+			var want := 1.0; var r: float = n.get_meta("r")
+			for b in bodies: if b[1] > 0: want = lerpf(1, STIR[p.body.theme], smoothstep(r * 2.4, r, n.position.distance_to(b[0])))
+			pace = lerpf(want, pace, exp(-dt / 3)); n.set_meta("pace", pace)
 		n.set_meta("go", go); if go == 0: continue
-		var t: float = n.get_meta("t", 0.0) + dt * go; n.set_meta("t", t)
+		var t: float = n.get_meta("t", 0.0) + dt * go * pace; n.set_meta("t", t)
 		for m in n.get_children(): if m.has_meta("turn"): var q: Array = m.get_meta("turn"); m.transform = q[0] * Transform3D(Basis(Vector3.UP, TAU * fposmod(t / q[1], 1.0)), Vector3.ZERO)
 		p.rocks.turned(n)
 
@@ -108,7 +116,7 @@ static func shape(theme: String) -> Array:
 				o.append(Shape.bone(core + out * 13, knee, 5.0, 3.6, hull)); o.append(Shape.bone(knee, foot + (foot - knee).normalized() * (14 if i != 3 else 0), 4.2, 1.5, hull)); o.append([Shape.ball(6.2, 12.4, 20), Transform3D(Basis(), knee), dark]); o.append(Shape.bone(knee.lerp(foot, .12) + out * 4.5, knee.lerp(foot, .62) + out * 3.2, 1.1, 1.1, dark))
 				o.append([Shape.cyl(7, 9, 5, 7), Transform3D(Basis(), foot + (Vector3.ZERO if i != 3 else Vector3.DOWN)), dark]); o.append([Shape.box(1.0, 1.0, 1.0), Transform3D(Basis.from_scale(Vector3.ONE * 2.6), knee + out * 5.6), lamp])
 			o.append([Shape.cyl(17, 21, 14, 7), Transform3D(Basis(), core), hull]); o.append([Shape.cyl(12, 17, 9, 7), Transform3D(Basis(), core + Vector3.UP * 11), dark]); o.append([Shape.cyl(21.4, 21.4, 1.2, 7), Transform3D(Basis(), core + Vector3.DOWN * 5), lamp]); o.append([Shape.cyl(9, 3, 16, 7), Transform3D(Basis(), core + Vector3.DOWN * 14), dark]); o.append([Shape.ball(2.8, 5.6, 16), Transform3D(Basis(), core + Vector3.DOWN * 23), lamp])
-		"colony":   # くぼみから、らせんを描いて空へ昇りつづける石。上へ行くほど大きく、まばらになる
+		"colony":   # くぼみから、らせんを描いて空へ並び、軸のまわりをめぐりつづける石 (高さは変わらない)。上へ行くほど大きく、まばらになる
 			var grey := Themes.mat(Color(.40, .39, .38), 0, 0, .95, 0); var pale := Themes.mat(Color(.62, .60, .56), 0, 0, .9, 0)
 			for part in 3:
 				var list := []

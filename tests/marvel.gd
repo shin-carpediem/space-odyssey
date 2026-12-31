@@ -9,7 +9,7 @@ var parts: Array            # n の、動かない形と回る部分
 # 調べる星。長いので、二つずつ marvel_*.gd に分ける
 func stars() -> Array: return ["水星", "月"]
 
-func trials() -> void: grow(); closed(); open_(); spin(); walk(); wait(); top(); ram()
+func trials() -> void: grow(); closed(); open_(); spin(); stir(); walk(); wait(); top(); ram()
 
 func run() -> void:
 	var only := OS.get_environment("ONLY"); var names := [only] if only else stars(); var kinds := 0
@@ -73,6 +73,21 @@ func spin() -> void:
 	if parts.size() < 2: return
 	var q = parts[1]; var was: Transform3D = q.node.transform; for i in 60: turn([])
 	check(not q.node.transform.is_equal_approx(was), "だれもいなければ回る"); check(q.at.is_equal_approx(n.transform * q.node.transform), "立つ面も、見える向きと同じに回る")
+
+func spot(far: float) -> Vector3: var d := (n.position + n.basis.x * far).normalized(); return d * (p.R + p.wade(d))   # 異物から far m の地面
+func pace(who: Array, secs: float) -> Array:   # who がそこにいるまま secs 秒: [終わりの速さ, 一コマの変わり方の最大]
+	var last: float = n.get_meta("pace", 1.0); var jump := 0.0
+	for i in int(secs * 60): turn(who); var v: float = n.get_meta("pace", 1.0); jump = maxf(jump, absf(v - last)); last = v
+	return [last, jump]
+# 人が近づくと速さがゆっくり変わり、離れるとゆっくり戻る。変わるのは決めた星だけで、船には応えない
+func stir() -> void:
+	if parts.size() < 2: return
+	var most: float = Marvels.STIR.get(p.body.theme, 1.0); var r: float = n.get_meta("r"); var up := n.position.normalized()
+	var idle := pace([], 2); var ship := pace([[n.position + up * 400, 0.0, 4.0], [spot(r + 20) + up * 40, 0.0, 4.0]], 10); var far := pace([[spot(r * 3), Footing.HEAD, 0.0]], 10)
+	var near := pace([[spot(r), Footing.HEAD, 0.0]], 20); var soon := pace([[spot(r * 3), Footing.HEAD, 0.0]], .5); var back := pace([[spot(r * 3), Footing.HEAD, 0.0]], 25)
+	print("%s 応える: ふだん %.2f 船 %.2f 遠く %.2f そば %.2f 離れて半秒 %.2f 戻り %.2f" % [title, idle[0], ship[0], far[0], near[0], soon[0], back[0]])
+	check(is_equal_approx(idle[0], 1) and absf(ship[0] - 1) < .01 and absf(far[0] - 1) < .01, "そばに人がいなければ、いつもの速さ"); check(absf(near[0] - most) < .05, "そばでは %.1f 倍の速さ (%.2f)" % [most, near[0]])
+	check(maxf(near[1], back[1]) < .03 and (most == 1 or soon[0] > lerpf(1, most, .8)), "速さは、ゆっくり変わる"); check(absf(back[0] - 1) < .02, "離れると、もとの速さに戻る (%.2f)" % back[0])
 
 # どの向きから走り込んでも、突き抜けず、埋まらず、一コマで飛ばされない
 func walk() -> void:
