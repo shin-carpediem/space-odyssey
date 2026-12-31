@@ -9,6 +9,7 @@ render_mode cull_disabled;
 uniform vec4 skin:source_color; uniform vec4 accent:source_color; uniform vec4 vein:source_color; // 鉱石 / 錆 / 結晶
 uniform float metres=16.5; uniform float wear=0.0; uniform float shine=1.0; uniform float gape=0.0; // 大きさ1が何mか / 傷み 0〜4 / 磨かれ方 / 頭の開き 0〜1
 global uniform float game_time;
+global uniform vec3 sky_up; global uniform vec3 air_sun; // 夜だけ、継ぎ目の奥の光を強める
 varying vec3 p; varying vec3 rn;
 void vertex(){ p=vec3(UV,UV2.x); rn=NORMAL; if(COLOR.g>0.8) VERTEX+=NORMAL*min(length((MODELVIEW_MATRIX*vec4(VERTEX,1.0)).xyz)*0.00016,0.09); } // 結晶は、遠いほど少しふくらませて、筋が途切れて見えないように
 void fragment(){
@@ -31,6 +32,7 @@ void fragment(){
 		c=mix(c,a,cut*(1.0-dirt*0.7)); ro=mix(ro,0.45+0.4*chip,cut); me*=1.0-cut*0.6; h=mix(h,chip*0.10-edge*0.08+g.b*0.08,cut); em+=gem*gem*cut*gape*(0.55*smoothstep(-0.80,-0.20,p.z)+0.7*line*smoothstep(-1.25,-0.3,p.z)); } // 開いた時は、奥の結晶の光が、内側の根元と筋に当たる
 	if(wear>0.0){ // 傷み: ひびが走り、段が進むほど広がって、奥の結晶の光がもれる
 		float w=abs(soft(p*3.1+11.0)-0.5)*2.0; float k=smoothstep(0.012+0.030*wear,0.0,w)*smoothstep(0.75-0.16*wear,0.95-0.16*wear,big+0.35); c*=1.0-0.8*smoothstep(0.03+0.05*wear,0.0,w)*step(0.01,wear); em+=gem*k*(0.5+0.8*wear)*(0.85+0.15*sin(game_time*(1.5+wear))); h-=k*0.2; }
+	float night=smoothstep(0.08,-0.12,dot(sky_up,air_sun)); em*=1.0+0.9*night; em+=gem*gem*night*0.075*smoothstep(0.55,0.95,seam)*smoothstep(0.32,0.6,mid)*smoothstep(-0.1,0.4,p.z); // 全身は光らせない。節の継ぎ目の奥だけ
 	c*=1.0-0.72*seam;
 	if(!FRONT_FACING) c*=0.35;
 	ALBEDO=enc(c/(1.0+0.5*dot(c,c))); EMISSION=enc(em); ROUGHNESS=ro; METALLIC=me; SPECULAR=0.5; NORMAL=bump(n,VERTEX,h*near);
