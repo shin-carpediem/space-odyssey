@@ -2,7 +2,7 @@ extends RefCounted
 # 地球の動物を一種ずつ、顔の近く・全身・10m 離れた所から撮る。 ARGS='KIND=deer,bear' で選ぶ (省くと全種)、VIEW=顔,全身,遠く,横 と、軽い体にかわる直前・直後 (境前,境後。望遠) で場所を、OLD=1 で前の姿 (ほかの星と同じ体と肌)、BACK=1 で日の反対側から
 # 顔のカメラは、頭の骨の位置から決めるので、どの体つきでも顔に寄る
 func run(t: ShotStage) -> void:
-	await t.start(); var g := t.g; var earth := t.earth; g.set_process(false); g.hud.visible = false; g.ship.visible = false
+	await t.start(); var g := t.g; var earth := t.earth; g.set_process(false); g.hud.visible = false
 	var up := t.here().normalized(); var sun: Vector3 = (g.star.position - earth.position).slide(up).normalized() * (-1.0 if t.arg("BACK") != "" else 1.0)
 	var want := t.arg("KIND", "").split(",", false); var views := t.arg("VIEW", "顔,全身,遠く").split(",")
 	for sp: Species in Species.of("earth"):

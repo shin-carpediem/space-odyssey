@@ -6,7 +6,7 @@ var base: Vector3; var face: Vector3
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.start(); g = t.g; p = t.earth; Controls.touch = t.arg("TOUCH") == "1"; if Controls.touch: g._fit_scale()
-	g.ship.position = p.position - t.here().normalized() * p.R * 1.5; base = t.here(); face = g.walker.facing; g.monsters.clear(); g.monsters.wait = 1e9; g.fauna.wait = 1e9; await t.secs(8)
+	base = t.here(); face = g.walker.facing; g.monsters.clear(); g.monsters.wait = 1e9; g.fauna.wait = 1e9; await t.secs(8)
 	g.monsters.spawn(p, "懸層岩", (base + face * 105.0).normalized() * p.R, -face).slam = 1e9; await t.secs(8)   # 裂け目が初めて開く時の支度は、どの版にもある。先に済ませ、二種の分だけを比べる
 	for q in TURNS: await turn(q)
 	print("PERF 済み / 計 1 秒")   # 計る道具への、終わりの合図。末尾が「秒」の行だけが記録に残る

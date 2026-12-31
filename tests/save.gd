@@ -35,7 +35,7 @@ func run() -> void:
 	write('{"sys":1,"visited":{"1":true},"broken":{"tree:1:2:0:5:5:3":true},"craters":{"1:2":[[0.1,0.7,0.7,20,8]]}}')   # 山に谷が刻まれる前の、地球での記録
 	await boot(true, false); var stood := true
 	for i in 60: await frames(1); var at: Vector3 = g.walker.pos - g.near.position; stood = stood and absf(at.length() - g.near.R - g.near.wade(at.normalized())) < .7
-	check(g.mode == g.Mode.WALK and stood and absf(g.ship.position.distance_to(g.near.position) - g.near.R - g.near.ground((g.ship.position - g.near.position).normalized())) < 4, "以前の記録でも、地中や空中ではなく地面から始まる")
+	check(g.mode == g.Mode.WALK and stood, "以前の記録でも、地中や空中ではなく地面から始まる")
 
 	title = "始まる場所"   # 記録に場所はない。初めてでも続きでも、東京のすぐ外から始まる
 	var spot := func() -> Vector3: return g.walker.pos - g.near.position

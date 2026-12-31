@@ -5,7 +5,7 @@ func parts() -> void:
 
 func hills(p: Planet, i: int) -> void:
 	var q: City = p.cities[i]; title = "起伏する街 %s %s" % [p.body.name, q.title]; await clean(p)
-	g.mode = g.Mode.FLY; await ship_at(p, off(q, q.span() + 60), 30); check(await until(func(): return raised(q), 60), "街が立ち終わる")
+	g.mode = g.Mode.FLY; await fly_at(p, off(q, q.span() + 60), 30); check(await until(func(): return raised(q), 60), "街が立ち終わる")
 	var foot := func(d: Vector3) -> float: return p.height(d) - q.h
 	var gap := 0.0; var bury := 0.0; var low := 0.0; var high := 0.0
 	for k in 720:   # 目盛りの間も調べる
@@ -21,7 +21,7 @@ func hills(p: Planet, i: int) -> void:
 			var eye: Vector3 = d * (q.R + p.height(d) + 1.7); check(q.holds(eye) and f.outside(eye).length() > eye.length(), "縁の内の地面は街の中で、飛び散った物も入れない %.0f" % foot.call(d))
 		var out := off(q, q.span() + 1, a); var eye := out * (q.R + p.height(out) + 1.7); check(not q.holds(eye) and f.outside(eye) == eye, "すぐ外は街の外")
 	for a in [low, high]:
-		var d := off(q, q.span() + 45, a); g.near = p; g.ship.show_outside(); g.mode = g.Mode.WALK; await stand(d * p.R); await look(q.at(0, 0, 30).origin); await secs(.5)
+		var d := off(q, q.span() + 45, a); g.near = p; g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; await stand(d * p.R); await look(q.at(0, 0, 30).origin); await secs(.5)
 		if p.height(d) < p.sea + 1: continue
 		for n in ["巨星隕墜", "暗黒太陽崩壊"]:
 			var was := look_of(p, q); pick(n); var n0 := m.casts; m.cast(); check(await until(func(): return m.casts == n0 + 1, 4), n + " が放たれる"); check(m.haven._ring(q) != null, "囲む")

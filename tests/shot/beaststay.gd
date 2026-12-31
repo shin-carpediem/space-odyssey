@@ -8,7 +8,7 @@ var base: Vector3; var face: Vector3; var side: Vector3; var f; var k: String; v
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.start(); g = t.g; p = t.earth; Controls.touch = t.arg("TOUCH") == "1"; if Controls.touch: g._fit_scale()
-	g.ship.position = p.position - t.here().normalized() * p.R * 1.5; base = t.here(); face = g.walker.facing; side = face.cross(base.normalized()).normalized(); k = t.arg("K", "鉱脈蛇"); act = t.arg("DO", "立つ")
+	base = t.here(); face = g.walker.facing; side = face.cross(base.normalized()).normalized(); k = t.arg("K", "鉱脈蛇"); act = t.arg("DO", "立つ")
 	if act not in ["立つ", "転がり", "擦り"] or t.arg("SIDE") == "1": await t.stand(base + side * 45)   # 当たる所の外。飛ばされると、立つ所が毎回変わる
 	for i in 2:
 		await t.until(func(): return p.pending.is_empty() and p.done.is_empty(), 10); g.magic._break(p, p.things_near(base, 260).filter(func(q): return q.kind != Fragile.BUILDING), false); await t.secs(1)

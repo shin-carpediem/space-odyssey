@@ -3,7 +3,6 @@ extends RefCounted
 var t: ShotStage; var g: Game; var base: Vector3
 func run(stage: ShotStage) -> void:
 	t = stage; await t.start(); var at := t.arg("AT", "50,60").split_floats(","); g = t.g; g.hud.visible = false
-	g.ship.position = t.earth.position - t.here().normalized() * t.earth.R * 1.5   # 船は星の裏へ。写り込まず、二種が船をよけもしない
 	base = t.meadow(t.earth, Planet.latlon(at[0], at[1])); base *= t.earth.R + t.earth.ground(base); await t.stand(base); await t.secs(2)
 	if t.arg("H") == "夜": g.star.position = t.earth.position - t.here().normalized() * 60000
 	if t.arg("DO") != "": g.magic._break(t.earth, t.earth.things_near(t.here(), 70).filter(func(q): return q.kind in [Fragile.TREE, Fragile.ROCK]), false); await t.secs(3)   # 人の目からの見通しをよくする

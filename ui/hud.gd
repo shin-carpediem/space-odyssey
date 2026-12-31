@@ -115,7 +115,6 @@ func mark(key: Object, pos: Vector3, label: String, col: Color, far: float) -> v
 # 印と名は、視線の近くにあるものだけ。近いほど濃く、遠いほど淡い。板やボタンや、先に置いた名札には重ねない
 func _draw_marks() -> void:
 	var o := []; var mid := c.size / 2; var was := _seen; _seen = {}
-	if g.mode == Game.Mode.FLY: mid = _aim()
 	for m in marks:
 		if g.cam.is_position_behind(m[1]): continue
 		var s := g.cam.unproject_position(m[1]); var off := s.distance_to(mid) / (c.size.y * .5)
@@ -146,10 +145,6 @@ func _threat(pos: Vector3, col: Color) -> void:
 	var s := c.size / 2 + v * c.size.y * .34
 	c.draw_primitive(PackedVector2Array([s + v * 14, s + v.orthogonal() * 7, s - v.orthogonal() * 7]), [col, col, col], [])
 
-func _aim() -> Vector2:   # 船の鼻先が向いている、画面の点
-	var at: Vector3 = g.ship.position - g.ship.basis.z * 700
-	return c.size / 2 if g.cam.is_position_behind(at) else g.cam.unproject_position(at)
-
 # 速さと高さは、数字ではなく目盛りの伸び (0〜1) で見せる。遅い所・低い所ほど細かく伸びる
 static func speed_k(v: float) -> float: return pow(clampf(absf(v) / (Loft.TOP * .7), 0, 1), .6)
 static func alt_k(v: float) -> float: return pow(clampf(v / Loft.TOP, 0, 1), .6)
@@ -172,7 +167,6 @@ func _draw_hud() -> void:
 		text(c, Vector2(sz.x / 2, sz.y / 2), "画面に触れて操作を始める" if DisplayServer.is_touchscreen_available() else "画面をクリックして操作を始める", 28, Color.WHITE, true)
 	var me: Vector3 = g.cam.position
 	var walking: bool = g.on_foot()
-	var pit: bool = g.ship.pit.visible
 	marks.clear()
 	if g.near:
 		var p := g.near
@@ -194,12 +188,10 @@ func _draw_hud() -> void:
 		for d in g.near.doors:
 			var dd := me.distance_to(g.near.position + d.position)
 			if dd < 800 and dd > 12: mark(d, g.near.position + d.position + d.basis.y * 5, "扉", Color(1, .8, .5), 800)
-	if walking and me.distance_to(g.ship.position) > 12: mark(g.ship, g.ship.position, "宇宙船", Color(.7, 1, .7), 5000)
 	# 名札より先に決まっている所: 技の板、説明、計器、ボタン、案内、せりふ
 	taken = [Rect2(28, 24, 310, _magic_h()), credit.get_rect()] + _pads()
-	if pit: taken.append(Rect2(0, sz.y * .6, sz.x, sz.y * .4))
 	var pr: String = g.prompt(); var pw := width(pr, 22) / 2 + 12
-	var pat := Vector2(sz.x / 2, sz.y * (.55 if pit else .88))
+	var pat := Vector2(sz.x / 2, sz.y * .88)
 	for b in _pads(): if b.intersects(Rect2(pat.x - pw, pat.y - 24, pw * 2, 34)): pat.x = b.position.x - pw - 10   # 長い案内は、ボタンの左へ寄せる
 	if pr != "": taken.append(Rect2(pat.x - pw, pat.y - 24, pw * 2, 34))
 	var lines := []; var y := 70.0 if sz.x > 1500 else 190.0   # 文字を大きくすると左右の欄にぶつかるので下げる
@@ -220,16 +212,7 @@ func _draw_hud() -> void:
 			var at := g.cam.unproject_position(g.near.position + aim.heart())
 			for i in 4: var d := Vector2(1, 0).rotated(i * PI / 2 + PI / 4); c.draw_line(at + d * 26, at + d * 40, Color(1, .85, .4, .9), 3)
 	# 照準
-	if walking: disc(c, sz / 2, 2, Color(1, 1, 1, .7))
-	elif g.mode == Game.Mode.FLY:
-		var s := _aim()
-		ring(c, s, 13, Color(CY, .8), 1.5)
-		disc(c, s, 1.8, CY)
-	# 計器
-	if not walking and not pit:
-		var at := Vector2(40 if Controls.touch else sz.x - 250, sz.y - 84)
-		bar(at, 180, speed_k(g.ship.speed), CY, "速度")
-		bar(at + Vector2(0, 24), 180, alt_k(maxf(0, g.alt)), Color(1, .76, .35), "高度")
+	if walking or g.mode == Game.Mode.FLY: disc(c, sz / 2, 2, Color(1, 1, 1, .7))
 	if pr != "": caption(pat, pr, 22)
 	for l in lines: caption(Vector2(sz.x / 2, l[1]), l[0], 20, Color(1, 1, 1, l[2]))
 	if help_a > 0:

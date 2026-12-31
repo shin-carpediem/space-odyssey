@@ -171,8 +171,8 @@ func old_save() -> void:
 		g.progress.scars.broken = {"b:%s:%d:0" % [key, i]: true, "b:%s:%d:12" % [key, i]: true, "xb:%s:%d:3" % [key, i]: true, "rock:%s:2:3:4:1" % key: true}
 		g.progress.scars.craters = {key: [[c.center.x, c.center.y, c.center.z, 40, 12]]}; g.progress.scars.wrecks = {key: [[c.center.x, c.center.y, c.center.z, 30]]}
 		p = remade(b.name); await frames(3); c = p.lots[i]
-		await ship_at(p, c.center, 60); await frames(30)
-		check(g.ship.position.distance_to(p.position) - p.R > p.ground((g.ship.position - p.position).normalized()), p.body.name + ": なくなった街の上から飛べる")
+		await fly_at(p, c.center, 60); await frames(30)
+		check(g.bird.position.distance_to(p.position) - p.R > p.ground((g.bird.position - p.position).normalized()), p.body.name + ": なくなった街の上から飛べる")
 		var spot := c.center; var t := c.east
 		for k in 400: spot = (c.center + t.rotated(c.center, k * 2.4) * sqrt(k) * 8 / p.R).normalized(); if p.height(spot) > p.sea + 2 and p.normal_at(spot).dot(spot) > .9 and p.push_out(spot * (p.R + p.height(spot)), 12) == spot * (p.R + p.height(spot)): break
 		await land(p, spot); await hold([KEY_W], 1.5); var at: Vector3 = g.walker.pos - p.position

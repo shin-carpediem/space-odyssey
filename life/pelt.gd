@@ -21,11 +21,12 @@ const LOOK := {
 }
 static var _skins := {}      # 体型 -> [毛つきの体, 体だけ, 目, 遠く]
 
-static func sculpt(sp: Species) -> Node3D:
-	var m := sp.model(); var k: Dictionary = LOOK[m]
+static func sculpt(sp: Species) -> Node3D: return dress(sp.model(), LOOK[sp.model()], sp.size)
+# 体型 m に、見た目 k の肌を着せる。size は、実際に置く大きさ
+static func dress(m: String, k: Dictionary, size: float) -> Node3D:
 	var n: Node3D = load("res://creatures/earth/%s.glb" % m).instantiate()
 	var near: MeshInstance3D = n.find_child("near", true, false); var far: MeshInstance3D = n.find_child("far", true, false); var mats := _skin(m, k)
-	var edge := FAR * maxf(sp.size, .7); var shell: float = k.near + sp.size if k.get("fur", 0.0) > 0 else 0.0
+	var edge := FAR * maxf(size, .7); var shell: float = k.near + size if k.get("fur", 0.0) > 0 else 0.0
 	for i in near.mesh.get_surface_count(): near.set_surface_override_material(i, mats[1 if i == 0 else 2])
 	far.set_surface_override_material(0, mats[3]); far.visibility_range_begin = edge; near.visibility_range_end = edge
 	var shade: MeshInstance3D = far.duplicate(); far.get_parent().add_child(shade); shade.name = "shade"; shade.visibility_range_begin = 0; shade.visibility_range_end = edge   # 近くの体の影も、軽い体が落とす
@@ -39,7 +40,7 @@ static func sculpt(sp: Species) -> Node3D:
 static func warm(cam: Node3D) -> void:
 	for m in LOOK: for f in [".glb", ".png", "_far.png"]: ResourceLoader.load_threaded_request("res://creatures/earth/" + m + f)
 	var root := Fx.glimpse(cam, true)
-	for sh in ["pelt", "pelt_shell", "pelt_far", "eyeball"]:
+	for sh in ["pelt", "pelt_shell", "pelt_far", "eyeball", "feather"]:
 		var n := Fx.part(root, Fx._keep("quad", func(): return QuadMesh.new()), sh, Color.WHITE); n.scale = Vector3.ONE * 1e-5
 		if sh == "pelt_far": n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON   # 影はこれが落とす
 
@@ -56,5 +57,5 @@ static func _skin(m: String, k: Dictionary) -> Array:
 	for i in int(k.get("n", 0)):
 		var s := Shape.shader("pelt_shell", same.merged({"strand": load("res://creatures/earth/strand.png"), "at": (i + 1.0) / k.n, "fur": k.fur, "comb": k.comb, "fine": k.fine, "ends": k.near}))
 		s.render_priority = i - 40; last.next_pass = s; last = s   # 内側の層から順に重ねる
-	_skins[m] = [furry, Shape.shader("pelt", same), Shape.shader("eyeball", {"iris": Color(k.iris), "pupil": k.pupil}), Shape.shader("pelt_far", {"pelt": load("res://creatures/earth/%s_far.png" % m), "sheen": k.get("sheen", .25)})]
+	_skins[m] = [furry, Shape.shader(k.get("skin", "pelt"), same), Shape.shader("eyeball", {"iris": Color(k.iris), "pupil": k.pupil}), Shape.shader("pelt_far", {"pelt": load("res://creatures/earth/%s_far.png" % m), "sheen": k.get("sheen", .25)})]
 	return _skins[m]

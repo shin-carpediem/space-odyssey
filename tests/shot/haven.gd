@@ -8,9 +8,8 @@ var t: ShotStage; var g: Game; var p: Planet; var c: City; var pin := Vector3.ZE
 func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, false); g = t.g; t.m = g.magic; t.earth = t.planet("地球"); g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	p = t.planet(t.arg("WORLD", "地球")); c = p.cities[int(t.arg("CITY", "0"))]; var far := float(t.arg("FAR", "90")); var high := float(t.arg("HIGH", "0"))
-	if p != g.near: g.mode = g.Mode.FLY; await t.ship_at(p, off(c.span() + far), 30); g.ship.show_outside(); g.mode = g.Mode.WALK
+	if p != g.near: g.mode = g.Mode.FLY; await t.fly_at(p, off(c.span() + far), 30); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK
 	relight(-40.0 if t.arg("NIGHT", "") != "" else float(t.arg("SUN", "45")))
-	g.ship.position = p.position - c.origin()   # 船を写さない
 	pin = off(c.span() + far) * p.R; pin = pin.normalized() * (p.R + p.ground(pin.normalized()) + high); goal = c.at(0, 0, float(t.arg("TALL", "30"))).origin
 	if t.arg("WEIGHT", "") != "": await weigh(); return
 	if t.arg("HUSH", "") != "": await hush(); return

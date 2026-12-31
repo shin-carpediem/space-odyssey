@@ -89,7 +89,7 @@ class Skin:   # 塗る点の並び。p 位置、n 面の向き、flow 毛の流�
 class Body:
     def __init__(s, focus, zoom=2.4, reach=.3, h=.009, tris=5200, far=700, res=1024):
         s.focus, s.zoom, s.reach, s.h, s.tris, s.far, s.res = V(0, *focus), zoom, reach, h, tris, far, res
-        s.bone_at = {"root": (None, V(0, 0, 0))}; s.parts = []; s.eyes = []; s.blades = []; s.swatch = {}; s.name = ""; s.ripple = None; s.skip, s.thick = 4, 3.0
+        s.bone_at = {"root": (None, V(0, 0, 0))}; s.parts = []; s.eyes = []; s.blades = []; s.swatch = {}; s.name = ""; s.ripple = None; s.skip, s.thick = 4, 3.0; s.soft = 0.0
         r = np.linspace(0, 8, 4000); g = 1 + (zoom - 1) * (1 - smooth(reach * .5, reach * 1.6, r)); s._r = r; s._g = np.concatenate([[0], np.cumsum((g[1:] + g[:-1]) / 2 * np.diff(r))])
     def warp(s, p): d = p - s.focus; r = np.linalg.norm(d, axis=1); return s.focus + d * (np.interp(r, s._r, s._g) / np.maximum(r, 1e-9))[:, None]
     def unwarp(s, p): d = p - s.focus; r = np.linalg.norm(d, axis=1); return s.focus + d * (np.interp(r, s._g, s._r) / np.maximum(r, 1e-9))[:, None]
@@ -149,6 +149,16 @@ class Body:
         ao = np.zeros(len(p))
         for r, w in ((.012, .22), (.03, .26), (.07, .28), (.15, .24)): ao += w * np.clip(1 - (s.field(p + n * r, .2) + .0) / r, 0, 1)
         return Skin(p, n, tangent(F, n), ao, T, names, 0)
+
+def snug(b, span, hug=True):   # span の番の羽 (二点だけの短いもの) を、彫った面に沿わせる。根もとは肌に差し、先は面から元の浮き分だけ離す。曲げても離れないよう、骨の割合も肌と同じにする。hug でなければ、先は肌を離れてまっすぐ伸びる
+    own = [b.blades[i] for i in span]; a = np.array([q[1][0] for q in own]); e = np.array([q[1][-1] for q in own]); L = np.linalg.norm(e - a, axis=1)
+    def land(p):
+        for _ in range(5): n = b.normal(p); p = p - n * b.field(p)[:, None]
+        return p, b.normal(p)
+    p, n = land(a); d = e - a; W = b.weights(p); p[:, 0] = np.maximum(p[:, 0], 0)
+    if hug: d = unit(d - n * (d * n).sum(1, keepdims=True)); t, m = land(p + d * L[:, None]); sag = np.maximum(((land((p + t) / 2)[0] - (p + t) / 2) * n).sum(1, keepdims=True), 0); p, t = p + n * sag, t + m * sag   # 丸い肌では、羽のまん中が沈まない高さまで浮かす
+    else: t, m = p + d, n
+    for i, (j, q) in enumerate(zip(span, own)): b.blades[j] = (W[i], [p[i] - n[i] * .003, t[i] + m[i] * (.0025 + .05 * L[i])], q[2], n[i], *q[4:])
 
 def tangent(f, n): f = f - (f * n).sum(1, keepdims=True) * n; return unit(np.where(np.linalg.norm(f, axis=1, keepdims=True) < 1e-4, np.cross(n, V(1, .3, .2)), f))
 
@@ -218,10 +228,12 @@ def blades(body, names, size):
     for bone, pts, wide, face, key, both, taper, gloss in body.blades:
         c = spline(pts, 2) if len(pts) > 2 else np.array(pts, float); m = len(c); T = unit(np.gradient(c, axis=0)); S = unit(np.cross(T, unit(V(*face)))); N = unit(np.cross(S, T)); u = np.linspace(0, 1, m); w = wide * taper(u); x0, x1, *split = body.swatch[key][1:]
         for sg in ((1, -1) if both else (1,)):
-            k = V(sg, 1, 1); p = np.r_[c - S * w[:, None], c + S * w[:, None]] * k; uvv = np.stack([np.tile(x0 + (x1 - x0) * (.02 + .96 * u), 2), np.repeat([1 - (SW - 3) / size, 1 - 3 / size], m)], 1); W = np.zeros((2 * m, len(names))); bn = [bone] * m if isinstance(bone, str) else bone(u)
+            k = V(sg, 1, 1); p = np.r_[c - S * w[:, None], c + S * w[:, None]] * k; uvv = np.stack([np.tile(x0 + (x1 - x0) * (.02 + .96 * u), 2), np.repeat([1 - (SW - 3) / size, 1 - 3 / size], m)], 1); W = np.zeros((2 * m, len(names))); bn = [] if isinstance(bone, np.ndarray) else [bone] * m if isinstance(bone, str) else bone(u)
+            if isinstance(bone, np.ndarray): W[:, np.arange(len(names)) if sg > 0 else flip(names)] = bone   # 骨の割合を、そのまま渡された
             for j, b in enumerate(list(bn) * 2): b = b if sg > 0 else left(b); W[j, names.index(b)] = 1
             i = np.arange(m - 1); tri = np.r_[np.stack([i, i + 1, i + m], 1), np.stack([i + 1, i + m + 1, i + m], 1)]; tri = tri if sg > 0 else tri[:, ::-1]
-            for key2, val in (("p", p), ("n", np.r_[N, N] * k), ("t", np.r_[T, T] * k), ("uv", uvv), ("col", np.c_[np.tile(u * bool(split), 2), np.tile([gloss, 1, 1], (2 * m, 1))]), ("W", W), ("f", tri + base)): out[key2].append(val)   # 色の B=1 は、薄い葉 (両面を描き、裏も照らす)。R は根もとから先までの位置で、毛束を先へ向かって細い毛に割る
+            tilt = np.r_[-S, S] * body.soft; tone = 1 - body.soft * (len(out["p"]) * .618 % 1)   # soft: 面を左右へ丸め、A に一枚ごとの明るさを入れる
+            for key2, val in (("p", p), ("n", unit(np.r_[N, N] + tilt) * k), ("t", np.r_[T, T] * k), ("uv", uvv), ("col", np.c_[np.tile(u * float(split[0] if split else 0), 2), np.tile([gloss, 1, tone], (2 * m, 1))]), ("W", W), ("f", tri + base)): out[key2].append(val)   # 色の B=1 は、薄い葉 (両面を描き、裏も照らす)。R は根もとから先までの位置で、毛束を先へ向かって細い毛に割る
             base += 2 * m
     return {k: np.concatenate(v) for k, v in out.items()}
 

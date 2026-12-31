@@ -114,7 +114,7 @@ func _process(dt: float) -> void:
 	if g.near == null: return
 	_look -= dt
 	if _look <= 0: _look = 1 / 15.0; _listen()   # まわりを見るのは毎秒 15 回。大きさは毎コマなめらかに動かす
-	_hall = lerpf(_hall, _deep, 1 - exp(-dt / .6)); _open = move_toward(_open, float(g.on_foot()), dt / 1.5)
+	_hall = lerpf(_hall, _deep, 1 - exp(-dt / .6)); _open = 1
 	for n in voices: voices[n].tick(dt, 1.4 if n in ["wind_low", "own", "insects", "rain"] else .8)
 	_muffle(g.near.body.atmo == Color.BLACK)
 	spells.surround(g.near.body.atmo == Color.BLACK, _open, _hall)
@@ -131,13 +131,14 @@ func _listen() -> void:
 	var out := thick * (1 - _hall)
 	var gust := _gust(_t); var storm := maxf(g.heavens.gale, g.heavens.rain * .5)
 	var high := smoothstep(25, 260, tall if foot else tall * .7)
-	var blow := clampf(.1 + .5 * high + .7 * storm, 0, 1)   # 風の強さ
+	var rush := 0.0 if foot else smoothstep(20, 420, g.bird.speed)   # 飛ぶ速さで切る風
+	var blow := clampf(.1 + .5 * high + .7 * storm + .8 * rush, 0, 1)   # 風の強さ
 	var sea := 0.0; var wood := 0.0
 	for f in _field: sea += f[0] / FIELD; wood += f[1] / FIELD
 	var low := smoothstep(90, 10, me.length() - p.R - (p.ground(up) if p.landable else 0.0))   # 地面の近さ
 	var rain := smoothstep(.05, .8, g.heavens.rain)
 	_aim("wind_low", out * lerpf(.4, 1, blow) * smoothstep(.15 - blow * .4, .9, gust) * .75)
-	_aim("wind_high", out * smoothstep(.3, 1, blow) * lerpf(.35, 1, gust) * .65)
+	_aim("wind_high", out * smoothstep(.3, 1, blow) * lerpf(lerpf(.35, 1, gust), 1, rush) * (.65 + .5 * rush))
 	_aim("leaves", out * low * wood * lerpf(smoothstep(.25, 1, gust), 1, storm) * lerpf(.55, .8, blow))
 	_aim("waves", out * low * smoothstep(0, .35, sea) * lerpf(1, .35, smoothstep(.7, 1, sea)) * .5)
 	_aim("rain", out * rain * .55)
@@ -153,7 +154,6 @@ func _listen() -> void:
 		if key != "": own.tune(key); own.player.pitch_scale = lerpf(.9, 1.1, fposmod(p.body.seed * .618, 1))   # 同じ文明の星でも、星ごとに高さが違う
 	var reach := thick if p.body.atmo != Color.BLACK else float(foot)
 	_aim("own", reach * low * (1 - _hall) * .32 if key != "" and own.name == key else 0.0)
-	_aim("cabin", (1 - _open) * lerpf(.2, .3, clampf(g.ship.speed / 2000, 0, 1)))
 
 # 風の強まりと凪の波。0〜1
 static func _gust(t: float) -> float: return .5 + .5 * sin(t * .23 + 2 * sin(t * .071))

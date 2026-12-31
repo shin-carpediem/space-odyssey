@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 野にある大きな岩: 人も船も中へ入れず、上に立て、割れれば割れた形に当たる。草木、動物、モンスターが尋ねる地面は変わらない
+# 野にある大きな岩: 人も鳥も中へ入れず、上に立て、割れれば割れた形に当たる。草木、動物、モンスターが尋ねる地面は変わらない
 const DT := 1.0 / 60
 var ONLY := OS.get_environment("ONLY")
 var p: Planet
@@ -8,7 +8,7 @@ func run() -> void:
 	await boot(); g.fauna.wait = 1e9
 	for q: Planet in g.planets.filter(func(q): return q.landable and (ONLY == "" or q.body.name in ONLY)): p = q; await field(q)
 	if ONLY and not "地球" in ONLY: return
-	p = planet("地球"); await ship_at(p, meadow_(p), 60); await calm_down()
+	p = planet("地球"); await fly_at(p, meadow_(p), 60); await calm_down()
 	await landing(); await broken(); await saved()
 
 func calm_down() -> void: await settled(p)
@@ -17,7 +17,7 @@ func meadow_(q: Planet) -> Vector3:   # 街、遺構、自然遺産から離れ�
 		var d := Vector3(sin(i * 1.3), sin(i * 2.7) * .7, cos(i * 1.9)).normalized(); var h := q.height(d)
 		if h > q.sea + 6 and not q.in_city(d, 150) and q.normal_at(d).dot(d) > .97 and (q.rocks == null or not q.rocks.near(d * (q.R + h), 200)) and not q.ruin_near(d * q.R, 200): return d
 	return Vector3.UP
-func all_rocks() -> Array: return p.things_near(g.ship.position - p.position, 300).filter(func(f): return f.kind == Fragile.ROCK and p.stands(f))
+func all_rocks() -> Array: return p.things_near(g.bird.position - p.position, 300).filter(func(f): return f.kind == Fragile.ROCK and p.stands(f))
 func solid_ones() -> Array: return all_rocks().filter(func(f): return p._stony.values().any(func(l): return f in l))
 func tall(f: Fragile) -> float: return (f.mesh().get_aabb().end.y * f.at.basis.x.length() - .15)
 
@@ -59,7 +59,7 @@ func crown(f: Fragile) -> Vector3:
 func floor_at(at: Vector3) -> Vector3: return at.normalized() * (p.R + p.wade(at.normalized()))
 
 func field(q: Planet) -> void:
-	title = q.body.name; await ship_at(q, meadow_(q), 60); await calm_down()
+	title = q.body.name; await fly_at(q, meadow_(q), 60); await calm_down()
 	var big := solid_ones().filter(func(f): return f.at.basis.x.length() > 2 and p.normal_at(f.pos().normalized()).dot(f.pos().normalized()) > .93).slice(0, 3); var mid := solid_ones().filter(func(f): return f.at.basis.x.length() < 1.4).slice(0, 2)
 	check(big.size() >= 2 and mid.size() == 2, "試す岩がある %d %d" % [big.size(), mid.size()])
 	for f: Fragile in big + mid:
@@ -78,22 +78,22 @@ func field(q: Planet) -> void:
 		var a := walk(w, w, .5); check(a[1] == 0 and not buried(a[0]), "岩の中に置かれても、外か上へ出る"); if w.distance_to(c) < c.distance_to(base) + .1: check(leave(a[0], floor_at(c + up.cross(Vector3(.3, .8, .5)).normalized() * 20), 30) > 3, "そこから歩いて離れられる")
 	var hit := 0; var side := up.cross(Vector3(.3, .8, .5)).normalized()
 	c = f.pos(); up = c.normalized()
-	for i in 8:   # 船は、低く飛んで来ても突き抜けない
+	for i in 8:   # 鳥は、低く飛んで来ても突き抜けない
 		var way := side.rotated(up, i * TAU / 8); var at := c + up * tall(f) * .5 - way * 45
 		for k in 25:
 			var next := p.crags(at).glide(at, at + way * 4.3, 4.0); if p.crags(next).sight(at, next, 0.0) != next: hit += 1
 			at = next
-	eq(hit, 0, "船は、秒速 260m でも岩を通りぬけない")
+	eq(hit, 0, "鳥は、秒速 260m でも岩を通りぬけない")
 
 func landing() -> void:
 	title = "着陸"; var f: Fragile = solid_ones().filter(func(q): return q.at.basis.x.length() > 2)[0]; var up := f.pos().normalized()
-	await ship_at(p, up, 30); await tap(KEY_F); check(await until(func(): return g.mode == g.Mode.WALK, 5), "岩の真上でも着陸できる")
-	var ship: Vector3 = g.ship.position - p.position; var me: Vector3 = g.walker.pos - p.position
-	check(not p.crags(ship).beside(ship, 4) and ship.distance_to(f.pos()) < 60 and absf(ship.length() - p.R - p.ground(ship.normalized()) - 1.5) < .1, "岩に触れず、すぐ脇の地面に降りる %.0f m" % ship.distance_to(f.pos()))
+	await fly_at(p, up, 30); await tap(KEY_F); check(await until(func(): return g.mode == g.Mode.WALK, 5), "岩の真上でも降りられる")
+	var foot: Vector3 = g.bird._goal; var me: Vector3 = g.walker.pos - p.position
+	check(not p.crags(foot).beside(foot, 4) and foot.distance_to(f.pos()) < 60 and absf(foot.length() - p.R - p.ground(foot.normalized())) < .1, "岩に触れず、すぐ脇の地面に降りる %.0f m" % foot.distance_to(f.pos()))
 	check(not buried(me), "降りた人も、岩の外にいる"); await boarded()
-	var at := up * (f.pos().length() + tall(f) * .5); var way := up.cross(Vector3(.3, .8, .5)).normalized(); g.ship.position = p.position + at - way * 40; g.ship.vel = way * 90; g.ship.speed = 90; var near := INF
-	for i in 60: var was: Vector3 = g.ship.position; g.ship.position += way * 1.5; g._bump(was); near = minf(near, p.crags(at).reach(g.ship.position - p.position, way, 60.0))
-	check(near > 1, "飛んで来た船は、岩の手前で止まるか、越える %.1f m" % near)
+	var at := up * (f.pos().length() + tall(f) * .5); var way := up.cross(Vector3(.3, .8, .5)).normalized(); g.bird.position = p.position + at - way * 40; g.bird.vel = way * 90; g.bird.speed = 90; var near := INF
+	for i in 60: var was: Vector3 = g.bird.position; g.bird.position += way * 1.5; g._bump(was); near = minf(near, p.crags(at).reach(g.bird.position - p.position, way, 60.0))
+	check(near > 1, "飛んで来た鳥は、岩の手前で止まるか、越える %.1f m" % near)
 
 func broken() -> void:
 	title = "割れた岩"; var all := solid_ones().filter(func(q): return q.at.basis.x.length() > 2); var f: Fragile = all[0]; var up := f.pos().normalized(); var rock := func() -> Array: return p.crags(f.pos()).field.filter(func(q): return q.at.origin.distance_to(f.pos()) < .01)

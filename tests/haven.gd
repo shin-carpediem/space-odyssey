@@ -180,6 +180,6 @@ func marks() -> void:
 
 func elsewhere() -> void:
 	title = "ほかの星"
-	var p := planet("火星"); var q: City = p.cities[0]; await clean(earth); g.mode = g.Mode.FLY; await ship_at(p, off(q, q.span() + 60), 30); check(await until(func(): return raised(q), 40), "街が立ち終わる")
-	g.ship.show_outside(); g.mode = g.Mode.WALK; await stand(off(q, q.span() + 60) * p.R); await look(q.origin()); await frames(5)
+	var p := planet("火星"); var q: City = p.cities[0]; await clean(earth); g.mode = g.Mode.FLY; await fly_at(p, off(q, q.span() + 60), 30); check(await until(func(): return raised(q), 40), "街が立ち終わる")
+	g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; await stand(off(q, q.span() + 60) * p.R); await look(q.origin()); await frames(5)
 	var was := look_of(p, q); pick("暗黒太陽崩壊"); m.cast(); await secs(1.2); check(m.haven._ring(q) != null, "囲む"); await until(func(): return stages() == 0, 12); await secs(1); same(p, q, was, "火星の街")

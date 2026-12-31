@@ -17,10 +17,12 @@ func run() -> void:
 		var d: Dictionary = JSON.parse_string(JSON.stringify(Resume.pack(g))); await boot(false, false); check(Resume.return_to(g, d), "控えから置ける"); await frames(5); return d
 	var was: Dictionary = await again.call(); p = planet("地球"); from = Vector3(was.at[0], was.at[1], was.at[2])
 	check(g.on_foot() and g.near == p and (g.walker.pos - p.position).distance_to(from) < 2 and absf(g.walker.pitch - .3) < .01 and absf(g.clock - 777) < 2 and g.magic.current.name == was.spell, "歩いていた所、向き、時刻、技が続く (%.2f m)" % (g.walker.pos - p.position).distance_to(from))
-	check((g.ship.position - p.position).distance_to(Vector3(was.ship[0], was.ship[1], was.ship[2])) < 3, "船は、停めた所にある")
-	await boarded(); await ship_at(p, Vector3(.3, .5, .8), 900); was = await again.call(); p = planet("地球"); from = Vector3(was.ship[0], was.ship[1], was.ship[2])
-	check(g.mode == g.Mode.FLY and (g.ship.position - p.position).distance_to(from) < 60, "飛んでいた所が続く (%.1f m)" % (g.ship.position - p.position).distance_to(from))
-	for bad in [{}, was.merged({"sys": 0.0}, true), was.merged({"sys": 1.0, "p": 4.0}, true), was.merged({"ship": [0, 9000, 0]}, true), was.merged({"at": []}, true)]: check(not Resume.return_to(g, bad), "読めない控えと、よその星や宇宙の控えでは、東京から始める")
+	check(not was.has("ship"), "鳥のいた所は、控えに残さない")
+	await boarded(); await fly_at(p, Vector3(.3, .5, .8), 900); was = await again.call(); p = planet("地球"); from = Vector3(was.at[0], was.at[1], was.at[2])
+	check(g.mode == g.Mode.FLY and (g.bird.position - p.position).distance_to(from) < 60, "飛んでいた所が、鳥の背から続く (%.1f m)" % (g.bird.position - p.position).distance_to(from))
+	var old := was.merged({"at": [1, 2, 3], "ship": was.at, "nose": was.face, "top": [0, 1, 0], "pit": true}, true); await boot(false, false); p = planet("地球"); check(Resume.return_to(g, old) and g.mode == g.Mode.FLY and (g.bird.position - p.position).distance_to(from) < 60, "鳥に替わる前の、飛んでいた控えも読める")
+	old.walk = true; old.at = old.ship; old.ship = [0, 0, 0]; await boot(false, false); check(Resume.return_to(g, old) and g.on_foot(), "鳥に替わる前の、歩いていた控えも読める")
+	for bad in [{}, was.merged({"sys": 0.0}, true), was.merged({"sys": 1.0, "p": 4.0}, true), was.merged({"at": [0, 9000, 0]}, true), was.merged({"at": []}, true)]: check(not Resume.return_to(g, bad), "読めない控えと、よその星や宇宙の控えでは、東京から始める")
 	var r := Resume.new(); var text := JSON.stringify(was); var seen: Array = [0, 1, 2, 3, 4].map(func(n): return [not r.heed(n, text).is_empty(), Controls.light]); Controls.light = false
 	eq(seen, [[true, false], [true, false], [true, true], [false, true], [false, true]], "続けて2回止められたら軽くし、3回からは控えを使わず東京から")
 	check(r.heed(1, "").is_empty(), "控えが無ければ、いつもどおり始める")

@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 画面の見せ方: 敵・名札・船に数字を出さない。名札は視線の近くだけで、重ならない。説明はひとりでに消え、地図データの表示は消えない
+# 画面の見せ方: 敵・名札・鳥の背に数字を出さない。名札は視線の近くだけで、重ならない。説明はひとりでに消え、地図データの表示は消えない
 var digit := RegEx.create_from_string("[0-9０-９]")
 
 func run() -> void:
@@ -69,34 +69,27 @@ func apart() -> void:
 
 func marking(earth: Planet) -> void:
 	title = "名札"
-	var id := g.ship.get_instance_id(); g.ship.position = g.walker.pos + g.walker.facing * 90
-	await look(g.ship.position - earth.position); await secs(.5); check(g.hud._seen.has(id), "見ている先の船には名札が出る"); check((await quiet("名札")).has("宇宙船"), "名は残る")
+	var me: Vector3 = g.walker.pos - earth.position; var far: City = earth.cities.reduce(func(a, b): return a if me.distance_to(a.origin()) < me.distance_to(b.origin()) else b); var id := far.get_instance_id(); await look(far.center * (earth.R + far.h + 60)); await secs(.5)
+	check(g.hud._seen.has(id), "見ている先の街には名札が出る"); check((await quiet("名札")).has(far.title), "名は残る")
 	var near: Color = g.hud.marks.filter(func(m): return m[0] == id)[0][3]; check(near.a > 0, "色がある")
-	g.walker.facing = g.walker.facing.rotated((g.walker.pos - earth.position).normalized(), PI / 4); await secs(.3); check(not g.hud._seen.has(id), "視線から離れた名札は消える")
+	g.walker.facing = g.walker.facing.rotated((g.walker.pos - earth.position).normalized(), PI / 2); await secs(.3); check(not g.hud._seen.has(id), "視線から離れた名札は消える")
 	check(Hud.FAINT >= .75, "遠い名札も、読める濃さより淡くしない")
 	var up := (g.walker.pos - earth.position).normalized()
 	for i in 12: g.walker.facing = g.walker.facing.rotated(up, TAU / 12); await quiet("歩いているとき"); apart()
 
-func gauges() -> void:   # 計器。動かない線は、乗り降りしても描き直さない。毎コマ描く側は、番号を使う形 (丸、輪、折れ線、多角形) を使わない
-	var pit: Cockpit = g.ship.pit; var drew := [0, 0]; pit.under.draw.connect(func(): drew[0] += 1); pit.over.draw.connect(func(): drew[0] += 1); pit.ui.draw.connect(func(): drew[1] += 1)
-	await frames(20); check(drew[0] == 0 and pit.visible and drew[1] >= 18, "動く物は毎コマ描き、動かない線は描き直さない %s" % [drew])
-	for q in [["res://player/cockpit.gd", "ui\\."], ["res://ui/hud.gd", "c\\."], ["res://ui/touch.gd", ""]]:
+func cheap() -> void:   # 毎コマ描く側は、番号を使う形 (丸、輪、折れ線、多角形) を使わない
+	for q in [["res://ui/hud.gd", "c\\."], ["res://ui/touch.gd", ""]]:
 		var costly := RegEx.create_from_string("(?m)^[^#\\n]*(?<![\\w.])" + q[1] + "draw_(circle|arc|polyline|polygon|colored_polygon)\\(").search(FileAccess.get_file_as_string(q[0]))
 		check(costly == null, "%s は、毎コマ番号を使わない %s" % [q[0], costly.get_string() if costly else ""])
 
 func flying(earth: Planet) -> void:
-	title = "船"
-	g.settle_ship(); await boarded(); var sun: Vector3 = (g.star.global_position - earth.global_position).normalized()
-	await ship_at(earth, earth.cities[0].beside(0, 300), 900); var most := 0
-	for inside in [true, false]:
-		g.ship.cockpit = inside; await frames(3)
-		if inside: await gauges()
-		for i in 10:
-			var f := sun.rotated(sun.cross(Vector3.UP).normalized(), sin(i) * .3).rotated(Vector3.UP, i * TAU / 10); g.ship.basis = Basis.looking_at(f); g.ship.speed = 300 * i
-			g.ship.cam_rot = g.ship.quaternion; var all := await quiet("船"); apart(); most = maxi(most, g.hud._seen.size())
-			check(all.has("速度") and all.has("高度") and not all.any(func(t): return t.contains("訪れた")), "速さと高さは目盛りで出る")
-	check(most > 0, "空の上でも、視線の先の街の名は出る"); credit("船")
-	check(Hud.speed_k(9000) == 1 and Hud.speed_k(400) > Hud.speed_k(100) and Hud.alt_k(20000) == 1 and Hud.alt_k(500) > Hud.alt_k(50), "目盛りは速さと高さで伸びる")
+	title = "鳥の背"; cheap()
+	await boarded(); var sun: Vector3 = (g.star.global_position - earth.global_position).normalized()
+	await fly_at(earth, earth.cities[0].beside(0, 300), 900); var most := 0
+	for i in 20:
+		var f := sun.rotated(sun.cross(Vector3.UP).normalized(), sin(i) * .3).rotated(Vector3.UP, i * TAU / 20); g.bird.basis = Basis.looking_at(f); g.bird.speed = 20 * i
+		var all := await quiet("鳥の背"); apart(); most = maxi(most, g.hud._seen.size()); check(not all.any(func(t): return t.contains("速度") or t.contains("高度") or t.contains("訪れた")), "計器は出ない")
+	check(most > 0, "空の上でも、視線の先の街の名は出る"); credit("鳥の背")
 	g.hud.menu.open(); await frames(2); credit("設定")
 	for l in g.hud.menu.find_children("*", "Label", true, false): check(not digit.search(l.text), "設定に数字が出ない " + l.text)
 	g.hud.menu.close()
@@ -118,7 +111,7 @@ func touching() -> void:
 			for i in all.size(): for j in i: check(all[i][2].distance_to(all[j][2]) > all[i][3] + all[j][3], "%s と %s のボタンが重ならない %s" % [all[i][1], all[j][1], pads.size])
 	check(pads.size.y < 500, "文字を大きくすると、画面の縦が短くなる"); Settings.text = text0; Settings.apply(); await frames(3)
 	g.hud.help = false; g.hud.toggle_help(); await frames(3)
-	var bs := g.hud._pads(); check(bs.size() > 5, "ボタンがある")
+	var bs := g.hud._pads(); check(bs.size() >= 5, "ボタンがある")
 	for r in g.hud.taken.filter(func(r): return r not in bs and r.size.x < 1000): check(bs.all(func(b): return not b.intersects(r)), "ボタンに何も重ならない %s" % r)
 	apart(); credit("スマホ")
 	Controls.touch = false

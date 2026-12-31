@@ -26,7 +26,7 @@ func run() -> void:
 	for n in ["水星", "金星", "月", "火星", "エウロパ", "ガニメデ", "トリトン"]:
 		var p := planet(n)
 		var d := Vector3(.3, .4, .8).normalized()   # 歩く場所は問わない。船から降ろして地面に立たせる
-		g.mode = g.Mode.FLY; await ship_at(p, d, 30); g.ship.show_outside(); g.mode = g.Mode.WALK; await stand(d * p.R)
+		g.mode = g.Mode.FLY; await fly_at(p, d, 30); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; await stand(d * p.R)
 		v.level = 0; await secs(2); check(v.name == p.body.theme, "%s で選ばれる音 %s" % [p.body.name, v.name])
 		v.awake = true; v.wait = 99; await secs(2); check(v.level > .1, "%s で鳴る %.2f" % [p.body.name, v.level])
 		if p.body.atmo == Color.BLACK: check(g.sound.voices.wind_low.want + g.sound.voices.wind_high.want == 0, p.body.name + " に風はない")

@@ -12,12 +12,12 @@ func run(t: ShotStage) -> void:
 			var e := (at + out.rotated(at, i * 2.4) * sqrt(i) * 5 / p.R).normalized(); var pos := e * (p.R + p.wade(e)); if p.push_out(pos, q[5]) != pos or p.normal_at(e).dot(e) < .93: continue
 			var way := (up * p.R if q[3] == "峰" else moon).slide(e).normalized(); var clear := INF; for k in 12: var f := (e + way * (k + 1) * 9 / p.R).normalized(); clear = minf(clear, p.height(e) - p.height(f)); if p.push_out(f * (p.R + p.height(e) + 2), 3) != f * (p.R + p.height(e) + 2): clear -= 6
 			if clear * 2 + p.height(e) * .15 > best: best = clear * 2 + p.height(e) * .15; spot = e
-		await t.land(p, spot); await t.stand(spot * p.R); g.ship.visible = false; await t.secs(5); var me := t.here().normalized(); g.walker.facing = (up * p.R * 1.02 if q[3] == "峰" else moon).slide(me).normalized(); g.walker.pitch = q[4]; await t.secs(1); await t.shot(q[0]); g.ship.visible = true
+		await t.land(p, spot); await t.stand(spot * p.R); await t.secs(5); var me := t.here().normalized(); g.walker.facing = (up * p.R * 1.02 if q[3] == "峰" else moon).slide(me).normalized(); g.walker.pitch = q[4]; await t.secs(1); await t.shot(q[0])
 		print(q[0], " 高さ ", snappedf(p.height(me), .1), " 重み ", snappedf(Gem.bloom(me), .01), " 日の高さ ", snappedf(sun.dot(me), .01)); await t.boarded()
-	if not only or "月" in only: g.cam.fov = 24; await t.boarded(); g.ship.position = p.position + up * (p.R + 500); g.ship.look_at(p.position + moon, up); g.ship.cam_rot = g.ship.quaternion; g.ship.speed = 0; g.ship.vel = Vector3.ZERO; await t.secs(3); g.ship.pit.visible = false; g.cam.fov = 24; await t.shot("6月"); g.cam.fov = 70
+	if not only or "月" in only: g.cam.fov = 24; await t.boarded(); g.bird.position = p.position + up * (p.R + 500); g.bird.look_at(p.position + moon, up); g.bird.speed = 0; g.bird.vel = Vector3.ZERO; await t.secs(3); g.cam.fov = 24; await t.shot("6月"); g.cam.fov = 70
 	for k in 4:   # 低い空から: 手前に低い大地、奥に峰
 		if only and "境目の空" not in only: break
-		var from := (up * cos(.80) + day.rotated(up, k * .8 - 1.2) * sin(.80)).normalized(); g.ship.position = p.position + from * (p.R + p.ground(from) + 130); var aim := (up * .55 + from * .45).normalized() * (p.R + 30)
-		g.ship.look_at(p.position + aim, from); g.ship.cam_rot = g.ship.quaternion; g.ship.speed = 0; g.ship.vel = Vector3.ZERO; await t.secs(4); g.ship.pit.visible = false; await t.shot("2境目の空%d" % k)
+		var from := (up * cos(.80) + day.rotated(up, k * .8 - 1.2) * sin(.80)).normalized(); g.bird.position = p.position + from * (p.R + p.ground(from) + 130); var aim := (up * .55 + from * .45).normalized() * (p.R + 30)
+		g.bird.look_at(p.position + aim, from); g.bird.speed = 0; g.bird.vel = Vector3.ZERO; await t.secs(4); await t.shot("2境目の空%d" % k)
 	if only and "5宇宙" not in only: return
-	await t.ship_at(p, (up + day * .5).normalized(), p.R * 1.9, true); await t.secs(3); g.ship.pit.visible = false; await t.shot("5宇宙")
+	await t.fly_at(p, (up + day * .5).normalized(), p.R * 1.9, true); await t.secs(3); await t.shot("5宇宙")

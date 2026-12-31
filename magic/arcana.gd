@@ -49,7 +49,7 @@ func reach() -> Array:
 
 func _stage(sec: float) -> Stage:
 	var s := Stage.new(); s.k = m.power; s.cast = m.casts; s.add_to_group("spell")
-	var look := m._look(); var up := g.ship.basis.y
+	var look := m._look(); var up := g.bird.basis.y
 	if g.near and g.near.landable and g.alt < FAR:
 		s.p = g.near; s.force = m.force; s.tree_exited.connect(s.force.rest)
 		var eye := m._eye(); up = eye.normalized(); var at := s.force.aim(aim())
@@ -66,8 +66,8 @@ func _stage(sec: float) -> Stage:
 	if ahead.length() < .05: ahead = up.cross(Vector3(.3, .8, .5))
 	s.basis = Basis.looking_at(ahead.normalized(), up).scaled(Vector3.ONE * BIG)
 	s.hand = Node3D.new()
-	if g.mode == Game.Mode.FLY:   # 船が動いても、光は船首から伸びる
-		g.ship.add_child(s.hand); s.hand.position = Vector3(0, -2.5, -16); s.hand.scale = Vector3.ONE * BIG
+	if g.mode == Game.Mode.FLY:   # 飛んでいても、光は手もとから伸びる
+		g.cam.add_child(s.hand); s.hand.position = Vector3(.35, -.45, -1.2) * BIG; s.hand.scale = Vector3.ONE * BIG
 		s.tree_exited.connect(s.hand.queue_free)
 	else:
 		s.add_child(s.hand); s.hand.global_position = g.cam.position + g.cam.basis * Vector3(0, -.5, -.9) * BIG   # 技の出どころは画面の中央下。そこから的(画面の中央)へまっすぐ伸びる

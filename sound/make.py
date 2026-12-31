@@ -379,6 +379,10 @@ def swing():   # 大刃が空気を押しのける。重い風が、真ん中で
 
 
 # 大地と街が元へ戻る技は、長さが変わっても合うように、四つの部品に分ける (並べるのは spells.gd の mend)
+def wing():   # 大きな翼の打ち下ろし。腹にくる低い風のひと押しと、羽どうしの擦れる音
+    return grit(.85, 45, 210, swell(.85, .17, 1.4), 1.0, 12) + grit(.85, 220, 900, swell(.85, .14, 2), .38, 30) + grit(.85, 1300, 4200, swell(.6, .11, 2.5), .07, 55)
+
+
 def soft(sec, lo, hi, chord, a):   # 物の当たりがない、やわらかな低い盛り上がり
     t = t_of(sec); return noise(len(t), band(lo, hi, -2)) * a + grit(sec, 140, 480, lambda t: 1 + 0 * t, a * .7, 14) + sum(np.sin(TAU * f * t + 1.3 * p) for p, f in enumerate(chord)) * .2
 
@@ -411,7 +415,7 @@ LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, cabin, future,
     machine, crystal, colony, None,
     None, lava, None, None]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
-SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1}   # 技の音と、違う形の数
+SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4}   # 技の音と、違う形の数
 
 
 def tune(name, **keys):

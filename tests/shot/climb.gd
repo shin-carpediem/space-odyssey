@@ -2,7 +2,7 @@ extends "res://tests/shot/polish.gd"
 # 自然遺産を歩いて登り、ふもと、中腹、頂で、歩く人の目から、昼と夜に撮る。ふもとと全景は、形が変わっても同じ場所から。 ARGS='QUICK=1&ONLY=ウルル' tests/shot/run.sh climb 900
 func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, false); g = t.g; g.hud.visible = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
-	only = t.arg("ONLY", "").split(",", false); g.set_process(false); g.ship.visible = false; g.ship.pit.visible = false
+	only = t.arg("ONLY", "").split(",", false); g.set_process(false)
 	var p := t.planet("地球"); var kinds := {}
 	for n: MeshInstance3D in p.wonders:
 		var who: String = n.get_meta("name"); var kind := Wonders.kind_of(n); if kind == "滝" or kinds.has(kind) or not only.is_empty() and not who in only: continue

@@ -38,7 +38,7 @@ func choosing() -> void:
 	await tap(KEY_1); await tap(KEY_1); eq(m.current.name, "巨星隕墜", "一周する")
 	for i in Magic.SCHOOLS.size(): check(m.spells.any(func(s): return s.school == i), "空の系統がない")
 	check(g.hud.spell_at(g.hud.spell_rect(1, 2).get_center()).name == "次元断裂" and g.hud.spell_at(g.hud.spell_rect(1, 3).get_center()) == null, "一覧の絵の位置から技が分かる (触る操作で、絵をじかに選ぶ)")
-	var n0 := m.casts; var home := planet("地球"); var n := home.ruins[0]; await ship_at(home, n.position.normalized(), 200); g.ship.basis = Basis.looking_at(-n.basis.y, n.basis.z); await cast("巨星隕墜"); eq(m.casts, n0, "失敗は唱えた数に入らない")
+	var n0 := m.casts; var home := planet("地球"); var n := home.ruins[0]; await fly_at(home, n.position.normalized(), 200); g.bird.basis = Basis.looking_at(-n.basis.y, n.basis.z); await cast("巨星隕墜"); eq(m.casts, n0, "失敗は唱えた数に入らない")
 	check(said("遺構"), "失敗の理由が出る")
 
 # 描き方の支度は、済めば隠れる。手もとの灯りが切りかわると、違う描き方が要るので、もう一度だけ描く (Fx.glimpse)
@@ -245,7 +245,7 @@ func planets() -> void:
 	title = "空へ放つ"
 	earth.fill(here(), 3000)   # 大技の跡を埋めて、あとでまた降りられるように
 	await boarded()
-	await ship_at(earth, Vector3(-1, .3, .2), 900); g.ship.basis = Basis.looking_at((g.ship.position - earth.position).normalized(), g.ship.basis.z); await frames(3)
+	await fly_at(earth, Vector3(-1, .3, .2), 900); g.bird.basis = Basis.looking_at((g.bird.position - earth.position).normalized(), g.bird.basis.z); await frames(3)
 	var marks: int = g.progress.scars.broken.size(); await cast("蒼穹貫光"); await secs(4); check(g.mode == g.Mode.FLY and g.progress.scars.broken.size() == marks, "空へ放った技は、光るだけで何も壊れない")
 	Fx.fires = 0
 	for i in Fx.FIRES + 5: Fx.fire(g, Vector3.UP * i, 1.0, 1.0)

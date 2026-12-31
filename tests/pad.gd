@@ -40,24 +40,24 @@ func bindings() -> void:
 func flying() -> void:
 	title = "パッドで飛ぶ"
 	var earth := planet("地球")
-	await ship_at(earth, Vector3(-1, .2, .3), 400)
-	await lean(JOY_AXIS_LEFT_Y, -1, 3); var full: float = g.ship.speed
+	await fly_at(earth, Vector3(-1, .2, .3), 400)
+	await lean(JOY_AXIS_LEFT_Y, -1, 3); var full: float = g.bird.speed
 	check(full > 60, "左スティックの上で前進"); check(Controls.pad, "パッドを使っていると分かる")
-	g.ship.speed = 0; await lean(JOY_AXIS_LEFT_Y, -.5, 3)
-	check(g.ship.speed > 10 and g.ship.speed < full * .7, "半分倒すと遅く進む")
-	await lean(JOY_AXIS_TRIGGER_LEFT, 1, 2); check(g.ship.speed > full, "LTでブースト")
-	var q: Quaternion = g.ship.quaternion
-	await lean(JOY_AXIS_RIGHT_X, .1, .5); check(g.ship.quaternion.angle_to(q) < .01, "微かな傾きでは曲がらない")
-	await lean(JOY_AXIS_RIGHT_X, 1, .5); check(g.ship.quaternion.angle_to(q) > .3, "右スティックで旋回")
-	await push(JOY_BUTTON_Y); check(not g.ship.cockpit, "Yで視点"); await push(JOY_BUTTON_Y)
+	g.bird.stop(); await lean(JOY_AXIS_LEFT_Y, -.5, 3)
+	check(g.bird.speed > 30 and g.bird.speed < full * .7, "半分倒すと遅く進む")
+	await lean(JOY_AXIS_TRIGGER_LEFT, 1, 2); check(g.bird.speed > full, "LTで力いっぱい羽ばたく")
+	await fly_at(earth, Vector3(-1, .2, .3), 400); var q: Quaternion = g.bird.quaternion
+	await lean(JOY_AXIS_RIGHT_X, .1, .5); check(g.bird.quaternion.angle_to(q) < .03, "微かな傾きでは曲がらない")
+	await lean(JOY_AXIS_RIGHT_X, 1, .5); check(g.bird.quaternion.angle_to(q) > .3, "右スティックで旋回")
+	await push(JOY_BUTTON_Y); check(g.mode == g.Mode.FLY, "飛んでいる間は、Yで何も起きない")
 
 func walking() -> void:
 	title = "パッドで歩く"
 	var earth := planet("地球")
-	await ship_at(earth, meadow(earth, Planet.latlon(50, 60)), 30)
-	eq(Controls.glyphs(g.prompt()), "[X] 着陸する", "案内がボタン名になる")
+	await fly_at(earth, meadow(earth, Planet.latlon(50, 60)), 30)
+	eq(Controls.glyphs(g.prompt()), "[X] 降りる", "案内がボタン名になる")
 	await push(JOY_BUTTON_X)
-	check(await until(func(): return g.mode == g.Mode.WALK, 5), "Xで着陸")
+	check(await until(func(): return g.mode == g.Mode.WALK, 5), "Xで降りる")
 	await secs(.5)
 	tilt(JOY_AXIS_LEFT_Y, -1); await secs(1); near_eq(g.walker.vel.length(), 7, .8, "歩く速さはキーボードと同じ"); tilt(JOY_AXIS_LEFT_Y, 0)
 	var p: float = g.walker.pitch
@@ -85,8 +85,8 @@ func pausing() -> void:
 		else: await push(JOY_BUTTON_START)
 		check(g.hud.menu.visible, way + "で開く")
 		check(root.gui_get_focus_owner() != null, "最初の項目が選ばれている")
-		var t := g.clock; var at: Vector3 = g.ship.position
-		await secs(1); eq([g.clock, g.ship.position], [t, at], "世界が止まる")
+		var t := g.clock; var at: Vector3 = g.bird.position
+		await secs(1); eq([g.clock, g.bird.position], [t, at], "世界が止まる")
 		if way == "ESC": await tap(KEY_ESCAPE)
 		else: await push(JOY_BUTTON_B)
 		check(not g.hud.menu.visible, "閉じる"); await secs(.2); check(g.clock > t, "動き出す")

@@ -6,7 +6,7 @@ func now() -> int: return Engine.get_process_frames()
 
 func run() -> void:
 	await boot(); earth = planet("地球"); g.fauna.wait = 1e9
-	g.sound.spells.rang.connect(func(n, at): heard.append([now(), n, at]))
+	g.sound.spells.rang.connect(func(n, at): if n != "wing": heard.append([now(), n, at]))   # 飛び去る鳥の羽音は、技ではない
 	await field(); parts(); await swords(); await beam(); await blade(); await meteor(); await each(); await mending(); await pile()
 
 func field() -> void:   # 平らな草原で、130m ほど先を見る

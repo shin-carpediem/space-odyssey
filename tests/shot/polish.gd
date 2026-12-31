@@ -5,7 +5,7 @@ var t: ShotStage; var g: Game; var only: PackedStringArray
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, false); g = t.g; g.hud.visible = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
-	only = t.arg("ONLY", "").split(",", false); g.set_process(false); g.ship.visible = false; g.ship.pit.visible = false
+	only = t.arg("ONLY", "").split(",", false); g.set_process(false)
 	match t.arg("SET", "earth"):
 		"earth": await earth()
 		"aged": await aged()
@@ -150,7 +150,7 @@ func relight(p: Planet) -> void:
 		if q.mat: q.mat.set_shader_parameter("sun_l", sun_of(q))
 
 func light() -> void:
-	var p := t.planet("地球"); var home := g.star.position - p.position;
+	var p := t.planet("地球"); var home := g.star.position - p.position
 	var grass := Vector3(.56226, .595681, -.573609); var wood := Vector3(.834692, -.224606, -.502833)   # 場所は決め打ち。探すと1枚ごとに10秒かかる
 	for c in [["谷", Vector3(.540729, .665566, -.514426), 6, 90, -3], ["山裾", Vector3(-.192243, .5886, .785234), 4, 270, -2], ["草原", grass, 1.75, 30, -2], ["森", wood, 1.75, 0, 0]]:
 		for h in [["1朝", 5, 150], ["2昼", 42, -70], ["3夕", 3, 28], ["4夜", -45, 0]]:

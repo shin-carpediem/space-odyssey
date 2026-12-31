@@ -11,15 +11,15 @@ func run(t: ShotStage) -> void:
 		await t.shot(q[0]); if q[4]: g.cam.fov = 75; g.set_process(true)
 	for q in [["3夜_天の川", Vector3(-.77, -.05, .63)], ["8夜_木星と土星", Vector3(.62, 0, .69)]]:   # 夜の海の上から、銀河のまん中と、惑星の並びを見渡す
 		if only and not only in q[0]: continue
-		var core: Vector3 = q[1].normalized(); var light: Vector3 = g.heavens._sky.get_shader_parameter("sun"); var best := Vector3.UP; var far := 9.0; g.ship.show_outside(); g.mode = g.Mode.FLY; g.ship.visible = false; g.ship.pit.visible = false
+		var core: Vector3 = q[1].normalized(); var light: Vector3 = g.heavens._sky.get_shader_parameter("sun"); var best := Vector3.UP; var far := 9.0; g.mode = g.Mode.FLY
 		for i in 4000:
 			var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var off := absf(d.dot(core) - .45) + maxf(0, d.dot(light) + .45) * 3
 			if off < far and p.height(d) < p.sea - 8: far = off; best = d
-		await t.ship_at(p, best, 40); var ahead := (core + best * .15).normalized()
-		for k in 240: g.ship.position = p.position + best * (p.R + p.sea + 40); g.ship.look_at(g.ship.position + ahead, best); g.ship.stop(); g.ship.cam_rot = g.ship.quaternion; await t.process_frame
+		await t.fly_at(p, best, 40); var ahead := (core + best * .15).normalized()
+		for k in 240: g.bird.position = p.position + best * (p.R + p.sea + 40); g.bird.look_at(g.bird.position + ahead, best); g.bird.stop(); await t.process_frame
 		await t.shot(q[0])
 	if not only or only in "7雲の上から":
-		g.ship.show_outside(); g.mode = g.Mode.FLY; var up := Planet.latlon(30, 142); await t.ship_at(p, up, 950); g.ship.visible = false; g.ship.pit.visible = false
+		g.mode = g.Mode.FLY; var up := Planet.latlon(30, 142); await t.fly_at(p, up, 950)
 		var side := (saturn.slide(up).normalized() - up * .12).normalized()
-		for k in 240: g.ship.position = p.position + up * (p.R + 950); g.ship.look_at(g.ship.position + side, up); g.ship.stop(); g.ship.cam_rot = g.ship.quaternion; await t.process_frame
+		for k in 240: g.bird.position = p.position + up * (p.R + 950); g.bird.look_at(g.bird.position + side, up); g.bird.stop(); await t.process_frame
 		await t.shot("7雲の上から")

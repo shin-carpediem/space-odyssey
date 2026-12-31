@@ -7,8 +7,8 @@ func run(t: ShotStage) -> void:
 		for lo in range(-180, 180, 10):
 			var d := Planet.latlon(la, lo)
 			if earth.height(d) < earth.sea - 20 and d.dot(sun) > sea.dot(sun): sea = d
-	await t.ship_at(earth, sea, 25); await t.secs(3); await t.shot("1海の低空")
-	await t.ship_at(earth, sea, 600, true); await t.secs(2); await t.shot("2海の真上")
+	await t.fly_at(earth, sea, 25); await t.secs(3); await t.shot("1海の低空")
+	await t.fly_at(earth, sea, 600, true); await t.secs(2); await t.shot("2海の真上")
 	var shore := sea
 	for i in 400:
 		if earth.height(shore) > earth.sea + 4: break

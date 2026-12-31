@@ -6,7 +6,7 @@ const PEAKS := [["昼", 19.8, 101.5, 45, 85, 165], ["昼2", 5.5, 22.4, 0, 165, 2
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, false); g = t.g; g.hud.visible = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
-	only = t.arg("ONLY", "").split(",", false); g.set_process(false); g.ship.visible = false; g.ship.pit.visible = false
+	only = t.arg("ONLY", "").split(",", false); g.set_process(false)
 	var p := t.planet("地球")
 	for q in PEAKS.filter(func(x): return t.arg("PEAK", "") in ["", x[0]]):
 		var top := Planet.latlon(q[1], q[2]); var east := top.cross(Vector3.UP).normalized(); var side := east.rotated(top, deg_to_rad(q[3]))

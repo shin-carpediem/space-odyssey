@@ -1,5 +1,5 @@
 extends "res://tests/play.gd"
-# 船の外: 徒歩・採取・会話・生き物・屋内・改造
+# 徒歩・採取・会話・生き物・屋内・改造
 
 var earth: Planet
 var spot: Vector3
@@ -16,7 +16,7 @@ func run() -> void:
 	await boarded()
 	await calling()
 	title = "はじまり"; Ahead._made.clear()
-	await boot(false, false); check(not g.ahead._todo.is_empty() and not g.ahead._todo.values().any(func(q): return q[1]), "空と船の物だけは、初めの一コマで支度する")
+	await boot(false, false); check(not g.ahead._todo.is_empty() and not g.ahead._todo.values().any(func(q): return q[1]), "空の物だけは、初めの一コマで支度する")
 	var home := planet("地球"); var tokyo := home.cities[0]; var here: Vector3 = g.walker.pos - home.position; var dir := here.normalized()
 	check(g.mode == g.Mode.WALK and tokyo.title == "東京" and not tokyo.holds(here) and tokyo.distance(dir) - tokyo.span() < 80, "東京のすぐ外に立って始まる 縁から %.0f m" % (tokyo.distance(dir) - tokyo.span()))
 	check(g.walker.facing.dot((tokyo.center - dir).slide(dir).normalized()) > .99 and home.overlooks(dir, tokyo) and home.normal_at(dir).dot(dir) > .95, "平らな地面から、街を向いている")
@@ -26,51 +26,56 @@ func run() -> void:
 	await until(func(): return home._crew.is_empty(), 60); home.update_lod(off, g.clock); check(home.pending.is_empty() and fine.call() and home.chunks.keys().any(func(k): return k.y == home.max_depth and home.chunks[k].mi.visible), "そろったら、いちばん細かい所まで、いちどに見せる")
 	var eye: Vector3 = g.cam.position - home.position; var ahead := home.things_near(eye, 60).filter(func(f): var to: Vector3 = f.pos() - eye; return f.kind == Fragile.TREE and not f in tokyo.things and to.normalized().dot(g.walker.facing) > .85 and f.at.basis.y.length() * f.top > to.length() * .15)
 	check(ahead.is_empty(), "正面の街を隠すほど、大きく見える木はない %s" % [ahead.map(func(f): return "%.0f m 大きさ %.2f" % [f.pos().distance_to(eye), f.at.basis.y.length()])])
-	check(g.walker.pos.distance_to(g.ship.position) < 15 and g.prompt().contains("宇宙船に乗る"), "船はそばに停めてある " + g.prompt())
+	check(g.bird.way == Bird.Way.AWAY and g.prompt() == "", "鳥は、呼ぶまでいない " + g.prompt())
 	var held := []; for p in g.ahead._held: for h in g.ahead._held[p][1]: if h[0].layers == 0: held.append([p] + h)
 	check(g.planets.all(func(p): return p.find_children("*", "MultiMeshInstance3D", true, false).all(func(n): return n.layers != 0)), "束で描く物は、始めから隠さない")
 	check(held.size() > 9 and held.all(func(h): return Ahead._look(h[0], h[4], h[5], g.cam.global_position) < Ahead.PLAIN), "遠くて点にもならない物だけを、支度がすむまで描かない %d" % held.size())
 	check(g.planets.all(func(p): return p.chunks.values().all(func(c): return c.mi.layers != 0)) and held.all(func(h): return h[5] == null or (h[0].global_position + h[5]).distance_to(g.cam.global_position) > 100), "地面と、近くの物は隠さない")
 	check(not g.magic.hushed() and g.magic.hush == 0, "技の印は明るい"); g.monsters.wait = 1e9; await tap(KEY_Q)
 	check(g.magic.haven._ring(tokyo) != null, "すぐ技を使えて、円が東京を囲む"); check(await until(func(): return g.magic.casts == 1, 3), "円が閉じて、最初の技が放たれる"); check(tokyo.things.all(func(f): return not home.scars.has(f.id)), "東京は無傷")
-	Ahead._made.clear(); await boot(false, false); await tap(KEY_F); check(await until(func(): return g.mode == g.Mode.FLY, 5), "始めてすぐ、船に乗れる")
-	home = planet("地球"); held = g.ahead._held[home][1].duplicate(); await ship_at(home, Vector3.UP, 15000); var seen := func() -> Array: return held.filter(func(h): return Ahead._look(home, h[3], h[4], g.cam.global_position) > Ahead.SPECK)
+	Ahead._made.clear(); await boot(false, false); await tap(KEY_V); await until(func(): return g.bird.way == Bird.Way.WAIT, 8); await stand(g.bird._goal + (g.walker.pos - g.near.position - g.bird._goal).normalized() * 9); await tap(KEY_F); check(await until(func(): return g.mode == g.Mode.FLY, 5), "始めてすぐ、鳥を呼んで飛べる")
+	home = planet("地球"); held = g.ahead._held[home][1].duplicate(); await fly_at(home, Vector3.UP, 15000); var seen := func() -> Array: return held.filter(func(h): return Ahead._look(home, h[3], h[4], g.cam.global_position) > Ahead.SPECK)
 	check(seen.call().size() > 0 and seen.call().any(func(h): return h[0].layers == 0), "宇宙から地球を見ると、見え始めた物の支度が始まる %d 個のうち %d" % [held.size(), seen.call().size()])
 	check(await until(func(): return seen.call().all(func(h): return h[0].layers == h[1]), 20), "支度がすむと、見える物はどれも描く")
-	Ahead._made.clear(); await boot(false, false); home = planet("地球"); held = g.ahead._held[home][1].duplicate(); await tap(KEY_F); await until(func(): return g.mode == g.Mode.FLY, 5)
+	Ahead._made.clear(); await boot(false, false); home = planet("地球"); held = g.ahead._held[home][1].duplicate(); await boarded()
 	var left: int = g.ahead._todo.size()
 	g.ahead._due[g.ahead._todo.keys()[0]] = 1.0; g.magic._spell_t = 2.0; await frames(40); check(Crash.rush and g.ahead._todo.size() == left, "技のあいだは、空や遺構の支度を止める"); check(await until(func(): return not Crash.rush and g.ahead._todo.size() < left, 10), "技が終われば、続ける")
-	g.ahead.hop(); await ship_at(home, Vector3.UP, 1000)
+	g.ahead.hop(); await fly_at(home, Vector3.UP, 1000)
 	var now := func() -> Array: return held.filter(func(h): return Ahead._look(home, h[3], h[4], g.cam.global_position) > Ahead.SPECK)
 	var bare := func() -> Array: return held.filter(func(h): return h[0].layers != 0 and h[2].any(func(k): return not Ahead._made.has(k)) and (g.cam.global_position - home.global_position - h[4]).length() < 6000)
 	check(bare.call().is_empty() and now.call().any(func(h): return h[0].layers == 0), "一気に移った先では、描き方のない物を、いちどに出さない %s" % [bare.call().map(func(h): return h[0].name)])
 	check(await until(func(): return now.call().all(func(h): return h[0].layers == h[1]), 20) and g.cam.get_children().filter(func(n): return n is MeshInstance3D and n.position.z == -Ahead.FAR).size() < 3, "移った先でも、支度がすめば、どれも描く")
 	title = "隠した物"; var bring := func() -> void: for own in g.ahead._held.values(): for h in own[1]: if is_instance_valid(h[0]): h[0].layers = h[1]
 	var fresh := func() -> void: bring.call(); Ahead._made.clear(); g.ahead = Ahead.new(g.planets, g.star, null, g.cam.global_position); g.ahead.hop(); g.ahead._late = 0
-	await ship_at(home, Vector3.UP, 1000); bring.call(); planet("金星"); g.ahead = Ahead.new(g.planets, g.star, null, g.cam.global_position); var rock: MeshInstance3D = home.wonders.filter(func(n): return n.get_meta("name") == "ウルル")[0]; var odd: Array = g.planets.filter(func(p): return p != home).map(func(p): return p.wonders.filter(func(n): return n.mesh.get_surface_count() > 0 and not Ahead._shines(n)).map(func(n): return [p, n])).reduce(func(a, b): return a + b, []); var gear: MeshInstance3D = odd[0][1]; var whole := rock.mesh; var seat := gear.basis
+	await fly_at(home, Vector3.UP, 1000); bring.call(); planet("金星"); g.ahead = Ahead.new(g.planets, g.star, null, g.cam.global_position); var rock: MeshInstance3D = home.wonders.filter(func(n): return n.get_meta("name") == "ウルル")[0]; var odd: Array = g.planets.filter(func(p): return p != home).map(func(p): return p.wonders.filter(func(n): return n.mesh.get_surface_count() > 0 and not Ahead._shines(n)).map(func(n): return [p, n])).reduce(func(a, b): return a + b, []); var gear: MeshInstance3D = odd[0][1]; var whole := rock.mesh; var seat := gear.basis
 	gear.basis = seat * .02; fresh.call(); gear.basis = seat; g.magic._spell_t = 99.0; Crash.rush = true; check(rock.layers == 0 and gear.layers == 0, "支度の前は、どちらも隠してある")
 	check(g.ahead._held[odd[0][0]][1].any(func(h): return h[0] == gear and h[3] >= gear.mesh.get_aabb().size.length() * .99), "点の大きさの時に隠しても、元の大きさで測っておく")
 	home.grand.strike(rock.position + rock.position.normalized() * 20, 60); var swapped := func() -> bool: home.grand.settle(true); return rock.mesh != whole   # 裏の糸の削りは、終わるまで待つ (tests/wounds.gd と同じ)
 	check(await until(swapped, 12) and rock.layers == 0, "隠している間に技が当たって、形が差し替わる"); g.magic._spell_t = 0.0
-	await ship_at(home, rock.position.normalized(), 900); check(await until(func(): return rock.layers != 0, 20), "差し替わった形も、近づけば必ず現れる")
-	await ship_at(odd[0][0], gear.position.normalized(), 5000); check(await until(func(): return gear.layers != 0, 20), "点の大きさの時に隠した異物も、元の大きさで見える所まで近づけば必ず現れる")
+	await fly_at(home, rock.position.normalized(), 900); check(await until(func(): return rock.layers != 0, 20), "差し替わった形も、近づけば必ず現れる")
+	await fly_at(odd[0][0], gear.position.normalized(), 5000); check(await until(func(): return gear.layers != 0, 20), "点の大きさの時に隠した異物も、元の大きさで見える所まで近づけば必ず現れる")
 	fresh.call(); await until(func(): return g.planets.all(func(p): return p._crew.is_empty()), 20); Fx.Pace.calm = 99; g.ahead.hop(); g.ahead._due[g.ahead._todo.keys()[0]] = 1.0; var before: int = g.ahead._todo.size(); g.ahead.tick(g.cam, g.planets, 0.0)
 	check(before > 0 and g.ahead._todo.size() == before, "一気に移った瞬間の一コマには、支度を重ねない"); check(await until(func(): return g.ahead._todo.size() < before, 5), "その後は、支度を続ける")
 	var wood: MeshInstance3D = home.wonders.filter(func(n): return n.get_meta("name") == "レッドウッド")[0]; var kin := [wood] + wood.get_children().filter(func(c): return c is MeshInstance3D and c.visibility_range_end == 0); var torn := [0]
-	await ship_at(home, -wood.position.normalized(), 1500); fresh.call(); await ship_at(home, wood.position.normalized(), 300); g.ahead.hop(); check(kin.all(func(c): return c.layers == 0), "巨木の森は、支度の前は幹も葉も隠してある")
+	await fly_at(home, -wood.position.normalized(), 1500); fresh.call(); await fly_at(home, wood.position.normalized(), 300); g.ahead.hop(); check(kin.all(func(c): return c.layers == 0), "巨木の森は、支度の前は幹も葉も隠してある")
 	check(await until(func(): torn[0] += int(kin.any(func(c): return c.layers == 0) and kin.any(func(c): return c.layers != 0)); return kin.all(func(c): return c.layers != 0), 20) and torn[0] == 0, "巨木の森は、幹と葉がそろって現れる (片方だけのコマ %d)" % torn[0])
 
 func calling() -> void:
-	title = "船を呼ぶ"
-	await land(earth, spot); g.monsters.wait = 1e9
-	var far := meadow(earth, (spot + spot.cross(Vector3.UP).normalized() * .05).normalized())
-	await stand(far * earth.R); await frames(3)
-	check(g.walker.pos.distance_to(g.ship.position) > 200, "船から遠く離れる")
-	var me: Vector3 = g.walker.pos
-	await tap(KEY_V)
-	check(await until(func(): return g.mode == g.Mode.FLY, 4), "どこからでも船に乗れる")
-	check(g.ship.position.distance_to(me) < 60, "船は足もとから飛び立つ %.0f" % g.ship.position.distance_to(me))
-	await land(earth, spot)
+	title = "鳥を呼ぶ"; g.mode = g.Mode.FLY; await fly_at(earth, spot, 100); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; g.monsters.wait = 1e9; g.fauna.wait = 1e9
+	var tokyo: City = earth.cities[0]; var hall: Node3D = earth.ruins[0]
+	for q in [["野", meadow(earth, (spot + spot.cross(Vector3.UP).normalized() * .05).normalized()), 25.0], ["街の中", tokyo.at(0, 0).origin.normalized(), 130.0], ["海の上", ocean(earth), 45.0], ["雪の高峰", earth.wonders.filter(func(n): return n.get_meta("name") == "サガルマータ")[0].position.normalized(), 130.0]]:
+		title = "鳥を呼ぶ " + q[0]; await stand(q[1] * earth.R); await until(func(): return earth.pending.is_empty() and earth.done.is_empty(), 20); await frames(3); var me := here_(); await tap(KEY_V)
+		eq(g.bird.way, Bird.Way.COME, "空から来る"); check(g.bird.visible and (g.bird.position - earth.position).distance_to(me) > 250, "遠くの空から現れる"); check(g.mode == g.Mode.WALK, "そのあいだも歩ける")
+		check(await until(func(): return g.bird.way == Bird.Way.WAIT, 8), "舞い降りる"); await secs(.5); var goal: Vector3 = g.bird._goal
+		check(here_().distance_to(me) < .5 and goal.distance_to(me) > 8 and goal.distance_to(me) < q[2], "人をよけて、近くに降りる %.0f m" % goal.distance_to(me)); check(earth.push_out(goal + goal.normalized() * 5, 5) == goal + goal.normalized() * 5, "家にも岩にも触れない")
+		if q[0] != "雪の高峰": eq(g.bird.afloat, q[0] == "海の上", "足場があれば立ち、なければ羽ばたいて待つ")
+		if not g.bird.afloat: await stand(goal + (me - goal).normalized() * 9)
+		eq(g.prompt(), "[F] 鳥の背に乗る", "近づくと乗れる"); await tap(KEY_V if q[0] == "野" else KEY_F)
+		var up_ := await until(func(): return g.mode == g.Mode.FLY, 5); await frames(2); check(up_ and g.alt > 14, "背に乗って飛び立つ %.0f m" % g.alt); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK
+	title = "鳥を呼べない所"; await stand(hall.position); check(earth.gloom_at(here_()) > 0, "石室の中"); await tap(KEY_V); eq(g.bird.way, Bird.Way.AWAY, "石室へは来ない"); check(said("空の開けた所"), "わけを知らせる")
+	title = "待つ鳥"; await stand(spot * earth.R); await tap(KEY_V); await until(func(): return g.bird.way == Bird.Way.WAIT, 8); await stand((spot * earth.R + spot.cross(Vector3.UP).normalized() * 320).normalized() * earth.R); await frames(3)
+	eq(g.bird.way, Bird.Way.LEAVE, "離れると、飛び去る"); check(await until(func(): return not g.bird.visible, 25), "遠くの空へ消える"); await stand(spot * earth.R)
+func here_() -> Vector3: return g.walker.pos - earth.position
 
 func height_error() -> float:
 	var me: Vector3 = g.walker.pos - g.near.position
@@ -89,9 +94,9 @@ func walking() -> void:
 	near_eq(await pace.call([KEY_W, KEY_SHIFT]), 15, 1.5, "走る速さ")
 	near_eq(await pace.call([KEY_W, KEY_D]), 7, .8, "斜めでも速くならない")
 	await stand(spot * earth.R)
-	var gap: Vector3 = g.walker.pos - g.ship.position
+	g.bird.settle(earth, here_() + g.walker.facing * 20, g.walker.facing); var gap: Vector3 = g.walker.pos - g.bird.position
 	g.shift_origin(Vector3(900, 40, -7))
-	check((g.walker.pos - g.ship.position).distance_to(gap) < .01, "原点をずらしても船との位置関係は同じ")
+	check((g.walker.pos - g.bird.position).distance_to(gap) < .01, "原点をずらしても鳥との位置関係は同じ")
 	await frames(2)
 	await tap(KEY_SPACE)
 	check(not g.walker.grounded, "跳ぶ")
@@ -123,7 +128,7 @@ func creature(plan: String, dist := 8.0, table := "earth", named := ""):
 
 func creatures() -> void:
 	title = "生き物"
-	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)   # 船から離れる
+	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)
 	var dog = await creature("quad", 8.0, "earth", "イヌ")   # 同じ体型のキツネは人になつかない
 	await look(dog.crown())
 	check(await until(func(): return dog.pos.distance_to(g.walker.pos - earth.position) < 3.5, 10), "人なつこい種は寄ってくる")

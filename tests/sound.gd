@@ -8,7 +8,7 @@ func run() -> void:
 	await breeze()
 	await boot()
 	earth = planet("地球")
-	await space()
+	await sky()
 	await outside()
 	await hall()
 	await music()
@@ -47,12 +47,12 @@ func breeze() -> void:
 	await boot(false, false); check(g.sound._heard and Sound._gust(g.sound._t) > .55, "始まった時に吹いている %.2f" % Sound._gust(g.sound._t))
 	var was: float = g.sound._t; g.sound._heard = false; await frames(1); check(g.sound._t - was < .06, "音が通るまで、風の時計は待つ")
 
-func space() -> void:
-	title = "宇宙"
-	await ship_at(earth, Vector3(-1, .2, .3), earth.R * 2)
+func sky() -> void:
+	title = "高い空"
+	await fly_at(earth, Vector3(-1, .2, .3), 900)
 	await settle(12)
-	for n in g.sound.voices: if n != "cabin": check(not g.sound.voices[n].player.playing, n + " は聞こえない")
-	check(g.sound.voices.cabin.player.playing, "船の中のこもった音だけが残る")
+	for n in ["own", "insects", "waves", "leaves", "cabin"]: check(not g.sound.voices[n].player.playing, n + " は聞こえない")
+	var calm := want("wind_high"); g.bird.speed = 400; g.sound._listen(); check(want("wind_high") > calm + .1, "速く飛ぶほど、風を切る音が増す %.2f %.2f" % [calm, want("wind_high")])
 
 func outside() -> void:
 	title = "地上"

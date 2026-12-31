@@ -34,7 +34,7 @@ func cast(n: String) -> void:
 	g.magic.current = g.magic.spells.filter(func(s): return s.name == n)[0]; g.magic.cast()
 
 func down(p: Planet, d: Vector3) -> void:   # 船を遠くに置いて、地面に立つ
-	g.mode = g.Mode.FLY; await ship_at(p, d, 30); g.ship.show_outside(); g.mode = g.Mode.WALK; await stand(d * p.R); g.sound._open = 1
+	g.mode = g.Mode.FLY; await fly_at(p, d, 30); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; await stand(d * p.R); g.sound._open = 1
 
 func run() -> void:
 	var scene := OS.get_environment("SCENE"); Settings.volume = float(OS.get_environment("VOL")) if OS.has_environment("VOL") else .5
@@ -63,7 +63,7 @@ func run() -> void:
 	elif scene == "hall": var n: Node3D = earth.ruins[0]; await down(earth, n.position.normalized()); await stand(n.position + n.basis.z * 90); g.walker.facing = -n.basis.z
 	elif scene.begins_with("world_"):
 		for p in g.planets: if p.body.theme == scene.trim_prefix("world_"): await down(p, Vector3(.3, .4, .8).normalized() if p.body.atmo == Color.BLACK else meadow(p, (g.star.position - p.position).normalized()))
-	elif scene == "space": await ship_at(earth, Vector3(-1, .2, .3), earth.R * 2)
+	elif scene == "space": await fly_at(earth, Vector3(-1, .2, .3), earth.R * 2)
 	elif scene == "transit": await land(earth, eco.call(Planet.Eco.FOREST, .4))
 	if scene == "rain": g.heavens.weather = false; g.heavens.rain = 1
 	if scene in ["rain", "gale", "loud", "barrage"]:
@@ -91,8 +91,8 @@ func run() -> void:
 		"hall":
 			tape(0); mark("参道を歩く"); press(KEY_W, true); await secs(8.5); mark("石室の中"); await secs(3); press(KEY_W, false); mark("立ち止まる"); await secs(4)
 		"transit":
-			tape(0); mark("森に立つ"); await secs(6); mark("船に乗る"); await stand(g.ship.position - earth.position + g.ship.basis.x * 6); g._board(); await secs(6)
-			mark("宇宙へ"); await ship_at(earth, (g.ship.position - earth.position).normalized(), earth.R); await secs(6)
+			tape(0); mark("森に立つ"); await secs(6); mark("鳥に乗る"); await boarded(); await secs(6)
+			mark("高く飛ぶ"); await fly_at(earth, (g.bird.position - earth.position).normalized(), 900); await secs(6)
 			mark("森へ降りる"); await land(earth, eco.call(Planet.Eco.FOREST, .4)); await secs(8)
 		_:
 			tape(0); if scene.begins_with("step_") or scene in ["falls", "loud"]: press(KEY_W, true); if scene in ["falls", "loud"]: press(KEY_SHIFT, true)

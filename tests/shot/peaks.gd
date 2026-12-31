@@ -4,7 +4,7 @@ const WHO := ["富士山", "キリマンジャロ", "ガラパゴス諸島", "�
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, false); g = t.g; g.hud.visible = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
-	only = t.arg("ONLY", "").split(",", false); g.set_process(false); g.ship.visible = false; g.ship.pit.visible = false
+	only = t.arg("ONLY", "").split(",", false); g.set_process(false)
 	var p := t.planet("地球"); var fuji: Node3D = p.wonders.filter(func(n): return n.get_meta("name") == "富士山")[0]; var c: City = p.cities[0]
 	var to := (fuji.position - c.center * fuji.position.dot(c.center)).normalized(); print("PERF 街の中心から富士山まで %.0f m、街の半径 %.0f m / 計 1 秒" % [fuji.position.distance_to(c.center * (p.R + c.h)), c.radius])
 	hour(p, c.center, 0, 38, 70)

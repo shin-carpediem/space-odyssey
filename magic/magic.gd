@@ -70,8 +70,8 @@ var hush := 0.0              # 技の印がどれだけ鎮まって見えるか 
 var _wisp: Node3D
 func _unravel() -> void:
 	if is_instance_valid(_wisp): return
-	var walk := g.on_foot(); var big := .1 if walk else 1.4; var col := Color(.62, .8, 1)
-	_wisp = Node3D.new(); g.cam.add_child(_wisp); _wisp.position = Vector3(.55, -.5, -1.6) if walk else Vector3(0, -2.5, -16)
+	var big := .1; var col := Color(.62, .8, 1)
+	_wisp = Node3D.new(); g.cam.add_child(_wisp); _wisp.position = Vector3(.55, -.5, -1.6)
 	var t := _wisp.create_tween(); var core := Fx.halo(_wisp, Vector3.ZERO, col, big); var full := core.scale; core.scale = full * .01
 	t.tween_property(core, "scale", full, .28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	t.tween_property(core, "scale", full * .01, .16); t.parallel().tween_callback(func():

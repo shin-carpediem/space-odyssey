@@ -12,7 +12,7 @@ func run(t: ShotStage) -> void:
 	match part:
 		"walk": await walk(t)
 		"town": await town(t)
-		"ship": await ship(t)
+		"ship": await riding(t)
 		_: await fight(t, part)
 
 func fight(t: ShotStage, k: String) -> void:
@@ -33,16 +33,12 @@ func walk(t: ShotStage) -> void:
 	var g := t.g; var up: Vector3 = t.here().normalized(); var f0: Vector3 = g.walker.facing
 	g.monsters.clear(); await t.secs(1)
 	for i in 4: g.walker.facing = f0.rotated(up, i * PI / 2); g.walker.pitch = 0; await t.secs(.6); await t.shot("m%d" % i)
-	await t.look(g.ship.position - t.earth.position); await t.secs(.6); await t.shot("m船")
 	g.hud.help = true; g.hud.set("help_t", 25.0); await t.secs(.3); await t.shot("n0説明"); g.hud.set("help_t", .55); await t.frames(2); await t.shot("n1薄れる"); await t.secs(1); await t.shot("n2消えた")
 	await t.tap(KEY_H); await t.secs(.3); await t.shot("n3Hで戻る")
 
-func ship(t: ShotStage) -> void:
-	var g := t.g; await t.boarded(); g.ship.speed = 120; await t.secs(.5); await t.shot("s1操縦席")
-	g.ship.cockpit = false; await t.secs(1); await t.shot("s2外から")
+func riding(t: ShotStage) -> void:
+	var g := t.g; await t.boarded(); g.bird.speed = 120; await t.secs(.5); await t.shot("s1鳥の背")
 	var sun: Vector3 = (g.star.global_position - t.earth.global_position).normalized()
-	await t.ship_at(t.earth, sun, 1000); g.ship.basis = Basis.looking_at(sun, sun.cross(Vector3.RIGHT)); await t.secs(1.5); await t.shot("s3太陽へ")
-	g.ship.cockpit = true; await t.secs(1); await t.shot("s4太陽へ操縦席")
-	var mo: Vector3 = (t.planet("月").global_position - g.ship.global_position).normalized(); g.ship.basis = Basis.looking_at(mo, sun); await t.secs(1); await t.shot("s5月へ")
+	await t.fly_at(t.earth, sun, 1000); g.bird.basis = Basis.looking_at(sun, sun.cross(Vector3.RIGHT)); await t.secs(1.5); await t.shot("s3太陽へ")
 	print("SHOT:u設定"); for i in 90: g.hud.menu.open(); await t.process_frame   # shot() は一時停止を閉じてしまうので、開いたまま待つ
 	g.hud.menu.close()

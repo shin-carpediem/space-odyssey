@@ -6,11 +6,11 @@ func run(t: ShotStage) -> void:
 	g.walker.facing = g.walker.facing.rotated((g.walker.pos - g.near.position).normalized(), 1.6); await t.secs(1); await t.shot("02街の横")
 	g.walker.pitch = .5; await t.secs(.5); await t.shot("03街の見上げ"); g.walker.pitch = 0
 	await t.hold([KEY_W], 4); await t.shot("04街を歩く")
-	await t.boarded(); await t.ship_at(t.planet("地球"), Vector3(.3, .5, .8), 900)
+	await t.boarded(); await t.fly_at(t.planet("地球"), Vector3(.3, .5, .8), 900)
 	var earth := t.planet("地球"); t.earth = earth; t.m = g.magic
-	await t.ship_at(earth, Planet.latlon(35, 139), 12000, true); await t.secs(2); await t.shot("05上空12km")
-	await t.ship_at(earth, Planet.latlon(20, 100), 900000, true); await t.secs(2); await t.shot("06宇宙から地球")
-	await t.ship_at(earth, Planet.latlon(50, 60), 400); await t.secs(3); await t.shot("07低空の操縦席")
+	await t.fly_at(earth, Planet.latlon(35, 139), 12000, true); await t.secs(2); await t.shot("05上空12km")
+	await t.fly_at(earth, Planet.latlon(20, 100), 900000, true); await t.secs(2); await t.shot("06宇宙から地球")
+	await t.fly_at(earth, Planet.latlon(50, 60), 400); await t.secs(3); await t.shot("07低空の操縦席")
 	var spot := t.meadow(earth, Planet.latlon(50, 60)); t.spot = spot
 	await t.land(earth, spot); g.fauna.wait = 1e9
 	await t.stand(t.here() + t.here().cross(Vector3.UP).normalized() * 80); await t.secs(2); await t.shot("08草原")
@@ -25,5 +25,5 @@ func run(t: ShotStage) -> void:
 	await t.stand(sea * earth.R); await t.secs(2); await t.shot("11海の上")
 	await t.cast("巨星隕墜"); await t.secs(5); await t.shot("12隕石"); await t.secs(6); await t.shot("13隕石のあと")
 	await t.boarded(); var mars := t.planet("火星")
-	await t.ship_at(mars, Vector3(.3, .5, .8).normalized(), 3000, true); await t.secs(2); await t.shot("14火星の上空")
+	await t.fly_at(mars, Vector3(.3, .5, .8).normalized(), 3000, true); await t.secs(2); await t.shot("14火星の上空")
 	var ms := t.meadow(mars, Vector3(.3, .5, .8).normalized()); await t.land(mars, ms); await t.stand(t.here() + t.here().cross(Vector3.UP).normalized() * 40); await t.secs(2); await t.shot("15火星の地表")

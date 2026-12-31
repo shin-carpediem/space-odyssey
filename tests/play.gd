@@ -2,7 +2,7 @@ extends "res://tests/base.gd"
 # 実際のゲーム画面(main.tscn)をキー入力で動かすテストの土台。--fixed-fps 60 で実時間より速く進む
 var g: Game
 
-# aboard: 東京のすぐ外から始まるので、船に乗って、高い空へ上がったところまで進めておく
+# aboard: 東京のすぐ外から始まるので、鳥に乗って、高い空へ上がったところまで進めておく
 func boot(saving := false, aboard := true) -> void:
 	if g: g.free()
 	Heavens.weather = false   # 天気は時刻で変わるので、テストでは晴れに固定
@@ -11,7 +11,7 @@ func boot(saving := false, aboard := true) -> void:
 	root.add_child(g)
 	g.monsters.wait = 1e9   # 敵は、試すテストが自分で起こす
 	await frames(3)
-	if aboard: await boarded(); await ship_at(planet("地球"), Vector3(.3, .5, .8), 900)
+	if aboard: await boarded(); await fly_at(planet("地球"), Vector3(.3, .5, .8), 900)
 
 func frames(n: int) -> void:
 	for i in n: await process_frame
@@ -64,25 +64,26 @@ func remade(n: String) -> Planet:
 	var old := g.planets[i]; g.planets[i] = p; if g.near == old: g.near = p
 	old.free(); return p
 
-# 天体 p の dir 方向、地表から alt の高さに宇宙船を置く
-func ship_at(p: Planet, dir: Vector3, alt: float, down := false) -> void:
+# 天体 p の dir 方向、地表から alt の高さに、乗っている鳥を置く
+func fly_at(p: Planet, dir: Vector3, alt: float, down := false) -> void:
 	var up := dir.normalized()
 	var side := up.cross(Vector3(.3, .8, .5)).normalized()
-	g.ship.position = p.position + up * (p.R + (p.ground(up) if p.landable else 0.0) + alt)
-	g.ship.basis = Basis.looking_at(-up, side) if down else Basis.looking_at(side, up)
-	g.ship.speed = 0; g.ship.vel = Vector3.ZERO; g.ship.turn = Vector2.ZERO
+	g.bird.position = p.position + up * (p.R + (p.ground(up) if p.landable else 0.0) + alt); g.bird.stop()
+	g.bird.basis = Basis.looking_at(-up, side) if down else Basis.looking_at(side, up)
 	await frames(2)
 
 func land(p: Planet, dir: Vector3) -> void:
-	await ship_at(p, dir, 30)
+	await fly_at(p, dir, 30)
 	await tap(KEY_F)
-	check(await until(func(): return g.mode == g.Mode.WALK, 5), "着陸できる")
+	check(await until(func(): return g.mode == g.Mode.WALK, 6), "降りられる")
 
+# 待っている鳥の背に乗って、飛び立つ
 func boarded() -> void:
-	g.walker.pos = g.ship.position + g.ship.basis.x * 5
+	var me: Vector3 = g.walker.pos - g.near.position; var up := me.normalized(); var side := g.walker.facing.slide(up).normalized()
+	var at := (me + side * 8).normalized(); g.bird.settle(g.near, at * (g.near.R + g.near.deck(at, me.length() + 3)), side)
 	await frames(1)
-	g._board()
-	await until(func(): return g.mode == g.Mode.FLY, 5)
+	g.call_bird()
+	await until(func(): return g.mode == g.Mode.FLY, 6)
 
 # 惑星ローカルの位置へ歩行者を移す
 func stand(pos: Vector3) -> void:

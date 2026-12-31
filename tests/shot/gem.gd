@@ -10,12 +10,11 @@ func run(t: ShotStage) -> void:
 			var y := 1.0 - (i + .5) * 2.0 / 9000; var a := i * 2.399963; var d := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))
 			if d.dot(sun) > lo and d.dot(sun) < hi and p.height(d) > p.sea + 14 and p.height(d) < p.sea + 45 and p.normal_at(d).dot(d) > .985 and p.height((d + d.cross(Vector3.UP).normalized() * 40 / p.R).normalized()) < p.height(d) + 8 and p.height((d + sun.slide(d).normalized() * 90 / p.R).normalized()) < p.height(d) + 12 and p.push_out(d * (p.R + p.height(d)), 20) == d * (p.R + p.height(d)) and not p.in_city(d, 200) and not p.ruin_near(d * p.R, 300): return d
 		return sun
-	var clean := func() -> void: g.ship.pit.visible = false
-	if on.call("宇宙"): await t.ship_at(p, (sun + Vector3(.35, .25, .1)).normalized(), p.R * 2.2, true); await t.secs(3); clean.call(); await t.shot("1宇宙")
-	if on.call("宇宙"): await t.ship_at(p, (sun + sun.cross(Vector3.UP).normalized() * 2.2).normalized(), p.R * 2.0, true); await t.secs(2); clean.call(); await t.shot("1宇宙_半月")
+	if on.call("宇宙"): await t.fly_at(p, (sun + Vector3(.35, .25, .1)).normalized(), p.R * 2.2, true); await t.secs(3); await t.shot("1宇宙")
+	if on.call("宇宙"): await t.fly_at(p, (sun + sun.cross(Vector3.UP).normalized() * 2.2).normalized(), p.R * 2.0, true); await t.secs(2); await t.shot("1宇宙_半月")
 	var day: Vector3 = find.call(.55, .85); var eve: Vector3 = find.call(.05, .13); var night: Vector3 = find.call(-.7, -.4)
 	for q in [["昼", day], ["夜", night]]:
-		if on.call("上空" + q[0]) or on.call("上空"): await t.ship_at(p, q[1], 420, true); g.ship.rotate_object_local(Vector3.RIGHT, .95); g.ship.cam_rot = g.ship.quaternion; await t.secs(2); clean.call(); await t.shot("2上空" + q[0])
+		if on.call("上空" + q[0]) or on.call("上空"): await t.fly_at(p, q[1], 420, true); g.bird.rotate_object_local(Vector3.RIGHT, .95); await t.secs(2); await t.shot("2上空" + q[0])
 	for q in [["昼", day], ["夕", eve], ["夜", night]]:
 		if not on.call("地上" + q[0]) and not on.call("地上"): continue
 		await t.land(p, q[1]); var side: Vector3 = q[1].cross(Vector3.UP).normalized(); var spot: Vector3 = t.here() + side * 40

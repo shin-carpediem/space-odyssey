@@ -35,7 +35,7 @@ func one(q: String) -> void:
 	var star := q if t.planet(q) or q not in ["森", "草原", "砂漠と乾いた谷", "雪山と岩山", "岸と湿った所", "街の近く"] else "地球"; if q == "水晶の峰": star = "エウロパ"
 	if g.mode == g.Mode.WALK: await t.boarded()
 	p = t.planet(star); g.monsters.wait = 1e9; g.fauna.wait = 1e9; var d := spot(q); if d == Vector3.ZERO: print("見つからない ", q); return
-	await t.land(p, d); await t.stand(on(d)); await t.secs(5); g.ship.position = p.position - d * p.R * 1.5; await t.secs(1); var up := t.here().normalized(); var face := g.walker.facing.slide(up).normalized()
+	await t.land(p, d); await t.stand(on(d)); await t.secs(5); await t.secs(1); var up := t.here().normalized(); var face := g.walker.facing.slide(up).normalized()
 	var tall := Haunts.kind_of(Haunts.PLACES[q][0]) in ["鉱脈蛇", "巨神"]; var far := 200.0 if tall else 78.0; face = open(t.here(), face, far, 45.0 if tall else 14.0, false); var at := (t.here() + face * far).normalized()
 	g.magic._break(p, (p.things_near(on(at), far * 1.05) + p.things_near(t.here(), 45)).filter(func(x): return x.kind in [Fragile.TREE, Fragile.ROCK] and not p.in_city(x.at.origin.normalized())), false); await t.secs(3)   # 見通しをよくする
 	g.monsters.clear(); var f: Monsters.Foe = g.monsters.spawn(p, Haunts.PLACES[q][0], on(at), -face.rotated(up, .6)); f.slam = 1e9; f.timer = 1e9; f.mood = 1e9

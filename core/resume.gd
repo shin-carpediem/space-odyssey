@@ -45,28 +45,26 @@ static func _list(v: Vector3) -> Array: return [v.x, v.y, v.z]
 static func _spot(d: Dictionary, k: String) -> Vector3:   # 読めなければ INF
 	var a: Array = d[k] if d.get(k) is Array else []; return Vector3(float(a[0]), float(a[1]), float(a[2])) if a.size() == 3 else Vector3.INF
 
-# いまの場所、向き、船、時刻。乗り降りの途中なら {}
+# いまの場所、向き、時刻。乗り降りの途中なら {}
 static func pack(g: Game) -> Dictionary:
 	if not g.mode in [Game.Mode.WALK, Game.Mode.FLY] or g.near == null: return {}
-	var s := g.ship; var w := g.walker; var o := g.near.position
-	return {"walk": g.on_foot(), "clock": g.clock, "spell": g.magic.current.name,
-		"at": _list(w.pos - o), "face": _list(w.facing), "pitch": w.pitch, "ship": _list(s.position - o), "nose": _list(-s.basis.z), "top": _list(s.basis.y), "pit": s.cockpit}
+	var w := g.walker; var o := g.near.position; var foot := g.on_foot()
+	return {"walk": foot, "clock": g.clock, "spell": g.magic.current.name, "at": _list((w.pos if foot else g.bird.position) - o), "face": _list(w.facing if foot else -g.bird.basis.z), "pitch": w.pitch}
 
-# 控えの場所へ置く。控えが使えないか、宇宙が開いていた頃の、よその星や宇宙の控えなら false
+# 控えの場所へ置く。飛んでいたなら、鳥の背から。控えが使えないか、宇宙が開いていた頃の、よその星や宇宙の控えなら false
 static func return_to(g: Game, d: Dictionary) -> bool:
-	var walk: bool = d.get("walk", false) == true
-	var at := _spot(d, "at"); var face := _spot(d, "face"); var berth := _spot(d, "ship"); var nose := _spot(d, "nose"); var top := _spot(d, "top")
-	if d.get("sys", 1) != 1 or d.get("p", Galaxy.EARTH) != Galaxy.EARTH or not (at.is_finite() and face.is_finite() and berth.is_finite() and nose.is_finite() and top.is_finite()): return false
-	var p: Planet = g.planets[0]; var s := g.ship; var w := g.walker
-	if not walk and berth.length() > p.R + Loft.TOP + 50 or nose.cross(top).length() < .1: return false
+	var walk: bool = d.get("walk", false) == true; var old: bool = not walk and d.has("ship")   # 鳥に替わる前の控えは、飛んでいた所を別の名で持つ
+	var at := _spot(d, "ship" if old else "at"); var face := _spot(d, "nose" if old else "face")
+	if d.get("sys", 1) != 1 or d.get("p", Galaxy.EARTH) != Galaxy.EARTH or not (at.is_finite() and face.is_finite()) or at.length() < 1: return false
+	var p: Planet = g.planets[0]; var w := g.walker; var up := at.normalized()
+	if not walk and at.length() > p.R + Loft.TOP + 50 or face.length() < .1: return false
 	var kin := g.magic.spells.filter(func(q): return q.name == d.get("spell"))
 	if not kin.is_empty(): g.magic.current = kin[0]
 	g.clock = float(d.get("clock", 0.0)); g.near = p
-	s.idle(); s.position = p.position + berth; s.basis = Basis.looking_at(nose, top); s.cam_rot = s.quaternion; s.cockpit = d.get("pit", true) == true
 	if walk:
-		var up := at.normalized(); s.show_outside(); w.place(p.position + up * maxf(at.length(), p.R + p.deck(up, at.length())), face); w.pitch = float(d.get("pitch", 0.0))
-		g.cam.fov = 75; g.mode = Game.Mode.WALK; g.settle_ship(); p.prepare_ground(w.eye(p).origin - p.position)
+		w.place(p.position + up * maxf(at.length(), p.R + p.deck(up, at.length())), face); w.pitch = float(d.get("pitch", 0.0))
+		g.cam.fov = 75; g.mode = Game.Mode.WALK; p.prepare_ground(w.eye(p).origin - p.position)
 	else:
-		g.mode = Game.Mode.FLY
-		p.prepare_ground(berth)
-	g.shift_origin(w.pos if walk else s.position); return true
+		g.bird.ride(); g.bird.position = p.position + at; g.bird.basis = Basis.looking_at(face, up if absf(face.normalized().dot(up)) < .99 else up.cross(Vector3(.3, .8, .5))); g.bird.speed = 60
+		g.mode = Game.Mode.FLY; p.prepare_ground(at)
+	g.shift_origin(w.pos if walk else g.bird.position); return true

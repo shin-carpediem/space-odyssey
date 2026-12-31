@@ -155,7 +155,7 @@ func grounds() -> void:   # 雪、砂、草、火星などの地面の溝。雪�
 		var cuts: Array = p.craters.filter(func(c): return c is Trench)   # 溝の縁に立ち、向かいの壁と先の方を見る
 		if cuts:
 			var line: Trench = cuts[-1]; var core := line.core(spot.normalized()); var near := (core + (spot.normalized() - core).normalized() * line.r * 1.2 / p.R).normalized(); var end := line.a if line.a.distance_to(core) > line.b.distance_to(core) else line.b
-			var ahead := (core.lerp(end, .45) - (spot.normalized() - core).normalized() * line.r * .6 / p.R).normalized(); g.ship.visible = false; await snap(who + "_3目の高さ", near * (p.R + p.ground(near)), ahead * (p.R + p.ground(ahead))); g.ship.visible = true
+			var ahead := (core.lerp(end, .45) - (spot.normalized() - core).normalized() * line.r * .6 / p.R).normalized(); await snap(who + "_3目の高さ", near * (p.R + p.ground(near)), ahead * (p.R + p.ground(ahead)))
 
 func rents() -> void:   # 三つの技の溝を、少し高い所から。一つずつ埋めて、同じ野で
 	var spot := t.meadow(p, Planet.latlon(50, 60)) * p.R; var up := spot.normalized(); var side := up.cross(Vector3.UP).normalized(); var at := (spot + side * 90).normalized(); at *= p.R + p.ground(at); light(spot, at)
