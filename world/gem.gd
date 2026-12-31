@@ -6,37 +6,45 @@ static func _tri(x: float) -> float: return absf(fposmod(x, 2.0) - 1.0)
 
 # まっすぐな面だけでできた起伏。割れて段のついた台地と、面の立った峰。海は、海面の高さで平らに固まった結晶なので、地面と同じに歩ける
 static func land(p: Planet, dir: Vector3) -> float:
-	var way := habit(p.body); var q := dir * p.R; var c := p.n_cont.get_noise_3dv(q) + .06
+	var w := bloom(p.body, dir) * smoothstep(62, 140, dir.distance_to(DOOR) * p.R); var q := dir * p.R; var c := p.n_cont.get_noise_3dv(q) + .06 + .05 * w
 	var on := smoothstep(-.03, .05, c); var h := c * 1.1 * p.amp
 	if on > 0:
 		var v := p.n_crater.get_noise_3dv(q); var i := int((v + 1) * 499.0)   # 割れた区画ごとに一つの値 (-1〜1)
 		var e := (p.n_rift.get_noise_3dv(q) + 1) * .5 / p.n_rift.frequency   # 区画の縁からの隔たり (m)
-		h += on * ((6.0 + (v * 7.0 + 11.0 * _tri(q.dot(AX[posmod(i, 7)]) / 78.0 + v * 13.0)) * float(way.slab)) * minf(e / 8.0, 1.0) - 5.5 * maxf(0, 1 - e / 4.0) * rift(p, q))   # 区画ごとに、違う向きへ傾いた面。縁は面取りされ、所々で深く割れる
+		h += on * ((6.0 + (v * 7.0 + 11.0 * _tri(q.dot(AX[posmod(i, 7)]) / 78.0 + v * 13.0)) * lerpf(LOW_SLAB, HIGH_SLAB, w)) * minf(e / 8.0, 1.0) - 5.5 * maxf(0, 1 - e / 4.0) * rift(p, q))   # 区画ごとに、違う向きへ傾いた面。縁は面取りされ、所々で深く割れる
 		var fold := minf(_tri(q.dot(AX[2]) / 46.0), _tri(q.dot(AX[6]) / 61.0) + .15)   # 山すそを、まっすぐな稜と谷に折る (なだらかな丸い山にしない)
 		var k := clampf((c + (fold - .4) * .055 - .085) * 11.0, 0, 1)
 		if k > 0:
 			var a := _tri(q.dot(AX[0]) / 128.0 + 1.3); var b := _tri(q.dot(AX[3]) / 97.0 + .4); var d := _tri(q.dot(AX[5]) / 149.0)
-			h += k * p.amp * float(way.peak) * (.85 + minf(c * 1.6, .6)) * maxf(0, minf(minf(a, b) + .22, d + .30) - .34)
+			h += k * p.amp * lerpf(LOW_PEAK, HIGH_PEAK, w) * (.85 + minf(c * 1.6, .6)) * maxf(0, minf(minf(a, b) + .22, d + .30) - .34)
 	return maxf(h, p.sea)
 
 # 大地が深く割れている度合い。割れ目は、とぎれとぎれに走る
 static func rift(p: Planet, q: Vector3) -> float: return smoothstep(-.12, .12, p.n_mtn.get_noise_3dv(q * .5))
 # 割れ目の底への近さ (底で1)。地形の網の色に載せ、gem_ground.gdshaderinc が奥の光を描く
 static func glowing(p: Planet, dir: Vector3) -> float:
-	var q := dir * p.R
-	return 0.0 if p.n_cont.get_noise_3dv(q) + .06 < .01 else clampf(1 - (p.n_rift.get_noise_3dv(q) + 1) * .5 / p.n_rift.frequency / float(habit(p.body).crack), 0, 1) * rift(p, q)
+	var q := dir * p.R; var w := bloom(p.body, dir)
+	return 0.0 if p.n_cont.get_noise_3dv(q) + .06 + .05 * w < .01 else clampf(1 - (p.n_rift.get_noise_3dv(q) + 1) * .5 / p.n_rift.frequency / lerpf(LOW_CRACK, HIGH_CRACK, w), 0, 1) * rift(p, q)
 
-# --- 星ごとの違い --- Body.gem の番号順
-# forms: 結晶の群れの形 (cluster の番号) / shapes: 大きな柱の形 [太さ, 平たさ, 角の数, 割れ口 (0 なら尖る)]。太さ 0 は晶洞 / many: 柱の数の倍率 / lean: 開き具合
-# slab: 割れた区画の傾きの大きさ / peak: 峰の高さ / stone: 石の色。土地ごとに四つのあいだを移り変わる / crack: 割れ目の光が届く幅 (m) / lamp: 奥にともる光の色。a は石の色から離れる度合い
-const HABITS := [
-	{"forms": [0, 1, 2, 3, 4, 5, 6, 7], "shapes": [[.13, 1.0, 6, 0.0], [.13, .82, 6, 0.0], [.14, 1.0, 6, .45], [.10, .66, 6, 0.0], [.15, .8, 5, .7], [0.0, 1.0, 0, 0.0]], "many": 1.0, "lean": 1.0, "slab": 1.0, "peak": 1.0, "crack": 6.0,
-		"stone": [Color(.01, .30, .40), Color(.03, .08, .46), Color(.21, .035, .46), Color(.52, .06, .29)], "lamp": Color(0, 0, 0, 0)},   # シリディア I: 太い柱と尖った峰に、すべての形が混ざる。青緑・藍・紫・薔薇。石の色のまま光る
-	{"forms": [1, 5, 1, 2], "shapes": [[.24, .16, 6, .5], [.20, .13, 6, 0.0], [.28, .14, 5, .7]], "many": .8, "lean": .8, "slab": 2.1, "peak": .45, "crack": 11.0,
-		"stone": [Color(.03, .22, .36), Color(.11, .30, .42), Color(.015, .08, .27), Color(.05, .27, .27)], "lamp": Color(1.9, .72, .13, 1)}]   # エウロパ: 薄い板が重なって傾く、低く割れた大地。氷の色の石の奥に、琥珀の火
-static func habit(b: Body) -> Dictionary: return HABITS[b.gem - 1]
+# --- 二つの土地 --- 薄い板が重なって傾く、低く割れた大地 (LOW) と、その中の一地方だけに立つ、太い柱と尖った峰の土地 (HIGH)。境目に線はなく、重み bloom で少しずつ移る
+# forms: 結晶の群れの形 (cluster の番号) / shapes: 大きな柱の形 [太さ, 平たさ, 角の数, 割れ口 (0 なら尖る)]。太さ 0 は晶洞 / many: 柱の数の倍率 / lean: 開き具合 / stone: 石の色。土地の中で四つのあいだを移り変わる
+const LOW := {"forms": [1, 5, 1, 2], "shapes": [[.24, .16, 6, .5], [.20, .13, 6, 0.0], [.28, .14, 5, .7]], "many": .8, "lean": .8,
+	"stone": [Color(.03, .22, .36), Color(.11, .30, .42), Color(.015, .08, .27), Color(.05, .27, .27)]}   # 氷の色の石
+const HIGH := {"forms": [0, 1, 2, 3, 4, 5, 6, 7], "shapes": [[.13, 1.0, 6, 0.0], [.13, .82, 6, 0.0], [.14, 1.0, 6, .45], [.10, .66, 6, 0.0], [.15, .8, 5, .7], [0.0, 1.0, 0, 0.0]], "many": 1.0, "lean": 1.0,
+	"stone": [Color(.01, .30, .40), Color(.03, .08, .46), Color(.21, .035, .46), Color(.52, .06, .29)]}   # 青緑、藍、紫、薔薇
+const LAMP := Color(1.9, .72, .13, 1)   # LOW の割れ目の奥にともる、琥珀の火。HIGH では、石の色のまま光る
+const LOW_SLAB := 2.1; const HIGH_SLAB := 1.0      # 割れた区画の傾きの大きさ
+const LOW_PEAK := .45; const HIGH_PEAK := .85     # 山の高さ
+const LOW_CRACK := 11.0; const HIGH_CRACK := 6.0   # 割れ目の光が届く幅 (m)
+const CROWN := Vector3(.4168, .5708, .7074)        # HIGH のまん中。扉と遺構から離れた陸で、日が低く、片側は夜にかかる。木星はいつも地平の下
+const DOOR := Vector3(.2430, .8724, .4241)          # 峰の土地に前からある扉の候補地。扉はここから渦を巻いて立てる所を探す (Planet._settle_door) ので、まわりの地面だけは変えず、同じ所に立たせる
+const FROM := .765; const FULL := .945             # まん中との向きの近さ (cos)。ここから変わり始め、ここで変わりきる。半径およそ 900m と 430m
+# HIGH の重み 0〜1。shaders/gem.gdshaderinc の gem_bloom と同じ式
+static func bloom(b: Body, d: Vector3) -> float: return 1.0 if b.gem == 1 else smoothstep(FROM, FULL, d.dot(CROWN) + .0175 * (sin(d.x * 23 + d.y * 11) + sin(d.z * 19 - d.x * 13)))
 static func dye(b: Body, m: ShaderMaterial) -> ShaderMaterial:
-	m.set_shader_parameter("facets", load("res://world/facets.png")); m.set_shader_parameter("stone", PackedVector3Array(habit(b).stone.map(func(c): return Shape.v3(c)))); m.set_shader_parameter("lamp", habit(b).lamp); return m
+	var hues := func(w: Dictionary) -> PackedVector3Array: return PackedVector3Array(w.stone.map(func(c): return Shape.v3(c)))
+	m.set_shader_parameter("facets", load("res://world/facets.png")); m.set_shader_parameter("stone", hues.call(LOW)); m.set_shader_parameter("stone_high", hues.call(HIGH)); m.set_shader_parameter("lamp", Shape.v3(LAMP))
+	m.set_shader_parameter("crown", CROWN); m.set_shader_parameter("crown_edge", Vector2(FROM, FULL) if b.gem != 1 else Vector2(-9, -8)); return m
 
 # --- 形 ---
 # 一本の結晶。面ごとに平らで、六角の幅も肩の高さも不ぞろい。cut が 0 より大きければ、先は斜めに割れた一枚の面。色は gem.gdshader が読む
@@ -113,7 +121,9 @@ static func cluster(form: int, body: Body, luck: int, far: bool) -> ArrayMesh:
 		_: geode(st, r, Vector3(0, .35, 0), 1.35, ok)
 	if ok: _root(st, r, [.8, .8, 1.0, .5, 1.1, 1.1, 1.2, 1.2][form])
 	return _done(st, body, 1.0)
-static func forms(b: Body, far: bool) -> Array: var f: Array = habit(b).forms; return range(f.size()).map(func(i): return cluster(f[i], b, i, far))
+static func forms(b: Body, far: bool) -> Array: var f: Array = LOW.forms + HIGH.forms; return range(f.size()).map(func(i): return cluster(f[i], b, i, far))   # LOW の並びを先に。後ろに足すかぎり、前からある群れの形は変わらない
+# 群れの形の番号。luck は一つごとの乱数
+static func form_of(b: Body, at: Vector3, luck: int) -> int: return posmod(luck, 4) if posmod(luck >> 8, 1000) >= bloom(b, at.normalized()) * 1000 else 4 + posmod(luck, 8)
 
 # 草の代わりに床を覆う、指ほどの結晶。花の代わりの、少し大きく澄んだひと株
 static func floor_bits(body: Body, luck: int, big: bool) -> ArrayMesh:
@@ -163,11 +173,26 @@ var _near := {}          # 立方の升 -> 柱と棚。当たりを調べる相�
 var shelves := {}       # いま描いている地形の升 -> そこの棚
 var sag := func(top: Vector3, _at: Transform3D) -> Vector3: return top   # 棚の上の面の一点を、欠けていれば割れ口の底まで下ろす (breakage.gd)
 const PLOT := 320.0
+const HERD := 90         # HIGH に立つ束の候補の数
+
+# dir を囲む柱の一束。まん中に主の一本、まわりへ開く子。at: 形ごとの置き場所
+func _bunch(p: Planet, r: RandomNumberGenerator, dir: Vector3, i: int, size: float, grand: bool, way: Dictionary, at: Array) -> void:
+	var turn := r.randf() * TAU; var n := maxi(1, roundi((r.randi_range(6, 9) if grand else r.randi_range(3, 7)) * way.many)); var luck: Array = range(n * 4).map(func(_q): return r.randf())
+	var ground := dir * (p.R + p.natural_height(dir)); var first: int = 0 if way == LOW else LOW.shapes.size()
+	if p.ruin_near(ground, 190 + size * .5) or p.doors.any(func(d): return d.position.distance_to(ground) < 26 + size * .55): return
+	var t := dir.cross(Vector3(.3, .8, .5)).normalized()
+	for j in n:
+		var k: int = (i + j) % way.shapes.size(); var s: Array = way.shapes[k]; var ball: bool = s[0] == 0; k += first
+		var out := t.rotated(dir, turn + j * 2.4); var h: float = size * (1.0 if j == 0 else lerpf(.72, .25, float(j) / n) * lerpf(.8, 1.2, luck[j * 4]))
+		var foot := (ground + out * (size * .09 * sqrt(j) * lerpf(1.0, 1.7, luck[j * 4 + 1]) * (2.4 if ball else 1.0))).normalized(); foot *= p.R + p.natural_height(foot)
+		var up: Vector3 = (dir + out * way.lean * (.10 * luck[j * 4 + 2] if j == 0 else lerpf(.16, .62, luck[j * 4 + 2]))).normalized(); var fat := lerpf(.75, 1.35, luck[j * 4 + 3]) if not ball else 1.0; var x: Vector3 = up.cross(t).normalized().rotated(up, luck[j * 4] * TAU)
+		at[k].append(Transform3D(Basis(x * h * fat, up * h, x.cross(up) * h * fat), foot))
+		var q := Pillar.new(); q.foot = foot; q.up = up; q.h = h * (.45 if ball else 1.0); q.w = (.33 if ball else s[0] * fat * 1.02) * h; q.at = at[k][-1]; q.form = k; q.slot = at[k].size() - 1; q.thick = s[0]; pillars.append(q)
 
 func _init(p: Planet) -> void:
-	var r := RandomNumberGenerator.new(); r.seed = p.body.seed * 17 + 5; var way := habit(p.body); var many := 150; var shapes := []; var at := []
-	for i in way.shapes.size():
-		var b := _begin(p.body.seed + 300 + i); var s: Array = way.shapes[i]
+	var r := RandomNumberGenerator.new(); r.seed = p.body.seed * 17 + 5; var many := 150; var shapes := []; var at := []
+	for s: Array in LOW.shapes + HIGH.shapes:
+		var b := _begin(p.body.seed + 300 + shapes.size())
 		if s[0] > 0:
 			shard(b[0], b[1], Vector3(0, -.22, 0), Vector3.UP, 1.22, s[0], s[2], s[3], s[1])
 			for q in 7: var e := q * 2.4; shard(b[0], b[1], Vector3(cos(e) * s[0] * .95, -.02, sin(e) * s[0] * .95 * lerpf(1, s[1], .7)), _out(e, 1.9), b[1].randf_range(.06, .15), b[1].randf_range(.018, .034), 5, 0, 1, true, .12)   # 根もとを囲む子
@@ -175,24 +200,21 @@ func _init(p: Planet) -> void:
 		shapes.append(_done(b[0], p.body, .05)); at.append([])
 	for i in many:
 		var y := 1.0 - (i + .5) * 2.0 / many; var a := i * 2.399963 + p.body.seed % 11; var dir := (Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y)) + Vector3(r.randfn(), r.randfn(), r.randfn()) * .05).normalized()
-		var grand := i % 9 == 4; var size := r.randf_range(150, 270) if grand else r.randf_range(38, 105); var turn := r.randf() * TAU; var n := maxi(1, roundi((r.randi_range(6, 9) if grand else r.randi_range(3, 7)) * way.many)); var luck: Array = range(n * 4).map(func(_q): return r.randf())
-		var ground := dir * (p.R + p.natural_height(dir))
-		if p.ruin_near(ground, 190 + size * .5) or p.doors.any(func(d): return d.position.distance_to(ground) < 26 + size * .55): continue
-		var t := dir.cross(Vector3(.3, .8, .5)).normalized()
-		for j in n:   # まん中に主の一本、まわりへ開く子
-			var k := (i + j) % shapes.size(); var s: Array = way.shapes[k]; var ball: bool = s[0] == 0
-			var out := t.rotated(dir, turn + j * 2.4); var h: float = size * (1.0 if j == 0 else lerpf(.72, .25, float(j) / n) * lerpf(.8, 1.2, luck[j * 4]))
-			var foot := (ground + out * (size * .09 * sqrt(j) * lerpf(1.0, 1.7, luck[j * 4 + 1]) * (2.4 if ball else 1.0))).normalized(); foot *= p.R + p.natural_height(foot)
-			var up: Vector3 = (dir + out * way.lean * (.10 * luck[j * 4 + 2] if j == 0 else lerpf(.16, .62, luck[j * 4 + 2]))).normalized(); var fat := lerpf(.75, 1.35, luck[j * 4 + 3]) if not ball else 1.0; var x: Vector3 = up.cross(t).normalized().rotated(up, luck[j * 4] * TAU)
-			at[k].append(Transform3D(Basis(x * h * fat, up * h, x.cross(up) * h * fat), foot))
-			var q := Pillar.new(); q.foot = foot; q.up = up; q.h = h * (.45 if ball else 1.0); q.w = (.33 if ball else s[0] * fat * 1.02) * h; q.at = at[k][-1]; q.form = k; q.slot = at[k].size() - 1; q.thick = s[0]; pillars.append(q)
+		var grand := i % 9 == 4; var size := r.randf_range(150, 270) if grand else r.randf_range(38, 105)
+		_bunch(p, r, dir, i, size, grand, LOW if p.body.gem != 1 else HIGH, at)
+	if p.body.gem != 1:   # HIGH の柱は後ろに足す。主の一本 (i = 0) は、1 km 離れた大地の丸みの向こうからも見える高さ。前からある柱の番号と場所を変えない
+		var side := CROWN.cross(Vector3.UP).normalized(); var wide := acos(FROM) * 1.05
+		for i in HERD:   # まん中ほど混み、背が高い。外へ向かって、まばらに低くなる
+			var dir := (CROWN + side.rotated(CROWN, i * 2.399963) * tan(wide * sqrt((i + .2) / HERD))).normalized(); dir = (dir + Vector3(r.randfn(), r.randfn(), r.randfn()) * .012).normalized()
+			var w := bloom(p.body, dir); var keep := r.randf() < .10 + .90 * w; var grand := w > .55 and i % 6 == 0; var size := (r.randf_range(230, 400) if i > 0 else 580.0) if grand else lerpf(26, r.randf_range(60, 150), w)
+			if keep: _bunch(p, r, dir, i, size, grand, HIGH, at)
 	for q in pillars: _enter(q)
 	for k in shapes.size():
 		if at[k].is_empty(): continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = shapes[k]; mm.instance_count = at[k].size(); p.adopt(shapes[k])
 		for i in at[k].size(): mm.set_instance_transform(i, at[k][i])
 		for q in pillars: if q.form == k: q.many = mm
-		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.name = "柱%d" % k; p.add_child(n)
+		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.name = "柱%d" % k; n.visibility_range_end = Shattered.WIDE; p.add_child(n)
 
 # その柱がかかる升のすべて
 static func _cells(q: Pillar) -> Array:
