@@ -2,6 +2,7 @@
 // 使い方: node tests/web/lean.mjs   (tests/web/run.sh でも、check.mjs が始めに動かす)
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import vm from "node:vm";
 
 const cfg = readFileSync(new URL("../../export_presets.cfg", import.meta.url), "utf8").replaceAll("\\\\", "\\");
@@ -11,13 +12,13 @@ assert.equal(js.length, 2); assert.equal(js[0], js[1]);
 const BARE = "#version 300 es\n#define DISABLE_REFLECTION_PROBE\n#define USE_RADIANCE_MAP\n#define BASE_PASS\n#define APPLY_TONEMAPPING\n\n#define GLOBAL_SHADER_UNIFORM_TEXTURE_WIDTH_SHIFT 10\n\n#define MAX_LIGHT_DATA_STRUCTS 32\n";
 const REAL = BARE.replace("#define BASE_PASS", "#define DISABLE_LIGHTMAP\n#define BASE_PASS"), OURS = "Godot Engine v4.8.stable.official.abc - https://godotengine.org";
 // ブラウザを1回開く。store: 残る印。null なら保存が使えない
-function visit(banner, store) {
-	class GL { VERTEX_SHADER = 1; COMPILE_STATUS = 2; drawn = 0; createShader(t) { return { t }; } shaderSource(s, x) { s.x = x; } getShaderSource(s) { return s.x; } compileShader(s) { s.done = s.x; } deleteShader(s) { s.gone = true; } getShaderParameter(s) { return !!s.done; } getShaderInfoLog(s) { return s.done; } attachShader(p, s) { p.push(s); } getAttachedShaders(p) { return p; } linkProgram(p) { p.linked = true; } useProgram(p) { this.used = p; } getProgramParameter(p) { return p.linked; } deleteProgram(p) { p.gone = true; } }
+function visit(banner, store, more = {}) {
+	class GL { VERTEX_SHADER = 1; FRAGMENT_SHADER = 2; COMPILE_STATUS = 2; drawn = 0; createShader(t) { return { t }; } createProgram() { return []; } getExtension() {} shaderSource(s, x) { s.x = x; } getShaderSource(s) { return s.x; } compileShader(s) { s.done = s.x; } deleteShader(s) { s.gone = true; } getShaderParameter(s) { return !!s.done; } getShaderInfoLog(s) { return s.done; } attachShader(p, s) { p.push(s); } getAttachedShaders(p) { return p; } linkProgram(p) { p.linked = true; } useProgram(p) { this.used = p; } getProgramParameter(p) { return p.linked; } deleteProgram(p) { p.gone = true; } }
 	for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) GL.prototype[k] = function () { this.drawn++; };
 	const errs = [], page = { WebGL2RenderingContext: GL, console: { log() {}, error: x => errs.push(x) }, get localStorage() { if (!store) throw new Error("使えない"); return { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }; } };
-	page.window = page; vm.runInNewContext(js[0], page); if (banner) page.console.log(banner);
+	Object.assign(page, more); page.window = page; vm.runInNewContext(js[0], page); if (banner) page.console.log(banner);
 	const gl = new GL(), make = (...texts) => { const p = []; texts.forEach((t, i) => { const s = gl.createShader(i + 1); gl.shaderSource(s, t); gl.compileShader(s); assert.equal(gl.getShaderParameter(s, 2), true); gl.attachShader(p, s); }); gl.linkProgram(p); return p; };
-	return { gl, make, errs, lean: page.lean, whole: (...t) => assert.deepEqual(make(...t).map(s => s.done), t) };
+	return { gl, make, errs, say: page.console.log, lean: page.lean, whole: (...t) => assert.deepEqual(make(...t).map(s => s.done), t) };
 }
 // 空にするのは、確かめた版の Godot の、既定の形の組だけ。ほかは元の文のまま組み立てる
 let v = visit(OURS, {}); const bare = v.make(BARE, BARE); assert.ok(bare.every(s => s.done.length < 80)); assert.equal(v.lean.made, 1);
@@ -37,5 +38,22 @@ for (const store of [{}, null]) {
 	v.gl.useProgram(b); v.gl.drawArrays(); v.gl.drawElementsInstanced(); assert.deepEqual([v.lean.drawn, v.errs.length, v.gl.drawn], [2, 1, 3]);
 	v = visit(OURS, store); if (store) v.whole(BARE, BARE); else v.make(BARE, BARE); assert.equal(v.lean.made, store ? 0 : 1);   // 印を残せなければ、何もせずに進む
 	v = visit(OURS.replace("abc", "def"), store); v.make(BARE, BARE); assert.equal(v.lean.made, 1);
+}
+// 先に頼んだ物は、同じ文の時だけ渡す。色の分は何度でも、影の分は一度だけ。スマホでは、影の1行を抜いて頼む。ほかの版の Godot や、エンジンが先に始まった時は、渡さない
+const HEAD = "#version 300 es\n#define DISABLE_LIGHTMAP\n", FAR = "#define LIGHT_USE_PSSM4\n", COLOR = HEAD + FAR + "#define BASE_PASS\nprecision highp float;", DEPTH = HEAD + "#define MODE_RENDER_DEPTH\nprecision highp float;";
+const table = [[...new Set((COLOR + "\n" + DEPTH).split("\n"))], []]; for (const t of [COLOR, DEPTH]) for (const color of [0, 1]) table[1].push([color, t.split("\n").flatMap(l => [table[0].indexOf(l), 1])]); table.push([[0, 1], [2, 3]]);
+const early = async (banner, phone, late, odd = {}) => {
+	const v = visit(late ? banner : null, {}, { crossOriginIsolated: true, DecompressionStream, Response, matchMedia: () => ({ matches: phone }), document: { createElement: () => ({ getContext: () => ({ getExtension: () => ({}) }) }), getElementById: () => ({ getContext: () => v.gl }) }, fetch: async () => ({ ok: true, body: new Blob([gzipSync(JSON.stringify(table))]).stream() }), ...odd });
+	for (let i = 0; i < 100 && v.lean.first < 2 && !late && !Object.keys(odd).length; i++) await new Promise(ok => setTimeout(ok, 5)); if (late || Object.keys(odd).length) await new Promise(ok => setTimeout(ok, 100)); v.say(banner); return v;
+};
+v = await early(OURS, false); assert.equal(v.lean.first, 2); let had = [COLOR, COLOR, DEPTH, DEPTH].map(t => v.make(t, t)); assert.deepEqual(had.map(p => !!p.linked), [false, false, false, true]);
+assert.equal(v.lean.given, 2); v.gl.useProgram(had[0]); const mine = v.gl.used; v.gl.useProgram(had[1]); assert.ok(v.gl.used === mine && mine !== had[0]); v.whole(DEPTH.replace("highp", "lowpp"), DEPTH.replace("highp", "lowpp"));
+v = await early(OURS, true); v.make(COLOR, COLOR); assert.equal(v.lean.given, 0); v.make(COLOR.replace(FAR, ""), COLOR.replace(FAR, "")); assert.equal(v.lean.given, 1);
+for (const [banner, late] of [["Godot Engine v4.9.stable.official.abc", false], [OURS, true]]) { v = await early(banner, false, late); v.whole(COLOR, COLOR); v.whole(DEPTH, DEPTH); assert.equal(v.lean.given, 0); }
+// 表がない、読めない、中身が古い、届かない時と、裏で組み立てられないブラウザでも、誤りを出さずに、いつもどおり組み立てる
+const reply = body => ({ fetch: async () => ({ ok: true, body: new Blob([body]).stream() }) }), untouched = () => assert.fail("ゲームの画面に触れた");
+for (const odd of [{ fetch: async () => ({ ok: false }) }, { fetch: async () => { throw new Error("届かない"); } }, reply("壊れた中身"), reply(gzipSync("{")), reply(gzipSync(JSON.stringify(table)).subarray(0, 60)), reply(gzipSync("[[],[],[]]")),
+	reply(gzipSync(JSON.stringify([table[0].map(l => l.replace("highp", "mediump")), table[1], table[2]]))), { document: { createElement: () => ({ getContext: () => ({ getExtension: () => null }) }), getElementById: untouched } }, { document: { createElement: () => ({ getContext: () => null }), getElementById: untouched } }]) {
+	v = await early(OURS, false, false, odd); v.whole(COLOR, COLOR); v.whole(DEPTH, DEPTH); assert.deepEqual([v.lean.given, v.errs], [0, []]);
 }
 console.log("OK 読み込みを縮める仕掛け");

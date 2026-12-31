@@ -231,6 +231,9 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
   - 同じ仕掛けが、「手もとの灯りが届かない物」専用のシェーダーもなくします (`DISABLE_LIGHT_SPOT` と `DISABLE_LIGHT_OMNI` の行を抜きます)。夜に灯りが初めて点いた時、見えている物すべてを作り直して止まるのを防ぎます。灯りの数は物ごとに毎コマ渡され、届かなければ 0 なので、見た目は同じです。行を見つけられなければ元のまま組み立て、`tests/web/run.sh` が落ちて知らせます。Godot を上げた時は、`rasterizer_scene_gles3.cpp` で、灯りの数がいつも渡されているかも確かめます
   - Godot を上げた時は `tests/data.gd` が落ちます。次を確かめてから、JavaScript の中の版の番号を直します: (1) Godot の `drivers/gles3/shaders/scene.glsl` の `#[specializations]` で、`true` なのが今と同じ4つか。違えば `BARE` を直す (2) `drivers/gles3/rasterizer_scene_gles3.cpp` で、光の焼き付け (lightmap) を使わない物には、必ず `DISABLE_LIGHTMAP` が付くか (3) `tests/web/run.sh` で、空にした数が1以上、描かれた回数が0か (4) `LEAN_BREAK=1 tests/web/run.sh` で、わざと描かせると落ちるか
   - 光の焼き付け (LightmapGI) を使い始める時は、この仕掛けを外します
+- 先に組み立てる描き方の表 (`web/first.gz`): 始まりに必ず使うシェーダーの元の文を集めたものです。同じ JavaScript が、エンジンとデータを受け取っているあいだに、これをブラウザに頼んで裏で組み立てさせ、Godot が同じ文を持ってきた時に、できている物を渡します。1字でも違えば渡さず、いつもどおり組み立てるので、表が古くても絵は変わらず、読み込みが少し長くなるだけです。書き出しに入れるのは `addons/first` です。表がない時、読めない時、裏で組み立てられないブラウザでは、この仕掛けを使わずに始まります
+  - 表を書き直す台本は `tests/web/first.mjs` です。`tests/web/run.sh` のあとで `node build/webtest/first.mjs build/web` と打つと、`web/first.gz` が新しくなります
+  - 書き直すのは、`tests/web/run.sh` が「古くなっている」の注意 (渡せた組が8割未満) か不合格 (5割未満) を出した時だけです。書き直したら、もう一度 `tests/web/run.sh` を通します。この仕掛けは、これ以上広げません
 - 欠けの記録: 大きな物の欠けは `world/scars.gd` の `bites` に、物の座標で残ります。全部で400個までで、古いものから風化します
 - セーブの形: 変えたら `core/progress.gd` の `VERSION` を上げます。ひとつ前の記録は `save.json.bak` に残ります
 - 生き物の追加: `life/species.gd` の `TABLE` に1行。地球の動物は、加えて `creatures/earth/animals.py` に体と塗りを1つ、`life/pelt.gd` の `LOOK` に毛並みと目を1行

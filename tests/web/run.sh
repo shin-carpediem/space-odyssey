@@ -10,8 +10,9 @@ if [ -z "$1" ]; then
 	mkdir -p build/web
 	godot --headless --path . --import > /dev/null 2>&1
 	godot --headless --path . --export-release Web 2>&1 | grep -E "SCRIPT ERROR|Parse Error|ERROR: .*export" && exit 1
+	[ -s build/web/first.gz ] || { echo "NG 書き出しに first.gz がない (addons/first)"; exit 1; }
 fi
-cp tests/web/check.mjs tests/web/lean.mjs build/webtest/   # node_modules の隣に置いて読ませる
+cp tests/web/check.mjs tests/web/lean.mjs tests/web/first.mjs build/webtest/   # node_modules の隣に置いて読ませる
 node build/webtest/check.mjs "${1:-$PWD/build/web}" "$out/web"; code=$?
 uv run -q --with pillow python tests/shot/sheet.py "$out/web"
 exit $code
