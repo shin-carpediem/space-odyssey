@@ -6,7 +6,7 @@ var env := Environment.new()
 var _sky := Shape.shader("sky")
 var _stars := MeshInstance3D.new()
 var _star_mat := Shape.shader("stars")
-# 地表の空気に舞うもの。星の種類ごとに [色, 上向きの加速, 風の速さ, 粒の大きさ]: 綿毛と葉、光の胞子、雪、砂、火の粉
+# 地表の空気に舞うもの。星の種類ごとに [色, 上向きの加速, 風の速さ, 粒の大きさ]: 綿毛と葉、光の胞子、雪、砂
 const AIR := {"terra": [Color(.9, .95, .6, .75), -.15, 1.6, .05], "exotic": [Color(.6, .95, 1, .9), .25, .7, .06], "ice": [Color(1, 1, 1, .9), -1.6, 2.5, .06], "desert": [Color(.85, .7, .45, .6), -.1, 8.0, .04]}
 var air := CPUParticles3D.new()
 const HAZE_H := 220.0       # 靄の濃さが 1/e になる高さ
@@ -15,6 +15,8 @@ var _bolt := 0.0             # 稲光の残り
 var shoot := .002             # 1コマあたり、流れ星が流れる確率
 var dread := 0.0             # 巨神が近くにいる気配 0〜1。空が暗み、雷が鳴る
 var gale := 0.0              # 砂嵐・吹雪の強さ 0〜1
+var snow := 0.0              # そのうち、地球の吹雪の強さ 0〜1
+var _blizzard := Blizzard.new()
 var _mist := Shape.shader("mist")   # 地球の朝・夕・夜の靄。奥行きを読んで画面全体に一度だけ重ねる
 var _veil := MeshInstance3D.new()
 var _vale := PackedFloat32Array(); var _vale_at := Vector3.ZERO; var _vale_h := 0.0; var _vale_i := 0   # あたりの地面の高さ (低い所に靄がたまる)
@@ -54,7 +56,7 @@ func _ready() -> void:
 	add_child(air)
 	var full := QuadMesh.new(); full.size = Vector2.ONE * 2; _mist.render_priority = -1
 	_veil.mesh = full; _veil.material_override = _mist; _veil.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6); _veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _veil.visible = false
-	add_child(_veil)
+	add_child(_veil); add_child(_blizzard)
 	_stars.material_override = _star_mat
 	_stars.custom_aabb = AABB(Vector3.ONE * -1e6, Vector3.ONE * 2e6)
 	add_child(_stars)
@@ -113,11 +115,13 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	var day := smoothstep(-.2, .25, e)
 	bright = a * day; Fx.day = bright
 	var kind: String = near.body.type if near and near.landable and alt < 80 else ""
-	if kind == "terra" and near.body.map and absf(up.y) > .86: kind = "ice"   # 地球の極地には、綿毛でなく雪が舞う
+	var cold := frost(near, up) if near and near.landable else 0.0
+	if kind == "terra" and near.body.map and (absf(up.y) > .86 or cold > .5): kind = "ice"   # 地球の極地と氷河のあたりには、綿毛でなく雪が舞う
 	var storm := smoothstep(.72, .86, .5 + .5 * sin(Time.get_ticks_msec() * .00002 + up.dot(Vector3(13, 7, 5)) * 9)) if weather and near and near.landable and a > .9 else 0.0
-	var wet_sky: bool = near != null and near.body.type in ["terra", "exotic"]   # 雨が降る星。砂漠と氷の星では、代わりに砂嵐と吹雪が吹く
-	rain = lerpf(rain, storm if wet_sky else 0.0, .01); gale = lerpf(gale, storm if near and near.body.type in ["desert", "ice"] else 0.0, .01)
-	air.emitting = AIR.has(kind)
+	var wet_sky: bool = near != null and near.body.type in ["terra", "exotic"]   # 雨が降る星
+	rain = lerpf(rain, storm * (1 - cold) if wet_sky else 0.0, .01); gale = lerpf(gale, storm * (1.0 if near and near.body.type == "desert" else cold), .01)   # 金星とトリトンでは砂嵐、地球の凍てつく土地では、雨の代わりに吹雪が吹く
+	snow = 0.0 if near and near.body.type == "desert" else gale
+	air.emitting = AIR.has(kind) and not (kind == "ice" and snow > .25)   # 吹雪の粒は Blizzard が描く
 	if air.emitting:
 		var c: Array = AIR[kind] if kind != "terra" or day > .3 else [Color(.75, 1, .35, 1), .04, .35, .09]   # 草原の夜は蛍
 		var wet := rain > .25
@@ -157,9 +161,10 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	else: env.adjustment_saturation = .9
 	RenderingServer.global_shader_parameter_set("sky_vivid", .9 / env.adjustment_saturation)   # 彩度を落とすのは地面だけ。空の色は残す
 	env.ambient_light_energy = lerpf(lerpf(.12, .5, a), .55, a * day)  # 大気のある星の夜は星明かりで見える
-	_sky.set_shader_parameter("aurora", 1.0 if near and near.landable and near.body.type in ["ice", "exotic"] else 0.0)
+	_sky.set_shader_parameter("aurora", cold)   # 夜だけ見える
+	if cold > 0: env.ambient_light_color = env.ambient_light_color.lerp(Color(.22, .66, .46), .7 * cold * dim * (1 - snow))   # 雪と氷に、オーロラの緑がうっすら映る
 	var gloom := maxf(rain, dread)   # 雨雲か、巨神の気配で空が暗む
-	_sky.set_shader_parameter("overcast", maxf(gloom, gale * .8) * .9); RenderingServer.global_shader_parameter_set("wetness", rain)
+	_sky.set_shader_parameter("overcast", maxf(gloom, gale * (.8 if snow == 0 else 1.1)) * .9); RenderingServer.global_shader_parameter_set("wetness", rain)
 	if gloom > .01:   # 雨雲の下: 日が陰り、遠くが白く煙る
 		sun.light_energy *= 1 - .65 * gloom; dens *= 1 + 10 * rain + 2 * dread; haze = haze.lerp(Color(.5, .55, .6) * day, .7 * gloom); haze.a = 1
 		env.fog_light_color = haze; env.fog_density = dens; env.ambient_light_energy *= 1 - .25 * gloom
@@ -167,9 +172,12 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 			var le := eye - near.position; var side := up.cross(Vector3(.3, .8, .52)).normalized().rotated(up, randf() * TAU) * randf_range(150, 500)
 			Fx.bolt(near, le + side + up * 320, (le + side).normalized() * (near.R + near.ground((le + side).normalized())), 5, Color(.8, .85, 1), .5, 5); _bolt = 1.0
 	_bolt = maxf(0, _bolt - .08); env.ambient_light_energy += _bolt * 1.5
+	var gust := smoothstep(.1, .7, snow) * smoothstep(160, 60, alt) * (1 - maxf(crypt, shelter))
+	if near: _blizzard.blow(gust, eye - near.position, alt, up.cross(Vector3(.3, .8, .52)).normalized(), bright, get_process_delta_time())
+	else: _blizzard.visible = false
 	if gale > .01:   # 砂嵐・吹雪: 日が陰り、すぐ先も霞む
-		var veil := Color(.85, .9, .95) if near and near.body.type == "ice" else Color(.58, .46, .3)
-		sun.light_energy *= 1 - .5 * gale; dens *= 1 + 14 * gale; haze = haze.lerp(veil * day, .8 * gale); haze.a = 1
+		var sand := snow == 0; var veil := Color(.58, .46, .3) if sand else Color(.085, .10, .125)   # 吹雪は、雪雲の空へ溶ける色。靄の色は、画面ではこれよりずっと明るく出る
+		sun.light_energy *= 1 - .5 * gale; dens *= 1 + (14 if sand else 18) * gale; haze = haze.lerp(veil * day, (.8 if sand else 1.0) * gale); haze.a = 1
 		env.fog_light_color = haze; env.fog_density = dens
 	if kind != "" and day < .15 and gloom < .3 and randf() < shoot:   # 晴れた夜空を、流れ星がよぎる
 		var le := eye - near.position; var t := up.cross(Vector3(.3, .8, .52)).normalized().rotated(up, randf() * TAU)
@@ -190,9 +198,16 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		if p.atmo_mat: p.atmo_mat.set_shader_parameter("fade", 1.0 - (a if p == near else a * .6))
 	return block * maxf(day, 1 - a) < .4 or shelter > .4
 
+# 地球の、凍てつく土地の度合い 0〜1。極地と、名のある氷河のまわり。夜のオーロラと、ときどきの吹雪は、ここだけに出る。どの街にもかからない広さ
+static func frost(p: Planet, up: Vector3) -> float:
+	if not p.body.map: return 0.0
+	var most := smoothstep(.91, .96, absf(up.y))   # 北緯・南緯 65° から
+	for at in p.glaciers: most = maxf(most, smoothstep(1100, 650, at.distance_to(up * at.length())))
+	return most
+
 # 靄は日が低くなって初めて出るので、始めに描き方を支度しておく (Fx.glimpse)
 func warm(cam: Node3D) -> void:
-	var n := MeshInstance3D.new(); n.mesh = QuadMesh.new(); n.mesh.size = Vector2.ONE * 1e-5; n.material_override = _mist; Fx.glimpse(cam).add_child(n)
+	var n := MeshInstance3D.new(); n.mesh = QuadMesh.new(); n.mesh.size = Vector2.ONE * 1e-5; n.material_override = _mist; var root := Fx.glimpse(cam); root.add_child(n); _blizzard.warm(root)
 # 靄の濃さと、たまる高さ。日が高い間は出さない (ほとんど見えない薄さでも、画面全体に重ねる分だけ重い)
 func _settle(eye: Vector3, near: Planet, up: Vector3, e: float, dim: float, clear: float, earth: bool) -> void:
 	var low := smoothstep(.26, .08, e) * clear if earth else 0.0

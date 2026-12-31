@@ -28,6 +28,7 @@ var n_crater := FastNoiseLite.new()
 var n_rift := FastNoiseLite.new()   # 水晶の星の、割れ目からの隔たり
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
+var glaciers: PackedVector3Array = []   # 氷河の場所。夜のオーロラと吹雪が、まわりに出る (heavens.gd)
 var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)。ほかの星では、野に立つ異物 (marvels.gd)
 var rocks: Footing           # 自然遺産と異物の上の、立つ面 (footing.gd)
 var pools: Array[Falls.Site] = []   # 地球の滝 (falls.gd)
@@ -183,6 +184,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		for i in (5 if body.ruin else 3): _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
 	if body.theme == "earth":
 		Wonders.build(self); rocks = Footing.new(wonders, R)
+		for n in wonders: if Wonders.kind_of(n) == "氷河": glaciers.append(n.position)
 		_spare_feet()
 	if landable: _make_doors()
 	carved = body.map and not ridge_at.is_empty()

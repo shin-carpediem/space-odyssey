@@ -132,6 +132,10 @@ func _make_star(col: Color) -> void:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 恒星は光源なので影を落とさない
 		star.add_child(n)
 
+# 吹雪の雲の向こうでは、日輪は隠れ、弱いにじみだけが残る (にじみは shaders/drift.gdshader)
+func _dim_star(by: float) -> void:
+	var disc: Node3D = star.get_child(0); var hide := smoothstep(.1, .6, by); disc.visible = hide < 1; disc.scale = Vector3.ONE * maxf(1 - hide, .01)
+	Fx.put(star.get_child(1), "fade", 1 - .9 * hide)
 
 func shift_origin(by: Vector3) -> void:
 	for c in world.get_children():
@@ -185,6 +189,7 @@ func _process(dt: float) -> void:
 	heavens.crypt = near.dusk_at(cam.position - near.position) * .4 if near and near.landable else 0.0   # 神殿のまわりは薄暗い
 	heavens.shelter = near.gloom_at(cam.position - near.position) if near and near.landable else 0.0
 	var dark := heavens.update(cam.position, near, alt, star.position if star else planets[0].position, progress.here().col, planets)
+	if star: _dim_star(heavens.snow)
 	lamp.visible = on_foot() and dark
 	_pale_holes()
 	for p in planets: p.update_lod(cam.position - p.position, clock)

@@ -282,6 +282,9 @@ func run() -> void:
 	check(zig.all(func(q): return way.any(func(x): return x.distance_to(q) < .4)) and turn.call(way) < turn.call(zig) * .3, "間近の幹は、点のそばを通る曲線になり、折れて見えない")
 	check(p.tree_forms.all(func(l): return l.all(func(m): return range(m.get_surface_count()).all(func(i): return m.surface_get_array_len(i) < m.surface_get_array_index_len(i)))), "木は頂点を共有して軽く描く")
 	p._drop(key)
+	title = "極地の天気"   # 吹雪とオーロラは、地球の極地と氷河のあたりだけ
+	check(p.glaciers.size() > 0 and range(p.glaciers.size()).all(func(i): return Heavens.frost(p, p.glaciers[i].normalized()) == 1) and Heavens.frost(p, Vector3.UP) == 1 and Heavens.frost(p, Vector3.DOWN) == 1, "極と、すべての氷河で凍てつく")
+	eq(p.cities.filter(func(c): return Heavens.frost(p, c.center) >= .01).map(func(c): return c.title), [], "どの街にも、吹雪とオーロラは出ない")
 	title = "生き物"
 	# 生き物: 全種が組み立てられ、陸の種は水や街に、海の種は陸に入らないこと
 	var names := {}

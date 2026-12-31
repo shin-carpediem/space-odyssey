@@ -33,6 +33,24 @@ vec3 omen(vec3 d,vec3 air,float day,out float bright){
 	}
 	return air;
 }
+// 夜空にかかる光の帳。高さ1から上へ立つ、うねる幕が何枚も並ぶとみなし、視線が幕を横切る所を探す。幕に沿う向きの濃淡は、天頂へ向かう縦の筋に見える
+float fold(vec2 p,float fine){ float t=game_time; return (p.y+0.62*sin(p.x*0.75+p.y*0.35+t*0.021+seed)+fine*(0.24*sin(p.x*1.9-t*0.034+p.y*0.9)+0.07*sin(p.x*5.3+t*0.06)))/1.6; }
+vec3 curtains(vec3 d){
+	float hh=dot(d,up); if(hh<0.02) return vec3(0.0);
+	vec3 zx=normalize(cross(up,vec3(0.31,0.8,0.52))), zy=cross(up,zx); vec2 q=vec2(dot(d,zx),dot(d,zy))/(hh+0.10);
+	vec3 sum=vec3(0.0); float z0=1.0, fine=1.0/(1.0+0.06*dot(q,q)*dot(q,q)), f0=fold(q,fine); // 地平に近い遠くの幕は、細かい折れを省く
+	for(int i=0;i<16;i++){
+		float z1=z0*1.064; float f1=fold(q*z1,fine); float id=floor(max(f0,f1));
+		if(floor(f0)!=floor(f1)){
+			float k=(id-f0)/(f1-f0); float z=mix(z0,z1,k); float x=q.x*z; float gap=abs(fold(q*(z+0.032),fine)-fold(q*(z-0.032),fine)); float thick=min(0.048/gap,1.5)*smoothstep(0.003,0.028,gap); // 幕を斜めに見る所ほど、重なって明るい。折り返しのふちは、刻みの荒さが見えないよう薄くする
+			float ray=vnoise(vec3(x*13.0,id*7.0,game_time*0.10)); float wide=vnoise(vec3(x*0.8+game_time*0.01,id*5.0,seed));
+			float tall=(z-1.0)/(0.35+0.75*ray*wide+0.25*wide); float lit=smoothstep(0.0,0.035,z-1.0)*smoothstep(1.6,0.8,z-1.0)*exp(-tall*2.0)*(0.35+0.9*ray)*smoothstep(0.16,0.58,wide)*thick;
+			sum+=mix(vec3(0.015,0.66,0.17),vec3(0.34,0.10,0.36),smoothstep(0.28,0.85,z-1.0))*lit;
+		}
+		z0=z1; f0=f1;
+	}
+	return (1.0-exp(-sum*1.1))*vec3(0.55,0.62,0.55)*smoothstep(0.02,0.16,hh); // 重なっても白く飛ばない
+}
 void sky(){
 	vec3 d=EYEDIR; vec3 c=vec3(0.0); vec3 st=vec3(0.0); float e=dot(up,sun); float day=smoothstep(-0.2,0.25,e);
 	if(atmo*day<0.999){ // 星雲と星。昼の空の底では空の光に消えるので、調べない
@@ -46,6 +64,7 @@ void sky(){
 		if(r>0.9){ vec3 o=vec3(hash13(ip+7.0),hash13(ip+13.0),hash13(ip+29.0))*0.6+0.2;
 			st=smoothstep(0.17+0.05*night,0.0,length(fract(p)-o))*pow((r-0.9)*10.0,4.0-1.2*night)*(1.3+3.7*night)*mix(vec3(1.0,0.8,0.6),vec3(0.7,0.85,1.0),hash13(ip+51.0)); }
 	}
+	c*=1.0-0.6*aurora*atmo; // オーロラの夜は、星雲をひかえる
 	float hz=pow(1.0-clamp(dot(d,up),0.0,1.0),3.0);
 	vec3 air;
 	if(earthly>0.5){ air=earth_air(d); st*=mix(1.0,starlit(air),atmo); }
@@ -56,12 +75,7 @@ void sky(){
 		air+=vec3(1.0,0.9,0.7)*pow(max(dot(d,sun),0.0),60.0)*day*0.35;
 	}
 	c+=st; float gleam=0.0; if(style>0){ air=pow(air,vec3(1.18))*0.96; air=omen(d,air,day,gleam); } // 地球でない星では、地平まで白く抜けず色が残る
-	if(aurora>0.0){ // 夜空にかかる光の帳
-		float hh=clamp(dot(d,up),0.0,1.0); vec3 q2=(d-up*dot(d,up))/(hh+0.3);
-		float band=fbm(q2*1.6+seed+fbm(q2*4.0)*0.5); float cur=pow(smoothstep(0.42,0.7,band),2.0)*smoothstep(0.04,0.3,hh)*smoothstep(1.0,0.55,hh);
-		float ray=0.85+0.15*sin((q2.x-q2.z)*70.0+band*30.0);
-		air+=mix(vec3(0.1,1.0,0.45),vec3(0.55,0.3,1.0),smoothstep(0.2,0.8,hh))*cur*ray*aurora*(1.0-day)*1.2;
-	}
+	if(aurora*(1.0-day)>0.0) air+=curtains(d)*aurora*(1.0-day);
 	air=mix(air,vec3(0.36,0.39,0.43)*day*(0.75+0.25*hz),overcast); // 雨雲に覆われた空
 	COLOR=c*(1.0-atmo*max(day,0.45))+(air+gleam)*atmo; // 大気の底から見る夜空は、宇宙で見るより淡い
 	COLOR=vivid(enc(COLOR));
