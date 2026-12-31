@@ -18,7 +18,8 @@ func batter(who: String, names: Array) -> void:
 	for name: String in names:
 		await stand(n.position + side * (900 if name == "巨星隕墜" else 170)); await until(func(): return h.solid != null and h.task < 0, 10); await look(n.position + side * 50 + up * 20)
 		var n0 := m.casts; await cast(name); check(m.casts == n0 + 1 or await until(func(): return m.casts > n0, 3), "%s を放てる %s" % [name, g.hud.msgs])
-		check(await until(func(): return not h.bites.is_empty() and h.task < 0, 12), "%s で欠ける" % name); await calm()
+		var bitten := func() -> bool: w.settle(true); return not h.bites.is_empty() and h.task < 0   # 裏の糸の削りは、終わるまで待つ。画面なしではコマが一気に進み、遅い機械では、秒数の内に終わらない
+		check(await until(bitten, 12), "%s で欠ける" % name); await calm(); await until(earth.still, 5)   # 穴は、二秒ほどかけて沈む
 		var got := n.mesh.get_aabb(); var deep: float = h.bites.map(func(q): return q[1] * q[3].length()).max() if h.bites else 0.0
 		check(n.mesh != mesh and got.size.y > box.size.y * .85 and got.size.x > box.size.x * .9 and deep < box.size.y * .4, "%s でも、形の大半は残る (欠け %d、深さ %.1f m)" % [name, h.bites.size(), deep])
 		check(range(24).all(func(i): return absf(earth.dip((n.position + side.rotated(up, i * TAU / 24) * r).normalized())) < .5), "%s の穴で、岩が宙に浮かない" % name)
