@@ -15,7 +15,7 @@ func foes() -> void:
 	var mo := g.monsters
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 90)
 	check(await until(func():
-		mo.wait = minf(mo.wait, 0)
+		mo.wait = minf(mo.wait, .1)   # 選ぶ間だけ残す。出番を過ぎてから選ぶと、支度が済むまで待つ
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
 	mo.wait = 1e9
 	for n in ["次元断裂", "暗黒太陽崩壊", "蒼穹貫光", "天断大刃", "千樹縛鎖", "万剣降臨", "岩塊崩落"]:
@@ -40,10 +40,10 @@ func foes() -> void:
 	mo.rare = 0   # 場所ごとに何が出るかは haunts.gd
 	mo.clear()
 	var back := here(); await stand(Planet.latlon(0, -150) * earth.R)   # 太平洋のまんなかで
-	for i in 100: mo.clear(); mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
+	for i in 100: mo.clear(); mo.ripe = "懸層岩"; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
 	check(mo.list.is_empty(), "海の上には、ふつうの敵は出ない")
-	mo.rare = 1.0
-	for i in 100: mo.clear(); mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
+	mo.rare = 1.0; mo.wait = 0; mo._ripen(earth, here().normalized()); eq(mo.ripe, Monsters.VAST, "まれに、規格外の巨体を選ぶ")
+	for i in 100: mo.clear(); mo.ripe = Monsters.VAST; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
 	var vast: Monsters.Foe = mo.list[0] if not mo.list.is_empty() else null
 	check(vast and vast.kind == Monsters.VAST and vast.big() * vast.tall > 300 and vast.pos.distance_to(here()) > 500 and said("海が山のように"), "規格外の巨体は、海を盛り上げて遠くに立ち上がる")
 	if vast:

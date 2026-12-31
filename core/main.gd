@@ -26,6 +26,7 @@ var walker := Walker.new()
 var fauna := Fauna.new()
 var monsters := Monsters.new(self)
 var magic := Magic.new(self)
+var prewarm := Prewarm.new(Monsters.first())
 var clock := 0.0             # 世界の時計
 var hush := 0.0              # 風が止む残り秒。敵の裂け目が開くと、草も塵もしばらく止まり、また動きだす
 var shake := 0.0             # 画面の揺れ
@@ -55,7 +56,7 @@ func _ready() -> void:
 	lamp.spot_range = 70; lamp.spot_angle = 38; lamp.light_energy = 4; lamp.light_cull_mask &= ~Shape.UNLIT
 	cam.add_child(lamp)
 	var warm := OmniLight3D.new(); warm.omni_range = 220; warm.light_energy = .0001; cam.add_child(warm)   # 見えない灯り。技の灯りが初めて点く瞬間に、見えている物すべての描き方を作り直して画面が止まるのを防ぐ
-	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam); Pelt.warm(cam); Beasts.warm(cam); Rebirth.warm(cam); Town.warm(cam); Crash.warm_first(cam); heavens.warm(cam)
+	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam); Pelt.warm(cam); Rebirth.warm(cam); Town.warm(cam); Crash.warm_first(cam); heavens.warm(cam)
 	load_system(progress.sys_id)
 	if progress.sys_id == Galaxy.START: _start_by_city()
 	if not OS.has_feature("web"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # ブラウザは、クリックされる前にマウスを捕まえようとすると断ってエラーを出す。クリックは _input が受ける
@@ -191,7 +192,7 @@ func _process(dt: float) -> void:
 	if mode != Mode.WARP: ahead.tick(cam, planets, dt)   # 飛んでいる間は、離れる星系の分を作らない
 	if mode == Mode.WARP or not near or not near.landable or cam.position.distance_to(near.position) > near.R * 2: Ahead.busy = true   # 氷の支度 (magic/crash.gd) は、地面のそばで
 	ship.pit.tick(dt)
-	hud.tick(dt)
+	hud.tick(dt); prewarm.tick(cam, hud._waiting(), not Ahead.busy and (hud._waiting() or on_foot()) and not Crash.rush and monsters.busy <= 0 and get_tree().get_nodes_in_group("spell").is_empty(), dt)
 
 func _wildlife(dt: float) -> void:
 	if not mode in [Mode.FLY, Mode.WALK, Mode.TWEEN]: return
@@ -204,7 +205,7 @@ func _fit_scale() -> void:
 	Settings.apply()
 	if Controls.touch or Controls.phone:   # スマホでは影を近くだけ・1枚で描いて軽くする。後から切りかえると、見えている物すべての描き方が作り直され、初めて開いた時は 5 秒止まる。スマホだと分かっていれば、始めからこの影にする
 		var one := DirectionalLight3D.SHADOW_ORTHOGONAL; heavens.sun.directional_shadow_max_distance = 120
-		if heavens.sun.directional_shadow_mode != one: heavens.sun.directional_shadow_mode = one; Fx.glimpse_again(get_tree())
+		if heavens.sun.directional_shadow_mode != one: heavens.sun.directional_shadow_mode = one; Fx.glimpse_again(get_tree()); prewarm._done.clear()   # 敵の支度も、次に出る分からやり直す
 	# 画素の細かいスマホは、3Dだけ粗く描いて軽くする
 	get_viewport().scaling_3d_scale = clampf((720.0 if Controls.touch else 1200.0) / DisplayServer.window_get_size().y, .4 if Controls.touch else .5, 1.0) if DisplayServer.get_name() != "headless" else 1.0
 

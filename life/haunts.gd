@@ -69,11 +69,3 @@ static func skin(k: String, from: ShaderMaterial) -> ShaderMaterial:
 static func fall(f: Monsters.Foe, other: Color) -> Color:
 	if f.form == "": return other
 	var c := Color(FORMS[f.form].fall); c.v = minf(c.v, .74); return c   # これより明るい粒は、火花として光ってしまう (Shape.spray)
-
-# 次に現れるものの体と描き方を、出番の少し前に、見えない大きさで描いておく
-static func ready(k: String, cam: Node3D) -> void:
-	var root: Node3D = cam.get_node_or_null("warm_haunt")
-	if not root: root = Fx.glimpse(cam); root.name = "warm_haunt"
-	else: for n in root.get_children(): n.free()
-	if not root.visible: Fx._hide_soon(root)
-	var f := Beasts.body(kind_of(k), Vector3.UP, Vector3.FORWARD); dress(f, k); f.scale = Vector3.ONE * 1e-5; root.add_child(f)

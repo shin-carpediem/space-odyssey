@@ -32,10 +32,10 @@ func meets(earth: Planet) -> void:
 	for i in 3000:
 		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); if done >= 60: break
 		if earth.height(d) < earth.sea + 6 or earth.in_city(d, 30) or earth.ruin_near(d * earth.R, 700): continue
-		mo.clear(); mo.ripe = ""; mo.wait = -1; mo.tick(earth, d * (earth.R + earth.ground(d)), 0.0); if mo.list.is_empty(): continue
+		mo.clear(); mo.ripe = Haunts.pick(earth, d); mo.wait = -1; mo.tick(earth, d * (earth.R + earth.ground(d)), 0.0); if mo.list.is_empty(): continue
 		done += 1; var f: Monsters.Foe = mo.list[0]; var k: String = f.form if f.form != "" else f.kind; var far := f.pos.distance_to(d * (earth.R + earth.ground(d)))
 		if mo.list.size() != 1 or not Haunts.here(earth, d, k) or far < (200 if f.kind == Monsters.BOSS else 120): check(false, "%s に %s が %.0f m" % [Haunts.place(earth, d), k, far])
-	check(done >= 60, "%d 回現れた" % done); mo.clear(); var at := here(); mo.ripe = "創星輪"; mo.wait = -1; mo.tick(earth, at, 0.0); check(mo.list.is_empty() and mo.wait > 0, "支度の間に土地が変われば、選び直す")
+	check(done >= 60, "%d 回現れた" % done); mo.clear(); var at := here(); mo.ripe = "創星輪"; mo.wait = -1; mo.tick(earth, at, 0.0); check(mo.list.is_empty() and Haunts.here(earth, at.normalized(), mo.ripe), "支度の間に土地が変われば、選び直す")
 func here() -> Vector3: return g.walker.pos - g.near.position
 
 func bodies(earth: Planet) -> void:

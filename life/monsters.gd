@@ -39,7 +39,10 @@ var g: Game
 var list: Array[Foe] = []
 var planet: Planet
 var wait := 36.0              # 次の出現まで
-var ripe := ""                # 次に現れるもの。出番の少し前に選んで、体を支度しておく (haunts.gd)
+var ripe := ""                # 次に現れるもの (種類か、土地の姿の名)。AHEAD 秒前に選んで、その間に描き方を支度する
+const AHEAD := 24.0
+var late: Planet              # 支度が済むまで出番を延ばした星。延ばすのは、一体につき1回まで
+var _need: Array = []         # ripe の支度
 
 var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
@@ -61,7 +64,7 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	if k == VAST: f.rise = RISE
 	p.add_child(f); list.append(f); f.held = maxf(EMERGE, f.rise); f.tick(p, at + face, 0)
 	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[7]
-	if k == VAST: _swell(p, f); Assault.ready(g, p, f)
+	if k == VAST: _swell(p, f)
 	elif not f is Lode: g.hush = EMERGE; rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, smoothstep(.1, -.15, (g.star.position - p.position).normalized().dot(up)))
 	if f.giant() and not f is Lode:   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
 		f.create_tween().tween_callback(func():   # 歪みから出きってから吠える
@@ -136,30 +139,41 @@ static func rift(to: Planet, at: Vector3, up: Vector3, fwd: Vector3, high: float
 	Fx.flow(r, func(q): Fx.put(r, "pull", smoothstep(0, .2, q) - smoothstep(.75, 1, q)); Fx.put(r, "rise", smoothstep(.08, .4, q) - smoothstep(.68, .95, q)), EMERGE + .7).tween_callback(r.queue_free)
 	_hush(to, at - up * high * .4, up, wide)
 
+static func _dust() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true
+	m.albedo_texture = Fx._keep("puff", Fx._puff); m.albedo_color = Color(.42, .39, .35, 0); m.render_priority = 3; return m
+
 # 裂け目の足もとの土ぼこり。宙に止まったまま現れ、敵が出きるころ、思い出したように流れだす
 static func _hush(to: Node3D, at: Vector3, up: Vector3, wide: float) -> void:
-	var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true
-	m.albedo_texture = Fx._keep("puff", Fx._puff); m.albedo_color = Color(.42, .39, .35, 0); m.render_priority = 3
-	var p := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = m; p.mesh = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := _dust(); var p := CPUParticles3D.new(); var q := QuadMesh.new(); q.material = m; p.mesh = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.amount = 60; p.lifetime = 4; p.preprocess = 2; p.local_coords = true; p.basis = Fx.toward(up); p.position = at
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(wide * .7, wide * .16, wide * .7)
 	p.direction = Vector3(1, .25, 0); p.spread = 25; p.gravity = Vector3.ZERO; p.initial_velocity_min = wide * .05; p.initial_velocity_max = wide * .16; p.scale_amount_min = wide * .012; p.scale_amount_max = wide * .06
 	to.add_child(p); p.speed_scale = 0
 	Fx.flow(p, func(k): m.albedo_color.a = .34 * smoothstep(0, .1, k) * (1 - smoothstep(.6, 1, k)); p.speed_scale = smoothstep(.36, .55, k), EMERGE * 2.4).tween_callback(p.queue_free)
 
+# 次に現れるものを選び、支度を頼む。もう出番なら、支度の分だけ延ばす
+func _ripen(p: Planet, up: Vector3) -> void:
+	ripe = VAST if randf() < rare and not list.any(func(f): return f.kind == VAST) else Haunts.pick(p, up)   # 規格外の巨体だけは、まれに。陸にも海にも現れる
+	if wait < 0: wait = 0; late = p
+	_need = steps(ripe) + _loose(p, up); g.prewarm.want(_need, wait)
+# 出してよいか。支度の間に別の土地へ移っていたら、選び直して、その支度が済むまで待つ。待つのは1回だけなので、歩き続けても、技を放ち続けても、いつかは出る
+func _come(p: Planet, up: Vector3) -> bool:
+	if late != p and ripe != VAST and not Haunts.here(p, up, ripe): _ripen(p, up)
+	return late != p or g.prewarm.ready(_need) or wait < -AHEAD
+static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != VAST and n not in WARDS)
+
 # me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸の敵は陸に、星の獣は海の上にだけ出る
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if planet != p: clear(); planet = p
 	wait -= dt; busy -= dt; rest -= dt; _wards(p, me, dt)
-	if wait < 8 and ripe == "" and g.on_foot(): ripe = Haunts.pick(p, me.normalized()); Haunts.ready(ripe, g.cam)
-	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and not p.in_city(me.normalized()):
+	if ripe == "" and wait < AHEAD and g.on_foot(): _ripen(p, me.normalized())
+	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and not p.in_city(me.normalized()) and _come(p, me.normalized()):
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
 		wait = randf_range(60, 132) * (.6 if night else 1.0)
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
-		if not Haunts.here(p, up, ripe): ripe = ""; wait = 2.0; return   # 支度の間に、別の土地へ移った。選び直す
-		var form := ripe; var k := Haunts.kind_of(form); ripe = ""
+		var form := ripe; var k := Haunts.kind_of(form); ripe = ""; late = null
 		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
-		if randf() < rare and not list.any(func(f): return f.kind == VAST): k = VAST; form = VAST   # 規格外の巨体だけは、まれに。陸にも海にも現れる
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
 		var god := k == BOSS; var vast := k == VAST; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (870.0 if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層と星の獣は見上げる高さなので、離れて現れる
 		if (vast or p.height(dir) > p.sea + 1 and p.solid(dir) < p.height(dir) + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 590 if vast else 170 if god else 45) and not p.ruin_near(dir * p.R, 910 if vast else 560 if god else 210):
@@ -290,3 +304,27 @@ static func sculpt(k: String) -> Node3D:
 	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, _made[k][i])
 	return n
+
+# k (種類か、土地の姿の名) が現れる時に初めて使う描き方の支度 (Prewarm)。種類や姿を足しても、KINDS と FORMS だけから決まる。体の外の物は、山嶽が割って出る土の山、ほかの敵が出てくる歪みと土ぼこり、大地の二種の土くれと泥
+static func steps(k: String) -> Array:
+	var kind := Haunts.kind_of(k); var body := Prewarm.steps(func(): var f := Beasts.body(kind, Vector3.UP, Vector3.FORWARD); Haunts.dress(f, k); return f)
+	if k == VAST: return Prewarm.steps(func(): var n := MeshInstance3D.new(); n.mesh = _sod(Transform3D()); n.material_override = Shape.shader("rubble", {"soil": 1.0}); return n) + body
+	if Beasts.SKIN.has(KINDS[kind][1]): body = Prewarm.steps(Clods.sample.bind(KINDS[kind][1] == "loam")) + body
+	if KINDS[kind][1] == "lode": return body   # 地中から跳び出すので、歪みは無い
+	return [["歪み", func(to: Node3D):
+		Fx.part(to, Fx._keep("quad", func(): return QuadMesh.new()), "still", Color.WHITE); to.add_child(Prewarm.grain(QuadMesh.new(), _dust()))]] + body
+# 巨体に倒される木と岩は、地面に立つ時と描き方が違う。どの敵も倒すので、近くの一本ずつの、丸ごと飛ぶ形と、折れて根もとの残る形も支度する
+static func _loose(p: Planet, up: Vector3) -> Array:
+	var near := p.things_near(up * (p.R + p.ground(up)), 600); var out: Array[Mesh] = []; var seen := {}; var name := "木と岩"
+	for t in near:
+		var m := t.mesh(); if t.kind not in [Fragile.TREE, Fragile.ROCK] or seen.has(m): continue
+		var key := Prewarm.form(m); seen[m] = true   # 描き方か頂点の並びの違う物を、一本ずつ
+		for k in m.get_surface_count(): var skin := m.surface_get_material(k) as ShaderMaterial; if skin: key += " %x" % skin.shader.code.hash()
+		if not seen.has(key): seen[key] = true; out.append(m); name += " " + key; p.stumps.prepare(m, t.kind == Fragile.ROCK)   # 折れた形は、裏で作っておく
+	if out.is_empty(): return []
+	return [[name, func(to: Node3D): for m in out: var n := MeshInstance3D.new(); n.mesh = m; to.add_child(n)],
+		[name + " 折れた形", func(to: Node3D):   # 倒れる時と同じ、束ねて描く置き場で
+			for m in out:
+				var cut := p.stumps.form(m); if cut: for part: Mesh in [cut.low, cut.top]: var h := Heap.new(part, Stumps.LYING); h.put(h.take(AABB()), Transform3D()); to.add_child(h)]]
+# 始まりの画面で、よく出る種類から順に
+static func first() -> Array: return (roaming() + [VAST]).map(func(k): return steps.bind(k))

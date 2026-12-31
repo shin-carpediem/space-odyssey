@@ -253,6 +253,7 @@ M 星図 / ESC 一時停止と設定 / H 説明を出す・隠す
 | `core/` | `main.gd` (Game) | 司令塔。場面の切り替えと、目の前でできること (`Action`) |
 | | `progress.gd` | 航路の規則とセーブ |
 | | `controls.gd` / `settings.gd` | 操作の割り当てと案内 / 遊ぶ人の設定 |
+| | `prewarm.gd` | 次に現れる敵の描き方を、現れる前に1つずつ組み立てる支度。何を支度するかは `life/monsters.gd` の `steps` |
 | `world/` | `galaxy.gd` / `body.gd` / `planet.gd` / `city.gd` / `gem.gd` | 銀河の生成 / 天体の性質 / 地形と当たり判定 / 街と建物 / 水晶の星 |
 | | `themes.gd` | 文明ごとの見た目 |
 | | `heavens.gd` / `flora.gd` / `shape.gd` | 空と光 / 植物・岩・結晶 / 形の部品 |

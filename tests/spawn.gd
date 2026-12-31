@@ -18,7 +18,8 @@ func walk(p: Planet, steps: int) -> int:
 	seed(p.body.name.hash()); var mo := g.monsters; mo.clear(); mo.planet = p; mo.wait = 18; var d := Vector3(.35, .3, .85).normalized(); var to := d.cross(Vector3.UP).normalized(); var count := 0; var known := {}; var was := p.get_children()
 	for i in steps:
 		var ax := d.cross(to).normalized(); d = d.rotated(ax, 7.0 * SEC / p.R).normalized(); to = ax.cross(d).normalized().rotated(d, sin(i * .003) * .004)   # ゆるく曲がりながら歩く
-		mo.tick(p, d * (p.R + p.ground(d)), SEC)
+		if mo.ripe == "" and mo.wait < Monsters.AHEAD: mo.ripe = Haunts.pick(p, d)   # 数だけを見るので、描き方の支度は頼まない
+		mo._need = []; mo.tick(p, d * (p.R + p.ground(d)), SEC)
 		for f in mo.list:
 			for k in ["slam", "mood", "bite"]: f.set(k, 1e9)
 			f.held = 0; f.rise = 0

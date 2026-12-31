@@ -58,12 +58,12 @@ func glimpses() -> void:
 	var done := func(many: int) -> Array: return kits.call().filter(func(n): return n.get_child_count() == many and not n.visible)
 	check(await until(func(): return done.call(14).size() == 1, 30), "初めての隕石の九つと、氷と溶岩の五つは、まとめて支度して、済めば隠れる %s" % [kits.call().map(func(n): return n.get_child_count())]); var first: Array = done.call(14)
 	check(first[0].get_children().all(func(n): return n.get_aabb().size.length() * n.scale.x < .01 or n is MultiMeshInstance3D and n.multimesh.get_instance_transform(0).basis.x.length() < .001), "支度の物は、見えない大きさ")
-	var again := roots.filter(func(n): return n.is_in_group("glimpse")); eq(again.size(), 5, "触れた時に描き直すのは、陣と動物と、大地の二種 (体と、土くれ) だけ")
+	var again := roots.filter(func(n): return n.is_in_group("glimpse")); eq(again.size(), 2, "触れた時に描き直すのは、陣と動物だけ")
 	Controls.touch = true; g._fit_scale(); var from := {}   # スマホで、初めて画面に触れた時
 	for i in 150:
 		for n in roots: if n.visible and not from.has(n): from[n] = i
 		await process_frame
-	var at := from.values(); at.sort(); check(from.size() == 5 and again.all(func(n): return from.has(n)) and range(1, at.size()).all(func(i): return at[i] - at[i - 1] >= 10), "影の描き方が切りかわると、一つずつ間をあけて、もう一度描く %s" % [at])
+	var at := from.values(); at.sort(); check(from.size() == 2 and again.all(func(n): return from.has(n)) and range(1, at.size()).all(func(i): return at[i] - at[i - 1] >= 10), "影の描き方が切りかわると、一つずつ間をあけて、もう一度描く %s" % [at])
 	Fx._hide_soon(roots[0]); await frames(30); Fx._hide_soon(roots[0]); await frames(40); check(roots[0].visible, "途中でもう一度頼まれたら、早く隠さない")
 	check(await until(func(): return not shown.call(), 3), "済めばまた隠れる"); g._fit_scale(); check(not shown.call(), "切りかわらなければ、描かない"); Controls.touch = false; g._fit_scale(); g.star.position = home
 

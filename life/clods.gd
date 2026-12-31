@@ -114,6 +114,14 @@ static func ring(p: Planet, m: Vector3, from: Vector3, wide: float) -> Clods:
 		spots.append([Transform3D(Fx.toward(d) * Basis(Vector3(randf() - .5, 0, randf() - .5).normalized(), randf_range(.1, .6)) * Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(s, s * randf_range(.7, 1.1), s * randf_range(.7, 1.1))), d * (p.R + p.ground(d))), k * .86])
 	var c := Clods.new(spots); Beasts.dye(c._m, p, m); p.add_child(c); return c
 
+# 描き方の支度に置く、割れて起き上がる塊と飛ぶ土くれ、muddy なら飛ぶ泥と残る泥の跡 (monsters.gd の steps)。使う時と同じ形で一つずつ。土煙は、一撃の支度 (Assault.warm) が描く
+static func sample(muddy: bool) -> Node3D:
+	var out := Node3D.new(); var c := Clods.new([[Transform3D(), 0.0]]); c.open(1); out.add_child(c); out.add_child(Prewarm.grain(Fx._keep("crumb", _crumb), Shape.shader("clod", {"ground": Beasts.ground(), "fly": true})))
+	if not muddy: return out
+	var m := Shape.shader("muck", {"ground": Beasts.ground()}); var mark := Heap.new(Fx._keep("speck", _speck), 1); mark.put(mark.take(AABB()), Transform3D()); mark.material_override = m; mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; out.add_child(mark)
+	for q in [["speck", _speck], ["drop", _drop]]: out.add_child(Prewarm.grain(Fx._keep(q[0], q[1]), m))
+	return out
+
 # 立ちのぼる土煙。emitting で出し入れする。山の一撃と同じ、焼いた絵の板を少しだけ (Assault._haze)。目の前に来た板は描かない。日を背にすると黒い煙に見えるので、明るい土の色へ寄せる
 static func plume(r: float, col := Color(.46, .38, .29)) -> CPUParticles3D:
 	var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.size = Vector2(1.7, 1.0); q.center_offset.y = .2; q.material = Assault._haze(col.lerp(Color(.66, .50, .33), .6)); s.mesh = q; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; s.amount = 16; s.lifetime = 2.2; s.local_coords = true

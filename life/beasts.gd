@@ -1,5 +1,5 @@
 class_name Beasts
-# 大地から生まれた二種 (鉱脈蛇 lode.gd、泥甲獣 loam.gd) の、体の組み立てと支度。攻め方も、それぞれのファイルにある (攻めるかどうかと間は assault.gd の表)。体は creatures/beasts.py が作る
+# 大地から生まれた二種 (鉱脈蛇 lode.gd、泥甲獣 loam.gd) の、体の組み立て。攻め方も、それぞれのファイルにある (攻めるかどうかと間は assault.gd の表)。体は creatures/beasts.py が作る
 const SKIN := {"lode": "ore", "loam": "mud"}   # 姿 -> 肌 (shaders)
 static var _ground: Texture2D
 
@@ -34,27 +34,3 @@ static func dye(m: ShaderMaterial, p: Planet, dir: Vector3, form := "") -> void:
 	if own.has("stone"): c[1] = Color(own.stone)
 	m.set_shader_parameter("grassy", 1.0 if p.body.map and p.ecotope(dir) not in [Planet.Eco.DRY, Planet.Eco.SHORE, Planet.Eco.SNOW] else 0.0)
 	for q in [["soil", c[0]], ["stone", c[1]], ["turf", c[2]]]: m.set_shader_parameter(q[0], q[1])
-
-# 初めて現れる瞬間に止まらないよう、体は裏で読み、読めたら見えない大きさで少しだけ描いておく (Fx.glimpse)。始まりの空と船の支度 (world/ahead.gd) の後に、落ち着いたコマに一つずつ進める
-static func warm(cam: Node3D) -> void:
-	for m in SKIN: ResourceLoader.load_threaded_request("res://creatures/%s.glb" % m)
-	var tree := cam.get_tree(); var pace := Fx.Pace.new(); var turn := func() -> bool:   # 次の番まで待つ。やめる時は false
-		while is_instance_valid(cam) and (Ahead.busy or Crash.rush or not pace.ready(tree.root.get_process_delta_time())): await tree.process_frame
-		return is_instance_valid(cam)
-	for k in Monsters.KINDS.keys().filter(func(q): return SKIN.has(Monsters.KINDS[q][1])):
-		var path := "res://creatures/%s.glb" % Monsters.KINDS[k][1]
-		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await tree.process_frame
-		if not await turn.call(): return
-		var root := Fx.glimpse(cam, true); root.name = "warm_beasts"; var m := skin(k, Color(Monsters.ACCENT.get(Monsters.KINDS[k][1], Monsters.KINDS[k][2])))
-		for shade in [GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY]:   # 肌、影、体の順に、一コマに一つずつ。まとめると、遅い端末で長く止まる
-			var plate := MeshInstance3D.new(); plate.mesh = Fx._keep("quad", func(): return QuadMesh.new()); plate.material_override = m; plate.cast_shadow = shade; plate.scale = Vector3.ONE * 1e-5; root.add_child(plate); Fx._hide_soon(root)
-			if not await turn.call(): return
-		var n := Monsters.sculpt(k); n.scale = Vector3.ONE * 1e-5; root.add_child(n); Fx._hide_soon(root)
-	if not await turn.call(): return
-	var bits := Fx.glimpse(cam, true); var c := Clods.new([[Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO), 0.0]]); c.open(1); bits.add_child(c)
-	if not await turn.call(): return
-	bits.add_child(Clods.plume(1e-5)); Fx._hide_soon(bits)
-	for q in [["drop", Clods._drop, "muck"], ["speck", Clods._speck, "muck"], ["crumb", Clods._crumb, "clod"]]:   # 飛ぶ泥と土くれ。使う時と同じく、まとめて描く形で支度する。一つの物として描いても、描き方は別に作られる
-		if not await turn.call(): return
-		Fx._hide_soon(bits); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Fx._keep(q[0], q[1]); mm.instance_count = 1; mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO))
-		var chip := MultiMeshInstance3D.new(); chip.multimesh = mm; chip.material_override = Shape.shader(q[2], {"ground": ground(), "fly": true} if q[2] == "clod" else {"ground": ground()}); chip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bits.add_child(chip)

@@ -239,9 +239,3 @@ static func warm(cam: Node3D) -> void:
 		var s := CPUParticles3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * 1e-5; q.material = m; s.mesh = q; s.amount = 1; s.local_coords = true; s.gravity = Vector3.ZERO; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(s)
 	var many := MultiMesh.new(); many.transform_format = MultiMesh.TRANSFORM_3D; many.mesh = Fx._keep("quad", func(): return QuadMesh.new()); many.instance_count = 1; many.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO))
 	var pillars := MultiMeshInstance3D.new(); pillars.multimesh = many; pillars.material_override = Shape.shader("ward", {"raw": true}); root.add_child(pillars)   # 番人の柱・棘・刃
-# 一撃で飛ぶ木と岩は、地面に立つ時と描き方が違う。山が立ち上がるあいだに、近くの一本ずつを見えない大きさで描いておく
-static func ready(g: Game, p: Planet, f: Monsters.Foe) -> void:
-	var near := p.things_near(f.pos, 600)
-	for kind in [Fragile.TREE, Fragile.ROCK]:
-		var i := near.find_custom(func(t): return t.kind == kind)
-		if i >= 0: var n := MeshInstance3D.new(); n.mesh = near[i].mesh(); n.position.z = -2; n.scale = Vector3.ONE * 1e-5; g.cam.add_child(n); f.tree_exiting.connect(n.queue_free); Fx._hide_soon(n)
