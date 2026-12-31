@@ -128,9 +128,8 @@ static func _float(m: Material, way: int, r: float, top: float, cuts: int, shift
 		for side: float in sides:   # 割れた塔は、半分ずつ作って、片側を落とす
 			var half := func(v: Vector3) -> Vector3: return v if side == 0 else Vector3(minf(v.x, 0) if side < 0 else maxf(v.x, 0), v.y, v.z)
 			var over := func(v: Vector3) -> Vector3: v = half.call(v); return v + Vector3.UP * (v.x * slope * float(v.y > 0))   # 上の口を斜めに切る
-			var under := func(v: Vector3) -> Vector3: v = half.call(v); return v
 			var at := Transform3D(slim, Vector3(x, 0, z)) * Transform3D(Basis(), Vector3(side * r * .07, side * h * .11 + (h * .11 if side else 0.0), side * r * .05))
-			for q in [[C(wide, wide * [.5, .22, .62, .5][way], low, 0, y, 0, m, seg), under], [C(tip, wide, h - low, 0, y + low, 0, m, seg), over]]: var p := dye(q[0], 1, q[1]); p[1] = at * p[1]; o.append(p)
+			for q in [[C(wide, wide * [.5, .22, .62, .5][way], low, 0, y, 0, m, seg), half], [C(tip, wide, h - low, 0, y + low, 0, m, seg), over]]: var p := dye(q[0], 1, q[1]); p[1] = at * p[1]; o.append(p)
 		if way == 3: o.append(dye(C(wide * .10, wide * .10, h * .7, x, y + h * .15, z, m, 6), .5))   # 割れ目の奥の光
 		if i > 0: o.append(dye(C(wide * .13, wide * .13, gap + 2, x * .5, y - gap - 1, z * .5, m, 6), .5))   # 切れ目に見える光の芯
 		y += h + gap
