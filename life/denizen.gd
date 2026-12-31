@@ -1,0 +1,74 @@
+class_name Denizen extends Monsters.Foe
+# 洞窟の奥など、決まった場所だけに棲む相手の、共通の形。姿と攻め方は、継いだ側が決める。ここが受け持つのは、静か → 気づく → 前ぶれ → 攻め → 隙 の流れ、傷の三つの段、部屋を出れば静かに戻ること、終わり。
+# 先に襲うことはない。近づくか、技を当てると動きだす。傷は、姿の変化だけで見せる。倒しても何も残らず、しばらくすると、また静かにそこにいる (Monsters._dwell)
+# 使い方: 継いだ物の _init(game, planet, cave, key) から super を呼び、Planet.dwellers に [Cave, 作る関数] を足す
+const LIFE := 900.0; const PART := LIFE / 3
+const AWAY := 10.0     # 部屋を出てから、静かに戻るまでの秒
+var wake_sec := 4.0; var warn_sec := 2.5; var strike_sec := 2.0; var open_sec := 4.0; var rest_sec := 3.0   # 動きごとの長さ
+var near := 12.0       # 当たる所から、これより近づくと気づく
+
+var g: Game; var p: Planet; var cave: Cave
+var wide: float        # 部屋の半径
+var stage := 0         # 傷の段。3 で倒れる
+var act := ""; var t := 0.0   # いまの動き "" (静か、または間) "wake" "warn" "strike" "open" と、それに入ってからの秒
+var _away := 0.0; var _felt := {}; var _done := false   # 部屋の外にいる秒 / もう一段進めた技 / この攻めが、もう当たったか
+
+func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
+	super(key, Vector3.ZERO, Vector3.ZERO); g = game; p = planet; cave = c; ward = key; asleep = true
+	var end := c.path[-1]; wide = end.w; home = c.node.transform * Vector3(end.x, end.y, end.z); pos = home; position = pos; row[5] = LIFE; hp = LIFE; gone = 5
+
+# --- 継いだ側が書く ---
+func bodies() -> Array[Vector4]: return [Vector4(pos.x, pos.y, pos.z, 2)]   # 当たる所 [中心, 半径]。星の座標
+func soft() -> float: return 1.0                          # いま、技がどれだけ深く効くか。0 なら吸う
+func enter(_what: String) -> void: pass                   # 動きが変わった
+func pose(_me: Vector3, _dt: float) -> void: pass         # 毎コマの姿。眠っている間も、倒れる間も呼ぶ
+func reach(_me: Vector3) -> Vector3: return Vector3.ZERO  # 攻めの間、人に当たっていれば、押す速さ
+func wounded() -> void: pass                              # 傷の段が進んだ
+func absorbed(_at: Vector3) -> void: pass                 # 技を吸った返事
+func ending(_k: float) -> void: pass                      # 倒れてから消えるまで 0〜1
+
+func heart() -> Vector3: var b := bodies()[0]; return Vector3(b.x, b.y, b.z)
+func gap(at: Vector3) -> float: return bodies().reduce(func(a: float, b: Vector4) -> float: return minf(a, at.distance_to(Vector3(b.x, b.y, b.z)) - b.w), INF)   # いちばん近い体の面までの隔たり
+func within(at: Vector3, r: float) -> bool: return cave.into(at) >= 0 and gap(at) < r   # 岩の外で放った技は届かない
+func _do(what: String) -> void: act = what; t = 0; _done = false; enter(what)
+
+# 人を v (m/s) で流す。歩けば逆らえる。毎コマ呼ぶ。姿勢も画面も揺らさない
+func drift(v: Vector3, dt: float) -> void: if g.on_foot() and g.walker.dodging <= 0: g.walker.vel += v * (10.0 if g.walker.grounded else 2.5) * dt   # 足が止めようとする速さ (walker.gd) と釣り合う
+
+func tick(_p: Planet, me: Vector3, dt: float, _ship := me) -> void:
+	born += dt; t += dt
+	if dying >= 0: dying += dt; pose(me, dt); ending(clampf(dying / gone, 0, 1)); return
+	var inside := cave.into(me) >= 0 and me.distance_to(home) < wide
+	_away = 0.0 if inside else _away + dt
+	if asleep:
+		if inside and gap(me) < near: wake()
+	elif _away > AWAY: asleep = true; _do("")
+	elif _away > 0 and act in ["warn", "strike"]: _do("")   # 部屋を出た人は攻めない
+	else: match act:
+		"wake": if t > wake_sec: _do("warn" if inside else "")
+		"warn": if t > warn_sec: _do("strike")
+		"strike": if t > strike_sec: _do("open")
+		"open": if t > open_sec: _do("")
+		"": if t > rest_sec and inside: _do("warn")
+	if act == "strike" and not _done: _push(reach(me))
+	pose(me, dt)
+
+func wake() -> void: asleep = false; _do("wake")
+
+func _push(v: Vector3) -> void:   # 倒れはしない。押されるだけで、避けている間は当たらない
+	if v == Vector3.ZERO or not g.on_foot(): return
+	_done = true; var w := g.walker
+	if w.dodging > 0: g.struck(); return
+	w.vel = v; w.rise = 2; w.grounded = false; g.shake = maxf(g.shake, 1.2)
+
+# 技が当たった (Monsters._hit)。by は何回目に唱えた技か (技でなければ -1)。一度の技で進む傷は、一段まで。効いたら真
+func strike(dmg: float, by := -1) -> bool:
+	if dying >= 0 or _felt.has(by): return false
+	if asleep: wake()
+	var k := soft(); if k <= 0: absorbed(heart()); return false
+	var least := PART * (2 - stage); hp = maxf(hp - (maxf(dmg, PART * .35) if by >= 0 else dmg) * k, least); hurt = .1; _away = 0
+	if hp > least: return true
+	stage += 1; if by >= 0: _felt[by] = true
+	wounded()
+	if stage == 3: act = ""; dying = 0
+	return true

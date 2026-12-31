@@ -277,6 +277,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 | | `earth.bin` | 地球の海岸線 |
 | `life/` | `species.gd` / `creature.gd` / `fauna.gd` | 種の表と体 / 1体の動き / 出現と片づけ |
 | | `pelt.gd` | 地球の動物だけの体・毛の層・目と、距離による入れかえ |
+| | `denizen.gd` | 洞窟の奥など、決まった場所だけに棲む相手の共通の形。静か → 気づく → 前ぶれ → 攻め → 隙 の流れ、傷の三つの段、倒した後にまた現れること。姿と攻め方は、継いだ側が決める (まだ使っている場所はない) |
 | | `monsters.gd` / `foe.gd` / `assault.gd` / `omen.gd` / `gesture.gd` / `ward.gd` / `person.gd` / `haunts.gd` / `beasts.gd` / `lode.gd`・`loam.gd` / `clods.gd` / `bits.gd` | 敵の現れ方・姿・当たり判定 / 敵一体の体と動き / 巨体の攻めと、攻める種類の表 / 攻めの前ぶれ / 静かなしぐさ / 遺構の番人 / 住人 (その土地の生き物) / どこに何が出るかと、土地の姿 / 鉱脈蛇と泥甲獣の体と肌 / それぞれの動きと攻め / 割れて飛ぶ地面の塊 / 体に付くもの |
 | `player/` | `ship.gd` / `loft.gd` / `cockpit.gd` / `walker.gd` | 操縦と船体 / 飛べる高さの決まり / 操縦席 / 徒歩 |
 | `magic/` | `magic.gd` / `arcana.gd` / `fx.gd` / `force.gd` / `haven.gd` / `dome.gd` | 呪文 / 岩・水・鋼・光条などの大技 / 技の部品 / 技の力が大地へ届く出口 / 守りの円の決まり / 円の姿 |

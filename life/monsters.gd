@@ -132,6 +132,17 @@ func _wards(p: Planet, me: Vector3, dt: float) -> void:
 		p.add_child(f); list.append(f); f.tick(p, n.position + n.basis.z, 0)
 	if not beside: Crypt.leave()
 
+# 洞窟などに棲む相手 (denizen.gd)。入口か部屋に近づくと、静かな姿でそこにいる。離れれば片づける。倒しても、AGAIN 秒たてばまた現れる
+const AGAIN := 600.0; const REACH := 260.0
+var _back := {}; var _clock := 0.0   # 倒した相手: また現れる時刻 / 数えた秒
+func _dwell(p: Planet, me: Vector3, dt: float) -> void:
+	_clock += dt
+	for i in p.dwellers.size():
+		var c: Cave = p.dwellers[i][0]; var key := "cave:%d" % i; var far := minf(me.distance_to(c.mouth), c.into(me) if c.into(me) >= 0 else INF); var here := list.filter(func(f): return f.ward == key)
+		if far > REACH + 40: for f in here: list.erase(f); f.queue_free()
+		if far > REACH or here or _clock < _back.get(key, 0.0): continue
+		var f: Denizen = p.dwellers[i][1].call(g, p, c, key); p.add_child(f); list.append(f)
+
 # 時空の歪み: 景色が縦に引き伸ばされて色と光を失い、足もとから細い暗がりが立ちのぼる。敵はその奥から抜け出てくる。出きると、暗がりは上から消え、景色が戻る
 static func rift(to: Planet, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, dark: float) -> void:
 	var r := Fx.part(to, Fx._keep("quad", func(): return QuadMesh.new()), "still", Color.WHITE, {"aspect": high / wide * 2, "seed": fposmod(at.x + at.z, TAU), "span": SPAN, "loft": LOFT, "dark": dark, "water": Shape.v3((to.body.water * lerpf(.7, .015, dark)).linear_to_srgb())})
@@ -168,7 +179,7 @@ static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != 
 # me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸の敵は陸に、星の獣は海の上にだけ出る
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if planet != p: clear(); planet = p
-	wait -= dt; busy -= dt; rest -= dt; _wards(p, me, dt)
+	wait -= dt; busy -= dt; rest -= dt; _wards(p, me, dt); _dwell(p, me, dt)
 	if ripe == "" and wait < AHEAD and g.on_foot(): _ripen(p, me.normalized())
 	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and p.gloom_at(me) == 0 and not p.in_city(me.normalized()) and _come(p, me.normalized()):
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
@@ -183,6 +194,10 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			if astral: g.hud.say("星をかたどる巨きな影が現れた", 5)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 	for f in list.duplicate():
+		if f is Denizen:
+			f.tick(p, me, dt)
+			if f.dying > f.gone: _back[f.ward] = _clock + AGAIN; f.queue_free(); list.erase(f)
+			continue
 		if f.towering(): g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * f.stride * clampf(1 - f.pos.distance_to(me) / (3900.0 if f.rise > 0 else 560.0), 0, 1))   # 一歩ごとに地が揺れる
 		var foot: float = f.footing()
 		if f.giant() and f.row[7] < 3 and f.dying < 0 and f.held <= 0 and f.stride > .4 and foot != f.foot and f.pos.distance_to(me) > 2 + f.big() * 2.6:   # 巨体の一歩ごとに土煙
@@ -213,6 +228,7 @@ func _hit(f: Foe, dmg: float, by := -1, crush := false) -> void:
 	if g.magic.imbue > 0 and WEAK.get(f.row[1]) == g.magic._tint:
 		dmg *= 1.5; keen = true
 		if not f.found: f.found = true; g.hud.say("弱点を突いた ・ この力がよく効く", 3)
+	if f is Denizen: f.strike(dmg, by); return   # 効いたかどうかは、相手の姿が答える
 	if f is Ward:
 		if f.strike(dmg, by, crush):   # 殻の段と奥の光は ward.gdshader が受け持つ。ここでは当たりのかけらだけを飛ばし、ほかの敵の弱り方 (_wear) は重ねない
 			g.shake = maxf(g.shake, .35); Shape.spray(planet, f.heart(), Ward.CHIP[f.row[1]], 10, f.big() * 5, .6, f.pos.normalized(), 1, Color(f.row[3]))

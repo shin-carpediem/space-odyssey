@@ -47,6 +47,7 @@ var tall: float           # 大きさ1のときの背丈
 var girth: float          # 大きさ1のときの、中心から体の端まで
 
 func _init(k: String, at: Vector3, face: Vector3) -> void:
+	if not Monsters.KINDS.has(k): kind = k; row = [k, "", "6b5a4c", "ff5a3a", 1.0, 100.0, 1.0, 0.0]; base = 1; pos = at; return   # 決まった場所に棲む相手 (denizen.gd)。体は自分で作る
 	kind = k; row = Monsters.KINDS[k].duplicate(); base = row[4]; var grow: float = Monsters.GROW[k]; row[4] *= grow; row[6] *= sqrt(grow); row[7] *= grow; hp = row[5]; pos = at; fwd = face; want = face; way = face
 	var m := Monsters.sculpt(k); add_child(m)
 	_skel = m.find_children("*", "Skeleton3D", true, false)[0]
