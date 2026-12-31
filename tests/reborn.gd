@@ -65,7 +65,7 @@ func chipped() -> void:
 		if h.level > 0 and h.task >= 0: OS.delay_msec(30)
 		return h.level > 0 and h.level < Breakage.STEPS and n.mesh != chipped
 	check(await until(held, 15) and h.bites[0][1] < wide and n.mesh != whole, "途中では、欠けが浅くなっている")
-	check(await until(func(): return earth.reborn == null, 20) and n.mesh == whole and h.bites.is_empty() and h.chunks.is_empty(), "終わりには、元の形そのものに戻る")
+	check(await until(func(): return earth.reborn == null and h.task < 0, 20) and n.mesh == whole and h.bites.is_empty() and h.chunks.is_empty(), "終わりには、元の形そのものに戻る")
 	eq(b.heal(here(), 1500, 0), false, "戻す物がなければ、ないと答える")
 	check(await chip.call(), "戻ったあとも、また欠ける"); await cast("万象再生"); await wait(6); b.hit(n.position + side * 70 + up * 20, 40); check(await until(func(): return b.log.has(h.id) and h.task < 0, 20), "戻る途中でも、また欠ける")
 	await until(func(): return earth.reborn == null, 20); check(n.mesh != whole and b.log.has(h.id), "途中で欠けた分は、欠けたまま")
