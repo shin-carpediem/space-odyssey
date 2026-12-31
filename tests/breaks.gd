@@ -167,6 +167,7 @@ func healing() -> void:
 	title = "計算が、戻る速さに追いつかない時"
 	var up := Vector3(0, 1000, 0); h = hill(); b.hit(Vector3(24, 1012, 0), 30); await done(); var first := shown; b.heal(up, 500, 0); b.heal(up, 500, .3); b.heal(up, 500, .55); b.settle(true)
 	check(shown != first and h.task >= 0, "削り直しの途中で段が進んでも、出来た形は見せる"); await done(); check(h.bites[0][1] < h.full[0][1] * .6, "そのあと、進んだ段に追いつく")
+	b.heal(up, 500, .8); b.heal(up, 500, 1); check(h.task >= 0, "戻り終わる時も、裏の計算を待って画面を止めない"); await done(); check(shown == null and h.bites.is_empty() and not h in b._healing, "計算が済んだら、無傷に戻る")
 	for last: float in [.8, 1.0]:   # 当たりを計算している間に、段が進む、戻り終わる
 		h = hill(); b.hit(Vector3(24, 1012, 0), 30); await done(); b.heal(up, 500, 0); b.hit(Vector3(-24, 1012, 0), 30); b.heal(up, 500, last); await done()
 		check(b.log.has(h.id) and shown != null and not h in b._healing and h.bites.size() == b.log[h.id].size(), "その間に当たった技は、消えない %.1f" % last)

@@ -357,6 +357,10 @@ func _finish(h: Host, use: bool) -> void:
 	if not use: h.made = {}; return
 	_burst()
 	var struck: bool = h.made.struck; h.late = h.made.late
+	if h.stale and not struck and h.bites.is_empty():   # 裏で削っている間に、戻り終わった
+		h.stale = false; h.made = {}; _whole(h)
+		if not h.hits.is_empty(): _start(h)
+		return
 	if h.also: h.also.show(h.made.also, struck)
 	if h.stale and not struck:   # 裏で削っている間に、戻る段が進んだ。一つ前の段として見せてから、削り直す。捨てると、計算が遅い時に、終わりまで姿が変わらない
 		h.chunks.assign(h.made.chunks); h.show.call(Cut.mesh(h.made.parts, true)); h.made = {}; h.now = []; _start(h); return
@@ -366,6 +370,9 @@ func _finish(h: Host, use: bool) -> void:
 	if struck: h.full = []; h.level = 0; _healing.erase(h); _note(h)   # 戻る途中でまた壊れたら、そこで止まる
 	h.show.call(Cut.mesh(h.made.parts, true) if not h.bites.is_empty() else null); h.made = {}
 	if not h.hits.is_empty() or not h.late.is_empty(): _start(h)
+func _whole(h: Host) -> void:
+	_healing.erase(h); h.bites = []; h.now = []; h.local = []; h.full = []; h.level = 0; h.chunks.clear(); _open.erase(h); h.show.call(null)
+	if h.also: h.also.show([], false)
 # 破片と土煙は、欠ける所が決まりしだい飛ばす。くり抜くのに時間のかかる物でも、当たってすぐに壊れ始め、形の変わる瞬間は煙の中になる
 func _burst() -> void:
 	_lock.lock(); var told := _told; _told = []; _lock.unlock()
@@ -403,10 +410,8 @@ func heal(at: Vector3, reach: float, k: float, wave := func(q: float, _far: floa
 		h.level = to; h.bites = h.full.map(func(b): return [b[0], b[1] * (1 - float(to) / STEPS), b[2], b[3]]) if to < STEPS else []
 		h.now = []
 		if to >= STEPS:
-			var later := h.hits; h.hits = []; h.stale = false; _finish(h, true)
-			if h in _healing: _healing.erase(h); h.bites = []; h.now = []; h.local = []; h.full = []; h.level = 0; h.chunks.clear(); _open.erase(h); h.show.call(null); if h.also: h.also.show([], false)   # 外れていれば、計算していた間に、また壊れた
-			h.hits = later
-			if not later.is_empty(): _start(h)
+			if h.task >= 0: h.stale = true   # 裏の計算を待つと、画面が止まる。出来しだい、無傷に戻す (_finish)
+			else: _whole(h)
 		elif h.task >= 0: h.stale = true
 		else: _start(h)
 	return true
