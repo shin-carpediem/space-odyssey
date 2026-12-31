@@ -45,6 +45,11 @@ func hold(keys: Array, sec: float) -> void:
 	await frames(1)
 
 # --- 場面づくり ---
+# まわりの細かい地面と草木が、ひととおり並び終わるまで待つ。作りかけが無いコマが続けば、終わり
+func settled(p: Planet) -> void:
+	var calm := 0
+	for i in 1500: await process_frame; calm = calm + 1 if p.pending.is_empty() and p.done.is_empty() else 0; if calm > 40: return
+
 func planet(n: String) -> Planet:
 	for p in g.planets: if p.body.name == n: return p if p.landable or not p.body.landable() else remade(n)
 	return null
