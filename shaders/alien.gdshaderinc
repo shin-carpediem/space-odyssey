@@ -1,5 +1,5 @@
 // 地球でない星の地表。文明ごとに、地面そのものが見慣れない理屈でできている。模様は歩く目の高さから宇宙まで、同じものが続いて見える
-// style は Themes.LOOK の番号
+// 地球の土の絵 (terrain.gdshader) には入れず、地球でない星だけが読む (Shape.variant の ELSE)。style は Themes.LOOK の番号
 // 1近未来: 等高線に光を通した段丘  2電脳: 黒曜石の六角と走る信号  3古代: 金の筋の走る大理石  4蒸気: 緑青と錆に埋もれた歯車の化石
 // 6機械: 継ぎ合わせた鋼板と回路  7水晶: gem_ground.gdshaderinc
 vec2 cube_uv(vec3 d){ vec3 a=abs(d); return a.y>=max(a.x,a.z)?d.xz/a.y:(a.x>=a.z?d.zy/a.x:d.xy/a.z); } // 面の境でしか途切れない平らな座標

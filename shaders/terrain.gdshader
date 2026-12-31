@@ -3,9 +3,11 @@ shader_type spatial;
 #include "gash.gdshaderinc"
 #include "bump.gdshaderinc"
 #include "noise.gdshaderinc"
+#ifdef ELSE // 地球でない星だけの、地表の理屈 (alien.gdshaderinc)。地球の絵には入らない
 #include "alien.gdshaderinc"
 #include "gem.gdshaderinc"
 #include "gem_ground.gdshaderinc"
+#endif
 #include "layers.gdshaderinc"
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9;
@@ -16,7 +18,12 @@ uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec
 uniform int wreck_n=0; uniform vec3 wreck_c[16]; uniform float wreck_r[16]; uniform int wreck_k[16]; uniform int wreck_m[16]; // wreck_m: 浅い跡の種類 (gash.gdshaderinc)。 wreck_k: 守られていて、汚れなかった街 (city_c の番号の桁)
 global uniform float game_time; global uniform float wetness;
 uniform sampler2D tex: repeat_enable,filter_linear_mipmap_anisotropic;
-uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; uniform int style=0; // 質感の型 (world/ground.py) と、星ごとの地表の理屈 (alien.gdshaderinc)
+uniform sampler2D ground: repeat_enable,filter_linear_mipmap_anisotropic; // 質感の型 (world/ground.py)
+#ifdef ELSE
+uniform int style=0;
+#else
+const int style=0;
+#endif
 varying vec3 lp; varying vec3 ln; varying vec3 eco; varying vec2 gully; // gully: 谷 (尾根で0) に雪が吹きだまる度合いと、空が狭くほの暗い度合い。地球だけ / eco: 湿り気(0.5が境) / 低さ / 滝の後ろで地面を上げた高さ (amp が1。雪は、上げる前の高さで積もる。色のない網は白=値なし)
 void vertex(){ eco=COLOR.rgb; gully=earth*smoothstep(vec2(0.1,0.15),vec2(0.7,0.8),vec2(1.0-COLOR.a))*vec2(1.0,0.3);
 	if(dent_n>0||trench_near(VERTEX,R)){ // えぐれた分だけ上げ下げし、面の向きと、低い土地の湿り気も合わせる
@@ -96,11 +103,17 @@ void fragment(){
 	col*=1.0-gully.y*(1.0-0.6*snow); // 谷の底は空が狭く、ほの暗い
 	if(sea>-1e8) col*=mix(0.72,1.06,smoothstep(0.42,0.6,texture(tex,(lp.xz+lp.y*0.37)*0.00045+game_time*0.0012).r)); // 流れる雲の影
 	float top=max(col.r,max(col.g,col.b)); col*=1.0/(1.0+mix(1.2,2.2,snow)*top*top); // 明るい土や枯れ草も、日なたで白く飛ばない明るさに収める
-	float ab=0.0; if(style>0&&style!=7) alien(style,up,VIEW,R,h,dist,rocky,big,mid,patch_n,g1,g2,g3,game_time,col,ab,ro,metal,glow);
+	float ab=0.0;
+#ifdef ELSE
+	if(style>0&&style!=7) alien(style,up,VIEW,R,h,dist,rocky,big,mid,patch_n,g1,g2,g3,game_time,col,ab,ro,metal,glow);
+#endif
 	if(style>0) col*=0.62/(1.0+0.9*dot(col,vec3(0.3,0.6,0.1))); // 日なたで飛ばず、色が残る明るさに
 	if(style>0) ro=mix(ro,max(ro,0.52),smoothstep(8.0,120.0,dist)); // 凹凸をぼかした分だけ荒らす。面がそろって日を返し、白く飛ぶのを防ぐ
 	ro=mix(ro,0.92,smoothstep(150.0,1200.0,dist)); // 磨かれた地面も、離れれば荒れた面。宇宙から見て日の照り返しが点々と飛ぶのを防ぐ
-	vec3 face=n; if(style==7) gem_ground(up,n,normalize((INV_VIEW_MATRIX*vec4(VIEW,0.0)).xyz),R,h-sea,eco.r,dist,rocky,game_time,col,ro,glow,face); // 水晶の星: 土も草もない
+	vec3 face=n;
+#ifdef ELSE
+	if(style==7) gem_ground(up,n,normalize((INV_VIEW_MATRIX*vec4(VIEW,0.0)).xyz),R,h-sea,eco.r,dist,rocky,game_time,col,ro,glow,face); // 水晶の星: 土も草もない
+#endif
 	ALBEDO=col; METALLIC=metal; ROUGHNESS=mix(ro,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=mix(0.2,0.5,step(ro,0.7)); // 濡れた砂は光る
 	float bh=(fine*mix(0.02,0.05,rocky)+relief+g1.b*0.07*rocky+grain*0.004)*smoothstep(70.0,8.0,dist)+mid*mix(0.35,1.1,rocky)*smoothstep(700.0,100.0,dist)*smoothstep(15.0,100.0,dist)+rocky*(g2.b*0.55*smoothstep(260.0,30.0,dist)+(g3.b*(1.0-0.75*wall)+bed*0.6*wall)*3.2*smoothstep(1500.0,250.0,dist)*smoothstep(12.0,60.0,dist)); // 大きな起伏は近くで消す。模様の画素が引き伸ばされて、斜めの日で黒い角ばった斑点になる
 	bh+=ab; if(style>0) bh*=1.0-0.6*smoothstep(8.0,120.0,dist);

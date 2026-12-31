@@ -154,7 +154,8 @@ func setup(b: Body, sys: int, wounds := Scars.new(), near := true) -> void:
 	if landable: _plan_cities(); _spare_towns(); _read_craters()   # 避ける街が決まってから読む
 	for c in craters: c.depth = c.goal; c.t = 1.0
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
-		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "dunes": 1.0 if body.type == "desert" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "style": Themes.LOOK.get(body.theme, 0), "sun_l": sun})
+		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "dunes": 1.0 if body.type == "desert" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "sun_l": sun})
+	if Themes.LOOK.has(body.theme): mat.shader = Shape.variant("terrain", "ELSE"); mat.set_shader_parameter("style", Themes.LOOK[body.theme])
 	if body.gem: Gem.dye(mat)
 	if not cities.is_empty():
 		var th: Dictionary = Themes.INFO[body.theme]

@@ -11,6 +11,12 @@ static func shader(n: String, params := {}) -> ShaderMaterial:
 		m.set_shader_parameter(k, params[k])
 	return m
 
+# 同じシェーダーの、印 (#ifdef の word) を立てた別の形。元の形には何も足さない
+static func variant(n: String, word: String) -> Shader:
+	var k := n + word
+	if not _shaders.has(k): var s := Shader.new(); s.code = "#define %s\n%s" % [word, load("res://shaders/%s.gdshader" % n).code.replace('#include "', '#include "res://shaders/')]; _shaders[k] = s
+	return _shaders[k]
+
 # 光を受けない物 (空、靄、技の光) を、手もとの灯りの対象から外す。対象のままだと、灯りが点く瞬間に、見た目は同じなのに描き方が作り直され、画面が止まる。加わる物を一つずつ見る (core/main.gd の node_added)
 const UNLIT := 2             # 光を受けない物だけの層
 static func unlit(n: Node) -> void:
