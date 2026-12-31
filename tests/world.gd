@@ -167,7 +167,7 @@ func run() -> void:
 	title = "山の谷と尾根"
 	# 街・遺構・扉・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない
 	var still_ground := func(at: Vector3, r: float) -> bool: return range(9).all(func(q): var d := (at.normalized() + at.normalized().cross(Vector3(.3, .8, .5)).normalized().rotated(at.normalized(), q * TAU / 8) * (r if q else 0.0) / p.R).normalized(); return p.natural_height(d) == p._plain_height(d))
-	check(p.cities.all(func(c): return still_ground.call(c.center, Array(c._brink).min() - 2)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q.node == n) or still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない (滝つぼは別)")
+	check(p.cities.all(func(c): return still_ground.call(c.center, Array(c._brink).min() - 2)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q.node == n) or p.pits.any(func(q): return q.dir.is_equal_approx(n.position.normalized())) or still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない (滝つぼは別)")
 	check(p.doors.all(func(n): return absf(n.position.length() - p.R - p.height(n.position.normalized())) < .01), "扉は地面に立つ")
 	var hidden := []
 	for n in p.wonders:   # 扉の足もと・まん中・まわりの真上に、岩も水もない
@@ -182,6 +182,7 @@ func run() -> void:
 	var carved_n := 0; var high := 0; var wrong := 0; var tops := 0; var fell := 0.0
 	for i in 60000:
 		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var gone := p._untrod(d); var was := p._plain_height(d) - gone; var deep := p.cut(d) - gone - Falls.dug(p, d, p.worn(d))   # gone: 街の敷地が野山へ戻った分
+		if p.pits.any(func(q): return q.deep(d, p.R + was) > 0): continue   # 空洞の下は、氷に隠れる所だけを掘る (tests/grotto.gd)
 		if was < 30 and deep > .5 or deep < 0 or was - deep < 28 and deep > .5: wrong += 1   # 平野と海辺は元のまま
 		if was < 110: continue
 		high += 1; carved_n += int(deep > 5)

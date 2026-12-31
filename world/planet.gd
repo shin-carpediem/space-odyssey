@@ -1,4 +1,5 @@
 class_name Planet extends Node3D
+signal rang(what: String, at: Vector3, force: float, pitch: float)   # 星の上の物が鳴った (星の座標)。main.gd が技の音の鳴らし手へつなぐ
 # キューブ球の四分木LOD地形。高さは height() が唯一の正で、当たり判定も同じ関数を使う。
 const RES := 24
 const W := RES + 3

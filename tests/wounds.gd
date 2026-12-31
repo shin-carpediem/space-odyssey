@@ -7,7 +7,7 @@ func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); w = earth.grand; g.fauna.wait = 1e9; g.monsters.wait = 1e9
 	await heritage(); await marvel()
 
-func host(what: String) -> Breakage.Host: return w.hosts.get(w.name_of(what))
+func host(what: String) -> Breakage.Host: return w.hosts.get(w.name_of(what), w.hosts.get(w.name_of(what + "/2")))   # /2: 形を作り直した遺産
 func calm() -> void: await until(func(): return get_nodes_in_group("spell").is_empty() and get_nodes_in_group("meteor").is_empty() and w._busy.is_empty(), 20)
 func whole() -> void: await calm(); w.heal(here(), 3000, 0); w.heal(here(), 3000, 1); await calm()
 

@@ -1,6 +1,7 @@
 class_name Cave
 # 自然遺産の中の、歩いて入れる空洞。床と壁の当たりは、見えている網が受け持つ (footing.gd)。ここは「中か、入口から何 m 奥か」だけを答え、暗さ、雨、音、遠くの印を、石室と同じにする (planet.gd の gloom_at など)
 # 使い方: Planet.caves に足す。path は入口から奥へ並べた [中心 (節の座標), 半径]。網の空洞より少し大きく取る。中の面は、日の光を受けない自分の明かりで照らす (手本は shaders/crypt.gdshaderinc)
+signal struck(at: Vector3, r: float)   # 中で技が放たれた。応えるものが受け取る
 const DARK := Vector2(2, 16)   # 入口からこの奥行きのあいだに、外の光と音が消える
 var node: Node3D; var path: Array[Vector4]; var _mid: Vector3; var _wide := 0.0
 var song := ""   # 中で流す曲の名 (sound/music.gd)。空なら曲なし

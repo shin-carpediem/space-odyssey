@@ -510,6 +510,7 @@ static func _core(m: Material) -> Material:
 			if c.g > maxf(c.r, c.b) * 1.3: return tuft.call(Themes.mat(c.darkened(.3), 0, 0, .95, kind))   # 茂みは、中まで緑
 			return Themes.mat(c.lerp(Color(.5, .47, .43), .15), 0, 0, .95, 7)
 		"cliff": var o := m.duplicate(); o.set_meta("bare", true); return o
+		"grotto", "grotto_gem": var o := m.duplicate(); o.set_shader_parameter("fresh_cut", true); return o   # 氷河の奥の水晶も、中まで同じ石
 		"gem": m.set_meta("gem", true); return m   # 水晶は、中まで同じ石
 		"lava": var o := Themes.mat(Color(.2, .18, .17), 0, 0, .95, 7); o.set_meta("deep", true); o.set_shader_parameter("moss", 0.0); return o   # 皮の下は、冷えた黒い岩
 		"ice": return _frozen(Color(.42, .7, .86))   # 氷河の肌は、頂点の色で雪と土砂を分けるので、割れ口にはそのまま使えない

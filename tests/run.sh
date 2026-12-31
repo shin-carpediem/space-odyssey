@@ -5,7 +5,7 @@
 #         TEST_LOGS にフォルダを渡すと、落ちたスイートのログ全体をそこに残す
 cd "$(dirname "$0")/.." || exit 1
 # スイートの一覧はここだけ。数字は GitHub での秒数で、3 つに分けるときの目安。新しいスイートは名前だけでもよい (40 秒とみなす)
-all="cave:40 denizen:30 calm_star:165 marvel:61 marvel_turn:34 marvel_hall:90 ward:191 foot:180 save:198 assault_ward:192 sound:86 assault:301 manner_star:167 climb:332 foes:190 manner:169 ground:143 magic:84 spells:88 haven_near:55 fly:134 pad:53 haven_wide:52 haven_else:52 haven_walk:44 spawn:47 manner_show:103 save_towns:28 haven:47 trench:71 show:34 reborn:75 worlds:37 calm:175 towns:69 haven_crag:36 world:35 haven_rim:31 haven_city:26 save_lost:15 threads:16 typed:6 pelts:1 data:2 marvel_broken:256 breaks:14 wounds:103 splits:53 beasts_hunt:327 beasts:162 haunts:29 rocks:300 prewarm:25"
+all="grotto:40 cave:40 denizen:30 calm_star:165 marvel:61 marvel_turn:34 marvel_hall:90 ward:191 foot:180 save:198 assault_ward:192 sound:86 assault:301 manner_star:167 climb:332 foes:190 manner:169 ground:143 magic:84 spells:88 haven_near:55 fly:134 pad:53 haven_wide:52 haven_else:52 haven_walk:44 spawn:47 manner_show:103 save_towns:28 haven:47 trench:71 show:34 reborn:75 worlds:37 calm:175 towns:69 haven_crag:36 world:35 haven_rim:31 haven_city:26 save_lost:15 threads:16 typed:6 pelts:1 data:2 marvel_broken:256 breaks:14 wounds:103 splits:53 beasts_hunt:327 beasts:162 haunts:29 rocks:300 prewarm:25"
 names() { printf '%s\n' $all | cut -d: -f1; }
 # part k n: 長いものから順に、そのとき合計がいちばん短い組へ入れ、k 番目の組の名前を出す
 part() { printf '%s\n' $all | awk -F: '{print ($2 ? $2 : 40), $1}' | sort -k1,1nr -k2 | awk -v k="$1" -v n="$2" '{m = 1; for (i = 2; i <= n; i++) if (t[i] < t[m]) m = i; t[m] += $1; if (m == k) print $2}'; }

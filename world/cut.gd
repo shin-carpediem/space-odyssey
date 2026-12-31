@@ -8,6 +8,13 @@ const INDEX: int = Mesh.ARRAY_INDEX; const NIL: int = TYPE_NIL   # 列挙のま�
 
 # もとの形。中身の詰まった所を尋ねる
 class Solid:
+	# 歩いて入れる空洞のある形 (grotto.gd)。道 [中心, 半径] のまわりの割れ口は、外の面ではなく、中の壁の中身にする
+	var hollow: Array[Vector4] = []; var lining: Material
+	func lined(p: Vector3) -> bool:
+		for i in hollow.size() - 1:
+			var a := Vector3(hollow[i].x, hollow[i].y, hollow[i].z); var b := Vector3(hollow[i + 1].x, hollow[i + 1].y, hollow[i + 1].z)
+			if Geometry3D.get_closest_point_to_segment(p, a, b).distance_to(p) < maxf(hollow[i].w, hollow[i + 1].w): return true
+		return false
 	var parts := []          # [頂点などの配列, 材質, 中身の材質 (null なら葉や水のような、中身のない板)]
 	var box: AABB; var smooth := false; var soft := false   # smooth: 水晶。割れ口は、凹凸のない大きな平らな面 / soft: 砂。割れ口は、丸くなめらかなくぼみ
 	var cover := PackedVector3Array(); var _veil: TriangleMesh   # 前にかかる水の幕や、水面の三角形。その裏の割れ口は、外から見えない
@@ -123,6 +130,7 @@ static func read(m: Mesh, core: Callable) -> Solid:
 		if into is Material and into.has_meta("sand"): s.soft = true
 		if ma is Material and ma.has_meta("gem"): s.smooth = true
 		if into is ShaderMaterial and ma is ShaderMaterial and a[Mesh.ARRAY_COLOR] is PackedColorArray: _tone(into, ma, a[Mesh.ARRAY_COLOR], a[Mesh.ARRAY_VERTEX], s.box.position.y + s.box.size.y * .5)
+	if m.has_meta("lining"): s.hollow.assign(m.get_meta("path")); s.lining = s.parts[m.get_meta("lining")][2]
 	return s
 static func faces(a: Array) -> PackedVector3Array:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var out := PackedVector3Array()
@@ -417,7 +425,7 @@ static func _cap(caps: Dictionary, c: Array[Plane], i: int, rim: PackedVector3Ar
 					else: b = h
 					poly.append(b)
 			if poly.size() < 3: continue
-			var ma: Material = solid.parts[core][2]
+			var ma: Material = solid.parts[core][2]; if solid.lining and solid.lined(poly[0]): ma = solid.lining
 			if not caps.has(ma): caps[ma] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
 			for k in range(1, poly.size() - 1):
 				var f := PackedVector3Array([poly[0], poly[k + 1], poly[k]] if flip else [poly[0], poly[k], poly[k + 1]]); var nor: Vector3 = (f[2] - f[0]).cross(f[1] - f[0]).normalized()

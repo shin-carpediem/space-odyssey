@@ -82,7 +82,8 @@ func _start_by_city() -> void:
 # 旅の舞台は地球だけ。月と惑星は、空の絵 (heavens.gd)
 func _make_world() -> void:
 	_make_star(Galaxy.SUN)
-	var p := Planet.new(); world.add_child(p); p.setup(Galaxy.bodies()[Galaxy.EARTH], 1, progress.scars); planets.append(p)
+	var p := Planet.new(); p.rang.connect(func(what: String, at: Vector3, force: float, pitch: float) -> void: sound.spells.hit(what, at, p, force, pitch))
+	world.add_child(p); p.setup(Galaxy.bodies()[Galaxy.EARTH], 1, progress.scars); planets.append(p)
 	heavens.night()
 	progress.save()
 

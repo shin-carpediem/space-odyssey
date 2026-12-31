@@ -38,7 +38,7 @@ func _sights() -> void:
 			if kind == "巨木の森": h.also = Grove.new(n, ground); _grove = h
 			if kind == "珊瑚礁": h.tide = p.R + p.sea
 			if kind == "氷河": h.bed = 1.2; h.ground = ground
-		_node(name_of("wonder:" + n.get_meta("name") + ("/2" if kind == "巨木の森" else "")), n, n.transform, float(n.get_meta("r")) * float({"火山": .2, "高峰": .2, "熱水泉": .28, "砂丘": .24, "巨木の森": .05}.get(kind, .16)), [], 0, 4.2 if kind == "巨木の森" else 1.0, dress)
+		_node(name_of("wonder:" + n.get_meta("name") + ("/2" if kind in ["巨木の森", "氷河"] else "")), n, n.transform, float(n.get_meta("r")) * float({"火山": .2, "高峰": .2, "熱水泉": .28, "砂丘": .24, "巨木の森": .05}.get(kind, .16)), [], 0, 4.2 if kind == "巨木の森" else 1.0, dress)
 		# /2: 形を作り直した遺産。前の形に付いた欠けの記録は、いまの幹に合わず、切り倒すことがあるので使わない
 # ほかの星の異物
 func _marvels() -> void:
@@ -88,7 +88,7 @@ func heal(at: Vector3, reach: float, k: float, wave := func(q: float, _far: floa
 func strike(at: Vector3, r: float, safe := Callable()) -> void:
 	var cave := p.cave_at(at) if p.gloom_at(at) > 0 else null
 	if cave: for q in cave.marks(p.rocks, at, r): hit(q, SCAR, safe)   # 洞窟の中で放った技は、まわりの壁と床を浅く欠けさせるだけ。外へ抜けず、中の道もふさがない
-	if cave: return
+	if cave: cave.struck.emit(at, r); return
 	var hall := p._in_hall(at)
 	if not hall.is_empty() and hall[2] < Planet.HALL and hall[1].y < Planet.HALL_H: return   # 石室の中で放った技は、壁の外へ届かない
 	for i in p.doors.size(): if p.doors[i].position.distance_to(at) < r + 4: _door(i)

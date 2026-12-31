@@ -64,6 +64,7 @@ static func build(p: Planet) -> void:
 	for n in p.wonders:
 		match kind_of(n):
 			"滝": Falls.dress(p, n)
+			"氷河": Grotto.dress(p, n)
 			"巨木の森": Redwoods.dress(n)
 			"火山": if n.mesh.has_meta("snow") and n.mesh.has_meta("lake"): Lava.dress(n)
 
@@ -188,7 +189,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 				parts.append(Themes.C(w, w + 3, 8, i * 5.0, i * 5.0 - 8, 0, lime, 40)); parts.append(Themes.ring(w - 1.5, 1.5, i * 5.0, i * 5.0 + .1, 0, lime)); parts.append([Falls.disc(w - 1.5), Shape.at(i * 5.0 + 1.1, i * 5.0), pool])   # 縁は湯の華の丸い土手
 		"熱水泉":   # 中心は深い青、縁へ緑・黄・橙と色の帯が乱れながら広がる泉。まわりは白く乾いた湯の華の、低い丘
 			parts.append(_mound(72, func(u, w): return 2.5 * smoothstep(.45, .8, u) * (1 + .3 * w) + 30 * u * u * smoothstep(1.0, .86, u), Shape.shader("spring"), 6, Vector3.ZERO, 40))
-		"氷河": _made[kind] = _upright(Icefield.build(ground)); return _made[kind]
+		"氷河": return Grotto.mesh()
 		"珊瑚礁":   # 浅い海に、色とりどりの珊瑚が輪になって水面へ顔を出す。輪の中は明るい礁湖
 			parts.append(Themes.C(70, 82, 6, 0, -7, 0, Themes.mat(Color(.78, .8, .68), 0, 0, .8, 0), 30)); var lagoon := Themes.mat(Color(.3, .8, .78), 0, 0, .1, 9); lagoon.set_meta("water", true); parts.append(Themes.C(46, 46, .5, 0, -.9, 0, lagoon, 30))   # 水は割れない (breakage.gd)
 			var cols := [Color(.9, .45, .5), Color(.95, .6, .25), Color(.6, .35, .75), Color(.92, .88, .8), Color(.3, .7, .6)]

@@ -387,6 +387,19 @@ def mend_set(): return sink(.5, rng.uniform(98, 132), .75, 11, .8, .018) + knock
 def mend_end(): return sink(2.6, 92, .8, 1.9, .9, .05) + soft(2.6, 80, 300, (98, 98.5, 147), .35) * np.exp(-t_of(2.6) * 1.2) * np.minimum(t_of(2.6) / .08, 1)   # 大地が落ち着く
 
 
+# 氷河の奥の水晶 (world/grotto.gd)。曲がロ長調なので、倍音も和音もその中の音だけにする
+def chime():   # 結晶が一つ鳴る。嬰ハの澄んだ一音。高さは鳴らす側が決める
+    t = t_of(3.2); return sum(a * np.sin(TAU * 1108.73 * h * t + p) * np.exp(-t * d) for h, a, d, p in [(1, 1, 1.5, 0), (1.0018, .6, 1.7, 1), (2.001, .34, 2.8, 2), (3.004, .16, 5, 0), (4.01, .07, 9, 1)]) * np.minimum(t / .003, 1) + noise(len(t), band(2600, 6000)) * np.exp(-t * 90) * .22
+
+
+def chorus():   # 大空洞じゅうの柱が、低い方から順に加わって応える。嬰ヘ・嬰ハ・嬰ト・嬰ニ
+    sec = 7.0; t = t_of(sec); out = np.zeros(len(t))
+    for i, f in enumerate([369.99, 554.37, 830.61, 1244.51]):
+        k = np.maximum(t - .16 * i, 0); e = (1 - np.exp(-k * 7)) * np.exp(-k * (.55 + .12 * i))
+        out += e * sum(a * np.sin(TAU * f * h * t + p) for h, a, p in [(1, 1, i), (1.0021, .8, 2 * i), (.9984, .6, 3), (2.001, .16, 1)]) * [1, .8, .62, .5][i]
+    return out * np.minimum((sec - t) / .8, 1)
+
+
 # 静けさから鳴り出すときに許す上がり (dB/秒)。機械の音は 1 秒あまりで入れる。鐘は響きが残るよう、少し速い。水晶は初めからなだらか
 GENTLE = {ancient: 24, colony: 18, cyber: 18, future: 18, machine: 18, steam: 18}
 
@@ -409,7 +422,7 @@ LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, None, future,
     machine, crystal, colony, None,
     None, lava, None, None]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
-SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4}   # 技の音と、違う形の数
+SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1}   # 技の音と、違う形の数
 
 
 def tune(name, **keys):
