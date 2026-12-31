@@ -33,8 +33,8 @@ var shrubs := 0                 # 段と岸と崖の上に茂る木の数
 var rocks: Array[Vector3] = [Vector3(-27, 6.5, 40), Vector3(30, 5.0, 45), Vector3(-34, 3.4, 52), Vector3(21, 3.0, 36), Vector3(36, 2.6, 62), Vector3(-13, 2.8, 33)]   # 滝つぼの大岩: x, 半径, z
 
 # 滝つぼの岸までの距離。v は中心からの (x, z)
-func shore(v: Vector2) -> float:
-	var a := v.angle(); return girth.x / sqrt(cos(a) ** 2 / girth.y ** 2 + sin(a) ** 2) + 3.4 * sin(a * 2 + .7) + 2.2 * sin(a * 5 + 2) + 1.1 * sin(a * 11) + 8 * smoothstep(-.35, -.75, sin(a))   # 崖の側は、落ちる水の下まで広げる
+func shore(v: Vector2, wavy := 1.0) -> float:   # wavy: 岸のくねりの強さ
+	var a := v.angle(); return girth.x / sqrt(cos(a) ** 2 / girth.y ** 2 + sin(a) ** 2) + wavy * (3.4 * sin(a * 2 + .7) + 2.2 * sin(a * 5 + 2) + 1.1 * sin(a * 11)) + 8 * smoothstep(-.35, -.75, sin(a))   # 崖の側は、落ちる水の下まで広げる
 func reach() -> float: return girth.x * girth.y + 11   # 岸のいちばん遠い所
 func bank() -> float: return 35 * pow(girth.y, 1.4)   # 岸から外へ、元の地面までなじませる幅。広い滝つぼほど、まわりの山を深く切るので広くとる
 

@@ -68,7 +68,8 @@ const NEAR := 130.0   # 滝の真ん中からの遠さ。箱が滝ぜんぶの�
 static func pool_at(p: Planet, dir: Vector3) -> Array[float]:
 	for q: Site in p.pools:
 		if dir.dot(q.dir) < q.near: continue
-		var l := q.inward * dir; l *= (p.R + q.level) / l.y; var v := Vector2(l.x, l.z) - q.form.pool; return [v.length() - q.form.shore(v), q.level, q.form.deep, q.form.bank()]
+		var l := q.inward * dir; l *= (p.R + q.level) / l.y; var v := Vector2(l.x, l.z) - q.form.pool; var far := v.length(); var rim := q.form.shore(v)
+		return [far - (rim if far > rim else q.form.shore(v, (far / rim) ** 2)), q.level, q.form.deep, q.form.bank()]   # 岸のくねりは、深い所へ行くほど消す。まん中まで続くと、底が星形の尾根になり、低い目からは、尾根の向こうで水の色がまっすぐに切れる
 	return []
 
 # 崖の上の川の水面の高さ。川でなければ -INF
