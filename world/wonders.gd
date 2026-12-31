@@ -67,7 +67,7 @@ static func build(p: Planet) -> void:
 			"氷河": Grotto.dress(p, n)
 			"巨木の森": Redwoods.dress(n)
 			"熱水泉": n.add_child(Lava.plume([Vector3(0, 1, 0)], 26, [270.0, .95], 1, 0, 26))   # 水面じゅうから立つ湯気
-			"卓状台地": var c := Cave.new(n, CAVE); p.caves.append(c); p.dwellers.append([c, Breather.new])   # 残っているのは、グランドキャニオンだけ
+			"卓状台地": var c := Cave.new(n, CAVE); c.song = "canyon"; p.caves.append(c); p.dwellers.append([c, Breather.new])   # 残っているのは、グランドキャニオンだけ
 			"火山": if n.mesh.has_meta("snow") and n.mesh.has_meta("lake"): Lava.dress(n)
 
 # 中心が高く、縁へ下がる山なりの面。f(中心からの割合 0〜1, その場所のゆらぎ -1〜1) が高さ。縁は地面の下へ沈めて、斜面でも浮かない
