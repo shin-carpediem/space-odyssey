@@ -3,7 +3,7 @@ extends RefCounted
 func run(t: ShotStage) -> void:
 	await t.boot(false, true); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	for name in t.arg("NAME", "火星,トリトン,金星").split(","):
-		var p: Planet = g.planets.filter(func(q): return q.body.name == name)[0]; var sun := (g.star.position - p.position).normalized(); var side := -1.0 if t.arg("NIGHT") != "" else 1.0
+		var p := t.planet(name); var sun := (g.star.position - p.position).normalized(); var side := -1.0 if t.arg("NIGHT") != "" else 1.0
 		var list := p.wonders.duplicate(); list.sort_custom(func(a, b): return a.position.normalized().dot(sun) * side > b.position.normalized().dot(sun) * side)
 		var n: Node3D = list[0]; var up := n.basis.y; var mid: Vector3 = n.position + up * float(n.get_meta("top")) * .45; var ways := range(24).map(func(i): return (sun.slide(up).normalized() * .8 + n.basis.x * .6).normalized().rotated(up, i * TAU / 24))
 		var seen := func(w: Vector3) -> float: var a := p.height((up + w * 330 / p.R).normalized()); var b := p.height((up + w * 120 / p.R).normalized()); return -INF if minf(a, b) < p.sea + 4 else a - maxf(p.height((up + w * 220 / p.R).normalized()), b) + w.dot(sun) * 12

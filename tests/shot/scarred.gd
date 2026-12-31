@@ -5,7 +5,7 @@ var t: ShotStage; var g: Game; var p: Planet
 
 func run(stage: ShotStage) -> void:
 	t = stage; var what := t.arg("WHAT", "サガルマータ"); var n := int(t.arg("N", "12")); var gem := what == "柱"
-	if gem: await t.boot(false, true); g = t.g; t.m = g.magic; p = g.planets.filter(func(q): return q.landable and q.body.gem and q.body.name.contains("エウロパ"))[0]
+	if gem: await t.boot(false, true); g = t.g; t.m = g.magic; p = t.planet("エウロパ")
 	else: await t.start(); g = t.g; p = t.earth
 	g.monsters.wait = 1e9; g.fauna.wait = 1e9; g.hud.help = false
 	if t.arg("TOUCH") != "":

@@ -7,7 +7,7 @@ const REACH := 70.0   # 技が一度に壊す半径の上限 (Arcana.REACH)
 
 func run(stage: ShotStage) -> void:
 	t = stage; var what := t.arg("SHOW", "木")
-	if what in ["柱", "棚"]: await t.boot(false, true); g = t.g; t.m = g.magic; p = g.planets.filter(func(q): return q.landable and q.body.gem and q.body.name.contains(t.arg("WHO", "エウロパ")))[0]
+	if what in ["柱", "棚"]: await t.boot(false, true); g = t.g; t.m = g.magic; p = t.planet(t.arg("WHO", "エウロパ"))
 	else: await t.start(); g = t.g; p = t.earth
 	g.monsters.wait = 1e9; g.fauna.wait = 1e9; g.hud.help = false; g.hud.visible = false
 	match what:
@@ -15,7 +15,7 @@ func run(stage: ShotStage) -> void:
 		"異物":
 			await t.boarded()
 			for who in t.arg("WHO", "金星").split(","):   # 海でなく、手前の丘に隠れない側 (marvel.gd と同じ) に降りる
-				p = g.planets.filter(func(q): return q.body.name.contains(who))[0]; var n: Node3D = p.wonders[0]; var up := n.basis.y; var ways := range(24).map(func(i): return n.basis.x.rotated(up, i * TAU / 24))
+				p = t.planet(who); var n: Node3D = p.wonders[0]; var up := n.basis.y; var ways := range(24).map(func(i): return n.basis.x.rotated(up, i * TAU / 24))
 				var tall := func(w: Vector3, far: float) -> float: return p.height((up + w * far / p.R).normalized())
 				var seen := func(w: Vector3) -> float: return -INF if minf(tall.call(w, 240), tall.call(w, 120)) < p.sea + 4 else tall.call(w, 240) - maxf(tall.call(w, 180), tall.call(w, 120))
 				way = ways.reduce(func(a, b): return b if seen.call(b) > seen.call(a) else a); await t.land(p, (up + way * 240 / p.R).normalized()); await wonder(n.get_meta("name")); await t.boarded()
@@ -149,7 +149,7 @@ func grounds() -> void:   # 雪、砂、草、火星などの地面の溝。雪�
 				if k > best: best = k; spot = d
 			print("  %s: %.2f" % [who, best])
 		elif who == "草": spot = t.meadow(p, Planet.latlon(50, 60))
-		else: p = g.planets.filter(func(q): return q.body.name.contains(who))[0]; spot = t.meadow(p, Planet.latlon(20, 40))
+		else: p = t.planet(who); spot = t.meadow(p, Planet.latlon(20, 40))
 		await t.land(p, spot); spot *= p.R; var up := spot.normalized(); var at := (spot + up.cross(Vector3.UP).normalized() * 90).normalized(); at *= p.R + p.ground(at); light(spot, at); await view(spot, at); await settle(); await snap(who + "_0前", spot, at, 25)
 		await view(spot, at); await t.cast("天断大刃"); await t.secs(6); await snap(who + "_1後", spot, at, 12); await snap(who + "_2上から", spot, at, 45)
 		var cuts: Array = p.craters.filter(func(c): return c is Trench)   # 溝の縁に立ち、向かいの壁と先の方を見る

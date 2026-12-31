@@ -2,7 +2,7 @@ extends RefCounted
 # 地球のほかの星の街を、中心・中ほど・外れ・空から撮る。 NAME=惑星 N=街の番号 ONLY=空,中心,中ほど,外れ,見晴らし NIGHT=1 で夜 (日を反対へ回す)
 func run(t: ShotStage) -> void:
 	await t.boot(false, true); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
-	var p: Planet = g.planets.filter(func(q): return q.landable and q.body.name.contains(t.arg("NAME", "火星")))[0]; var c: City = p.cities[int(t.arg("N", "0"))]
+	var p := t.planet(t.arg("NAME", "火星")); var c: City = p.cities[int(t.arg("N", "0"))]
 	if t.arg("NIGHT") != "":   # 恒星を星の反対側へ移して、同じ場所を夜にする
 		var way: Vector3 = (g.star.position - p.position); var up := c.center; g.star.position = p.position + (way - up * way.dot(up) * 2.0 - up * way.length() * .35)
 	var only := t.arg("ONLY").split(",", false); var on := func(n: String) -> bool: return only.is_empty() or n in only
