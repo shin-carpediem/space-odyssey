@@ -132,7 +132,7 @@ void fragment(){
 					vec3 till=kind>2.5?vec3(0.185,0.155,0.112)*(0.55+0.5*fine+0.4*grain):mix(soil*(1.0-0.3*row),leaf*(0.6+0.45*fine+0.4*grain),mix(kind<1.5?0.62:0.0,thick,smoothstep(160.0,40.0,dist)));
 					float k2=smoothstep(-0.6,0.9,plot+(fine-0.5)*1.4)*smoothstep(sea+2.0,sea+4.0,h)*(1.0-smoothstep(0.3,0.6,rocky))*(1.0-snow)*(kind>2.5?0.8:0.92); ALBEDO=mix(ALBEDO,till,k2); wild=mix(wild,till,k2); field*=1.0-k2;
 				}
-				float loose=own+(patch_n-0.5)*0.9+(mid-0.5)*0.6+(fine-0.5)*0.2; wild_k=smoothstep(0.86,0.42,loose); track=smoothstep(0.42,0.12,loose);
+				float loose=own+((patch_n-0.5)*0.9+(mid-0.5)*0.6+(fine-0.5)*0.2)*smoothstep(0.02,0.35,own); wild_k=smoothstep(0.86,0.42,loose); track=smoothstep(0.42,0.12,loose);
 			}
 			in_c*=mix(1.0,smoothstep(sea+1.0,sea+2.0,h)*(1.0-smoothstep(0.35,0.7,rocky)),step(300.0,tile_px));
 			float seen=smoothstep(2500.0,800.0,dist); float marks=smoothstep(500.0,150.0,dist); // 遠くでは道の網目が点々に化けるので、ならした色にする
