@@ -245,22 +245,27 @@ func dip(dir: Vector3, some := craters, bare := NAN) -> float:
 const SHORE := 20.0   # 穴の縁は、海の中では盛り上がらない。海は海のまま残る。岸からこの高さまでに、だんだん元どおりになる (dent.gdshaderinc の dented と同じ)
 
 # 魔法で変わる前の高さ
-func natural_height(dir: Vector3) -> float: return _plain_height(dir) - cut(dir) if body.map else _open_height(dir)
+func natural_height(dir: Vector3) -> float:
+	if not body.map: return _open_height(dir)
+	var raw := _raw_height(dir); return _graded(dir, _city_c.size(), false, raw) - cut(dir, raw)
 
 # 水が山を削った深さ。頂と平野と街では 0。升のあいだは、角の立たない重み (二次のBスプライン) でならす
 const RIDGE_W := 18   # 札の一辺 (16 と、両脇の重なり)
-func cut(dir: Vector3) -> float:
+# raw、gone: わかっているなら、街をならす前の高さと、_untrod の値。どちらも重い
+func cut(dir: Vector3, raw := NAN, gone := NAN) -> float:
 	if not carved: return 0.0 if body.map else _plain_height(dir) - _open_height(dir)
-	var g := worn(dir); return g + (Falls.dug(self, dir, g) if pools else 0.0)
+	var g := _gully(dir) + (_untrod(dir, raw) if is_nan(gone) else gone); return g + (Falls.dug(self, dir, g) if pools else 0.0)
 # 滝を据える前に下がっている分: 谷と、街の建たない敷地や街のすそが、元の野山へ戻る分
 func worn(dir: Vector3) -> float: return _gully(dir) + _untrod(dir)
 var _held: Array[Vector4] = []   # 跡地のそばの自然遺産と扉: [向き, 半径]。ならした地面に据えてあるので、足もとは戻さず、離れるにつれて野山へつなぐ
-func _untrod(dir: Vector3) -> float:
+func _untrod(dir: Vector3, raw := NAN) -> float:
 	for i in _city_c.size():
 		if dir.distance_squared_to(_city_c[i]) >= _city_near or i < cities.size() and dir.distance_to(_city_c[i]) * R < lots[i].brink(dir): continue   # 街の立つ台は平らなまま
 		var k := 1.0
 		for q in _held: k = minf(k, smoothstep(q.w, q.w + 60, dir.distance_to(Vector3(q.x, q.y, q.z)) * R))
-		return (_plain_height(dir) - _graded(dir, cities.size(), true)) * k if k > 0 else 0.0
+		if k <= 0: return 0.0
+		if is_nan(raw): raw = _raw_height(dir)
+		return (_graded(dir, _city_c.size(), false, raw) - _graded(dir, cities.size(), true, raw)) * k
 	return 0.0
 func _gully(dir: Vector3) -> float:
 	var u := (atan2(-dir.z, dir.x) / TAU + .5) * 4096 - .5; var v := (.5 - asin(clampf(dir.y, -1, 1)) / PI) * 2048 - .5
@@ -304,8 +309,8 @@ func ridge_width(dir: Vector3, h: float) -> float:
 # 谷を刻む前の高さ。木や岩の並びは常にこれで決める(番号がずれると記録と合わなくなる)
 func _plain_height(dir: Vector3) -> float: return _graded(dir, _city_c.size())
 # ragged: 台の縁 (City.brink) から外のすそを、所によって広くも狭くもする。どの向きも同じ幅だと、海辺の街が丸い島になる
-func _graded(dir: Vector3, n: int, ragged := false) -> float:
-	var h := _raw_height(dir)
+func _graded(dir: Vector3, n: int, ragged := false, raw := NAN) -> float:
+	var h := _raw_height(dir) if is_nan(raw) else raw
 	for i in n:  # 都市の敷地は平らにならす
 		if dir.distance_squared_to(_city_c[i]) > _city_near: continue
 		var c := lots[i]
@@ -587,12 +592,12 @@ func _build(k: Vector4i) -> Dictionary:
 	var a0 := -1.0 + k.z * step
 	var b0 := -1.0 + k.w * step
 	var pts := PackedVector3Array(); pts.resize(W * W)
-	var cuts := PackedFloat32Array(); cuts.resize(W * W)
+	var cuts := PackedFloat32Array(); cuts.resize(W * W); var back := cuts.duplicate()   # back: cuts のうち、街の敷地が野山へ戻った分
 	for j in W:
 		for i in W:
 			var dir := face_dir(k.x, a0 + (i - 1) * step / RES, b0 + (j - 1) * step / RES)
-			if body.map: cuts[j * W + i] = cut(dir)
-			pts[j * W + i] = dir * (R + (_plain_height(dir) - cuts[j * W + i] if body.map else _open_height(dir)))   # natural_height(dir) と同じ値。えぐれた分は、描くときに足す (dent.gdshaderinc)
+			if body.map: var raw := _raw_height(dir); back[j * W + i] = _untrod(dir, raw); cuts[j * W + i] = cut(dir, raw, back[j * W + i]); pts[j * W + i] = dir * (R + _graded(dir, _city_c.size(), false, raw) - cuts[j * W + i])
+			else: pts[j * W + i] = dir * (R + _open_height(dir))   # natural_height(dir) と同じ値。えぐれた分は、描くときに足す (dent.gdshaderinc)
 	var verts := PackedVector3Array(); verts.resize(W * W)
 	var norms := PackedVector3Array(); norms.resize(W * W)
 	var tint := PackedColorArray(); tint.resize(W * W)   # 地面の色をエコトープに合わせるための、湿り気と低さと、谷の深さ (terrain.gdshader が読む)
@@ -606,7 +611,7 @@ func _build(k: Vector4i) -> Dictionary:
 			verts[j * W + i] = pts[c] if ci == i and cj == j else pts[c] * skirt
 			norms[j * W + i] = (pts[c + 1] - pts[c - 1]).cross(pts[c + W] - pts[c - W]).normalized()
 			var low := lowness(pts[c].length() - R)
-			tint[j * W + i] = Color(clampf(lerpf(moisture(pts[c].normalized(), low), .04, Falls.lush(self, pts[c])) * .5 + .5, 0, 1), clampf(low, 0, 1), clampf(-cuts[c] / amp, 0, .85), 1 - clampf((cuts[c] - (_untrod(pts[c].normalized()) if body.map else 0.0)) / 40, 0, 1))
+			tint[j * W + i] = Color(clampf(lerpf(moisture(pts[c].normalized(), low), .04, Falls.lush(self, pts[c])) * .5 + .5, 0, 1), clampf(low, 0, 1), clampf(-cuts[c] / amp, 0, .85), 1 - clampf((cuts[c] - back[c]) / 40, 0, 1))
 	if body.gem: for i in W * W: tint[i] = Color(Gem.glowing(self, verts[i].normalized()), 0, 0)
 	var out := {"center": pts[(W * W) / 2], "size": R * 1.57 / (1 << k.y), "v": verts, "n": norms, "c": tint}
 	if k.y == max_depth - 2 or k.y == max_depth:

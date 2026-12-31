@@ -8,7 +8,7 @@ func run() -> void:
 	await heritage(); await marvel()
 
 func host(what: String) -> Breakage.Host: return w.hosts.get(w.name_of(what))
-func calm() -> void: await until(func(): return get_nodes_in_group("spell").is_empty() and get_nodes_in_group("meteor").is_empty() and w._busy.is_empty(), 20)
+func calm() -> void: await until(func(): w.settle(true); return get_nodes_in_group("spell").is_empty() and get_nodes_in_group("meteor").is_empty() and w._busy.is_empty(), 20)
 func whole() -> void: await calm(); w.heal(here(), 3000, 0); w.heal(here(), 3000, 1); await calm()
 
 func wonder(who: String) -> MeshInstance3D: return earth.wonders.filter(func(q): return q.get_meta("name") == who)[0]

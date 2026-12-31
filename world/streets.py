@@ -120,13 +120,14 @@ def fray(i, no, size, wet, toward, bays, m, atlas, rim):
     lots = rows("lots", 4); lots = lots[np.hypot(lots[:, 0], lots[:, 1]) <= size - 18]; on = f.stays(lots[:, :2], gap(lots[:, :2]), lots[:, 2]); homes = lots[on].copy(); lots[~on, 2] *= -1
     guard = round(max(np.hypot(homes[:, 0], homes[:, 1]) + homes[:, 2]) + 5, 1); r = np.hypot(pos[:, 0], pos[:, 1])   # 守りの円: 家がみな収まる、いちばん小さな円
     brink = f.brink([(x, z, q) for x, z, q, _ in homes] + [(x, z, 6) for (x, z), q in zip(pos, r) if q < guard]); flat = lambda P: np.hypot(P[..., 0], P[..., 1]) < np.interp(np.degrees(np.arctan2(P[..., 1], P[..., 0])) % 360, np.arange(73) * 5, np.append(brink, brink[0])) - 4
-    plots = f.fields(pos, edges, gap, homes); rim[:, i * PIX:(i + 1) * PIX] = f.paint(PIX, SPAN, plots)
+    plots = f.fields(pos, edges, gap, homes, START if no == 0 else ()); rim[:, i * PIX:(i + 1) * PIX] = f.paint(PIX, SPAN, plots)
     def beside(key, n, edge):   # 道が残った所の街灯と並木だけを残す
         q = rows(key, n); q = q[np.hypot(q[:, 0], q[:, 1]) < size - edge]; stay = (gap(q[:, :2]) < 2.2) & (f.at(q[:, :2]) > (.35 if key == "lamps" else .1)) & flat(q[:, :2]) & (np.hypot(q[:, 0], q[:, 1]) < guard - 3); return [round(v, 2) if s else None for r, s in zip(q.tolist(), stay) for v in r]
     walk = [e for e in edges if flat(pos[list(e[:2])]).all() and max(r[list(e[:2])]) < guard]; skirt = round(min(FAR + 4, max(r.max(), max((math.hypot(q[0], q[1]) + math.hypot(q[2], q[3]) for q in plots), default=0)) + 6), 1)   # walk: 住人と車が通う、平らな所の道
     return {"tile": i, "radius": size, "guard": guard, "skirt": skirt, "brink": [round(v, 1) for v in brink.tolist()], "n": [round(v, 1) for v in pos.ravel().tolist()], "e": [v for e in walk for v in e], "lots": [round(v, 2) for v in lots.ravel().tolist()], "lamps": beside("lamps", 3, 14), "trees": beside("trees", 2, 16), "gates": m["gates"],
         **f.maps(skirt * 2 + 16, SPAN, gap, homes, plots)}, len(plots)
 
+START = [(-306, 88, 70), (-245, 68, 40)]   # 旅の始まりに立つ所 (core/main.gd の FROM) と、街までの手前。草と花のまま残す
 PIX = 128   # 境目の絵の、街ごとの画素
 kept = CACHE / "survey.json"; full = json.loads(kept.read_text()) if kept.exists() else {name: survey(*at[:3]) for name, at in CITIES.items()}; kept.write_text(json.dumps(full))
 atlas = np.zeros((math.ceil(len(CITIES) / COLS) * TILE, COLS * TILE, 4), "u1"); atlas[..., :2] = 255; rim = np.zeros((PIX, len(CITIES) * PIX, 3), "u1"); data = {}

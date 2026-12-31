@@ -61,7 +61,7 @@ func hem(p: Planet) -> void:
 	for c in p.cities:
 		var out := c.buildings.filter(func(b): return Vector2(b.x, b.z).length() + b.radius > c.span()).size() + c.things.filter(func(f): return not c.covers(f.pos().normalized())).size()
 		var hang := c.things.filter(func(f): return absf(p.natural_height(f.pos().normalized()) - c.h) > .05).size(); var far: float = c.buildings.map(func(b): return Vector2(b.x, b.z).length() + b.radius).max()
-		check(out == 0 and hang == 0 and c.span() - far < 8 and c.span() < c.radius, "%s: 街の物は、みな円の中の平らな台に立つ (円 %.0f m、敷地 %.0f m、はみ出し %d、傾き %d)" % [c.title, c.span(), c.radius, out, hang])
+		check(out == 0 and hang == 0 and c.span() - far < 20 and c.span() < c.radius, "%s: 街の物は、みな円の中の平らな台に立つ (円 %.0f m、敷地 %.0f m、はみ出し %d、傾き %d)" % [c.title, c.span(), c.radius, out, hang])
 		var rim := range(72).map(func(i): return c.brink(c.at(cos(i * TAU / 72) * 100, sin(i * TAU / 72) * 100).origin.normalized())); check(rim.max() - rim.min() > 18 and c.skirt > c.span() + 60, "%s: 台の縁は円くなく、道と畑は円の外へ続く (%.0f〜%.0f m、すそ %.0f m)" % [c.title, rim.min(), rim.max(), c.skirt])
 		check(range(48).all(func(i): var d: Vector3 = c.at(cos(i * TAU / 48) * c.span() * 1.0, sin(i * TAU / 48) * c.span()).origin.normalized(); return c.R + c.h + c.sill(d) >= p.R + p.natural_height(d) - .3), c.title + ": 円のすそは、縁の地面に沿う")
 

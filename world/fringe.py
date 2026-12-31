@@ -75,14 +75,14 @@ class Fringe:
         """空き地に家を残すか。gap は、残った道の縁までの距離。街らしさが薄いほどまばらになり、外れでは道ばたと、野の中の一軒家だけになる"""
         r = np.hypot(P[:, 0], P[:, 1]); c = s.at(P); luck = s.rng.random(len(c)); far = step(s.lim, s.R * .5, r)
         return (r + size < np.minimum(s.lim, s.rim(P) * 1.32)) & (((c > .55) & (gap < 45)) | ((gap < 26) & (luck < .16 + .3 * far + c * 1.5)) | ((gap < 70) & (luck < .1 * far)))
-    def fields(s, pos, edges, gap, lots):
-        """道ばたと、家のまわりの畑と空き地: [x, z, 半分の幅, 半分の奥行き, 向き, 種類 (0 青い作物 / 1 実った麦 / 2 すいた土 / 3 空き地)]。街から離れるほどまばらになる"""
+    def fields(s, pos, edges, gap, lots, bare=()):
+        """道ばたと、家のまわりの畑と空き地: [x, z, 半分の幅, 半分の奥行き, 向き, 種類 (0 青い作物 / 1 実った麦 / 2 すいた土 / 3 空き地)]。街から離れるほどまばらになる。bare: 畑を置かず、草の野のまま残す所 [x, z, 半径] …"""
         out = []; A = np.array([pos[a] for a, b, h in edges]); D = np.array([pos[b] for a, b, h in edges]) - A; L = np.hypot(D[:, 0], D[:, 1]); most = 12 + s.R / 9
         for _ in range(4000):
             if len(out) >= most: break
             j = s.rng.choice(len(edges), p=L / L.sum()); w, d = s.rng.uniform(12, 30), s.rng.uniform(8, 19); way = D[j] / L[j]; side = np.array((-way[1], way[0])) * s.rng.choice((-1, 1))
             c = A[j] + D[j] * s.rng.random() + side * (edges[j][2] + 3 + d + (s.rng.random() < .35) * s.rng.uniform(d, d * 2.6)); r = math.hypot(*c)
-            if s.at(c)[0] > .3 or r > FAR - 20 or not s.dry(c[None])[0] and r > s.R or s.rng.random() < step(s.R * .8, FAR + 40, r): continue
+            if s.at(c)[0] > .3 or r > FAR - 20 or not s.dry(c[None])[0] and r > s.R or s.rng.random() < step(s.R * .8, FAR + 40, r) or any(math.hypot(c[0] - q[0], c[1] - q[1]) < q[2] + math.hypot(w, d) for q in bare): continue
             u, v = np.meshgrid(np.linspace(-1, 1, 7), np.linspace(-1, 1, 5)); Q = c + np.outer(u.ravel() * w, way) + np.outer(v.ravel() * d, side)
             if gap(Q).min() < 1.5 or any(np.min(np.hypot(Q[:, 0] - q[0], Q[:, 1] - q[1])) < q[2] + 1.5 for q in lots) or any(math.hypot(c[0] - q[0], c[1] - q[1]) < math.hypot(w, d) * .8 + math.hypot(q[2], q[3]) * .8 for q in out): continue
             out.append((c[0], c[1], w, d, math.atan2(way[1], way[0]), 3 if s.at(c)[0] > .06 and s.rng.random() < .5 else int(s.rng.integers(0, 3))))
@@ -104,7 +104,7 @@ class Fringe:
     def maps(s, span, wide, gap, lots, fields):
         """遊びの側が読む二枚の地図。full: 野の草木を置かない升 (道と家と畑と、敷きつめた街なか)。cover: 街らしさ。道も家もない所まで舗装が広がらないよう、近くに何もなければ下げる"""
         def look(side, n):
-            c = (np.arange(n) + .5) / n * side - side / 2; gx, gz = np.meshgrid(c, c); Q = np.stack([gx.ravel(), gz.ravel()], 1); near = gap(Q)
+            c = (np.arange(n) + .5) / n * side - side / 2; gx, gz = np.meshgrid(c, c); Q = np.stack([gx.ravel(), gz.ravel()], 1); near = np.minimum(gap(Q), np.hypot(Q[:, 0], Q[:, 1]) - 40)   # まん中の広場 (半径 40 m) は、道も家もないが敷石
             for q in lots: near = np.minimum(near, np.hypot(Q[:, 0] - q[0], Q[:, 1] - q[1]) - q[2])
             return Q, near, s.at(Q) * step(26, 7, near)
         n = math.ceil(span / CELL); Q, near, own = look(n * CELL, n); full = (near < 4) | (own > .88); pack = lambda b: base64.b64encode(b.tobytes()).decode()

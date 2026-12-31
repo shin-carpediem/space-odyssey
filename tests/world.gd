@@ -181,7 +181,7 @@ func run() -> void:
 	check([[0, Vector3(1044.09, 1075.86, -3720.28)], [15, Vector3(-898.43, 3284.29, -2154.40)], [17, Vector3(999.17, -2397.40, 3068.44)], [28, Vector3(-2586.16, -1437.64, -2735.44)], [30, Vector3(1349.44, 3492.62, -1483.77)], [47, Vector3(2388.32, 1623.26, -2798.82)]].all(func(q): return p.doors[q[0]].position.distance_to(q[1]) < .1), "扉を外へ出しても、ほかの扉の場所と番号は変わらない")
 	var carved_n := 0; var high := 0; var wrong := 0; var tops := 0; var fell := 0.0
 	for i in 60000:
-		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var was := p._plain_height(d); var deep := p.cut(d) - (Falls.dug(p, d, p._gully(d)))
+		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var gone := p._untrod(d); var was := p._plain_height(d) - gone; var deep := p.cut(d) - gone - Falls.dug(p, d, p.worn(d))   # gone: 街の敷地が野山へ戻った分
 		if was < 30 and deep > .5 or deep < 0 or was - deep < 28 and deep > .5: wrong += 1   # 平野と海辺は元のまま
 		if was < 110: continue
 		high += 1; carved_n += int(deep > 5)
@@ -301,7 +301,7 @@ func run() -> void:
 	for k in Themes.INFO: check(Species.TABLE.has(k), "生き物がいない: " + k)
 	var fa := Fauna.new()
 	var kinds := {}
-	for spot in [Planet.latlon(50, 60), Planet.latlon(45, 50), Planet.latlon(5, -140), p.cities[2].center]:
+	for spot in [Planet.latlon(50, 60), Planet.latlon(45, 50), Planet.latlon(5, -140), p.cities[2].center, p.cities[0].beside(PI, 120)]:   # 終わりは、東京の西の草の野
 		for i in 900:
 			fa.tick(p, spot * (p.R + p.ground(spot)), .05, i % 200 > 150)
 			for c in fa.list:
