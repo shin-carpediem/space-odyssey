@@ -8,12 +8,13 @@ uniform float atmo; uniform vec3 atmo_col; uniform vec3 up=vec3(0,1,0); uniform 
 uniform int style=0; // 地表の理屈 (alien.gdshaderinc) と対になる、星ごとの空の現象。番号は Themes.LOOK
 // 月。日の当たる側だけが、昼は空の青の上に淡く、夜は明るく見える。戻り値は [明るさ, 星を隠す度合い]。海の並びは、ほんものの月に合わせる
 const float MOON_R=0.0270;   // 見かけの半径 (ラジアン)。画面の広い視野では、ほんものどおりだと点にしか見えないので、6 倍
-float sea(vec2 p,vec2 at,vec2 r,float rough){ return smoothstep(1.30,0.55,length((p-at)/r)+rough); }
+float sea(vec2 p,vec2 at,vec2 r){ vec2 q=(p-at)/r; return exp(-1.15*dot(q,q)); }
 vec2 lune(vec3 d){
 	vec3 x=normalize(cross(moon,vec3(0.0,1.0,0.0))), y=cross(x,moon); vec2 p=vec2(dot(d,x),dot(d,y))/MOON_R; float r=length(p); float disc=smoothstep(1.015,0.965,r); if(disc<=0.0||dot(d,moon)<0.0) return vec2(0.0);
 	vec3 n=x*p.x+y*p.y-moon*sqrt(max(1.0-r*r,0.0)); float lit=0.034+smoothstep(-0.03,0.24,dot(n,sun)); // 欠けた側も、地球の照り返しでごくうっすら見える
-	float rough=(fbm(vec3(p*2.6,7.0))-0.5)*1.7; float m=sea(p,vec2(-0.30,0.42),vec2(0.34,0.32),rough); m=max(m,sea(p,vec2(0.20,0.42),vec2(0.21,0.20),rough)); m=max(m,sea(p,vec2(0.40,0.14),vec2(0.27,0.21),rough)); m=max(m,sea(p,vec2(0.76,0.28),vec2(0.10,0.13),rough*0.6));
-	m=max(m,sea(p,vec2(0.62,-0.12),vec2(0.17,0.21),rough)); m=max(m,sea(p,vec2(-0.62,0.10),vec2(0.25,0.52),rough)*0.9); m=max(m,sea(p,vec2(-0.20,-0.32),vec2(0.33,0.22),rough)*0.85);
+	vec2 w=p+(vec2(fbm(vec3(p*2.3,7.0)),fbm(vec3(p*2.3,19.0)))-0.5)*0.62+(vec2(vnoise(vec3(p*9.0,11.0)),vnoise(vec3(p*9.0,23.0)))-0.5)*0.10; // 海は、ひとつながりの低い土地。七つの山を曲げた目盛りで足し合わせ、ひとつの高さで切るので、丸い形が残らない
+	float low=sea(w,vec2(-0.30,0.42),vec2(0.34,0.32))+sea(w,vec2(0.20,0.42),vec2(0.21,0.20))+sea(w,vec2(0.40,0.14),vec2(0.27,0.21))+sea(w,vec2(0.76,0.28),vec2(0.10,0.13))+sea(w,vec2(0.62,-0.12),vec2(0.17,0.21))+sea(w,vec2(-0.62,0.10),vec2(0.25,0.52))*0.9+sea(w,vec2(-0.20,-0.32),vec2(0.33,0.22))*0.85;
+	float m=smoothstep(0.20,0.62,low+(fbm(vec3(p*5.0,31.0))-0.5)*0.34)*(0.72+0.28*vnoise(vec3(p*4.0,5.0)));
 	float ray=smoothstep(0.75,0.0,length(p-vec2(-0.08,-0.70)))*smoothstep(0.45,0.75,vnoise(vec3(atan(p.y+0.70,p.x+0.08)*5.0,1.0,2.0))); // 南のクレーターから広がる、明るい筋
 	return vec2((0.92-0.46*m+0.16*ray+0.25*(vnoise(vec3(p*9.0,3.0))-0.5))*lit,1.0)*disc;
 }
