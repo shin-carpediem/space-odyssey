@@ -132,4 +132,7 @@ func arch() -> void:
 			check(await until(func(): return g.mode == g.Mode.WALK, 5), "張り出しの下に降りられる"); if g.mode != g.Mode.WALK: continue
 			at = g.bird._goal; var me: Vector3 = g.walker.pos - p.position
 			check(absf(at.length() - p.R - p.ground(at.normalized(), at.length())) < .2 and at.length() < p.R + q[4] - 5, "鳥は張り出しの下の面に立つ"); check(absf(me.length() - p.R - p.wade(me.normalized(), me.length())) < .2 and me.length() < p.R + q[4] - 5, "人も下に立つ (面から %.2f 鳥から %.1f 上の面まで %.1f 地面 %.1f 海 %.1f)" % [me.length() - p.R - p.wade(me.normalized(), me.length()), me.distance_to(at), p.R + q[4] - me.length(), p.open_ground(me.normalized()) + p.R - me.length(), p.sea])
+			await until(func(): return g.bird._t > .1, 2); was = g.bird.position - p.position; var hits := 0; var t0 := Time.get_ticks_usec(); g.bird._aim(p.crags(at, 200), at.normalized(), g.bird._away); print("飛び去る向きを選ぶ %.1f ms、上がるまで %.1f 秒" % [(Time.get_ticks_usec() - t0) / 1000.0, g.bird._slow])
+			while g.bird.way == Bird.Way.LEAVE and g.bird._t < 6: await frames(1); at = g.bird.position - p.position; var step := at - was; if step.length() > .01: hits += int(p.crags(at, 60).reach(was, step.normalized(), step.length()) < step.length() - .001); was = at
+			check(hits == 0, "張り出しの下から、岩を抜けずに飛び去る (%d 回)" % hits)
 			await boarded()

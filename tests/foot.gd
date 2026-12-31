@@ -73,6 +73,13 @@ func calling() -> void:
 		eq(g.prompt(), "[F] 鳥の背に乗る", "近づくと乗れる"); await tap(KEY_V if q[0] == "野" else KEY_F)
 		var up_ := await until(func(): return g.mode == g.Mode.FLY, 5); await frames(2); check(up_ and g.alt > 14, "背に乗って飛び立つ %.0f m" % g.alt); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK
 	title = "鳥を呼べない所"; await stand(hall.position); check(earth.gloom_at(here_()) > 0, "石室の中"); await tap(KEY_V); eq(g.bird.way, Bird.Way.AWAY, "石室へは来ない"); check(said("空の開けた所"), "わけを知らせる")
+	title = "もう一度呼ぶ"; await stand(spot * earth.R); await tap(KEY_V); await until(func(): return g.bird.way == Bird.Way.WAIT, 8)
+	for q in ["待つ鳥", "飛び去る鳥"]:
+		if q == "飛び去る鳥": g.bird.leave(here_()); await secs(4)
+		else: await stand((spot + spot.cross(Vector3.UP).normalized() * 140 / earth.R).normalized() * earth.R)
+		var last: Vector3 = g.bird.position - earth.position; var jump := 0.0; await tap(KEY_V); eq(g.bird.way, Bird.Way.COME, q + "が来る")
+		while g.bird.way == Bird.Way.COME: var now: Vector3 = g.bird.position - earth.position; jump = maxf(jump, now.distance_to(last)); last = now; await frames(1)
+		check(jump < 6, "%sは消えずに、いる所から飛んで来る (一コマにいちばん動いて %.1f m)" % [q, jump]); check(g.bird._goal.distance_to(here_()) < 25, "そばに降りる")
 	title = "待つ鳥"; await stand(spot * earth.R); await tap(KEY_V); await until(func(): return g.bird.way == Bird.Way.WAIT, 8); await stand((spot * earth.R + spot.cross(Vector3.UP).normalized() * 320).normalized() * earth.R); await frames(3)
 	eq(g.bird.way, Bird.Way.LEAVE, "離れると、飛び去る"); check(await until(func(): return not g.bird.visible, 25), "遠くの空へ消える"); await stand(spot * earth.R)
 func here_() -> Vector3: return g.walker.pos - earth.position

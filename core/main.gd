@@ -241,9 +241,9 @@ func _step_over(p: Planet, from: Transform3D, to: Callable, done: Callable) -> v
 func _mount() -> void:
 	mode = Mode.TWEEN; var p := near
 	_step_over(p, cam.transform, bird.seat, func():
-		bird.ride(); var from := bird.position - p.position; var t := create_tween()
+		bird.ride(); var from := bird.position - p.position; var rise := clampf(p.crags(from, 60).reach(from, from.normalized(), 32) - 9, 2, 22); var t := create_tween()   # 張り出しの下では、つかえない高さまで
 		t.tween_method(func(k: float):
-			var dt := get_process_delta_time(); bird.position = p.position + from + from.normalized() * 22 * maxf(0, k - .12) / .88
+			var dt := get_process_delta_time(); bird.position = p.position + from + from.normalized() * rise * maxf(0, k - .12) / .88
 			bird.pose_between(k, 1.0 if k > .12 else 0.0, dt); bird.aim_camera(cam, dt), 0.0, 1.0, 1.7).set_trans(Tween.TRANS_SINE)
 		t.tween_callback(func(): mode = Mode.FLY; bird.speed = 22))
 
