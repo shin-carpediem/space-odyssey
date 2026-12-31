@@ -27,6 +27,16 @@ func run() -> void:
 	mo.hit_near(f.home, 5, 1e6, 2); eq(f.stage, 1, "一度の技で一段"); mo.hit_near(f.home, 5, 1e6, 2); eq(f.stage, 1, "同じ技の続きは通らない"); check(not f.asleep, "打たれれば気づく")
 	f.deaf = true; mo.hit_near(f.home, 5, 1e6, 3); check(f.stage == 1 and f.sucked == 1, "吸う時は、傷つかずに返事をする"); f.deaf = false
 	go.call(way, 12); check(f.asleep and f.stage == 1, "静かに戻っても、傷は残る")
+	title = "印と曲"; f.asleep = false; var look := func(me: Vector3) -> Vector3: return (f.heart() - me).normalized()
+	check(mo.ahead(hall, look.call(hall), 400) == f, "部屋の中では狙える"); eq(mo.threats(hall), [f], "部屋の中では、向きの印が出る")
+	for me: Vector3 in [far, way, at.call(0, 60, -20)]: check(mo.ahead(me, look.call(me), 1000) == null and mo.threats(me).is_empty(), "岩ごしには、狙わず、向きの印も出ない")
+	var old := p.rocks; var wall := MeshInstance3D.new(); wall.mesh = BoxMesh.new(); wall.mesh.size = Vector3(8, 8, 1); wall.transform = n.transform * Transform3D(Basis(), Vector3(0, 5, -14)); wall.set_meta("name", ""); p.add_child(wall)
+	p.rocks = Footing.new([wall], p.R); check(mo.ahead(hall, look.call(hall), 400) == null and mo.threats(hall).is_empty(), "同じ部屋でも、柱や壁の陰にいれば狙わない"); var side: Vector3 = at.call(9, 5, -18); check(mo.ahead(side, look.call(side), 400) == f, "陰から出れば狙える"); p.rocks.drop(); p.rocks = old; wall.free()
+	var wild := Monsters.Foe.new("懸層岩", hall + (hall - f.heart()).normalized() * 30, n.basis.z); mo.list.append(wild); check(mo.ahead(far, (wild.heart() - far).normalized(), 1000) == wild and mo.threats(far) == [wild], "外を歩く敵の狙い方は変わらない"); mo.list.erase(wild); wild.free()
+	f.asleep = true; check(mo.ahead(hall, look.call(hall), 400) == null, "眠っている間は、照準の印でそこにいると知らせない"); f.asleep = false
+	var fresh := Dummy.new(g, p, c, "x"); fresh.asleep = false
+	for a in [["wake", false], ["warn", true], ["strike", true], ["open", true], ["", true]]: fresh._do(a[0]); eq(fresh.roused(), a[1], "傷がなくても、攻めはじめたら戦いの曲 (%s)" % a[0])
+	fresh.free()
 	title = "押される"; f.asleep = false; g.walker.vel = Vector3.ZERO; f.push = Vector3(3, 0, 0); f._do("strike"); go.call(hall, .1); check(g.walker.vel.x > 2.9 and g.walker.vel.x < 3.1, "押されるだけ"); g.walker.vel = Vector3.ZERO; go.call(hall, .5); check(g.walker.vel == Vector3.ZERO, "一度の攻めで一度だけ")
 	g.walker.dodging = .3; f._do("strike"); go.call(hall, .1); check(g.walker.vel == Vector3.ZERO, "避けている間は当たらない"); g.walker.dodging = 0; Engine.time_scale = 1
 	title = "終わり"; for i in 2: mo.hit_near(f.home, 5, 1e6, 10 + i)

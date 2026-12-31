@@ -58,6 +58,7 @@ func _init(k: String, at: Vector3, face: Vector3) -> void:
 
 func big() -> float: return row[4]
 func fierce() -> bool: return giant() and Assault.FIERCE.has(kind)   # 攻める種類か。番兵の姿は、遺構の番人の大きさのときだけ
+func shown(_eye: Vector3) -> bool: return true   # eye から、印を付けて狙ってよいか
 func giant() -> bool: return base > 4       # 見上げる巨体か
 func roused() -> bool: return hp < row[5] or brace > 0   # 戦っているか。閉じた場所の曲 (sound/music.gd) が盛り上がる
 func towering() -> bool: return base > 15   # 地平に立つ、山のような体か

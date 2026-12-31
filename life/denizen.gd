@@ -30,6 +30,12 @@ func ending(_k: float) -> void: pass                      # 倒れてから消�
 func heart() -> Vector3: var b := bodies()[0]; return Vector3(b.x, b.y, b.z)
 func gap(at: Vector3) -> float: return bodies().reduce(func(a: float, b: Vector4) -> float: return minf(a, at.distance_to(Vector3(b.x, b.y, b.z)) - b.w), INF)   # いちばん近い体の面までの隔たり
 func within(at: Vector3, r: float) -> bool: return cave.into(at) >= 0 and gap(at) < r   # 岩の外で放った技は届かない
+# 静かな間と、岩ごしには、狙わず、照準の印も向きの印も出さない。岩を見る光線は、同じ部屋で起きている時だけ、最後に一度
+func shown(eye: Vector3) -> bool:
+	if asleep or not _inside(eye): return false
+	var b := bodies()[0]; var to := Vector3(b.x, b.y, b.z) - eye; var far := to.length() - b.w - .5; return far < .5 or p.rocks.reach(eye, to.normalized(), far) >= far
+func _inside(at: Vector3) -> bool: return cave.into(at) >= 0 and at.distance_to(home) < wide
+func roused() -> bool: return not asleep and act != "wake" or super()   # 傷がなくても、攻めはじめたら戦っている
 func _do(what: String) -> void: act = what; t = 0; _done = false; enter(what)
 
 # 人を v (m/s) で流す。歩けば逆らえる。毎コマ呼ぶ。姿勢も画面も揺らさない
@@ -38,7 +44,7 @@ func drift(v: Vector3, dt: float) -> void: if g.on_foot() and g.walker.dodging <
 func tick(_p: Planet, me: Vector3, dt: float, _ship := me) -> void:
 	born += dt; t += dt
 	if dying >= 0: dying += dt; pose(me, dt); ending(clampf(dying / gone, 0, 1)); return
-	var inside := cave.into(me) >= 0 and me.distance_to(home) < wide
+	var inside := _inside(me)
 	_away = 0.0 if inside else _away + dt
 	if asleep:
 		if inside and gap(me) < near: wake()

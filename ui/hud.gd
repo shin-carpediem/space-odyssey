@@ -214,8 +214,7 @@ func _draw_hud() -> void:
 	if help_a > 0: taken.append(hr)
 	_draw_marks()
 	if g.near:
-		for f in g.monsters.list:
-			if f.dying < 0 and not f.asleep: _threat(g.near.position + f.heart(), Color(1, .45, .35))   # どれだけ弱ったかは、体のひびと砕けた殻が見せる
+		for f in g.monsters.threats(g.cam.position - g.near.position): _threat(g.near.position + f.heart(), Color(1, .45, .35))   # どれだけ弱ったかは、体のひびと砕けた殻が見せる
 		var aim: Monsters.Foe = g.monsters.ahead(g.magic._eye(), g.magic._look(), Arcana.FAR) if g.on_foot() else null
 		if aim and not g.cam.is_position_behind(g.near.position + aim.heart()):   # 技が狙う敵に、四隅の照準の印
 			var at := g.cam.unproject_position(g.near.position + aim.heart())

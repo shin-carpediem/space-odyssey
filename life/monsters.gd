@@ -296,12 +296,14 @@ func hit_near(at: Vector3, r: float, dmg: float, by := -1, crush := false) -> in
 	for f in hits: _hit(f, dmg, by, crush)
 	return hits.size()
 
+# 向きの印を出す、起きている敵
+func threats(eye: Vector3) -> Array: return list.filter(func(f): return f.dying < 0 and not f.asleep and f.shown(eye))
 # 視線の先の敵(少しそれていても狙いが吸いつく)
 func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	var best: Foe; var ba := .3
 	for f in list:
 		var to := f.heart() - eye
-		if f.dying < 0 and to.length() < far and look.angle_to(to) < ba: ba = look.angle_to(to); best = f
+		if f.dying < 0 and to.length() < far and look.angle_to(to) < ba and f.shown(eye): ba = look.angle_to(to); best = f
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
