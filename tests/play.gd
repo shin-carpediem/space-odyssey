@@ -47,8 +47,8 @@ func hold(keys: Array, sec: float) -> void:
 # --- 場面づくり ---
 # まわりの細かい地面と草木が、ひととおり並び終わるまで待つ。作りかけが無いコマが続けば、終わり
 func settled(p: Planet) -> void:
-	var calm := 0
-	for i in 1500: await process_frame; calm = calm + 1 if p.pending.is_empty() and p.done.is_empty() else 0; if calm > 40: return
+	var calm := 0; var late := Time.get_ticks_msec() + 60000   # 地面は裏の糸が作るので、早回しのゲームの中のコマの数でなく、実際の時間で待つ
+	while calm < 40 and Time.get_ticks_msec() < late: OS.delay_msec(1); await process_frame; calm = calm + 1 if p.pending.is_empty() and p.done.is_empty() else 0
 
 func planet(n: String) -> Planet:
 	for p in g.planets: if p.body.name == n: return p if p.landable or not p.body.landable() else remade(n)
