@@ -30,7 +30,7 @@ func _set_arc(mid: Vector3, along: Vector3) -> void:
 func _enter_tree() -> void:
 	_p = get_parent() as Planet
 	if not _p: return
-	var mi: MeshInstance3D = find_children("*", "MeshInstance3D", true, false)[0]; var m: ShaderMaterial = mi.get_surface_override_material(0).duplicate(); Beasts.dye(m, _p, pos.normalized()); _dirt = Clods.dirt(_p, pos.normalized()); mi.set_surface_override_material(0, m); skin = m
+	var mi: MeshInstance3D = find_children("*", "MeshInstance3D", true, false)[0]; var m: ShaderMaterial = mi.get_surface_override_material(0).duplicate(); Beasts.dye(m, _p, pos.normalized(), form); _dirt = Clods.dirt(_p, pos.normalized(), form); mi.set_surface_override_material(0, m); skin = m
 	_go_from = (_a * 1.0).slerp(_b, -.6); _trip = 2.4; _way = 0
 func _exit_tree() -> void: _close()
 

@@ -37,17 +37,7 @@ func foes() -> void:
 	big = await foe("石番兵", 20); await cast("天断大刃"); await secs(.5); check(big.skin and big.lift > 0, "当てると体に傷みが出て、敵が跳ね上がる")
 	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
 	mo.clear()
-	var seen := {}; var god_far := 0.0; var alone := true
-	for i in 1500:   # どの敵も同じ割合で出る
-		mo.clear(); mo.wait = -1; mo.rare = 0; mo.tick(earth, here(), 0.0)
-		if mo.list.is_empty(): continue
-		var f := mo.list[0]; seen[f.kind] = seen.get(f.kind, 0) + 1
-		if f.kind == Monsters.BOSS: god_far = f.pos.distance_to(here())
-		if mo.list.size() > 1: alone = false
-	var land: Array = Monsters.KINDS.keys().filter(func(k): return k != Monsters.VAST and k not in Monsters.WARDS)
-	check(seen.size() == land.size(), "星の獣も含めて、どの敵も陸に出る %s" % [seen.keys()])
-	var share: Array = land.map(func(k): return seen.get(k, 0)); var mean: float = share.reduce(func(a, b): return a + b) / float(share.size())
-	check(share.all(func(n): return n > mean * .6 and n < mean * 1.4), "どの敵も同じ割合で出る %s" % [share]); check(god_far > 200, "巨神は地平に現れる"); check(alone, "どの敵も一体ずつ現れる")
+	mo.rare = 0   # 場所ごとに何が出るかは haunts.gd
 	mo.clear()
 	var back := here(); await stand(Planet.latlon(0, -150) * earth.R)   # 太平洋のまんなかで
 	for i in 100: mo.clear(); mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break

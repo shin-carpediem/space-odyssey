@@ -39,6 +39,7 @@ var g: Game
 var list: Array[Foe] = []
 var planet: Planet
 var wait := 36.0              # 次の出現まで
+var ripe := ""                # 次に現れるもの。出番の少し前に選んで、体を支度しておく (haunts.gd)
 
 var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
@@ -56,7 +57,7 @@ func clear() -> void:
 
 func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	if planet != p: clear(); planet = p
-	var f := Beasts.body(k, at, face)
+	var form := k; k = Haunts.kind_of(k); var f := Beasts.body(k, at, face); Haunts.dress(f, form)   # k は種類か、土地の姿の名
 	if k == VAST: f.rise = RISE
 	p.add_child(f); list.append(f); f.held = maxf(EMERGE, f.rise); f.tick(p, at + face, 0)
 	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25 + f.row[7]
@@ -150,24 +151,26 @@ static func _hush(to: Node3D, at: Vector3, up: Vector3, wide: float) -> void:
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if planet != p: clear(); planet = p
 	wait -= dt; busy -= dt; rest -= dt; _wards(p, me, dt)
+	if wait < 8 and ripe == "" and g.on_foot(): ripe = Haunts.pick(p, me.normalized()); Haunts.ready(ripe, g.cam)
 	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and not p.in_city(me.normalized()):
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
 		wait = randf_range(60, 132) * (.6 if night else 1.0)
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
-		var k: String = KINDS.keys().filter(func(n): return n != VAST and n not in WARDS).pick_random()   # どの敵も、どの星でも、同じ割合で出る
+		if not Haunts.here(p, up, ripe): ripe = ""; wait = 2.0; return   # 支度の間に、別の土地へ移った。選び直す
+		var form := ripe; var k := Haunts.kind_of(form); ripe = ""
 		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
-		if randf() < rare and not list.any(func(f): return f.kind == VAST): k = VAST   # 規格外の巨体だけは、まれに。陸にも海にも現れる
+		if randf() < rare and not list.any(func(f): return f.kind == VAST): k = VAST; form = VAST   # 規格外の巨体だけは、まれに。陸にも海にも現れる
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
 		var god := k == BOSS; var vast := k == VAST; var astral: bool = KINDS[k][1] in ASTRAL; var dir := (up + side * (870.0 if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層と星の獣は見上げる高さなので、離れて現れる
 		if (vast or p.height(dir) > p.sea + 1 and p.solid(dir) < p.height(dir) + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 590 if vast else 170 if god else 45) and not p.ruin_near(dir * p.R, 910 if vast else 560 if god else 210):
-			spawn(p, k, dir * (p.R + p.ground(dir)), -side)
+			spawn(p, form, dir * (p.R + p.ground(dir)), -side)
 			if astral: g.hud.say("星をかたどる巨きな影が現れた", 5)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 	for f in list.duplicate():
 		if f.towering(): g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * f.stride * clampf(1 - f.pos.distance_to(me) / (3900.0 if f.rise > 0 else 560.0), 0, 1))   # 一歩ごとに地が揺れる
 		var foot: float = f.footing()
 		if f.giant() and f.row[7] < 3 and f.dying < 0 and f.held <= 0 and f.stride > .4 and foot != f.foot and f.pos.distance_to(me) > 2 + f.big() * 2.6:   # 巨体の一歩ごとに土煙
-			Shape.spray(p, f.landing(), Color(.42, .38, .33), 14, f.big() * 2.2, 1.0, f.pos.normalized())
+			Shape.spray(p, f.landing(), Haunts.fall(f, Color(.42, .38, .33)), 14, f.big() * 2.2, 1.0, f.pos.normalized())
 			g.shake = maxf(g.shake, .35 * clampf(1 - f.pos.distance_to(me) / (20.0 * f.big()), 0, 1))
 			g.magic._break(p, Force.new(p, p.cities).targets(f.pos, minf(f.big() * 1.3, 150)).filter(func(t): return t.kind in [Fragile.TREE, Fragile.ROCK] and not p.in_city(t.at.origin.normalized())), false)   # 巨体は、行く手の木や岩を踏み倒して進む。街のものは倒さない
 		f.foot = foot

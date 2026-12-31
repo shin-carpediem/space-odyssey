@@ -5,7 +5,7 @@ const RUSH := 5.0; const TURN := 8.0; const BREAK := .34   # 突き進む秒と�
 const WARN := 3.6; const LOCK := .9; const LANE := 21.0; const FORCE := .55; const DAZE := 7.0; const TIGHT := 55.0   # 予兆の長さ / 狙いを固めてから出るまで / 当たる半幅 / 吹き飛ばす強さ / 動きの鈍る秒 / これより近い人は襲わない。気づくのが遅れると、歩いてよけきれない
 var _aim := {}; var _dull := 0.0; var _struck := true; var _groove: Planet.Crater   # 攻めの狙い {line, show, stage} / 鈍っている残り / もう当たったか / 鋤いた溝
 var act := ""; var _t := 0.0; var _tired := 5.0; var _side := 1.0; var _speed := 0.0; var _dip := 0.0; var _from: Vector3; var _to: Vector3
-var shed := .0; var _goal := 0.0; var _wet := 0.0; var _dirt: ShaderMaterial; var _mud: ShaderMaterial; var _mark := 0; var _mat: ShaderMaterial; var _p: Planet; var _plow: Clods; var _dust: CPUParticles3D; var _legs := PackedInt32Array(); var _shins := PackedInt32Array(); var _head := -1; var _was_shed := 0.0; var _step := 0.0
+var shed := .0; var _goal := 0.0; var _wet := 0.0; var _dirt: ShaderMaterial; var _mud: ShaderMaterial; var _mark := 0; var _damp := 0.0; var _coats: Array[ShaderMaterial] = []; var _mat: ShaderMaterial; var _p: Planet; var _plow: Clods; var _dust: CPUParticles3D; var _legs := PackedInt32Array(); var _shins := PackedInt32Array(); var _head := -1; var _was_shed := 0.0; var _step := 0.0
 
 func _init(k: String, at: Vector3, face: Vector3) -> void:
 	super(k, at, face); girth = 1.35; _head = _skel.find_bone("head"); timer = 3
@@ -13,7 +13,9 @@ func _init(k: String, at: Vector3, face: Vector3) -> void:
 func _enter_tree() -> void:
 	_p = get_parent() as Planet
 	if not _p: return
-	var mi: MeshInstance3D = find_children("*", "MeshInstance3D", true, false)[0]; _mat = mi.get_surface_override_material(0).duplicate(); mi.set_surface_override_material(0, _mat); skin = _mat; Beasts.dye(_mat, _p, pos.normalized()); _dirt = Clods.dirt(_p, pos.normalized()); _mud = Clods.goo(_p, pos.normalized())
+	var mi: MeshInstance3D = find_children("*", "MeshInstance3D", true, false)[0]; _mat = mi.get_surface_override_material(0).duplicate(); mi.set_surface_override_material(0, _mat); skin = _mat; Beasts.dye(_mat, _p, pos.normalized(), form); _dirt = Clods.dirt(_p, pos.normalized(), form); _mud = Clods.goo(_p, pos.normalized(), form, Haunts.FORMS.get(form, {}).get("look", {}).get("muck", 1.0)); _damp = Haunts.FORMS.get(form, {}).get("look", {}).get("wet", 0.0)
+	var bits := find_child("bits", true, false) as MeshInstance3D
+	if bits: for i in bits.mesh.get_surface_count(): _coats.append(bits.mesh.surface_get_material(i).duplicate()); bits.set_surface_override_material(i, _coats[-1])
 	_dust = Clods.plume(big() * .55, Beasts.soils(_p, pos.normalized())[0].lerp(Color(.5, .46, .4), .3)); _dust.emitting = false; _p.add_child(_dust)
 func _exit_tree() -> void:
 	if is_instance_valid(_dust): _dust.queue_free()
@@ -55,7 +57,8 @@ func _lie(p: Planet, dt: float) -> void:
 
 # 板は一枚ずつ順に落ちる。泥を付ける間は、逆に一枚ずつ付く
 func _shell(dt: float) -> void:
-	_was_shed = shed; shed = move_toward(shed, _goal, dt * (.45 if _goal > shed else .22)); _wet = maxf(0, _wet - dt / 28); _mat.set_shader_parameter("shed", shed); _mat.set_shader_parameter("wet", _wet)
+	_was_shed = shed; shed = move_toward(shed, _goal, dt * (.45 if _goal > shed else .22)); _wet = maxf(0, _wet - dt / 28); _mat.set_shader_parameter("shed", shed); _mat.set_shader_parameter("wet", maxf(_wet, _damp))
+	for m in _coats: m.set_shader_parameter("shed", shed)
 
 func _begin(p: Planet, me: Vector3, ship: Vector3) -> void:
 	var up := pos.normalized(); var roll := shed > .3 or randf() < .4; _tired = randf_range(9, 15)

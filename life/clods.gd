@@ -46,7 +46,7 @@ static func _crumb() -> Mesh:
 static func _some(big: float) -> float: return big * lerpf(.38, 1.55, pow(randf(), 1.7))
 
 # 割れ目から弾け飛ぶ土のかたまり。塊と同じ形と肌で、大きさがばらける。m は dirt の材質
-static func dirt(p: Planet, dir: Vector3) -> ShaderMaterial: var m := Shape.shader("clod", {"ground": Beasts.ground(), "fly": true}); Beasts.dye(m, p, dir); return m
+static func dirt(p: Planet, dir: Vector3, form := "") -> ShaderMaterial: var m := Shape.shader("clod", {"ground": Beasts.ground(), "fly": true}); Beasts.dye(m, p, dir, form); return m
 static func burst(to: Node3D, m: Material, at: Vector3, n: int, speed: float, size: float, sec: float) -> void:
 	var up := at.normalized()
 	for part in 2:   # 大きな塊を少しと、細かい土をたくさん
@@ -55,7 +55,7 @@ static func burst(to: Node3D, m: Material, at: Vector3, n: int, speed: float, si
 		s.position = at; to.add_child(s); s.emitting = true; s.create_tween().tween_callback(s.queue_free).set_delay(sec + .3)
 
 # 濡れた泥のしぶき: 大きなものは尾を引いてちぎれ、細かなものがいびつに散る。m は goo の材質
-static func goo(p: Planet, dir: Vector3, gloss := 1.0) -> ShaderMaterial: var m := Shape.shader("muck", {"ground": Beasts.ground(), "gloss": gloss}); Beasts.dye(m, p, dir); return m
+static func goo(p: Planet, dir: Vector3, form := "", gloss := 1.0) -> ShaderMaterial: var m := Shape.shader("muck", {"ground": Beasts.ground(), "gloss": gloss}); Beasts.dye(m, p, dir, form); return m
 static func splat(to: Node3D, m: Material, at: Vector3, n: int, speed: float, size: float, sec := 1.6) -> void:
 	var up := at.normalized()
 	for part in 2:

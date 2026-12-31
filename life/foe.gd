@@ -1,5 +1,6 @@
 extends Node3D
 # 敵一体の体と動き。どの種類がどう攻めるかは assault.gd。どこに現れるか、技がどう効くか、どんな姿かは monsters.gd
+var form := ""         # 土地の姿の名 (haunts.gd)。もとの姿なら空
 var kind: String; var row: Array   # 自分の寸法。大きさ・速さ・浮く高さには、倍率 (Monsters.GROW) が掛かっている
 var base: float           # 倍率を掛ける前の大きさ。巨体かどうかは、こちらで決める
 var hp: float; var pos: Vector3; var fwd: Vector3

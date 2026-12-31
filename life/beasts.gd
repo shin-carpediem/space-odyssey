@@ -28,8 +28,10 @@ static func soils(p: Planet, dir: Vector3) -> Array[Color]:
 	if not p.body.map: return [Color(c[1]).lerp(c[0], .4), Color(c[3]).lightened(.12), Color(c[1])]
 	var eco := p.ecotope(dir); return [Color(EARTHY.get(eco, "8a6c4a")), Color(c[3]).lightened(.08), Color(EARTHY[eco]) if eco in [Planet.Eco.DRY, Planet.Eco.SHORE] else Color("d8dde4") if eco == Planet.Eco.SNOW else Color("5c6636")]
 
-static func dye(m: ShaderMaterial, p: Planet, dir: Vector3) -> void:
-	var c := soils(p, dir)
+static func dye(m: ShaderMaterial, p: Planet, dir: Vector3, form := "") -> void:
+	var c := soils(p, dir); var own: Dictionary = Haunts.FORMS.get(form, {})
+	if own.has("soil"): c[0] = Color(own.soil)
+	if own.has("stone"): c[1] = Color(own.stone)
 	m.set_shader_parameter("grassy", 1.0 if p.body.map and p.ecotope(dir) not in [Planet.Eco.DRY, Planet.Eco.SHORE, Planet.Eco.SNOW] else 0.0)
 	for q in [["soil", c[0]], ["stone", c[1]], ["turf", c[2]]]: m.set_shader_parameter(q[0], q[1])
 
