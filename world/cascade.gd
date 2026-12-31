@@ -124,8 +124,8 @@ func face(a: float, y: float) -> float:
 	return edge(a) * .985 - shelf(a, y) - talus(y) - .05 * maxf(y, 0) - maxf(cleft + 1.6 - ledge, 0)
 # 岩の濡れ方。r: 落ちる水の近さ (0.5 が濡れる境)、g: しぶきで苔の付く所。b: 両端の、まわりの斜面に溶けこむ所。cliff.gdshader が読む
 func _damp(v: Vector3) -> Color:
-	var g := aside(Vector2(v.x, v.z)); var z := v.z - front()
-	return Color(clampf(.5 + (splash - g) / 40, 0, 1) * smoothstep(-42, -14, z), maxf(smoothstep(27, 1, g) * smoothstep(-22, -2, z), green), smoothstep(.02, .4, side(atan2(v.x - heart.x, v.z - heart.y))))
+	var g := aside(Vector2(v.x, v.z)); var z := v.z - front(); var a := atan2(v.x - heart.x, v.z - heart.y)
+	return Color(clampf(.5 + (splash - g) / 40, 0, 1) * smoothstep(-42, -14, z), maxf(smoothstep(27, 1, g) * smoothstep(-22, -2, z), green), smoothstep(flank.x - .3, flank.x + .1, absf(a)) if lakes else smoothstep(.02, .4, side(a)))   # 苔の崖では、山肌に埋まるより手前から
 
 # 平らな割れ口で削いだ、半径 1 ほどの岩。水面のすぐ下で切る。沈んだ輪郭は、水を透かして暗い弧に見える
 static func _boulder(k: int, damp: Color, foot := 0.0) -> ArrayMesh:   # foot: 切る高さ。浅い川では川底まで
