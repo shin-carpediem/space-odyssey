@@ -44,7 +44,7 @@ func form(m: Mesh) -> Form:   # 出来ていれば返す。まだなら null
 	if f == null or f.task >= 0 and not WorkerThreadPool.is_task_completed(f.task): return null
 	if f.task >= 0:
 		WorkerThreadPool.wait_for_task_completion(f.task); f.task = -1
-		f.low = _own(Cut.mesh(f.made[0])); f.top = _own(Cut.mesh(f.made[1])); f.made = []; f.solid = null
+		f.low = _own(Cut.mesh(f.made[0], f.rock)); f.top = _own(Cut.mesh(f.made[1])); f.made = []; f.solid = null
 	return f
 # 割れ口の材質はほかの星とも分け合っているので、地面と動くものは写しを持つ
 func _own(m: ArrayMesh) -> ArrayMesh:
@@ -52,6 +52,8 @@ func _own(m: ArrayMesh) -> ArrayMesh:
 	if adopt: adopt.call(m)
 	return m
 
+# f の、いま見えている残り。なければ null
+func left(f: Fragile) -> Mesh: var made := form(f.mesh()) if standing.has(f.id) else null; return made.low if made else null
 # f の根もとを見せる・隠す
 func show_at(f: Fragile, on: bool) -> void:
 	var mm: MultiMesh = f.slots[0]; var row: Row = _rows.get(mm.mesh)

@@ -11,6 +11,7 @@ var dodging := 0.0           # 回避で駆け抜けている残り秒。その�
 var dodge_wait := 0.0
 var soft := false            # 魔法で宙に出た。次の着地では傷つかない
 var grip := Vector3.ZERO     # 自然遺産の崖で、手をかけている壁の向き
+var _stay := Vector3.ZERO; var _held := 0.0; var _drop := 0.0   # 手をかけたまま動けない所と、その秒数 / 手を離して落ちる残り秒
 var lean := Vector3.ZERO     # 岩に目が入らないよう、頭をずらす分
 
 func place(at: Vector3, face: Vector3) -> void:
@@ -43,7 +44,8 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	if jump and grounded:
 		rise = 8; grounded = false; grip = Vector3.ZERO
 	rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
-	if p.rocks and p.rocks.close(lp): return _climb(p, lp, run, dt)
+	var crags := p.crags(lp)
+	if crags.close(lp): return _climb(p, crags, lp, run, dt)
 	grip = Vector3.ZERO; lean = Vector3.ZERO
 	up = (lp + vel * dt).normalized()
 	rad += rise * dt
@@ -64,17 +66,21 @@ static func _loose(lp: Vector3, ground: Callable) -> Vector3:
 	for i in 24: var at: Vector3 = (lp + side.rotated(up, i * TAU / 8) * [.03, .15, .5][i / 8]).normalized() * lp.length(); if ground.call(at.normalized(), at.length()) <= at.length() + Footing.LIP / 2: return at   # 使う時と同じ丸めで確かめる
 	return Vector3.ZERO
 
-# 自然遺産の上とそのそば: 面に沿って登り降りする
-func _climb(p: Planet, lp: Vector3, run: bool, dt: float) -> float:
+# 自然遺産と野の岩の、上とそのそば: 面に沿って登り降りする
+func _climb(p: Planet, crags: Footing, lp: Vector3, run: bool, dt: float) -> float:
 	var seen := {}; var fast := run and vel.length() > 11   # seen: 一コマに何十回も尋ねるので、地面と水面は向きごとに一度だけ計算する
 	var ground := func(d: Vector3, foot: float) -> float:
 		var land: Array[float] = seen[d] if seen.has(d) else p.footing(d); seen[d] = land
-		return p.R + maxf(maxf(land[0], p.rocks.under(d, foot) - p.R), land[1] + .05 if fast and foot > p.R + land[1] - .3 else -p.R)
+		return maxf(p.perch(d * foot), p.R + maxf(maxf(land[0], crags.under(d, foot) - p.R), land[1] + .05 if fast and foot > p.R + land[1] - .3 else -p.R))
 	var low: float = ground.call(lp.normalized(), lp.length())
 	if low > lp.length() + Footing.LIP:
 		var free := _loose(lp, ground)
 		if free: lp = free
 		else: lp = lp.normalized() * low; grip = Vector3.ZERO; grounded = true   # 岩の形が変わったり、中へ置かれたりしたら、上へ出す
+	if grip and vel.length() > 1 and lp.distance_to(_stay) < .15: _held += dt
+	else: _held = 0; _stay = lp
+	if _held > .6 and lp.length() - low > .05 and lp.length() - low < 3: _held = 0; _drop = .5; grounded = false   # 低いくぼみの中で、どちらへも頭がつかえる。手を離して降りる
+	if _drop > 0: _drop = 0.0 if grounded else _drop - dt; grip = Vector3.ZERO; vel = Vector3.ZERO
 	var from := lp; var was := grounded; var to := Footing.stride(lp, vel * dt, ground, grounded, run, grip); lp = to[0]; grip = to[1]
 	if grip and not was: grounded = true   # 宙で壁に当たって、つかまる
 	if ground.call(lp.normalized(), lp.length()) > lp.length() + Footing.LIP: var free := _loose(lp, ground); lp = free if free else from   # 登った先が、わずかな出っぱりの下。岩の中と見なして上へ放り出さず、すぐ外へよける
@@ -94,10 +100,10 @@ func _climb(p: Planet, lp: Vector3, run: bool, dt: float) -> float:
 	else: soft = false
 	pos = p.position + p.push_out(up * foot, .6)
 	var head := pos - p.position + up * (EYE - .08)   # 歩く揺れで、いちばん下がった目
-	var tall := up * .16; var clear := func(at: Vector3, far: float) -> Vector3: return p.rocks.room(p.rocks.room(at, far) + tall, far) - tall   # 揺れの底と上の、両方の高さで離れる
-	var inside := func(to_: Vector3) -> bool: return p.rocks.under((head + to_).normalized(), (head + to_).length()) > (head + to_).length()
+	var tall := up * .16; var clear := func(at: Vector3, far: float) -> Vector3: return crags.room(crags.room(at, far) + tall, far) - tall   # 揺れの底と上の、両方の高さで離れる
+	var inside := func(to_: Vector3) -> bool: return crags.under((head + to_).normalized(), (head + to_).length()) > (head + to_).length()
 	var want: Vector3 = clear.call(head, .5) - head; var held := lean; lean = lean.lerp(want, 1 - exp(-14 * dt))
-	if not clear.call(head + lean, .3).is_equal_approx(head + lean) or p.rocks.sight(head, head + lean, .2) != head + lean: lean = held if inside.call(want) and not inside.call(held) else want   # 間に合わなければ、すぐに離れる。頭がちょうど岩の面に触れたコマでは、よける先が岩の中になることがある。その時は動かない
+	if not clear.call(head + lean, .3).is_equal_approx(head + lean) or crags.sight(head, head + lean, .2) != head + lean: lean = held if inside.call(want) and not inside.call(held) else want   # 間に合わなければ、すぐに離れる。頭がちょうど岩の面に触れたコマでは、よける先が岩の中になることがある。その時は動かない
 	return impact
 
 # 歩くときの頭の揺れの進み。底に来たときが、足の着く瞬間 (sound.gd の足音もこれに合わせる)

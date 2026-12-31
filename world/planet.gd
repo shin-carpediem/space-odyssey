@@ -197,6 +197,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if body.gem: gem = Gem.new(self)
 	if body.broken_moon: Shattered.build(self, sun)
 	if landable:   # みな据え終わってから
+		_crags = Footing.afield(rocks, R); for m: Mesh in rock_forms[0] if rock_forms else [rock_mesh]: _crags.learn(m)   # 面は、星を作る時に読む
 		grand = Wounds.new(self); add_child(grand); stumps = Stumps.new(); stumps.adopt = adopt; add_child(stumps)
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
@@ -537,7 +538,7 @@ func perch(pos: Vector3) -> float: return gem.perch(pos) if gem else 0.0
 
 # カメラなどが地面に潜らないよう、地表から margin 以上に持ち上げる。eye を渡すと、そこから見て岩の向こうにあるとき手前へ寄せる。どちらも world 座標
 func lift_above(pos: Vector3, margin: float, eye := Vector3.INF) -> Vector3:
-	if rocks and eye.is_finite(): pos = position + rocks.sight(eye - position, pos - position, margin)
+	if eye.is_finite(): pos = position + crags(eye - position).sight(eye - position, pos - position, margin)
 	var dir := (pos - position).normalized()
 	var r := R + open_ground(dir) + margin
 	return position + dir * r if pos.distance_to(position) < r else pos
@@ -702,7 +703,7 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 						_add_thing(c.things, kind, k, i, r[kind][i], slots, i)
 		add_child(root)
 		c.props = root
-	chunks[k] = c
+	chunks[k] = c; var big: Array = c.things.filter(func(f): return f.kind == Fragile.ROCK and f.mesh().get_aabb().end.y * f.at.basis.x.length() - .15 > KNEE); if big: _stony[k] = big
 	if craters.is_empty(): _dress(c, false)
 	else:
 		_follow(c)
@@ -724,6 +725,30 @@ func stands(f: Fragile) -> bool:
 func _cleared(f: Fragile) -> bool: return in_crater(f.at.origin) or wonders.any(func(n): return n.position.distance_to(f.at.origin) < n.get_meta("r")) or sunken(f.at.origin)
 # 折れた根もと、割れた岩を見せるか決め直す。街の物には無い。えぐれた跡には残らない。戻る途中は、戻りきるまでそのまま (Rebirth がまた呼ぶ)
 func root(f: Fragile) -> void: if f.land and not (reborn and reborn.held.has(f.id)): stumps.show_at(f, scars.has(f.id) and not _cleared(f))
+
+# 自然遺産と異物に、pos のまわり r m の野の岩を足した、立つ面と壁。人と船とカメラが、いるコマごとに尋ねる。岩は、割れていれば割れた形で、消えていれば当たらない
+const NIGH := 40.0           # 近くとみなす広さ。船の一コマの動きより広く
+const KNEE := .5             # 地面からこれより高い岩に当たる
+var _crags: Footing; var _crag_at := Vector3.INF; var _crag_r := 0.0; var _crag_t := 0
+var _crag := {}              # 岩の id -> Footing.Rock
+var _stony := {}             # 当たる岩のある地形の升 -> そこの岩
+func crags(pos: Vector3, r := NIGH) -> Footing:
+	if r <= _crag_r and pos.distance_to(_crag_at) < _crag_r - NIGH + 5 and Engine.get_process_frames() - _crag_t < 6: return _crags
+	_crag_at = pos; _crag_r = r; _crag_t = Engine.get_process_frames(); var now := {}; var near: Array[Footing.Rock] = []
+	for k: Vector4i in _stony:
+		var c: Dictionary = chunks[k]
+		if c.center.distance_to(pos) > c.size + r: continue
+		for f: Fragile in _stony[k]:
+			var at := f.xf
+			if at.origin.distance_to(pos) > r + ROCK_WIDE * at.basis.x.length(): continue
+			var m := f.mesh() if f.shown and not (reborn and reborn.held.has(f.id)) else stumps.left(f); var q: Footing.Rock = _crag.get(f.id)
+			if m == null: continue
+			if q == null or q.node.mesh != m or q.at != at: var fresh := _crags.stone(m, at); q = fresh if fresh else q   # 割れた形を読み終えるまでは、前の形のまま
+			if q: now[f.id] = q; near.append(q)
+	_crag = now; _crags.field = near; return _crags
+# 船が降りる高さ。野の岩も数える。foot は ground と同じ
+func deck(dir: Vector3, foot: float) -> float: return maxf(open_ground(dir), crags(dir * foot).under(dir, foot) - R)
+
 func sunken(pos: Vector3) -> bool: return rocks != null and rocks.close(pos) and rocks.under(pos.normalized(), INF if body.map else pos.length()) > pos.length() + .3   # 自然遺産の岩か、異物に埋もれているか。宙に浮く異物の下は、埋もれていない
 
 # t は魔法で止まるゲーム内の時計
@@ -780,7 +805,7 @@ func _drop(k: Vector4i) -> void:
 	if gem:
 		if grand: grand.unshelved(k)
 		gem.unshelve(k)
-	chunks.erase(k)
+	chunks.erase(k); _stony.erase(k)
 
 # 始まりの場所の地面を、画面が出る前に作っておく。cam から見える細かさまでの全部を、粗い順に、裏の糸へいちどに頼む。
 # ふつうは一段ずつ、裏の糸の一部だけで細かくしていくので、画面が出てから数秒、粗い地面の段差が溝に見え、そのすき間に海がのぞいてしまう。
