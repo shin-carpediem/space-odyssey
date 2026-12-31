@@ -151,12 +151,21 @@ func grounds() -> void:
 		for i in r.streams_count: all[hash((r.get_stream(i) as AudioStreamWAV).data)] = 1
 		eq([all.size(), r.playback_mode], [6, AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS], s + " は 6 通りで、続けて同じものは出ない")
 
+# 岩や急な坂で足が宙に浮かない道の向き。歩数を数える間、まっすぐ走り抜けられる所を選ぶ
+func lane(at: Vector3) -> Vector3:
+	for i in 48:
+		var side := at.cross(Vector3.UP).normalized().rotated(at, i * TAU / 48)
+		if range(0, 84, 2).all(func(m: int) -> bool:
+			var d := (at + side * (m / earth.R)).normalized(); var q := d * (earth.R + earth.ground(d))
+			return earth.height(d) > earth.sea + 2 and earth.normal_at(d).dot(d) > .96 and not earth.crags(q).close(q) and earth.push_out(q, .6).distance_to(q) < .01): return side
+	check(false, "走り抜けられる道がない"); return at.cross(Vector3.UP).normalized()
+
 func pacing() -> void:   # 揺れの時計をコマ数で進め、混んだパソコンでも同じ結果にする
 	title = "歩調"; Walker.clock = func() -> float: return Engine.get_process_frames() * 1000 / 60.0
 	await boarded(); await land(earth, meadow(earth, Planet.latlon(50, 60)))
-	var off := []   # 足の着く所 (揺れの底か頂) からのずれ
+	var spot := meadow(earth, Planet.latlon(50, 60)); var way := lane(spot); var off := []   # 足の着く所 (揺れの底か頂) からのずれ
 	var count := func(keys: Array) -> int:
-		await stand(meadow(earth, Planet.latlon(50, 60))); var n := 0; g.walker.facing = Vector3.UP.slide((g.walker.pos - earth.position).normalized()).normalized()
+		await stand(spot); var n := 0; g.walker.facing = way
 		for k in keys: press(k, true)
 		await secs(.5); var was: float = g.sound._since
 		for i in 240:
