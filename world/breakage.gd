@@ -41,6 +41,7 @@ var _healing: Array[Host] = []
 var _open := {}              # 欠けのある物。当たりは、これだけを調べる
 var _solids := {}            # Mesh -> 中身の詰まった形。同じ形の物で分け合う
 var _busy: Array[Host] = []
+var _told: Array[Array] = []; var _lock := Mutex.new()   # 裏の糸が見つけた、これから欠ける所: [物, 欠け]。破片を先に飛ばす
 
 func add(id: String, mesh: Mesh, at: Transform3D, show: Callable, most := INF, limit := 24, posts := [], fell := 0, tall := 1.0) -> Host:
 	var h := Host.new(); h.tall = tall; h.posts = posts; h.fell = fell; h.id = id; h.mesh = mesh; h.at = at; h.show = show; h.most = most; h.limit = limit
@@ -95,13 +96,19 @@ func _work(h: Host, bites: Array, hits: Array, now: Array, chunks: Array, local:
 		for find: Callable in [_snaps, _spots]:
 			var got: Array = find.call(h, bites, q[0], q[1]); fresh.append_array(got)
 			for f: Array in got: var b: Array = f[0]; if b.size() > 2: bites.append(b)
+	_lock.lock(); _told.append([h, fresh]); _lock.unlock()
 	var into := h.at.affine_inverse(); var parts: Array = now if add else h.solid.parts
 	if not add: chunks = []; local = []
 	for b: Array in bites.slice(had):
+		var own: Array[Array] = []
 		for one: Array in _chunks(h, b):
 			var c: Array[Plane] = one; var m: Array[Plane] = []
 			for f in c: m.append(into * f)
-			parts = Cut.carve(parts, h.solid, m, local, clampf(_wide(h, b) / (14.0 if h.solid.soft else 7.0), .12, 2.4 if h.solid.steps else 4.0) / h.at.basis.get_scale().length() * sqrt(3)); chunks.append(c); local.append(m)
+			own.append(m); chunks.append(c)
+		var split := Cut.aside(parts, h.solid, own); parts = split[0]
+		for m: Array[Plane] in own:
+			parts = Cut.carve(parts, h.solid, m, local, clampf(_wide(h, b) / (14.0 if h.solid.soft else 7.0), .12, 2.4 if h.solid.steps else 4.0) / h.at.basis.get_scale().length() * sqrt(3)); local.append(m)
+		Cut.rejoin(parts, split[1])
 	h.made = {"now": parts, "local": local, "parts": Cut.tidy(parts), "bites": bites, "chunks": chunks, "fresh": fresh}
 
 static func _wide(h: Host, b: Array) -> float:   # 割れ口の細かさを決める、欠けの幅
@@ -332,6 +339,7 @@ static func _near(b: Array, h: Host, p: Vector3, size: float) -> bool:
 func _process(_dt: float) -> void: settle()
 # 出来上がった形を見せる。一コマに一つずつ
 func settle(all := false) -> void:
+	_burst()
 	for h: Host in _busy.duplicate():
 		if not all and not WorkerThreadPool.is_task_completed(h.task): continue
 		_finish(h, true)
@@ -340,6 +348,7 @@ func _finish(h: Host, use: bool) -> void:
 	if h.task < 0: return
 	WorkerThreadPool.wait_for_task_completion(h.task); h.task = -1; _busy.erase(h)
 	if not use: h.made = {}; return
+	_burst()
 	var fresh: Array = h.made.fresh; var struck := fresh.any(func(f): return f[0].size() > 2)
 	if h.stale and not struck:   # 裏で削っている間に、戻る段が進んだ。一つ前の段として見せてから、削り直す。捨てると、計算が遅い時に、終わりまで姿が変わらない
 		h.chunks.assign(h.made.chunks); h.show.call(Cut.mesh(h.made.parts, true)); h.made = {}; h.now = []; _start(h); return
@@ -348,12 +357,16 @@ func _finish(h: Host, use: bool) -> void:
 	else: _open[h] = true
 	if struck: h.full = []; h.level = 0; _healing.erase(h); _note(h)   # 戻る途中でまた壊れたら、そこで止まる
 	h.show.call(Cut.mesh(h.made.parts, true) if not h.bites.is_empty() else null); h.made = {}
-	for f in fresh:
-		if not broke: break
+	if not h.hits.is_empty(): _start(h)
+# 破片と土煙は、欠ける所が決まりしだい飛ばす。くり抜くのに時間のかかる物でも、当たってすぐに壊れ始め、形の変わる瞬間は煙の中になる
+func _burst() -> void:
+	_lock.lock(); var told := _told; _told = []; _lock.unlock()
+	for q in told: for f in q[1]:
+		if not broke: return
+		var h: Host = q[0]
 		if f[0].size() < 3 or f[0][2] >= 0: broke.call(f[0][0], f[1], f[0][1], f[2]); continue
 		var post: Array = h.posts[-f[0][2] - 1]; var down: Vector3 = (h.at.basis * (post[0] - post[1])).normalized()   # 折れた柱は、長さに沿って胴ごとに砕け落ちる
 		for i in 3: broke.call(f[0][0] + down * f[0][1] * (i + .5) / 3, f[1], post[2] * h.at.basis.get_scale().x * 2.5, f[2])
-	if not h.hits.is_empty(): _start(h)
 func _exit_tree() -> void: for h in _busy.duplicate(): _finish(h, false)
 
 func _note(h: Host) -> void:

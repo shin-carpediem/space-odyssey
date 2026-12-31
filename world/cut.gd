@@ -14,6 +14,8 @@ class Solid:
 	var bed := PackedVector3Array()   # 抜いてはいけない点。上を流れる水を支える、川底の岩の中と、土手にもぐった水の端。森では、幹と太い枝の芯 (redwoods.gd)。抜けると、上だけが宙に残る
 	var steps := false        # 段のある崖 (滝)。割れ口のふちを細かく割らないと、段のへこみをまたいで、とげのように外へ出る
 	var tufts := {}          # 塊ごと落ちる緑 (材質 -> 頂点ごとの塊の番号)。岩のようには割れない
+	var way := Vector3(.0137, 1, .0071).normalized()   # inside が進む向き。閉じた部品だけの物 (形の meta "closed") は、くぐる面がいちばん少ない向きを選ぶ。板を積み重ねた物を真上へ調べると、何倍も遅い
+	var closed := false
 	func scope() -> AABB: return box   # 割れ口を探すのは、この中だけ
 	var _faces := PackedVector3Array(); var _part := PackedInt32Array(); var _tri: TriangleMesh; var _lock := Mutex.new()
 	func mold() -> void:   # 重いので裏の糸で。一度だけ。同じ形の物が同時に頼んでも、作るのは一人
@@ -38,6 +40,15 @@ class Solid:
 				var key := Vector3i((c * 10).round())
 				if not seen.has(key): seen[key] = true; bed.append(c); bed.append(c + Vector3.DOWN * 1.5)
 		_tri = tri   # 出来上がってから見せる
+		if closed: _quicken()
+	func _quicken() -> void:
+		var rng := RandomNumberGenerator.new(); rng.seed = 1; var at := PackedVector3Array(); var best := INF; var pick := way
+		for i in 60: var f := floori(rng.randf() * (_faces.size() / 3.0 - 1)) * 3; at.append((_faces[f] + _faces[f + 1] + _faces[f + 2]) / 3)
+		for d: Vector3 in [way, Vector3(way.y, way.x, way.z), Vector3(way.x, way.z, way.y)]:
+			var many: Array[float] = [0.0]
+			for p in at: walk(p, d, func(_at: Vector3, _n: Vector3, _way: int, _part: int) -> bool: many[0] += 1; return false)
+			if many[0] < best: best = many[0]; pick = d
+		way = pick
 	# つながった三角形に、同じ番号を付ける。同じ所の頂点は、つながっているとみなす
 	static func _clumps(a: Array) -> PackedInt32Array:
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var to := PackedInt32Array(); to.resize(v.size()); var at := {}
@@ -75,7 +86,7 @@ class Solid:
 	func inside(p: Vector3) -> int:
 		if not box.grow(.001).has_point(p): return -1
 		var sum: Array[int] = []; sum.resize(parts.size() + 1); var all := parts.size()   # 部品ごとの差。最後は全部の合計
-		walk(p, Vector3(.0137, 1, .0071).normalized(), func(_at: Vector3, _n: Vector3, way: int, part: int) -> bool:
+		walk(p, way, func(_at: Vector3, _n: Vector3, way: int, part: int) -> bool:
 			sum[part] += way; sum[all] += way
 			return false)
 		if sum[all] <= 0: return -1
@@ -102,7 +113,7 @@ class Solid:
 # core(材質) が中身の材質を返す
 static func read(m: Mesh, core: Callable) -> Solid:
 	var s := Solid.new(); s.box = m.get_aabb()
-	s.steps = m.has_meta("cover"); s.bed.append_array(m.get_meta("core", PackedVector3Array()))
+	s.steps = m.has_meta("cover"); s.closed = m.has_meta("closed"); s.bed.append_array(m.get_meta("core", PackedVector3Array()))
 	for w: Mesh in m.get_meta("cover", []): for i in w.get_surface_count(): s.cover.append_array(faces(w.surface_get_arrays(i)))
 	for i in m.get_surface_count():
 		var a := m.surface_get_arrays(i); var ma := m.surface_get_material(i); a[Mesh.ARRAY_TANGENT] = null
@@ -160,7 +171,7 @@ static func carve(parts: Array, solid: Solid, c: Array[Plane], old: Array, cell:
 	var caps := {}
 	old = old.filter(func(o: Array[Plane]) -> bool: return not _apart(o, lo, hi))   # 離れた塊まで調べると、欠けが増えるほど遅くなる
 	# 割れ口には凹凸があるので、塊が重なる所では、いまの形に尋ねる。新しい割れ口が、前の割れ口にぴったり届いて閉じる。すき間があくと向こうが見え、重ねると薄い面が穴へ突き出して、立つ面 (footing.gd) が岩の中と間違える
-	var now: Solid = null if old.is_empty() or solid.smooth or solid.soft else _column(parts, solid.box, lo, hi)
+	var now: Solid = null if old.is_empty() or solid.smooth or solid.soft else _column(parts, solid, lo, hi)
 	var room: Array[Plane] = []; var b := solid.scope().grow(cell * .5)
 	for k in 3: var n := Vector3.ZERO; n[k] = 1; room.append(Plane(n, b.end[k])); room.append(Plane(-n, -b.position[k]))
 	for i in c.size():
@@ -170,17 +181,38 @@ static func carve(parts: Array, solid: Solid, c: Array[Plane], old: Array, cell:
 		var v: PackedVector3Array = caps[core][0]; var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = caps[core][1]; a[Mesh.ARRAY_COLOR] = caps[core][2]; a[Mesh.ARRAY_INDEX] = PackedInt32Array(range(v.size())); out.append([a, core, core, true])   # 四つ目は、割れ口の印
 	return out
 
-# parts のうち、lo から hi の箱と、その真上にある三角形だけの形。箱の中の点が詰まった所かを、早く調べる
-static func _column(parts: Array, box: AABB, lo: Vector3, hi: Vector3) -> Solid:
-	var s := Solid.new(); s.box = box; var lean := (box.end.y - lo.y) * .03 + .1
+# 頂点の配列 src を、箱 all にかかる三角形と、そうでない三角形の番号に分ける
+static func _split(src: Array, all: AABB) -> Array:
+	var v: PackedVector3Array = src[Mesh.ARRAY_VERTEX]; var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array(); var far := PackedInt32Array(); var lo := all.position; var hi := all.end
+	for t in range(0, idx.size(), 3):
+		var i := idx[t]; var j := idx[t + 1]; var k := idx[t + 2]; var a := v[i]; var b := v[j]; var c := v[k]
+		if maxf(a.y, maxf(b.y, c.y)) < lo.y or minf(a.y, minf(b.y, c.y)) > hi.y or maxf(a.x, maxf(b.x, c.x)) < lo.x or minf(a.x, minf(b.x, c.x)) > hi.x or maxf(a.z, maxf(b.z, c.z)) < lo.z or minf(a.z, minf(b.z, c.z)) > hi.z: far.append(i); far.append(j); far.append(k)
+		else: keep.append(i); keep.append(j); keep.append(k)
+	var own := src.duplicate(); own[Mesh.ARRAY_INDEX] = keep; return [own, far]
+# 削る前に、塊 all にかかりようのない三角形をよけておく。何万もの三角形を、塊ごとに調べないで済む。戻り値は [残した parts, よけた番号]。削ったら rejoin で戻す
+static func aside(parts: Array, solid: Solid, all: Array[Array]) -> Array:
+	var lo := Vector3.INF; var hi := -Vector3.INF; var near := []; var rest: Array[PackedInt32Array] = []
+	for one: Array in all:
+		var c: Array[Plane] = one; var b := bounds(c, solid.box)
+		if b.size != Vector3.ZERO: lo = lo.min(b.position); hi = hi.max(b.end)
+	for q: Array in parts:
+		if solid.smooth or lo.x > hi.x or solid.tufts.has(q[1]): near.append(q); rest.append(PackedInt32Array()); continue
+		var two := _split(q[0], _swept(solid, lo, hi)); near.append([two[0], q[1], q[2]] + q.slice(3)); rest.append(two[1])
+	return [near, rest]
+static func rejoin(parts: Array, rest: Array[PackedInt32Array]) -> void:   # 頂点の番号は変わらず、新しい割れ口は後ろに付くので、番号を足すだけでよい
+	for i in rest.size():
+		var src: Array = parts[i][0]; var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+		if not rest[i].is_empty(): src = src.duplicate(); idx.append_array(rest[i]); src[Mesh.ARRAY_INDEX] = idx; parts[i] = [src] + parts[i].slice(1)
+
+# 箱 lo〜hi の中の点を inside で調べる時に、通りうる所のすべて
+static func _swept(solid: Solid, lo: Vector3, hi: Vector3) -> AABB:
+	var b := AABB(lo, hi - lo); return b.merge(AABB(lo + solid.way * solid.box.size.length() * 1.2, hi - lo)).grow(.2)
+# parts のうち、そこにかかる三角形だけの形。箱の中の点が詰まった所かを、早く調べる
+static func _column(parts: Array, solid: Solid, lo: Vector3, hi: Vector3) -> Solid:
+	var s := Solid.new(); s.box = solid.box; s.way = solid.way; var all := _swept(solid, lo, hi)
 	for q: Array in parts:
 		if not q[2] is Material: continue
-		var src: Array = q[0]; var v: PackedVector3Array = src[Mesh.ARRAY_VERTEX]; var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array()
-		for t in range(0, idx.size(), 3):
-			var a := v[idx[t]]; var b := v[idx[t + 1]]; var c := v[idx[t + 2]]; var low := a.min(b).min(c); var high := a.max(b).max(c)
-			if high.y < lo.y or high.x < lo.x - .1 or high.z < lo.z - .1 or low.x > hi.x + lean or low.z > hi.z + lean: continue
-			keep.append(idx[t]); keep.append(idx[t + 1]); keep.append(idx[t + 2])
-		var one := []; one.resize(Mesh.ARRAY_MAX); one[Mesh.ARRAY_VERTEX] = v; one[Mesh.ARRAY_INDEX] = keep; s.parts.append([one, q[1], q[2]])
+		s.parts.append([_split(q[0], all)[0], q[1], q[2]])
 	s.mold(); return s
 
 # 塊 c にかかった緑を落とす。つながった塊の三分の一がかかれば、その塊ごと

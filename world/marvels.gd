@@ -19,7 +19,7 @@ static func build(p: Planet) -> void:
 			if seat.x < flat: flat = seat.x; low = seat.y; best = dir
 			if flat < 9 or j == SPOTS - 1 and best == Vector3.ZERO: break
 		if best == Vector3.ZERO: continue
-		if still == null: var made := shape(p.body.theme); still = made[0]; turning = made[1]
+		if still == null: var made := shape(p.body.theme); still = made[0]; turning = made[1]; for m: Mesh in [still] + turning.map(func(q): return q[0]): m.set_meta("closed", true)   # 箱や筒のような、閉じた部品だけで組んである (cut.gd)
 		var n := MeshInstance3D.new(); var x := best.cross(Vector3(.3, .8, .5)).normalized().rotated(best, p.body.seed + i * 1.7); n.mesh = still
 		n.transform = Transform3D(Basis(x, best, x.cross(best)), best * (p.R + low)); n.set_meta("name", k[0]); n.set_meta("r", k[1]); n.set_meta("wall", k[2]); n.set_meta("top", k[3]); p.add_child(n); p.wonders.append(n)
 		for q in turning:   # ゆっくり回りつづける部分: [形, 姿勢, 一回りの秒数 (負なら逆回り)]
