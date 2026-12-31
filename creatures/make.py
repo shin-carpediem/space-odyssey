@@ -82,7 +82,7 @@ def ball_mesh(c, r, rows=8, cols=12):
     i = (np.arange(rows)[:, None] * (cols + 1) + np.arange(cols)[None, :]).ravel()
     return c + n * r, n, np.concatenate([np.stack([i, i + 1, i + cols + 1], 1), np.stack([i + 1, i + cols + 2, i + cols + 1], 1)])
 
-ROUGH = {"sentinel": .03, "massif": .05, "dusk": .012, "shroud": .035}   # 岩の体に彫る凹凸の深さ。細い部品のある体や、毛・氷・金属・布の体には彫らない
+ROUGH = {"sentinel": .03, "massif": .05, "shroud": .035}   # 岩の体に彫る凹凸の深さ。細い部品のある体や、毛・氷・金属・布の体には彫らない
 
 def write(name, body):
     body.reduce = .8 if name == "shroud" else .35 if name in ROUGH else .6   # 表面を彫る岩の体は、彫るぶんの細かさを残す
@@ -425,6 +425,11 @@ def swimmer(kind):   # 魚・イルカ・クジラ。体の中心が原点。尾
         b.eye((s * wide * .8, .04, -.56), .035 if kind != "fish" else .05, "root")
     return b
 
+def ring(b, bone, c, r, tilt, n, thick, tint=SKIN, gap=()):   # 傾いた輪。gap の番号の節は欠ける
+    ca, sa = np.cos(tilt), np.sin(tilt); pt = lambda i: np.array(c) + (np.cos(i * 2 * np.pi / n) * r, np.sin(i * 2 * np.pi / n) * r * sa, np.sin(i * 2 * np.pi / n) * r * ca)
+    for i in range(n):
+        if i not in gap: b.rod(bone, pt(i), pt(i + 1), thick, thick, tint)
+
 def titan():   # 鎧の巨人。顔はなく、丸い兜に入った横長の割れ目の奥で、一つ目が光る。首を低い襟が囲む
     b = Body(.034, .05)
     b.ball("root", (0, 1.25, .02), (.34, .26, .25)); b.rod("root", (0, 1.35, .03), (0, 1.95, -.02), .3, .42)
@@ -560,74 +565,12 @@ def shroud():   # 岩の層が、布を掛けたように垂れて重なる巨�
         (.05, .52, .53, 1), (-.66, 2.55, .21, 1), (.27, 3.49, .51, .25), (.17, 4.54, .52, .5), (-.58, 1.24, .44, .6)]
     return b
 
-# ---------------------------------------------------------------- 星の獣。天体をかたどった宙に浮く巨体。海の上と宇宙にだけ現れる
-def ring(b, bone, c, r, tilt, n, thick, tint=SKIN, gap=()):   # 傾いた輪。gap の番号の節は欠ける
-    ca, sa = np.cos(tilt), np.sin(tilt); pt = lambda i: np.array(c) + (np.cos(i * 2 * np.pi / n) * r, np.sin(i * 2 * np.pi / n) * r * sa, np.sin(i * 2 * np.pi / n) * r * ca)
-    for i in range(n):
-        if i not in gap: b.rod(bone, pt(i), pt(i + 1), thick, thick, tint)
-
-def dusk():    # 冥い星の刈り手。ひび割れた暗い星を、欠けた輪が巡る。左右の長い鎌の腕は、肩から下へ垂れる
-    b = Body(.04, .03); rng = np.random.default_rng(21); C = (0, 1.9, 0)
-    b.ball("root", C, .62); b.eye(C, np.array((.64, .045, .64)), "root"); b.eye((0, 1.9, -.5), np.array((.07, .34, .16)), "root")
-    for i in range(9): d = rng.normal(0, 1, 3); q = rng.uniform(.14, .3); b.ball("root", np.array(C) + d / np.linalg.norm(d) * (.66 - q), q, DARK)   # 焼け焦げた跡。こぶにはならない高さに
-    ring(b, "root", C, 1.05, .45, 22, .07, ACCENT, gap=(3, 4, 12, 17))
-    for i in range(7):
-        a = i * .9; x, z = np.cos(a) * .3, np.sin(a) * .3
-        b.rod("root", (x, 1.45, z), (x * .5, .25 + .5 * rng.random(), z * .5), .13, .015, DARK if i % 2 else SKIN)
-    for s, n in ((-1, "L"), (1, "R")):
-        arm = b.bone("arm_" + n, "root", (s * .55, 1.85, 0), (Z, 0 if s > 0 else np.pi, .22, 2))   # 頭より上へは上げない。上げると、ツノに見える
-        b.chain(arm, [(s * .45, 1.85, 0), (s * 1.15, 1.88, .1), (s * 1.6, 1.55, 0)], [.2, .14, .1])
-        bl = b.bone("blade_" + n, arm, (s * 1.6, 1.55, 0), (Z, 1.2 if s > 0 else 1.2 + np.pi, .3, 2))
-        b.chain(bl, [(s * 1.6, 1.55, 0), (s * 1.75, .95, -.25), (s * 1.5, .4, -.6), (s * 1.0, .08, -.85)], [.1, .14, .1, .012], ACCENT)   # 鎌の刃
-        b.eye((s * 1.6, 1.55, 0), .11, arm)
-    return b
-
-def frost():   # 凍てつく星の嵐。なめらかな氷の星を、流氷の輪が巡り、左右に六角の氷の板を重ねた翼が垂れる。上へは何も伸びない
-    b = Body(.04, .014); rng = np.random.default_rng(22); C = np.array((0, 1.9, 0))
-    b.ball("root", C, (.6, .56, .6)); b.ball("root", C + (0, .3, .05), (.52, .36, .52), ACCENT); b.eye(C, np.array((.63, .04, .63)), "root"); b.eye((0, 1.86, -.5), np.array((.1, .2, .14)), "root")
-    floe = b.bone("floe", "root", C, (Z, 1.0, .06, 2))   # 傾いた流氷の輪
-    for i in range(18):
-        a = i * np.pi / 9 + rng.uniform(-.06, .06); q = 1.1 + rng.uniform(-.07, .07); e = rng.uniform(.09, .16)
-        hexa(b, floe, C + (np.cos(a) * q, .3 * np.sin(a) * q - .06, np.sin(a) * q), e, e, .05, ACCENT if i % 2 else SKIN, a, (0, 1, -.3))
-    for i in range(6): a = i * 1.1; b.rod("root", C + (np.cos(a) * .2, -.35, np.sin(a) * .2), C + (np.cos(a) * .12, -1.2 - .5 * rng.random(), np.sin(a) * .12), .14, .012)   # 下の氷柱
-    for s, n in ((-1, "L"), (1, "R")):
-        w = b.bone("wing_" + n, "root", C + (s * .5, .1, 0), (Z, 0 if s > 0 else np.pi, .16, 2))
-        b.rod(w, C + (s * .45, .1, .05), C + (s * 1.45, -.45, .16), .12, .05)
-        for i, (x, y, q) in enumerate(((.86, .06, .4), (1.24, -.24, .34), (1.52, -.6, .27), (1.6, -.98, .19))):   # 翼は、六角の大きな氷の板を、肩から外へ、下へ、少しずつ重ねる
-            hexa(b, w, C + (s * x, y, .06 + i * .07), q, q, .06, SKIN if i % 2 else ACCENT, np.pi / 6 + s * i * .12, (s * .3, .15, -1))
-        b.eye(C + (s * .56, .1, -.05), .1, w)
-    return b
-
-def nova():    # 生まれたての星。光る芯を、割れた殻と三重の輪が囲む
-    b = Body(.04, .014); rng = np.random.default_rng(23); C = np.array((0, 1.9, 0))
-    b.eye(C, .36, "root"); b.ball("root", C, .2)
-    for i in range(10):   # 割れて浮いた殻
-        d = rng.normal(0, 1, 3); d /= np.linalg.norm(d)
-        if d[2] > -.6: b.box("root", C + d * .5, rng.uniform(.1, .2, 3), ACCENT if i % 2 else SKIN)
-    for i, (r, t) in enumerate(((.85, .2), (1.1, 1.1), (1.4, -.6))):
-        rb = b.bone("ring%d" % i, "root", C, ((X, Z, X)[i], i * 2.1, .35, 2)); ring(b, rb, C, r, t, 26, .055, ACCENT if i != 1 else SKIN)
-        for j in range(4): a = j * np.pi / 2 + i; b.eye(C + (np.cos(a) * r, np.sin(a) * r * np.sin(t), np.sin(a) * r * np.cos(t)), .085, rb)
-    return b
-
-def abyss():   # 虚ろな星。光を呑む黒い球を、輝く円盤と岩の渦が巡る
-    b = Body(.04, .02); rng = np.random.default_rng(24); C = np.array((0, 1.9, 0))
-    b.ball("root", C, .5, DARK); b.eye(C, np.array((1.25, .025, 1.25)), "root"); ring(b, "root", C, .56, np.pi / 2, 20, .035, ACCENT)   # 球の縁を回る光の環の土台
-    b.eye(C, np.array((.6, .6, .03)), "root")
-    for i in range(6):    # 渦の腕。岩が連なって巻き込まれていく
-        a0 = i * np.pi / 3; arm = b.bone("arm%d" % i, "root", C, (Y, i * 1.05, .3, 2)); pts = []; rad = []
-        for j in range(6): a = a0 + j * .42; r = .7 + j * .2; pts.append(C + (np.cos(a) * r, .1 * np.sin(j + i), np.sin(a) * r)); rad.append(.13 - j * .018)
-        b.chain(arm, pts, rad, ACCENT if i % 2 else SKIN)
-        for j in (2, 4): b.box(arm, pts[j] + rng.uniform(-.1, .1, 3), rng.uniform(.07, .13, 3))
-        b.eye(pts[-1], .07, arm)
-    return b
-
 PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sheep, "camel": camel, "giraffe": giraffe, "elephant": elephant, "hopper": hopper, "crane": crane, "turtle": turtle,
     "bear": lambda: quad("bear"),
     "lizard": lizard, "spider": spider,
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
     "titan": titan,
-    "sentinel": sentinel, "prism": prism, "orb": orb, "shroud": shroud, "massif": massif,
-    "dusk": dusk, "frost": frost, "nova": nova, "abyss": abyss}
+    "sentinel": sentinel, "prism": prism, "orb": orb, "shroud": shroud, "massif": massif}
 
 def build(names, plans):
     moves = json.loads((OUT / "moves.json").read_text()) if (OUT / "moves.json").exists() else {}

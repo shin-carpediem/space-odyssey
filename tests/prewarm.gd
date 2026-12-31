@@ -35,7 +35,7 @@ func run() -> void:
 	title = "描き方を拾う"
 	var names := func(steps: Array): return steps.map(func(q): return q[0])
 	for k: String in Monsters.KINDS: check(Prewarm.steps(Monsters.sculpt.bind(k)).size() >= 3, k + " の肌を、表から拾う")
-	eq(names.call(Monsters.steps("巨神")), names.call(Monsters.steps("懸層岩")), "同じ描き方は、同じ名"); check(names.call(Monsters.steps("巨神")) != names.call(Monsters.steps("冥星鎌")), "違う描き方は、違う名")
+	eq(names.call(Monsters.steps("巨神")), names.call(Monsters.steps("懸層岩")), "同じ描き方は、同じ名"); check(names.call(Monsters.steps("巨神")) != names.call(Monsters.steps("泥甲獣")), "違う描き方は、違う名")
 	var rubble := "%x" % Shape.shader("rubble").shader.code.hash()
 	var with := func(k: String, part: String): return names.call(Monsters.steps(k)).filter(func(n): return n.begins_with(part))
 	check(not with.call(Monsters.VAST, rubble).is_empty(), "山嶽が割って出る土の山の岩も入る")

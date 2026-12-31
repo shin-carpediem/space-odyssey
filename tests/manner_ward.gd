@@ -1,13 +1,7 @@
 extends "res://tests/manner.gd"
-# 攻めない代わりのふるまい: 星の獣は見つめて、ついて来るか離れる。遺構の番人は立ち上がって向き合い、追わず、道をあける
+# 攻めない代わりのふるまい: 遺構の番人は立ち上がって向き合い、追わず、道をあける
 func run() -> void:
-	await gazing(await field()); await guarding()
-
-func gazing(base: Vector3) -> void:
-	for k in Monsters.KINDS: if Monsters.KINDS[k][1] in Monsters.ASTRAL: for shy in [false, true]:
-		title = "見つめる " + k; var f := await put(k, base, 80); f.shy = shy; f.mood = 1e9; f.fwd = f.fwd.rotated(f.pos.normalized(), 2.5); var d0 := f.pos.distance_to(here()); await secs(12)
-		check(f.fwd.dot((here() - f.pos).slide(f.pos.normalized()).normalized()) > .97, "向きを変えて、こちらを見つめる"); var d1 := f.pos.distance_to(here())
-		check(d1 > d0 + 10 if shy else d1 < d0 - 10, "%s %.0f → %.0f m" % ["見つめたまま離れていく" if shy else "ついて来る", d0, d1])
+	await field(); await guarding()
 
 func guarding() -> void:
 	var n := earth.ruins[0]; var inv := n.basis.inverse()

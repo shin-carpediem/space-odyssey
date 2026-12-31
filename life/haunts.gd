@@ -3,7 +3,6 @@ class_name Haunts
 # 場所: [ここでしか会えない土地の姿, ほかに出る種類や姿…]。懸層岩はどの場所にも、今までと同じ割合で出る。遺構の番人は ward.gd
 const PLACES := {
 	"森": ["苔巨神", "泥甲獣"], "草原": ["草根獣", "巨神"], "砂漠と乾いた谷": ["白土獣", "鉱脈蛇"], "雪山と岩山": ["霜鉱蛇", "巨神"], "岸と湿った所": ["葦泥獣", "巨神"], "街の近く": ["赤鉄蛇", "泥甲獣"]}
-const ELSEWHERE := ["冥星鎌", "氷星嵐", "創星輪", "虚星渦"]   # 表に無い所
 const ONLY := .5                # 懸層岩を除いた出番のうち、ここだけの姿の分
 const OUTSKIRTS := 400.0        # 街の縁から、ここまでが「街の近く」
 
@@ -29,16 +28,16 @@ static func place(p: Planet, dir: Vector3) -> String:
 # その場所に次に現れるもの (種類か、土地の姿の名)
 static func pick(p: Planet, dir: Vector3) -> String:
 	if randf() < 1 / 6.0: return "懸層岩"
-	var row: Array = PLACES.get(place(p, dir), ELSEWHERE); if row == ELSEWHERE: return row.pick_random()
+	var row: Array = PLACES.get(place(p, dir), []); if row.is_empty(): return "懸層岩"
 	return row[0] if randf() < ONLY else row.slice(1).pick_random()
-static func here(p: Planet, dir: Vector3, k: String) -> bool: return k == "懸層岩" or k in PLACES.get(place(p, dir), ELSEWHERE)
+static func here(p: Planet, dir: Vector3, k: String) -> bool: return k == "懸層岩" or k in PLACES.get(place(p, dir), [])
 static func kind_of(k: String) -> String: return FORMS[k].of if FORMS.has(k) else k   # もとの種類
 
 # 体 f を、土地の姿 k にする
 static func dress(f: Monsters.Foe, k: String) -> void:
 	if not FORMS.has(k): return
 	var form: Dictionary = FORMS[k]; f.form = k; var body: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]; body.set_surface_override_material(0, skin(k, body.get_surface_override_material(0)))
-	if form.has("vein") and body.mesh.get_surface_count() > 1 and f.row[1] not in Monsters.ASTRAL: body.set_surface_override_material(1, _eye(k, Color(form.vein)))
+	if form.has("vein") and body.mesh.get_surface_count() > 1: body.set_surface_override_material(1, _eye(k, Color(form.vein)))
 	Bits.dress(f, k, form.bits)
 static var _skins := {}; static var _eyes := {}
 static func _eye(k: String, c: Color) -> Material:

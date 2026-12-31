@@ -2,8 +2,7 @@ class_name Gesture
 # 攻めない巨体が、だれにも向けずに、ときどき見せる静かなしぐさ。光も土も見せるだけで、何にも触れない。
 # 光は体の子にして、体の座標に置く。歩けば付いて動き、体が消えれば一緒に消える
 const EYE := Vector3(0, 2.54, -.42)      # 鎧の巨神の、兜の奥の一つ目
-const CORE := Vector3(0, 1.9, 0)         # 星の獣の芯
-const LENGTH := {"titan": 6.0, "dusk": 5.0, "frost": 5.0, "nova": 5.0, "abyss": 5.0}   # しぐさの長さ (秒)。無い姿は、しぐさをしない
+const LENGTH := {"titan": 6.0}   # しぐさの長さ (秒)。無い姿は、しぐさをしない
 
 static func play(f: Monsters.Foe) -> void:
 	var col := Color(f.row[3]); var sec: float = LENGTH.get(f.row[1], 0.0)
@@ -11,10 +10,6 @@ static func play(f: Monsters.Foe) -> void:
 		"titan":   # 天を仰ぐ。目の光が、細く空へ立ちのぼる
 			f.rear(sec); _skyward(f, EYE, col, 14, .14, sec)
 			Shape.spray(f.get_parent(), f.pos, Color(.4, .36, .32), 30, f.big() * 2, 2.0, f.pos.normalized())
-		"dusk", "frost", "nova", "abyss":   # まわりの光を吸い込んで、静かに放つ
-			var k := lerpf(.35, 1, Settings.flash); _glow(f, CORE, col, 1.5, sec)
-			Fx.motes(f, CORE, col, int(60 * k), -2.6, sec * .5, 0, .035)
-			f.create_tween().tween_callback(func(): Fx.motes(f, CORE, col, int(70 * k), 3.2, sec * .7, 0, .03)).set_delay(sec * .5)
 
 # at から空へ、淡い光が立ちのぼり、消える。high と wide は体の大きさを1として
 static func _skyward(f: Node3D, at: Vector3, col: Color, high: float, wide: float, sec: float) -> void:

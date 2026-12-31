@@ -1,5 +1,5 @@
 extends "res://tests/magic.gd"
-# 攻めない種類 (assault.gd の表に無いもの) は、そばに長くいても、触れても、技を当てても、弱らせても、人を傷つけず、押さず、はさまない。それでも技で倒せる。ここでは巨神と小さい番兵。星の獣は calm_star.gd。攻める五種は assault.gd と assault_ward.gd (別に走らせて、早く済ませる)
+# 攻めない種類 (assault.gd の表に無いもの) は、そばに長くいても、触れても、技を当てても、弱らせても、人を傷つけず、押さず、はさまない。それでも技で倒せる。ここでは巨神と小さい番兵。攻める五種は assault.gd と assault_ward.gd (別に走らせて、早く済ませる)
 const HERE := ["巨神", "石番兵", "氷晶兵", "鋼球兵"]
 var _at: Vector3; var _worst := 0.0; var _slow := false; var _flash := 0.0
 

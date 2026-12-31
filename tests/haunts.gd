@@ -8,8 +8,7 @@ func run() -> void:
 func table() -> void:
 	title = "場所の表"; var only: Array = Haunts.PLACES.values().map(func(r): return r[0]); check(only.all(func(k): return Haunts.FORMS.has(k) and only.count(k) == 1 and Haunts.PLACES.values().all(func(r): return k not in r.slice(1))), "どの場所にも、ここでしか会えない姿がある")
 	eq(Haunts.FORMS.keys().filter(func(k): return k not in only), [], "使われない土地の姿はない"); check(Haunts.PLACES.values().all(func(r): return r.slice(1).all(func(k): return Monsters.KINDS.has(k) and k not in Monsters.WARDS and k != Monsters.VAST)), "ほかに出るものは、野の種類だけ")
-	check(EARTHLY.all(func(q): return Haunts.PLACES.has(q) and Haunts.PLACES[q].all(func(k): return Monsters.KINDS[Haunts.kind_of(k)][1] not in Monsters.ASTRAL)), "地球に、星の獣は出ない")
-	var land: Array = Monsters.KINDS.keys().filter(func(k): return k not in Monsters.WARDS and k not in [Monsters.VAST, "懸層岩"]); check(land.all(func(k): return k in Haunts.ELSEWHERE or Haunts.PLACES.values().any(func(r): return r.any(func(q): return Haunts.kind_of(q) == k))), "どの種類にも、出る場所がある")
+	var land: Array = Monsters.KINDS.keys().filter(func(k): return k not in Monsters.WARDS and k not in [Monsters.VAST, "懸層岩"]); check(land.all(func(k): return Haunts.PLACES.values().any(func(r): return r.any(func(q): return Haunts.kind_of(q) == k))), "どの種類にも、出る場所がある")
 
 func shares() -> void:
 	title = "割合"; seed(5); const N := 1200; var earth := planet("地球"); var seen := {}; var up := meadow(earth, Planet.latlon(50, 60)); var q := Haunts.place(earth, up)
@@ -30,7 +29,7 @@ func meets(earth: Planet) -> void:
 		mo.clear(); mo.ripe = Haunts.pick(earth, d); mo.wait = -1; mo.tick(earth, d * (earth.R + earth.ground(d)), 0.0); if mo.list.is_empty(): continue
 		done += 1; var f: Monsters.Foe = mo.list[0]; var k: String = f.form if f.form != "" else f.kind; var far := f.pos.distance_to(d * (earth.R + earth.ground(d)))
 		if mo.list.size() != 1 or not Haunts.here(earth, d, k) or far < (200 if f.kind == Monsters.BOSS else 120): check(false, "%s に %s が %.0f m" % [Haunts.place(earth, d), k, far])
-	check(done >= 60, "%d 回現れた" % done); mo.clear(); var at := here(); mo.ripe = "創星輪"; mo.wait = -1; mo.tick(earth, at, 0.0); check(mo.list.is_empty() and Haunts.here(earth, at.normalized(), mo.ripe), "支度の間に土地が変われば、選び直す")
+	check(done >= 60, "%d 回現れた" % done); mo.clear(); var at := here(); mo.ripe = "鉱脈蛇" if Haunts.place(earth, at.normalized()) != "砂漠と乾いた谷" else "巨神"; mo.wait = -1; mo.tick(earth, at, 0.0); check(mo.list.is_empty() and Haunts.here(earth, at.normalized(), mo.ripe), "支度の間に土地が変われば、選び直す")
 func here() -> Vector3: return g.walker.pos - g.near.position
 
 func bodies(earth: Planet) -> void:

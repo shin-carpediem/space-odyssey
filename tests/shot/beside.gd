@@ -1,5 +1,5 @@
 extends RefCounted
-# 敵のそばに 20 秒立っている人から見た様子を、昼と夜で。 ARGS='KINDS=懸層岩,氷星嵐,巨神,石番兵&SUN=昼,夜' tests/shot/run.sh beside 300   番兵の名を渡すと、遺構の番人として石室で撮る
+# 敵のそばに 20 秒立っている人から見た様子を、昼と夜で。 ARGS='KINDS=懸層岩,巨神,石番兵&SUN=昼,夜' tests/shot/run.sh beside 300   番兵の名を渡すと、遺構の番人として石室で撮る
 # GAUGE=1 なら、撮らずに一コマの重さを測る (前の版とも比べられるよう、敵の中身には触らない。UNCAP=1 で画面の更新に合わせずに)
 const FAR := {"懸層岩": 105.0, "巨神": 130.0, "山嶽": 870.0}
 var t: ShotStage; var g: Game; var p: Planet
@@ -9,7 +9,7 @@ func run(stage: ShotStage) -> void:
 	var base := t.here(); var face: Vector3 = g.walker.facing
 	await t.secs(3); g.magic._break(p, p.things_near(base, 260).filter(func(q): return q.kind != Fragile.BUILDING), false); await t.secs(3)   # 木で隠れないように
 	for day in t.arg("SUN", "昼,夜").split(","):
-		for k in t.arg("KINDS", "懸層岩,氷星嵐,巨神,石番兵").split(","):
+		for k in t.arg("KINDS", "懸層岩,巨神,石番兵").split(","):
 			g.monsters.clear(); var f: Monsters.Foe
 			if k in Monsters.WARDS:
 				var n := p.ruins[0]; p.scars.wards.clear(); await t.stand(n.position + n.basis.z * 21); sun(day == "夜"); await t.look(n.position + n.basis.y * 7); await t.secs(1)

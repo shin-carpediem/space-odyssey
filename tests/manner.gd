@@ -1,5 +1,5 @@
 extends "res://tests/calm.gd"
-# 攻めない代わりのふるまい: 歩いては立ち止まって見下ろす、大きさと足の運び。しぐさと、弱って離れていくのは manner_show.gd。星の獣と番人のふるまいは manner_star.gd
+# 攻めない代わりのふるまい: 歩いては立ち止まって見下ろす、大きさと足の運び。しぐさと、弱って離れていくのは manner_show.gd。番人のふるまいは manner_ward.gd
 func run() -> void:
 	var base := await field()
 	for k in ["懸層岩", "巨神"]: await strolling(k, base)
