@@ -1284,6 +1284,8 @@ func _make_ruin(dir: Vector3) -> void:
 	add_child(ruin); ruins.append(ruin)
 
 # pos (星の座標) を、いちばん近い石室から見た位置にする: [遺構, 石室の中の座標, 中心軸からの距離]。近くになければ空
+var caves: Array[Cave] = []   # 自然遺産の中の空洞 (cave.gd)
+func cave_at(pos: Vector3) -> Cave: var i := caves.find_custom(func(c: Cave) -> bool: return c.into(pos) >= 0); return caves[i] if i >= 0 else null
 func _in_hall(pos: Vector3) -> Array:
 	for n in ruins:
 		if n.position.distance_squared_to(pos) > 6400: continue
@@ -1293,6 +1295,7 @@ func _in_hall(pos: Vector3) -> Array:
 
 # eye から見て、pos が石室の壁の向こうにあるか (どちらも星の座標)。中にいるなら、外のものはすべて壁の向こう
 func walled(eye: Vector3, pos: Vector3) -> bool:
+	var c := cave_at(eye); if c: return c.gloom(eye) > 0 and c.into(pos) < 0
 	var h := _in_hall(eye)
 	if h.is_empty() or h[1].y > HALL_H: return false
 	if h[2] < HALL + 2: return true
@@ -1301,13 +1304,15 @@ func walled(eye: Vector3, pos: Vector3) -> bool:
 	var k := clampf(-a.dot(d) / d.length_squared(), 0, 1)
 	return (a + d * k).length() < HALL + 2 and lerpf(h[1].y, to.y, k) < HALL_H + 3
 
-# 石室の奥へ入るほど 1 に近づく。外は 0
+# 石室や洞窟の奥へ入るほど 1 に近づく。外は 0
 func gloom_at(pos: Vector3) -> float:
+	var c := cave_at(pos); if c: return c.gloom(pos)
 	var h := _in_hall(pos)
 	return 0.0 if h.is_empty() or h[1].y > HALL_H else smoothstep(HALL + 2, HALL - 12, h[2])
 
 # 雨や綿毛を出す箱の [置き場所, 奥行きの半幅]。遺構のそばでは箱を薄くして軒の外に収め、軒先ぎりぎりまで降らせる。石室の中にいるなら、入口の先に降らせる
 func open_air(pos: Vector3) -> Array:
+	for c in caves: var box := c.open_air(pos); if box: return box
 	var h := _in_hall(pos)
 	if h.is_empty() or h[1].y > HALL_H + 14: return [Transform3D(Basis(), pos), 22.0]
 	var b: Basis = h[0].basis; var l: Vector3 = h[1]; var out: float = h[2] if h[2] > HALL + 2 else 0.0; var d := Vector3(l.x, 0, l.z).normalized() if out > 0 else Vector3.BACK

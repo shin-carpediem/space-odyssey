@@ -54,7 +54,7 @@ func _stage(sec: float) -> Stage:
 		s.p = g.near; s.force = m.force; s.tree_exited.connect(s.force.rest)
 		var eye := m._eye(); up = eye.normalized(); var at := s.force.aim(aim())
 		s.position = at; up = at.normalized(); s.dist = eye.distance_to(at)
-		if s.p.gloom_at(at + up) > 0: s.cap = Planet.HALL_H - 4
+		if s.p.gloom_at(at + up) > 0: s.cap = s.p.rocks.reach(at + up, up, 60.0) if s.p.cave_at(at + up) else Planet.HALL_H - 4
 		s.p.add_child(s)
 		var force := s.force; var zone := force.warn(up, 60.0)   # あたりの生き物も住人も乗り物も、その場から離れる。技が済んでもしばらくは戻らない
 		s.p.create_tween().tween_callback(func(): force.calm(zone)).set_delay(sec + 8)
@@ -192,7 +192,7 @@ func black_sun() -> void:
 	var s := _stage(6.0); s.crush = true; var k := s.k; var r := minf(minf(5.0 * k, maxf(s.dist / BIG * .3, 8)), s.cap / 2.5); var c := Vector3.UP * r * 1.3   # 地面すれすれに浮かぶ。水平線の上に見える
 	var room := s.cap < INF; var dim := .45 if room else 1.0; var lit := lerpf(.06, 1, Settings.flash) * dim; var wide := 3.5 if room else 6.0   # 石室の中では、光を部屋に収まる大きさと明るさにする。外と同じだと、部屋ごと白い光に入る
 	var blast := c * .5
-	if room:   # 黒い太陽は番人のすぐ奥に浮かべ、玉とふちが天井にも壁にも触れない大きさにする。手前だと番人を丸ごと隠す
+	if room and not s.p._in_hall(s.position).is_empty():   # 黒い太陽は番人のすぐ奥に浮かべ、玉とふちが天井にも壁にも触れない大きさにする。手前だと番人を丸ごと隠す
 		var back := 16.0; var off := func(b: float) -> float: return s.p._in_hall(s.position - s.basis.z.normalized() * b)[2]
 		while back > 0 and off.call(back) > 22: back -= 1
 		var d: float = off.call(back); var wide_r := minf(r * BIG, 10); var fits := func(q: float) -> bool: return range(13).all(func(i): return Crypt.FLOOR + 1 + q + q * sin(i * PI / 12) < Crypt.roof(d + q * cos(i * PI / 12)) - .3) and d + q < Crypt.APO - .5

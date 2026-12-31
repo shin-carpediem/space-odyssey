@@ -1,6 +1,7 @@
 class_name Wounds extends Breakage
 # 星に立つ大きな物を、欠けて戻る物として受け持つ。何が立っているかを知るのはここで、欠け方は breakage.gd。
 # 自然遺産と、ほかの星の異物は初めから載せる。遺構も同じ。数の多い扉、水晶の柱と棚は、技がかかったときと、欠けた記録があるときだけ載せる
+const SCAR := 2.6            # 洞窟の中で放った技が、壁や床の一か所を欠けさせる強さ (技の半径として)。跡の広さは、この三分の一ほど
 const NEAR := 1500.0         # ここまで近づいた物は、狙いの線と最初の一撃に備えて、形を先に読んでおく
 
 var p: Planet
@@ -85,6 +86,9 @@ func heal(at: Vector3, reach: float, k: float, wave := func(q: float, _far: floa
 
 # at から r 以内にかかった物を欠けさせる。技はこれを Force.chip から呼ぶ
 func strike(at: Vector3, r: float, safe := Callable()) -> void:
+	var cave := p.cave_at(at) if p.gloom_at(at) > 0 else null
+	if cave: for q in cave.marks(p.rocks, at, r): hit(q, SCAR, safe)   # 洞窟の中で放った技は、まわりの壁と床を浅く欠けさせるだけ。外へ抜けず、中の道もふさがない
+	if cave: return
 	var hall := p._in_hall(at)
 	if not hall.is_empty() and hall[2] < Planet.HALL and hall[1].y < Planet.HALL_H: return   # 石室の中で放った技は、壁の外へ届かない
 	for i in p.doors.size(): if p.doors[i].position.distance_to(at) < r + 4: _door(i)
