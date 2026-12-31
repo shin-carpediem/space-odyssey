@@ -1,10 +1,16 @@
 extends RefCounted
 # 大きな物が壊れる時と戻る時の、コマの長さ。どの版でも同じ所で同じ技を使う。  ARGS='WHO=ウルル' tests/shot/run.sh hitch 90
-# WHO: 遺産の名前、木、参道。1発目と、戻さずに同じ所へ続けた3発目の、唱えた瞬間 (0.5 秒) と、当たって欠けるまで (そのあと 6 秒)。それから戻りはじめ (2 秒) と戻り終わりまで。それぞれの、いちばん長い一コマを出す。N は繰り返す回数
+# WHO: 遺産の名前、木、参道。1発目と、戻さずに同じ所へ続けた3発目の、唱えた瞬間 (0.5 秒) と、当たって欠けるまで (そのあと 6 秒)。それから戻りはじめ (2 秒) と戻り終わりまで。それぞれの、いちばん長い一コマを出す。N は繰り返す回数。SLASH=1 なら、先に野原で地面に溝を刻む大刃を二度放ち、戻す所は測らない
 var t: ShotStage; var g: Game; var p: Planet
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.start(); g = t.g; p = t.earth; g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9; var web := OS.has_feature("web")
+	var slash := t.arg("SLASH") != ""
+	if slash:
+		var on := t.meadow(p, Planet.latlon(50, 60)) * p.R; var toward := (on + on.normalized().cross(Vector3.UP).normalized() * 90).normalized(); toward *= p.R + p.ground(toward); await t.stand(on); await t.look(toward); await calm()
+		for k in [1, 2]:
+			await t.secs(2); await t.stand(on); await t.look(toward); t.m.current = t.m.spells.filter(func(s): return s.name == "天断大刃")[0]
+			await part("溝 %d発目 唱えた瞬間" % k, func(): t.m.cast(), .5); await part("溝 %d発目 刻む" % k, Callable(), 6)
 	var who := t.arg("WHO", "ウルル"); var to: Vector3; var eye: Vector3; var up: Vector3
 	if who == "木":
 		eye = t.meadow(p, Planet.latlon(20, 60)) * p.R; await t.stand(eye); await calm(); up = eye.normalized()
@@ -21,6 +27,7 @@ func run(stage: ShotStage) -> void:
 			if k == 2: t.m.cast(); await t.secs(6.5); continue
 			await part("%s %d-%d発目 唱えた瞬間" % [who, i, k], func(): t.m.cast(), .5); await part("%s %d-%d発目 当たって欠ける" % [who, i, k], Callable(), 6)
 		if not web: print("PERF 済み"); print("READY"); t.quit(); return
+		if slash: continue
 		await t.secs(2); t.m.current = t.m.spells.filter(func(s): return s.name == "万象再生")[0]
 		await part("%s %d 戻りはじめ" % [who, i], func(): t.m.cast(), 2); await part("%s %d 戻り終わりまで" % [who, i], Callable(), 16)
 	print("PERF 済み / 計 1 秒")   # 引っかかりを数える道具への、終わりの合図。末尾が「秒」の行だけが記録に残る
