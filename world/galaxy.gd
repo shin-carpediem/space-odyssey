@@ -20,8 +20,6 @@ static func bodies() -> Array[Body]:
 	var at := func(dist: float, deg: float) -> Vector3: return Vector3(cos(deg_to_rad(deg)) * dist, 0, -sin(deg_to_rad(deg)) * dist)
 	var world := func(n: String, theme: String, radius: float, pos: Vector3, over := {}) -> void:
 		out.append(_world(r, theme, radius, pos).with({"name": n}).with(over))
-	var gas := func(n: String, radius: float, pos: Vector3, cols: Array, ringed: bool) -> void:
-		out.append(_body(r, "gas", radius, pos).with({"name": n, "cols": cols, "atmo": cols[0], "ring": ringed}))
 	out.append(_body(r, "barren", 0.0, Vector3.ZERO))   # なくした星 (水星) の番
 	world.call("金星", "steam", 2300.0, at.call(40000, 100), {"clouds": .75})
 	var e: Vector3 = at.call(60000, 255)  # 東京・カイロ・パリ・シドニーが昼になる向き
@@ -29,16 +27,14 @@ static func bodies() -> Array[Body]:
 	out.append(_body(r, "barren", 0.0, Vector3.ZERO))   # なくした星 (月) の番
 	world.call("火星", "future", 1900.0, at.call(84000, 330), {"cols": [Color(.72, .36, .2), Color(.62, .28, .15), Color(.85, .7, .62), Color(.42, .2, .13)], "sea": -1e9, "atmo": Color(.9, .6, .45), "clouds": .2, "tree": -1})
 	var j: Vector3 = at.call(118000, 60)
-	gas.call("木星", 8000.0, j, [Color(.85, .7, .52), Color(.6, .38, .25), Color(.96, .9, .8)], false)
+	out.append(_body(r, "gas", 0.0, Vector3.ZERO))   # なくした星 (木星) の番
 	world.call("エウロパ", "crystal", 1300.0, j + Vector3(15000, 2000, 9000), {"gem": true, "atmo": Color(.30, .62, .74)})
 	out.append(_body(r, "terra", 0.0, Vector3.ZERO))   # なくした星 (ガニメデ) の番
-	var s: Vector3 = at.call(158000, 300)
-	gas.call("土星", 6500.0, s, [Color(.9, .78, .55), Color(.75, .6, .4), Color(.97, .92, .78)], true)
-	var u: Vector3 = at.call(195000, 150)
-	gas.call("天王星", 4200.0, u, [Color(.6, .87, .9), Color(.5, .78, .85), Color(.85, .97, .98)], false)
+	out.append(_body(r, "gas", 0.0, Vector3.ZERO))   # なくした星 (土星) の番
+	out.append(_body(r, "gas", 0.0, Vector3.ZERO))   # なくした星 (天王星) の番
 	out.append(_body(r, "exotic", 0.0, Vector3.ZERO))   # なくした星 (チタニア) の番
 	var p: Vector3 = at.call(230000, 45)
-	gas.call("海王星", 4200.0, p, [Color(.22, .38, .9), Color(.12, .22, .65), Color(.6, .75, 1)], false)
+	out.append(_body(r, "gas", 0.0, Vector3.ZERO))   # なくした星 (海王星) の番
 	world.call("トリトン", "cyber", 1500.0, p + Vector3(-9000, 1500, 10000))
 	for i in out.size(): out[i].index = i
 	return out.filter(func(b): return b.name != "")
@@ -63,7 +59,4 @@ static func _body(r: RandomNumberGenerator, type: String, radius: float, pos: Ve
 			var c := Color.from_hsv(fposmod(.72 + h * .35, 1), .5, .62)
 			b.with({"cols": [Color(.85, .75, .8), c, Color(.95, .9, 1), c.darkened(.55)], "sea": 0.0, "atmo": Color.from_hsv(fposmod(.45 + h * .4, 1), .5, .95), "clouds": .4,
 				"water": Color.from_hsv(fposmod(.4 + h * .3, 1), .7, .35), "tree": 1 + r.randi() % 2, "leaf": Color.from_hsv(fposmod(.85 + h * .5, 1), .65, .8)})
-		"gas":
-			var g := Color.from_hsv(h, .45, .85)
-			b.with({"cols": [g, Color.from_hsv(fposmod(h + .06, 1), .6, .5), Color(.95, .9, .82)], "atmo": g})
 	return b

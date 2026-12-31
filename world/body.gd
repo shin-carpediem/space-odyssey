@@ -1,7 +1,6 @@
 class_name Body
 # 天体1つの性質。見た目や当たり判定は Planet がこれを読んで作る。
 const LANDABLE := ["terra", "desert", "barren", "exotic"]
-const TYPE_JP := {"gas": "巨大ガス惑星", "hole": "超大質量ブラックホール"}
 const NO_SEA := -1e9
 
 var name := ""
@@ -20,7 +19,6 @@ var cols := []               # [低地, 中間, 高地, 岩]
 var water := Color.BLACK
 var atmo := Color.BLACK      # 大気の色。黒なら大気なし
 var clouds := 0.0
-var ring := false
 var tree := -1               # 木の種類(Flora.tree)。-1 なら生えない
 var leaf := Color.WHITE
 var gem := false             # 星ぜんたいが水晶 (world/gem.gd)
@@ -35,4 +33,4 @@ func with(over: Dictionary) -> Body:
 
 func landable() -> bool: return type in LANDABLE
 func has_sea() -> bool: return sea > NO_SEA
-func label() -> String: return Themes.INFO[theme].jp if theme != "" else TYPE_JP[type]
+func label() -> String: return Themes.INFO[theme].jp

@@ -2,7 +2,7 @@ extends RefCounted
 # 地球のほかの星の野に立つ異物を、空・遠く・足もとから撮る。 NAME=惑星,惑星… NIGHT=1 で夜
 func run(t: ShotStage) -> void:
 	await t.boot(false, true); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
-	for name in t.arg("NAME", "火星,トリトン,ガニメデ,金星,水星,月").split(","):
+	for name in t.arg("NAME", "火星,トリトン,金星").split(","):
 		var p: Planet = g.planets.filter(func(q): return q.body.name == name)[0]; var sun := (g.star.position - p.position).normalized(); var side := -1.0 if t.arg("NIGHT") != "" else 1.0
 		var list := p.wonders.duplicate(); list.sort_custom(func(a, b): return a.position.normalized().dot(sun) * side > b.position.normalized().dot(sun) * side)
 		var n: Node3D = list[0]; var up := n.basis.y; var mid: Vector3 = n.position + up * float(n.get_meta("top")) * .45; var ways := range(24).map(func(i): return (sun.slide(up).normalized() * .8 + n.basis.x * .6).normalized().rotated(up, i * TAU / 24))

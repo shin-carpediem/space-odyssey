@@ -118,7 +118,7 @@ func aged() -> void:
 		await view("草0原_%s" % q[0], p, field, 1.75, 30, -4); await view("草1足もと_%s" % q[0], p, field, 1.75, 30, -50); await view("草2花_%s" % q[0], p, field, .6, 30, -12)
 
 func worlds() -> void:
-	for n in ["水星", "金星", "月", "火星", "エウロパ", "ガニメデ", "トリトン"]:
+	for n in ["金星", "火星", "エウロパ", "トリトン"]:
 		var p := t.planet(n); var s := sun_of(p)
 		await view(n + "3宇宙", p, (s + Vector3(.5, .4, .3)).normalized(), p.R * 1.9, 0, -90, 55)
 		var d: Vector3 = find(p, func(q): return q.dot(s) > .4 and q.dot(s) < .75 and p.height(q) > p.sea + 8 and p.normal_at(q).dot(q) > .96)
@@ -129,7 +129,7 @@ func worlds() -> void:
 
 # 歩き (1.5cmずつ) と低空の飛行 (15cmずつ) を、時計を止めて連写する。動くのはカメラだけなので、細かな明滅はすべて模様のちらつき
 func move() -> void:
-	for n in ["水星", "金星", "月", "火星", "エウロパ", "ガニメデ", "トリトン", "地球"]:
+	for n in ["金星", "火星", "エウロパ", "トリトン", "地球"]:
 		var p := t.planet(n); var s := sun_of(p)
 		var d := find(p, func(q): return q.dot(s) > .4 and q.dot(s) < .75 and p.height(q) > p.sea + 8 and p.normal_at(q).dot(q) > .96)
 		for m in [["歩き", 1.75, .015, -6.0], ["低空", 45.0, .15, -16.0]]:
@@ -146,7 +146,7 @@ func hour(p: Planet, dir: Vector3, yaw: float, el: float, az: float) -> void:
 
 func relight(p: Planet) -> void:
 	for q in g.planets:
-		if q == p or q.landable or q.body.type == "gas": for m in q.find_children("*", "MeshInstance3D", false, false): if m.material_override is ShaderMaterial: m.material_override.set_shader_parameter("sun", sun_of(q))
+		if q == p or q.landable: for m in q.find_children("*", "MeshInstance3D", false, false): if m.material_override is ShaderMaterial: m.material_override.set_shader_parameter("sun", sun_of(q))
 		if q.mat: q.mat.set_shader_parameter("sun_l", sun_of(q))
 
 func light() -> void:
@@ -159,9 +159,7 @@ func light() -> void:
 	for c in [["ニューヨーク", Vector3(-.104961, .684458, .721457)], ["リオ", Vector3(.662088, -.148914, .734482)], ["リマ", Vector3(.352812, -.307445, .883743)]]:   # 夜の街を、離れた高みから
 		var d: Vector3 = c[1]; var to: Vector3 = p.cities.reduce(func(a, b): return a if a.center.distance_to(d) < b.center.distance_to(d) else b).center
 		await view("街の灯" + c[0], p, d, 4, yaw_to(d, to), -3)
-	await view("本当の夜の草原", p, Vector3(.6184, -.224058, .753246), 1.75, yaw_to(Vector3(.6184, -.224058, .753246), t.planet("土星").position - p.position) + 50, 6)
-	for c in [["土星", Vector3(.961766, -.097789, -.255821)], ["木星", Vector3(.311974, .834869, -.453505)], ["月", grass]]:   # 昼の空の、ほかの星
-		var to: Vector3 = (t.planet(c[0]).position - p.position).normalized(); await view("昼空の" + c[0], p, c[1], 1.75, yaw_to(c[1], to), rad_to_deg(asin(c[1].normalized().dot(to))) * .7, 60)
+	await view("本当の夜の草原", p, Vector3(.6184, -.224058, .753246), 1.75, yaw_to(Vector3(.6184, -.224058, .753246), Vector3(.768, 0, .641)) + 50, 6)
 
 func yaw_to(d: Vector3, to: Vector3) -> float: d = d.normalized(); return rad_to_deg(d.cross(Vector3.UP).normalized().signed_angle_to(to.slide(d).normalized(), d))
 
@@ -202,4 +200,3 @@ func small() -> void:
 	g.star.position = p.position + home; relight(p)
 	await view("4海岸の上", p, find(p, func(d): return d.dot(sun_of(p)) > .5 and p.ecotope(d) == Planet.Eco.SHORE), 1200, 0, -35)
 	await view("4軌道の海", p, (sun_of(p) + sun_of(p).cross(Vector3.UP) * .6 + Vector3(0, .35, 0)).normalized(), 7000, 0, -90, 55)
-	var m := t.planet("水星"); var to := (p.position - m.position).normalized(); await frame("4水星から見た地球", m, to * (m.R + 60), to, Vector3.UP, 60, 14)

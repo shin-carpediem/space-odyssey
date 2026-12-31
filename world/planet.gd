@@ -93,37 +93,13 @@ func sphere(radius: float, m: Material, seg := 128) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
-# near: 降りられる星として作る。いいえなら、空に見えるだけの星。粗い球の地形と、海、雲、空気だけで、街も草木も生き物もいない
-func setup(b: Body, sys: int, wounds := Scars.new(), near := true) -> void:
+func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	body = b; R = b.R; sys_id = sys; scars = wounds
 	position = body.pos
-	landable = near and body.landable()
+	landable = body.landable()
 	sea = body.sea
 	amp = body.amp
 	var sun: Vector3 = -body.pos.normalized()
-	if body.type == "hole":
-		sphere(R, _flat(Color.BLACK))
-		var disk := MeshInstance3D.new()
-		disk.mesh = PlaneMesh.new(); disk.mesh.size = Vector2.ONE
-		disk.material_override = Shape.shader("disk"); disk.scale = Vector3.ONE * R * 9
-		disk.rotation = Vector3(.25, 0, .15)
-		add_child(disk)
-		var halo := MeshInstance3D.new()
-		halo.mesh = QuadMesh.new(); halo.scale = Vector3.ONE * R * 6
-		halo.material_override = Shape.shader("glow", {"col": Vector3(1, .5, .2), "inner": .34})
-		add_child(halo)
-		return
-	if body.type == "gas":
-		sphere(R, Shape.shader("gas", {"ca": Shape.v3(body.cols[0]), "cb": Shape.v3(body.cols[1]), "cc": Shape.v3(body.cols[2]), "seed": float(body.seed % 100), "sun": sun}))
-		if body.ring:
-			var ring := MeshInstance3D.new()
-			ring.mesh = PlaneMesh.new(); ring.mesh.size = Vector2.ONE
-			ring.scale = Vector3.ONE * R * 5
-			ring.rotation = Vector3(.35, 0, .2)
-			ring.material_override = Shape.shader("ring", {"col": Shape.v3(body.cols[2].lerp(body.cols[0], .4)), "seed": float(body.seed % 77), "sun": sun})
-			add_child(ring)
-		_atmosphere(sun)
-		return
 	_noise(n_cont, 1.3 / R, 4, body.seed)
 	_noise(n_mtn, 5.0 / R, 5, body.seed + 1)
 	n_mtn.fractal_type = FastNoiseLite.FRACTAL_RIDGED
@@ -207,16 +183,7 @@ func setup(b: Body, sys: int, wounds := Scars.new(), near := true) -> void:
 		grand = Wounds.new(self); add_child(grand); stumps = Stumps.new(); stumps.adopt = adopt; add_child(stumps)
 	for f in 6:
 		var k := Vector4i(f, 0, 0, 0)
-		_install(k, _build(k)); chunks[k].mi.visible = not landable   # 近づかない星は、この粗い地形のまま
-
-func _flat(c: Color, emit := 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c; m.roughness = .9
-	if emit > 0:
-		m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = emit
-	elif c == Color.BLACK:
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.disable_fog = true
-	return m
+		_install(k, _build(k)); chunks[k].mi.visible = not landable
 
 func _noise(n: FastNoiseLite, freq: float, oct: int, s: int) -> void:
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH

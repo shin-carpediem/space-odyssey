@@ -74,7 +74,7 @@ func kept() -> void:
 
 static func mark(p: Planet) -> String:
 	var b := p.body; var gem := b.theme == "crystal"   # エウロパは、一地方だけを作り替えた。空の色と、その地方の高さは問わない
-	var it := [b.name, b.index, b.type, b.theme, "%.0v" % b.pos, roundi(b.R), b.seed, b.sea, b.cols, b.water, b.ring, b.tree, b.leaf] + ([] if gem else [b.atmo, b.clouds])
+	var it := [b.name, b.index, b.type, b.theme, "%.0v" % b.pos, roundi(b.R), b.seed, b.sea, b.cols, b.water, false, b.tree, b.leaf] + ([] if gem else [b.atmo, b.clouds])
 	for n in p.ruins + p.doors: it.append("%.3v" % n.position.normalized())
 	if gem: for q in p.gem.pillars.filter(func(q): return q.foot.normalized().dot(Gem.CROWN) < .5): it.append(["%.0v" % q.foot, q.form, roundi(q.h)])
 	elif not b.map: for i in 400:   # 地球の地形は、名所の手入れでよく変わるので問わない。置いた物の場所だけを見る
