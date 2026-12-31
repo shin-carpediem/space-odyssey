@@ -91,6 +91,19 @@ static func warm_first(cam: Node3D) -> void:
 	var many := func(m: Material) -> GeometryInstance3D:   # 粒は束で描かれる
 		var n: MultiMeshInstance3D = Shape.speck(quad); n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.position = NEAR; return n
 	var dome := Shape.shader("haven", {"r": 1.0, "R": 1.0, "base": 1.0, "high": 1.0}); var glow := Shape.shader("glow", {"col": Vector3.ZERO}); var leaf := Flora.leaf(Color.GREEN)
+	var tree := func(shade: int) -> GeometryInstance3D: var n: MeshInstance3D = one.call(leaf, shade); n.mesh = _foliage(); return n
 	var root := Node3D.new(); cam.add_child(root); Fx._hide_soon(root); var only := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	for n: Node3D in [one.call(dome), one.call(glow), one.call(Shape.shader("meteor")), one.call(Shape.shader("beam")), one.call(leaf, only), one.call(leaf), many.call(Shape.spark(Color.WHITE)), many.call(Fx._blaze(true)), many.call(Fx._blaze(false)),
+	for n: Node3D in [one.call(dome), one.call(glow), one.call(Shape.shader("meteor")), one.call(Shape.shader("beam")), tree.call(only), tree.call(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF), many.call(Shape.spark(Color.WHITE)), many.call(Fx._blaze(true)), many.call(Fx._blaze(false)),
 			one.call(Shape.shader("ice")), one.call(Shape.shader("ice"), only), one.call(Shape.shader("smoke")), one.call(Shape.shader("lava")), one.call(Shape.shader("lava"), only)]: root.add_child(n)   # 終わりの五つは、初めて近づく氷河の氷 (world/icefield.gd) と、火山の煙と溶岩 (world/lava.gd)
+
+# 木と同じ頂点の並びの三角。葉だけの面 (色、UV) と、幹も一枚にまとめた面 (UV2 も)。同じ描き方でも、並びが違えば初めて描く時に止まる。ただの四角で支度すると、倒れる木が初めて現れるコマが 0.1 秒延びた
+static func _foliage() -> Mesh:
+	var m := ArrayMesh.new()
+	for both in [false, true]:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for p: Vector3 in [Vector3.ZERO, Vector3.UP, Vector3.RIGHT]:
+			st.set_normal(Vector3.BACK); st.set_color(Color.WHITE); st.set_uv(Vector2.ZERO)
+			if both: st.set_uv2(Vector2.ZERO)
+			st.add_vertex(p)
+		st.index(); st.commit(m)
+	return m
