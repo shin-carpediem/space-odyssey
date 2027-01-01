@@ -87,6 +87,20 @@ func _moonlight(up: Vector3, dim: float) -> void:
 var pale := Vector4(0, 1, 0, 2)   # 夜空の月の向きと、その広がり (cos)。2 は、ない
 var crypt := 0.0   # 神殿のまわりの薄暗さ 0〜1。main が毎コマ入れる
 var shelter := 0.0   # 石室の奥にいる度合い 0〜1。同上。中の暗さは石の側 (shaders/crypt.gdshaderinc) が作るので、ここでは外の景色を変えない
+# どこに立っても日中にする。太陽は空に止まっていて、その土地から見た高さが LOW〜HIGH を外れる所でだけ、遅れずについてくる。だから歩く間、影は動かない。
+# 扉や地図で遠くへ移ったら (leap) MID に置き直す。幅のまん中なので、着いた街を歩き回るあいだも動かない。up: 立つ所の上向き、to: いまの太陽の向き
+const LOW := .574; const MID := .743; const HIGH := .883   # 高さの正弦。35°、48°、62°
+static func daylit(up: Vector3, to: Vector3, leap := false) -> Vector3:
+	var e := up.dot(to); if not leap and e >= LOW and e <= HIGH: return to
+	var flat := to - up * e; if flat.length() < .01: flat = up.cross(Vector3(.3, .8, .52))
+	var high := MID if leap else clampf(e, LOW, HIGH)
+	return up * high + flat.normalized() * sqrt(1 - high * high)
+var _up := Vector3.ZERO
+func lead(star: Node3D, p: Planet, eye: Vector3) -> void:   # 太陽の置き場所は、毎コマここだけで決める。光も空も影も、みなその向きを読む
+	var up := (eye - p.position).normalized(); var at := star.position - p.position; var far := at.length(); var to := at / far
+	var day := daylit(up, to, up.distance_to(_up) > .05); _up = up
+	if day != to: star.position = p.position + day * far
+
 # eye: カメラの位置、light: 恒星の位置 。戻り値は、灯りが要る暗さか
 func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Color, planets: Array[Planet]) -> bool:
 	var a := 0.0                 # 大気の濃さ
@@ -100,7 +114,9 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	var sdir := (light - eye).normalized()
 	sun.look_at_from_position(Vector3.ZERO, -sdir, Vector3.UP if absf(sdir.y) < .95 else Vector3.RIGHT)
 	var e := up.dot(sdir)
-	var day := smoothstep(-.2, .25, e)
+	var earth := near != null and near.body.map
+	var deep := up.dot(-near.body.pos.normalized()) if near else 1.0; RenderingServer.global_shader_parameter_set("deep_sun", deep)   # 洞窟と石室の中だけは、場所ごとに決まった日の高さを読む。外が日中でも、中の暗さは変わらない
+	var dim := shelter * smoothstep(-.12, -.3, deep) if earth else 0.0; var day := 1 - dim   # 夜はない。洞窟と石室の奥だけ、暗さに慣れた目の、色の沈んだ見え方になる
 	bright = a * day; Fx.day = bright
 	var kind: String = near.body.type if near and near.landable and alt < 80 else ""
 	var cold := frost(near, up) if near and near.landable else 0.0
@@ -123,21 +139,11 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 		air.position = eye + up * 5 - wind * c[2] * 2; air.color = c[0]; air.gravity = up * c[1]; air.direction = wind
 		air.initial_velocity_min = c[2] * .5; air.initial_velocity_max = c[2] * 1.4; air.scale_amount_min = c[3]; air.scale_amount_max = c[3] * 2.6
 		var open := near.open_air(air.position - near.position); var out: Transform3D = open[0]; air.emission_box_extents.z = open[1]; air.basis = out.basis; air.direction = out.basis.inverse() * wind; air.position = near.position + out.origin   # 石室の屋根の下には、雨も綿毛も降らせない
-	# 夜側では惑星自身が太陽を遮る
-	var block := 1.0
-	if near and near.landable and alt < near.R * .5:
-		block = smoothstep(-.12, .05, (eye - near.position).normalized().dot(sdir))
-	sun.light_energy = 1.15 * block
-	RenderingServer.global_shader_parameter_set("sun_block", 1.0 - block)   # 夜の側でも、空の別の星には日が当たっている
+	sun.light_energy = 1.15
 	sun.light_color = star_col.lerp(Color.WHITE, .5).lerp(Color(1, .5, .25), a * smoothstep(.35, 0, e) * .7)
 	for k in [["atmo", a], ["atmo_col", Shape.v3(col)], ["up", up], ["sun", sdir], ["style", Themes.LOOK.get(near.body.theme, 0) if a > 0 else 0]]:
 		_sky.set_shader_parameter(k[0], k[1])
 	_star_mat.set_shader_parameter("fade", 1 - a * day)
-	var earth := near != null and near.body.map
-	var dim := smoothstep(-.12, -.3, e) * a if earth else 0.0   # 地球の夜の深さ
-	if dim > 0: _moonlight(up, dim)
-	else: RenderingServer.global_shader_parameter_set("air_moon", Vector4(0, 1, 0, 0)); pale = Vector4(0, 1, 0, 2)
-	RenderingServer.global_shader_parameter_set("pale", pale)
 	var haze := (col * .75).lerp(Color(.9, .5, .3), .35 * smoothstep(.35, 0, e)) * day
 	if earth: haze = (col * .75).lerp(Color(.075, .06, .075), .85 * smoothstep(.42, .06, e)) * day + Color(.0002, .0004, .0011) * dim   # shaders/air.gdshaderinc の地平の色に合わせる
 	haze.a = 1
@@ -185,7 +191,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	env.fog_light_color = Color(pow(haze.r, .2066), pow(haze.g, .2066), pow(haze.b, .2066))   # 木や岩にかかる標準の霧も、地面の霧 (haze) と同じ色に。軽い描画では色が一度余計に暗く直されるので、その分を戻しておく
 	for p in planets:
 		if p.atmo_mat: p.atmo_mat.set_shader_parameter("fade", 1.0 - (a if p == near else a * .6))
-	return block * maxf(day, 1 - a) < .4 or shelter > .4
+	return shelter > (.02 if deep < -.12 else .4)   # 日の届かない所では、入ってすぐ灯りが要る
 
 # 雨の番。ふだんは晴れで、ときどき一度だけ降る。場所ごとの波で決めると、少し歩くだけで次の雨に入るので、遊ぶ人に付いた時計で数える。戻り値は、雨の強さ 0〜1
 const SHOWER := 111.0           # 一度の雨の長さ (秒)
