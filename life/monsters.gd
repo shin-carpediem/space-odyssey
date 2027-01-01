@@ -341,8 +341,7 @@ static func sculpt(k: String) -> Node3D:
 	if not _made.has(k):
 		if Beasts.SKIN.has(row[1]): _made[k] = [Beasts.skin(k, Color(ACCENT.get(row[1], row[2]))), Themes.mat(Color(row[3]).darkened(.5), .5)]   # 目は、影の奥の鈍い光
 		else: _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": VEINS.get(row[1], 0.0), "size": row[4], "grow": GROW[k]}), Themes.mat(Color(row[3]), 3.5) if k != BOSS else visor(Color(row[3]))]
-		if k == VAST:   # 山ほどの体は、霞に溶けて青い影になってしまう。この一体だけ霞をかけない
-			var sh := Shader.new(); sh.code = _made[k][0].shader.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode fog_disabled;").replace("#include \"", "#include \"res://shaders/"); _made[k][0].shader = sh   # ponytail: 肌のシェーダーを文字で差し替えている。霞を弱めてかけたくなったら、fur に強さの値を足す
+		if k == VAST: _made[k][0].shader = Shape.variant("fur", "VAST")   # 霞を弱めて掛ける
 	var n: Node3D = load("res://creatures/%s.glb" % row[1]).instantiate()
 	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, _made[k][i])
