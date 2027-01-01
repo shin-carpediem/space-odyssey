@@ -78,11 +78,11 @@ func _stage(sec: float) -> Stage:
 const HIT := 1.5   # 技の威力の倍率
 func _hit(s: Stage, at: Vector3, r: float, dmg: float) -> void: s.force.press(at, r); g.monsters.hit_near(at, r, dmg * HIT, s.cast, s.crush)
 
-func _smite(s: Stage, at: Vector3, r: float, save := true) -> void:
+func _smite(s: Stage, at: Vector3, r: float, save := true, dmg := 70.0) -> void:
 	if not s.p: return
 	var w := s.position + s.basis * at; r = minf(r * BIG * AREA, REACH)
 	m._break(s.p, s.force.targets(w, r), save, w, r, s.burn if s.burn >= 0 else {FIRE: .9, THUNDER: .5}.get(m._tint, .25), s.force)   # 火の技はよく燃え、雷も火を呼ぶ
-	s.force.chip(w, r); s.force.scatter(g.fauna, w, r * 4); _hit(s, w, r, 70 * s.k)
+	s.force.chip(w, r); s.force.scatter(g.fauna, w, r * 4); _hit(s, w, r, dmg * s.k)
 
 # 大地をえぐる。遺構のそばと空中では何も起きない
 func _crater(s: Stage, r: float) -> void:
@@ -186,14 +186,16 @@ func boulder() -> void:
 		Fx.flow(core, func(q): core.scale = Vector3.ONE * r * (1 - q) * (1 - q), .7).tween_callback(core.queue_free)]])
 
 # 黒陽: 光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる
+const ORB := .75             # 玉の大きさの倍率。吸い上げと爆発の届く範囲には掛けない
+const SUN := 2800.0          # 爆発の威力。合計が、二番目に強い断裂より2割以上大きい (断裂は、裂け目の傾きで、山の巨体に重なって当たる数が変わる。いちばん多い時と比べる)。技の威力は tests/power.gd が比べる
 func black_sun() -> void:
-	var s := _stage(6.0); s.crush = true; var k := s.k; var r := minf(minf(5.0 * k, maxf(s.dist / BIG * .3, 8)), s.cap / 2.5); var c := Vector3.UP * r * 1.3   # 地面すれすれに浮かぶ。水平線の上に見える
+	var s := _stage(6.0); s.crush = true; var k := s.k; var r := minf(minf(5.0 * k, maxf(s.dist / BIG * .3, 8)), s.cap / 2.5); var draw := r * 5; r *= ORB; var c := Vector3.UP * r * 1.3   # 地面すれすれに浮かぶ。水平線の上に見える
 	var room := s.cap < INF; var dim := .45 if room else 1.0; var lit := lerpf(.06, 1, Settings.flash) * dim; var wide := 3.5 if room else 6.0   # 石室の中では、光を部屋に収まる大きさと明るさにする。外と同じだと、部屋ごと白い光に入る
 	var blast := c * .5
 	if room and not s.p._in_hall(s.position).is_empty():   # 黒い太陽は番人のすぐ奥に浮かべ、玉とふちが天井にも壁にも触れない大きさにする。手前だと番人を丸ごと隠す
 		var back := 16.0; var off := func(b: float) -> float: return s.p._in_hall(s.position - s.basis.z.normalized() * b)[2]
 		while back > 0 and off.call(back) > 22: back -= 1
-		var d: float = off.call(back); var wide_r := minf(r * BIG, 10); var fits := func(q: float) -> bool: return range(13).all(func(i): return Crypt.FLOOR + 1 + q + q * sin(i * PI / 12) < Crypt.roof(d + q * cos(i * PI / 12)) - .3) and d + q < Crypt.APO - .5
+		var d: float = off.call(back); var wide_r := minf(r * BIG, 10 * ORB); var fits := func(q: float) -> bool: return range(13).all(func(i): return Crypt.FLOOR + 1 + q + q * sin(i * PI / 12) < Crypt.roof(d + q * cos(i * PI / 12)) - .3) and d + q < Crypt.APO - .5
 		while wide_r > 2 and not fits.call(wide_r * 1.14): wide_r -= .25
 		r = wide_r / BIG; c = (Vector3.UP * (Crypt.FLOOR + 1 + wide_r * 1.14 - s.p._in_hall(s.position)[1].y) + Vector3.FORWARD * back) / BIG; blast = c
 	_launch(s); _say(s, [[0, "cast", s.grip(), .35], [.02, "pull", c, .8], [2.25, "collapse", blast, 1.1, 1.0, true]])
@@ -203,7 +205,7 @@ func black_sun() -> void:
 	var disk := MeshInstance3D.new(); disk.mesh = Fx._keep("plate", func(): var q := PlaneMesh.new(); q.size = Vector2.ONE; return q)
 	disk.material_override = Shape.shader("disk"); disk.cast_shadow = hole.cast_shadow; disk.position = c; s.add_child(disk)
 	Fx.put(rim, "fade", lit); Fx.put(disk, "fade", lit); Fx.put(glow, "col", Fx.tone(DUSK) * lit)
-	for i in 3: Fx.script(s, [[i * .55 + .01, func(): Fx.motes(s, c, DUSK, 90, -r * 5, 1.1, 0, .35 * k)]])
+	for i in 3: Fx.script(s, [[i * .55 + .01, func(): Fx.motes(s, c, DUSK, 90, -draw, 1.1, 0, .35 * k)]])
 	Fx.flow(s, func(q):
 		var f := smoothstep(0, .3, q); var at := s.grip().lerp(c, f)   # 黒い太陽は手元から的へ飛んでいく
 		for n in [hole, rim, disk, glow]: n.position = at
@@ -217,7 +219,7 @@ func black_sun() -> void:
 		for n in [hole, rim, disk, glow]: n.queue_free()
 		Fx.burst(s, blast, DUSK, 6.0 if room else 26 * k, 2.0, dim); Fx.burst(s, blast, Color(1, .75, .5), 3.5 if room else 14 * k, 1.1, dim); Magic._ring(s, Vector3.UP, DUSK * lit, 14.0 if room else 70 * k, 1.4)
 		_shake(2.2 * k)
-		_smite(s, Vector3.ZERO, 28 * k); _crater(s, 26 * k)]])
+		_smite(s, Vector3.ZERO, 28 * k, true, SUN); _crater(s, 26 * k)]])
 
 # 壊れたものが渦を巻いて吸い上げられる
 func _lift(s: Stage, things: Array, c: Vector3) -> void:
