@@ -174,8 +174,8 @@ func _come(p: Planet, up: Vector3) -> bool:
 static func _berth(p: Planet, up: Vector3) -> Vector3:
 	var turn := randf() * TAU; var side := up.cross(Vector3(.3, .7, .64)).normalized()
 	for i in 8:
-		var s := side.rotated(up, turn + i * TAU / 8); var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT / p.R
-		if p.height(mid) > p.sea + 1 and range(8).all(func(j): return p.height((mid + out.rotated(mid, j * TAU / 8)).normalized()) > p.sea + 1): return s
+		var s := side.rotated(up, turn + i * TAU / 8); var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT / p.R   # 裾の縁と、その内側も見る
+		if p.height(mid) > p.sea + 1 and range(24).all(func(j): return p.height((mid + out.rotated(mid, j * TAU / 8 + j / 8 * .26) * [1.0, .7, .4][j / 8]).normalized()) > p.sea + 1): return s
 	return Vector3.ZERO
 static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != VAST and n not in WARDS)
 
