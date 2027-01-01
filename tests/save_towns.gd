@@ -16,7 +16,7 @@ func run() -> void:
 	write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true, "9": true}, "broken": all, "wards": {"1:3:0": true}, "craters": pits, "wrecks": burns}))
 	for turn in ["読んだとき", "書いて読み直しても"]:
 		await boot(true, false)
-		eq(g.progress.scars.broken, rest, turn + ": 街の壊れた記録は消え、外のものは残る"); check(g.progress.scars.wards.size() == 1, turn + ": ほかの記録は失われない")
+		eq(g.progress.scars.broken, rest, turn + ": 街の壊れた記録は消え、外のものは残る"); check(g.progress.scars.craters.size() == pits.size(), turn + ": ほかの記録は失われない")
 		for p: Planet in [planet("地球"), planet("火星")]:
 			var c: City = p.cities[0]; var on := func(d: float) -> Vector3: return (c.center + c.east * d / p.R).normalized()
 			raise(p, c)

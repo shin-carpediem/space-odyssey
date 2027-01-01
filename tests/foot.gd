@@ -252,7 +252,10 @@ func relic() -> void:
 	await secs(4); check(w[0].pos.distance_to(at) < 25, "番人は石室を出ない %s" % w[0].pos.distance_to(at))
 	for i in 3: w[0].act = ""; g.monsters._hit(w[0], 1e6)   # 三段の殻を砕く。戦いの流れは tests/ward.gd
 	await secs(1.5)
-	check(g.progress.scars.wards.size() == 1, "倒した番人は記録に残る")
+	check(g.monsters._back.size() == 1, "倒した番人を覚えている")
 	check(said("番人を倒した") and g.monsters.list.all(func(f): return f.home.distance_to(at) > 1 or f.dying >= 0), "倒すと、その遺構にはもう現れない")
 	g.magic.current = g.magic.spells.filter(func(q): return q.name == "万象再生")[0]; g.magic.cast(); await secs(.5)
-	check(g.progress.scars.wards.is_empty() and g.monsters.list.any(func(f): return f.home.distance_to(at) < 1 and f.dying < 0), "再生の技で、番人も石室に戻る")
+	var alive := func() -> bool: return g.monsters.list.any(func(f): return f.home.distance_to(at) < 1 and f.dying < 0)
+	check(not alive.call() and g.monsters._back.size() == 1, "再生の技を中で使っても、番人は戻らない"); await stand(at + side * 80); g.magic.cast(); await secs(.5); check(not alive.call() and g.monsters._back.size() == 1, "外で使っても戻らない")
+	g.monsters._clock = g.monsters._back.values()[0] - 20; await secs(1); check(not alive.call(), "10 分より前は戻らない"); await stand(at + side * 18); await secs(1); check(Crypt.lines > 1, "いない間は、壁の光の筋が明るい"); g.monsters._clock += 30; await secs(.5); check(not alive.call(), "10 分たっても、中に人がいる間は、目の前に現れない")
+	await stand(at + side * 80); await secs(3); check(alive.call() and g.monsters._back.is_empty(), "出れば、番人が戻っている"); check(Crypt.lines < .9, "壁の光の筋も、元の明るさに戻る (%.2f)" % Crypt.lines)

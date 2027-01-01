@@ -85,7 +85,7 @@ func fight() -> void:
 	var kinds := t.arg("AS", "石番兵").split(","); var turn := -1
 	for spell in t.arg("SPELLS", "天断大刃").split(","):
 		turn += 1; var kind := kinds[turn % kinds.size()]; var name := kind + spell
-		p.scars.wards.clear(); g.monsters.clear(); for m in 3: await t.process_frame
+		g.monsters._back.clear(); g.monsters.clear(); for m in 3: await t.process_frame
 		await t.stand(at(float(t.arg("FAR", "22")))); await t.look(n.position + n.basis.y * 7.0); await t.secs(.5); foe = g.monsters.list.filter(func(f): return f.ward != "")[0]
 		foe.free(); g.monsters.list.clear(); foe = Ward.new(g, p, n, kind, "%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(n)]); p.add_child(foe); g.monsters.list.append(foe)
 		foe.asleep = false; var from := g.clock; var n0 := g.magic.casts; var last := -9.0; var log := []; var done := {}; g.magic.current = g.magic.spells.filter(func(s): return s.name == spell)[0]

@@ -41,5 +41,5 @@ func run() -> void:
 	g.walker.dodging = .3; f._do("strike"); go.call(hall, .1); check(g.walker.vel == Vector3.ZERO, "避けている間は当たらない"); g.walker.dodging = 0; Engine.time_scale = 1
 	title = "終わり"; for i in 2: mo.hit_near(f.home, 5, 1e6, 10 + i)
 	eq(f.stage, 3); check(f.dying >= 0, "三段で倒れる"); go.call(hall, 5.5); check(f.last > .95 and not mo.list.has(f), "終わりを見せて消える")
-	go.call(hall, 60); eq(made.size(), 1, "すぐには現れない"); go.call(hall, 560); eq(made.size(), 2, "しばらくすると、また現れる"); check(made[1].stage == 0, "傷のない姿で")
+	go.call(hall, 60); eq(made.size(), 1, "すぐには現れない"); go.call(hall, 560); eq(made.size(), 1, "時がたっても、中に人がいる間は、目の前に現れない"); go.call(c.mouth + c.out * 5, .1); eq(made.size(), 2, "出れば、また現れる"); check(made[1].stage == 0, "傷のない姿で")
 	go.call(far, 1); check(not mo.list.any(func(q): return q is Denizen), "離れれば片づける %s" % [mo.list.map(func(q): return q.ward)]); g.set_process(true)

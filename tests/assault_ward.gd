@@ -19,7 +19,7 @@ func fits(k: String) -> void:
 
 func hall(k: String) -> void:
 	title = "番人の攻め " + k; var n := earth.ruins[0]; var at := func(z: float, x := 0.0) -> Vector3: return n.position + n.basis.z * z + n.basis.x * x
-	earth.scars.wards.clear(); g.monsters.clear(); await stand(at.call(18.0)); g.walker.facing = -n.basis.z
+	g.monsters._back.clear(); g.monsters.clear(); await stand(at.call(18.0)); g.walker.facing = -n.basis.z
 	g.monsters.clear()   # 立っている間に、ゲームが置いた番人。二体いると、片方が待つ
 	var w := Ward.new(g, earth, n, k, "%d:%d:0" % [earth.sys_id, earth.body.index]); g.monsters.planet = earth; earth.add_child(w); g.monsters.list.append(w); await secs(1); check(not w.asleep, "奥へ進むと目を覚ます")
 	await great(w, n, at); w.slam = 1e9; await until(func(): return w.act == "", 8)
@@ -35,7 +35,7 @@ func hall(k: String) -> void:
 			g.walker.facing = (at.call(run_[1], -15.0 if run_[0] < 0 else 0.0 if l.z > 8 else -15.0) - here()).slide(here().normalized()).normalized(); await frames(1); bend += 1
 		press(KEY_W, false); await frames(1)
 		var now: Vector3 = n.basis.inverse() * (here() - n.position); check((now.z - run_[1]) * run_[0] >= -.5, "%s (%.0f コマ、いま %s)" % ["番人のわきを通って、奥へ入れる" if run_[0] < 0 else "奥から、外の参道まで歩いて出られる", bend, now])
-	await stand(at.call(18.0)); g.monsters._hit(w, 1e6, 3); check(w.dying >= 0 and earth.scars.wards.size() == 1, "技で倒せる"); await secs(Ward.FALL + 1); Engine.time_scale = 1; earth.scars.wards.clear(); g.monsters.clear()
+	await stand(at.call(18.0)); g.monsters._hit(w, 1e6, 3); await frames(1); check(w.dying >= 0 and g.monsters._back.size() == 1, "技で倒せる"); await secs(Ward.FALL + 1); Engine.time_scale = 1; g.monsters._back.clear(); g.monsters.clear()
 
 # ときどき放つ大技。どこに立っていても、前ぶれのあいだに歩いて出られる安全な所がある
 func great(w: Ward, n: Node3D, at: Callable) -> void:
@@ -59,7 +59,7 @@ func great(w: Ward, n: Node3D, at: Callable) -> void:
 
 # 前ぶれの途中や、放った直後に番人が消えても、落ちず、何も残らない
 func gone(n: Node3D, k: String) -> void:
-	await stand(n.position + n.basis.z * 18); g.monsters.clear(); g.monsters.planet = earth; earth.scars.wards["%d:%d:0" % [earth.sys_id, earth.body.index]] = 1; await secs(3)   # 次の番人が勝手に起きないように
+	await stand(n.position + n.basis.z * 18); g.monsters.clear(); g.monsters.planet = earth; g.monsters._back["%d:%d:0" % [earth.sys_id, earth.body.index]] = 1e9; await secs(3)   # 次の番人が勝手に起きないように
 	for when in [.5, 1.7, 2.0, 2.5, 3.2]: for how in ["free", "queue_free"]:
 		for q in g.monsters.list: q.free()
 		g.monsters.list.clear(); var w := Ward.new(g, earth, n, k, "%d:%d:0" % [earth.sys_id, earth.body.index]); earth.add_child(w); g.monsters.list.append(w); w.asleep = false; w.slam = 1e9; await secs(.2); check(is_instance_valid(w), "番人がいる"); var had := n.get_child_count()

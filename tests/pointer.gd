@@ -40,18 +40,18 @@ func lairs() -> void:
 		var q: Array = all[i]; var at: Vector3 = q[0] + q[1] * 400; var cave := i - p.ruins.size(); var key := "cave:%d" % cave if cave >= 0 else "%d:%d:%d" % [p.sys_id, p.body.index, i]; var what := "%s: " % key
 		eq(from.call(at).slice(0, 2), [Pointer.Goal.LAIR, q[0]], what + "そばでは、そこを指す")
 		if cave >= 0:
-			mo.tick(p, at.normalized() * q[0].length(), 0); mo.tick(p, q[0], .05); var f: Denizen = mo.list.filter(func(d): return d.ward == key)[0]; f.stage = 3; f.dying = 0; check(from.call(at)[1] != q[0], what + "倒れたら、すぐ指さない"); f.dying = f.gone; mo.tick(p, q[0], .05)
+			mo.tick(p, at.normalized() * q[0].length(), 0); mo.tick(p, q[0], .05); var f: Denizen = mo.list.filter(func(d): return d.ward == key)[0]; f.stage = 3; f.dying = 0; mo.tick(p, q[0], 0); check(from.call(at)[1] != q[0], what + "倒れたら、すぐ指さない"); f.dying = f.gone; mo.tick(p, q[0], .05)
 			check(mo.list.is_empty() and from.call(at)[1] == nearest.call(at) and from.call(at)[1] != q[0], what + "倒したあとは、次に近い所"); mo._clock += Monsters.AGAIN + 1
-		else: p.scars.wards[key] = true; check(from.call(at)[1] == nearest.call(at) and from.call(at)[1] != q[0], what + "倒したあとは、次に近い所"); p.scars.wards.erase(key)
+		else: mo._back[key] = mo._clock + 1; check(from.call(at)[1] == nearest.call(at) and from.call(at)[1] != q[0], what + "倒したあとは、次に近い所"); mo._clock += 2
 		eq(from.call(at)[1], q[0], what + "戻って来れば、また指す")
-	for i in p.ruins.size(): p.scars.wards["%d:%d:%d" % [p.sys_id, p.body.index, i]] = true
+	for i in p.ruins.size(): mo._back["%d:%d:%d" % [p.sys_id, p.body.index, i]] = mo._clock + 1e6
 	for i in p.dwellers.size(): mo._back["cave:%d" % i] = mo._clock + 1
 	eq(from.call(all[0][0] + all[0][1] * 400), [Pointer.Goal.NONE], "みな倒して、戻っていなければ、出ない"); mo._clock += 2; check(from.call(all[0][0])[1] in p.dwellers.map(func(d): return d[0].mouth), "洞窟だけ戻れば、遠くても洞窟")
-	p.scars.wards.erase("%d:%d:0" % [p.sys_id, p.body.index]); for i in range(1, p.dwellers.size()): mo._back["cave:%d" % i] = mo._clock + 1e6
+	g.monsters._back.erase("%d:%d:0" % [p.sys_id, p.body.index]); for i in range(1, p.dwellers.size()): mo._back["cave:%d" % i] = mo._clock + 1e6
 	var a: Vector3 = all[0][0]; var b: Vector3 = all[p.ruins.size()][0]; var mid := func(k: float) -> Vector3: return a.normalized().slerp(b.normalized(), k) * p.R
 	from.call(mid.call(.2)); var first := o._door; var hops := 0; for i in 40: hops += int(from.call(mid.call(.5 + (.01 if i % 2 else -.01)))[1] != first)
 	eq([first, hops], [a, 0], "同じくらいの隔たりでは、行ったり来たりしない"); check(from.call(mid.call(.7))[1] == b and from.call(mid.call(.51))[1] == b, "はっきり近い所ができれば移り、また留まる")
-	mo._back.clear(); p.scars.wards.clear(); g.set_process(true)
+	mo._back.clear(); g.set_process(true)
 	for q: Array in all:   # 外から、入口をくぐって中へ。途中で、外の矢印が出ない
 		var c: Cave = null; for d: Array in p.dwellers: if d[0].mouth == q[0]: c = d[0]
 		title = "くぐる " + (c.song if c else "遺構"); var most := 0.0; var s := 34.0; var up: Vector3 = q[0].normalized(); await stand(q[0] + q[1] * s); await secs(1); g.walker.facing = (-q[1]).slide(up).normalized(); g.walker.pitch = 0; await wait_lit(false, "正面に見えている")
@@ -68,7 +68,7 @@ func crypt() -> void:
 	w.slam = 1e9; await face(n.position + n.basis.z * 27, mid, 90); check(o.seek(g)[0] == Pointer.Goal.BEAST and o.seek(g)[2] == w, "中では番人"); await wait_lit(true, "横を向けば出る"); eq(o.goal, Pointer.Goal.BEAST); check(Vector2.from_angle(o.turn).x < -.8, "右を向けば、左を指す")
 	await look(w.heart()); await wait_lit(false, "見えていれば消える"); g.walker.pitch = 1.4; await secs(.6); check(o.lit > .5 and Vector2.from_angle(o.turn).y > .8, "見上げれば、下を指す"); g.walker.pitch = -1.4; await secs(1); check(o.lit > .5 and Vector2.from_angle(o.turn).y < -.8, "足もとを見れば、上を指す")
 	w.asleep = false; w.slam = 1e9; await stand(n.position + n.basis.z * 70); await secs(.3); check(w.lead(g.walker.pos - p.position) == Vector3.ZERO and g.monsters.quarry(g.walker.pos - p.position) == null, "起きた番人も、外からは指さない")
-	await face(n.position + n.basis.z * 27, mid, 90); w._die(); Engine.time_scale = 1; eq(o.seek(g)[0], Pointer.Goal.NONE, "倒せば出ない。中なので、外の場所も指さない"); await wait_lit(false, "消える"); p.scars.wards.clear(); g.monsters.clear()
+	await face(n.position + n.basis.z * 27, mid, 90); w._die(); Engine.time_scale = 1; eq(o.seek(g)[0], Pointer.Goal.NONE, "倒せば出ない。中なので、外の場所も指さない"); await wait_lit(false, "消える"); g.monsters._back.clear(); g.monsters.clear()
 
 func caves() -> void:
 	for q: Array in p.dwellers:

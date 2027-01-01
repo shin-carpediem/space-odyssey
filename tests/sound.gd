@@ -137,7 +137,7 @@ func music() -> void:
 	var jump := [0.0]; var last := [0.0]
 	var pass_time := func(sec: float) -> void: last[0] = m.level; for q in int(sec * 60): await process_frame; jump[0] = maxf(jump[0], absf(m.level - last[0])); last[0] = m.level
 	var deaf := func() -> bool: return not m.player.playing or m.player.stream_paused
-	earth.scars.wards.clear(); g.monsters.clear(); await stand(field); await pass_time.call(2); check(m.song != "stone" and m.level == 0 and deaf.call(), "野では鳴らない")
+	g.monsters._back.clear(); g.monsters.clear(); await stand(field); await pass_time.call(2); check(m.song != "stone" and m.level == 0 and deaf.call(), "野では鳴らない")
 	await stand(door); check(await real(func(): return m.player.stream != null), "入口のそばで読んでおく"); eq([m.song, m.level], ["stone", 0.0], "まだ鳴らない")
 	eq((m.player.stream as AudioStreamSynchronized).stream_count, 3, "三つの層")
 	var size := {}; for q in 3: var o: AudioStreamOggVorbis = (m.player.stream as AudioStreamSynchronized).get_sync_stream(q); check(o.loop and o.loop_offset == 1, "繰り返す"); size[o.beat_count] = 1
@@ -156,14 +156,14 @@ func music() -> void:
 	m.hush(4, 0, .03); await pass_time.call(.1); check(m.player.volume_linear == 0 and not deaf.call(), "倒れた瞬間に切る。曲は止めずに回しておく"); await pass_time.call(6); near_eq(m.player.volume_linear / loud, 1, .03, "切っても、また戻る")
 	m.hush(6, 0, 1.5, 3); await pass_time.call(.75); check(m.dip > .4 and m.dip < .6, "ゆっくり引く %.2f" % m.dip); await pass_time.call(9)
 	w._die(); await pass_time.call(12); check(m.heat < .05 and not deaf.call(), "倒すと、静かな曲へ戻る %.2f" % m.heat); check(jump[0] < .02, "つなぎ目がない %.3f" % jump[0])
-	earth.scars.wards.clear(); g.monsters.clear(); await frames(3); w = g.monsters.list.filter(func(f): return f.ward != "" and f.home == n.position)[0]; w.asleep = false; w.slam = 1e9; w.moves = 1; await pass_time.call(8); check(m.heat > .9, "ふたたび戦う")
+	g.monsters._back.clear(); g.monsters.clear(); await frames(3); w = g.monsters.list.filter(func(f): return f.ward != "" and f.home == n.position)[0]; w.asleep = false; w.slam = 1e9; w.moves = 1; await pass_time.call(8); check(m.heat > .9, "ふたたび戦う")
 	await stand(field); await pass_time.call(14); check(m.level == 0 and m.heat < .05, "離れると静まる"); check(m.song == "stone", "しばらくは持っておく"); m._away = Music.KEEP; await frames(2); play = null; check(m.song == "" and m.player.stream == null, "離れたままなら放す"); check(await real(func(): return not ResourceLoader.has_cached("res://sound/stone_calm.ogg")), "メモリからも消える")
 	title = "洞窟の曲"; var u: Node3D = earth.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]; var c := Cave.new(u, [Vector4(0, 3, 40, 4), Vector4(0, 3, 0, 4)] as Array[Vector4]); var mid := u.transform * Vector3(0, 3, 10)
 	earth.caves.append(c); eq(Music.place(earth, mid)[0], "", "名のない洞窟は鳴らない"); c.song = "stone"; eq(Music.place(earth, mid), ["stone", 1.0], "名を書けば鳴る")
 	check(await real(func(): m.tick(earth, mid, true, 0); return m.player.stream != null, false), "洞窟の曲を読み終わる")
 	for q in 60 * 8: m.tick(earth, mid, true, 1 / 60.0)
 	check(m.song == "stone" and m.level > .8, "洞窟の曲が立ち上がる %.2f" % m.level);
-	earth.caves.erase(c); earth.scars.wards.clear(); g.monsters.clear(); await stand(field); await pass_time.call(14)
+	earth.caves.erase(c); g.monsters._back.clear(); g.monsters.clear(); await stand(field); await pass_time.call(14)
 
 func grounds() -> void:
 	title = "足もと"
