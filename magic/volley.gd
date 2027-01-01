@@ -28,7 +28,7 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 		var deep := (6.0 if last else 2 * pow(5.0, randf())) * (2.0 if fly else 1.0) * m; var side := 1.0 if (i - i / OVER) % 2 else -1.0; var from := eye
 		if i % OVER == OVER - 1 and not last: from += ahead * deep + top * deep * tall * randf_range(1.02, 1.35) + right * deep * (fmod(i * .618034, 1.0) * 1.8 - .9)
 		else:
-			from += (flat if s.p and not fly else ahead) * deep + right * side * deep * broad * randf_range(1.02, 1.4)
+			from += (flat if s.p and not fly else ahead) * deep + right * side * deep * broad * randf_range(1.02, 1.4) * (3.0 if last else 1.0)   # 締めは、遠くでも重ならないよう、もっと広い所から
 			if fly or not s.p: from += top * deep * tall * (randf_range(-.95, .6) if not last else -.2)
 			else: from = _floor(s, from) + up * (lerpf(1.2, 3.5, (i - MANY + LAST) / (LAST - 1.0)) if last else lerpf(.7, 2.0, randf())) * m   # 草のすぐ上から、目の高さまで
 		from.y = minf(from.y, s.cap)
