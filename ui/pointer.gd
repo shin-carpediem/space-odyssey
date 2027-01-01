@@ -8,6 +8,7 @@ const SIZE := 18.0       # 場所を取る四角の、半分の幅
 const PHONE := 1.3       # 触る操作の小さな画面では、ここまで大きくする。雪の上で見落とさないように
 const COL := {Goal.BEAST: Color(1, .60, .42), Goal.LAIR: Color(.84, .93, 1)}
 const DOOR := 150.0      # 入口が見えたとみなす隔たり (m)
+const SILL := 15.0       # 入口にこれより近づいたら、もう指さない (m)。くぐる時に、頭の上の入口を指してしまう
 const KEEP := .9         # いま指している所より、この割合まで近い所があれば、そちらへ移る。同じくらいの隔たりで、行ったり来たりしない
 # 右を向いた形。敵は塗った矢じり、場所は開いた山形。色だけに頼らずに見分ける
 const FORM := {Goal.BEAST: [[Vector2(16, 0), Vector2(-11, -10), Vector2(-5, 0), Vector2(-11, 10)]],
@@ -26,7 +27,8 @@ func seek(g: Game) -> Array:
 	var best := []; var gap := INF
 	for q: Array in g.monsters.lairs(p): var far: float = q[0].distance_to(me) * (KEEP if q[0] == _door else 1.0); if far < gap: gap = far; best = q
 	if best.is_empty(): return [Goal.NONE]
-	_door = best[0]; return [Goal.LAIR, best[0], best[1]]
+	_door = best[0]; var off := me - _door; if off.length() < SILL and off.dot(best[1]) > -4: return [Goal.NONE]   # -4: 石室の暗がりが始まるまでの、敷居の奥行き
+	return [Goal.LAIR, best[0], best[1]]
 
 # 目 eye から見た向き。地平の下へ隠れた入口は、星の中を突き抜けずに、地平の上を指す
 static func way(p: Planet, eye: Vector3, to: Vector3) -> Vector3:
