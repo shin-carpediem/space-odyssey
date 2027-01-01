@@ -1,33 +1,34 @@
 class_name Pointer
 # 方角を示す小さな矢印。画面の真ん中を囲む見えない輪の上に出て、向ければよいほうを指す。相手が画面の中ほどにあれば、その真上から下を指す
-# 指すのは、いつも一つだけ。閉じた場所 (洞窟、別世界、石室) の中では、そこにいる敵 (Monsters.quarry)。外では、番人がまだいる遺構のうち、いちばん近い物の入口 (みな倒したあとは、いちばん近い遺構)。街の中では出さない。はっきり見えている間は消える
-# 新しい閉じた場所: 敵が Denizen を継いでいれば、何も足さなくてよい。継いでいなければ、敵に lead() を書く (life/foe.gd)
-enum Goal { NONE, BEAST, RUIN }
+# 指すのは、いつも一つだけ。閉じた場所 (洞窟、別世界、石室) の中では、そこにいる敵 (Monsters.quarry)。外では、怪物の棲む場所のうち、まだ倒されていない、いちばん近い所の入口 (Monsters.lairs)。みな倒されていれば出さない。街の中でも出さない。はっきり見えている間は消える
+# 新しい閉じた場所: 敵が Denizen を継ぎ、Planet.dwellers に入っていれば、中の矢印も外の矢印も、何も足さなくてよい。継いでいなければ、敵に lead() を書く (life/foe.gd)
+enum Goal { NONE, BEAST, LAIR }
 const RING := .27        # 輪の半径 (画面の短い辺に対して)。触る操作のボタンと、野の敵の三角 (Hud._threat) の内側
 const SIZE := 18.0       # 場所を取る四角の、半分の幅
 const PHONE := 1.3       # 触る操作の小さな画面では、ここまで大きくする。雪の上で見落とさないように
-const COL := {Goal.BEAST: Color(1, .60, .42), Goal.RUIN: Color(.84, .93, 1)}
-const DOOR := 150.0      # 遺構の入口が見えたとみなす隔たり (m)
-# 右を向いた形。敵は塗った矢じり、遺構は開いた山形。色だけに頼らずに見分ける
+const COL := {Goal.BEAST: Color(1, .60, .42), Goal.LAIR: Color(.84, .93, 1)}
+const DOOR := 150.0      # 入口が見えたとみなす隔たり (m)
+const KEEP := .9         # いま指している所より、この割合まで近い所があれば、そちらへ移る。同じくらいの隔たりで、行ったり来たりしない
+# 右を向いた形。敵は塗った矢じり、場所は開いた山形。色だけに頼らずに見分ける
 const FORM := {Goal.BEAST: [[Vector2(16, 0), Vector2(-11, -10), Vector2(-5, 0), Vector2(-11, 10)]],
-	Goal.RUIN: [[Vector2(13, 0), Vector2(-5, -14), Vector2(-9, -9), Vector2(3, 0), Vector2(-9, 9), Vector2(-5, 14)]]}
+	Goal.LAIR: [[Vector2(13, 0), Vector2(-5, -14), Vector2(-9, -9), Vector2(3, 0), Vector2(-9, 9), Vector2(-5, 14)]]}
 var goal := Goal.NONE; var lit := 0.0    # いま出している矢印と、その濃さ
 var at := Vector2.ZERO; var turn := 0.0   # 画面の中の場所と、指す向き
-var _side := 1.0; var _clear := false; var _foe: Object; var _hid := false   # 真後ろの相手へ回る側 / 岩にさえぎられていないか (ときどき調べる)、その相手 / 見えたので消しているか
+var _side := 1.0; var _clear := false; var _foe: Object; var _hid := false; var _door := Vector3.INF; var _seen := Vector3.INF   # 真後ろの相手へ回る側 / 岩にさえぎられていないか (ときどき調べる)、その相手 / 見えたので消しているか / いま指している入口 / 見えた入口
 
-# 指す相手 [種類, 場所 (星の座標), 敵]
+# 指す相手 [種類, 場所 (星の座標), 敵か、入口から外への向き]
 func seek(g: Game) -> Array:
 	var p := g.near; if p == null or not p.landable: return [Goal.NONE]
 	var me := (g.walker.pos if g.on_foot() else g.cam.position) - p.position
 	if g.on_foot():
 		var f := g.monsters.quarry(me); if f: return [Goal.BEAST, f.lead(me), f]
-	if p.cave_at(me) or p.gloom_at(me) > 0 or g.magic.hush > 0 or p.ruins.is_empty(): return [Goal.NONE]
-	var left := p.ruins.filter(func(r: Node3D) -> bool: return not p.scars.wards.has("%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(r)]))   # 番人がまだいる遺構を先に。みな倒していれば、どれでも
-	var n: Node3D = (p.ruins if left.is_empty() else left).reduce(func(a: Node3D, b: Node3D) -> Node3D: return b if b.position.distance_squared_to(me) < a.position.distance_squared_to(me) else a)
-	return [Goal.RUIN, door(n), n]
-static func door(n: Node3D) -> Vector3: return n.transform * Vector3(0, 6, Planet.HALL + 4)
+	if p.cave_at(me) or p.gloom_at(me) > 0 or g.magic.hush > 0: return [Goal.NONE]
+	var best := []; var gap := INF
+	for q: Array in g.monsters.lairs(p): var far: float = q[0].distance_to(me) * (KEEP if q[0] == _door else 1.0); if far < gap: gap = far; best = q
+	if best.is_empty(): return [Goal.NONE]
+	_door = best[0]; return [Goal.LAIR, best[0], best[1]]
 
-# 目 eye から見た向き。地平の下へ隠れた遺構は、星の中を突き抜けずに、地平の上を指す
+# 目 eye から見た向き。地平の下へ隠れた入口は、星の中を突き抜けずに、地平の上を指す
 static func way(p: Planet, eye: Vector3, to: Vector3) -> Vector3:
 	var up := eye.normalized(); var d := (to - eye).normalized(); var dip := -acos(minf(p.R / eye.length(), 1)); var flat := d.slide(up)
 	return d if asin(clampf(d.dot(up), -1, 1)) >= dip or flat.length() < .001 else flat.normalized() * cos(dip) + up * sin(dip)
@@ -47,10 +48,10 @@ func draw(h: Hud) -> void:
 	if goal == Goal.NONE: return
 	var fresh := lit == 0; var show: bool = now[0] == goal
 	if show:
-		var p := g.near; var eye := g.cam.position - p.position; var to: Vector3 = now[1]; var d := way(p, eye, to) if goal == Goal.RUIN else (to - eye).normalized()
+		var p := g.near; var eye := g.cam.position - p.position; var to: Vector3 = now[1]; var d := way(p, eye, to) if goal == Goal.LAIR else (to - eye).normalized()
 		var spot := g.cam.position + d * eye.distance_to(to); var mid := sz / 2; var r := minf(sz.x, sz.y) * RING
 		var off := g.cam.unproject_position(spot) - mid if not g.cam.is_position_behind(spot) else Vector2.INF
-		_hid = Rect2(Vector2.ZERO, sz).grow(0.0 if _hid else -.06 * sz.y).has_point(off + mid) and _visible(now, eye); show = not _hid
+		_hid = Rect2(Vector2.ZERO, sz).grow(0.0 if _hid else -.06 * sz.y).has_point(off + mid) and _visible(now, eye, p); show = not _hid
 		var v := off.normalized() if off.length() < sz.y and off.length() > .01 else bearing(g.cam.global_basis, eye.normalized(), d)
 		var k := smoothstep(.5, 1, off.length() / r) if off.is_finite() else 1.0
 		var put := mid + (v * r if k == 1 else off + Vector2.UP * 26 * big() * (1 - k)); var to_turn := lerp_angle(PI / 2, v.angle(), k)
@@ -64,8 +65,12 @@ func draw(h: Hud) -> void:
 static func big() -> float: return PHONE if Controls.touch else 1.0
 static func _box(p: Vector2) -> Rect2: return Rect2(p - Vector2.ONE * SIZE * big(), Vector2.ONE * SIZE * big() * 2)
 
-func _visible(now: Array, eye: Vector3) -> bool:
-	if now[0] == Goal.RUIN: var l: Vector3 = (now[2] as Node3D).transform.affine_inverse() * eye; return l.z > Planet.HALL + 4 and absf(l.x) < l.z and l.length() < DOOR   # 参道の側へ回って、近づいた
+func _visible(now: Array, eye: Vector3, p: Planet) -> bool:
+	if now[0] == Goal.LAIR:   # 入口の正面の側へ回って、近づいた。岩ごしでなく一度見えたら、柱のかげに入っても、離れるまでは見えたまま
+		var to: Vector3 = eye - now[1]; var z := to.dot(now[2]); var side := to.slide(eye.normalized()).slide(now[2]).length()
+		if z < 0 or side > z + 8 or to.length() > DOOR: _seen = Vector3.INF
+		elif _seen != now[1] and Engine.get_process_frames() % 10 == 0 and p.rocks.reach(eye, -to.normalized(), to.length()) > to.length() - 2: _seen = now[1]
+		return _seen == now[1]
 	if _foe != now[2] or Engine.get_process_frames() % 10 == 0: _foe = now[2]; _clear = now[2].in_sight(eye, now[1])
 	return _clear
 
