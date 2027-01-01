@@ -42,7 +42,7 @@ static func key(d: Vector3, depth: int) -> Vector4i:
 # 始まりの地面を頼んだすぐ後に、別の場所の分も頼む。裏の糸が前の分を取り出している途中でも、仕事の列は鍵をかけて足し、どの区画も一度だけ作る
 # 同じ区画が二度できると、planet.gd の update_lod が、もう受け取った仕事の番号を引いてエラーになる
 func twice() -> void:
-	title = "地面を続けて頼む"; var p := Planet.new(); p.setup(Galaxy.bodies()[2], 1); root.add_child(p)
+	title = "地面を続けて頼む"; var p := Planet.new(); p.setup(Galaxy.earth(), 1); root.add_child(p)
 	var ready := Semaphore.new(); var size: Array[int] = [0, 0]; var t := Thread.new()
 	t.start(func() -> void: p.mutex.lock(); size[0] = p._ahead.size(); ready.post(); OS.delay_msec(300); size[1] = p._ahead.size(); p.mutex.unlock())
 	ready.wait(); p.prepare_ground(Vector3.UP * (p.R + 900)); t.wait_to_finish(); eq(size[1], size[0], "ほかの糸が鍵を持つ間は、列に足さない")
