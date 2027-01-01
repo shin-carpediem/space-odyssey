@@ -13,7 +13,7 @@ const KINDS := {
 	"泥甲獣": ["でいこうじゅう", "loam", "2b241e", "ffb35a", 14.0, 800.0, 3.4],
 	# 地平に立つ、山のような一体
 	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0],
-	# 規格外。山そのものの姿をした、高さ740mほどの一体。手も足もなく、山のまま地を割って進む。大地や海が山のように盛り上がって、その中から立ち上がる
+	# 規格外。山そのものの姿をした、高さ740mほどの一体。手も足もなく、山のまま地を割って進む。大地が山のように盛り上がって、その中から立ち上がる。陸にだけ出る
 	"山嶽": ["さんがく", "massif", "6a6d5e", "ffb45a", 125.0, 9000.0, 14.0]}
 # 大きさの倍率。KINDS の大きさに掛かる。技の大きさに見合うように、ここだけで変える。速さはこの平方根だけ増え、歩みはそのぶんゆっくりになる
 # 番兵の姿は、遺構の石室の天井に触れない、いちばん大きい倍率 (tests/assault_ward.gd が、体の点を一つずつ確かめる)
@@ -21,6 +21,7 @@ const GROW := {"石番兵": 1.35, "氷晶兵": 1.35, "鋼球兵": 1.35, "懸層�
 const BOSS := "巨神"
 const BRIEF := 1.3   # 鉱脈蛇と泥甲獣は早く去るので、そのぶん次までの間をあける。出会う回数を増やさないため
 const VAST := "山嶽"
+const VAST_FAR := 870.0; const SKIRT := 600.0   # 規格外の巨体が立ち上がる所までの隔たり / その裾の半径
 const RISE := 10.0             # 規格外の巨体が立ち上がりきるまでの秒
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
 const SPAN := 2.6              # 裂け目のまわりで景色が乱れる幅。暗がりのまわりの幅の何倍か
@@ -66,24 +67,20 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 			g.shake = maxf(g.shake, 1.2)).set_delay(f.held)
 	return f
 
-# 規格外の巨体は、裂け目からではない。大地や海が山のように盛り上がり、それを割って立ち上がる
+# 規格外の巨体は、裂け目からではない。大地が山のように盛り上がり、それを割って立ち上がる
 func _swell(p: Planet, f: Foe) -> void:
-	var up := f.pos.normalized(); var wet := p.height(up) < p.sea; var r := f.big() * 3.3; var high := f.big() * f.tall * .4; var base := up * (p.R + p.ground(up) - 2)
+	var up := f.pos.normalized(); var r := f.big() * 3.3; var high := f.big() * f.tall * .4; var base := up * (p.R + p.ground(up) - 2)
 	var dome := MeshInstance3D.new(); p.add_child(dome)
-	if wet: dome.mesh = Fx._keep("asteroid", Magic._asteroid); dome.material_override = Themes.mat(Color(.16, .36, .46), 0, 0, .12)   # でこぼこの山なりに
-	else: dome.mesh = _sod(Transform3D(Fx.toward(up).scaled_local(Vector3(r, high, r)), base)); dome.material_override = Shape.shader("rubble", {"soil": 1.0, "turf": _turf(p, up)})
-	var b := Fx.toward(up); var chip := Color(.6, .68, .72) if wet else Color(.4, .36, .32); var side := up.cross(f.fwd); var speed := f.big() * .8
+	dome.mesh = _sod(Transform3D(Fx.toward(up).scaled_local(Vector3(r, high, r)), base)); dome.material_override = Shape.shader("rubble", {"soil": 1.0, "turf": _turf(p, up)})
+	var side := up.cross(f.fwd); var speed := f.big() * .8
 	f.tree_exiting.connect(dome.queue_free)   # 巨体が消えたら、盛り上がりも残さない
-	Fx.flow(dome, func(q):
-		if wet: dome.transform = Transform3D(b.scaled_local(Vector3(r * (.6 + .4 * q), maxf(high * pow(sin(PI * q), .7), .01), r * (.6 + .4 * q))), base)
-		else: dome.position = up * high * (pow(sin(PI * q), .7) - 1) * 1.3,
-		RISE).tween_callback(dome.queue_free)
+	Fx.flow(dome, func(q): dome.position = up * high * (pow(sin(PI * q), .7) - 1) * 1.3, RISE).tween_callback(dome.queue_free)
 	var steps := []
-	for i in int(RISE): steps.append([1.0 if i else .05, func():   # 盛り上がる間じゅう、土砂か水しぶきが噴き、地が揺れる
+	for i in int(RISE): steps.append([1.0 if i else .05, func():   # 盛り上がる間じゅう、土砂が噴き、地が揺れる
 		g.shake = maxf(g.shake, 2.2)
-		for j in 3: Shape.spray(p, base + up * high * .3 + side.rotated(up, randf() * TAU) * r * randf_range(.2, .8), chip, 50, speed, 3.0, up, 2)])
+		for j in 3: Shape.spray(p, base + up * high * .3 + side.rotated(up, randf() * TAU) * r * randf_range(.2, .8), Color(.4, .36, .32), 50, speed, 3.0, up, 2)])
 	Fx.script(dome, steps)
-	g.hud.say("海が山のように盛り上がり、途方もない巨体が立ち上がる" if wet else "大地が山のように盛り上がり、途方もない巨体が立ち上がる", 6)
+	g.hud.say("大地が山のように盛り上がり、途方もない巨体が立ち上がる", 6)
 
 # 割れて持ち上がる地面。模様が伸び縮みしないよう、頂点は星の座標で持ち、体ごと上げ下げする
 static func _sod(to: Transform3D) -> ArrayMesh:
@@ -166,13 +163,20 @@ static func _hush(to: Node3D, at: Vector3, up: Vector3, wide: float) -> void:
 
 # 次に現れるものを選び、支度を頼む。もう出番なら、支度の分だけ延ばす
 func _ripen(p: Planet, up: Vector3) -> void:
-	ripe = VAST if randf() < rare and not list.any(func(f): return f.kind == VAST) else Haunts.pick(p, up)   # 規格外の巨体だけは、まれに。陸にも海にも現れる
+	ripe = VAST if randf() < rare and not list.any(func(f): return f.kind == VAST) and _berth(p, up) != Vector3.ZERO else Haunts.pick(p, up)   # 規格外の巨体だけは、まれに。裾まで陸に収まる所があれば
 	if wait < 0: wait = 0; late = p
 	_need = steps(ripe) + _loose(p, up); g.prewarm.want(_need, wait)
 # 出してよいか。支度の間に別の土地へ移っていたら、選び直して、その支度が済むまで待つ。待つのは1回だけなので、歩き続けても、技を放ち続けても、いつかは出る
 func _come(p: Planet, up: Vector3) -> bool:
-	if late != p and ripe != VAST and not Haunts.here(p, up, ripe): _ripen(p, up)
+	if late != p and not (_berth(p, up) != Vector3.ZERO if ripe == VAST else Haunts.here(p, up, ripe)): _ripen(p, up)
 	return late != p or g.prewarm.ready(_need) or wait < -AHEAD
+# up に立つ人から見て、規格外の巨体が裾まで陸に収まる向き。まわりが海ばかりなら ZERO
+static func _berth(p: Planet, up: Vector3) -> Vector3:
+	var turn := randf() * TAU; var side := up.cross(Vector3(.3, .7, .64)).normalized()
+	for i in 8:
+		var s := side.rotated(up, turn + i * TAU / 8); var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT / p.R   # 裾の縁と、その内側も見る
+		if p.height(mid) > p.sea + 1 and range(8).all(func(j): var o := out.rotated(mid, j * TAU / 8); return [1.0, .7, .4].all(func(k): return p.height((mid + o * k).normalized()) > p.sea + 1)): return s
+	return Vector3.ZERO
 static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != VAST and n not in WARDS)
 
 # me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸にだけ出る
@@ -185,12 +189,11 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and p.gloom_at(me) == 0 and not p.in_city(me.normalized()) and _come(p, me.normalized()):
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
 		wait = randf_range(60, 132) * (.6 if night else 1.0)
-		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var form := ripe; var k := Haunts.kind_of(form); ripe = ""; late = null
 		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
-		var god := k == BOSS; var vast := k == VAST; var dir := (up + side * (870.0 if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層は見上げる高さなので、離れて現れる
-		if (vast or p.height(dir) > p.sea + 1 and p.solid(dir) < p.height(dir) + 1) and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 590 if vast else 170 if god else 45) and not p.ruin_near(dir * p.R, 910 if vast else 560 if god else 210):
+		var god := k == BOSS; var vast := k == VAST; var side := _berth(p, up) if vast else up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU); var dir := (up + side * (VAST_FAR if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層は見上げる高さなので、離れて現れる
+		if side != Vector3.ZERO and p.height(dir) > p.sea + 1 and p.solid(dir) < p.height(dir) + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 590 if vast else 170 if god else 45) and not p.ruin_near(dir * p.R, 910 if vast else 560 if god else 210):
 			spawn(p, form, dir * (p.R + p.ground(dir)), -side)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 	for f in list.duplicate():
