@@ -70,8 +70,8 @@ static func _floor(s: Arcana.Stage, at: Vector3) -> Vector3: return s.basis.inve
 
 static func fire(a: Arcana) -> void:
 	var s := a._stage(SPAN + 1.5 + SCAR + .5); s.burn = 0; var g := a.g; var k := s.k; var foe := _foe(s, g); var fly := fly_time(s); var close := SPAN + TAIL + GAP * (LAST - 1) + fly * DASH; var burst := close + BURST; var long := burst + SCAR   # close: 締めの最後が届く時
-	var span := maxf(foe.girth * .38, foe.tall * .35) * foe.big() / Arcana.BIG if foe else wide * .4   # 締めで割れる広がり。山の巨体では、見える幅の三分の一ほど
 	var wide := clampf(s.dist * .3, 12, 60) / Arcana.BIG * minf(k / 5.6, 1.3)   # 当たる所の広がり
+	var span := maxf(foe.girth * .38, foe.tall * .35) * foe.big() / Arcana.BIG if foe else wide * .4   # 締めで割れる広がり。山の巨体では、見える幅の三分の一ほど
 	var rows := plan(s, g.cam, g.mode == Game.Mode.FLY, foe, wide); var ground := rows.filter(func(q): return not q[7]); if ground.is_empty(): ground = rows
 	var rush := maxf(log(maxf(s.dist / Arcana.BIG / 4.5, 2)) * 1.1, .5)   # 手前では大きく、奥へ行くほど小さく、途切れずに続いて見えるよう、飛ぶほど速くなる割合
 	var arrows := _many(Fx._keep("dart", dart), Shape.shader("volley", {"lit": Settings.flash, "rush": rush}), MANY); arrows.material_override.render_priority = 5; s.add_child(arrows)   # 空の霞や雲より後に描く。先に描くと、霞んで白くとける
@@ -82,7 +82,7 @@ static func fire(a: Arcana) -> void:
 	var gush := []; var tip: Array = rows[-1]; var out: Vector3 = tip[4]; var side := out.cross(Vector3.RIGHT if absf(out.x) < .8 else Vector3.UP).normalized()
 	for i in GUSH: gush.append([burst + randf() * .12, 0.0, Vector3.ZERO, tip[3] + side.rotated(out, randf() * TAU) * span * .8 * sqrt(randf()) + out * span * .04, out, span * randf_range(.2, .42), 0.0, false])
 	var bits := _bits(s, rows + gush); var rifts := _fracture(s, foe, Transform3D(Basis(side, out.cross(side), out) * span, tip[3]), Vector3(close - GAP * (LAST - 1), close, burst), arrows) if foe else []
-	 var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := (s.global_transform.affine_inverse() * foe.global_transform).affine_inverse() if foe else Transform3D()
+	var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := (s.global_transform.affine_inverse() * foe.global_transform).affine_inverse() if foe else Transform3D()
 	Fx.flow(s, func(q: float):
 		var age := q * long; var on := smoothstep(0, .15, age) * smoothstep(burst + .5, burst + .1, age); dusk.visible = on > 0; Fx.put(dusk, "dark", on * sink); g.heavens.shade(1 - on); if low: _sweep(g.cam.global_position, smoothstep(0, .15, age) * smoothstep(SPAN + TAIL + .5, SPAN + TAIL + .3, age))   # 矢が通り過ぎたら、すぐ元の色に
 		Fx.put(arrows, "age", age); Fx.put(arrows, "shift", g.cam.global_position - s.to_global(was))
