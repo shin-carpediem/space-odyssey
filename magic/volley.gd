@@ -23,7 +23,7 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 		var thin := skin.filter(func(v): return absf((v[0] - heart).dot(right)) < high * .3); if thin.size() > 20: skin = thin   # 横へは散らさず、一つの流れのまま当てる
 	var out := []; var m := 1 / Arcana.BIG   # m: 1 m を舞台の長さに
 	for i in MANY:
-		var last := i >= MANY - LAST; var u := (i - FIRST) / float(MANY - FIRST - LAST); var t0: float = i * .05 if i < FIRST else SPAN + .05 + (i - MANY + LAST) * .05 if last else lerpf(FIRST * .05, SPAN, u)
+		var last := i >= MANY - LAST; var u := (i - FIRST) / float(MANY - FIRST - LAST); var t0: float = i * .05 if i < FIRST else SPAN + .02 + (i - MANY + LAST) * .075 if last else lerpf(FIRST * .05, SPAN, u)
 		# 生まれる所: 画面のすぐ外。奥行きはばらばらで、列にも輪にもならない
 		var deep := (6.0 if last else 2 * pow(5.0, randf())) * (2.0 if fly else 1.0) * m; var side := 1.0 if (i - i / OVER) % 2 else -1.0; var from := eye
 		if i % OVER == OVER - 1 and not last: from += ahead * deep + top * deep * tall * randf_range(1.02, 1.35) + right * deep * (fmod(i * .618034, 1.0) * 1.8 - .9)
@@ -60,7 +60,7 @@ static func fire(a: Arcana) -> void:
 		if f and f.dying < 0:   # 当たる所は、のけぞる体についていく
 			var now := s.global_transform; var moved := now.affine_inverse() * f.global_transform * home; Fx.put(arrows, "pose", now * moved * now.affine_inverse())
 			for n in bits: n.transform = moved
-		elif mark: arrows.visible = age < SPAN + .3 + fly   # 倒れた体には、跡を残さない
+		elif mark: arrows.visible = age < SPAN + .4 + fly   # 倒れた体には、跡を残さない
 		for n in bits: Fx.put(n, "age", age), long).tween_callback(arrows.queue_free)
 	a._launch(s); a._say(s, [[0.0, "flurry", s.grip(), .8], [fly, "burst", Vector3.ZERO, .6], [SPAN * .6, "crumble", Vector3.ZERO, .6], [SPAN + .05 + fly, "burst", Vector3.ZERO, 1.0, .85]])
 	var steps := []
@@ -68,7 +68,7 @@ static func fire(a: Arcana) -> void:
 		a._shake(.5); if not s.p: return
 		a._hit(s, s.position, wide * Arcana.BIG, MIGHT * k)
 		var at: Vector3 = ground[i * (ground.size() - 1) / (WAVES - 1)][3]; a._smite(s, Vector3(at.x, 0, at.z), wide * .55, false, 0.0)])   # 壊すのは、そのあたりに落ちた分だけ
-	for i in CLOSE.size(): steps.append([SPAN * .1 + .03 if i == 0 else .2, func(): a._shake(1.2); if s.p: a._hit(s, s.position, wide * Arcana.BIG, CLOSE[i] * k)])
+	for i in CLOSE.size(): steps.append([SPAN * .1 + .03 if i == 0 else .3, func(): a._shake(1.2); if s.p: a._hit(s, s.position, wide * Arcana.BIG, CLOSE[i] * k)])
 	steps.append([.1, func(): _peck(a, s, wide * Arcana.BIG); g.progress.save_soon()])
 	Fx.script(s, steps)
 
