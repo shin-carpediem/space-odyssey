@@ -21,10 +21,10 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 	var view := cam.get_viewport().get_visible_rect().size; var tall := tan(deg_to_rad(cam.fov) / 2); var broad := tall * clampf(view.aspect(), 1.3, 2.2)   # 画面の端までの、奥行き 1 あたりの幅
 	var up := (inv * (cam.global_position - s.p.global_position)).normalized() if s.p else top; var flat := (ahead - up * ahead.dot(up)).normalized()   # flat: 地面に沿った奥
 	var skin := body(foe, s, eye) if foe else []; var long := fly_time(s); var heart := _floor(s, Vector3.ZERO) if s.p else Vector3.ZERO; var face := Vector3.UP
-	var low := Vector2.INF; var high := -Vector2.INF   # 目から見た的の広がり
+	var least := Vector2.INF; var most := -Vector2.INF   # 目から見た的の広がり
 	skin = _seen(skin, eye, right, top, ahead)
-	for q: Array in skin: low = low.min(q[2]); high = high.max(q[2])
-	var half := (high - low) / 2; var mid := low + half
+	for q: Array in skin: least = least.min(q[2]); most = most.max(q[2])
+	var half := (most - least) / 2; var mid := least + half
 	if skin: var q: Array = skin.reduce(func(a, b): return b if b[2].distance_squared_to(mid) < a[2].distance_squared_to(mid) else a); heart = q[0]; face = q[1]
 	var out := []; var m := 1 / Arcana.BIG   # m: 1 m を舞台の長さに
 	# 束ごとの当たる所: 的の中ほどから、束の来る側へずらした所のまわり。隣の矢と向きがそろい、流れが交わらない
