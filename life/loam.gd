@@ -13,7 +13,7 @@ func _init(k: String, at: Vector3, face: Vector3) -> void:
 func _enter_tree() -> void:
 	_p = get_parent() as Planet
 	if not _p: return
-	var mi: MeshInstance3D = find_children("*", "MeshInstance3D", true, false)[0]; _mat = mi.get_surface_override_material(0).duplicate(); mi.set_surface_override_material(0, _mat); skin = _mat; _eyes = mi.get_active_material(1); Beasts.dye(_mat, _p, pos.normalized(), form); _dirt = Clods.dirt(_p, pos.normalized(), form); _mud = Clods.goo(_p, pos.normalized(), form, Haunts.FORMS.get(form, {}).get("look", {}).get("muck", 1.0)); _damp = Haunts.FORMS.get(form, {}).get("look", {}).get("wet", 0.0)
+	var mi: MeshInstance3D = find_children("*", "MeshInstance3D", true, false)[0]; _mat = mi.get_surface_override_material(0).duplicate(); mi.set_surface_override_material(0, _mat); skin = _mat; _eyes = mi.get_active_material(1); Beasts.dye(_mat, _p, pos.normalized(), form); _dirt = Clods.dirt(_p, pos.normalized(), form); var look: Dictionary = Haunts.FORMS.get(form, {}).get("look", {}); _mud = Clods.goo(_p, pos.normalized(), form, look.get("muck", 1.0)); _damp = look.get("wet", 0.0)
 	var bits := find_child("bits", true, false) as MeshInstance3D
 	if bits: for i in bits.mesh.get_surface_count(): _coats.append(bits.mesh.surface_get_material(i).duplicate()); bits.set_surface_override_material(i, _coats[-1])
 	_dust = Clods.plume(big() * .55, Beasts.soils(_p, pos.normalized())[0].lerp(Color(.5, .46, .4), .3)); _dust.emitting = false; _p.add_child(_dust)
@@ -172,7 +172,7 @@ func live(g: Game, me: Vector3, dt: float) -> void:
 	_dust.color.a = .75 if act == "roll" else 1.0   # 転がる間は、背の板が見えるように、少し薄く
 	if busy: g.shake = maxf(g.shake, .55 * near)
 	if busy and _step < 0:
-		_step = .3; if heavy: Clods.burst(_p, _dirt, pos + fwd * big() * (2.0 if act == "rush" else 0.0), 10 if _aim.is_empty() else 26, big() * (1.4 if _aim.is_empty() else 2.0), big() * (.12 if _aim.is_empty() else .22), 1.6 if _aim.is_empty() else 2.2); Clods.splat(_p, _mud, pos + up * big() * (.25 if act == "roll" else .5), 34, big() * (1.5 if act == "roll" else 1.9), big() * .085)
+		_step = .3; var hunts := striking(); if heavy: Clods.burst(_p, _dirt, pos + fwd * big() * (2.0 if act == "rush" else 0.0), 26 if hunts else 10, big() * (2.0 if hunts else 1.4), big() * (.22 if hunts else .12), 2.2 if hunts else 1.6); Clods.splat(_p, _mud, pos + up * big() * (.25 if act == "roll" else .5), 34, big() * (1.5 if act == "roll" else 1.9), big() * .085)
 		g.magic._break(_p, Force.new(_p, _p.cities).targets(pos + fwd * big(), big() * 1.4).filter(func(t): return t.kind in [Fragile.TREE, Fragile.ROCK] and not _p.in_city(t.at.origin.normalized())), false)
 	if heavy and act == "roll" and int(_t * 14) != _mark: _mark = int(_t * 14); Clods.smear(_p, _mud, pos, Vector2(1.5, .75) * big(), fwd, 30, big() * .13, .05); Clods.burst(_p, _dirt, pos - fwd.cross(up) * _side * big() * .7, 8, big() * .7, big() * .14, 1.2)   # 押しつぶされた草の上に、泥が残る
 	if shed > _was_shed and int(shed * 20) != int(_was_shed * 20): Clods.burst(_p, _dirt, heart(), 10, big() * 1.0, big() * .16, 1.6); Clods.splat(_p, _mud, heart(), 20, big() * 1.0, big() * .06)
