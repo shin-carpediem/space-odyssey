@@ -69,7 +69,7 @@ func glimpses() -> void:
 
 # 手もとの灯りの対象から外すのは、光を受けない物だけで、漏れもないこと。漏れると、灯りが点く瞬間に描き方が作り直される。層が 0 の物は、まだ描かない物 (Ahead)
 func lamped(what: String) -> void:
-	var all := root.find_children("*", "GeometryInstance3D", true, false); var bad := all.filter(func(n): return n.layers and Shape.glows(n) != (n.layers == Shape.UNLIT))
+	var all := root.find_children("*", "GeometryInstance3D", true, false); var bad := all.filter(func(n): return n.layers and Shape.glows(n) != (n.layers == Shape.UNLIT) and (n.is_visible_in_tree() or not g.cam.is_ancestor_of(n)) and not (g.prewarm._root and g.prewarm._root.is_ancestor_of(n)))   # カメラの下で、隠してあるのは済んだ支度、_root はいまの支度 (prewarm.gd)
 	check(bad.is_empty() and all.any(func(n): return Shape.glows(n)), "%s: 灯りの対象が正しい %d 個のうち、違う物 %s" % [what, all.size(), bad.slice(0, 5)])
 	check(not (g.lamp.light_cull_mask & Shape.UNLIT) and g.lamp.light_cull_mask & 1, "灯りは、光を受ける物だけを照らす")
 

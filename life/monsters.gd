@@ -113,15 +113,22 @@ static func _clods() -> Array:   # 色の赤は、割れ目の深さ
 
 static func guard(p: Planet, i: int) -> String: return WARDS[(p.body.seed + i) % WARDS.size()]   # i 番目の遺構の番人
 
+# 遺構へ近づいた時に止まる物の支度: 番人の体と、蔦の影。ほかは遠くから見えているので、world/ahead.gd が済ませる
+const SOON := 2500.0; const DOOR := 65.0   # 支度を頼む近さ / 支度が済まなくても番人を出す近さ。石室の中にいるので、外からはほとんど見えない。鳥は 5 秒ほどで来るので、間に合わないことがある
+func _hall(k: String) -> Array:   # 支度の前に星を離れてもよいように、遺構そのものには触れない
+	var ivy := func() -> Node3D: var n := MeshInstance3D.new(); n.material_override = Flora.woodland(Color.BLACK); n.mesh = Flora._cards([[Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.BACK, Color.WHITE]], n.material_override)[0]; return n
+	return Prewarm.steps(Ward.new.bind(g, null, g, k, "")) + Prewarm.steps(ivy).filter(func(s): return s[0].ends_with(" 影"))
+
 # 遺構の輪の中心に、番人が像のように眠っている。近づくか打つと目を覚ます
 func _wards(p: Planet, me: Vector3, dt: float) -> void:
 	var beside := false
 	for i in p.ruins.size():
 		var n := p.ruins[i]; var key := "%d:%d:%d" % [p.sys_id, p.body.index, i]
+		if n.position.distance_to(me) < SOON and not n.has_meta("asked"): n.set_meta("asked", _hall(guard(p, i))); g.prewarm.also(n.get_meta("asked"))
 		if n.position.distance_to(me) > 260: continue
 		var here := list.any(func(f): return f.ward == key and (f.dying < 0 or p.scars.wards.has(key)))
 		beside = true; if p.scars.wards.has(key) and not here: Crypt.tell(n, Vector4.ZERO, Vector3.ZERO, move_toward(Crypt.lines, 1.9, dt * .7))   # 番人のいなくなった石室は、壁の光の筋が静かに明るくともる
-		if p.scars.wards.has(key) or here: continue
+		if p.scars.wards.has(key) or here or n.position.distance_to(me) > DOOR and not g.prewarm.ready(n.get_meta("asked")): continue
 		var f := Ward.new(g, p, n, guard(p, i), key)
 		p.add_child(f); list.append(f); f.tick(p, n.position + n.basis.z, 0)
 	if not beside: Crypt.leave()
