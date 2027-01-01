@@ -67,6 +67,7 @@ func towering() -> bool: return base > 15   # 地平に立つ、山のような�
 func heart() -> Vector3: return pos + pos.normalized() * big() * .9    # 狙う所
 func crown() -> Vector3: return pos + pos.normalized() * (big() * tall + .4)   # 名札を出す所
 
+func open_to(_from: Vector3) -> bool: return true   # from から放った大きな技が届くか。閉じた場所の相手は、壁にさえぎられずに見通せる時だけ
 # 中だけの技 (magic/close.gd) が当たる所: [体の面の上の点, 面の外への向き]。look は人の見ている向き
 func face_at(eye: Vector3, _look: Vector3) -> Array[Vector3]: var d := (eye - heart()).normalized(); return [heart() + d * big() * .62, d]
 var reeling := 0.0        # 足もとを突き上げられて、よろめいている残り秒 (Close._reel)
