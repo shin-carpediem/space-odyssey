@@ -106,6 +106,9 @@ void fragment(){
 		if(crag>0.0){
 			vec3 w=pow(a,vec3(6.0)); w/=w.x+w.y+w.z; vec3 u=p*0.021, v=p.yzx*0.12; ff=texture(ground,v.yz).b*w.y+texture(ground,v.zx).b*w.z+texture(ground,v.xy).b*w.x; f=texture(ground,u.yz).b*w.x+texture(ground,u.zx).b*w.y+texture(ground,u.xy).b*w.z;
 			c*=mix(1.0,0.52+0.48*f+0.56*ff,crag); if(near>0.0) c*=mix(1.0,0.7+0.6*vnoise(p*3.0),near); wall=(f*2.4*smoothstep(1500.0,250.0,dist)+ff*0.55*mid)*crag;
+			if(strata>0.0&&near>0.0){ // 石柱 (pillars.gd) のそば: 手の届く近さでも、割れた面とひびが読める
+				vec3 k=p.yzx*0.47; float fine=texture(ground,k.yz).b*w.y+texture(ground,k.zx).b*w.z+texture(ground,k.xy).b*w.x, cr=splits(p*vec3(0.7,1.1,0.7),(fine-0.5)*0.07+(ff-0.5)*0.10,0.012);
+				c*=mix(1.0,(0.50+0.95*fine)*(1.0-0.45*cr),near); wall+=(fine*0.10-cr*0.03)*near; }
 		}else{
 			f=fbm(p*2.4); ff=mid>0.0?fbm(p*9.0):0.5; float fg=near>0.0?fbm(p*38.0):0.5; float cr=mid>0.0?splits(p*0.55,abs(fract(vnoise(p*1.3)*2.0)-0.5)*0.14+(ff-0.5)*0.03,0.012+dist*0.00025):0.0; // ひびは細く、縁をざらつかせる。太くなめらかだと大理石の筋に見える
 			c*=mix(0.55,1.35,f)*mix(1.0,0.75+0.5*ff,mid)*mix(1.0,0.7+0.6*fg,near)*(1.0-0.4*cr*mid); h=(f*0.12+ff*0.04-cr*0.03)*mid+fg*0.012*near;
