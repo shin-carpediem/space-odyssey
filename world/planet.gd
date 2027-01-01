@@ -29,7 +29,7 @@ var n_crater := FastNoiseLite.new()
 var n_rift := FastNoiseLite.new()   # 水晶の星の、割れ目からの隔たり
 var mat: ShaderMaterial
 var atmo_mat: ShaderMaterial
-var glaciers: PackedVector3Array = []   # 氷河の場所。夜のオーロラと吹雪が、まわりに出る (heavens.gd)
+var glaciers: PackedVector3Array = []   # 氷河の場所。吹雪が、まわりに出る (heavens.gd)
 var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)。ほかの星では、野に立つ異物 (marvels.gd)
 var rocks: Footing           # 自然遺産と異物の上の、立つ面 (footing.gd)
 var pools: Array[Falls.Site] = []   # 地球の滝 (falls.gd)
@@ -149,7 +149,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		mat.set_shader_parameter("road_glow", th.glow)
 		mat.set_shader_parameter("lanes", 1.0 if body.theme in ["earth", "cyber", "future"] else 0.0)
 	if body.has_sea() and not body.gem:   # 水晶の星の海は、地形そのもの (Gem.land)
-		sphere(R + sea, Shape.shader("water", {"col": Shape.v3(body.water)}), 256).material_override.render_priority = -2   # 地球の靄 (shaders/mist.gdshader) を水面にも重ねるため、先に描く
+		sphere(R + sea, Shape.shader("water", {"col": Shape.v3(body.water)}), 256).material_override.render_priority = -2   # 透ける物の中で、先に描く
 	if body.clouds > 0:
 		var cl := sphere(R + amp * 1.9, Shape.shader("clouds", {"cover": body.clouds, "seed": float(body.seed % 50), "sea": R + sea if body.has_sea() and not body.gem else 0.0, "tint": Shape.v3(body.atmo.lerp(Color.WHITE, .75))}), 96)
 		cl.material_override.render_priority = 1  # 海(同じ中心の半透明)より後に描く

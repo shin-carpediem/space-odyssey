@@ -1,6 +1,6 @@
 extends RefCounted
 # 決まったカメラから世界の見た目を撮り、そのつどコマ時間も測る。変える前と後で同じ画を見比べるために。
-# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花を、同じ所の昼と夕で) か SET=light (同じ場所の朝・昼・夕・夜) か SET=small (夕の岩山・薄明の星・赤い岩・遠くの海) か SET=walk (森と参道を歩く連写と、老木の幹の間近) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,夜 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
+# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花) か SET=small (岩山・赤い岩・遠くの海) か SET=walk (森と参道を歩く連写と、老木の幹の間近) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,岸 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
 var t: ShotStage; var g: Game; var only: PackedStringArray
 
 func run(stage: ShotStage) -> void:
@@ -10,7 +10,6 @@ func run(stage: ShotStage) -> void:
 		"earth": await earth()
 		"aged": await aged()
 		"move": await move()
-		"light": await light()
 		"walk": await walk()
 		"small": await small()
 		_: await worlds()
@@ -44,7 +43,7 @@ func frame(n: String, p: Planet, at: Vector3, fwd: Vector3, head: Vector3, up_m:
 func tick(p: Planet, alt: float) -> void:
 	g.near = p; g.alt = alt; g.clock = 100.0; RenderingServer.global_shader_parameter_set("game_time", 100.0)
 	g.heavens.crypt = p.dusk_at(g.cam.position - p.position) * .4 if p.landable else 0.0; g.heavens.shelter = p.gloom_at(g.cam.position - p.position) if p.landable else 0.0   # main.gd と同じ
-	g.heavens.shoot = 0; g.heavens.update(g.cam.position, p, alt, g.star.position, Galaxy.SUN, g.planets)
+	g.heavens.lead(g.star, p, g.cam.position); g.heavens.update(g.cam.position, p, alt, g.star.position, Galaxy.SUN, g.planets)
 	for q in g.planets: q.update_lod(g.cam.position - q.position, 100.0)
 
 func sun_of(p: Planet) -> Vector3: return (g.star.position - p.position).normalized()
@@ -59,7 +58,6 @@ func find(p: Planet, ok: Callable) -> Vector3:
 func earth() -> void:
 	var p := t.planet("地球"); var s := sun_of(p); var E := Planet.Eco
 	var land := func(e: int, lo: float, hi: float) -> Vector3: return find(p, func(d): return d.dot(s) > lo and d.dot(s) < hi and p.ecotope(d) == e and p.normal_at(d).dot(d) > .97)
-	var dusk := find(p, func(d): return d.dot(s) > .03 and d.dot(s) < .16 and p.height(d) > p.sea + 8 and absf(d.y) < .8 and p.normal_at(d).dot(d) > .97)
 	await view("01草原", p, land.call(E.GRASS, .55, .85), 1.75, 30, -4)
 	await view("02森", p, land.call(E.FOREST, .5, .8), 1.75, 0, 0)
 	await view("03足もと", p, land.call(E.GRASS, .55, .85), 1.75, 30, -50)
@@ -71,51 +69,42 @@ func earth() -> void:
 	await view("08岩山の中腹", p, steep.call(.4, .8), 60, 0, -12)
 	await view("09山地400m", p, steep.call(.4, .8), 400, 120, -22)
 	await view("10海岸1200m", p, find(p, func(d): return d.dot(s) > .5 and p.ecotope(d) == E.SHORE), 1200, 0, -35)
-	await view("11夕の草原", p, dusk, 1.75, 0, 0)
-	var de := dusk; var side := de.cross(Vector3.UP).normalized(); var to := s.slide(de).normalized()
-	await view("12夕日へ", p, de, 12, rad_to_deg(side.signed_angle_to(to, de)), 2)
-	await view("13夕の山", p, steep.call(.05, .3), 250, 60, -15)
-	await view("14夜の草原", p, land.call(E.GRASS, -.9, -.4), 1.75, 0, 8)
 	await view("15上空6km", p, (s + Vector3(.2, .5, .1)).normalized(), 1500, 40, -28)
 	var o := (s + s.cross(Vector3.UP) * .6 + Vector3(0, .35, 0)).normalized()
 	await view("16軌道の昼", p, o, 7000, 0, -90, 55)
 	await view("17軌道の縁", p, (s + s.cross(Vector3.UP) * 3 + Vector3(0, .3, 0)).normalized(), 900, 180, -20)
-	await view("18軌道の明暗境", p, (s * .1 + s.cross(Vector3.UP) + Vector3(0, .3, 0)).normalized(), 7000, 0, -90, 55)
-	await view("19軌道の夜", p, (-s + s.cross(Vector3.UP) * .9 + Vector3(0, .5, 0)).normalized(), 5000, 0, -90, 55)
 	await view("20街", p, p.cities[0].at(6, Themes.CELL * 1.5).origin, 1.75, 90, -8)
 
 # 日を動かして、dir の地平から deg 度の高さに置く。az は dir のまわりの向き (度)
 func sun_at(p: Planet, dir: Vector3, deg: float, az: float) -> void:
 	var side := dir.cross(Vector3.UP).normalized().rotated(dir, deg_to_rad(az))
-	g.star.position = p.position + (side * cos(deg_to_rad(deg)) + dir * sin(deg_to_rad(deg))) * g.star.position.distance_to(p.position); relight(p)
+	g.star.position = p.position + (side * cos(deg_to_rad(deg)) + dir * sin(deg_to_rad(deg))) * g.star.position.distance_to(p.position)
 
-# 長い時がたった跡。遺構と森と草花を、同じカメラで昼と夕に撮る
+# 長い時がたった跡。遺構と森と草花
 func aged() -> void:
 	var p := t.planet("地球"); var s := sun_of(p); var E := Planet.Eco
 	var land := func(e: int) -> Vector3: return find(p, func(d): return d.dot(s) > .5 and d.dot(s) < .8 and p.ecotope(d) == e and p.normal_at(d).dot(d) > .97)
 	var wood: Vector3 = land.call(E.FOREST); var field: Vector3 = land.call(E.GRASS); var edge: Vector3 = land.call(E.EDGE)
-	for q in [["昼", 48.0, 60.0], ["夕", 7.0, 60.0]]:
-		for i in p.ruins.size():   # [名前, 立つ所 (遺構の座標), 見る所]
-			var n := p.ruins[i]; var up := n.basis.y; sun_at(p, up, q[1], q[2] if i == 0 else 200.0)
-			for c in [["遠く", Vector3(70, 1.75, 150), Vector3(0, 16, 0)], ["参道", Vector3(3, 1.75, 104), Vector3(-2, 11, 0)], ["折れ柱", Vector3(19, 1.75, 76), Vector3(4, 3, 58)], ["基壇", Vector3(58, 1.75, 22), Vector3(38, 3, 2)], ["列柱", Vector3(41.5, 3.2, 14), Vector3(20, 9, 48)], ["壁", Vector3(-46, 3.2, 14), Vector3(-39, 6, -2)], ["奥", Vector3(0, 3.2, 26), Vector3(0, 9, -20)]]:
-				if c[0] == "奥" and q[0] == "夕": continue
-				var at: Vector3 = n.position + n.basis * Vector3(c[1].x, 0, c[1].z); var d := at.normalized(); var high: float = maxf(p.R + p.ground(d) + 1.75, n.position.length() + c[1].y if c[1].y > 2 else 0.0)
-				await frame("遺構%d%s_%s" % [i, c[0], q[0]], p, d * high, (n.position + n.basis * c[2] - d * high).normalized(), up, 1.75)
-		sun_at(p, wood, q[1], q[2])
-		for a in 3: await view("森%d_%s" % [a, q[0]], p, wood, 1.75, a * 120.0, 0)
-		await view("森4上_%s" % q[0], p, wood, 45, 0, -12)
-		await view("森5遠く_%s" % q[0], p, wood, 14, 200, 0, 28)
-		await view("森6足もと_%s" % q[0], p, wood, 1.5, 60, -40)
-		var logs := []   # いちばん近い倒木を、三方から
-		for c in p.chunks.values(): if c.props: for n in c.props.get_children(): if n.name == "log": for i in n.multimesh.instance_count: logs.append(n.multimesh.get_instance_transform(i))
-		logs.sort_custom(func(a, b): return a.origin.distance_to(wood * p.R) < b.origin.distance_to(wood * p.R))
-		for i in mini(3, logs.size()):
-			var l: Transform3D = logs[i]; var at: Vector3 = l.origin + l.basis.z.normalized() * 5.5 + l.basis.x.normalized() * (i * 4 - 4); at = at.normalized() * (p.R + p.ground(at.normalized()) + 1.75)
-			await frame("倒木%d_%s" % [i, q[0]], p, at, (l.origin - at).normalized(), l.origin.normalized(), 1.75)
-		sun_at(p, edge, q[1], q[2])
-		await view("林縁_%s" % q[0], p, edge, 1.75, 40, -6); await view("林縁2_%s" % q[0], p, edge, 1.75, 220, -6)
-		sun_at(p, field, q[1], q[2])
-		await view("草0原_%s" % q[0], p, field, 1.75, 30, -4); await view("草1足もと_%s" % q[0], p, field, 1.75, 30, -50); await view("草2花_%s" % q[0], p, field, .6, 30, -12)
+	for i in p.ruins.size():   # [名前, 立つ所 (遺構の座標), 見る所]
+		var n := p.ruins[i]; var up := n.basis.y; sun_at(p, up, 48, 60.0 if i == 0 else 200.0)
+		for c in [["遠く", Vector3(70, 1.75, 150), Vector3(0, 16, 0)], ["参道", Vector3(3, 1.75, 104), Vector3(-2, 11, 0)], ["折れ柱", Vector3(19, 1.75, 76), Vector3(4, 3, 58)], ["基壇", Vector3(58, 1.75, 22), Vector3(38, 3, 2)], ["列柱", Vector3(41.5, 3.2, 14), Vector3(20, 9, 48)], ["壁", Vector3(-46, 3.2, 14), Vector3(-39, 6, -2)], ["奥", Vector3(0, 3.2, 26), Vector3(0, 9, -20)]]:
+			var at: Vector3 = n.position + n.basis * Vector3(c[1].x, 0, c[1].z); var d := at.normalized(); var high: float = maxf(p.R + p.ground(d) + 1.75, n.position.length() + c[1].y if c[1].y > 2 else 0.0)
+			await frame("遺構%d%s" % [i, c[0]], p, d * high, (n.position + n.basis * c[2] - d * high).normalized(), up, 1.75)
+	sun_at(p, wood, 48, 60)
+	for a in 3: await view("森%d" % a, p, wood, 1.75, a * 120.0, 0)
+	await view("森4上", p, wood, 45, 0, -12)
+	await view("森5遠く", p, wood, 14, 200, 0, 28)
+	await view("森6足もと", p, wood, 1.5, 60, -40)
+	var logs := []   # いちばん近い倒木を、三方から
+	for c in p.chunks.values(): if c.props: for n in c.props.get_children(): if n.name == "log": for i in n.multimesh.instance_count: logs.append(n.multimesh.get_instance_transform(i))
+	logs.sort_custom(func(a, b): return a.origin.distance_to(wood * p.R) < b.origin.distance_to(wood * p.R))
+	for i in mini(3, logs.size()):
+		var l: Transform3D = logs[i]; var at: Vector3 = l.origin + l.basis.z.normalized() * 5.5 + l.basis.x.normalized() * (i * 4 - 4); at = at.normalized() * (p.R + p.ground(at.normalized()) + 1.75)
+		await frame("倒木%d" % i, p, at, (l.origin - at).normalized(), l.origin.normalized(), 1.75)
+	sun_at(p, edge, 48, 60)
+	await view("林縁", p, edge, 1.75, 40, -6); await view("林縁2", p, edge, 1.75, 220, -6)
+	sun_at(p, field, 48, 60)
+	await view("草0原", p, field, 1.75, 30, -4); await view("草1足もと", p, field, 1.75, 30, -50); await view("草2花", p, field, .6, 30, -12)
 
 func worlds() -> void:
 	for n in ["金星", "火星", "エウロパ", "トリトン"]:
@@ -142,26 +131,7 @@ func move() -> void:
 # 恒星を動かして、p の dir に立つ人から見た時刻を変える。el: 日の高さ、az: カメラの向き yaw から見た日の方角 (度。左が正)
 func hour(p: Planet, dir: Vector3, yaw: float, el: float, az: float) -> void:
 	dir = dir.normalized(); var f := dir.cross(Vector3.UP).normalized().rotated(dir, deg_to_rad(yaw + az))
-	g.star.position = p.position + (f * cos(deg_to_rad(el)) + dir * sin(deg_to_rad(el))) * 60000; relight(p)
-
-func relight(p: Planet) -> void:
-	for q in g.planets:
-		if q == p or q.landable: for m in q.find_children("*", "MeshInstance3D", false, false): if m.material_override is ShaderMaterial: m.material_override.set_shader_parameter("sun", sun_of(q))
-		if q.mat: q.mat.set_shader_parameter("sun_l", sun_of(q))
-
-func light() -> void:
-	var p := t.planet("地球"); var home := g.star.position - p.position
-	var grass := Vector3(.56226, .595681, -.573609); var wood := Vector3(.834692, -.224606, -.502833)   # 場所は決め打ち。探すと1枚ごとに10秒かかる
-	for c in [["谷", Vector3(.540729, .665566, -.514426), 6, 90, -3], ["山裾", Vector3(-.192243, .5886, .785234), 4, 270, -2], ["草原", grass, 1.75, 30, -2], ["森", wood, 1.75, 0, 0]]:
-		for h in [["1朝", 5, 150], ["2昼", 42, -70], ["3夕", 3, 28], ["4夜", -45, 0]]:
-			hour(p, c[1], c[3], h[1], h[2]); await view(c[0] + h[0], p, c[1], c[2], c[3], c[4])
-	g.star.position = p.position + home; relight(p)   # ここからは、ゲームの中のほんとうの日の向き
-	for c in [["ニューヨーク", Vector3(-.104961, .684458, .721457)], ["リオ", Vector3(.662088, -.148914, .734482)], ["リマ", Vector3(.352812, -.307445, .883743)]]:   # 夜の街を、離れた高みから
-		var d: Vector3 = c[1]; var to: Vector3 = p.cities.reduce(func(a, b): return a if a.center.distance_to(d) < b.center.distance_to(d) else b).center
-		await view("街の灯" + c[0], p, d, 4, yaw_to(d, to), -3)
-	await view("本当の夜の草原", p, Vector3(.6184, -.224058, .753246), 1.75, yaw_to(Vector3(.6184, -.224058, .753246), Vector3(.768, 0, .641)) + 50, 6)
-
-func yaw_to(d: Vector3, to: Vector3) -> float: d = d.normalized(); return rad_to_deg(d.cross(Vector3.UP).normalized().signed_angle_to(to.slide(d).normalized(), d))
+	g.star.position = p.position + (f * cos(deg_to_rad(el)) + dir * sin(deg_to_rad(el))) * 60000
 
 # 地球の森を歩く連写 (下草や倒木が急に現れないか) と、老木の幹・枝の付け根の間近、参道を踏んで歩く足もと
 func walk() -> void:
@@ -191,12 +161,10 @@ func walk() -> void:
 
 # 小さな直しを見比べる。どれも同じカメラで、日だけを動かす
 func small() -> void:
-	var p := t.planet("地球"); var home := g.star.position - p.position; var grass := Vector3(.56226, .595681, -.573609); var vale := Vector3(.540729, .665566, -.514426)
-	hour(p, grass, 30, 3, 28); await view("1夕の岩山", p, grass, 1.75, 38, 6, 35)
-	hour(p, grass, 30, 5, 150); await view("1朝日の当たる岩山", p, grass, 1.75, 38, 6, 35)
-	for el in [6, 0, -4, -8, -12, -20]: hour(p, vale, 90, el, 28); await view("2星%+03d度" % el, p, vale, 6, 90, 24, 85)
+	var p := t.planet("地球"); var home := g.star.position - p.position; var grass := Vector3(.56226, .595681, -.573609)
+	hour(p, grass, 30, 42, 150); await view("1岩山", p, grass, 1.75, 38, 6, 35)
 	var red: Node3D = p.wonders.filter(func(w): return w.get_meta("name") == "ウルル")[0]; var up := red.position.normalized(); var side := up.cross(Vector3.UP).normalized(); var at := (red.position + side * 420).normalized(); at *= p.R + p.ground(at) + 40
-	for h in [["夕", 4, 40], ["朝もや", 5, 200], ["夜", -45, 0]]: hour(p, up, 180, h[1], h[2]); await frame("3赤い岩_" + h[0], p, at, (red.position + up * 20 - at).normalized(), up, 40)
-	g.star.position = p.position + home; relight(p)
+	hour(p, up, 180, 42, 40); await frame("3赤い岩", p, at, (red.position + up * 20 - at).normalized(), up, 40)
+	g.star.position = p.position + home
 	await view("4海岸の上", p, find(p, func(d): return d.dot(sun_of(p)) > .5 and p.ecotope(d) == Planet.Eco.SHORE), 1200, 0, -35)
 	await view("4軌道の海", p, (sun_of(p) + sun_of(p).cross(Vector3.UP) * .6 + Vector3(0, .35, 0)).normalized(), 7000, 0, -90, 55)

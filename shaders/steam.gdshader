@@ -3,7 +3,7 @@ render_mode unshaded,cull_disabled,depth_draw_never,skip_vertex_transform,shadow
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 // 煙突から立ちのぼる蒸気。街じゅうの煙突を一度に描く。こちらを向く板 (x は左右 -1〜1、y は根もとからの高さ 0〜1) に、昇りながらほどける雲を描く
-global uniform float game_time; global uniform vec3 sky_col; global uniform vec3 sky_up; global uniform vec3 air_sun;
+global uniform float game_time; global uniform vec3 sky_col;
 varying float id; varying float far; varying vec2 at;
 void vertex(){
 	id=float(INSTANCE_ID)*3.7; vec3 o=(MODELVIEW_MATRIX*vec4(0.0,0.0,0.0,1.0)).xyz; vec3 up=normalize((MODELVIEW_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz); vec3 east=normalize((MODELVIEW_MATRIX*vec4(1.0,0.0,0.0,0.0)).xyz);
@@ -15,6 +15,6 @@ void fragment(){
 	float t=game_time; float w=1.3+7.5*at.y; vec3 q=vec3(at.x*w*0.35,at.y*7.0-t*0.55,id); // 太さに合わせて模様を取るので、上ほど雲のかたまりが大きく見える
 	float n=vnoise(q)*0.55+vnoise(q*2.3+vec3(0.0,-t*0.35,4.0))*0.3+vnoise(q*5.1)*0.15;
 	float a=smoothstep(1.0,0.2,abs(at.x))*smoothstep(0.0,0.04,at.y)*smoothstep(1.0,0.25,at.y)*smoothstep(0.22+0.3*at.y,0.6+0.25*at.y,n+0.12);
-	float high=dot(sky_up,air_sun); vec3 lit=sky_col*0.8+vec3(0.72,0.66,0.57)*smoothstep(-0.05,0.20,high); // 空の光と、透ける日。昼でも白く飛ばず、雲のかたまりが見える明るさ
+	vec3 lit=sky_col*0.8+vec3(0.72,0.66,0.57); // 空の光と、透ける日。白く飛ばず、雲のかたまりが見える明るさ
 	ALBEDO=enc(vec3(0.68,0.62,0.55)*(0.55+0.8*n))*lit; ALPHA=a*0.8*far*smoothstep(2.0,12.0,-VERTEX.z);
 }

@@ -41,7 +41,7 @@ static func wild(p: Planet, n: int) -> Array[Vector3]:
 func gaze(p: Planet, d: Vector3, n: String, to: Node3D = null) -> void:
 	if g.mode == g.Mode.WALK: await t.boarded()
 	var side := d.cross(Vector3(.3, .8, .5)).normalized(); if to: side = -(to.position.normalized() - d).slide(d).normalized().rotated(d, .5)   # 名所を見る時は、日を斜め後ろに
-	g.star.position = p.position + (d * float(t.arg("SUN", ".62")) + side * .78).normalized() * g.star.position.distance_to(p.position)   # 日は、いつも高さ 38 度。SUN=-.6 なら夜
+	g.star.position = p.position + (d * float(t.arg("SUN", ".62")) + side * .78).normalized() * g.star.position.distance_to(p.position)   # 日は、いつも高さ 38 度
 	await t.land(p, d); await t.stand(d * p.R); await t.secs(2)
 	await t.until(func(): return p.pending.is_empty() and p.done.is_empty(), 20); await t.secs(3); await t.stand(d * p.R)
 	var ll := "緯度 %.0f 経度 %.0f" % [rad_to_deg(asin(d.y)), rad_to_deg(atan2(-d.z, d.x))]; print("AFAR %s %s 半径 %.0f 高さ %.0f / %s / 計 0 秒" % [n, ll, p.R, p.height(d) - maxf(p.sea, 0), " / ".join(near(p, d))])
