@@ -34,7 +34,7 @@ func cast(n: String) -> void:
 	g.magic.current = g.magic.spells.filter(func(s): return s.name == n)[0]; g.magic.cast()
 
 func down(p: Planet, d: Vector3) -> void:   # 地面に立つ
-	g.mode = g.Mode.FLY; await fly_at(p, d, 30); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; await stand(d * p.R); g.sound._open = 1
+	g.mode = g.Mode.FLY; await fly_at(p, d, 30); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; await stand(d * p.R)
 
 func run() -> void:
 	var scene := OS.get_environment("SCENE"); Settings.volume = float(OS.get_environment("VOL")) if OS.has_environment("VOL") else .5
@@ -66,7 +66,7 @@ func run() -> void:
 	if scene == "rain": g.heavens.weather = false; g.heavens.rain = 1
 	if scene in ["rain", "gale", "loud", "barrage"]:
 		process_frame.connect(func(): for k in ["rain", "gale"]: if scene in [k, "loud", "barrage"]: g.heavens.set(k, 1.0))
-	if scene != "transit": for i in 40: g.sound._listen(); g.sound._open = 0.0 if scene == "space" else 1.0; for v in g.sound.voices.values(): v.tick(.05, 1)
+	if scene != "transit": for i in 40: g.sound._listen(); for v in g.sound.voices.values(): v.tick(.05, 1)
 	g.sound.voices.insects.awake = true; g.sound.voices.insects.wait = 99
 	await secs(3)
 	match scene:

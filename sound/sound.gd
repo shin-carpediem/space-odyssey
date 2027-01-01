@@ -9,14 +9,16 @@ const STEPS := 9.0
 
 # 一つの鳴りつづける音
 class Voice:
-	var player := AudioStreamPlayer.new()
+	var player: Node         # AudioStreamPlayer。向きのある音は AudioStreamPlayer3D
 	var name := ""
 	var level := 0.0         # 今の大きさ
 	var want := 0.0          # 向かう先
 	var rest := 0.0          # 黙る長さの目安 (秒)。0 なら休まない
 	var awake := false
 	var wait := 0.0          # 鳴く・黙るが入れ替わるまで
-	func _init(bus: StringName, quiet := 0.0) -> void:
+	func _init(bus: StringName, quiet := 0.0, aimed := false) -> void:
+		if aimed: player = AudioStreamPlayer3D.new(); player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED; player.attenuation_filter_db = 0; player.max_db = 6   # 左右だけを任せ、遠さは自分で決める。6 dB より大きくは鳴らせない (level なら .5)
+		else: player = AudioStreamPlayer.new()
 		player.bus = bus; rest = quiet; wait = randf_range(.1, .35) * quiet
 	func tune(n: String) -> void:
 		name = n; player.stream = Sound.loop(n)
@@ -32,6 +34,7 @@ class Voice:
 		elif player.playing: player.stop()
 
 const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "insects", "lava"]
+const FALLS := ["fall_low", "fall_high"]   # 滝の轟きと、足もとで砕ける水
 const FIELD := 24            # まわりの土地を見る点の数。一度に二点ずつ見る
 const STEP_BUS := &"Step"
 var g: Game
@@ -50,18 +53,22 @@ var _since := 1.0            # 前の一歩からの秒数
 var _air := 0.0              # 宙にいる秒数
 var _hall := 0.0             # 石室の奥にいる度合い
 var _deep := 0.0             # それが向かう先
+var _seen := [0.0, 0.0, 0.0, 0.0, 0.0]   # 滝の足もとの五か所が、見通せるか
+var _fall: Falls.Site        # いま聞いている滝
+var _eye := 0                # いま見通しを調べる所
 var _look := 0.0             # 次にまわりを見るまで
 var _away := false           # よそ見をしている
 var _hidden: JavaScriptObject
 
 static var _loops := {}
 static func loop(n: String) -> AudioStream:
-	if not _loops.has(n): _loops[n] = load("res://sound/%s.%s" % [n, "wav" if n == "wind_low" else "ogg"])
+	if not _loops.has(n): _loops[n] = load("res://sound/%s.%s" % [n, "wav" if n in ["wind_low", "fall_low"] else "ogg"])
 	return _loops[n]
 
 func _init(game: Game) -> void:
 	g = game; process_mode = PROCESS_MODE_ALWAYS   # 一時停止中も、音量を耳で確かめられるように
 	for n in SHARED: _voice(n, &"Out", 40.0 if n == "insects" else 0.0).tune(n)
+	for n in FALLS: _voice(n, &"Out", 0.0, true).tune(n)
 	for s in ["grass", "soil", "stone", "snow", "water"]:
 		var p := AudioStreamPlayer.new(); p.stream = cut(load("res://sound/step_%s.wav" % s)); p.bus = STEP_BUS; p.max_polyphony = 4
 		add_child(p); steps[s] = p
@@ -81,8 +88,8 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT: _away = true
 	elif w == NOTIFICATION_APPLICATION_FOCUS_IN: _away = false
 
-func _voice(n: String, bus: StringName, rest := 0.0) -> Voice:
-	var v := Voice.new(bus, rest); voices[n] = v; add_child(v.player)
+func _voice(n: String, bus: StringName, rest := 0.0, aimed := false) -> Voice:
+	var v := Voice.new(bus, rest, aimed); voices[n] = v; add_child(v.player)
 	return v
 
 # count 個ぶん並んだ録りを切り分ける。続けて同じものは出ず、高さと強さも毎回少し違う
@@ -143,6 +150,33 @@ func _listen() -> void:
 	_aim("insects", out * low * night * float(alive) * (1 - rain) * (1 - p.dusk_at(me)) * (1 - sea) * .28)
 	var fire := 0.0; for n in p.wonders: if n.has_meta("lava"): fire = maxf(fire, smoothstep(230, 60, me.distance_to(n.position + n.basis.y * clampf((me - n.position).dot(n.basis.y), 0, 150))))   # 火山の軸からの近さ
 	_aim("lava", out * fire * .5)
+	_cascade(p, me, out)
+
+# 滝の音。霧の立つ所 (cascade.gd の veil) から聞こえる。低い轟きは遠くまで届き、砕ける高い音は足もとだけ。崖が欠けても、水と霧の立つ所は動かない
+func _cascade(p: Planet, me: Vector3, out: float) -> void:
+	var site: Falls.Site = null; var far := 420.0   # 崖の上や、幅の広い滝の端からでも、足もとまで 300 m を取りこぼさない
+	for s in p.pools: var d: float = me.distance_to(s.dir * (p.R + s.level)); if d < far: far = d; site = s
+	if site == null: for n in FALLS: _aim(n, 0)
+	if site == null: return
+	var n := site.node; var feet := site.feet; var mid := Vector3.ZERO; var sum := 0.0; var clear := 0.0; far = INF
+	for i in feet.size() if site != _fall else 1:
+		_eye = (_eye + 1) % feet.size(); var open := float(_hears(p, me, feet[_eye] + n.basis.y * minf(site.form.lip * .35, 20)))
+		_seen[_eye] = open if site != _fall else move_toward(_seen[_eye], open, feet.size() / 15.0 / 2.5)   # 隠れる、出るは、2.5 秒かけて移る
+	_fall = site   # 光線は、一度に一本。落ちる水の中ほどを見る。足もとだけを見ると、滝つぼの低い岸にも隠れてしまう
+	for i in feet.size():   # 近い所ほど重く数える。一本の線でつないで、その線までの近さを測る
+		var at: Vector3 = feet[i]; var near := 1 / (at.distance_squared_to(me) + 400); mid += at * near; sum += near; clear += _seen[i] * near
+		if i: far = minf(far, me.distance_to(Geometry3D.get_closest_point_to_segment(me, feet[i - 1], at)))
+	clear /= sum; var big := site.might; var l := n.transform.affine_inverse() * me; var off := Vector2(l.x, l.z) - site.form.heart
+	if l.y < site.form.lip and off.length() < site.form.edge(atan2(off.x, off.y)) + 8: clear *= .5   # 落ちる水の幕の裏
+	var ahead := smoothstep(-.3, .5, off.normalized().y)   # 1 なら崖の正面の側、0 なら裏
+	_aim("fall_low", out * loud(far, big) * lerpf(.9, 1, clear) * lerpf(.78, 1, ahead)); _aim("fall_high", out * splash(far, big) * lerpf(.12, 1, clear))
+	for k in 2: var v: AudioStreamPlayer3D = voices[FALLS[k]].player; v.position = p.position + mid / sum; v.pitch_scale = lerpf([1.25, 1.12][k], [.8, .9][k], big); v.panning_strength = smoothstep(8, 90, far)   # 大きい滝ほど低い。足もとでは、まわりじゅうから聞こえる
+# 足もとから far m での大きさ。big は滝の大きさ 0〜1
+static func loud(far: float, big: float) -> float: return lerpf(.42, .6, big) * 35 / (35 + far) * smoothstep(lerpf(300, 380, big), lerpf(130, 200, big), far)
+static func splash(far: float, big: float) -> float: return lerpf(.36, .5, big) * smoothstep(lerpf(90, 130, big), 0, far) ** 2
+func _hears(p: Planet, me: Vector3, at: Vector3) -> bool:
+	var far := me.distance_to(at); if p.rocks.reach(me, me.direction_to(at), far) < far - 3: return false
+	return [.2, .4, .6, .8].all(func(k: float) -> bool: var q := me.lerp(at, k); return q.length() > p.R + p.ground(q.normalized()) - 1)   # 土地のかげ
 
 # 風の強まりと凪の波。0〜1
 static func _gust(t: float) -> float: return .5 + .5 * sin(t * .23 + 2 * sin(t * .071))
@@ -167,7 +201,7 @@ func _probe(p: Planet, up: Vector3) -> void:
 	var d: Vector3 = (up + side * float([12, 35, 80][_at / 8]) / p.R).normalized(); var h := p.height(d); var trees := 0.0
 	if p.body.gem: _field[_at] = [0.0, 0.0]; return   # 波も葉もない
 	if p.body.tree >= 0 and not p.built(d) and not p.razed(d): trees = {Planet.Eco.FOREST: 1.0, Planet.Eco.EDGE: .5, Planet.Eco.WETLAND: .2}.get(p.ecotope(d), 0.0)
-	_field[_at] = [float(p.body.has_sea() and h < p.sea), trees]
+	_field[_at] = [float(p.body.has_sea() and h < p.sea and Falls.pool_at(p, d).is_empty()), trees]   # 滝つぼの底は海より低いことがあるが、波は寄せない
 
 # --- 足音 ---
 func _walk(dt: float) -> void:

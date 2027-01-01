@@ -76,6 +76,7 @@ Godot 4 製の3Dオープンワールド探検ゲーム。地球の街と自然�
 控えめな環境音と足音と、技の音があります。野に音楽はありません。音楽が鳴るのは、閉じた場所の中だけです。鳴りっぱなしにはせず、風が止み、虫が黙り、何も聞こえない間があります。旅の始まりだけは、いつも風の吹いている時です。ブラウザ版では、最初に画面に触れてから、ゆっくり聞こえはじめます。
 
 - 風 (高い所と荒れた天気ほど強い)、岸の波、森の葉ずれ、雨、夜の草むらの虫
+- 滝は、200〜300m 先からかすかに聞こえます。近づくと低い轟きが先に太り、足もとでは水の砕ける高い音が重なります。大きい滝ほど低く太く鳴ります。崖の裏や岩の陰では、高い音がこもり、低い轟きは回り込んで届きます
 - 足音は、草・土・石・雪・水で違います
 - 遺構の石室では外の音が消え、足音が響きます
 - 遺構の石室には、番人ごとに違う曲があります。石番兵は石の板と皮の太鼓、氷晶兵は氷の竪琴と細い弦、鋼球兵は銅鑼と鉄の管。入口の手前から小さく聞こえ、奥へ行くほど大きくなり、出るとゆっくり消えます。番人が目を覚ますと拍が重なり、攻めてくると戦いの曲になり、倒すか離れると静かに戻ります。戸口を行き来しても、頭から鳴り直しません
@@ -266,7 +267,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 - 地球の動物の見た目: `ARGS='KIND=bear&VIEW=顔,全身' tests/shot/run.sh pelts` で一種ずつ、顔・全身・10m から撮ります (`OLD=1` で前の体)。群れのそばの重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh herd`
 - 空の旅の眺め (低い空、昇りつめた所、見下ろす雲と大地、空の月): `tests/shot/run.sh loft`
 - 音を録る: `SCENE=forest OUT=/tmp godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd` で、その場面の音を wav に書きます (音量のつまみの手前の大きさ)
-- 音を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]`。`steam` などの、鳴り出しのゆるやかさは `GENTLE`。環境音と足音それぞれの全体の大きさは `sound/sound.gd` の先頭の `AROUND` と `STEPS` (dB。両方を動かすときは `default_bus_layout.tres` の `ceiling_db` も同じだけ)、場面ごとの音量は `_listen`
+- 音を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]`。`steam` などの、鳴り出しのゆるやかさは `GENTLE`。環境音と足音それぞれの全体の大きさは `sound/sound.gd` の先頭の `AROUND` と `STEPS` (dB。両方を動かすときは `default_bus_layout.tres` の `ceiling_db` も同じだけ)、場面ごとの音量は `_listen`、滝の聞こえ方は `_cascade`・`loud`・`splash`
 - 曲を作り直す: `uv run --with numpy --with soundfile --with pyloudnorm python sound/songs.py [名前 ...]`。`OUT=/置き場` を付けると、静か → 戦い → 静かを続けて聞ける mp3 も書きます。新しい曲は、作ったあと一度 `godot --headless --path . --import` で取り込ませ、もう一度作ると、繰り返す範囲が入ります。鳴らす場所は、遺構なら `sound/music.gd` の `GUARD`、洞窟なら `Cave.song`、曲全体の大きさは `LEVEL`、技が鳴る間に下げる量は `default_bus_layout.tres` の Music の圧縮。盛り上がりは、敵の `roused()` (戦っているか) で決まります。攻めの前の止まりや倒れた瞬間に曲を下げるには、`g.sound.music.hush(…)` を呼びます
 - 技の音: 素は `sound/make.py` の `SPELLS`、全体の大きさと同時に鳴る数は `sound/spells.gd` の `LEVEL` と `MOST`、鳴る時刻は `magic/arcana.gd` の各技の `_say` の行 (見た目と同じ時計で進む)、隕石と再生だけは、`magic/magic.gd` から `sound/spells.gd` の `meteor` と `mend` へ渡す時刻表 (陣が開く・押し出される・落ちる・当たる、塵が浮く・集まる・組み上がる・終わる)。録るときは `SCENE=spells` (全部の技を順に) か `SCENE=barrage` (嵐の岸で連発)
 - 操作の割り当て: `core/controls.gd` の `MAP`

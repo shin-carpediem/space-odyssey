@@ -10,6 +10,7 @@ func run() -> void:
 	earth = planet("地球")
 	await sky()
 	await outside()
+	await falls()
 	await hall()
 	await music()
 	grounds()
@@ -34,7 +35,7 @@ func outlet() -> void:
 	eq([Sound.AROUND - Sound.STEPS, Sound.AROUND + cap.ceiling_db], [3.0, 7.0], "環境音と足音の釣り合いと、抑えの効き始める所は、音量を変えても同じ")
 	eq(Array(range(1, AudioServer.bus_count)).map(func(i): return String(AudioServer.get_bus_name(i))), ["Out", "Step", "Spell", "Cast", "Music"], "出口の名")
 	eq(ProjectSettings.get_setting("audio/general/default_playback_type.web"), 0, "ブラウザでも、響きと抑えが効く鳴らし方")
-	for n in Sound.SHARED:
+	for n in Sound.SHARED + Sound.FALLS:
 		var a := Sound.loop(n); check(a.loop_mode == AudioStreamWAV.LOOP_FORWARD and a.loop_begin % 5120 != 0 and a.loop_end < a.get_length() * a.mix_rate - 1 if a is AudioStreamWAV else a.loop and a.beat_count > 0, n + " は繰り返す")
 
 func breeze() -> void:
@@ -86,6 +87,31 @@ func outside() -> void:
 	await stand(shore * earth.R); jump = await settle(3)
 	check(want("waves") > .03, "岸で波が寄せる %.3f" % want("waves")); check(jump < .03, "遠くへ移っても急に変わらない %.3f" % jump)
 	await stand(dark * earth.R); await frames(60); check(want("insects") > .03, "夜の草原で虫が鳴く %.3f" % want("insects"))
+
+func falls() -> void:
+	title = "滝"
+	var s: Sound = g.sound; var sites := earth.pools.duplicate(); sites.sort_custom(func(a, b): return a.might < b.might); var big: Falls.Site = sites[-1]; var wee: Falls.Site = sites[0]
+	var hear := func(q: Falls.Site, off: Vector3) -> Array:   # 霧の真ん中から off (滝の節の向き) だけ離れた、地面の上の耳
+		var dir: Vector3 = (q.node.transform * (q.node.transform.affine_inverse() * q.feet[2] + off)).normalized(); var me: Vector3 = dir * (earth.R + earth.wade(dir) + 1.7)
+		s._fall = null; s._cascade(earth, me, 1)
+		return [want("fall_low"), want("fall_high")]
+	check(sites.size() == 5 and big.might > .9 and wee.might < .2, "滝ごとに大きさが違う %s" % [sites.map(func(q): return snappedf(q.might, .01))])
+	for q: Falls.Site in sites:
+		var who: String = q.node.get_meta("name"); var near: Array = hear.call(q, Vector3(0, 0, 8)); var mid: Array = hear.call(q, Vector3(0, 0, 90)); var far: Array = hear.call(q, Vector3(0, 0, 200))
+		check(near[0] > mid[0] and mid[0] > far[0] and far[0] > .01 and far[0] < .15 and far[1] == 0 and near[1] > .25, "%s: 遠くでは低い音だけがかすかで、足もとで高い音が重なる %s %s %s" % [who, near, mid, far]); eq(hear.call(q, Vector3(0, 0, 400)), [0.0, 0.0], who + ": 遠ければ聞こえない")
+		check(near.max() * db_to_linear(Sound.AROUND) <= db_to_linear(s.voices.fall_low.player.max_db) * 1.001, who + ": 頭打ちにならない")
+		var dips := 0.0; var best := 0.0
+		for d in range(300, 7, -4): var v: float = hear.call(q, Vector3(0, 0, d))[0]; best = maxf(best, v); if v > 0: dips = maxf(dips, linear_to_db(best / v))
+		check(dips < 1, "%s: 正面から近づく間、音が小さくなる所がない (%.2f dB)" % [who, dips])
+		var back: Array = hear.call(q, Vector3(0, 0, -60)); check(back[1] < Sound.splash(60, q.might) * .5 and back[0] > .05, "%s: 崖の裏では、高い音だけがこもる %s" % [who, back])
+	var tops := sites.map(func(q): return hear.call(q, Vector3(0, 0, 8))[0]); check(tops[-1] > tops.slice(0, -1).max() and tops[-1] > tops[0] * 1.2, "大きい滝ほど大きい %s" % [tops])
+	hear.call(wee, Vector3(0, 0, 8)); var thin: float = s.voices.fall_low.player.pitch_scale; hear.call(big, Vector3(0, 0, 8)); check(s.voices.fall_low.player.pitch_scale < thin * .75, "大きい滝ほど低い")
+	check(s.voices.fall_low.player.position.distance_to(earth.position + big.feet[2]) < 60, "霧の立つ所から聞こえる")
+	var was: Array = hear.call(big, Vector3(0, 0, 30)); var w := earth.grand; w.strike(big.node.transform * (big.node.mesh.get_aabb().get_center() + Vector3.UP * 10), 60); await real(func(): w.settle(true); return w._busy.is_empty()); earth.rocks.tick(); await frames(5)
+	var now: Array = hear.call(big, Vector3(0, 0, 30)); check(absf(now[0] - was[0]) < was[0] * .55 and now[0] > 0, "崖が欠けても、滝の音は続く %s %s" % [was, now])
+	for q: Falls.Site in sites: await stand(q.dir * earth.R); await frames(60); check(want("waves") < .05, "滝つぼでは、波の音がしない %s %.2f" % [q.node.get_meta("name"), want("waves")])
+	await boarded(); await fly_at(earth, (big.feet[2] as Vector3).normalized(), 60); await settle(1); check(g.mode == Game.Mode.FLY and want("fall_low") > .05, "鳥の背でも、近ければ聞こえる %.3f" % want("fall_low"))
+	await land(earth, meadow(earth, Planet.latlon(50, 60))); await settle(4); check(level("fall_low") < .002, "離れれば消える")
 
 func hall() -> void:
 	title = "石室"

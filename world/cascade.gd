@@ -271,6 +271,9 @@ func basin() -> ArrayMesh:
 	if lakes: var still := Falls.water(Vector3(.035, .24, .20), 0.0); for q in steps: parts.append([_lake(q), Transform3D(), still])
 	return Shape.merge(parts)
 
+# 滝の大きさ 0〜1。水の幅と高さから決め、途中で霧にほどける滝と、細く分かれて落ちる滝は小さく数える。音 (sound.gd) が読む
+func might() -> float: return clampf((sqrt(chutes.reduce(func(a: float, c: Vector2) -> float: return a + 2 * c.y * edge(c.x), 0.0) * lip) * (.75 if mist > 0 or lakes else 1.0) - 28) / 44, 0, 1)
+
 # 滝の幅いっぱいに立つ霧の、根もとの五か所
 func veil() -> Array:
 	var ends := Vector2(chutes[0].x - chutes[0].y, chutes[-1].x + chutes[-1].y) * .85

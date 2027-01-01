@@ -1,6 +1,6 @@
 """音を作る道具。録音は使わず、すべてここの数式から作る。
 使い方: uv run --with numpy --with soundfile --with pyloudnorm python sound/make.py [名前 ...]
-繰り返す音 (<名前>.ogg、低い音だけの wind_low は .wav) は、ひと回りでちょうど元に戻る波だけを足し合わせるので、つなぎ目がない。
+繰り返す音 (<名前>.ogg、低い音だけの wind_low と fall_low は .wav) は、ひと回りでちょうど元に戻る波だけを足し合わせるので、つなぎ目がない。
 足音 (step_<地面>.wav) は、違う足音を 6 つ、等間隔に並べたもの。技の音 (spell_<名前>.wav) も、違う形を SPELLS の数だけ並べてある。sound.gd が切り分けて使う。
 """
 import re
@@ -124,6 +124,16 @@ def insects():   # 草むらの虫。一匹ごとに高さも間も違い、遠�
             elif left < -4: left = rng.integers(5, 11)
             left -= 1; at += gap * rng.uniform(.93, 1.07)
     return out
+
+
+def fall_low():   # 滝の轟き。水の塊が次々と落ちて腹に響く。小さなスピーカーでも分かるよう、上の方も少し残す
+    n = 13 * SR
+    return wide(n, band(45, 190, -3)) * sway(n, 1.2, .6)[:, None] + grains(13, 45, 55, 240, (.15, .5)) * .45 + wide(n, band(190, 800, -5), .8) * (.5 * sway(n, .6, .6))[:, None]
+
+
+def fall_high():   # 滝の足もとで、水が砕けて散る。雨の粒よりこまかく、途切れない
+    n = 11 * SR
+    return wide(n, band(800, 3600, -3), .9) * sway(n, .9, .65)[:, None] + grains(11, 1700, 1300, 7000, (.005, .03)) * .7 + grains(11, 60, 450, 1500, (.03, .09)) * .6
 
 
 # --- 地球でない星。その星だけの、地球ではありえない音を一つずつ ---
@@ -417,7 +427,7 @@ def soften(x, up):
 
 # --- 書き出し ---
 # None は、なくした音の番。詰めると、後ろの音の乱数が変わる
-LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, None, None,
+LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, fall_low, fall_high,
     None, None, None, steam, None,   # None: 使わなくなった番。詰めると、後ろの音の乱数が変わる。future、cyber、ancient、colony は式だけ残してあり、番に戻せば作り直せる
     machine, crystal, None, None,
     None, lava, None, None]
@@ -442,11 +452,11 @@ for i, f in enumerate(LOOPS + STEPS + list(SPELLS) if __name__ == "__main__" els
     rng = np.random.default_rng(100 + i)   # 一つだけ作り直しても、ほかと同じ結果になる
     if f in LOOPS:   # 聞こえる大きさをそろえておき、場面ごとの音量は sound.gd で決める
         x = f(); k = np.arange(len(x)) / SR
-        if i > LOOPS.index(insects): x *= (np.clip(np.minimum(k - .1, len(x) / SR - .1 - k) / 1.6, 0, 1) ** 2)[:, None]   # 星だけの音は、ひと回りごとに静まる
+        if i > LOOPS.index(fall_high): x *= (np.clip(np.minimum(k - .1, len(x) / SR - .1 - k) / 1.6, 0, 1) ** 2)[:, None]   # 星だけの音は、ひと回りごとに静まる
         x *= 10 ** ((-26 - loud(x)) / 20)
         x = np.tanh(x / .5) * .5   # 飛び抜けた山だけを丸める
         if f in GENTLE: x = soften(x, GENTLE[f])
-        if f == wind_low:   # 途切れない低い音は、圧縮のわずかな粗でも、つなぎ目が鳴る。低い音しかないので、粗い目の wav で正確に回す
+        if f in (wind_low, fall_low):   # 途切れない低い音は、圧縮のわずかな粗でも、つなぎ目が鳴る。低い音しかないので、粗い目の wav で正確に回す
             q = np.fft.rfft(x, axis=0)[:len(x) // 8 + 1]; y = np.fft.irfft(q, len(x) // 4, axis=0) / 4
             # wav の圧縮 (QOA) は、頭では予測が空から始まってざらつく。ひと塊 (5120 個) の助走を付けて、温まった所へ戻る。
             # 塊の境目や音の終わりでちょうど回ると 1 個だけ跳ねるので、1000 個ずらす (助走は終わりと同じ波なので、どこで回っても同じ)
