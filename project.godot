@@ -75,10 +75,6 @@ wetness={
 "type": "float",
 "value": 0.0
 }
-sun_block={
-"type": "float",
-"value": 0.0
-}
 game_time={
 "type": "float",
 "value": 0.0
@@ -106,14 +102,6 @@ air_col={
 air_sun={
 "type": "vec3",
 "value": Vector3(1, 0, 0)
-}
-air_moon={
-"type": "vec4",
-"value": Vector4(0, 1, 0, 0)
-}
-pale={
-"type": "vec4",
-"value": Vector4(0, 1, 0, 2)
 }
 earthly={
 "type": "float",

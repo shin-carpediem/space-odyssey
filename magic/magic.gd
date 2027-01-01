@@ -117,7 +117,7 @@ func tick(dt: float) -> void:
 	if _chain_t <= 0: chain = 0
 	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK]: haven.forget()   # 待つあいだに、技を使えない場面へ移った
 	hush = move_toward(hush, 1.0 if hushed() else 0.0, dt * 2.5)
-	haven.tick(dt, g.heavens.bright, g.cam.position)
+	haven.tick(dt, g.cam.position)
 
 # --- 狙い ---
 func _look() -> Vector3: return -g.cam.basis.z
