@@ -29,7 +29,7 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 		if i % OVER == OVER - 1 and not last: from += ahead * deep + top * deep * tall * randf_range(1.02, 1.35) + right * deep * (fmod(i * .618034, 1.0) * 1.8 - .9)
 		else:
 			from += (flat if s.p and not fly else ahead) * deep + right * side * deep * broad * randf_range(1.02, 1.4)
-			if fly or not s.p: from += top * deep * tall * randf_range(-.95, .6) * (.4 if last else 1.0)
+			if fly or not s.p: from += top * deep * tall * (randf_range(-.95, .6) if not last else -.2)
 			else: from = _floor(s, from) + up * (lerpf(1.2, 3.5, (i - MANY + LAST) / (LAST - 1.0)) if last else lerpf(.7, 2.0, randf())) * m   # 草のすぐ上から、目の高さまで
 		from.y = minf(from.y, s.cap)
 		var at := heart; var n := face; var on := not skin.is_empty() and (last or i % 5 > 0)   # 五本に一本は、足もとの地面へ
@@ -95,9 +95,9 @@ static func _peck(a: Arcana, s: Arcana.Stage, r: float) -> void:
 const SHARDS := 3
 static func _bits(s: Arcana.Stage, rows: Array) -> Array:
 	if not s.p: return []
-	var soil: Color = s.p.body.cols[0].lerp(Color(.26, .22, .18), .75); var rock := _many(Fx._keep("shard", shard), Shape.shader("shard", {"col": Fx.tone(soil)}), MANY * SHARDS); var dust := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": Fx.tone(soil.lightened(.25)), "thin": .24, "haste": 2.0}), MANY); dust.material_override.render_priority = 3
+	var soil: Color = s.p.body.cols[0].lerp(Color(.26, .22, .18), .75); var rock := _many(Fx._keep("shard", shard), Shape.shader("shard", {"col": Fx.tone(soil.darkened(.35))}), MANY * SHARDS); var dust := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": Fx.tone(soil.lightened(.25)), "thin": .24, "haste": 2.0}), MANY); dust.material_override.render_priority = 3
 	for i in rock.multimesh.instance_count:
-		var q: Array = rows[i / SHARDS]; var size: float = q[5] * randf_range(.07, .2) * (.5 if i / SHARDS >= MANY - LAST else 1.0); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		var q: Array = rows[i / SHARDS]; var size: float = q[5] * randf_range(.045, .12) * (.5 if i / SHARDS >= MANY - LAST else 1.0); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
 		rock.multimesh.set_instance_transform(i, Transform3D(Basis((side * randf_range(.3, 1) + q[4]) * q[5] * randf_range(.8, 1.8), (Vector3.UP * .6 + q[4] * .4) * q[5] * randf_range(.4, 1.1), Vector3.BACK * size), q[3])); rock.multimesh.set_instance_custom_data(i, Color(q[0] + q[1], randf(), randf_range(.7, 1.3), 0))
 	for i in MANY:
 		var q: Array = rows[i]; var size: float = q[5] * randf_range(.5, 1.2); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
