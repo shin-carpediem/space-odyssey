@@ -1,10 +1,9 @@
 class_name Bird extends Node3D
-# 人を背に乗せて飛ぶ、大きな海鷲。呼ばれると空から舞い降り、降ろすと飛び去る。飛び方、姿勢、背からの眺めを受け持つ。鼻先は -Z、位置は体のまん中
-enum Way { AWAY, COME, WAIT, RIDE, LEAVE }
+# 人を背に乗せて飛ぶ、大きな海鷲。呼べば、もう背の上にいる。降ろすと飛び去る。飛び方、姿勢、背からの眺めを受け持つ。鼻先は -Z、位置は体のまん中
+enum Way { AWAY, RIDE, SINK, STAND, LEAVE }   # いない / 乗せて飛ぶ / 乗せたまま降りる / 降ろして立つ / 飛び去る
 const BIG := 8.0             # 本物の何倍か。翼を広げて約 19 m
 const TALL := 3.25           # 立っている時の、足もとから体のまん中まで
 const SEAT := Vector3(0, 2.85, 1.55)   # 背に乗った人の目
-const REACH := 15.0          # 背に乗れる近さ
 const LOOK := {"skin": "feather", "relief": .002, "rough": .85, "sheen": .04, "iris": "d9b04a", "pupil": Vector2(.36, .36)}
 # 姿勢。flap 上腕の上下 / hand 手の上下 / sweep 手を後ろへ引く / fold 翼を畳む / legs, shin, curl 脚と指 / tail 尾 / head 首の起こし / look 首の左右 / lift 体の起こし。書かないものは 0
 const GLIDE := {"flap": .17, "hand": .10, "legs": 1.40, "curl": 1.15, "head": -.34}
@@ -12,7 +11,6 @@ const DIVE := {"flap": -.06, "hand": -.22, "sweep": .60, "legs": 1.40, "curl": 1
 const FLARE := {"flap": .35, "hand": .25, "sweep": -.10, "legs": .10, "shin": .15, "tail": .45, "head": .45, "lift": .60}
 const STOOD := {"fold": 1.0, "legs": .62, "tail": .10, "head": .50, "lift": .62}
 const CROUCH := {"fold": .85, "legs": .20, "tail": .05, "head": .10, "lift": .22}
-const READY := {"fold": .30, "flap": .30, "legs": .45, "shin": .10, "tail": .15, "head": .35, "lift": .45}   # 着いて、人が背に移るまで。翼は畳みきらない
 static func _full(p: Dictionary) -> Dictionary:   # 書いていないものを 0 で埋める
 	var o := {}; for q in ["flap", "hand", "sweep", "fold", "legs", "shin", "curl", "tail", "head", "look", "lift"]: o[q] = float(p.get(q, 0.0))
 	return o
@@ -23,14 +21,9 @@ var vel := Vector3.ZERO
 var turn := Vector2.ZERO     # 旋回の勢い (横、縦)
 var bank := 0.0              # 体の傾き
 var _next := 0.0; var _floor := 0.0   # 下の地面を、次に調べるまで / その高さ
-var afloat := false          # 足場のない所で、羽ばたいて待っている
 var _p: Planet               # いる星
 var _t := 0.0                # いまの way になってからの秒数
-var _from := Vector3.ZERO; var _goal := Vector3.ZERO; var _face := Vector3.FORWARD; var _away := Vector3.FORWARD   # 星の座標
-var _bend_at := Vector3.ZERO; var _need := ARRIVE; var _here := false; var _was := Quaternion.IDENTITY; var _drift := Vector3.ZERO   # 来る道の曲がり角 / 着くまでの秒数 / もう近くにいて、そこから来る / その時の向きと勢い
-var called := false          # 呼ばれている。人を背に乗せるまで、そばへ来つづける
-var _want := Vector3.ZERO; var _pull := 0.0; var _look := 0.0   # 降りる所の、いちばん新しい選び先 / そこへ寄せる速さ / 次に選び直すまで
-var _me := Vector3.ZERO; var _at := Vector3.ZERO; var _flow := Vector3.ZERO; var _hunt := []; var _ahead := Vector3.ZERO; var _toward := Vector3.FORWARD   # 一コマ前の人 / 降りる所を選んだ時の人 / 来る時の、いまの勢い / 選びかけの続き (_seek)、その時の人の行く先と向き
+var _from := Vector3.ZERO; var _goal := Vector3.ZERO; var _face := Vector3.FORWARD; var _away := Vector3.FORWARD   # 飛び去りはじめる所 / 降りる所 / 鼻先の向き / 飛び去る向き (星の座標)
 var _raise := 0.0            # 飛び去る時、地面に押し上げられている高さ
 var _slow := 0.0             # 飛び去る時、上がりはじめるまでの秒数。張り出しの下では、くぐり抜けてから上がる
 var _body: Node3D; var _sk: Skeleton3D; var _plumage: ShaderMaterial
@@ -38,19 +31,18 @@ var _limbs: Array[PackedInt32Array] = []; var _spine: PackedInt32Array; var _pos
 
 func _init() -> void: visible = false
 
-# 体を着ける。重いので、初めて呼ばれた時に裏で読む (描き方だけは、始まりに Pelt.warm が支度する)。wait でなければ、読み終わるまで false
+# 体を着ける。呼ばれたコマで止まらないよう、始まりに裏で読み (fetch)、読み終えたら、隠したまま着けておく (tick)。間に合わなければ、その場で読む
 const FILES := ["res://creatures/earth/eagle.glb", "res://creatures/earth/eagle.png", "res://creatures/earth/eagle_far.png"]
-func _wear(wait := true) -> bool:
-	if _body: return true
-	if not wait and FILES.any(func(f: String) -> bool: return ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS): return false
+func fetch() -> void: for f: String in FILES: ResourceLoader.load_threaded_request(f)
+func _wear() -> void:
+	if _body: return
 	_body = Pelt.dress("eagle", LOOK, BIG); add_child(_body); _sk = _body.find_children("*", "Skeleton3D", true, false)[0]
 	for m: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false): m.custom_aabb = m.get_aabb().grow(.8)   # 翼を振り上げても、画面の端で消えない
 	_plumage = (_body.find_child("near", true, false) as MeshInstance3D).get_surface_override_material(0)
 	for side: String in ["_R", "_L"]: _limbs.append(PackedInt32Array(["wing", "fore", "tip", "foot", "leg", "shin"].map(func(q: String) -> int: return _sk.find_bone(q + side))))
 	_spine = PackedInt32Array(["tail", "neck", "head"].map(func(q: String) -> int: return _sk.find_bone(q)))
-	return true
 
-func _go(to: Way) -> void: called = to == Way.COME or called and to == Way.WAIT; way = to; _t = 0; _next = 0; visible = to != Way.AWAY
+func _go(to: Way) -> void: way = to; _t = 0; _next = 0; visible = to != Way.AWAY
 
 # --- 飛び方 ---
 const CRUISE := Vector2(75, 150)     # ふつうに飛ぶ速さ。低い所と高い所
@@ -123,77 +115,69 @@ func _bend(to: Dictionary, rate: float, dt: float) -> void:
 	_plumage.set_shader_parameter("wind", .25 + clampf(speed / 200, 0, 1.6) + _work * .5)
 func _turn(b: int, r: Vector3) -> void: _sk.set_bone_pose_rotation(b, Basis.from_euler(r).get_rotation_quaternion())
 
-# --- 呼ばれて来る、待つ、飛び去る ---
+# --- 呼ばれて乗せる、降りる、飛び去る ---
 # 頭の上が開けているか。石室、洞窟、低い張り出しの下では違う
 static func open(p: Planet, me: Vector3) -> bool: var up := me.normalized(); return p.gloom_at(me) == 0 and p.crags(me).reach(me + up * 2, up, 70) >= 70
 
-# 人の目から at まで、岩にも家にもさえぎられずに届くか
-static func clear(p: Planet, me: Vector3, at: Vector3) -> bool:
-	var eye := me + me.normalized() * Walker.EYE; var far := eye.distance_to(at)
-	return p.crags(me).reach(eye, (at - eye) / far, far) >= far and range(1, 8).all(func(i: int) -> bool: var q := eye.lerp(at, i / 8.0); return p.push_out(q, .3) == q)
+# 呼んだ人を、すぐ背に乗せて飛んでいる。me は人の足もと、face は人の向き
+func carry(p: Planet, me: Vector3, face: Vector3) -> void:
+	_wear(); var at := loft(p, me, face); _go(Way.RIDE); _place(p, at[0], at[1]); stop(); speed = 25; vel = at[1] * speed; _pose = _full(GLIDE); _work = 1
+# 飛びはじめる [所, 向き]。人の真上で、翼の幅が、3 秒ほど先までの道も、地面、岩、家、木に触れない所。低くて、人の向きに近いものから
+const WING := 9.5            # 体のまん中から翼の先まで
+const AHEAD: Array[float] = [0.0, 12.0, 26.0, 42.0, 60.0, 80.0, 100.0]
+static func loft(p: Planet, me: Vector3, face: Vector3) -> Array:
+	var up := me.normalized(); var fore := face.slide(up).normalized(); var crags := p.crags(me, 140); var tries := []; var wood: Array[Vector4] = []   # 木の [向き, てっぺんの、星の中心からの距離]
+	for f in p.things_near(me, 120): if f.shown and f.kind == Fragile.TREE: var o := f.pos(); var d := o.normalized(); wood.append(Vector4(d.x, d.y, d.z, o.length() + f.top * f.at.basis.y.length()))
+	for high: float in [8.0, 13.0, 20.0, 28.0, 38.0, 50.0, 64.0, 84.0, 110.0, 140.0]: for i in 12: var turn := ceilf(i / 2.0) * (1 - 2 * (i % 2)); tries.append([high + absf(turn) * 9, high, turn * TAU / 12])
+	tries.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for q: Array in tries:
+		var way_ := fore.rotated(up, q[2]); var side := way_.cross(up) * WING; var at: Vector3 = me + up * q[1]
+		if AHEAD.any(func(far: float) -> bool: return not _airy(p, at + way_ * far, side, wood)): continue
+		if [Vector3.ZERO, side, -side, up * 4, up * -4].all(func(o: Vector3) -> bool: return crags.reach(at + o - way_ * 7, way_, 110) >= 110) and crags.reach(at, side / WING, WING) >= WING and crags.reach(at, -side / WING, WING) >= WING and crags.reach(me + up * 2, up, q[1] + 4) >= q[1] + 4: return [at, way_]
+	return [me + up * 64, fore]   # ponytail: どちらも塞がった深い谷。頭の上 70 m は開いている (open)
+# at の鳥が、地面と水から離れ、家にも木にも触れないか
+static func _airy(p: Planet, at: Vector3, side: Vector3, wood: Array[Vector4]) -> bool:
+	var d := at.normalized(); var high := at.length()
+	for t in wood: if t.w > high - 4 and Vector3(t.x, t.y, t.z).distance_to(d) * p.R < WING + 5: return false
+	return [Vector3.ZERO, side, -side].all(func(o: Vector3) -> bool: var e := (at + o).normalized(); return p.R + p.open_ground(e) < high - 5) and p.push_out(at - d * 6, WING) == at - d * 6   # 屋根のすぐ上も通らない
 
-# 降りる所。人の背の届く所から、見ている先に近い順に: 乾いて平らで、木にも家にも岩にも触れない所。なければ、すぐ脇で羽ばたいて待つ。どこも塞がっていれば ZERO
-static func perch(p: Planet, me: Vector3, face: Vector3) -> Array: return _seek(p, me, face, [0, Vector3.ZERO, _trees(p, me)], SPOTS)   # [足もと (星の座標), 羽ばたいて待つか]
-const SPOTS := 90            # 調べる所の数: 地面 36、宙 54
-static func _trees(p: Planet, me: Vector3) -> Array: return p.things_near(me, 30).filter(func(f: Fragile) -> bool: return f.shown).map(func(f: Fragile) -> Vector3: return f.at.origin)
-# perch を many か所ずつ進める。hunt は [次に調べる所, 地面は使えないが宙なら待てる所, 木]。決まるまでは []
-static func _seek(p: Planet, me: Vector3, face: Vector3, hunt: Array, many: int) -> Array:
-	var up := me.normalized(); var crags := p.crags(me); var side := face.cross(up).normalized(); var trees: Array = hunt[2]
-	var fits := func(at: Vector3) -> bool: var q := at + up * 5; var top := at + up * TALL; return top.distance_to(me) < REACH - .5 and p.push_out(q, 7) == q and clear(p, me, top)
-	for n in many:
-		var i: int = hunt[0]; if i == 36 and hunt[1]: return [hunt[1], true]
-		if i >= SPOTS: return [Vector3.ZERO, true]
-		hunt[0] = i + 1; var turn := i % 18; var way_ := face.rotated(up, ceilf(turn / 2.0) * (1 - 2 * (turn % 2)) * TAU / 18)
-		if i < 36:
-			var d := (me + way_ * (12.5 if i < 18 else 10.5)).normalized(); var at := d * (p.R + p.deck(d, me.length() + 8))
-			if not fits.call(at): continue
-			if p.water(d) <= at.length() - p.R - .3 and not crags.beside(d, 6) and not trees.any(func(t: Vector3) -> bool: return t.distance_to(at) < 7.5) and range(6).all(func(k: int) -> bool: var e := (at + side.rotated(up, k * TAU / 6) * 4).normalized(); return absf(p.deck(e, at.length() + 5) - at.length() + p.R) < 1.3): return [at, false]
-			if not hunt[1] and fits.call(at + up * 2.5): hunt[1] = at + up * 2.5   # 上り斜面では、上げた分だけ、背に手が届かなくなる
-		else:   # 崖や、せまい路地。足場がなくても、宙で待てる所
-			var high: float = [2.5, 6.0, 9.0][i / 18 - 2]; var at := me + way_ * (11.0 if high < 9 else 7.0) + up * high; var d := at.normalized()
-			if at.length() > p.R + p.deck(d, at.length() + 8) + 1 and fits.call(at): return [at, true]
-	return [Vector3.ZERO, true] if hunt[0] >= SPOTS else []
+# 降りはじめる。平らで、岩にも家にも触れない所を選ぶ。降りられなければ、そのわけを返す
+func sink(p: Planet) -> String:
+	var lp := position - p.position; var up := lp.normalized(); var why := ""
+	for ahead: float in [.5, 0.0]:   # 勢いのまま少し先へ。そこが使えなければ、真下へ
+		var at := p.crags(lp, 200).sight(lp, lp + vel.slide(up) * ahead, 8); var d := at.normalized(); at = d * minf(at.length(), p.R + p.ground(d) + 60)   # 高い所からは、そこの地面のそばで探す
+		var crags := p.crags(at, 200); var spot := d * (p.R + p.deck(d, at.length()) + 1.5)
+		if p.rocks and p.rocks.close(at):   # 自然遺産の上では、いちばん近い平らな所へ
+			d = crags.flat(p, at); if d == Vector3.ZERO: why = "足もとが急で、降りられる平らな所がない"; continue
+		elif crags.beside(at, 5) or p.push_out(spot, 5) != spot: d = crags.aside(p, at)   # 野の岩と家の上には降りず、すぐ脇へ
+		if not p.body.gem and p.ground(d) <= p.sea + 1: why = "水の上には降りられない"; continue
+		_p = p; _goal = d * (p.R + p.deck(d, at.length())); _face = (-basis.z).slide(d); _face = (_face if _face.length() > .05 else basis.y.slide(d)).normalized(); _go(Way.SINK); return ""
+	return why
 
-const FROM := 480.0          # 現れる空までの隔たり
-func come(p: Planet, me: Vector3, face: Vector3) -> bool:
-	var to := perch(p, me, face) if open(p, me) else [Vector3.ZERO, false]; if to[0] == Vector3.ZERO: return false
-	if _body == null: for f: String in FILES: ResourceLoader.load_threaded_request(f)
-	_here = visible and p == _p and _body != null and way != Way.COME and (position - p.position).distance_to(me) < FROM * 1.25; var stood := way == Way.WAIT and not afloat; var up := me.normalized(); var side := face.cross(up).normalized()
-	_p = p; _goal = to[0]; _want = _goal; _me = me; _at = me; _look = 0; _hunt = []; afloat = to[1]; called = true; var top := _goal + _goal.normalized() * TALL
-	if _here:   # まだ近くにいる鳥は、いる所から飛んで来る。遠ければ、改めて空から
-		_from = position - p.position; _was = quaternion; _drift = Vector3.ZERO if stood else -basis.z * speed; var far := _from.distance_to(top); _need = clampf(1.5 + far / 100, 1.8, 6)
-		_face = (top - _from).slide(_goal.normalized()).normalized() if far > 1 else -basis.z; _bend_at = _corner(p, top, far); stop()
-	else: _need = ARRIVE; _pose = _full(GLIDE); stop(); speed = 120; _descend(p, top, (face * .55 + side).normalized())
-	_go(Way.COME); return true
+const TOUCH := .15           # 足が着いたとみなす隔たり
+# 降りる一コマ。高い所では速く、地面に近づくほどゆっくり。脇へ寄るあいだは、低くならずに待つ
+func settle_down(dt: float) -> void:
+	_t += dt; var up := _goal.normalized(); _goal = up * _under(_p, _goal, 8, dt); var to := _goal + up * TALL - (position - _p.position); var high := maxf(-to.dot(up), 0); var side := to.slide(up)   # 降りるあいだに地面が変わっても、地面に立つ
+	var down := minf(9 * sqrt(high), 1.4 * high + 1) * clampf(1.4 - side.length() / (high + 3), 0, 1); var rise := vel.dot(up)
+	vel = vel.slide(up).lerp(side.limit_length(60), 1 - exp(-4 * dt)) + up * lerpf(rise, -down, 1 - exp(-6 * dt)); speed = vel.slide(up).length()
+	turn = Vector2.ZERO; bank = lerpf(bank, 0, 1 - exp(-3 * dt)); basis = Basis(basis.get_rotation_quaternion().slerp(Basis.looking_at(_face, up).get_rotation_quaternion(), 1 - exp(-3 * dt))); pose_between(clampf(high / 25, 0, 1), .9, dt)
+func landed() -> bool: var to := _goal + _goal.normalized() * TALL - (position - _p.position); return to.dot(_goal.normalized()) > -TOUCH and to.length() < 1
 
-# 空から舞い降りる道。家にも岩にも当たらない向きを、off の側から探す
-func _descend(p: Planet, top: Vector3, off: Vector3) -> void:
-	var up := top.normalized(); var crags := p.crags(top, 200)
-	for i in 33:   # 8 つずつ、浅い道と急な道。始めの 16 は、飛び立つ先も開けている向きだけ。どこも塞がっていれば、始めの向き
-		var steep := 1.0 + 1.2 * (i / 8 % 2); _face = -off.rotated(up, i % 8 * 2.4); _from = top - _face * FROM * .9 + up * FROM * .44; _bend_at = top - _face * 62 / steep + up * 36 * steep
-		var path := range(9).map(func(k: int) -> Vector3: var u := .62 + .38 * k / 8.0; return _from.lerp(_bend_at, u).lerp(_bend_at.lerp(top, u), u))
-		if i < 16: path.append_array([top + up * 20, top + up * 22 + _face * 25, top + up * 22 + _face * 50])
-		if i == 32 or _clear(p, crags, path): return
-
-# 人が歩けば、降りる所も付いて動く
-func _follow(me: Vector3, face: Vector3, dt: float) -> void:
-	var pace := ((me - _me) / maxf(dt, .001)).limit_length(20); _me = me; _look -= dt
-	if _hunt.is_empty() and _look <= 0 and me.distance_to(_at) > 1.5:
-		_look = .3; _at = me; if open(_p, me): _ahead = me + pace * .3; _toward = face; _hunt = [0, Vector3.ZERO, _trees(_p, _ahead)]
-	elif _hunt:   # 一度に調べると、スマホでコマが引っかかる
-		var to := _seek(_p, _ahead, _toward, _hunt, 12)
-		if to: _hunt = []
-		if to and to[0]: _want = to[0]; afloat = to[1]; _pull = _goal.distance_to(_want) / .28
-	var was := _goal; _goal = _goal.move_toward(_want, minf(_pull, 60) * dt); _bend_at += _goal - was
-
-# いる所から降りる所まで、岩に当たらずに飛べる曲がり角
-func _corner(p: Planet, top: Vector3, far: float) -> Vector3:
-	var up := top.normalized(); var side := _face.cross(up); var crags := p.crags((_from + top) / 2, far / 2 + 60); var first := top - _face * minf(85, far * .5) + up * minf(48, far * .3 + 5)
-	for high: float in [1.0, .5, .15, 1.8]:
-		for off: float in [0.0, .5, -.5]:
-			var at := top - _face * minf(85, far * .5) + up * minf(48, far * .3 + 5) * high + side * far * off
-			if _clear(p, crags, range(9).map(func(i: int) -> Vector3: var u := i / 8.0; return _from.lerp(at, u).lerp(at.lerp(top, u), u))): return at
-	return first
+# me は、見送る人 (星の座標)
+func leave(me: Vector3) -> void:
+	_from = _goal; var up := _goal.normalized(); var off := (_goal - me).slide(up).normalized(); _away = off; _slow = 0; var crags := _p.crags(_goal, 200)
+	if crags.near(_goal, 90) or _p.in_city(up, 60): _aim(crags, up, off)
+	_raise = 0; _go(Way.LEAVE)
+# 岩に当たらない向きと、上がりはじめる時を選ぶ。人の見ている先に近いものから
+func _aim(crags: Footing, up: Vector3, off: Vector3) -> void:
+	for wait: float in [0.0, 1.5, 3.0]:
+		for i in 12:
+			_slow = wait; _away = off.rotated(up, ceilf(i / 2.0) * (1 - 2 * (i % 2)) * TAU / 12)
+			if _clear(_p, crags, range(11).map(func(k: int) -> Vector3: return _from + up * TALL + _path(k * .5, up))): return
+	_slow = 0; _away = off   # ponytail: どこも塞がった穴の底なら、岩を抜けて飛び去る
+# 跳び立ってから t 秒の所: 前へ跳び立ち、人の見ている先へ回りながら離れる
+func _path(t: float, up: Vector3) -> Vector3:
+	return (_face if _slow == 0 else _away) * 9 * (t - 1.2 * (1 - exp(-t / 1.2))) * exp(-t * .06) + _away * (2.6 * pow(t * t / (t + 1.6), 2.0) + 2 * t * t / (t + 1.6)) + up * 4.6 * pow(maxf(t - _slow, 0), 1.35)
 
 # 道の上を、翼の幅で、岩にも家にも当たらずに通れるか
 static func _clear(p: Planet, crags: Footing, path: Array) -> bool:
@@ -204,59 +188,23 @@ static func _clear(p: Planet, crags: Footing, path: Array) -> bool:
 		for o: Vector3 in [Vector3.ZERO, wide, -wide, a.normalized() * 3]: if crags.reach(a + o, way_ / far, far) < far: return false
 	return true
 
-# me は、見送る人 (星の座標)
-func leave(me: Vector3) -> void:
-	if _body == null: _go(Way.AWAY); return
-	var air := way == Way.COME; _drift = _flow if air else Vector3.ZERO; _was = quaternion
-	if air: _goal = position - _p.position; _goal -= _goal.normalized() * TALL; _face = (-basis.z).slide(_goal.normalized()).normalized()   # 来る途中で帰すと、その勢いのまま飛び過ぎる
-	_from = _goal; var up := _goal.normalized(); var off := _face if air else (_goal - me).slide(up).normalized(); _away = off; _slow = 0; var crags := _p.crags(_goal, 200)
-	if crags.near(_goal, 90) or _p.in_city(up, 60): _aim(crags, up, off)
-	_raise = 0; _go(Way.LEAVE); if air: _t = .45
-# 岩に当たらない向きと、上がりはじめる時を選ぶ。人の見ている先に近いものから
-func _aim(crags: Footing, up: Vector3, off: Vector3) -> void:
-	for wait: float in [0.0, 1.5, 3.0]:
-		for i in 12:
-			_slow = wait; _away = off.rotated(up, ceilf(i / 2.0) * (1 - 2 * (i % 2)) * TAU / 12)
-			if _clear(_p, crags, range(11).map(func(k: int) -> Vector3: return _from + up * TALL + _path(k * .5, up))): return
-	_slow = 0; _away = off   # ponytail: どこも塞がった穴の底なら、岩を抜けて飛び去る
-# 跳び立ってから t 秒の所: 前へ跳び立ち、人の見ている先へ回りながら離れる
-func _path(t: float, up: Vector3) -> Vector3:
-	return (_face if _slow == 0 else _away) * 9 * (t - 1.2 * (1 - exp(-t / 1.2))) * exp(-t * .06) + _away * (2.6 * pow(t * t / (t + 1.6), 2.0) + 2 * t * t / (t + 1.6)) + up * 4.6 * pow(maxf(t - _slow, 0), 1.35) + _drift * (1 - exp(-t * 1.2)) / 1.2
-
 # すぐ、そこに立たせる
 func settle(p: Planet, at: Vector3, face: Vector3) -> void:
-	_p = p; _wear(); _goal = at; _face = face.slide(at.normalized()).normalized(); afloat = false; stop(); _work = 0; _pose = _full(STOOD); _go(Way.WAIT); tick(p.position + at, 0)
+	_p = p; _wear(); _goal = at; _face = face.slide(at.normalized()).normalized(); stop(); _work = 0; _pose = _full(STOOD); _go(Way.STAND); tick(0)
 
-func can_mount(p: Planet, me: Vector3) -> bool: return way == Way.WAIT and p == _p and (position - p.position).distance_to(me) < REACH and clear(p, me, position - p.position)
-
-const ARRIVE := 3.6
-# 人が乗っていない間の動き。at_me は人、face は人の向き
-func tick(at_me: Vector3, dt: float, face := Vector3.FORWARD) -> void:
-	if way == Way.AWAY or way == Way.RIDE: return
-	var p := _p; var me := at_me - p.position; _t += dt; var up := _goal.normalized()
-	match way:
-		Way.COME:
-			if not _wear(false): _t = 0; return   # まだ読んでいる。遠くの空にいて、見えない
-			_follow(me, face, dt); up = _goal.normalized()
-			var k := minf(_t / _need, 1); var u := smoothstep(.06, 1, k) if _here else 1 - pow(1 - k, 1.9); var stand := _goal + up * TALL; var bend := _bend_at
-			var at := _from.lerp(bend, u).lerp(bend.lerp(stand, u), u) + _drift * _t * exp(-2.5 * _t) * (1 - k); var fwd := _face * 2 + ((bend - _from) * (1 - u) + (stand - bend) * u).normalized() * 6 * (1 - u)
-			var close := smoothstep(.62, .92, k); var floor_ := _under(p, at, 5 if _here else 30, dt) + (lerpf(TALL, 7, smoothstep(0, .2, k)) if _here else 7.0); if k < .8 and at.length() < floor_: at = at.normalized() * floor_
-			if dt > 0: _flow = (at - position + p.position) / dt
-			_place(p, at, fwd.normalized()); if _here: quaternion = _was.slerp(quaternion, smoothstep(0, .35, k))
-			speed = 130 * (1 - u) if not _here else (bend - _from).length() / _need * 6 * k * (1 - k); _wing(maxf(close, .35 * float(_t < 1.6)) if not _here else float(k > .05), dt); _bend(CROUCH if _here and k < .06 and _drift == Vector3.ZERO else _between(GLIDE, FLARE, maxf(close, smoothstep(.3, .1, k) if _here else 0.0)), 6, dt)
-			if k >= 1 and _hunt.is_empty() and _goal.distance_to(_want) < .6 and (stand.distance_to(me) < REACH or me.distance_to(_at) < 1.5): _go(Way.WAIT)   # 人が歩いているあいだは、追いつくまで羽ばたいて付いて行く
-		Way.WAIT:
-			speed = 0; var foot := _under(p, _goal, 3, dt)
-			if not afloat: _goal = up * foot   # 地面がえぐれても、足もとに立つ
-			_place(p, _goal + up * TALL, _face); _wing(.8 if afloat else 0.0, dt)
-			var still := _between(STOOD, {"look": .55 * smoothstep(-.3, .3, sin(_t * .7)) - .25}, 0).merged({"look": .55 * smoothstep(-.3, .3, sin(_t * .7)) - .25}, true); _bend(FLARE if afloat else READY if called else still, 4, dt)
-			if _t > 90 or me.distance_to(_goal) > 220: leave(me)
-		Way.LEAVE:
-			var t := maxf(_t - .45, 0)
-			var at := _from + up * TALL + _path(t, up); var fwd := _path(t + .15, up) - _path(t, up); var over := _under(p, at, 8 if t < 5 else 60, dt) + TALL + minf(t * 6, 25 if _slow == 0 else 0); _raise = move_toward(_raise, maxf(over - at.length(), 0), 60 * dt); at += at.normalized() * _raise   # 岩が遅れて現れても、急に跳ね上がらない
-			speed = minf(7 * t, 140); _place(p, at, _face.lerp(fwd.normalized(), smoothstep(0, .8, t)).normalized()); var fast := smoothstep(8, 40, _drift.length()); if _drift: quaternion = _was.slerp(quaternion, smoothstep(.45, 1.2, _t))
-			_wing(0.0 if t == 0 else 1.0 if t < 9 else .4, dt); _bend(CROUCH if t == 0 else _between(FLARE, GLIDE, maxf(fast, smoothstep(.5, 2.6, t))), 9, dt)
-			if t > 20: _go(Way.AWAY)
+# 人が乗っていない間の動き
+func tick(dt: float) -> void:
+	if way == Way.AWAY and _body == null and FILES.all(func(f: String) -> bool: return ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_LOADED): _wear()
+	if way != Way.STAND and way != Way.LEAVE: return
+	var p := _p; _t += dt; var up := _goal.normalized()
+	if way == Way.STAND:
+		speed = 0; _goal = up * _under(p, _goal, 3, dt)   # 地面がえぐれても、足もとに立つ
+		_place(p, _goal + up * TALL, _face); _wing(0, dt); _bend(STOOD, 4, dt); return
+	var t := maxf(_t - .45, 0)
+	var at := _from + up * TALL + _path(t, up); var fwd := _path(t + .15, up) - _path(t, up); var over := _under(p, at, 8 if t < 5 else 60, dt) + TALL + minf(t * 6, 25 if _slow == 0 else 0); _raise = move_toward(_raise, maxf(over - at.length(), 0), 60 * dt); at += at.normalized() * _raise   # 岩が遅れて現れても、急に跳ね上がらない
+	speed = minf(7 * t, 140); _place(p, at, _face.lerp(fwd.normalized(), smoothstep(0, .8, t)).normalized())
+	_wing(0.0 if t == 0 else 1.0 if t < 9 else .4, dt); _bend(CROUCH if t == 0 else _between(FLARE, GLIDE, smoothstep(.5, 2.6, t)), 9, dt)
+	if t > 20: _go(Way.AWAY)
 
 # at の下の地面の高さ (星の中心から)。岩も見るので重い。毎秒 10 回だけ調べる
 func _under(p: Planet, at: Vector3, high: float, dt: float) -> float:
@@ -266,6 +214,6 @@ func _under(p: Planet, at: Vector3, high: float, dt: float) -> float:
 
 func _place(p: Planet, at: Vector3, fwd: Vector3) -> void: transform = Transform3D(Basis.looking_at(fwd, at.normalized()), p.position + at)
 
-# 乗り降りのあいだの姿勢。k は 0 (地面) から 1 (空)
+# 降りるあいだの姿勢。k は 0 (地面) から 1 (空)
 func pose_between(k: float, force: float, dt: float) -> void: _wing(force, dt); _bend(_between(CROUCH, FLARE, smoothstep(0, .3, k)) if k < .5 else _between(FLARE, GLIDE, smoothstep(.5, 1, k)), 8, dt)
-func ride() -> void: _wear(); _go(Way.RIDE)
+func ride() -> void: _wear(); _go(Way.RIDE); speed = maxf(speed, 25)   # 降りる途中からでも、そのまま飛びつづける

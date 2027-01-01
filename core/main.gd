@@ -47,7 +47,7 @@ func _ready() -> void:
 	for n in [world, heavens, hud]: add_child(n)
 	var pads := Touch.new(); pads.g = self; pads.font = hud.font; hud.add_child(pads); hud.move_child(pads, hud.menu.get_index())   # 設定画面より奥に置く
 	sound = Sound.new(self); add_child(sound)
-	world.add_child(bird)
+	world.add_child(bird); bird.fetch()
 	bird.flapped.connect(func(force: float): sound.spells.hit("wing", Vector3.ZERO, bird, .5 * force))
 	world.add_child(cam)
 	cam.near = .15; cam.far = 600000; cam.fov = 70
@@ -124,7 +124,7 @@ func _process(dt: float) -> void:
 	match mode:
 		Mode.FLY: _fly(dt)
 		Mode.WALK: _walk(dt)
-	bird.tick(walker.pos, dt, walker.facing)
+	bird.tick(dt)
 	magic.tick(dt); progress.tick(dt); resume.tick()
 	hush = maxf(0, hush - dt); var stir := 1 - smoothstep(0, .4, hush); clock += dt * stir; heavens.air.speed_scale = stir
 	_wildlife(dt)
@@ -172,12 +172,15 @@ func _find_near(pos: Vector3) -> void:
 		alt -= near.ground((pos - near.position).normalized(), pos.distance_to(near.position))   # 宙に浮くものの下では、下の地面から測る
 
 func _fly(dt: float) -> void:
-	_find_near(bird.position)
-	bird.steer(mouse, near, alt, dt)
+	_find_near(bird.position); var sinking := bird.way == Bird.Way.SINK
+	if sinking: bird.settle_down(dt)
+	else: bird.steer(mouse, near, alt, dt)
 	var was := bird.position
 	bird.position += bird.vel * dt
-	_bump(was)
+	if not sinking: _bump(was)
+	elif bird._t < 15: _bump(was, Bird.TALL)   # ponytail: 家のあいだに引っかかったままなら、すり抜けて降りる
 	bird.aim_camera(cam, dt)
+	if sinking and bird.landed(): _alight(near, bird._goal, bird._face)
 
 # えぐれていく地面を一コマ分進め、立っている人を一緒に運ぶ。落ちるのに任せると、コマの遅い機械で宙に浮く
 func _stir(dt: float) -> void:
@@ -190,39 +193,20 @@ func _stir(dt: float) -> void:
 		if walker.grounded: walker.pos += by
 
 # 建物・地表にぶつかったら、面に沿って滑り、勢いを失う。落ちて終わることはない
-func _bump(was: Vector3) -> void:
+func _bump(was: Vector3, low := 4.0) -> void:   # low: 地面から体のまん中までの、いちばん低い高さ
 	var lp := bird.position - near.position
 	var safe := near.push_out(near.crags(lp).glide(was - near.position, lp, 4), 5)
 	if safe != lp: bird.position = near.position + safe; bird.graze((safe - lp).normalized())
 	var up := (bird.position - near.position).normalized()
-	var floor_r := near.R + near.deck(up, bird.position.distance_to(near.position)) + 4
+	var floor_r := near.R + near.deck(up, bird.position.distance_to(near.position)) + low
 	if bird.position.distance_to(near.position) < floor_r: bird.position = near.position + up * floor_r; bird.graze(up)
 
-const LANDING := 2.2         # 舞い降りる秒数
-const HOP := 1.1             # 背から降りる、背に乗る秒数
-func _land() -> void:
-	var up := (bird.position - near.position).normalized()
-	var lp := bird.position - near.position; var crags := near.crags(lp, 200)
-	if near.rocks and near.rocks.close(lp):   # 自然遺産の上では、いちばん近い平らな所へ
-		up = crags.flat(near, lp)
-		if up == Vector3.ZERO: hud.say("足もとが急で、降りられる平らな所がない", 3); return
-	elif crags.beside(lp, 5): up = crags.aside(near, lp)   # 野の岩の上には降りず、すぐ脇へ
-	mode = Mode.TWEEN
-	var fwd := (-bird.basis.z).slide(up)
-	if fwd.length() < .05: fwd = bird.basis.y.slide(up)
-	var p := near; var from := lp
-	var foot := func() -> Vector3: return up * (p.R + p.deck(up, from.length()))   # 降りるあいだに地面が変わっても、地面に立つ
-	var q0 := bird.quaternion; var q1 := Basis.looking_at(fwd.normalized(), up).get_rotation_quaternion()
-	bird.stop()
-	var t := create_tween()
-	t.tween_method(func(k: float):
-		var dt := get_process_delta_time(); bird.position = p.position + from.lerp(foot.call() + up * Bird.TALL, k)
-		bird.quaternion = q0.slerp(q1, minf(k * 1.5, 1)); bird.pose_between(1 - k, .9, dt); bird.aim_camera(cam, dt), 0.0, 1.0, LANDING).set_trans(Tween.TRANS_SINE)
-	t.tween_callback(func(): _alight(p, foot.call(), fwd.normalized()))
+const HOP := 1.1             # 背から降りる秒数
+func _land() -> void: var why := bird.sink(near); if why: hud.say(why, 3)
 
 # 背から降りて、振り返る。全身が見える所まで離れると、鳥は飛び去る
 func _alight(p: Planet, foot: Vector3, fwd: Vector3) -> void:
-	bird.settle(p, foot, fwd); var up := foot.normalized(); var side := fwd.cross(up)
+	mode = Mode.TWEEN; bird.settle(p, foot, fwd); var up := foot.normalized(); var side := fwd.cross(up)
 	var outs := [side, -side, fwd, -fwd].map(func(s: Vector3) -> Vector3: return p.push_out(foot + s * 13 + up, 1).normalized())
 	var fall := func(d: Vector3) -> float: return absf(p.R + p.deck(d, foot.length() + 2) - foot.length())
 	var out: Vector3 = outs[0] if not p.crags(foot).close(foot) and not p.crags(foot).beside(foot, 14) else outs.reduce(func(a, b): return b if fall.call(b) < fall.call(a) - .5 else a)   # 岩の上では、段差のない側へ降りる
@@ -239,37 +223,17 @@ func _step_over(p: Planet, from: Transform3D, to: Callable, done: Callable) -> v
 		cam.transform = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), k)), p.position + a.origin.lerp(end, k) + up * sin(k * PI) * 1.2); cam.fov = lerpf(fov, 75, k), 0.0, 1.0, HOP).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(done)
 
-# 背に乗り、飛び立つ
-func _mount() -> void:
-	mode = Mode.TWEEN; var p := near
-	_step_over(p, cam.transform, bird.seat, func():
-		bird.ride(); var from := bird.position - p.position; var rise := clampf(p.crags(from, 60).reach(from, from.normalized(), 32) - 9, 2, 22); var t := create_tween()   # 張り出しの下では、つかえない高さまで
-		t.tween_method(func(k: float):
-			var dt := get_process_delta_time(); bird.position = p.position + from + from.normalized() * rise * maxf(0, k - .12) / .88
-			bird.pose_between(k, 1.0 if k > .12 else 0.0, dt); bird.aim_camera(cam, dt), 0.0, 1.0, 1.7).set_trans(Tween.TRANS_SINE)
-		t.tween_callback(func(): mode = Mode.FLY; bird.speed = 22))
-
-# 大きな鳥を呼ぶ。来れば、そのまま背に乗る。来る途中でもう一度呼ぶと、帰す。もうそばにいれば、すぐ乗る
+# 大きな鳥を呼ぶ。もう背の上で、飛んでいる
 func call_bird() -> void:
 	if mode != Mode.WALK or not near.landable: return
 	var me := walker.pos - near.position
-	if bird.can_mount(near, me): _mount()
-	elif bird.called: bird.leave(me); hud.say("鳥を帰した", 2)
-	elif not bird.come(near, me, walker.facing): hud.say("鳥は、空の開けた所で呼べる", 3)
-
-# 呼んだ鳥が着いたら、背に乗る。空の見えない所へ入っていたら、鳥は外で待ち、出てくれば迎えに来る
-func _meet() -> void:
-	var me := walker.pos - near.position; var out := Bird.open(near, me)
-	if bird._t == 0 and not out: hud.say("鳥は、外で待っている", 3)
-	if not out or walker.dodging > 0: return
-	if bird.can_mount(near, me): _mount()
-	elif Engine.get_process_frames() % 20 == 0: bird.come(near, me, walker.facing)
+	if not Bird.open(near, me): hud.say("鳥は、空の開けた所で呼べる", 3); return
+	bird.carry(near, me, walker.facing); mode = Mode.FLY; _find_near(bird.position); cam.fov = 75; bird.aim_camera(cam, 0)
 
 # --- 徒歩 ---
 func _walk(dt: float) -> void:
 	alt = 0
 	walker.step(near, mouse, Controls.move(), Controls.on("boost"), Controls.on("jump"), dt)
-	if bird.called and bird.way == Bird.Way.WAIT: _meet(); if mode != Mode.WALK: return
 	cam.transform = walker.eye(near)
 	cam.fov = lerpf(cam.fov, 75 + 16 * clampf((walker.vel.length() - 12) / 40, 0, 1), 1 - exp(-8 * dt))   # 駆け抜けるとき、視界が広がって速さが出る
 
@@ -296,11 +260,13 @@ func interact() -> void:
 func _pass_gate(gate: Array) -> void:
 	var dir: Vector3 = gate[1].normalized()
 	walker.place(near.position + dir * (near.R + near.ground(dir)), walker.facing)
-	if bird.called: bird._go(Bird.Way.AWAY); bird.come(near, walker.pos - near.position, walker.facing)   # 呼んだ鳥は、出た先の空から来る
 	ahead.hop(); fauna.clear(); monsters.clear(); hud.flash = 1.0; hud.say("扉を抜けた ── %s" % (gate[0].title if gate[0] else "遠い地"), 4)
 
+# 高い空では、案内を出さない。降りる操作は、どの高さでも効く
 func _flying_action() -> Action:
-	if not near or not near.landable or alt >= 80: return null
+	if not near or not near.landable: return null
+	if bird.way == Bird.Way.SINK: return Action.new("[F] また飛ぶ", bird.ride)
+	if alt >= 80: return Action.new("", _land)
 	if not near.body.gem and near.ground((bird.position - near.position).normalized()) <= near.sea + 1: return Action.new("水の上には降りられない")
 	return Action.new("[F] 降りる", _land)
 
@@ -310,7 +276,7 @@ func _walking_action() -> Action:
 	if not gate.is_empty(): return Action.new("[F] 扉をくぐる ── %sへ" % (gate[0].title if gate[0] else "遠い地"), _pass_gate.bind(gate))
 	var who := near.person_near(me)
 	if who: return Action.new("[F] 話しかける", _talk.bind(who, Themes.INFO[near.body.theme].lines))
-	return Action.new("[F] 鳥の背に乗る", _mount) if bird.can_mount(near, me) else null
+	return null
 
 func _talk(who: Person, lines: Array) -> void:
 	hud.msgs.clear()

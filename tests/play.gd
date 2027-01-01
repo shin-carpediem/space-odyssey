@@ -80,13 +80,11 @@ func land(p: Planet, dir: Vector3) -> void:
 	await tap(KEY_F)
 	check(await until(func(): return g.mode == g.Mode.WALK, 6), "降りられる")
 
-# 待っている鳥の背に乗って、飛び立つ
+# 鳥の背に乗る。呼べない所 (張り出しの下など) でも、場面づくりのために乗せる
 func boarded() -> void:
-	var me: Vector3 = g.walker.pos - g.near.position; var up := me.normalized(); var side := g.walker.facing.slide(up).normalized()
-	var at := (me + side * 8).normalized(); g.bird.settle(g.near, at * (g.near.R + g.near.deck(at, me.length() + 3)), side)
-	await frames(1)
 	g.call_bird()
-	await until(func(): return g.mode == g.Mode.FLY, 6)
+	if g.mode == g.Mode.WALK: g.bird.carry(g.near, g.walker.pos - g.near.position, g.walker.facing); g.mode = g.Mode.FLY
+	await frames(1)
 
 # 惑星ローカルの位置へ歩行者を移す
 func stand(pos: Vector3) -> void:

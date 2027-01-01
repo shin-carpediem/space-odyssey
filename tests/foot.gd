@@ -118,7 +118,6 @@ func creatures() -> void:
 	await look(dog.crown())
 	check(await until(func(): return dog.pos.distance_to(g.walker.pos - earth.position) < 3.5, 10), "人なつこい種は寄ってくる")
 	eq(g.prompt(), "", "動物のそばで、案内は出ない"); var heard: int = g.hud.msgs.size(); await tap(KEY_F); eq(g.mode, g.Mode.WALK, "Fで何も起きない"); eq(g.hud.msgs.size(), heard, "文も出ない")
-	var near_me: Vector3 = g.walker.pos - earth.position; g.bird.settle(earth, (near_me + g.walker.facing * 9).normalized() * (earth.R + earth.deck((near_me + g.walker.facing * 9).normalized(), near_me.length() + 3)), g.walker.facing); await frames(1); eq(g.prompt(), "[F] 鳥の背に乗る", "動物のそばでも、鳥に乗れる"); g.bird._go(Bird.Way.AWAY)
 	var bird = await creature("bird", 30, "earth", "カモメ"); bird.pos += bird.pos.normalized() * 12; await look(bird.pos)
 	eq(g.prompt(), "", "遠くの鳥を見つめても、呼ぶ案内は出ない")
 	title = "回避"
