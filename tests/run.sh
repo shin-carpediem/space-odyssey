@@ -5,7 +5,7 @@
 #         TEST_LOGS にフォルダを渡すと、落ちたスイートのログ全体をそこに残す
 cd "$(dirname "$0")/.." || exit 1
 # スイートの一覧はここだけ。数字は GitHub での秒数で、3 つに分けるときの目安。新しいスイートは名前だけでもよい (40 秒とみなす)
-all="indoors:400 enter:300 enter20:150 enter30:200 lumen:100"
+all="indoors:400 enter:300 enter20:150 enter30:200 lumen:100 breather:90 climb:200 works:30 pointer:30 grotto:140 cave:20"
 names() { printf '%s\n' $all | cut -d: -f1; }
 # part k n: 長いものから順に、そのとき合計がいちばん短い組へ入れ、k 番目の組の名前を出す
 part() { printf '%s\n' $all | awk -F: '{print ($2 ? $2 : 40), $1}' | sort -k1,1nr -k2 | awk -v k="$1" -v n="$2" '{m = 1; for (i = 2; i <= n; i++) if (t[i] < t[m]) m = i; t[m] += $1; if (m == k) print $2}'; }
@@ -31,9 +31,10 @@ grep -E "SCRIPT ERROR|Parse Error" "$tmp/import"
 bad="SCRIPT ERROR|can only be accessed from either the main thread|lambda with an invalid instance"
 one() {
 	mkdir -p "$tmp/$1.home"; from=$(date +%s)
+	fps=60; if [ "$1" = enter20 ]; then fps=20; fi; if [ "$1" = enter30 ]; then fps=30; fi; export FPS=$fps
 	# 構文エラーなどで止まったまま終わらないことがあるので、時間切れを設ける
 	HOME="$tmp/$1.home" SO_TEST_HOME="$tmp/$1.home" perl -e 'alarm 600; exec @ARGV' \
-		FPS=$(case $1 in enter20) echo 20;; enter30) echo 30;; esac) godot --headless --fixed-fps $(case $1 in enter20) echo 20;; enter30) echo 30;; *) echo 60;; esac) --path . -s "tests/$1.gd" > "$tmp/$1.log" 2>&1
+		godot --headless --fixed-fps $fps --path . -s "tests/$1.gd" > "$tmp/$1.log" 2>&1
 	code=$?
 	if [ $code -ne 0 ] || grep -qE "$bad" "$tmp/$1.log"; then
 		echo "--- 失敗: $1 (終了コード $code)"; grep -E -A4 "^NG|$bad" "$tmp/$1.log" | grep -vE "Multimesh|multimesh" | head -60
