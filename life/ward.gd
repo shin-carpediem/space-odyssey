@@ -4,7 +4,7 @@ class_name Ward extends Monsters.Foe
 # 砕けるたびにのけぞり、大技を必ず一度放ち、そのあと膝をついて隙を見せ、わきへ退いて道をあける。どれだけ弱ったかは、抜け落ちた殻と、割れ目からもれる光の強さと速さで分かる。
 # 体・床・壁は石室の明かり (shaders/crypt.gdshaderinc) だけで照らし、番人の芯の光もそこへ足す
 const LIFE := 2600.0; const PART := LIFE / 3   # 三段に分ける
-const RECOIL := 1.4; const WARN := 1.9; const OPEN := 3.4; const REACH := 2.5   # のけぞり / 大技の前ぶれ / 隙 の秒数。大技が当たる半径
+const RECOIL := 2.5; const WARN := 1.9; const OPEN := 3.4; const REACH := 2.5   # のけぞり / 大技の前ぶれ / 隙 の秒数。大技が当たる半径
 const FALL := 4.2; const LINES := .75   # 崩れ落ちるまでの秒 / 番人がいるあいだの、壁の光の筋の明るさ
 const KIND := {"sentinel": 0, "prism": 1, "orb": 2}; const CHIP := {"sentinel": Color(.44, .39, .33), "prism": Color(.36, .55, .64), "orb": Color(.34, .35, .38)}   # 姿と、砕けて飛ぶかけらの色
 
@@ -23,7 +23,7 @@ var _mats: Array[ShaderMaterial] = []; var _arms := []; var _glow := 0.0; var _b
 func _init(game: Game, planet: Planet, n: Node3D, k: String, key: String) -> void:
 	super(k, n.position, n.basis.z); g = game; p = planet; ruin = n
 	base = 6; row[4] = base * Monsters.GROW[k]; row[5] = LIFE; hp = LIFE; ward = key; home = n.position; asleep = true; born = 9; slam = 7; gone = FALL
-	var body: MeshInstance3D = find_children("*", "MeshInstance3D", true, false)[0]; var hull: MeshInstance3D = body.duplicate(); body.get_parent().add_child(hull)
+	var body: MeshInstance3D = find_children("*", "MeshInstance3D", true, false)[0]; _body = body; var hull: MeshInstance3D = body.duplicate(); body.get_parent().add_child(hull)
 	var eyes := _mat({"mark": true, "shell": true})
 	body.set_surface_override_material(0, _mat({})); body.set_surface_override_material(1, eyes); hull.set_surface_override_material(0, _mat({"shell": true})); hull.set_surface_override_material(1, eyes)
 	if row[1] == "sentinel": _moves.clear()   # 一枚岩から彫った体。腕を振ると石が餅のように伸びるので、体ごと揺する
@@ -47,6 +47,15 @@ func _will(to: Vector3, me: Vector3, _u: Vector3, _dt: float) -> Vector3:
 
 func lead(me: Vector3) -> Vector3: return heart() if me.distance_to(home) < 60 and p.gloom_at(me) > 0 else Vector3.ZERO   # 石室の中にいる人へ
 func roused() -> bool: return moves > 0 or super()   # 起きてから、はじめの大技の前ぶれまでは、まだ静か
+# 見ている先の、体の面の上の点。体の網へ光線を当てる。網は同じ姿で一つを使い回す
+static var _nets := {}; var _body: MeshInstance3D
+func face_at(eye: Vector3, look: Vector3) -> Array[Vector3]:
+	if not _nets.has(kind): _nets[kind] = _body.mesh.generate_triangle_mesh()
+	var xf := p.global_transform.affine_inverse() * _body.global_transform; var inv := xf.affine_inverse(); var from := inv * eye
+	for to: Vector3 in [look, heart() - eye]:
+		var hit: Dictionary = (_nets[kind] as TriangleMesh).intersect_ray(from, (inv.basis * to).normalized()); if hit.is_empty(): continue
+		var at: Vector3 = xf * (hit.position as Vector3); return [at, ((eye - at).normalized() * .6 + (xf.basis * (hit.normal as Vector3)).normalized() * .4).normalized()]
+	return super(eye, look)
 func sealed() -> bool: return act == "recoil" or act == "warn" or act == "open" and left > OPEN - .9   # 殻を閉じ、床が突き上がりきるまでは、何も通さない
 
 # 技が当たった。殻が通したら true。by は何回目に唱えた技か (技でなければ -1)、crush は一度の当たりで一段砕く重い技
@@ -91,6 +100,7 @@ func tick(q: Planet, me: Vector3, dt: float) -> void:
 	if act == "" and _up == 1:
 		var was := _watch; _watch += dt
 		if int(was / 9) != int(_watch / 9): Shape.spray(ruin, ruin.basis.inverse() * (pos - home) + Vector3.UP * big() * 2, CHIP[row[1]], 14, 5, 2.2, Vector3.UP)   # 動きだすとき、肩から石くずがこぼれる
+	reeling -= dt; if reeling > 0: tilt += .20 * sin(reeling * 7.0) * clampf(reeling / 4, 0, 1)   # 足もとを突き上げられて、大きくよろめく
 	var lure := pow(maxf(sin(_watch * TAU / 9), 0), 2) if act == "" else 0.0; tilt -= .13 * lure
 	match act:
 		"recoil": tilt = .30

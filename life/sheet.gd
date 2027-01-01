@@ -31,6 +31,7 @@ func spot(root: Transform3D, x: float, y: float) -> Vector3:   # 板の上の点
 func bodies() -> Array[Vector4]:
 	var o: Array[Vector4] = []; var root := _root(); for i in 6: var q := transform * spot(root, 0, long * (i + .5) / 6); o.append(Vector4(q.x, q.y, q.z, 1.5))
 	return o
+func _skin_at(c: Vector3, _r: float, eye: Vector3) -> Array[Vector3]: return [c, (eye - c).normalized()]   # 薄い板
 func soft() -> float: return 1.0 if act == "open" or asleep else .4   # 伸びて倒れている間が、いちばんよく効く
 func _sound(what: String, force: float, tone: float) -> void: g.sound.spells.hit(what, transform * (edge + Vector3.UP), p, force, tone)
 

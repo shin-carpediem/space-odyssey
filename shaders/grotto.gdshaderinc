@@ -8,10 +8,11 @@ uniform vec3 stones[5]; // 石の色: 氷 / 青緑 / 藍 / 紫 / 薔薇 (Gem.LOW
 uniform float gain=1.0; // 水晶の光の強さ
 uniform bool fresh_cut=false; // 技で欠けた割れ口。道のりも明かりも頂点にないので、大空洞の水晶として描く
 uniform float gate=243.0; // 大空洞の口までの道のり
-// 触れた水晶から走る光 (grotto.gd の Glitter)。waves: [始まりの道のり, 始まってからの秒, 強さ, 0]、froms: 始まりの所
+// 触れた水晶から走る光 (grotto.gd の Glitter)。waves: [始まりの道のり, 始まってからの秒, 強さ, 床を走る震えの速さ (ほかの光は 0)]、froms: 始まりの所
 uniform vec4 waves[3]; uniform vec3 froms[3]; const float RUN=48.0;
 float wave(vec3 p,float s){
 	float g=0.0; for(int i=0;i<3;i++){ vec4 w=waves[i]; if(w.z<=0.0) continue;
+		if(w.w>0.0){ float x=w.y*w.w-length(p-froms[i]); g+=w.z*1.5*smoothstep(-1.5,0.0,x)*exp(-max(x,0.0)/7.0)*exp(-w.y*0.5); continue; }
 		float d=length(p-froms[i]), away=w.x<gate-4.0?s-w.x:d, x=w.y*RUN-away, late=w.y-max(gate-w.x,0.0)/RUN-0.3;
 		float here=exp(-d*d/7.0)*exp(-w.y*1.3)*min(w.y*14.0,1.0), run=smoothstep(-6.0,0.0,x)*exp(-max(x,0.0)/8.0)*smoothstep(-2.0,2.0,away);
 		float hall=smoothstep(gate-8.0,gate+8.0,s)*smoothstep(0.0,1.1,late)*exp(-max(late-1.1,0.0)*0.6)*(0.75+0.25*sin(late*5.0-d*0.35)); // 大空洞が、少し遅れて応える

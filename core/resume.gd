@@ -49,8 +49,9 @@ static func _spot(d: Dictionary, k: String) -> Vector3:   # 読めなければ I
 static func pack(g: Game) -> Dictionary:
 	if not g.mode in [Game.Mode.WALK, Game.Mode.FLY] or g.near == null: return {}
 	var w := g.walker; var o := g.near.position; var foot := g.on_foot()
-	if g.near.lumen and g.near.lumen.inside(): var c := g.near.lumen.well; return {"walk": true, "clock": g.clock, "spell": g.magic.current.name, "at": _list(c.mouth + c.out * 9), "face": _list(-c.out), "pitch": 0.0}   # 別世界の中からは、洞窟の前へ
-	return {"walk": foot, "clock": g.clock, "spell": g.magic.current.name, "at": _list((w.pos if foot else g.bird.position) - o), "face": _list(w.facing if foot else -g.bird.basis.z), "pitch": w.pitch}
+	var name_ := g.magic.outer.name if g.magic.nook else g.magic.current.name   # 中だけの技は控えず、外で選んでいた技を残す
+	if g.near.lumen and g.near.lumen.inside(): var c := g.near.lumen.well; return {"walk": true, "clock": g.clock, "spell": name_, "at": _list(c.mouth + c.out * 9), "face": _list(-c.out), "pitch": 0.0}   # 別世界の中からは、洞窟の前へ
+	return {"walk": foot, "clock": g.clock, "spell": name_, "at": _list((w.pos if foot else g.bird.position) - o), "face": _list(w.facing if foot else -g.bird.basis.z), "pitch": w.pitch}
 
 # 控えの場所へ置く。飛んでいたなら、鳥の背から。控えが使えないか、宇宙が開いていた頃の、よその星や宇宙の控えなら false
 static func return_to(g: Game, d: Dictionary) -> bool:
@@ -60,7 +61,7 @@ static func return_to(g: Game, d: Dictionary) -> bool:
 	var p: Planet = g.planets[0]; var w := g.walker; var up := at.normalized()
 	if not walk and at.length() > p.R + Loft.TOP + 50 or face.length() < .1: return false
 	var kin := g.magic.spells.filter(func(q): return q.name == d.get("spell"))
-	if not kin.is_empty(): g.magic.current = kin[0]
+	if not kin.is_empty(): g.magic.outer = kin[0]; g.magic.current = kin[0]
 	g.clock = float(d.get("clock", 0.0)); g.near = p
 	if walk:
 		w.place(p.position + up * (p.R + p.deck(up, at.length())), face); w.pitch = float(d.get("pitch", 0.0))
