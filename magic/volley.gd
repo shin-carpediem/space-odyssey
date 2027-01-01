@@ -25,8 +25,10 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 	var least := Vector2.INF; var most := -Vector2.INF   # 目から見た的の広がり
 	skin = _seen(skin, eye, right, top, ahead)
 	for q: Array in skin: least = least.min(q[2]); most = most.max(q[2])
-	var half := (most - least) / 2; var mid := least + half; var core := mid + Vector2(0, half.y * .4)   # core: 締めの一点。手前の木に隠れないよう、まん中より少し上
-	if skin: var q: Array = skin.reduce(func(a, b): return b if b[2].distance_squared_to(core) < a[2].distance_squared_to(core) else a); heart = q[0]; face = q[1]
+	var half := (most - least) / 2; var mid := least + half; var core := Vector2(clampf(0, least.x + half.x * .5, most.x - half.x * .5), mid.y + half.y * .4)   # core: 締めの一点。照準に近い所で、手前の木に隠れないよう、まん中より少し上
+	if skin:   # 遠い斜面より、手前の面を選ぶ。山がのけぞっても、手前の尾根に隠れない
+		var close: float = skin.map(func(q): return q[3]).min(); var far := func(q: Array) -> float: return ((q[2] - core) / half.max(Vector2.ONE * 1e-4)).length_squared() + (q[3] / close - 1) * .7
+		var q: Array = skin.reduce(func(a, b): return b if far.call(b) < far.call(a) else a); heart = q[0]; face = q[1]
 	var out := []; var m := 1 / Arcana.BIG   # m: 1 m を舞台の長さに
 	# 束ごとの当たる所: 的の中ほどから、束の来る側へずらした所のまわり。隣の矢と向きがそろい、流れが交わらない
 	var ends := []
