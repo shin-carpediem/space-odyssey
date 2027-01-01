@@ -263,7 +263,9 @@ func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
 		"天断大刃":   # 横一文字の弧
 			book.draw_arc(p + Vector2(0, .9) * r, r * 1.3, PI * 1.2, PI * 1.8, 16, col, 4)
 			L.call([Vector2(-.9, .55), Vector2(.9, .55)], 1.5)
-		"蒼穹貫光":   # 手もとの玉から、先へ広がって伸びる光条
-			book.draw_circle(p + Vector2(-.7, .55) * r, r * .28, col); F.call([Vector2(-.6, .35), Vector2(.95, -.95), Vector2(.95, -.3), Vector2(-.45, .65)])
+		"月矢連天":   # 両わきから奥の一点へ向かう、両端のとがった楕円の群れ。奥ほど小さい
+			for q in [[Vector2(-.72, .5), .5], [Vector2(.72, .5), .5], [Vector2(-.62, -.42), .36], [Vector2(.62, -.42), .36], [Vector2(0, .82), .3], [Vector2(0, -.02), .16]]:
+				var to: Vector2 = (Vector2(0, -.12) - q[0]).normalized() * q[1]; var side := to.orthogonal() * .38
+				F.call([q[0] - to, q[0] - to * .45 + side * .8, q[0] + side, q[0] + to * .45 + side * .8, q[0] + to, q[0] + to * .45 - side * .8, q[0] - side, q[0] - to * .45 - side * .8])
 		"万剣降臨":   # 切っ先を下に降る三本の剣
 			for k in 3: var x := (k - 1) * .65; var y := absf(k - 1) * -.25; L.call([Vector2(x, y - .7), Vector2(x, y + .9)], 2.5); L.call([Vector2(x - .22, y - .35), Vector2(x + .22, y - .35)])

@@ -306,13 +306,14 @@ def burst():   # 爆ぜる。割れ目が広がり、土をかぶる
 def crumble(): return rubble(1.7, 46, lambda k: (1 - k) ** 1.4 * .5) + grit(1.7, 140, 800, swell(1.7, .15, 1), .35, 24)
 
 
-def laser():   # 手もとからの光条。ここだけは高い。鋭く立ち上がり、細かく震えながら張りつめ、細って短く消える
-    sec = 2.06; t = t_of(sec); n = len(t); f = 1 + .55 * np.exp(-t * 26) - .28 * np.clip((t - 1.7) / .36, 0, 1) ** 2   # 撃ち出しは上から落ち、終わりは下がる
-    ph = TAU * np.cumsum(f * (1 + .006 * np.sin(TAU * 23 * t) + .004 * noise(n, lambda q: np.exp(-(q / 30) ** 2)))) / SR
-    tone = sum(a * np.sin(h * ph + p) for h, a, p in [(1080, 1, 0), (1093, .8, 1), (1622, .6, 2), (2171, .5, 0), (2703, .22, 1)])
-    air = noise(n, band(1300, 2700)) * .5 + noise(n, band(500, 1100)) * .3
-    x = (tone * (1 + .22 * np.sin(TAU * 31 * t + 2 * np.sin(TAU * 3.1 * t))) + air * (1 + 1.6 * np.exp(-t * 14))) * np.minimum(t / .006, 1)
-    return x * (.8 + .5 * np.exp(-t * 9)) * np.clip((sec - t) / .36, 0, 1) ** 1.3
+def flurry():   # 光の矢の大群。細い風切りが左右の高さをばらけて次々に抜け、数が増えて一つの流れになり、締めの数本で太く終わる
+    sec = 2.9; x = knock(sec, 60, .05) * 0; n = len(x)
+    at = np.concatenate([np.arange(6) * .07, np.sort(rng.uniform(.4, 2.05, 64)), 2.08 + np.arange(8) * .03])
+    for i, a in enumerate(at):
+        big = i >= 70; d = rng.uniform(.3, .42) * (1.35 if big else 1); m = int(d * SR); k = np.arange(m) / m; f = rng.uniform(520, 900) * (.62 if big else 1)
+        whiz = noise(m, band(f * .7, f * 1.9)) * np.sin(np.pi * k ** .6) ** 2 * (1 - .35 * k); s = int(a * SR); m = min(m, n - s)
+        x[s:s + m] += whiz[:m] * rng.uniform(.5, 1) * (1.7 if big else 1)
+    return x + grit(sec, 110, 420, lambda t: np.clip((t - .6) / .5, 0, 1) * np.clip((sec - .2 - t) / .5, 0, 1), .8, 30)   # 遠くで土のはじける、低いざわめき
 
 
 def fall():   # 隕石が迫る。遠い唸りが十秒かけて近づき、空気が裂けるように荒れていく
@@ -434,7 +435,7 @@ LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, fall_low, fall_high,
     machine, crystal, None, None,
     None, lava, None, None]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
-SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1, toll: 1}   # 技の音と、違う形の数
+SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, flurry: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1, toll: 1}   # 技の音と、違う形の数
 
 
 def tune(name, **keys):
@@ -470,7 +471,7 @@ for i, f in enumerate(LOOPS + STEPS + list(SPELLS) if __name__ == "__main__" els
         with sf.SoundFile(HERE / f"{f.__name__}.ogg", "w", SR, 2, format="OGG", subtype="VORBIS", compression_level=.97) as o:
             for j in range(0, len(x), SR): o.write(x[j:j + SR])
     elif f in SPELLS:   # いちばん強い 0.2 秒の強さをそろえる。場面ごとの強さは arcana.gd が決める
-        rate = 24000 if f is laser else 16000; out = []
+        rate = 16000; out = []
         for _ in range(SPELLS[f]):
             x = f(); m = 40 if f in (cast, stab) else 200; x[-m:] *= np.linspace(1, 0, m)
             e = np.convolve(x ** 2, np.ones(SR // 5) / (SR // 5), "same").max(); x = np.tanh(x / np.sqrt(e) * .2 / .5) * .5; n = len(x) // 40 * 40; x = x[:n]

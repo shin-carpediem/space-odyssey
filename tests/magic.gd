@@ -248,7 +248,7 @@ func planets() -> void:
 	earth.fill(here(), 3000)   # 大技の跡を埋めて、あとでまた降りられるように
 	await boarded()
 	await fly_at(earth, Vector3(-1, .3, .2), 900); g.bird.basis = Basis.looking_at((g.bird.position - earth.position).normalized(), g.bird.basis.z); await frames(3)
-	var marks: int = g.progress.scars.broken.size(); await cast("蒼穹貫光"); await secs(4); check(g.mode == g.Mode.FLY and g.progress.scars.broken.size() == marks, "空へ放った技は、光るだけで何も壊れない")
+	var marks: int = g.progress.scars.broken.size(); await cast("月矢連天"); await secs(4); check(g.mode == g.Mode.FLY and g.progress.scars.broken.size() == marks, "空へ放った技は、光るだけで何も壊れない")
 	Fx.fires = 0
 	for i in Fx.FIRES + 5: Fx.fire(g, Vector3.UP * i, 1.0, 1.0)
 	eq(Fx.fires, Fx.FIRES, "火事の数には上限がある")

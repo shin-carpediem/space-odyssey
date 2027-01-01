@@ -7,7 +7,7 @@ func now() -> int: return Engine.get_process_frames()
 func run() -> void:
 	await boot(); earth = planet("地球"); g.fauna.wait = 1e9
 	g.sound.spells.rang.connect(func(n, at): if n != "wing": heard.append([now(), n, at]))   # 飛び去る鳥の羽音は、技ではない
-	await field(); parts(); await swords(); await beam(); await blade(); await meteor(); await each(); await mending(); await pile()
+	await field(); parts(); await swords(); await volley(); await blade(); await meteor(); await each(); await mending(); await pile()
 
 func field() -> void:   # 平らな草原で、130m ほど先を見る
 	await land(earth, meadow(earth, Planet.latlon(50, 60)))
@@ -39,17 +39,11 @@ func swords() -> void:
 	check(hits.size() >= 10 and hits.size() <= 22, "ひとつながりに聞こえ、団子にならない数 %d" % hits.size()); check(off.max() < .4, "切っ先が地に触れる瞬間に鳴る。ずれは剣の長さの %.2f 倍まで" % off.max())
 	check(gaps.min() >= 3 and gaps.max() <= 14 and gaps.max() > gaps.min(), "間隔は少しずつ違う %s" % [gaps]); eq(hits.back()[1], "last_stab", "最後は重い一打"); eq(of("last_stab").size(), 1, "重い一打は一度だけ")
 
-func beam() -> void:
-	title = "光条"
-	await secs(2); cast("蒼穹貫光"); var s := stage(); var from := -1; var to := -1
-	for i in 260:
-		await process_frame
-		var lit := is_instance_valid(s) and s.get_children().any(func(b): return b is MeshInstance3D and b.visible and not b.is_queued_for_deletion() and b.mesh == Fx._kept.get("tube"))
-		if lit and from < 0: from = now()
-		if from > 0 and to < 0 and not lit: to = now()
-	eq(of("laser").size(), 1, "一度だけ鳴る"); var at: int = of("laser")[0][0]; var long: float = g.sound.spells._made.laser.get_length()
-	check(absi(at - from) <= 2, "光が出た瞬間に鳴る %d" % (at - from)); near_eq(long, (to - from) / 60.0, .12, "照射と同じ長さ")
-	check(of("burst").size() == 1 and of("burst")[0][0] > at and of("burst")[0][0] < at + 40, "当たった先では、鈍い爆発が続く")
+func volley() -> void:
+	title = "光の矢"
+	await secs(2); var t0 := cast("月矢連天"); await secs((Volley.SPAN + Volley.FLY) / Fx.PACE + .5)
+	eq(of("flurry").size(), 1, "風切りは、ひとつながりに一度だけ"); check(of("flurry")[0][0] - t0 <= 3, "生まれはじめる時に鳴る"); near_eq(g.sound.spells._made.flurry.get_length(), (Volley.SPAN + Volley.FLY) / Fx.PACE, .25, "矢の飛ぶ間と同じ長さ")
+	var hits := of("burst"); eq(hits.size(), 2, "当たり始めと、締めの数本"); near_eq((hits[0][0] - t0) / 60.0, Volley.FLY / Fx.PACE, .1, "初めの一本が届く時に鳴る")
 
 func blade() -> void:
 	title = "大刃"
@@ -89,7 +83,7 @@ func each() -> void:
 	title = "どの技も"
 	var own := {"天断大刃": "swing", "次元断裂": "shatter", "岩塊崩落": "crush", "暗黒太陽崩壊": "collapse", "千樹縛鎖": "squeeze"}
 	for n in own:
-		cast(n); await secs(6.5); check(of(own[n]).size() > 0, n + " だけの音がある"); check(of("laser").is_empty(), n + " に高い音は混じらない")
+		cast(n); await secs(6.5); check(of(own[n]).size() > 0, n + " だけの音がある"); check(of("flurry").is_empty(), n + " に矢の音は混じらない")
 	eq(own.size() + 4, g.magic.spells.size(), "調べていない技がない")
 
 func mending() -> void:
@@ -103,13 +97,13 @@ func mending() -> void:
 func pile() -> void:
 	title = "重ねる"
 	var cap := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Spell"), 2) as AudioEffectHardLimiter; check(cap != null and cap.ceiling_db <= -6, "技だけで山を抑える")
-	var duck := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Music"), 0) as AudioEffectCompressor; var at: Vector3 = g.walker.pos - earth.position; g.sound.spells.hit("laser", at, earth); g.sound.spells.hit("chorus", at, earth)
+	var duck := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Music"), 0) as AudioEffectCompressor; var at: Vector3 = g.walker.pos - earth.position; g.sound.spells.hit("flurry", at, earth); g.sound.spells.hit("chorus", at, earth)
 	var exit := func(n: String) -> StringName: return g.sound.spells._shots.filter(func(s): return s[4] == n and s[0].playing)[0][0].bus
-	eq([exit.call("laser"), exit.call("chorus"), duck.sidechain, AudioServer.get_bus_send(AudioServer.get_bus_index(&"Cast"))], [&"Cast", &"Spell", &"Cast", &"Spell"], "曲を下げるのは技だけで、水晶の音では下げない")
+	eq([exit.call("flurry"), exit.call("chorus"), duck.sidechain, AudioServer.get_bus_send(AudioServer.get_bus_index(&"Cast"))], [&"Cast", &"Spell", &"Cast", &"Spell"], "曲を下げるのは技だけで、水晶の音では下げない")
 	var vol := Settings.volume; Settings.volume = 1; g.heavens.rain = 1; await secs(2); var most := 0; var same := 0; var peak := -99.0
 	for i in 600:
-		if i % 12 == 0: cast(["万剣降臨", "蒼穹貫光", "暗黒太陽崩壊", "次元断裂", "天断大刃", "千樹縛鎖", "岩塊崩落"][i / 12 % 7])
-		await process_frame; most = maxi(most, g.sound.spells.playing()); same = maxi(same, g.sound.spells._shots.filter(func(s): return s[0].playing and s[4] == "laser").size())
+		if i % 12 == 0: cast(["万剣降臨", "月矢連天", "暗黒太陽崩壊", "次元断裂", "天断大刃", "千樹縛鎖", "岩塊崩落"][i / 12 % 7])
+		await process_frame; most = maxi(most, g.sound.spells.playing()); same = maxi(same, g.sound.spells._shots.filter(func(s): return s[0].playing and s[4] == "flurry").size())
 		peak = maxf(peak, maxf(AudioServer.get_bus_peak_volume_left_db(0, 0), AudioServer.get_bus_peak_volume_right_db(0, 0)))
 	check(most > 6 and most <= SpellSound.MOST, "同時に鳴る数に上限がある %d" % most); check(same <= SpellSound.SAME, "同じ音は重なりすぎない %d" % same)
 	check(peak < -4, "雨の中で連発しても割れない。山 %.1f dB" % peak); Settings.volume = vol; g.heavens.rain = 0

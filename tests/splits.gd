@@ -26,11 +26,11 @@ func woods() -> void:
 
 # 穴を開けない技も、壊す物のない野原に浅い跡を残す
 func marks() -> void:
-	title = "浅い跡"; earth.scars.wrecks.erase(earth._crater_key()); var last := func(): var a: Array = earth.scars.wrecks.get(earth._crater_key(), []); return int(a[-1][5]) if a and a[-1].size() > 5 else 0
-	for q in [["岩塊崩落", Scars.Mark.HOLLOW], ["千樹縛鎖", Scars.Mark.ROOTS], ["万剣降臨", Scars.Mark.STABS]]:
+	title = "浅い跡"; earth.scars.wrecks.erase(earth._crater_key()); var last := func(): var a: Array = earth.scars.wrecks.get(earth._crater_key(), []); return int(a[-1][5]) % 16 if a and a[-1].size() > 5 else 0
+	for q in [["岩塊崩落", Scars.Mark.HOLLOW], ["千樹縛鎖", Scars.Mark.ROOTS], ["万剣降臨", Scars.Mark.STABS], ["月矢連天", Scars.Mark.PECKS]]:
 		var at := here(); await look(at + at.normalized().cross(Vector3.UP).normalized() * 40 - at.normalized() * 2); earth.scars.wrecks.erase(earth._crater_key()); await cast(q[0]); check(await until(func(): return last.call() == q[1], 6), "%s: 跡が残る %d" % [q[0], last.call()])
-	var list: Array = earth.scars.wrecks[earth._crater_key()]; var was := list.duplicate(true); earth._spare_towns(); check(earth.scars.wrecks[earth._crater_key()] == was, "読み直しても、跡の種類は変わらない"); check(earth.mat.get_shader_parameter("wreck_m")[-1] == Scars.Mark.STABS and earth.craters.is_empty(), "地面に伝わり、穴は開かない")
-	earth.wreck(Vector3(list[-1][0], list[-1][1], list[-1][2]) * earth.R, 5); check(last.call() == Scars.Mark.STABS, "ほかの跡が重なっても、消えない"); earth.mend(here(), 3000); check(earth.scars.wrecks[earth._crater_key()].is_empty(), "戻る")
+	var list: Array = earth.scars.wrecks[earth._crater_key()]; var was := list.duplicate(true); earth._spare_towns(); check(earth.scars.wrecks[earth._crater_key()] == was, "読み直しても、跡の種類は変わらない"); check(earth.mat.get_shader_parameter("wreck_m")[-1] % 16 == Scars.Mark.PECKS and earth.craters.is_empty(), "地面に伝わり、穴は開かない")
+	earth.wreck(Vector3(list[-1][0], list[-1][1], list[-1][2]) * earth.R, 5); check(last.call() == Scars.Mark.PECKS, "ほかの跡が重なっても、消えない"); earth.mend(here(), 3000); check(earth.scars.wrecks[earth._crater_key()].is_empty(), "戻る")
 
 func temple() -> void:
 	title = "遺構"; var n := earth.ruins[0]; var h := host("ruin:0"); var body: MeshInstance3D = n.get_meta("body"); var mesh := body.mesh; var up := n.basis.y; var way := n.basis.z

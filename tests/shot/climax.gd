@@ -1,5 +1,5 @@
 extends RefCounted
-# 地球の遺構の山場: 歩いて入り、番人と向き合い、歩いて出る。昼と夜と雨で。 ARGS='SET=昼,夜,雨' (歩いて出入り) か SET=戦 (番人との一戦を、放つ技ごとに。 SPELLS=天断大刃,蒼穹貫光、KEEP=1 で、閉じているあいだも唱え続ける)
+# 地球の遺構の山場: 歩いて入り、番人と向き合い、歩いて出る。昼と夜と雨で。 ARGS='SET=昼,夜,雨' (歩いて出入り) か SET=戦 (番人との一戦を、放つ技ごとに。 SPELLS=天断大刃,月矢連天、KEEP=1 で、閉じているあいだも唱え続ける)
 var t: ShotStage; var g: Game; var p: Planet; var n: Node3D; var wet := false
 
 func run(stage: ShotStage) -> void:
@@ -42,7 +42,7 @@ func world() -> void:
 	dodge(); await t.look(foe.pos + up * 4.0); await t.secs(.8); await snap("%s_4大技" % p.body.name)
 
 # 石室の中で放つ技の明るさ。番人は倒れず、動かない。FLASH=0 で「閃光の強さ」を下げて。OUT=1 なら、外の参道で、番人なしで
-const TIMES := {"暗黒太陽崩壊": [1.2, 2.2, 2.86, 3.0, 3.2, 3.6], "蒼穹貫光": [.75, 1.1, 1.5], "万剣降臨": [1.2, 2.2, 3.8], "次元断裂": [1.2, 2.05, 2.3]}
+const TIMES := {"暗黒太陽崩壊": [1.2, 2.2, 2.86, 3.0, 3.2, 3.6], "月矢連天": [.75, 1.1, 1.5], "万剣降臨": [1.2, 2.2, 3.8], "次元断裂": [1.2, 2.05, 2.3]}
 func spells() -> void:
 	var out := t.arg("OUT") == "1"; Settings.flash = float(t.arg("FLASH", "1"))
 	for name in t.arg("SPELLS", ",".join(TIMES.keys())).split(","):
