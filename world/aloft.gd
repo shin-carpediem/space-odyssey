@@ -37,7 +37,7 @@ static func on(v: Vector3) -> Transform3D:   # 別世界の座標 v に、まっ
 func _init(planet: Planet, n: MeshInstance3D) -> void:
 	p = planet; host = n; set_meta("name", ""); var way: Array[Vector4] = []; way.assign(n.mesh.get_meta("path")); well = Cave.new(n, way); p.caves.append(well)
 	var out := Vector2(way[0].x, way[0].z).normalized(); transform = n.transform * Transform3D(Basis(Vector3.UP, atan2(out.x, out.y)), Vector3.UP * RISE)   # 入った人の正面が、街の側
-	sky = Above.new(self, [Vector4(0, TOP, 0, PAD), Vector4(FIELD.x, FIELD.y, FIELD.z, WIDE)] as Array[Vector4]); var at := on(FIELD).origin; sky.path[1] = Vector4(at.x, at.y, at.z, WIDE); sky.mouth = well.mouth; sky.out = well.out; p.caves.append(sky)
+	sky = Above.new(self, [Vector4(0, TOP, 0, PAD), Vector4(FIELD.x, FIELD.y, FIELD.z, WIDE)] as Array[Vector4]); var at := on(FIELD).origin; sky.path[1] = Vector4(at.x, at.y, at.z, WIDE); sky.mouth = well.mouth; sky.out = well.out; sky.song = "sky"; p.caves.append(sky)
 	p.dwellers.append([sky, func(game: Game, star: Planet, c: Cave, key: String) -> Denizen: return Lacquer.new(game, star, c, key), Lacquer.stock])
 	var o := transform * on(TOWN).origin; town = Keep.new(o.normalized(), 0, o.length(), SPAN); town.set_process(false); p.add_child(town); p.aloft = self
 func turn() -> Basis: return (p.global_basis * basis).inverse()
