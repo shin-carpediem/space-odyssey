@@ -30,6 +30,8 @@ func run() -> void:
 	turn[0] = false; await walk.call(1.0); eq(log.size(), 1, "立ち止まれば、始める"); turn[0] = true; await walk.call(need + 2); check(w.ready(some_steps), "立ち止まらなくても、出る前に済む")
 	title = "近づいている場所の物"
 	w._done.clear(); log.clear(); var place := Prewarm.steps(Grotto.kit) + Prewarm.steps(Hoops.kit); eq(place.size(), 10, "中の面と、柱と、群れと、輪と、光の輪を、色と奥行きの2回ずつ")
+	var mixed := func() -> Node3D: var t := Node3D.new(); var b := MeshInstance3D.new(); b.mesh = BoxMesh.new(); b.material_override = Shape.shader("surface"); var c := CPUParticles3D.new(); c.mesh = BoxMesh.new(); c.material_override = b.material_override; t.add_child(b); t.add_child(c); return t
+	var put := Node3D.new(); Prewarm._put(put, mixed, [0], ""); var bits := put.get_child(0).get_children(); check(bits[0].mesh != null and bits[0].visible and bits[1].mesh != null and not bits[1].visible, "番でない粒は、形を外さずに隠す"); put.free()
 	turn[0] = true; w.also(place); w.want(some_steps, need + 6); await walk.call(need + 6); check(w.ready(some_steps), "次に出る物が先"); await walk.call(place.size() * Prewarm.EACH + 2); check(w.ready(place), "後から頼んだ物に消されず、歩いていても済む")
 	g.cam.transform = home
 	title = "描き方を拾う"

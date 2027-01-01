@@ -85,7 +85,11 @@ static func _skin(n: GeometryInstance3D) -> Material:
 static func _put(to: Node3D, make: Callable, on: Array, how: String) -> void:
 	var top: Node3D = make.call(); var all := _drawn(top)
 	for i in all.size():
-		var m: GeometryInstance3D = all[i]; if i not in on: m.layers = 0; m.set("multimesh" if m is MultiMeshInstance3D else "mesh", null); continue   # この描き方の物だけを描く。層を 0 にするだけでは、組み立てられてしまう
+		var m: GeometryInstance3D = all[i]; if i not in on:   # この描き方の物だけを描く。層を 0 にするだけでは、組み立てられてしまう。粒は、形を外すと毎コマ誤りを出すので、隠す
+			m.layers = 0
+			if m is CPUParticles3D: m.hide()
+			else: m.set("multimesh" if m is MultiMeshInstance3D else "mesh", null)
+			continue
 		if how == " 影": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		if how == " 色": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = _copy(_skin(m), "render_mode depth_test_disabled;")
 	to.add_child(top)
