@@ -71,7 +71,7 @@ func tick(dt: float) -> void:
 	for m in msgs: m[1] -= dt
 	msgs = msgs.filter(func(m): return m[1] > 0)
 	c.queue_redraw()
-	if listening or fresh(book, [g.magic.current, g.magic.hush, Controls.pad, get_tree().root.size, get_tree().root.content_scale_factor]):   # 画面の大きさと文字の大きさが変わっても、古い字を残さない
+	if listening or fresh(book, [g.magic.current, g.magic.hush, g.magic.turn, Controls.pad, get_tree().root.size, get_tree().root.content_scale_factor]):   # 画面の大きさと文字の大きさが変わっても、古い字を残さない
 		book.queue_redraw()
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: touched = true
 
@@ -240,19 +240,21 @@ func _magic_h() -> float: return 18 + Magic.SCHOOLS.size() * 42.0 + 44
 
 const VIOLET := Color(.8, .7, 1)
 func _draw_magic() -> void:
-	var m := g.magic; var lit := 1 - .65 * m.hush   # 街の中では使えないので、静かに暗くなる
+	var m := g.magic; var lit := (1 - .65 * m.hush) * absf(1 - 2 * m.turn)   # 街の中では使えないので、静かに暗くなる
 	const ROW := 42.0; const BOX := 36.0
+	var all := m.shelf(); var now := m.current   # 閉じた場所を出入りすると、前の絵が薄れてから、次の絵が浮かぶ
+	if m.turn < .5: all = m.spells if m.nook else m.inner; now = m.outer if m.nook else m.inner[m.current.school]
 	book.draw_rect(Rect2(28, 24, 310, _magic_h()), PLATE)
 	for i in Magic.SCHOOLS.size():   # 系統ごとに一段。技は名前ではなく絵で並べ、選んでいるものを枠と地で示す
-		var on := m.current.school == i; var y := 34.0 + i * ROW
+		var on := now.school == i; var y := 34.0 + i * ROW
 		text(book, Vector2(40, y + 24), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]], 15, Color(VIOLET, lit) if on else Color(1, 1, 1, .75 * lit))
-		var own := m.spells.filter(func(s): return s.school == i)
+		var own := all.filter(func(s): return s.school == i)
 		for k in own.size():
-			var r := spell_rect(i, k); var pick: bool = own[k] == m.current
+			var r := spell_rect(i, k); var pick: bool = own[k] == now
 			if pick: book.draw_rect(r.grow(3), Color(.8, .7, 1, .4 * lit)); book.draw_rect(r.grow(3), Color(1, 1, 1, lit), false, 2)
 			else: book.draw_rect(r, Color(1, 1, 1, .08))
 			_icon(own[k].name, r.get_center(), BOX * .36, Color(1, 1, 1, lit if pick else .6 * lit))
-	text(book, Vector2(40, 34 + Magic.SCHOOLS.size() * ROW + 16), m.current.note, 13, Color(1, 1, 1, .75 * lit), false, 276)   # 説明は二行ぶん
+	text(book, Vector2(40, 34 + Magic.SCHOOLS.size() * ROW + 16), now.note, 13, Color(1, 1, 1, .75 * lit), false, 276)   # 説明は二行ぶん
 
 # 技の一覧の、i 段目 k 番目の絵の枠
 func spell_rect(i: int, k: int) -> Rect2: return Rect2(160 + k * 44, 34 + i * 42, 36, 36)
@@ -260,7 +262,7 @@ func spell_rect(i: int, k: int) -> Rect2: return Rect2(160 + k * 44, 34 + i * 42
 # 画面の p にある技。なければ null (触る操作で、絵をじかに選ぶ)
 func spell_at(p: Vector2) -> Magic.Spell:
 	for i in Magic.SCHOOLS.size():
-		var own := g.magic.spells.filter(func(s): return s.school == i)
+		var own := g.magic.shelf().filter(func(s): return s.school == i)
 		for k in own.size(): if spell_rect(i, k).grow(4).has_point(p): return own[k]
 	return null
 
@@ -293,5 +295,14 @@ func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
 			for q in [[Vector2(-.72, .5), .5], [Vector2(.72, .5), .5], [Vector2(-.62, -.42), .36], [Vector2(.62, -.42), .36], [Vector2(0, .82), .3], [Vector2(0, -.02), .16]]:
 				var to: Vector2 = (Vector2(0, -.12) - q[0]).normalized() * q[1]; var side := to.orthogonal() * .38
 				F.call([q[0] - to, q[0] - to * .45 + side * .8, q[0] + side, q[0] + to * .45 + side * .8, q[0] + to, q[0] + to * .45 - side * .8, q[0] - side, q[0] - to * .45 - side * .8])
+		"こだま":   # 床の線と、跳ねた敷石、走る輪
+			L.call([Vector2(-1, .85), Vector2(1, .85)], 1.5); F.call([Vector2(-.3, .1), Vector2(.25, -.1), Vector2(.38, .25), Vector2(-.18, .45)])
+			for k in 2: book.draw_arc(p + Vector2(0, .85) * r, r * (1.05 + k * .5), PI * 1.22, PI * 1.78, 14, col, 2)
+		"水の糸":   # 柱を回り込む一筋と、先のひび
+			L.call([Vector2(.05, -.95), Vector2(.05, .95)], 5)
+			var way := PackedVector2Array(); for k in 13: var u := k / 12.0; way.append(p + Vector2(lerpf(-1, .75, u), .75 - 1.1 * u + sin(u * PI) * .55) * r)
+			book.draw_polyline(way, col, 2, true); for k in 3: L.call([Vector2(.75, -.35), Vector2(.75, -.35) + Vector2.from_angle(-1.5 + k * .75) * .42], 1.5)
+		"かけらの刃":   # 低く走る三枚の薄い石
+			for k in 3: var y := (k - 1) * .6; var x := -.25 * k + .2; F.call([Vector2(x - .75, y + .1), Vector2(x - .2, y - .17), Vector2(x + .75, y - .12), Vector2(x + .05, y + .16)])
 		"万剣降臨":   # 切っ先を下に降る三本の剣
 			for k in 3: var x := (k - 1) * .65; var y := absf(k - 1) * -.25; L.call([Vector2(x, y - .7), Vector2(x, y + .9)], 2.5); L.call([Vector2(x - .22, y - .35), Vector2(x + .22, y - .35)])
