@@ -32,8 +32,10 @@ func once() -> void:
 	var steep := Vector3.ZERO; var tall: Node3D = earth.wonders.filter(func(n): return n.get_meta("name") == "サガルマータ")[0]
 	for i in 3000:
 		var d := (spot + spot.cross(Vector3.UP).normalized().rotated(spot, i * 2.4) * sqrt(i) * .008).normalized(); if earth.height(d) > earth.sea + 5 and earth.normal_at(d).dot(d) < .8 and not earth.in_city(d, 100): steep = d; break
-	check(steep != Vector3.ZERO, "急な斜面がある"); var wood: Vector3 = earth.things_near(spot * (earth.R + earth.ground(spot)), 900).filter(func(f): return f.kind == Fragile.TREE)[0].pos().normalized()
-	for q in [["野", spot], ["急な斜面", steep], ["木のそば", wood], ["海の上", ocean(earth)], ["雪の高峰", tall.position.normalized()]]:
+	check(steep != Vector3.ZERO, "急な斜面がある"); var wood := spot
+	for i in 3000: var d := (spot + spot.cross(Vector3.UP).normalized().rotated(spot, i * 2.4) * sqrt(i) * .008).normalized(); if earth.ecotope(d) == Planet.Eco.FOREST and not earth.in_city(d, 100): wood = d; break
+	await quiet(wood); var trees := earth.things_near(here_(), 300).filter(func(f): return f.kind == Fragile.TREE); check(not trees.is_empty(), "森がある"); wood = trees[0].pos().normalized()
+	for q in [["野", spot], ["急な斜面", steep], ["森の中", wood], ["海の上", ocean(earth)], ["雪の高峰", tall.position.normalized()]]:
 		for turn in 3:
 			title = "呼ぶ %s 向き %d" % [q[0], turn]; await quiet(q[1]); g.walker.facing = g.walker.facing.rotated(q[1], turn * TAU / 3); await frames(1); var o := await called(); print("%s: 隔たり %.1f m、一コマ %.2f m、%.0f ms" % [title, o[0], o[1], o[2]])
 			check(o[0] > .5, "どこにもめり込まない (%.1f m)" % o[0]); check(o[1] < 1.6, "急に押し出されない (一コマ %.2f m)" % o[1])

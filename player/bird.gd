@@ -122,17 +122,24 @@ static func open(p: Planet, me: Vector3) -> bool: var up := me.normalized(); ret
 # 呼んだ人を、すぐ背に乗せて飛んでいる。me は人の足もと、face は人の向き
 func carry(p: Planet, me: Vector3, face: Vector3) -> void:
 	_wear(); var at := loft(p, me, face); _go(Way.RIDE); _place(p, at[0], at[1]); stop(); speed = 25; vel = at[1] * speed; _pose = _full(GLIDE); _work = 1
-# 飛びはじめる [所, 向き]。人の真上で、翼の幅も、しばらく先までの道も、地面、岩、家、木に触れない所。低くて、人の向きに近いものから
+# 飛びはじめる [所, 向き]。人の真上で、翼の幅が、3 秒ほど先までの道も、地面、岩、家、木に触れない所。低くて、人の向きに近いものから
+const WING := 9.5            # 体のまん中から翼の先まで
+const AHEAD: Array[float] = [0.0, 12.0, 26.0, 42.0, 60.0, 80.0, 100.0]
 static func loft(p: Planet, me: Vector3, face: Vector3) -> Array:
-	var up := me.normalized(); var fore := face.slide(up).normalized(); var crags := p.crags(me, 120); var woods := p.things_near(me, 90).filter(func(f: Fragile) -> bool: return f.shown and f.kind == Fragile.TREE).map(func(f: Fragile) -> Vector4: var o := f.pos(); return Vector4(o.x, o.y, o.z, o.length() + f.top * f.at.basis.y.length()))
-	var tries := []
-	for high: float in [8.0, 13.0, 20.0, 28.0, 38.0, 50.0, 64.0]: for i in 12: var turn := ceilf(i / 2.0) * (1 - 2 * (i % 2)); tries.append([high + absf(turn) * 9, high, turn * TAU / 12])
+	var up := me.normalized(); var fore := face.slide(up).normalized(); var crags := p.crags(me, 140); var tries := []; var wood: Array[Vector4] = []   # 木の [向き, てっぺんの、星の中心からの距離]
+	for f in p.things_near(me, 120): if f.shown and f.kind == Fragile.TREE: var o := f.pos(); var d := o.normalized(); wood.append(Vector4(d.x, d.y, d.z, o.length() + f.top * f.at.basis.y.length()))
+	for high: float in [8.0, 13.0, 20.0, 28.0, 38.0, 50.0, 64.0, 84.0, 110.0, 140.0]: for i in 12: var turn := ceilf(i / 2.0) * (1 - 2 * (i % 2)); tries.append([high + absf(turn) * 9, high, turn * TAU / 12])
 	tries.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for q: Array in tries:
-		var way_ := fore.rotated(up, q[2]); var at: Vector3 = me + up * q[1]; var path := [0.0, 15.0, 35.0, 60.0].map(func(far: float) -> Vector3: return at + way_ * far)
-		if path.any(func(o: Vector3) -> bool: return p.R + p.deck(o.normalized(), o.length() + 8) > o.length() - 5 or woods.any(func(t: Vector4) -> bool: return t.w > o.length() - 4 and Vector3(t.x, t.y, t.z).normalized().distance_to(o.normalized()) * p.R < 15)): continue
-		if p.push_out(at, 10) == at and _clear(p, crags, [at - way_ * 6] + path): return [at, way_]
+		var way_ := fore.rotated(up, q[2]); var side := way_.cross(up) * WING; var at: Vector3 = me + up * q[1]
+		if AHEAD.any(func(far: float) -> bool: return not _airy(p, at + way_ * far, side, wood)): continue
+		if [Vector3.ZERO, side, -side, up * 4, up * -4].all(func(o: Vector3) -> bool: return crags.reach(at + o - way_ * 7, way_, 110) >= 110) and crags.reach(at, side / WING, WING) >= WING and crags.reach(at, -side / WING, WING) >= WING and crags.reach(me + up * 2, up, q[1] + 4) >= q[1] + 4: return [at, way_]
 	return [me + up * 64, fore]   # ponytail: どちらも塞がった深い谷。頭の上 70 m は開いている (open)
+# at の鳥が、地面と水から離れ、家にも木にも触れないか
+static func _airy(p: Planet, at: Vector3, side: Vector3, wood: Array[Vector4]) -> bool:
+	var d := at.normalized(); var high := at.length()
+	for t in wood: if t.w > high - 4 and Vector3(t.x, t.y, t.z).distance_to(d) * p.R < WING + 5: return false
+	return [Vector3.ZERO, side, -side].all(func(o: Vector3) -> bool: var e := (at + o).normalized(); return p.R + p.open_ground(e) < high - 5) and p.push_out(at, WING) == at
 
 # 降りはじめる。平らで、岩にも家にも触れない所を選ぶ。降りられなければ、そのわけを返す
 func sink(p: Planet) -> String:
