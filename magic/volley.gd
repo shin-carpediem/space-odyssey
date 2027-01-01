@@ -24,8 +24,8 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 	var least := Vector2.INF; var most := -Vector2.INF   # 目から見た的の広がり
 	skin = _seen(skin, eye, right, top, ahead)
 	for q: Array in skin: least = least.min(q[2]); most = most.max(q[2])
-	var half := (most - least) / 2; var mid := least + half
-	if skin: var q: Array = skin.reduce(func(a, b): return b if b[2].distance_squared_to(mid) < a[2].distance_squared_to(mid) else a); heart = q[0]; face = q[1]
+	var half := (most - least) / 2; var mid := least + half; var core := mid + Vector2(0, half.y * .25)   # core: 締めの一点。手前の木に隠れないよう、まん中より少し上
+	if skin: var q: Array = skin.reduce(func(a, b): return b if b[2].distance_squared_to(core) < a[2].distance_squared_to(core) else a); heart = q[0]; face = q[1]
 	var out := []; var m := 1 / Arcana.BIG   # m: 1 m を舞台の長さに
 	# 束ごとの当たる所: 的の中ほどから、束の来る側へずらした所のまわり。隣の矢と向きがそろい、流れが交わらない
 	var ends := []
@@ -93,7 +93,7 @@ static func fire(a: Arcana) -> void:
 		a._shake(.5); if not s.p: return
 		a._hit(s, s.position, wide * Arcana.BIG, MIGHT * k)
 		var at: Vector3 = ground[i * (ground.size() - 1) / (WAVES - 1)][3]; a._smite(s, Vector3(at.x, 0, at.z), wide * .55, false, 0.0)])   # 壊すのは、そのあたりに落ちた分だけ
-	for i in CLOSE.size(): steps.append([SPAN * .1 - .05 + TAIL - fly * (1 - DASH) + GAP * (LAST - 1) - .12 if i == 0 else .12, func():
+	for i in CLOSE.size(): steps.append([SPAN * .1 - .05 + TAIL - fly * (1 - DASH) + GAP * (LAST - 1) - .03 if i == 0 else .03, func():
 		a._shake(1.6); if i > 0: var at: Vector3 = (bits[0].transform if bits else Transform3D()) * rows[-1][3]; var to := s.to_local(g.cam.global_position) - at; _flash(s, at + to * .25, to.length() * .027)   # 的が前へのけぞっても、体に隠れない所。画面の上での大きさを、遠さによらずそろえる
 		if s.p: a._hit(s, s.position, wide * Arcana.BIG, CLOSE[i] * k)])
 	steps.append([.1, func(): _peck(a, s, wide * Arcana.BIG); g.progress.save_soon()])
