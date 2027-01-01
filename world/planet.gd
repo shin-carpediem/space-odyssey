@@ -749,6 +749,7 @@ func update_lod(cam: Vector3, t: float) -> void:
 	if rocks: rocks.tick(cam)
 	if not body.map: Marvels.look(self, cam)
 	if pools: Falls.prepare(self, cam)
+	if wonders: Flock.prepare(self)
 	if _told != position:   # 原点が動いたら、草木に星の中心を伝え直す
 		_told = position
 		for m in plants + _calm.values(): if m: m.set_shader_parameter("dent_at", _told)
