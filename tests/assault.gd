@@ -14,13 +14,17 @@ func parts() -> Array: return earth.find_children("*", "MeshInstance3D", true, f
 func omens() -> Array: return parts().filter(func(n): return n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("omen.gdshader"))
 func beams() -> Array: return parts().filter(func(n): return n.mesh == Fx._kept.get("tube"))
 
+func attack(what: String, f: Monsters.Foe, me: Vector3) -> void:
+	match what:
+		"光": Assault._gaze(g, earth, f, me)
+		"連弾": Assault._volley(g, earth, f, me)
+		"踏みつけ": Assault._stomp(g, earth, f)
+		"一撃": Assault._cleave(g, earth, f, me)
+
 func pillar() -> void:
 	for q in [["光", 260.0, 1.5], ["連弾", 130.0, 1.5], ["踏みつけ", 60.0, 1.5]]:
 		title = "岩の層の" + q[0]; var f := await put("懸層岩", q[1]); g.shake = 0; var me := here(); var near: float = q[1]
-		if q[0] == "光": Assault._gaze(g, earth, f, me)
-		elif q[0] == "連弾": Assault._volley(g, earth, f, me)
-		else: Assault._stomp(g, earth, f)
-		await frames(3); check(omens().size() == (3 if q[0] == "連弾" else 1), "届く所の地面が、放つ前に光る"); check(f.get_children().filter(func(n): return n is CPUParticles3D).size() >= 3, "体の光がすきまへ集まる")
+		attack(q[0], f, me); await frames(3); check(omens().size() == (3 if q[0] == "連弾" else 1), "届く所の地面が、放つ前に光る"); check(f.get_children().filter(func(n): return n is CPUParticles3D).size() >= 3, "体の光がすきまへ集まる")
 		if q[0] == "光": check(beams().size() == 6 and Assault.GAPS.all(func(v): return beams().filter(func(n): return n.position.distance_to(f.transform * v) < f.big() * .3).size() == 2), "体のすきまの三か所から、細い線が狙いを示す")
 		var sec := .05; var at := f.pos
 		while g.shake < .85 and sec < 5: await frames(1); sec += 1 / 60.0
@@ -100,12 +104,7 @@ func sparing() -> void:
 	await stand(c.center * (earth.R + earth.ground(c.center))); var edge := (c.center * earth.R + e * (c.span() + 40)).normalized()
 	for a in ["光", "連弾", "踏みつけ", "足踏み", "一撃"]:
 		g.monsters.clear(); f = g.monsters.spawn(earth, "山嶽" if a == "一撃" else "懸層岩", edge * earth.R if a != "一撃" else (c.center * earth.R + e * (c.span() + 700)).normalized() * earth.R, -e); f.rise = 0; f.held = 0; f.slam = 1e9; await frames(3)
-		match a:
-			"光": Assault._gaze(g, earth, f, here())
-			"連弾": Assault._volley(g, earth, f, here())
-			"踏みつけ": Assault._stomp(g, earth, f)
-			"一撃": Assault._cleave(g, earth, f, here())
-		await secs(7); check(whole.call(), "%s: 街の建物も街路樹も街灯も地面も、壊れない" % a)
+		attack(a, f, here()); await secs(7); check(whole.call(), "%s: 街の建物も街路樹も街灯も地面も、壊れない" % a)
 	g.monsters.clear(); earth.fill(here(), 5000)
 
 # 何体いても、放つのは一度に一体だけ。待たされたものは、順に放つ。山の一撃は、続けて来ない (番人の番は assault_ward.gd)
@@ -135,11 +134,7 @@ func vanishing() -> void:
 	for q in [["懸層岩", 230.0, "光", 2.0], ["懸層岩", 130.0, "連弾", 2.0], ["懸層岩", 60.0, "踏みつけ", 1.8], ["山嶽", 870.0, "一撃", 4.0]]:
 		for when in [.4, q[3] - .3, q[3] + .1, q[3] + .6]: for how in ["free", "queue_free", "倒す"]:
 			var f := await put(q[0], q[1]); var me := here(); var last: bool = when > q[3]
-			match q[2]:
-				"光": Assault._gaze(g, earth, f, me)
-				"連弾": Assault._volley(g, earth, f, me)
-				"踏みつけ": Assault._stomp(g, earth, f)
-				_: Assault._cleave(g, earth, f, me)
+			attack(q[2], f, me)
 			if q[2] == "一撃" and last: await stand(me + g.walker.facing.cross(me.normalized()) * 60)
 			await secs(when)
 			if how == "倒す": f.hp = 1; g.monsters._hit(f, 10); g.shake = 0; Engine.time_scale = 1
