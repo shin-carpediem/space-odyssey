@@ -23,7 +23,7 @@ func seek(g: Game) -> Array:
 	var me := (g.walker.pos if g.on_foot() else g.cam.position) - p.position
 	if g.on_foot():
 		var f := g.monsters.quarry(me); if f: return [Goal.BEAST, f.lead(me), f]
-	if p.cave_at(me) or p.gloom_at(me) > 0 or g.magic.hush > 0: return [Goal.NONE]
+	if p.shut(me) or g.magic.hush > 0: return [Goal.NONE]
 	var best := []; var gap := INF
 	for q: Array in g.monsters.lairs(p): var far: float = q[0].distance_to(me) * (KEEP if q[0] == _door else 1.0); if far < gap: gap = far; best = q
 	if best.is_empty(): return [Goal.NONE]
