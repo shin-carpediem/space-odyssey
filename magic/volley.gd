@@ -52,7 +52,7 @@ static func fire(a: Arcana) -> void:
 # 狙う敵。舞台は、敵がいればその足もとにある
 static func _foe(s: Arcana.Stage, g: Game) -> Monsters.Foe:
 	if not s.p: return null
-	for f in g.monsters.list: if f.dying < 0 and f.within(s.position, 20): return f
+	for f in g.monsters.list: if f.dying < 0 and f.basis.determinant() > .001 and f.within(s.position, 20): return f   # 現れたばかりで、まだ大きさの無い体は狙えない
 	return null
 
 # 地面に残る、細長い浅いくぼみの群れ。飛んできた向きにそろう
