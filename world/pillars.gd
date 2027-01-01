@@ -1,15 +1,18 @@
 class_name Pillars
 # 武陵源の石柱。水平に積もった砂岩が、縦の割れ目に沿って崩れ残った、ほぼまっすぐな柱。頂と段に木が生える。柱どうしは離れて立ち、あいだを歩いて抜けられる
+# まん中の柱は中が空いていて、根もとの裂け目から、浮いた街の別世界 (aloft.gd) へ昇れる
 # 形は pillars.res に作り置く (pillars_bake.gd)。ここは、それに材質を付け、木を植える
 const FILE := "res://world/pillars.res"
+const FLOOR := .35           # 昇る穴の床の高さ。まわりの地面より少し高い
 static var _mesh: Mesh
 static func mesh() -> Mesh:
 	if _mesh == null:
-		_mesh = load(FILE); var m := Themes.mat(Color(.46, .41, .35), 0, 0, .95, 7); m.set_shader_parameter("vivid", true); m.set_shader_parameter("crag", .95); m.set_shader_parameter("strata", .7); m.set_shader_parameter("ground", load("res://world/ground.png")); _mesh.surface_set_material(0, m)
+		_mesh = load(FILE); var m := Themes.mat(Color(.46, .41, .35), 0, 0, .95, 7); m.set_shader_parameter("vivid", true); m.set_shader_parameter("crag", .95); m.set_shader_parameter("strata", .7); m.set_shader_parameter("ground", load("res://world/ground.png")); _mesh.surface_set_material(0, m); _mesh.surface_set_material(1, Aloft.skin("aloft", {"kind": 2}))
 	return _mesh
 
 static func dress(p: Planet, n: MeshInstance3D) -> void:
 	if p.tree_forms: n.add_child(Pines.new(p, n))
+	if n.mesh.has_meta("path"): p.add_child(Aloft.new(p, n))
 # 木。地球の木の形を借りる。足もとの岩が欠けて無くなった木は消え、岩が戻れば現れる
 class Pines extends Node3D:
 	const FAR := 420.0       # これより遠くは粗い木

@@ -7,11 +7,11 @@ func places() -> Array: return ["canyon", "crystal_hall", "void"]   # 残りは 
 func run() -> void:
 	if OS.get_environment("FPS"): fps = float(OS.get_environment("FPS"))
 	await boot(); p = planet("地球"); var only := [OS.get_environment("PLACE")] if OS.get_environment("PLACE") else places()
-	for c in p.caves: if c.song in only and c is not Lumen.Above:
+	for c in p.caves: if (c.song in only or c == p.aloft.well and "sky" in only) and c is not Lumen.Above and c is not Aloft.Above:
 		var n := 1; while n < mini(c.path.size() - 1, Pamukkale.LEDGE) and c.path[n].w < 10: n += 1
-		title = "入口 " + c.song; if c.song == "gears": p.works.make(true)
+		title = "入口 " + (c.song if c.song else "武陵源"); if c.song == "gears": p.works.make(true)
 		if c.song == "lumen": p.lumen.make()
-		await visit(c.mouth, c.out, range(n + 1).map(func(i: int) -> Vector3: return c.node.transform * c._at(i)))
+		await visit(c.mouth, c.out, range(n + 1).map(func(i: int) -> Vector3: return c.node.transform * c._at(i)) if c.song else [c.along(0), c.along(9)])   # 裂け目は、昇る石の手前まで
 	if "遺構" in only:
 		title = "入口 遺構"; var n := p.ruins[0]; var path := [Planet.HALL + 4, 26.0].map(func(z: float) -> Vector3: return n.position + n.basis * Vector3(0, 3, z))
 		await visit(path[0], n.basis.z, path)

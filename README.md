@@ -330,7 +330,8 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 | | `halong.py` / `halong.bin` | ハロン湾の奇岩と、根もとの洞窟を彫る道具 (`uv run --with numpy --with scipy --with scikit-image --with fast-simplification python world/halong.py`) / その形 (描き方は `shaders/karst.gdshader`) |
 | | `lumen.gd` | その洞窟の奥の、光の街。洞窟のいちばん暗い所で、外と同じ形の道ごと、上空の別の場所へ移る。近づくと少しずつ組み立て、離れると放す (描き方は `shaders/lumen.gdshader`、`lumen_water.gdshader`、`lumen_air.gdshader`) |
 | | `grotto_bake.gd` | その形を `grotto.res` に作り置く道具。氷河ごと一つにつないでくり抜き、中の明かりも頂点に焼く。`icefield.gd` かここの形を変えたら動かす: `godot --headless --path . -s world/grotto_bake.gd` |
-| | `pillars.gd` / `pillars_bake.gd` / `pillars.res` | 武陵源の石柱。水平な層と縦の割れ目で区切られた、ほぼまっすぐな柱が離れて立ち、頂と段に木が生える / それを組み立てて保存する道具 (`godot --headless --path . -s world/pillars_bake.gd`。形か、石柱の立つ地面を変えたら動かす) / 保存した形 (起動の時は読むだけ) |
+| | `pillars.gd` / `pillars_bake.gd` / `pillars.res` | 武陵源の石柱。水平な層と縦の割れ目で区切られた、ほぼまっすぐな柱が離れて立ち、頂と段に木が生える。まん中の柱は中が空いている / それを組み立てて保存する道具 (`godot --headless --path . -s world/pillars_bake.gd`。形か、石柱の立つ地面を変えたら動かす) / 保存した形 (起動の時は読むだけ) |
+| | `aloft.gd` / `aloft_bake.gd` / `aloft.res` | 武陵源の奥の、浮いた街の別世界。石柱の根もとの裂け目から入り、昇る石に乗って、上と下に同じ空のある所へ出る。街の床は透けていて、下に同じ街がさかさに建つので、自分だけが映らない。近づいてから少しずつ置き、離れたら放す。足場から落ちると、風に受けられて戻る (描き方は `shaders/aloft*.gdshader`) / その形を組み立てて保存する道具 (`godot --headless --path . -s world/aloft_bake.gd`。ここの形か、昇る穴を変えたら動かす) / 保存した形 |
 | | `ground.py` | 地面と葉の質感の絵 (`ground.png`、`leaf.png`、`clump.png`、木肌の `bark.png`) を作る道具 (`uv run --with numpy --with scipy --with pillow python world/ground.py`) |
 | | `scars.gd` / `fragile.gd` / `trench.gd` | 傷跡の記録 / 壊せるもの / 一直線にえぐれた溝 |
 | | `cut.gd` / `breakage.gd` / `stumps.gd` / `debris.gd` | 形を削る計算 / 自然遺産のような大きな物の欠け (上限、当たり、記録、戻る段) / 切り株と割れ岩 / 飛び散る塊と土煙。何が立っているかは `wounds.gd` |
@@ -343,6 +344,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 | | `breather.gd` | グランドキャニオンの洞窟の奥で息をする岩壁。吸い込み、ふくらみきって止まり、帯になった息を吐く。横へ動けば当たらない。形は `world/canyon.py` が彫った網を `shaders/breath.gdshader` が動かし (動かない模様は、`shaders/breath_skin.gdshader` が始めに一度だけ絵にする)、裂け目の光の帯と砂ぼこりは `shaders/shaft.gdshader` が描く |
 | | `sheet.gd` | 折り板。石灰棚の丘の奥に立つ、自分を折って歩く一枚板 (denizen.gd を継ぐ) |
 | | `umbra.gd` | キリマンジャロの洞窟の奥に浮く、光を返さない黒い塊。閉じている間は技を吸い、割れるとよその空が見え、床の影が部屋をなぞる。塊とその中の空は `shaders/umbra.gdshader`、部屋の岩と床の溶岩と影は `shaders/cellar.gdshaderinc` が描く |
+| | `lacquer.gd` | 浮いた街の、街の外の足場にだけいる、折れた一枚の板。表は朱の塗り、裏は鏡で、静かな間は鏡を向けて空に溶ける。ひるがえした鏡から朱の光の帯を落として床をなでる攻めと、開いて薙ぐ攻めは、どちらも朱の面と床の印で前もって分かり、歩いてよけられる。傷むほど折り目が増える |
 | | `monsters.gd` / `foe.gd` / `assault.gd` / `omen.gd` / `gesture.gd` / `ward.gd` / `person.gd` / `haunts.gd` / `beasts.gd` / `lode.gd`・`loam.gd` / `clods.gd` / `bits.gd` | 敵の現れ方・姿・当たり判定 / 敵一体の体と動き / 巨体の攻めと、攻める種類の表 / 攻めの前ぶれ / 静かなしぐさ / 遺構の番人 / 住人 (その土地の生き物) / どこに何が出るかと、土地の姿 / 鉱脈蛇と泥甲獣の体と肌 / それぞれの動きと攻め / 割れて飛ぶ地面の塊 / 体に付くもの |
 | `player/` | `bird.gd` / `loft.gd` / `walker.gd` | 人を乗せて飛ぶ鳥 / 飛べる高さの決まり / 徒歩 |
 | `magic/` | `magic.gd` / `arcana.gd` / `fx.gd` / `force.gd` / `haven.gd` / `dome.gd` | 呪文 / 岩・水・鋼・光条などの大技 / 技の部品 / 技の力が大地へ届く出口 / 守りの円の決まり / 円の姿 |
