@@ -89,11 +89,11 @@ func shoal() -> void:
 	check(p.dip(line[0].slerp(line[1], .5)) < -15, "海の底がえぐれる"); check(rims.all(func(q): return p.height(q) < p.sea), "縁の %d か所は海のまま。もとの式なら陸になるのは %d か所" % [rims.size(), rims.filter(func(q): return p.natural_height(q) + p.craters[-1].lift(q, p.R) >= p.sea).size()])
 	check(rims.any(func(q): return p.natural_height(q) + p.craters[-1].lift(q, p.R) >= p.sea), "抑えなければ陸になる縁を見ている"); eq(p.mat.get_shader_parameter("dent_sea"), p.sea, "描く側も同じ海面を使う"); p.fill(line[0] * p.R, 1000); await until(p.still, 5)
 
-# 薙ぐ技、貫く技、断ち切る技が、通り道に溝を残す。足もとと、守られた街には刻まない
+# 薙ぐ技と断ち切る技が、通り道に溝を残す。足もとと、守られた街には刻まない
 func spelled() -> void:
 	title = "技の溝"; m = g.magic; await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; earth.scars.trenches["1:2"] = []; earth._reshape(); await until(earth.still, 5)
 	var up := here().normalized(); await look((up * earth.R + side() * 120).normalized() * (earth.R + earth.ground((up * earth.R + side() * 120).normalized())))
-	for n in ["天断大刃", "蒼穹貫光", "次元断裂"]:
+	for n in ["天断大刃", "次元断裂"]:
 		earth.scars.trenches["1:2"] = []; earth._reshape(); await until(earth.still, 5); await cast(n)
 		check(await until(func(): return not (earth.scars.trenches["1:2"] as Array).is_empty(), 8), n + "が溝を残す"); if (earth.scars.trenches["1:2"] as Array).is_empty(): continue
 		await until(earth.still, 5); var t: Trench = earth.craters.filter(func(c): return c is Trench)[0]

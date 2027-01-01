@@ -7,6 +7,7 @@ var _sky := Shape.shader("sky")
 # 地表の空気に舞うもの。星の種類ごとに [色, 上向きの加速, 風の速さ, 粒の大きさ]: 綿毛と葉、光の胞子、雪、砂
 const AIR := {"terra": [Color(.9, .95, .6, .75), -.15, 1.6, .05], "exotic": [Color(.6, .95, 1, .9), .25, .7, .06], "ice": [Color(1, 1, 1, .9), -1.6, 2.5, .06], "desert": [Color(.85, .7, .45, .6), -.1, 8.0, .04]}
 var air := CPUParticles3D.new()
+const NOOK := 2.2            # 隅の陰 (SSAO) の強さ
 const HAZE_H := 220.0       # 靄の濃さが 1/e になる高さ
 static var weather := true   # 雨を降らせるか (テストでは切る)
 var _bolt := 0.0             # 稲光の残り
@@ -32,7 +33,7 @@ func _ready() -> void:
 	env.glow_intensity = .5; env.glow_bloom = .04; env.glow_hdr_threshold = 1.1
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.ssao_enabled = true
-	env.ssao_radius = 1.6; env.ssao_intensity = 2.2
+	env.ssao_radius = 1.6; env.ssao_intensity = NOOK
 	env.adjustment_enabled = true; env.adjustment_saturation = .9; env.adjustment_contrast = 1.07   # 少しだけ彩度を抑えて、写真のような落ち着きに
 	sun.light_angular_distance = .6   # 影のふちが遠いほどぼける
 	env.fog_enabled = true
@@ -50,6 +51,9 @@ func _ready() -> void:
 	add_child(air)
 	add_child(_blizzard)
 	_sky.set_shader_parameter("moon", MOON.normalized())
+
+# 隅の陰を k 倍に。陰は透ける光の上にも掛かるので、光の矢を放つ間だけ、草の陰が矢に粒になって出ないよう消す (magic/volley.gd)
+func shade(k: float) -> void: env.ssao_intensity = NOOK * k
 
 const MOON := Vector3(-.26, .89, .37)       # 青空にうっすら見える月の向き (sky.gdshader)
 var crypt := 0.0   # 神殿のまわりの薄暗さ 0〜1。main が毎コマ入れる

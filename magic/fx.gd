@@ -44,7 +44,7 @@ class Pace:
 		if calm < need: return false
 		calm = 0; return true
 
-static func put(n: MeshInstance3D, k: String, v: Variant) -> void: n.material_override.set_shader_parameter(k, v)
+static func put(n: GeometryInstance3D, k: String, v: Variant) -> void: n.material_override.set_shader_parameter(k, v)
 
 # 向き。y がその方向を向く
 static func toward(y: Vector3) -> Basis:
