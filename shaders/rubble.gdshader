@@ -1,10 +1,11 @@
 shader_type spatial;
-render_mode cull_back,fog_disabled; // 遠くで盛り上がる山も、霞で青い影にしない
+render_mode cull_back;
 #include "haven.gdshaderinc"
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
 #include "crypt.gdshaderinc"
+global uniform vec3 haze_col; global uniform float haze_density;
 // 大地から引きはがした岩。地層の縞が走り、割れたばかりの面は明るく、もとの地表だった側は土ぼこりをかぶる
 uniform vec4 tint:source_color=vec4(0.0); // 色を指定すると、その色の石や土くれになる
 uniform float soil=0.0; uniform vec3 turf=vec3(0.0); // soil が 1 なら、割れて持ち上がった地面。上には、まわりの草や地面の色 (turf) が残り、割れ目には土がのぞく
@@ -27,13 +28,15 @@ void fragment(){
 	c*=1.0-0.55*max(cr,seam*0.7)*mid;
 	c=mix(c,vec3(0.11,0.08,0.05)*(0.6+0.8*fg),smoothstep(0.25,0.8,n.y+(ff-0.5)*0.9)*0.75); // 土
 	float lump=0.0; if(soil>0.0){ // 遠くからも見える大きさの割れ目 (およそ15 m) とでこぼこ。起きた面と割れ目からは草が落ちて、土がのぞく
-		float big=fbm(p*0.02), knob=fbm(p*0.09), rift=smoothstep(0.045,0.0,abs(fbm(p*0.05+7.0)-0.48)), grip=dot(normalize(n),normalize(p));
+		float far=smoothstep(200.0,800.0,dist); f=mix(f,0.48,far); // 画素より細かい模様は、遠くでは白と黒の粒になってちらつくので、大きな起伏だけを残す
+		float big=fbm(p*0.02), knob=mix(fbm(p*0.09),0.5*vnoise(p*0.09)+0.235,far), rift=smoothstep(0.045,0.0,abs(fbm(p*0.05+7.0)-0.48)), grip=dot(normalize(n),normalize(p));
 		float top=smoothstep(0.0,0.16,grip-0.58+(knob-0.5)*0.9+(f-0.5)*0.3-cut*0.35-rift*0.5);
-		c=mix(vec3(0.1,0.068,0.042)*(0.35+0.8*f+0.5*knob),turf*(0.4+0.6*f+0.6*knob)*mix(0.7,1.3,big),top)*(1.0-0.7*max(rift,cut*0.6)); seam=0.0; lump=knob*9.0+top*1.2-rift*4.0;
+		c=mix(vec3(0.1,0.068,0.042)*(0.35+0.8*f+0.5*knob),turf*(0.4+0.6*f+0.6*knob)*mix(0.7,1.3,big),top)*(1.0-0.7*max(rift,cut*0.6)); seam=0.0; lump=knob*mix(9.0,5.0,far)+(top*1.2-rift*4.0)*(1.0-far);
 	}
 	if(tint.a>0.0) c=dec(tint.rgb)*c/0.12;
 	EMISSION=ember*(0.10+0.9*smoothstep(0.55,0.75,ff)+cr);
 	ALBEDO=enc(c); ROUGHNESS=0.93-0.25*smoothstep(0.78,0.86,vnoise(p*70.0))*near; SPECULAR=0.3;
 	if(in_crypt(q)){ AO=0.0; AO_LIGHT_AFFECT=0.0; EMISSION+=enc(c*crypt_light(q,normalize(qn))*3.2); } // 石室の中では、空の光を受けず、床や番人と同じ明かりで照らされる
+	FOG=vec4(enc(haze_col),0.4*(1.0-exp(-dist*haze_density))*step(0.001,soil)); // 遠くで盛り上がる地面は、山の巨体 (fur.gdshader の VAST) と同じだけ霞む。飛ぶ岩には掛けない
 	NORMAL=bump(NORMAL,VERTEX,(f*0.16+ff*0.06-cr*0.05-seam*0.05)*mid+fg*0.014*near+lump);
 }
