@@ -79,7 +79,7 @@ static func _bits(s: Arcana.Stage, rows: Array) -> Array:
 	if not s.p: return []
 	var soil: Color = s.p.body.cols[0].lerp(Color(.26, .22, .18), .75); var rock := _many(Fx._keep("shard", shard), Shape.shader("shard", {"col": Fx.tone(soil)}), MANY * SHARDS); var dust := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": Fx.tone(soil.lightened(.25)), "thin": .24, "haste": 2.0}), MANY)
 	for i in rock.multimesh.instance_count:
-		var q: Array = rows[i / SHARDS]; var size: float = q[6] * randf_range(.07, .2); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		var q: Array = rows[i / SHARDS]; var size: float = q[6] * randf_range(.07, .2) * (.5 if i / SHARDS >= MANY - LAST else 1.0); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
 		rock.multimesh.set_instance_transform(i, Transform3D(Basis((side * randf_range(.3, 1) + q[4]) * q[6] * randf_range(.8, 1.8), (Vector3.UP * .6 + q[4] * .4) * q[6] * randf_range(.4, 1.1), Vector3.BACK * size), q[3])); rock.multimesh.set_instance_custom_data(i, Color(q[0] + q[1], randf(), randf_range(.7, 1.3), 0))
 	for i in MANY:
 		var q: Array = rows[i]; var size: float = q[6] * randf_range(.5, 1.2); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)

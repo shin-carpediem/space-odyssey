@@ -13,7 +13,7 @@ void vertex(){
 	vec3 o=MODEL_MATRIX[3].xyz, to=c.w>0.0?(pose*vec4(o+MODEL_MATRIX[0].xyz,1.0)).xyz-o:MODEL_MATRIX[0].xyz, arc=MODEL_MATRIX[1].xyz, n=normalize(mat3(pose)*MODEL_MATRIX[2].xyz), at=o+shift*(1.0-k)+to*k+arc*4.0*k*(1.0-k), way=normalize(to+arc*4.0*(1.0-2.0*k));
 	scar=step(1e-5,e)*step(0.001,c.w); heat=mix(1.0,exp(-e*2.2),scar); alive=step(0.0,t)*mix(step(e,0.0),smoothstep(c.w,c.w*0.6,e),scar);
 	vec3 see=normalize(at-CAMERA_POSITION_WORLD); float deep=dot(way,see); vec3 over=way-see*deep; float lean=length(over); // 奥へ飛ぶ矢は真後ろから見えて、ただの粒になる。画面の上で進む方へ傾けて、いつも細長く見せる
-	if(lean<0.62&&scar<0.5) way=see*sign(deep)*sqrt(1.0-0.62*0.62)+over/max(lean,1e-4)*0.62;
+	if(lean<0.78&&scar<0.5) way=see*sign(deep)*sqrt(1.0-0.78*0.78)+over/max(lean,1e-4)*0.78;
 	vec3 y=way, x=normalize(cross(y,abs(y.y)<0.9?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0))), z=cross(x,y), wide=vec3(1.0);
 	if(scar>0.5){ y=normalize(way-n*dot(way,n)+x*0.01); z=n; x=cross(y,z); wide=vec3(0.9,0.5,0.12); } // 体に沿って平たい
 	float s=size*mix(c.z,1.0,k)*smoothstep(0.0,0.06,q)*alive; lip=1.0-abs(NORMAL.z); vec3 v=VERTEX*wide;
