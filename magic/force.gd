@@ -7,6 +7,7 @@ var p: Planet
 var kept: Array[City]        # この技から守られている街
 var _from: Vector3           # 術者の所 (星の座標)
 var _felt: Callable          # 円に力が当たったと知らせる先: (街, 所, 強さ)
+var shut := false            # 洞窟の中で唱え、中に当たる。岩を抜けて、外の木や地面や崖へは届かない
 var _left := 30.0            # おさまるまでの秒。技が終われば TAIL に縮む。どの技もこれより短い
 
 func _init(planet: Planet, cities: Array[City] = [], from := Vector3.ZERO, felt := Callable()) -> void:
@@ -26,7 +27,7 @@ func _within(c: City, pos: Vector3) -> bool: return c.covers(pos.normalized()) a
 
 # --- 大地とその上のものへ ---
 # at から r 以内の、まだ壊れていないもの
-func targets(at: Vector3, r: float) -> Array: return p.things_near(at, r).filter(func(f): return not p.scars.has(f.id) and not spares(f.pos().normalized()))
+func targets(at: Vector3, r: float) -> Array: return [] if shut else p.things_near(at, r).filter(func(f): return not p.scars.has(f.id) and not spares(f.pos().normalized()))
 
 func dig(at: Vector3, r: float, depth: float) -> void: p.dig(at, r, depth, kept)
 # from から to へ、一直線にえぐる。街、遺構、自然遺産の手前で止まり、海の底と、短い切れはしになる所には刻まない
@@ -35,8 +36,8 @@ func rend(from: Vector3, to: Vector3, half: float, depth: float, hot := false) -
 	var line := Trench.fit(p, from.normalized(), to.normalized(), half)
 	if not line.is_empty(): Trench.carve(p, line, half, depth, hot)
 # 自然遺産のような大きな物を、かかった所だけ欠けさせる
-func chip(at: Vector3, r: float) -> void: if p.grand: p.grand.strike(at, r, spares)
-func wreck(at: Vector3, r: float, mark := Scars.Mark.NONE) -> void: p.wreck(at, r, kept, mark)
+func chip(at: Vector3, r: float) -> void: if p.grand and (not shut or p.gloom_at(at) > 0): p.grand.strike(at, r, spares)
+func wreck(at: Vector3, r: float, mark := Scars.Mark.NONE) -> void: if not shut: p.wreck(at, r, kept, mark)
 
 # 逃げるべき所を告げる。戻り値を calm に渡すと、取り消す
 func warn(up: Vector3, r: float) -> Array:

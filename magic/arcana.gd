@@ -25,6 +25,7 @@ class Stage extends Node3D:
 	var dist: float
 	var cap := INF           # 石室の中なら屋根までの高さ。技はこれより上から始めない
 	var cast := 0            # 何回目に唱えた技か。遅い技が何発も宙にあっても、当たりを取り違えない
+	var tall := 0.0          # 洞窟の中で、狙った相手が床から浮いている高さ
 	var crush := false       # 番人の殻を、一度の当たりで一段砕く重い技
 	var fell := false        # 無傷の山の巨体も、一度で倒す技。黒い太陽だけ
 	var burn := -1.0         # 壊したものが燃える割合。0 以上なら、技の色によらずこの値 (水・岩・鋼は燃やさない)
@@ -32,11 +33,15 @@ class Stage extends Node3D:
 
 func _init(game: Game, magic: Magic) -> void: g = game; m = magic
 
+var _tall := 0.0
 # 大地の上で放つとき、狙う点 (星の座標)
 func aim() -> Vector3:
 	var p := g.near; var eye := m._eye(); var look := m._look(); var at := m._ground_ahead(FAR)
 	if at == Vector3.INF: at = eye + look * 90 * BIG   # 空へ向けたら、空中で
 	var foe := g.monsters.ahead(eye, look, FAR)   # 敵がいれば、その足元へ
+	if p.cave_at(eye):   # 洞窟の中では、そこから見通せる所の真下の床へ。ground() は、頭の上の山の面を答える
+		var to := foe.heart() if foe else at if at.distance_to(eye) > 16 * BIG else eye + g.walker.facing.slide(eye.normalized()).normalized() * 16 * BIG
+		at = _bed(p, p.rocks.sight(eye, to, 1), 60); _tall = maxf(foe.heart().length() - at.length(), 0) if foe else 0.0; return at
 	if foe: at = foe.pos.normalized() * (p.R + p.ground(foe.pos.normalized()))
 	if g.on_foot() and not foe and at.distance_to(eye) < 16 * BIG:   # 足元では自分が光に埋もれるので、少し先へ
 		var d := (eye + g.walker.facing.slide(eye.normalized()).normalized() * 16 * BIG).normalized()
@@ -54,7 +59,7 @@ func _stage(sec: float) -> Stage:
 	if g.near and g.near.landable and g.alt < FAR:
 		s.p = g.near; s.force = m.force; s.tree_exited.connect(s.force.rest)
 		var eye := m._eye(); up = eye.normalized(); var at := s.force.aim(aim())
-		s.position = at; up = at.normalized(); s.dist = eye.distance_to(at)
+		s.position = at; up = at.normalized(); s.dist = eye.distance_to(at); s.force.shut = s.p.cave_at(eye) != null and s.p.cave_at(at + up) != null; s.tall = _tall if s.force.shut else 0.0
 		if s.p.gloom_at(at + up) > 0: s.cap = s.p.rocks.reach(at + up, up, 60.0) if s.p.cave_at(at + up) else Planet.HALL_H - 4
 		s.p.add_child(s)
 		var force := s.force; var zone := force.warn(up, 60.0)   # あたりの生き物も住人も乗り物も、その場から離れる。技が済んでもしばらくは戻らない
@@ -77,7 +82,9 @@ func _stage(sec: float) -> Stage:
 
 # at(s の中の位置)から r 以内を壊す。宇宙では、光るだけで何も壊れない
 const HIT := 1.5   # 技の威力の倍率
-func _hit(s: Stage, at: Vector3, r: float, dmg: float) -> void: s.force.press(at, r); g.monsters.hit_near(at, r, dmg * HIT, s.cast, s.crush, s.fell)
+func _hit(s: Stage, at: Vector3, r: float, dmg: float) -> void:
+	s.force.press(at, r)
+	for up: float in [0.0, s.tall] if s.tall > 0 else [0.0]: if g.monsters.hit_near(at + at.normalized() * up, r, dmg * HIT, s.cast, s.crush, s.fell) > 0: return   # 高く浮く相手には、床で届かなければ、その高さで
 
 func _smite(s: Stage, at: Vector3, r: float, save := true, dmg := 70.0) -> void:
 	if not s.p: return
@@ -115,7 +122,10 @@ func _launch(s: Stage) -> void:
 func _floor(s: Stage, at: Vector3) -> Vector3:
 	if not s.p: return at
 	var d := (s.position + s.basis * at).normalized()
-	return s.basis.inverse() * (s.force.floor_at(d) - s.position)
+	var to := _bed(s.p, d * (s.position.length() + 2), 6) if s.force.shut else s.force.floor_at(d)
+	return s.basis.inverse() * (to - s.position)
+# 星の座標の at から、真下の床。far より下なら、そこまで
+static func _bed(p: Planet, at: Vector3, far: float) -> Vector3: var up := at.normalized(); return up * maxf(at.length() - p.rocks.reach(at, -up, far), p.R + p.open_ground(up))
 
 func _normal(s: Stage) -> Vector3: return (s.basis.inverse() * s.p.normal_at(s.position.normalized())).normalized() if s.p else Vector3.UP
 func _shake(v: float) -> void: g.shake = maxf(g.shake, minf(v * .5, .9))   # 揺れは控えめに。大きく長く揺れると目が疲れる

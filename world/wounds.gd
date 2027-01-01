@@ -58,7 +58,11 @@ func _node(id: String, n: MeshInstance3D, at: Transform3D, most: float, posts :=
 		whole = whole.duplicate()
 		for i in dressed: whole.surface_set_material(i, n.get_surface_override_material(i)); n.set_surface_override_material(i, null)
 		n.mesh = whole
-	return add(id, whole, at, func(m: Mesh) -> void: n.mesh = m if m else whole, most, 24, posts, fell, tall, dress)
+	return add(id, whole, at, func(m: Mesh) -> void: n.mesh = _kept(m, whole) if m else whole, most, 24, posts, fell, tall, dress)
+# 欠けた網にも、洞窟の相手を作る時に読む印を残す。無いと、離れて戻った時に、相手を作り直せない
+static func _kept(m: Mesh, whole: Mesh) -> Mesh:
+	for k in ["skin", "spots"]: if whole.has_meta(k): m.set_meta(k, whole.get_meta(k))
+	return m
 
 func _turn() -> void: for q in _spun: var m: MeshInstance3D = q[1]; move(q[0], (m.get_parent() as Node3D).transform.orthonormalized() * m.transform)   # 遠くでは小さく見せているので (Marvels.look)、元の大きさで
 func ray(from: Vector3, dir: Vector3, far: float) -> Vector3: _turn(); return super(from, dir, far)
