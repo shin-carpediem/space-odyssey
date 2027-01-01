@@ -1,8 +1,8 @@
 extends "res://tests/enter.gd"
 # 閉じた場所の相手に照準を合わせ、本物の技を唱えると届くか。外の山には跡が残らず、そのあとも歩いて出入りできるか。残りの相手は reach_far.gd と reach_city.gd
-# 閉じた場所では外の技が使えないので、放つのは中だけの三つ (magic/close.gd)。壁ごしには届かない。PLACE=void などで一か所だけ。FULL=1 で、見上げ、足もとにも放って表を出す
+# 閉じた場所では外の技が使えないので、放つのは中だけの三つ (magic/close.gd)。壁ごしには届かず、外から放つ大きな技も、見通せなければ届かない。PLACE=void などで一か所だけ。FULL=1 で、見上げ、足もとにも放って表を出す
 const ORDER := ["こだま", "水の糸", "かけらの刃"]
-var f: Monsters.Foe; var c: Cave; var ruin: Node3D; var stand_: Callable; var spot: Vector3
+var f: Monsters.Foe; var f_key := ""; var c: Cave; var ruin: Node3D; var stand_: Callable; var spot: Vector3
 func places() -> Array: return ["void", "canyon"]
 func eye() -> Vector3: return g.magic._eye()
 func put(q: Vector3) -> void: var d := q.normalized(); g.walker.place(p.position + d * (p.R + p.wade(d, q.length())), g.walker.facing); g.walker.grounded = true; g.walker.dodging = 0; await frames(2)
@@ -46,7 +46,7 @@ func one(place_: String) -> void:
 	await look_in.call(); await secs(1); f = g.monsters.list.filter(func(q): return q.ward != "" and (ruin and q.home == ruin.position or c and q is Denizen and q.cave == c))[0]
 	if f is Denizen: await until(func(): return f.prepared(), 60); f.wake(); await secs(f.wake_sec + .3)
 	else: f.asleep = false; f.slam = 1e9; await secs(3)
-	var ok := false; var saw := func() -> bool: return f.shown(eye()) and g.monsters.ahead(eye(), g.magic._look(), 400) == f and eye().distance_to(f.heart()) > 6
+	f_key = f.ward; var ok := false; var saw := func() -> bool: return f.shown(eye()) and g.monsters.ahead(eye(), g.magic._look(), 400) == f and eye().distance_to(f.heart()) > 6
 	if c and place_ != "lumen":
 		for back in range(2, 40, 2):
 			for side in [0.0, 4.0, -4.0, 8.0, -8.0]:
@@ -80,6 +80,21 @@ func one(place_: String) -> void:
 	g.monsters.clear()
 	if p.lumen.inside(): p.lumen.show_(g, false)
 	await place(mouth + flat * 16); for how: String in ["歩", "走"]: await go(how, 0.0, true); await go(how, 0.0, false)
+	await outer(mouth + flat * 16, place_)
+# 外から放つ大きな技。壁ごしには、どれも中の相手に届かない。遺構の入口から見通せる所からなら届く
+func outer(at: Vector3, place_: String) -> void:
+	var key := f_key; var spots := [at]; var d := (ruin.position + ruin.basis.x * (Planet.HALL + 8) if ruin else c.node.transform * c._at(c.path.size() - 1)).normalized()
+	if ruin: spots = [d * (p.R + p.wade(d)), ruin.position + ruin.basis.z * 44]
+	elif place_ != "lumen": spots.append(d * (p.R + p.deck(d, p.R + 4000)))   # 部屋の真上の山肌
+	for i in spots.size():
+		await place(spots[i]); check(await until(func(): return g.monsters.list.any(func(q): return q.ward == key), 30), "相手が中にいる"); f = g.monsters.list.filter(func(q): return q.ward == key)[0]
+		if f is Denizen: await until(func(): return f.prepared(), 60)
+		f.asleep = false; fresh(); await look(f.heart()); var see := ruin != null and i == 1; check(f.open_to(eye()) == see, "見通せるか %s" % see); check(g.magic.nook == null, "閉じた場所の外にいる")
+		for s: Magic.Spell in g.magic.spells:
+			if s.name == "万象再生": continue
+			g.magic.settle(); g.magic.current = s; g.magic._chain_t = 0; g.magic.cast(); for k in 60: open_(true); await process_frame
+		for k in 420: open_(true); await process_frame
+		check((f.hp < f.LIFE or f.dying >= 0) == see, "外から %d: %s" % [i, "届く" if see else "壁ごしには届かない (%.0f)" % f.hp]); await sweep_()
 func kill() -> void:
 	f.hp = f.LIFE; f.stage = 0; f.dying = -1; var t := 0; var casts := 0; var i := 0; var at := []
 	while f.dying < 0 and t < 60 * 180:
