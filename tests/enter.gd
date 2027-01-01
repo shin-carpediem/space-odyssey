@@ -18,17 +18,19 @@ func visit(mouth: Vector3, out: Vector3, path: Array) -> void:
 	way.clear_points(); var up := mouth.normalized(); var flat := out.slide(up).normalized(); way.add_point(mouth + flat * 14); for q: Vector3 in path: way.add_point(q)
 	await land(p, (mouth + flat * 90).normalized()); await place(mouth + flat * 30); await secs(2)
 	for how: String in KEYS: for side: float in [0.0, 1.0, -1.0]:   # 正面と、左右の斜めから
-		g.monsters.clear(); await place(mouth + flat.rotated(up, side) * 18); await go(how, side, true); await go(how, side, false)
+		g.monsters.clear(); await place(mouth + flat.rotated(up, side) * 18); await go(how, side, true); await place(way.sample_baked(way.get_baked_length() - 2)); await go(how, side, false)
+func clear(eye: Vector3, aim: Vector3) -> bool:   # 体の幅で、見通せるか
+	var to := aim - eye; var side := to.cross(eye).normalized() * .6; return [Vector3.ZERO, side, -side].all(func(q: Vector3) -> bool: return p.rocks.reach(eye + q, to.normalized(), to.length()) >= to.length() - .1)
 func place(at: Vector3) -> void: var d := at.normalized(); g.walker.place(p.position + d * (p.R + p.wade(d, at.length())), g.walker.facing); g.walker.grounded = true; await frames(3)
 func go(how: String, side: float, deeper: bool) -> void:
 	var long := way.get_baked_length(); var most := 0.0; var back := 0.0; var t := 0.0; var aim := me(); var last := long * 2.5 / (11.0 if KEY_SHIFT in KEYS[how] else 7.0) + 12; var idle := 0.0; var still := 0.0
 	for k: Key in KEYS[how]: press(k, true)
 	while t < last:
-		var s := way.get_closest_offset(me()); s = (s if p.cave_at(me()) or p.gloom_at(me()) > 0 else minf(s, 14)) if deeper else long - s; still = 0.0 if s > most else still + 1 / fps; if still > 3 and still < 3 + 8.9 / fps: trace(aim)
+		var s := way.get_closest_offset(me()); s = (s if p.sealed(me()) else minf(s, 14)) if deeper else long - s; still = 0.0 if s > most else still + 1 / fps; if still > 3 and still < 3 + 8.9 / fps: trace(aim)
 		idle = maxf(idle, still); most = maxf(most, s); back = maxf(back, most - s); if s > long - 3: break
 		if int(t * 2) != int((t - 1 / fps) * 2) or t == 0:
 			var eye := me() + me().normalized() * Walker.EYE
-			for far: float in range(36, 0, -2): aim = way.sample_baked(s + far if deeper else long - s - far); if p.rocks.reach(eye, (aim - eye).normalized(), eye.distance_to(aim)) >= eye.distance_to(aim) - .1: break
+			for far: float in range(36, 0, -2): aim = way.sample_baked(s + far if deeper else long - s - far); if clear(eye, aim): break
 		if aim.distance_to(me()) > .5: g.walker.facing = (aim - me()).slide(me().normalized()).normalized()
 		if "跳" in how: press(KEY_SPACE, fmod(t, .7) < .1)
 		if how == "避" and fmod(t, 1.0) < 1 / fps: press(KEY_E, true); press(KEY_E, false)

@@ -43,13 +43,14 @@ func flood() -> void:
 		return false
 	var odd := seen.keys().filter(func(q): return not back.has(q) and c.into(seen[q][0]) > 2); var lost := odd if odd.size() > 60 else odd.filter(func(q): return not free.call(seen[q][0]))
 	check(seen.size() > 500 and odd.size() < 60 and lost.is_empty(), "行ける %d か所のどこからも、入口へ歩いて戻れる (確かめ直し %d) %s" % [seen.size(), odd.size(), lost.slice(0, 5)])
-	print('升 ', seen.size(), ' 外れ ', odd.size(), ' 秒 ', Time.get_ticks_msec() / 1000.0); for q in odd: if hash(q) % maxi(odd.size() / 50, 1) == 0: print('   外れ ', (inv * seen[q][0]).snappedf(.1))
 	var dim := back.keys().filter(func(q): return c.into(seen[q][0]) > Cave.DARK.y and not p.sealed(seen[q][0])); check(dim.is_empty(), "奥の床は、どこも壁を登れない所 %d %s" % [dim.size(), dim.slice(0, 5)])
 	var all := back.keys().filter(func(q): return c.into(seen[q][0]) > 4); var held := 0.0; var lone := []; var stuck := []; var swift := 0
 	for i in 24:   # 床のあちこちから、壁へ向かって走り、跳びつづける
 		var w := Walker.new(); var at: Vector3 = seen[all[int(all.size() * (i + .5) / 24)]][0]; var up := at.normalized(); w.place(at, c.node.basis.x.slide(up).normalized().rotated(up, i * 2.4)); var low := 0.0
 		for f in 420:
+			var b4 := w.pos; var bg := w.grip; var bs := [w.grounded, w._slip, w.rise, w.vel.length(), w._base - w.pos.length()]
 			w.step(p, Vector2(3.0 if f % 90 < 20 else 0.0, 0), Vector2(0, 1), i % 2 == 0, i % 3 > 0 and f % 25 == 0, DT)
+			if absf(w.pos.length() - b4.length()) > .7 or low and w.grip and w.pos.length() - low > 1.5 and w.pos.length() > b4.length() + .05: print('跳ね %d %d ' % [i, f], inv * b4, ' → ', inv * w.pos, ' 手 ', bg, w.grip, bs, [w.grounded, w._slip, w.rise], ' 床 ', ground(b4.normalized(), b4.length()) - b4.length(), ' ', ground(w.pos.normalized(), w.pos.length()) - w.pos.length(), ' 前で ', ground(w.pos.normalized(), b4.length()) - b4.length())
 			if not w.grip or not p.sealed(w.pos): low = 0
 			else: low = low if low else w.pos.length(); held = maxf(held, w.pos.length() - low)   # 手をかけてから、上がった高さ
 		for f in 90: w.step(p, Vector2.ZERO, Vector2.ZERO, false, false, DT)
@@ -69,7 +70,7 @@ func flood() -> void:
 	for i in 24:
 		var s := c.along({"canyon": 4 + i * 1.1, "gears": 60 + i * 5.0}.get(c.song, 200 + i * 5.0)); var up := s.normalized(); var side := c.node.basis.x.slide(up).normalized().rotated(up, i * 2.4); var far := p.rocks.reach(s, side, 40); if far >= 40: continue
 		var w := Walker.new(); var at := s + side * (far - .05); w.place(at, side); w.grip = side; w.grounded = true; if i % 2: w.place(up * (p.R + p.deck(at.normalized(), at.length())), side)
-		for f in 300: w.step(p, Vector2.ZERO, Vector2(0, 1 if f < 120 else 0), false, false, DT)
+		for f in 720: w.step(p, Vector2.ZERO, Vector2(0, 1 if f < 120 else 0), false, false, DT)
 		tried += 1; if not w.grounded or w.grip or p.sealed(w.pos) and Walker._slope(w.pos, ground): hung.append([inv * w.pos, w.grounded, w.grip, w._slip])
 	check(tried > 8 and hung.is_empty(), "壁に手をかけたまま中へ入っても、床へ降りる (%d) %s" % [tried, hung])
 	var out := 0; var rock := 0   # 空の下の面は、外
