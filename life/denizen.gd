@@ -33,7 +33,8 @@ func within(at: Vector3, r: float) -> bool: return cave.into(at) >= 0 and gap(at
 # 静かな間と、岩ごしには、狙わず、照準の印も向きの印も出さない。岩を見る光線は、同じ部屋で起きている時だけ、最後に一度
 func shown(eye: Vector3) -> bool:
 	if asleep or not _inside(eye): return false
-	var b := bodies()[0]; var to := Vector3(b.x, b.y, b.z) - eye; var far := to.length() - b.w - .5; return far < .5 or p.rocks.reach(eye, to.normalized(), far) >= far
+	var b := bodies()[0]; return _clear(eye, Vector3(b.x, b.y, b.z), b.w + .5)
+func _clear(eye: Vector3, at: Vector3, slack: float) -> bool: var to := at - eye; var far := to.length() - slack; return far < .5 or p.rocks.reach(eye, to.normalized(), far) >= far   # eye から at の slack 手前まで、岩にさえぎられないか
 func _inside(at: Vector3) -> bool: return cave.into(at) >= 0 and at.distance_to(home) < wide
 func roused() -> bool: return not asleep and act != "wake" or super()   # 傷がなくても、攻めはじめたら戦っている
 func _do(what: String) -> void: act = what; t = 0; _done = false; enter(what)
