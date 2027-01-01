@@ -144,7 +144,7 @@ func _threat(pos: Vector3, col: Color) -> void:
 	var v := Vector2(local.x, -local.y).normalized()
 	if v == Vector2.ZERO: v = Vector2.DOWN
 	var s := c.size / 2 + v * c.size.y * .34
-	c.draw_primitive(PackedVector2Array([s + v * 14, s + v.orthogonal() * 7, s - v.orthogonal() * 7]), [col, col, col], [])
+	c.draw_mesh(_shape(0, 1, 3), null, Transform2D(v.orthogonal() * 7 / .866, v * -14 / 1.5, s + v * 14 / 3), col)   # 正三角形を、先まで 14、底の幅 14 に伸ばす。draw_primitive と draw_line は、ここでしか使わない描き方で、初めて出るコマが 0.3 秒ほど止まる
 
 # 触る操作のボタンが占める所
 func _pads() -> Array:
@@ -199,7 +199,7 @@ func _draw_hud() -> void:
 		var aim: Monsters.Foe = g.monsters.ahead(g.magic._eye(), g.magic._look(), Arcana.FAR) if g.on_foot() else null
 		if aim and not g.cam.is_position_behind(g.near.position + aim.heart()):   # 技が狙う敵に、四隅の照準の印
 			var at := g.cam.unproject_position(g.near.position + aim.heart())
-			for i in 4: var d := Vector2(1, 0).rotated(i * PI / 2 + PI / 4); c.draw_line(at + d * 26, at + d * 40, Color(1, .85, .4, .9), 3)
+			for i in 4: var d := Vector2(1, 0).rotated(i * PI / 2 + PI / 4); var e := d * 7; var n := d.orthogonal() * 1.5; c.draw_mesh(_shape(0, 1, 4), null, Transform2D(n + e, n - e, at + d * 33), Color(1, .85, .4, .9))   # 幅 3、長さ 14 の棒
 	# 照準
 	if walking or g.mode == Game.Mode.FLY: disc(c, sz / 2, 2, Color(1, 1, 1, .7))
 	if pr != "": caption(pat, pr, 22)
