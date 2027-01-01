@@ -84,7 +84,6 @@ func _make_world() -> void:
 	_make_star(Galaxy.SUN)
 	var p := Planet.new(); p.rang.connect(func(what: String, at: Vector3, force: float, pitch: float) -> void: sound.spells.hit(what, at, p, force, pitch))
 	world.add_child(p); p.setup(Galaxy.earth(), 1, progress.scars); planets.append(p)
-	heavens.night()
 	progress.save()
 
 func _make_star(col: Color) -> void:

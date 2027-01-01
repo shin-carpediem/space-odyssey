@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode fog_disabled,depth_draw_always;   // 遠くても霞で白ませない。黒い岩として見せる。透ける物の順番 (ALPHA) で描くのは、朝夕の靄 (mist) と、陣が地面へ映す光 (gatecast) をかぶらないため
+render_mode fog_disabled,depth_draw_always;   // 遠くても霞で白ませない。黒い岩として見せる。透ける物の順番 (ALPHA) で描くのは、陣が地面へ映す光 (gatecast) をかぶらないため
 #include "haven.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "screen.gdshaderinc"

@@ -1,5 +1,5 @@
 extends "res://tests/shot/beside.gd"
-# 敵のいる場面に留まりつづける。重さを ab.mjs で交互に測るため (支度が済んだら READY)。check.mjs では動かさない。 ?scene=beaststay&TOUCH=1&K=鉱脈蛇&H=昼&DO=攻め
+# 敵のいる場面に留まりつづける。重さを ab.mjs で交互に測るため (支度が済んだら READY)。check.mjs では動かさない。 ?scene=beaststay&TOUCH=1&K=鉱脈蛇&DO=攻め
 # K は種類か土地の姿か なし。DO: 立つ (いるだけ) / 予兆 / 攻め (飛び出し、間近の突進。土煙が出つづける) / 素通り (人から 70 m より遠く、土煙の出ない所の突進) / 転がり / 擦り (転がりのうち、背をこすりつけて土煙の出る間) / 跡 (溝が残り、敵はいない)。番が来るたび (window.__turn) に、その所をやり直す。測るのは、番の 0.9〜2.2 秒あと
 # FAR=40: 立つ敵を、目から見ている先へ 40 m の所に置く (省くと、降りた所から 75 m)。間近の突進と、画面の同じ広さを覆わせて比べる
 # ab.mjs の フォルダ#印 で動かすと、体が画面を覆う割合を COVER と出す。SWEEP=20,30,40 なら、FAR を番ごとに変えて出す
@@ -12,7 +12,7 @@ func run(stage: ShotStage) -> void:
 	if act not in ["立つ", "転がり", "擦り"] or t.arg("SIDE") == "1": await t.stand(base + side * 45)   # 当たる所の外。飛ばされると、立つ所が毎回変わる
 	for i in 2:
 		await t.until(func(): return p.pending.is_empty() and p.done.is_empty(), 10); g.magic._break(p, p.things_near(base, 260).filter(func(q): return q.kind != Fragile.BUILDING), false); await t.secs(1)
-	sun(t.arg("H") == "夜"); g.monsters.clear(); g.fauna.clear(); g.fauna.wait = 1e9; g.monsters.wait = 1e9
+	sun(); g.monsters.clear(); g.fauna.clear(); g.fauna.wait = 1e9; g.monsters.wait = 1e9
 	if act == "跡": Trench.carve(p, Trench.fit(p, (base + face * 100).normalized(), (base - face * 85).normalized(), 21.0), 13.0, 4.0); await t.until(p.still, 10)
 	elif k != "なし": f = g.monsters.spawn(p, k, on(base + face * 75), -face); f.slam = 1e9
 	eyed = t.here(); far = float(t.arg("FAR", "0")); mark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mark.albedo_color = Color(1, 0, 1); mark.disable_fog = true; mark.cull_mode = BaseMaterial3D.CULL_DISABLED

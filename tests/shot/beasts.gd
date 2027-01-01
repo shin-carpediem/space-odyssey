@@ -1,10 +1,9 @@
 extends RefCounted
-# 鉱脈蛇と泥甲獣を、動いている途中も含めて撮る。 ARGS='KIND=鉱脈蛇&AT=20,30&H=夜&DO=攻め' tests/shot/run.sh beasts   (AT は緯度経度。DO を省くと体の姿)
+# 鉱脈蛇と泥甲獣を、動いている途中も含めて撮る。 ARGS='KIND=鉱脈蛇&AT=20,30&DO=攻め' tests/shot/run.sh beasts   (AT は緯度経度。DO を省くと体の姿)
 var t: ShotStage; var g: Game; var base: Vector3
 func run(stage: ShotStage) -> void:
 	t = stage; await t.start(); var at := t.arg("AT", "50,60").split_floats(","); g = t.g; g.hud.visible = false
 	base = t.meadow(t.earth, Planet.latlon(at[0], at[1])); base *= t.earth.R + t.earth.ground(base); await t.stand(base); await t.secs(2)
-	if t.arg("H") == "夜": g.star.position = t.earth.position - t.here().normalized() * 60000
 	if t.arg("DO") != "": g.magic._break(t.earth, t.earth.things_near(t.here(), 70).filter(func(q): return q.kind in [Fragile.TREE, Fragile.ROCK]), false); await t.secs(3)   # 人の目からの見通しをよくする
 	match [t.arg("KIND", "鉱脈蛇"), t.arg("DO")]:
 		["鉱脈蛇", ""]: await lode()
@@ -48,7 +47,7 @@ func both(n: String, eye: Vector3, at: Vector3, far: Vector3, far_at: Vector3) -
 	Engine.time_scale = 0; await t.stand(eye); await t.look(at); await t.frames(2); await t.shot(n + "_人の目"); await t.stand(far); g.walker.pos = far + t.earth.position; g.walker.grounded = false; await t.look(far_at); await t.frames(2); await t.shot(n + "_離れて"); await t.stand(eye); Engine.time_scale = 1
 
 func lode_hunts() -> void:
-	var f: Lode = put("鉱脈蛇", 210); await t.until(func(): return f.state == f.OUT, 9); await t.until(func(): return f.state == f.UNDER, 40); var up := base.normalized(); await t.stand(base); f._prey = 1; f._next(t.earth, t.here(), Vector3.ZERO)
+	var f: Lode = put("鉱脈蛇", 210); await t.until(func(): return f.state == f.OUT, 9); await t.until(func(): return f.state == f.UNDER, 40); var up := base.normalized(); await t.stand(base); f._prey = 1; f._next(t.earth, t.here())
 	await t.until(func(): return f._prey == 3 and f._way > f._trip * .8, 20); var x := Fx.toward(up).x; var far := on(base + x * 100, 50)
 	await both("1予兆", base, on(base + (f._b * f.pos.length() - base).normalized() * 40, 2), far, on(base, 4))
 	await t.until(func(): return f._prey == 4 and f._s > f.big() * 1.5, 8); var out := on(base + x * 34)   # 当たって飛ばされた先のあたり
