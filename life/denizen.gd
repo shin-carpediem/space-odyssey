@@ -16,6 +16,8 @@ var _away := 0.0; var _felt := {}; var _done := false   # 部屋の外にいる�
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
 	super(key, Vector3.ZERO, Vector3.ZERO); g = game; p = planet; cave = c; ward = key; asleep = true
 	var end := c.path[-1]; wide = end.w; home = c.node.transform * Vector3(end.x, end.y, end.z); pos = home; position = pos; row[5] = LIFE; hp = LIFE; gone = 5
+	var k := c.path.size() - 1; while k > 0 and (c.node.transform * c._at(k - 1)).distance_to(home) < wide + .1: k -= 1
+	if k > 1: for i in k: _room += c._at(i).distance_to(c._at(i + 1))
 
 # --- 継いだ側が書く ---
 func bodies() -> Array[Vector4]: return [Vector4(pos.x, pos.y, pos.z, 2)]   # 当たる所 [中心, 半径]。星の座標
@@ -37,8 +39,14 @@ func shown(eye: Vector3) -> bool:
 func _clear(eye: Vector3, at: Vector3, slack: float) -> bool: var to := at - eye; var far := to.length() - slack; return far < .5 or p.rocks.reach(eye, to.normalized(), far) >= far   # eye から at の slack 手前まで、岩にさえぎられないか
 # 閉じた場所の矢印。継いだ側は何も書かなくても、同じ空洞にいる人へ heart() を教える。体の真ん中が別にあるか、いる所を伏せておきたい時だけ core() を書きかえる
 func core() -> Vector3: return heart()
-func lead(me: Vector3) -> Vector3: return core() if cave.into(me) >= 0 else Vector3.ZERO
-func in_sight(eye: Vector3, at: Vector3) -> bool: return cave.into(eye) >= 0 and _clear(eye, at, 4)   # 4: 壁に埋まった体の分
+const TURN := 9.0      # 曲がった通路では、道なりにこれだけ先を指す (m)。遠いと、曲がり角で壁を指す
+var _room := 0.0        # 入口から部屋の口までの奥行き。道が部屋の中で折り返していても、ここより奥は部屋。曲がる所のない場所では 0
+var _open := false; var _stood := Vector3.INF   # 人の所から core() が見通せるか。10 コマごとか、1 m 動いた時に調べる
+func lead(me: Vector3) -> Vector3:
+	var deep := cave.into(me); if deep < 0: return Vector3.ZERO
+	if Engine.get_process_frames() % 10 == 0 or me.distance_to(_stood) > 1: _stood = me; _open = _room - deep < me.distance_to(home) and _clear(me + me.normalized() * 1.7, core(), 4)   # 残りの道のりのほうが長い間は、通路の横の窓から見えただけで、そちらへは行けない。4: 壁に埋まった体の分
+	return core() if _open or deep >= _room else cave.along(deep + TURN)   # 部屋が見えるまでは、通路の先
+func in_sight(eye: Vector3, _to: Vector3) -> bool: return _open and cave.into(eye) >= 0
 func _inside(at: Vector3) -> bool: return cave.into(at) >= 0 and at.distance_to(home) < wide
 func roused() -> bool: return not asleep and act != "wake" or super()   # 傷がなくても、攻めはじめたら戦っている
 func _do(what: String) -> void: act = what; t = 0; _done = false; enter(what)

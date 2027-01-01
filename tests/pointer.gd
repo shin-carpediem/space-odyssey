@@ -67,8 +67,11 @@ func caves() -> void:
 	for q: Array in p.dwellers:
 		var c: Cave = q[0]; title = "洞窟 " + c.song; var end := c.node.transform * c._at(c.path.size() - 1); var mouth := c.mouth - c.out * 4; var mo := g.monsters; g.set_process(false); mo.clear(); mo.wait = 1e9
 		mo.tick(p, c.mouth + c.out * 6, .05); check(mo.list.any(func(f): return f is Denizen) and mo.quarry(c.mouth + c.out * 6) == null, "外からは指さない"); mo.tick(p, mouth, .05); var f: Denizen = mo.quarry(mouth)
-		check(f != null and f.asleep and f.lead(mouth).distance_to(end) < f.wide, "入れば、奥を指す"); check(f is not Breather or f.lead(mouth) == f.home, "壁は、動きだすまで、部屋の奥としか言わない")
-		check(f.in_sight(end, f.core()) and not f.in_sight(c.mouth + c.out * 6, f.core()), "部屋では見え、外からは見えない"); f.wake(); check(mo.quarry(mouth) == f, "起きても指す"); f.dying = 0; check(mo.quarry(mouth) == null, "倒れれば指さない"); mo.clear(); g.set_process(true)
+		check(f != null and f.asleep and f.lead(mouth) != Vector3.ZERO, "入れば、指す"); var far := 0.0; for i in c.path.size() - 1: far += c._at(i).distance_to(c._at(i + 1))
+		var off := 0; var early := 0; var most := 0.0; var s := 3.0
+		while s < far - 1: var at := c.along(s); var to := f.lead(at); off += int(to != f.core() and (p.rocks.reach(at, at.direction_to(to), at.distance_to(to)) < at.distance_to(to) - .5 or c.into(to) < c.into(at) - 1)); var skew := rad_to_deg((to - at).angle_to(c.along(s + 4) - at)) if to != f.core() else 0.0; most = maxf(most, skew); early += int(s < f._room - 25 and (to == f.core() or f._open)); s += .5
+		check(off <= 12 and most < 35, "入口から部屋まで、壁でなく、通れる先を指す (口のふちにかかる所 %d、通路の向きとの差は最大 %.0f 度)" % [off, most]); eq(early, 0, "部屋の口の手前まで歩く間、横の窓から見えても、一度も相手のほうへ向かない"); eq(f.lead(end), f.core(), "部屋では、相手を指す"); check(f is not Breather or f.lead(end) == f.home, "壁は、動きだすまで、部屋の奥としか言わない")
+		f.lead(end); check(f.in_sight(end, f.core()) and not f.in_sight(c.mouth + c.out * 6, f.core()), "部屋では見え、外からは見えない"); f.lead(mouth); check(f is Breather or not f.in_sight(mouth, c.along(12)), "通路の先が画面に入っても、消えない"); f.wake(); check(mo.quarry(mouth) == f, "起きても指す"); f.dying = 0; check(mo.quarry(mouth) == null, "倒れれば指さない"); mo.clear(); g.set_process(true)
 	title = "野の敵"; var far := p.ruins[1].position + p.ruins[1].basis.z * 400; await stand(far); var wild := g.monsters.spawn(p, "懸層岩", far + p.ruins[1].basis.x * 90, p.ruins[1].basis.x); check(wild.lead(far) == Vector3.ZERO and o.seek(g)[0] == Pointer.Goal.LAIR, "野の敵は指さない"); g.monsters.clear()
 
 # どの向きを指す時も、板・ボタン・案内に重ならず、画面の中にある

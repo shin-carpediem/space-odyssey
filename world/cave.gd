@@ -36,6 +36,12 @@ func marks(rocks: Footing, pos: Vector3, r: float) -> Array[Vector3]:
 		var far := rocks.reach(from, w, _wide); var q := from + w * far
 		if far < _wide and q.distance_to(pos) < r and into(q) >= 0: found.append(q)
 	found.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(pos) < b.distance_to(pos)); return found.slice(0, MARKS)
+# 入口から道なりに s m 奥の、道のまん中。いちばん奥より先は、いちばん奥。星の座標
+func along(s: float) -> Vector3:
+	for i in path.size() - 1:
+		var far := _at(i).distance_to(_at(i + 1)); if s < far: return node.transform * _at(i).lerp(_at(i + 1), maxf(s, 0) / far)
+		s -= far
+	return node.transform * _at(path.size() - 1)
 func gloom(pos: Vector3) -> float: return smoothstep(DARK.x, DARK.y, into(pos))
 
 # 雨や綿毛を出す箱の [置き場所, 奥行きの半幅]。入口のそばでは、入口の面より外へ寄せる。遠ければ []
