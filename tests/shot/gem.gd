@@ -1,5 +1,5 @@
 extends RefCounted
-# 水晶の星を、宇宙・上空・地上 (昼・夕・夜)・足もと・海から撮る。
+# 水晶の星を、宇宙・上空・地上・足もと・海から撮る。
 func run(t: ShotStage) -> void:
 	await t.boot(false, true); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	var p: Planet = t.planet("エウロパ")
@@ -12,21 +12,14 @@ func run(t: ShotStage) -> void:
 		return sun
 	if on.call("宇宙"): await t.fly_at(p, (sun + Vector3(.35, .25, .1)).normalized(), p.R * 2.2, true); await t.secs(3); await t.shot("1宇宙")
 	if on.call("宇宙"): await t.fly_at(p, (sun + sun.cross(Vector3.UP).normalized() * 2.2).normalized(), p.R * 2.0, true); await t.secs(2); await t.shot("1宇宙_半月")
-	var day: Vector3 = find.call(.55, .85); var eve: Vector3 = find.call(.05, .13); var night: Vector3 = find.call(-.7, -.4)
-	for q in [["昼", day], ["夜", night]]:
-		if on.call("上空" + q[0]) or on.call("上空"): await t.fly_at(p, q[1], 420, true); g.bird.rotate_object_local(Vector3.RIGHT, .95); await t.secs(2); await t.shot("2上空" + q[0])
-	for q in [["昼", day], ["夕", eve], ["夜", night]]:
-		if not on.call("地上" + q[0]) and not on.call("地上"): continue
-		await t.land(p, q[1]); var side: Vector3 = q[1].cross(Vector3.UP).normalized(); var spot: Vector3 = t.here() + side * 40
-		for i in 400 if q[0] == "夕" else 0:   # 低い日は、柱や大きな結晶の陰に入りやすい。開けた所に立つ
-			var e: Vector3 = (q[1] + side.rotated(q[1], i * 2.4) * (30 + i * 2) / p.R).normalized(); var at := e * (p.R + p.wade(e))
-			if p.push_out(at, 22) == at and range(8).all(func(k): return p.height((e + side.rotated(q[1], k * .785) * 45 / p.R).normalized()) < p.height(e) + 6) and not (p.gem and p.gem.pillars.any(func(o): return o.foot.distance_to(at) < 70 + o.w)): spot = at; break
-		await t.stand(spot); await t.secs(4)
+	var day: Vector3 = find.call(.55, .85)
+	if on.call("上空"): await t.fly_at(p, day, 420, true); g.bird.rotate_object_local(Vector3.RIGHT, .95); await t.secs(2); await t.shot("2上空")
+	if on.call("地上"):
+		await t.land(p, day); await t.stand(t.here() + day.cross(Vector3.UP).normalized() * 40); await t.secs(4)
 		var up: Vector3 = t.here().normalized(); var to: Vector3 = sun.slide(up).normalized()
 		for v in [["a日の反対", 2.7], ["b横", 1.4], ["c日の側", .35]]:
-			g.walker.facing = to.rotated(up, v[1]); g.walker.pitch = .06; await t.secs(1); await t.shot("3地上%s_%s" % [q[0], v[0]])
-		if q[0] == "昼" or on.call("足もと"): g.walker.pitch = -.75; await t.secs(1); await t.shot("4足もと" + q[0])
-		await t.boarded()
+			g.walker.facing = to.rotated(up, v[1]); g.walker.pitch = .06; await t.secs(1); await t.shot("3地上_%s" % v[0])
+		g.walker.pitch = -.75; await t.secs(1); await t.shot("4足もと"); await t.boarded()
 	if on.call("海"):
 		var sea := day
 		for i in 9000:

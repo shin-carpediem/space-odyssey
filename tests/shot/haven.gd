@@ -1,7 +1,7 @@
 extends RefCounted
 # 守りの円を、走る・立つ・閉じる・受ける・消えるの順に撮る。 ARGS='SPELL=万剣降臨&FAR=90&HIGH=0' tests/shot/run.sh haven
 # WEIGHT=1 で重さ: UNCAP=1 PHONE=1 ARGS='TOUCH=1&WEIGHT=1&FAR=30' tests/shot/run.sh haven   円のない前の版でも、同じものを測れる
-# NIGHT=1 で夜、WORLD=火星 でほかの星、HIGH=400 で上空から、INSIDE=1 で円の中の住人 (番号) のそばから、AT=0.6,1.2 で技を放ってから撮る秒
+# WORLD=火星 でほかの星、HIGH=400 で上空から、INSIDE=1 で円の中の住人 (番号) のそばから、AT=0.6,1.2 で技を放ってから撮る秒
 # HUSH=1 で、街の中で技を使おうとしたとき (ほどける光と、暗くなる印)
 var t: ShotStage; var g: Game; var p: Planet; var c: City; var pin := Vector3.ZERO; var goal := Vector3.ZERO
 
@@ -9,7 +9,7 @@ func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, false); g = t.g; t.m = g.magic; t.earth = t.planet("地球"); g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	p = t.planet(t.arg("WORLD", "地球")); c = p.cities[int(t.arg("CITY", "0"))]; var far := float(t.arg("FAR", "90")); var high := float(t.arg("HIGH", "0"))
 	if p != g.near: g.mode = g.Mode.FLY; await t.fly_at(p, off(c.span() + far), 30); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK
-	relight(-40.0 if t.arg("NIGHT", "") != "" else float(t.arg("SUN", "45")))
+	relight()
 	pin = off(c.span() + far) * p.R; pin = pin.normalized() * (p.R + p.ground(pin.normalized()) + high); goal = c.at(0, 0, float(t.arg("TALL", "30"))).origin
 	if t.arg("WEIGHT", "") != "": await weigh(); return
 	if t.arg("HUSH", "") != "": await hush(); return
@@ -30,11 +30,9 @@ func until(f: Callable) -> void:
 		await stay()
 func shot(n: String) -> void: Engine.time_scale = .0001; await stay(); await t.shot(n); Engine.time_scale = float(t.arg("SLOW", ".3"))
 
-# 太陽を、街から見て高さ deg 度へ置く。夜は地平の下
-func relight(deg: float) -> void:
-	var to := g.star.position - p.position; var up := c.center; g.star.position = p.position + (c.east.rotated(up, .9) * cos(deg_to_rad(deg)) + up * sin(deg_to_rad(deg))) * to.length(); var sun := (g.star.position - p.position).normalized()
-	for n in p.get_children(): if n is MeshInstance3D and n.material_override is ShaderMaterial: for k in ["sun", "sun_l"]: if n.material_override.get_shader_parameter(k) != null: n.material_override.set_shader_parameter(k, sun)
-	p.mat.set_shader_parameter("sun_l", sun)
+# 太陽を、街から見て高さ 45 度へ置く
+func relight() -> void:
+	var to := g.star.position - p.position; var up := c.center; g.star.position = p.position + (c.east.rotated(up, .9) + up).normalized() * to.length()
 
 func hush() -> void:
 	if t.arg("TOUCH", "") != "":
@@ -51,7 +49,7 @@ func weigh() -> void:
 		Controls.touch = true
 		for n in g.hud.get_children(): if n is Touch: n.visible = true
 		g._fit_scale()
-	Engine.time_scale = 1.0; var name := "%s m %s" % [t.arg("FAR", "90"), "夜" if t.arg("NIGHT", "") != "" else "昼"]
+	Engine.time_scale = 1.0; var name := "%s m" % t.arg("FAR", "90")
 	await hold(6.0); var idle := []; await gauge(idle, 4.0); tell(name + " 何もしない", idle)
 	var busy := []
 	for n in ["万剣降臨", "天断大刃", "岩塊崩落"]: g.magic.current = g.magic.spells.filter(func(s): return s.name == n)[0]; g.magic.cast(); await gauge(busy, 5.0)
