@@ -30,7 +30,7 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 			else: at += Arcana._disk(wide * .8).rotated(Vector3.RIGHT, PI / 2)
 		var size := clampf(s.dist * .045, 3.2, 38) / Arcana.BIG * (3.0 if last else randf_range(.85, 1.15)); var near := minf(1.7 * (1.5 if fly else 1.0) * (2.2 if last else 1.0) / Arcana.BIG / size, 1)
 		# 道は、みな同じ向きに少し弧を描く: 頭の上を越えて、奥で見下ろすように落ちる。ばらばらにふくらませると、花びらが舞うように見える
-		var bow := Vector3.UP * minf(from.distance_to(at) * lerpf(.06, .15, far), maxf(s.cap - from.y, 0) * .7) + right * cos(turn) * from.distance_to(at) * lerpf(.025, .05, far)
+		var bow := Vector3.UP * minf(from.distance_to(at) * lerpf(.05, .1, far), maxf(s.cap - from.y, 0) * .7) + right * cos(turn) * from.distance_to(at) * lerpf(.025, .035, far)
 		out.append([t0, long if last else long * randf_range(.94, 1.06), from, at, n, bow, size, near, on])
 	return out
 static func _floor(s: Arcana.Stage, at: Vector3) -> Vector3: return s.basis.inverse() * (s.force.floor_at((s.position + s.basis * at).normalized()) - s.position)
