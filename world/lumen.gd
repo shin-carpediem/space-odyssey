@@ -38,7 +38,7 @@ var spans: Array[Span] = []; var _rocks: Array[Footing.Rock] = []; var _sets: Ar
 func _init(planet: Planet, n: MeshInstance3D) -> void:
 	p = planet; host = n; set_meta("name", ""); transform = n.transform * Transform3D(Basis(), Vector3.UP * RISE); round_ = position.length()
 	town = on(EXIT * Vector3(1, 0, 1) + AWAY * FAR) * Transform3D(Basis(Vector3.UP, atan2(-AWAY.x, -AWAY.z)), Vector3.ZERO)
-	well = Cave.new(n, Wonders.HALONG); p.caves.append(well); var f := in_town(FIELD).origin; sky = Above.new(self, [Vector4(EXIT.x, EXIT.y, EXIT.z, 4), Vector4(f.x, f.y, f.z, WIDE)] as Array[Vector4]); sky.mouth = well.mouth; sky.out = well.out; p.caves.append(sky)
+	well = Cave.new(n, Wonders.HALONG); p.caves.append(well); var f := in_town(FIELD).origin; sky = Above.new(self, [Vector4(EXIT.x, EXIT.y, EXIT.z, 4), Vector4(f.x, f.y, f.z, WIDE)] as Array[Vector4]); sky.mouth = well.mouth; sky.out = well.out; p.caves.append(sky); well.song = "lumen"; sky.song = "lumen"
 	p.dwellers.append([sky, func(g: Game, star: Planet, c: Cave, key: String) -> Denizen: return Section.new(g, star, c, key), func() -> Array: return Prewarm.steps(kit)])
 	var o := transform * town.origin; keep = Keep.new(o.normalized(), 0, o.length(), 168); keep.set_process(false); p.add_child(keep); stage.hide(); add_child(stage)
 # 初めて描く時に止まる物の見本。門の向こうにすぐ見える街の箱を、先頭に置く。頂点の並びも、描き方の内 (prewarm.gd)

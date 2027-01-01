@@ -331,7 +331,62 @@ def gears():
     return hall(calm, 3.2, .45, 200, 3500), hall(stir, 1.8, .25, 250, 4000), hall(fight, 1.8, .25, 220, 4500)
 
 
-SONGS = [stone, crystal_hall, ice, steel, canyon, void, gears]   # 並びは変えない。番号が乱数のもとになる
+# --- 光の街 (ハロン湾の洞窟の奥) --- 一拍 .5 秒の 7 拍子、20 小節 (70 秒)。鳴りつづける厚い和音は聞こえず、ゆっくり動く狭い窓が通った所だけが聞こえる。見えない体を、光の幕が切っていくのと同じ作り。
+# 音の並びは ファ♯・ソ♯・ラ・シ・ド♯・レ♯・ミ。戦いでは窓が小節ごとに落ち、次の小節で走る (寝て落ちる幕と、立って走る幕)
+def lumen():
+    six = .125; n = 70 * SR; rng = make.rng; at = lambda b, s=0.0: (b * 28 + s) * six * SR
+    calm, stir, fight = (np.zeros((n, 2)) for _ in range(3))
+    roots = [54, 52, 57, 59, 51]   # 4 小節ずつ
+    over = [[0, 7, 14, 15, 21], [0, 7, 11, 16, 21], [0, 7, 11, 14, 18], [0, 7, 10, 16, 21], [0, 6, 12, 15, 22]]   # 和音の、根からの開き
+    def cut(ms, l, path, wide_=.16, bright=.55, up=.02, down=.05):   # 厚い和音を、窓 (中心の高さ path(0〜1) Hz) の通る所だけ鳴らす
+        t = t_of(l); f0 = np.log2(path(t / l)); out = np.zeros(len(t))
+        for m in ms:
+            for h in range(1, 30):
+                f = hz(m) * h
+                if f > 6500: break
+                out += np.sin(TAU * f * t + h * h + m) * h ** -bright * np.exp(-((np.log2(f) - f0) / wide_) ** 2)
+        return out * edge(len(t), up, down)
+    # 静か: 低い和音がかすかに続き、窓が一つ、四小節かけて上り下りする。窓が倍音に重なるたび、ひとりでに節が聞こえる
+    for k, r in enumerate(roots):
+        c = [r + o for o in over[k]]; L = 28 * 4 * six + 3
+        for j, m in enumerate(c[:3]): put(calm, at(k * 4) - 1.5 * SR, reed(hz(m - (12 if m > 60 else 0)), L, 2.3, 2.6, 2.8, .03) * .13, (-.4, .4, 0)[j])
+        hump_ = lambda u: 300 * 2 ** (2.1 * np.sin(np.pi * u) ** 1.3)
+        for d, p in [(-.04, -.7), (.05, .7)]: put(calm, at(k * 4) - 1.5 * SR, cut([m + d for m in c], L, hump_, .11, .35, 2.5, 2.8) * .34, p)
+    dot = lambda m, a, sec=1.6: a * (np.sin(TAU * hz(m) * t_of(sec)) + .18 * np.sin(TAU * hz(m) * 2 * t_of(sec))) * np.exp(-t_of(sec) * 2.6) * np.minimum(t_of(sec) / .012, 1) * edge(int(sec * SR), 1e-4, .2)
+    for b, s, m in [(0, 8, 73), (1, 16, 71), (2, 4, 68), (3, 12, 69), (4, 20, 71), (6, 4, 68), (6, 24, 66), (8, 4, 76), (9, 12, 75), (10, 0, 71), (11, 16, 73), (12, 20, 78), (13, 20, 75), (15, 8, 73), (16, 12, 69), (17, 20, 70), (18, 12, 66), (19, 12, 75)]:
+        for e in range(3): put(calm, at(b, s + e * 6), dot(m, .13 * .5 ** e), (-.5, .5, 0)[e])   # 遠くの灯り。同じ音が二度、遠のく
+    # 動きだす: 三つずつの脈が、小節の終わりで一つあふれる (3 が八つと 4)。窓が脈の上を通り、当たった所だけ明るい
+    for b in range(20):
+        k = b // 4; r = roots[k]; c = [r + o for o in over[k]]
+        for i, s in enumerate(range(0, 27, 3)):
+            g = 420 * 2 ** (2.2 * (.5 - .5 * np.cos(TAU * (b * 28 + s) / 112))); m = c[(i * 2 + b) % 5]; put(stir, at(b, s), cut([m, m + .06], .34, lambda u, g=g: g * 2 ** (-.5 * u), .5, .5, .004, .12) * np.exp(-t_of(.34) * 7) * (.34 if i % 2 == 0 else .24), .6 * np.sin(i * 1.9))
+        for s, a in [(0, .8), (9, .45), (12, .6), (21, .5)]: put(stir, at(b, s), sink(.7, r and hz(r - 12) * 1.5, .5, 7, .5 * a), 0)
+        for s in (6, 15, 24): put(stir, at(b, s), noise(int(.09 * SR), band(1800, 4200)) * np.exp(-t_of(.09) * 50) * np.minimum(t_of(.09) / .004, 1) * .13, .4 if s != 15 else -.4)
+    # 戦い: 角のある低い音が 16 分で走りつづけ、窓がその上を、奇数の小節では高みから落ち、偶数の小節では下から走り抜ける。着いた所で打つ
+    def bass(m, l, g): t = t_of(l); return np.tanh(1.6 * sum(np.sin(TAU * hz(m) * h * t) / h * (1 / (1 + (hz(m) * h / g) ** 4)) for h in range(1, 26) if hz(m) * h < 6000)) * np.exp(-t * 5) * edge(len(t), .003, .02)
+    clap = lambda a: a * sum(np.roll(noise(int(.3 * SR), band(900, 5200)) * np.exp(-t_of(.3) * 26), int(q * SR)) * (t_of(.3) > q) for q in (0, .011, .023)) * edge(int(.3 * SR), .002, .05)
+    tick = lambda a: a * noise(int(.05 * SR), band(5000, 9500)) * np.exp(-t_of(.05) * 90) * np.minimum(t_of(.05) / .001, 1)
+    for b in range(20):
+        k = b // 4; r = roots[k]; lo = r - 12 if r > 52 else r; c = [r + o for o in over[k]]; fall = b % 2 == 0
+        for s in range(28):
+            u = s / 28; g = 260 * 2 ** (3.2 * ((1 - u) ** 1.6 if fall else u ** 1.8)); m = lo + {3: 12, 7: 7 if r != 51 else 6, 11: 12, 14: 10 if r != 51 else 9, 17: 7 if r != 51 else 6, 20: 12, 23: 7 if r != 51 else 6, 25: 12, 27: 10 if r != 51 else 9}.get(s, 0)
+            put(fight, at(b, s), bass(m, six * 1.05, g) * (.62 if s % 4 == 0 else .44), .12 * (-1) ** s)
+        for s, a in [(0, 1), (6, .7), (8, .85), (14, .6), (16, .95), (22, .55), (24, .8)]: put(fight, at(b, s), sink(.45, 104, .55, 9, a) + knock(.45, 16, .4 * a), 0)
+        for s in (4, 12, 20): put(fight, at(b, s), clap(.30), .12)
+        for s in range(0, 28, 2): put(fight, at(b, s), tick(.11 if s % 4 else .06), .5 * (-1) ** (s // 2))
+        put(fight, at(b), cut([m + d for m in c for d in (-.05, .05)], 28 * six + .1, (lambda u: 3800 * 2 ** (-3.3 * u ** 1.5)) if fall else (lambda u: 380 * 2 ** (3.3 * u ** 1.5)), .32, .5, .03, .08) * .17, -.35 if fall else .35)   # 幕が通る
+        if not fall: m = int(8 * six * SR); put(fight, at(b, 20), noise(m, band(600, 5200)) * (np.arange(m) / m) ** 3 * edge(m, .05, .01) * .17, .3)
+        if b % 4 == 0: put(fight, at(b), sink(1.4, 70, .6, 3, .8) + noise(int(1.4 * SR), band(300, 3000)) * np.exp(-t_of(1.4) * 6) * .14, 0)
+    def lead(m, l): t = t_of(l); w = .5 + .18 * np.sin(TAU * .7 * t); ph = TAU * hz(m) * t + .07 * np.sin(TAU * 5.1 * t) * np.clip(t - .3, 0, 1); return sum(np.sin(np.pi * h * w) * np.cos(h * ph) / h / (1 + (hz(m) * h / 3000) ** 2) for h in range(1, 14)) * edge(len(t), .012, .09)   # 幅の揺れる四角い波
+    lines = [[(0, 6, 73), (6, 6, 69), (12, 8, 71), (20, 8, 66), (28, 24, 68), (56, 6, 73), (62, 6, 76), (68, 8, 75), (76, 8, 71), (84, 24, 73)], [(0, 6, 76), (6, 6, 75), (12, 8, 71), (20, 8, 73), (28, 24, 68), (56, 6, 71), (62, 6, 75), (68, 8, 76), (76, 8, 73), (84, 24, 78)],
+             [(0, 6, 76), (6, 6, 73), (12, 8, 71), (20, 8, 69), (28, 24, 76), (56, 6, 75), (62, 6, 73), (68, 8, 68), (76, 8, 71), (84, 24, 69)], [(0, 6, 75), (6, 6, 78), (12, 8, 73), (20, 8, 75), (28, 24, 71), (56, 6, 78), (62, 6, 80), (68, 8, 75), (76, 8, 76), (84, 24, 73)],
+             [(0, 6, 75), (6, 6, 73), (12, 8, 69), (20, 8, 70), (28, 24, 66), (56, 6, 69), (62, 6, 73), (68, 8, 75), (76, 8, 72), (84, 24, 70)]]
+    for k, line in enumerate(lines):
+        for s, l, m in line: put(fight, at(k * 4, s), lead(m, l * six * .95) * .26, .2); put(fight, at(k * 4, s + 3), lead(m, l * six * .6) * .08, -.6)
+    return hall(calm, 7, .8, 200, 5000), hall(stir, 2.6, .32, 250, 5000), hall(fight, 1.3, .17, 220, 6000)
+
+
+SONGS = [stone, crystal_hall, ice, steel, canyon, void, gears, None, lumen]   # 並びは変えない。番号が乱数のもとになる。None は、宙に浮いた街の曲 (sky) が入る番
 
 
 # --- 足し引き --- 盛り上がり heat (0〜1) から、層ごとの大きさ。ゲームでも同じ式を使う
@@ -353,7 +408,7 @@ def show(layers, sec=92):
 if __name__ == "__main__":
     out = os.environ.get("OUT")
     for i, f in enumerate(SONGS):
-        if len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]: continue
+        if f is None or len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]: continue
         make.rng = np.random.default_rng(500 + i); layers = {}
         for q, x in zip(LAYERS, f()):
             name = f"{f.__name__}_{q}.ogg"; file = make.HERE / name; rate = RATE[q]

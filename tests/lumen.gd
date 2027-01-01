@@ -19,6 +19,7 @@ func run() -> void:
 		var w := Wonders.HALONG[i]; var ok := await walk_to(func(): return (l.transform if l.inside() else n.transform) * Vector3(w.x, 1, w.z), 20)
 		check(ok, "洞窟の %d 番目の角まで歩ける %s" % [i, (l.transform if l.inside() else n.transform).affine_inverse() * (g.walker.pos - earth.position)])
 	check(l.inside() and l.stage.visible and not g.star.visible and g.cam.far == Lumen.SIGHT, "闇の中で、別世界へ移っている"); check(g.ahead._due.is_empty(), "見えない地上の描き方を、街の中で支度しない"); check(earth.gloom_at(g.walker.pos - earth.position) > .9, "外の光も音も届かない")
+	eq(Music.place(earth, g.walker.pos - earth.position), ["lumen", 1.0], "街の曲が鳴る"); eq(Music.place(earth, n.transform * Vector3(-100, 2, 110)), ["", 0.0], "離れた浜では鳴らない")
 	check(await walk_to(func(): return at(Vector3(0, 0, Lumen.FAR - 8)) - earth.position, 20), "黒い水へ出られる %s" % here())
 	check(absf((here().y + (here() * Vector3(1, 0, 1)).length_squared() / 2 / l.round_)) < .3 and g.walker.grounded, "浅い水に立つ 高さ %.2f" % here().y)
 	for v: Vector3 in [Lumen.FIELD, Vector3(-150, 0, 0), Vector3(0, 0, -150)]: var q := l.in_town(v).origin; check(absf((q + Vector3.UP * l.round_).length() - l.round_) < .05, "街のどこも、水の面の高さにある %s" % v)
@@ -51,6 +52,7 @@ func fight() -> void:
 	check(s.asleep and not g.magic.hushed(), "静かにそこにいて、ここでは技が使える"); await secs(3); check(s.asleep, "近づくまで、襲わない"); await arrow(s)
 	s.strike(40, 1); check(not s.asleep and s.hp < Denizen.LIFE, "技が当たると動きだす"); var seen := {}; var hits := 0; var was := g.walker.pos
 	for i in 30 * 60: await frames(1); seen[s.act] = true; if g.walker.vel.length() > 10.5: hits += 1; 
+	check(g.sound.music.song == "lumen" and g.sound.music.heat > .9, "戦いで曲が高まる %.2f" % g.sound.music.heat)
 	check(seen.has("warn") and seen.has("strike") and seen.has("open"), "前ぶれ、攻め、隙が順に来る %s" % [seen.keys()]); check(hits > 0, "止まっていれば押される")
 	await put(Lumen.FIELD + Vector3(0, 0, 30)); check(await until(func(): return s.act == "open" and s.soft() > 1.6, 30), "幕が芯を通る間は、深く効く")
 	for i in 3: s.strike(900, 10 + i); await secs(1); check(s.stage == i + 1, "傷の段が進む %d" % s.stage)
