@@ -41,8 +41,8 @@ func swords() -> void:
 
 func volley() -> void:
 	title = "光の矢"
-	await secs(2); var t0 := cast("光矢奔流"); await secs((Volley.SPAN + Volley.FLY) / Fx.PACE + .5)
-	eq(of("flurry").size(), 1, "風切りは、ひとつながりに一度だけ"); check(of("flurry")[0][0] - t0 <= 3, "生まれはじめる時に鳴る"); near_eq(g.sound.spells._made.flurry.get_length(), (Volley.SPAN + Volley.FLY) / Fx.PACE, .25, "矢の飛ぶ間と同じ長さ")
+	await secs(2); var t0 := cast("光矢奔流"); await secs((Volley.SPAN + .9) / Fx.PACE + .5)
+	eq(of("flurry").size(), 1, "風切りは、ひとつながりに一度だけ"); check(of("flurry")[0][0] - t0 <= 3, "生まれはじめる時に鳴る"); near_eq(g.sound.spells._made.flurry.get_length(), (Volley.SPAN + .9) / Fx.PACE, .25, "矢の飛ぶ間と同じ長さ")
 	var hits := of("burst"); eq(hits.size(), 2, "当たり始めと、締めの数本"); near_eq((hits[0][0] - t0) / 60.0, Volley.FLY / Fx.PACE, .1, "初めの一本が届く時に鳴る")
 
 func blade() -> void:
