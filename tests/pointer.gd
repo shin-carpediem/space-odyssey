@@ -52,6 +52,13 @@ func lairs() -> void:
 	from.call(mid.call(.2)); var first := o._door; var hops := 0; for i in 40: hops += int(from.call(mid.call(.5 + (.01 if i % 2 else -.01)))[1] != first)
 	eq([first, hops], [a, 0], "同じくらいの隔たりでは、行ったり来たりしない"); check(from.call(mid.call(.7))[1] == b and from.call(mid.call(.51))[1] == b, "はっきり近い所ができれば移り、また留まる")
 	mo._back.clear(); p.scars.wards.clear(); g.set_process(true)
+	for q: Array in all:   # 外から、入口をくぐって中へ。途中で、外の矢印が出ない
+		var c: Cave = null; for d: Array in p.dwellers: if d[0].mouth == q[0]: c = d[0]
+		title = "くぐる " + (c.song if c else "遺構"); var most := 0.0; var s := 34.0; var up: Vector3 = q[0].normalized(); await stand(q[0] + q[1] * s); await secs(1); g.walker.facing = (-q[1]).slide(up).normalized(); g.walker.pitch = 0; await wait_lit(false, "正面に見えている")
+		while s > -8:
+			var at: Vector3 = q[0] + q[1] * s if s > 0 or not c else c.along(-s); var d := at.normalized(); g.walker.place(p.position + (d * (p.R + p.wade(d, at.length() + 1)) if c else at - up * 6), (-q[1]).slide(d).normalized()); g.walker.pitch = 0; await frames(3); if o.goal == Pointer.Goal.LAIR: most = maxf(most, o.lit)
+			s -= .5
+		eq(most, 0.0, "外の矢印は、一度も出ない"); mo.clear()
 	for q: Array in p.dwellers:
 		var c: Cave = q[0]; title = "入口 " + c.song; await stand(c.mouth + c.out * 25); await secs(1); await look(c.mouth); await wait_lit(false, "着いて入口が見えたら、消える"); g.walker.facing = -g.walker.facing; await wait_lit(true, "背を向ければ出る"); eq(o.goal, Pointer.Goal.LAIR)
 		check(not o._visible([Pointer.Goal.LAIR, c.mouth, c.out], c.mouth - c.out * 40, p), "うらからは、見えていない"); mo.clear()
