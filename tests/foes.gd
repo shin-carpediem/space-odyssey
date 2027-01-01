@@ -52,6 +52,10 @@ func foes() -> void:
 	if vast:
 		for m: ShaderMaterial in [vast.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0), Shape.shader("rubble")]: check(not m.shader.code.contains("fog_disabled"), "遠くの巨体と、盛り上がる大地は、霞の中にある")
 		var low := vast.position.length(); vast.tick(earth, here(), Monsters.RISE * .6); check(vast.position.length() > low + 100 and vast.held > 0, "立ち上がる間は、せり上がるだけで動かない")
+		for n: Node in earth.get_children(): if n is MeshInstance3D and n.material_override is ShaderMaterial and n.material_override.shader == Shape.shader("rubble").shader:   # 盛り上がった大地の外側の縁
+			var hang := -INF; var wide: float = vast.big() * 3.3; var mid := vast.pos.normalized()
+			for v in (n as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if absf((v as Vector3).slide(mid).length() - wide * 1.2) < wide * .03: hang = maxf(hang, v.length() - earth.R - earth.ground(v.normalized()))
+			check(hang < 0 and hang > -INF, "盛り上がる大地の縁は、低い側でも浮かない (%.0f m)" % hang)
 		var rim := func(r: float) -> bool: return range(8).all(func(i): return earth.height((vast.pos + vast.fwd.rotated(vast.pos.normalized(), i * TAU / 8) * r).normalized()) > earth.sea)
 		var float_ := func() -> float: return range(16).map(func(i): var at := vast.transform * Vector3(sin(i * TAU / 16) * 3.6, -.1, cos(i * TAU / 16) * 3.6); return at.length() - earth.R - earth.height(at.normalized())).max()   # 裾の先の芯が、いちばん高く浮いている所
 		vast.tick(earth, here(), Monsters.RISE); check(float_.call() < 0, "裾は、低い側でも地面に埋まる (%.0f m。沈めた深さ %.0f m)" % [float_.call(), vast._deep])

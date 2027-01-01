@@ -21,7 +21,7 @@ const GROW := {"石番兵": 1.35, "氷晶兵": 1.35, "鋼球兵": 1.35, "懸層�
 const BOSS := "巨神"
 const BRIEF := 1.3   # 鉱脈蛇と泥甲獣は早く去るので、そのぶん次までの間をあける。出会う回数を増やさないため
 const VAST := "山嶽"
-const VAST_FAR := 870.0; const SKIRT := 600.0   # 規格外の巨体が立ち上がる所までの隔たり / その裾の半径
+const VAST_FAR := 870.0; const SKIRT := 660.0   # 規格外の巨体が立ち上がる所までの隔たり / その裾の半径
 const RISE := 10.0             # 規格外の巨体が立ち上がりきるまでの秒
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
 const SPAN := 2.6              # 裂け目のまわりで景色が乱れる幅。暗がりのまわりの幅の何倍か
@@ -71,7 +71,7 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 func _swell(p: Planet, f: Foe) -> void:
 	var up := f.pos.normalized(); var r := f.big() * 3.3; var high := f.big() * f.tall * .4; var base := up * (p.R + p.ground(up) - 2)
 	var dome := MeshInstance3D.new(); p.add_child(dome)
-	dome.mesh = _sod(Transform3D(Fx.toward(up).scaled_local(Vector3(r, high, r)), base)); dome.material_override = Shape.shader("rubble", {"soil": 1.0, "turf": _turf(p, up)})
+	var to := Transform3D(Fx.toward(up).scaled_local(Vector3(r, high, r)), base); dome.mesh = _sod(to, _sag(p, to)); dome.material_override = Shape.shader("rubble", {"soil": 1.0, "turf": _turf(p, up)})
 	var side := up.cross(f.fwd); var speed := f.big() * .8
 	f.tree_exiting.connect(dome.queue_free)   # 巨体が消えたら、盛り上がりも残さない
 	Fx.flow(dome, func(q): dome.position = up * high * (pow(sin(PI * q), .7) - 1) * 1.3, RISE).tween_callback(dome.queue_free)
@@ -83,10 +83,19 @@ func _swell(p: Planet, f: Foe) -> void:
 	g.hud.say("大地が山のように盛り上がり、途方もない巨体が立ち上がる", 6)
 
 # 割れて持ち上がる地面。模様が伸び縮みしないよう、頂点は星の座標で持ち、体ごと上げ下げする
-static func _sod(to: Transform3D) -> ArrayMesh:
+static func _sod(to: Transform3D, sag := PackedFloat32Array()) -> ArrayMesh:
 	if _clod.is_empty(): _clod = _clods()
-	var arr := _clod.duplicate(); arr[Mesh.ARRAY_VERTEX] = to * (_clod[Mesh.ARRAY_VERTEX] as PackedVector3Array); arr[Mesh.ARRAY_NORMAL] = Transform3D(to.basis.inverse().transposed(), Vector3.ZERO) * (_clod[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+	var arr := _clod.duplicate(); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var nor: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	if sag: for i in v.size():   # 斜面の低い側の縁が宙に浮かないよう、外ほど、地面の下がりに沿って垂らす
+		var k := Vector2(v[i].x, v[i].z).length(); var t := clampf((k - .45) / .55, 0, 1)
+		if t <= 0: continue
+		var a := fposmod(atan2(v[i].z, v[i].x), TAU) / TAU * sag.size(); var j := int(a); var low := lerpf(sag[j % sag.size()], sag[(j + 1) % sag.size()], a - j)
+		v[i].y -= low * t * t * (3 - 2 * t); nor[i] = (nor[i] / nor[i].y + Vector3(v[i].x, 0, v[i].z) / k * low * 6 * t * (1 - t) / .55).normalized()
+	arr[Mesh.ARRAY_VERTEX] = to * v; arr[Mesh.ARRAY_NORMAL] = Transform3D(to.basis.inverse().transposed(), Vector3.ZERO) * nor
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+# 盛り上がりの縁から見て、まわりの地面がどれだけ低いか。盛り上がりの高さを 1 とし、ひとまわりを同じ間で測る
+static func _sag(p: Planet, to: Transform3D) -> PackedFloat32Array:
+	return PackedFloat32Array(range(32).map(func(i): return maxf(0, [.9, 1.0, 1.15].map(func(k: float): var at := to * (Vector3(cos(i * TAU / 32), 0, sin(i * TAU / 32)) * k); return at.length() - p.R - p.ground(at.normalized())).max() / to.basis.y.length() + .05)))
 # その場所の地面の色。森の床は暗く、高い所は雪 (terrain.gdshader と同じ割合)
 static func _turf(p: Planet, up: Vector3) -> Vector3:
 	var h := p.height(up); var c: Color = p.body.cols[2 if h > p.amp * .8 or (p.body.map and absf(up.y) > .9) else 1]; var v := Vector3(pow(c.r, 1.75), pow(c.g, 1.75), pow(c.b, 1.75)) * .8
@@ -179,9 +188,9 @@ func _come(p: Planet, up: Vector3) -> bool:
 # up に立つ人から見て、規格外の巨体が裾まで陸に収まる向き。まわりが海ばかりなら ZERO
 static func _berth(p: Planet, up: Vector3) -> Vector3:
 	var turn := randf() * TAU; var side := up.cross(Vector3(.3, .7, .64)).normalized()
-	for i in 8:
-		var s := side.rotated(up, turn + i * TAU / 8); var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT / p.R   # 裾の縁と、その内側も見る
-		if p.height(mid) > p.sea + 1 and range(8).all(func(j): var o := out.rotated(mid, j * TAU / 8); return [1.0, .7, .4].all(func(k): return p.height((mid + o * k).normalized()) > p.sea + 1)): return s
+	for i in 16:
+		var s := side.rotated(up, turn + i * TAU / 16); var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() / p.R
+		if p.height(mid) > p.sea + 1 and range(24).all(func(j): var o := out.rotated(mid, j * 7 * TAU / 24); return [1.0, .85, .67, .45].all(func(k): return p.height((mid + o * SKIRT * k).normalized()) > p.sea + 1)): return s   # 裾の縁と、その内側も見る。細い入り江を見落とさないよう細かく、早く見切れるよう、向きはとびとびに
 	return Vector3.ZERO
 static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != VAST and n not in WARDS)
 
