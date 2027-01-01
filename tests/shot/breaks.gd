@@ -1,6 +1,6 @@
 extends RefCounted
 # 壊す技で一部が壊れた姿を、遊ぶときと同じ場所と仕組みで撮る。  ARGS='SHOW=遺産&WHO=ウルル' tests/shot/run.sh breaks 400
-# SHOW: 遺産 (WHO に名前)、異物 (WHO に星の名)、木、柱、棚、扉、遺構、跡 (浅い跡)、溝 (技の通り道)。 N は続けて当てる回数、AIM は最初に狙う所の番号、NIGHT=1 で夜、HEAL=1 で回復の技で戻る途中も
+# SHOW: 遺産 (WHO に名前)、異物 (WHO に星の名)、木、柱、棚、扉、遺構、跡 (浅い跡)、溝 (技の通り道)。 N は続けて当てる回数、AIM は最初に狙う所の番号、HEAL=1 で回復の技で戻る途中も
 var t: ShotStage; var g: Game; var p: Planet
 var way := Vector3.ZERO   # 異物を見る側
 const REACH := 70.0   # 技が一度に壊す半径の上限 (Arcana.REACH)
@@ -30,7 +30,7 @@ func run(stage: ShotStage) -> void:
 
 func light(at: Vector3, to: Vector3) -> void:   # 見る側から、斜めに日を当てる
 	var up := at.normalized(); var side := (at - to).slide(up).normalized(); side = side.rotated(up, .7)
-	g.star.position = p.position + (-up if t.arg("NIGHT") != "" else (up + side * .9).normalized()) * g.star.position.distance_to(p.position)
+	g.star.position = p.position + (up + side * .9).normalized() * g.star.position.distance_to(p.position)
 func settle() -> void: await t.until(func(): return p.pending.is_empty() and p.done.is_empty() and p.grand._busy.is_empty(), 25); await t.secs(.6)
 func calm() -> void: await t.until(func(): return p.grand._busy.is_empty(), 15); await t.secs(.1)
 func view(at: Vector3, to: Vector3, lift := 0.0) -> void:   # lift: 木より上から見下ろす高さ

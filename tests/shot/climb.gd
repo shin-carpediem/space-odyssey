@@ -1,5 +1,5 @@
 extends "res://tests/shot/polish.gd"
-# 自然遺産を歩いて登り、ふもと、中腹、頂で、歩く人の目から、昼と夜に撮る。ふもとと全景は、形が変わっても同じ場所から。 ARGS='QUICK=1&ONLY=ウルル' tests/shot/run.sh climb 900
+# 自然遺産を歩いて登り、ふもと、中腹、頂で、歩く人の目から撮る。ふもとと全景は、形が変わっても同じ場所から。 ARGS='QUICK=1&ONLY=ウルル' tests/shot/run.sh climb 900
 func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, false); g = t.g; g.hud.visible = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	only = t.arg("ONLY", "").split(",", false); g.set_process(false)
@@ -8,7 +8,7 @@ func run(stage: ShotStage) -> void:
 		var who: String = n.get_meta("name"); var kind := Wonders.kind_of(n); if kind == "滝" or kinds.has(kind) or not only.is_empty() and not who in only: continue
 		kinds[kind] = true; var up := n.position.normalized(); var box: AABB = n.mesh.get_aabb(); var r: float = n.get_meta("r")
 		for q in [["_全景", r * 2.1, 34.0], ["_ふもと", r + 14, 1.75]]:   # 目の高さは地面から
-			var d: Vector3 = (n.position + n.basis.x * q[1]).normalized(); var at: Vector3 = d * (p.R + p.wade(d) + q[2]); var to: Vector3 = n.position + up * float(n.get_meta("top")) * .42 - at; await both(who + q[0], p, up, at, to.normalized(), q[2])
+			var d: Vector3 = (n.position + n.basis.x * q[1]).normalized(); var at: Vector3 = d * (p.R + p.wade(d) + q[2]); var to: Vector3 = n.position + up * float(n.get_meta("top")) * .42 - at; await sunny(who + q[0], p, up, at, to.normalized(), q[2])
 		var top := Vector3.ZERO; var high := -1e9   # いちばん高い所
 		for x in range(-120, 121, 4): for z in range(-120, 121, 4): var d := (n.transform * Vector3(x, 0, z)).normalized(); var h := p.rocks.under(d); if h > high: high = h; top = d
 		var near: Vector3 = n.transform.affine_inverse() * (top * high)
@@ -23,7 +23,7 @@ func run(stage: ShotStage) -> void:
 
 func see(n: String, p: Planet, w: Walker, tilt: float, turn := 0.0) -> void:   # frame は原点をずらすので、歩く人の位置も星から測り直す
 	var at := w.pos - p.position; var up := at.normalized(); var eye := w.eye(p).origin - p.position; var fwd := w.facing.rotated(up, turn); fwd = fwd.rotated(fwd.cross(up).normalized(), deg_to_rad(tilt))
-	await both(n, p, up, eye, fwd, 1.75); w.pos = p.position + at
+	await sunny(n, p, up, eye, fwd, 1.75); w.pos = p.position + at
 
-func both(n: String, p: Planet, up: Vector3, eye: Vector3, fwd: Vector3, up_m: float) -> void:
-	for h in [["昼", 34, 62], ["夜", -45, 0]]: hour(p, up, 130, h[1], h[2]); await frame(n + h[0], p, eye, fwd, eye.normalized(), up_m)
+func sunny(n: String, p: Planet, up: Vector3, eye: Vector3, fwd: Vector3, up_m: float) -> void:
+	hour(p, up, 130, 36, 62); await frame(n, p, eye, fwd, eye.normalized(), up_m)
