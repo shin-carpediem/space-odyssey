@@ -24,15 +24,17 @@ static func disc(r: float) -> ArrayMesh:
 static func water(col := Vector3(.035, .15, .14), churn := 1.0, spout := Vector3(19, 29, 0)) -> ShaderMaterial:   # churn: 落ちる水の泡と波の輪。spout: 水の落ちる所の、幅の半分、z、曲がり
 	var m := skin("pool", {"col": col, "falls": churn, "spout": spout}); m.render_priority = -2; return m
 
-# 描き方の支度 (Fx.glimpse)。近づくと、四つの描き方がいちどに作り直され、画面が止まる。その手前で、一つずつ間をあけて済ませる
-static var _unready := ["cliff", "falls", "pool", "spray"]
+# 描き方の支度 (Fx.glimpse)。近づくと、四つの描き方がいちどに作り直され、画面が止まる。その手前で、一つずつ間をあけて済ませる。先に四つとも裏で組み立てさせておく (prewarm.gd の marked)
+static var _unready := ["cliff", "falls", "pool", "spray"]; static var _asked := false   # まだ支度していない描き方 / 裏に頼んだか
 static var _pace := Fx.Pace.new()
 static func prepare(p: Planet, eye: Vector3) -> void:   # eye は星の座標
 	if _unready.is_empty() or p.pools.all(func(s: Site): return s.node.position.distance_to(eye) > 1800): return
 	if not _pace.ready(p.get_process_delta_time()): return
-	var sh: String = _unready.pop_front()
+	if not _asked: _asked = true; if Prewarm.able(): _unready = _unready.map(func(q): return q + Prewarm.AHEAD) + _unready
+	var next: String = _unready.pop_front(); var sh := next.trim_suffix(Prewarm.AHEAD)
 	var n := Fx.part(Fx.glimpse(p.get_viewport().get_camera_3d()), Fx._keep("quad", func(): return QuadMesh.new()), sh, Color.WHITE); n.scale = Vector3.ONE * 1e-5
 	if sh == "cliff": n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON   # 影の分も
+	if next != sh: n.material_override = Prewarm.marked(n.material_override)
 
 # 場所が決まった滝に、水と崖を付ける。高さの元を滝つぼの水面に置き直す
 static func dress(p: Planet, n: MeshInstance3D) -> void:
