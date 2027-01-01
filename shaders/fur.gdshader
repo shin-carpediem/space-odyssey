@@ -7,6 +7,9 @@ shader_type spatial;
 uniform vec4 skin:source_color; uniform vec4 accent:source_color; uniform float glow=0.0; uniform float seed=0.0;
 uniform vec4 vein:source_color; uniform float veins=0.0; global uniform float game_time; // 巨体の肌を走る、脈打つ光のひび
 uniform float wear=0.0; // 傷み。整数の部分が砕けた段 0〜3、小数が次の段までの傷み
+#ifdef VAST
+global uniform vec3 haze_col; global uniform float haze_density;
+#endif
 uniform int coat=0; // 0短い毛 1網目模様 2鱗 3羊毛 4厚い皮・甲羅 5なめらか 6羽 7氷 8樹皮と葉 9石 10鋼板 12山 13垂れて重なる岩の層(黒い所の代わりに、奥からもれる光) 14樹皮の割れ目と苔のむら 15白亜の層とひび (この二つは、差し色の所にも同じ割れ目が通る)
 uniform float grow=1.0; // 体を大きくした倍率。細かい肌理は、このぶん細かく刻んで、近くでも粗く見せない
 uniform float size=1.0; // 体の大きさ(m)。巨体ほど模様を細かく刻み、遠くからも肌理が見えるようにする。でないと小さな像を引き伸ばしたように見える
@@ -112,4 +115,7 @@ void fragment(){
 	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い毛も、日なたで陰影が残る明るさに収める
 	ALBEDO=enc(c); EMISSION=enc(em); ROUGHNESS=ro; SPECULAR=spec; METALLIC=me;
 	NORMAL=bump(NORMAL,VERTEX,h*near);
+#ifdef VAST
+	FOG=vec4(enc(haze_col),0.55*(1.0-exp(-length(VERTEX)*haze_density))); // 規格外の巨体。まわりと同じだけ霞むと白い作り物に見え、まったく霞まないと切り貼りに見える。その間で、山なみより濃く残す
+#endif
 }
