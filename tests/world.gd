@@ -286,6 +286,24 @@ func run() -> void:
 	title = "極地の天気"   # 吹雪とオーロラは、地球の極地と氷河のあたりだけ
 	check(p.glaciers.size() > 0 and range(p.glaciers.size()).all(func(i): return Heavens.frost(p, p.glaciers[i].normalized()) == 1) and Heavens.frost(p, Vector3.UP) == 1 and Heavens.frost(p, Vector3.DOWN) == 1, "極と、すべての氷河で凍てつく")
 	eq(p.cities.filter(func(c): return Heavens.frost(p, c.center) >= .01).map(func(c): return c.title), [], "どの街にも、吹雪とオーロラは出ない")
+	title = "雨の割合"   # 晴れがふつうで、雨は 1 割ほど。湿った土地でも 2 割まで。着いてすぐには降らない
+	var at: Array = p.cities.slice(0, 6).map(func(c): return [c.title, c.center]); var far := RandomNumberGenerator.new(); far.seed = 5
+	while at.size() < 16:
+		var d := Vector3(far.randfn(), far.randfn(), far.randfn()).normalized(); if p.natural_height(d) > p.sea + 2 and Heavens.frost(p, d) < .01: at.append(["野%d" % (at.size() - 5), d])
+	seed(7); var sky := Heavens.new(); var share := []; var spell := []; var soon := 0
+	for q in at:
+		var n := 0; var run_ := 0; var hours := 24 * 3600
+		for i in hours:
+			if sky.shower(p, q[1] * p.R, 1.0) > .05: n += 1; run_ += 1
+			elif run_: spell.append(run_); run_ = 0
+		share.append(float(n) / hours); print("  %s 雨 %.1f%%" % [q[0], share[-1] * 100])
+	var mean: float = share.reduce(func(a, b): return a + b) / share.size(); print("  平均 %.1f%%、一度に %.0f 秒" % [mean * 100, spell.reduce(func(a, b): return a + b) / float(spell.size())])
+	check(mean > .05 and mean < .13 and share.max() < .2 and share.min() > .01, "雨は 1 割ほどで、どこでも 2 割まで。なくなりもしない %.3f %s" % [mean, share]); check(spell.min() > 80 and spell.max() < 115, "一度の雨の長さは変わらない %s %s" % [spell.min(), spell.max()])
+	for i in 400:   # 街から街へ移り、着いて 1 分見回す
+		sky.rain = 1; for k in 59: if sky.shower(p, at[i % 16][1] * p.R, 1.0) > 0 or sky.rain > 0: soon += 1
+	eq(soon, 0, "移った先で、着いてすぐ雨にはならない"); sky.free(); var fresh := Heavens.new(); var wet := 0
+	for k in 150: wet += int(fresh.shower(p, at[0][1] * p.R, 1.0) > 0)
+	eq(wet, 0, "遊び始めは晴れている"); fresh.free()
 	title = "生き物"
 	# 生き物: 全種が組み立てられ、陸の種は水や街に、海の種は陸に入らないこと
 	var names := {}
