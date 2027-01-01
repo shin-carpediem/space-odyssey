@@ -72,17 +72,18 @@ static func _seen(skin: Array, eye: Vector3, right: Vector3, top: Vector3, ahead
 static func fire(a: Arcana) -> void:
 	var s := a._stage(SPAN + 1.5 + SCAR + .5); s.burn = 0; var g := a.g; var k := s.k; var foe := _foe(s, g); var fly := fly_time(s); var close := SPAN + TAIL + GAP * (LAST - 1) + fly * DASH; var burst := close + BURST; var long := burst + SCAR   # close: 締めの最後が届く時
 	var wide := clampf(s.dist * .3, 12, 60) / Arcana.BIG * minf(k / 5.6, 1.3)   # 当たる所の広がり
-	var span := maxf(foe.girth * .38, foe.tall * .35) * foe.big() / Arcana.BIG if foe else wide * .4   # 締めで割れる広がり。山の巨体では、見える幅の三分の一ほど
+	var span: float = foe.bodies()[0].w * .6 / Arcana.BIG if foe is Denizen else maxf(foe.girth * .38, foe.tall * .35) * foe.big() / Arcana.BIG if foe else wide * .4   # 締めで割れる広がり。山の巨体では、見える幅の三分の一ほど
 	var rows := plan(a, s, g.mode == Game.Mode.FLY, foe, wide); var ground := rows.filter(func(q): return not q[7]); if ground.is_empty(): ground = rows
+	var shut := foe != null and foe.ward != ""; var haze := .45 if shut else 1.0   # 閉じた場所の相手は、弱り方を自分の姿で見せるので、傷を重ねない。土ぼこりも、こもるので薄く
 	var rush := maxf(log(maxf(s.dist / Arcana.BIG / 4.5, 2)) * 1.1, .5)   # 手前では大きく、奥へ行くほど小さく、途切れずに続いて見えるよう、飛ぶほど速くなる割合
 	var arrows := _many(Fx._keep("dart", dart), Shape.shader("volley", {"lit": Settings.flash, "rush": rush}), MANY); arrows.material_override.render_priority = 5; s.add_child(arrows)   # 空の霞や雲より後に描く。先に描くと、霞んで白くとける
 	var dusk := _dusk(); s.add_child(dusk); var sink := DUSK * lerpf(.3, 1, Settings.flash); var low := s.p and g.mode == Game.Mode.WALK
 	arrows.tree_exiting.connect(_sweep.bind(Vector3.ZERO, 0.0))   # 途中で消えても、草の照りを残さない
 	arrows.tree_exiting.connect(g.heavens.shade.bind(1.0))
-	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], Vector3.UP * (.12 if i < MANY - LAST else .3) / Arcana.BIG, q[4] * q[5]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[6], 0.0 if not q[7] else SCAR if i < MANY - LAST else -1.0))
+	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], Vector3.UP * (.12 if i < MANY - LAST else .3) / Arcana.BIG, q[4] * q[5]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[6], 0.0 if not q[7] else SCAR if i < MANY - LAST and not shut else -1.0))
 	var gush := []; var tip: Array = rows[-1]; var out: Vector3 = tip[4]; var side := out.cross(Vector3.RIGHT if absf(out.x) < .8 else Vector3.UP).normalized()
 	for i in GUSH: gush.append([burst + randf() * .12, 0.0, Vector3.ZERO, tip[3] + side.rotated(out, randf() * TAU) * span * .8 * sqrt(randf()) + out * span * .04, out, span * randf_range(.2, .42), 0.0, false])
-	var bits := _bits(s, rows, .32) + _bits(s, gush, .62); var rifts := _fracture(s, foe, Transform3D(Basis(side, out.cross(side), out) * span, tip[3]), Vector3(close - GAP * (LAST - 1), close, burst), arrows) if foe else []
+	var bits := _bits(s, rows, .32 * haze) + _bits(s, gush, .62 * haze); var rifts := _fracture(s, foe, Transform3D(Basis(side, out.cross(side), out) * span, tip[3]), Vector3(close - GAP * (LAST - 1), close, burst), arrows) if foe and not foe is Denizen else []
 	var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := (s.global_transform.affine_inverse() * foe.global_transform).affine_inverse() if foe else Transform3D()
 	Fx.flow(s, func(q: float):
 		var age := q * long; var on := smoothstep(0, .15, age) * smoothstep(burst + .5, burst + .1, age); dusk.visible = on > 0; Fx.put(dusk, "dark", on * sink); g.heavens.shade(1 - on); if low: _sweep(g.cam.global_position, smoothstep(0, .15, age) * smoothstep(SPAN + TAIL + .5, SPAN + TAIL + .3, age))   # 矢が通り過ぎたら、すぐ元の色に
@@ -142,7 +143,7 @@ static func _bits(s: Arcana.Stage, rows: Array, thin: float) -> Array:
 	var few := range(0, rows.size(), 2).map(func(i): return rows[i])   # 土ぼこりは、二本に一つ。薄く重なるので見分けがつかず、塗る広さが半分で済む
 	var soil: Color = s.p.body.cols[0].lerp(Color(.26, .22, .18), .75); var rock := _many(Fx._keep("shard", shard), Shape.shader("shard", {"col": Fx.tone(soil.darkened(.35))}), rows.size() * SHARDS); var dust := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": Fx.tone(soil.lightened(.25)), "thin": thin, "haste": 2.0}), few.size()); dust.material_override.render_priority = 3
 	for i in rock.multimesh.instance_count:
-		var q: Array = rows[i / SHARDS]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.045, .12) * (.5 if i / SHARDS >= MANY - LAST or thin > .5 else 1.0); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		var q: Array = rows[i / SHARDS]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.045, .12) * (.5 if i / SHARDS >= MANY - LAST or rows.size() <= GUSH else 1.0); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
 		rock.multimesh.set_instance_transform(i, Transform3D(Basis((side * randf_range(.3, 1) + q[4]) * wide * randf_range(.8, 1.8), (Vector3.UP * .6 + q[4] * .4) * wide * randf_range(.4, 1.1), Vector3.BACK * size), q[3])); rock.multimesh.set_instance_custom_data(i, Color(q[0] + q[1], randf(), randf_range(.7, 1.3), 0))
 	for i in few.size():
 		var q: Array = few[i]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.5, 1.2); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
@@ -166,8 +167,13 @@ const SAMPLES := 400
 static var _points := {}   # 形 -> [頂点, 向き] の抜き書き
 static func body(f: Monsters.Foe, s: Node3D, eye: Vector3) -> Array:
 	var out := []; var inv := s.global_transform.affine_inverse()
+	if f is Denizen:   # 閉じた場所の主は、体の形をシェーダーで動かす。頂点ではなく、当たりの球を狙う
+		for b: Vector4 in f.bodies():
+			var mid := s.basis.inverse() * (Vector3(b.x, b.y, b.z) - s.position); var look := Fx.toward(eye - mid); var wide := b.w / Arcana.BIG
+			for i in 80: var high := 1 - i / 80.0 * .8; var up := look * Vector3(cos(i * 2.4) * sqrt(1 - high * high), high, sin(i * 2.4) * sqrt(1 - high * high)); out.append([mid + up * wide * .7, up])
+		return out
 	for n: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
-		if not n.visible or not n.mesh is ArrayMesh: continue
+		if not n.visible or not n.mesh is ArrayMesh or not n.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_NORMAL: continue
 		if not _points.has(n.mesh):
 			var arr := n.mesh.surface_get_arrays(0); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var q: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]; var step := maxi(v.size() / SAMPLES, 1); var kept := []
 			for i in range(0, v.size(), step): kept.append([v[i], q[i]])

@@ -21,7 +21,7 @@ void fragment(){
 	on*=smoothstep(0.34,0.50,vnoise(q*3.3+3.0)+0.30*(1.0-d)); // 網の目にそろわないよう、途切れさせる
 	vec3 wq=fwidth(q); if(on<=0.0) discard; // 光の届かない所は、重い割れ目の計算をしない
 	float e=seam(q*2.9+0.30*sin(q.yzx*5.0+1.7)+0.10*sin(q.zxy*17.0)), px=length(wq)*2.9; e/=clamp(fwidth(e)/max(px,1e-5)*1.6,0.22,1.0); // 面が割れ目と平行に近い所でも、線が太いしみにならない
-	float cold=max(age-when.z,0.0), leak=smoothstep(when.y,when.z,age)*exp(-cold*2.2), heat=exp(-cold*1.3), sink=smoothstep(0.08,0.75,cold); // 奥から漏れる強さ / 冷めていく / 光が割れ目の底へ沈んだ割合
+	float cold=max(age-when.z,0.0), leak=smoothstep(when.y,when.z,age)*exp(-cold*2.2), heat=exp(-cold*1.3), sink=smoothstep(0.05,0.50,cold); // 奥から漏れる強さ / 冷めていく / 光が割れ目の底へ沈んだ割合
 	float w=mix(0.075,0.018,min(d,1.0))*(0.35+1.5*vnoise(q*7.0+11.0))*(1.0+0.9*leak), tip=exp(-pow((d-far)/0.13,2.0)), wl=w*mix(1.0,0.14,sink);
 	float line=smoothstep(wl+px,wl*0.35,e)*on, glow=exp(-e*mix(13.0,4.5,leak))*on*smoothstep(1.2,0.5,d)*(1.0-sink);
 	vec3 c=vec3(0.03,0.20,0.95)*glow*(0.45+1.1*leak)+mix(vec3(0.15,0.50,1.0),vec3(0.80,0.93,1.0),clamp(0.45+0.5*leak+0.4*tip-0.35*d-1.3*sink,0.0,1.0))*line*(0.8+0.5*tip); // 白い芯から先に消える
