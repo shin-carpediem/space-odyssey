@@ -3,7 +3,8 @@ class_name Volley
 const MANY := 360; const FIRST := 6; const LAST := 6       # 矢の数。うち、初めの数本と、締めの大きな数本
 const SPAN := 1.5                                        # 生まれ続ける秒 (技の時計)
 const WAVES := 7; const SWEEPS := 3.0                    # 当たりをまとめる波の数と、当たりが胸から裾まで走る回数
-const TAIL := .25; const GAP := .07                      # 大群が途切れてから締めが出るまでの秒と、締めの一本ごとの間
+const TAIL := .25; const GAP := .025                     # 大群が途切れてから締めが出るまでの秒と、締めの一本ごとの間
+const RAYS := [[2.5, 1.1, -1.0], [3.5, -1.15, .1], [5.0, 1.0, .55], [4.0, -.75, 1.05], [3.0, -1.05, -1.0], [6.0, .35, 1.15]]   # 締めの6本の生まれる所: 奥行き (m)、画面の端を 1 とした横と縦。縦の -1 は、草のすぐ上
 const OVER := 4                                          # 何本に一本が、頭の上からか。残りは両わき
 const DUSK := .27                                        # 放っている間、空と景色を暗く落とす割合
 const SCAR := 4.0                                        # 敵の体の当たり跡が消えるまでの秒
@@ -26,25 +27,28 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 	for i in MANY:
 		var last := i >= MANY - LAST; var u := (i - FIRST) / float(MANY - FIRST - LAST); var t0: float = i * .05 if i < FIRST else SPAN + TAIL + (i - MANY + LAST) * GAP if last else lerpf(FIRST * .05, SPAN, u)
 		# 生まれる所: 画面のすぐ外。奥行きはばらばらで、列にも輪にもならない
-		var deep := (6.0 if last else 2 * pow(5.0, randf())) * (2.0 if fly else 1.0) * m; var side := 1.0 if (i - i / OVER) % 2 else -1.0; var from := eye
-		if i % OVER == OVER - 1 and not last: from += ahead * deep + top * deep * tall * randf_range(1.02, 1.35) + right * deep * (fmod(i * .618034, 1.0) * 1.8 - .9)
+		var ray: Array = RAYS[i - MANY + LAST] if last else []; var deep: float = (ray[0] if last else 2 * pow(5.0, randf())) * (2.0 if fly else 1.0) * m; var side := 1.0 if (i - i / OVER) % 2 else -1.0; var from := eye
+		if last:   # 締めは、みな違う向きから一点へ、ほぼ同時に集まる
+			from += ahead * deep + right * deep * broad * ray[1] + top * deep * tall * ray[2]
+			if s.p and not fly: var low := _floor(s, from) + up * .8 * m; if (from - low).dot(up) < 0: from = low
+		elif i % OVER == OVER - 1: from += ahead * deep + top * deep * tall * randf_range(1.02, 1.35) + right * deep * (fmod(i * .618034, 1.0) * 1.8 - .9)
 		else:
-			from += (flat if s.p and not fly else ahead) * deep + right * side * deep * broad * randf_range(1.02, 1.4) * (3.0 if last else 1.0)   # 締めは、遠くでも重ならないよう、もっと広い所から
-			if fly or not s.p: from += top * deep * tall * (-.2 if last else randf_range(-.95, -.3) if i % 5 == 0 else randf_range(-.95, .6))
-			else: from = _floor(s, from) + up * (lerpf(1.2, 3.5, (i - MANY + LAST) / (LAST - 1.0)) if last else lerpf(.7, 2.0, randf())) * m   # 草のすぐ上から、目の高さまで
+			from += (flat if s.p and not fly else ahead) * deep + right * side * deep * broad * randf_range(1.02, 1.4)
+			if fly or not s.p: from += top * deep * tall * (randf_range(-.95, -.3) if i % 5 == 0 else randf_range(-.95, .6))
+			else: from = _floor(s, from) + up * lerpf(.7, 2.0, randf()) * m   # 草のすぐ上から、目の高さまで
 		from.y = minf(from.y, s.cap)
 		var at := heart; var n := face; var on := not skin.is_empty() and (last or i % 5 > 0 or i % OVER == OVER - 1)   # 両わきの五本に一本は、足もとの地面へ
 		if on and not last:   # 当たりは、胸から裾へ、波のように走る。体の上の、生まれた側に当てる。流れが交わらず、どの先端も的の中ほどへ向く
 			var best := -INF; var out_ := from - eye - ahead * deep
-			for j in 5:
-				var q: Array = skin[clampi(int((fposmod(u * SWEEPS, 1) + randf_range(-.2, .2)) * skin.size()), 0, skin.size() - 1)]; var v: Vector3 = q[0] - heart; var fit := (right * v.dot(right) + top * v.dot(top)).normalized().dot(out_.normalized()) + randf() * .5
+			for j in 3:
+				var q: Array = skin[clampi(int((fposmod(u * SWEEPS, 1) + randf_range(-.2, .2)) * skin.size()), 0, skin.size() - 1)]; var v: Vector3 = q[0] - heart; var fit := (right * v.dot(right) + top * v.dot(top)).normalized().dot(out_.normalized()) + randf()
 				if fit > best: best = fit; at = q[0]; n = q[1]
 		elif not last:
 			at = Arcana._disk(wide) * Vector3(1.25, 0, 1); var x := at.dot(right)
 			if i % OVER != OVER - 1 and x * side < 0: at -= right * x * 2
 			if s.p: at = _floor(s, at)
 			else: at += Arcana._disk(wide * .8).rotated(Vector3.RIGHT, PI / 2)
-		var size := clampf(s.dist * .03, 2.6, 26) * m * (5.5 if last else randf_range(.85, 1.15)); var near := minf(2.0 * (1.5 if fly else 1.0) * (3.0 if last else 1.0) * m / size, 1)
+		var size := clampf(s.dist * .03, 2.6, 26) * m * (7.0 if last else randf_range(.85, 1.15)); var near := minf(2.0 * (1.5 if fly else 1.0) * (3.0 if last else 1.0) * m / size, 1)
 		out.append([t0, long if last else long * randf_range(.94, 1.06), from, at, n, size, near, on])
 	return out
 static func _floor(s: Arcana.Stage, at: Vector3) -> Vector3: return s.basis.inverse() * (s.force.floor_at((s.position + s.basis * at).normalized()) - s.position)
@@ -75,9 +79,18 @@ static func fire(a: Arcana) -> void:
 		a._shake(.5); if not s.p: return
 		a._hit(s, s.position, wide * Arcana.BIG, MIGHT * k)
 		var at: Vector3 = ground[i * (ground.size() - 1) / (WAVES - 1)][3]; a._smite(s, Vector3(at.x, 0, at.z), wide * .55, false, 0.0)])   # 壊すのは、そのあたりに落ちた分だけ
-	for i in CLOSE.size(): steps.append([SPAN * .1 - .05 + TAIL if i == 0 else GAP * (LAST - 1), func(): a._shake(1.2); if s.p: a._hit(s, s.position, wide * Arcana.BIG, CLOSE[i] * k)])
+	for i in CLOSE.size(): steps.append([SPAN * .1 - .05 + TAIL if i == 0 else GAP * (LAST - 1), func():
+		a._shake(1.6); if i > 0: var r := clampf(s.dist * .05, 4, 40) / Arcana.BIG; _flash(s, rows[-1][3] + rows[-1][4] * r, r)
+		if s.p: a._hit(s, s.position, wide * Arcana.BIG, CLOSE[i] * k)])
 	steps.append([.1, func(): _peck(a, s, wide * Arcana.BIG); g.progress.save_soon()])
 	Fx.script(s, steps)
+
+# 締めの六本が一点で出会う時の、ひとつの光。四方へ細い筋が走って、すぐ消える
+static func _flash(s: Arcana.Stage, at: Vector3, r: float) -> void:
+	var bright := lerpf(.25, 1, Settings.flash)
+	for q: Array in [[Arcana.AZURE, 2.4, 0.0, .5], [Color.WHITE, 4.5, 1.0, .35]]:
+		var n := Fx.halo(s, at, q[0], r * q[1]); Fx.put(n, "rays", q[2])
+		Fx.flow(n, func(k: float): Fx.put(n, "col", Fx.tone(q[0]) * pow(1 - k, 2) * bright); n.scale = Vector3.ONE * r * q[1] * (k * 2 + 1.4), q[3]).tween_callback(n.queue_free)
 
 # 空と景色を暗く落とす一枚。土ぼこりの上、矢の下に重ねる
 static func _dusk() -> MeshInstance3D:
@@ -150,6 +163,6 @@ static func dart() -> ArrayMesh:
 static func kit() -> Node3D:
 	var n := Node3D.new()
 	for q: Array in [[Fx._keep("dart", dart), "volley"], [Fx._keep("shard", shard), "shard"], [Fx._keep("quad", func(): return QuadMesh.new()), "crash"]]: n.add_child(_many(q[0], Shape.shader(q[1]), 1))
-	n.add_child(_dusk())
+	n.add_child(_dusk()); Fx.halo(n, Vector3.ZERO, Arcana.AZURE, 1)
 	return n
 static func steps() -> Array: return Prewarm.steps(kit)

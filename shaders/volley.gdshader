@@ -27,14 +27,14 @@ void fragment(){
 		float pit=smoothstep(r+px,r-px,g), rim=smoothstep(r-0.20,r-0.04,g)*pit, crack=0.0;
 		for(int i=0;i<3;i++){ float h=fract(seed*7.3+float(i)*0.381), b=(float(i)+0.25+h*0.5)*2.094+seed*6.28; vec2 d=vec2(sin(b),cos(b)); float l=dot(loc,d), off=loc.x*d.y-loc.y*d.x+0.05*sin(l*17.0+h*30.0)+0.03*sin(l*39.0+h*70.0); // 三本のひびが、折れながら外へ走る
 			crack=max(crack,smoothstep(1.0,0.5,abs(off)/max(0.06*(0.6+0.45*h-l*0.9)+0.001,fwidth(off)*0.7))*step(r*0.7,l)*step(l,0.6+0.4*h)); }
-		c=mix(vec3(0.022,0.019,0.016)*(1.0+1.6*g),vec3(0.25,0.5,1.0),max(rim*0.7,crack*0.3)*heat*0.9); a=alive*max(pit*mix(0.72,0.9,rim),crack*0.85); // 暗くえぐれた傷。縁とひびだけが、少しの間光る
+		c=mix(vec3(0.022,0.019,0.016)*(1.0+1.6*g),vec3(0.25,0.5,1.0),max(rim*0.4,crack*0.2)*heat); a=alive*max(pit*mix(0.72,0.9,rim),crack*0.85); // 暗くえぐれた傷。縁とひびだけが、少しの間光る
 	}else{ // ふくらんだ光の弾。厚みのぶんだけ明るく、中心の細い芯から、淡い青、深い青へ落ちて、端は透けて消える
 		float y=loc.y*(1.25+drag)-drag, u=abs(loc.x)*1.45, w=pow(max(1.0-y*y,0.0),0.6), q=u/max(w,1e-3), thick=w*sqrt(max(1.0-q*q,0.0)), all=pow(max(1.0-loc.y*loc.y,0.0),0.6), rim=all*sqrt(max(1.0-loc.x*loc.x/max(all*all,1e-4),0.0));
 		float run=sin(y*5.0+age*26.0+seed*40.0+1.5*sin(loc.x*2.6+age*9.0+seed*20.0))*sin(y*2.3+age*15.0+seed*70.0); // 手前の大きな矢の中を、淡い濃淡が後ろへ流れる
 		thick*=(1.0+0.16*run*(1.0-far))*mix(1.12,0.86,0.5+0.5*y); // こちらに近い、後ろの側が少し明るい
 		float core=exp(-pow(u/(mix(0.19,0.34,far)*max(w,1e-3)),2.0))*smoothstep(0.25,1.0,w);
-		c=mix(vec3(0.010,0.10,0.85),vec3(0.20,0.52,1.0),smoothstep(0.42,1.08,thick)); c=mix(c,vec3(1.0),core*0.95); // 外のにじみと端は深い青
-		float glow=smoothstep(0.0,0.95,thick); a=max(glow,rim*rim*0.26)*smoothstep(0.3,0.9,-VERTEX.z); veil_=mix(0.12,0.72,smoothstep(0.35,1.05,thick)); // 重なると光が足されて明るくなり、白い塊になる手前で止まる。目の前を横切るものは薄い
+		c=mix(vec3(0.010,0.10,0.85),vec3(0.12,0.42,1.0),smoothstep(0.42,1.08,thick)); c=mix(c,vec3(1.0),core*0.95); // 外のにじみと端は深い青
+		float glow=smoothstep(0.0,0.95,thick); a=max(glow,rim*rim*0.26)*smoothstep(0.3,0.9,-VERTEX.z); veil_=mix(0.30,0.78,smoothstep(0.30,1.05,thick)); // 重なると光が足されて明るくなり、白い塊になる手前で止まる。目の前を横切るものは薄い
 	}
 	c*=mix(0.45,1.0,lit); a*=mix(0.75,1.0,lit);
 	ALBEDO=enc(c)*a; ALPHA=a*veil_;
