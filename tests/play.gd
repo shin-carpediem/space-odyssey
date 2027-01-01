@@ -65,7 +65,7 @@ func remade(n: String) -> Planet:
 	g.world.add_child(p); p.setup(b, 1, g.progress.scars); p.position = home.position + b.pos - home.body.pos
 	var i := g.planets.find_custom(func(q): return q.body.name == n); if i < 0: g.planets.append(p); return p
 	var old := g.planets[i]; g.planets[i] = p; if g.near == old: g.near = p
-	old.free(); return p
+	g.world.remove_child(old); old.free(); return p   # 先に木から外す。裏の糸が地形を作っている最中の星は、free が断られて残る。外す時に、それを待つ (planet.gd の _exit_tree)
 
 # 天体 p の dir 方向、地表から alt の高さに、乗っている鳥を置く
 func fly_at(p: Planet, dir: Vector3, alt: float, down := false) -> void:

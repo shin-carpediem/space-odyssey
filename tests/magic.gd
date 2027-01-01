@@ -191,7 +191,9 @@ func meteor() -> void:
 	await secs(1)
 	check(earth.height(here().normalized()) < earth.sea, "海面より深くえぐれる")
 	near_eq(here().length() - earth.R, earth.wade(here().normalized()), .1, "水のたまった底に立てる")
-	earth = remade("地球")
+	earth.prepare_ground(-here()); earth.mutex.lock(); var more := earth._ahead.duplicate(); for i in 200: earth._ahead.append_array(more)   # 裏の糸が、作り直すあいだもずっと、裏側の地形を作っている
+	earth.mutex.unlock()
+	check(more.size() > 0, "地形を作っている最中に、作り直す"); var old := earth; earth = remade("地球"); check(not is_instance_valid(old), "前の星は残らない")
 	await frames(2)
 	eq(earth.craters.size(), 1, "記録から作り直しても残る")
 	await land(earth, spot)
