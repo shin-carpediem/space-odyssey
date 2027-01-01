@@ -24,7 +24,8 @@ func outside() -> void:
 	check(o.goal == Pointer.Goal.RUIN and o.seek(g)[2] == n, "いちばん近い遺構"); check(Vector2.from_angle(o.turn).x < -.8 and o.at.x < g.hud.c.size.x / 2, "右を向けば、左を指す %.2f" % o.turn)
 	g.hud.listening = true; g.hud.drawn.clear(); await look(n.position + n.basis.y * 50); await secs(.5); check(not g.hud.drawn.any(func(t): return t.contains("遺構")), "名は出ない"); g.hud.listening = false; check(o.lit == 1, "遠くに見えるだけなら、消えない")
 	check(Vector2.from_angle(o.turn).y > .8, "正面にあれば、上から下を指す")
-	p.scars.wards["%d:%d:1" % [p.sys_id, p.body.index]] = true; check(o.seek(g)[2] == n, "番人を倒した遺構も指す"); p.scars.wards.clear()
+	var beat := func(i: int) -> void: p.scars.wards["%d:%d:%d" % [p.sys_id, p.body.index, i]] = true
+	beat.call(1); var next: Node3D = o.seek(g)[2]; check(next != n and p.ruins.all(func(r): return r == n or r.position.distance_to(far) >= next.position.distance_to(far)), "番人を倒した遺構でなく、まだいる中で一番近い物"); beat.call(0); beat.call(2); check(o.seek(g)[2] == n, "みな倒したあとは、いちばん近い遺構"); p.scars.wards.clear()
 	await face(n.position + n.basis.z * 90, Pointer.door(n)); await wait_lit(false, "着いて入口が見えていれば、消える"); await face(n.position + n.basis.z * 90, Pointer.door(n), 150); await wait_lit(true, "着いても、背を向ければ出る")
 	await face(n.position - n.basis.z * 80, n.position); await wait_lit(true, "うらからは、入口が見えないので出る")
 	var d := Pointer.way(p, n.position.normalized() * (p.R + 2), n.basis.x * 900 - n.position); check(absf(d.dot(n.position.normalized())) < .1, "星のうら側の遺構は、地面の下でなく、地平を指す")
@@ -53,7 +54,7 @@ func room() -> void:
 		root.size = q[0]; Controls.touch = q[1]; Settings.text = q[2]; Settings.apply(); if q[1]: root.content_scale_factor = 1.5 * q[2]
 		await frames(3); var bad := 0; var most := 0
 		for i in 24:
-			await face(far, Pointer.door(n), i * 15); var t: Array = g.hud.taken; var k := t.find_custom(func(r): return r.size == Vector2.ONE * Pointer.SIZE * 2); if k < 0: continue
+			await face(far, Pointer.door(n), i * 15); var t: Array = g.hud.taken; var k := t.find_custom(func(r): return r.size.is_equal_approx(Vector2.ONE * Pointer.SIZE * Pointer.big() * 2)); if k < 0: continue
 			most += 1; bad += int(not g.hud.c.get_rect().encloses(t[k]) or range(t.size()).any(func(j): return j != k and t[j].intersects(t[k])))
 		check(most == 24 and bad == 0, "%s 文字 %.2f: 何にも重ならない (出た %d、重なった %d)" % [q[0], q[2], most, bad])
 	Controls.touch = false; Settings.text = text0; root.size = size0; Settings.apply()

@@ -1,10 +1,11 @@
 class_name Pointer
 # 方角を示す小さな矢印。画面の真ん中を囲む見えない輪の上に出て、向ければよいほうを指す。相手が画面の中ほどにあれば、その真上から下を指す
-# 指すのは、いつも一つだけ。閉じた場所 (洞窟、別世界、石室) の中では、そこにいる敵 (Monsters.quarry)。外では、いちばん近い遺構の入口。街の中では出さない。はっきり見えている間は消える
+# 指すのは、いつも一つだけ。閉じた場所 (洞窟、別世界、石室) の中では、そこにいる敵 (Monsters.quarry)。外では、番人がまだいる遺構のうち、いちばん近い物の入口 (みな倒したあとは、いちばん近い遺構)。街の中では出さない。はっきり見えている間は消える
 # 新しい閉じた場所: 敵が Denizen を継いでいれば、何も足さなくてよい。継いでいなければ、敵に lead() を書く (life/foe.gd)
 enum Goal { NONE, BEAST, RUIN }
 const RING := .27        # 輪の半径 (画面の短い辺に対して)。触る操作のボタンと、野の敵の三角 (Hud._threat) の内側
 const SIZE := 18.0       # 場所を取る四角の、半分の幅
+const PHONE := 1.3       # 触る操作の小さな画面では、ここまで大きくする。雪の上で見落とさないように
 const COL := {Goal.BEAST: Color(1, .60, .42), Goal.RUIN: Color(.84, .93, 1)}
 const DOOR := 150.0      # 遺構の入口が見えたとみなす隔たり (m)
 # 右を向いた形。敵は塗った矢じり、遺構は開いた山形。色だけに頼らずに見分ける
@@ -21,7 +22,8 @@ func seek(g: Game) -> Array:
 	if g.on_foot():
 		var f := g.monsters.quarry(me); if f: return [Goal.BEAST, f.lead(me), f]
 	if p.cave_at(me) or p.gloom_at(me) > 0 or g.magic.hush > 0 or p.ruins.is_empty(): return [Goal.NONE]
-	var n: Node3D = p.ruins.reduce(func(a: Node3D, b: Node3D) -> Node3D: return b if b.position.distance_squared_to(me) < a.position.distance_squared_to(me) else a)
+	var left := p.ruins.filter(func(r: Node3D) -> bool: return not p.scars.wards.has("%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(r)]))   # 番人がまだいる遺構を先に。みな倒していれば、どれでも
+	var n: Node3D = (p.ruins if left.is_empty() else left).reduce(func(a: Node3D, b: Node3D) -> Node3D: return b if b.position.distance_squared_to(me) < a.position.distance_squared_to(me) else a)
 	return [Goal.RUIN, door(n), n]
 static func door(n: Node3D) -> Vector3: return n.transform * Vector3(0, 6, Planet.HALL + 4)
 
@@ -51,15 +53,16 @@ func draw(h: Hud) -> void:
 		_hid = Rect2(Vector2.ZERO, sz).grow(0.0 if _hid else -.06 * sz.y).has_point(off + mid) and _visible(now, eye); show = not _hid
 		var v := off.normalized() if off.length() < sz.y and off.length() > .01 else bearing(g.cam.global_basis, eye.normalized(), d)
 		var k := smoothstep(.5, 1, off.length() / r) if off.is_finite() else 1.0
-		var put := mid + (v * r if k == 1 else off + Vector2.UP * 26 * (1 - k)); var to_turn := lerp_angle(PI / 2, v.angle(), k)
+		var put := mid + (v * r if k == 1 else off + Vector2.UP * 26 * big() * (1 - k)); var to_turn := lerp_angle(PI / 2, v.angle(), k)
 		for i in 36:   # 板・ボタン・案内に重なるなら、輪に沿って、いちばん近いあいた所へずれる。指す向きは変えない
 			if not h.taken.any(func(t: Rect2) -> bool: return t.intersects(_box(put))): break
 			put = mid + v.rotated(deg_to_rad(5) * (i / 2 + 1) * (1 if i % 2 else -1)) * r
 		var ease := 1.0 if fresh else 1 - exp(-20 * h._dt); at = at.lerp(put, ease); turn = lerp_angle(turn, to_turn, ease)
 	lit = move_toward(lit, 1.0 if show else 0.0, h._dt * 3)
 	if lit <= 0: return
-	h.taken.append(_box(at)); h.c.draw_mesh(_shape(goal), null, Transform2D(turn, at), Color(COL[goal], lit * .95))
-static func _box(p: Vector2) -> Rect2: return Rect2(p - Vector2.ONE * SIZE, Vector2.ONE * SIZE * 2)
+	h.taken.append(_box(at)); h.c.draw_mesh(_shape(goal), null, Transform2D(turn, Vector2.ONE * big(), 0, at), Color(COL[goal], lit * .95))
+static func big() -> float: return PHONE if Controls.touch else 1.0
+static func _box(p: Vector2) -> Rect2: return Rect2(p - Vector2.ONE * SIZE * big(), Vector2.ONE * SIZE * big() * 2)
 
 func _visible(now: Array, eye: Vector3) -> bool:
 	if now[0] == Goal.RUIN: var l: Vector3 = (now[2] as Node3D).transform.affine_inverse() * eye; return l.z > Planet.HALL + 4 and absf(l.x) < l.z and l.length() < DOOR   # 参道の側へ回って、近づいた
