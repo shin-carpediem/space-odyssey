@@ -48,9 +48,11 @@ def hall_floor(x, z):                             # 大空間の床: 平らな�
 	return np.where((np.abs(x - 14) < 2.7) & (np.abs(z - 14) < 13), -23.4, o)
 
 def cavity(x, y, z):
-	q = np.sqrt(((x - HALL[0]) / 33) ** 2 + ((y - HALL[1]) / 25) ** 2 + ((z - HALL[2]) / 33) ** 2); fl = hall_floor(x, z)
+	q_ = np.sqrt(((x - HALL[0]) / 33) ** 2 + ((y - HALL[1]) / 25) ** 2 + ((z - HALL[2]) / 33) ** 2); fl = hall_floor(x, z)
 	rough = noise(x * .11, y * .05, z * .11) * 2.6 + noise(x * .29, y * .10, z * .29) * 1.1 + noise(x * .7, y * .22, z * .7) * .35   # 縦に流れた石灰の壁
-	hall = np.maximum((q - 1) * 27 + rough, fl - y)
+	dx, dz = x - HALL[0], z - HALL[2]; a = np.arctan2(dz, dx); k = np.clip((np.pi - a) / (np.pi - 1.0), 0, 1); w = 3.0 * step(.7, 1.0, a) * step(3.05, 2.8, a) + 1e-3   # せり出しから下りる坂の上。壁がかぶさって足場が消えないよう、坂の幅だけ奥へくりぬく
+	q = (np.sqrt(((np.hypot(dx, dz) - 28.6) / w) ** 2 + ((y - 1.5 - FLOOR - (-3.2 - FLOOR) * (1 - k)) / 5) ** 2) - 1) * w + rough * .15
+	hall = np.maximum(np.minimum((q_ - 1) * 27 + rough, q), fl - y)
 	q = np.sqrt(((x - 2) / 16) ** 2 + ((y + 14) / 12.5) ** 2 + ((z + 39) / 15.5) ** 2); den = np.maximum((q - 1) * 14 + rough * .5, FLOOR - y)
 	way = tube(x, y, z, curve(WAY)); room = np.maximum(np.sqrt(((x - 34) / 6.5) ** 2 + ((y - 2) / 5) ** 2 + ((z + 29) / 6) ** 2) * 5.5 - 5.5, .3 - y); under = tube(x, y, z, curve(PASS, 8))
 	wob = rough * .22 * step(0, 3, y - np.interp(x, [0, 1], [0, 0]) + 30)
