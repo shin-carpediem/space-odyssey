@@ -62,6 +62,7 @@ static func build(p: Planet) -> void:
 		n.set_meta("name", s[0]); n.set_meta("r", k[1]); n.set_meta("wall", k[2]); n.set_meta("top", k[3])
 		p.add_child(n); p.wonders.append(n)
 	for n in p.wonders:
+		if n.get_meta("name") in Flock.OVER: Flock.dress(n)
 		match kind_of(n):
 			"滝": Falls.dress(p, n)
 			"氷河": Grotto.dress(p, n)

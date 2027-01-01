@@ -240,6 +240,8 @@ func run() -> void:
 	for n in p.wonders.filter(func(q): return Wonders.kind_of(q) in ["火山", "滝", "熱水泉"]):   # 遠くから見える、煙と水煙
 		var tall: float = n.get_children().reduce(func(m: float, c: Node) -> float: var s := (c.mesh.surface_get_material(0) if c is MeshInstance3D and c.mesh else null) as ShaderMaterial; return maxf(m, s.get_shader_parameter("tall")) if s and s.shader.resource_path.ends_with("smoke.gdshader") else m, 0.0)
 		check(tall > (50.0 if n.get_meta("name") == "プリトヴィツェ" else 110.0), "%s から、遠くまで見える煙か水煙が立つ (%.0f m)" % [n.get_meta("name"), tall])
+	var birds := w.filter(func(q): return q.has_node("Flock"))   # 低い名所の上の、鳥の大群
+	eq(birds.map(func(q): return q.get_meta("name")).size(), Flock.OVER.size(), "鳥の大群が、決めた名所のすべてに舞う"); check(birds.size() in [3, 4] and birds.all(func(q): return float(q.get_meta("top")) <= 40 and q.get_node("Flock").mesh == birds[0].get_node("Flock").mesh), "低い名所の 3〜4 か所だけで、一つの形を分け合う")
 	for n in p.wonders:   # 立つ面が、星の真裏まで届いていない
 		var back: Vector3 = -n.position.normalized(); check(p.rocks.under(back) == Footing.NONE or p.wonders.any(func(q): return q.position.normalized().angle_to(back) * p.R < 200), "%s の真裏には、見えない岩がない" % n.get_meta("name"))
 	title = "エコトープ"
