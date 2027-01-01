@@ -13,10 +13,10 @@ const BARE = "#version 300 es\n#define DISABLE_REFLECTION_PROBE\n#define USE_RAD
 const REAL = BARE.replace("#define BASE_PASS", "#define DISABLE_LIGHTMAP\n#define BASE_PASS"), OURS = "Godot Engine v4.8.stable.official.abc - https://godotengine.org";
 // ブラウザを1回開く。store: 残る印。null なら保存が使えない
 function visit(banner, store, more = {}) {
-	class GL { VERTEX_SHADER = 1; FRAGMENT_SHADER = 2; COMPILE_STATUS = 2; drawn = 0; createShader(t) { return { t }; } createProgram() { return []; } getExtension() {} shaderSource(s, x) { s.x = x; } getShaderSource(s) { return s.x; } compileShader(s) { s.done = s.x; } deleteShader(s) { s.gone = true; } getShaderParameter(s) { return !!s.done; } getShaderInfoLog(s) { return s.done; } attachShader(p, s) { p.push(s); } getAttachedShaders(p) { return p; } linkProgram(p) { p.linked = true; } useProgram(p) { this.used = p; } getProgramParameter(p) { return p.linked; } deleteProgram(p) { p.gone = true; } }
+	class GL { VERTEX_SHADER = 1; FRAGMENT_SHADER = 2; COMPILE_STATUS = 2; drawn = 0; createShader(t) { return { t }; } createProgram() { return []; } getExtension(k) { return this.old ? null : {}; } shaderSource(s, x) { s.x = x; } getShaderSource(s) { return s.x; } compileShader(s) { s.done = s.x; } deleteShader(s) { s.gone = true; } getShaderParameter(s) { return !!s.done; } getShaderInfoLog(s) { return s.done; } attachShader(p, s) { p.push(s); } getAttachedShaders(p) { return p; } linkProgram(p) { p.linked = true; } useProgram(p) { this.used = p; } getProgramParameter(p) { return p.linked; } deleteProgram(p) { p.gone = true; } }
 	for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) GL.prototype[k] = function () { this.drawn++; };
 	const errs = [], page = { WebGL2RenderingContext: GL, console: { log() {}, error: x => errs.push(x) }, get localStorage() { if (!store) throw new Error("使えない"); return { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }; } };
-	Object.assign(page, more); page.window = page; vm.runInNewContext(js[0], page); if (banner) page.console.log(banner);
+	Object.assign(page, more); page.window = page; GL.prototype.old = !!more.old; vm.runInNewContext(js[0], page); if (banner) page.console.log(banner);
 	const gl = new GL(), make = (...texts) => { const p = []; texts.forEach((t, i) => { const s = gl.createShader(i + 1); gl.shaderSource(s, t); gl.compileShader(s); assert.equal(gl.getShaderParameter(s, 2), true); gl.attachShader(p, s); }); gl.linkProgram(p); return p; };
 	return { gl, make, errs, say: page.console.log, lean: page.lean, whole: (...t) => assert.deepEqual(make(...t).map(s => s.done), t) };
 }
@@ -50,6 +50,14 @@ v = await early(OURS, false); assert.equal(v.lean.first, 2); let had = [COLOR, C
 assert.equal(v.lean.given, 2); v.gl.useProgram(had[0]); const mine = v.gl.used; v.gl.useProgram(had[1]); assert.ok(v.gl.used === mine && mine !== had[0]); v.whole(DEPTH.replace("highp", "lowpp"), DEPTH.replace("highp", "lowpp"));
 v = await early(OURS, true); v.make(COLOR, COLOR); assert.equal(v.lean.given, 0); v.make(COLOR.replace(FAR, ""), COLOR.replace(FAR, "")); assert.equal(v.lean.given, 1);
 for (const [banner, late] of [["Godot Engine v4.9.stable.official.abc", false], [OURS, true]]) { v = await early(banner, false, late); v.whole(COLOR, COLOR); v.whole(DEPTH, DEPTH); assert.equal(v.lean.given, 0); }
+// 支度の写し (m_AHEAD の行がある) は何も描かない物にし、その行を抜いた本物を裏で組み立てて、あとで本物の文が来た時に渡す。色の分も、影の分も。印のない文や、ほかの版の Godot では、何も変えない
+const marked = t => t + "\nconst int m_AHEAD = 0;\nvoid f() {}\n", plain = t => t + "\nvoid f() {}\n";
+for (const t of [COLOR, DEPTH]) {
+	v = visit(OURS, {}); const ask = v.make(marked(t), marked(t)); assert.ok(ask.linked && ask.every(s => s.done.length < 80)); assert.equal(v.lean.asked, 1); assert.ok(ask[1].done.includes('out highp vec4')); // 色を出さない代わりは、Safari が描くたびに断る
+	const real = v.make(plain(t), plain(t)); assert.ok(!real.linked && v.gl.getProgramParameter(real)); v.gl.useProgram(real); assert.ok(v.gl.used !== real && v.gl.used.map(s => s.done).every(d => d === plain(t))); v.gl.drawElements(); assert.deepEqual([v.lean.drawn, v.errs.length], [0, 0]);
+	v = visit(OURS, {}, { old: true }); v.whole(marked(t), marked(t)); v.whole(plain(t), plain(t)); assert.deepEqual([v.lean.ahead, v.lean.asked], [false, 0]);   // 裏で組み立てられないブラウザ
+	v = visit(OURS, {}); v.make(marked(t), marked(t)); v.whole(plain(t).replace("highp", "lowpp"), plain(t).replace("highp", "lowpp")); v = visit("Godot Engine v4.9.stable.official.abc", {}); v.whole(marked(t), marked(t)); assert.equal(v.lean.asked, 0);
+}
 // 表がない、読めない、中身が古い、届かない時と、裏で組み立てられないブラウザでも、誤りを出さずに、いつもどおり組み立てる
 const reply = body => ({ fetch: async () => ({ ok: true, body: new Blob([body]).stream() }) }), untouched = () => assert.fail("ゲームの画面に触れた");
 for (const odd of [{ fetch: async () => ({ ok: false }) }, { fetch: async () => { throw new Error("届かない"); } }, reply("壊れた中身"), reply(gzipSync("{")), reply(gzipSync(JSON.stringify(table)).subarray(0, 60)), reply(gzipSync("[[],[],[]]")),

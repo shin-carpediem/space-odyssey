@@ -5,6 +5,7 @@ const SETTLE := 6.0          # 画面が出てから、始めるまでの秒。�
 const GAP := 1.2             # 遊んでいる間の、次の1つまでの秒
 const EACH := GAP + .5        # 1つにみておく秒
 const CALM := .3             # 立ち止まってから、始めるまでの秒
+const AHEAD := " 先"; const SOON := .15   # 裏に頼むだけの支度の名に付ける印と、次の1つまでの秒
 const SHOWN := 4             # 1つを描いておくコマ数。影は、描かれないコマもある
 var _later: Array = []       # 始まりの画面で済ませる物の、まだ開いていない分。呼ぶと、支度 [名, 作り方] の列を返す。作り方は、置き場を受け取って、描き方1つ分の物を置く
 var _first: Array = []       # そのうち、開いた分
@@ -13,7 +14,7 @@ var _side: Array = []        # 近づいている場所の物。次に出る物�
 var _done := {}
 var _wait := SETTLE
 var _root: Node3D            # いま描いている置き場
-var _left := 0
+var _left := 0; var _light := false   # 描いておく残りのコマ数 / 裏に頼むだけの支度か
 var _due := 0.0              # 次の物が出るまでの秒
 var _still := 0.0            # 立ち止まって、見回してもいない秒
 var _eye := Transform3D()
@@ -25,7 +26,12 @@ func _init(later: Array = []) -> void: _later = later
 func want(steps: Array, sec := 0.0) -> void: _next = steps.filter(func(s): return not _done.has(s[0])); _due = sec
 
 # 近づいている場所にある物。want と違い、後から頼んでも、前に頼んだ分は残る。歩いていても進める
-func also(steps: Array) -> void: _side.append_array(steps.filter(func(s): return not _done.has(s[0])))
+# 先に、印 (AHEAD) を付けた写しを一通り描く。ブラウザは、それと同じ文の本物を裏で組み立て始め (export_presets.cfg の「先に頼む」)、あとで本物を描く時に、できた物を渡す。一つで 0.5 秒かかっていた分の、半分ほどが止まらずに済む。裏で組み立てられないブラウザでは頼まず、いままでどおり一つずつ支度する
+func also(steps: Array) -> void:
+	var some := steps.filter(func(s): return not _done.has(s[0])); if able(): _side.append_array(some.map(func(s): return [s[0] + AHEAD, _ask.bind(s[1])]))
+	_side.append_array(some)
+
+static func able() -> bool: return OS.has_feature("web") and JavaScriptBridge.eval("!!(window.lean&&lean.ahead)") == 1
 
 func ready(steps: Array) -> bool: return steps.all(func(s): return _done.has(s[0]))   # もう済んでいるか
 
@@ -35,7 +41,7 @@ func tick(cam: Node3D, waiting: bool, calm: bool, dt: float) -> void:
 	_still = 0.0 if at.origin.distance_to(_eye.origin) > .3 * dt or at.basis.z.distance_to(_eye.basis.z) > .03 * dt else _still + dt; _eye = at
 	if _root:
 		_left -= 1
-		if _left <= 0: _root.hide(); _root = null; _wait = 0.0 if waiting else GAP   # 消さずに隠すのは、材質を抱えておくため。捨てると、支度した描き方も捨てられる
+		if _left <= 0: _root.hide(); _root = null; _wait = 0.0 if waiting else SOON if _light else GAP   # 消さずに隠すのは、材質を抱えておくため。捨てると、支度した描き方も捨てられる
 		return
 	_wait -= minf(dt, .1)   # 読み込みの長い一コマは、画面が出てからの秒に数えない
 	if _wait > 0 or not calm: return
@@ -44,7 +50,7 @@ func tick(cam: Node3D, waiting: bool, calm: bool, dt: float) -> void:
 	while not todo.is_empty() and _done.has(todo[0][0]): todo.pop_front()
 	if not waiting and not side and _still < CALM and _due > (todo.size() + 1) * EACH: return
 	if todo.is_empty() or not _pace.ready(dt, 2 if waiting else 10): return
-	var s: Array = todo.pop_front(); _done[s[0]] = true; _left = SHOWN
+	var s: Array = todo.pop_front(); _done[s[0]] = true; _left = SHOWN; _light = s[0].ends_with(AHEAD)
 	_root = Node3D.new(); _root.position = Vector3(0, 0, -2); _root.scale = Vector3.ONE * 1e-5; cam.add_child(_root); s[1].call(_root)
 	for n: GeometryInstance3D in _drawn(_root): if n.layers: n.layers = Shape.UNLIT   # 手もとの灯りを当てない。当たると描き方が別になり、夜、灯りの届かない所に現れる時の分が残る
 
@@ -79,10 +85,14 @@ static func _skin(n: GeometryInstance3D) -> Material:
 static func _put(to: Node3D, make: Callable, on: Array, how: String) -> void:
 	var top: Node3D = make.call(); var all := _drawn(top)
 	for i in all.size():
-		var m: GeometryInstance3D = all[i]; if i not in on: m.layers = 0; continue   # この描き方の物だけを描く
+		var m: GeometryInstance3D = all[i]; if i not in on: m.layers = 0; m.set("multimesh" if m is MultiMeshInstance3D else "mesh", null); continue   # この描き方の物だけを描く。層を 0 にするだけでは、組み立てられてしまう
 		if how == " 影": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		if how == " 色": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = _flat(_skin(m))
+		if how == " 色": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = _copy(_skin(m), "render_mode depth_test_disabled;")
 	to.add_child(top)
-static func _flat(m: ShaderMaterial) -> ShaderMaterial:
+static func _ask(to: Node3D, step: Callable) -> void:
+	step.call(to)
+	for n: GeometryInstance3D in _drawn(to): if n.layers and _skin(n) is ShaderMaterial: n.material_override = marked(_skin(n))
+static func marked(m: ShaderMaterial) -> ShaderMaterial: return _copy(m, "const int AHEAD=0;")   # 本物を裏に頼むための写し
+static func _copy(m: ShaderMaterial, add: String) -> ShaderMaterial:   # 一行を足した写し
 	var out: ShaderMaterial = m.duplicate(); var sh := Shader.new(); out.shader = sh
-	sh.code = m.shader.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_test_disabled;").replace("#include \"", "#include \"res://shaders/").replace("res://shaders/res://shaders/", "res://shaders/"); return out
+	sh.code = m.shader.code.replace("shader_type spatial;", "shader_type spatial;\n" + add).replace("#include \"", "#include \"res://shaders/").replace("res://shaders/res://shaders/", "res://shaders/"); return out

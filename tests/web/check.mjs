@@ -23,10 +23,12 @@ if (!/^https?:/.test(src)) {   // スレッドを使う書き出しなので、�
 if (!scene) await import("./lean.mjs");   // 仕掛けだけの短い検査。落ちたら、ここで終わる
 const launch = () => chromium.launch({ channel: "chrome", headless: process.env.HEADED ? false : true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=document-user-activation-required", ...(process.env.UNCAP ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"] : [])] });
 let bad = 0;
+// NOAHEAD=1: 裏で組み立てられないブラウザのふりをする。それでも誤りなく始まり、絵も欠けてはならない
+const NOAHEAD = !!process.env.NOAHEAD, dull = page => NOAHEAD && page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, get = P.getExtension, all = P.getSupportedExtensions, no = "KHR_parallel_shader_compile"; P.getExtension = function (k) { return k === no ? null : get.call(this, k); }; P.getSupportedExtensions = function () { return all.call(this)?.filter(k => k !== no); }; });
 // 読み込みを縮める仕掛け (export_presets.cfg) が働き、空にした描き方が一度も描かれないこと。描かれた時は、仕掛けがコンソールに誤りを出す
-const lean = async (page, name) => { const l = await page.evaluate(() => window.lean); console.log(`${name}: 空にした描き方 ${l?.made ?? 0} / 描かれた回数 ${l?.drawn ?? 0} / 灯りなしの行を抜いた数 ${l?.lit ?? 0} / 使い回した部品 ${l?.shared ?? 0} / 先に頼んだ組 ${l?.first ?? 0}、渡した組 ${l?.given ?? 0}`);
+const lean = async (page, name) => { const l = await page.evaluate(() => window.lean); console.log(`${name}: 空にした描き方 ${l?.made ?? 0} / 描かれた回数 ${l?.drawn ?? 0} / 灯りなしの行を抜いた数 ${l?.lit ?? 0} / 使い回した部品 ${l?.shared ?? 0} / 先に頼んだ組 ${l?.first ?? 0}、渡した組 ${l?.given ?? 0} / 近づいて裏に頼んだ組 ${l?.asked ?? 0}`);
 	if (l?.first && l.given < l.first * .8) console.log("  表 (web/first.gz) が古くなっている。node build/webtest/first.mjs build/web で書き直すと、読み込みがまた短くなる");
-	 return [...(l?.made ? [] : ["空にした描き方が一つもない。Godot の版と、書き出しの設定を確かめる"]), ...(l?.given >= (l?.first || 1) * .5 ? [] : ["先に頼んだ描き方が、半分も使われていない。node build/webtest/first.mjs build/web で、web/first.gz を書き直す"]), ...(l?.drawn ? ["空にした描き方が描かれた。描き方が増えていないか、README の「読み込みを縮める仕掛け」を見る"] : []), ...(l?.lit && l.shared ? [] : ["「灯りなし」の行を抜けていないか、使い回せていない。夜に灯りが点く時に 4 秒ほど止まる。Godot の版と、README の「読み込みを縮める仕掛け」を見る"])]; };
+	 return [...(l?.made ? [] : ["空にした描き方が一つもない。Godot の版と、書き出しの設定を確かめる"]), ...((NOAHEAD ? !l?.first && !l?.asked && l?.ahead === false : l?.given >= (l?.first || 1) * .5) ? [] : ["先に頼んだ描き方が、半分も使われていない。node build/webtest/first.mjs build/web で、web/first.gz を書き直す"]), ...(l?.drawn ? ["空にした描き方が描かれた。描き方が増えていないか、README の「読み込みを縮める仕掛け」を見る"] : []), ...(l?.lit && l.shared ? [] : ["「灯りなし」の行を抜けていないか、使い回せていない。夜に灯りが点く時に 4 秒ほど止まる。Godot の版と、README の「読み込みを縮める仕掛け」を見る"])]; };
 // LEAN_BREAK=1: 描く版を1つだけ既定の版に見せかけて、わざと空にさせる。誤りが出て、落ちなければならない
 const spoil = page => process.env.LEAN_BREAK && page.addInitScript(() => {
 	const get = HTMLCanvasElement.prototype.getContext; let left = 2;   // 一組 (頂点と色)
@@ -51,7 +53,7 @@ const most = () => {
 	return o; };
 async function play(name, opts, drive) {
 	const browser = await launch(), ctx = await browser.newContext(opts); const page = await ctx.newPage(); const errors = [];
-	await spoil(page);
+	await spoil(page); await dull(page);
 	await page.addInitScript(() => {   // 出口へ流れる音の大きさを 0.1 秒ごとに測る
 		// 触れるまでは page.evaluate を使わない。操作があったものと数えられ、ブラウザが音を通してしまう
 		addEventListener("pointerdown", () => { window.__touched ??= window.__loud.length; }, true);
@@ -93,7 +95,7 @@ async function play(name, opts, drive) {
 const PC = { viewport: { width: 1280, height: 720 } }, PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 if (scene) {   // 撮影: スクリプトが「SHOT:名前」と言ったら撮って、撮ったと知らせる。結果の行 (OK/NG …件中…) が出たら終わり
 	const browser = await launch(), page = await (await browser.newContext(process.env.PHONE ? PHONE : PC)).newPage(); let n = 0;
-	await spoil(page);
+	await spoil(page); await dull(page);
 	// 全体の秒数を使い切る前でも、合図 (SHOT: か、「秒」で終わる行) が IDLE 秒 (何も書かなければ 240) 途絶えたら、止まったとみなして終わる。正しい撮影の間は、混んだ時でも長くて 118 秒だった
 	// ページが固まっていると、ページに尋ねても返事が来ないので、何も尋ねずにその場で終わる (ブラウザは playwright が片づける)
 	const idle = +process.env.IDLE || 240, from = Date.now(); let mark = "始まり", at = from;
