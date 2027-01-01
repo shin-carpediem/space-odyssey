@@ -183,8 +183,8 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	_wards(p, me, dt); _dwell(p, me, dt)
 	if ripe == "" and wait < AHEAD and g.on_foot(): _ripen(p, me.normalized())
 	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and p.gloom_at(me) == 0 and not p.in_city(me.normalized()) and _come(p, me.normalized()):
-		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
-		wait = randf_range(60, 132) * (.6 if night else 1.0)
+		var up := me.normalized()   # 夜は敵が活気づく: 早く現れる
+		wait = randf_range(60, 132)
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var form := ripe; var k := Haunts.kind_of(form); ripe = ""; late = null
 		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
