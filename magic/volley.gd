@@ -111,7 +111,7 @@ static func _fracture(s: Arcana.Stage, f: Monsters.Foe, at: Transform3D, when: V
 	var out := []; var into := (s.global_transform * at).affine_inverse()
 	for n: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
 		if not n.visible or not n.mesh is ArrayMesh: continue
-		var m := Shape.shader("fracture", {"to": Projection(into * n.global_transform), "when": when, "last": SCAR, "lit": Settings.flash}); m.render_priority = 2; n.material_overlay = m; out.append(m)
+		var m := Shape.shader("fracture", {"to": Projection(into * n.global_transform), "when": when, "last": SCAR, "lit": Settings.flash}); m.render_priority = 5; n.material_overlay = m; out.append(m)
 		var body: WeakRef = weakref(n); arrows.tree_exiting.connect(func(): var q: MeshInstance3D = body.get_ref(); if q and q.material_overlay == m: q.material_overlay = null)
 	return out
 
