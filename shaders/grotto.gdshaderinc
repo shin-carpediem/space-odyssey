@@ -20,6 +20,6 @@ float wave(vec3 p,float s){
 }
 vec3 stone(float hue){ float z=clamp(hue,0.0,3.999); int i=int(z); return mix(stones[i],stones[i+1],smoothstep(0.3,0.7,fract(z))); }
 // 入口から差す、空の光。s: 入口からの道のり
-vec3 day_in(float s){ float e=dot(air_sun,sky_up); return mix(vec3(0.010,0.016,0.030),vec3(0.52,0.72,0.92),smoothstep(-0.12,0.22,e))*(exp(-max(s-5.5,0.0)/6.0)*1.3+0.26*exp(-s/40.0)+0.55*exp(-pow((s-66.0)/8.0,2.0))); } // 途中の広い所には、天井の薄い氷を抜けた光も落ちる
+vec3 day_in(float s){ return vec3(0.010,0.016,0.030)*(exp(-max(s-5.5,0.0)/6.0)*1.3+0.26*exp(-s/40.0)+0.55*exp(-pow((s-66.0)/8.0,2.0))); } // 途中の広い所には、天井の薄い氷を抜けた光も落ちる
 // 奥ほど青い闇に沈め、明るい所を画面に収め、暗い所を締める
 vec3 deepen(vec3 o,float dist){ o=mix(vec3(0.006,0.022,0.040)*(0.5+0.5*gain),o,exp(-dist/110.0)); o/=1.0+0.38*max(o.r,max(o.g,o.b)); return enc(o*mix(0.45,1.12,smoothstep(0.0,0.22,dot(o,vec3(0.3,0.5,0.2))))); }
