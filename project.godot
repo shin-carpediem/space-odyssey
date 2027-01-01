@@ -51,6 +51,10 @@ crypt_to={
 "type": "mat4",
 "value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1e+06, 0, 0, 1)
 }
+works_to={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1000000, 0, 0, 1)
+}
 crypt_core={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
