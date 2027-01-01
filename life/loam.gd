@@ -158,7 +158,6 @@ func _furrow(p: Planet) -> Clods:
 func live(g: Game, me: Vector3, dt: float) -> void:
 	if dying >= 0: return
 	var near := clampf(1 - pos.distance_to(me) / 420, 0, 1); var up := pos.normalized()
-	_eyes.set_shader_parameter("emit", lerpf(.5, 1.7, smoothstep(.08, -.12, up.dot((g.star.position - _p.position).normalized()))))   # 夜は、目の光を少し強める
 	if _toll != "": g.sound.spells.hit(_toll, pos, _p, 1.2, .8, true); if _toll == "crush": g.progress.save_soon()
 	_toll = ""
 	if act == "aim": g.shake = maxf(g.shake, (.25 + .6 * _t / WARN) * near); _step -= dt; if _step < 0: _step = .37; Clods.burst(_p, _dirt, pos + fwd * big() * 1.2, 8, big() * 1.0, big() * .10, 1.2); Clods.splat(_p, _mud, heart(), 14, big() * .8, big() * .05)
