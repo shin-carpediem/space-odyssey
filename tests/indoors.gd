@@ -111,8 +111,8 @@ func town() -> void:
 		var j: int = index.call(w.pos); var t := 0
 		while j != home and t < 4800:   # 本当に歩いて戻る。段の上なら、まず端から降りる
 			if w.pos.length() - (spot.call(j, 0) as Vector3).length() > 1.5 or not back.has(j):
-				var side := [j - 1, j + 1, j - wide, j + wide, j - 1 - wide, j + 1 - wide, j - 1 + wide, j + 1 + wide].filter(func(q): return back.has(q)); var go: Vector3 = (spot.call(side[0], 0) - w.pos if side else (spot.call(home, 0) as Vector3) - w.pos).slide(w.pos.normalized())
-				if t % 90 == 0: w.facing = go.normalized() if side else go.normalized().rotated(w.pos.normalized(), t * .7)
+				var side := [j - 1, j + 1, j - wide, j + wide, j - 1 - wide, j + 1 - wide, j - 1 + wide, j + 1 + wide].filter(func(q): return back.has(q)); var off := (floori(t / 90.0) % 5 - 2) * .6   # 道筋の外。隣の道筋か、口の方へ。つかえたら、少しずつ向きを変える
+				if t % 90 == 0: w.facing = ((spot.call(side[floori(t / 90.0) % side.size()] if side else home, 0) as Vector3) - w.pos).slide(w.pos.normalized()).normalized().rotated(w.pos.normalized(), 0.0 if side else off)
 				w.step(p, Vector2.ZERO, Vector2(0, 1), false, t % 60 == 0, DT); t += 1; j = index.call(w.pos); continue
 			var to: Vector3 = spot.call(back[j], 0); var way := (to - w.pos).slide(w.pos.normalized()); if way.length() < .6: j = back[j]; continue
 			w.facing = way.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), true, false, DT); t += 1

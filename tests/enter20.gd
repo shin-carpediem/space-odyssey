@@ -28,11 +28,10 @@ func go(how: String, side: float, deeper: bool) -> void:
 	var long := way.get_baked_length(); var most := 0.0; var back := 0.0; var t := 0.0; var aim := me(); var last := long * 2.5 / (11.0 if KEY_SHIFT in KEYS[how] else 7.0) + 12; var idle := 0.0; var still := 0.0
 	for k: Key in KEYS[how]: press(k, true)
 	while t < last:
-		var s := way.get_closest_offset(me()); s = (s if p.sealed(g.walker.pos - p.position) else minf(s, 14)) if deeper else long - s; still = 0.0 if s > most else still + 1 / fps; idle = maxf(idle, still); most = maxf(most, s); if still > 1 and still < 1 + 12.9 / fps: trace(aim)
-		back = maxf(back, most - s); if s > long - 3: break
+		var here := way.get_closest_offset(me()); var s := (here if p.sealed(g.walker.pos - p.position) else minf(here, 14)) if deeper else long - here; still = 0.0 if s > most else still + 1 / fps; idle = maxf(idle, still); most = maxf(most, s); back = maxf(back, most - s); if s > long - 3: break
 		if int(t * 2) != int((t - 1 / fps) * 2) or t == 0:
 			var eye := me() + me().normalized() * Walker.EYE
-			for far: float in range(36, 0, -2): aim = way.sample_baked(s + far if deeper else long - s - far); if clear(eye, aim): break
+			for far: float in range(36, 0, -2): aim = way.sample_baked(here + far if deeper else here - far); if clear(eye, aim): break
 		if aim.distance_to(me()) > .5: g.walker.facing = (aim - me()).slide(me().normalized()).normalized()
 		if "跳" in how: press(KEY_SPACE, fmod(t, .7) < .1)
 		if how == "避" and fmod(t, 1.0) < 1 / fps: press(KEY_E, true); press(KEY_E, false)
@@ -41,8 +40,3 @@ func go(how: String, side: float, deeper: bool) -> void:
 	var c := p.cave_at(me()); var at: Vector3 = c.node.transform.affine_inverse() * me() if c else Vector3.ZERO
 	check(t < last and back < 3, "%s %+.0f %s: %.0f 秒 / %.0f m、戻された %.1f m、止まった %.1f 秒、%.0f m まで %s" % [how, side, "入る" if deeper else "出る", t, long, back, idle, most, at.snappedf(.1)])
 	if OS.get_environment("SAY"): print("   %s %+.0f %s: %.1f 秒 / %.0f m、戻された %.1f m、止まった %.1f 秒" % [how, side, "入る" if deeper else "出る", t, long, back, idle])
-func trace(aim: Vector3) -> void:
-	var w := g.walker; var c: Cave = p.caves.reduce(func(a, b): return b if b.mouth.distance_to(me()) < a.mouth.distance_to(me()) else a); var inv := c.node.transform.affine_inverse()
-	var ground := func(q: Vector3, foot: float) -> float: return maxf(p.R + p.footing(q)[0], p.rocks.under(q, foot))
-	var d := w.facing; var up := me().normalized(); var i0 := snappedf(c.into(me()), .1)
-	print("   ~ ", (inv * me()).snappedf(.01), " 先 ", (inv * aim).snappedf(.1), " 手 ", (inv.basis * w.grip).snappedf(.1), " 滑 ", (inv.basis * w._slip).snappedf(.1), " 立 ", w.grounded, " 速 %.1f 上 %.2f 底 %.2f 奥 %.1f 屋根 %.1f" % [w.vel.length(), w.rise, w._base - me().length(), i0, p.rocks.reach(me() + up, up, 60)], " 中 ", p.sealed(me()), " 前 ", range(1, 8).map(func(k): return snappedf(ground.call((me() + d * .25 * k).normalized(), me().length()) - me().length(), .01)))
