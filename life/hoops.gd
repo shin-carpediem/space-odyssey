@@ -70,6 +70,17 @@ func bodies() -> Array[Vector4]:
 	return out
 func core() -> Vector3: return home   # 輪は部屋いっぱいに散っているので、群れの真ん中
 func in_sight(eye: Vector3, to: Vector3) -> bool: return to.distance_to(home) < 1 and _inside(eye) or super(eye, to)   # 部屋の中なら、柱のかげでも、ほかの輪が見えている
+# 輪は部屋じゅうに散っているので、見ている先にある、近い輪を選ぶ。金属は縁にしかないので、見ている所にいちばん近い縁を返し、輪のまん中と向きも添える
+func face_at(eye: Vector3, look: Vector3) -> Array[Vector3]:
+	var best := Vector4(); var score := INF
+	for b: Vector4 in bodies(): var d := Vector3(b.x, b.y, b.z) - eye; var k := look.angle_to(d) + d.length() * .018; if k < score: score = k; best = b
+	if score == INF: return [home, -look]
+	var c := Vector3(best.x, best.y, best.z); var r := best.w; var l := into * c; var i: int = _alive().reduce(func(a: int, b: int) -> int: return a if at[a].distance_to(l) <= at[b].distance_to(l) else b); var f := (back.basis * face[i]).normalized(); var d := (eye + look * maxf((c - eye).dot(look), 0) - c).slide(f); if d.length() < .3: d = c.slide(f)   # まん中を見ていれば、上の縁。下は床の結晶にふさがれやすい
+	d = d.normalized(); var rim := c + d * r * .96; return [rim + (eye - rim).normalized() * r * .05, (eye - rim).normalized(), c, f]
+func stagger(where: Vector3) -> void:
+	super(where); var l := into * where
+	for i: int in _alive(): var far := at[i].distance_to(l); if far < 9: at[i] += (Vector3.UP * 1.6 + (at[i] - l).normalized() * .8) * (1 - far / 9)   # 下から突き上げられて、輪が跳ねる
+func sheer() -> bool: return true
 func soft() -> float: return 1.6 if act == "open" else 1.0
 
 # --- 毎コマ ---

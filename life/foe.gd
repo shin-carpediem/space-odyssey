@@ -67,6 +67,11 @@ func towering() -> bool: return base > 15   # 地平に立つ、山のような�
 func heart() -> Vector3: return pos + pos.normalized() * big() * .9    # 狙う所
 func crown() -> Vector3: return pos + pos.normalized() * (big() * tall + .4)   # 名札を出す所
 
+# 中だけの技 (magic/close.gd) が当たる所: [体の面の上の点, 面の外への向き]。look は人の見ている向き
+func face_at(eye: Vector3, _look: Vector3) -> Array[Vector3]: var d := (eye - heart()).normalized(); return [heart() + d * big() * .62, d]
+var reeling := 0.0        # 足もとを突き上げられて、よろめいている残り秒 (Close._reel)
+func sheer() -> bool: return false   # 刃が切り抜ける、細い体か、形のない体か
+func stagger(_at: Vector3) -> void: pass
 func within(at: Vector3, r: float) -> bool: return pos.distance_to(at) < r + big()   # 技の当たる所に、体があるか
 func live(_g: Game, _me: Vector3, _dt: float) -> void: pass   # 動くたびに、まわりの地面や木に起きること (lode.gd, loam.gd)
 
