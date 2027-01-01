@@ -1,5 +1,5 @@
 extends RefCounted
-# 光の矢の大群を、山の巨体へ放つ。歩きの続き絵 (出始め、最中、当たり、跡) と、鳥の背から。 ARGS='SET=歩,鳥,地,敵' tests/shot/run.sh volley 240   FAR=600 KIND=山嶽 FLASH=0
+# 光の矢の大群を、山の巨体へ放つ。歩きの続き絵 (出始め、最中、当たり、跡) と、鳥の背から。 ARGS='SET=歩,鳥,地,敵' tests/shot/run.sh volley 240   FAR=600 KIND=山嶽 FLASH=0   SPELL と TIMES (放ってからの秒) で、ほかの技も撮れる
 func run(t: ShotStage) -> void:
 	await t.start(); var g := t.g; await t.secs(2); var base := t.here(); var face: Vector3 = g.walker.facing; if t.arg("FLASH") != "": Settings.flash = float(t.arg("FLASH"))
 	var kind := t.arg("KIND", "山嶽"); var far := float(t.arg("FAR", "870")); var name := t.arg("SPELL", "月矢連天")
@@ -15,7 +15,7 @@ func run(t: ShotStage) -> void:
 			g.bird.ride(); g.mode = Game.Mode.FLY; var up := base.normalized(); g.bird.position = t.earth.position + base + up * 130; g.bird.stop(); g.bird.basis = Basis.looking_at((aim - base - up * 130).normalized(), up); await t.secs(1.2)
 		else: await t.look(aim)
 		g.magic.current = g.magic.spells.filter(func(q): return q.name == name)[0]; await t.shot(how + "_0"); g.magic.cast(); var sec := 0.0; var i := 1
-		for at: float in [.35, .9, 1.5, 2.2, 2.9, 3.8]:
+		for at in t.arg("TIMES", ".35,.9,1.5,2.2,2.9,3.8").split_floats(","):
 			while sec < at: await t.process_frame; sec += g.get_process_delta_time()
 			t.paused = true; await t.shot("%s_%d" % [how, i]); t.paused = false; i += 1
 		if how == "鳥": g.mode = Game.Mode.WALK
