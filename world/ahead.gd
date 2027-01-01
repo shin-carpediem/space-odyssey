@@ -5,7 +5,6 @@ class_name Ahead
 const FAR := 1000.0          # 板を置く奥行き。始まりに立つ所からこれより近い物は、もう描いているので、支度しない
 const SPECK := .01           # 見かけの大きさ (差し渡し / 隔たり)。これより小さければ、描かなくても気づかれない
 const PLAIN := .04           # これより大きければ、支度を待たずに描く
-const WARD := 2500.0         # 遺構がこれより近ければ、中の番人の毛並みも支度する。番人は 260 m で現れる (life/monsters.gd)
 const HEAD := 800             # 裏に頼んでから、本物を描くまでの ms
 const LOOKS := 12            # 一コマに、星ごとに見直す物の数
 static var busy := true       # 隕石と氷の支度 (magic/crash.gd) を待たせるか。始めてすぐ見回すのがいちばん多いので、空が先
@@ -13,7 +12,6 @@ static var _made := {}       # 作った描き方: 材質 (捨てると描き方
 var _todo := {}              # まだない描き方。鍵: [材質, すぐ作るか]。すぐ作る物が先に並ぶ
 var _held := {}              # 星: [その星でいちばん大きい差し渡し, 描き方のそろわない物の列 [節, 元の層, 要る描き方の鍵, 差し渡し, 中心 (星から見た所。群れなら null), いっしょに出す [節, 元の層] の列]]。小さな物は隠してある
 var _late := 0               # 一気に移った後の、残りのコマ数。大きく見える物も、描き方ができるまで描かない
-var _ward: Array             # 番人の毛並みの鍵
 var _due := {}               # 見え始めた物の、まだない描き方の鍵: 見かけの大きさ
 var _asked := {}             # 裏に頼んだ描き方の鍵: 頼んだ時刻 (ms)
 static var _plate: Node3D    # いま描いている板。星系を移っても、次の支度が片づける
@@ -42,7 +40,6 @@ func _init(planets: Array[Planet], star: Node3D, eye: Vector3) -> void:   # eye 
 				if small: n.layers = 0
 	for k in sky: _todo[k] = [sky[k], true]
 	for k in rest: if not sky.has(k): _todo[k] = [rest[k], false]
-	var fur := Shape.shader("fur"); _ward = _key(fur, false); if not _made.has(_ward): _todo[_ward] = [fur, false]
 
 # 一気に別の所へ移った時 (扉) に呼ぶ。いちどに見える物を一コマで作らず、大きく見える物から一つずつ出す。地面は隠さない
 func hop() -> void:
@@ -98,7 +95,6 @@ func tick(cam: Camera3D, planets: Array[Planet], dt: float) -> void:
 	if is_instance_valid(_plate):
 		_shown += 1
 		if _shown > 3: _plate.queue_free()   # 描き終わった板を片づける
-	if _todo.has(_ward) and Engine.get_process_frames() % 10 == 0 and planets.any(func(p): return p.ruins.any(func(r): return r.global_position.distance_to(eye) < WARD)): _due[_ward] = 0.0
 	for k in _due.keys(): if not _todo.has(k): _due.erase(k)
 	if _late and _due.is_empty(): _late -= 1
 	busy = not _todo.is_empty() and (not _due.is_empty() or _todo[_todo.keys()[0]][1])

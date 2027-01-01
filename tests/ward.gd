@@ -5,11 +5,21 @@ var p: Planet; var n: Node3D; var w: Ward
 func run() -> void:
 	await boot(); p = planet("地球"); n = p.ruins[0]
 	await land(p, n.position + n.basis.z * 150); g.monsters.wait = 1e9
-	await chamber()
+	ready(); await chamber()
 	await casts()
 	await flying()
 	await vanish()
 	for k in Monsters.WARDS: await fight(k)
+
+# 近づく前の支度が、本物の番人と蔦に使う描き方を、もれなく含むか
+func ready() -> void:
+	title = "近づく前の支度"; check(n.has_meta("asked"), "近づくと、いちどだけ頼む")
+	var woods := n.find_children("*", "MeshInstance3D", true, false).filter(func(q): return q.visibility_range_end == 700)
+	for k in Monsters.WARDS:
+		var names: Array = g.monsters._hall(k).map(func(s): return s[0]); eq(names.size(), 4, k + " の影・色・奥行きと、蔦の影"); var real := Ward.new(g, p, n, k, "")
+		for s in Prewarm.steps(func(): return Ward.new(g, p, n, k, "")): check(s[0] in names, k + " の体")
+		for q in real.find_children("*", "MeshInstance3D", true, false): for i in q.mesh.get_surface_count(): check(q.get_active_material(i).shader == Shape.shader("ward").shader, k + " は番人の描き方だけで描く")
+		check(woods.size() == 1 and Prewarm.steps(woods[0].duplicate).any(func(s): return s[0].ends_with(" 影") and s[0] in names), "蔦の影"); real.free()
 
 func at(z: float, x := 0.0) -> Vector3: return n.position + n.basis.z * z + n.basis.x * x
 func rouse(k: String) -> void:
