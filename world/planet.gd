@@ -848,14 +848,15 @@ var _crew: Array[int] = []   # 先に作っている仕事の番号。空でな�
 var _trial: Array[Node3D] = []   # いま、縮めて描いている物
 var _ahead: Array[Vector4i] = []   # まだ手を付けていない区画。裏の糸と分け合うので、mutex を通す
 func prepare_ground(cam: Vector3) -> void:
-	_patience = PATIENCE
+	_patience = PATIENCE; var todo: Array[Vector4i] = []
 	var at: Array[Vector4i] = []; for f in 6: at.append(Vector4i(f, 0, 0, 0))
 	while not at.is_empty():
 		var k: Vector4i = at.pop_front(); var step := 2.0 / (1 << k.y); var mid := face_dir(k.x, -1 + (k.z + .5) * step, -1 + (k.w + .5) * step)
 		if not _fine(k, mid * (R + natural_height(mid)), cam): continue
 		for q in _kids(k):
 			at.append(q)
-			if not chunks.has(q) and not pending.has(q): pending[q] = -1; _ahead.append(q)
+			if not chunks.has(q) and not pending.has(q): pending[q] = -1; todo.append(q)
+	mutex.lock(); _ahead.append_array(todo); mutex.unlock()   # 前に頼んだ分を、裏の糸がまだ取り出していることがある。鍵をかけずに足すと、同じ区画が二度作られる
 	for i in CREW: _crew.append(WorkerThreadPool.add_task(_work_ahead, true))
 func _ground_ready() -> bool:
 	var till := Time.get_ticks_msec() + _patience; _patience = 0

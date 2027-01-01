@@ -31,9 +31,21 @@ func run() -> void:
 		rounds += 1
 	print("%d 回" % rounds); check(rounds > 1 and odd == 0, "何本の糸で同時に作っても、同じ木と草になる (%d 回のうち %d 回違う)" % [rounds, odd])
 	p.free()
+	twice()
 
 # 向き d を含む、深さ depth の地形の番号
 static func key(d: Vector3, depth: int) -> Vector4i:
 	var a := d.abs(); var f := (0 if d.x > 0 else 1) if a.x >= maxf(a.y, a.z) else (2 if d.y > 0 else 3) if a.y >= a.z else (4 if d.z > 0 else 5)
 	var n: Vector3 = Planet.AXES[f]; var u := Vector3(n.y, n.z, n.x); var m := 1 << depth; var o := d / d.dot(n)
 	return Vector4i(f, depth, clampi(int((atan(o.dot(u)) / (PI / 4) + 1) / 2 * m), 0, m - 1), clampi(int((atan(o.dot(n.cross(u))) / (PI / 4) + 1) / 2 * m), 0, m - 1))
+
+# 始まりの地面を頼んだすぐ後に、別の場所の分も頼む。裏の糸が前の分を取り出している途中でも、仕事の列は鍵をかけて足し、どの区画も一度だけ作る
+# 同じ区画が二度できると、planet.gd の update_lod が、もう受け取った仕事の番号を引いてエラーになる
+func twice() -> void:
+	title = "地面を続けて頼む"; var p := Planet.new(); p.setup(Galaxy.bodies()[2], 1); root.add_child(p)
+	var ready := Semaphore.new(); var size: Array[int] = [0, 0]; var t := Thread.new()
+	t.start(func() -> void: p.mutex.lock(); size[0] = p._ahead.size(); ready.post(); OS.delay_msec(300); size[1] = p._ahead.size(); p.mutex.unlock())
+	ready.wait(); p.prepare_ground(Vector3.UP * (p.R + 900)); t.wait_to_finish(); eq(size[1], size[0], "ほかの糸が鍵を持つ間は、列に足さない")
+	p.prepare_ground(Vector3.RIGHT * (p.R + 900)); for id in p._crew: WorkerThreadPool.wait_for_task_completion(id)
+	var made := {}; for d in p.done: made[d[0]] = made.get(d[0], 0) + 1
+	check(made.size() == p.pending.size() and made.size() > 50 and made.values().max() == 1, "どの区画も、一度だけ作る (%d 区画、多くて %d 度)" % [made.size(), made.values().max()]); p._crew.clear(); p.free()
