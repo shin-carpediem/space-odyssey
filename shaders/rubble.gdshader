@@ -1,7 +1,7 @@
 shader_type spatial;
-render_mode cull_back,fog_disabled; // 遠くで盛り上がる山も、霞で青い影にしない
+render_mode cull_back;
 #include "haven.gdshaderinc"
-#include "screen.gdshaderinc"
+#include "fog.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
 #include "crypt.gdshaderinc"
@@ -35,5 +35,6 @@ void fragment(){
 	EMISSION=ember*(0.10+0.9*smoothstep(0.55,0.75,ff)+cr);
 	ALBEDO=enc(c); ROUGHNESS=0.93-0.25*smoothstep(0.78,0.86,vnoise(p*70.0))*near; SPECULAR=0.3;
 	if(in_crypt(q)){ AO=0.0; AO_LIGHT_AFFECT=0.0; EMISSION+=enc(c*crypt_light(q,normalize(qn))*3.2); } // 石室の中では、空の光を受けず、床や番人と同じ明かりで照らされる
+	FOG=soil>0.0?haze(dist):vec4(0.0); // 遠くで盛り上がる地面は、まわりの山と同じだけ霞む。飛ぶ岩には掛けない
 	NORMAL=bump(NORMAL,VERTEX,(f*0.16+ff*0.06-cr*0.05-seam*0.05)*mid+fg*0.014*near+lump);
 }
