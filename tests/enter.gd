@@ -1,9 +1,9 @@
 extends "res://tests/play.gd"
-# 閉じた場所の5つの入口を、キーの入力だけで、外から部屋まで入り、出てくる。人のように、見えている道のいちばん先を、半秒ごとに目指す
+# 閉じた場所の6つの入口を、キーの入力だけで、外から部屋まで入り、出てくる。人のように、見えている道のいちばん先を、半秒ごとに目指す
 # PLACE=canyon などで一か所だけ。FPS は、--fixed-fps に渡したのと同じ数
 const KEYS := {"歩": [KEY_W], "走": [KEY_W, KEY_SHIFT], "跳": [KEY_W], "跳び走": [KEY_W, KEY_SHIFT], "避": [KEY_W]}
 var p: Planet; var way := Curve3D.new(); var fps := 60.0
-func places() -> Array: return ["canyon", "crystal_hall"]   # 残りは enter_far.gd と enter_city.gd
+func places() -> Array: return ["canyon", "crystal_hall", "void"]   # 残りは enter_far.gd と enter_city.gd
 func run() -> void:
 	if OS.get_environment("FPS"): fps = float(OS.get_environment("FPS"))
 	await boot(); p = planet("地球"); var only := [OS.get_environment("PLACE")] if OS.get_environment("PLACE") else places()
