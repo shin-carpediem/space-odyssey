@@ -32,9 +32,9 @@ void fragment(){
 		float y=loc.y*(1.25+drag)-drag, u=abs(loc.x)*1.45, w=pow(max(1.0-y*y,0.0),0.6), q=u/max(w,1e-3), thick=w*sqrt(max(1.0-q*q,0.0)), all=pow(max(1.0-loc.y*loc.y,0.0),0.6), rim=all*sqrt(max(1.0-loc.x*loc.x/max(all*all,1e-4),0.0));
 		float run=sin(y*5.0+age*26.0+seed*40.0+1.5*sin(loc.x*2.6+age*9.0+seed*20.0))*sin(y*2.3+age*15.0+seed*70.0); // 手前の大きな矢の中を、淡い濃淡が後ろへ流れる
 		thick*=(1.0+0.16*run*(1.0-far))*mix(1.12,0.86,0.5+0.5*y); // こちらに近い、後ろの側が少し明るい
-		float core=exp(-pow(u/(mix(0.20,0.36,far)*max(w,1e-3)),2.0))*smoothstep(0.0,0.75,w);
-		c=mix(vec3(0.010,0.10,0.85),vec3(0.20,0.52,1.0),smoothstep(0.30,0.95,thick)); c=mix(c,vec3(1.0),core*0.95); // 外のにじみと端は深い青
-		float glow=smoothstep(0.0,0.70,thick); a=max(glow,rim*rim*0.30)*smoothstep(0.3,0.9,-VERTEX.z); veil_=mix(0.45,0.80,smoothstep(0.2,1.0,thick)); // 重なると光が足されて明るくなり、白い塊になる手前で止まる。目の前を横切るものは薄い
+		float core=exp(-pow(u/(mix(0.19,0.34,far)*max(w,1e-3)),2.0))*smoothstep(0.25,1.0,w);
+		c=mix(vec3(0.010,0.10,0.85),vec3(0.20,0.52,1.0),smoothstep(0.42,1.08,thick)); c=mix(c,vec3(1.0),core*0.95); // 外のにじみと端は深い青
+		float glow=smoothstep(0.0,0.95,thick); a=max(glow,rim*rim*0.26)*smoothstep(0.3,0.9,-VERTEX.z); veil_=mix(0.12,0.72,smoothstep(0.35,1.05,thick)); // 重なると光が足されて明るくなり、白い塊になる手前で止まる。目の前を横切るものは薄い
 	}
 	c*=mix(0.45,1.0,lit); a*=mix(0.75,1.0,lit);
 	ALBEDO=enc(c)*a; ALPHA=a*veil_;
