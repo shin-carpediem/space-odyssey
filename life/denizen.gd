@@ -19,8 +19,9 @@ func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
 	var k := c.path.size() - 1; while k > 0 and (c.node.transform * c._at(k - 1)).distance_to(home) < wide + .1: k -= 1
 	if k > 1: for i in k: _room += c._at(i).distance_to(c._at(i + 1))
 
-# 初めて描く時に止まる物の見本 (kit) を渡すと、一つずつ支度する (prewarm.gd)。ふつうは、Planet.dwellers の三つめに渡した同じ見本で、もっと遠くから済んでいる (Monsters._dwell)。済むまでは prepared が偽を返すので、描かずに待つ。起こされたら待たない
-var _stock: Array = []
+# 初めて描く時に止まる物の見本 (kit) を渡すと、一つずつ支度する (prewarm.gd)。ふつうは、Planet.dwellers の三つめに渡した同じ見本で、もっと遠くから済んでいる (Monsters._dwell)。済むまでは prepared が偽を返すので、描かずに待つ。それまでは、そばへ寄っても気づかない。LATE 秒そばにいるか、技を当てれば、済んでいなくても起きる
+const LATE := 15.0   # 冷えた状態で、何も済んでいない所から全部済むまでが 11〜15 秒
+var _stock: Array = []; var _held := 0.0   # 支度 / 済むのを、そばで待たせた秒
 func ready_by(kit: Callable) -> void: _stock = Prewarm.steps(kit); g.prewarm.also(_stock)
 func prepared() -> bool: return not asleep or dying >= 0 or g.prewarm.ready(_stock)
 
@@ -65,7 +66,8 @@ func tick(_p: Planet, me: Vector3, dt: float) -> void:
 	var inside := _inside(me)
 	_away = 0.0 if inside else _away + dt
 	if asleep:
-		if inside and gap(me) < near: wake()
+		if inside and gap(me) < near:
+			_held += dt; if prepared() or _held > LATE: wake()
 	elif _away > AWAY: asleep = true; _do("")
 	elif _away > 0 and act in ["warn", "strike"]: _do("")   # 部屋を出た人は攻めない
 	else: match act:
