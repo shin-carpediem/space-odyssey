@@ -38,7 +38,7 @@ var ward := ""            # 遺構の番人なら、その遺構の鍵。ふつ�
 var home := Vector3.ZERO  # 番人のいる石室の中心。そこから出ない
 var rise := 0.0           # 地の底から立ち上がる巨体なら、立ち上がりきるまでの秒
 var asleep := false       # 番人は、近づかれるか打たれるまで、像のように動かない
-var whole := -1          # 無傷の時に当たった技 (何回目に唱えたか)。山の巨体は、その一度では倒れない (Monsters.LEFT)
+var whole := -1          # 無傷の時に当たった技 (何回目に唱えたか)。山の巨体は、その一度では倒れない (Monsters.LEFT)。黒い太陽だけは別
 var poise := 0.0; var down := 0.0   # 巨体は、続けて大きく打たれると体勢を崩す。その残り秒
 var _skel: Skeleton3D
 var _moves := []          # [骨, 回転軸, 位相, 振れ幅, 型]

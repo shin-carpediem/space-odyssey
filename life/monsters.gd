@@ -229,8 +229,8 @@ const WEAK := {"titan": Arcana.VOID, "massif": Arcana.MOON, "lode": Arcana.THUND
 
 # 山の巨体は、無傷から、一度放った技だけでは倒れず、これだけ残る。少しでも減っていれば、次の一度でふつうに倒れる
 const LEFT := .1
-# by は何回目に唱えた技か、crush は番人の殻を一度の当たりで砕く重い技か (crush は番人だけが使う)
-func _hit(f: Foe, dmg: float, by := -1, crush := false) -> void:
+# by は何回目に唱えた技か、crush は番人の殻を一度の当たりで砕く重い技か (crush は番人だけが使う)、fell は無傷の山の巨体も一度で倒す技か
+func _hit(f: Foe, dmg: float, by := -1, crush := false, fell := false) -> void:
 	if f.dying >= 0: return
 	var keen := false; var fresh := f.hurt <= 0   # 弱点に入ったか / 続けざまの当たりではないか
 	if g.magic.imbue > 0 and WEAK.get(f.row[1]) == g.magic._tint:
@@ -245,7 +245,7 @@ func _hit(f: Foe, dmg: float, by := -1, crush := false) -> void:
 	var up_before := f.down <= 0
 	if not up_before: dmg *= 1.5   # 崩れている間は、よく効く
 	if f.kind == VAST and by >= 0 and f.hp >= f.row[5]: f.whole = by
-	var least := minf(f.hp, f.row[5] * LEFT) if by >= 0 and by == f.whole else -INF   # 同じ一度の、遅れて届く当たりでも倒れない
+	var least := minf(f.hp, f.row[5] * LEFT) if by >= 0 and by == f.whole and not fell else -INF   # 同じ一度の、遅れて届く当たりでも倒れない
 	f.take(dmg); f.hp = maxf(f.hp, least); _wear(f)
 	if f.fierce():
 		if not f.rage and f.hp > 0 and f.hp < f.row[5] * .4:
@@ -300,9 +300,9 @@ func _keen(f: Foe, chip: Color) -> void:
 	Fx.burst(planet, at, Color(f.row[3]), r * (.9 if f.giant() else .4) * lerpf(.6, 1, Settings.flash), .9); Fx.motes(planet, at, Color(f.row[3]), int((40 if f.giant() else 16) * k), r * 2.4, 1.1, 0, r * .045 * k)
 
 # at から r 以内の敵を打つ。打った数を返す
-func hit_near(at: Vector3, r: float, dmg: float, by := -1, crush := false) -> int:
+func hit_near(at: Vector3, r: float, dmg: float, by := -1, crush := false, fell := false) -> int:
 	var hits := list.filter(func(f): return f.dying < 0 and f.within(at, r))
-	for f in hits: _hit(f, dmg, by, crush)
+	for f in hits: _hit(f, dmg, by, crush, fell)
 	return hits.size()
 
 # 向きの印を出す、起きている敵
