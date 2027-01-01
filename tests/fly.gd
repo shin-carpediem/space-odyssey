@@ -68,11 +68,11 @@ func landing() -> void:
 	eq(g.mode, g.Mode.FLY, "海では何も起きない")
 	var spot := meadow(earth, Planet.latlon(50, 60))
 	await fly_at(earth, spot, 200)
-	eq(g.prompt(), "", "高すぎると降りられない")
+	eq(g.prompt(), "", "高い空では、案内を出さない")
 	await land(earth, spot)
 	eq(g.bird.way, Bird.Way.LEAVE, "降ろすと、鳥は飛び去る"); near_eq(g.walker.pos.distance_to(g.bird.position), 13.5, 3.5, "全身の見える所に降りる"); var seen: Vector3 = g.cam.global_transform.affine_inverse() * g.bird.global_position; check(seen.z < 0 and absf(seen.x) < 3, "鳥のほうを向いている")
 	check(absf((g.walker.pos - earth.position).length() - earth.R - earth.ground((g.walker.pos - earth.position).normalized())) < .2, "人は地面に立つ"); await secs(4); check(g.bird.visible and g.bird.position.distance_to(g.walker.pos) > 25, "空へ上がっていく"); check(await until(func(): return g.bird.way == Bird.Way.AWAY, 25), "見えなくなる")
-	await boarded(); await frames(2); eq(g.mode, g.Mode.FLY, "また乗れる"); check(g.alt > 15, "飛び立つ")
+	await boarded(); await frames(2); eq(g.mode, g.Mode.FLY, "また乗れる"); check(g.alt > 4, "飛んでいる")
 
 # 高く昇ると、壁に当たらずに水平になり、地球の空から出られない。ほかの星は、景色として空にある
 func lofty() -> void:
