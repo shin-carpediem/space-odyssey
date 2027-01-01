@@ -1,6 +1,6 @@
 extends "res://tests/play.gd"
 # グランドキャニオンの奥の洞窟と、そこで息をする壁 (life/breather.gd)。本物の洞窟の中を歩き、技を放って確かめる
-var p: Planet; var n: MeshInstance3D; var c: Cave; var f: Breather; var w: Walker
+var p: Planet; var n: MeshInstance3D; var c: Cave; var f: Breather; var w: Walker; var hop := false
 const WAY := [Vector3(-13.5, 0, 6), Vector3(-13, 0, -7), Vector3(-11, 0, -18), Vector3(-18, 0, -28), Vector3(-21, 0, -36), Vector3(-21, 0, -46)]
 
 const EYE := Vector3(-21, 6, -48)
@@ -21,13 +21,13 @@ func put(x: float, z: float) -> void: var d := at(Vector3(x, 5, z)); w.pos = p.p
 func go(to: Vector3, much: float, sec: float, tick := true) -> void:
 	for i in roundi(sec * 30):
 		if to != Vector3.ZERO: w.facing = (n.basis * to).slide(me().normalized()).normalized()
-		w.step(p, Vector2.ZERO, Vector2(0, much), false, false, 1 / 30.0)
+		w.step(p, Vector2.ZERO, Vector2(0, much), false, hop and i == 0, 1 / 30.0)
 		if tick: g.monsters.tick(p, me(), 1 / 30.0)
 func walk(path: Array) -> bool:
 	for q: Vector3 in path:
 		for i in 60:
 			var to := (q - here()) * Vector3(1, 0, 1); if to.length() < 1: break
-			go(to.normalized(), 1, .1, false)
+			hop = i > 20 and i % 12 == 0; go(to.normalized(), 1, .1, false); hop = false   # 技でえぐれた深い穴は、跳んで出る
 		if ((q - here()) * Vector3(1, 0, 1)).length() >= 1: check(false, "%s で止まった (行き先 %s)" % [here(), q]); return false
 	return true
 func calm() -> void: while not p.grand._busy.is_empty(): OS.delay_msec(2); await process_frame

@@ -25,7 +25,7 @@ func flood() -> void:
 			for i in 5:
 				var d := (b + w * .25).normalized(); var h := ground(d, b.length())
 				if h - b.length() > Walker.STEEP:
-					if not Walker._ledge(b, w, ground): ok = false; break
+					if not Walker._ledge(b, w, b.length() + Walker.STEP, ground): ok = false; break
 					h = ground(d, b.length() + Walker.STEP - Footing.LIP)
 				b = d * h
 			if not ok or c.into(b) < 0: continue
@@ -41,8 +41,9 @@ func flood() -> void:
 			for f in 240: w.step(p, Vector2.ZERO, Vector2(0, 1), false, i > 7 and f % 30 == 0, DT)
 			if w.grounded and not w.grip and seen[near.call(w.pos)][0].distance_to(w.pos) < 1.5: return true
 		return false
-	var odd := seen.keys().filter(func(q): return not back.has(q) and c.into(seen[q][0]) > 2); var lost := odd.filter(func(q): return not free.call(seen[q][0]))
+	var odd := seen.keys().filter(func(q): return not back.has(q) and c.into(seen[q][0]) > 2); var lost := odd if odd.size() > 60 else odd.filter(func(q): return not free.call(seen[q][0]))
 	check(seen.size() > 500 and odd.size() < 60 and lost.is_empty(), "行ける %d か所のどこからも、入口へ歩いて戻れる (確かめ直し %d) %s" % [seen.size(), odd.size(), lost.slice(0, 5)])
+	print('升 ', seen.size(), ' 外れ ', odd.size(), ' 秒 ', Time.get_ticks_msec() / 1000.0); for q in odd: if hash(q) % maxi(odd.size() / 50, 1) == 0: print('   外れ ', (inv * seen[q][0]).snappedf(.1))
 	var dim := back.keys().filter(func(q): return c.into(seen[q][0]) > Cave.DARK.y and not p.sealed(seen[q][0])); check(dim.is_empty(), "奥の床は、どこも壁を登れない所 %d %s" % [dim.size(), dim.slice(0, 5)])
 	var all := back.keys().filter(func(q): return c.into(seen[q][0]) > 4); var held := 0.0; var lone := []; var stuck := []; var swift := 0
 	for i in 24:   # 床のあちこちから、壁へ向かって走り、跳びつづける
