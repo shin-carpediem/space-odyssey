@@ -21,7 +21,7 @@ const GROW := {"石番兵": 1.35, "氷晶兵": 1.35, "鋼球兵": 1.35, "懸層�
 const BOSS := "巨神"
 const BRIEF := 1.3   # 鉱脈蛇と泥甲獣は早く去るので、そのぶん次までの間をあける。出会う回数を増やさないため
 const VAST := "山嶽"
-const VAST_FAR := 870.0; const SKIRT := 600.0   # 規格外の巨体が立ち上がる所までの隔たり / その裾の半径
+const VAST_FAR := 870.0; const SKIRT := 660.0   # 規格外の巨体が立ち上がる所までの隔たり / その裾の半径
 const RISE := 10.0             # 規格外の巨体が立ち上がりきるまでの秒
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
 const SPAN := 2.6              # 裂け目のまわりで景色が乱れる幅。暗がりのまわりの幅の何倍か
@@ -41,7 +41,7 @@ var _need: Array = []         # ripe の支度
 
 var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
-var rare := .06              # 規格外の巨体が現れる割合
+var rare := .063             # 規格外の巨体が現れる割合
 static var _made := {}
 static var _clod := []         # 割れて持ち上がる地面の形 (_clods)
 const WARDS := ["石番兵", "氷晶兵", "鋼球兵"]   # 遺構の番人の姿。番兵と同じ形で、見上げる大きさ
@@ -167,22 +167,33 @@ static func _hush(to: Node3D, at: Vector3, up: Vector3, wide: float) -> void:
 	to.add_child(p); p.speed_scale = 0
 	Fx.flow(p, func(k): m.albedo_color.a = .34 * smoothstep(0, .1, k) * (1 - smoothstep(.6, 1, k)); p.speed_scale = smoothstep(.36, .55, k), EMERGE * 2.4).tween_callback(p.queue_free)
 
-# 次に現れるものを選び、支度を頼む。もう出番なら、支度の分だけ延ばす
+# 次に現れるものを選び、支度を頼む。もう出番なら、支度の分だけ延ばす。規格外の巨体の居場所を探す間は、ripe が空のまま、次のコマに続ける
 func _ripen(p: Planet, up: Vector3) -> void:
-	ripe = VAST if randf() < rare and not list.any(func(f): return f.kind == VAST) and _berth(p, up) != Vector3.ZERO else Haunts.pick(p, up)   # 規格外の巨体だけは、まれに。裾まで陸に収まる所があれば
+	var vast := _look > 0 or (randf() < rare and not list.any(func(f): return f.kind == VAST))   # 規格外の巨体だけは、まれに。裾まで陸に収まる所があれば
+	if vast and not _scout(p, up): return
+	ripe = VAST if vast and _site != Vector3.ZERO else Haunts.pick(p, up)
 	if wait < 0: wait = 0; late = p
 	_need = steps(ripe) + _loose(p, up); g.prewarm.want(_need, wait)
 # 出してよいか。支度の間に別の土地へ移っていたら、選び直して、その支度が済むまで待つ。待つのは1回だけなので、歩き続けても、技を放ち続けても、いつかは出る
 func _come(p: Planet, up: Vector3) -> bool:
-	if late != p and not (_berth(p, up) != Vector3.ZERO if ripe == VAST else Haunts.here(p, up, ripe)): _ripen(p, up)
-	return late != p or g.prewarm.ready(_need) or wait < -AHEAD
-# up に立つ人から見て、規格外の巨体が裾まで陸に収まる向き。まわりが海ばかりなら ZERO
-static func _berth(p: Planet, up: Vector3) -> Vector3:
-	var turn := randf() * TAU; var side := up.cross(Vector3(.3, .7, .64)).normalized()
-	for i in 8:
-		var s := side.rotated(up, turn + i * TAU / 8); var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT / p.R   # 裾の縁と、その内側も見る
-		if p.height(mid) > p.sea + 1 and range(8).all(func(j): var o := out.rotated(mid, j * TAU / 8); return [1.0, .7, .4].all(func(k): return p.height((mid + o * k).normalized()) > p.sea + 1)): return s
-	return Vector3.ZERO
+	if ripe == "": return false   # まだ探している
+	if late != p:
+		if ripe == VAST and not _scout(p, up): return false
+		if _site != Vector3.ZERO if ripe == VAST else Haunts.here(p, up, ripe): return true
+		ripe = ""; _ripen(p, up); return ripe != "" and g.prewarm.ready(_need)
+	return (g.prewarm.ready(_need) or wait < -AHEAD) and (ripe != VAST or _scout(p, up))
+# up に立つ人から見て、規格外の巨体が裾まで陸に収まる向きを _site に探す。まわりが海ばかりなら ZERO。高さを調べる数が多いので、1 コマに 1 つの向きだけ。探し終えたら true
+var _site := Vector3.ZERO; var _look := 0; var _turn := 0.0   # 見つけた向き / いくつ見たか / 見始める向き
+func _scout(p: Planet, up: Vector3) -> bool:
+	const WAYS := 16
+	if _look == 0: _turn = randf() * TAU
+	_site = _berth(p, up, _turn + _look * TAU / WAYS); _look = (_look + 1) % WAYS
+	if _site != Vector3.ZERO: _look = 0
+	return _look == 0
+# up に立つ人から turn の向きに、裾まで陸に収まればその向き。だめなら ZERO。細い入り江を見落とさないよう細かく、早く見切れるよう、とびとびに見る
+static func _berth(p: Planet, up: Vector3, turn: float) -> Vector3:
+	var s := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, turn); var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT / p.R
+	return s if p.height(mid) > p.sea + 1 and range(24).all(func(j): var o := out.rotated(mid, j * 7 * TAU / 24); return [1.0, .85, .67, .45].all(func(k): return p.height((mid + o * k).normalized()) > p.sea + 1)) else Vector3.ZERO   # 裾の縁と、その内側も見る
 static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != VAST and n not in WARDS)
 
 # me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸にだけ出る
@@ -198,7 +209,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var form := ripe; var k := Haunts.kind_of(form); ripe = ""; late = null
 		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
-		var god := k == BOSS; var vast := k == VAST; var side := _berth(p, up) if vast else up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU); var dir := (up + side * (VAST_FAR if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層は見上げる高さなので、離れて現れる
+		var god := k == BOSS; var vast := k == VAST; var side := _site if vast else up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU); var dir := (up + side * (VAST_FAR if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層は見上げる高さなので、離れて現れる
 		if side != Vector3.ZERO and p.height(dir) > p.sea + 1 and p.solid(dir) < p.height(dir) + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 590 if vast else 170 if god else 45) and not p.ruin_near(dir * p.R, 910 if vast else 560 if god else 210):
 			spawn(p, form, dir * (p.R + p.ground(dir)), -side)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
