@@ -112,6 +112,11 @@ func _yield(go: Vector3, at: Vector3, up: Vector3) -> Vector3:
 	if l < r + 2: go -= d * maxf(go.dot(d), 0)
 	return go - d * row[6] * clampf((1 - l / r) * 4, 0, 1) if l < r else go
 
+# go へ進んでも、体が海に入らないか。前と左右の、端と中ほどを見る。後ろは、もう通った所
+func _dry(p: Planet, go: Vector3) -> bool:
+	var out := go.normalized() * big() * girth; var up := pos.normalized()
+	return go.is_zero_approx() or [0.0, -.8, .8, -1.6, 1.6].all(func(a): var o := out.rotated(up, a); return p.height((pos + o).normalized()) >= p.sea and p.height((pos + o * .5).normalized()) >= p.sea)
+
 # me は人 (星の座標)
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	var up := pos.normalized(); var sz := big()
@@ -131,8 +136,8 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	held -= dt; down -= dt; brace -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
 	var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 	var dir := (pos + go * dt).normalized()
-	if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or ward == "" and p.ruin_near(pos + go * dt, room() + 50) and not p.ruin_near(pos, room() + 50) or rise <= 0 and p.solid(dir) > p.height(dir) + 1 and p.solid(up) <= p.height(up) + 1: dir = up; timer = minf(timer, 0) if not pause else timer; _go = Vector3.ZERO   # 街にも、遺構のそばにも、自然遺産の岩にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
-	pos = dir * (p.R + (p.wade(dir) if ward != "" else maxf(p.height(dir), p.sea - (sz * .5 if rise > 0 else 0.0))))   # 規格外の巨体は、海の底を踏んで歩く
+	if ward == "" and not _dry(p, go) or p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or ward == "" and p.ruin_near(pos + go * dt, room() + 50) and not p.ruin_near(pos, room() + 50) or rise <= 0 and p.solid(dir) > p.height(dir) + 1 and p.solid(up) <= p.height(up) + 1: dir = up; timer = minf(timer, 0) if not pause else timer; _go = Vector3.ZERO   # 海にも、街にも、遺構のそばにも、自然遺産の岩にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
+	pos = dir * (p.R + (p.wade(dir) if ward != "" else maxf(p.height(dir), p.sea)))
 	lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 	_bow = lerpf(_bow, BOW.get(row[1], .1) if peer else 0.0, 1 - exp(-1.1 * dt))
 	phase += dt * rate; hurt = maxf(0, hurt - dt)
