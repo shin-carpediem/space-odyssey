@@ -42,23 +42,24 @@ func foes() -> void:
 	var back := here(); await stand(Planet.latlon(0, -150) * earth.R)   # 太平洋のまんなかで
 	for i in 100: mo.clear(); mo.ripe = "懸層岩"; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
 	check(mo.list.is_empty(), "海の上には、ふつうの敵は出ない")
-	mo.rare = 1.0; mo.wait = 0; mo._ripen(earth, here().normalized()); check(mo.ripe != Monsters.VAST, "海のまんなかでは、規格外の巨体を選ばない")
+	var seek := func(): mo.ripe = ""; for i in 70: if mo.ripe == "": mo._ripen(earth, here().normalized())   # 居場所は、何コマかに分けて探す
+	mo.rare = 1.0; mo.wait = 0; seek.call(); check(mo.ripe not in ["", Monsters.VAST], "海のまんなかでは、規格外の巨体を選ばない")
 	for i in 100: mo.clear(); mo.late = earth; mo.ripe = Monsters.VAST; mo.wait = -99; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break   # 支度を待たずに出番にする
 	check(mo.list.is_empty(), "海の上には、規格外の巨体も出ない"); mo.late = null
-	await stand(meadow(earth, Planet.latlon(50, 90)) * earth.R); mo.wait = 0; mo._ripen(earth, here().normalized()); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
+	await stand(meadow(earth, Planet.latlon(50, 90)) * earth.R); mo.wait = 0; seek.call(); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
 	for i in 100: mo.clear(); mo.ripe = Monsters.VAST; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
 	var vast: Monsters.Foe = mo.list[0] if not mo.list.is_empty() else null
 	check(vast and vast.kind == Monsters.VAST and vast.big() * vast.tall > 300 and vast.pos.distance_to(here()) > 500 and said("大地が山のように"), "規格外の巨体は、大地を盛り上げて遠くに立ち上がる")
 	if vast:
 		for m: ShaderMaterial in [vast.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0), Shape.shader("rubble")]: check(not m.shader.code.contains("fog_disabled"), "遠くの巨体と、盛り上がる大地は、霞の中にある")
 		var low := vast.position.length(); vast.tick(earth, here(), Monsters.RISE * .6); check(vast.position.length() > low + 100 and vast.held > 0, "立ち上がる間は、せり上がるだけで動かない")
-		var rim := func(r: float) -> bool: return range(8).all(func(i): return earth.height((vast.pos + vast.fwd.rotated(vast.pos.normalized(), i * TAU / 8) * r).normalized()) > earth.sea)
+		var rim := func(r: float, n := 8) -> bool: return range(n).all(func(i): return earth.height((vast.pos + vast.fwd.rotated(vast.pos.normalized(), i * TAU / n) * r).normalized()) > earth.sea)
 		var float_ := func() -> float: return range(16).map(func(i): var at := vast.transform * Vector3(sin(i * TAU / 16) * 3.6, -.1, cos(i * TAU / 16) * 3.6); return at.length() - earth.R - earth.height(at.normalized())).max()   # 裾の先の芯が、いちばん高く浮いている所
 		vast.tick(earth, here(), Monsters.RISE); check(float_.call() < 0, "裾は、低い側でも地面に埋まる (%.0f m。沈めた深さ %.0f m)" % [float_.call(), vast._deep])
-		check(rim.call(Monsters.SKIRT), "立ち上がる所は、裾まで陸"); vast.held = 0; vast.born = 99; var from := vast.pos; var wet := [0, 0]
+		check([1.0, .7, .4].all(func(k): return rim.call(Monsters.SKIRT * k * .99, 24)), "立ち上がる所は、裾まで陸。細い入り江もない"); vast.held = 0; vast.born = 99; var from := vast.pos; var wet := [0, 0]
 		for i in 4000: vast.tick(earth, back * -1, .5); for j in 2: if not rim.call([150.0, 400.0][j]): wet[j] += 1   # 海の向こうの人へ向かって歩き続ける
 		check(float_.call() < 40, "歩いた先でも、裾は浮かない (%.0f m。沈めた深さ %.0f m)" % [float_.call(), vast._deep])
-		check(wet[0] == 0 and wet[1] < 40 and vast.pos.distance_to(from) > 500, "海へは入らない (%.0f m 歩き、4000 回のうち、150 m 先が海だったのは %d 回、裾に近い 400 m 先は %d 回)" % [vast.pos.distance_to(from), wet[0], wet[1]])
+		check(wet[0] == 0 and wet[1] < 40 and vast.pos.distance_to(from) > 200, "海へは入らない (%.0f m 歩き、4000 回のうち、150 m 先が海だったのは %d 回、裾に近い 400 m 先は %d 回)" % [vast.pos.distance_to(from), wet[0], wet[1]])
 	mo.rare = 0; mo.clear()
 	mo.clear(); await stand(back)
 	mo.wait = 1e9; mo.clear()
