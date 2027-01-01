@@ -18,7 +18,7 @@ function visit(banner, store, more = {}) {
 	const errs = [], page = { WebGL2RenderingContext: GL, console: { log() {}, error: x => errs.push(x) }, get localStorage() { if (!store) throw new Error("使えない"); return { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }; } };
 	Object.assign(page, more); page.window = page; GL.prototype.old = !!more.old; vm.runInNewContext(js[0], page); if (banner) page.console.log(banner);
 	const gl = new GL(), make = (...texts) => { const p = []; texts.forEach((t, i) => { const s = gl.createShader(i + 1); gl.shaderSource(s, t); gl.compileShader(s); assert.equal(gl.getShaderParameter(s, 2), true); gl.attachShader(p, s); }); gl.linkProgram(p); return p; };
-	return { gl, make, errs, say: page.console.log, lean: page.lean, whole: (...t) => assert.deepEqual(make(...t).map(s => s.done), t) };
+	return { page, gl, make, errs, say: page.console.log, lean: page.lean, whole: (...t) => assert.deepEqual(make(...t).map(s => s.done), t) };
 }
 // 空にするのは、確かめた版の Godot の、既定の形の組だけ。ほかは元の文のまま組み立てる
 let v = visit(OURS, {}); const bare = v.make(BARE, BARE); assert.ok(bare.every(s => s.done.length < 80)); assert.equal(v.lean.made, 1);
@@ -58,6 +58,21 @@ for (const t of [COLOR, DEPTH]) {
 	v = visit(OURS, {}, { old: true }); v.whole(marked(t), marked(t)); v.whole(plain(t), plain(t)); assert.deepEqual([v.lean.ahead, v.lean.asked], [false, 0]);   // 裏で組み立てられないブラウザ
 	v = visit(OURS, {}); v.make(marked(t), marked(t)); v.whole(plain(t).replace("highp", "lowpp"), plain(t).replace("highp", "lowpp")); v = visit("Godot Engine v4.9.stable.official.abc", {}); v.whole(marked(t), marked(t)); assert.equal(v.lean.asked, 0);
 }
+// Safari では、できた分だけ次を頼む。いちどに頼んでいる組は FEW つまで。頼み終わるまで、ゲームのデータを渡さない。頼めない時や、いつまでもできない時は、待たせずに始める。Chrome は待たせない
+const FEW = +js[0].match(/FEW = (\d+)/)[1], PAIRS = FEW + 12; const many = JSON.parse(JSON.stringify(table)); many[2] = []; for (let i = 0; i < PAIRS; i++) { many[0].push("// " + i); for (const color of [0, 1]) many[1].push([color, [...table[1][color][1], many[0].length - 1, 1]]); many[2].push([many[1].length - 2, many[1].length - 1]); }
+const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0 Mobile/15E148 Safari/604.1", CHROME = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+const begin = async (userAgent, { done = () => true, body = many, ext = {} } = {}) => {
+	let now = 0, got = 0, most = 0; const live = new Set(), v = visit(null, {}, { crossOriginIsolated: true, DecompressionStream, Response, navigator: { userAgent }, Date: { now: () => now }, setTimeout: (f, ms) => { now += ms * 20; setImmediate(f); }, matchMedia: () => ({ matches: false }), document: { createElement: () => ({ getContext: () => ({ getExtension: () => ext }) }), getElementById: () => ({ getContext: () => v.gl }) },
+		fetch: async url => url === "first.gz" ? { ok: !!body, body: body && new Blob([gzipSync(JSON.stringify(body))]).stream() } : { ok: true } });
+	const P = Object.getPrototypeOf(v.gl), ask = P.getProgramParameter, link = P.linkProgram; let n = 0;
+	v.gl.getProgramParameter = function (p, k) { if (k !== 0x91B1) return ask.call(this, p, k); live.add(p); most = Math.max(most, live.size); if (done(++n)) live.delete(p); return !live.has(p); };
+	const pck = v.page.fetch("index.pck").then(() => { got = v.lean.first; }); await Promise.race([pck, new Promise(ok => setTimeout(ok, 30000).unref())]); return { v, got, most, now };
+};
+let b = await begin(SAFARI, { done: n => n % 5 === 0 }); assert.equal(b.got, PAIRS); assert.ok(b.most > 1 && b.most <= FEW, b.most);
+b = await begin(SAFARI, { done: () => false }); assert.equal(b.got, FEW); assert.ok(b.now >= 30000 && b.now < 31000);
+b = await begin(SAFARI, { done: n => n % 500 === 0 }); assert.equal(b.got, PAIRS); assert.ok(b.now > 60000);   // 遅くても、進んでいる間は待つ
+for (const odd of [{ body: null }, { ext: null }]) { b = await begin(SAFARI, odd); assert.deepEqual([b.got, b.now], [0, 0]); }
+b = await begin(CHROME, { done: () => false }); assert.deepEqual([b.now, b.most], [0, 0]); await new Promise(ok => setTimeout(ok, 50)); assert.equal(b.v.lean.first, PAIRS);
 // 表がない、読めない、中身が古い、届かない時と、裏で組み立てられないブラウザでも、誤りを出さずに、いつもどおり組み立てる
 const reply = body => ({ fetch: async () => ({ ok: true, body: new Blob([body]).stream() }) }), untouched = () => assert.fail("ゲームの画面に触れた");
 for (const odd of [{ fetch: async () => ({ ok: false }) }, { fetch: async () => { throw new Error("届かない"); } }, reply("壊れた中身"), reply(gzipSync("{")), reply(gzipSync(JSON.stringify(table)).subarray(0, 60)), reply(gzipSync("[[],[],[]]")),
