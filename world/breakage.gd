@@ -483,7 +483,7 @@ static func _core(m: Material) -> Material:
 	if not m is ShaderMaterial: return m
 	var rock := func(c: Color) -> Material: var o := Themes.mat(c, 0, 0, .95, 7); o.set_shader_parameter("moss", 0.0); return o
 	var tuft := func(o: Material) -> Material: o.set_meta("tuft", true); return o
-	var file: String = m.shader.resource_path.get_file().get_basename()
+	var file: String = "works_rock" if m == Pamukkale.inner else m.shader.resource_path.get_file().get_basename()
 	if Footing.hollow(m) or m.has_meta("water"): return null   # water: 水面を、水ではない材質で描いた所 (礁湖)
 	if m.has_meta("vein"): var o: ShaderMaterial = rock.call(m.get_shader_parameter("base")); o.set_shader_parameter("vein", 1.2); return o   # 黒い中に、光の筋が細く走る
 	if m.has_meta("sand"): var o := m.duplicate(); return o   # 砂は、中まで同じ砂 (cut.gd の soft)
@@ -512,6 +512,7 @@ static func _core(m: Material) -> Material:
 		"canyon": var o := m.duplicate(); o.set_shader_parameter("base", (m.get_shader_parameter("base") as Color) * Cut.FRESH); return o   # 地層は、そのまま中へ続く
 		"cliff": var o := m.duplicate(); o.set_meta("bare", true); return o
 		"grotto", "grotto_gem": var o := m.duplicate(); o.set_shader_parameter("fresh_cut", true); return o   # 氷河の奥の水晶も、中まで同じ石
+		"works_rock": var o := m.duplicate(); o.shader = Works.ROCK; o.set_shader_parameter("raw", 1.0); return o   # 丘の中の岩 (pamukkale.gd)。外の光が届かない
 		"gem": m.set_meta("gem", true); return m   # 水晶は、中まで同じ石
 		"lava": var o := Themes.mat(Color(.2, .18, .17), 0, 0, .95, 7); o.set_meta("deep", true); o.set_shader_parameter("moss", 0.0); return o   # 皮の下は、冷えた黒い岩
 		"ice": return _frozen(Color(.42, .7, .86))   # 氷河の肌は、頂点の色で雪と土砂を分けるので、割れ口にはそのまま使えない

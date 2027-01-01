@@ -26,11 +26,13 @@ class Rock:
 		node = n; _twin = twin; _turns = base != null; kind = Wonders.kind_of(base if base else n); seat = base.transform if base else n.transform; unseat = seat.affine_inverse()
 		if base: _pose = n.transform
 		turned(); _frame()
-	func turned() -> void: at = seat * node.transform if _turns else seat; inv = at.affine_inverse()
+	func turned() -> void:
+		at = seat * node.transform if _turns else seat; inv = at.affine_inverse()
+		if _turns and node.has_meta("roam"): _pose = node.transform; _frame()   # 場所も動く物 (works.gd の受け台)
 	func _frame() -> void:
 		box = node.mesh.get_aabb()
 		if _turns: var r := Vector2(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z)).length(); box = _pose * AABB(Vector3(-r, box.position.y, -r), Vector3(r * 2, box.size.y, r * 2))
-		high = seat.origin.length() + box.end.y + 8; mid = seat * box.get_center(); wide = box.size.length() / 2 + 60
+		high = seat.origin.length() + box.end.y + 8; mid = seat * box.get_center(); wide = box.size.length() / 2 + (1 if _turns else 60)   # 回る部分は、回りきる範囲の囲みを持つので、きっちり測れる
 
 	# 立つ面を読む。頂点は表の糸で写し取り、並べ替えと木作りは裏の糸に任せる。wait なら、いま要るので、その場で読む (裏の糸は地形で埋まっていることがあり、待つと何百 ms も止まる)
 	func read(wait: bool) -> void:
@@ -120,6 +122,7 @@ func _init(nodes: Array, radius: float) -> void:
 func _add(q: Rock, first: Dictionary) -> void:
 	first.get_or_add(q.node.mesh, q); rocks.append(q); var c := q.mid; var r := q.box.size.length() / 2 + 60; var lo := Vector3i(((c - Vector3.ONE * r) / CELL).floor()); var hi := Vector3i(((c + Vector3.ONE * r) / CELL).floor())
 	for x in range(lo.x, hi.x + 1): for y in range(lo.y, hi.y + 1): for z in range(lo.z, hi.z + 1): _cells.get_or_add(Vector3i(x, y, z), []).append(q)
+func join(m: MeshInstance3D, n: MeshInstance3D, first: Dictionary) -> void: _add(Rock.new(m, first.get(m.mesh), n), first); _eye = Vector3.INF   # あとから付いた、n の回る部分。近いかは、次のコマに測り直す
 func drop() -> void: for q in rocks: q.drop()
 
 # 近い岩の面を読み、読み終えた面を受け取り、形の変わった岩を読み直す。eye: 目の位置 (星の座標)
@@ -172,7 +175,7 @@ func _over(dir: Vector3, foot: float) -> Array:   # [高さ, 当たった所, �
 	for q: Rock in _by(dir * minf(foot, _level)):
 		if not q.over(dir): continue
 		var h := q.under(dir, foot)
-		if h and (best.is_empty() or h[0] > best[0]): best = [h[0] + Wonders.wet(q.kind, h[1].position), h[1], q]
+		if h and (best.is_empty() or h[0] > best[0]): best = [h[0] + (0.0 if q._turns else Wonders.wet(q.kind, h[1].position)), h[1], q]
 	return best
 
 # 足の高さ foot の体が立つ面の高さ。foot を省くと、いちばん上の面。岩がなければ NONE
@@ -196,8 +199,8 @@ func tread(pos: Vector3) -> String:
 	var h := _over(pos.normalized(), pos.length()); return Wonders.tread(h[2].kind, h[2].node.mesh, h[1], h[2].skin(h[1].face_index)) if h and h[0] > pos.length() - .3 else ""
 
 # from から way へ far m のあいだで、はじめに当たる所までの距離。当たらなければ far
-func reach(from: Vector3, way: Vector3, far: float) -> float:
-	for q: Rock in rocks + field if far > 60 else _by(from, far):
+func reach(from: Vector3, way: Vector3, far: float, among: Variant = null) -> float:   # among: 当たりうる岩が分かっていれば、それだけを見る
+	for q: Rock in among if among != null else rocks + field if far > 60 else _by(from, far):
 		var c := q.mid; if c.distance_to(from) > q.wide + far or Geometry3D.get_closest_point_to_segment(c, from, from + way * far).distance_to(c) > q.wide: continue
 		var hit := q.cast(from, way); if not hit.is_empty(): far = minf(far, from.distance_to(q.at * (hit.position as Vector3)))
 	return far
@@ -209,9 +212,10 @@ func sight(from: Vector3, to: Vector3, margin: float) -> Vector3:
 # まわりの岩から margin 離れるまで、横へずらす
 func room(at: Vector3, margin: float) -> Vector3:
 	var up := at.normalized(); var x := up.cross(Vector3(.3, .8, .5)).normalized()
-	for i in 3:
+	var some := _by(at, margin).filter(func(q: Rock) -> bool: return q.mid.distance_to(at) < q.wide + margin * 5)   # 八方へ何度も尋ねるので、届かない岩は先に除く
+	for i in 3 if some else 0:
 		var least := margin; var way := Vector3.ZERO
-		for k in 8: var d := x.rotated(up, k * TAU / 8); var got := reach(at, d, margin); if got < least: least = got; way = d
+		for k in 8: var d := x.rotated(up, k * TAU / 8); var got := reach(at, d, margin, some); if got < least: least = got; way = d
 		if way == Vector3.ZERO: break
 		at = sight(at, at - way * (margin - least), .05)
 	return at

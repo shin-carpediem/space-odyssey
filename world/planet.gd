@@ -1275,6 +1275,7 @@ func _make_ruin(dir: Vector3) -> void:
 
 # pos (星の座標) を、いちばん近い石室から見た位置にする: [遺構, 石室の中の座標, 中心軸からの距離]。近くになければ空
 var caves: Array[Cave] = []   # 自然遺産の中の空洞 (cave.gd)
+var works: Works   # パムッカレの丘の中の仕掛け
 var pits: Array[Cave.Pit] = []   # 空洞のために、遺産の下で掘り下げた地面 (cave.gd)
 var dwellers := []            # そこに棲む相手: [空洞, 作る関数 (Game, Planet, Cave, 鍵) -> Denizen, 描き方の支度の列を返す関数 (なくてもよい。頼んだら外す)] (monsters.gd の _dwell)
 func cave_at(pos: Vector3) -> Cave: var i := caves.find_custom(func(c: Cave) -> bool: return c.into(pos) >= 0); return caves[i] if i >= 0 else null

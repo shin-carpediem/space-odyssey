@@ -63,7 +63,7 @@ func cast() -> void:
 	if haven.hold(me, need, func(cities, waited): _release(spell, out, cities, waited)): _brace()
 
 # 街の中では、どの技も使えない。始まっていた技は続く
-func hushed() -> bool: return is_instance_valid(g.near) and g.near.cities.any(func(c): return c.holds(_eye()))
+func hushed() -> bool: return is_instance_valid(g.near) and (g.near.cities.any(func(c): return c.holds(_eye())) or g.near.works != null and g.near.works.town(_eye()))
 var hush := 0.0              # 技の印がどれだけ鎮まって見えるか (0〜1)。画面の印とボタンが読む
 
 # 街の中で技を使おうとしたとき: 手もとに集まりかけた光が、粒にほどけて消える

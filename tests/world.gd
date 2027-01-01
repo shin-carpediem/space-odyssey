@@ -40,7 +40,7 @@ func run() -> void:
 	check(w.size() == 24 and range(Wonders.KINDS.size()).all(func(i): return Wonders.SITES.any(func(s): return s[3] == Wonders.KINDS.keys()[i] and s[0] in kept)), "残すのは24か所で、14の種類がすべてある")
 	check(Wonders.GONE.all(func(g): return Wonders.SITES.any(func(s): return s[0] == g)), "やめた遺産も一覧に行を残し、残る物の向きと場所を変えない")
 	check(w.all(func(n): return not p.in_city(n.position.normalized(), n.get_meta("r")) and not p.ruin_near(n.position, n.get_meta("r") + 100)), "街や遺構とは重ならない")
-	check(w.all(func(n): var k: Array = Wonders.KINDS[Wonders.SITES.filter(func(s): return s[0] == n.get_meta("name"))[0][3]]; var h := p.natural_height(n.position.normalized()); return k[0] == 0 or (k[0] > 0) == (h > p.sea)), "陸のものは陸に、海のものは海にある")
+	check(w.all(func(n): var k: Array = Wonders.KINDS[Wonders.SITES.filter(func(s): return s[0] == n.get_meta("name"))[0][3]]; var h := p._plain_height(n.position.normalized()); return k[0] == 0 or (k[0] > 0) == (h > p.sea)), "陸のものは陸に、海のものは海にある")
 	var hem := func(who: String) -> Array:   # 地面の際 (y 0〜4) の頂点の色
 		var arr: Array = w.filter(func(n): return n.get_meta("name") == who)[0].mesh.surface_get_arrays(0); var got := []
 		for i in arr[Mesh.ARRAY_VERTEX].size(): if arr[Mesh.ARRAY_VERTEX][i].y > 0 and arr[Mesh.ARRAY_VERTEX][i].y < 4: got.append(arr[Mesh.ARRAY_COLOR][i])
@@ -167,7 +167,7 @@ func run() -> void:
 	title = "山の谷と尾根"
 	# 街・遺構・扉・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない
 	var still_ground := func(at: Vector3, r: float) -> bool: return range(9).all(func(q): var d := (at.normalized() + at.normalized().cross(Vector3(.3, .8, .5)).normalized().rotated(at.normalized(), q * TAU / 8) * (r if q else 0.0) / p.R).normalized(); return p.natural_height(d) == p._plain_height(d))
-	check(p.cities.all(func(c): return still_ground.call(c.center, Array(c._brink).min() - 2)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q.node == n) or p.pits.any(func(q): return q.dir.is_equal_approx(n.position.normalized())) or still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない (滝つぼは別)")
+	check(p.cities.all(func(c): return still_ground.call(c.center, Array(c._brink).min() - 2)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q.node == n) or p.pits.any(func(q): return q.dir.is_equal_approx(n.position.normalized())) or still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない (滝つぼと、遺産の中の空洞は別)")
 	check(p.doors.all(func(n): return absf(n.position.length() - p.R - p.height(n.position.normalized())) < .01), "扉は地面に立つ")
 	var hidden := []
 	for n in p.wonders:   # 扉の足もと・まん中・まわりの真上に、岩も水もない

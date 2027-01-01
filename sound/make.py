@@ -394,6 +394,8 @@ def soft(sec, lo, hi, chord, a):   # 物の当たりがない、やわらかな�
 def mend_rise(): return soft(2.6, 90, 320, (98, 98.7, 147), .5) * hump(int(2.6 * SR), .7)   # 塵が浮く
 def mend_flock(): return (soft(3.2, 110, 420, (rng.uniform(104, 122), rng.uniform(150, 170), 219), .45) + rubble(3.2, 26, lambda k: .2, (.8, 1.5))[::-1]) * hump(int(3.2 * SR), .5)   # 集まる。半分ずつ重ねて続ける
 def mend_set(): return sink(.5, rng.uniform(98, 132), .75, 11, .8, .018) + knock(.5, 15, .5, rng.uniform(.85, 1.3)) * np.minimum(t_of(.5) / .02, 1) + grit(.5, 150, 520, die(16, .02), .3)   # 塊が一つ、収まる
+def toll():   # 折りたたまれた薄い金物が、床に落ちて一度だけ鳴る。板の鳴りは、整数倍に並ばない
+    t = t_of(2.4); return sum(a * np.sin(TAU * 1174.7 * k * t + i) * np.exp(-t * d) for i, (k, a, d) in enumerate(((1, 1, 2.2), (1.004, .5, 2.0), (2.32, .5, 4.5), (4.25, .22, 9), (5.6, .1, 16)))) * np.minimum(t / .001, 1) + knock(2.4, 60, .25)
 def mend_end(): return sink(2.6, 92, .8, 1.9, .9, .05) + soft(2.6, 80, 300, (98, 98.5, 147), .35) * np.exp(-t_of(2.6) * 1.2) * np.minimum(t_of(2.6) / .08, 1)   # 大地が落ち着く
 
 
@@ -432,7 +434,7 @@ LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, fall_low, fall_high,
     machine, crystal, None, None,
     None, lava, None, None]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
-SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1}   # 技の音と、違う形の数
+SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1, toll: 1}   # 技の音と、違う形の数
 
 
 def tune(name, **keys):
