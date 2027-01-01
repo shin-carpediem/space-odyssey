@@ -31,7 +31,7 @@ func _enter_tree() -> void:
 	_p = get_parent() as Planet
 	if not _p: return
 	var mi: MeshInstance3D = find_children("*", "MeshInstance3D", true, false)[0]; var m: ShaderMaterial = mi.get_surface_override_material(0).duplicate(); Beasts.dye(m, _p, pos.normalized(), form); _dirt = Clods.dirt(_p, pos.normalized(), form); mi.set_surface_override_material(0, m); skin = m
-	_go_from = (_a * 1.0).slerp(_b, -.6); _trip = 2.4; _way = 0
+	_go_from = _a.slerp(_b, -.6); _trip = 2.4; _way = 0
 func _exit_tree() -> void: _close()
 
 # 道のりが u の所の、星の座標での位置
@@ -66,10 +66,12 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 func _burst(p: Planet) -> void:
 	if _prey == 3: _prey = 4; _landed = false; if is_instance_valid(_mark): Omen.disc(_mark, p, Assault._ground(p, _b), LAND, Color(row[3]), _len / row[6]); Beasts.dim(_mark)   # 落ちる所も、先に光る
 	state = OUT; _s = 0; _passed = [0, 0]; _ga = p.ground(_a); _gb = p.ground(_b); _dust.clear()
-	if _ridge: _ridge.settle(); _ridge = null
+	_sink_ridge()
 	for d in [_a, _b]:
 		var c := Clods.mouth(p, d, big() * .62); _mouths.append(c)
 		var s := Clods.plume(big() * .75, Beasts.soils(p, d)[0].lerp(Color(.5, .46, .4), .35)); s.transform = Transform3D(Fx.toward(d), d * (p.R + p.ground(d))); s.emitting = false; p.add_child(s); _dust.append(s)
+
+func _sink_ridge() -> void: if _ridge: _ridge.settle(); _ridge = null
 
 func _close() -> void:   # 割れた口は沈み、土煙は薄れて消える
 	for c in _mouths: if is_instance_valid(c): c.settle.call_deferred()
@@ -81,7 +83,7 @@ func _close() -> void:   # 割れた口は沈み、土煙は薄れて消える
 
 # 次に跳ぶ所。人が見渡せる隔たりで、横腹を見せる向き。だめなら、潜ったまま少し待って探し直す
 func _next(p: Planet, me: Vector3) -> void:
-	if _ridge: _ridge.settle(); _ridge = null
+	_sink_ridge()
 	var from := pos.normalized(); if _prey == 4: _prey = 0
 	if _prey == 1 and _chase(p, me): return
 	_prey = 0; if born > (STAY if hp >= row[5] else STAY * 3): leaving = true   # 人に追いつく速さなので、時が来たら自分から去る。去らないと、次の敵が現れない
@@ -108,7 +110,7 @@ func _chase(p: Planet, me: Vector3) -> bool:
 
 # 人のいる所を芯に決め、輪に囲む。芯はもう動かない。輪の中の地面が割れて光がもれ、強まりきると飛び出す
 func _circle(p: Planet, me: Vector3) -> void:
-	var m := me.normalized(); if _ridge: _ridge.settle(); _ridge = null
+	var m := me.normalized(); _sink_ridge()
 	if not fits(p, m, Vector3.ZERO): _prey = 0; _next(p, me); return
 	var x := pos.slide(m).normalized(); if x.length() < .5: x = Fx.toward(m).x
 	for i in 16:   # 落ちる所。街や海なら、向きを変える
