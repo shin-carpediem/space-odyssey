@@ -1,5 +1,5 @@
 extends "res://tests/shot/beside.gd"
-# 敵のいる場面に留まりつづける。版どうしの重さを交互に測るため (支度が済んだら READY)。 ?scene=foestay&TOUCH=1&K=懸層岩&H=昼
+# 敵のいる場面に留まりつづける。版どうしの重さを交互に測るため (支度が済んだら READY)。 ?scene=foestay&TOUCH=1&K=懸層岩
 # K は敵の名か、溝 (刻まれた跡のそば) か、一撃 (番が来るたびに放つ。window.__turn)
 var line: Array[Vector3] = []; var felled := []; var spot := Vector3.ZERO; var stage_: Node3D
 
@@ -10,11 +10,11 @@ func run(stage: ShotStage) -> void:
 		await t.until(func(): return p.pending.is_empty() and p.done.is_empty(), 60); g.magic._break(p, p.things_near(base, 260).filter(func(q): return q.kind != Fragile.BUILDING), false); await t.secs(1)
 	g.monsters.clear(); var f: Node3D
 	if who in Monsters.WARDS:
-		var n := p.ruins[0]; await t.stand(n.position + n.basis.z * 21); sun(t.arg("H") == "夜"); await t.look(n.position + n.basis.y * 7); await t.secs(1)
+		var n := p.ruins[0]; await t.stand(n.position + n.basis.z * 21); sun(); await t.look(n.position + n.basis.y * 7); await t.secs(1)
 		for q in g.monsters.list: q.free()
 		g.monsters.list.clear(); f = Ward.new(g, p, n, who, "%d:%d:0" % [p.sys_id, p.body.index]); p.add_child(f); g.monsters.list.append(f)
 	else:
-		sun(t.arg("H") == "夜"); var d: Vector3 = (base + face * FAR.get(who, 75.0)).normalized(); f = g.monsters.spawn(p, who, d * (p.R + p.ground(d)), -face)
+		sun(); var d: Vector3 = (base + face * FAR.get(who, 75.0)).normalized(); f = g.monsters.spawn(p, who, d * (p.R + p.ground(d)), -face)
 	if who == "山嶽": f.rise = 0; f.held = 0   # 立ち上がりを待たない
 	spot = f.pos; calm(f); var eye := func(): await aim(f, 1)   # 敵が出来てから。先に作ると、空の敵を覚えてしまう
 	for i in 180: calm(f); await eye.call(); await t.process_frame

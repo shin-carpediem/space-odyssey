@@ -7,7 +7,6 @@ render_mode cull_back;
 // 氷河の氷 (world/icefield.gd)。上向きの面には雪が積もり、切り立った面には青い氷と、年ごとの雪の層が見える。割れ目は奥ほど青く暗い
 // 頂点の色: r 空の見え方 (割れ目の底で 0) / g 流れに沿って運ばれる土砂の帯 / b 融け水で濡れた所
 uniform vec4 base:source_color=vec4(1.0);
-global uniform vec3 sky_up; global uniform vec3 air_sun;
 varying vec3 p; varying vec3 n;
 void vertex(){ p=VERTEX; n=NORMAL; if(dent_n>0) VERTEX+=dent_local(MODEL_MATRIX); }
 #include "ice.gdshaderinc" // この場所に置く。組み上がる文の並びが、先に組み立てる表 (web/first.gz) と同じになる
@@ -26,9 +25,9 @@ void fragment(){
 	float drift=vnoise(p*vec3(1.1,0.6,3.2)+g*3.0); vec3 white=vec3(0.44,0.49,0.56)*mix(0.86,1.05,g)*(0.93+0.12*drift);
 	if(near>0.0) white*=mix(1.0,0.90+0.2*vnoise(p*42.0),near*0.7); // 雪の粒
 	c=mix(c,white,snow); c=mix(c,mud,clamp(dirt,0.0,1.0)*mix(0.88,0.6,snow)*smoothstep(0.1,0.5,open)); c=mix(c,mud*0.75,COLOR.b); snow*=1.0-COLOR.b; // 濡れた土砂
-	float shine=(1.0-snow)*(1.0-clamp(dirt,0.0,1.0)); float day=smoothstep(-0.1,0.35,dot(sky_up,air_sun));
+	float shine=(1.0-snow)*(1.0-clamp(dirt,0.0,1.0));
 	vec2 rise=(b3.yz*0.9+s3.yz*0.13*mid*(1.0-0.6*near))*(1.0-0.85*snow); float h=drift*0.05*snow*mid+fine*0.02*near*(1.0-snow);
 	ALBEDO=enc(c); ROUGHNESS=mix(mix(0.85,0.25+0.5*small,COLOR.b),0.36+0.3*small,shine); SPECULAR=mix(0.25,0.5,shine); METALLIC=0.0;
-	EMISSION=enc(blue*0.10*day*shine*wall); // 氷の中を抜けてくる光
+	EMISSION=enc(blue*0.10*shine*wall); // 氷の中を抜けてくる光
 	NORMAL=tilt(NORMAL,VERTEX,rise+vec2(dFdx(h),dFdy(h)));
 }
