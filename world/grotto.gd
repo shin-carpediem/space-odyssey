@@ -11,8 +11,8 @@ static func plot(s: float, gate: float) -> int: return PLOTS - 1 if s > gate - 1
 static var _mesh: ArrayMesh
 static func mesh() -> ArrayMesh:
 	if _mesh == null:
-		_mesh = load(FILE); _mesh.set_meta("lining", 2); for i in 2: _mesh.surface_set_material(i, Icefield.skin())
-		_mesh.surface_set_material(2, Shape.shader("grotto", {"facets": load("res://world/facets.png"), "ground": load("res://world/ground.png"), "stones": stones(), "posts": _mesh.get_meta("spots").posts, "gate": _mesh.get_meta("spots").gate})); _mesh.surface_set_material(3, _gem({"gate": _mesh.get_meta("spots").gate}))
+		_mesh = load(FILE); var spots: Dictionary = _mesh.get_meta("spots"); _mesh.set_meta("lining", 2); for i in 2: _mesh.surface_set_material(i, Icefield.skin())
+		_mesh.surface_set_material(2, Shape.shader("grotto", {"facets": load("res://world/facets.png"), "ground": load("res://world/ground.png"), "stones": stones(), "posts": spots.posts, "gate": spots.gate})); _mesh.surface_set_material(3, _gem({"gate": spots.gate}))
 	return _mesh
 static func stones() -> PackedVector3Array: return PackedVector3Array(([Gem.LOW.stone[1]] + Gem.HIGH.stone).map(func(c): return Shape.v3(c)))
 static func _gem(q: Dictionary) -> ShaderMaterial: return Shape.shader("grotto_gem", {"facets": load("res://world/facets.png"), "stones": stones()}.merged(q))
@@ -110,9 +110,10 @@ class Glitter extends Node3D:
 	func ring(i: int, at: Vector3, force: float) -> void:
 		var semi: int = NOTES.filter(func(n): return float(_all[i][2]) >= n[0])[0][1]; p.rang.emit("chime", cave.node.transform * at, .55 * force, pow(2, semi / 12.0))
 		if _quiet > 0: return
-		_quiet = REST; waves.append([float(_all[i][4]), 0.0, force, at, false]); if waves.size() > 3: waves.pop_front()
+		_quiet = REST; _send(float(_all[i][4]), force, at)
+	func _send(from: float, force: float, at: Vector3) -> void: waves.append([from, 0.0, force, at, false]); if waves.size() > 3: waves.pop_front()
 	# 大空洞の真ん中から、部屋じゅうが一度に大きく鳴る
-	func toll(force: float) -> void: waves.append([float(spots.gate) + 30, 0.0, force, spots.heart, false]); if waves.size() > 3: waves.pop_front()
+	func toll(force: float) -> void: _send(float(spots.gate) + 30, force, spots.heart)
 	func _flow(dt: float) -> void:
 		_quiet -= dt; _hush -= dt; if waves.is_empty(): return
 		for w in waves:
