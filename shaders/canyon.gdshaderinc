@@ -12,7 +12,7 @@ float inner(vec3 p){
 	return deep;
 }
 const vec3 SUN=vec3(0.6987,0.6189,0.3593); const float TOP=14.6; const vec4 SLIT=vec4(-14.0,-57.0,3.0,7.5); // 天井の裂け目の光の来る向き / 裂け目の [x, z, 半幅, 半分の長さ] (canyon.py と同じ)
-float daytime(){ return smoothstep(-0.14,0.25,dot(air_sun,sky_up)); }
+float daytime(){ return 0.0; } // 世界に夜はないが、洞窟の中は、月明かりのような青い暗さのまま
 vec3 daylit(){ return mix(vec3(0.12,0.17,0.27),vec3(0.50,0.56,0.62)*(1.0-0.4*wetness),daytime()); }
 vec3 shaftlight(){ return mix(vec3(0.50,0.72,1.15),vec3(2.3,2.0,1.6)*(1.0-0.55*wetness),daytime()); } // 昼は日の光、夜は月明かり
 // 裂け目から落ちる光の帯の中なら 1。帯は、奥の壁を右上から左下へ斜めによぎる
