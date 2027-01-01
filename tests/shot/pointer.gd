@@ -32,7 +32,7 @@ func wall() -> void:   # 息をする壁
 	var i := c.path.size() / 2; var mid := Vector3(c.path[i].x, c.path[i].y, c.path[i].z)
 	await see("壁1道の途中", foot.call(mid), n.transform * (back + Vector3.UP * 3), 0, 0, 2); await see("壁2部屋の背中側", foot.call(back + Vector3(0, 0, 8)), n.transform * back, 165); await see("壁3部屋の奥を見る", foot.call(back + Vector3(0, 0, 8)), n.transform * back)
 func crypt() -> void:
-	var n: Node3D = p.ruins[0]; p.scars.wards.clear(); sun(n.position, 45); await t.stand(n.position + n.basis.z * 60); await t.secs(2)
+	var n: Node3D = p.ruins[0]; g.monsters._back.clear(); sun(n.position, 45); await t.stand(n.position + n.basis.z * 60); await t.secs(2)
 	var heart := n.position + n.basis.y * 8
 	for q in [["石1正面", 0, 0], ["石2背中側", 175, 0], ["石3左にいる", -70, 0], ["石4見上げ", 0, -70], ["石5見下ろし", 0, 70]]: await see(q[0], n.position + n.basis.z * 25, heart, q[1], q[2])
 func field() -> void:

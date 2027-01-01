@@ -13,7 +13,7 @@ func run() -> void:
 
 func at(z: float, x := 0.0) -> Vector3: return n.position + n.basis.z * z + n.basis.x * x
 func rouse(k: String) -> void:
-	p.scars.wards.clear(); g.monsters.clear(); await stand(at(20)); w = Ward.new(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); g.monsters.planet = p; p.add_child(w); g.monsters.list.append(w); w.asleep = false; await frames(2)
+	g.monsters._back.clear(); g.monsters.clear(); await stand(at(20)); w = Ward.new(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); g.monsters.planet = p; p.add_child(w); g.monsters.list.append(w); w.asleep = false; await frames(2)
 
 func chamber() -> void:
 	title = "石室"; await stand(at(60)); await secs(1)
@@ -88,7 +88,7 @@ func fight(k: String) -> void:
 	eq(seen.map(func(q): return q[0]).reduce(func(a, q): return a if a[-1] == q else a + [q], [0]), [0, 1, 2, 3], "殻は三段の順に砕ける")
 	eq(w.moves, 2, "倒れるまでに、砕けるたび大技を見せる"); check(warned / 2 > 1.5, "前ぶれは避けられる長さ %.1f 秒" % (warned / 2))
 	check(t > 6 and t < 20, "長引かない %.1f 秒" % t)
-	check(p.scars.wards.size() == 1, "倒した番人は記録に残る"); await secs(Ward.FALL + .5)
+	await frames(1); check(g.monsters._back.size() == 1, "倒した番人を覚えている"); await secs(Ward.FALL + .5)
 	check(not is_instance_valid(w) and n.get_child_count() > 0 and not n.get_children().any(func(c): return c is MultiMeshInstance3D and c.material_override and c.material_override.shader.resource_path.ends_with("ward.gdshader")), "崩れ落ちたあとに、殻のかけらを残さない")
 	await rouse(k); for i in 2: g.monsters._hit(w, 1.0, i)
 	eq(w.stage, 1, "弱い技でも、二度当てれば一段砕ける")

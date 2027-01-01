@@ -23,7 +23,7 @@ func save() -> void:
 	_due = -1.0
 	if not save_enabled: return
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
-	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "broken": scars.broken, "wards": scars.wards, "craters": scars.craters, "trenches": scars.trenches, "wrecks": scars.wrecks, "bites": scars.bites}))
+	var ok := f != null and f.store_string(JSON.stringify({"version": VERSION, "broken": scars.broken, "craters": scars.craters, "trenches": scars.trenches, "wrecks": scars.wrecks, "bites": scars.bites}))
 	if f: f.close()
 	if ok:   # 書き切れたものだけを本番にし、ひとつ前を控えに残す
 		if FileAccess.file_exists(SAVE): DirAccess.rename_absolute(SAVE, SAVE + ".bak")
@@ -55,7 +55,6 @@ func restore() -> void:
 	var pick := func(k: String, normal): return j[k] if typeof(j.get(k)) == typeof(normal) else normal
 	scars.broken = pick.call("broken", {})
 	for id in scars.broken.keys(): if id.begins_with(City.MARK): scars.broken.erase(id)   # 街は壊れない。街が壊れえた頃の記録は、元の姿に戻す
-	scars.wards = pick.call("wards", {})
 	scars.craters = pick.call("craters", {})
 	scars.trenches = pick.call("trenches", {})
 	scars.wrecks = pick.call("wrecks", {})

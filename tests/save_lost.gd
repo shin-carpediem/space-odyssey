@@ -8,7 +8,7 @@ func run() -> void:
 	for i in range(p.cities.size(), p.lots.size()): for k in 40: broken["%s1:%d:%d:%d" % [City.MARK, p.body.index, i, k]] = true
 	write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true, "9": true}, "broken": broken, "wards": {"1:%d:0" % p.body.index: true}, "craters": {p._crater_key(): pits}, "wrecks": {}}))
 	await boot(true, false); p = planet("火星")
-	eq(g.progress.scars.broken, {"rock:1:2:3:4:1": true}, "なくなった街の壊れた物の記録は消え、外のものは残る"); check(g.progress.scars.wards.size() == 1 and p.craters.size() == pits.size() and p.dip(gone[0]) < -5, "扉、跡地の穴の記録は残る")
+	eq(g.progress.scars.broken, {"rock:1:2:3:4:1": true}, "なくなった街の壊れた物の記録は消え、外のものは残る"); check(p.craters.size() == pits.size() and p.dip(gone[0]) < -5, "跡地の穴の記録は残る")
 	var from := g.walker.pos - g.near.position; await hold([KEY_W], 2.0); var at := g.walker.pos - g.near.position
 	check(g.mode == g.Mode.WALK and g.near.body.name == "地球" and from.distance_to(at) > 3 and absf(at.length() - g.near.R - g.near.wade(at.normalized())) < 1, "地面を普通に歩き始められる (%.1f m)" % from.distance_to(at))
 	title = "途中で読み込み直された時"   # 控えを取り、開き直した所へ置く。控えの出し入れ (ブラウザ) は、ここには無い

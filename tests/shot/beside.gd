@@ -12,7 +12,7 @@ func run(stage: ShotStage) -> void:
 		for k in t.arg("KINDS", "懸層岩,巨神,石番兵").split(","):
 			g.monsters.clear(); var f: Monsters.Foe
 			if k in Monsters.WARDS:
-				var n := p.ruins[0]; p.scars.wards.clear(); await t.stand(n.position + n.basis.z * 21); sun(day == "夜"); await t.look(n.position + n.basis.y * 7); await t.secs(1)
+				var n := p.ruins[0]; g.monsters._back.clear(); await t.stand(n.position + n.basis.z * 21); sun(day == "夜"); await t.look(n.position + n.basis.y * 7); await t.secs(1)
 				for q in g.monsters.list: q.free()
 				g.monsters.list.clear(); f = Ward.new(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); p.add_child(f); g.monsters.list.append(f)
 			else:

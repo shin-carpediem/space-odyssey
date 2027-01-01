@@ -50,7 +50,7 @@ func cleave(job: String, day: String) -> void:
 		await t.stand((mid * p.R + q[1]).normalized() * p.R); await t.look((mid * p.R + q[2]).normalized() * (p.R + p.ground((mid * p.R + q[2]).normalized()))); await t.secs(1.5); await t.shot("%s_%s_%s" % [job, day, q[0]])
 
 func ward(k: String, day: String) -> void:
-	var n := p.ruins[0]; p.scars.wards.clear(); await t.stand(n.position + n.basis.z * 24); b.sun(day == "夜"); await t.look(n.position + n.basis.y * 5); await t.secs(1)
+	var n := p.ruins[0]; g.monsters._back.clear(); await t.stand(n.position + n.basis.z * 24); b.sun(day == "夜"); await t.look(n.position + n.basis.y * 5); await t.secs(1)
 	for q in g.monsters.list: q.free()
 	g.monsters.list.clear(); var f := Ward.new(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); p.add_child(f); g.monsters.list.append(f); await t.secs(1.5); f.asleep = false; f.slam = 1e9; await t.secs(3)
 	await t.look(f.pos + f.pos.normalized() * f.big() * 1.2); clock = 0; var me := t.here(); f._warn(me); var i := 1; var back := n.position + n.basis.z * 30 + n.basis.x * 6

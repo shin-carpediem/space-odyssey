@@ -113,30 +113,34 @@ static func _clods() -> Array:   # 色の赤は、割れ目の深さ
 
 static func guard(p: Planet, i: int) -> String: return WARDS[(p.body.seed + i) % WARDS.size()]   # i 番目の遺構の番人
 
+# 決まった場所に棲む相手 (遺構の番人と、洞窟などの Denizen) は、倒しても AGAIN 秒たてば、また静かにそこにいる。遊んでいる間だけ覚えていて、セーブには残さない
+const AGAIN := 600.0
+var _back := {}; var _clock := 0.0   # 倒した相手の鍵 -> また現れる時刻 / 数えた秒
+# 倒されていて、まだ戻らないか。inside: そこに人がいる。その間は、時がたっても戻らない。目の前に急に現れないように
+func fallen(key: String, inside := false) -> bool: return _back.has(key) and (inside or _clock < _back[key])
+
 # 遺構の輪の中心に、番人が像のように眠っている。近づくか打つと目を覚ます
 func _wards(p: Planet, me: Vector3, dt: float) -> void:
 	var beside := false
 	for i in p.ruins.size():
 		var n := p.ruins[i]; var key := "%d:%d:%d" % [p.sys_id, p.body.index, i]
 		if n.position.distance_to(me) > 260: continue
-		var here := list.any(func(f): return f.ward == key and (f.dying < 0 or p.scars.wards.has(key)))
-		beside = true; if p.scars.wards.has(key) and not here: Crypt.tell(n, Vector4.ZERO, Vector3.ZERO, move_toward(Crypt.lines, 1.9, dt * .7))   # 番人のいなくなった石室は、壁の光の筋が静かに明るくともる
-		if p.scars.wards.has(key) or here: continue
-		var f := Ward.new(g, p, n, guard(p, i), key)
+		var here := list.any(func(f): return f.ward == key); var off := fallen(key, n.position.distance_to(me) < 60)   # 60: 敷居の外まで
+		beside = true; if off and not here: Crypt.tell(n, Vector4.ZERO, Vector3.ZERO, move_toward(Crypt.lines, 1.9, dt * .7))   # 番人のいなくなった石室は、壁の光の筋が静かに明るくともる
+		if off or here: continue
+		_back.erase(key); var f := Ward.new(g, p, n, guard(p, i), key)
 		p.add_child(f); list.append(f); f.tick(p, n.position + n.basis.z, 0)
 	if not beside: Crypt.leave()
 
-# 洞窟などに棲む相手 (denizen.gd)。入口か部屋に近づくと、静かな姿でそこにいる。離れれば片づける。倒しても、AGAIN 秒たてばまた現れる
-const AGAIN := 600.0; const REACH := 260.0; const AFAR := 1500.0   # また現れるまでの秒 / 現れる近さ / そこの描き方の支度を始める近さ
-var _back := {}; var _clock := 0.0   # 倒した相手: また現れる時刻 / 数えた秒
+# 洞窟などに棲む相手 (denizen.gd)。入口か部屋に近づくと、静かな姿でそこにいる。離れれば片づける
+const REACH := 260.0; const AFAR := 1500.0   # 現れる近さ / そこの描き方の支度を始める近さ
 func _dwell(p: Planet, me: Vector3, dt: float) -> void:
-	_clock += dt
 	for i in p.dwellers.size():
 		var c: Cave = p.dwellers[i][0]; var key := "cave:%d" % i; var far := minf(me.distance_to(c.mouth), c.into(me) if c.into(me) >= 0 else INF); var here := list.filter(func(f): return f.ward == key)
 		if far < AFAR and p.dwellers[i].size() > 2: g.prewarm.also(p.dwellers[i].pop_back().call())
 		if far > REACH + 40: for f in here: list.erase(f); f.queue_free()
-		if far > REACH or here or _clock < _back.get(key, 0.0): continue
-		var f: Denizen = p.dwellers[i][1].call(g, p, c, key); p.add_child(f); list.append(f)
+		if far > REACH or here or fallen(key, c.into(me) >= 0): continue
+		_back.erase(key); var f: Denizen = p.dwellers[i][1].call(g, p, c, key); p.add_child(f); list.append(f)
 
 # 時空の歪み: 景色が縦に引き伸ばされて色と光を失い、足もとから細い暗がりが立ちのぼる。敵はその奥から抜け出てくる。出きると、暗がりは上から消え、景色が戻る
 static func rift(to: Planet, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, dark: float) -> void:
@@ -174,7 +178,9 @@ static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != 
 # me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸にだけ出る
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if planet != p: clear(); planet = p
-	wait -= dt; busy -= dt; rest -= dt; _wards(p, me, dt); _dwell(p, me, dt)
+	wait -= dt; busy -= dt; rest -= dt; _clock += dt
+	for f in list: if f.ward != "" and f.dying >= 0 and not _back.has(f.ward): _back[f.ward] = _clock + AGAIN   # 倒された
+	_wards(p, me, dt); _dwell(p, me, dt)
 	if ripe == "" and wait < AHEAD and g.on_foot(): _ripen(p, me.normalized())
 	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and p.gloom_at(me) == 0 and not p.in_city(me.normalized()) and _come(p, me.normalized()):
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
@@ -190,7 +196,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	for f in list.duplicate():
 		if f is Denizen:
 			f.tick(p, me, dt)
-			if f.dying > f.gone: _back[f.ward] = _clock + AGAIN; f.queue_free(); list.erase(f)
+			if f.dying > f.gone: f.queue_free(); list.erase(f)
 			continue
 		if f.towering(): g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * f.stride * clampf(1 - f.pos.distance_to(me) / (3900.0 if f.rise > 0 else 560.0), 0, 1))   # 一歩ごとに地が揺れる
 		var foot: float = f.footing()
@@ -293,9 +299,9 @@ func hit_near(at: Vector3, r: float, dmg: float, by := -1, crush := false) -> in
 func threats(eye: Vector3) -> Array: return list.filter(func(f): return f.dying < 0 and not f.asleep and f.shown(eye))
 # 怪物の棲む決まった場所のうち、いま倒されていない所 [入口のまん中, 外への向き]。遺構と、Planet.dwellers に入っている空洞の全部。戻って来ていれば、また入る
 func lairs(p: Planet) -> Array:
-	var out := []; var fallen := list.filter(func(f): return f.dying >= 0).map(func(f): return f.ward)
-	for i in p.ruins.size(): if not p.scars.wards.has("%d:%d:%d" % [p.sys_id, p.body.index, i]): out.append([p.ruins[i].transform * Vector3(0, 6, Planet.HALL + 4), p.ruins[i].basis.z])
-	for i in p.dwellers.size(): var key := "cave:%d" % i; if key not in fallen and _clock >= _back.get(key, 0.0): out.append([p.dwellers[i][0].mouth, p.dwellers[i][0].out])
+	var out := []
+	for i in p.ruins.size(): if not fallen("%d:%d:%d" % [p.sys_id, p.body.index, i]): out.append([p.ruins[i].transform * Vector3(0, 6, Planet.HALL + 4), p.ruins[i].basis.z])
+	for i in p.dwellers.size(): var key := "cave:%d" % i; if not fallen(key): out.append([p.dwellers[i][0].mouth, p.dwellers[i][0].out])
 	return out
 # 閉じた場所の矢印が指す一体。人 me と同じ場所にいる、いちばん近いもの
 func quarry(me: Vector3) -> Foe:

@@ -1,7 +1,7 @@
 extends RefCounted
 # 入口から部屋まで、歩く向きを見ながら進み、矢印がどこを指すかを続けて撮る。 ARGS='ONLY=壁' (壁、大、石)。&NEAR=1 なら、入口のすぐ外から、くぐるまでだけ
 func run(t: ShotStage) -> void:
-	await t.start(); var g := t.g; var p: Planet = t.earth; var who: String = t.arg("ONLY", "壁"); p.scars.wards.clear(); g.fauna.clear()
+	await t.start(); var g := t.g; var p: Planet = t.earth; var who: String = t.arg("ONLY", "壁"); g.monsters._back.clear(); g.fauna.clear()
 	var way := Curve3D.new(); way.bake_interval = .5; var c: Cave; var n: Node3D; var from := 1.0; var steps := 12
 	if who == "石": n = p.ruins[0]; for z in ([64.0, 32.0] if t.arg("NEAR") else [115.0, 16.0]): way.add_point(n.position + n.basis.z * z + n.basis.y * 3)
 	else: c = p.caves.filter(func(q): return q.song == ("canyon" if who == "壁" else "crystal_hall"))[0]; n = c.node; if t.arg("NEAR"): way.add_point(c.mouth + c.out * 24)
