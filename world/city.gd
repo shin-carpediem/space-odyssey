@@ -48,8 +48,6 @@ static func streets() -> Dictionary:
 	if _streets.is_empty(): _streets = JSON.parse_string(FileAccess.get_file_as_string("res://world/streets.json"))
 	return _streets
 var crowd := Node3D.new()   # 住人と乗り物。近くにいるときだけ描く
-var gates: Array[Vector2] = []   # ほかの街へつながる扉(街の平面座標)。番号ごとに行き先が違う
-const GATE := Vector2(55.6, 21.6)   # 中心を囲む交差点の角の歩道
 var _t := 0.0
 var title := ""
 var no := 0                  # 敷地の計画 (Planet.lots) を立てた時の番号。建物の並びと記録の鍵に使うので、街が減っても変えない
@@ -260,7 +258,7 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			elif Vector2(green[j], green[j + 1]).length() < radius - 16: rows.append(at(green[j], green[j + 1], 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
 		_place(style.tree, rows, Fragile.TREE, prefix)
 	if not map.is_empty(): _plan_routes(rng)
-	_people(style, rng, 60); _gates(); _traffic(style, index, rng, 0, 22); _movers(style, rng)
+	_people(style, rng, 60); _traffic(style, index, rng, 0, 22); _movers(style, rng)
 	if land: job = WorkerThreadPool.add_task(_measure)
 
 # 通りを、その土地の生き物が行き交う
@@ -271,14 +269,6 @@ func _people(style: Dictionary, rng: RandomNumberGenerator, count: int) -> void:
 		p.span = rng.randf_range(8, 40); p.beat = rng.randf() * TAU; p.swap = rng.randf() < .5; p.line = rng.randi()
 		if not routes.is_empty(): p.route = routes[rng.randi() % routes.size()]; p.span = minf(p.span, p.route[1][-1] * .45); p.z = rng.randf_range(p.span, p.route[1][-1] - p.span)   # 道筋の端を越えない (端で立ち止まると、そこが交差点なら車をふさぐ)
 		crowd.add_child(p.node); people.append(p)
-# ほかの街へつながる扉: 石の門に光の幕。中心を囲む四つ角に立つ
-func _gates() -> void:
-	var door := door_mesh(Color(.35, .8, 1))
-	for i in 4:
-		var q := GATE * Vector2(1 if i & 1 else -1, 1 if i & 2 else -1); var turn := PI / 2 if i & 1 else -PI / 2
-		if not map.is_empty(): q = Vector2(map.gates[i * 3], map.gates[i * 3 + 1]); turn = map.gates[i * 3 + 2] + PI / 2
-		gates.append(q)
-		var mi := MeshInstance3D.new(); mi.mesh = door; mi.transform = at(q.x, q.y, 0, turn); add_child(mi)
 # 通りを走る車と、住人がこぐ自転車。車は道の片側、自転車は端を行く
 func _traffic(style: Dictionary, index: int, rng: RandomNumberGenerator, from: int, to: int) -> void:
 	var wheels: Array = traffic(style.theme)
@@ -476,9 +466,8 @@ static func _zone(q: Vector2, zs: Array) -> Array:
 # 住人と乗り手の体を、見える手前で作り、離れたら片づける。止まらないよう、一コマに少しずつ。はじめから見える所に建った街 (始まりの街) では、一度に
 var _held := 0               # 体をそろえた数 (人と乗り物)。0 なら、だれも体を持たない。-1 は、作るか片づける途中
 var _fresh := true           # 建ったばかりか
-var due := false             # この街へつながる扉に、人が近づいている (planet.gd)
 func _bodies(dist: float) -> void:
-	var on := due or dist < sight() + (150.0 if _held == 0 else 400.0); var want := people.size() + rides.size() if on else 0
+	var on := dist < sight() + (150.0 if _held == 0 else 400.0); var want := people.size() + rides.size() if on else 0
 	var all := _fresh; _fresh = false
 	if want == _held: return
 	_held = -1; var t0 := Time.get_ticks_usec()
@@ -576,18 +565,6 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		var away := tr.origin.distance_to(cam)
 		p.node.visible = away < 260
 		if away < 140: p.move(t, 0.0 if p.stopped else (1.3 if out != Vector2.ZERO else clampf(absf(cos(ph)) * 1.3, .25, 1.3)), 1.0 if out != Vector2.ZERO else .75); if _awe > 0 and away < 70 and p.run == 0: p.look_up(_awe)
-
-# そばにある扉の番号。なければ -1
-static func door_mesh(glow: Color) -> Mesh:
-	var stone := Themes.mat(Color(.5, .48, .45)); var veil := Themes.mat(glow, 3.0)
-	return Shape.merge([Themes.B(.6, 4.4, .6, -1.5, 0, 0, stone), Themes.B(.6, 4.4, .6, 1.5, 0, 0, stone), Themes.B(4.2, .6, .7, 0, 4.4, 0, stone), Themes.B(2.4, 4.3, .08, 0, .05, 0, veil)])
-
-func gate_near(pos: Vector3, near := 3.2) -> int:
-	if distance(pos.normalized()) > REACH or pos.length() - R - h > 4: return -1
-	var q := _flat(pos.normalized())
-	for i in gates.size():
-		if q.distance_to(gates[i]) < near: return i
-	return -1
 
 func person_near(pos: Vector3) -> Passerby:
 	if pos.distance_to(origin()) > wide + 150: return null

@@ -42,7 +42,7 @@ func _init(planets: Array[Planet], star: Node3D, eye: Vector3) -> void:   # eye 
 	for k in rest: if not sky.has(k): _todo[k] = [rest[k], false]
 	var fur := Shape.shader("fur"); _ward = _key(fur, false); if not _made.has(_ward): _todo[_ward] = [fur, false]
 
-# 一気に別の所へ移った時 (扉) に呼ぶ。いちどに見える物を一コマで作らず、大きく見える物から一つずつ出す。地面は隠さない
+# 一気に別の所へ移った時 (core/travel.gd) に呼ぶ。いちどに見える物を一コマで作らず、大きく見える物から一つずつ出す。地面は隠さない
 func hop() -> void:
 	_late = 30; Fx.Pace.calm = 0   # 移った先を初めて描く一コマは、それだけで長い。支度の板を重ねない
 	for own in _held.values(): for h in own[1]: if is_instance_valid(h[0]) and h[2].any(func(k): return not _made.has(k)): h[0].layers = 0

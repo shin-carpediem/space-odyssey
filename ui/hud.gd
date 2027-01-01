@@ -7,7 +7,7 @@ var msgs: Array = []
 var _dt := 0.0
 var flash := 0.0             # 魔法の白い光
 var touched := false         # ブラウザで一度でもクリックしたか
-var fade := 0.0              # 1で暗転
+var veil := 0.0              # 移る時に隠す空の色。1 で何も見えない (core/travel.gd)
 var help := true             # 操作の説明を出すか (H)。しばらくすると、ひとりでに薄れて消える
 var help_t := HELP           # 消えるまでの残り秒
 var _taught := {}            # 説明を見せた乗り方。初めての乗り方になったら、もう一度見せる
@@ -17,12 +17,14 @@ var drawn := []              # テストだけが使う: ここへ、画面に�
 var listening := false
 var _seen := {}              # いま見えている名札の鍵 → 濃さ
 var credit := Label.new()    # 地図データの表示。使う条件なので、どの画面でも消さない
+var atlas := Atlas.new()     # 行き先を選ぶ世界地図
 var menu := Menu.new()
 var pointer := Pointer.new()   # 閉じた場所の敵か、いちばん近い遺構の方角
 const HELP := 25.0
 const FAINT := .8            # いちばん遠い名札の濃さ。これより淡いと、昼の空で読めない
 const CY := Color(.55, .88, 1)
 const PLATE := Color(.02, .02, .08, .5)   # 文字の下に敷く板。明るい空の上でも読めるように
+const SKY := Color(.60, .70, .80)
 const SMALL := 15            # これより小さい文字は使わない(1080pで18px相当)
 
 func _ready() -> void:
@@ -36,6 +38,7 @@ func _ready() -> void:
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		n.theme = th
 	c.draw.connect(_draw_hud); book.draw.connect(_draw_magic)
+	atlas.g = self.g; atlas.theme = th; add_child(atlas)
 	menu.g = self.g; menu.theme = th
 	add_child(menu)
 	credit.text = "街の道: © OpenStreetMap contributors"; credit.theme = th; credit.add_theme_font_size_override("font_size", SMALL)
@@ -52,6 +55,8 @@ func say(t: String, sec: float, show := false) -> void:
 func toggle_help() -> void:
 	help = not help or help_t <= 0
 	help_t = HELP
+
+func covered() -> bool: return menu.visible or atlas.visible   # 設定か地図が、画面をおおっているか
 
 func _waiting() -> bool:   # ブラウザはクリックするまでマウスを使わせてくれない
 	return OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not (Controls.pad and touched) and not Controls.touch
@@ -172,10 +177,6 @@ func _draw_hud() -> void:
 		for n in p.wonders:
 			if sight == null or me.distance_to(p.position + n.position) < me.distance_to(p.position + sight.position): sight = n
 		if sight and me.distance_to(p.position + sight.position) < 2500: mark(sight, p.position + sight.position + sight.basis.y * (sight.get_meta("top") + 15.0), sight.get_meta("name"), Color(.8, 1, .85), 2500)
-	if g.near and g.near.landable and g.alt < 500:
-		for d in g.near.doors:
-			var dd := me.distance_to(g.near.position + d.position)
-			if dd < 800 and dd > 12: mark(d, g.near.position + d.position + d.basis.y * 5, "扉", Color(1, .8, .5), 800)
 	# 名札より先に決まっている所: 技の板、説明、計器、ボタン、案内、せりふ
 	taken = [Rect2(28, 24, 310, _magic_h()), credit.get_rect()] + _pads()
 	var pr: String = g.prompt(); var pw := width(pr, 22) / 2 + 12
@@ -208,7 +209,7 @@ func _draw_hud() -> void:
 		c.draw_rect(hr, Color(PLATE, PLATE.a * help_a))
 		for i in ls.size(): text(c, hr.position + Vector2(14, 26 + i * 25), ls[i], 15, Color(1, 1, 1, help_a))
 	if flash > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(.85, .8, 1, flash * .7 * Settings.flash))
-	if fade > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, fade))
+	if veil > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(SKY, veil))
 
 func _magic_h() -> float: return 18 + Magic.SCHOOLS.size() * 42.0 + 44
 

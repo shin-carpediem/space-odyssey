@@ -26,6 +26,8 @@ var fauna := Fauna.new()
 var monsters := Monsters.new(self)
 var magic := Magic.new(self)
 var prewarm := Prewarm.new(Monsters.first())
+var travel := Travel.new(self)
+var step_: Tween             # 目を移している途中の動き (_step_over)
 var clock := 0.0             # 世界の時計
 var hush := 0.0              # 風が止む残り秒。敵の裂け目が開くと、草も塵もしばらく止まり、また動きだす
 var shake := 0.0             # 画面の揺れ
@@ -124,7 +126,7 @@ func _process(dt: float) -> void:
 	match mode:
 		Mode.FLY: _fly(dt)
 		Mode.WALK: _walk(dt)
-	bird.tick(dt)
+	travel.tick(dt); bird.tick(dt)
 	magic.tick(dt); progress.tick(dt); resume.tick()
 	hush = maxf(0, hush - dt); var stir := 1 - smoothstep(0, .4, hush); clock += dt * stir; heavens.air.speed_scale = stir
 	_wildlife(dt)
@@ -217,7 +219,7 @@ func _alight(p: Planet, foot: Vector3, fwd: Vector3) -> void:
 
 # 目を、いまの所から次の所へ、弧を描いて移す。from は世界の座標
 func _step_over(p: Planet, from: Transform3D, to: Callable, done: Callable) -> void:
-	var a := Transform3D(from.basis, from.origin - p.position); var fov := cam.fov; var t := create_tween()
+	var a := Transform3D(from.basis, from.origin - p.position); var fov := cam.fov; var t := create_tween(); step_ = t
 	t.tween_method(func(k: float):
 		var b: Transform3D = to.call(); var end := b.origin - p.position; var up := end.normalized()
 		cam.transform = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), k)), p.position + a.origin.lerp(end, k) + up * sin(k * PI) * 1.2); cam.fov = lerpf(fov, 75, k), 0.0, 1.0, HOP).set_trans(Tween.TRANS_SINE)
@@ -256,12 +258,6 @@ func interact() -> void:
 	var a := action()
 	if a and a.run: a.run.call()
 
-# 街の扉をくぐって、別の街の扉の前へ出る
-func _pass_gate(gate: Array) -> void:
-	var dir: Vector3 = gate[1].normalized()
-	walker.place(near.position + dir * (near.R + near.ground(dir)), walker.facing)
-	ahead.hop(); fauna.clear(); monsters.clear(); hud.flash = 1.0; hud.say("扉を抜けた ── %s" % (gate[0].title if gate[0] else "遠い地"), 4)
-
 # 高い空では、案内を出さない。降りる操作は、どの高さでも効く
 func _flying_action() -> Action:
 	if not near or not near.landable: return null
@@ -272,8 +268,6 @@ func _flying_action() -> Action:
 
 func _walking_action() -> Action:
 	var me := walker.pos - near.position
-	var gate := near.gate_near(me)
-	if not gate.is_empty(): return Action.new("[F] 扉をくぐる ── %sへ" % (gate[0].title if gate[0] else "遠い地"), _pass_gate.bind(gate))
 	var who := near.person_near(me)
 	if who: return Action.new("[F] 話しかける", _talk.bind(who, Themes.INFO[near.body.theme].lines))
 	return null
@@ -304,6 +298,7 @@ func _input(ev: InputEvent) -> void:
 		Fx.motes(near, walker.pos - near.position, Color(.8, .9, 1), 30, 3, .5)
 	elif ev.is_action_pressed("view"):
 		call_bird()
+	elif ev.is_action_pressed("map"): hud.atlas.open()
 	elif ev.is_action_pressed("help"): hud.toggle_help()
 	elif ev.is_action_pressed("spell_next"): magic.choose(magic.current.school)
 	elif ev.is_action_pressed("spell_prev"): magic.choose(magic.current.school, -1)

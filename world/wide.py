@@ -3,7 +3,7 @@
 地形の起伏は world/wide_ground.gd が書き出した world/wide_ground.bin から読む。
 街の平面座標 (x 東, z 南, m) で、次の二つを書き出す。すべてこのスクリプトが式で描く形で、実在の町のデータは使わない。
   world/wide.png   道の地図 (街ごとに TILE 画素角を横に並べる。描くのは shaders/terrain.gdshader。画素の中身は world/streets.py と同じ)
-  world/wide.json  街ごとの広さ、道の網 (交差点と区間)、空き地 [x, z, 半径, 道を向く角度, 区]、街灯・並木・扉の場所、草木を置かない升
+  world/wide.json  街ごとの広さ、道の網 (交差点と区間)、空き地 [x, z, 半径, 道を向く角度, 区]、街灯・並木・四隅のあけておく所 (gates)、草木を置かない升
 区: 0 中心の高い街 / 1 にぎわう中ほど / 2 家並み / 3 仕事場 (工場・港・倉) / 4 外れの野に点々と / 5 広場と庭"""
 import base64, json, math
 from pathlib import Path
@@ -85,7 +85,7 @@ class Ground:   # 街の下の野の起伏 (world/wide_ground.gd が書き出す
     CELLS = 160
     def __init__(s, i, span):
         n = s.CELLS; s.k = span / n; a = np.frombuffer((OUT / "wide_ground.bin").read_bytes(), "<i2", n * n, i * n * n * 2).reshape(n, n).astype(float) / 10; s.a = np.where(a < -3000, np.nan, a)
-    def at(s, P):   # 起伏。水の上や、遺構と野の扉の前は nan
+    def at(s, P):   # 起伏。水の上や、遺構と、あけておく所 (Planet.spared) は nan
         q = np.clip(np.atleast_2d(P) / s.k + s.CELLS / 2 - .5, 0, s.CELLS - 1.001); i = q.astype(int); u, v = (q - i).T; x, z = i.T
         return (s.a[z, x] * (1 - u) + s.a[z, x + 1] * u) * (1 - v) + (s.a[z + 1, x] * (1 - u) + s.a[z + 1, x + 1] * u) * v
     def ok(s, P, tilt):   # どちらを向いた坂も tilt より緩いか (Town.open と同じ測り方)
@@ -168,8 +168,8 @@ def bake(i, name, seed, radius, shape):
     tile = np.dstack([(np.clip(px, 0, 1) * 255 + .5).astype("u1").reshape(TILE, TILE, 3), code.astype("u1").reshape(TILE, TILE)])
     yaw = lambda j: math.atan2(-D[j, 1], D[j, 0])   # 建物の辺を、道の向きにそろえる回転
     c = np.arange(-110, 110.1, 1.5); gx, gz = np.meshgrid(c, c); W = np.stack([gx.ravel(), gz.ravel()], 1); e, m, k = near(W, A, D, H); ok = (np.abs(e - 1.0) < .35) & (np.hypot(W[:, 0], W[:, 1]) > PLAZA + 8); gates = []
-    for q in ends: ok &= np.hypot(W[:, 0] - q[0], W[:, 1] - q[1]) > q[2] + 9   # 扉の前は、行き止まりの家でふさがない
-    for sx, sz in ((-1, -1), (1, -1), (-1, 1), (1, 1)): j = np.where(ok, np.hypot(W[:, 0] - sx * 62, W[:, 1] - sz * 40), 1e9).argmin(); gates.append((W[j, 0], W[j, 1], yaw(k[j]))); ok &= np.hypot(*(W - W[j]).T) > 25   # 二つの扉を同じ所に置かない
+    for q in ends: ok &= np.hypot(W[:, 0] - q[0], W[:, 1] - q[1]) > q[2] + 9   # あけておく所は、行き止まりの家でふさがない
+    for sx, sz in ((-1, -1), (1, -1), (-1, 1), (1, 1)): j = np.where(ok, np.hypot(W[:, 0] - sx * 62, W[:, 1] - sz * 40), 1e9).argmin(); gates.append((W[j, 0], W[j, 1], yaw(k[j]))); ok &= np.hypot(*(W - W[j]).T) > 25   # 二つを同じ所に置かない
     # 空き地: 区ごとの大きさの円を、道ばたから詰める
     c = np.arange(-radius, radius + .1, 4.0); gx, gz = np.meshgrid(c, c); P = np.stack([gx.ravel(), gz.ravel()], 1) + rng.uniform(-1.4, 1.4, (gx.size, 2)); rr = np.hypot(P[:, 0], P[:, 1]); P = P[(rr < radius - 14) & (rr > PLAZA + 9)]
     e, m, k = near(P, A, D, H); Z = np.array([zone(*p) for p in P]); rule = np.array([ROOM[z] for z in range(6)])[Z]; room = np.minimum(e - 1.8, rule[:, 0]); flat_ = ground.ok(P, .58)

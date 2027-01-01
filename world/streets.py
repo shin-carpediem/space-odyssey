@@ -3,7 +3,7 @@
 街の中心から 345m ぶんの道を取り、街の平面座標 (x 東, z 南, m) に直して、次の三つを書き出す。
   world/streets.png   道の地図 (街ごとに 256 画素角。描くのは shaders/terrain.gdshader)
   world/fringe.png    街らしさと畑の絵 (街ごとに 128 画素角。同じく terrain.gdshader。作りは world/fringe.py)
-  world/streets.json  道の網 (交差点と区間)、建物を建てられる空き地、街灯・並木・扉の場所、守りの円、ならした台の縁
+  world/streets.json  道の網 (交差点と区間)、建物を建てられる空き地、街灯・並木・四隅のあけておく所 (gates。前に扉が立っていた。並びを変えないために残す)、守りの円、ならした台の縁
 外れの道と家は、街ごとに違う形に間引く。間引いた家は半径を負に、街灯と並木は null にして、並びの番号を変えない (壊した記録の鍵になる)。
 道のデータの出典: OpenStreetMap (c) OpenStreetMap contributors。Open Database License (ODbL) 1.0。この三つのファイルも同じ条件で使える。"""
 import json, math, subprocess, sys, time
@@ -79,7 +79,7 @@ def survey(no, lat, lon):
     """街の全部の道と空き地と街灯。まだ間引かない"""
     pos, edges = graph(fetch(lat, lon), lat, lon); rng = np.random.default_rng(no); A, D, H = spans(pos, edges)
     yaw = lambda j: math.atan2(-D[j, 1], D[j, 0])   # 建物の辺を、道の向きにそろえる回転
-    # 扉: 中心を囲む四隅の、道ばたの歩道に立てる
+    # あけておく所: 中心を囲む四隅の、道ばたの歩道に立てる
     c = np.arange(-90, 90.1, 1.5); gx, gz = np.meshgrid(c, c); W = np.stack([gx.ravel(), gz.ravel()], 1); e, m, k = near(W, A, D, H); ok = (np.abs(e - 1.0) < .35) & (np.hypot(W[:, 0], W[:, 1]) > PLAZA + 8)
     gates = []
     for sx, sz in ((-1, -1), (1, -1), (-1, 1), (1, 1)):

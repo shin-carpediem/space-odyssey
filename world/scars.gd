@@ -30,7 +30,7 @@ func chip(id: String, list: Array) -> void:
 static func sound(from: Dictionary) -> Dictionary:
 	var out := {}
 	for id in from:
-		if not from[id] is Array: continue
+		if not from[id] is Array or str(id).contains(":door:"): continue   # door: 前にあった野の扉の欠け
 		var good: Array = from[id].filter(func(b): return b is Array and b.size() == 9 and b.all(func(x): return (x is float or x is int) and is_finite(x)) and b[3] > 0)
 		if not good.is_empty(): out[id] = good
 	return out
