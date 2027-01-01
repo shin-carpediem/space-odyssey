@@ -1,10 +1,11 @@
 shader_type spatial;
-render_mode cull_back,fog_disabled; // 遠くで盛り上がる山も、霞で青い影にしない
+render_mode cull_back;
 #include "haven.gdshaderinc"
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
 #include "crypt.gdshaderinc"
+global uniform vec3 haze_col; global uniform float haze_density;
 // 大地から引きはがした岩。地層の縞が走り、割れたばかりの面は明るく、もとの地表だった側は土ぼこりをかぶる
 uniform vec4 tint:source_color=vec4(0.0); // 色を指定すると、その色の石や土くれになる
 uniform float soil=0.0; uniform vec3 turf=vec3(0.0); // soil が 1 なら、割れて持ち上がった地面。上には、まわりの草や地面の色 (turf) が残り、割れ目には土がのぞく
@@ -35,5 +36,6 @@ void fragment(){
 	EMISSION=ember*(0.10+0.9*smoothstep(0.55,0.75,ff)+cr);
 	ALBEDO=enc(c); ROUGHNESS=0.93-0.25*smoothstep(0.78,0.86,vnoise(p*70.0))*near; SPECULAR=0.3;
 	if(in_crypt(q)){ AO=0.0; AO_LIGHT_AFFECT=0.0; EMISSION+=enc(c*crypt_light(q,normalize(qn))*3.2); } // 石室の中では、空の光を受けず、床や番人と同じ明かりで照らされる
+	FOG=vec4(enc(haze_col),(1.0-exp(-dist*haze_density))*step(0.001,soil)); // 遠くで盛り上がる地面は、まわりの山と同じだけ霞む。飛ぶ岩には掛けない
 	NORMAL=bump(NORMAL,VERTEX,(f*0.16+ff*0.06-cr*0.05-seam*0.05)*mid+fg*0.014*near+lump);
 }

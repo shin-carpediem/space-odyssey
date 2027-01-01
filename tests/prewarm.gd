@@ -14,8 +14,9 @@ func run() -> void:
 	await run.call(.6, true, true); check(log.size() >= 3, "続けて1つずつ %s" % [log]); var some := log.size()
 	title = "触れた後"
 	await run.call(3.0, false, true); eq(log.size(), some, "触れたら、やめる")
-	log.clear(); w.want(Monsters.steps(Monsters.VAST)); await run.call(4.0, false, false); eq(log.size(), 0, "技や攻めの間は、始めない")
-	await run.call(12.0, false, true); eq(log.size(), 6, "次に出る種類の分だけ")
+	var left := Monsters.steps(Monsters.VAST).filter(func(q): return not w._done.has(q[0])).size()   # 体の描き方はほかの敵と同じなので、始まりの画面で済んでいる
+	check(left >= 3, "割って出る土の山は、まだ済んでいない"); log.clear(); w.want(Monsters.steps(Monsters.VAST)); await run.call(4.0, false, false); eq(log.size(), 0, "技や攻めの間は、始めない")
+	await run.call(12.0, false, true); eq(log.size(), left, "次に出る種類の、まだ済んでいない分だけ")
 	check(range(1, log.size()).all(func(i): return log[i] - log[i - 1] >= 1), "1秒以上あける %s" % [log]); check(w.ready(Monsters.steps(Monsters.VAST)), "済んだ")
 	log.clear(); w.want(Monsters.steps(Monsters.VAST)); await run.call(4.0, false, true); eq(log.size(), 0, "同じ物は二度支度しない")
 	check(roots.call().all(func(r): return not r.visible), "終わった物は描かれない")
