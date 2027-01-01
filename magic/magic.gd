@@ -129,6 +129,7 @@ func _ground_ahead(far: float) -> Vector3:
 
 # --- 破壊 ---
 const RADIUS := 480.0
+const MIGHT := 200.0         # 敵に与える威力。ほかの技と同じように、倍率 (power) が掛かる
 func _meteor_at() -> Vector3:
 	const AWAY := 720.0   # 真上には落とさない。自分が巻き込まれない奥へ
 	var p := g.near; var at := _ground_ahead(3000); var eye := _eye(); var up := eye.normalized()
@@ -146,6 +147,7 @@ func _meteor() -> Variant:
 	if p.ruin_near(at, RADIUS * 2.5): return "古代遺構の結界に阻まれた"
 	return func():
 		const k := 1.2   # えぐれる範囲の大きさ
+		var might := MIGHT * power; var by := casts   # 唱えた時の威力。連携の上乗せも入る。落ちるまでに別の技を放っても変わらない
 		var up := at.normalized(); var mine := force; var hit := mine.floor_at(up); var lift := hit.length() - at.length()   # 守られた街の上なら、膜の上で砕ける
 		var plan := meteor_plan(p, at, _eye().distance_to(at)); var big: float = plan[0]; var high := maxf(plan[1], lift + big * 2.45)
 		var rock := MeshInstance3D.new(); rock.mesh = Fx._keep("asteroid", _asteroid); rock.basis = Fx.toward(up).scaled(Vector3.ONE * big); rock.visible = false
@@ -168,7 +170,7 @@ func _meteor() -> Variant:
 			heat.light_energy = (smoothstep(METEOR.open, METEOR.clear, s) * .5 + fell * fell * 1.7) * lerpf(.3, 1, Settings.flash)
 			for b in trail: b.visible = fell > .05
 			if fell > .05: Fx.span(trail, rock.position, at + up * high, big * .4 * minf(fell * 3, 1)), 0.0, METEOR.hit, METEOR.hit)
-		t.tween_callback(func(): mine.calm(zone); rock.queue_free(); heat.queue_free(); trail[0].queue_free(); trail[1].queue_free(); Crash.make(p, hit, big, RADIUS * k); _impact(mine, at, RADIUS * k))
+		t.tween_callback(func(): mine.calm(zone); rock.queue_free(); heat.queue_free(); trail[0].queue_free(); trail[1].queue_free(); Crash.make(p, hit, big, RADIUS * k); _impact(mine, at, RADIUS * k, might, by))
 		var rest: float = METEOR.hit - METEOR.clear   # 当たったあとに、陣の残りがほどける
 		t.tween_method(func(s: float): gate.show_at(1, 0, clampf(s / METEOR.fade, 0, 1), 0), rest, METEOR.fade, METEOR.fade - rest)
 		t.tween_callback(gate.queue_free)
@@ -187,7 +189,7 @@ static func meteor_plan(p: Planet, at: Vector3, far: float) -> Array[float]:
 static func _girth() -> float:
 	var b: AABB = Fx._keep("asteroid", _asteroid).get_aabb(); return maxf(maxf(b.end.x, -b.position.x), maxf(b.end.z, -b.position.z))
 
-func _impact(force: Force, at: Vector3, r: float) -> void:
+func _impact(force: Force, at: Vector3, r: float, might: float, by: int) -> void:
 	var p := force.p
 	var hit := force.floor_at(at.normalized()); _dust(p, hit, Color(.3, .25, .22), 140, r * 1.2, 3.0); _dust(p, hit, Color(1, .32, .06), 30, r * 1.5, 1.2, .4)   # 赤熱した小さなかけら
 	g.shake = 1.0; g.sound.spells.hit("impact", hit, p, 2.4, 1.0, true); force.press(at, r * 1.15, at.normalized() * p.R * 1.5)
@@ -197,7 +199,7 @@ func _impact(force: Force, at: Vector3, r: float) -> void:
 	for i in 16:   # えぐれた縁から外へ、火が燃え移っていく
 		var d := (at + side.rotated(top, i * TAU / 16 + randf() * .3) * r * randf_range(1.02, 1.3)).normalized()
 		if p.height(d) > p.sea: force.fire(force.floor_at(d), minf(r * randf_range(.012, .03), 40), randf_range(16, 28), randf() * 3)
-	force.scatter(g.fauna, at, r * 4); g.monsters.hit_near(at, r, 500 * Arcana.HIT)
+	force.scatter(g.fauna, at, r * 4); g.monsters.hit_near(at, r, might * Arcana.HIT, by, true)   # 番人の殻も一段砕く重い技
 	g.progress.save_soon(); force.rest()
 
 # 近いものほど派手に壊す。数が多いときは残りを静かに消す。
