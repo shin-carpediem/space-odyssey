@@ -11,7 +11,7 @@ shader_type spatial;
 #include "layers.gdshaderinc"
 uniform vec3 c_low; uniform vec3 c_mid; uniform vec3 c_high; uniform vec3 c_rock;
 uniform float R; uniform float amp; uniform float sea=-1e9;
-uniform float earth=0.0; uniform vec3 sun_l; uniform float dunes=0.0; uniform vec4 oasis[3]; // oasis: 土の色を決めておく滝のまわり。w が 1 なら、しぶきで湿る (falls.gd の lush と同じ範囲)。-1 なら、土がのぞかず雪に覆われる
+uniform float earth=0.0; uniform float dunes=0.0; uniform vec4 oasis[3]; // oasis: 土の色を決めておく滝のまわり。w が 1 なら、しぶきで湿る (falls.gd の lush と同じ範囲)。-1 なら、土がのぞかず雪に覆われる
 uniform int city_n=0; uniform vec3 city_c[24]; uniform vec3 city_t[24]; uniform float city_r[24]; uniform float city_k[24]; uniform float city_m[24]; uniform float city_s[24]; uniform float tile_px=256.0; uniform sampler2D streets: filter_linear,repeat_disable; uniform sampler2D fringe: filter_linear,repeat_disable; uniform float city_w[24]; // fringe: 街らしさと畑の絵 (world/fringe.py)。街ごとに 128 画素角を横に並べた一枚で、広さは道の地図と同じ。 city_r: 道と畑が伸びる所まで。 city_w: 家のある所まで
 uniform float lanes=0.0; uniform vec3 road=vec3(0.3); uniform vec3 road_line=vec3(0.0); uniform float road_glow=0.0;
 #include "dent.gdshaderinc"
@@ -122,9 +122,9 @@ void fragment(){
 		float rp=sin(dot(lp,vec3(0.9,0.3,0.5))*3.2+mid*9.0+big*30.0); float flat_k=(1.0-rocky)*smoothstep(160.0,12.0,dist);
 		bh+=rp*0.13*flat_k; ALBEDO*=1.0+0.13*rp*flat_k; ALBEDO*=mix(0.82,1.12,smoothstep(0.35,0.65,dot(tri(lp*0.004),w)));
 	}
-	vec3 sv=normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*sun_l,0.0)).xyz);
+	vec3 sv=normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*air_sun,0.0)).xyz);
 	if(style==7){ // 日がかすめるだけの丘の面では、劈開面も日を拾わない。拾うと、影の網目が点々に出る
-		NORMAL=normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*face,0.0)).xyz); NORMAL=normalize(NORMAL-sv*max(dot(NORMAL,sv)-max(dot(n,sun_l),0.0)*4.0,0.0)*step(-0.12,dot(up,sun_l)));
+		NORMAL=normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*face,0.0)).xyz); NORMAL=normalize(NORMAL-sv*max(dot(NORMAL,sv)-max(dot(n,air_sun),0.0)*4.0,0.0)*step(-0.12,dot(up,air_sun)));
 	} else { vec3 bare=NORMAL; NORMAL=bump(NORMAL,VERTEX,bh); if(earthly>0.0) NORMAL=graze(bare,NORMAL,sv); } // 地球だけ。ほかの星では、低い日が拾う割れ目が岩肌の見どころ
 	EMISSION=glow;
 	vec3 wild=ALBEDO; float field=earth*(1.0-0.3*rocky)*(1.0-max(icy,sandy)); float orbit=smoothstep(1100.0,2600.0,dist); // 宇宙から見る街は、真円の色面ではなく、縁のほつれた淡い染み
@@ -185,7 +185,7 @@ void fragment(){
 			if(orbit>0.0&&city_m[i]>-0.5){ // 夜の側では、街の灯が道の網の形に浮かぶ
 				vec2 ts=vec2(textureSize(streets,0))/tile_px; vec2 tuv=(vec2(mod(city_m[i],ts.x),floor(city_m[i]/ts.x))+clamp(g/city_s[i]+0.5,0.002,0.998))/ts;
 				float lamp_d=length((textureLod(streets,tuv,0.0).rg-0.5)*32.0); float core=earth>0.5?own*own*exp(-cd*cd/(city_w[i]*city_w[i]*0.3)):exp(-cd*cd/(cr*cr*0.16));
-				EMISSION+=mix(vec3(1.0,0.55,0.2),road_line,step(0.01,road_glow)*0.7)*(smoothstep(9.0,1.0,lamp_d)*0.9+core*0.8)*(earth>0.5?smoothstep(0.0,0.45,own+0.12):smoothstep(1.0,0.35,cd/cr))*smoothstep(0.06,-0.14,dot(up,sun_l))*orbit;
+				EMISSION+=mix(vec3(1.0,0.55,0.2),road_line,step(0.01,road_glow)*0.7)*(smoothstep(9.0,1.0,lamp_d)*0.9+core*0.8)*(earth>0.5?smoothstep(0.0,0.45,own+0.12):smoothstep(1.0,0.35,cd/cr))*smoothstep(0.06,-0.14,dot(up,air_sun))*orbit;
 			}
 		}
 	}
@@ -224,7 +224,7 @@ void fragment(){
 				NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),0.75*s)); // 土は岩よりなめらか。岩の凹凸のままだと、日がかすめる壁が黒い点々になる
 			}
 			ALBEDO=mix(ALBEDO,raw,s*0.97); SPECULAR*=1.0-s; burnt=max(burnt,s); EMISSION*=1.0-s;
-			EMISSION+=mix(vec3(0.16,0.008,0.001),vec3(0.55,0.09,0.012),hot)*hot*(0.08+1.5*fine*fine)*mix(0.08,1.0,smoothstep(0.1,-0.1,dot(up,sun_l)))*step(R+sea,length(lp)); // 放たれた熱が、暗い赤へ冷めていく。夜でも、一線の跡が読める。水の中では残らない
+			EMISSION+=mix(vec3(0.16,0.008,0.001),vec3(0.55,0.09,0.012),hot)*hot*(0.08+1.5*fine*fine)*mix(0.08,1.0,smoothstep(0.1,-0.1,dot(up,air_sun)))*step(R+sea,length(lp)); // 放たれた熱が、暗い赤へ冷めていく。夜でも、一線の跡が読める。水の中では残らない
 		}
 	}
 	ALBEDO*=1.0-0.3*wetness; ROUGHNESS=mix(ROUGHNESS,0.3,wetness*0.8); // 雨に濡れた地面は暗く、光る
@@ -232,6 +232,6 @@ void fragment(){
 	float moonlit=woods*earth*sun_block*(1.0-burnt); if(moonlit>0.0){ // 森の床は、夜だけ明るくする。月明かりは弱く、昼に合わせた湿った色のままでは黒くつぶれる
 		ALBEDO*=1.0+0.3*moonlit; EMISSION+=ALBEDO*moonlit*0.035*pow(max(dot(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*up,0.0)).xyz)),0.0),3.0); // 木の影の中でも、起伏は空の明かりで見える
 	}
-	EMISSION+=far_sun(ALBEDO,up,sun_l,dist);
+	EMISSION+=far_sun(ALBEDO,up,air_sun,dist);
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }

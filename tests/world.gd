@@ -283,27 +283,11 @@ func run() -> void:
 	check(zig.all(func(q): return way.any(func(x): return x.distance_to(q) < .4)) and turn.call(way) < turn.call(zig) * .3, "間近の幹は、点のそばを通る曲線になり、折れて見えない")
 	check(p.tree_forms.all(func(l): return l.all(func(m): return range(m.get_surface_count()).all(func(i): return m.surface_get_array_len(i) < m.surface_get_array_index_len(i)))), "木は頂点を共有して軽く描く")
 	p._drop(key)
-	title = "極地の天気"   # 吹雪とオーロラは、地球の極地と氷河のあたりだけ
+	daylight(p)
+	title = "極地の天気"   # 吹雪は、地球の極地と氷河のあたりだけ
 	check(p.glaciers.size() > 0 and range(p.glaciers.size()).all(func(i): return Heavens.frost(p, p.glaciers[i].normalized()) == 1) and Heavens.frost(p, Vector3.UP) == 1 and Heavens.frost(p, Vector3.DOWN) == 1, "極と、すべての氷河で凍てつく")
-	eq(p.cities.filter(func(c): return Heavens.frost(p, c.center) >= .01).map(func(c): return c.title), [], "どの街にも、吹雪とオーロラは出ない")
-	title = "雨の割合"   # 晴れがふつうで、雨は 1 割ほど。湿った土地でも 2 割まで。着いてすぐには降らない
-	var at: Array = p.cities.slice(0, 6).map(func(c): return [c.title, c.center]); var far := RandomNumberGenerator.new(); far.seed = 5
-	while at.size() < 16:
-		var d := Vector3(far.randfn(), far.randfn(), far.randfn()).normalized(); if p.natural_height(d) > p.sea + 2 and Heavens.frost(p, d) < .01: at.append(["野%d" % (at.size() - 5), d])
-	seed(7); var sky := Heavens.new(); var share := []; var spell := []; var soon := 0
-	for q in at:
-		var n := 0; var run_ := 0; var hours := 24 * 3600
-		for i in hours:
-			if sky.shower(p, q[1] * p.R, 1.0) > .05: n += 1; run_ += 1
-			elif run_: spell.append(run_); run_ = 0
-		share.append(float(n) / hours); print("  %s 雨 %.1f%%" % [q[0], share[-1] * 100])
-	var mean: float = share.reduce(func(a, b): return a + b) / share.size(); print("  平均 %.1f%%、一度に %.0f 秒" % [mean * 100, spell.reduce(func(a, b): return a + b) / float(spell.size())])
-	check(mean > .05 and mean < .13 and share.max() < .2 and share.min() > .01, "雨は 1 割ほどで、どこでも 2 割まで。なくなりもしない %.3f %s" % [mean, share]); check(spell.min() > 80 and spell.max() < 115, "一度の雨の長さは変わらない %s %s" % [spell.min(), spell.max()])
-	for i in 400:   # 街から街へ移り、着いて 1 分見回す
-		sky.rain = 1; for k in 59: if sky.shower(p, at[i % 16][1] * p.R, 1.0) > 0 or sky.rain > 0: soon += 1
-	eq(soon, 0, "移った先で、着いてすぐ雨にはならない"); sky.free(); var fresh := Heavens.new(); var wet := 0
-	for k in 150: wet += int(fresh.shower(p, at[0][1] * p.R, 1.0) > 0)
-	eq(wet, 0, "遊び始めは晴れている"); fresh.free()
+	eq(p.cities.filter(func(c): return Heavens.frost(p, c.center) >= .01).map(func(c): return c.title), [], "どの街にも、吹雪は出ない")
+	showers(p)
 	title = "生き物"
 	# 生き物: 全種が組み立てられ、陸の種は水や街に、海の種は陸に入らないこと
 	var names := {}
@@ -334,3 +318,37 @@ func run() -> void:
 
 # 幹と、枝葉のすべての形
 func _forms(m: Mesh) -> Array: return m.get_meta("crowns").reduce(func(all, q): return all + q, [m])
+
+func daylight(p: Planet) -> void:
+	title = "どこでも日中"
+	var high := func(up: Vector3, to: Vector3) -> float: return rad_to_deg(asin(up.dot(to)))
+	var to0 := -p.body.pos.normalized(); var spread := range(4000).map(func(i: int) -> Vector3: var y := 1 - (i + .5) / 2000; return Vector3(cos(i * 2.39996) * sqrt(1 - y * y), y, sin(i * 2.39996) * sqrt(1 - y * y)))
+	var heights := (spread + [to0, -to0]).map(func(up: Vector3) -> float: return high.call(up, Heavens.daylit(up, to0, true))); check(heights.min() > 34.9 and heights.max() < 62.1, "球のどこへ移っても、日は 35°から 62° %.1f %.1f" % [heights.min(), heights.max()])
+	for way in [Vector3(0, 1, 0), Vector3(1, .2, .3), to0.cross(Vector3.UP)]:   # 球をひと回りする。日は跳ばず、街の中ほどの隔たりでは動かない
+		var up: Vector3 = way.cross(Vector3(.4, .1, .7)).normalized(); var ax: Vector3 = way.normalized(); var sun := Heavens.daylit(up, to0, true); var most := 0.0; var still := 0; var step := 24.0 / p.R
+		for i in int(TAU / step):
+			up = up.rotated(ax, step).normalized(); var next := Heavens.daylit(up, sun); most = maxf(most, sun.angle_to(next)); still += int(next == sun); sun = next
+			if high.call(up, sun) < 34.9 or high.call(up, sun) > 62.1: most = INF
+		check(most < step * 2.5, "いちばん速い鳥で一周しても、日は跳ばない %.4f (1コマの移動 %.4f)" % [most, step]); print("  止まっていた割合 %.2f" % (still * step / TAU))
+	for c in p.cities:   # 着いた街を歩き回る間、影は動かない
+		var sun := Heavens.daylit(c.center, to0, true); check(range(12).all(func(i: int) -> bool: return Heavens.daylit(c.beside(i * TAU / 12, 120), sun) == sun), c.title + " を歩き回っても、日は止まっている")
+
+func showers(p: Planet) -> void:
+	title = "雨の割合"   # 晴れがふつうで、雨は 1 割ほど。湿った土地でも 2 割まで。着いてすぐには降らない
+	var at: Array = p.cities.slice(0, 6).map(func(c): return [c.title, c.center]); var far := RandomNumberGenerator.new(); far.seed = 5
+	while at.size() < 16:
+		var d := Vector3(far.randfn(), far.randfn(), far.randfn()).normalized(); if p.natural_height(d) > p.sea + 2 and Heavens.frost(p, d) < .01: at.append(["野%d" % (at.size() - 5), d])
+	seed(7); var sky := Heavens.new(); var share := []; var spell := []; var soon := 0
+	for q in at:
+		var n := 0; var run_ := 0; var hours := 24 * 3600
+		for i in hours:
+			if sky.shower(p, q[1] * p.R, 1.0) > .05: n += 1; run_ += 1
+			elif run_: spell.append(run_); run_ = 0
+		share.append(float(n) / hours); print("  %s 雨 %.1f%%" % [q[0], share[-1] * 100])
+	var mean: float = share.reduce(func(a, b): return a + b) / share.size(); print("  平均 %.1f%%、一度に %.0f 秒" % [mean * 100, spell.reduce(func(a, b): return a + b) / float(spell.size())])
+	check(mean > .05 and mean < .13 and share.max() < .2 and share.min() > .01, "雨は 1 割ほどで、どこでも 2 割まで。なくなりもしない %.3f %s" % [mean, share]); check(spell.min() > 80 and spell.max() < 115, "一度の雨の長さは変わらない %s %s" % [spell.min(), spell.max()])
+	for i in 400:   # 街から街へ移り、着いて 1 分見回す
+		sky.rain = 1; for k in 59: if sky.shower(p, at[i % 16][1] * p.R, 1.0) > 0 or sky.rain > 0: soon += 1
+	eq(soon, 0, "移った先で、着いてすぐ雨にはならない"); sky.free(); var fresh := Heavens.new(); var wet := 0
+	for k in 150: wet += int(fresh.shower(p, at[0][1] * p.R, 1.0) > 0)
+	eq(wet, 0, "遊び始めは晴れている"); fresh.free()

@@ -87,6 +87,10 @@ rebirth={
 "type": "float",
 "value": 0.0
 }
+deep_sun={
+"type": "float",
+"value": 1.0
+}
 sky_up={
 "type": "vec3",
 "value": Vector3(0, 1, 0)

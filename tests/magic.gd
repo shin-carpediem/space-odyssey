@@ -12,7 +12,7 @@ func run() -> void:
 	spot = meadow(earth, Planet.latlon(50, 60))
 	await land(earth, spot)
 	g.fauna.wait = 1e9
-	await glimpses()
+	await glimpses(); await settled(earth)   # 石室から戻ると、草原の木が並び直すまで間がある
 	await trees()
 	await edge()
 	await meteor()
@@ -46,14 +46,14 @@ func glimpses() -> void:
 	title = "描き方の支度"
 	var roots := g.cam.get_children().filter(func(n): return n.has_meta("turn") and n.position == Vector3(0, 0, -2)); check(roots.size() >= 3 and roots.all(func(n): return n.get_child_count() > 0), "陣、動物、元に戻す技の分がある %d" % roots.size())
 	var shown := func(): return roots.any(func(n): return n.visible)
-	var home := g.star.position; var up := here().normalized() * home.distance_to(earth.position)
-	for night in [false, true, false]:
-		g.star.position = earth.position + up * (-1 if night else 1)
-		check(await until(func(): return g.lamp.visible == night, 2), "夜だけ灯りが点く")
+	var home := here(); var hall := earth.ruins[0]
+	for dark in [false, true, false]:
+		await stand(hall.position + hall.basis.z * 28 if dark else home)
+		check(await until(func(): return g.lamp.visible == dark, 2), "石室の奥だけ灯りが点く")
 		check(await until(func(): return not shown.call(), 3), "使わない間は描かない")
-		if not night: continue
-		lamped("夜の草原")
-		g.star.position = earth.position + up; check(await until(func(): return roots.all(func(n): return n.visible), 2), "灯りが切りかわると、もう一度描く")
+		if not dark: continue
+		lamped("石室の中")
+		await stand(home); check(await until(func(): return roots.all(func(n): return n.visible), 2), "灯りが切りかわると、もう一度描く")
 	var kits := func() -> Array: return g.cam.get_children().filter(func(n): return n.get_child_count() > 0 and n.get_child(0).get("position") == Crash.NEAR)
 	var done := func(many: int) -> Array: return kits.call().filter(func(n): return n.get_child_count() == many and not n.visible)
 	check(await until(func(): return done.call(14).size() == 1, 30), "初めての隕石の九つと、氷と溶岩の五つは、まとめて支度して、済めば隠れる %s" % [kits.call().map(func(n): return n.get_child_count())]); var first: Array = done.call(14)
@@ -65,7 +65,7 @@ func glimpses() -> void:
 		await process_frame
 	var at := from.values(); at.sort(); check(from.size() == 2 and again.all(func(n): return from.has(n)) and range(1, at.size()).all(func(i): return at[i] - at[i - 1] >= 10), "影の描き方が切りかわると、一つずつ間をあけて、もう一度描く %s" % [at])
 	Fx._hide_soon(roots[0]); await frames(30); Fx._hide_soon(roots[0]); await frames(40); check(roots[0].visible, "途中でもう一度頼まれたら、早く隠さない")
-	check(await until(func(): return not shown.call(), 3), "済めばまた隠れる"); g._fit_scale(); check(not shown.call(), "切りかわらなければ、描かない"); Controls.touch = false; g._fit_scale(); g.star.position = home
+	check(await until(func(): return not shown.call(), 3), "済めばまた隠れる"); g._fit_scale(); check(not shown.call(), "切りかわらなければ、描かない"); Controls.touch = false; g._fit_scale()
 
 # 手もとの灯りの対象から外すのは、光を受けない物だけで、漏れもないこと。漏れると、灯りが点く瞬間に描き方が作り直される。層が 0 の物は、まだ描かない物 (Ahead)
 func lamped(what: String) -> void:
