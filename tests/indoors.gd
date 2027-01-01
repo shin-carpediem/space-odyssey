@@ -2,7 +2,7 @@ extends "res://tests/base.gd"
 # 閉じた場所 (洞窟と石室) の中では、壁を登れない。どの床に落ちても、入口まで歩いて戻れる
 const DT := 1 / 60.0; const GRID := Vector3(1, .8, 1)
 var p: Planet; var c: Cave; var inv: Transform3D; var land := {}; var seen := {}   # seen: 升 -> [場所, そこへ来られる升]
-func places() -> Array: return ["canyon", "crystal_hall", "遺構"]   # 残りは indoors_far.gd
+func places() -> Array: return ["canyon", "crystal_hall", "void", "遺構"]   # 残りは indoors_far.gd
 func run() -> void:
 	p = Planet.new(); p.setup(Galaxy.earth(), 1); p.position = Vector3.ZERO; var only := [OS.get_environment("CAVE")] if OS.get_environment("CAVE") else places()   # 手元では、一つずつ分けて並べて動かせる
 	check(p.dwellers.size() >= 2, "洞窟がある")
@@ -68,7 +68,7 @@ func flood() -> void:
 	check(lone.is_empty(), "壁へ走っても跳んでも、戻れない所には、とどまらない %s" % [lone.slice(0, 5)]); check(held <= Walker.STEP + Footing.LIP, "手をかけるのは、低い段だけ (%.2f m)" % held); check(stuck.is_empty(), "入口まで歩いて戻れる (長くて %.0f 秒) %s" % [swift / 60.0, stuck])
 	var hung := []; var tried := 0   # 登っている途中で中へ入った人と、登っている途中の控え
 	for i in 24:
-		var s := c.along({"canyon": 4 + i * 1.1, "lumen": 4 + i * 2.0, "gears": 60 + i * 5.0}.get(c.song, 200 + i * 5.0)); var up := s.normalized(); var side := c.node.basis.x.slide(up).normalized().rotated(up, i * 2.4); var far := p.rocks.reach(s, side, 40); if far >= 40: continue
+		var s := c.along({"canyon": 4 + i * 1.1, "void": 4 + i * 1.6, "lumen": 4 + i * 2.0, "gears": 60 + i * 5.0}.get(c.song, 200 + i * 5.0)); var up := s.normalized(); var side := c.node.basis.x.slide(up).normalized().rotated(up, i * 2.4); var far := p.rocks.reach(s, side, 40); if far >= 40: continue
 		var w := Walker.new(); var at := s + side * (far - .05); w.place(at, side); w.grip = side; w.grounded = true; if i % 2: w.place(up * (p.R + p.deck(at.normalized(), at.length())), side)
 		for f in 720: w.step(p, Vector2.ZERO, Vector2(0, 1 if f < 120 else 0), false, false, DT)
 		tried += 1; if p.sealed(w.pos) and (not w.grounded or w.grip or Walker._slope(w.pos, ground)): hung.append([inv * w.pos, w.grounded, w.grip, w._slip])
