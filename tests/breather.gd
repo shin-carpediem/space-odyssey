@@ -41,6 +41,10 @@ func run() -> void:
 	title = "中で読み込み直した時"; put(-21, -46); var kept = JSON.parse_string(JSON.stringify(Resume.pack(g))); var stood := here(); put(-13.5, 20); check(Resume.return_to(g, kept), "控えを読める")
 	check(here().distance_to(stood) < .3 and c.into(me()) > 40, "同じ所に、岩に埋まらずに立つ %s → %s" % [stood, here()]); check(walk(back), "歩いて外へ出られる")
 	title = "息をする壁"; put(-21, -40); go(Vector3.ZERO, 0, .1); f = g.monsters.list.filter(func(q): return q is Breather)[0]
+	var kit := Prewarm._drawn(Breather.kit()); eq(kit.map(func(q): return Prewarm.layout(q)), [f.hide, f._lamp].map(func(q): return Prewarm.layout(q)), "支度の見本は、頂点の並びまで本物と同じ"); eq(f._stock.size(), 4, "岩肌と光の帯を、色と奥行きの2回ずつ"); kit[0].get_parent().free()
+	var lone := Node3D.new(); f._stock[0][1].call(lone); eq(Prewarm._drawn(lone).filter(func(q): return q.mesh != null).size(), 1, "一度に描くのは、見本一つだけ"); lone.free()
+	check(not f._inked and not f._lamp.visible and f.hide.layers == 0, "支度が済むまでは、動かない岩のまま"); for s in f._stock: g.prewarm._done[s[0]] = true
+	go(Vector3.ZERO, 0, 1.1); check(f._inked and f._lamp.visible and f.hide.layers != 0, "済めば、息をする岩肌が出る")
 	check(f.asleep, "近づくまでは静か"); go(Vector3.ZERO, 0, 12); check(f.asleep and here().distance_to(Vector3(-21, here().y, -40)) < .1, "静かな間は、何もしない")
 	walk([Vector3(-21, 0, -53)]); go(Vector3.ZERO, 0, .2); eq(f.act, "wake", "壁のそばで気づく")
 	put(-19, -48); while f.act == "wake": go(Vector3.ZERO, 0, .1)

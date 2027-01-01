@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode unshaded,cull_disabled; // 明かりはすべて自分で計算する
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
@@ -30,7 +30,7 @@ void vertex(){
 }
 void fragment(){
 	float dist=length(VERTEX), h; mat3 back=transpose(mat3(VIEW_MATRIX*MODEL_MATRIX));
-	if(sand>0.5){ vec3 c=vec3(0.60,0.47,0.33); c=rock(p,vec3(0.0,1.0,0.0),dec(c),dist,true,h); vec2 d=dune(p,dist); NORMAL=bump(NORMAL,VERTEX,h*0.35+d.x); c*=d.y; EMISSION=enc(c*cavern(at,normalize(back*NORMAL),50.0,clear)); ALBEDO=vec3(0.0); ROUGHNESS=1.0; SPECULAR=0.0; AO=0.0; }
+	if(sand>0.5){ vec3 c=vec3(0.60,0.47,0.33); c=rock(p,vec3(0.0,1.0,0.0),dec(c),dist,true,h); vec2 d=dune(p,dist); NORMAL=bump(NORMAL,VERTEX,h*0.35+d.x); c*=d.y; ALBEDO=enc(c*cavern(at,normalize(back*NORMAL),50.0,clear)); }
 	else {
 		// 色と凹凸は、canyon.gdshaderinc の rock と同じ見え方にする
 		vec4 t=drawn_on(p.xy); float ff=vnoise(p*10.0), close=smoothstep(14.0,5.0,dist), fg=close>0.0?vnoise(p*41.0):0.5; h=(t.a*0.12+ff*0.03+fg*0.010*close)*0.35;
@@ -47,5 +47,5 @@ void fragment(){
 				dark=0.35+0.65*smoothstep(0.0,0.55,inner_.x); glow+=vec3(0.30,0.09,0.03)*lap*0.06*heat; } }
 		else { float wide=(0.20*gape*smoothstep(0.25,0.7,t.b)+0.05*smoothstep(0.3,1.0,puff))*edge, slit=wide>0.004?smoothstep(wide,wide*0.5,s.x):0.0, lip=smoothstep(0.35,0.0,s.x)*max(gape,step(0.001,raw)); // 開いた継ぎ目と、めくれた縁
 			h+=lip*0.07+(s.y-0.5)*0.2*gape*edge; c*=1.0+0.25*lip; dark=1.0-0.93*slit; glow=vec3(1.0,0.28,0.05)*slit*smoothstep(wide*0.7,0.0,s.x)*heat*mix(0.6,0.22,daytime())*smoothstep(0.3,0.7,vnoise(vec3(p.xy*0.9,phase))); }
-		NORMAL=bump(NORMAL,VERTEX,h); vec3 lit=c*dark*cavern(at,normalize(back*NORMAL),50.0,clear)+glow; ALBEDO=vec3(0.0); EMISSION=enc(lit); ROUGHNESS=1.0; SPECULAR=0.0; AO=0.0; }
+		NORMAL=bump(NORMAL,VERTEX,h); vec3 lit=c*dark*cavern(at,normalize(back*NORMAL),50.0,clear)+glow; ALBEDO=enc(lit); }
 }

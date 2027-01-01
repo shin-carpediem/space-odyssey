@@ -19,6 +19,11 @@ func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
 	var k := c.path.size() - 1; while k > 0 and (c.node.transform * c._at(k - 1)).distance_to(home) < wide + .1: k -= 1
 	if k > 1: for i in k: _room += c._at(i).distance_to(c._at(i + 1))
 
+# 初めて描く時に止まる物の見本 (kit) を渡すと、一つずつ支度する (prewarm.gd)。ふつうは、Planet.dwellers の三つめに渡した同じ見本で、もっと遠くから済んでいる (Monsters._dwell)。済むまでは prepared が偽を返すので、描かずに待つ。起こされたら待たない
+var _stock: Array = []
+func ready_by(kit: Callable) -> void: _stock = Prewarm.steps(kit); g.prewarm.also(_stock)
+func prepared() -> bool: return not asleep or dying >= 0 or g.prewarm.ready(_stock)
+
 # --- 継いだ側が書く ---
 func bodies() -> Array[Vector4]: return [Vector4(pos.x, pos.y, pos.z, 2)]   # 当たる所 [中心, 半径]。星の座標
 func soft() -> float: return 1.0                          # いま、技がどれだけ深く効くか。0 なら吸う

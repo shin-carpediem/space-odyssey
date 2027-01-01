@@ -22,10 +22,18 @@ func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
 	_sand = _stream(70, 2.2, Vector3(8, .15, 8), Vector3(-21, 3.1, -48), Vector3(0, .02, -1), Color(.5, .36, .25), .28)
 	_wind = _stream(140, 1.5, Vector3(1.5, 1.8, .6), Vector3(-21, 5.6, -61), Vector3(0, -.03, 1), Color(.42, .30, .24, .75), 3.6); _wind.initial_velocity_min = 11; _wind.initial_velocity_max = 19
 	_mist = _stream(30, 9, Vector3(2, .5, 2), Vector3(-13, 3.6, -9), Vector3(0, .06, 1), Color(.82, .84, .86, .4), 4.5); _mist.initial_velocity_min = .5; _mist.initial_velocity_max = 1.4; _mist.emitting = true
+	ready_by(kit)
+# 初めて描く時に止まる物の見本。頂点の並びも、描き方の内。遠くで一つずつ支度しておく (prewarm.gd)
+static func kit() -> Node3D:
+	var top := Node3D.new(); var v := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP]); var c := PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE]); var uv := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]); var at := PackedInt32Array([0, 1, 2])
+	for q: Array in [["breath", {Mesh.ARRAY_VERTEX: v, Mesh.ARRAY_NORMAL: PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK]), Mesh.ARRAY_COLOR: c, Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: uv, Mesh.ARRAY_INDEX: at}], ["shaft", {Mesh.ARRAY_VERTEX: v, Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_COLOR: c, Mesh.ARRAY_INDEX: at}]]:
+		var n := MeshInstance3D.new(); n.mesh = _mesh(q[1]); n.material_override = Shape.shader(q[0], {"way": Wonders.CAVE}); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; top.add_child(n)
+	return top
 
-# 岩肌の動かない模様を、一度だけ絵に描いておく
+# 岩肌の動かない模様を、一度だけ絵に描いておく。初めて描く時は止まるので、ほかの支度が済み、体を作ったコマから 1 秒たってから描く (pose)
+var _plate: SubViewport; var _inked := false
 func _sheet() -> Texture2D:
-	var v := SubViewport.new(); v.size = Vector2i(736, 480); v.disable_3d = true; v.transparent_bg = true; v.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var v := SubViewport.new(); v.size = Vector2i(736, 480); v.disable_3d = true; v.transparent_bg = true; v.render_target_update_mode = SubViewport.UPDATE_DISABLED; _plate = v
 	var c := ColorRect.new(); c.size = v.size; c.material = Shape.shader("breath_skin", {"mid": Vector4(MID.x, MID.y, MID.z, 0)}); v.add_child(c); add_child(v); return v.get_texture()
 
 func _weave(b: PackedByteArray) -> ArrayMesh:
@@ -103,7 +111,8 @@ func pose(me: Vector3, dt: float) -> void:
 	for m: ShaderMaterial in [_rock, _m]: m.set_shader_parameter("ember", Vector4(_crest, 7, MID.z + 5, _gape * _heat * .4))
 	var lit := lerpf(.12, 1, Fx.day); _mist.color = Color(.82 * lit, .84 * lit, .86 * lit, .4); lit = lerpf(.65, 1, Fx.day); _wind.color = Color(.42 * lit, .30 * lit, .24 * lit, .75)   # 自分では光らない。夜は、まわりと一緒に沈む
 	_mist.speed_scale = maxf(.3, 1 + .7 * sin(_phase * TAU + PI))
-	_lamp.visible = cave.into(me) >= 0 or me.distance_to(cave.mouth) < 40; hide.layers = int(_lamp.visible)   # 遠くからは描かない。入口の靄だけが見える
+	if not _inked and prepared() and (born > 1 or not asleep): _inked = true; _plate.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_lamp.visible = (cave.into(me) >= 0 or me.distance_to(cave.mouth) < 40) and _inked; hide.layers = int(_lamp.visible)   # 遠くからは描かない。入口の靄だけが見える。支度が済むまでは、裏の動かない岩が見えている
 	if cave.into(me) < 0 or not g.on_foot(): return
 	if act == "warn" and l.z > MID.z + 5: drift(-cave.node.basis.z * PULL * smoothstep(0, 1.2, t) * float(t < warn_sec - HOLD), dt)
 	if act == "strike" and _band(l): drift(cave.node.basis.z * BLOW, dt)

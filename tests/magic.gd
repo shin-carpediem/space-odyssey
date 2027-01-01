@@ -44,7 +44,7 @@ func choosing() -> void:
 # 描き方の支度は、済めば隠れる。手もとの灯りが切りかわると、違う描き方が要るので、もう一度だけ描く (Fx.glimpse)
 func glimpses() -> void:
 	title = "描き方の支度"
-	var roots := g.cam.get_children().filter(func(n): return n.get_class() == "Node3D" and n.position == Vector3(0, 0, -2)); check(roots.size() >= 3 and roots.all(func(n): return n.get_child_count() > 0), "陣、動物、元に戻す技の分がある %d" % roots.size())
+	var roots := g.cam.get_children().filter(func(n): return n.has_meta("turn") and n.position == Vector3(0, 0, -2)); check(roots.size() >= 3 and roots.all(func(n): return n.get_child_count() > 0), "陣、動物、元に戻す技の分がある %d" % roots.size())
 	var shown := func(): return roots.any(func(n): return n.visible)
 	var home := g.star.position; var up := here().normalized() * home.distance_to(earth.position)
 	for night in [false, true, false]:
