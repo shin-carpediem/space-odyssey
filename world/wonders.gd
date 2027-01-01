@@ -69,6 +69,7 @@ static func build(p: Planet) -> void:
 			"巨木の森": Redwoods.dress(n)
 			"熱水泉": n.add_child(Lava.plume([Vector3(0, 1, 0)], 26, [270.0, .95], 1, 0, 26))   # 水面じゅうから立つ湯気
 			"卓状台地": var c := Cave.new(n, CAVE); c.song = "canyon"; p.caves.append(c); p.dwellers.append([c, Breather.new, Prewarm.steps.bind(Breather.kit)])   # 残っているのは、グランドキャニオンだけ
+			"石灰棚": Pamukkale.dress(p, n)
 			"火山": if n.mesh.has_meta("snow") and n.mesh.has_meta("lake"): Lava.dress(n)
 
 # 中心が高く、縁へ下がる山なりの面。f(中心からの割合 0〜1, その場所のゆらぎ -1〜1) が高さ。縁は地面の下へ沈めて、斜面でも浮かない
@@ -186,12 +187,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 				parts.append(_mound(w, pillar, grey, i, at, 12))   # 根もとまで切り立つ
 				if isle: parts.append(_mound(w, func(u, n): return pillar.call(u, n) + 3.4 - 13 * u * u + .7 * sin(u * 31 + n * 9), leaf, i, at, 12, .6))   # 頂を覆う木々。岩に沿わせる
 		"滝": return Falls.of(name).rock()   # 水は Falls.dress が付ける
-		"石灰棚":   # 白い石灰の棚が段々に重なり、棚ごとに青い湯をたたえる
-			var lime := Themes.mat(Color(.9, .89, .84), 0, 0, .7, 0); var pool := Falls.water(Vector3(.05, .42, .45), 0)
-			parts.append(Themes.C(62, 70, 16, 0, -22, 0, lime, 26))
-			for i in 7:
-				var w := 60.0 - i * 7.5
-				parts.append(Themes.C(w, w + 3, 8, i * 5.0, i * 5.0 - 8, 0, lime, 40)); parts.append(Themes.ring(w - 1.5, 1.5, i * 5.0, i * 5.0 + .1, 0, lime)); parts.append([Falls.disc(w - 1.5), Shape.at(i * 5.0 + 1.1, i * 5.0), pool])   # 縁は湯の華の丸い土手
+		"石灰棚": _made[kind] = Pamukkale.mesh(); return _made[kind]   # 白い石灰の棚が段々に重なり、棚ごとに青い湯をたたえる丘。中に空洞がある
 		"熱水泉":   # 中心は深い青、縁へ緑・黄・橙と色の帯が乱れながら広がる泉。まわりは白く乾いた湯の華の、低い丘
 			parts.append(_mound(72, func(u, w): return 2.5 * smoothstep(.45, .8, u) * (1 + .3 * w) + 30 * u * u * smoothstep(1.0, .86, u), Shape.shader("spring"), 6, Vector3.ZERO, 40))
 		"氷河": return Grotto.mesh()

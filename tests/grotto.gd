@@ -72,7 +72,7 @@ func _walls() -> void:
 
 # 外の地面は、氷に隠れる所しか掘っていない
 func _still() -> void:
-	title = "外の地面"; var bare := 0; var dug := 0; var pit := p.pits[0]
+	title = "外の地面"; var bare := 0; var dug := 0; var pit: Cave.Pit = p.pits.filter(func(q): return q.dir.is_equal_approx(n.position.normalized()))[0]
 	for i in 1600:
 		var q := Vector2.from_angle(i * 2.4) * sqrt(i / 1600.0) * 90; var d := _at(Vector3(q.x, 0, q.y)).normalized(); var h := p.natural_height(d); var was := p._plain_height(d) - p._gully(d)
 		if was - h < .01: continue

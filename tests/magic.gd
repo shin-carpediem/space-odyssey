@@ -67,9 +67,9 @@ func glimpses() -> void:
 	Fx._hide_soon(roots[0]); await frames(30); Fx._hide_soon(roots[0]); await frames(40); check(roots[0].visible, "途中でもう一度頼まれたら、早く隠さない")
 	check(await until(func(): return not shown.call(), 3), "済めばまた隠れる"); g._fit_scale(); check(not shown.call(), "切りかわらなければ、描かない"); Controls.touch = false; g._fit_scale(); g.star.position = home
 
-# 手もとの灯りの対象から外すのは、光を受けない物だけで、漏れもないこと。漏れると、灯りが点く瞬間に描き方が作り直される。層が 0 の物は、まだ描かない物 (Ahead)
+# 手もとの灯りの対象から外すのは、光を受けない物だけで、漏れもないこと。漏れると、灯りが点く瞬間に描き方が作り直される。層が 0 の物は、まだ描かない物 (Ahead)。支度の小さな写し (Prewarm) は、わざと外してある
 func lamped(what: String) -> void:
-	var all := root.find_children("*", "GeometryInstance3D", true, false); var bad := all.filter(func(n): return n.layers and Shape.glows(n) != (n.layers == Shape.UNLIT))
+	var all := root.find_children("*", "GeometryInstance3D", true, false); var bad := all.filter(func(n): return n.layers and n.global_basis.x.length() > 1e-4 and Shape.glows(n) != (n.layers == Shape.UNLIT))
 	check(bad.is_empty() and all.any(func(n): return Shape.glows(n)), "%s: 灯りの対象が正しい %d 個のうち、違う物 %s" % [what, all.size(), bad.slice(0, 5)])
 	check(not (g.lamp.light_cull_mask & Shape.UNLIT) and g.lamp.light_cull_mask & 1, "灯りは、光を受ける物だけを照らす")
 

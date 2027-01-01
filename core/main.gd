@@ -182,6 +182,7 @@ func _fly(dt: float) -> void:
 # えぐれていく地面を一コマ分進め、立っている人を一緒に運ぶ。落ちるのに任せると、コマの遅い機械で宙に浮く
 func _stir(dt: float) -> void:
 	for p in planets:
+		if p.works: p.works.tick(cam.position - p.position, dt, walker if p == near and on_foot() else null, prewarm)
 		if not p.body.map: Marvels.turn(p, dt, [[walker.pos - p.position, Footing.HEAD, 0.0]] if p == near and on_foot() else [])
 		var up := (walker.pos - p.position).normalized(); var was := p.wade(up) if p == near and on_foot() and not p.still() else 0.0
 		if not p.stir(dt) or p != near or not on_foot(): continue
