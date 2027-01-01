@@ -38,7 +38,6 @@ func fury() -> void:
 	title = "怒り"; var f := await put("懸層岩", 130.0); f.hp = f.row[5] * .4 + 1; g.monsters._hit(f, 5); check(f.rage and said("怒り狂った") and not f.leaving, "攻める巨体は、体力が4割を切ると怒り狂う"); f.held = 0; f.down = 0; f.slam = 0; await frames(3); check(f.slam < 11, "怒ると攻めの間が詰まる %.0f" % f.slam)
 	await secs(4); f.hp = 1; g.monsters._hit(f, 10); check(f.dying >= 0, "技で倒せる"); Engine.time_scale = 1; await secs(1.5); Engine.time_scale = 1; g.monsters.clear()
 
-# 山の巨体の一撃
 # 閃きのにじみの板が、足もとの地面に刺さって線を出さない
 func flares() -> void:
 	title = "閃きの板"; var eye := Vector3(100, 2, 30); var ahead := Vector3.FORWARD
@@ -53,8 +52,8 @@ func flares() -> void:
 	title = "閃きの明るさ"; var me := here(); check(Assault._soft(g, earth, me) < .2 and Assault._soft(g, earth, me + g.walker.facing * 200) == 1.0, "人のすぐそばだけ抑える")
 	var f := await put("懸層岩", 140.0); f.slam = 1e9; var fades := []
 	for q: float in [1.0, 0.0]:
-		Settings.flash = q; var old := earth.find_children("*", "MeshInstance3D", true, false); Assault._gaze(g, earth, f, me); await secs(1)
-		fades.append(earth.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n not in old and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("beam.gdshader")).map(func(n): return n.material_override.get_shader_parameter("fade")).max()); await secs(3)
+		Settings.flash = q; var old := parts(); Assault._gaze(g, earth, f, me); await secs(1)
+		fades.append(parts().filter(func(n): return n not in old and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("beam.gdshader")).map(func(n): return n.material_override.get_shader_parameter("fade")).max()); await secs(3)
 	Settings.flash = 1; check(fades[0] == 1.0 and fades[1] < .4, "「閃光の強さ」が、光の柱にも効く %s" % [fades])
 	for q in [["光", Assault._gaze], ["連弾", Assault._volley]]:   # 描かれた明るさを、当たる前から消えるまで、一コマも抜かさずに見る。出したコマだけ明るいと、まっ白にちらつく
 		seed(3); var others := earth.get_children(); var peak := {"板": 0.0, "灯り": 0.0, "柱": 0.0}; q[1].call(g, earth, f, me)
