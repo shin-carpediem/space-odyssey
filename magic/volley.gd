@@ -3,8 +3,8 @@ class_name Volley
 const MANY := 360; const FIRST := 6; const LAST := 6       # 矢の数。うち、初めの数本と、締めの大きな数本
 const SPAN := 1.5                                        # 生まれ続ける秒 (技の時計)
 const WAVES := 7; const SWEEPS := 3                      # 当たりをまとめる波の数と、束が狙う所を変える回数 (胸から裾へ下りていく)
-const TAIL := .35; const GAP := .025                     # 大群が途切れてから締めが出るまでの秒と、締めの一本ごとの間
-const DASH := .75                                        # 締めは、大群より短い間に走りきる
+const TAIL := .35; const GAP := .07                     # 大群が途切れてから締めが出るまでの秒と、締めの一本ごとの間。同時に集まると花びらに見えるので、続けて突き刺す
+const DASH := .6                                        # 締めは、大群より短い間に走りきる
 const RAYS := [[3.0, 1.1, -1.0], [4.0, -1.15, -.5], [5.0, 1.05, .5], [4.5, -.95, .75], [5.0, .5, 1.15], [6.0, -.2, 1.2]]   # 締めの6本の生まれる所: 奥行き (m。遠い的ほど伸ばす)、画面の端を 1 とした横と縦。縦の -1 は、草のすぐ上
 # 束の出どころ: 画面の端を 1 とした横と縦。右の分で、左は裏返し。初めの束は、いつも足もとの地面へ向かう
 const STREAMS := [[1.1, -1.0], [1.15, -.6], [1.15, -.15], [1.1, .3], [1.05, .75], [.62, 1.12]]
@@ -21,26 +21,28 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 	var view := cam.get_viewport().get_visible_rect().size; var tall := tan(deg_to_rad(cam.fov) / 2); var broad := tall * clampf(view.aspect(), 1.3, 2.2)   # 画面の端までの、奥行き 1 あたりの幅
 	var up := (inv * (cam.global_position - s.p.global_position)).normalized() if s.p else top; var flat := (ahead - up * ahead.dot(up)).normalized()   # flat: 地面に沿った奥
 	var skin := body(foe, s, eye) if foe else []; var long := fly_time(s); var heart := _floor(s, Vector3.ZERO) if s.p else Vector3.ZERO; var face := Vector3.UP
-	if skin:
-		skin.sort_custom(func(a, b): return a[0].y > b[0].y); var high: float = skin[0][0].y; var line := (eye * Vector3(1, 0, 1)).normalized() * high * .3 + Vector3.UP * high * .45
-		skin = skin.filter(func(q): return q[0].y < high * .8); var q: Array = skin.reduce(func(a, b): return b if b[0].distance_squared_to(line) < a[0].distance_squared_to(line) else a); heart = q[0]; face = q[1]
+	var low := Vector2.INF; var high := -Vector2.INF   # 目から見た的の広がり
+	skin = _seen(skin, eye, right, top, ahead)
+	for q: Array in skin: low = low.min(q[2]); high = high.max(q[2])
+	var half := (high - low) / 2; var mid := low + half
+	if skin: var q: Array = skin.reduce(func(a, b): return b if b[2].distance_squared_to(mid) < a[2].distance_squared_to(mid) else a); heart = q[0]; face = q[1]
 	var out := []; var m := 1 / Arcana.BIG   # m: 1 m を舞台の長さに
 	# 束ごとの当たる所: 的の中ほどから、束の来る側へずらした所のまわり。隣の矢と向きがそろい、流れが交わらない
-	var ends := []; var tower: float = skin.reduce(func(a, b): return maxf(a, b[0].y), 0.0)
+	var ends := []
 	for j in STREAMS.size() * 2 * SWEEPS:
 		var row: Array = STREAMS[j / 2 % STREAMS.size()]; var way := Vector2(row[0] * broad * (1 if j % 2 else -1), row[1] * tall).normalized(); var reach := fmod(j * .618034, 1.0) * .9 + .05
 		if skin.is_empty() or j / 2 % STREAMS.size() == 0: ends.append([right * way.x * wide * reach + flat * wide * (fmod(j * .381966, 1.0) * 1.6 - .8)]); continue
-		var aim := Vector2(way.x * .75, way.y * .45) * reach * tower + Vector2(0, lerpf(.1, -.25, j / (STREAMS.size() * 2) / (SWEEPS - 1.0)) * tower); var near := []; var best := INF; var one: Array
+		var aim := mid + (way * .8 * reach + Vector2(0, lerpf(.2, -.5, j / (STREAMS.size() * 2) / (SWEEPS - 1.0)))) * half; var near := []; var best := INF; var one: Array
 		for q: Array in skin:
-			var v: Vector3 = q[0] - heart; var far := Vector2(v.dot(right), v.dot(top)).distance_squared_to(aim)
-			if far < pow(tower * .13, 2): near.append(q)
+			var far: float = q[2].distance_squared_to(aim)
+			if far < pow(half.y * .22, 2): near.append(q)
 			if far < best: best = far; one = q
 		ends.append(near if near.size() > 2 else [one])
 	for i in MANY:
 		var last := i >= MANY - LAST; var u := (i - FIRST) / float(MANY - FIRST - LAST); var t0: float = i * .05 if i < FIRST else SPAN + TAIL + (i - MANY + LAST) * GAP if last else lerpf(FIRST * .05, SPAN, u)
 		# 生まれる所: 画面のすぐ外。奥行きはばらばらで、列にも輪にもならない。遠い的ほど奥からも生まれ、縁から中央へ流れが続く
 		var ray: Array = RAYS[i - MANY + LAST] if last else []; var deep: float = (ray[0] * clampf(s.dist * .0115, 1.2, 10) if last else 2 * pow(clampf(s.dist * .0575, 5, 50), randf())) * (2.0 if fly else 1.0) * m; var which := i * 5 % (STREAMS.size() * 2); var x: float; var y: float
-		if last: x = ray[1]; y = ray[2]   # 締めは、みな違う向きから一点へ、ほぼ同時に集まる
+		if last: x = ray[1]; y = ray[2]   # 締めは、みな違う向きから一点へ、続けて集まる
 		else: var row: Array = STREAMS[which / 2]; x = (row[0] + randf_range(-.08, .28)) * (1 if which % 2 else -1); y = row[1] + randf_range(-.14, .14)
 		var from := eye + (ahead + right * broad * x + top * tall * y) * deep
 		if s.p and not fly: var low := _floor(s, from) + up * randf_range(.7, 1.3) * m; from = low if (from - low).dot(up) < 0 else from   # 低い束は、草のすぐ上を走る
@@ -53,9 +55,16 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 				at = end[0] + Arcana._disk(wide * .35)
 				if s.p: at = _floor(s, at)
 				else: at += top * randf_range(-.6, .6) * wide
-		var size := clampf(s.dist * .033, 2.6, 30) * m * (5.0 if last else randf_range(.85, 1.15)); var near := minf((1.6 * m + .1 * deep) * (1.5 if fly else 1.0) * (6.0 if last else 1.0) / size, 1)
+		var size := clampf(s.dist * .033, 2.6, 30) * m * (4.0 if last else randf_range(.85, 1.15)); var near := minf((1.6 * m + .1 * deep) * (1.5 if fly else 1.0) * (6.0 if last else 1.0) / size, 1)
 		out.append([t0, long * DASH if last else long * randf_range(.94, 1.06), from, at, n, size, near, on])
 	return out
+# 目から見えている点だけを残し、見える所 (奥行き 1 あたりの横と縦) を添える。手前の尾根に隠れた所へ撃っても、当たりが見えない
+static func _seen(skin: Array, eye: Vector3, right: Vector3, top: Vector3, ahead: Vector3) -> Array:
+	var all := skin.map(func(q): var v: Vector3 = q[0] - eye; var z := v.dot(ahead); return [q[0], q[1], Vector2(v.dot(right), v.dot(top)) / maxf(z, .01), z]).filter(func(q): return q[3] > .01)
+	if all.is_empty(): return []
+	var cell: float = maxf((all.map(func(q): return q[2].y).max() - all.map(func(q): return q[2].y).min()) / 10, 1e-4); var front := {}
+	for q: Array in all: var at := Vector2i((q[2] / cell).floor()); front[at] = minf(front.get(at, INF), q[3])
+	return all.filter(func(q): return q[3] < front[Vector2i((q[2] / cell).floor())] * 1.08)
 static func _floor(s: Arcana.Stage, at: Vector3) -> Vector3: return s.basis.inverse() * (s.force.floor_at((s.position + s.basis * at).normalized()) - s.position)
 
 static func fire(a: Arcana) -> void:
@@ -85,7 +94,7 @@ static func fire(a: Arcana) -> void:
 		a._hit(s, s.position, wide * Arcana.BIG, MIGHT * k)
 		var at: Vector3 = ground[i * (ground.size() - 1) / (WAVES - 1)][3]; a._smite(s, Vector3(at.x, 0, at.z), wide * .55, false, 0.0)])   # 壊すのは、そのあたりに落ちた分だけ
 	for i in CLOSE.size(): steps.append([SPAN * .1 - .05 + TAIL - fly * (1 - DASH) if i == 0 else GAP * (LAST - 1), func():
-		a._shake(1.6); if i > 0: var r := clampf(s.dist * .05, 4, 40) / Arcana.BIG; _flash(s, rows[-1][3] + rows[-1][4] * r, r)
+		a._shake(1.6); if i > 0: var r := clampf(s.dist * .05, 4, 40) / Arcana.BIG; var at: Vector3 = rows[-1][3]; _flash(s, at + (s.to_local(g.cam.global_position) - at).normalized() * r * 2, r)
 		if s.p: a._hit(s, s.position, wide * Arcana.BIG, CLOSE[i] * k)])
 	steps.append([.1, func(): _peck(a, s, wide * Arcana.BIG); g.progress.save_soon()])
 	Fx.script(s, steps)
