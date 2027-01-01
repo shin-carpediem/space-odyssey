@@ -341,6 +341,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 | | `halong.py` / `halong.bin` | ハロン湾の奇岩と、根もとの洞窟を彫る道具 (`uv run --with numpy --with scipy --with scikit-image --with fast-simplification python world/halong.py`) / その形 (描き方は `shaders/karst.gdshader`) |
 | | `lumen.gd` | その洞窟の奥の、光の街。洞窟のいちばん暗い所で、外と同じ形の道ごと、上空の別の場所へ移る。近づくと少しずつ組み立て、離れると放す (描き方は `shaders/lumen.gdshader`、`lumen_water.gdshader`、`lumen_air.gdshader`) |
 | | `grotto_bake.gd` | その形を `grotto.res` に作り置く道具。氷河ごと一つにつないでくり抜き、中の明かりも頂点に焼く。`icefield.gd` かここの形を変えたら動かす: `godot --headless --path . -s world/grotto_bake.gd` |
+| | `pillars.gd` / `pillars_bake.gd` / `pillars.res` | 武陵源の石柱。水平な層と縦の割れ目で区切られた、ほぼまっすぐな柱が離れて立ち、頂と段に木が生える / それを組み立てて保存する道具 (`godot --headless --path . -s world/pillars_bake.gd`。形か、石柱の立つ地面を変えたら動かす) / 保存した形 (起動の時は読むだけ) |
 | | `ground.py` | 地面と葉の質感の絵 (`ground.png`、`leaf.png`、`clump.png`、木肌の `bark.png`) を作る道具 (`uv run --with numpy --with scipy --with pillow python world/ground.py`) |
 | | `scars.gd` / `fragile.gd` / `trench.gd` | 傷跡の記録 / 壊せるもの / 一直線にえぐれた溝 |
 | | `cut.gd` / `breakage.gd` / `stumps.gd` / `debris.gd` | 形を削る計算 / 自然遺産のような大きな物の欠け (上限、当たり、記録、戻る段) / 切り株と割れ岩 / 飛び散る塊と土煙。何が立っているかは `wounds.gd` |
