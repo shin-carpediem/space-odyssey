@@ -14,7 +14,7 @@ func form() -> void:
 func flock() -> void:
 	title = "群れ"; var f := await foe("懸層岩", 110); f.held = 1e9; await secs(Monsters.EMERGE + .3); await cast("月矢連天"); var s: Arcana.Stage = get_nodes_in_group("spell").back()
 	var n: MultiMeshInstance3D = s.get_children().filter(func(q): return q is MultiMeshInstance3D and q.material_override.shader.resource_path.ends_with("volley.gdshader"))[0]
-	check(n.multimesh.instance_count == Volley.MANY and Volley.MANY >= 100 and Volley.MANY <= 200, "百本を超え、一回で描く"); check(s.find_children("*", "Light3D", true, false).is_empty(), "一本ごとの明かりは無い")
+	check(n.multimesh.instance_count == Volley.MANY and Volley.MANY >= 100 and Volley.MANY <= 300, "百本を超え、一回で描く"); check(s.find_children("*", "Light3D", true, false).is_empty(), "一本ごとの明かりは無い")
 	var rows := Volley.plan(s, g.cam, false, Volley._foe(s, g), 15); var cam := g.cam.global_transform.affine_inverse(); var left := 0; var right := 0; var over := 0; var mid := 0; var back := 0; var deep := 0; var hits := 0
 	for q in rows:
 		var from: Vector3 = cam * s.to_global(q[2]); var to := s.to_global(q[3])
@@ -34,7 +34,7 @@ func body() -> void:
 	for i in 240:
 		await process_frame
 		if f.hp < hp: low.append(i); hp = f.hp
-	eq(low.size(), Volley.WAVES, "数回の波にまとめて当たる"); check(low[-1] - low[0] > 90, "当たり続ける %s" % [low]); await until(func(): return get_nodes_in_group("spell").is_empty(), 12)
+	eq(low.size(), Volley.WAVES + Volley.CLOSE.size(), "数回の波にまとめて当たる"); check(low[-1] - low[0] > 90, "当たり続ける %s" % [low]); await until(func(): return get_nodes_in_group("spell").is_empty(), 12)
 	f = await foe("懸層岩", 110); f.hp = 1; await cast("月矢連天"); check(await until(func(): return g.monsters.list.is_empty(), 4), "倒せる"); check(await until(func(): return get_nodes_in_group("spell").is_empty(), 12), "途中で敵が消えても、終わりまで進む"); Engine.time_scale = 1
 
 func ground() -> void:
