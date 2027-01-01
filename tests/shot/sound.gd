@@ -69,9 +69,9 @@ func run() -> void:
 	g.sound.voices.insects.awake = true; g.sound.voices.insects.wait = 99
 	await secs(3)
 	match scene:
-		"spells":   # 剣の雨と光条を初めに。最後に元へ戻す
+		"spells":   # 剣の雨と光の矢を初めに。最後に元へ戻す
 			await gaze(); tape(0); g.sound.spells.rang.connect(func(n, _at): print("RANG %.3f %s" % [(Time.get_ticks_msec() - clock) / 1000.0, n]))
-			for q in [["万剣降臨", 6], ["蒼穹貫光", 5], ["天断大刃", 4.5], ["次元断裂", 6], ["岩塊崩落", 7.5], ["暗黒太陽崩壊", 7.5], ["千樹縛鎖", 8], ["巨星隕墜", 10], ["万象再生", 16.5]]: mark(q[0]); cast(q[0]); await secs(q[1])
+			for q in [["万剣降臨", 6], ["光矢奔流", 5], ["天断大刃", 4.5], ["次元断裂", 6], ["岩塊崩落", 7.5], ["暗黒太陽崩壊", 7.5], ["千樹縛鎖", 8], ["巨星隕墜", 10], ["万象再生", 16.5]]: mark(q[0]); cast(q[0]); await secs(q[1])
 		"mend":
 			var me: Vector3 = g.walker.pos - earth.position
 			for f in earth.things_near(me, 300): earth.set_broken(f, true)
@@ -84,7 +84,7 @@ func run() -> void:
 			mark("すべて済む"); await secs(3)
 		"barrage":
 			await gaze(); tape(0); press(KEY_W, true); press(KEY_SHIFT, true)
-			for i in 32: cast(["万剣降臨", "蒼穹貫光", "暗黒太陽崩壊", "次元断裂", "天断大刃", "千樹縛鎖", "岩塊崩落", "巨星隕墜"][i % 8]); await secs(.5)
+			for i in 32: cast(["万剣降臨", "光矢奔流", "暗黒太陽崩壊", "次元断裂", "天断大刃", "千樹縛鎖", "岩塊崩落", "巨星隕墜"][i % 8]); await secs(.5)
 		"hall":
 			tape(0); mark("参道を歩く"); press(KEY_W, true); await secs(8.5); mark("石室の中"); await secs(3); press(KEY_W, false); mark("立ち止まる"); await secs(4)
 		"transit":

@@ -1,4 +1,4 @@
-// 守りの円の内側か。技の見た目 (刃、光条、裂け目、岩、根…) は、ここで切れて、街の中には描かれない。値は magic/haven.gd が毎コマ渡す
+// 守りの円の内側か。技の見た目 (刃、光の矢、裂け目、岩、根…) は、ここで切れて、街の中には描かれない。値は magic/haven.gd が毎コマ渡す
 global uniform vec4 haven_a0; global uniform vec4 haven_b0; global uniform vec4 haven_a1; global uniform vec4 haven_b1; // a: 星の中心 (世界) と、敷地の地面までの距離 / b: 街の真上の向き×円の頂の高さ と、星の半径を1とした敷地の広さ (0 なら無い)
 const float SWELL=2.5; // 膜のふくらみ。world/city.gd の _swell と一致させること
 global uniform vec4 haven_c0; global uniform sampler2D haven_e0; global uniform vec4 haven_c1; global uniform sampler2D haven_e1; // 起伏に沿う街: 街の東の向きと、起伏があるか / 縁の地面の高さの表 (行は、縁の内・縁・外)
