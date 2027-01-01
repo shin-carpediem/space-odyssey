@@ -309,18 +309,11 @@ func _walking_action() -> Action:
 	if not gate.is_empty(): return Action.new("[F] 扉をくぐる ── %sへ" % (gate[0].title if gate[0] else "遠い地"), _pass_gate.bind(gate))
 	var who := near.person_near(me)
 	if who: return Action.new("[F] 話しかける", _talk.bind(who, Themes.INFO[near.body.theme].lines))
-	if bird.can_mount(near, me): return Action.new("[F] 鳥の背に乗る", _mount)
-	var c := fauna.in_reach(me)
-	return Action.new("[F] なでる", _befriend.bind(c)) if c else null
+	return Action.new("[F] 鳥の背に乗る", _mount) if bird.can_mount(near, me) else null
 
 func _talk(who: Person, lines: Array) -> void:
 	hud.msgs.clear()
 	hud.say("「%s」" % who.speak(lines), 6, true)
-
-func _befriend(c: Creature) -> void:
-	c.follow = 60.0
-	hud.say("%sは うれしそう" % c.species.name, 4)
-	hud.say("%s\n%s" % [c.species.name, c.species.note], 6, true)   # なついた生き物の、ひとこと紹介
 
 # --- 敵の攻撃 ---
 # 敵の攻撃が届いた。体力はないので倒れない。回避でぎりぎりかわすと「見切り」: 一瞬、時がゆるむ

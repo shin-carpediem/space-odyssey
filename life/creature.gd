@@ -10,7 +10,6 @@ var goal := 0.0              # 出したい速さ
 var timer := 0.0             # 次に気が変わるまで
 var phase := 0.0             # 手足の動きの位相
 var cruise: float            # 空の生き物が保つ高さ
-var follow := 0.0            # 残り秒数だけプレイヤーについてくる
 var scared := 0.0            # 魔法に驚いて逃げている残り秒
 var placed := false          # 一度でも高さが決まったか
 var _skel: Skeleton3D
@@ -24,9 +23,8 @@ func _init(kind: Species, at: Vector3, face: Vector3, big: float) -> void:
 	for b in mv: _moves.append([_skel.find_bone(b), Vector3(mv[b][0][0], mv[b][0][1], mv[b][0][2]), mv[b][1], mv[b][2], int(mv[b][3])])
 
 func crown() -> Vector3: return pos + pos.normalized() * sc * .7   # 目を向ける先
-func reach() -> float: return 2.8 + sc * 1.4
 func panic(from: Vector3) -> void:
-	scared = 6; follow = 0
+	scared = 6
 	want = (pos - from).slide(pos.normalized()).normalized()
 	if want == Vector3.ZERO: want = fwd
 func _hop() -> float: return absf(sin(phase * .5)) * .7 * sc * clampf(absf(spd), 0, 1)
@@ -38,16 +36,16 @@ func roam(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 	var dist := pos.distance_to(me)
 	var move := species.move
 	var base: float = {"walk": 1.6, "hop": 2.4, "fly": 8.0, "float": .8, "swim": 3.5}[move] * sqrt(sc) + .4
-	timer -= dt; follow = maxf(0, follow - dt)
+	timer -= dt
 	scared = maxf(0, scared - dt)
 	var hot := p.danger(pos)   # 隕石が落ちてくる所や、えぐれた跡にいたら、外へ出るまで走りつづける
 	if hot != Vector3.ZERO: panic(hot)
 	if scared > 0:
 		goal = base * (7 if hot != Vector3.ZERO else 4); timer = 1
-	elif move in ["walk", "hop"] and follow <= 0 and ((species.temper == Species.TIMID and dist < 7) or (loud and species.temper != Species.FRIENDLY and dist < 26)):
+	elif move in ["walk", "hop"] and ((species.temper == Species.TIMID and dist < 7) or (loud and species.temper != Species.FRIENDLY and dist < 26)):
 		want = -to.normalized() if to.length() > .1 else fwd
 		goal = base * 4; timer = 1.5   # 逃げる
-	elif follow > 0 or (species.temper == Species.FRIENDLY and dist < 16 and move != "fly"):
+	elif species.temper == Species.FRIENDLY and dist < 16 and move != "fly":
 		if to.length() > .1: want = to.normalized()
 		goal = base * (3.0 if dist > 9 else 1.2) if dist > 2.2 + sc * 1.3 else 0.0
 	elif timer < 0:

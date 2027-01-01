@@ -114,15 +114,11 @@ func creature(plan: String, dist := 8.0, table := "earth", named := ""):
 func creatures() -> void:
 	title = "生き物"
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)
-	var dog = await creature("quad", 8.0, "earth", "イヌ")   # 同じ体型のキツネは人になつかない
+	var dog = await creature("quad", 8.0, "earth", "イヌ")
 	await look(dog.crown())
 	check(await until(func(): return dog.pos.distance_to(g.walker.pos - earth.position) < 3.5, 10), "人なつこい種は寄ってくる")
-	check(g.prompt().contains("なでる"), "なでる案内 " + g.prompt())
-	await tap(KEY_F)
-	check(dog.follow > 50, "なでると、しばらくついてくる"); check(said(dog.species.note), "なでると、その生き物のひとことが出る")
-	await tap(KEY_F); eq(g.mode, g.Mode.WALK, "もう一度なでても、背には乗らない"); check(not g.prompt().contains("乗る"), "乗る案内は出ない " + g.prompt())
-	g.walker.facing = g.walker.facing.rotated(g.walker.pos.direction_to(earth.position), PI); await hold([KEY_W], 5)
-	check(await until(func(): return dog.pos.distance_to(g.walker.pos - earth.position) < 6, 10), "歩いて離れても、ついてくる")
+	eq(g.prompt(), "", "動物のそばで、案内は出ない"); var heard: int = g.hud.msgs.size(); await tap(KEY_F); eq(g.mode, g.Mode.WALK, "Fで何も起きない"); eq(g.hud.msgs.size(), heard, "文も出ない")
+	var near_me: Vector3 = g.walker.pos - earth.position; g.bird.settle(earth, (near_me + g.walker.facing * 9).normalized() * (earth.R + earth.deck((near_me + g.walker.facing * 9).normalized(), near_me.length() + 3)), g.walker.facing); await frames(1); eq(g.prompt(), "[F] 鳥の背に乗る", "動物のそばでも、鳥に乗れる"); g.bird._go(Bird.Way.AWAY)
 	var bird = await creature("bird", 30, "earth", "カモメ"); bird.pos += bird.pos.normalized() * 12; await look(bird.pos)
 	eq(g.prompt(), "", "遠くの鳥を見つめても、呼ぶ案内は出ない")
 	title = "回避"
@@ -148,6 +144,7 @@ func town() -> void:
 	for i in 2:
 		var d := earth.doors[i]
 		await stand(d.position + d.basis.z * 2); await frames(2)
+		var pet := Creature.new(Species.of("earth").filter(func(q): return q.name == "イヌ")[0], g.walker.pos - g.near.position + d.basis.x * 1.5, d.basis.z, 1.0); earth.add_child(pet); g.fauna.planet = earth; g.fauna.list.append(pet); await frames(1)   # 動物がそばにいても
 		check(g.prompt().contains("扉をくぐる"), "野の扉の案内 " + g.prompt())
 		await tap(KEY_F); await frames(3)
 		check((g.walker.pos - g.near.position).distance_to(earth.doors[i ^ 1].position) < 12 and earth.gate_near(g.walker.pos - g.near.position).is_empty(), "野の扉は相方の前へ出る")

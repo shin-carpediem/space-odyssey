@@ -228,7 +228,7 @@ func living() -> void:
 	title = "生命"
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)
 	g.fauna.clear(); g.fauna.wait = 1e9
-	var c := Creature.new(Species.of(earth.body.theme).filter(func(q): return q.move == "walk")[0], (here().normalized() + g.walker.facing * 7 / earth.R).normalized() * earth.R, -g.walker.facing, 1.0); c.follow = 60
+	var c := Creature.new(Species.of(earth.body.theme).filter(func(q): return q.move == "walk" and q.temper == Species.FRIENDLY)[0], (here().normalized() + g.walker.facing * 7 / earth.R).normalized() * earth.R, -g.walker.facing, 1.0)
 	earth.add_child(c); g.fauna.planet = earth; g.fauna.list.append(c); await frames(2)
 	g.fauna.scatter(here(), 50)
 	var d := c.pos.distance_to(here())

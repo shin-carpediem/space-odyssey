@@ -1,18 +1,18 @@
 class_name Species
 # 生き物の種。世界観ごとの表で決まる。
-# [名前, 体型, 体色, 差し色, 大きさ, 性格, ひとこと, (体型の変種)]
+# [名前, 体型, 体色, 差し色, 大きさ, 性格, (体型の変種)]
 const TABLE := {
-	"earth": [["シカ", "deer", "9a6a3c", "efe2cc", 1.0, 0, "物音に敏感。群れで森のへりを歩く。"], ["ノウサギ", "hopper", "a88d6c", "f2ebe0", .45, 0, "危険を感じると跳ねて逃げる。"], ["ゾウ", "elephant", "7f7d7a", "f3eee0", 2.1, 1, "陸でいちばん大きな動物。家族の絆が強い。"],
-		["キリン", "giraffe", "d9a552", "7a4a22", 1.9, 1, "長い首で高い木の葉を食べる。"], ["イヌ", "quad", "c98f4f", "fff4e0", .6, 2, "人類最古の友だち。大きな鳥を見ると、しっぽを振る。"], ["カモメ", "bird", "f4f4f4", "8c949c", .5, 1, "海風に乗ってどこまでも飛ぶ。"],
-		["イルカ", "dolphin", "6d8598", "dfe8ee", 1.2, 2, "波間を跳ねて遊ぶのが好き。"], ["クジラ", "whale", "3c4c5c", "c9d4da", 5.0, 1, "深い海で、何百キロも届く歌をうたう。"], ["ヒツジ", "sheep", "f2eee6", "3a3432", .8, 1, "丘の斜面で一日じゅう草をはむ。"],
-		["ツル", "crane", "f6f6f4", "c8281e", 1.0, 0, "湿地に立ち、ゆっくりと首をのばす。"], ["リクガメ", "turtle", "6f7a4a", "c9b98a", .8, 1, "百年生きる。急ぐ理由がない。"], ["ウマ", "deer", "7a4a2a", "1e1410", 1.3, 1, "草原を風のように駆ける。たてがみが誇り。", "horse"],
-		["ラクダ", "camel", "c8a060", "8a6a3a", 1.5, 1, "砂漠の舟。まつ毛が長い。"], ["クマ", "quad", "5a3d28", "c8a070", 1.3, 1, "川で魚を待つ。冬は穴で眠る。", "bear"]],
-	"future": [["ホログリフォン", "bird", "bdefff", "4fd0ff", 1.3, 1, "光子の羽をもつ、保護区生まれの人工種。"], ["クリーンキャット", "quad", "f0f4f8", "4fd0ff", .55, 2, "毛づくろいの代わりに自己洗浄する猫。"], ["浮遊クラゲ", "jelly", "bfe8ff", "5fd8ff", 1.0, 1, "街の空気をきれいにしている。"],
-		["エアホッパー", "hopper", "cfe8ff", "4fd0ff", .5, 2, "反重力の脚で、ビルの谷間を跳ねまわる。"], ["ネオンフィッシュ", "fish", "9fe8ff", "ff7ad0", .7, 1, "運河を光の帯にして泳ぐ。"]],
-	"cyber": [["ネオンドブネズミ", "hopper", "2a2438", "ff2aa8", .4, 0, "ケーブルをかじって光るようになった。"], ["電脳ガラス", "bird", "17171f", "20e8ff", .7, 0, "目に映ったものを記録しているという噂。"], ["六脚サイバークラブ", "crab", "34304a", "ff2aa8", .9, 1, "廃棄部品で殻を作る。"],
-		["ホロネコ", "quad", "20203a", "20e8ff", .5, 2, "半分は映像。なでると少しだけ手がすり抜ける。"], ["データクラゲ", "jelly", "301848", "ff2aa8", .9, 1, "街の電波を食べて、ゆっくり明滅する。"]],
-	"steam": [["真鍮ヤモリ", "turtle", "b9823a", "4a3322", .6, 1, "配管のぬくもりが大好き。", "lizard"], ["ススウサギ", "hopper", "3a3431", "d08a3a", .5, 0, "煙突のすすで真っ黒。洗うと白い。"], ["歯車バト", "bird", "8f8378", "d9a54a", .5, 1, "体内時計が本物の時計。"],
-		["蒸気ネコ", "quad", "4a4038", "d08a3a", .5, 2, "ボイラーの上がお気に入りの寝床。"], ["ブリキガニ", "crab", "9a7a48", "5a4030", .8, 1, "関節に油をさすと、機嫌よく横歩きする。"]]}
+	"earth": [["シカ", "deer", "9a6a3c", "efe2cc", 1.0, 0], ["ノウサギ", "hopper", "a88d6c", "f2ebe0", .45, 0], ["ゾウ", "elephant", "7f7d7a", "f3eee0", 2.1, 1],
+		["キリン", "giraffe", "d9a552", "7a4a22", 1.9, 1], ["イヌ", "quad", "c98f4f", "fff4e0", .6, 2], ["カモメ", "bird", "f4f4f4", "8c949c", .5, 1],
+		["イルカ", "dolphin", "6d8598", "dfe8ee", 1.2, 2], ["クジラ", "whale", "3c4c5c", "c9d4da", 5.0, 1], ["ヒツジ", "sheep", "f2eee6", "3a3432", .8, 1],
+		["ツル", "crane", "f6f6f4", "c8281e", 1.0, 0], ["リクガメ", "turtle", "6f7a4a", "c9b98a", .8, 1], ["ウマ", "deer", "7a4a2a", "1e1410", 1.3, 1, "horse"],
+		["ラクダ", "camel", "c8a060", "8a6a3a", 1.5, 1], ["クマ", "quad", "5a3d28", "c8a070", 1.3, 1, "bear"]],
+	"future": [["ホログリフォン", "bird", "bdefff", "4fd0ff", 1.3, 1], ["クリーンキャット", "quad", "f0f4f8", "4fd0ff", .55, 2], ["浮遊クラゲ", "jelly", "bfe8ff", "5fd8ff", 1.0, 1],
+		["エアホッパー", "hopper", "cfe8ff", "4fd0ff", .5, 2], ["ネオンフィッシュ", "fish", "9fe8ff", "ff7ad0", .7, 1]],
+	"cyber": [["ネオンドブネズミ", "hopper", "2a2438", "ff2aa8", .4, 0], ["電脳ガラス", "bird", "17171f", "20e8ff", .7, 0], ["六脚サイバークラブ", "crab", "34304a", "ff2aa8", .9, 1],
+		["ホロネコ", "quad", "20203a", "20e8ff", .5, 2], ["データクラゲ", "jelly", "301848", "ff2aa8", .9, 1]],
+	"steam": [["真鍮ヤモリ", "turtle", "b9823a", "4a3322", .6, 1, "lizard"], ["ススウサギ", "hopper", "3a3431", "d08a3a", .5, 0], ["歯車バト", "bird", "8f8378", "d9a54a", .5, 1],
+		["蒸気ネコ", "quad", "4a4038", "d08a3a", .5, 2], ["ブリキガニ", "crab", "9a7a48", "5a4030", .8, 1]]}
 enum { TIMID, CALM, FRIENDLY }   # 性格: 臆病 / のんびり / 人なつこい
 # 体型ごとの動き方。書いていないものは walk
 const MOVE := {"bird": "fly", "jelly": "float", "fish": "swim", "dolphin": "swim", "whale": "swim", "hopper": "hop"}
@@ -23,15 +23,15 @@ static var _moves := {}     # 体型 -> 骨の動かし方
 static var _known := {}      # 生息地 -> Array[Species]
 var home: String; var name: String; var plan: String; var variant := ""
 var skin: String; var accent: String
-var size: float; var temper: int; var note: String
+var size: float; var temper: int
 var move: String             # walk / hop / fly / float / swim
 var id: String               # 種を見分ける鍵
 var _mats := []             # [肌, 目]
 
 func _init(habitat: String, row: Array) -> void:
 	home = habitat; name = row[0]; plan = row[1]; skin = row[2]; accent = row[3]
-	size = row[4]; temper = row[5]; note = row[6]
-	if row.size() > 7: variant = row[7]
+	size = row[4]; temper = row[5]
+	if row.size() > 6: variant = row[6]
 	move = MOVE.get(plan, "walk"); id = home + ":" + name
 
 static func of(habitat: String) -> Array:

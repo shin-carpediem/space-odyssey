@@ -103,8 +103,8 @@ func walking() -> void:
 func wildlife() -> void:
 	title = "動物"
 	await stand(off(c, c.span() + 40) * c.R); await look(c.origin())
-	var kind: Species = Species.of(earth.body.theme).filter(func(q): return q.move == "walk")[0]; var pets := []
-	for d in [c.span() - 30, c.span() + 25]: var pet := Creature.new(kind, off(c, d, .1) * earth.R, c.center.slide(off(c, d)).normalized(), 1.0); pet.follow = 60; earth.add_child(pet); g.fauna.planet = earth; g.fauna.list.append(pet); pets.append(pet)
+	var kind: Species = Species.of(earth.body.theme).filter(func(q): return q.move == "walk" and q.temper == Species.FRIENDLY)[0]; var pets := []
+	for d in [c.span() - 30, c.span() + 25]: var pet := Creature.new(kind, off(c, d, .1) * earth.R, c.center.slide(off(c, d)).normalized(), 1.0); earth.add_child(pet); g.fauna.planet = earth; g.fauna.list.append(pet); pets.append(pet)
 	await frames(2); pick("万剣降臨"); await tap(KEY_Q); var inner := 0.0; var outer := 0.0
 	for i in 400: await frames(1); inner = maxf(inner, pets[0].scared); outer = maxf(outer, pets[1].scared)
 	eq(inner, 0.0, "街の中の動物は逃げない"); check(outer > 0, "街の外の動物は逃げる"); g.fauna.clear(); await clean(earth)

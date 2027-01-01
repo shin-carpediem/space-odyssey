@@ -45,9 +45,3 @@ func tick(p: Planet, me: Vector3, dt: float, loud: bool) -> void:
 	for c in list.duplicate():
 		if c.pos.distance_to(me) > 260: c.queue_free(); list.erase(c)
 		else: c.roam(p, me, dt, loud)
-
-# 手の届く生き物
-func in_reach(me: Vector3) -> Creature:
-	for c in list:
-		if c.pos.distance_to(me) < c.reach(): return c
-	return null
