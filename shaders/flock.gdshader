@@ -7,8 +7,9 @@ const float HIGH=500.0; const float FALL=0.035; // HIGH: 群れの高さ。FALL:
 vec3 spine(float a,float t){ float r=188.0+56.0*sin(a*2.0+t*0.13); return vec3(cos(a)*r+34.0*sin(t*0.031),HIGH+70.0*sin(a+t*0.11)+22.0*sin(t*0.047),sin(a)*r+34.0*cos(t*0.037)); }
 vec3 path(vec3 q,float t){
 	if(q.x<FALL){ float go=fract(q.x/FALL+0.05*sin(q.x/FALL*40.0)+t*0.012); float a=t*0.11+go*19.0; return mix(spine(a,t),vec3(cos(a),0.0,sin(a))*24.0+vec3(0.0,16.0,0.0),smoothstep(0.0,1.0,go))+vec3(cos(q.z),sin(q.z*2.0),sin(q.z))*q.y*(38.0-26.0*go); }
-	float s=(q.x-FALL)/(1.0-FALL); s+=0.062*sin(s*12.0+t*0.21)+0.014*sin(s*31.0-t*0.37+1.0); // 帯に沿って鳥を寄せる。寄った所は影のように濃く、あいだは薄い。数は増やさない
-	float a=t*0.11-s*2.5; float w=158.0*pow(sin(3.1416*clamp(s*0.84+0.08,0.004,0.996)),0.7)*(0.55+0.45*sin(s*7.0+t*0.33)); // 帯のように平たい切り口。よじれて、細く見える所と、濃く重なる所が動いていく
+	float s=(q.x-FALL)/(1.0-FALL); float x=2.0*s-1.0; s=0.5+0.5*x*(1.0+0.34*pow(abs(x),7.0)*(1.0+0.75*sin(q.z*37.0+q.y*61.0))); // 帯の両端は、鳥がまばらに伸びて消える
+	s+=(0.062*sin(s*12.0+t*0.21)+0.014*sin(s*31.0-t*0.37+1.0))*(1.0-x*x*x*x); // 帯に沿って鳥を寄せる。寄った所は影のように濃く、あいだは薄い。数は増やさない
+	float a=t*0.11-s*2.5; float w=158.0*pow(sin(3.1416*clamp(s*0.70+0.15,0.004,0.996)),0.7)*(0.55+0.45*sin(s*7.0+t*0.33)); // 帯のように平たい切り口。よじれて、細く見える所と、濃く重なる所が動いていく
 	vec2 e=vec2(cos(q.z),sin(q.z))*q.y; e.x+=0.30*sin(e.x*4.5+s*9.0+t*0.29)*(1.0-e.x*e.x); e*=vec2(w,w*0.30*(1.0-0.5*abs(e.x)));
 	float turn=s*3.4+t*0.23; e=mat2(vec2(cos(turn),sin(turn)),vec2(-sin(turn),cos(turn)))*e;
 	return spine(a,t)+vec3(cos(a),0.0,sin(a))*e.x+vec3(0.0,e.y,0.0)+vec3(sin(q.z*91.0),sin(q.z*57.0+q.y*40.0),sin(q.y*83.0+q.z*23.0))*9.0*(0.35+q.y); // 一羽ずつの散らばり。縁を布のように見せない
