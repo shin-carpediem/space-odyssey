@@ -67,6 +67,7 @@ static func build(p: Planet) -> void:
 			"滝": Falls.dress(p, n)
 			"氷河": Grotto.dress(p, n)
 			"巨木の森": Redwoods.dress(n)
+			"石柱林": Pillars.dress(p, n)
 			"熱水泉": n.add_child(Lava.plume([Vector3(0, 1, 0)], 26, [270.0, .95], 1, 0, 26))   # 水面じゅうから立つ湯気
 			"卓状台地": var c := Cave.new(n, CAVE); c.song = "canyon"; p.caves.append(c); p.dwellers.append([c, Breather.new, Prewarm.steps.bind(Breather.kit)])   # 残っているのは、グランドキャニオンだけ
 			"石灰棚": Pamukkale.dress(p, n)
@@ -182,7 +183,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 		return _made[kind]
 	if _made.has(kind): return _made[kind]
 	var rock := func(c: Color) -> Material: return Themes.mat(c, 0, 0, .95, 7)
-	var grey: Material = rock.call(Color(.33, .31, .29)); var snow := Themes.mat(Color(.92, .95, 1), 0, 0, .6, 9)
+	var snow := Themes.mat(Color(.92, .95, 1), 0, 0, .6, 9)
 	var r := RandomNumberGenerator.new(); r.seed = kind.hash()
 	var spot := func(far: float) -> Vector3: var a := r.randf() * TAU; return Vector3(cos(a), 0, sin(a)) * sqrt(r.randf()) * far
 	var parts := []
@@ -190,11 +191,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 		"一枚岩":   # 平原にただ一つ盛り上がる、赤い岩
 			parts = [_monolith()]
 		"海の奇岩": _made[kind] = _karst(); return _made[kind]
-		"石柱林":   # 細く高い岩の柱が林のように立つ
-			for i in 16:
-				var at: Vector3 = spot.call(62); var w := r.randf_range(8, 14); var h := r.randf_range(50, 115)
-				var pillar := func(u: float, n: float) -> float: return h * pow(1 - u, .3) * (1 + .12 * n) + 30 * u * u - 25 * u
-				parts.append(_mound(w, pillar, grey, i, at, 12))   # 根もとまで切り立つ
+		"石柱林": _made[kind] = Pillars.mesh(); return _made[kind]
 		"滝": return Falls.of(name).rock()   # 水は Falls.dress が付ける
 		"石灰棚": _made[kind] = Pamukkale.mesh(); return _made[kind]   # 白い石灰の棚が段々に重なり、棚ごとに青い湯をたたえる丘。中に空洞がある
 		"熱水泉":   # 中心は深い青、縁へ緑・黄・橙と色の帯が乱れながら広がる泉。まわりは白く乾いた湯の華の、低い丘
