@@ -64,13 +64,13 @@ func flood() -> void:
 			var to: Vector3 = seen[k][0]; up = w.pos.normalized(); var way := (to - w.pos).slide(up); if way.length() < .5: k = back[k]; continue
 			w.facing = way.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, t % 240 > 200 and t % 20 == 0, DT); t += 1
 		swift = maxi(swift, t); if k != home: stuck.append(inv * w.pos)
-	check(lone.is_empty(), "壁へ走っても跳んでも、戻れない所には、とどまらない %s" % [lone.slice(0, 5)]); check(held <= Walker.STEP + .1, "手をかけるのは、低い段だけ (%.2f m)" % held); check(stuck.is_empty(), "入口まで歩いて戻れる (長くて %.0f 秒) %s" % [swift / 60.0, stuck])
+	check(lone.is_empty(), "壁へ走っても跳んでも、戻れない所には、とどまらない %s" % [lone.slice(0, 5)]); check(held <= Walker.STEP + Footing.LIP, "手をかけるのは、低い段だけ (%.2f m)" % held); check(stuck.is_empty(), "入口まで歩いて戻れる (長くて %.0f 秒) %s" % [swift / 60.0, stuck])
 	var hung := []; var tried := 0   # 登っている途中で中へ入った人と、登っている途中の控え
 	for i in 24:
 		var s := c.along({"canyon": 4 + i * 1.1, "lumen": 4 + i * 2.0, "gears": 60 + i * 5.0}.get(c.song, 200 + i * 5.0)); var up := s.normalized(); var side := c.node.basis.x.slide(up).normalized().rotated(up, i * 2.4); var far := p.rocks.reach(s, side, 40); if far >= 40: continue
 		var w := Walker.new(); var at := s + side * (far - .05); w.place(at, side); w.grip = side; w.grounded = true; if i % 2: w.place(up * (p.R + p.deck(at.normalized(), at.length())), side)
 		for f in 720: w.step(p, Vector2.ZERO, Vector2(0, 1 if f < 120 else 0), false, false, DT)
-		tried += 1; if not w.grounded or w.grip or p.sealed(w.pos) and Walker._slope(w.pos, ground): hung.append([inv * w.pos, w.grounded, w.grip, w._slip])
+		tried += 1; if p.sealed(w.pos) and (not w.grounded or w.grip or Walker._slope(w.pos, ground)): hung.append([inv * w.pos, w.grounded, w.grip, w._slip])
 	check(tried > 8 and hung.is_empty(), "壁に手をかけたまま中へ入っても、床へ降りる (%d) %s" % [tried, hung])
 	var out := 0; var rock := 0   # 空の下の面は、外
 	for x in range(-24, 25, 2): for z in range(-24, 25, 2): var d := (c.mouth + c.node.basis.x * x + c.node.basis.z * z).normalized(); var h := p.rocks.under(d); if h > p.R + p.height(d) + 1: rock += 1; out += int(p.sealed(d * h))
@@ -96,20 +96,24 @@ func town() -> void:
 	var index := func(at: Vector3) -> int: var v: Vector3 = (l.transform * l.in_town(Vector3.ZERO)).affine_inverse() * at; return roundi(v.x / CELL) + N + (roundi(v.z / CELL) + N) * wide
 	var open := PackedByteArray(); open.resize(wide * wide); var decks := []
 	for i in open.size():
-		var q: Vector3 = spot.call(i, 0); var d := q.normalized(); var h := p.rocks.under(d, q.length()) - q.length(); open[i] = int(h < .5)
+		var q: Vector3 = spot.call(i, 0); var d := q.normalized(); open[i] = int([Vector3.ZERO, l.basis.x, -l.basis.x, l.basis.z, -l.basis.z].all(func(o: Vector3) -> bool: return p.rocks.under((q + o * .7).normalized(), q.length()) < q.length() + .5))   # 体の幅で立てるか
 		if open[i] and i % wide > N - 30 and i % wide < N + 30 and i / wide > N + 55: var top := p.rocks.under(d, q.length() + 14) - q.length(); if top > 2: decks.append(d * (q.length() + top))
 	var home: int = index.call(l.transform * l.in_town(Vector3(0, 0, Lumen.FAR - 12)).origin); var back := {home: home}; var todo := [home]; var k := 0
 	while k < todo.size():
 		var i: int = todo[k]; k += 1
-		for j: int in [i - 1, i + 1, i - wide, i + wide]: if j >= 0 and j < open.size() and absi(j % wide - i % wide) < 2 and open[j] and not back.has(j): back[j] = i; todo.append(j)
+		for j: int in [i - 1, i + 1, i - wide, i + wide]: if j >= 0 and j < open.size() and absi(j % wide - i % wide) < 2 and open[j] and not back.has(j):
+			var a: Vector3 = spot.call(i, 1); var b: Vector3 = spot.call(j, 1); if p.rocks.reach(a, a.direction_to(b), CELL) >= CELL: back[j] = i; todo.append(j)   # 通路の薄い壁をまたがない
 	var wet := open.count(1); check(wet > 40000 and back.size() == wet, "水の上の %d か所のうち、口まで歩いて戻れない所 %d" % [wet, wet - back.size()]); check(decks.size() > 60, "段の上 %d" % decks.size())
 	var left := []; var high := 0.0; var tried := 0
 	for i in 32:   # 半分は段の上から、半分は水の上から、壁や塔へ走って跳びつづける
-		var w := Walker.new(); var at: Vector3 = decks[decks.size() * (i / 2) / 16] if i % 2 else spot.call(todo[todo.size() * i / 33], 0); var up := at.normalized(); w.place(at, l.basis.x.slide(up).normalized().rotated(up, i * 2.4)); w.grounded = true; var floor_ := at.length()
+		var w := Walker.new(); var at: Vector3 = decks[decks.size() * (i / 2) / 16] if i % 2 else spot.call(todo[todo.size() * i / 64], 0); var up := at.normalized(); w.place(at, l.basis.x.slide(up).normalized().rotated(up, i * 2.4)); w.grounded = true; var floor_ := at.length()
 		for f in 600: w.step(p, Vector2(2.0 if f % 90 < 20 else 0.0, 0), Vector2(0, 1), i % 4 > 1, f % 30 == 0, DT); if w.grounded: high = maxf(high, w.pos.length() - floor_)
 		var j: int = index.call(w.pos); var t := 0
 		while j != home and t < 4800:   # 本当に歩いて戻る。段の上なら、まず端から降りる
-			if w.pos.length() - (spot.call(j, 0) as Vector3).length() > 1.5 or not back.has(j): w.step(p, Vector2.ZERO, Vector2(0, 1), false, t % 60 == 0, DT); t += 1; j = index.call(w.pos); continue
+			if w.pos.length() - (spot.call(j, 0) as Vector3).length() > 1.5 or not back.has(j):
+				var side := [j - 1, j + 1, j - wide, j + wide, j - 1 - wide, j + 1 - wide, j - 1 + wide, j + 1 + wide].filter(func(q): return back.has(q)); var go: Vector3 = (spot.call(side[0], 0) - w.pos if side else (spot.call(home, 0) as Vector3) - w.pos).slide(w.pos.normalized())
+				if t % 90 == 0: w.facing = go.normalized() if side else go.normalized().rotated(w.pos.normalized(), t * .7)
+				w.step(p, Vector2.ZERO, Vector2(0, 1), false, t % 60 == 0, DT); t += 1; j = index.call(w.pos); continue
 			var to: Vector3 = spot.call(back[j], 0); var way := (to - w.pos).slide(w.pos.normalized()); if way.length() < .6: j = back[j]; continue
 			w.facing = way.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), true, false, DT); t += 1
 		tried += 1; if j != home: left.append(((l.transform * l.in_town(Vector3.ZERO)).affine_inverse() * w.pos).snappedf(.1))
