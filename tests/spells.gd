@@ -103,6 +103,9 @@ func mending() -> void:
 func pile() -> void:
 	title = "重ねる"
 	var cap := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Spell"), 2) as AudioEffectHardLimiter; check(cap != null and cap.ceiling_db <= -6, "技だけで山を抑える")
+	var duck := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Music"), 0) as AudioEffectCompressor; var at: Vector3 = g.walker.pos - earth.position; g.sound.spells.hit("laser", at, earth); g.sound.spells.hit("chorus", at, earth)
+	var exit := func(n: String) -> StringName: return g.sound.spells._shots.filter(func(s): return s[4] == n and s[0].playing)[0][0].bus
+	eq([exit.call("laser"), exit.call("chorus"), duck.sidechain, AudioServer.get_bus_send(AudioServer.get_bus_index(&"Cast"))], [&"Cast", &"Spell", &"Cast", &"Spell"], "曲を下げるのは技だけで、水晶の音では下げない")
 	var vol := Settings.volume; Settings.volume = 1; g.heavens.rain = 1; await secs(2); var most := 0; var same := 0; var peak := -99.0
 	for i in 600:
 		if i % 12 == 0: cast(["万剣降臨", "蒼穹貫光", "暗黒太陽崩壊", "次元断裂", "天断大刃", "千樹縛鎖", "岩塊崩落"][i / 12 % 7])
