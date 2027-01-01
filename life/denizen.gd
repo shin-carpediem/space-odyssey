@@ -37,6 +37,11 @@ func ending(_k: float) -> void: pass                      # 倒れてから消�
 
 func heart() -> Vector3: var b := bodies()[0]; return Vector3(b.x, b.y, b.z)
 func gap(at: Vector3) -> float: return bodies().reduce(func(a: float, b: Vector4) -> float: return minf(a, at.distance_to(Vector3(b.x, b.y, b.z)) - b.w), INF)   # いちばん近い体の面までの隔たり
+func face_at(eye: Vector3, look: Vector3) -> Array[Vector3]:   # 見ている先にいちばん近い体の、こちらを向いた面
+	var all := bodies(); if all.is_empty(): return [home, -look]
+	var b: Vector4 = all.reduce(func(u: Vector4, v: Vector4) -> Vector4: return u if look.angle_to(Vector3(u.x, u.y, u.z) - eye) <= look.angle_to(Vector3(v.x, v.y, v.z) - eye) else v); return _skin_at(Vector3(b.x, b.y, b.z), b.w, eye)
+func _skin_at(c: Vector3, r: float, eye: Vector3) -> Array[Vector3]: var d := (eye - c).normalized(); return [c + d * r, d]   # 体の一つの面の上の点。丸くない体は書きかえる
+func stagger(_at: Vector3) -> void: if act == "warn": t = minf(t, 0) - .8   # 攻めの前ぶれが、初めからやり直しになる
 func within(at: Vector3, r: float) -> bool: return cave.into(at) >= 0 and gap(at) < r   # 岩の外で放った技は届かない
 # 静かな間と、岩ごしには、狙わず、照準の印も向きの印も出さない。岩を見る光線は、同じ部屋で起きている時だけ、最後に一度
 func shown(eye: Vector3) -> bool:
@@ -53,6 +58,7 @@ func lead(me: Vector3) -> Vector3:
 	if Engine.get_process_frames() % 10 == 0 or me.distance_to(_stood) > 1: _stood = me; _open = _room - deep < me.distance_to(home) and _clear(me + me.normalized() * 1.7, core(), 4)   # 残りの道のりのほうが長い間は、通路の横の窓から見えただけで、そちらへは行けない。4: 壁に埋まった体の分
 	return core() if _open or deep >= _room else cave.along(deep + TURN)   # 部屋が見えるまでは、通路の先
 func in_sight(eye: Vector3, _to: Vector3) -> bool: return _open and cave.into(eye) >= 0
+func beside(eye: Vector3) -> bool: return _inside(eye)
 func _inside(at: Vector3) -> bool: return cave.into(at) >= 0 and at.distance_to(home) < wide
 func roused() -> bool: return not asleep and act != "wake" or super()   # 傷がなくても、攻めはじめたら戦っている
 func _do(what: String) -> void: act = what; t = 0; _done = false; enter(what)
@@ -61,7 +67,7 @@ func _do(what: String) -> void: act = what; t = 0; _done = false; enter(what)
 func drift(v: Vector3, dt: float) -> void: if g.on_foot() and g.walker.dodging <= 0: g.walker.vel += v * (10.0 if g.walker.grounded else 2.5) * dt   # 足が止めようとする速さ (walker.gd) と釣り合う
 
 func tick(_p: Planet, me: Vector3, dt: float) -> void:
-	born += dt; t += dt
+	born += dt; t += dt; reeling -= dt
 	if dying >= 0: dying += dt; pose(me, dt); ending(clampf(dying / gone, 0, 1)); return
 	var inside := _inside(me)
 	_away = 0.0 if inside else _away + dt
@@ -92,7 +98,7 @@ func strike(dmg: float, by := -1) -> bool:
 	if dying >= 0 or _felt.has(by): return false
 	if asleep: wake()
 	var k := soft(); if k <= 0: absorbed(heart()); return false
-	var least := PART * (2 - stage); hp = maxf(hp - (maxf(dmg, PART * .35) if by >= 0 else dmg) * k, least); hurt = .1; _away = 0
+	var least := PART * (2 - stage); hp = maxf(hp - (maxf(dmg, PART * .15) if by >= 0 else dmg) * k, least); hurt = .1; _away = 0
 	if hp > least: return true
 	stage += 1; if by >= 0: _felt[by] = true
 	wounded()

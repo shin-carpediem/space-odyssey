@@ -45,6 +45,7 @@ func bodies() -> Array[Vector4]:
 	for q: Array in PARTS: for k in 5: var v: Vector3 = q[0] + q[1] * q[2] * (k / 2.0 - 1); if not _bitten(v): var w := back * v; out.append(Vector4(w.x, w.y, w.z, q[3]))
 	return out
 func heart() -> Vector3: return back * CORE
+func sheer() -> bool: return true
 func soft() -> float: return lerpf(.55, 1.8, _core)
 
 func enter(what: String) -> void:
