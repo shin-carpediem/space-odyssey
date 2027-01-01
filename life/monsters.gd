@@ -314,9 +314,9 @@ func _keen(f: Foe, chip: Color) -> void:
 	var k := lerpf(.3, 1, Settings.flash)   # 閃光の強さを下げている人には、光を小さく少なく
 	Fx.burst(planet, at, Color(f.row[3]), r * (.9 if f.giant() else .4) * lerpf(.6, 1, Settings.flash), .9); Fx.motes(planet, at, Color(f.row[3]), int((40 if f.giant() else 16) * k), r * 2.4, 1.1, 0, r * .045 * k)
 
-# at から r 以内の敵を打つ。打った数を返す
-func hit_near(at: Vector3, r: float, dmg: float, by := -1, crush := false, fell := false) -> int:
-	var hits := list.filter(func(f): return f.dying < 0 and f.within(at, r))
+# at から r 以内の敵を打つ。打った数を返す。from は放った人の所。洞窟や石室の中の相手には、そこから見通せる時だけ届く
+func hit_near(at: Vector3, r: float, dmg: float, by := -1, crush := false, fell := false, from := Vector3.INF) -> int:
+	var hits := list.filter(func(f): return f.dying < 0 and f.within(at, r) and (from == Vector3.INF or f.open_to(from)))
 	for f in hits: _hit(f, dmg, by, crush, fell)
 	return hits.size()
 
