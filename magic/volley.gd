@@ -25,7 +25,7 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 	for i in MANY:
 		var last := i >= MANY - LAST; var u := (i - FIRST) / float(MANY - FIRST - LAST); var t0: float = i * .05 if i < FIRST else SPAN + .05 + (i - MANY + LAST) * .05 if last else lerpf(FIRST * .05, SPAN, u)
 		# 生まれる所: 画面のすぐ外。奥行きはばらばらで、列にも輪にもならない
-		var deep := (6.0 if last else 2 * pow(5.0, randf())) * (2.0 if fly else 1.0) * m; var side := 1.0 if i % 2 else -1.0; var from := eye
+		var deep := (6.0 if last else 2 * pow(5.0, randf())) * (2.0 if fly else 1.0) * m; var side := 1.0 if (i - i / OVER) % 2 else -1.0; var from := eye
 		if i % OVER == OVER - 1 and not last: from += ahead * deep + top * deep * tall * randf_range(1.02, 1.35) + right * deep * (fmod(i * .618034, 1.0) * 1.8 - .9)
 		else:
 			from += (flat if s.p and not fly else ahead) * deep + right * side * deep * broad * randf_range(1.02, 1.4)
