@@ -28,7 +28,7 @@ class Glade:
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
 	super(game, planet, c, key); near = 5; wake_sec = 3.2; warn_sec = 3.4; strike_sec = 2.4; open_sec = 3.6; rest_sec = 3.0; gone = 9.0
-	back = c.node.transform; into = back.affine_inverse(); room_ = Glade.new(c.node); heart_ = c.node.mesh.get_meta("spots").heart; _scatter(c.node.mesh.get_meta("spots").pillars); _build()
+	back = c.node.transform; into = back.affine_inverse(); room_ = Glade.new(c.node); var spots: Dictionary = c.node.mesh.get_meta("spots"); heart_ = spots.heart; _scatter(spots.pillars); _build()
 	_need = Prewarm.steps(Grotto.kit)
 	if g: g.prewarm.also(_need + Prewarm.steps(kit))
 # 初めて描く時に止まる物の見本。中へ入る前に、離れた所で一つずつ支度しておく (prewarm.gd)
@@ -159,23 +159,24 @@ func _mark(all: Array) -> void:
 
 # 飛ぶ輪と降る輪を進め、人に当たっていれば、押す向きを _gave に残す。人に当たった後も、輪は最後まで飛ぶ
 func reach(_m: Vector3) -> Vector3: return back.basis * _gave * PUSH
+static func _off(gap: Vector3, other: Vector3) -> Vector3: return gap.normalized() if gap.length() > .3 else other   # 真ん中に立つ人は、離れる向きが決まらないので other へ
 func _fly(l: Vector3) -> void:
 	var chest := l + Vector3.UP * .9; var gave := Vector3.ZERO
 	if move == "drop":
 		for k in drops.size():
 			var land := k * STEP + FALL; if t < land or t > land + .16: continue
 			var o: Vector3 = drops[k][0]; if not _said.has(k): _said[k] = true; _ring(o, .8, [1.0, 1.122, 1.335, 1.498, 1.782, 2.0][k % 6]); Shape.spray(cave.node, o, Color(.2, .4, .5), 10, 9, .7, Vector3.UP, .5, Color(.3, .75, 1)); _quake(.7)
-			var gap := (l - o) * Vector3(1, 0, 1); if gap.length() < size[drops[k][1]] + .3 and l.y - o.y < 3: gave = gap.normalized() if gap.length() > .3 else Vector3.BACK
+			var gap := (l - o) * Vector3(1, 0, 1); if gap.length() < size[drops[k][1]] + .3 and l.y - o.y < 3: gave = _off(gap, Vector3.BACK)
 	for k in guns.size():
 		var q := guns[k]; var from: Vector3 = q[0]; var to: Vector3 = q[1]; var s := t - (float(q[3]) - warn_sec); var far := from.distance_to(to); var b := _bolts[k]; if s < 0: continue
-		var gone_ := s * FLY; var d := from.direction_to(to); var over := gone_ - far; b.visible = over < 14
+		var gone_ := s * FLY; var d := from.direction_to(to); var along := (d * Vector3(1, 0, 1)).normalized(); var over := gone_ - far; b.visible = over < 14
 		if over < 0:
 			b.transform = Transform3D(Basis(Quaternion(Vector3.UP, d)).scaled(Vector3.ONE * 2.2), from + d * gone_)
-			if chest.distance_to(b.position) < 2.4: gave = (d * Vector3(1, 0, 1)).normalized()
+			if chest.distance_to(b.position) < 2.4: gave = along
 		else:
 			b.transform = Transform3D(Basis.from_scale(Vector3(1, .4, 1) * lerpf(2.2, WIDE + 1.5, minf(over / 14, 1))), to + Vector3.UP * .25)
 			if not _said.has(k): _said[k] = true; _ring(to, 1.0, .75); p.rang.emit("shatter", back * to, .5, 1.3); _quake(1.4); Shape.spray(cave.node, to, Color(.2, .4, .5), 26, 13, 1.0, Vector3.UP, .6, Color(.3, .75, 1))
-			var gap := (l - to) * Vector3(1, 0, 1); if over < 8 and gap.length() < WIDE and l.y - to.y < 2.5: gave = gap.normalized() if gap.length() > .3 else (d * Vector3(1, 0, 1)).normalized()
+			var gap := (l - to) * Vector3(1, 0, 1); if over < 8 and gap.length() < WIDE and l.y - to.y < 2.5: gave = _off(gap, along)
 	_gave = gave; room_.floor_.set_shader_parameter("bolts", PackedVector4Array(_bolts.map(func(b: MeshInstance3D) -> Vector4: return Vector4(b.position.x, b.position.y, b.position.z, 1.0 if b.visible else 0.0))))
 
 # --- 傷 --- 残りの力に合わせて、近い輪から割れて落ちる。いちばん大きい六つは最期まで残る
