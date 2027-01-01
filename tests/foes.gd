@@ -43,8 +43,8 @@ func foes() -> void:
 	for i in 100: mo.clear(); mo.ripe = "懸層岩"; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
 	check(mo.list.is_empty(), "海の上には、ふつうの敵は出ない")
 	mo.rare = 1.0; mo.wait = 0; mo._ripen(earth, here().normalized()); check(mo.ripe != Monsters.VAST, "海のまんなかでは、規格外の巨体を選ばない")
-	for i in 100: mo.clear(); mo.late = earth; mo.ripe = Monsters.VAST; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
-	check(mo.list.is_empty(), "海の上には、規格外の巨体も出ない")
+	for i in 100: mo.clear(); mo.late = earth; mo.ripe = Monsters.VAST; mo.wait = -99; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break   # 支度を待たずに出番にする
+	check(mo.list.is_empty(), "海の上には、規格外の巨体も出ない"); mo.late = null
 	await stand(meadow(earth, Planet.latlon(50, 90)) * earth.R); mo.wait = 0; mo._ripen(earth, here().normalized()); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
 	for i in 100: mo.clear(); mo.ripe = Monsters.VAST; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
 	var vast: Monsters.Foe = mo.list[0] if not mo.list.is_empty() else null
