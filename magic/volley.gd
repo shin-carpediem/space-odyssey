@@ -8,6 +8,7 @@ const DASH := .6                                        # 締めは、大群よ�
 const RAYS := [[3.0, 1.1, -1.0], [4.0, -1.15, -.5], [5.0, 1.05, .5], [4.5, -.95, .75], [5.0, .5, 1.15], [6.0, -.2, 1.2]]   # 締めの6本の生まれる所: 奥行き (m。遠い的ほど伸ばす)、画面の端を 1 とした横と縦。縦の -1 は、草のすぐ上
 # 束の出どころ: 画面の端を 1 とした横と縦。右の分で、左は裏返し。初めの束は、いつも足もとの地面へ向かう
 const STREAMS := [[1.1, -1.0], [1.15, -.6], [1.15, -.15], [1.1, .3], [1.05, .75], [.62, 1.12]]
+const BURST := .18; const GUSH := 40                    # 締めの最後が刺さってから、体の割れ目が吹き出すまでの秒と、吹き出す所の数
 const DUSK := .27                                        # 放っている間、空と景色を暗く落とす割合
 const SCAR := 4.0                                        # 敵の体の当たり跡が消えるまでの秒
 const MIGHT := 35.0; const CLOSE := [355.0, 1300.0]      # 一波の威力と、締めの二度の威力。締めの一度目で巨体がよろめき、二度目がよく効く。合計は黒い太陽の次に大きい (tests/power.gd)
@@ -68,7 +69,8 @@ static func _seen(skin: Array, eye: Vector3, right: Vector3, top: Vector3, ahead
 static func _floor(s: Arcana.Stage, at: Vector3) -> Vector3: return s.basis.inverse() * (s.force.floor_at((s.position + s.basis * at).normalized()) - s.position)
 
 static func fire(a: Arcana) -> void:
-	var s := a._stage(SPAN + 1.5 + SCAR + .5); s.burn = 0; var g := a.g; var k := s.k; var foe := _foe(s, g); var fly := fly_time(s); var close := SPAN + TAIL + GAP * (LAST - 1) + fly * DASH; var long := close + SCAR   # close: 締めの最後が届く時
+	var s := a._stage(SPAN + 1.5 + SCAR + .5); s.burn = 0; var g := a.g; var k := s.k; var foe := _foe(s, g); var fly := fly_time(s); var close := SPAN + TAIL + GAP * (LAST - 1) + fly * DASH; var burst := close + BURST; var long := burst + SCAR   # close: 締めの最後が届く時
+	var span := maxf(foe.girth * .38, foe.tall * .35) * foe.big() / Arcana.BIG if foe else wide * .4   # 締めで割れる広がり。山の巨体では、見える幅の三分の一ほど
 	var wide := clampf(s.dist * .3, 12, 60) / Arcana.BIG * minf(k / 5.6, 1.3)   # 当たる所の広がり
 	var rows := plan(s, g.cam, g.mode == Game.Mode.FLY, foe, wide); var ground := rows.filter(func(q): return not q[7]); if ground.is_empty(): ground = rows
 	var rush := maxf(log(maxf(s.dist / Arcana.BIG / 4.5, 2)) * 1.1, .5)   # 手前では大きく、奥へ行くほど小さく、途切れずに続いて見えるよう、飛ぶほど速くなる割合
@@ -76,16 +78,20 @@ static func fire(a: Arcana) -> void:
 	var dusk := _dusk(); s.add_child(dusk); var sink := DUSK * lerpf(.3, 1, Settings.flash); var low := s.p and g.mode == Game.Mode.WALK
 	arrows.tree_exiting.connect(_sweep.bind(Vector3.ZERO, 0.0))   # 途中で消えても、草の照りを残さない
 	arrows.tree_exiting.connect(g.heavens.shade.bind(1.0))
-	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], Vector3.UP * (.12 if i < MANY - LAST else .3) / Arcana.BIG, q[4] * q[5]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[6], SCAR if q[7] else 0.0))
-	var bits := _bits(s, rows); var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := (s.global_transform.affine_inverse() * foe.global_transform).affine_inverse() if foe else Transform3D()
+	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], Vector3.UP * (.12 if i < MANY - LAST else .3) / Arcana.BIG, q[4] * q[5]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[6], SCAR if q[7] and i < MANY - LAST else 0.0))
+	var gush := []; var tip: Array = rows[-1]; var out: Vector3 = tip[4]; var side := out.cross(Vector3.RIGHT if absf(out.x) < .8 else Vector3.UP).normalized()
+	for i in GUSH: gush.append([burst + randf() * .12, 0.0, Vector3.ZERO, tip[3] + side.rotated(out, randf() * TAU) * span * .8 * sqrt(randf()) + out * span * .04, out, span * randf_range(.2, .42), 0.0, false])
+	var bits := _bits(s, rows + gush); var rifts := _fracture(s, foe, Transform3D(Basis(side, out.cross(side), out) * span, tip[3]), Vector3(close - GAP * (LAST - 1), close, burst), arrows) if foe else []
+	 var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := (s.global_transform.affine_inverse() * foe.global_transform).affine_inverse() if foe else Transform3D()
 	Fx.flow(s, func(q: float):
-		var age := q * long; var on := smoothstep(0, .15, age) * smoothstep(close + .35, close, age); dusk.visible = on > 0; Fx.put(dusk, "dark", on * sink); g.heavens.shade(1 - on); if low: _sweep(g.cam.global_position, smoothstep(0, .15, age) * smoothstep(SPAN + TAIL + .5, SPAN + TAIL + .3, age))   # 矢が通り過ぎたら、すぐ元の色に
+		var age := q * long; var on := smoothstep(0, .15, age) * smoothstep(burst + .5, burst + .1, age); dusk.visible = on > 0; Fx.put(dusk, "dark", on * sink); g.heavens.shade(1 - on); if low: _sweep(g.cam.global_position, smoothstep(0, .15, age) * smoothstep(SPAN + TAIL + .5, SPAN + TAIL + .3, age))   # 矢が通り過ぎたら、すぐ元の色に
 		Fx.put(arrows, "age", age); Fx.put(arrows, "shift", g.cam.global_position - s.to_global(was))
 		var f: Monsters.Foe = mark.get_ref() if mark else null
 		if f and f.dying < 0:   # 当たる所は、のけぞる体についていく
 			var now := s.global_transform; var moved := now.affine_inverse() * f.global_transform * home; Fx.put(arrows, "pose", now * moved * now.affine_inverse())
 			for n in bits: n.transform = moved
 		elif mark: arrows.visible = age < close + .05   # 倒れた体には、跡を残さない
+		for m: ShaderMaterial in rifts: m.set_shader_parameter("age", age)
 		for n in bits: Fx.put(n, "age", age), long).tween_callback(arrows.queue_free)
 	a._launch(s); a._say(s, [[0.0, "flurry", s.grip(), .8], [fly, "burst", Vector3.ZERO, .6], [SPAN * .6, "crumble", Vector3.ZERO, .6], [close - .1, "burst", Vector3.ZERO, 1.0, .85]])
 	var steps := []
@@ -93,18 +99,20 @@ static func fire(a: Arcana) -> void:
 		a._shake(.5); if not s.p: return
 		a._hit(s, s.position, wide * Arcana.BIG, MIGHT * k)
 		var at: Vector3 = ground[i * (ground.size() - 1) / (WAVES - 1)][3]; a._smite(s, Vector3(at.x, 0, at.z), wide * .55, false, 0.0)])   # 壊すのは、そのあたりに落ちた分だけ
-	for i in CLOSE.size(): steps.append([SPAN * .1 - .05 + TAIL - fly * (1 - DASH) + GAP * (LAST - 1) - .03 if i == 0 else .03, func():
-		a._shake(1.6); if i > 0: var at: Vector3 = (bits[0].transform if bits else Transform3D()) * rows[-1][3]; var to := s.to_local(g.cam.global_position) - at; _flash(s, at + to * .25, to.length() * .027)   # 的が前へのけぞっても、体に隠れない所。画面の上での大きさを、遠さによらずそろえる
+	for i in CLOSE.size(): steps.append([SPAN * .1 - .05 + TAIL - fly * (1 - DASH) + GAP * (LAST - 1) + BURST - .03 if i == 0 else .03, func():
+		a._shake(1.6)
 		if s.p: a._hit(s, s.position, wide * Arcana.BIG, CLOSE[i] * k)])
 	steps.append([.1, func(): _peck(a, s, wide * Arcana.BIG); g.progress.save_soon()])
 	Fx.script(s, steps)
 
-# 締めの六本が一点で出会う時の、ひとつの光。四方へ細い筋が走って、すぐ消える
-static func _flash(s: Arcana.Stage, at: Vector3, r: float) -> void:
-	var bright := lerpf(.25, 1, Settings.flash)
-	for q: Array in [[Arcana.AZURE, 2.4, 0.0, .6], [Color.WHITE, 4.5, 1.0, .5]]:
-		var n := Fx.halo(s, at, q[0], r * q[1]); n.material_override.render_priority = 6; Fx.put(n, "rays", q[2])
-		Fx.flow(n, func(k: float): Fx.put(n, "col", Fx.tone(q[0]) * pow(1 - k, 2) * bright); n.scale = Vector3.ONE * r * q[1] * (k * 2 + 1.4), q[3]).tween_callback(n.queue_free)
+# 締めの光が走る割れ目 (fracture.gdshader)。体の形をもう一度重ねて描くので、のけぞっても倒れても、体から離れない
+static func _fracture(s: Arcana.Stage, f: Monsters.Foe, at: Transform3D, when: Vector3, arrows: Node) -> Array:
+	var out := []; var into := (s.global_transform * at).affine_inverse()
+	for n: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
+		if not n.visible or not n.mesh is ArrayMesh: continue
+		var m := Shape.shader("fracture", {"to": Projection(into * n.global_transform), "when": when, "last": SCAR, "lit": Settings.flash}); m.render_priority = 5; n.material_overlay = m; out.append(m)
+		var body: WeakRef = weakref(n); arrows.tree_exiting.connect(func(): var q: MeshInstance3D = body.get_ref(); if q and q.material_overlay == m: q.material_overlay = null)
+	return out
 
 # 空と景色を暗く落とす一枚。土ぼこりの上、矢の下に重ねる
 static func _dusk() -> MeshInstance3D:
@@ -129,11 +137,11 @@ static func _peck(a: Arcana, s: Arcana.Stage, r: float) -> void:
 const SHARDS := 3
 static func _bits(s: Arcana.Stage, rows: Array) -> Array:
 	if not s.p: return []
-	var soil: Color = s.p.body.cols[0].lerp(Color(.26, .22, .18), .75); var rock := _many(Fx._keep("shard", shard), Shape.shader("shard", {"col": Fx.tone(soil.darkened(.35))}), MANY * SHARDS); var dust := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": Fx.tone(soil.lightened(.25)), "thin": .24, "haste": 2.0}), MANY); dust.material_override.render_priority = 3
+	var soil: Color = s.p.body.cols[0].lerp(Color(.26, .22, .18), .75); var rock := _many(Fx._keep("shard", shard), Shape.shader("shard", {"col": Fx.tone(soil.darkened(.35))}), rows.size() * SHARDS); var dust := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": Fx.tone(soil.lightened(.25)), "thin": .24, "haste": 2.0}), rows.size()); dust.material_override.render_priority = 3
 	for i in rock.multimesh.instance_count:
-		var q: Array = rows[i / SHARDS]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.045, .12) * (.5 if i / SHARDS >= MANY - LAST else 1.0); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		var q: Array = rows[i / SHARDS]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.045, .12) * (.5 if i / SHARDS >= MANY - LAST and i / SHARDS < MANY else 1.0); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
 		rock.multimesh.set_instance_transform(i, Transform3D(Basis((side * randf_range(.3, 1) + q[4]) * wide * randf_range(.8, 1.8), (Vector3.UP * .6 + q[4] * .4) * wide * randf_range(.4, 1.1), Vector3.BACK * size), q[3])); rock.multimesh.set_instance_custom_data(i, Color(q[0] + q[1], randf(), randf_range(.7, 1.3), 0))
-	for i in MANY:
+	for i in rows.size():
 		var q: Array = rows[i]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.5, 1.2); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
 		dust.multimesh.set_instance_transform(i, Transform3D(Basis((side + q[4] * .6) * wide * .8, Vector3.UP * wide * .25, Vector3.BACK * size), q[3])); dust.multimesh.set_instance_custom_data(i, Color(q[0] + q[1], randf(), 0, 0))
 	s.add_child(rock); s.add_child(dust); return [rock, dust]
@@ -173,10 +181,16 @@ static func dart() -> ArrayMesh:
 		for v in [q, q + 1, q + A + 1, q + 1, q + A + 2, q + A + 1]: st.add_index(v)
 	return st.commit()
 
-# 描き方の支度 (core/prewarm.gd) のための、見えない写し: 矢、岩のかけら、土ぼこり、暗く落とす一枚
+# 描き方の支度 (core/prewarm.gd) のための、見えない写し: 矢、岩のかけら、土ぼこり、暗く落とす一枚、割れ目の光
 static func kit() -> Node3D:
 	var n := Node3D.new()
 	for q: Array in [[Fx._keep("dart", dart), "volley"], [Fx._keep("shard", shard), "shard"], [Fx._keep("quad", func(): return QuadMesh.new()), "crash"]]: n.add_child(_many(q[0], Shape.shader(q[1]), 1))
-	n.add_child(_dusk()); Fx.halo(n, Vector3.ZERO, Arcana.AZURE, 1)
+	n.add_child(_dusk()); var skin := MeshInstance3D.new(); skin.mesh = _scrap(); skin.material_override = Shape.shader("fracture"); skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(skin)
 	return n
+# 敵の体 (creatures/*.glb) と同じ頂点の並びの、小さな一枚。割れ目の光の支度に、重い体を読まずに済ませる
+static func _scrap() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.UP]:
+		st.set_normal(Vector3.BACK); st.set_tangent(Plane(1, 0, 0, 1)); st.set_color(Color.WHITE); st.set_uv(Vector2.ZERO); st.set_uv2(Vector2.ZERO); st.set_bones(PackedInt32Array([0, 0, 0, 0])); st.set_weights(PackedFloat32Array([1, 0, 0, 0])); st.add_vertex(v)
+	st.index(); return st.commit()
 static func steps() -> Array: return Prewarm.steps(kit)

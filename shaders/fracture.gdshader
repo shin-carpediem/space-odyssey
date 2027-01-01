@@ -1,0 +1,31 @@
+shader_type spatial;
+render_mode unshaded,blend_premul_alpha,depth_draw_never,cull_back,fog_disabled,shadows_disabled;
+#include "haven.gdshaderinc"
+#include "screen.gdshaderinc"
+#include "noise.gdshaderinc"
+// 光の矢の締め (magic/volley.gd)。刺さった点から青白い光が敵の体の割れ目を走り、奥から漏れ、吹き出したあと冷めて、暗い割れ目だけが残る。敵の体の形をそのままもう一度描くので、体の動きについていく
+uniform mat4 to=mat4(1.0); // 体の座標から、割れる所の座標へ。刺さった点が原点、広がりが 1
+uniform float age=0.0; uniform vec3 when=vec3(0.0,0.3,0.5); uniform float last=4.0; // 走り始め、走りきる時、吹き出す時 / 割れ目の消えるまでの秒
+uniform float lit=1.0;
+varying vec3 q;
+void vertex(){ q=(to*vec4(VERTEX,1.0)).xyz; VERTEX+=NORMAL*0.012/max(length(to[1].xyz),1e-6); if(dot(q,q)>6.0) VERTEX=vec3(0.0); } // 遠い面は一点にたたみ、塗らない
+// いちばん近い割れ目までの隔たり (まわりの8か所。fur.gdshader の plate と同じ理屈)
+float seam(vec3 x){
+	vec3 i=floor(x-0.5); float f1=9.0, f2=9.0;
+	for(int k=0;k<8;k++){ vec3 g=i+vec3(float(k&1),float((k>>1)&1),float(k>>2)), h=fract(g*vec3(0.1031,0.1030,0.0973)); h+=dot(h,h.yxz+33.33); h=fract((h.xxy+h.yxx)*h.zyx); vec3 d=g+0.15+0.7*h-x; float l=dot(d,d); if(l<f1){ f2=f1; f1=l; } else if(l<f2) f2=l; }
+	return sqrt(f2)-sqrt(f1);
+}
+void fragment(){
+	float d=length(q); if(age<when.x||d>1.2||sheltered((INV_VIEW_MATRIX*vec4(VERTEX,1.0)).xyz)) discard;
+	float e=seam(q*2.9+0.30*sin(q.yzx*5.0+1.7)+0.10*sin(q.zxy*17.0)), px=length(fwidth(q))*2.9;
+	float far=(0.66+0.75*vnoise(q*2.6+7.0))*smoothstep(when.x-0.05,when.y,age), on=smoothstep(far,far-0.12,d); // 伸びる長さは、向きごとに違う
+	on*=smoothstep(0.34,0.50,vnoise(q*3.3+3.0)+0.30*(1.0-d)); // 網の目にそろわないよう、途切れさせる
+	float leak=smoothstep(when.y,when.z,age)*exp(-max(age-when.z,0.0)*2.2), heat=exp(-max(age-when.z,0.0)*1.3); // 奥から漏れる強さ / 冷めていく
+	float w=mix(0.10,0.025,min(d,1.0))*(1.0+0.9*leak), line=smoothstep(w+px,w*0.35,e)*on, tip=exp(-pow((d-far)/0.13,2.0));
+	float glow=exp(-e*mix(13.0,4.5,leak))*on*smoothstep(1.2,0.5,d);
+	vec3 c=vec3(0.03,0.20,0.95)*glow*(0.45+1.1*leak)+mix(vec3(0.15,0.50,1.0),vec3(0.80,0.93,1.0),clamp(0.45+0.5*leak+0.4*tip-0.35*d,0.0,1.0))*line*(0.8+0.5*tip);
+	c*=heat*mix(0.45,1.0,lit); float shine=clamp(max(c.g,c.b),0.0,1.0);
+	float dark=line*0.85; // 光の下の、暗い割れ目
+	float a=max(shine*0.75,dark), fade=smoothstep(last,last*0.6,age-when.z);
+	ALBEDO=enc(min(c,vec3(1.0))+vec3(0.014,0.012,0.010)*dark*(1.0-shine))*step(0.002,a)*fade*min(1.0,max(shine,dark)*1.5); ALPHA=a*fade;
+}

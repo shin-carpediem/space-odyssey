@@ -10,13 +10,13 @@ func form() -> void:
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var out := 0.0
 	for i in range(0, ix.size(), 3): out += (v[ix[i + 2]] - v[ix[i]]).cross(v[ix[i + 1]] - v[ix[i]]).dot(v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]])
 	check(out > 0, "面は外を向く")
-	check(Volley.steps().size() >= 6 and Volley.steps().all(func(q): return g.prewarm._done.has(q[0]) or g.prewarm._side.any(func(r): return r[0] == q[0])), "初めて放つ前に、描き方を支度する")
+	check(Volley.steps().size() >= 6 and Volley.steps().all(func(q): return g.prewarm._done.has(q[0]) or g.prewarm._side.any(func(r): return r[0] == q[0])), "初めて放つ前に、描き方を支度する"); var mine := Monsters.sculpt("懸層岩"); eq(Prewarm.form(Volley._scrap()), Prewarm.form(mine.find_children("*", "MeshInstance3D", true, false)[0].mesh), "割れ目の光の支度は、敵の体と同じ並び"); mine.free()
 
 func flock() -> void:
-	title = "群れ"; var f := await foe("懸層岩", 110); f.held = 1e9; await secs(Monsters.EMERGE + .3); await cast("光矢奔流"); var s: Arcana.Stage = get_nodes_in_group("spell").back()
+	title = "群れ"; var f := await foe("懸層岩", 110); f.held = 1e9; await secs(Monsters.EMERGE + .3); await cast("光矢奔流"); var hide: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]; check(hide.material_overlay != null, "締めの光は、敵の体に重ねて描く"); var s: Arcana.Stage = get_nodes_in_group("spell").back()
 	var n: MultiMeshInstance3D = s.get_children().filter(func(q): return q is MultiMeshInstance3D and q.material_override.shader.resource_path.ends_with("volley.gdshader"))[0]
 	check(n.multimesh.instance_count == Volley.MANY and Volley.MANY >= 100 and Volley.MANY <= 400, "百本を超え、一回で描く"); check(s.find_children("*", "Light3D", true, false).is_empty(), "一本ごとの明かりは無い")
-	var dark: MeshInstance3D = s.get_children().filter(func(q): return q is MeshInstance3D and q.material_override and q.material_override.shader.resource_path.ends_with("dusk.gdshader"))[0]; await secs(.6); near_eq(dark.material_override.get_shader_parameter("dark"), Volley.DUSK, .01, "放つ間は、まわりが暗く落ちる"); await secs((Volley.SPAN + 1.3) / Fx.PACE); check(not dark.visible, "すぐに戻る"); near_eq(g.heavens.env.ssao_intensity, Heavens.NOOK, .01, "隅の陰も戻る")
+	var dark: MeshInstance3D = s.get_children().filter(func(q): return q is MeshInstance3D and q.material_override and q.material_override.shader.resource_path.ends_with("dusk.gdshader"))[0]; await secs(.6); near_eq(dark.material_override.get_shader_parameter("dark"), Volley.DUSK, .01, "放つ間は、まわりが暗く落ちる"); await secs((Volley.SPAN + 1.6) / Fx.PACE); check(not dark.visible, "すぐに戻る"); near_eq(g.heavens.env.ssao_intensity, Heavens.NOOK, .01, "隅の陰も戻る")
 	var rows := Volley.plan(s, g.cam, false, Volley._foe(s, g), 15); var cam := g.cam.global_transform.affine_inverse(); var left := 0; var right := 0; var over := 0; var mid := 0; var back := 0; var deep := 0; var hits := 0
 	for q in rows:
 		var from: Vector3 = cam * s.to_global(q[2]); var to := s.to_global(q[3])
@@ -29,7 +29,7 @@ func flock() -> void:
 		if q[7] and to.distance_to(f.global_position) < f.big() * f.tall * 1.3: hits += 1
 	check(left > 90 and right > 90 and over > 25 and over <= Volley.MANY * .3, "両わきが厚く、頭の上は三割まで %d %d %d" % [left, right, over]); eq(back, 0, "背後には並ばない"); eq(mid, 0, "照準のまわりには生まれない"); eq(deep, rows.size(), "どれも手前から奥へ"); check(hits > 100, "敵の体に散って当たる %d" % hits)
 	check(rows.filter(func(q): return q[0] < .25).size() <= 6 and rows.filter(func(q): return q[0] > .4 and q[0] < .9).size() > 35, "まず数本、すぐに大群"); check(rows.slice(-Volley.LAST).map(func(q): return q[5]).min() > rows.slice(0, -Volley.LAST).map(func(q): return q[5]).max(), "締めは大きめ")
-	await until(func(): return get_nodes_in_group("spell").is_empty(), 12); check(not is_instance_valid(n), "終われば、何も残らない")
+	await until(func(): return get_nodes_in_group("spell").is_empty(), 12); check(not is_instance_valid(n), "終われば、何も残らない"); check(hide.material_overlay == null, "体の光も外れる")
 
 func body() -> void:
 	title = "当たり"; var f := await foe("懸層岩", 110); f.held = 1e9; var low := []; var hp: float = f.hp; await cast("光矢奔流")
