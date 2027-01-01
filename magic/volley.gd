@@ -82,7 +82,7 @@ static func fire(a: Arcana) -> void:
 	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], Vector3.UP * (.12 if i < MANY - LAST else .3) / Arcana.BIG, q[4] * q[5]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[6], 0.0 if not q[7] else SCAR if i < MANY - LAST else -1.0))
 	var gush := []; var tip: Array = rows[-1]; var out: Vector3 = tip[4]; var side := out.cross(Vector3.RIGHT if absf(out.x) < .8 else Vector3.UP).normalized()
 	for i in GUSH: gush.append([burst + randf() * .12, 0.0, Vector3.ZERO, tip[3] + side.rotated(out, randf() * TAU) * span * .8 * sqrt(randf()) + out * span * .04, out, span * randf_range(.2, .42), 0.0, false])
-	var bits := _bits(s, rows, .24) + _bits(s, gush, .5); var rifts := _fracture(s, foe, Transform3D(Basis(side, out.cross(side), out) * span, tip[3]), Vector3(close - GAP * (LAST - 1), close, burst), arrows) if foe else []
+	var bits := _bits(s, rows, .32) + _bits(s, gush, .62); var rifts := _fracture(s, foe, Transform3D(Basis(side, out.cross(side), out) * span, tip[3]), Vector3(close - GAP * (LAST - 1), close, burst), arrows) if foe else []
 	var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := (s.global_transform.affine_inverse() * foe.global_transform).affine_inverse() if foe else Transform3D()
 	Fx.flow(s, func(q: float):
 		var age := q * long; var on := smoothstep(0, .15, age) * smoothstep(burst + .5, burst + .1, age); dusk.visible = on > 0; Fx.put(dusk, "dark", on * sink); g.heavens.shade(1 - on); if low: _sweep(g.cam.global_position, smoothstep(0, .15, age) * smoothstep(SPAN + TAIL + .5, SPAN + TAIL + .3, age))   # 矢が通り過ぎたら、すぐ元の色に
@@ -139,12 +139,13 @@ static func _peck(a: Arcana, s: Arcana.Stage, r: float) -> void:
 const SHARDS := 3
 static func _bits(s: Arcana.Stage, rows: Array, thin: float) -> Array:
 	if not s.p: return []
-	var soil: Color = s.p.body.cols[0].lerp(Color(.26, .22, .18), .75); var rock := _many(Fx._keep("shard", shard), Shape.shader("shard", {"col": Fx.tone(soil.darkened(.35))}), rows.size() * SHARDS); var dust := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": Fx.tone(soil.lightened(.25)), "thin": thin, "haste": 2.0}), rows.size()); dust.material_override.render_priority = 3
+	var few := range(0, rows.size(), 2).map(func(i): return rows[i])   # 土ぼこりは、二本に一つ。薄く重なるので見分けがつかず、塗る広さが半分で済む
+	var soil: Color = s.p.body.cols[0].lerp(Color(.26, .22, .18), .75); var rock := _many(Fx._keep("shard", shard), Shape.shader("shard", {"col": Fx.tone(soil.darkened(.35))}), rows.size() * SHARDS); var dust := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": Fx.tone(soil.lightened(.25)), "thin": thin, "haste": 2.0}), few.size()); dust.material_override.render_priority = 3
 	for i in rock.multimesh.instance_count:
 		var q: Array = rows[i / SHARDS]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.045, .12) * (.5 if i / SHARDS >= MANY - LAST or thin > .5 else 1.0); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
 		rock.multimesh.set_instance_transform(i, Transform3D(Basis((side * randf_range(.3, 1) + q[4]) * wide * randf_range(.8, 1.8), (Vector3.UP * .6 + q[4] * .4) * wide * randf_range(.4, 1.1), Vector3.BACK * size), q[3])); rock.multimesh.set_instance_custom_data(i, Color(q[0] + q[1], randf(), randf_range(.7, 1.3), 0))
-	for i in rows.size():
-		var q: Array = rows[i]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.5, 1.2); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+	for i in few.size():
+		var q: Array = few[i]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.5, 1.2); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
 		dust.multimesh.set_instance_transform(i, Transform3D(Basis((side + q[4] * .6) * wide * .8, Vector3.UP * wide * .25, Vector3.BACK * size), q[3])); dust.multimesh.set_instance_custom_data(i, Color(q[0] + q[1], randf(), 0, 0))
 	s.add_child(rock); s.add_child(dust); return [rock, dust]
 
@@ -183,16 +184,18 @@ static func dart() -> ArrayMesh:
 		for v in [q, q + 1, q + A + 1, q + 1, q + A + 2, q + A + 1]: st.add_index(v)
 	return st.commit()
 
-# 描き方の支度 (core/prewarm.gd) のための、見えない写し: 矢、岩のかけら、土ぼこり、暗く落とす一枚、割れ目の光と、当たった木や岩の、割れて飛ぶ分と、倒れて横たわる分 (magic.gd の _fling、stumps.gd)。並びの違う分が、最初の当たりの一コマに重なると、0.8 秒ほど止まる
-const SKIN := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT; const BARK := SKIN | Mesh.ARRAY_FORMAT_COLOR; const LEAF := BARK | Mesh.ARRAY_FORMAT_TEX_UV; const WOOD := LEAF | Mesh.ARRAY_FORMAT_TEX_UV2; const STONE := SKIN | Mesh.ARRAY_FORMAT_TEX_UV; const FLESH := WOOD | Mesh.ARRAY_FORMAT_BONES | Mesh.ARRAY_FORMAT_WEIGHTS
-const DEBRIS := [["surface", WOOD, false], ["surface", BARK, false], ["surface", STONE, false], ["surface", WOOD, true], ["surface", BARK, true], ["leaf", LEAF, true]]   # 描き方、頂点の並び、まとめて描くか
-static func kit() -> Node3D:
-	var n := Node3D.new()
-	for q: Array in [[Fx._keep("dart", dart), "volley"], [Fx._keep("shard", shard), "shard"], [Fx._keep("quad", func(): return QuadMesh.new()), "crash"]]: n.add_child(_many(q[0], Shape.shader(q[1]), 1))
-	n.add_child(_dusk()); var bone := Skeleton3D.new(); bone.add_bone("体"); n.add_child(bone); var body := _lone(_scrap(FLESH), "fracture"); body.skin = bone.create_skin_from_rest_transforms(); body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bone.add_child(body); body.skeleton = ^".."   # 骨で動く体は、描く時の並びが変わる
-	for q: Array in DEBRIS:
-		if not q[2]: n.add_child(_lone(_scrap(q[1]), q[0])); continue
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _scrap(q[1]); mm.instance_count = 1; var many := MultiMeshInstance3D.new(); many.multimesh = mm; many.material_override = Shape.shader(q[0]); n.add_child(many)
+# 描き方の支度 (core/prewarm.gd) のための、見えない写し。並びの違う分が、最初の当たりの一コマに重なると、0.8 秒ほど止まる
+# 透ける物: 矢、土ぼこり、暗く落とす一枚、割れ目の光。奥行きの分は無いので、色だけを支度する
+static func glows() -> Node3D:
+	var n := Node3D.new(); n.add_child(_many(Fx._keep("dart", dart), Shape.shader("volley"), 1)); n.add_child(_many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash"), 1)); n.add_child(_dusk())
+	var bone := Skeleton3D.new(); bone.add_bone("体"); n.add_child(bone); var body := _lone(_scrap(FLESH), "fracture"); body.skin = bone.create_skin_from_rest_transforms(); body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bone.add_child(body); body.skeleton = ^".."   # 骨で動く体は、描く時の並びが変わる
+	return n
+# 透けない物: 岩のかけらと、当たった木や岩の、割れて飛ぶ分 (magic.gd の _fling) と、倒れて横たわる分 (stumps.gd)
+const STONE := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_TEX_UV; const BARK := STONE & ~Mesh.ARRAY_FORMAT_TEX_UV | Mesh.ARRAY_FORMAT_COLOR; const WOOD := STONE | BARK | Mesh.ARRAY_FORMAT_TEX_UV2; const FLESH := WOOD | Mesh.ARRAY_FORMAT_BONES | Mesh.ARRAY_FORMAT_WEIGHTS   # 頂点の並び
+static func debris() -> Node3D:
+	var n := Node3D.new(); n.add_child(_many(Fx._keep("shard", shard), Shape.shader("shard"), 1))
+	for has: int in [WOOD, STONE]: n.add_child(_lone(_scrap(has), "surface"))
+	for has: int in [WOOD, BARK]: var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _scrap(has); mm.instance_count = 1; var many := MultiMeshInstance3D.new(); many.multimesh = mm; many.material_override = Shape.shader("surface"); n.add_child(many)
 	return n
 static func _lone(m: Mesh, skin: String) -> MeshInstance3D: var n := MeshInstance3D.new(); n.mesh = m; n.material_override = Shape.shader(skin); return n
 # 頂点の並びだけが本物と同じ、小さな一枚。重い体や木を読まずに、支度を済ませる
@@ -206,4 +209,4 @@ static func _scrap(has: int) -> ArrayMesh:
 		if has & Mesh.ARRAY_FORMAT_BONES: st.set_bones(PackedInt32Array([0, 0, 0, 0])); st.set_weights(PackedFloat32Array([1, 0, 0, 0]))
 		st.add_vertex(v)
 	st.index(); return st.commit()
-static func steps() -> Array: return Prewarm.steps(kit)
+static func steps() -> Array: return Prewarm.steps(glows).filter(func(q): return q[0].ends_with(" 色")) + Prewarm.steps(debris)

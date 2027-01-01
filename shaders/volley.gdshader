@@ -18,7 +18,7 @@ void vertex(){
 	vec3 y=way, x=normalize(cross(see,y)), z=vec3(0.0), wide; drag=0.45*(1.0-far); wide=vec3(1.45,1.05*(1.25+drag),1.0); // いつもこちらを向く、平たい一枚に描く。まわりのにじみの分だけ大きい。手前の速い間は、後ろに短いにじみを引く
 	if(scar>0.5){ y=normalize(way-n*dot(way,n)+x*0.01); z=n; x=cross(y,z); wide=vec3(4.4,1.6,0.12); } // 体に沿って平たい
 	float s=size*mix(c.z,1.0,k); if(scar<0.5) s=min(s,length(MODEL_MATRIX[1].xyz)*2.0*length(at-CAMERA_POSITION_WORLD)/PROJECTION_MATRIX[0][0]); s*=alive; bulk=s; // 目のすぐ前を通る矢が、画面をふさがない
-	 vec3 v=VERTEX*wide;
+	vec3 v=VERTEX*wide;
 	VERTEX=(VIEW_MATRIX*vec4(at+(x*v.x+y*v.y+z*v.z)*s,1.0)).xyz;
 }
 void fragment(){

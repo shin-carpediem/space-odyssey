@@ -10,11 +10,13 @@ func form() -> void:
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var out := 0.0
 	for i in range(0, ix.size(), 3): out += (v[ix[i + 2]] - v[ix[i]]).cross(v[ix[i + 1]] - v[ix[i]]).dot(v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]])
 	check(out > 0, "面は外を向く")
-	check(Volley.steps().size() >= 6 and Volley.steps().all(func(q): return g.prewarm._done.has(q[0]) or g.prewarm._side.any(func(r): return r[0] == q[0])), "初めて放つ前に、描き方を支度する"); var mine := Monsters.sculpt("懸層岩"); eq(Prewarm.form(Volley._scrap(Volley.FLESH)), Prewarm.form(mine.find_children("*", "MeshInstance3D", true, false)[0].mesh), "割れ目の光の支度は、敵の体と同じ並び"); mine.free()
+	check(Volley.steps().size() == 12 and Volley.steps().all(func(q): return g.prewarm._done.has(q[0]) or g.prewarm._side.any(func(r): return r[0] == q[0])), "初めて放つ前に、描き方を支度する"); var mine := Monsters.sculpt("懸層岩"); eq(Prewarm.form(Volley._scrap(Volley.FLESH)), Prewarm.form(mine.find_children("*", "MeshInstance3D", true, false)[0].mesh), "割れ目の光の支度は、敵の体と同じ並び"); mine.free()
 	var bits := func(x: int) -> int: return x & (Mesh.ARRAY_FORMAT_INDEX - 1)   # 番号の有無は、描き方に関わらない
-	var ready := Volley.DEBRIS.map(func(q): return bits.call(Volley._scrap(q[1]).surface_get_format(0))); var odd := {}
+	var ready := [Volley.WOOD, Volley.STONE, Volley.BARK].map(func(q): return bits.call(Volley._scrap(q).surface_get_format(0))); var odd := {}
 	for f in earth.things_near(spot * earth.R, 400):
-		for i in f.mesh().get_surface_count(): var k: int = bits.call(f.mesh().surface_get_format(i)); if not k in ready: odd["%x" % k] = true
+		var q: Mesh = f.mesh()
+		for i in q.get_surface_count():
+			if (q.surface_get_material(i) as ShaderMaterial).shader.resource_path.ends_with("surface.gdshader") and not bits.call(q.surface_get_format(i)) in ready: odd["%x" % q.surface_get_format(i)] = true
 	check(odd.is_empty(), "折れて飛ぶ木や岩と同じ並びも支度する %s" % [odd.keys()])
 
 func flock() -> void:
