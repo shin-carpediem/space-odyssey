@@ -2,7 +2,7 @@ extends RefCounted
 # 光の矢の大群を、山の巨体へ放つ。歩きの続き絵 (出始め、最中、当たり、跡) と、鳥の背から。 ARGS='SET=歩,鳥,地,敵' tests/shot/run.sh volley 240   FAR=600 KIND=山嶽 FLASH=0   SPELL と TIMES (放ってからの秒) で、ほかの技も撮れる
 func run(t: ShotStage) -> void:
 	await t.start(); var g := t.g; await t.secs(2); var base := t.here(); var face: Vector3 = g.walker.facing; if t.arg("FLASH") != "": Settings.flash = float(t.arg("FLASH"))
-	g.heavens.weather = false; t.process_frame.connect(func(): g.heavens.dread = 0; g.heavens.rain = 0)   # 晴れた昼
+	g.heavens.weather = false; if t.arg("SKY") == "": t.process_frame.connect(func(): g.heavens.dread = 0; g.heavens.rain = 0)   # 晴れた昼。SKY=曇 なら、巨体の気配で曇る、遊んでいる時の空
 	var kind := t.arg("KIND", "山嶽"); var far := float(t.arg("FAR", "870")); var name := t.arg("SPELL", "光矢奔流")
 	g.magic._break(t.earth, t.earth.things_near(base, 260).filter(func(q): return q.kind != Fragile.BUILDING), false); await t.secs(3)
 	for how: String in t.arg("SET", "歩,鳥").split(","):
