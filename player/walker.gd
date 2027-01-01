@@ -117,7 +117,7 @@ static func _indoors(at: Vector3, move: Vector3, ground: Callable, stood: bool, 
 		var to := way.rotated(up, a) * cos(a); var side := to.normalized(); var wall: bool = ground.call((at + side * .25).normalized(), at.length()) - at.length() > (STEEP if stood else Footing.LIP)
 		var step := (wall or hold) and _ledge(at, side, top, ground); if wall and not step: continue
 		var got := Footing.stride(at, to, ground, stood, leap, hold if step else Vector3.ZERO); var on: float = (got[0] - at).dot(side)   # step: 段に手をかけて、上がる途中
-		if on > 1e-3 or on > -.03 and got[0].length() > at.length() + 1e-3: return got if step else [got[0], Vector3.ZERO]   # 頭がつかえて戻される向きは、やめる
+		if on > 1e-3 or on > -.03 and got[0].length() > at.length() + 1e-3: return got if step or got[1] and _ledge(at, side, top, ground) else [got[0], Vector3.ZERO]   # 頭がつかえて戻される向きは、やめる
 	return [at, Vector3.ZERO]
 # side のすぐ先に、高さ top (星の中心から) までで、50cm の奥行きの足場か、越えられる出っぱりがあるか。壁のこぶは、足場に数えない
 static func _ledge(at: Vector3, side: Vector3, top: float, ground: Callable) -> bool:

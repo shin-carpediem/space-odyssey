@@ -65,13 +65,13 @@ func flood() -> void:
 			w.facing = way.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, t % 240 > 200 and t % 20 == 0, DT); t += 1
 		swift = maxi(swift, t); if k != home: stuck.append(inv * w.pos)
 	check(lone.is_empty(), "壁へ走っても跳んでも、戻れない所には、とどまらない %s" % [lone.slice(0, 5)]); check(held <= Walker.STEP + .1, "手をかけるのは、低い段だけ (%.2f m)" % held); check(stuck.is_empty(), "入口まで歩いて戻れる (長くて %.0f 秒) %s" % [swift / 60.0, stuck])
-	var fell := 0; var tried := 0   # 登っている途中で中へ入った人と、登っている途中の控え
+	var hung := []; var tried := 0   # 登っている途中で中へ入った人と、登っている途中の控え
 	for i in 24:
 		var s := c.along({"canyon": 4 + i * 1.1, "gears": 60 + i * 5.0}.get(c.song, 200 + i * 5.0)); var up := s.normalized(); var side := c.node.basis.x.slide(up).normalized().rotated(up, i * 2.4); var far := p.rocks.reach(s, side, 40); if far >= 40: continue
 		var w := Walker.new(); var at := s + side * (far - .05); w.place(at, side); w.grip = side; w.grounded = true; if i % 2: w.place(up * (p.R + p.deck(at.normalized(), at.length())), side)
 		for f in 300: w.step(p, Vector2.ZERO, Vector2(0, 1 if f < 120 else 0), false, false, DT)
-		tried += 1; fell += int(w.grounded and not w.grip and (not p.sealed(w.pos) or Walker._slope(w.pos, ground) == Vector3.ZERO))
-	check(tried > 8 and fell == tried, "壁に手をかけたまま中へ入っても、床へ降りる (%d / %d)" % [fell, tried])
+		tried += 1; if not w.grounded or w.grip or p.sealed(w.pos) and Walker._slope(w.pos, ground): hung.append([inv * w.pos, w.grounded, w.grip, w._slip])
+	check(tried > 8 and hung.is_empty(), "壁に手をかけたまま中へ入っても、床へ降りる (%d) %s" % [tried, hung])
 	var out := 0; var rock := 0   # 空の下の面は、外
 	for x in range(-24, 25, 2): for z in range(-24, 25, 2): var d := (c.mouth + c.node.basis.x * x + c.node.basis.z * z).normalized(); var h := p.rocks.under(d); if h > p.R + p.height(d) + 1: rock += 1; out += int(p.sealed(d * h))
 	check(rock > 20 and out == 0, "入口のまわりの、外の岩は、今までどおり登れる (%d / %d)" % [out, rock])
