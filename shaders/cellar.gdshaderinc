@@ -7,10 +7,10 @@ uniform float hush=0.0; // 部屋の赤い明かりが沈む度合い
 // 床の筋 [光の強さ, 筋までの近さ]
 vec2 veins(vec3 p,float f,float ff){ // f、ff: 岩の粗い模様と細かな模様
 	vec2 q=p.xz-HALL.xz; float far=length(q), turn=atan(q.y,q.x); q+=(vec2(vnoise(vec3(p.xz*0.42,1.0)),vnoise(vec3(p.xz*0.42,5.0)))-0.5)*3.4; turn+=(vnoise(vec3(p.xz*0.24,9.0))-0.5)*1.5;
-	float a=abs(fract(turn*7.0/6.28318+0.5)-0.5)*far*0.9, b=abs(vnoise(vec3(q*0.50,3.0))-0.5)*3.4; float gap=min(a+0.10*smoothstep(6.0,14.0,far),b+0.18), rough=(ff-0.5)*0.14;
+	float a=(fract(turn*7.0/6.28318+0.5)-0.5)*far*0.9, b=(vnoise(vec3(q*0.50,3.0))-0.5)*3.4, sa=abs(a)+0.10*smoothstep(6.0,14.0,far), sb=abs(b)+0.18; float gap=min(sa,sb), rough=(ff-0.5)*0.14;
 	float wide=0.13+0.10*f; float flow=0.55+0.45*sin(far*1.1+game_time*0.55+f*4.0); // 光が、まん中へ流れこむ
-	float px=1.2*max(length(dFdx(p.xz)),length(dFdy(p.xz))), most=max(wide,px*1.3); // 遠くで画素より細くなる分は、太く淡くして、途切れさせない
-	return vec2(smoothstep(most,most*0.25,gap+rough*wide/most)*mix(1.0,wide/most,0.75)*flow*smoothstep(15.5,11.0,far),gap); }
+	float px=sa<sb?length(vec2(dFdx(a),dFdy(a))):length(vec2(dFdx(b),dFdy(b))), most=max(wide,min(px,2.0*max(length(dFdx(p.xz)),length(dFdy(p.xz))))*2.2); // 遠くで画素より細くなる分は、画素の幅まで広げ、その分だけ暗くして、点線に見せない
+	return vec2(smoothstep(most,most*0.25,gap+rough*wide/most)*(wide/most)*flow*smoothstep(15.5,11.0,far),gap); }
 float swept(vec3 p){ // 影の中なら 1。まん中から外へ伸び、先ほど、なぞる向きへ曲がる
 	if(shade.z<=0.0) return 0.0; vec2 q=p.xz-HALL.xz; float far=length(q); float a=shade.x+shade.w*far*0.035; vec2 d=vec2(cos(a),sin(a)); float along=dot(q,d), off=abs(q.x*d.y-q.y*d.x); return shade.z*smoothstep(HALL.y+4.0,HALL.y+2.0,p.y)*step(0.0,along)*smoothstep(shade.y,shade.y*0.72,off)*smoothstep(0.6,2.2,far); }
 uniform vec4 route[7]; // 洞窟の道筋 [中心, 半径] (Lava.CELLAR)。一つめが入口
