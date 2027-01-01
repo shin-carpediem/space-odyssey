@@ -1301,7 +1301,7 @@ func walled(eye: Vector3, pos: Vector3) -> bool:
 const PORCH := 6.0
 func sealed(pos: Vector3) -> bool:
 	var i := caves.find_custom(func(c: Cave) -> bool: return c.into(pos) >= 0 or c.into(pos - c.out * PORCH) >= 0)
-	return gloom_at(pos) > 0 if i < 0 else pos.distance_to(caves[i].mouth) > 900 or rocks.under(pos.normalized()) > pos.length() + 1
+	return gloom_at(pos) > 0 if i < 0 else pos.distance_to(caves[i].mouth) > 900 or rocks.reach(pos + pos.normalized(), pos.normalized(), 60) < 60
 # 石室や洞窟の奥へ入るほど 1 に近づく。外は 0
 func gloom_at(pos: Vector3) -> float:
 	var c := cave_at(pos); if c: return c.gloom(pos)

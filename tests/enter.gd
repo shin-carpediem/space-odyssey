@@ -39,5 +39,5 @@ func go(how: String, side: float, deeper: bool) -> void:
 	if OS.get_environment("SAY"): print("   %s %+.0f %s: %.1f 秒 / %.0f m、戻された %.1f m、止まった %.1f 秒" % [how, side, "入る" if deeper else "出る", t, long, back, idle])
 func trace(aim: Vector3) -> void:
 	var w := g.walker; var c := p.cave_at(me()); if c == null: print("   外 ", p.crags(me()).close(me())); return
-	var inv := c.node.transform.affine_inverse(); var ground := func(d: Vector3, foot: float) -> float: return maxf(p.R + p.footing(d)[0], p.rocks.under(d, foot)); var d := w.facing
+	var inv := c.node.transform.affine_inverse(); var ground := func(q: Vector3, foot: float) -> float: return maxf(p.R + p.footing(q)[0], p.rocks.under(q, foot)); var d := w.facing
 	print("   ~ ", (inv * me()).snappedf(.01), " 先 ", (inv * aim).snappedf(.1), " 手 ", (inv.basis * w.grip).snappedf(.1), " 滑 ", (inv.basis * w._slip).snappedf(.1), " 立 ", w.grounded, " 速 %.1f 下 %.2f 底 %.2f" % [w.vel.length(), w.rise, w._base - me().length()], " 中 ", p.sealed(me()), " 前 ", range(1, 8).map(func(k): return snappedf(ground.call((me() + d * .25 * k).normalized(), me().length() + 1.15) - me().length(), .01)))

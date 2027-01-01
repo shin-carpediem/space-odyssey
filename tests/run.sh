@@ -5,7 +5,7 @@
 #         TEST_LOGS にフォルダを渡すと、落ちたスイートのログ全体をそこに残す
 cd "$(dirname "$0")/.." || exit 1
 # スイートの一覧はここだけ。数字は GitHub での秒数で、3 つに分けるときの目安。新しいスイートは名前だけでもよい (40 秒とみなす)
-all="indoors:400 enter:400 arrow:100 grotto_trace:100 works:60 breather:90 pointer:80 cave:20"
+all="indoors:400 enter:400 arrow:100 grotto_trace:200 works:150 breather:90 pointer:80 cave:20 climb:60"
 names() { printf '%s\n' $all | cut -d: -f1; }
 # part k n: 長いものから順に、そのとき合計がいちばん短い組へ入れ、k 番目の組の名前を出す
 part() { printf '%s\n' $all | awk -F: '{print ($2 ? $2 : 40), $1}' | sort -k1,1nr -k2 | awk -v k="$1" -v n="$2" '{m = 1; for (i = 2; i <= n; i++) if (t[i] < t[m]) m = i; t[m] += $1; if (m == k) print $2}'; }

@@ -8,7 +8,8 @@ HALL = np.array([12., -2., 14.]); FLOOR = -20.
 WAY = np.array([                                  # 通路の床の道筋: x, y, z, 半幅, 高さ
 	[72, .5, -9, 2.4, 9], [66, 1.0, -9.5, 1.9, 8.5], [61, 2.2, -10, 1.6, 7.5], [56, 1.7, -13, 2.0, 5.2], [47, .9, -21, 2.6, 5.3], [34, .3, -29, 3.0, 5.5], [22, 0, -27.5, 2.7, 5.3], [10, 0, -25, 2.7, 5.2],
 	[-4, -.3, -25.5, 2.8, 5.3], [-17, -.7, -23.5, 2.8, 5.5], [-28, -1.2, -15, 2.9, 5.7], [-33.5, -1.7, -4, 3.0, 5.9], [-34, -2.2, 7, 3.0, 6.0], [-29, -2.8, 14.5, 3.0, 6.5], [-21, -3.2, 15.5, 3.6, 8]])
-PASS = np.array([[10, -20, -14, 2.8, 5.5], [8, -20, -21, 2.3, 4.6], [4, -20, -28, 2.6, 5.0], [2, -20, -34, 3.5, 6]])   # 大空間から、モンスターの広間へ
+PASS = np.array([[10, -20, -6, 2.8, 5.5], [10, -20, -14, 2.8, 5.5], [8, -20, -21, 2.3, 4.6], [4, -20, -28, 2.6, 5.0], [2, -20, -34, 3.5, 6]])   # 大空間から、モンスターの広間へ
+BEND = np.array([[20, -20, -3, 2.8, 5.5], [19.8, -20, -11, 2.5, 5.2], [18.3, -20, -15, 2.5, 5], [15, -20, -18, 2.5, 5], [11.5, -20, -20, 2.4, 4.8], [7.5, -20, -22, 2.3, 4.6]])   # 大歯車の東の床から、下の小さな歯車の裏を回って、PASS へ
 MOUTH = (-28., 0.)                                # 入口のまわりで、外の面もここで作る範囲: z の両端。上は、四段めの壁の裾 RISE まで
 STEPS = ((22., -14.), (32., -8.))                 # 街の載る段の、縁の x と高さ。works.gd の HOMES と同じ
 RISE = (15., 37.5 + 15 / 8)                        # その裾の円: 中心の x と半径
@@ -45,7 +46,7 @@ def hall_floor(x, z):                             # 大空間の床: 平らな�
 	a = np.arctan2(dz, dx); k = np.clip((np.pi - a) / (np.pi - 1.0), 0, 1)   # 西 (せり出し) で 0、南東の床で 1
 	o = np.maximum(o, np.where(a > .6, FLOOR + (-3.2 - FLOOR) * (1 - k) * step(25.4, 26.4, r + soft), FLOOR))
 	o = np.maximum(o, FLOOR + (-3.2 - FLOOR) * step(7.4, 6.4, np.hypot(x + 20, z - 15) + soft))   # せり出し
-	return np.where((np.abs(x - 14) < 2.7) & (np.abs(z - 14) < 13), -23.4, o)
+	return np.where(np.abs(x - 14) < 2.7, np.minimum(o, -1 - np.sqrt(np.maximum(22.4 ** 2 - (z - 14) ** 2, 0))), o)   # みぞは歯車に沿って丸く、落ちても端から歩いて上がれる
 
 def cavity(x, y, z):
 	q_ = np.sqrt(((x - HALL[0]) / 33) ** 2 + ((y - HALL[1]) / 25) ** 2 + ((z - HALL[2]) / 33) ** 2); fl = hall_floor(x, z)
@@ -54,7 +55,7 @@ def cavity(x, y, z):
 	q = (np.sqrt(((np.hypot(dx, dz) - 28.6) / w) ** 2 + ((y - 1.5 - FLOOR - (-3.2 - FLOOR) * (1 - k)) / 5) ** 2) - 1) * w + rough * .15
 	hall = np.maximum(np.minimum((q_ - 1) * 27 + rough, q), fl - y)
 	q = np.sqrt(((x - 2) / 16) ** 2 + ((y + 14) / 12.5) ** 2 + ((z + 39) / 15.5) ** 2); den = np.maximum((q - 1) * 14 + rough * .5, FLOOR - y)
-	way = tube(x, y, z, curve(WAY)); room = np.maximum(np.sqrt(((x - 34) / 6.5) ** 2 + ((y - 2) / 5) ** 2 + ((z + 29) / 6) ** 2) * 5.5 - 5.5, .3 - y); under = tube(x, y, z, curve(PASS, 8))
+	way = tube(x, y, z, curve(WAY)); room = np.maximum(np.sqrt(((x - 34) / 6.5) ** 2 + ((y - 2) / 5) ** 2 + ((z + 29) / 6) ** 2) * 5.5 - 5.5, .3 - y); under = np.minimum(tube(x, y, z, curve(PASS, 8)), tube(x, y, z, curve(BEND, 8)))
 	wob = rough * .22 * step(0, 3, y - np.interp(x, [0, 1], [0, 0]) + 30)
 	c = np.minimum(np.minimum(hall, den), np.minimum(np.minimum(way, room) + wob * .8, under + wob * .6))
 	keep = np.where(x > 58, -1e3, np.where((x > 43) & (z > MOUTH[0]) & (z < MOUTH[1]), rock(x, y, z) + 1.5, y - (outer(x, z) - 4.2) + noise(x * .2, 0 * y, z * .2))); return np.maximum(c, keep)
