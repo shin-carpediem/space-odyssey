@@ -1,10 +1,10 @@
 extends RefCounted
-# エウロパの、峰の土地 (Gem.CROWN) を、遠くから・境目・まん中・夜の側から撮る
+# エウロパの、峰の土地 (Gem.CROWN) を、遠くから・境目・まん中・反対の側から撮る
 func run(t: ShotStage) -> void:
 	await t.boot(false, true); var g := t.g; g.hud.help = false; g.hud.visible = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	var p := t.planet("エウロパ"); var up := Gem.CROWN; var sun := (g.star.position - p.position).normalized(); var day := sun.slide(up).normalized(); var only := t.arg("ONLY").split(",", false)
 	# [名, まん中からの隔たり (rad), 日の側へどれだけ寄るか (rad), 見上げる]
-	for q in [["1遠くから", .74, .7, .10, 45], ["2境目", .56, .9, .12, 30], ["3中b", .22, 1.9, .32, 14], ["4夜", .44, 2.9, .20, 40], ["4夜b", .50, 3.6, .16, 40]]:
+	for q in [["1遠くから", .74, .7, .10, 45], ["2境目", .56, .9, .12, 30], ["3中b", .22, 1.9, .32, 14], ["4裏", .44, 2.9, .20, 40], ["4裏b", .50, 3.6, .16, 40]]:
 		if only and q[0] not in only: continue
 		var out := day.rotated(up, q[2]); var at := (up * cos(q[1]) + out * sin(q[1])).normalized(); var spot := at; var best := -INF
 		for i in 500:   # 近くの、開けて小高い所

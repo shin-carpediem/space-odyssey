@@ -1,6 +1,6 @@
 extends RefCounted
 # 壊れた物の前に留まる。枝と main の一コマの重さを、同じ所と向きで比べる (heavy/ab.mjs)。欠ける仕組みのない版でも動き、その版では山と柱は無傷のまま写る
-# WHAT: 遺産の名前、柱、森、溝。 N: 当てる回数 (0 なら無傷)。 AGAIN=1: 番が来るたびに、もう一度当てる (壊した直後)。森では、もう折れた木も、もう一度倒す。 NIGHT=1: 夜
+# WHAT: 遺産の名前、柱、森、溝。 N: 当てる回数 (0 なら無傷)。 AGAIN=1: 番が来るたびに、もう一度当てる (壊した直後)。森では、もう折れた木も、もう一度倒す。
 var t: ShotStage; var g: Game; var p: Planet
 
 func run(stage: ShotStage) -> void:
@@ -35,8 +35,7 @@ func run(stage: ShotStage) -> void:
 		var grand = p.get("grand")
 		hit = func(i: int) -> void: if grand: grand.strike(foot + up * high * [.3, .6, .15, .45][i % 4] + face * wide * .5 + face.cross(up) * sin(i * 2.4) * wide * .5, 60)
 	var hold := func() -> void:
-		if t.arg("NIGHT") != "": g.star.position = p.position - up * g.star.position.distance_to(p.position)
-		else: g.star.position = p.position + (up + face_of(eye, up, to) * .9).normalized() * g.star.position.distance_to(p.position)
+		g.star.position = p.position + (up + face_of(eye, up, to) * .9).normalized() * g.star.position.distance_to(p.position)
 		g.walker.pos = p.position + eye.normalized() * (p.R + p.wade(eye.normalized())); g.walker.vel = Vector3.ZERO; g.fauna.clear()
 	hold.call(); await t.stand(eye); await t.look(to); await calm()
 	for i in n: hit.call(i); await t.secs(.3); await calm()

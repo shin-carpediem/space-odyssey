@@ -182,11 +182,6 @@ void fragment(){
 			ALBEDO=mix(ALBEDO,min(lin(road)*0.5+0.14,vec3(0.27))*(0.72+0.3*grain+0.25*fine)*(1.0-0.35*sj)*(1.0-0.22*smoothstep(0.55,0.8,patch_n)),yard); field*=1.0-max(rd,yard); // 明るい道の文明でも、敷石は白飛びさせない
 			EMISSION+=road_line*road_glow*smoothstep(0.35+aa,0.35,abs(d+0.2))*in_c*seen;
 			ALBEDO=mix(ALBEDO,wild,orbit*0.86);
-			if(orbit>0.0&&city_m[i]>-0.5){ // 夜の側では、街の灯が道の網の形に浮かぶ
-				vec2 ts=vec2(textureSize(streets,0))/tile_px; vec2 tuv=(vec2(mod(city_m[i],ts.x),floor(city_m[i]/ts.x))+clamp(g/city_s[i]+0.5,0.002,0.998))/ts;
-				float lamp_d=length((textureLod(streets,tuv,0.0).rg-0.5)*32.0); float core=earth>0.5?own*own*exp(-cd*cd/(city_w[i]*city_w[i]*0.3)):exp(-cd*cd/(cr*cr*0.16));
-				EMISSION+=mix(vec3(1.0,0.55,0.2),road_line,step(0.01,road_glow)*0.7)*(smoothstep(9.0,1.0,lamp_d)*0.9+core*0.8)*(earth>0.5?smoothstep(0.0,0.45,own+0.12):smoothstep(1.0,0.35,cd/cr))*smoothstep(0.06,-0.14,dot(up,air_sun))*orbit;
-			}
 		}
 	}
 	if(wreck_n>0){ // 壊した跡: 道も地面も砕けて粉をかぶり、かすれる。模様はどの跡でも同じなので、一度だけ読む
@@ -224,14 +219,10 @@ void fragment(){
 				NORMAL=normalize(mix(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*n,0.0)).xyz),0.75*s)); // 土は岩よりなめらか。岩の凹凸のままだと、日がかすめる壁が黒い点々になる
 			}
 			ALBEDO=mix(ALBEDO,raw,s*0.97); SPECULAR*=1.0-s; burnt=max(burnt,s); EMISSION*=1.0-s;
-			EMISSION+=mix(vec3(0.16,0.008,0.001),vec3(0.55,0.09,0.012),hot)*hot*(0.08+1.5*fine*fine)*mix(0.08,1.0,smoothstep(0.1,-0.1,dot(up,air_sun)))*step(R+sea,length(lp)); // 放たれた熱が、暗い赤へ冷めていく。夜でも、一線の跡が読める。水の中では残らない
+			EMISSION+=mix(vec3(0.16,0.008,0.001),vec3(0.55,0.09,0.012),hot)*hot*(0.08+1.5*fine*fine)*0.08*step(R+sea,length(lp)); // 放たれた熱が、暗い赤へ冷めていく。水の中では残らない
 		}
 	}
 	ALBEDO*=1.0-0.3*wetness; ROUGHNESS=mix(ROUGHNESS,0.3,wetness*0.8); // 雨に濡れた地面は暗く、光る
 	FOG=haze_to(dist,normalize((INV_VIEW_MATRIX*vec4(-VIEW,0.0)).xyz));
-	float moonlit=woods*earth*sun_block*(1.0-burnt); if(moonlit>0.0){ // 森の床は、夜だけ明るくする。月明かりは弱く、昼に合わせた湿った色のままでは黒くつぶれる
-		ALBEDO*=1.0+0.3*moonlit; EMISSION+=ALBEDO*moonlit*0.035*pow(max(dot(NORMAL,normalize((VIEW_MATRIX*vec4(mat3(MODEL_MATRIX)*up,0.0)).xyz)),0.0),3.0); // 木の影の中でも、起伏は空の明かりで見える
-	}
-	EMISSION+=far_sun(ALBEDO,up,air_sun,dist);
 	ALBEDO=enc(ALBEDO); EMISSION=enc(EMISSION);
 }
