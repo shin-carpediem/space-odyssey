@@ -26,6 +26,9 @@ func _shape() -> void:
 	check(leaks == 0, "壁に、抜けも裏返しもない (%d)" % leaks); check(tight > Footing.HEAD + .8, "どこでも頭がつかえない (%.1f m)" % tight); check(mud < -.05, "掘った地面が、床の上に出ない (%.2f m)" % mud)
 	check((_at(Vector3(0, low - 4.5, 0)).length() - p.R) > p.sea, "いちばん低い所も、海より上")
 	check(gate > 200 and n.mesh.get_surface_count() == 4, "面の並び")
+	var gems: Array = n.get_children().filter(func(o): return o is Grotto.Glitter)[0]._all; var seen := 0
+	for s in range(0, int(Grotto.Glitter.PEEK) + 1, 4): for side in [-1.0, 0.0, 1.0]: for g: Array in gems: seen += int(tri.intersect_segment(way.sample_baked(s) + Vector3(0, 1.7, side), g[1]).is_empty())
+	check(gems.size() > 300 and seen == 0, "群れを描き始める所より手前からは、どの結晶も壁に隠れて見えない (%d)" % seen)
 
 # from から道に沿って、to まで歩く。[着いたか, 秒, 外に出たか, いちばん大きく落ちた高さ]
 func _follow(w: Walker, from: float, to: float, run := false) -> Array:

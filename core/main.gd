@@ -143,7 +143,7 @@ func _process(dt: float) -> void:
 	for p in planets: p.update_lod(cam.position - p.position, clock)
 	if ahead == null: ahead = Ahead.new(planets, star, cam.global_position); ahead.open(cam)
 	ahead.tick(cam, planets, dt)
-	hud.tick(dt); prewarm.tick(cam, hud._waiting(), not Ahead.busy and (hud._waiting() or on_foot()) and not Crash.rush and monsters.busy <= 0 and get_tree().get_nodes_in_group("spell").is_empty(), dt)
+	hud.tick(dt); prewarm.tick(cam, hud._waiting(), not Ahead.busy and (hud._waiting() or on_foot() or prewarm._side) and not Crash.rush and monsters.busy <= 0 and get_tree().get_nodes_in_group("spell").is_empty(), dt)
 
 func _wildlife(dt: float) -> void:
 	var me := walker.pos if on_foot() else bird.position

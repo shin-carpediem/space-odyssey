@@ -19,7 +19,7 @@ static func _gem(q: Dictionary) -> ShaderMaterial: return Shape.shader("grotto_g
 
 # 初めて描く時に長く止まる物の見本。中の面、面の柱、群れ。頂点の並びも、描き方の内。輪の分と一緒に、一つずつ支度する (hoops.gd)
 static func kit() -> Node3D:
-	var top := Node3D.new()
+	var top := Node3D.new(); top.add_child(flock(Glitter._form(0), _gem({"many": true})))   # 群れは戸口に近づくだけで出るので、先頭に置く
 	for i in [2, 3]:
 		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for v: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.UP]:
@@ -27,7 +27,7 @@ static func kit() -> Node3D:
 			if i == 3: st.set_uv2(Vector2.ZERO)
 			st.add_vertex(v)
 		st.index(); var n := MeshInstance3D.new(); n.mesh = st.commit(); n.material_override = mesh().surface_get_material(i); top.add_child(n)
-	top.add_child(flock(Glitter._form(0), _gem({"many": true}))); for n: GeometryInstance3D in top.get_children(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for n: GeometryInstance3D in top.get_children(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return top
 # 一つだけの群れ
 static func flock(form: Mesh, skin: Material) -> MultiMeshInstance3D:
@@ -42,7 +42,7 @@ class Pit extends Cave.Pit:
 # --- 置く ---
 static func dress(p: Planet, n: Node3D) -> void:
 	p.pits.append(Pit.new(p, n, DEEP, 68)); var way: Array[Vector4] = []; way.assign(n.mesh.get_meta("path")); p.caves.append(Cave.new(n, way)); p.caves[-1].song = "crystal_hall"; n.add_child(Glitter.new(p, p.caves[-1], n.mesh.get_meta("gems"), n.mesh.get_meta("spots")))
-	p.dwellers.append([p.caves[-1], func(game: Game, planet: Planet, cave: Cave, key: String) -> Denizen: return Hoops.new(game, planet, cave, key)])
+	p.dwellers.append([p.caves[-1], func(game: Game, planet: Planet, cave: Cave, key: String) -> Denizen: return Hoops.new(game, planet, cave, key), func() -> Array: return Prewarm.steps(kit) + Prewarm.steps(Hoops.kit)])
 
 # 群れの並びを、MultiMesh の並びにする
 static func pack(all: Array) -> PackedFloat32Array:
@@ -58,6 +58,7 @@ class Glitter extends Node3D:
 	const NEAR := 30.0       # 入口からこの近さで作る
 	const SOON := 250.0      # この近さから、結晶の形を一コマに一つずつ作っておく
 	const GONE := 90.0       # これより離れたら消す
+	const PEEK := 20.0       # 通路のここまで来てから描く。手前からは、壁に隠れて見えない
 	static var _forms: Array[ArrayMesh] = []
 	var p: Planet; var cave: Cave; var gems: Array; var spots: Dictionary; var skin: ShaderMaterial
 	# --- 応える水晶 --- 高さは、曲 (ロ長調) のどこでも合う五音。大きな結晶ほど低い。元の音は嬰ハ (make.py の chime)
@@ -83,7 +84,7 @@ class Glitter extends Node3D:
 		if _new: _veil()
 		if bare and cave.node.mesh != Grotto.mesh(): clad()   # 欠けて、面の番号が変わった
 		_flow(dt); var cam := get_viewport().get_camera_3d(); if cam == null: return
-		var eye := p.to_local(cam.global_position); var inside := cave.into(eye) >= 0; var far := eye.distance_to(cave.mouth)
+		var eye := p.to_local(cam.global_position); var deep := cave.into(eye); var inside := deep >= 0; var far := eye.distance_to(cave.mouth)
 		if get_child_count() == 0:
 			if inside or far < NEAR: _grow()
 			elif far < SOON and _forms.size() < Grotto.FORMS: _form(_forms.size())
@@ -91,7 +92,7 @@ class Glitter extends Node3D:
 			for c in get_children(): c.queue_free()
 		else:
 			skin.set_shader_parameter("home", global_transform.affine_inverse())
-			for c in get_children(): if c.has_meta("hall"): c.visible = inside   # 大空洞は、外からは見えない
+			for c in get_children(): c.visible = deep >= PEEK
 		if inside: _feel(cave.node.transform.affine_inverse() * eye)
 	# 体が触れた結晶を鳴らす。一コマに六つに一つずつ見る
 	func _feel(eye: Vector3) -> void:
@@ -128,9 +129,8 @@ class Glitter extends Node3D:
 		for i in gems.size(): for f in Grotto.FORMS:
 			var b: PackedFloat32Array = gems[i][f]; if b.is_empty(): continue
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = _form(f); mm.instance_count = b.size() / 20; mm.buffer = b
-			var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.material_override = skin; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+			var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.material_override = skin; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.hide(); add_child(m)
 			if i < Grotto.PLOTS - 1: m.visibility_range_end = Grotto.SEEN
-			else: m.set_meta("hall", true)
 	# 一つの主と、根もとを囲む子。根は壁に埋まる
 	static func _form(f: int) -> ArrayMesh:
 		while _forms.size() <= f:

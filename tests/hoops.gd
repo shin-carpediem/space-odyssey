@@ -4,6 +4,9 @@ const STEP := 1 / 30.0
 var p: Planet; var c: Cave; var h: Hoops
 func run() -> void:
 	await boot(); p = planet("地球"); c = p.caves.filter(func(q): return q.node.get_meta("name") == Grotto.WHERE)[0]; var n := c.node
+	title = "支度"; var den: Array = p.dwellers.filter(func(o): return o[0] == c)[0]; eq(den.size(), 3, "東京では、まだ頼まない")
+	await fly_at(p, (c.mouth + c.out * 1200).normalized(), 150); await frames(3); eq(den.size(), 2, "1500 m より近づけば、中の描き方の支度を頼む"); check(_hoops().is_empty(), "棲む相手が現れるより先に")
+	check(await until(func(): return g.prewarm.ready(Prewarm.steps(Grotto.kit) + Prewarm.steps(Hoops.kit)), 40) and g.mode == Game.Mode.FLY, "飛んでいる間に済む")
 	await land(p, c.mouth + c.out * 60); await stand(c.mouth + c.out * 60); var mo := g.monsters; g.set_process(false); mo.clear(); mo.wait = 1e9
 	var hall: Vector3 = n.mesh.get_meta("spots").heart; var posts: Array = n.mesh.get_meta("spots").pillars; var at := func(x: float, z: float) -> Vector3: return n.transform * (hall + Vector3(x, .3, z))
 	var go := func(me: Vector3, sec: float) -> void: for i in int(sec / STEP): mo.tick(p, me, STEP)
@@ -12,7 +15,9 @@ func run() -> void:
 	go.call(at.call(-2, -29), 1); h = _hoops()[0]; check(h.asleep, "口に立っただけでは、動かない")
 	check(h.home.distance_to(n.transform * (hall + Vector3(0, 14, 0))) < 1 and h.wide > 30, "部屋の真ん中を受け持つ"); check(h.rest.size() == Hoops.MANY, "輪がそろっている (%d)" % h.rest.size())
 	var hit := 0; for i in h.rest.size(): for q: Array in posts: if Geometry3D.get_closest_point_to_segment(h.rest[i], q[0], q[1]).distance_to(h.rest[i]) < h.size[i] + float(q[3]) * .8: hit += 1
-	eq(hit, 0, "柱に重ならない")
+	eq(hit, 0, "柱に重ならない"); var tri: TriangleMesh = n.mesh.generate_triangle_mesh(); var bare := 0
+	for s in range(0, int(Hoops.SIGHT) + 1, 10): for i in h.rest.size(): for v: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]: bare += int(tri.intersect_segment(_on(s) + Vector3.UP * 1.7, h.rest[i] + v * h.size[i]).is_empty())
+	eq(bare, 0, "描き始める所より手前からは、どの輪も壁に隠れて見えない")
 	title = "気づく"; h.wake(); var me: Vector3 = at.call(0, -12); g.walker.vel = Vector3.ZERO; var acts := {}; var first := -1.0; var sec := 0.0
 	while first < 0 and sec < 20: mo.tick(p, me, STEP); sec += STEP; acts[h.act] = true; if h.act == "strike": first = sec
 	check(first > h.wake_sec + 3.3 and g.walker.vel == Vector3.ZERO, "攻めるまで、%.1f 秒ある (押し %s)" % [first, g.walker.vel])

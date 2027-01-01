@@ -127,12 +127,13 @@ func _wards(p: Planet, me: Vector3, dt: float) -> void:
 	if not beside: Crypt.leave()
 
 # 洞窟などに棲む相手 (denizen.gd)。入口か部屋に近づくと、静かな姿でそこにいる。離れれば片づける。倒しても、AGAIN 秒たてばまた現れる
-const AGAIN := 600.0; const REACH := 260.0
+const AGAIN := 600.0; const REACH := 260.0; const AFAR := 1500.0   # また現れるまでの秒 / 現れる近さ / そこの描き方の支度を始める近さ
 var _back := {}; var _clock := 0.0   # 倒した相手: また現れる時刻 / 数えた秒
 func _dwell(p: Planet, me: Vector3, dt: float) -> void:
 	_clock += dt
 	for i in p.dwellers.size():
 		var c: Cave = p.dwellers[i][0]; var key := "cave:%d" % i; var far := minf(me.distance_to(c.mouth), c.into(me) if c.into(me) >= 0 else INF); var here := list.filter(func(f): return f.ward == key)
+		if far < AFAR and p.dwellers[i].size() > 2: g.prewarm.also(p.dwellers[i].pop_back().call())
 		if far > REACH + 40: for f in here: list.erase(f); f.queue_free()
 		if far > REACH or here or _clock < _back.get(key, 0.0): continue
 		var f: Denizen = p.dwellers[i][1].call(g, p, c, key); p.add_child(f); list.append(f)

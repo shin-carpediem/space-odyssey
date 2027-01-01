@@ -9,6 +9,7 @@ const WIDE := 3.0        # 光の輪が床に当たる広さ (m)
 const SECOND := .9       # 二本目の筒が、一本目から遅れる秒
 const DROPS := 6; const FALL := .32; const STEP := .14   # 床の印の数 / 輪が落ちきるまでの秒 / 次が落ちるまでの間
 const PUSH := 12.0
+const SIGHT := 100.0     # 通路のここまで来てから描く。手前からは、壁に隠れて見えない
 var into: Transform3D; var back: Transform3D   # 星の座標から氷河の座標へ、その逆
 var heart_ := Vector3.ZERO; var room_: Glade
 var rest := PackedVector3Array(); var size := PackedFloat32Array(); var own := PackedVector3Array()   # もとの所、半径、もとの向き
@@ -30,7 +31,6 @@ func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
 	super(game, planet, c, key); near = 5; wake_sec = 3.2; warn_sec = 3.4; strike_sec = 2.4; open_sec = 3.6; rest_sec = 3.0; gone = 9.0
 	back = c.node.transform; into = back.affine_inverse(); room_ = Glade.new(c.node); var spots: Dictionary = c.node.mesh.get_meta("spots"); heart_ = spots.heart; _scatter(spots.pillars); _build()
 	_need = Prewarm.steps(Grotto.kit)
-	if g: g.prewarm.also(_need + Prewarm.steps(kit))
 # 初めて描く時に止まる物の見本。中へ入る前に、離れた所で一つずつ支度しておく (prewarm.gd)
 static func kit() -> Node3D:
 	var ring: Mesh = Fx._keep("hoops1", _hoop.bind(24, 1.5)); var top := Grotto.flock(ring, Shape.shader("hoops", {})); var b := MeshInstance3D.new(); b.mesh = ring; b.material_override = Shape.shader("hoops", {"light": true})
@@ -75,7 +75,7 @@ func soft() -> float: return 1.6 if act == "open" else 1.0
 # --- 毎コマ ---
 func pose(me: Vector3, dt: float) -> void:
 	var l := into * me; _me = l; _clock += dt; _skip += 1
-	var here := cave.into(me) >= 0; for m in _sets: m.visible = here
+	var here := cave.into(me) >= SIGHT; for m in _sets: m.visible = here
 	if room_.gems and room_.gems.bare and g and g.prewarm.ready(_need): room_.gems.clad()
 	if asleep and act == "" and dying < 0 and (not here or l.distance_to(heart_) > 60 and _skip % 6): return   # 洞窟の外からは見えない。遠い窓から見える間は、たまに動かせば足りる
 	if dying < 0: _shed()
