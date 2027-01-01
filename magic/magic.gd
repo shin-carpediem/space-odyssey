@@ -230,7 +230,7 @@ func _impact(force: Force, at: Vector3, r: float, might: float, by: int) -> void
 	for i in 16:   # えぐれた縁から外へ、火が燃え移っていく
 		var d := (at + side.rotated(top, i * TAU / 16 + randf() * .3) * r * randf_range(1.02, 1.3)).normalized()
 		if p.height(d) > p.sea: force.fire(force.floor_at(d), minf(r * randf_range(.012, .03), 40), randf_range(16, 28), randf() * 3)
-	force.scatter(g.fauna, at, r * 4); g.monsters.hit_near(at, r, might * Arcana.HIT, by, true)   # 番人の殻も一段砕く重い技
+	force.scatter(g.fauna, at, r * 4); g.monsters.hit_near(at, r, might * Arcana.HIT, by, true, false, force._from)   # 番人の殻も一段砕く重い技
 	g.progress.save_soon(); force.rest()
 
 # 近いものほど派手に壊す。数が多いときは残りを静かに消す。
