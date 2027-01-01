@@ -93,8 +93,8 @@ static func fire(a: Arcana) -> void:
 		a._shake(.5); if not s.p: return
 		a._hit(s, s.position, wide * Arcana.BIG, MIGHT * k)
 		var at: Vector3 = ground[i * (ground.size() - 1) / (WAVES - 1)][3]; a._smite(s, Vector3(at.x, 0, at.z), wide * .55, false, 0.0)])   # 壊すのは、そのあたりに落ちた分だけ
-	for i in CLOSE.size(): steps.append([SPAN * .1 - .05 + TAIL - fly * (1 - DASH) if i == 0 else GAP * (LAST - 1), func():
-		a._shake(1.6); if i > 0: var r := clampf(s.dist * .05, 4, 40) / Arcana.BIG; var at: Vector3 = rows[-1][3]; _flash(s, at + (s.to_local(g.cam.global_position) - at).normalized() * r * 2, r)
+	for i in CLOSE.size(): steps.append([SPAN * .1 - .05 + TAIL - fly * (1 - DASH) + GAP * (LAST - 1) - .12 if i == 0 else .12, func():
+		a._shake(1.6); if i > 0: var at: Vector3 = rows[-1][3]; var to := s.to_local(g.cam.global_position) - at; _flash(s, at + to * .1, to.length() * .032)   # 画面の上での大きさを、遠さによらずそろえる
 		if s.p: a._hit(s, s.position, wide * Arcana.BIG, CLOSE[i] * k)])
 	steps.append([.1, func(): _peck(a, s, wide * Arcana.BIG); g.progress.save_soon()])
 	Fx.script(s, steps)
