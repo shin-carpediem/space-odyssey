@@ -21,7 +21,7 @@ const GROW := {"石番兵": 1.35, "氷晶兵": 1.35, "鋼球兵": 1.35, "懸層�
 const BOSS := "巨神"
 const BRIEF := 1.3   # 鉱脈蛇と泥甲獣は早く去るので、そのぶん次までの間をあける。出会う回数を増やさないため
 const VAST := "山嶽"
-const VAST_FAR := 870.0; const SKIRT := 600.0   # 規格外の巨体が立ち上がる所までの隔たり / その裾の半径
+const VAST_FAR := 870.0; const SKIRT := 660.0   # 規格外の巨体が立ち上がる所までの隔たり / その裾の半径
 const RISE := 10.0             # 規格外の巨体が立ち上がりきるまでの秒
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
 const SPAN := 2.6              # 裂け目のまわりで景色が乱れる幅。暗がりのまわりの幅の何倍か
@@ -41,7 +41,7 @@ var _need: Array = []         # ripe の支度
 
 var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
-var rare := .06              # 規格外の巨体が現れる割合
+var rare := .063             # 規格外の巨体が現れる割合
 static var _made := {}
 static var _clod := []         # 割れて持ち上がる地面の形 (_clods)
 const WARDS := ["石番兵", "氷晶兵", "鋼球兵"]   # 遺構の番人の姿。番兵と同じ形で、見上げる大きさ
@@ -179,9 +179,9 @@ func _come(p: Planet, up: Vector3) -> bool:
 # up に立つ人から見て、規格外の巨体が裾まで陸に収まる向き。まわりが海ばかりなら ZERO
 static func _berth(p: Planet, up: Vector3) -> Vector3:
 	var turn := randf() * TAU; var side := up.cross(Vector3(.3, .7, .64)).normalized()
-	for i in 8:
-		var s := side.rotated(up, turn + i * TAU / 8); var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT / p.R   # 裾の縁と、その内側も見る
-		if p.height(mid) > p.sea + 1 and range(8).all(func(j): var o := out.rotated(mid, j * TAU / 8); return [1.0, .7, .4].all(func(k): return p.height((mid + o * k).normalized()) > p.sea + 1)): return s
+	for i in 16:
+		var s := side.rotated(up, turn + i * TAU / 16); var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() / p.R
+		if p.height(mid) > p.sea + 1 and range(24).all(func(j): var o := out.rotated(mid, j * 7 * TAU / 24); return [1.0, .85, .67, .45].all(func(k): return p.height((mid + o * SKIRT * k).normalized()) > p.sea + 1)): return s   # 裾の縁と、その内側も見る。細い入り江を見落とさないよう細かく、早く見切れるよう、向きはとびとびに
 	return Vector3.ZERO
 static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != VAST and n not in WARDS)
 

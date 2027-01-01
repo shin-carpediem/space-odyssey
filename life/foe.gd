@@ -119,7 +119,8 @@ func _dry(p: Planet, go: Vector3, dt: float) -> bool:
 	_look_sea -= dt
 	if go.is_zero_approx() or _look_sea > 0: return _inland
 	var out := go.normalized() * big() * girth; var up := pos.normalized(); _look_sea = .3
-	_inland = range(-4, 5).all(func(i): var o := out.rotated(up, i * .4); return [1.0, .7, .4].all(func(k): return p.height((pos + o * k).normalized()) >= p.sea)); return _inland
+	var n := 8 if rise > 0 else 4   # 規格外の巨体は裾が遠いので、細い入り江を見落とさないよう細かく見る
+	_inland = range(-n, n + 1).all(func(i): var o := out.rotated(up, i * 1.6 / n); return [1.0, .7, .4].all(func(k): return p.height((pos + o * k).normalized()) >= p.sea)); return _inland
 
 # 規格外の巨体は、裾の差し渡しが 1km を超える。丸く起伏のある大地で、低い側の裾が宙に浮かないよう、裾の先がみな埋まるまで体を沈める
 var _deep := 0.0; var _deeper := 0.0; var _look_deep := 0.0   # いま沈む深さ / 沈みたい深さ / 次に測るまでの秒
