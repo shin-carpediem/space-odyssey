@@ -2,7 +2,7 @@ extends "res://tests/base.gd"
 # 閉じた場所 (洞窟と石室) の中では、壁を登れない。どの床に落ちても、入口まで歩いて戻れる
 const DT := 1 / 60.0; const GRID := Vector3(1, .8, 1)
 var p: Planet; var c: Cave; var inv: Transform3D; var land := {}; var seen := {}   # seen: 升 -> [場所, そこへ来られる升]
-func places() -> Array: return ["canyon", "crystal_hall", "void", "遺構"]   # 残りは indoors_far.gd
+func places() -> Array: return ["canyon", "void", "遺構"]   # 残りは indoors_○○.gd。場所を足す時も、そこへ分ける (enter.gd の頭の注と同じ)
 func run() -> void:
 	p = Planet.new(); p.setup(Galaxy.earth(), 1); p.position = Vector3.ZERO; var only := [OS.get_environment("CAVE")] if OS.get_environment("CAVE") else places()   # 手元では、一つずつ分けて並べて動かせる
 	check(p.dwellers.size() >= 2, "洞窟がある")
