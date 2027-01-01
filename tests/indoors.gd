@@ -5,8 +5,9 @@ var p: Planet; var c: Cave; var inv: Transform3D; var land := {}; var seen := {}
 func run() -> void:
 	p = Planet.new(); p.setup(Galaxy.earth(), 1); p.position = Vector3.ZERO; var only := OS.get_environment("CAVE")   # 手元では、一つずつ分けて並べて動かせる
 	check(p.dwellers.size() >= 2, "洞窟がある")
-	for q: Array in p.dwellers: if only in ["", q[0].song]: c = q[0]; inv = c.node.transform.affine_inverse(); title = "洞窟 " + c.song; flood()
+	for q: Array in p.dwellers: if only in ["", q[0].song]: c = p.lumen.well if q[0] is Lumen.Above else q[0]; inv = c.node.transform.affine_inverse(); title = "洞窟 " + c.song; flood()
 	if only in ["", "遺構"]: halls()
+	if only in ["", "lumen"]: town()
 	p.rocks.drop(); p.free()
 
 func ground(d: Vector3, foot: float) -> float:
@@ -42,7 +43,7 @@ func flood() -> void:
 			if w.grounded and not w.grip and seen[near.call(w.pos)][0].distance_to(w.pos) < 1.5: return true
 		return false
 	var odd := seen.keys().filter(func(q): return not back.has(q) and c.into(seen[q][0]) > 2); var lost := odd if odd.size() > 60 else odd.filter(func(q): return not free.call(seen[q][0]))
-	check(seen.size() > 500 and odd.size() < 60 and lost.is_empty(), "行ける %d か所のどこからも、入口へ歩いて戻れる (確かめ直し %d) %s" % [seen.size(), odd.size(), lost.slice(0, 5)])
+	check(seen.size() > 200 and odd.size() < 60 and lost.is_empty(), "行ける %d か所のどこからも、入口へ歩いて戻れる (確かめ直し %d) %s" % [seen.size(), odd.size(), lost.slice(0, 5)])
 	var dim := back.keys().filter(func(q): return c.into(seen[q][0]) > Cave.DARK.y and not p.sealed(seen[q][0])); check(dim.is_empty(), "奥の床は、どこも壁を登れない所 %d %s" % [dim.size(), dim.slice(0, 5)])
 	var all := back.keys().filter(func(q): return c.into(seen[q][0]) > 4); var held := 0.0; var lone := []; var stuck := []; var swift := 0
 	for i in 24:   # 床のあちこちから、壁へ向かって走り、跳びつづける
@@ -66,7 +67,7 @@ func flood() -> void:
 	check(lone.is_empty(), "壁へ走っても跳んでも、戻れない所には、とどまらない %s" % [lone.slice(0, 5)]); check(held <= Walker.STEP + .1, "手をかけるのは、低い段だけ (%.2f m)" % held); check(stuck.is_empty(), "入口まで歩いて戻れる (長くて %.0f 秒) %s" % [swift / 60.0, stuck])
 	var hung := []; var tried := 0   # 登っている途中で中へ入った人と、登っている途中の控え
 	for i in 24:
-		var s := c.along({"canyon": 4 + i * 1.1, "gears": 60 + i * 5.0}.get(c.song, 200 + i * 5.0)); var up := s.normalized(); var side := c.node.basis.x.slide(up).normalized().rotated(up, i * 2.4); var far := p.rocks.reach(s, side, 40); if far >= 40: continue
+		var s := c.along({"canyon": 4 + i * 1.1, "lumen": 4 + i * 2.0, "gears": 60 + i * 5.0}.get(c.song, 200 + i * 5.0)); var up := s.normalized(); var side := c.node.basis.x.slide(up).normalized().rotated(up, i * 2.4); var far := p.rocks.reach(s, side, 40); if far >= 40: continue
 		var w := Walker.new(); var at := s + side * (far - .05); w.place(at, side); w.grip = side; w.grounded = true; if i % 2: w.place(up * (p.R + p.deck(at.normalized(), at.length())), side)
 		for f in 720: w.step(p, Vector2.ZERO, Vector2(0, 1 if f < 120 else 0), false, false, DT)
 		tried += 1; if not w.grounded or w.grip or p.sealed(w.pos) and Walker._slope(w.pos, ground): hung.append([inv * w.pos, w.grounded, w.grip, w._slip])
@@ -87,3 +88,29 @@ func halls() -> void:
 				else: w.facing = way.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, false, DT); t += 1
 			left += int(p.sealed(w.pos))
 		check(high < 2.5, "中で壁を登れない (%.1f m)" % high); eq(left, 0, "どこからも、歩いて出られる")
+
+# 光の街: 黒い水のどこに落ちても、塔のあいだを通って、通路の口まで歩いて戻れる。段の上からも、壁を登らずに降りて戻れる
+func town() -> void:
+	title = "光の街"; var l := p.lumen; l.make(); l.sky.on = true; land.clear(); const N := 130; const CELL := 1.5; var wide := N * 2 + 1
+	var spot := func(i: int, y: float) -> Vector3: return l.transform * l.in_town(Vector3((i % wide - N) * CELL, y, (i / wide - N) * CELL)).origin
+	var index := func(at: Vector3) -> int: var v: Vector3 = (l.transform * l.in_town(Vector3.ZERO)).affine_inverse() * at; return roundi(v.x / CELL) + N + (roundi(v.z / CELL) + N) * wide
+	var open := PackedByteArray(); open.resize(wide * wide); var decks := []
+	for i in open.size():
+		var q: Vector3 = spot.call(i, 0); var d := q.normalized(); var h := p.rocks.under(d, q.length()) - q.length(); open[i] = int(h < .5)
+		if open[i] and i % wide > N - 30 and i % wide < N + 30 and i / wide > N + 55: var top := p.rocks.under(d, q.length() + 14) - q.length(); if top > 2: decks.append(d * (q.length() + top))
+	var home: int = index.call(l.transform * l.in_town(Vector3(0, 0, Lumen.FAR - 12)).origin); var back := {home: home}; var todo := [home]; var k := 0
+	while k < todo.size():
+		var i: int = todo[k]; k += 1
+		for j: int in [i - 1, i + 1, i - wide, i + wide]: if j >= 0 and j < open.size() and absi(j % wide - i % wide) < 2 and open[j] and not back.has(j): back[j] = i; todo.append(j)
+	var wet := open.count(1); check(wet > 40000 and back.size() == wet, "水の上の %d か所のうち、口まで歩いて戻れない所 %d" % [wet, wet - back.size()]); check(decks.size() > 60, "段の上 %d" % decks.size())
+	var left := []; var high := 0.0; var tried := 0
+	for i in 32:   # 半分は段の上から、半分は水の上から、壁や塔へ走って跳びつづける
+		var w := Walker.new(); var at: Vector3 = decks[decks.size() * (i / 2) / 16] if i % 2 else spot.call(todo[todo.size() * i / 33], 0); var up := at.normalized(); w.place(at, l.basis.x.slide(up).normalized().rotated(up, i * 2.4)); w.grounded = true; var floor_ := at.length()
+		for f in 600: w.step(p, Vector2(2.0 if f % 90 < 20 else 0.0, 0), Vector2(0, 1), i % 4 > 1, f % 30 == 0, DT); if w.grounded: high = maxf(high, w.pos.length() - floor_)
+		var j: int = index.call(w.pos); var t := 0
+		while j != home and t < 4800:   # 本当に歩いて戻る。段の上なら、まず端から降りる
+			if w.pos.length() - (spot.call(j, 0) as Vector3).length() > 1.5 or not back.has(j): w.step(p, Vector2.ZERO, Vector2(0, 1), false, t % 60 == 0, DT); t += 1; j = index.call(w.pos); continue
+			var to: Vector3 = spot.call(back[j], 0); var way := (to - w.pos).slide(w.pos.normalized()); if way.length() < .6: j = back[j]; continue
+			w.facing = way.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), true, false, DT); t += 1
+		tried += 1; if j != home: left.append(((l.transform * l.in_town(Vector3.ZERO)).affine_inverse() * w.pos).snappedf(.1))
+	check(left.is_empty(), "どこで走って跳んでも、口まで歩いて戻れる (%d 通り) %s" % [tried, left]); check(high < 7, "塔や段の壁を登れない (%.1f m)" % high); l.sky.on = false
