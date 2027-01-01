@@ -3,7 +3,7 @@ extends RefCounted
 func run(t: ShotStage) -> void:
 	await t.start(); var g := t.g; await t.secs(2); var base := t.here(); var face: Vector3 = g.walker.facing; if t.arg("FLASH") != "": Settings.flash = float(t.arg("FLASH"))
 	g.heavens.weather = false; t.process_frame.connect(func(): g.heavens.dread = 0; g.heavens.rain = 0)   # 晴れた昼
-	var kind := t.arg("KIND", "山嶽"); var far := float(t.arg("FAR", "870")); var name := t.arg("SPELL", "月矢連天")
+	var kind := t.arg("KIND", "山嶽"); var far := float(t.arg("FAR", "870")); var name := t.arg("SPELL", "光矢奔流")
 	g.magic._break(t.earth, t.earth.things_near(base, 260).filter(func(q): return q.kind != Fragile.BUILDING), false); await t.secs(3)
 	for how: String in t.arg("SET", "歩,鳥").split(","):
 		for n in t.get_nodes_in_group("spell"): n.free()

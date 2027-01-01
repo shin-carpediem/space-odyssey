@@ -41,7 +41,7 @@ func swords() -> void:
 
 func volley() -> void:
 	title = "光の矢"
-	await secs(2); var t0 := cast("月矢連天"); await secs((Volley.SPAN + Volley.FLY) / Fx.PACE + .5)
+	await secs(2); var t0 := cast("光矢奔流"); await secs((Volley.SPAN + Volley.FLY) / Fx.PACE + .5)
 	eq(of("flurry").size(), 1, "風切りは、ひとつながりに一度だけ"); check(of("flurry")[0][0] - t0 <= 3, "生まれはじめる時に鳴る"); near_eq(g.sound.spells._made.flurry.get_length(), (Volley.SPAN + Volley.FLY) / Fx.PACE, .25, "矢の飛ぶ間と同じ長さ")
 	var hits := of("burst"); eq(hits.size(), 2, "当たり始めと、締めの数本"); near_eq((hits[0][0] - t0) / 60.0, Volley.FLY / Fx.PACE, .1, "初めの一本が届く時に鳴る")
 
@@ -102,7 +102,7 @@ func pile() -> void:
 	eq([exit.call("flurry"), exit.call("chorus"), duck.sidechain, AudioServer.get_bus_send(AudioServer.get_bus_index(&"Cast"))], [&"Cast", &"Spell", &"Cast", &"Spell"], "曲を下げるのは技だけで、水晶の音では下げない")
 	var vol := Settings.volume; Settings.volume = 1; g.heavens.rain = 1; await secs(2); var most := 0; var same := 0; var peak := -99.0
 	for i in 600:
-		if i % 12 == 0: cast(["万剣降臨", "月矢連天", "暗黒太陽崩壊", "次元断裂", "天断大刃", "千樹縛鎖", "岩塊崩落"][i / 12 % 7])
+		if i % 12 == 0: cast(["万剣降臨", "光矢奔流", "暗黒太陽崩壊", "次元断裂", "天断大刃", "千樹縛鎖", "岩塊崩落"][i / 12 % 7])
 		await process_frame; most = maxi(most, g.sound.spells.playing()); same = maxi(same, g.sound.spells._shots.filter(func(s): return s[0].playing and s[4] == "flurry").size())
 		peak = maxf(peak, maxf(AudioServer.get_bus_peak_volume_left_db(0, 0), AudioServer.get_bus_peak_volume_right_db(0, 0)))
 	check(most > 6 and most <= SpellSound.MOST, "同時に鳴る数に上限がある %d" % most); check(same <= SpellSound.SAME, "同じ音は重なりすぎない %d" % same)

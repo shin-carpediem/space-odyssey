@@ -263,7 +263,7 @@ func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
 		"天断大刃":   # 横一文字の弧
 			book.draw_arc(p + Vector2(0, .9) * r, r * 1.3, PI * 1.2, PI * 1.8, 16, col, 4)
 			L.call([Vector2(-.9, .55), Vector2(.9, .55)], 1.5)
-		"月矢連天":   # 両わきから奥の一点へ向かう、両端のとがった楕円の群れ。奥ほど小さい
+		"光矢奔流":   # 両わきから奥の一点へ向かう、両端のとがった楕円の群れ。奥ほど小さい
 			for q in [[Vector2(-.72, .5), .5], [Vector2(.72, .5), .5], [Vector2(-.62, -.42), .36], [Vector2(.62, -.42), .36], [Vector2(0, .82), .3], [Vector2(0, -.02), .16]]:
 				var to: Vector2 = (Vector2(0, -.12) - q[0]).normalized() * q[1]; var side := to.orthogonal() * .38
 				F.call([q[0] - to, q[0] - to * .45 + side * .8, q[0] + side, q[0] + to * .45 + side * .8, q[0] + to, q[0] + to * .45 - side * .8, q[0] - side, q[0] - to * .45 - side * .8])

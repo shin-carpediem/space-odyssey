@@ -12,7 +12,7 @@ func form() -> void:
 	check(out > 0, "面は外を向く")
 
 func flock() -> void:
-	title = "群れ"; var f := await foe("懸層岩", 110); f.held = 1e9; await secs(Monsters.EMERGE + .3); await cast("月矢連天"); var s: Arcana.Stage = get_nodes_in_group("spell").back()
+	title = "群れ"; var f := await foe("懸層岩", 110); f.held = 1e9; await secs(Monsters.EMERGE + .3); await cast("光矢奔流"); var s: Arcana.Stage = get_nodes_in_group("spell").back()
 	var n: MultiMeshInstance3D = s.get_children().filter(func(q): return q is MultiMeshInstance3D and q.material_override.shader.resource_path.ends_with("volley.gdshader"))[0]
 	check(n.multimesh.instance_count == Volley.MANY and Volley.MANY >= 100 and Volley.MANY <= 300, "百本を超え、一回で描く"); check(s.find_children("*", "Light3D", true, false).is_empty(), "一本ごとの明かりは無い")
 	var rows := Volley.plan(s, g.cam, false, Volley._foe(s, g), 15); var cam := g.cam.global_transform.affine_inverse(); var left := 0; var right := 0; var over := 0; var mid := 0; var back := 0; var deep := 0; var hits := 0
@@ -30,18 +30,18 @@ func flock() -> void:
 	await until(func(): return get_nodes_in_group("spell").is_empty(), 12); check(not is_instance_valid(n), "終われば、何も残らない")
 
 func body() -> void:
-	title = "当たり"; var f := await foe("懸層岩", 110); f.held = 1e9; var low := []; var hp: float = f.hp; await cast("月矢連天")
+	title = "当たり"; var f := await foe("懸層岩", 110); f.held = 1e9; var low := []; var hp: float = f.hp; await cast("光矢奔流")
 	for i in 240:
 		await process_frame
 		if f.hp < hp: low.append(i); hp = f.hp
 	eq(low.size(), Volley.WAVES + Volley.CLOSE.size(), "数回の波にまとめて当たる"); check(low[-1] - low[0] > 90, "当たり続ける %s" % [low]); await until(func(): return get_nodes_in_group("spell").is_empty(), 12)
-	f = await foe("懸層岩", 110); f.hp = 1; await cast("月矢連天"); check(await until(func(): return g.monsters.list.is_empty(), 4), "倒せる"); check(await until(func(): return get_nodes_in_group("spell").is_empty(), 12), "途中で敵が消えても、終わりまで進む"); Engine.time_scale = 1
+	f = await foe("懸層岩", 110); f.hp = 1; await cast("光矢奔流"); check(await until(func(): return g.monsters.list.is_empty(), 4), "倒せる"); check(await until(func(): return get_nodes_in_group("spell").is_empty(), 12), "途中で敵が消えても、終わりまで進む"); Engine.time_scale = 1
 
 func ground() -> void:
-	title = "地面"; g.monsters.clear(); earth.scars.wrecks.erase(earth._crater_key()); var me := here(); var to := (me + g.walker.facing * 110).normalized(); await look(to * (earth.R + earth.ground(to))); await cast("月矢連天"); await secs(4)
+	title = "地面"; g.monsters.clear(); earth.scars.wrecks.erase(earth._crater_key()); var me := here(); var to := (me + g.walker.facing * 110).normalized(); await look(to * (earth.R + earth.ground(to))); await cast("光矢奔流"); await secs(4)
 	var a: Array = earth.scars.wrecks.get(earth._crater_key(), []); check(not a.is_empty() and a[-1].size() > 5 and int(a[-1][5]) % 16 == Scars.Mark.PECKS, "くぼみの群れが残る"); check(earth.scars.trenches.get(earth._crater_key(), []).is_empty() and earth.craters.is_empty(), "溝も穴も残らない")
 	var back: Variant = JSON.parse_string(JSON.stringify(a)); earth.scars.wrecks[earth._crater_key()] = back; earth._tell_wrecks(); check(earth.mat.get_shader_parameter("wreck_m")[-1] == int(a[-1][5]), "書いて読んでも同じ"); await until(func(): return get_nodes_in_group("spell").is_empty(), 12)
 
 func aloft() -> void:
 	title = "鳥の背"; await boarded(); await fly_at(earth, spot, 160); var f := g.monsters.spawn(earth, "懸層岩", (spot * earth.R + g.bird.basis.z * -200).normalized() * earth.R, g.bird.basis.z); f.hp = 1e6; f.held = 1e9; g.bird.basis = Basis.looking_at((f.heart() + earth.position - g.bird.position).normalized(), spot); await frames(20)
-	await cast("月矢連天"); check(await until(func(): return f.hp < 1e6, 5), "鳥の背からも当たる"); await secs(6)
+	await cast("光矢奔流"); check(await until(func(): return f.hp < 1e6, 5), "鳥の背からも当たる"); await secs(6)
