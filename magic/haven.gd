@@ -64,8 +64,8 @@ func take(c: City, at: Vector3, power: float) -> void:
 	var r := _ring(c)
 	if r: r.dome.ripple(at, power); beat.emit("take", c, at, power)
 
-# --- 毎フレーム --- lum は空の明るさ、eye はカメラ (世界の座標)
-func tick(dt: float, lum: float, eye: Vector3) -> void:
+# --- 毎フレーム --- eye はカメラ (世界の座標)
+func tick(dt: float, eye: Vector3) -> void:
 	_gap = maxf(0, _gap - dt)
 	_rings = _rings.filter(func(r): return is_instance_valid(r.dome) and is_instance_valid(r.city))   # 星系を移ると、星ごと消える
 	for f in _live: f.tick(dt)
@@ -77,7 +77,7 @@ func tick(dt: float, lum: float, eye: Vector3) -> void:
 		was = r.calm; r.calm = 0.0 if busy else r.calm + dt
 		if was < BEAT.linger and r.calm >= BEAT.linger: beat.emit("fade", r.city, r.city.origin(), 0.0)
 		var show := 1 - smoothstep(0, 1, (r.calm - BEAT.linger) / BEAT.fade)
-		r.dome.pose(dt, minf(r.t / BEAT.run, 1), clampf((r.t - BEAT.run) / BEAT.rise, 0, 1), r.t - r.close(), show, lum)
+		r.dome.pose(dt, minf(r.t / BEAT.run, 1), clampf((r.t - BEAT.run) / BEAT.rise, 0, 1), r.t - r.close(), show)
 		r.city.marvel(clampf((r.t - BEAT.run) * 1.5, 0, 1) * show)
 		if show <= 0: r.dome.queue_free(); _rings.erase(r); r.city.marvel(0); beat.emit("gone", r.city, r.city.origin(), 0.0)
 	_tell(eye); _serve()

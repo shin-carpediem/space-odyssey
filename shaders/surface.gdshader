@@ -14,7 +14,7 @@ uniform float crag=0.0; // 名のある高峰と花こう岩の一枚岩 (wonder
 uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌の割れ目と苔 (bark.png) か、高峰と花こう岩の割れ (ground.png。まわりの山 terrain.gdshader と同じ絵)。どちらも world/ground.py が作る
 #include "emerge.gdshaderinc"
 uniform float vein=0.0; // 割れ口に走る、細い光の筋 (宙に止まった黒い立方体)
-uniform float fresh=0.0; // 割れ口 (breakage.gd)。地球の夜は、まわりの面より白く浮かないように沈める
+uniform float fresh=0.0; // 割れ口 (breakage.gd)
 uniform vec2 inlay=vec2(0.0); // 11: 床の中心から縁まで (x, z)。縁に沿って金の帯がめぐる。負なら帯もずらしもない白い外板で、箱の面ごとの大きさで、継ぎ目を箱の向きに合わせる / 12: x が升の大きさ。y が 1 なら、升と線は上を向いた平らな面だけで、丸い所と横の面は黒いまま / 4: x が緑青の濃さ / 9: 負なら、箱の面ごとの長さと 1 (光る帯の枠と継ぎ目)
 uniform vec3 trace:source_color=vec3(0.1,0.55,1.0); // 黒い板の、光る線の色 / 金属パネルの、緑青の色
 #include "dent.gdshaderinc"
@@ -113,11 +113,9 @@ void fragment(){
 		if(strata>0.0){ float y=p.y+(g-0.5)*2.0+vnoise(p*0.05)*5.0; c*=mix(1.0,mix(0.64,1.28,smoothstep(0.25,0.75,vnoise(vec3(y*0.33,3.0,1.0))*0.65+vnoise(vec3(y*1.1,7.0,1.0))*0.35)),strata*smoothstep(0.97,0.8,n.y)); } // 色の濃い層と薄い層が、壁に水平に重なる
 		c=mix(c,vec3(0.10,0.14,0.04),smoothstep(0.55,0.75,f)*smoothstep(0.3,0.9,n.y)*0.5*moss); // 苔
 		if(vivid){ float s=smoothstep(0.4,0.6,COLOR.a+((f-0.5)*0.4+(ff-0.5)*0.25)*mid); vec3 white=vec3(0.80,0.86,0.95)*mix(0.86,1.06,f);
-			if(crag>0.0){ float fold=smoothstep(0.75,1.25,COLOR.g/0.31), day=smoothstep(0.05,0.45,dot(sky_up,air_sun)); // 高峰の雪: 日に背く面とくぼみ (頂点の明るさ) は淡い青に沈み、尾根の筋が雪の中でも読める。日が低いときと夜は、もともと白飛びしないので明るいまま
-				white=mix(mix(vec3(0.40,0.48,0.62),vec3(0.76,0.81,0.88),fold),mix(vec3(0.13,0.19,0.30),vec3(0.46,0.48,0.50),smoothstep(0.0,0.85,dot(normalize(mat3(MODEL_MATRIX)*n),air_sun))*fold),day)*mix(0.9,1.05,f); }
+			if(crag>0.0){ float fold=smoothstep(0.75,1.25,COLOR.g/0.31); // 高峰の雪: 日に背く面とくぼみ (頂点の明るさ) は淡い青に沈み、尾根の筋が雪の中でも読める
+				white=mix(vec3(0.13,0.19,0.30),vec3(0.46,0.48,0.50),smoothstep(0.0,0.85,dot(normalize(mat3(MODEL_MATRIX)*n),air_sun))*fold)*mix(0.9,1.05,f); }
 			c=mix(c,white,s); h*=1.0-0.75*s; wall*=1.0-0.8*s; ro=mix(ro,0.6,s); } h+=wall; // 名のある山の雪 (wonders.gd の _carved)。縁は岩の凹凸に沿ってちぎれる
-		float e=dot(sky_up,air_sun); float dark=smoothstep(0.05,-0.25,e); // 地球の月明かりと朝夕の靄の中では、赤い岩も色を失い、まわりの岩になじむ
-		c=mix(c,vec3(dot(c,vec3(0.25,0.55,0.2)))*mix(vec3(1.12,1.0,0.88),vec3(0.92,1.0,1.1),dark),earthly*(0.65*smoothstep(0.36,0.08,e)+0.15*dark));
 	}else if(kind==8){
 		float sc=vnoise(vec3(q.x*4.0,q.y*120.0,2.0)); ro=clamp(rough+(g-0.45)*0.35+(sc-0.5)*0.1*near,0.05,1.0); c*=mix(0.8,1.1,g);
 	}else if(kind==11){ // 4m×3m の切り石を、半分ずつずらして敷く。石ごとに色が違い、うすい汚れが広がる
@@ -139,7 +137,6 @@ void fragment(){
 	}else{ c*=mix(0.93,1.05,g);
 		if(inlay.x<0.0){ q=fract(UV*vec2(3.0,2.0))*-inlay; lamp=mix(0.10,1.0,smoothstep(0.10,0.26,min(q.y,1.0-q.y)))*(1.0-0.9*seam(q.x/2.6,0.04)*mid)*(0.75+0.25*cos(q.x*0.483)); c=mix(vec3(0.10,0.12,0.14),c*0.30,lamp); } // 光る帯: 縁の枠と、2.6m ごとの継ぎ目が、灯りより暗い
 	}
-	if(fresh>0.0){ float dark=earthly*smoothstep(0.05,-0.25,dot(sky_up,air_sun)); c=mix(c,vec3(dot(c,vec3(0.25,0.55,0.2)))*vec3(0.92,1.0,1.1),dark)*(1.0-0.45*dark); }
 	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い壁や石も、日なたで陰影が残る明るさに収める
 	c=mix(c,vec3(0.030,0.026,0.022),char_*0.85);
 	float ebb=exp(-UV.x*UV.x*gather); ALBEDO=c*ebb; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit*lamp*ebb+stars;

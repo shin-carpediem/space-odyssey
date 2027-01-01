@@ -26,10 +26,10 @@ func _init(c: City, theme: String, from: Vector3) -> void:
 	if hilly: _mat.set_shader_parameter("brim", c.brim); _mat.set_shader_parameter("hilly", 1.0); _mat.set_shader_parameter("spin", atan2(face.dot(c.south), face.dot(c.east)) / TAU); low = -c.span() * .4; over = c.span() * .6
 	var w := c.span() * 1.05; custom_aabb = AABB(Vector3(-w, low - w * w / c.R, -w), Vector3(w * 2, high + over - low + w * w / c.R + 1, w * 2))
 
-# 一コマ分の姿。run, rise: 円が走った割合と膜が立った割合 / seal: 閉じてからの秒 / show: 消え残り / lum: 空の明るさ
-func pose(dt: float, run: float, rise: float, seal: float, show: float, lum: float) -> void:
+# 一コマ分の姿。run, rise: 円が走った割合と膜が立った割合 / seal: 閉じてからの秒 / show: 消え残り
+func pose(dt: float, run: float, rise: float, seal: float, show: float) -> void:
 	_now += dt; _hits = _hits.filter(func(h): return _now - h[1] < 7)
-	for q in [["run", run], ["rise", rise], ["seal", maxf(seal, 0) if rise >= 1 else 9.0], ["show", show], ["lum", lum], ["now", _now], ["hit_n", _hits.size()]]: _mat.set_shader_parameter(q[0], q[1])
+	for q in [["run", run], ["rise", rise], ["seal", maxf(seal, 0) if rise >= 1 else 9.0], ["show", show], ["now", _now], ["hit_n", _hits.size()]]: _mat.set_shader_parameter(q[0], q[1])
 	if _hits.is_empty(): return
 	_mat.set_shader_parameter("hit", PackedVector4Array(_hits.map(func(h): return Vector4(h[0].x, h[0].y, h[0].z, h[1])))); _mat.set_shader_parameter("hit_p", PackedFloat32Array(_hits.map(func(h): return h[2])))
 

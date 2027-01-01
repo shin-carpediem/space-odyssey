@@ -2,7 +2,7 @@ extends "res://tests/play.gd"
 # 音の録り: 場面ごとに全体の出口を録って wav に書く。画面は要らず、ブラウザも使わない (実時間で進む)。
 # 使い方: SCENE=meadow OUT=/置き場 godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd
 #   --headless だけだと音が約 0.09 秒刻みでしか出始めず、足音の間が狂って録れるので、本物の出力 (Mac は CoreAudio) を使う。スピーカーには出ない
-#   SCENE: start (始まりから8秒を10回、start_0〜9.wav) startlong (始まりから75秒) meadow forest shore rain night gale step_grass step_soil step_stone step_snow step_water hall space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい) spells (九つの技を順に) mend (森を壊して元へ戻す。見た目の節目も書く) barrage (嵐の岸を走りながら技を連発)
+#   SCENE: start (始まりから8秒を10回、start_0〜9.wav) startlong (始まりから75秒) meadow forest shore rain gale step_grass step_soil step_stone step_snow step_water hall space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい) spells (九つの技を順に) mend (森を壊して元へ戻す。見た目の節目も書く) barrage (嵐の岸を走りながら技を連発)
 var out := OS.get_environment("OUT")
 var earth: Planet
 var rec := AudioEffectRecord.new()
@@ -50,7 +50,6 @@ func run() -> void:
 	if scene in ["meadow", "spells"]: await down(earth, eco.call(Planet.Eco.GRASS, .4))
 	elif scene in ["forest", "mend"]: await down(earth, eco.call(Planet.Eco.FOREST, .4))
 	elif scene in ["shore", "loud", "barrage"]: await down(earth, find(func(d): return d.dot(sun) > .4 and absf(d.y) < .7 and earth.height(d) > earth.sea and earth.height(d) < earth.sea + 1.2 and not earth.in_city(d, 100)))
-	elif scene == "night": await down(earth, eco.call(Planet.Eco.GRASS, -.4))
 	elif scene == "rain" or scene == "gale": await down(earth, eco.call(Planet.Eco.GRASS, .4))
 	elif scene == "falls": await down(earth, earth.pools[0].dir); g.walker.facing = earth.pools[0].node.basis.x
 	elif scene.begins_with("step_"):
