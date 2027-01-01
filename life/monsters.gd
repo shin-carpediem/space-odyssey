@@ -230,7 +230,9 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
 const WEAK := {"titan": Arcana.VOID, "massif": Arcana.MOON, "lode": Arcana.THUNDER, "loam": Arcana.JADE, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "shroud": Arcana.GOLD}
 
-# by は何回目に唱えた技か、crush は番人の殻を一度の当たりで砕く重い技か (どちらも番人だけが使う)
+# 山の巨体は、無傷から、一度放った技だけでは倒れず、これだけ残る。少しでも減っていれば、次の一度でふつうに倒れる
+const LEFT := .1
+# by は何回目に唱えた技か、crush は番人の殻を一度の当たりで砕く重い技か (crush は番人だけが使う)
 func _hit(f: Foe, dmg: float, by := -1, crush := false) -> void:
 	if f.dying >= 0: return
 	var keen := false; var fresh := f.hurt <= 0   # 弱点に入ったか / 続けざまの当たりではないか
@@ -245,7 +247,9 @@ func _hit(f: Foe, dmg: float, by := -1, crush := false) -> void:
 		return
 	var up_before := f.down <= 0
 	if not up_before: dmg *= 1.5   # 崩れている間は、よく効く
-	f.take(dmg); _wear(f)
+	if f.kind == VAST and by >= 0 and f.hp >= f.row[5]: f.whole = by
+	var least := minf(f.hp, f.row[5] * LEFT) if by >= 0 and by == f.whole else -INF   # 同じ一度の、遅れて届く当たりでも倒れない
+	f.take(dmg); f.hp = maxf(f.hp, least); _wear(f)
 	if f.fierce():
 		if not f.rage and f.hp > 0 and f.hp < f.row[5] * .4:
 			f.rage = true; g.hud.say("巨体が怒り狂った", 3); g.shake = maxf(g.shake, 1.8)
