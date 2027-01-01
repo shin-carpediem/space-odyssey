@@ -33,7 +33,7 @@ const Foe := preload("res://life/foe.gd")   # 一体の体と動き
 var g: Game
 var list: Array[Foe] = []
 var planet: Planet
-var wait := 36.0              # 次の出現まで
+var wait := 72.0              # 次の出現まで
 var ripe := ""                # 次に現れるもの (種類か、土地の姿の名)。AHEAD 秒前に選んで、その間に描き方を支度する
 const AHEAD := 24.0
 var late: Planet              # 支度が済むまで出番を延ばした星。延ばすのは、一体につき1回まで
@@ -188,7 +188,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if ripe == "" and wait < AHEAD and g.on_foot(): _ripen(p, me.normalized())
 	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and p.gloom_at(me) == 0 and not p.in_city(me.normalized()) and _come(p, me.normalized()):
 		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
-		wait = randf_range(60, 132) * (.6 if night else 1.0)
+		wait = randf_range(120, 264) * (.6 if night else 1.0)
 		var form := ripe; var k := Haunts.kind_of(form); ripe = ""; late = null
 		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
