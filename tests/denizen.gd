@@ -42,4 +42,16 @@ func run() -> void:
 	title = "終わり"; for i in 2: mo.hit_near(f.home, 5, 1e6, 10 + i)
 	eq(f.stage, 3); check(f.dying >= 0, "三段で倒れる"); go.call(hall, 5.5); check(f.last > .95 and not mo.list.has(f), "終わりを見せて消える")
 	go.call(hall, 60); eq(made.size(), 1, "すぐには現れない"); go.call(hall, 560); eq(made.size(), 1, "時がたっても、中に人がいる間は、目の前に現れない"); go.call(c.mouth + c.out * 5, .1); eq(made.size(), 2, "出れば、また現れる"); check(made[1].stage == 0, "傷のない姿で")
-	go.call(far, 1); check(not mo.list.any(func(q): return q is Denizen), "離れれば片づける %s" % [mo.list.map(func(q): return q.ward)]); g.set_process(true)
+	go.call(far, 1); check(not mo.list.any(func(q): return q is Denizen), "離れれば片づける %s" % [mo.list.map(func(q): return q.ward)])
+	title = "支度を待つ"; var slow := Dummy.new(g, p, c, "y"); slow._stock = [["まだの支度"]]; var wait := func(sec: float) -> void: for i in int(sec * 20): slow.tick(p, at.call(0, 5, -9), .05)
+	wait.call(Denizen.LATE - 1); check(slow.asleep, "済むまでは、そばへ寄っても眠っている"); wait.call(2); check(not slow.asleep, "済まないままでも、待つのは LATE 秒まで"); slow.free()
+	var hit := Dummy.new(g, p, c, "z"); hit._stock = [["まだの支度"]]; mo._hit(hit, 1e6, 4); check(not hit.asleep, "技を当てれば、済んでいなくても起きる"); hit.free()
+	title = "目覚める距離"   # 支度が済んでいれば、どの洞窟の相手も、決めた近さ (near) で目を覚ます
+	for row: Array in p.dwellers:
+		if row[0] == c: continue
+		var d: Denizen = row[1].call(g, p, row[0], "near"); p.add_child(d); for s: Array in d._stock: g.prewarm._done[s[0]] = true
+		var path := Curve3D.new(); for v: Vector4 in row[0].path: path.add_point(row[0].node.transform * Vector3(v.x, v.y, v.z))
+		path.add_point(d.heart()); var k := 0.0; var woke := -1.0
+		while woke < 0 and k < path.get_baked_length(): var me := path.sample_baked(k); d.tick(p, me, .02); k += .1; if not d.asleep: woke = d.gap(me)
+		print("目覚める距離 %s %.2f m (near %.1f)" % [d.get_script().get_global_name(), woke, d.near]); check(woke > 0 and woke <= d.near and (woke > d.near - .5 or path.sample_baked(k - .1).distance_to(d.home) > d.wide - .5), "%s は %.1f m で目を覚ます (%.2f)" % [d.get_script().get_global_name(), d.near, woke]); d.free()
+	g.set_process(true)
