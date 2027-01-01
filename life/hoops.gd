@@ -191,7 +191,7 @@ func _shed() -> void:
 		if n <= 8: Shape.spray(cave.node, at[i], Color(.16, .13, .22), 6 + int(size[i] * 5), 5, .5 + size[i] * .25, Vector3.UP, 1, Color(.6, .85, 1))
 		if n <= 3: _ring(at[i], .7, [.75, .891, 1.122][n - 1])
 func wounded() -> void:
-	if stage == 3: enter("")
+	if stage == 3: enter(""); g.sound.music.hush(6, 0, 1.5, 3)   # 曲を引いて、大空洞が一度鳴るのを聞かせる
 	_quake(1.6); p.rang.emit("chorus", back * (heart_ + Vector3.UP * 12), .7, 1.0)
 
 # 最期: みな水平になって床へ降り、大空洞が一度大きく鳴って、静かに光を失う

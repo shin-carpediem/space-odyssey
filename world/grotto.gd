@@ -41,7 +41,7 @@ class Pit extends Cave.Pit:
 
 # --- 置く ---
 static func dress(p: Planet, n: Node3D) -> void:
-	p.pits.append(Pit.new(p, n, DEEP, 68)); var way: Array[Vector4] = []; way.assign(n.mesh.get_meta("path")); p.caves.append(Cave.new(n, way)); n.add_child(Glitter.new(p, p.caves[-1], n.mesh.get_meta("gems"), n.mesh.get_meta("spots")))
+	p.pits.append(Pit.new(p, n, DEEP, 68)); var way: Array[Vector4] = []; way.assign(n.mesh.get_meta("path")); p.caves.append(Cave.new(n, way)); p.caves[-1].song = "crystal_hall"; n.add_child(Glitter.new(p, p.caves[-1], n.mesh.get_meta("gems"), n.mesh.get_meta("spots")))
 	p.dwellers.append([p.caves[-1], func(game: Game, planet: Planet, cave: Cave, key: String) -> Denizen: return Hoops.new(game, planet, cave, key)])
 
 # 群れの並びを、MultiMesh の並びにする
