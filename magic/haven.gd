@@ -26,7 +26,7 @@ var _gap := 0.0
 # eye から放つ技の力が、from から to までの道すじの r 以内に届くとき、囲むべき街。待つあいだに術者が入った街も囲む
 func around(p: Planet, eye: Vector3, from: Vector3, to: Vector3, r: float) -> Array[City]:
 	var up := eye.normalized(); var see := minf(SIGHT, sqrt(2 * p.R * maxf(eye.length() - p.R - p.ground(up), 2)) + sqrt(2 * p.R * 40))   # 地平までの隔たりに、高さ 40m の街並みが頭を出す分を足す
-	return p.cities.filter(func(c): return c.distance(up) < c.span() + see or Geometry3D.get_closest_point_to_segment(c.origin(), from, to).distance_to(c.origin()) < c.span() + r)
+	return p.kept().filter(func(c): return c.distance(up) < c.span() + see or Geometry3D.get_closest_point_to_segment(c.origin(), from, to).distance_to(c.origin()) < c.span() + r)
 
 # --- 技を待たせる ---
 # need() が返す街を囲み、閉じきってから go(囲んだ街, 待ったか) を呼ぶ。囲む街がないか、もう閉じていれば、その場で呼ぶ。from は術者の所。待たせたら true

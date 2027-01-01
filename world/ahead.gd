@@ -82,7 +82,7 @@ func tick(cam: Camera3D, planets: Array[Planet], dt: float) -> void:
 	for p: Node3D in _held.keys():
 		var own: Array = _held[p][1]
 		if own.is_empty() or not is_instance_valid(p): _held.erase(p); continue
-		if _held[p][0] < SPECK * (eye.distance_to(p.global_position) - _round(p)): continue   # 遠い星は、どれも点にもならない
+		var off := eye.distance_to(p.global_position) - _round(p); if _held[p][0] < SPECK * off or off > cam.far: continue   # 遠い星は、どれも点にもならない。光の街の中からは、下の地上も見えない
 		for i in own.size() if _late else mini(LOOKS, own.size()):   # 一気に移った後は、全部を毎コマ見て、描き方のできた物をすぐ出す
 			if own.is_empty(): break
 			var j := (_turn + i) % own.size(); var h: Array = own[j]; var n = h[0]; var look := _look(p, h[3], h[4], eye)

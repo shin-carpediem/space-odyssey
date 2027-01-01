@@ -1277,6 +1277,9 @@ func _make_ruin(dir: Vector3) -> void:
 var caves: Array[Cave] = []   # 自然遺産の中の空洞 (cave.gd)
 var works: Works   # パムッカレの丘の中の仕掛け
 var pits: Array[Cave.Pit] = []   # 空洞のために、遺産の下で掘り下げた地面 (cave.gd)
+var lumen: Lumen              # ハロン湾の洞窟の奥の、光の街の別世界 (lumen.gd)。地球だけ
+# 守りの円で囲む街。別世界の中では、そこの街だけ
+func kept() -> Array[City]: return [lumen.keep] as Array[City] if lumen and lumen.inside() else cities
 var dwellers := []            # そこに棲む相手: [空洞, 作る関数 (Game, Planet, Cave, 鍵) -> Denizen, 描き方の支度の列を返す関数 (なくてもよい。頼んだら外す)] (monsters.gd の _dwell)
 func cave_at(pos: Vector3) -> Cave: var i := caves.find_custom(func(c: Cave) -> bool: return c.into(pos) >= 0); return caves[i] if i >= 0 else null
 func _in_hall(pos: Vector3) -> Array:

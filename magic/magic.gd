@@ -63,7 +63,7 @@ func cast() -> void:
 	if haven.hold(me, need, func(cities, waited): _release(spell, out, cities, waited)): _brace()
 
 # 街の中では、どの技も使えない。始まっていた技は続く
-func hushed() -> bool: return is_instance_valid(g.near) and (g.near.cities.any(func(c): return c.holds(_eye())) or g.near.works != null and g.near.works.town(_eye()))
+func hushed() -> bool: return is_instance_valid(g.near) and (g.near.kept().any(func(c): return c.holds(_eye())) or g.near.works != null and g.near.works.town(_eye()))
 var hush := 0.0              # 技の印がどれだけ鎮まって見えるか (0〜1)。画面の印とボタンが読む
 
 # 街の中で技を使おうとしたとき: 手もとに集まりかけた光が、粒にほどけて消える
@@ -84,7 +84,7 @@ func _unravel() -> void:
 # 放つ前に円で囲むべき街
 func _guarded(spell: Spell) -> Array[City]:
 	var way: Array = spell.reach.call() if spell.reach else []
-	if way.is_empty() or g.near.gloom_at(_eye()) > 0: return []   # 石室の中からは、外へ届かない
+	if way.is_empty() or g.near.gloom_at(_eye()) > 0 and g.near.kept() == g.near.cities: return []   # 石室の中からは、外へ届かない
 	return haven.around(g.near, _eye(), way[0], way[1], way[2])
 
 # 円を待つあいだの構え: 閉じるのと同じ速さで、淡い光が手もとにともり、技になる
@@ -100,7 +100,7 @@ func _release(spell: Spell, out: Callable, cities: Array[City], waited: bool) ->
 		if not again is Callable: _fizzle(again); return
 		out = again
 	casts += 1; _spell_t = SPELL
-	if g.near and cities.is_empty() and g.near.gloom_at(_eye()) > 0: cities = g.near.cities   # 石室からの技は円を張らないが、街はやはり避ける
+	if g.near and cities.is_empty() and g.near.gloom_at(_eye()) > 0: cities = g.near.kept()   # 石室からの技は円を張らないが、街はやはり避ける
 	force = Force.new(g.near, cities, _eye() if g.near else Vector3.ZERO, haven.take); haven.keep(force)
 	chain = mini(chain + 1, 4) if _chain_t > 0 and spell != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
 	_last = spell; _chain_t = 5.0

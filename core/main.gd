@@ -269,6 +269,7 @@ func _meet() -> void:
 func _walk(dt: float) -> void:
 	alt = 0
 	walker.step(near, mouse, Controls.move(), Controls.on("boost"), Controls.on("jump"), dt)
+	if near.lumen: near.lumen.carry(self, dt)
 	if bird.called and bird.way == Bird.Way.WAIT: _meet(); if mode != Mode.WALK: return
 	cam.transform = walker.eye(near)
 	cam.fov = lerpf(cam.fov, 75 + 16 * clampf((walker.vel.length() - 12) / 40, 0, 1), 1 - exp(-8 * dt))   # 駆け抜けるとき、視界が広がって速さが出る

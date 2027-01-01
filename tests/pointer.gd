@@ -53,7 +53,7 @@ func lairs() -> void:
 	eq([first, hops], [a, 0], "同じくらいの隔たりでは、行ったり来たりしない"); check(from.call(mid.call(.7))[1] == b and from.call(mid.call(.51))[1] == b, "はっきり近い所ができれば移り、また留まる")
 	mo._back.clear(); g.set_process(true)
 	for q: Array in all:   # 外から、入口をくぐって中へ。途中で、外の矢印が出ない
-		var c: Cave = null; for d: Array in p.dwellers: if d[0].mouth == q[0]: c = d[0]
+		var i := p.caves.find_custom(func(o: Cave) -> bool: return o.mouth == q[0]); var c: Cave = p.caves[i] if i >= 0 else null   # 同じ入口なら、地上の空洞が先 (lumen.gd)
 		title = "くぐる " + (c.song if c else "遺構"); var most := 0.0; var s := 34.0; var up: Vector3 = q[0].normalized(); await stand(q[0] + q[1] * s); await secs(1); g.walker.facing = (-q[1]).slide(up).normalized(); g.walker.pitch = 0; await wait_lit(false, "正面に見えている")
 		while s > -8:
 			var at: Vector3 = q[0] + q[1] * s if s > 0 or not c else c.along(-s); var d := at.normalized(); g.walker.place(p.position + (d * (p.R + p.wade(d, at.length() + 1)) if c else at - up * 6), (-q[1]).slide(d).normalized()); g.walker.pitch = 0; await frames(3); if o.goal == Pointer.Goal.LAIR: most = maxf(most, o.lit)
@@ -71,7 +71,7 @@ func crypt() -> void:
 	await face(n.position + n.basis.z * 27, mid, 90); w._die(); Engine.time_scale = 1; eq(o.seek(g)[0], Pointer.Goal.NONE, "倒せば出ない。中なので、外の場所も指さない"); await wait_lit(false, "消える"); g.monsters._back.clear(); g.monsters.clear()
 
 func caves() -> void:
-	for q: Array in p.dwellers:
+	for q: Array in p.dwellers.filter(func(d): return d[0] is not Lumen.Above):   # 光の街は、中にいる間だけ在る (tests/lumen.gd)
 		var c: Cave = q[0]; title = "洞窟 " + c.song; var end := c.node.transform * c._at(c.path.size() - 1); var mouth := c.mouth - c.out * 4; var mo := g.monsters; g.set_process(false); mo.clear(); mo.wait = 1e9
 		mo.tick(p, c.mouth + c.out * 6, .05); check(mo.list.any(func(f): return f is Denizen) and mo.quarry(c.mouth + c.out * 6) == null, "外からは指さない"); mo.tick(p, mouth, .05); var f: Denizen = mo.quarry(mouth)
 		check(f != null and f.asleep and f.lead(mouth) != Vector3.ZERO, "入れば、指す"); var far := 0.0; for i in c.path.size() - 1: far += c._at(i).distance_to(c._at(i + 1))

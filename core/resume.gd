@@ -49,6 +49,7 @@ static func _spot(d: Dictionary, k: String) -> Vector3:   # 読めなければ I
 static func pack(g: Game) -> Dictionary:
 	if not g.mode in [Game.Mode.WALK, Game.Mode.FLY] or g.near == null: return {}
 	var w := g.walker; var o := g.near.position; var foot := g.on_foot()
+	if g.near.lumen and g.near.lumen.inside(): var c := g.near.lumen.well; return {"walk": true, "clock": g.clock, "spell": g.magic.current.name, "at": _list(c.mouth + c.out * 9), "face": _list(-c.out), "pitch": 0.0}   # 別世界の中からは、洞窟の前へ
 	return {"walk": foot, "clock": g.clock, "spell": g.magic.current.name, "at": _list((w.pos if foot else g.bird.position) - o), "face": _list(w.facing if foot else -g.bird.basis.z), "pitch": w.pitch}
 
 # 控えの場所へ置く。飛んでいたなら、鳥の背から。控えが使えないか、宇宙が開いていた頃の、よその星や宇宙の控えなら false

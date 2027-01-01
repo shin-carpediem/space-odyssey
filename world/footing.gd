@@ -9,6 +9,7 @@ const HEAD := 2.0            # 頭の上に要るすき間。これより低い�
 const LIP := .5              # 宙でぶつかったとき、そのまま乗れる段の高さ
 const DROP := 1.0            # 25cm 先でこれより下がる所は、走っていれば飛び出す
 const CELL := 320.0
+const LOFTY := 2000.0       # 地上の岩も鳥も届かない高さ
 const HOLLOW := ["leaf", "pool"]   # 体が通り抜ける材質 (シェーダーの名)
 # 葉と水。立てず、割れもしない (breakage.gd)
 static func hollow(m: Material) -> bool:
@@ -22,7 +23,7 @@ class Rock:
 	var brim := 6.0; var wide := 0.0; var _own := false   # wide: まん中からこれより遠い所には、当たらない / brim: 真上から見て、囲みからこの隔たりまでを、そばとみなす / _own: 節は自分で持っている (野の岩)
 	var _pose := Transform3D.IDENTITY; var _turns := false; var _twin: Rock   # _twin: 同じメッシュを先に読む岩。面を分けてもらう
 	var _mesh: Mesh; var _tri: TriangleMesh; var _faces: PackedVector3Array; var _job := -1; var _next := []; var _parts := []   # _next: 裏の糸で読んでいる [mesh, 面, 三角形の木, 部品]
-	func _init(n: MeshInstance3D, twin: Rock, base: MeshInstance3D = null) -> void:   # base: n が回る部分なら、その親
+	func _init(n: MeshInstance3D, twin: Rock, base: Node3D = null) -> void:   # base: n が回る部分なら、その親
 		node = n; _twin = twin; _turns = base != null; kind = Wonders.kind_of(base if base else n); seat = base.transform if base else n.transform; unseat = seat.affine_inverse()
 		if base: _pose = n.transform
 		turned(); _frame()
@@ -123,6 +124,8 @@ func _add(q: Rock, first: Dictionary) -> void:
 	first.get_or_add(q.node.mesh, q); rocks.append(q); var c := q.mid; var r := q.box.size.length() / 2 + 60; var lo := Vector3i(((c - Vector3.ONE * r) / CELL).floor()); var hi := Vector3i(((c + Vector3.ONE * r) / CELL).floor())
 	for x in range(lo.x, hi.x + 1): for y in range(lo.y, hi.y + 1): for z in range(lo.z, hi.z + 1): _cells.get_or_add(Vector3i(x, y, z), []).append(q)
 func join(m: MeshInstance3D, n: MeshInstance3D, first: Dictionary) -> void: _add(Rock.new(m, first.get(m.mesh), n), first); _eye = Vector3.INF   # あとから付いた、n の回る部分。近いかは、次のコマに測り直す
+func add(q: Rock) -> void: _add(q, {})   # 近づいてから置く物 (lumen.gd)
+func part(q: Rock) -> void: rocks.erase(q); for l: Array in _cells.values(): l.erase(q)
 func drop() -> void: for q in rocks: q.drop()
 
 # 近い岩の面を読み、読み終えた面を受け取り、形の変わった岩を読み直す。eye: 目の位置 (星の座標)
@@ -172,7 +175,7 @@ static func _lone(m: Mesh, at: Transform3D, twin: Rock) -> Rock:
 	var n := MeshInstance3D.new(); n.mesh = m; n.transform = at; n.set_meta("name", ""); var q := Rock.new(n, twin); q._own = true; return q
 func _over(dir: Vector3, foot: float) -> Array:   # [高さ, 当たった所, 岩] か []
 	var best := []
-	for q: Rock in _by(dir * minf(foot, _level)):
+	for q: Rock in _by(dir * (foot if foot > _level + LOFTY and foot < INF else minf(foot, _level))):   # 升は地上の高さで選ぶ。ずっと上の別世界 (lumen.gd) だけは、その高さで
 		if not q.over(dir): continue
 		var h := q.under(dir, foot)
 		if h and (best.is_empty() or h[0] > best[0]): best = [h[0] + (0.0 if q._turns else Wonders.wet(q.kind, h[1].position)), h[1], q]

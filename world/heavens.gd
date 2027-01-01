@@ -102,14 +102,16 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	var e := up.dot(sdir)
 	var day := smoothstep(-.2, .25, e)
 	bright = a * day; Fx.day = bright
-	var kind: String = near.body.type if near and near.landable and alt < 80 else ""
+	var apart := near != null and near.lumen != null and near.lumen.inside()   # 光の街の中。外の天気も、綿毛も、星も届かない
+	var kind: String = near.body.type if near and near.landable and alt < 80 and not apart else ""
 	var cold := frost(near, up) if near and near.landable else 0.0
 	if kind == "terra" and near.body.map and (absf(up.y) > .86 or cold > .5): kind = "ice"   # 地球の極地と氷河のあたりには、綿毛でなく雪が舞う
 	var storm := smoothstep(.72, .86, .5 + .5 * sin(Time.get_ticks_msec() * .00002 + up.dot(Vector3(13, 7, 5)) * 9)) if weather and near and near.landable and a > .9 else 0.0
 	var wet_sky: bool = near != null and near.body.type in ["terra", "exotic"]   # 雨が降る星
 	rain = lerpf(rain, storm * (1 - cold) if wet_sky else 0.0, .01); gale = lerpf(gale, storm * (1.0 if near and near.body.type == "desert" else cold), .01)   # 金星とトリトンでは砂嵐、地球の凍てつく土地では、雨の代わりに吹雪が吹く
+	if apart: rain = 0.0; gale = 0.0
 	snow = 0.0 if near and near.body.type == "desert" else gale
-	air.emitting = AIR.has(kind) and not (kind == "ice" and snow > .25)   # 吹雪の粒は Blizzard が描く
+	air.visible = not apart; air.emitting = AIR.has(kind) and not (kind == "ice" and snow > .25)   # 吹雪の粒は Blizzard が描く
 	if air.emitting:
 		var c: Array = AIR[kind] if kind != "terra" or day > .3 else [Color(.75, 1, .35, 1), .04, .35, .09]   # 草原の夜は蛍
 		var wet := rain > .25
@@ -131,7 +133,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	sun.light_color = star_col.lerp(Color.WHITE, .5).lerp(Color(1, .5, .25), a * smoothstep(.35, 0, e) * .7)
 	for k in [["atmo", a], ["atmo_col", Shape.v3(col)], ["up", up], ["sun", sdir], ["style", Themes.LOOK.get(near.body.theme, 0) if a > 0 else 0]]:
 		_sky.set_shader_parameter(k[0], k[1])
-	_star_mat.set_shader_parameter("fade", 1 - a * day)
+	_star_mat.set_shader_parameter("fade", 0.0 if apart else 1 - a * day)
 	var earth := near != null and near.body.map
 	var dim := smoothstep(-.12, -.3, e) * a if earth else 0.0   # 地球の夜の深さ
 	if dim > 0: _moonlight(up, dim)
