@@ -10,15 +10,16 @@ func run(t: ShotStage) -> void:
 		g.monsters.clear(); await t.stand(base); g.walker.facing = face; await t.secs(.3)
 		var f: Monsters.Foe = null
 		if how != "地":
-			var d := (base + face * (110.0 if how == "敵" else far)).normalized(); f = g.monsters.spawn(t.earth, "懸層岩" if how == "敵" else kind, d * (t.earth.R + t.earth.ground(d)), -face); f.rise = 0; f.slam = 1e9; f.held = 1e9; await t.secs(12.0 if kind == "山嶽" and how != "敵" else 2.2); f.hp = 1e6
+			var d := (base + face * (110.0 if how == "敵" else far)).normalized(); f = g.monsters.spawn(t.earth, "懸層岩" if how == "敵" else kind, d * (t.earth.R + t.earth.ground(d)), -face); f.rise = 0; f.slam = 1e9; f.held = 1e9; await t.secs(12.0 if kind == "山嶽" and how != "敵" else 2.2); f.hp = float(t.arg("HP", "1e6"))
 		var aim: Vector3 = f.pos + f.pos.normalized() * f.big() * f.tall * (.34 if how != "敵" else .45) if f else base + face * 130
 		if how == "鳥":
 			g.bird.ride(); g.mode = Game.Mode.FLY; var up := base.normalized(); g.bird.position = t.earth.position + base + up * 130; g.bird.stop(); g.bird.basis = Basis.looking_at((aim - base - up * 130).normalized(), up); await t.secs(1.2)
 		else: await t.look(aim)
-		g.magic.current = g.magic.spells.filter(func(q): return q.name == name)[0]; await t.shot(how + "_0"); g.magic.cast(); var sec := 0.0; var i := 1
-		for at in t.arg("TIMES", ".5,1.3,2.1,3.1,3.8,5.5").split_floats(","):
+		g.magic.current = g.magic.spells.filter(func(q): return q.name == name)[0]; await t.shot(how + "_0"); g.magic.cast(); var mark := Vector3.INF; var sec := 0.0; var i := 1
+		for at in t.arg("TIMES", ".6,1.5,2,2.7,3.6,6").split_floats(","):
 			while sec < at: await t.process_frame; sec += g.get_process_delta_time()
+			for n: Node3D in t.get_nodes_in_group("spell"): mark = n.position
 			t.paused = true; await t.shot("%s_%d" % [how, i]); t.paused = false; i += 1
 		if how == "鳥": g.mode = Game.Mode.WALK
-		if how == "地": g.magic._break(t.earth, t.earth.things_near(base + face * 130, 90).filter(func(q): return q.kind != Fragile.BUILDING), false); await t.secs(5); var up := base.normalized(); var at := t.earth.position + base + face * 130; t.paused = true; g.cam.global_transform = Transform3D(Basis.looking_at((face - up * .8).normalized(), up), at + up * 48 - face * 60); await t.shot("地_跡"); t.paused = false
+		if how == "地": g.magic._break(t.earth, t.earth.things_near(base + face * 130, 90).filter(func(q): return q.kind != Fragile.BUILDING), false); await t.secs(5); var up := base.normalized(); var at := t.earth.position + mark; t.paused = true; g.cam.global_transform = Transform3D(Basis.looking_at((face - up * .8).normalized(), up), at + up * 36 - face * 45); await t.shot("地_跡"); t.paused = false
 	print("OK volley 1 件中 0 件失敗")
