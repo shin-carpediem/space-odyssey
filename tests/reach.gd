@@ -1,7 +1,7 @@
 extends "res://tests/enter.gd"
 # 閉じた場所の相手に照準を合わせ、本物の技を唱えると届くか。外の山には跡が残らず、そのあとも歩いて出入りできるか。残りの相手は reach_far.gd と reach_city.gd
 # PLACE=void などで一か所だけ。FULL=1 で、見上げ、足もと、壁ごし、隕石と再生も放って表を出す
-const ORDER := ["万象再生", "巨星隕墜", "蒼穹貫光", "天断大刃", "万剣降臨", "岩塊崩落", "暗黒太陽崩壊", "次元断裂", "千樹縛鎖"]
+const ORDER := ["万象再生", "巨星隕墜", "光矢奔流", "天断大刃", "万剣降臨", "岩塊崩落", "暗黒太陽崩壊", "次元断裂", "千樹縛鎖"]
 var f: Monsters.Foe; var c: Cave; var ruin: Node3D; var stand_: Callable; var spot: Vector3
 func places() -> Array: return ["void", "canyon"]
 func eye() -> Vector3: return g.magic._eye()
