@@ -24,7 +24,7 @@ void fragment(){
 	float w=mix(0.075,0.018,min(d,1.0))*(0.35+1.5*vnoise(q*7.0+11.0))*(1.0+0.9*leak), line=smoothstep(w+px,w*0.35,e)*on, tip=exp(-pow((d-far)/0.13,2.0));
 	float glow=exp(-e*mix(13.0,4.5,leak))*on*smoothstep(1.2,0.5,d);
 	vec3 c=vec3(0.03,0.20,0.95)*glow*(0.45+1.1*leak)+mix(vec3(0.15,0.50,1.0),vec3(0.80,0.93,1.0),clamp(0.45+0.5*leak+0.4*tip-0.35*d,0.0,1.0))*line*(0.8+0.5*tip);
-	c=mix(vec3(0.008,0.07,0.45)*(line+glow*0.4),c,heat*heat)*heat*heat*mix(0.45,1.0,lit); // 冷めるほど、深い青へ沈む
+	c=mix(vec3(0.01,0.16,1.0)*(line+glow*0.5),c,pow(heat,5.0))*heat*heat*mix(0.45,1.0,lit); // 冷めるほど、深い青へ沈む
 	 float shine=clamp(max(c.g,c.b),0.0,1.0);
 	float dark=line*0.85; // 光の下の、暗い割れ目
 	float a=max(shine*0.75,dark), fade=smoothstep(last,last*0.6,age-when.z);

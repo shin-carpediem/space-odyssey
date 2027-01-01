@@ -78,7 +78,7 @@ static func fire(a: Arcana) -> void:
 	var dusk := _dusk(); s.add_child(dusk); var sink := DUSK * lerpf(.3, 1, Settings.flash); var low := s.p and g.mode == Game.Mode.WALK
 	arrows.tree_exiting.connect(_sweep.bind(Vector3.ZERO, 0.0))   # 途中で消えても、草の照りを残さない
 	arrows.tree_exiting.connect(g.heavens.shade.bind(1.0))
-	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], Vector3.UP * (.12 if i < MANY - LAST else .3) / Arcana.BIG, q[4] * q[5]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[6], SCAR if q[7] and i < MANY - LAST else 0.0))
+	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], Vector3.UP * (.12 if i < MANY - LAST else .3) / Arcana.BIG, q[4] * q[5]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[6], 0.0 if not q[7] else SCAR if i < MANY - LAST else -1.0))
 	var gush := []; var tip: Array = rows[-1]; var out: Vector3 = tip[4]; var side := out.cross(Vector3.RIGHT if absf(out.x) < .8 else Vector3.UP).normalized()
 	for i in GUSH: gush.append([burst + randf() * .12, 0.0, Vector3.ZERO, tip[3] + side.rotated(out, randf() * TAU) * span * .8 * sqrt(randf()) + out * span * .04, out, span * randf_range(.2, .42), 0.0, false])
 	var bits := _bits(s, rows, .24) + _bits(s, gush, .5); var rifts := _fracture(s, foe, Transform3D(Basis(side, out.cross(side), out) * span, tip[3]), Vector3(close - GAP * (LAST - 1), close, burst), arrows) if foe else []
@@ -90,7 +90,8 @@ static func fire(a: Arcana) -> void:
 		if f and f.dying < 0:   # 当たる所は、のけぞる体についていく
 			var now := s.global_transform; var moved := now.affine_inverse() * f.global_transform * home; Fx.put(arrows, "pose", now * moved * now.affine_inverse())
 			for n in bits: n.transform = moved
-		elif mark: arrows.visible = age < close + .05   # 倒れた体には、跡を残さない
+		elif mark:   # 倒れた体には、跡を残さない。締めの前に倒れたら、割れ目も吹き出さない
+			arrows.visible = age < close + .05; if age < burst: for n in bits.slice(2): n.hide()
 		for m: ShaderMaterial in rifts: m.set_shader_parameter("age", age)
 		for n in bits: Fx.put(n, "age", age), long).tween_callback(arrows.queue_free)
 	a._launch(s); a._say(s, [[0.0, "flurry", s.grip(), .8], [fly, "burst", Vector3.ZERO, .6], [SPAN * .6, "crumble", Vector3.ZERO, .6], [close - .1, "burst", Vector3.ZERO, 1.0, .85]])

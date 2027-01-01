@@ -3,7 +3,7 @@ render_mode unshaded,blend_premul_alpha,depth_draw_never,cull_back,skip_vertex_t
 #include "haven.gdshaderinc"
 #include "screen.gdshaderinc"
 // 光の矢の大群 (magic/volley.gd)。一本の道すじを時計 age から出し、まとめて一回で描く。両端のとがった、ふくらみのある楕円で、尾も羽根も無い。線で縁取らず、重なれば明るくなる。敵の体に当たったものは、えぐれてひびの入った傷になって冷める
-// 行列: x 列 = 当たる所まで、y 列の長さ = 画面の幅に対する、長さの上限、z 列の向き = 当たる面の外向き、長さ = 矢の長さ、位置 = 生まれる所。INSTANCE_CUSTOM = (生まれる時刻, 飛ぶ秒, 生まれた時の長さの割合, 体に傷が残る秒。地面なら 0)
+// 行列: x 列 = 当たる所まで、y 列の長さ = 画面の幅に対する、長さの上限、z 列の向き = 当たる面の外向き、長さ = 矢の長さ、位置 = 生まれる所。INSTANCE_CUSTOM = (生まれる時刻, 飛ぶ秒, 生まれた時の長さの割合, 体に傷が残る秒。地面なら 0、体に当たっても傷を残さない締めの矢は -1)
 uniform sampler2D depth_tex:hint_depth_texture,filter_nearest;
 uniform float age=0.0; uniform float lit=1.0; // lit: 光の強さの設定
 uniform vec3 shift=vec3(0.0); uniform mat4 pose=mat4(1.0); // 放った人が動いた分 (鳥の背から) / 的が動いた分
@@ -11,7 +11,7 @@ uniform float rush=2.0; // 飛ぶほど速くなる割合
 varying float heat; varying float alive; varying float scar; varying vec2 loc; varying float seed; varying float far; varying float drag; varying float bulk;
 void vertex(){
 	vec4 c=INSTANCE_CUSTOM; float t=age-c.x, q=clamp(t/c.y,0.0,1.0), k=(exp(rush*q)-1.0)/(exp(rush)-1.0), size=length(MODEL_MATRIX[2].xyz), e=max(t-c.y,0.0);
-	vec3 o=MODEL_MATRIX[3].xyz, to=c.w>0.0?(pose*vec4(o+MODEL_MATRIX[0].xyz,1.0)).xyz-o:MODEL_MATRIX[0].xyz, n=normalize(mat3(pose)*MODEL_MATRIX[2].xyz), at=o+shift*(1.0-k)+to*k, way=normalize(to-shift); far=smoothstep(0.0,0.45,k);
+	vec3 o=MODEL_MATRIX[3].xyz, to=c.w!=0.0?(pose*vec4(o+MODEL_MATRIX[0].xyz,1.0)).xyz-o:MODEL_MATRIX[0].xyz, n=normalize(mat3(pose)*MODEL_MATRIX[2].xyz), at=o+shift*(1.0-k)+to*k, way=normalize(to-shift); far=smoothstep(0.0,0.45,k);
 	scar=step(1e-5,e)*step(0.001,c.w); heat=mix(1.0,exp(-e*3.5),scar); alive=step(0.0,t)*mix(step(e,0.0),smoothstep(c.w,c.w*0.6,e),scar); loc=vec2(VERTEX.x/0.167,VERTEX.y*2.0); seed=fract(c.x*37.7+c.y*91.3);
 	vec3 see=normalize(at-CAMERA_POSITION_WORLD); float deep=dot(way,see), least=mix(0.78,0.62,k*k); vec3 over=way-see*deep; float lean=length(over); // 奥へ飛ぶ矢は真後ろから見えて、ただの粒になる。画面の上で進む方へ傾けて、いつも細長く見せる
 	if(lean<least&&scar<0.5) way=see*sign(deep)*sqrt(1.0-least*least)+over/max(lean,1e-4)*least;
