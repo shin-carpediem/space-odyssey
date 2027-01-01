@@ -95,4 +95,4 @@ class Hollow extends Cave:
 		var o := -6.0; for i in range(0, 35, 5): o = maxf(o, minf(i, i - (Vector2(l.x - i, l.z).length() - (60 - 1.5 * i)) * 8 / 3))
 		return o
 static func dress(p: Planet, n: MeshInstance3D) -> void:
-	var c := Hollow.new(n, WAY); c.song = "gears"; p.pits.append(Under.new(p, n)); p.caves.append(c); p.dwellers.append([c, Sheet.new]); p.works = Works.new(p, n); n.add_child(p.works)
+	var c := Hollow.new(n, WAY); c.song = "gears"; c.stuff = Stuff.new({"base": Vector3(.30, .36, .44), "cut": Vector3(.50, .46, .38), "high": Vector3(.80, .84, .90), "low": Vector3(.30, .32, .36), "key": Vector3(.34, .32, .30), "spring": .55, "tone": 1.25, "square": true}); p.pits.append(Under.new(p, n)); p.caves.append(c); p.dwellers.append([c, Sheet.new]); p.works = Works.new(p, n); n.add_child(p.works)

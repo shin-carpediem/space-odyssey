@@ -4,6 +4,8 @@ class_name Cave
 signal struck(at: Vector3, r: float)   # 中で技が放たれた。応えるものが受け取る
 const DARK := Vector2(2, 16)   # 入口からこの奥行きのあいだに、外の光と音が消える
 var node: Node3D; var path: Array[Vector4]; var _mid: Vector3; var _wide := 0.0
+var stuff := Stuff.new()   # 床の材 (stuff.gd)。中だけの技が、これで見せる
+signal rippled(at: Vector3, speed: float)   # 床を打った震えの輪が、at から speed (m/s) で広がりはじめた
 var song := ""   # 中で流す曲の名 (sound/music.gd)。空なら曲なし
 var mouth: Vector3; var out: Vector3   # 入口と、そこから外への向き。星の座標
 
