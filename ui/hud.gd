@@ -18,6 +18,7 @@ var listening := false
 var _seen := {}              # いま見えている名札の鍵 → 濃さ
 var credit := Label.new()    # 地図データの表示。使う条件なので、どの画面でも消さない
 var menu := Menu.new()
+var pointer := Pointer.new()   # 閉じた場所の敵か、いちばん近い遺構の方角
 const HELP := 25.0
 const FAINT := .8            # いちばん遠い名札の濃さ。これより淡いと、昼の空で読めない
 const CY := Color(.55, .88, 1)
@@ -171,10 +172,6 @@ func _draw_hud() -> void:
 		for n in p.wonders:
 			if sight == null or me.distance_to(p.position + n.position) < me.distance_to(p.position + sight.position): sight = n
 		if sight and me.distance_to(p.position + sight.position) < 2500: mark(sight, p.position + sight.position + sight.basis.y * (sight.get_meta("top") + 15.0), sight.get_meta("name"), Color(.8, 1, .85), 2500)
-		var lair: Node3D   # 番人がまだ眠っている遺構のうち、いちばん近いものだけ
-		for i in p.ruins.size():
-			if not p.scars.wards.has("%d:%d:%d" % [p.sys_id, p.body.index, i]) and (lair == null or me.distance_to(p.position + p.ruins[i].position) < me.distance_to(p.position + lair.position)): lair = p.ruins[i]
-		if lair and me.distance_to(p.position + lair.position) > 60: mark(lair, p.position + lair.position * (1 + 50 / p.R), "遺構", Color(.75, .85, .95), 5000)
 	if g.near and g.near.landable and g.alt < 500:
 		for d in g.near.doors:
 			var dd := me.distance_to(g.near.position + d.position)
@@ -195,9 +192,10 @@ func _draw_hud() -> void:
 	var hr := Rect2(sz.x - hw - 44, 24, hw + 28, ls.size() * 25 + 16)
 	if Controls.touch: hr.position.x += Touch.TOP[-1][2].x - 42   # 触る操作では、右上のボタンの左へ
 	if help_a > 0: taken.append(hr)
+	if not _waiting(): pointer.draw(self)   # 名札より先に場所を取り、名札のほうがよける
 	_draw_marks()
 	if g.near:
-		for f in g.monsters.threats(g.cam.position - g.near.position): _threat(g.near.position + f.heart(), Color(1, .45, .35))   # どれだけ弱ったかは、体のひびと砕けた殻が見せる
+		for f in g.monsters.threats(g.cam.position - g.near.position): if f.ward == "": _threat(g.near.position + f.heart(), Color(1, .45, .35))   # どれだけ弱ったかは、体のひびと砕けた殻が見せる
 		var aim: Monsters.Foe = g.monsters.ahead(g.magic._eye(), g.magic._look(), Arcana.FAR) if g.on_foot() else null
 		if aim and not g.cam.is_position_behind(g.near.position + aim.heart()):   # 技が狙う敵に、四隅の照準の印
 			var at := g.cam.unproject_position(g.near.position + aim.heart())

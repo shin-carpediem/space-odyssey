@@ -70,6 +70,7 @@ func bodies() -> Array[Vector4]:
 	var out: Array[Vector4] = []
 	for x: float in [0, -3.5, 3.5, -7, 7]: var q := cave.node.transform * Vector3(MID.x + x, 6.5, MID.z); out.append(Vector4(q.x, q.y, q.z, 3.4))
 	return out
+func core() -> Vector3: return home if asleep else heart()   # 壁が相手だと気づくまでは、部屋の奥を指すだけ
 func soft() -> float: return 1.0 if act == "open" else .4
 
 # --- 動き ---

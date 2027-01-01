@@ -45,6 +45,7 @@ func _will(to: Vector3, me: Vector3, _u: Vector3, _dt: float) -> Vector3:
 	if stage == 0 and m.length() < 60: post.x = clampf(m.x * .4, -6, 6); if m.z < 2: return Vector3.ZERO   # 前に立つ人に合わせて、少しだけ横へ動く。わきを抜けた人は追わず、目で追うだけ
 	var go := (post - l) * Vector3(1, 0, 1); return ruin.basis * go.limit_length(1) * row[6] if go.length() > .5 else Vector3.ZERO
 
+func lead(me: Vector3) -> Vector3: return heart() if me.distance_to(home) < 60 and p.gloom_at(me) > 0 else Vector3.ZERO   # 石室の中にいる人へ
 func roused() -> bool: return moves > 0 or super()   # 起きてから、はじめの大技の前ぶれまでは、まだ静か
 func sealed() -> bool: return act == "recoil" or act == "warn" or act == "open" and left > OPEN - .9   # 殻を閉じ、床が突き上がりきるまでは、何も通さない
 

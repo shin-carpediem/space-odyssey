@@ -290,6 +290,13 @@ func hit_near(at: Vector3, r: float, dmg: float, by := -1, crush := false) -> in
 
 # 向きの印を出す、起きている敵
 func threats(eye: Vector3) -> Array: return list.filter(func(f): return f.dying < 0 and not f.asleep and f.shown(eye))
+# 閉じた場所の矢印が指す一体。人 me と同じ場所にいる、いちばん近いもの
+func quarry(me: Vector3) -> Foe:
+	var best: Foe; var gap := INF
+	for f in list:
+		var at := f.lead(me) if f.dying < 0 else Vector3.ZERO
+		if at != Vector3.ZERO and at.distance_to(me) < gap: gap = at.distance_to(me); best = f
+	return best
 # 視線の先の敵(少しそれていても狙いが吸いつく)
 func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	var best: Foe; var ba := .3

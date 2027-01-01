@@ -68,6 +68,8 @@ func _alive() -> Array: return range(rest.size()).filter(func(i: int) -> bool: r
 func bodies() -> Array[Vector4]:
 	var out: Array[Vector4] = []; for i: int in _alive(): var q := back * at[i]; out.append(Vector4(q.x, q.y, q.z, size[i]))
 	return out
+func core() -> Vector3: return home   # 輪は部屋いっぱいに散っているので、群れの真ん中
+func in_sight(eye: Vector3, at: Vector3) -> bool: return _inside(eye) or super(eye, at)   # 部屋の中なら、柱のかげでも、ほかの輪が見えている
 func soft() -> float: return 1.6 if act == "open" else 1.0
 
 # --- 毎コマ ---

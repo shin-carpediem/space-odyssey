@@ -35,6 +35,10 @@ func shown(eye: Vector3) -> bool:
 	if asleep or not _inside(eye): return false
 	var b := bodies()[0]; return _clear(eye, Vector3(b.x, b.y, b.z), b.w + .5)
 func _clear(eye: Vector3, at: Vector3, slack: float) -> bool: var to := at - eye; var far := to.length() - slack; return far < .5 or p.rocks.reach(eye, to.normalized(), far) >= far   # eye から at の slack 手前まで、岩にさえぎられないか
+# 閉じた場所の矢印。継いだ側は何も書かなくても、同じ空洞にいる人へ heart() を教える。体の真ん中が別にあるか、いる所を伏せておきたい時だけ core() を書きかえる
+func core() -> Vector3: return heart()
+func lead(me: Vector3) -> Vector3: return core() if cave.into(me) >= 0 else Vector3.ZERO
+func in_sight(eye: Vector3, at: Vector3) -> bool: return cave.into(eye) >= 0 and _clear(eye, at, 4)   # 4: 壁に埋まった体の分
 func _inside(at: Vector3) -> bool: return cave.into(at) >= 0 and at.distance_to(home) < wide
 func roused() -> bool: return not asleep and act != "wake" or super()   # 傷がなくても、攻めはじめたら戦っている
 func _do(what: String) -> void: act = what; t = 0; _done = false; enter(what)
