@@ -25,7 +25,7 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 	var least := Vector2.INF; var most := -Vector2.INF   # 目から見た的の広がり
 	skin = _seen(skin, eye, right, top, ahead)
 	for q: Array in skin: least = least.min(q[2]); most = most.max(q[2])
-	var half := (most - least) / 2; var mid := least + half; var core := mid + Vector2(0, half.y * .25)   # core: 締めの一点。手前の木に隠れないよう、まん中より少し上
+	var half := (most - least) / 2; var mid := least + half; var core := mid + Vector2(0, half.y * .4)   # core: 締めの一点。手前の木に隠れないよう、まん中より少し上
 	if skin: var q: Array = skin.reduce(func(a, b): return b if b[2].distance_squared_to(core) < a[2].distance_squared_to(core) else a); heart = q[0]; face = q[1]
 	var out := []; var m := 1 / Arcana.BIG   # m: 1 m を舞台の長さに
 	# 束ごとの当たる所: 的の中ほどから、束の来る側へずらした所のまわり。隣の矢と向きがそろい、流れが交わらない

@@ -21,12 +21,12 @@ void fragment(){
 	float far=(0.66+0.75*vnoise(q*2.6+7.0))*smoothstep(when.x-0.05,when.y,age), on=smoothstep(far,far-0.12,d); // 伸びる長さは、向きごとに違う
 	on*=smoothstep(0.34,0.50,vnoise(q*3.3+3.0)+0.30*(1.0-d)); // 網の目にそろわないよう、途切れさせる
 	float leak=smoothstep(when.y,when.z,age)*exp(-max(age-when.z,0.0)*2.2), heat=exp(-max(age-when.z,0.0)*1.3); // 奥から漏れる強さ / 冷めていく
-	float w=mix(0.075,0.018,min(d,1.0))*(0.35+1.5*vnoise(q*7.0+11.0))*(1.0+0.9*leak), line=smoothstep(w+px,w*0.35,e)*on, tip=exp(-pow((d-far)/0.13,2.0));
+	float w=mix(0.075,0.018,min(d,1.0))*(0.35+1.5*vnoise(q*7.0+11.0))*(1.0+0.9*leak)*mix(0.4,1.0,heat*heat), line=smoothstep(w+px,w*0.35,e)*on, tip=exp(-pow((d-far)/0.13,2.0));
 	float glow=exp(-e*mix(13.0,4.5,leak))*on*smoothstep(1.2,0.5,d);
 	vec3 c=vec3(0.03,0.20,0.95)*glow*(0.45+1.1*leak)+mix(vec3(0.15,0.50,1.0),vec3(0.80,0.93,1.0),clamp(0.45+0.5*leak+0.4*tip-0.35*d,0.0,1.0))*line*(0.8+0.5*tip);
 	c=mix(vec3(0.01,0.16,1.0)*(line+glow*0.5),c,pow(heat,5.0))*heat*heat*mix(0.45,1.0,lit); // 冷めるほど、深い青へ沈む
 	 float shine=clamp(max(c.g,c.b),0.0,1.0);
 	float dark=line*mix(0.42,0.85,heat); // 光の下の、暗い割れ目。土煙の上に描くので、冷めるほど薄くして、煙の向こうに見せる
-	float a=max(shine*0.75,dark), fade=smoothstep(last,last*0.6,age-when.z);
+	float a=max(shine*0.75*mix(0.5,1.0,heat),dark), fade=smoothstep(last,last*0.6,age-when.z);
 	ALBEDO=enc(min(c,vec3(1.0))+vec3(0.014,0.012,0.010)*dark*(1.0-shine))*step(0.002,a)*fade*min(1.0,max(shine,dark)*1.5); ALPHA=a*fade;
 }
