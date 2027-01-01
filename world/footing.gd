@@ -84,13 +84,13 @@ class Rock:
 			face -= n
 		return null
 	# 足の高さ foot の体が立つ面: [高さ, 当たった所]。頭がつかえずにくぐれる張り出しは、その下を答える。詰まった所にいるなら、その岩の上の面
-	# again: 部品の継ぎ目をかすめて、入った数と出た数が合わなかったので、3cm ずつ別の向きへずらして数え直した回数。異物だけ (自然遺産には底のない形がある)
+	# again: 部品の継ぎ目をかすめて、入った数と出た数が合わなかったので、3cm ずつ別の向きへずらして数え直した回数。異物と、閉じた自然遺産 (ほかの自然遺産には、底のない形がある)
 	func under(dir: Vector3, foot: float, again := 0) -> Array:
 		var r := high; var best := []; var deep := 0; var last := []   # last: いま出た塊の、上の面
 		for i in 64:   # 歯車のように、部品が縦に何枚も重なるものもある
 			var hit := cast(dir * r, -dir)
 			if hit.is_empty():
-				if deep > 0 and kind == "" and not _own and again < 3: return _off(dir, r, foot, again)
+				if deep > 0 and (kind == "" or node.mesh.has_meta("closed")) and not _own and again < 3: return _off(dir, r, foot, again)
 				break   # 野の岩には、底の開いた形がある (水晶の星)。入ったまま出なければ、下まで詰まっている
 			r = (at * (hit.position as Vector3)).length(); var f: int = hit.face_index * 3; var enter := (_faces[f + 2] - _faces[f]).cross(_faces[f + 1] - _faces[f]).dot(inv.basis * dir) > 0   # 表は時計回り
 			if _own and not enter and deep == 0 and again < 3: return _off(dir, r, foot, again)   # 入らずに出た。玉の極では三角形がつぶれていて、入る面が数えられない
