@@ -1300,6 +1300,11 @@ func walled(eye: Vector3, pos: Vector3) -> bool:
 	var k := clampf(-a.dot(d) / d.length_squared(), 0, 1)
 	return (a + d * k).length() < HALL + 2 and lerpf(h[1].y, to.y, k) < HALL_H + 3
 
+# 壁を登れない所か (walker.gd)。洞窟、別世界、石室の中と、入口の前 PORCH m までの、岩の屋根の下。空の下の岩は、入口の上の崖も、洞窟の上の丘も、外と同じに登れる。入口から遠く離れた、空に浮く別世界は、天井がなくても中
+const PORCH := 6.0
+func sealed(pos: Vector3) -> bool:
+	var i := caves.find_custom(func(c: Cave) -> bool: return c.into(pos) >= 0 or c.into(pos - c.out * PORCH) >= 0)
+	return gloom_at(pos) > 0 if i < 0 else pos.distance_to(caves[i].mouth) > 900 or rocks.reach(pos + pos.normalized(), pos.normalized(), 60) < 60
 # 石室や洞窟の奥へ入るほど 1 に近づく。外は 0
 func gloom_at(pos: Vector3) -> float:
 	var c := cave_at(pos); if c: return c.gloom(pos)

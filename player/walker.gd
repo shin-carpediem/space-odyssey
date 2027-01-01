@@ -12,6 +12,7 @@ var dodge_wait := 0.0
 var soft := false            # 魔法で宙に出た。次の着地では傷つかない
 var grip := Vector3.ZERO     # 自然遺産の崖で、手をかけている壁の向き
 var _stay := Vector3.ZERO; var _held := 0.0; var _drop := 0.0   # 手をかけたまま動けない所と、その秒数 / 手を離して落ちる残り秒
+var _slip := Vector3.ZERO; var _base := 0.0   # 中の急な面で、滑り落ちている向き / 中で段に手をかけた時の、足の高さ
 var lean := Vector3.ZERO     # 岩に目が入らないよう、頭をずらす分
 
 func place(at: Vector3, face: Vector3) -> void:
@@ -19,7 +20,7 @@ func place(at: Vector3, face: Vector3) -> void:
 	halt()
 
 func halt() -> void:
-	pitch = 0; vel = Vector3.ZERO; rise = 0; grip = Vector3.ZERO; lean = Vector3.ZERO
+	pitch = 0; vel = Vector3.ZERO; rise = 0; grip = Vector3.ZERO; lean = Vector3.ZERO; _slip = Vector3.ZERO
 
 # 回避: 入力の向き(なければ正面)へ一気に駆け抜ける
 func dash(move: Vector2, up: Vector3) -> bool:
@@ -41,12 +42,12 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	var wish := (facing * move.y + facing.cross(up) * move.x).limit_length(1) * (15.0 if run else 7.0)
 	dodging -= dt; dodge_wait -= dt
 	vel = vel.slide(up) if dodging > 0 else vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
-	if jump and grounded:
+	if jump and grounded and not _slip:
 		rise = 8; grounded = false; grip = Vector3.ZERO
 	rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
 	var crags := p.crags(lp)
 	if crags.close(lp): return _climb(p, crags, lp, run, dt)
-	grip = Vector3.ZERO; lean = Vector3.ZERO
+	grip = Vector3.ZERO; lean = Vector3.ZERO; _slip = Vector3.ZERO
 	up = (lp + vel * dt).normalized()
 	rad += rise * dt
 	var floor_r := maxf(p.R + p.wade(up), p.perch(up * maxf(rad, lp.length())))   # 速く落ちても、床を突き抜けない
@@ -68,7 +69,7 @@ static func _loose(lp: Vector3, ground: Callable) -> Vector3:
 
 # 自然遺産と野の岩の、上とそのそば: 面に沿って登り降りする
 func _climb(p: Planet, crags: Footing, lp: Vector3, run: bool, dt: float) -> float:
-	var seen := {}; var fast := run and vel.length() > 11   # seen: 一コマに何十回も尋ねるので、地面と水面は向きごとに一度だけ計算する
+	var shut := p.sealed(lp); var seen := {}; var fast := run and vel.length() > 11   # seen: 一コマに何十回も尋ねるので、地面と水面は向きごとに一度だけ計算する
 	var ground := func(d: Vector3, foot: float) -> float:
 		var land: Array[float] = seen[d] if seen.has(d) else p.footing(d); seen[d] = land
 		return maxf(p.perch(d * foot), p.R + maxf(maxf(land[0], crags.under(d, foot) - p.R), land[1] + .05 if fast and foot > p.R + land[1] - .3 else -p.R))
@@ -81,7 +82,8 @@ func _climb(p: Planet, crags: Footing, lp: Vector3, run: bool, dt: float) -> flo
 	else: _held = 0; _stay = lp
 	if _held > .6 and lp.length() - low > .05 and lp.length() - low < 3: _held = 0; _drop = .5; grounded = false   # 低いくぼみの中で、どちらへも頭がつかえる。手を離して降りる
 	if _drop > 0: _drop = 0.0 if grounded else _drop - dt; grip = Vector3.ZERO; vel = Vector3.ZERO
-	var from := lp; var was := grounded; var to := Footing.stride(lp, vel * dt, ground, grounded, run, grip); lp = to[0]; grip = to[1]
+	if not grip: _base = lp.length()
+	var from := lp; var was := grounded; var to := _indoors(lp, (_slip * SLIDE if _slip else vel) * dt, ground, grounded, run, grip, _base + STEP) if shut else Footing.stride(lp, vel * dt, ground, grounded, run, grip); lp = to[0]; grip = to[1]
 	if grip and not was: grounded = true   # 宙で壁に当たって、つかまる
 	if ground.call(lp.normalized(), lp.length()) > lp.length() + Footing.LIP: var free := _loose(lp, ground); lp = free if free else from   # 登った先が、わずかな出っぱりの下。岩の中と見なして上へ放り出さず、すぐ外へよける
 	var up := lp.normalized(); var foot := lp.length(); var impact := 0.0
@@ -98,6 +100,7 @@ func _climb(p: Planet, crags: Footing, lp: Vector3, run: bool, dt: float) -> flo
 		if next <= low: impact = 0.0 if soft else -rise; soft = false; next = low; rise = 0; grounded = true
 		foot = next
 	else: soft = false
+	_slip = _slope(up * foot, ground) if shut and grounded and not grip else Vector3.ZERO
 	pos = p.position + p.push_out(up * foot, .6)
 	var head := pos - p.position + up * (EYE - .08)   # 歩く揺れで、いちばん下がった目
 	var tall := up * .16; var clear := func(at: Vector3, far: float) -> Vector3: return crags.room(crags.room(at, far) + tall, far) - tall   # 揺れの底と上の、両方の高さで離れる
@@ -105,6 +108,29 @@ func _climb(p: Planet, crags: Footing, lp: Vector3, run: bool, dt: float) -> flo
 	var want: Vector3 = clear.call(head, .5) - head; var held := lean; lean = lean.lerp(want, 1 - exp(-14 * dt))
 	if not clear.call(head + lean, .3).is_equal_approx(head + lean) or crags.sight(head, head + lean, .2) != head + lean: lean = held if inside.call(want) and not inside.call(held) else want   # 間に合わなければ、すぐに離れる。頭がちょうど岩の面に触れたコマでは、よける先が岩の中になることがある。その時は動かない
 	return impact
+
+# --- 閉じた場所の中 --- 壁は登れない (Planet.sealed)。歩ける坂と STEP までの段だけを上り、壁に当たれば、沿って滑る。狭い通路で壁を登ると、すぐ天井につかえ、張り出しを外へ伝う動き (Footing._around) が、入口の方へ戻しつづけるため
+const STEP := 1.2; const STEEP := .25 * 1.26; const SLIDE := 6.0   # ひとりでに上がれる段の高さ。これより高い段は、跳んで上がる / 立っていられる、いちばん急な坂の、25cm ごとの上がり (およそ 51 度。Footing.stride の、歩ける坂と同じ) / 急な面を滑り落ちる速さ
+static func _indoors(at: Vector3, move: Vector3, ground: Callable, stood: bool, leap: bool, hold: Vector3, top: float) -> Array:
+	var up := at.normalized(); var way := move.slide(up)
+	if way.length() > 1e-4: for a: float in [0.0, .5, -.5, 1.0, -1.0, 1.4, -1.4]:
+		var to := way.rotated(up, a) * cos(a); var side := to.normalized(); var wall: bool = ground.call((at + side * .25).normalized(), at.length()) - at.length() > (STEEP if stood else Footing.LIP)
+		var step := (wall or hold) and _ledge(at, side, top, ground); if wall and not step: continue
+		var got := Footing.stride(at, to, ground, stood, leap, hold if step else Vector3.ZERO); var on: float = (got[0] - at).dot(side)   # step: 段に手をかけて、上がる途中
+		if on > 1e-3 or on > -.03 and got[0].length() > at.length() + 1e-3: return got if step or got[1] and _ledge(at, side, top, ground) else [got[0], Vector3.ZERO]   # 頭がつかえて戻される向きは、やめる
+	return [at, Vector3.ZERO]
+# side のすぐ先に、高さ top (星の中心から) までで、50cm の奥行きの足場か、越えられる出っぱりがあるか。壁のこぶは、足場に数えない
+static func _ledge(at: Vector3, side: Vector3, top: float, ground: Callable) -> bool:
+	var was := -INF; var flat := 0
+	for k in 7:
+		var h: float = ground.call((at + side * .25 * (k + 1)).normalized(), maxf(top - Footing.LIP, at.length())); if h > top: return false
+		flat = flat + 1 if h - was < STEEP else 0; was = h; if flat == 2: return true
+	return false
+# 立っていられない急な面なら、滑り落ちる向き。くぼみの底と、段の角では ZERO
+static func _slope(at: Vector3, ground: Callable) -> Vector3:
+	var up := at.normalized(); var x := up.cross(Vector3(.3, .8, .5)).normalized(); var h := range(8).map(func(k: int) -> float: return ground.call((at + x.rotated(up, k * TAU / 8) * .5).normalized(), at.length()) - at.length()); var most := STEEP * 4; var out := Vector3.ZERO
+	for k in 8: var back: float = h[(k + 4) % 8]; if h[k] < -STEEP * 2 and back > STEEP * 2 and back - h[k] > most: most = back - h[k]; out = x.rotated(up, k * TAU / 8)
+	return out
 
 # 歩くときの頭の揺れの進み。底に来たときが、足の着く瞬間 (sound.gd の足音もこれに合わせる)
 static var clock := Time.get_ticks_msec   # 揺れの時計 (ミリ秒)。テストではコマ数で進める
