@@ -84,7 +84,7 @@ func _stage(sec: float) -> Stage:
 const HIT := 1.5   # 技の威力の倍率
 func _hit(s: Stage, at: Vector3, r: float, dmg: float) -> void:
 	s.force.press(at, r)
-	for up: float in [0.0, s.tall] if s.tall > 0 else [0.0]: if g.monsters.hit_near(at + at.normalized() * up, r, dmg * HIT, s.cast, s.crush, s.fell) > 0: return   # 高く浮く相手には、床で届かなければ、その高さで
+	for up: float in [0.0, s.tall] if s.tall > 0 else [0.0]: if g.monsters.hit_near(at + at.normalized() * up, r, dmg * HIT, s.cast, s.crush, s.fell, s.force._from) > 0: return   # 高く浮く相手には、床で届かなければ、その高さで
 
 func _smite(s: Stage, at: Vector3, r: float, save := true, dmg := 70.0) -> void:
 	if not s.p: return
