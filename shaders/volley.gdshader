@@ -15,7 +15,7 @@ void vertex(){
 	vec3 see=normalize(at-CAMERA_POSITION_WORLD); float deep=dot(way,see), least=mix(0.78,0.62,k*k); vec3 over=way-see*deep; float lean=length(over); // 奥へ飛ぶ矢は真後ろから見えて、ただの粒になる。画面の上で進む方へ傾けて、いつも細長く見せる
 	if(lean<least&&scar<0.5) way=see*sign(deep)*sqrt(1.0-least*least)+over/max(lean,1e-4)*least;
 	vec3 y=way, x=normalize(cross(see,y)), z=vec3(0.0), wide; drag=0.45*(1.0-far); wide=vec3(1.45,1.05*(1.25+drag),1.0); // いつもこちらを向く、平たい一枚に描く。まわりのにじみの分だけ大きい。手前の速い間は、後ろに短いにじみを引く
-	if(scar>0.5){ y=normalize(way-n*dot(way,n)+x*0.01); z=n; x=cross(y,z); wide=vec3(4.4,1.6,0.12); } // 体に沿って平たい
+	if(scar>0.5){ y=normalize(way-n*dot(way,n)+x*0.01); z=n; x=cross(y,z); wide=vec3(4.4,1.6,0.12)*(length(MODEL_MATRIX[1].xyz)>0.2?0.5:1.0); } // 体に沿って平たい。締めの大きな矢の傷は、控えめに
 	float s=size*mix(c.z,1.0,k); if(scar<0.5) s=min(s,length(MODEL_MATRIX[1].xyz)*2.0*length(at-CAMERA_POSITION_WORLD)/PROJECTION_MATRIX[0][0]); s*=alive; // 目のすぐ前を通る矢が、画面をふさがない
 	 vec3 v=VERTEX*wide;
 	VERTEX=(VIEW_MATRIX*vec4(at+(x*v.x+y*v.y+z*v.z)*s,1.0)).xyz;
@@ -24,7 +24,7 @@ void fragment(){
 	if(alive<=0.0||sheltered((INV_VIEW_MATRIX*vec4(VERTEX,1.0)).xyz)) discard; // 守りの円の中には描かない
 	float a, veil_=1.0; vec3 c;
 	if(scar>0.5){
-		float g=length(loc), w=atan(loc.x,loc.y), r=0.44+0.13*sin(w*2.0+seed*40.0)+0.08*sin(w*5.0+seed*90.0)+0.04*sin(w*11.0+seed*17.0), px=fwidth(g)+0.03; // 輪郭は不ぞろいに欠ける
+		float g=length(loc), w=atan(loc.x,loc.y), r=0.44+0.07*sin(w+seed*40.0)+0.05*sin(w*3.0+seed*90.0+sin(w*2.0+seed*23.0))+0.05*sin(w*7.0+seed*17.0+2.0*sin(w+seed*51.0)), px=fwidth(g)+0.03; // 輪郭は不ぞろいに欠ける
 		float pit=smoothstep(r+px,r-px,g), rim=smoothstep(r-0.20,r-0.04,g)*pit, crack=0.0;
 		for(int i=0;i<3;i++){ float h=fract(seed*7.3+float(i)*0.381), b=(float(i)+0.25+h*0.5)*2.094+seed*6.28; vec2 d=vec2(sin(b),cos(b)); float l=dot(loc,d), off=loc.x*d.y-loc.y*d.x+0.05*sin(l*17.0+h*30.0)+0.03*sin(l*39.0+h*70.0); // 三本のひびが、折れながら外へ走る
 			crack=max(crack,smoothstep(1.0,0.5,abs(off)/max(0.06*(0.6+0.45*h-l*0.9)+0.001,fwidth(off)*0.7))*step(r*0.7,l)*step(l,0.6+0.4*h)); }
