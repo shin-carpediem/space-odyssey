@@ -2,7 +2,7 @@
 // 使い方: tests/web/run.sh と tests/shot/run.sh から呼ぶ。 node check.mjs <配るフォルダ か URL> <出力の前置き> [撮影名 [秒数]]
 // 撮影名を渡すと、tests/shot/<撮影名>.gd をブラウザの中で動かし、スクリプトが shot() と言うたびに画面を撮る (PHONE=1 でスマホ横持ち)。
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright-core";
@@ -27,8 +27,28 @@ let bad = 0;
 const NOAHEAD = !!process.env.NOAHEAD, dull = page => NOAHEAD && page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, get = P.getExtension, all = P.getSupportedExtensions, no = "KHR_parallel_shader_compile"; P.getExtension = function (k) { return k === no ? null : get.call(this, k); }; P.getSupportedExtensions = function () { return all.call(this)?.filter(k => k !== no); }; });
 // 読み込みを縮める仕掛け (export_presets.cfg) が働き、空にした描き方が一度も描かれないこと。描かれた時は、仕掛けがコンソールに誤りを出す
 const lean = async (page, name) => { const l = await page.evaluate(() => window.lean); console.log(`${name}: 空にした描き方 ${l?.made ?? 0} / 描かれた回数 ${l?.drawn ?? 0} / 灯りなしの行を抜いた数 ${l?.lit ?? 0} / 使い回した部品 ${l?.shared ?? 0} / 先に頼んだ組 ${l?.first ?? 0}、渡した組 ${l?.given ?? 0} / 近づいて裏に頼んだ組 ${l?.asked ?? 0}`);
-	if (l?.first && l.given < l.first * .8) console.log("  表 (web/first.gz) が古くなっている。node build/webtest/first.mjs build/web で書き直すと、読み込みがまた短くなる");
 	 return [...(l?.made ? [] : ["空にした描き方が一つもない。Godot の版と、書き出しの設定を確かめる"]), ...((NOAHEAD ? !l?.first && !l?.asked && l?.ahead === false : l?.given >= (l?.first || 1) * .5) ? [] : ["先に頼んだ描き方が、半分も使われていない。node build/webtest/first.mjs build/web で、web/first.gz を書き直す"]), ...(l?.drawn ? ["空にした描き方が描かれた。描き方が増えていないか、README の「読み込みを縮める仕掛け」を見る"] : []), ...(l?.lit && l.shared ? [] : ["「灯りなし」の行を抜けていないか、使い回せていない。夜に灯りが点く時に 4 秒ほど止まる。Godot の版と、README の「読み込みを縮める仕掛け」を見る"])]; };
+// 表 (web/first.gz) が古くなると、描き方を Godot が1つずつ頼んで待つので、読み込みが長くなる。始まりまでに Godot が頼んで、表になく、初めから組み立てた組を控える。Godot 自身の短い描き方 (shaders/ の名前 m_… が出てこない) と、粒を動かす計算 (first.mjs も集めない) は数えない
+// 線は、描き方を1つ変えただけでは落ちず、表が1日古ければ落ちる所。2027-01-02 に、新しい表で 2 組、いちばん組の多い surface.gdshader を1つ変えると 9 組ほど増え、1日古い表で 20〜21 組だった
+const STALE = 16, late = page => page.addInitScript(() => {
+	const P = WebGL2RenderingContext.prototype, get = HTMLCanvasElement.prototype.getContext, link = P.linkProgram, out = window.__late = [], grain = new WeakSet(); let asked = false;
+	const feed = P.transformFeedbackVaryings; P.transformFeedbackVaryings = function (p, ...a) { grain.add(p); return feed.call(this, p, ...a); };
+	P.linkProgram = function (p) {   // 表の分は、Godot を通らずにここへ来る。渡せた組は、ここへ来ない
+		if (asked && !window.__began && !grain.has(p)) { const names = new Set(this.getAttachedShaders(p).map(s => this.getShaderSource(s)).join("\n").match(/\bm_\w+/g)); names.delete("m_index"); if (names.size) out.push([...names].map(x => x.slice(2))); }
+		return link.call(this, p);
+	};
+	HTMLCanvasElement.prototype.getContext = function (...a) { const gl = get.apply(this, a); if (gl?.linkProgram && !Object.hasOwn(gl, "linkProgram")) gl.linkProgram = function (p) { asked = true; try { return P.linkProgram.call(this, p); } finally { asked = false; } }; return gl; };
+});
+const fresh = async (page, name) => {
+	if (NOAHEAD) return []; const all = await page.evaluate(() => window.__late), files = new Map(), dir = new URL("../../shaders/", import.meta.url), count = {};
+	const text = async f => { const t = await readFile(new URL(f, dir), "utf8"); return t + (await Promise.all([...t.matchAll(/^#include "([^"]+)"/gm)].map(m => text(m[1])))).join("\n"); };
+	for (const f of await readdir(dir)) if (f.endsWith(".gdshader")) files.set(f, new Set((await text(f)).match(/\w+/g)));
+	for (const names of all) {   // 出てくる名前がいちばん足りているファイル。同じなら、小さい物
+		const [f, lack] = [...files].map(([f, w]) => [f, names.filter(x => !w.has(x)).length, w.size]).sort((a, b) => a[1] - b[1] || a[2] - b[2])[0], k = lack * 2 < names.length ? f : `shaders/ にない物 (${names.slice(0, 4).join(" ")})`; count[k] = (count[k] ?? 0) + 1;
+	}
+	const list = Object.entries(count).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n} 組`).join("、"); console.log(`${name}: 表になかった組 ${all.length} (${STALE} まで)${list && ": " + list}`);
+	return all.length > STALE ? [`表 (web/first.gz) が古く、読み込みが長くなる。次の1行で書き直して、コミットに入れる: node build/webtest/first.mjs build/web / 足りない描き方: ${list}`] : [];
+};
 // LEAN_BREAK=1: 描く版を1つだけ既定の版に見せかけて、わざと空にさせる。誤りが出て、落ちなければならない
 const spoil = page => process.env.LEAN_BREAK && page.addInitScript(() => {
 	const get = HTMLCanvasElement.prototype.getContext; let left = 2;   // 一組 (頂点と色)
@@ -53,11 +73,11 @@ const most = () => {
 	return o; };
 async function play(name, opts, drive) {
 	const browser = await launch(), ctx = await browser.newContext(opts); const page = await ctx.newPage(); const errors = [];
-	await spoil(page); await dull(page);
+	await late(page); await spoil(page); await dull(page);
 	await page.addInitScript(() => {   // 出口へ流れる音の大きさを 0.1 秒ごとに測る
 		// 触れるまでは page.evaluate を使わない。操作があったものと数えられ、ブラウザが音を通してしまう
 		addEventListener("pointerdown", () => { window.__touched ??= window.__loud.length; }, true);
-		const up = setInterval(() => { const s = document.getElementById("status"); if (document.readyState === "complete" && (!s || getComputedStyle(s).display === "none" || s.style.visibility === "hidden")) { clearInterval(up); console.log("UP"); } }, 100);
+		const up = setInterval(() => { const s = document.getElementById("status"); if (document.readyState === "complete" && (!s || getComputedStyle(s).display === "none" || s.style.visibility === "hidden")) { clearInterval(up); window.__began = true; console.log("UP"); } }, 100);
 		window.__ids = 0; for (const k of ["createBuffer", "createVertexArray"]) { const make = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function () { window.__ids++; return make.call(this); }; }
 		window.__loud = []; const join = AudioNode.prototype.connect;
 		AudioNode.prototype.connect = function (to, ...a) {
@@ -85,7 +105,7 @@ async function play(name, opts, drive) {
 	const [loud, still] = await page.evaluate(() => [window.__loud, window.__touched ?? 0]), top = a => a.length ? Math.max(...a.map(x => x[1])).toFixed(0) : "なし";
 	console.log(`${name}: 音 触れる前 最大 ${top(loud.slice(0, still))} dB (${loud[still - 1]?.[0]}) / 触れた後 1 秒 ${top(loud.slice(still, still + 10))} dB、その後 ${top(loud.slice(still + 10))} dB (${loud.at(-1)?.[0]})`);
 	if (loud.at(-1)?.[0] !== "running" || loud.slice(0, still).some(x => x[1] > -119)) errors.push("音: 触れる前は黙り、触れたら通ること");
-	errors.push(...await lean(page, name));
+	errors.push(...await lean(page, name), ...await fresh(page, name));
 	const used = most(); console.log(`${name}: いちばん使った時のメモリ ページ ${used.renderer?.toFixed(0) ?? "?"} MB、GPU ${used["gpu-process"]?.toFixed(0) ?? "?"} MB / 毎コマ作る頂点の入れ物 ${ids.toFixed(1)}`);
 	if (ids > IDS) errors.push(`メモリ: 毎コマ ${ids.toFixed(0)} 個の入れ物を作っている (${IDS} まで)。番号の表は縮まないので、待つだけでページのメモリが増える。変わらない板を毎コマ描き直していないか、ui/hud.gd の fresh を見る`);
 	if (name === "phone") for (const k in LIMIT) if (used[k] > LIMIT[k]) errors.push(`メモリ: ${k} が ${used[k].toFixed(0)} MB 使った (${LIMIT[k]} まで)。iPhone では、使いすぎるとページごと読み込み直される`);
