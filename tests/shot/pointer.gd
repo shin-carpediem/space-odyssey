@@ -9,6 +9,7 @@ func run(stage: ShotStage) -> void:
 	if on("石"): await crypt()
 	if on("外"): await field()
 	if on("鳥"): await fly()
+	for c in p.caves: if on({"crystal_hall": "氷", "canyon": "峡"}.get(c.song, "-")): await gate(c)
 	if on("桃"): await pink()
 func on(k: String) -> bool: return t.arg("ONLY") == "" or k in t.arg("ONLY").split(",")
 func sun(at: Vector3, high: float) -> void: var up := at.normalized(); var side := up.cross(Vector3.UP).normalized(); g.star.position = p.position + (up * sin(deg_to_rad(high)) + side * cos(deg_to_rad(high))) * 60000
@@ -43,7 +44,10 @@ func field() -> void:
 func pink() -> void:   # 桃色に光る背景で読めるか
 	var n: Node3D = p.ruins[0]; var far := n.position + n.basis.z * 400; var back := ColorRect.new(); back.color = Color(1, .45, .78); g.hud.add_child(back); g.hud.move_child(back, 0); back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await see("桃1遺構", far, n.position, 90); await see("桃2敵", n.position + n.basis.z * 25, n.position, 120); back.free()
-func nearest(d: Vector3) -> Vector3: return Pointer.door(p.ruins.reduce(func(a, b): return a if a.position.normalized().dot(d) > b.position.normalized().dot(d) else b))
+func nearest(d: Vector3) -> Vector3: return g.monsters.lairs(p).reduce(func(a, b): return a if a[0].normalized().dot(d) > b[0].normalized().dot(d) else b)[0]
+func gate(c: Cave) -> void:   # 洞窟の入口のそと。離れて正面、離れて横、うら、着いた所
+	var k: String = {"crystal_hall": "氷", "canyon": "峡"}[c.song]; sun(c.mouth, 50); var foot := func(far: float) -> Vector3: var d := (c.mouth + c.out * far).normalized(); return d * (p.R + p.wade(d))
+	await t.stand(foot.call(300.0)); await t.secs(4); await see(k + "1離れて正面", foot.call(300.0), c.mouth, 0, 0, 3); await see(k + "2離れて横を向く", foot.call(300.0), c.mouth, 70); await see(k + "3うら", foot.call(-220.0), c.mouth, 0, 0, 3); await see(k + "4着いた", foot.call(28.0), c.mouth, 0, 0, 3)
 func fly() -> void:
 	var n: Node3D = p.ruins[0]; var d := (n.position + n.basis.z * 1500).normalized(); sun(d, 45); await t.land(p, d) if g.mode == Game.Mode.FLY else t.stand(d * p.R); await t.boarded()
 	for q in [["鳥1前の遠く", 0.0], ["鳥2左", -80.0], ["鳥3背中側", 170.0]]:

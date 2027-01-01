@@ -291,6 +291,12 @@ func hit_near(at: Vector3, r: float, dmg: float, by := -1, crush := false) -> in
 
 # 向きの印を出す、起きている敵
 func threats(eye: Vector3) -> Array: return list.filter(func(f): return f.dying < 0 and not f.asleep and f.shown(eye))
+# 怪物の棲む決まった場所のうち、いま倒されていない所 [入口のまん中, 外への向き]。遺構と、Planet.dwellers に入っている空洞の全部。戻って来ていれば、また入る
+func lairs(p: Planet) -> Array:
+	var out := []; var fallen := list.filter(func(f): return f.dying >= 0).map(func(f): return f.ward)
+	for i in p.ruins.size(): if not p.scars.wards.has("%d:%d:%d" % [p.sys_id, p.body.index, i]): out.append([p.ruins[i].transform * Vector3(0, 6, Planet.HALL + 4), p.ruins[i].basis.z])
+	for i in p.dwellers.size(): var key := "cave:%d" % i; if key not in fallen and _clock >= _back.get(key, 0.0): out.append([p.dwellers[i][0].mouth, p.dwellers[i][0].out])
+	return out
 # 閉じた場所の矢印が指す一体。人 me と同じ場所にいる、いちばん近いもの
 func quarry(me: Vector3) -> Foe:
 	var best: Foe; var gap := INF
