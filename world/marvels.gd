@@ -55,7 +55,7 @@ static func look(p: Planet, cam: Vector3) -> void:
 # dir に置いた時の [足もとの高低差, 据える高さ]。置けない所と、高低差が most を超える所は INF
 static func _seat(p: Planet, k: Array, dir: Vector3, most: float) -> Vector2:
 	var no := Vector2(INF, 0); var h := p.natural_height(dir); var at := dir * (p.R + h); var r: float = k[1]
-	if h < p.sea + 6 or p.wonders.any(func(n): return n.position.normalized().angle_to(dir) < .9) or p.in_city(dir, r + 250) or p.ruin_near(at, r + 180) or p.doors.any(func(d): return d.position.distance_to(at) < r + 25): return no
+	if h < p.sea + 6 or p.wonders.any(func(n): return n.position.normalized().angle_to(dir) < .9) or p.in_city(dir, r + 250) or p.ruin_near(at, r + 180) or p.spared.any(func(d): return d.origin.distance_to(at) < r + 25): return no
 	var lo := h; var hi := h; var side := dir.cross(Vector3(.3, .8, .5)).normalized()
 	for q in 16:
 		var foot := p.natural_height((dir + side.rotated(dir, q * 5 * TAU / 16) * r * (.5 if q % 2 else .88) / p.R).normalized()); lo = minf(lo, foot); hi = maxf(hi, foot)

@@ -90,7 +90,7 @@ func run() -> void:
 		for i in 60:   # 滝つぼの中は、大岩のほかは自由に歩ける
 			var spot := Vector2.from_angle(i * 2.4) * (form.girth.x - 6) * sqrt(i / 60.0) + form.pool; if form.rocks.any(func(r): return spot.distance_to(Vector2(r.x, r.z)) < r.y + 1): continue
 			var at: Vector3 = way.call(spot.x, spot.y); if p.rocks.under(at) > p.R + p.water(at) - .7 and not who in open: open.append(who)
-		for i in p.doors.size(): if Falls.dug(p, p.doors[i].position.normalized()) != 0: sunk.append(i)
+		for i in p.spared.size(): if Falls.dug(p, p.spared[i].origin.normalized()) != 0: sunk.append(i)
 	check(p.pools.size() == 5 and shallow.is_empty(), "五つの滝すべてに、胸より深い滝つぼがある (%d、浅い %s)" % [p.pools.size(), shallow])
 	check(salty.is_empty(), "滝つぼのまわりの岸は海より高く、海の水が重ならない %s" % [salty])
 	check(slab.is_empty() and steep < 1.6, "滝つぼの水は岸の地面より低く、岸に崖ができない %s (いちばん急な所 %.2f、%s)" % [slab, steep, steepest])
@@ -156,29 +156,28 @@ func run() -> void:
 	check(dry.is_empty(), "滝の上の川の水面は、川底のすぐ上にある %s" % [dry.slice(0, 8)])
 	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
 	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.mesh.surface_get_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
-	var blocked := []   # 滝の岩が、扉や街の道にかかる所
+	var blocked := []   # 滝の岩が、あけておく所 (Planet.spared) や街の道にかかる所
 	for q in p.pools:
-		var rock: PackedVector3Array = q.node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var by: Array = p.doors.filter(func(d): return d.position.distance_to(q.node.position) < 400)
+		var rock: PackedVector3Array = q.node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var by: Array = p.spared.filter(func(d): return d.origin.distance_to(q.node.position) < 400)
 		for i in range(0, rock.size(), 5):
 			var o: Vector3 = q.node.transform * rock[i]
-			if p.in_city(o.normalized(), 4) or by.any(func(d): return d.position.distance_squared_to(o) < 64): blocked.append(q.node.get_meta("name")); break
-	check(blocked.is_empty() and p.doors.all(func(d): var u: Vector3 = d.position.normalized(); return Falls.dug(p, u) == 0 and absf(d.position.length() - p.R - p.natural_height(u)) < .1), "滝の岩は扉にも街の道にもかからず、扉は地面に立つ %s" % [blocked])
-	check(open.is_empty(), "滝つぼの水には入れる %s" % [open]); check(sunk.is_empty(), "扉は滝つぼに沈まない %s" % [sunk])
+			if p.in_city(o.normalized(), 4) or by.any(func(d): return d.origin.distance_squared_to(o) < 64): blocked.append(q.node.get_meta("name")); break
+	check(blocked.is_empty() and p.spared.all(func(d): var u: Vector3 = d.origin.normalized(); return Falls.dug(p, u) == 0 and absf(d.origin.length() - p.R - p.natural_height(u)) < .1), "滝の岩は、あけておく所にも街の道にもかからない %s" % [blocked])
+	check(open.is_empty(), "滝つぼの水には入れる %s" % [open]); check(sunk.is_empty(), "あけておく所は滝つぼに沈まない %s" % [sunk])
 	title = "山の谷と尾根"
-	# 街・遺構・扉・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない
+	# 街・遺構・あけておく所・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない
 	var still_ground := func(at: Vector3, r: float) -> bool: return range(9).all(func(q): var d := (at.normalized() + at.normalized().cross(Vector3(.3, .8, .5)).normalized().rotated(at.normalized(), q * TAU / 8) * (r if q else 0.0) / p.R).normalized(); return p.natural_height(d) == p._plain_height(d))
-	check(p.cities.all(func(c): return still_ground.call(c.center, Array(c._brink).min() - 2)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q.node == n) or p.pits.any(func(q): return q.dir.is_equal_approx(n.position.normalized())) or still_ground.call(n.position, n.get_meta("r"))) and p.doors.all(func(n): return still_ground.call(n.position, 6)), "街・遺構・扉・自然遺産の地面は削らない (滝つぼと、遺産の中の空洞は別)")
-	check(p.doors.all(func(n): return absf(n.position.length() - p.R - p.height(n.position.normalized())) < .01), "扉は地面に立つ")
+	check(p.cities.all(func(c): return still_ground.call(c.center, Array(c._brink).min() - 2)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q.node == n) or p.pits.any(func(q): return q.dir.is_equal_approx(n.position.normalized())) or still_ground.call(n.position, n.get_meta("r"))) and p.spared.all(func(n): return still_ground.call(n.origin, 6)), "街・遺構・あけておく所・自然遺産の地面は削らない (滝つぼと、遺産の中の空洞は別)")
 	var hidden := []
-	for n in p.wonders:   # 扉の足もと・まん中・まわりの真上に、岩も水もない
+	for n in p.wonders:   # あけておく所の真上に、岩も水もない
 		var rock: TriangleMesh = n.mesh.generate_triangle_mesh()
-		for i in p.doors.size():
-			var o: Node3D = p.doors[i]; if o.position.distance_to(n.position) > 300: continue
+		for i in p.spared.size():
+			var o := p.spared[i]; if o.origin.distance_to(n.position) > 300: continue
 			for q in [Vector3.ZERO, Vector3(2, 0, 0), Vector3(-2, 0, 0), Vector3(0, 0, 4.5), Vector3(0, 0, -3)]:
-				var at: Vector3 = n.basis.inverse() * (o.transform * q - n.position); var hit := rock.intersect_ray(Vector3(at.x, 1000, at.z), Vector3.DOWN)
+				var at: Vector3 = n.basis.inverse() * (o * q - n.position); var hit := rock.intersect_ray(Vector3(at.x, 1000, at.z), Vector3.DOWN)
 				if not hit.is_empty() and hit.position.y > at.y or Vector2(at.x, at.z).length() < n.get_meta("wall") + .6: hidden.append([i, n.get_meta("name")]); break
-	check(hidden.is_empty(), "扉は、自然遺産の岩や水に埋まらず、押し返す所にも入らない %s" % [hidden])
-	check([[0, Vector3(1044.09, 1075.86, -3720.28)], [15, Vector3(-898.43, 3284.29, -2154.40)], [17, Vector3(999.17, -2397.40, 3068.44)], [28, Vector3(-2586.16, -1437.64, -2735.44)], [30, Vector3(1349.44, 3492.62, -1483.77)], [47, Vector3(2388.32, 1623.26, -2798.82)]].all(func(q): return p.doors[q[0]].position.distance_to(q[1]) < .1), "扉を外へ出しても、ほかの扉の場所と番号は変わらない")
+	check(hidden.is_empty(), "あけておく所は、自然遺産の岩や水に埋まらず、押し返す所にも入らない %s" % [hidden])
+	check([[0, Vector3(1044.09, 1075.86, -3720.28)], [15, Vector3(-898.43, 3284.29, -2154.40)], [17, Vector3(999.17, -2397.40, 3068.44)], [28, Vector3(-2586.16, -1437.64, -2735.44)], [30, Vector3(1349.44, 3492.62, -1483.77)], [47, Vector3(2388.32, 1623.26, -2798.82)]].all(func(q): return p.spared[q[0]].origin.distance_to(q[1]) < .1), "あけておく所の場所と番号は、野の扉が立っていた時と変わらない")
 	var carved_n := 0; var high := 0; var wrong := 0; var tops := 0; var fell := 0.0
 	for i in 60000:
 		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var gone := p._untrod(d); var was := p._plain_height(d) - gone; var deep := p.cut(d) - gone - Falls.dug(p, d, p.worn(d))   # gone: 街の敷地が野山へ戻った分

@@ -1,6 +1,6 @@
 class_name Wounds extends Breakage
 # 星に立つ大きな物を、欠けて戻る物として受け持つ。何が立っているかを知るのはここで、欠け方は breakage.gd。
-# 自然遺産と、ほかの星の異物は初めから載せる。遺構も同じ。数の多い扉、水晶の柱と棚は、技がかかったときと、欠けた記録があるときだけ載せる
+# 自然遺産と、ほかの星の異物は初めから載せる。遺構も同じ。数の多い水晶の柱と棚は、技がかかったときと、欠けた記録があるときだけ載せる
 const SCAR := 2.6            # 洞窟の中で放った技が、壁や床の一か所を欠けさせる強さ (技の半径として)。跡の広さは、この三分の一ほど
 const INSIDE := 36           # 洞窟の中に残る跡の数の上限。外の崖が欠ける分を使いきらない
 const NEAR := 1500.0         # ここまで近づいた物は、狙いの線と最初の一撃に備えて、形を先に読んでおく
@@ -23,10 +23,9 @@ func _init(planet: Planet) -> void:
 	else: _marvels()
 	for i in p.ruins.size():   # 石室と列柱は欠けるだけで、参道の柱は半分まで折れる。狙いの線は、これまでどおり壁で決める
 		var n := p.ruins[i]; var body: MeshInstance3D = n.get_meta("body"); _node(name_of("ruin:%d" % i), body, n.transform * body.transform, 3.0, n.get_meta("posts"), 6).aim = false
-	for id: String in log.keys():   # 欠けた記録のある扉と柱
+	for id: String in log.keys():   # 欠けた記録のある柱
 		var what := id.trim_prefix(name_of("")).split(":"); var i := int(what[-1])
 		if not id.begins_with(name_of("")) or what.size() != 2 or i < 0: continue
-		if what[0] == "door" and i < p.doors.size(): _door(i)
 		if what[0] == "pillar" and p.gem and i < p.gem.pillars.size(): _pillar(i)
 
 # 地球の自然遺産
@@ -64,12 +63,6 @@ func _node(id: String, n: MeshInstance3D, at: Transform3D, most: float, posts :=
 func _turn() -> void: for q in _spun: var m: MeshInstance3D = q[1]; move(q[0], (m.get_parent() as Node3D).transform.orthonormalized() * m.transform)   # 遠くでは小さく見せているので (Marvels.look)、元の大きさで
 func ray(from: Vector3, dir: Vector3, far: float) -> Vector3: _turn(); return super(from, dir, far)
 
-# 野の扉。えぐれた地面と一緒に動くので、技がかかるたびに、いまの置き場所で載せ直す
-func _door(i: int) -> void:
-	var n := p.doors[i]; var id := name_of("door:%d" % i); var h: Host = hosts.get(id)
-	if h and (h.at == n.transform or h.task >= 0 or h in _healing): return
-	if h: drop(id); n.mesh = h.mesh
-	_node(id, n, n.transform, .9).low = maxf(p.R + p.natural_height(n.position.normalized()) - n.position.length(), 0)
 # 水晶の柱。見上げる峰と晶洞は欠けるだけで、ほかは中ほどから折れることがある
 func _pillar(i: int) -> void: _crystal(name_of("pillar:%d" % i), p.gem.pillars[i])
 func _crystal(id: String, q: Gem.Pillar) -> void:
@@ -93,7 +86,6 @@ func strike(at: Vector3, r: float, safe := Callable()) -> void:
 	if cave: cave.struck.emit(at, r); return
 	var hall := p._in_hall(at)
 	if not hall.is_empty() and hall[2] < Planet.HALL and hall[1].y < Planet.HALL_H: return   # 石室の中で放った技は、壁の外へ届かない
-	for i in p.doors.size(): if p.doors[i].position.distance_to(at) < r + 4: _door(i)
 	if p.gem:
 		var near := func(q: Gem.Pillar) -> bool: return Geometry3D.get_closest_point_to_segment(at, q.foot, q.foot + q.up * q.h).distance_to(at) < r + q.w
 		for i in p.gem.pillars.size(): if near.call(p.gem.pillars[i]): _pillar(i)

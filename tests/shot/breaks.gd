@@ -1,6 +1,6 @@
 extends RefCounted
 # 壊す技で一部が壊れた姿を、遊ぶときと同じ場所と仕組みで撮る。  ARGS='SHOW=遺産&WHO=ウルル' tests/shot/run.sh breaks 400
-# SHOW: 遺産 (WHO に名前)、異物 (WHO に星の名)、木、柱、棚、扉、遺構、跡 (浅い跡)、溝 (技の通り道)。 N は続けて当てる回数、AIM は最初に狙う所の番号、HEAL=1 で回復の技で戻る途中も
+# SHOW: 遺産 (WHO に名前)、異物 (WHO に星の名)、木、柱、棚、遺構、跡 (浅い跡)、溝 (技の通り道)。 N は続けて当てる回数、AIM は最初に狙う所の番号、HEAL=1 で回復の技で戻る途中も
 var t: ShotStage; var g: Game; var p: Planet
 var way := Vector3.ZERO   # 異物を見る側
 const REACH := 70.0   # 技が一度に壊す半径の上限 (Arcana.REACH)
@@ -22,7 +22,6 @@ func run(stage: ShotStage) -> void:
 		"木": await wood()
 		"柱": await pillar(true); await pillar(false)
 		"棚": await shelf()
-		"扉": await door()
 		"遺構": await ruin()
 		"跡": await marks()
 		"溝": await rents()
@@ -121,13 +120,6 @@ func near(name: String, q: Gem.Pillar, what: String) -> void:   # 欠けた角�
 	var b: Array = h.bites[-1]; print("%s: 欠け %d、半径 %s 秒" % [name, h.bites.size(), h.bites.map(func(c): return snappedf(c[1], .1))]); if b[2] < 0: b = h.bites[0]
 	var out: Vector3 = b[3].slide(b[0].normalized()).normalized(); var eye: Vector3 = b[0] + out.rotated(b[0].normalized(), .5) * (b[1] * 2 + q.w * 2 + 4); await snap(name + what, eye, b[0], maxf(b[0].length() - p.R - p.ground(eye.normalized()), 0))
 
-func door() -> void:
-	var sun: Vector3 = (g.star.position - p.position).normalized(); var n: MeshInstance3D = p.doors.reduce(func(a, b): return a if a.position.normalized().dot(sun) > b.position.normalized().dot(sun) else b); var up := n.position.normalized()
-	var at := n.position + n.basis.z * 9 + n.basis.x * 3; var to := n.position + up * 2.3; light(at, to); await view(at, to); await settle(); await snap("扉_0無傷", at, to)
-	p.grand.strike(to + n.basis.z * 2 + n.basis.x * 2, 14); await calm(); await t.secs(.3); await snap("扉_1その時", at, to); await t.secs(3); await snap("扉_2一度", at, to)
-	for i in 8: p.grand.strike(to + n.basis.z * 3 * (1 if i % 2 else -1) + n.basis.x * sin(i * 2.4) * 3, 40); await calm()
-	await t.secs(4); await snap("扉_3何度も", at, to); await snap("扉_3裏", n.position - n.basis.z * 7 + n.basis.x * 3, to); await back("扉", at, to)
-
 func ruin() -> void:
 	var n := p.ruins[0]; var up := n.basis.y; var w := p.grand; var way := n.position + n.basis.z * 120 + n.basis.x * 24; var to := n.position + n.basis.z * 70 + up * 7; light(way, to); await view(way, to, 6); await settle(); await snap("参道_0無傷", way, to, 6)
 	var ivy: Array = n.get_meta("ivy", []); var near := ivy.filter(func(q): return Vector2(q.x, q.y).length() < 50); var c: Vector2 = near[0] if near else Vector2(0, 44); var post := n.position + n.basis * Vector3(c.x, 8, c.y); var off := n.basis * Vector3(c.x, 0, c.y).normalized(); var close := post - up * 8 + off * 15
@@ -166,7 +158,7 @@ func rents() -> void:   # 三つの技の溝を、少し高い所から。一つ
 func shelf() -> void:   # 水晶の星の割れた棚。大きな物を一つ選んで、上から見下ろす
 	var all := []; var step := 2.0 / (1 << p.max_depth - 2)
 	for k in 6: for i in 12: all += Gem.ledges(p, Vector4i(k, p.max_depth - 2, i, i), -1 + i * step, -1 + i * step, step)
-	all = all.filter(func(x): return not p.ruin_near(x.origin, 190) and p.doors.all(func(d): return d.position.distance_to(x.origin) > 24)); var x: Transform3D = all.reduce(func(a, b): return b if b.basis.y.length() > a.basis.y.length() else a); var s := x.basis.y.length(); var up := x.origin.normalized()
+	all = all.filter(func(x): return not p.ruin_near(x.origin, 190) and p.spared.all(func(d): return d.origin.distance_to(x.origin) > 24)); var x: Transform3D = all.reduce(func(a, b): return b if b.basis.y.length() > a.basis.y.length() else a); var s := x.basis.y.length(); var up := x.origin.normalized()
 	var at := (x.origin + x.basis.x.normalized() * s * 2.4).normalized(); at *= p.R + p.ground(at); var to := x.origin + up * s * .2; light(at, to); await t.land(p, at.normalized()); await view(at, to, s * .7); await settle()
 	await snap("棚_0無傷", at, to, s * .7); var w := p.grand; var eye := at + up * s * .7
 	for i in 6:

@@ -1,9 +1,9 @@
 extends "res://tests/wounds.gd"
-# 壊す技で、木と岩、遺構、野の扉、水晶の柱が、かかった所だけ壊れて残りが立ち、回復の技で戻ること
+# 壊す技で、木と岩、遺構、水晶の柱が、かかった所だけ壊れて残りが立ち、回復の技で戻ること
 
 func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); g.fauna.wait = 1e9; g.monsters.wait = 1e9; w = earth.grand
-	await woods(); await marks(); await temple(); await gate(); await crystal()
+	await woods(); await marks(); await temple(); await town(); await crystal()
 
 func woods() -> void:
 	title = "木と岩"; await land(earth, meadow(earth, Planet.latlon(50, 60))); var st := earth.stumps
@@ -50,15 +50,10 @@ func volume(q: Mesh) -> float:
 	for i in range(0, f.size(), 3): sum -= f[i].dot(f[i + 1].cross(f[i + 2])) / 6
 	return sum
 
-func gate() -> void:
-	title = "野の扉"; var n := earth.doors[0]; var mesh := n.mesh; var up := n.position.normalized()
-	check(not w.hosts.has(w.name_of("door:0")), "当たるまでは、載せない")
-	w.strike(n.position + up * 3 + n.basis.z * 3, 12); await calm(); var h := host("door:0"); check(h != null and not h.bites.is_empty() and n.mesh != mesh and n.mesh.get_aabb().size.y > mesh.get_aabb().size.y * .8, "欠けるだけで、立っている")
-	check(earth.gate_near(n.position).size() == 2, "欠けても、くぐれる"); check(range(1, earth.doors.size()).all(func(i): return not w.hosts.has(w.name_of("door:%d" % i))), "離れた扉は、そのまま")
-	earth.dig(n.position + n.basis.x * 20, 40, 10); await until(earth.still, 6); w.strike(n.position + up * 3 + n.basis.z * 3, 12); await calm(); h = host("door:0"); check(h.at == n.transform and h.mid.distance_to(n.position) < 6, "地面が下がれば、欠けも扉に付いて動く")
-	w.heal(n.position, 1500, 0); w.heal(n.position, 1500, 1); await calm(); check(n.mesh == mesh, "戻る"); earth.fill(n.position, 3000, .1); await until(earth.still, 5)
+func town() -> void:
+	title = "街"
 	for c in earth.cities.slice(0, 3): w.strike(c.origin(), 200)
-	await calm(); check(w.hosts.keys().all(func(k): return k.split(":")[2] in ["wonder", "ruin", "door"]), "街の扉や建物は、載らない")
+	await calm(); check(w.hosts.keys().all(func(k): return k.split(":")[2] in ["wonder", "ruin"]), "街の建物は、載らない")
 
 func crystal() -> void:
 	title = "水晶の柱"; var p := planet("エウロパ")

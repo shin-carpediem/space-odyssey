@@ -1,8 +1,8 @@
 """地球の山に、水が刻んだ谷と尾根を作る。山の並び (world/planet.gd の _plain_height) の上に雨を流し、削れた深さだけを書き出す。
   uv run --with numpy --with scipy --with numba python -I world/ridges.py
   world/ridges.bin   削れた深さの地図 (緯度経度。world/planet.gd の cut が読む)
-頂のまわり・海辺・平野・街・遺構・扉・自然遺産の地面は削らない (頂のまわりだけは、浅くなら削る)。谷は外へ下るように刻み、水の抜けなくなった所は埋め戻すので、出口のない穴は増えない。
-_plain_height か、街・遺構・扉・自然遺産の場所が変わったら、作り直す。"""
+頂のまわり・海辺・平野・街・遺構・あけておく所・自然遺産の地面は削らない (頂のまわりだけは、浅くなら削る)。谷は外へ下るように刻み、水の抜けなくなった所は埋め戻すので、出口のない穴は増えない。
+_plain_height か、街・遺構・あけておく所・自然遺産の場所が変わったら、作り直す。"""
 import heapq, json, subprocess, tempfile, zlib
 from pathlib import Path
 import numpy as np
@@ -30,7 +30,7 @@ func go():
 	var keep := []
 	for c in p.cities: keep.append([c.center.x, c.center.y, c.center.z, c.radius + 180])
 	for n in p.ruins: keep.append([n.position.x, n.position.y, n.position.z, 130])
-	for n in p.doors: keep.append([n.position.x, n.position.y, n.position.z, 12])
+	for n in p.spared: keep.append([n.origin.x, n.origin.y, n.origin.z, 12])
 	for n in p.wonders: keep.append([n.position.x, n.position.y, n.position.z, n.get_meta("r") + 8])
 	FileAccess.open("%(dir)s/keep.json", FileAccess.WRITE).store_string(JSON.stringify(keep, "", true, true))
 	var q := FileAccess.get_file_as_bytes("%(dir)s/ask.bin").to_float32_array(); var n := q.size() / 3; var out := PackedFloat32Array(); out.resize(n)

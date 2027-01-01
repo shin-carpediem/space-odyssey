@@ -1,5 +1,5 @@
 class_name Upland
-# 滝の崖の後ろと両脇の土地: 崖の高さまで地面を上げて、まわりの斜面へ下ろす。どこから先を上げないか (街・扉・遺構・ほかの遺産) も受け持つ。
+# 滝の崖の後ろと両脇の土地: 崖の高さまで地面を上げて、まわりの斜面へ下ろす。どこから先を上げないか (街・遺構・あけておく所・ほかの遺産) も受け持つ。
 # 崖の正面のすぐ奥では上げない。遠くの地面は目が粗く、上げた角が滝の前へはみ出す。そこは cascade.gd の岩がふさぐ
 const HIDE := Vector2(26, 44)   # 崖の縁から奥へ、上げ始める所と、上げきる所
 
@@ -15,8 +15,8 @@ static func raised(form: Cascade, keep: Array, v: Vector2, h: float) -> float:
 	var land := form.summit(v) + .5 * smoothstep(.1, .5, side); var bank := form.valley(v)
 	return lerpf(h + maxf(land - h, 0) * w, land, (1 - bank) * w)   # 川筋だけは、元の地面が高くても掘る
 
-# 上げてはならない所: [x, z, 半径]。扉の場所が決まってから集める
+# 上げてはならない所: [x, z, 半径]。あけておく所が決まってから集める
 static func kept(p: Planet, n: Node3D) -> Array:
-	var all := p.cities.map(func(c): return [c.center * p.R, c.radius + 15]) + p.ruins.map(func(q): return [q.position, 105.0]) + p.doors.map(func(q): return [q.position, 9.0])
+	var all := p.cities.map(func(c): return [c.center * p.R, c.radius + 15]) + p.ruins.map(func(q): return [q.position, 105.0]) + p.spared.map(func(q): return [q.origin, 9.0])
 	for q in p.wonders: if q != n: all.append([q.position, q.get_meta("r") + 8.0])
 	return all.filter(func(q): return q[0].distance_to(n.position) < 1000).map(func(q): var l: Vector3 = n.basis.inverse() * (q[0] - n.position); return Vector3(l.x, l.z, q[1]))

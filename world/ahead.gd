@@ -7,6 +7,7 @@ const SPECK := .01           # 見かけの大きさ (差し渡し / 隔たり)�
 const PLAIN := .04           # これより大きければ、支度を急ぐ。裏で地面を作っていても待たない
 const HOLD := .12            # これより大きければ、支度がすまなくても描く。差し渡し 130 m の遺構なら 1100 m 手前。ふつうは、そこへ着くより何秒も前に支度がすむ
 const HEAD := 2500            # 裏に頼んでから、本物を描くまでの ms。混んだ機械では、でき上がりに 1 秒を超える。できる前に描くと、残りを待たされる
+const SOAK := 900             # 一気に移る時に、裏に頼んでから描くまでの ms。画面を隠しているので、ふつう (HEAD) ほどは待たない
 const LOOKS := 12            # 一コマに、星ごとに見直す物の数
 static var busy := true       # 隕石と氷の支度 (magic/crash.gd) を待たせるか。始めてすぐ見回すのがいちばん多いので、空が先
 static var _made := {}       # 作った描き方: 材質 (捨てると描き方も捨てられる)
@@ -43,10 +44,24 @@ func _init(planets: Array[Planet], star: Node3D, eye: Vector3) -> void:   # eye 
 	for k in sky: _todo[k] = [sky[k], true]
 	for k in rest: if not sky.has(k): _todo[k] = [rest[k], false]
 
-# 一気に別の所へ移った時 (扉) に呼ぶ。いちどに見える物を一コマで作らず、大きく見える物から一つずつ出す。地面は隠さない
-func hop() -> void:
-	_late = 30; Fx.Pace.calm = 0   # 移った先を初めて描く一コマは、それだけで長い。支度の板を重ねない
+# 一気に別の所へ移った時 (core/travel.gd) に呼ぶ。いちどに見える物を一コマで作らず、大きく見える物から一つずつ出す。地面は隠さない
+func hop(p: Planet, at: Vector3) -> void:   # at は、移った先の目 (世界の座標)
+	_gather(p, at); _late = 30; Fx.Pace.calm = 0   # 移った先を初めて描く一コマは、それだけで長い。支度の板を重ねない
 	for own in _held.values(): for h in own[1]: if is_instance_valid(h[0]) and h[2].any(func(k): return not _made.has(k)): h[0].layers = 0
+
+# 滝の水煙のように近くでしか描かない物も、一気に移ると、着いたコマにいちどに出る。そこで見える分を、支度を待つ物の列に足す
+var _near := {}              # 足した節
+func _gather(p: Planet, at: Vector3) -> void:
+	for c in p.wonders:
+		if (p.position + c.position).distance_to(at) > 3000: continue
+		for n in [c] + c.find_children("*", "GeometryInstance3D", true, false):
+			if not n is GeometryInstance3D or n.visibility_range_end == 0 or _near.has(n) or _mesh(n) == null: continue
+			var mid: Vector3 = n.global_transform * _mesh(n).get_aabb().get_center(); if mid.distance_to(at) > n.visibility_range_end + _span(n): continue
+			_near[n] = true; var keys := []
+			for q in _mats(n):
+				var k := _key(q, not n is MeshInstance3D); if _made.has(k) or k in keys: continue
+				keys.append(k); _todo.get_or_add(k, [q, false])
+			if keys: var own: Array = _held.get_or_add(p, [0.0, []]); own[0] = maxf(own[0], _span(n)); own[1].append([n, n.layers, keys, _span(n), null if n is MultiMeshInstance3D else mid - p.global_position, [[n, n.layers]]])
 
 static func _shines(n: GeometryInstance3D) -> bool:
 	return Shape.glows(n) or _mats(n).any(func(m): return m.emission_enabled if m is BaseMaterial3D else _bright(m.shader) and m.get_shader_parameter("emit") != 0)
@@ -94,27 +109,39 @@ func tick(cam: Camera3D, planets: Array[Planet], dt: float) -> void:
 			if lack.is_empty() or look > HOLD and _late == 0: for q in h[5]: if is_instance_valid(q[0]) and q[0].layers != q[1]: q[0].layers = q[1]
 			if lack.is_empty(): own[j] = own[-1]; own.pop_back(); continue
 			if look > SPECK: for k in lack: _due[k] = maxf(look, _due.get(k, 0.0))
-	if is_instance_valid(_plate):
-		_shown += 1
-		if _shown > 3: _plate.queue_free()   # 描き終わった板を片づける
+	_wane()
 	for k in _due.keys(): if not _todo.has(k): _due.erase(k)
 	if _late and _due.is_empty(): _late -= 1
 	busy = not _todo.is_empty() and (not _due.is_empty() or _todo[_todo.keys()[0]][1])
 	if not busy or Crash.rush and _late == 0: return   # 技のあいだは、技の支度だけ。一気に移った先の物は、消えたままにしない
-	if _due and _ask(cam): return
+	if _due and _ask(cam, _due.keys() if _late == 0 else _wanting(_due.keys()).slice(0, 1)): return   # 一気に移る時は、頼むのも一つずつ。まとめると、頼むだけで 1 秒を超える
 	var k: Array = _due.find_key(_due.values().max()) if _due else _todo.keys()[0]
+	if _late and _due:   # 先に頼んだ物から。できる前に描くと、画面が止まって待たされる
+		if Prewarm.able() and not _wanting(_due.keys()).is_empty(): return
+		k = _due.keys().reduce(func(a: Array, b: Array) -> Array: return b if _asked.get(b, 0) < _asked.get(a, 0) else a)
+		if Time.get_ticks_msec() - _asked.get(k, -HEAD) < SOAK: return
 	if _late == 0 and Time.get_ticks_msec() - _asked.get(k, -HEAD) < HEAD: return
-	if _due.get(k, 0.0) < PLAIN and planets.any(func(p): return not p._crew.is_empty()) or not _pace.ready(dt, 2 if _late else 5 if _todo[k][1] else 10): return   # 始まりの地面が先
-	if _late == 0 and not _todo[k][1] and _todo[k][0] is ShaderMaterial and not _half.has(k): _half[k] = Prewarm._copy(_todo[k][0], "render_mode depth_test_disabled;"); _put(cam, [k], func(_m): return _half[k]); return   # 色と奥行きを一コマで組み立てると、1 秒を超える
+	if not Planet.haste and _due.get(k, 0.0) < PLAIN and planets.any(func(p): return not p._crew.is_empty()) or not _pace.ready(dt, 2 if _late else 5 if _todo[k][1] else 10): return   # 始まりの地面が先
+	if not _todo[k][1] and _todo[k][0] is ShaderMaterial and not _half.has(k): _half[k] = Prewarm._copy(_todo[k][0], "render_mode depth_test_disabled;"); _put(cam, [k], func(_m): return _half[k]); return   # 色と奥行きを一コマで組み立てると、1 秒を超える
 	_lay(cam, [k]); _half.erase(k)
 
 # 見え始めた物の描き方を、ブラウザの裏で組み立てさせる (prewarm.gd の also と同じ仕組み)。大きく見えるまでは隠してあるので、その間にできあがる。頼んだコマなら真
-func _ask(cam: Camera3D) -> bool:
-	var some := _due.keys().filter(func(k): return not _asked.has(k) and _todo[k][0] is ShaderMaterial); if some.is_empty() or is_instance_valid(_plate): return false
-	if not Prewarm.able(): for k: Array in some: _asked[k] = -HEAD
-	if _asked.has(some[0]): return false
-	_put(cam, some, Prewarm.marked); for k: Array in some: _asked[k] = Time.get_ticks_msec()
+func _wanting(keys: Array) -> Array: return keys.filter(func(k): return not _asked.has(k) and _todo.has(k) and _todo[k][0] is ShaderMaterial)
+func _ask(cam: Camera3D, keys: Array) -> bool:
+	var some := _wanting(keys); if some.is_empty() or is_instance_valid(_plate): return false
+	if not Prewarm.able():
+		for k: Array in some: _asked[k] = -HEAD
+		return false
+	_put(cam, some, Prewarm.marked); _shown = 2; for k: Array in some: _asked[k] = Time.get_ticks_msec()   # 頼むだけなら、一度描けばよい
 	return true
+
+# まだ行かない所 (at、世界の座標) で見える物を、先に頼んでおく。地図で指している間に、毎コマ呼ぶ
+func soon(cam: Camera3D, p: Planet, at: Vector3) -> void:
+	_wane(); _gather(p, at); if is_instance_valid(_plate) or not _held.has(p): return
+	var keys := []; for h: Array in _held[p][1]: if _look(p, h[3], h[4], at) > SPECK: keys.append_array(h[2])
+	_ask(cam, _wanting(keys.filter(func(k): return not _made.has(k))).slice(0, 1))
+func _wane() -> void:   # 描き終わった板を片づける
+	if is_instance_valid(_plate): _shown += 1; if _shown > 3: _plate.queue_free()
 
 # 始まりに必ず使う分 (空、遠くで光る物) は、読み込みの画面の下で描かれる初めの一コマに、まとめて描く。始まってから作ると、最初の6秒に短い停止が並ぶ。元の文は先に頼んである (web/first.gz) ので、読み込みは延びない
 func open(cam: Camera3D) -> void: _lay(cam, _todo.keys().filter(func(k): return _todo[k][1]))

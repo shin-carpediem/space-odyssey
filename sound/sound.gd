@@ -210,7 +210,7 @@ func _walk(dt: float) -> void:
 	var pace := minf(moved / maxf(dt, .001), w.vel.length())   # 地面が沈んだり盛り上がったりして動かされるだけなら、足音はしない
 	# 頭の揺れ (約 0.57 秒で一往復) の底で足が着く。歩幅は約 4m なので、走る速さでは昇りきった所でも、もう一方の足が着く
 	var beat := floori((Walker.sway() + PI / 2) / PI); var lands := beat != _beat if pace > 10 else beat >> 1 != _beat >> 1; _beat = beat
-	if moved > 4: _air = 0; return   # 扉をくぐったなど
+	if moved > 4: _air = 0; return   # 地図から移ったなど
 	if not w.grounded: _air += dt; return
 	if _air > .2: _air = 0; _step(at, 1.4); return   # 着地
 	_air = 0

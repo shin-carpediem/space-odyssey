@@ -55,7 +55,7 @@ const MOON := Vector3(-.26, .89, .37)       # 青空にうっすら見える月�
 var crypt := 0.0   # 神殿のまわりの薄暗さ 0〜1。main が毎コマ入れる
 var shelter := 0.0   # 石室の奥にいる度合い 0〜1。同上。中の暗さは石の側 (shaders/crypt.gdshaderinc) が作るので、ここでは外の景色を変えない
 # どこに立っても日中にする。太陽は空に止まっていて、その土地から見た高さが LOW〜HIGH を外れる所でだけ、遅れずについてくる。だから歩く間、影は動かない。
-# 扉や地図で遠くへ移ったら (leap) MID に置き直す。幅のまん中なので、着いた街を歩き回るあいだも動かない。up: 立つ所の上向き、to: いまの太陽の向き
+# 地図で遠くへ移ったら (leap) MID に置き直す。幅のまん中なので、着いた街を歩き回るあいだも動かない。up: 立つ所の上向き、to: いまの太陽の向き
 const LOW := .574; const MID := .743; const HIGH := .883   # 高さの正弦。35°、48°、62°
 static func daylit(up: Vector3, to: Vector3, leap := false) -> Vector3:
 	var e := up.dot(to); if not leap and e >= LOW and e <= HIGH: return to
@@ -159,7 +159,7 @@ var _dry := randf_range(CLEAR.x, CLEAR.y); var _pour := -1.0; var _sky_at := Vec
 var _damp := 1.0                # 時計の進む速さ。1 なら、全体の 1 割ほどが雨
 func shower(p: Planet, at: Vector3, dt: float) -> float:
 	var leap := at.distance_to(_eye) > 300; _eye = at
-	if leap: rain = 0   # 扉や地図で移った先では、前の土地の雨を引きずらない
+	if leap: rain = 0   # 地図で移った先では、前の土地の雨を引きずらない
 	if leap or at.distance_to(_sky_at) > ROAM:
 		_sky_at = at; if _pour >= 0: _pour = -1; _dry = randf_range(CLEAR.x, CLEAR.y)
 		_dry = maxf(_dry, ARRIVED)

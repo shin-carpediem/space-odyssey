@@ -36,8 +36,8 @@ const LAMP := Color(1.9, .72, .13, 1)   # LOW の割れ目の奥にともる、�
 const LOW_SLAB := 2.1; const HIGH_SLAB := 1.0      # 割れた区画の傾きの大きさ
 const LOW_PEAK := .45; const HIGH_PEAK := .85     # 山の高さ
 const LOW_CRACK := 11.0; const HIGH_CRACK := 6.0   # 割れ目の光が届く幅 (m)
-const CROWN := Vector3(.4168, .5708, .7074)        # HIGH のまん中。扉と遺構から離れた陸で、日が低く、片側は夜にかかる。木星はいつも地平の下
-const DOOR := Vector3(.2430, .8724, .4241)          # 峰の土地に前からある扉の候補地。扉はここから渦を巻いて立てる所を探す (Planet._settle_door) ので、まわりの地面だけは変えず、同じ所に立たせる
+const CROWN := Vector3(.4168, .5708, .7074)        # HIGH のまん中。あけておく所と遺構から離れた陸で、日が低く、片側は夜にかかる。木星はいつも地平の下
+const DOOR := Vector3(.2430, .8724, .4241)          # 峰の土地に前からある、あけておく所の候補地。ここから渦を巻いて所を決める (Planet._settle_spot) ので、まわりの地面だけは変えず、同じ所に決めさせる
 const FROM := .765; const FULL := .945             # まん中との向きの近さ (cos)。ここから変わり始め、ここで変わりきる。半径およそ 900m と 430m
 # HIGH の重み 0〜1。shaders/gem.gdshaderinc の gem_bloom と同じ式
 static func bloom(d: Vector3) -> float: return smoothstep(FROM, FULL, d.dot(CROWN) + .0175 * (sin(d.x * 23 + d.y * 11) + sin(d.z * 19 - d.x * 13)))
@@ -180,7 +180,7 @@ const HERD := 90         # HIGH に立つ束の候補の数
 func _bunch(p: Planet, r: RandomNumberGenerator, dir: Vector3, i: int, size: float, grand: bool, way: Dictionary, at: Array) -> void:
 	var turn := r.randf() * TAU; var n := maxi(1, roundi((r.randi_range(6, 9) if grand else r.randi_range(3, 7)) * way.many)); var luck: Array = range(n * 4).map(func(_q): return r.randf())
 	var ground := dir * (p.R + p.natural_height(dir)); var first: int = 0 if way == LOW else LOW.shapes.size()
-	if p.ruin_near(ground, 190 + size * .5) or p.doors.any(func(d): return d.position.distance_to(ground) < 26 + size * .55): return
+	if p.ruin_near(ground, 190 + size * .5) or p.spared.any(func(d): return d.origin.distance_to(ground) < 26 + size * .55): return
 	var t := dir.cross(Vector3(.3, .8, .5)).normalized()
 	for j in n:
 		var k: int = (i + j) % way.shapes.size(); var s: Array = way.shapes[k]; var ball: bool = s[0] == 0; k += first
@@ -224,9 +224,9 @@ static func _cells(q: Pillar) -> Array:
 	return out
 func _enter(q: Pillar) -> void: for c in _cells(q): _near.get_or_add(c, []).append(q)
 
-# 地形の升 k に棚を並べ、押し返すようにする。遺構と参道、扉のまわりには出さない
+# 地形の升 k に棚を並べ、押し返すようにする。遺構と参道、あけておく所には出さない
 func shelve(p: Planet, k: Vector4i, at: Array, mesh: Mesh, root: Node3D) -> void:
-	at = at.filter(func(x): return not p.ruin_near(x.origin, 190) and p.doors.all(func(d): return d.position.distance_to(x.origin) > 24)); if at.is_empty(): return
+	at = at.filter(func(x): return not p.ruin_near(x.origin, 190) and p.spared.all(func(d): return d.origin.distance_to(x.origin) > 24)); if at.is_empty(): return
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = at.size(); shelves[k] = []
 	for i in at.size():
 		mm.set_instance_transform(i, at[i]); var s: float = at[i].basis.y.length(); var q := Pillar.new(); q.foot = at[i].origin; q.up = at[i].basis.y / s; q.h = s * SHELF; q.w = s * .95; q.flat = true; q.at = at[i]; q.slot = i; q.many = mm; q.root = root; _enter(q); shelves[k].append(q)

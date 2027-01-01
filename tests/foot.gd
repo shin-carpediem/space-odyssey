@@ -40,13 +40,13 @@ func run() -> void:
 	Ahead._made.clear(); await boot(false, false); home = planet("地球"); held = g.ahead._held[home][1].duplicate(); await boarded()
 	var left: int = g.ahead._todo.size()
 	g.ahead._due[g.ahead._todo.keys()[0]] = 1.0; g.magic._spell_t = 2.0; await frames(40); check(Crash.rush and g.ahead._todo.size() == left, "技のあいだは、空や遺構の支度を止める"); check(await until(func(): return not Crash.rush and g.ahead._todo.size() < left, 10), "技が終われば、続ける")
-	g.ahead.hop(); await fly_at(home, Vector3.UP, 1000)
+	g.ahead.hop(g.near, g.cam.global_position); await fly_at(home, Vector3.UP, 1000)
 	var now := func() -> Array: return held.filter(func(h): return Ahead._look(home, h[3], h[4], g.cam.global_position) > Ahead.SPECK)
 	var bare := func() -> Array: return held.filter(func(h): return h[0].layers != 0 and h[2].any(func(k): return not Ahead._made.has(k)) and (g.cam.global_position - home.global_position - h[4]).length() < 6000)
 	check(bare.call().is_empty() and now.call().any(func(h): return h[0].layers == 0), "一気に移った先では、描き方のない物を、いちどに出さない %s" % [bare.call().map(func(h): return h[0].name)])
 	check(await until(func(): return now.call().all(func(h): return h[0].layers == h[1]), 20) and g.cam.get_children().filter(func(n): return n is MeshInstance3D and n.position.z == -Ahead.FAR).size() < 3, "移った先でも、支度がすめば、どれも描く")
 	title = "隠した物"; var bring := func() -> void: for own in g.ahead._held.values(): for h in own[1]: if is_instance_valid(h[0]): h[0].layers = h[1]
-	var fresh := func() -> void: bring.call(); Ahead._made.clear(); g.ahead = Ahead.new(g.planets, g.star, g.cam.global_position); g.ahead.hop(); g.ahead._late = 0
+	var fresh := func() -> void: bring.call(); Ahead._made.clear(); g.ahead = Ahead.new(g.planets, g.star, g.cam.global_position); g.ahead.hop(g.near, g.cam.global_position); g.ahead._late = 0
 	await fly_at(home, Vector3.UP, 1000); bring.call(); planet("金星"); g.ahead = Ahead.new(g.planets, g.star, g.cam.global_position); var rock: MeshInstance3D = home.wonders.filter(func(n): return n.get_meta("name") == "ウルル")[0]; var odd: Array = g.planets.filter(func(p): return p != home).map(func(p): return p.wonders.filter(func(n): return n.mesh.get_surface_count() > 0 and not Ahead._shines(n)).map(func(n): return [p, n])).reduce(func(a, b): return a + b, []); var gear: MeshInstance3D = odd[0][1]; var whole := rock.mesh; var seat := gear.basis
 	gear.basis = seat * .02; fresh.call(); gear.basis = seat; g.magic._spell_t = 99.0; Crash.rush = true; check(rock.layers == 0 and gear.layers == 0, "支度の前は、どちらも隠してある")
 	check(g.ahead._held[odd[0][0]][1].any(func(h): return h[0] == gear and h[3] >= gear.mesh.get_aabb().size.length() * .99), "点の大きさの時に隠しても、元の大きさで測っておく")
@@ -54,10 +54,10 @@ func run() -> void:
 	check(await until(swapped, 12) and rock.layers == 0, "隠している間に技が当たって、形が差し替わる"); g.magic._spell_t = 0.0
 	await fly_at(home, rock.position.normalized(), 900); check(await until(func(): return rock.layers != 0, 20), "差し替わった形も、近づけば必ず現れる")
 	await fly_at(odd[0][0], gear.position.normalized(), 5000); check(await until(func(): return gear.layers != 0, 20), "点の大きさの時に隠した異物も、元の大きさで見える所まで近づけば必ず現れる")
-	fresh.call(); await until(func(): return g.planets.all(func(p): return p._crew.is_empty()), 20); Fx.Pace.calm = 99; g.ahead.hop(); g.ahead._due[g.ahead._todo.keys()[0]] = 1.0; var before: int = g.ahead._todo.size(); g.ahead.tick(g.cam, g.planets, 0.0)
+	fresh.call(); await until(func(): return g.planets.all(func(p): return p._crew.is_empty()), 20); Fx.Pace.calm = 99; g.ahead.hop(g.near, g.cam.global_position); g.ahead._due[g.ahead._todo.keys()[0]] = 1.0; var before: int = g.ahead._todo.size(); g.ahead.tick(g.cam, g.planets, 0.0)
 	check(before > 0 and g.ahead._todo.size() == before, "一気に移った瞬間の一コマには、支度を重ねない"); check(await until(func(): return g.ahead._todo.size() < before, 5), "その後は、支度を続ける")
 	var wood: MeshInstance3D = home.wonders.filter(func(n): return n.get_meta("name") == "レッドウッド")[0]; var kin := [wood] + wood.get_children().filter(func(c): return c is MeshInstance3D and c.visibility_range_end == 0); var torn := [0]
-	await fly_at(home, -wood.position.normalized(), 1500); fresh.call(); await fly_at(home, wood.position.normalized(), 300); g.ahead.hop(); check(kin.all(func(c): return c.layers == 0), "巨木の森は、支度の前は幹も葉も隠してある")
+	await fly_at(home, -wood.position.normalized(), 1500); fresh.call(); await fly_at(home, wood.position.normalized(), 300); g.ahead.hop(g.near, g.cam.global_position); check(kin.all(func(c): return c.layers == 0), "巨木の森は、支度の前は幹も葉も隠してある")
 	check(await until(func(): torn[0] += int(kin.any(func(c): return c.layers == 0) and kin.any(func(c): return c.layers != 0)); return kin.all(func(c): return c.layers != 0), 20) and torn[0] == 0, "巨木の森は、幹と葉がそろって現れる (片方だけのコマ %d)" % torn[0])
 
 func here_() -> Vector3: return g.walker.pos - earth.position
@@ -139,35 +139,6 @@ func creatures() -> void:
 func town() -> void:
 	title = "街"
 	var c = earth.cities[0]
-	check(earth.doors.size() >= 20 and earth.doors.size() % 2 == 0, "街の外にも扉が何十も %d" % earth.doors.size())
-	for i in 2:
-		var d := earth.doors[i]
-		await stand(d.position + d.basis.z * 2); await frames(2)
-		var pet := Creature.new(Species.of("earth").filter(func(q): return q.name == "イヌ")[0], g.walker.pos - g.near.position + d.basis.x * 1.5, d.basis.z, 1.0); earth.add_child(pet); g.fauna.planet = earth; g.fauna.list.append(pet); await frames(1)   # 動物がそばにいても
-		check(g.prompt().contains("扉をくぐる"), "野の扉の案内 " + g.prompt())
-		await tap(KEY_F); await frames(3)
-		check((g.walker.pos - g.near.position).distance_to(earth.doors[i ^ 1].position) < 12 and earth.gate_near(g.walker.pos - g.near.position).is_empty(), "野の扉は相方の前へ出る")
-		check(g.alt < 6, "地面の上に出る %.1f" % g.alt)
-	var shut := []; var astray := []
-	for i in earth.doors.size():   # どの扉にも、少し離れた所から歩いて入れ、相方の前へ出る
-		var d := earth.doors[i]
-		for again in 2:
-			if again: await settled(earth)   # 歩いている途中で、裏の糸の作った岩が行く手に現れると、手間取る。まわりがそろってから、もう一度だけ歩く
-			await stand(d.position + d.basis.z * 20)
-			for k in 8:
-				if g.prompt().contains("扉をくぐる"): break
-				await look(d.position); await hold([KEY_W, KEY_SHIFT], .3)
-			if g.prompt().contains("扉をくぐる"): break
-		if not g.prompt().contains("扉をくぐる"): shut.append(i); continue
-		await tap(KEY_F); await frames(2)
-		if (g.walker.pos - g.near.position).distance_to(earth.doors[i ^ 1].position) > 6: astray.append(i)
-	check(shut.is_empty() and astray.is_empty(), "すべての扉に歩いて入れ、相方のすぐ前へ出る (入れない %s / それる %s)" % [shut, astray])
-	var hid := earth.doors[5]   # 高い山の真裏にある扉。前は見えない壁で近づけなかった
-	await stand(hid.position + hid.basis.z * 40)
-	for i in 14:
-		if g.prompt().contains("扉をくぐる"): break
-		await look(hid.position); await hold([KEY_W], .7)
-	check(g.prompt().contains("扉をくぐる"), "山の真裏の扉へ歩いて着ける %.1f m" % (g.walker.pos - g.near.position).distance_to(hid.position))
 	var sangay := Vector3(-.202664, .034899, -.978626).normalized()   # 前にサンガイの山があった所の真裏
 	var by: City = earth.lots.filter(func(q): return q.distance(sangay) < q.radius)[0]
 	var rim := (sangay - by.center * sangay.dot(by.center)).normalized(); await stand((by.center + rim * (by.distance(sangay) + 150) / earth.R).normalized() * earth.R)
@@ -188,29 +159,14 @@ func town() -> void:
 	check(c.vehicles.filter(func(v): return v.radius < 250).all(func(v): return not v.node.visible), "街を巡る乗り物も、跡の上には来ない")
 	earth.fill(c.center * earth.R, 400); await until(func(): return earth.still(), 10); await frames(3)
 	check(c.people.any(func(p): return p.node.visible), "大地が戻れば、住人も戻る")
-	var d0 := earth.doors[0]; var top := d0.position.length()
-	earth.dig(d0.position, 60, 20); await until(func(): return earth.still(), 10); await frames(2)
-	check(d0.position.length() < top - 5, "足元をえぐられた扉は、地面まで下がる"); earth.fill(d0.position, 80)
 	await stand(c.at(17, 60).origin)
-	check(await until(func(): return c.gates.size() == 4, 3), "街ごとに扉が四つ")
-	var ends := {}
-	for i in 4:
-		await stand(c.at(c.gates[i].x, c.gates[i].y).origin); await frames(2)
-		var to: City = earth.gate_near((g.walker.pos - g.near.position))[0]; ends[to] = true
-		check(g.prompt().contains("扉をくぐる") and to != c, "扉の案内 " + g.prompt())
-		await tap(KEY_F); await frames(3)
-		check(to.distance((g.walker.pos - g.near.position).normalized()) < to.radius and said("扉を抜けた"), "扉をくぐると別の街に出る %s" % to.title)
-		check(earth.gate_near((g.walker.pos - g.near.position)).is_empty(), "出た先で、すぐまた扉に入らない")
-	eq(ends.size(), 4, "扉ごとに行き先が違う")
 	# 骨で動く体は、一つごとに頂点の写しを持つ。見えない街の分まで持つと、スマホのページが落ちる
 	var folk := func(q: City) -> Array: return q.people + q.rides.map(func(r): return r.who).filter(func(w): return w != null)
 	var full := func(q: City) -> bool: return folk.call(q).all(func(w): return w.body != null)
 	var bare := func(q: City) -> bool: return folk.call(q).all(func(w): return w.body == null)
 	await stand(c.at(17, 60).origin); check(await until(func(): return full.call(c) and earth.cities.all(func(q): return q == c or bare.call(q)), 20), "体を持つ住人は、いる街の分だけ")
 	var bones := g.find_children("*", "Skeleton3D", true, false).size(); check(bones < 250, "骨で動く体は、星系の全部で 250 より少ない (%d)" % bones)
-	var kin: Array = folk.call(c).map(func(w): return w.species.name); await stand(c.at(c.gates[0].x, c.gates[0].y).origin); var there: City = earth.gate_near(g.walker.pos - g.near.position)[0]
-	check(await until(func(): return full.call(there), 20), "扉に近づくと、くぐる前に、行き先の住人の体がそろう")
-	await tap(KEY_F); check(await until(func(): return bare.call(c) and full.call(there), 20), "去った街の体は片づける")
+	var kin: Array = folk.call(c).map(func(w): return w.species.name); var there: City = earth.cities[1]; await stand(there.at(17, 60).origin); check(await until(func(): return bare.call(c) and full.call(there), 20), "去った街の体は片づける")
 	await stand(c.at(17, 60).origin); check(await until(func(): return full.call(c), 20) and folk.call(c).map(func(w): return w.body.species.name) == kin, "戻れば、同じ住人が同じ所にいる")
 	await stand(c.at(17, 60).origin)
 	check(await until(func(): return not c.people.is_empty(), 3), "街ができる")

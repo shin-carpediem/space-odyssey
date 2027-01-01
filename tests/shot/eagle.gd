@@ -32,7 +32,7 @@ func _foot(p: Planet, who: String) -> Vector3:   # 岩のすぐ外の地面
 
 # 初めて来た人の状態で、東京のそとから始まり、WAIT 秒後に初めて鳥を呼ぶ。100 ms を超えたコマと、長い順の6つ
 func cold(t: ShotStage) -> void:
-	await t.boot(false, false); var g := t.g; Controls.touch = t.arg("TOUCH", "") != ""; g.monsters.wait = 1e9; var wait := float(t.arg("WAIT", "8")); var seen := []; var was := [Time.get_ticks_usec()]; var t0: int = was[0]
+	await t.boot(false, false); var g := t.g; g._eased = false; Controls.touch = t.arg("TOUCH", "") != ""; g.monsters.wait = 1e9; var wait := float(t.arg("WAIT", "8")); var seen := []; var was := [Time.get_ticks_usec()]; var t0: int = was[0]
 	var run_ := func(part: String, sec: float) -> void:
 		var end := Time.get_ticks_usec() + int(sec * 1e6)
 		while Time.get_ticks_usec() < end:

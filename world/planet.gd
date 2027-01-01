@@ -4,6 +4,9 @@ signal rang(what: String, at: Vector3, force: float, pitch: float)   # 星の上
 const RES := 24
 const W := RES + 3
 const MAX_PENDING := 20
+const RUSH := 60             # 隠して移る間に、一コマで地形を載せてよい長さ (ms)
+const HEAP := 20             # その時に、一コマで載せてよい枚数。先に作ってある分を 100 枚いちどに載せると、描く側が受け取るのを 0.6 秒待たされる
+static var haste := false   # 画面を隠して移っている間か (core/travel.gd)。一コマが少し長くても、早くそろえる
 const AXES := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
 static var indices := PackedInt32Array()
 static var detail_tex: ImageTexture; static var detail_img: Image   # 同じむらを、名のある山の裾の色 (wonders.gd) も読む
@@ -34,7 +37,7 @@ var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)。ほか�
 var rocks: Footing           # 自然遺産と異物の上の、立つ面 (footing.gd)
 var pools: Array[Falls.Site] = []   # 地球の滝 (falls.gd)
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
-var doors: Array[MeshInstance3D] = []   # 街の外の扉。i と i^1 がつながる
+var spared: Array[Transform3D] = []   # あけておく所。前に野の扉が立っていた。いまは何もないが、まわりの地面、柱、家の並びがこれをよけて決まるので、場所と順番は変えない (変えると、前のセーブの傷跡が別の物に移る)
 var tree_mesh: Mesh
 var tree_forms := []         # 地球の木: [近景の形たち, 遠景の形たち]。ほかの星は空
 var rock_mesh: Mesh
@@ -48,14 +51,14 @@ var flower_mesh2: Mesh       # 色違いの花。半分ずつ咲く
 static var earth_mask := PackedByteArray()   # 360x180 の陸地マスク(Natural Earth, パブリックドメイン)
 static var ridge_at := PackedInt32Array()   # 地球の山を水が削った深さ (world/ridges.py が作る): 札の表と、札ごとの深さ
 static var ridge := PackedFloat32Array()
-var carved := false          # 街・遺構・扉・自然遺産の場所は、谷を刻む前の地形で決める。置き終えたら刻む
+var carved := false          # 街・遺構・自然遺産・あけておく所は、谷を刻む前の地形で決める。置き終えたら刻む
 const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75.0], ["カイロ", 29.5, 31.0], ["パリ", 48.0, 2.5], ["リオデジャネイロ", -21.5, -44.5], ["シドニー", -33.0, 149.5],
 	["モスクワ", 55.7, 37.6], ["デリー", 28.6, 77.2], ["北京", 39.9, 116.4], ["ロサンゼルス", 34.0, -118.2], ["ケープタウン", -33.5, 19.0], ["メキシコシティ", 19.4, -99.1],
 	["シンガポール", 1.3, 103.8], ["ナイロビ", -1.3, 36.8], ["ブエノスアイレス", -34.6, -58.4], ["バンクーバー", 50.5, -122.0], ["リマ", -12.0, -76.5], ["ラゴス", 7.0, 4.0],
 	["オークランド", -37.0, 174.8], ["パース", -32.0, 116.5], ["アンカレッジ", 61.5, -150.0], ["ノヴォシビルスク", 55.0, 83.0], ["ドバイ", 24.5, 54.5], ["レイキャビク", 64.5, -21.0]]   # 敷地の計画。番号は建物の並びと記録の鍵なので、消したり並べ替えたりしない
 const STANDING := ["東京", "ニューヨーク", "カイロ", "パリ", "リオデジャネイロ", "シドニー"]   # そのうち、街が建つもの。残りの敷地は野に返る
 var cities: Array[City] = []
-var lots: Array[City] = []      # 街の敷地の計画の全部。先頭から cities.size() 個だけに街が建つ (Themes.TOWNS。地球は STANDING)。残りは建てないが、遺構・扉・岩の並びと番号は、ずれないよう全部の敷地で決める
+var lots: Array[City] = []      # 街の敷地の計画の全部。先頭から cities.size() 個だけに街が建つ (Themes.TOWNS。地球は STANDING)。残りは建てないが、遺構・岩・あけておく所の並びと番号は、ずれないよう全部の敷地で決める
 var _city_c := PackedVector3Array()   # 街の中心と、敷地のならしが届く距離 (割合の二乗)。高さを調べるたびに全部の街を見るので、速く飛ばすため
 var _city_near := 0.0
 var scars: Scars
@@ -164,16 +167,16 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		Wonders.build(self); rocks = Footing.new(wonders, R)
 		for n in wonders: if Wonders.kind_of(n) == "氷河": glaciers.append(n.position)
 		_spare_feet()
-	if landable: _make_doors()
+	if landable: _spare_spots()
 	carved = body.map and not ridge_at.is_empty()
 	if body.theme == "earth":
-		_free_doors()
-		for n: Node3D in wonders + doors: var d := n.position.normalized(); var r: float = n.get_meta("r", 12) + 8; if lots.any(func(c): return c.distance(d) < c.radius + 240 + r): _held.append(Vector4(d.x, d.y, d.z, r))
+		_free_spots()
+		for q: Array in wonders.map(func(n): return [n.position, n.get_meta("r")]) + spared.map(func(t): return [t.origin, 12]): var d: Vector3 = q[0].normalized(); var r: float = q[1] + 8; if lots.any(func(c): return c.distance(d) < c.radius + 240 + r): _held.append(Vector4(d.x, d.y, d.z, r))
 		Falls.settle(self)
 	if not body.map:
 		_wild = true
-		for n in doors: _settle_door(n)
-		if landable and body.theme != "earth":   # 街の建たない敷地が元の野山に戻り、扉も置き終えてから。先に置くと、ならした仮の地面に合わせてしまう
+		spared.assign(spared.map(_settle_spot))
+		if landable and body.theme != "earth":   # 街の建たない敷地が元の野山に戻り、あけておく所も決まってから。先に置くと、ならした仮の地面に合わせてしまう
 			Marvels.build(self); _spare_feet()
 			if not wonders.is_empty(): rocks = Footing.new(wonders, R)
 	if body.gem and landable: gem = Gem.new(self)
@@ -225,7 +228,7 @@ func cut(dir: Vector3, raw := NAN, gone := NAN) -> float:
 	return g
 # 滝を据える前に下がっている分: 谷と、街の建たない敷地や街のすそが、元の野山へ戻る分
 func worn(dir: Vector3) -> float: return _gully(dir) + _untrod(dir)
-var _held: Array[Vector4] = []   # 跡地のそばの自然遺産と扉: [向き, 半径]。ならした地面に据えてあるので、足もとは戻さず、離れるにつれて野山へつなぐ
+var _held: Array[Vector4] = []   # 跡地のそばの自然遺産と、あけておく所: [向き, 半径]。ならした地面に据えてあるので、足もとは戻さず、離れるにつれて野山へつなぐ
 func _untrod(dir: Vector3, raw := NAN) -> float:
 	for i in _city_c.size():
 		if dir.distance_squared_to(_city_c[i]) >= _city_near or i < cities.size() and dir.distance_to(_city_c[i]) * R < lots[i].brink(dir): continue   # 街の立つ台は平らなまま
@@ -245,7 +248,7 @@ func _gully(dir: Vector3) -> float:
 	var a := .5 * (.5 - x) * (.5 - x); var b := .75 - x * x; var c := .5 * (.5 + x) * (.5 + x)
 	return (ridge[o] * a + ridge[o + 1] * b + ridge[o + 2] * c) * .5 * (.5 - y) * (.5 - y) + (ridge[o + 18] * a + ridge[o + 19] * b + ridge[o + 20] * c) * (.75 - y * y) + (ridge[o + 36] * a + ridge[o + 37] * b + ridge[o + 38] * c) * .5 * (.5 + y) * (.5 + y)
 
-# 地球のほかの星の地面。扉を置き終えたら、街の建たない敷地は、ならさずに元の野山へ戻る
+# 地球のほかの星の地面。あけておく所が決まったら、街の建たない敷地は、ならさずに元の野山へ戻る
 var _wild := false
 func _open_height(dir: Vector3) -> float:
 	if not _wild: return _plain_height(dir)
@@ -383,7 +386,7 @@ func overlooks(dir: Vector3, c: City) -> bool:
 		if c.covers(way): break
 		if height(way) > lerpf(h + 1.7, c.h + 12, i / 12.0): return false
 	return true
-# 街の建たない敷地も含めて、敷地の計画に入っているか。遺構・扉・岩を選ぶとき用
+# 街の建たない敷地も含めて、敷地の計画に入っているか。遺構・岩・あけておく所を選ぶとき用
 func in_lot(dir: Vector3, margin := 15.0) -> bool: return lots.any(func(c: City): return c.distance(dir) < c.radius + margin)
 
 var _city_style := {}
@@ -413,66 +416,49 @@ func update_cities(cam: Vector3, t: float) -> void:
 	if cities.is_empty() or cam.length() > R * 5: return
 	for i in cities.size():   # 近づいた街から建てる
 		if not cities[i].begun and cam.distance_to(cities[i].origin()) < 9000: _build_city(_style(), i)
-	var zs := zones(); var gate := gate_near(cam, 25)   # 扉をくぐった先の住人は、扉に近づいた時から作り始める
-	for c in cities: c.due = not gate.is_empty() and gate[0] == c; c.animate(cam, t, ground, dip, zs)
+	var zs := zones()
+	for c in cities: c.animate(cam, t, ground, dip, zs)
 
-# そばの扉がつながる先: [行き先の街 (野なら null), 出る所(惑星ローカル)]。扉ごとに違う街へ出る。街が一つきりの星では、扉ごとに違う遠い野の扉の前へ出る。なければ []
-func gate_near(pos: Vector3, near := 3.2) -> Array:
-	var n := cities.size()
-	for i in n:
-		var k := cities[i].gate_near(pos, near)
-		if k < 0: continue
-		if n < 2: var far := doors[k * doors.size() / 4]; return [null, far.position + far.basis.z * 4.5]
-		var to := cities[(i + [1, n - 1, n / 2, maxi(n / 3, 2)][k]) % n]
-		if to == cities[i]: to = cities[(i + 1) % n]
-		var out := City.GATE * Vector2(1 if k & 1 else -1, 1 if k & 2 else -1) + Vector2(-4.5 if k & 1 else 4.5, 0)   # 同じ角の扉の前(通りの側)へ出る
-		return [to, to.at(out.x, out.y).origin]
-	for i in doors.size():   # 野の扉は二つ一組。相方の前へ出る
-		if pos.distance_to(doors[i].position) < near: var o := doors[i ^ 1]; return [null, o.position + o.basis.z * 4.5]
-	return []
-
-# 街の外の扉: 星じゅうの陸に散らばり、二つ一組でつながる
-const DOORS := 48
+# あけておく所: 星じゅうの陸に散らばる
+const SPARED := 48
 const NEAR := 90.0   # ここより遠い木と岩は粗い版
 # 描き分ける距離は箱の中心から測られるので、近景と遠景に同じ箱を持たせる。形ごとの箱では中心がずれ、どちらも描かない所や、両方描く所ができる
 static func same_box(at: Array, near: Mesh, far: Mesh) -> AABB:
 	var one := near.get_aabb().merge(far.get_aabb()); return at.map(func(t): return t * one).reduce(func(a, b): return a.merge(b))
-func _make_doors() -> void:
-	var mesh := City.door_mesh(Color(1, .7, .35))
-	for i in DOORS * 8:   # 海・急斜面・街は飛ばす
-		if doors.size() >= DOORS: break
-		var j := i * 131 % (DOORS * 8)   # 飛び飛びに選んで、星じゅうへ散らす
-		var y := 1.0 - (j + .5) * 2.0 / (DOORS * 8); var a := j * 2.399963 + body.seed % 7
+func _spare_spots() -> void:
+	for i in SPARED * 8:   # 海・急斜面・街は飛ばす
+		if spared.size() >= SPARED: break
+		var j := i * 131 % (SPARED * 8)   # 飛び飛びに選んで、星じゅうへ散らす
+		var y := 1.0 - (j + .5) * 2.0 / (SPARED * 8); var a := j * 2.399963 + body.seed % 7
 		var dir := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))
 		if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_lot(dir, 60): continue
-		var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized()
-		var n := MeshInstance3D.new(); n.mesh = mesh; n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
-		n.visibility_range_end = 3000; add_child(n); doors.append(n)
-	if doors.size() & 1: doors.pop_back().queue_free()
+		spared.append(_spot(dir))
+	if spared.size() & 1: spared.pop_back()
+func _spot(dir: Vector3) -> Transform3D: var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized(); return Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
 
-# 地球のほかの星の扉を、決まったあとの地面に据える。番号と組は変えない。急な斜面や水ぎわになった所だけ、渦を巻いて近くの平らな所へずらす
-func _settle_door(n: Node3D) -> void:
-	var from := n.position.normalized(); var t := from.cross(Vector3(.3, .8, .5)).normalized(); var dir := from
+# 地球のほかの星のあけておく所を、決まったあとの地面に据える。番号は変えない。急な斜面や水ぎわになった所だけ、渦を巻いて近くの平らな所へずらす
+func _settle_spot(at: Transform3D) -> Transform3D:
+	var from := at.origin.normalized(); var t := from.cross(Vector3(.3, .8, .5)).normalized(); var dir := from
 	for i in 1500:
 		dir = (from + t.rotated(from, i * 2.4) * sqrt(i) * 6 / R).normalized() if i else from
 		if i == 0 and natural_height(dir) >= sea + 8 and normal_at(dir).dot(dir) > .9: break   # 今の場所に立てるなら、動かさない
 		if natural_height(dir) >= sea + 8.5 and normal_at(dir).dot(dir) > .94 and not cities.any(func(c): return c.distance(dir) < c.radius + 60) and not ruin_near(dir * (R + natural_height(dir)), HALL + 25): break
-	var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized()
-	n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
+	return _spot(dir)
 
-# 自然遺産の岩や、押し返す所に重なる扉だけを、中心から外へまっすぐ出す。番号と組は変えない (選び直すと、後の扉がみなずれる)
-func _free_doors() -> void:
-	for o in doors:
+# 自然遺産の岩や、押し返す所に重なる所だけを、中心から外へまっすぐ出す。番号は変えない (選び直すと、後の所がみなずれる)
+func _free_spots() -> void:
+	for k in spared.size():
+		var o := spared[k].origin
 		for n in wonders:
-			if o.position.distance_to(n.position) > n.get_meta("r"): continue
-			var rock: TriangleMesh = n.mesh.generate_triangle_mesh(); var up: Vector3 = n.basis.y; var out: Vector3 = (o.position - n.position).slide(up).normalized()
-			if not _in_rock(o.position, n, rock): break
+			if o.distance_to(n.position) > n.get_meta("r"): continue
+			var rock: TriangleMesh = n.mesh.generate_triangle_mesh(); var up: Vector3 = n.basis.y; var out: Vector3 = (o - n.position).slide(up).normalized()
+			if not _in_rock(o, n, rock): break
 			for i in 72:   # 出した先に置けなければ、まわりを五度ずつ、左右交互に探す
 				var dir: Vector3 = (n.position + out.rotated(up, deg_to_rad(5) * (i + 1 >> 1) * (1 if i & 1 else -1)) * (n.get_meta("r") + 15)).normalized(); var at := dir * (R + natural_height(dir))
 				if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_lot(dir, 60) or _gully(dir) + Falls.dug(self, dir, _gully(dir)) > 0 or _in_rock(at, n, rock) or wonders.any(func(q): return q != n and q.position.distance_to(at) < q.get_meta("r") + 15): continue
-				var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized(); o.transform = Transform3D(Basis(x, dir, x.cross(dir)), at); break
+				spared[k] = _spot(dir); break
 			break
-func _in_rock(at: Vector3, n: Node3D, rock: TriangleMesh) -> bool:   # 扉とその前後が、押し返す所か、岩の下か、滝つぼとその土手にあるか
+func _in_rock(at: Vector3, n: Node3D, rock: TriangleMesh) -> bool:   # そことまわりが、押し返す所か、岩の下か、滝つぼとその土手にあるか
 	return pools.any(func(q): return q.node == n and Falls.dug(self, at.normalized()) != 0) or range(9).any(func(q):
 		var l: Vector3 = n.basis.inverse() * (at - n.position) + (Vector3(cos(q * TAU / 8), 0, sin(q * TAU / 8)) * 6 if q else Vector3.ZERO); var hit := rock.intersect_ray(Vector3(l.x, 1000, l.z), Vector3.DOWN)
 		return Vector2(l.x, l.z).length() < n.get_meta("wall") + 1 or not hit.is_empty() and hit.position.y > l.y - 1)
@@ -758,20 +744,23 @@ func update_lod(cam: Vector3, t: float) -> void:
 	frame += 1
 	var whole := _patience > 0 and _ground_ready()
 	mutex.lock()
-	var ready := done.slice(0, done.size() if whole else 2)   # 一コマに載せる地形は二枚まで。始まりの場所の地面だけは、画面が出る前にそろえば、いちどに載せる
+	var ready := done.slice(0, done.size() if whole else HEAP if haste else 2)   # 一コマに載せる地形は二枚まで。始まりの場所の地面だけは、画面が出る前にそろえば、いちどに載せる
 	done = done.slice(ready.size())
 	mutex.unlock()
 	if whole: ready.sort_custom(func(a, b): return a[0].y < b[0].y)   # 細かい地面の草は、粗い地面の木を見て植える
-	for r in ready:
+	var t0 := Time.get_ticks_msec()
+	for i in ready.size():
+		if haste and not whole and Time.get_ticks_msec() - t0 > RUSH: mutex.lock(); done = ready.slice(i) + done; mutex.unlock(); ready.resize(i); break
+		var r: Array = ready[i]
 		if pending[r[0]] >= 0: WorkerThreadPool.wait_for_task_completion(pending[r[0]])
 		pending.erase(r[0])
 		_install(r[0], r[1])
 	if _crew and pending.is_empty():
 		for id in _crew: WorkerThreadPool.wait_for_task_completion(id)
-		_crew.clear()
+		_crew.clear(); _quiet = false
 	for n in _trial: n.visible = false; n.transform = Transform3D.IDENTITY
 	_trial.clear()
-	if _crew:
+	if _crew and not _quiet:
 		var eye := get_viewport().get_camera_3d(); var speck := global_transform.affine_inverse() * eye.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3(0, 0, -2))
 		for q in ready: for n in [chunks[q[0]].mi, chunks[q[0]].props]: if n: n.transform = speck; n.visible = true; _trial.append(n)
 	next_shown = {}
@@ -807,17 +796,32 @@ var _patience := 0
 var _crew: Array[int] = []   # 先に作っている仕事の番号。空でなければ、まだそろっていない
 var _trial: Array[Node3D] = []   # いま、縮めて描いている物
 var _ahead: Array[Vector4i] = []   # まだ手を付けていない区画。裏の糸と分け合うので、mutex を通す
-func prepare_ground(cam: Vector3) -> void:
-	_patience = PATIENCE; var todo: Array[Vector4i] = []
+var _working := 0        # いま走っている仕事の数。mutex を通す
+var _quiet := false      # 先に頼んだ地面が、行くかもしれない所の分か。そろうのを待たずに、いまの所の地面を見せておく
+# patience: はじめの一コマで待つ長さ / way: 向く側。あれば、着いた時に見える分だけを作る。残りは、着いてからいつものように細かくなる / quiet: まだ行かない所の分か。戻り値は、もうそろっているか
+func prepare_ground(cam: Vector3, patience := PATIENCE, way := Vector3.ZERO, quiet := false) -> bool:
+	_quiet = quiet; var todo: Array[Vector4i] = []
 	var at: Array[Vector4i] = []; for f in 6: at.append(Vector4i(f, 0, 0, 0))
 	while not at.is_empty():
 		var k: Vector4i = at.pop_front(); var step := 2.0 / (1 << k.y); var mid := face_dir(k.x, -1 + (k.z + .5) * step, -1 + (k.w + .5) * step)
-		if not _fine(k, mid * (R + natural_height(mid)), cam): continue
+		var spot := mid * (R + natural_height(mid)); if not _fine(k, spot, cam) or way != Vector3.ZERO and not _faced(spot, R * 1.57 / (1 << k.y) * .75, cam, way): continue
 		for q in _kids(k):
 			at.append(q)
 			if not chunks.has(q) and not pending.has(q): pending[q] = -1; todo.append(q)
-	mutex.lock(); _ahead.append_array(todo); mutex.unlock()   # 前に頼んだ分を、裏の糸がまだ取り出していることがある。鍵をかけずに足すと、同じ区画が二度作られる
-	for i in CREW: _crew.append(WorkerThreadPool.add_task(_work_ahead, true))
+	if todo.is_empty() and settled(): return true
+	_patience = patience; mutex.lock(); _ahead.append_array(todo); var more := CREW - _working; _working = CREW; mutex.unlock()   # 前に頼んだ分を、裏の糸がまだ取り出していることがある。鍵をかけずに足すと、同じ区画が二度作られる
+	for i in more: _crew.append(WorkerThreadPool.add_task(_work_ahead, true))
+	return false
+# 頼んで、まだ手を付けていない分をやめる
+func forget_ahead() -> void:
+	mutex.lock()
+	for k in _ahead: pending.erase(k)
+	_ahead.clear(); mutex.unlock()
+# 差し渡しの半分が wide の区画が、cam から way を向いて見えるか。足もとのまわりは、どちら側でも見えるとみなす。遠くは、地平線の上に山の頭が出るところまで
+func _faced(mid: Vector3, wide: float, cam: Vector3, way: Vector3) -> bool:
+	var to := mid - cam; var far := to.length() - wide
+	return far < 40 or far < 1550 + sqrt(2 * R * maxf(cam.length() - R - sea, 0)) and to.slide(cam.normalized()).angle_to(way) - asin(minf(wide / to.length(), 1)) < 1.1
+func settled() -> bool: return _crew.is_empty() and pending.is_empty() and done.is_empty()   # 頼んだ地面が、みな載ったか
 func _ground_ready() -> bool:
 	var till := Time.get_ticks_msec() + _patience; _patience = 0
 	while Time.get_ticks_msec() < till:
@@ -837,7 +841,7 @@ func _visit(k: Vector4i, cam: Vector3) -> void:
 	c.seen = frame
 	if c.props:
 		next_shown[c.props] = true
-	if _crew.is_empty() and _fine(k, c.center, cam):
+	if (_crew.is_empty() or _quiet) and _fine(k, c.center, cam):
 		var all := true
 		var kids := _kids(k)
 		for q in kids:
@@ -845,7 +849,7 @@ func _visit(k: Vector4i, cam: Vector3) -> void:
 				chunks[q].seen = frame
 			else:
 				all = false
-				if not pending.has(q) and pending.size() < MAX_PENDING:
+				if not haste and not pending.has(q) and pending.size() < MAX_PENDING:   # 隠して移るあいだは、着いた時に見える分 (prepare_ground) だけ
 					pending[q] = WorkerThreadPool.add_task(_job.bind(q))
 		if all:
 			for q in kids:
@@ -863,7 +867,7 @@ func _job(k: Vector4i) -> void:
 func _work_ahead() -> void:
 	while true:
 		mutex.lock()
-		if _ahead.is_empty(): mutex.unlock(); return
+		if _ahead.is_empty(): _working -= 1; mutex.unlock(); return
 		var k: Vector4i = _ahead.pop_front()
 		mutex.unlock()
 		_job(k)
@@ -1036,12 +1040,11 @@ func _reshape(over := SINK, wait := 0.0) -> void:
 		_loosen(c); _margin(c); _under.append(k)
 		if not c.things.is_empty() and not k in _redraw and _over(c, _moving, 1.15): _redraw.append(k)
 	_riding = []
-	for d in doors: _ride(d, false)
 	for c in cities:
 		for n in c._rubble.values(): _ride(n)
 	_tell_craters(); _trail = _under.duplicate()
 
-# 動く穴のそばの扉と瓦礫を、一緒に運ぶものとして控える。動かない分の高さ (元の地面と、動いていない穴) は変わらないので、ここで一度だけ求める
+# 動く穴のそばの瓦礫を、一緒に運ぶものとして控える。動かない分の高さ (元の地面と、動いていない穴) は変わらないので、ここで一度だけ求める
 var _moving: Array[Crater] = []   # いま動いている穴。全部が止まるまで減らさない
 var _under := []                  # 動く穴にかかる地形
 var _riding := []                 # [物, 向き, 動かない分の高さ, 水に沈めば隠すか]
@@ -1050,7 +1053,7 @@ func _ride(n: Node3D, hides := true) -> void:
 	var d := n.position.normalized()
 	if _moving.any(func(q): return q.away(d) * R < q.r * 1.7): _riding.append([n, d, _bare(n) + dip(d, craters, _bare(n)) - dip(d, _moving, _bare(n)), hides])
 
-# 扉や瓦礫の下の、えぐれる前の地面の高さ。向きは変わらないので、一度だけ求めて覚えておく
+# 瓦礫の下の、えぐれる前の地面の高さ。向きは変わらないので、一度だけ求めて覚えておく
 func _bare(n: Node3D) -> float:
 	if not n.has_meta("bare"): n.set_meta("bare", natural_height(n.position.normalized()))
 	return n.get_meta("bare")
@@ -1081,7 +1084,7 @@ func stir(dt: float) -> bool:
 	if left.size() < craters.size(): craters = left; _tell_craters()   # 埋まりきった
 	else: _tell_depth([mat], craters); _tell_depth(plants, _close)
 	for i in fires.size():
-		var up: Vector3 = fires[i].position.normalized(); fires[i].position += up * (dip(up, _moving, _bare(fires[i])) - was[i])   # 火も、扉も瓦礫も、地面と一緒に動く
+		var up: Vector3 = fires[i].position.normalized(); fires[i].position += up * (dip(up, _moving, _bare(fires[i])) - was[i])   # 火も瓦礫も、地面と一緒に動く
 		if sunk(fires[i].position): Fx.quench(fires[i])
 	for q in _riding:
 		if not is_instance_valid(q[0]): continue

@@ -7,7 +7,7 @@ class Site:   # 置いた滝一つ。地面を作る裏の糸でも読むので�
 	var level: float      # 水面の高さ
 	var node_dir: Vector3 # 滝の節の、星での向き
 	var near: float       # これより向きが近ければ、滝つぼか土手の上
-	var land := 2.0       # これより向きが近ければ、上げた土地の上。扉の場所が決まるまでは、どこも上げない
+	var land := 2.0       # これより向きが近ければ、上げた土地の上。あけておく所が決まるまでは、どこも上げない
 	var keep: Array       # 上げない所 (upland.gd)
 	var feet: Array       # 霧の立つ所 (cascade.gd の veil)。星の座標
 	var might: float      # 滝の大きさ 0〜1
@@ -100,7 +100,7 @@ static func dug(p: Planet, dir: Vector3, gully := 0.0) -> float:   # gully: そ�
 # 滝つぼとその岸を、掘り下げた深さ。草と花の生え方は、木と岩と同じに、掘る前の地面で決める。低く据えた滝の岸だけが湿って、草と花だらけにならない
 static func dredged(p: Planet, dir: Vector3) -> float: return 0.0 if pool_at(p, dir).is_empty() else maxf(dug(p, dir, p.worn(dir)), 0.0)
 
-# 扉の場所が決まったら、崖の後ろの土地を上げる。扉・街・遺構・ほかの遺産の地面は動かさない
+# あけておく所が決まったら、崖の後ろの土地を上げる。あけておく所・街・遺構・ほかの遺産の地面は動かさない
 static func settle(p: Planet) -> void:
 	for s: Site in p.pools: s.keep = Upland.kept(p, s.node)
 	var wet := p.pools.filter(func(s): return s.form.green > 0 or absf(s.node_dir.y) > .9).map(func(s): return Vector4(s.node_dir.x, s.node_dir.y, s.node_dir.z, 1 if s.form.green > 0 else -1))

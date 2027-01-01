@@ -7,7 +7,8 @@ var msgs: Array = []
 var _dt := 0.0
 var flash := 0.0             # 魔法の白い光
 var touched := false         # ブラウザで一度でもクリックしたか
-var fade := 0.0              # 1で暗転
+var veil := 0.0              # 移る時に隠す空の色。1 で何も見えない (core/travel.gd)
+var bound := ""              # その間に出す、行き先の名
 var help := true             # 操作の説明を出すか (H)。しばらくすると、ひとりでに薄れて消える
 var help_t := HELP           # 消えるまでの残り秒
 var _taught := {}            # 説明を見せた乗り方。初めての乗り方になったら、もう一度見せる
@@ -17,12 +18,14 @@ var drawn := []              # テストだけが使う: ここへ、画面に�
 var listening := false
 var _seen := {}              # いま見えている名札の鍵 → 濃さ
 var credit := Label.new()    # 地図データの表示。使う条件なので、どの画面でも消さない
+var atlas := Atlas.new()     # 行き先を選ぶ世界地図
 var menu := Menu.new()
 var pointer := Pointer.new()   # 閉じた場所の敵か、いちばん近い遺構の方角
 const HELP := 25.0
 const FAINT := .8            # いちばん遠い名札の濃さ。これより淡いと、昼の空で読めない
 const CY := Color(.55, .88, 1)
 const PLATE := Color(.02, .02, .08, .5)   # 文字の下に敷く板。明るい空の上でも読めるように
+const SKY := Color(.60, .70, .80)
 const SMALL := 15            # これより小さい文字は使わない(1080pで18px相当)
 
 func _ready() -> void:
@@ -36,6 +39,7 @@ func _ready() -> void:
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		n.theme = th
 	c.draw.connect(_draw_hud); book.draw.connect(_draw_magic)
+	atlas.g = self.g; atlas.theme = th; add_child(atlas)
 	menu.g = self.g; menu.theme = th
 	add_child(menu)
 	credit.text = "街の道: © OpenStreetMap contributors"; credit.theme = th; credit.add_theme_font_size_override("font_size", SMALL)
@@ -52,6 +56,8 @@ func say(t: String, sec: float, show := false) -> void:
 func toggle_help() -> void:
 	help = not help or help_t <= 0
 	help_t = HELP
+
+func covered() -> bool: return menu.visible or atlas.visible   # 設定か地図が、画面をおおっているか
 
 func _waiting() -> bool:   # ブラウザはクリックするまでマウスを使わせてくれない
 	return OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not (Controls.pad and touched) and not Controls.touch
@@ -172,10 +178,6 @@ func _draw_hud() -> void:
 		for n in p.wonders:
 			if sight == null or me.distance_to(p.position + n.position) < me.distance_to(p.position + sight.position): sight = n
 		if sight and me.distance_to(p.position + sight.position) < 2500: mark(sight, p.position + sight.position + sight.basis.y * (sight.get_meta("top") + 15.0), sight.get_meta("name"), Color(.8, 1, .85), 2500)
-	if g.near and g.near.landable and g.alt < 500:
-		for d in g.near.doors:
-			var dd := me.distance_to(g.near.position + d.position)
-			if dd < 800 and dd > 12: mark(d, g.near.position + d.position + d.basis.y * 5, "扉", Color(1, .8, .5), 800)
 	# 名札より先に決まっている所: 技の板、説明、計器、ボタン、案内、せりふ
 	taken = [Rect2(28, 24, 310, _magic_h()), credit.get_rect()] + _pads()
 	var pr: String = g.prompt(); var pw := width(pr, 22) / 2 + 12
@@ -208,7 +210,31 @@ func _draw_hud() -> void:
 		c.draw_rect(hr, Color(PLATE, PLATE.a * help_a))
 		for i in ls.size(): text(c, hr.position + Vector2(14, 26 + i * 25), ls[i], 15, Color(1, 1, 1, help_a))
 	if flash > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(.85, .8, 1, flash * .7 * Settings.flash))
-	if fade > 0: c.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, fade))
+	if veil > 0: _between(sz)
+
+# 移る間の眺め: 雲の中を、行き先へ飛んでいく。初めての所では数秒かかるので、止まって見えないように、動きはコマ数でなく時計で進める
+static var _puff: ImageTexture
+func _between(sz: Vector2) -> void:
+	if _puff == null: _puff = _cloud()
+	c.draw_rect(Rect2(Vector2.ZERO, sz), Color(SKY, veil)); var mid := sz * Vector2(.5, .46)
+	for q: Array in wisps(Time.get_ticks_msec() / 1000.0):
+		c.draw_set_transform(mid + q[0] * sz.y, q[1], Vector2.ONE * q[2] * sz.y); c.draw_texture_rect(_puff, Rect2(-1, -1, 2, 2), false, Color(q[4], q[3] * veil))
+	c.draw_set_transform(Vector2.ZERO)
+	if bound: caption(sz * Vector2(.5, .5), bound, 26, Color(1, 1, 1, veil))
+# sec 秒の時の雲: [まん中からの隔たり (画面の高さが 1)、傾き、大きさ、濃さ、色] の列。遠くで生まれ、大きくなりながら外へ流れる。手前ほど後に描く
+static func wisps(sec: float) -> Array:
+	var out := range(44).map(func(i: int) -> Array:
+		var any := func(k: int) -> float: return fposmod(sin(i * 12.9898 + k * 78.233) * 43758.5453, 1.0)
+		var k := fposmod(sec * .4 + any.call(1), 1.0); var near := 1 / lerpf(1, .08, k)
+		return [Vector2.from_angle((i + any.call(2)) * 2.4) * (.1 + .34 * any.call(3)) * near, any.call(6) * TAU, (.07 + .08 * any.call(4)) * near, smoothstep(0, .35, k) * (1 - smoothstep(.75, 1, k)) * (.4 + .4 * any.call(5)), Color(.47, .58, .71) if i % 4 == 0 else Color(.96, .98, 1)])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2]); return out
+# 雲ひとつ: まん中ほど濃い丸を、むらで崩す
+static func _cloud() -> ImageTexture:
+	const N := 96; var im := Image.create(N, N, false, Image.FORMAT_RGBA8); var rough := FastNoiseLite.new(); rough.seed = 4; rough.frequency = .045
+	for y in N: for x in N:
+		var far := Vector2(x + .5 - N / 2.0, y + .5 - N / 2.0).length() / (N / 2.0)
+		im.set_pixel(x, y, Color(1, 1, 1, smoothstep(.08, .85, (1 - far) * 1.15 + rough.get_noise_2d(x, y) * .75) * smoothstep(1, .7, far)))
+	return ImageTexture.create_from_image(im)
 
 func _magic_h() -> float: return 18 + Magic.SCHOOLS.size() * 42.0 + 44
 

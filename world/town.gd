@@ -1,6 +1,6 @@
 class_name Town extends City
 # 地球のほかの星に残した、広い街。world/wide.py の道の網の上に、区ごとに役目の違う建物を建てる。
-# まん中の敷地だけがならされていて、外れは元の野の起伏にそのまま建つ。だから遺構も野の扉も動かない。
+# まん中の敷地だけがならされていて、外れは元の野の起伏にそのまま建つ。だから遺構も、あけておく所も動かない。
 # 建てる下ごしらえは裏で済ませ、升ごとに少しずつ立てる。近づいても画面が止まらない
 const PLOT := 170.0          # 建物をまとめて描く升の一辺
 const CLOSE := 300.0         # これより遠い升は、箱に窓だけの粗い建物で描く
@@ -34,16 +34,16 @@ func rise(x: float, z: float) -> float:
 	return lerpf(lerpf(lift[k], lift[k + 1], u - i), lerpf(lift[k + side], lift[k + side + 1], u - i), v - j)
 func at(x: float, z: float, alt := 0.0, yaw := 0.0) -> Transform3D: return super(x, z, alt + rise(x, z), yaw)
 
-# 道や家を置ける所か: 水の上、急な斜面、野の扉の前には置かない
+# 道や家を置ける所か: 水の上、急な斜面、あけておく所 (Planet.spared) には置かない
 func open(x: float, z: float, room := 4.0) -> bool:
 	var a := rise(x, z); var up := at(x, z).origin
 	if h + a < land.sea + 2 or absf(rise(x + 6, z) - a) > TILT * 6 or absf(rise(x, z + 6) - a) > TILT * 6: return false
 	return clear(up, room)
-# 野の扉の前を避けているか
-func clear(up: Vector3, room: float) -> bool: return _doors.all(func(d: Vector3) -> bool: return d.distance_to(up) > 9 + room)
-var _doors: Array[Vector3]   # 野の扉の場所。裏の糸からは、節の位置を読めない
+# あけておく所を避けているか
+func clear(up: Vector3, room: float) -> bool: return _spared.all(func(d: Vector3) -> bool: return d.distance_to(up) > 9 + room)
+var _spared: Array[Vector3]   # あけておく所。裏の糸からは、節の位置を読めない
 func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
-	_doors.assign(land.doors.map(func(d): return d.position)); _style = style; crowd.visible = false; add_child(crowd)
+	_spared.assign(land.spared.map(func(d): return d.origin)); _style = style; crowd.visible = false; add_child(crowd)
 	# 目印: 遠くの空からも見分けられるよう、中心の一棟だけ大きく建てる
 	var mark: Array = style.plan.centers.reduce(func(a, b): return a if a[2] > b[2] else b); var k := minf(1.8, 48.0 / mark[1])
 	var rest: float = 0.0; for q in style.kinds.size(): if not style.solo[q]: rest = maxf(rest, style.size[q][1] * ZONE[0][3])   # 中心の、いちばん高い家並み
@@ -150,7 +150,7 @@ func raise(near: Vector2, all := false) -> bool:
 		if not all and not WorkerThreadPool.is_task_completed(job): return true
 		WorkerThreadPool.wait_for_task_completion(job); job = -1
 		var rng := RandomNumberGenerator.new(); rng.seed = int(center.x * 1e6) + 3
-		_todo = [_plan_routes.bind(rng), _gates, _fleet.bind(rng), _steam]
+		_todo = [_plan_routes.bind(rng), _fleet.bind(rng), _steam]
 		for i in 15: _todo.append(_people.bind(_style, rng, 4))
 		for i in 11: _todo.append(_traffic.bind(_style, 0, rng, i * 2, i * 2 + 2))
 	while all or Time.get_ticks_usec() - t0 < SLICE:
