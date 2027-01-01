@@ -15,8 +15,9 @@ await page.addInitScript(() => {   // ページの仕掛けより先に包むの
 	const P = WebGL2RenderingContext.prototype, text = new WeakMap(), of = new WeakMap(), out = window.__used = [], wrap = (k, f) => { const was = P[k]; P[k] = function (...a) { f.apply(this, a); return was.apply(this, a); }; };
 	wrap("shaderSource", (s, t) => text.set(s, t)); wrap("attachShader", function (p, s) { const two = of.get(p) || []; two[+(this.getShaderParameter(s, this.SHADER_TYPE) === this.FRAGMENT_SHADER)] = s; of.set(p, two); });   // Godot は色の分を先に付ける。頂点、色の順に直す
 	wrap("transformFeedbackVaryings", p => of.set(p, null));   // 粒を動かす計算は、組み立てる前の頼みごとが要るので、先に作らない
+	wrap("linkProgram", p => { const two = of.get(p); if (two && !window.__began && two.some(s => /\bm_(?!index\b)\w/.test(text.get(s)))) { of.set(p, null); out.push(two.map(s => text.get(s))); } });   // 始まりまでに頼む物は、描かれなくても待たされる
 	let cur; wrap("useProgram", p => { cur = p; }); for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) wrap(k, () => { const two = cur && of.get(cur); if (two) { of.set(cur, null); out.push(two.map(s => text.get(s))); } });
-	const seen = setInterval(() => { if (document.readyState === "complete" && !document.getElementById("status")) { clearInterval(seen); console.log("UP"); } }, 100);
+	const seen = setInterval(() => { if (document.readyState === "complete" && !document.getElementById("status")) { clearInterval(seen); window.__began = true; console.log("UP"); } }, 100);
 });
 const up = page.waitForEvent("console", { predicate: m => m.text() === "UP", timeout: 180000 }); await page.goto(`http://127.0.0.1:${server.address().port}/`); await up; await page.waitForTimeout(40000);
 const used = await page.evaluate(() => window.__used); await browser.close(); server.close();
