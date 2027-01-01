@@ -12,7 +12,7 @@ const LEDGE := 10; const HALL := Vector4(12, -4, 14, 40)   # 大空間の囲み�
 static var _made: ArrayMesh
 static func mesh() -> ArrayMesh:
 	if _made: return _made
-	var st := SurfaceTool.new(); var lime := Themes.mat(Color(.9, .89, .84), 0, 0, .7, 0); var parts := []; var raw := FileAccess.get_file_as_bytes("res://world/pamukkale.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE)
+	var st := SurfaceTool.new(); var lime := Themes.mat(Color(.7, .69, .65), 0, 0, .7, 0); var parts := []; var raw := FileAccess.get_file_as_bytes("res://world/pamukkale.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE)
 	# 丘の外の面。一枚の、下の開かない面にする。段ごとに [平らな棚, 縁から下の壁]
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in LEVEL:

@@ -99,7 +99,6 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	landable = body.landable()
 	sea = body.sea
 	amp = body.amp
-	var sun: Vector3 = -body.pos.normalized()
 	_noise(n_cont, 1.3 / R, 4, body.seed)
 	_noise(n_mtn, 5.0 / R, 5, body.seed + 1)
 	n_mtn.fractal_type = FastNoiseLite.FRACTAL_RIDGED
@@ -130,7 +129,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if landable: _plan_cities(); _spare_towns(); _read_craters()   # 避ける街が決まってから読む
 	for c in craters: c.depth = c.goal; c.t = 1.0
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
-		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "dunes": 1.0 if body.type == "desert" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png"), "sun_l": sun})
+		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "dunes": 1.0 if body.type == "desert" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png")})
 	if Themes.LOOK.has(body.theme): mat.shader = Shape.variant("terrain", "ELSE"); mat.set_shader_parameter("style", Themes.LOOK[body.theme])
 	if body.gem: Gem.dye(mat)
 	if not cities.is_empty():
@@ -152,10 +151,10 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if body.has_sea() and not body.gem:   # 水晶の星の海は、地形そのもの (Gem.land)
 		sphere(R + sea, Shape.shader("water", {"col": Shape.v3(body.water)}), 256).material_override.render_priority = -2   # 地球の靄 (shaders/mist.gdshader) を水面にも重ねるため、先に描く
 	if body.clouds > 0:
-		var cl := sphere(R + amp * 1.9, Shape.shader("clouds", {"sun": sun, "cover": body.clouds, "seed": float(body.seed % 50), "sea": R + sea if body.has_sea() and not body.gem else 0.0, "tint": Shape.v3(body.atmo.lerp(Color.WHITE, .75))}), 96)
+		var cl := sphere(R + amp * 1.9, Shape.shader("clouds", {"cover": body.clouds, "seed": float(body.seed % 50), "sea": R + sea if body.has_sea() and not body.gem else 0.0, "tint": Shape.v3(body.atmo.lerp(Color.WHITE, .75))}), 96)
 		cl.material_override.render_priority = 1  # 海(同じ中心の半透明)より後に描く
 	if body.atmo != Color.BLACK:
-		_atmosphere(sun)
+		_atmosphere()
 	_tell_wrecks()
 	if landable: _make_props(); _tell_craters()
 	if body.map:   # 遺構は、地球の三か所
@@ -189,8 +188,8 @@ func _noise(n: FastNoiseLite, freq: float, oct: int, s: int) -> void:
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.frequency = freq; n.fractal_octaves = oct; n.seed = s
 
-func _atmosphere(sun: Vector3) -> void:
-	atmo_mat = Shape.shader("atmosphere", {"col": Shape.v3(body.atmo), "sun": sun})
+func _atmosphere() -> void:
+	atmo_mat = Shape.shader("atmosphere", {"col": Shape.v3(body.atmo)})
 	atmo_mat.render_priority = 2
 	sphere(R * 1.08, atmo_mat)
 
