@@ -145,9 +145,8 @@ func _listen() -> void:
 	_aim("leaves", out * low * wood * lerpf(smoothstep(.25, 1, gust), 1, storm) * lerpf(.55, .8, blow))
 	_aim("waves", out * low * smoothstep(0, .35, sea) * lerpf(1, .35, smoothstep(.7, 1, sea)) * .5)
 	_aim("rain", out * rain * .55)
-	var night := smoothstep(.02, -.15, up.dot((g.star.position - g.cam.position).normalized())) if g.star else 0.0
 	var alive := p.body.type == "terra" and p.body.tree >= 0 and absf(up.y) < .8
-	_aim("insects", out * low * night * float(alive) * (1 - rain) * (1 - p.dusk_at(me)) * (1 - sea) * .28)
+	_aim("insects", out * low * float(alive) * (1 - rain) * (1 - p.dusk_at(me)) * (1 - sea) * .14)   # 昼の草むらの虫。風より前へは出ない
 	var fire := 0.0; for n in p.wonders: if n.has_meta("lava"): fire = maxf(fire, smoothstep(230, 60, me.distance_to(n.position + n.basis.y * clampf((me - n.position).dot(n.basis.y), 0, 150))))   # 火山の軸からの近さ
 	_aim("lava", out * fire * .5)
 	_cascade(p, me, out)

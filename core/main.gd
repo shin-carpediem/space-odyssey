@@ -137,6 +137,7 @@ func _process(dt: float) -> void:
 	if me.length() > 800: shift_origin(me)
 	heavens.crypt = near.dusk_at(cam.position - near.position) * .4 if near and near.landable else 0.0   # 神殿のまわりは薄暗い
 	heavens.shelter = near.gloom_at(cam.position - near.position) if near and near.landable else 0.0
+	if near: heavens.lead(star, near, cam.position)
 	var dark := heavens.update(cam.position, near, alt, star.position, Galaxy.SUN, planets)
 	_dim_star(heavens.snow)
 	lamp.visible = on_foot() and dark
