@@ -15,7 +15,7 @@ func run() -> void:
 			if d.length() < 1.2: return true
 			w.facing = (n.basis * d).slide((w.pos - p.position).normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, false, 1 / 30.0)
 		return false
-	title = "道"; put.call(Vector3(78, 3, -9)); var sec := 0
+	title = "道"; k.t = 0; k.tick(cam, 0, null); put.call(Vector3(78, 3, -9)); var sec := 0
 	for c: Vector4 in Pamukkale.WAY: check(walk.call(Vector3(c.x, c.y, c.z), 12), "歩いて着く %s (いま %s)" % [c, (inv * (w.pos - p.position)).snappedf(.1)])
 	near_eq((inv * (w.pos - p.position)).y, -20, .4, "奥の広間の床"); eq(p.gloom_at(w.pos - p.position), 1.0, "中は暗い")
 	title = "受け台"; put.call(Vector3(17.6, -19.7, 14)); var top := -99.0

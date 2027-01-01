@@ -66,7 +66,7 @@ func walking() -> void:
 	await lean(JOY_AXIS_RIGHT_Y, -1, .2); check(g.walker.pitch < p - .1, "上下反転"); Settings.invert = false
 	g.walker.pitch = 0.0; await until(func(): return g.walker.grounded, 5)
 	button(JOY_BUTTON_A, true); await frames(3); check(not g.walker.grounded, "Aでジャンプ"); button(JOY_BUTTON_A, false)
-	await push(JOY_BUTTON_Y); eq(g.bird.way, Bird.Way.COME, "Yで鳥が来る"); await push(JOY_BUTTON_Y); eq(g.bird.way, Bird.Way.LEAVE, "もう一度Yで帰る"); await push(JOY_BUTTON_Y); check(await until(func(): return g.mode == g.Mode.FLY, 12), "Yを一度押せば、乗って飛び立つ")
+	await push(JOY_BUTTON_Y); eq(g.mode, g.Mode.FLY, "Yを押せば、もう鳥の背で飛んでいる")
 	await land(earth, meadow(earth, Planet.latlon(50, 60)))
 	await tap(KEY_H); check(not Controls.pad and Controls.glyphs("[F]") == "[F]", "キーを押すとキーの案内に戻る"); await tap(KEY_H)
 
@@ -138,9 +138,8 @@ func touching() -> void:
 	await finger(2, at.call("cast"), true); await finger(2, at.call("cast"), false)
 	await until(func(): return g.magic.casts > cast0, 2); eq(g.magic.casts, cast0 + 1, "「技」で唱える")   # 近くに街があれば、守りの円が閉じてから放たれる
 	await finger(2, at.call("jump"), true); await frames(5); check(not g.walker.grounded, "「跳」で跳ぶ"); await finger(2, at.call("jump"), false)
-	await until(func(): return g.walker.grounded, 5); var tag := func() -> String: return pads._buttons().filter(func(b): return b[0] == "view")[0][1]
-	eq(tag.call(), "鳥", "呼ぶ前のボタン"); await finger(2, at.call("view"), true); await finger(2, at.call("view"), false); eq(g.bird.way, Bird.Way.COME, "「鳥」で来る"); eq(tag.call(), "帰", "来る途中は、帰すボタン")
-	check(await until(func(): return g.mode == g.Mode.FLY, 12), "「鳥」を一度押せば、乗って飛び立つ"); await land(earth, meadow(earth, Planet.latlon(50, 60)))
+	await until(func(): return g.walker.grounded, 5)
+	var bird: Vector2 = at.call("view"); await finger(2, bird, true); await finger(2, bird, false); eq(g.mode, g.Mode.FLY, "「鳥」に触れれば、もう鳥の背で飛んでいる"); await land(earth, meadow(earth, Planet.latlon(50, 60)))
 	await finger(2, at.call("pause"), true); await finger(2, at.call("pause"), false)
 	check(g.hud.menu.visible, "「≡」で設定を開く"); g.hud.menu.close()
 	eq(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless", true, "触る操作ではマウスを捕まえない")
