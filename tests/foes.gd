@@ -18,13 +18,13 @@ func foes() -> void:
 		mo.wait = minf(mo.wait, .1)   # 選ぶ間だけ残す。出番を過ぎてから選ぶと、支度が済むまで待つ
 		return not mo.list.is_empty(), 8), "街の外を歩くと現れる")
 	mo.wait = 1e9
-	for n in ["次元断裂", "暗黒太陽崩壊", "蒼穹貫光", "天断大刃", "千樹縛鎖", "万剣降臨", "岩塊崩落"]:
+	for n in ["次元断裂", "暗黒太陽崩壊", "光矢奔流", "天断大刃", "千樹縛鎖", "万剣降臨", "岩塊崩落"]:
 		var f := await foe("石番兵", 24)
 		await cast(n)
 		check(await until(func(): return f.hp < 1e6, 9), n + " が敵に当たる")
 		await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
 	for k in Monsters.KINDS.keys().slice(Monsters.HUGE):   # 巨体にも、出てくる距離から当たる
-		for n in ["蒼穹貫光", "万剣降臨"]:
+		for n in ["光矢奔流", "万剣降臨"]:
 			var f := await foe(k, 110)
 			if f is Lode: check(await until(func(): return f._s > f._len * .6, 20), "土の中から飛び出す"); await look(f.heart())
 			await cast(n)
@@ -73,8 +73,8 @@ func foes() -> void:
 	check(big.down > 0 and big.held > 0 and said("体勢を崩した"), "巨体は、大きく打たれると体勢を崩して動けなくなる")
 	m.imbue = 0; var h2: float = big.hp; g.monsters._hit(big, 10); near_eq(h2 - big.hp, 15, .01, "崩れている間は 1.5 倍効く")
 	m.chain = 0; m._chain_t = 0; await cast("天断大刃"); eq(m.chain, 0, "一発目は連携なし")
-	await cast("蒼穹貫光"); eq(m.chain, 1, "違う技を続けると連携"); near_eq(m.power, Magic.POWER * 1.15 * 1.125, .01, "連携で威力が増す")
-	await cast("蒼穹貫光"); eq(m.chain, 0, "同じ技を続けると連携は切れる")
+	await cast("光矢奔流"); eq(m.chain, 1, "違う技を続けると連携"); near_eq(m.power, Magic.POWER * 1.15 * 1.125, .01, "連携で威力が増す")
+	await cast("光矢奔流"); eq(m.chain, 0, "同じ技を続けると連携は切れる")
 	m._chain_t = 0; await frames(2)
 	var trees := earth.things_near(here(), 300).filter(func(t): return t.kind == Fragile.TREE and not earth.scars.has(t.id) and t.pos().distance_to(here()) > 60)
 	if not trees.is_empty():
