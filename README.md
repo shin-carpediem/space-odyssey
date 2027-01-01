@@ -323,7 +323,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 | | `sheet.gd` | 折り板。石灰棚の丘の奥に立つ、自分を折って歩く一枚板 (denizen.gd を継ぐ) |
 | | `monsters.gd` / `foe.gd` / `assault.gd` / `omen.gd` / `gesture.gd` / `ward.gd` / `person.gd` / `haunts.gd` / `beasts.gd` / `lode.gd`・`loam.gd` / `clods.gd` / `bits.gd` | 敵の現れ方・姿・当たり判定 / 敵一体の体と動き / 巨体の攻めと、攻める種類の表 / 攻めの前ぶれ / 静かなしぐさ / 遺構の番人 / 住人 (その土地の生き物) / どこに何が出るかと、土地の姿 / 鉱脈蛇と泥甲獣の体と肌 / それぞれの動きと攻め / 割れて飛ぶ地面の塊 / 体に付くもの |
 | `player/` | `bird.gd` / `loft.gd` / `walker.gd` | 人を乗せて飛ぶ鳥 / 飛べる高さの決まり / 徒歩 |
-| `magic/` | `magic.gd` / `arcana.gd` / `volley.gd` / `fx.gd` / `force.gd` / `haven.gd` / `dome.gd` | 呪文 / 岩・水・鋼などの大技 / 光の矢の大群 (矢もはじける土も一回でまとめて描き、当たりは数回の波にまとめる) / 技の部品 / 技の力が大地へ届く出口 / 守りの円の決まり / 円の姿 |
+| `magic/` | `magic.gd` / `arcana.gd` / `volley.gd` / `fx.gd` / `force.gd` / `haven.gd` / `dome.gd` | 呪文 / 岩・水・鋼などの大技 / 光の矢の大群 (矢も、岩のかけらも、土ぼこりも、それぞれ一回でまとめて描き、当たりは数回の波にまとめる) / 技の部品 / 技の力が大地へ届く出口 / 守りの円の決まり / 円の姿 |
 | `sound/` | `sound.gd` / `spells.gd` / `music.gd` / `make.py` / `songs.py` / `*.ogg`・`*.wav` | 場面に合わせた音の出し入れと足音 / 技の音 (左右、遠さ、重なり) / 閉じた場所の曲 / 音を式から作る道具 / 曲を式から作る道具 / その結果 |
 | `ui/` | `hud.gd` / `pointer.gd` / `menu.gd` / `touch.gd` | 画面表示 / 閉じた場所の敵か、怪物がまだいる、いちばん近い場所の方角を指す矢印 / 一時停止の画面 / 画面のボタン |
 | `creatures/` | `*.glb` / `moves.json` / `make.py`・`beasts.py` / `perch.json`・`perch.py` | 生き物の体と動き / それを彫って骨を入れる道具 (`beasts.py` は鉱脈蛇と泥甲獣) / 体に物を付ける位置と、それを拾う道具 (`uv run --with numpy --with scikit-image --with fast-simplification python creatures/make.py creatures` で作り直せる) |
