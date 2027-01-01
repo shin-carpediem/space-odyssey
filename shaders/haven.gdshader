@@ -5,7 +5,7 @@ render_mode unshaded,blend_mix,depth_draw_never,cull_disabled,fog_disabled,shado
 #include "haven.gdshaderinc"
 // 守りの円。街の縁の地面を細い光が走り、つながると、薄い膜が縁から立ち上がって頂で閉じる。ふだんはほとんど透け、力の当たった所だけ、水面のような波紋と年輪のような線が浮かぶ
 uniform float r=250.0; uniform float R=4000.0; uniform float base=4000.0; uniform float high=150.0; // 敷地の広さ / 星の半径 / 敷地の地面までの距離 / 頂の高さ
-uniform float run=0.0; uniform float rise=0.0; uniform float seal=9.0; uniform float show=1.0; uniform float lum=1.0; // 円が走った割合 / 膜が立った割合 / 閉じてからの秒 / 消えるまでの残り / 空の明るさ
+uniform float run=0.0; uniform float rise=0.0; uniform float seal=9.0; uniform float show=1.0; // 円が走った割合 / 膜が立った割合 / 閉じてからの秒 / 消えるまでの残り
 uniform vec3 tint=vec3(0.86,0.94,1.0); uniform vec3 tint2=vec3(0.6,0.8,1.0); uniform float odd=0.0; // odd: 地球のほかの星。色が流れ、等高の筋がゆっくり昇る
 uniform float now=0.0; uniform int hit_n=0; uniform vec4 hit[8]; uniform float hit_p[8]; // 波紋: 当たった所 (m) と始まった時刻 / 強さ
 uniform sampler2D brim; uniform float hilly=0.0; uniform float spin=0.0; // 縁の地面の高さの表 / 起伏に沿うか / 走り出しの向き (東から何周)
@@ -27,7 +27,7 @@ void fragment(){
 	vec3 c=tint; float a=0.0, shade=0.0;
 	if(flat_>0.001){ // 地面の細い光の円
 		float d=abs(length(m.xz)-r); float w=max(0.55,px*1.1);
-		a=smoothstep(w,w*0.25,d)*0.85+exp(-d/3.0)*(0.16+0.5*tip); a*=mix(0.6,1.0,tip)*mix(0.5,1.0,lum);
+		a=smoothstep(w,w*0.25,d)*0.85+exp(-d/3.0)*(0.16+0.5*tip); a*=mix(0.6,1.0,tip);
 		ALBEDO=enc(mix(c,vec3(1.0),0.5)); ALPHA=clamp(a*show*mix(0.35,1.0,ease),0.0,1.0);
 	}else{
 		float e=clamp(m.y/high,0.0,1.0); float el=asin(e)/1.5708; if(m.y>2.2+rise*high*1.02&&el>rise) discard;
@@ -57,9 +57,9 @@ void fragment(){
 		}
 		ring=(1.0-exp(-ring*1.2))*ease; dip*=ease; shade=clamp(dip*1.1,0.0,0.45); // 波の谷は、空気がゆがんだように少し暗く沈む
 		c=mix(c,vec3(1.0),clamp(ring*0.5+foot*0.5+edge*0.5,0.0,0.75)); c*=mix(1.0,0.90+0.2*fine,0.6);
-		a*=mix(0.55,1.0,lum); a+=ring*0.9; // 波紋は、夜でも昼の空でも同じように見える
+		a+=ring*0.9;
 		float total=clamp(a+shade,0.0,0.92); c=mix(c,tint*vec3(0.16,0.22,0.30),shade/max(a+shade,1e-3));
 		float quiet=show+(fine-0.5)*0.5*(1.0-show); // 消えるときは、むらのままに薄れる
-		ALBEDO=enc(c*mix(0.75,1.0,lum)); ALPHA=total*smoothstep(0.0,0.9,quiet)*smoothstep(0.4,5.0,dist); // 通り抜けるとき、目の前が白くならない
+		ALBEDO=enc(c); ALPHA=total*smoothstep(0.0,0.9,quiet)*smoothstep(0.4,5.0,dist); // 通り抜けるとき、目の前が白くならない
 	}
 }

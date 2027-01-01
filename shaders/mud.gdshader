@@ -9,7 +9,6 @@ render_mode cull_disabled;
 uniform vec4 skin:source_color; uniform vec4 vein:source_color; uniform float metres=21.0; uniform float wear=0.0;
 uniform float shed=0.0; uniform float regrow=0.0; uniform float wet=0.0; uniform float quake=0.0; uniform float muck=1.0; // 剝がれた割合 / 1 なら落ちるのではなく、地肌から盛り上がって付く / 付いたばかりの泥の湿り
 global uniform float game_time;
-global uniform vec3 sky_up; global uniform vec3 air_sun; // 夜だけ、板の継ぎ目の奥を、かすかに光らせる
 varying vec3 p; varying vec3 rn; varying float off;
 void vertex(){
 	p=vec3(UV,UV2.x); rn=NORMAL; off=0.0;
@@ -40,7 +39,6 @@ void fragment(){
 			c=mix(c,r,st); ro=mix(ro,mix(0.95,0.58,worn),st); h=mix(h,(g.b*0.30)*(1.0-0.6*worn)-line*0.04*worn-edge,st); ro=mix(ro,0.95,cake*st); }
 	}
 	if(wear>0.0&&COLOR.r<0.5){ float w=abs(soft(p*4.0+11.0)-0.5)*2.0; float k=smoothstep(0.015+0.02*wear,0.0,w); em+=dec(vein.rgb)*k*(0.25+0.45*wear)*(0.85+0.15*sin(game_time*(1.5+wear))); c*=1.0-0.6*k; }
-	if(COLOR.r<0.5) em+=dec(vein.rgb)*smoothstep(0.08,-0.12,dot(sky_up,air_sun))*0.13*smoothstep(0.35,0.8,COLOR.b)*smoothstep(0.35,0.6,p.y)*smoothstep(-1.12,-0.95,p.z)*smoothstep(0.3,0.6,mid); // 頭 (目のくぼみ) は除く
 	c*=1.0-(COLOR.r>0.5?0.5:0.7)*COLOR.b;
 	ALBEDO=enc(c/(1.0+0.5*dot(c,c))); EMISSION=enc(em); ROUGHNESS=ro; METALLIC=0.0; SPECULAR=spec; NORMAL=bump(n,VERTEX,h*near);
 }
