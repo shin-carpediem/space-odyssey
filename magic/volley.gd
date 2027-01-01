@@ -23,14 +23,14 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 		var thin := skin.filter(func(v): return absf((v[0] - heart).dot(right)) < high * .3); if thin.size() > 20: skin = thin   # 横へは散らさず、一つの流れのまま当てる
 	var out := []; var m := 1 / Arcana.BIG   # m: 1 m を舞台の長さに
 	for i in MANY:
-		var last := i >= MANY - LAST; var u := (i - FIRST) / float(MANY - FIRST - LAST); var t0: float = i * .05 if i < FIRST else SPAN + .1 + (i - MANY + LAST) * .012 if last else lerpf(FIRST * .05, SPAN, u)
+		var last := i >= MANY - LAST; var u := (i - FIRST) / float(MANY - FIRST - LAST); var t0: float = i * .05 if i < FIRST else SPAN + .05 + (i - MANY + LAST) * .05 if last else lerpf(FIRST * .05, SPAN, u)
 		# 生まれる所: 画面のすぐ外。奥行きはばらばらで、列にも輪にもならない
 		var deep := (6.0 if last else 2 * pow(5.0, randf())) * (2.0 if fly else 1.0) * m; var side := 1.0 if i % 2 else -1.0; var from := eye
-		if i % OVER == OVER - 1: from += ahead * deep + top * deep * tall * randf_range(1.02, 1.35) + right * deep * (fmod(i * .618034, 1.0) * 1.8 - .9)
+		if i % OVER == OVER - 1 and not last: from += ahead * deep + top * deep * tall * randf_range(1.02, 1.35) + right * deep * (fmod(i * .618034, 1.0) * 1.8 - .9)
 		else:
 			from += (flat if s.p and not fly else ahead) * deep + right * side * deep * broad * randf_range(1.02, 1.4)
-			if fly or not s.p: from += top * deep * tall * randf_range(-.95, .6)
-			else: from = _floor(s, from) + up * (1.3 if last else lerpf(.4, 2.0, randf())) * m   # 草のすぐ上から、目の高さまで
+			if fly or not s.p: from += top * deep * tall * randf_range(-.95, .6) * (.4 if last else 1.0)
+			else: from = _floor(s, from) + up * (lerpf(1.2, 3.5, (i - MANY + LAST) / (LAST - 1.0)) if last else lerpf(.7, 2.0, randf())) * m   # 草のすぐ上から、目の高さまで
 		from.y = minf(from.y, s.cap)
 		var at := heart; var n := face; var on := not skin.is_empty() and (last or i % 5 > 0)   # 五本に一本は、足もとの地面へ
 		if on and not last: var q: Array = skin[clampi(int((fposmod(u * SWEEPS, 1) + randf_range(-.1, .1)) * skin.size()), 0, skin.size() - 1)]; at = q[0]; n = q[1]   # 当たりは、胸から裾へ、波のように走る
@@ -54,21 +54,21 @@ static func fire(a: Arcana) -> void:
 	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], Vector3.UP, q[4] * q[5]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[6], SCAR if q[7] else 0.0))
 	var bits := _bits(s, rows); var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := (s.global_transform.affine_inverse() * foe.global_transform).affine_inverse() if foe else Transform3D()
 	Fx.flow(s, func(q: float):
-		var age := q * long; var on := smoothstep(0, .15, age) * smoothstep(SPAN + fly + .4, SPAN + fly + .05, age); dusk.visible = on > 0; Fx.put(dusk, "dark", on * sink); if low: _sweep(g.cam.global_position, on)
+		var age := q * long; var on := smoothstep(0, .15, age) * smoothstep(SPAN + fly + .55, SPAN + fly + .2, age); dusk.visible = on > 0; Fx.put(dusk, "dark", on * sink); if low: _sweep(g.cam.global_position, on)
 		Fx.put(arrows, "age", age); Fx.put(arrows, "shift", g.cam.global_position - s.to_global(was))
 		var f: Monsters.Foe = mark.get_ref() if mark else null
 		if f and f.dying < 0:   # 当たる所は、のけぞる体についていく
 			var now := s.global_transform; var moved := now.affine_inverse() * f.global_transform * home; Fx.put(arrows, "pose", now * moved * now.affine_inverse())
 			for n in bits: n.transform = moved
-		elif mark: arrows.visible = age < SPAN + .1 + fly   # 倒れた体には、跡を残さない
+		elif mark: arrows.visible = age < SPAN + .3 + fly   # 倒れた体には、跡を残さない
 		for n in bits: Fx.put(n, "age", age), long).tween_callback(arrows.queue_free)
-	a._launch(s); a._say(s, [[0.0, "flurry", s.grip(), .8], [fly, "burst", Vector3.ZERO, .6], [SPAN * .6, "crumble", Vector3.ZERO, .6], [SPAN + .1 + fly, "burst", Vector3.ZERO, 1.0, .85]])
+	a._launch(s); a._say(s, [[0.0, "flurry", s.grip(), .8], [fly, "burst", Vector3.ZERO, .6], [SPAN * .6, "crumble", Vector3.ZERO, .6], [SPAN + .05 + fly, "burst", Vector3.ZERO, 1.0, .85]])
 	var steps := []
 	for i in WAVES: steps.append([fly + .05 if i == 0 else SPAN * .9 / (WAVES - 1), func():
 		a._shake(.5); if not s.p: return
 		a._hit(s, s.position, wide * Arcana.BIG, MIGHT * k)
 		var at: Vector3 = ground[i * (ground.size() - 1) / (WAVES - 1)][3]; a._smite(s, Vector3(at.x, 0, at.z), wide * .55, false, 0.0)])   # 壊すのは、そのあたりに落ちた分だけ
-	for i in CLOSE.size(): steps.append([SPAN * .1 + .07 if i == 0 else .1, func(): a._shake(1.2); if s.p: a._hit(s, s.position, wide * Arcana.BIG, CLOSE[i] * k)])
+	for i in CLOSE.size(): steps.append([SPAN * .1 + .03 if i == 0 else .2, func(): a._shake(1.2); if s.p: a._hit(s, s.position, wide * Arcana.BIG, CLOSE[i] * k)])
 	steps.append([.1, func(): _peck(a, s, wide * Arcana.BIG); g.progress.save_soon()])
 	Fx.script(s, steps)
 
@@ -133,7 +133,7 @@ static func dart() -> ArrayMesh:
 	const A := 12; const Y := 12; const R := .167; const P := .8
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in Y + 1: for i in A + 1:
-		var y := -cos(j * PI / Y); var d := Vector3(cos(TAU * i / A), 0, sin(TAU * i / A)); var q := maxf(1 - y * y, 0); st.set_normal((d + Vector3.UP * 4 * R * P * y * pow(maxf(q, .02), P - 1)).normalized()); st.add_vertex(d * R * pow(q, P) + Vector3.UP * y * .5)
+		var y := -cos(j * PI / Y); var d := Vector3(cos(TAU * i / A), 0, sin(TAU * i / A)); st.add_vertex(d * R * pow(maxf(1 - y * y, 0), P) + Vector3.UP * y * .5)
 	for j in Y: for i in A:
 		var q := j * (A + 1) + i
 		for v in [q, q + 1, q + A + 1, q + 1, q + A + 2, q + A + 1]: st.add_index(v)

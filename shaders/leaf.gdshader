@@ -24,7 +24,7 @@ void vertex(){
 	arid=mode==2?1.0-COLOR.r:0.0; ny=NORMAL.y; dry=vnoise(o*0.035); gust=wind>0.0?0.6+0.8*vnoise(vec3(o.xz*0.02+game_time*0.25,o.y*0.02)):0.0; // 風は波になって草原を渡る
 	float ph=game_time*1.7+tone*6.0+VERTEX.x*0.7;
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+(mode==2?gust*2.0:0.0))*k*wind*gust; VERTEX.z+=cos(ph*0.8)*k*wind*gust;
-	swept=0.0; if(mode==2&&sweep.w>0.0){ vec3 w=o-sweep.xyz; float d=length(w); swept=sweep.w*smoothstep(45.0,12.0,d)*smoothstep(1.0,4.0,d)*(0.55+0.45*sin(d*0.55-game_time*34.0+tone*2.0)); // 明るみは、矢と同じく奥へ走る
+	swept=0.0; if(mode==2&&sweep.w>0.0){ vec3 w=o-sweep.xyz; float d=length(w); swept=sweep.w*smoothstep(45.0,12.0,d)*smoothstep(1.0,4.0,d)*pow(0.5+0.5*sin(d*0.4-game_time*30.0+tone*1.5),2.0); // 明るみは、矢と同じく奥へ走る
 		VERTEX+=normalize(w*mat3(MODEL_MATRIX))*vec3(1.0,0.0,1.0)*VERTEX.y*VERTEX.y*(0.5+0.3*sin(game_time*31.0+tone*9.0))*swept; }
 	if(mess_n>0&&(mode==2||reach>0.0)) VERTEX.y*=crushed(o);
 	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_mid(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
@@ -80,5 +80,5 @@ void fragment(){
 		float low=smoothstep(-0.1,0.7,-dot(VIEW,sv))*smoothstep(-0.08,-0.02,e)*smoothstep(0.32,0.12,e)*(1.0-char_);
 		ALBEDO=mix(c,dot(c,vec3(0.3,0.6,0.1))*vec3(1.7,1.1,0.4),low*edge*0.3); BACKLIGHT+=vec3(1.8,0.8,0.15)*edge*edge*low;
 	}
-	ALBEDO=enc(ALBEDO); BACKLIGHT=enc(BACKLIGHT); EMISSION=enc(vec3(0.05,0.15,0.42)*swept*clamp(top*1.6,0.1,1.0)*(0.4+0.6*c.g/0.2));
+	ALBEDO=enc(ALBEDO); BACKLIGHT=enc(BACKLIGHT); EMISSION=enc(vec3(0.07,0.26,0.95)*swept*clamp(top*1.6,0.1,1.0)*(0.4+0.6*c.g/0.2));
 }
