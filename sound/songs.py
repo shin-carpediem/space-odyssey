@@ -331,6 +331,58 @@ def gears():
     return hall(calm, 3.2, .45, 200, 3500), hall(stir, 1.8, .25, 250, 4000), hall(fight, 1.8, .25, 220, 4500)
 
 
+# --- 宙に浮いた街 (武陵源の奥) --- 一小節 2 秒の 4 拍子、36 小節。上も下も同じ空なので、軸の音から上と下が同じ並びになる音階 (全・半・全・全・全・半・全) を使い、どの節にも、軸で裏返した節を重ねる。
+# 戦いの拍は、板を半分に折り、また半分に折る形 (8・4・2・1・1)。四小節ごとに細く立ち、倒れて打つ。打ってのびる高い響きは使わない
+def sky():
+    six = .125; n = 72 * SR; rng = make.rng; at = lambda b, s=0.0: (b * 16 + s) * six * SR
+    calm, stir, fight = (np.zeros((n, 2)) for _ in range(3))
+    axes = [69, 69, 64, 69, 74, 67, 69, 64, 62]   # 4 小節ごとの軸
+    def pipe(m, l, up=.35, down=.7):   # 息の多い、細い管
+        f = hz(m); t = t_of(l); e = edge(len(t), up, down); v = TAU * f * t + .05 * np.sin(TAU * 4.3 * t) * np.clip(t - .6, 0, 1)
+        return ((np.sin(v) + .05 * np.sin(2 * v) + .16 * np.sin(3 * v) + .04 * np.sin(5 * v)) + noise(len(t), band(f * .95, f * 1.9)) * .09) * e
+    air = lambda m, l: sum(reed(hz(m + d), l, 1.7, 2.2, 2.6) for d in (-.05, .06)) / 2
+    pluck = lambda m, sec=.9, d=3.5: sum(np.sin(TAU * hz(m) * h * t_of(sec)) * np.sin(h * .9) / h * np.exp(-t_of(sec) * (d + 1.6 * h)) for h in range(1, 11)) * np.minimum(t_of(sec) / .003, 1) * edge(int(sec * SR), 1e-4, .06)
+    # 静か: 軸から上と下へ同じだけ開いた和音が、低い音のないまま浮かぶ。細い管の節を、二拍おくれて、裏返しの節が映す
+    opens = [(0, 7, 12), (0, 5, 10), (2, 7, 14), (0, 5, 12), (2, 9, 12), (0, 7, 10)]
+    for k, x in enumerate(axes):
+        for h in (0, 1):
+            for j, o in enumerate(opens[(k * 2 + h) % 6]):
+                for m, p in {(x + o, .25 + .25 * j), (x - o, -.25 - .25 * j)} if o else {(x, 0)}: put(calm, at(k * 4 + h * 2) - 1.5 * SR, air(m, 7) * [.20, .17, .10][j] * (1 if m > 54 else .5), p)
+    airs = [[(0, 6, 7), (6, 2, 9), (8, 12, 5)], [(0, 4, 2), (4, 4, 5), (8, 4, 10), (12, 14, 7)], [(4, 6, 7), (10, 14, 2)], [(0, 6, 12), (6, 2, 10), (8, 4, 7), (12, 12, 9)], [(0, 8, 5), (8, 16, 0)],
+            [(4, 4, 7), (8, 4, 9), (12, 14, 12)], [(0, 6, 14), (6, 2, 12), (8, 16, 7)], [(0, 4, 5), (4, 4, 2), (8, 14, 7)], [(8, 16, 2)]]   # [何個目の 8 分, 長さ, 軸からの開き]
+    for k, line in enumerate(airs):
+        for s, l, o in line:
+            put(calm, at(k * 4, s * 2), pipe(axes[k] + o, l * .25 + .5) * .30, .4); put(calm, at(k * 4, s * 2 + 8), pipe(axes[k] - o + (12 if axes[k] - o < 57 else 0), l * .25 + .5) * .20, -.5)
+    # 動きだす: はじく弦が、上りと下りを同時に鳴らす。紙を折るような、かすかな乾いた音
+    crease = lambda a: a * noise(int(.05 * SR), band(1500, 5000)) * np.exp(-t_of(.05) * 90) * np.minimum(t_of(.05) / .002, 1)
+    for b in range(36):
+        x = axes[b // 4]
+        for i, o in enumerate([0, 7, 5, 10, 12, 10, 5, 7] if b % 2 == 0 else [0, 5, 2, 7, 10, 7, 2, 5]):
+            a = .30 if i in (0, 3, 6) else .19
+            put(stir, at(b, i * 2), pluck(x + o) * a, .5); put(stir, at(b, i * 2), pluck(x - o) * a, -.5)
+        for s, a in [(0, .5), (6, .25), (8, .38)]: put(stir, at(b, s), pluck(x - 12 if x > 64 else x, 1.1, 2.5) * a + sink(1.1, 128, .7, 8, .5 * a), 0)
+        for s in (4, 12, 14, 15): put(stir, at(b, s), crease(.10), .6 * (-1) ** s)
+    # 戦い: 乾いた板が、半分、また半分と折れて詰まる。四小節目は細く立って静まり、次の頭へ倒れて打つ
+    def snap(f, a): return a * (modes(f, .16, [(1, 1, 38), (2.43, .6, 60), (4.1, .3, 90)], .0008) + .55 * noise(int(.16 * SR), band(1200, 7000)) * np.exp(-t_of(.16) * 110))
+    slam = lambda a: a * (modes(196, .7, [(1, 1, 11), (1.72, .7, 16), (2.9, .5, 24), (4.6, .3, 34)], .001) + sink(.7, 100, .5, 6, 1) + .5 * noise(int(.7 * SR), band(500, 5000)) * np.exp(-t_of(.7) * 45) + knock(.7, 14, .4))
+    low = lambda m, l: np.tanh(1.5 * sum(np.sin(TAU * hz(m) * h * t_of(l)) / h for h in range(1, 9))) * np.exp(-t_of(l) * 6) * edge(int(l * SR), .004, .04)
+    blade = lambda m, l: sum(reed(hz(m + d), l, .8, .03, .12, .04, lambda q: 1 / (1 + (q / 2600) ** 2)) for d in (-.07, .07)) / 2
+    for b in range(36):
+        x = axes[b // 4]; r = x - 24 if x > 66 else x - 12; thin = b % 4 == 3
+        for i, s in enumerate((0, 8, 12, 14, 15)): put(fight, at(b, s), snap(760 * 1.16 ** i, .72 - .04 * i), [-.6, .6, -.35, .35, 0][i])
+        for s in (4, 6, 10) if not thin else (): put(fight, at(b, s), snap(1500, .2), .7 * (-1) ** (s // 2))
+        for s, a in [(0, 1), (6, .6), (8, .85), (11, .45), (14, .6)] if not thin else [(0, .8)]: put(fight, at(b, s), sink(.5, 112, .55, 9, a) + knock(.5, 18, .4 * a), 0)
+        for s in range(0, 16 if not thin else 4, 2): put(fight, at(b, s), low(r + {6: 7, 10: 10, 14: 5}.get(s, 0), .24) * (.36 if s in (0, 8) else .25), .1)
+        if b % 4 == 0: put(fight, at(b), slam(.95), 0)
+        if thin: t = t_of(1.0); put(fight, at(b, 8), np.sin(TAU * np.cumsum(hz(x + 12) * 2 ** (-2.5 * t ** 2.5)) / SR) * t ** 1.5 * edge(len(t), .1, .02) * .16 + noise(len(t), band(400, 2400)) * t ** 3 * edge(len(t), .1, .02) * .10, -.3)
+    folds = [[0, 7, 5, 10, 12, 10], [12, 7, 9, 5, 2, 0], [5, 7, 10, 12, 14, 12], [14, 12, 7, 10, 5, 7]]   # 節も、長さが半分ずつになる (16 分 16・8・4・2・1・1)
+    for k, x in enumerate(axes):
+        for h in (0, 1):
+            for (s, l), o in zip([(0, 16), (16, 8), (24, 4), (28, 2), (30, 1), (31, 1)], folds[(k + 2 * h + k // 4) % 4]):
+                put(fight, at(k * 4 + h * 2, s), blade(x + o, l * six + .1) * .28, .3); put(fight, at(k * 4 + h * 2, s), blade(x - o, l * six + .1) * .20, -.4)
+    return hall(calm, 6, .8, 300, 6000), hall(stir, 2.4, .3, 300, 5000), hall(fight, 1.1, .16, 250, 6000)
+
+
 # --- 光の街 (ハロン湾の洞窟の奥) --- 一拍 .5 秒の 7 拍子、20 小節 (70 秒)。鳴りつづける厚い和音は聞こえず、ゆっくり動く狭い窓が通った所だけが聞こえる。見えない体を、光の幕が切っていくのと同じ作り。
 # 音の並びは ファ♯・ソ♯・ラ・シ・ド♯・レ♯・ミ。戦いでは窓が小節ごとに落ち、次の小節で走る (寝て落ちる幕と、立って走る幕)
 def lumen():
@@ -386,7 +438,7 @@ def lumen():
     return hall(calm, 7, .8, 200, 5000), hall(stir, 2.6, .32, 250, 5000), hall(fight, 1.3, .17, 220, 6000)
 
 
-SONGS = [stone, crystal_hall, ice, steel, canyon, void, gears, None, lumen]   # 並びは変えない。番号が乱数のもとになる。None は、宙に浮いた街の曲 (sky) が入る番
+SONGS = [stone, crystal_hall, ice, steel, canyon, void, gears, sky, lumen]   # 並びは変えない。番号が乱数のもとになる
 
 
 # --- 足し引き --- 盛り上がり heat (0〜1) から、層ごとの大きさ。ゲームでも同じ式を使う
