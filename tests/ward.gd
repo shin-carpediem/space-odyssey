@@ -23,7 +23,7 @@ func ready() -> void:
 
 func at(z: float, x := 0.0) -> Vector3: return n.position + n.basis.z * z + n.basis.x * x
 func rouse(k: String) -> void:
-	g.monsters._back.clear(); g.monsters.clear(); await stand(at(20)); w = Ward.new(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); g.monsters.planet = p; p.add_child(w); g.monsters.list.append(w); w.asleep = false; await frames(2)
+	g.monsters._back.clear(); await stand(at(20)); g.monsters.clear(); w = Ward.new(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); g.monsters.planet = p; p.add_child(w); g.monsters.list.append(w); w.asleep = false; await frames(2)
 
 func chamber() -> void:
 	title = "石室"; await stand(at(60)); await secs(1)
@@ -46,36 +46,18 @@ func chamber() -> void:
 	await stand(at(28)); await frames(3); check(g.heavens.shelter > .3 and g.lamp.visible, "中は暗く、手もとの灯りがともる")
 	await stand(at(60)); await frames(3); check(g.heavens.shelter == 0, "外へ出れば、外の明るさ")
 
-func casts() -> void:
+func casts() -> void:   # 石室で使えるのは、中だけの三つ (tests/close.gd が、その三つで倒せることまで調べる)
 	title = "一度の技"
-	for s in g.magic.spells:
-		await rouse("石番兵"); w.slam = 1e9; g.walker.facing = -n.basis.z; g.magic.current = s; g.magic.cast(); await secs(5)
-		check(is_instance_valid(w) and w.dying < 0 and w.stage <= 1 and w.hp > 0, "%s を一度放っても、番人は立っている" % s.name)
+	for s in g.magic.inner:
+		await rouse("石番兵"); w.slam = 1e9; g.walker.facing = -n.basis.z; g.magic.settle(); g.magic.current = s; g.magic.cast(); await secs(4)
+		check(is_instance_valid(w) and w.dying < 0 and w.stage <= 1 and w.hp > 0 and w.hp < Ward.LIFE, "%s を一度放つと、当たるが、番人は立っている" % s.name)
 
-	title = "黒い太陽の明るさ"; var lit := []
-	for k in [1.0, 0.0]:
-		Settings.flash = k; await rouse("石番兵"); w.slam = 1e9; g.walker.facing = -n.basis.z; g.magic.current = g.magic.spells.filter(func(s): return s.name == "暗黒太陽崩壊")[0]; g.magic.cast(); await secs(1.5)
-		var disk: MeshInstance3D = p.find_children("*", "MeshInstance3D", true, false).filter(func(q): return q.material_override is ShaderMaterial and q.material_override.shader.resource_path.ends_with("disk.gdshader"))[0]
-		var ball: MeshInstance3D = disk.get_parent().get_children().filter(func(q): return q is MeshInstance3D and q.material_override is ShaderMaterial and q.material_override.shader.resource_path.ends_with("pitch.gdshader"))[0]; var c := n.global_transform.affine_inverse() * ball.global_position; var r := ball.global_basis.get_scale().x * 1.14
-		check(range(13).all(func(i): return c.y + r * sin(i * PI / 12) < Crypt.roof(Vector2(c.x, c.z).length() + r * cos(i * PI / 12))) and c.y - r > Crypt.FLOOR and c.z < 0 and r > 7 and c.distance_to(n.basis.inverse() * (w.pos - n.position) + Vector3(0, c.y, 0)) > r + .85 * w.big() - 1.5, "黒い太陽は番人の奥で、天井にも床にも触れない 半径 %.1f 場所 %s" % [r, c])
-		check(disk.global_basis.get_scale().x < Planet.HALL * 2, "光の輪は、石室に収まる %.0f m" % disk.global_basis.get_scale().x); lit.append(disk.material_override.get_shader_parameter("fade")); await secs(5)
-	Settings.flash = 1.0; check(lit[0] < .6 and lit[1] < lit[0] * .5, "石室では外より暗く、閃光を下げればさらに弱い %s" % [lit])
-
-# 遅い技を続けて唱え、何発も宙にあるとき: 当たりは、どの技のものかで見分ける
+# 遅い技の当たりが残っているうちに次が当たるとき: 当たりは、どの技のものかで見分ける
 func flying() -> void:
 	title = "続けて唱える"
 	await rouse("石番兵"); w.slam = 1e9; g.monsters._hit(w, 1e6, 7); eq(w.stage, 1, "7 回目の技で一段砕ける")
 	w.act = ""; w.slam = 1e9; g.monsters._hit(w, 1e6, 7); eq(w.stage, 1, "同じ技の続きの当たりは通らない")
 	g.monsters._hit(w, 1e6, 8); eq(w.stage, 2, "砕けたときに宙にあった次の技は、通る")
-	for name in ["岩塊崩落", "暗黒太陽崩壊"]:   # 起きた番人に、2.5 秒ごとに唱え続ける。前の技が残っていれば、済むまで待つ
-		await secs(10); await rouse("石番兵"); g.magic.current = g.magic.spells.filter(func(s): return s.name == name)[0]; var t := 0.0; var last := -9.0; var breaks := []; var landed := 0
-		while w.dying < 0 and t < 40:
-			g.walker.vel = Vector3.ZERO; g.walker.pos = p.position + at(20); g.walker.facing = (w.pos - at(20)).slide(n.basis.y).normalized(); g.walker.pitch = .12
-			if t - last > 2.5: last = t; g.magic.cast()
-			await frames(1); t += 1 / 60.0
-			if w.stage > breaks.size(): breaks.append(snappedf(t, .1)); landed = w._felt.size()
-		print("%s を続けて唱えて倒すまで %.1f 秒 %s" % [name, t, breaks]); eq(landed, 3, "%s は、一度の当たりで一段砕く %s" % [name, breaks]); check(t < (30 if name == "岩塊崩落" else 25), "%s を続けて唱えて倒すまで %.1f 秒 %s" % [name, t, breaks])
-	await secs(10)   # 宙に残った技が済むまで
 
 # 大技を放った直後に番人がいなくなっても (遠くへ離れる、次の番人が起きる)、床の光は残って薄れ、ゲームは落ちない
 func vanish() -> void:

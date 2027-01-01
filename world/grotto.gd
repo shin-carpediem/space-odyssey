@@ -41,7 +41,7 @@ class Pit extends Cave.Pit:
 
 # --- 置く ---
 static func dress(p: Planet, n: Node3D) -> void:
-	p.pits.append(Pit.new(p, n, DEEP, 68)); var way: Array[Vector4] = []; way.assign(n.mesh.get_meta("path")); p.caves.append(Cave.new(n, way)); p.caves[-1].song = "crystal_hall"; n.add_child(Glitter.new(p, p.caves[-1], n.mesh.get_meta("gems"), n.mesh.get_meta("spots")))
+	p.pits.append(Pit.new(p, n, DEEP, 68)); var way: Array[Vector4] = []; way.assign(n.mesh.get_meta("path")); p.caves.append(Cave.new(n, way)); p.caves[-1].song = "crystal_hall"; p.caves[-1].stuff = Stuff.new({"base": Vector3(.03, .17, .30), "cut": Vector3(.20, .58, .80), "high": Vector3(.52, .60, .74), "low": Vector3(.14, .15, .20), "key": Vector3(.62, .62, .66), "glint": .8, "spring": .6, "tone": 1.5}); n.add_child(Glitter.new(p, p.caves[-1], n.mesh.get_meta("gems"), n.mesh.get_meta("spots")))
 	p.dwellers.append([p.caves[-1], func(game: Game, planet: Planet, cave: Cave, key: String) -> Denizen: return Hoops.new(game, planet, cave, key), func() -> Array: return Prewarm.steps(kit) + Prewarm.steps(Hoops.kit)])
 
 # 群れの並びを、MultiMesh の並びにする
@@ -71,7 +71,7 @@ class Glitter extends Node3D:
 	var bare := false        # 中の面に、まだ外の氷と同じ描き方を当てているか
 	var _tick := 0; var _on := {}; var _quiet := 0.0; var _hush := 0.0; var answered := 0
 	func _init(planet: Planet, c: Cave, all: Array, at: Dictionary) -> void:
-		p = planet; cave = c; gems = all; spots = at; c.struck.connect(_struck)
+		p = planet; cave = c; gems = all; spots = at; c.struck.connect(_struck); c.rippled.connect(_ripple)
 		for part: Array in all: for b: PackedFloat32Array in part: for i in range(0, b.size(), 20):
 			var foot := Vector3(b[i + 3], b[i + 7], b[i + 11]); var y := Vector3(b[i + 1], b[i + 5], b[i + 9]); _all.append([foot, foot + y * .95, y.length(), .16 * y.length(), b[i + 16]])
 		for q: Array in at.get("pillars", []): _all.append(q)
@@ -113,6 +113,8 @@ class Glitter extends Node3D:
 		if _quiet > 0: return
 		_quiet = REST; _send(float(_all[i][4]), force, at)
 	func _send(from: float, force: float, at: Vector3) -> void: waves.append([from, 0.0, force, at, false]); if waves.size() > 3: waves.pop_front()
+	# 床を走る震えの輪 (magic/close.gd) が触れた所から、順に光る。部屋じゅうが一度に応えることはない
+	func _ripple(at: Vector3, speed: float) -> void: _send(0.0, 1.0, cave.node.transform.affine_inverse() * at); waves[-1][4] = true; waves[-1].append(speed)
 	# 大空洞の真ん中から、部屋じゅうが一度に大きく鳴る
 	func toll(force: float) -> void: _send(float(spots.gate) + 30, force, spots.heart)
 	func _flow(dt: float) -> void:
@@ -121,7 +123,7 @@ class Glitter extends Node3D:
 			w[1] += dt; if w[4] or w[1] < maxf(float(spots.gate) - w[0], 0) / 48 + .3: continue
 			w[4] = true; answered += 1; p.rang.emit("chorus", cave.node.transform * (spots.heart as Vector3 + Vector3.UP * 12), .8 * w[2], 1.0)
 		waves = waves.filter(func(w): return w[1] < LAST); var a := PackedVector4Array(); var b := PackedVector3Array()
-		for i in 3: var w: Array = waves[i] if i < waves.size() else [0.0, 0.0, 0.0, Vector3.ZERO]; a.append(Vector4(w[0], w[1], w[2], 0)); b.append(w[3])
+		for i in 3: var w: Array = waves[i] if i < waves.size() else [0.0, 0.0, 0.0, Vector3.ZERO]; a.append(Vector4(w[0], w[1], w[2], w[5] if w.size() > 5 else 0.0)); b.append(w[3])
 		for m: ShaderMaterial in [skin, Grotto.mesh().surface_get_material(2), Grotto.mesh().surface_get_material(3)]: if m: m.set_shader_parameter("waves", a); m.set_shader_parameter("froms", b)
 	func _grow() -> void:
 		_new = false; clad()

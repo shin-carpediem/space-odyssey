@@ -68,12 +68,12 @@ static func build(p: Planet) -> void:
 			"氷河": Grotto.dress(p, n)
 			"巨木の森": Redwoods.dress(n)
 			"熱水泉": n.add_child(Lava.plume([Vector3(0, 1, 0)], 26, [270.0, .95], 1, 0, 26))   # 水面じゅうから立つ湯気
-			"卓状台地": var c := Cave.new(n, CAVE); c.song = "canyon"; p.caves.append(c); p.dwellers.append([c, Breather.new, Prewarm.steps.bind(Breather.kit)])   # 残っているのは、グランドキャニオンだけ
+			"卓状台地": var c := Cave.new(n, CAVE); c.song = "canyon"; c.stuff = Stuff.new({"base": Vector3(.105, .070, .036), "cut": Vector3(.20, .12, .06), "high": Vector3(.62, .50, .42), "low": Vector3(.13, .07, .05), "key": Vector3(.85, .62, .42), "spring": .15, "tone": .7, "loose": true, "tile": Vector2(2.4, 2.4)}); p.caves.append(c); p.dwellers.append([c, Breather.new, Prewarm.steps.bind(Breather.kit)])   # 残っているのは、グランドキャニオンだけ
 			"石灰棚": Pamukkale.dress(p, n)
 			"海の奇岩": p.lumen = Lumen.new(p, n); p.add_child(p.lumen)
 			"火山": if n.mesh.has_meta("snow") and n.mesh.has_meta("lake"):
 				Lava.dress(n)
-				if n.get_meta("name") == "キリマンジャロ": var c := Cave.new(n, Lava.CELLAR); c.song = "void"; var skin: ShaderMaterial = n.mesh.surface_get_material(0); skin.set_meta("hole", true); skin.set_shader_parameter("route", Lava.CELLAR); p.caves.append(c); p.dwellers.append([c, Umbra.new, Prewarm.steps.bind(Umbra.kit)])
+				if n.get_meta("name") == "キリマンジャロ": var c := Cave.new(n, Lava.CELLAR); c.song = "void"; c.stuff = Stuff.new({"base": Vector3(.035, .030, .034), "cut": Vector3(.11, .090, .085), "high": Vector3(.26, .18, .16), "low": Vector3(.38, .070, .018), "key": Vector3(.60, .17, .055), "tone": .75, "borrow": .35}); var skin: ShaderMaterial = n.mesh.surface_get_material(0); skin.set_meta("hole", true); skin.set_shader_parameter("route", Lava.CELLAR); p.caves.append(c); p.dwellers.append([c, Umbra.new, Prewarm.steps.bind(Umbra.kit)])
 
 # 中心が高く、縁へ下がる山なりの面。f(中心からの割合 0〜1, その場所のゆらぎ -1〜1) が高さ。縁は地面の下へ沈めて、斜面でも浮かない
 static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZERO, RINGS := 26, only := 1.0) -> Array:   # only: 中心からこの割合までだけを作る
