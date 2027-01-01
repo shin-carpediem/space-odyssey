@@ -114,12 +114,17 @@ func _yield(go: Vector3, at: Vector3, up: Vector3) -> Vector3:
 	return go - d * row[6] * clampf((1 - l / r) * 4, 0, 1) if l < r else go
 
 # go へ進んでも、体が海に入らないか。前と左右だけを見る。後ろは、もう通った所
-var _inland := true; var _look_sea := 0.0   # 前に見た答え / 次に見るまでの秒
+# ひとまわりを .3 秒に分けて、正面から左右へ順に見る。規格外の巨体は裾が遠いので、細い入り江を見落とさないよう細かく
+var _inland := true; var _eye := 0.0   # 前に見た答え / いくつめの向きまで見たか
 func _dry(p: Planet, go: Vector3, dt: float) -> bool:
-	_look_sea -= dt
-	if go.is_zero_approx() or _look_sea > 0: return _inland
-	var out := go.normalized() * big() * girth; var up := pos.normalized(); _look_sea = .3
-	_inland = range(-4, 5).all(func(i): var o := out.rotated(up, i * .4); return [1.0, .7, .4].all(func(k): return p.height((pos + o * k).normalized()) >= p.sea)); return _inland
+	if go.is_zero_approx(): return _inland
+	var n := 8 if rise > 0 else 4; var ways := n * 2 + 1; var from := int(_eye); _eye += ways * dt / .3
+	var out := go.normalized() * big() * girth; var up := pos.normalized()
+	for i in range(from, mini(int(_eye), ways)):
+		var o := out.rotated(up, ceili(i / 2.0) * (1 if i % 2 else -1) * 1.6 / n)
+		if [1.0, .7, .4].any(func(k): return p.height((pos + o * k).normalized()) < p.sea): _inland = false; _eye = 0; return false
+	if _eye >= ways: _inland = true; _eye = 0
+	return _inland
 
 # 規格外の巨体は、裾の差し渡しが 1km を超える。丸く起伏のある大地で、低い側の裾が宙に浮かないよう、裾の先がみな埋まるまで体を沈める
 var _deep := 0.0; var _deeper := 0.0; var _look_deep := 0.0   # いま沈む深さ / 沈みたい深さ / 次に測るまでの秒
