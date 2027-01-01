@@ -30,7 +30,7 @@ static func fire(a: Arcana) -> void:
 	var wide := clampf(s.dist * .3, 12, 60) / Arcana.BIG * minf(k / 5.6, 1.3)   # 当たる所の広がり
 	var rows := plan(s, g.cam, g.mode == Game.Mode.FLY, foe, wide); var ground := rows.filter(func(q): return not q[8]); var arrows := _many(Fx._keep("dart", dart), Shape.shader("volley", {"lit": Settings.flash})); s.add_child(arrows)
 	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], q[5], q[4] * q[6]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[7], SCAR if q[8] else 0.0))
-	var bits := _bits(s, rows); var was := s.to_local(g.cam.global_position); var mark := weakref(foe) if foe else null; var home := foe.pos if foe else Vector3.ZERO; var long := SPAN + FLY + SCAR
+	var bits := _bits(s, rows); var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := foe.pos if foe else Vector3.ZERO; var long := SPAN + FLY + SCAR
 	Fx.flow(s, func(q: float):
 		var age := q * long; Fx.put(arrows, "age", age); Fx.put(arrows, "shift", g.cam.global_position - s.to_global(was))
 		var f: Monsters.Foe = mark.get_ref() if mark else null
