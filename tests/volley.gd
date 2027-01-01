@@ -10,6 +10,7 @@ func form() -> void:
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var out := 0.0
 	for i in range(0, ix.size(), 3): out += (v[ix[i + 2]] - v[ix[i]]).cross(v[ix[i + 1]] - v[ix[i]]).dot(v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]])
 	check(out > 0, "面は外を向く")
+	check(Volley.steps().size() >= 6 and Volley.steps().all(func(q): return g.prewarm._done.has(q[0]) or g.prewarm._side.any(func(r): return r[0] == q[0])), "初めて放つ前に、描き方を支度する")
 
 func flock() -> void:
 	title = "群れ"; var f := await foe("懸層岩", 110); f.held = 1e9; await secs(Monsters.EMERGE + .3); await cast("光矢奔流"); var s: Arcana.Stage = get_nodes_in_group("spell").back()
