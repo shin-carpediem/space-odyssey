@@ -58,6 +58,7 @@ func lead(me: Vector3) -> Vector3:
 	if Engine.get_process_frames() % 10 == 0 or me.distance_to(_stood) > 1: _stood = me; _open = _room - deep < me.distance_to(home) and _clear(me + me.normalized() * 1.7, core(), 4)   # 残りの道のりのほうが長い間は、通路の横の窓から見えただけで、そちらへは行けない。4: 壁に埋まった体の分
 	return core() if _open or deep >= _room else cave.along(deep + TURN)   # 部屋が見えるまでは、通路の先
 func in_sight(eye: Vector3, _to: Vector3) -> bool: return _open and cave.into(eye) >= 0
+func open_to(from: Vector3) -> bool: return bodies().any(func(b: Vector4) -> bool: return _clear(from, Vector3(b.x, b.y, b.z), b.w + .5))
 func beside(eye: Vector3) -> bool: return _inside(eye)
 func _inside(at: Vector3) -> bool: return cave.into(at) >= 0 and at.distance_to(home) < wide
 func roused() -> bool: return not asleep and act != "wake" or super()   # 傷がなくても、攻めはじめたら戦っている
