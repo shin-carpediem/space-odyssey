@@ -6,6 +6,7 @@ const FAR := 1000.0          # 板を置く奥行き。始まりに立つ所か�
 const SPECK := .01           # 見かけの大きさ (差し渡し / 隔たり)。これより小さければ、描かなくても気づかれない
 const PLAIN := .04           # これより大きければ、支度を待たずに描く
 const WARD := 2500.0         # 遺構がこれより近ければ、中の番人の毛並みも支度する。番人は 260 m で現れる (life/monsters.gd)
+const HEAD := 800             # 裏に頼んでから、本物を描くまでの ms
 const LOOKS := 12            # 一コマに、星ごとに見直す物の数
 static var busy := true       # 隕石と氷の支度 (magic/crash.gd) を待たせるか。始めてすぐ見回すのがいちばん多いので、空が先
 static var _made := {}       # 作った描き方: 材質 (捨てると描き方も捨てられる)
@@ -14,6 +15,7 @@ var _held := {}              # 星: [その星でいちばん大きい差し渡�
 var _late := 0               # 一気に移った後の、残りのコマ数。大きく見える物も、描き方ができるまで描かない
 var _ward: Array             # 番人の毛並みの鍵
 var _due := {}               # 見え始めた物の、まだない描き方の鍵: 見かけの大きさ
+var _asked := {}             # 裏に頼んだ描き方の鍵: 頼んだ時刻 (ms)
 static var _plate: Node3D    # いま描いている板。星系を移っても、次の支度が片づける
 var _pace := Fx.Pace.new(); var _turn := 0; var _shown := 0   # 次に見直す所 / いまの板を描いたコマ数
 
@@ -101,9 +103,20 @@ func tick(cam: Camera3D, planets: Array[Planet], dt: float) -> void:
 	if _late and _due.is_empty(): _late -= 1
 	busy = not _todo.is_empty() and (not _due.is_empty() or _todo[_todo.keys()[0]][1])
 	if not busy or Crash.rush and _late == 0: return   # 技のあいだは、技の支度だけ。一気に移った先の物は、消えたままにしない
+	if _due and _ask(cam): return
 	var k: Array = _due.find_key(_due.values().max()) if _due else _todo.keys()[0]
+	if _late == 0 and Time.get_ticks_msec() - _asked.get(k, -HEAD) < HEAD: return
 	if planets.any(func(p): return not p._crew.is_empty()) or not _pace.ready(dt, 2 if _late else 5 if _todo[k][1] else 10): return   # 始まりの地面が先
 	_lay(cam, [k])
+
+# 見え始めた物の描き方を、ブラウザの裏で組み立てさせる (prewarm.gd の also と同じ仕組み)。大きく見えるまでは隠してあるので、その間にできあがる。頼んだコマなら真
+func _ask(cam: Camera3D) -> bool:
+	var some := _due.keys().filter(func(k): return not _asked.has(k) and _todo[k][0] is ShaderMaterial); if some.is_empty() or is_instance_valid(_plate): return false
+	if not Prewarm.able(): for k: Array in some: _asked[k] = -HEAD
+	if _asked.has(some[0]): return false
+	_plate = Node3D.new(); cam.add_child(_plate); _shown = 0
+	for k: Array in some: var n := _board(k); n.material_override = Prewarm.marked(n.material_override); _plate.add_child(n); _asked[k] = Time.get_ticks_msec()
+	return true
 
 # 始まりに必ず使う分 (空、遠くで光る物) は、読み込みの画面の下で描かれる初めの一コマに、まとめて描く。始まってから作ると、最初の6秒に短い停止が並ぶ。元の文は先に頼んである (web/first.gz) ので、読み込みは延びない
 func open(cam: Camera3D) -> void: _lay(cam, _todo.keys().filter(func(k): return _todo[k][1]))
