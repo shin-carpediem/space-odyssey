@@ -250,6 +250,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 - 画面に数字が出ないこと、名札が重ならないことは `tests/show.gd` が調べます (`tests/run.sh show`)。撮るなら `ARGS='PART=巨神' tests/shot/run.sh quiet`
 - 守りの円は `tests/run.sh haven haven_rim haven_near haven_walk haven_city haven_else haven_crag` で調べます。撮るなら `ARGS='SPELL=万剣降臨' tests/shot/run.sh haven` (`NIGHT=1` 夜、`WORLD=火星` ほかの星、`HIGH=400` 上空、`FAR=90` 縁からの隔たり)。重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1&WEIGHT=1' tests/shot/run.sh haven`
 - 自然遺産の登り下りは `tests/climb.gd` が、一つずつ、ふもとから頂、反対側のふもとまで歩いて調べます (`CLIMB=氷河 tests/run.sh climb` で、選んだ種類や名前だけ)。見た目は `tests/shot/climb.gd` が、ふもと・中腹・頂から、昼と夜に撮ります
+- 遺産の立つ面を近づいてから読んでも、足場のない瞬間がないことは、`tests/underfoot.gd` が、鳥の急降下、遺産の上で終えた控えを開いた時、遠くの遺産を技で壊した時、モンスターが遺産の上を歩く時で調べます。読む前に尋ねられたら、その場で読んで答えます
 - 傷ついた巨体が画面をふさぐときの重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh weight` で測ります
 - 滝の見た目は `ARGS='QUICK=1&ONLY=昼岸,夕真下' tests/shot/run.sh falls 200` で撮ります (遠く・岸・真下・真上 × 昼・夕・夜。`VIEW` には、空・後ろ・扉・街も選べます。`AT=ナイアガラの滝` で滝を選び、`ALL=1` で五つすべてを、`WHEN=昼,夜` と `VIEW=岸,真上` で選んだ時刻と場所から)
 - 見た目の確認: `tests/shot/run.sh monsters` で、確認用に書き出したWeb版の中で場面を作り、ブラウザの画面を撮って `build/shot/` に一枚に並べます (撮る内容は `tests/shot/*.gd`)
@@ -293,7 +294,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 | | `falls.gd` / `cascade.gd` / `cascades.gd` / `upland.gd` | 滝を星に置く (水面の高さ、滝つぼを掘る深さ、岸のなじませ方) / 滝一つの形 (崖・落ちる水・滝つぼ・水煙・大岩の当たり) / 名のある滝ごとの寸法 / 崖の後ろと両脇の土地 |
 | | `ahead.gd` | 遺構の描き方を、1 種類ずつ先に作る支度。着く時や振り向く時の停止を防ぐ |
 | | `cave.gd` | 自然遺産の中の空洞。入口から奥への道筋を渡すと、暗さ・雨・音・遠くの印が、石室と同じになる。中で放った技は、壁と床を浅く欠けさせるだけで、外へ抜けない |
-| | `footing.gd` | 自然遺産の立つ面。見えているメッシュをそのまま読むので、mesh を差し替えれば立つ面も変わる |
+| | `footing.gd` | 自然遺産の立つ面。見えているメッシュをそのまま読むので、mesh を差し替えれば立つ面も変わる。面を持つのは目から 3000 m 以内の遺産だけで、4000 m 離れたら手放す。遺産を足しても、遠くにあるうちはメモリが増えない |
 | | `wonders.gd` / `peaks.py` / `peaks.bin` / `canyon.py` / `canyon.bin` | 地球の自然遺産 (場所の一覧と、種類ごとの形。山の裾は立つ場所の地面の色に寄せ、海の火山の水ぎわは黒い岩にする) / 名のある火山と高峰を彫る道具 / その形 / グランドキャニオンを彫る道具 / その形 (谷の底から入る洞窟と、その奥の岩肌も含む) |
 | | `oddity.gd` | 地球へ移すのを待つ、野に転がる物 |
 | | `redwoods.gd` / `redwoods_bake.gd` / `redwoods.res` / `needle.py` / `needle.png` / `needles.png` | 巨木の森の形 / それを組み立てて保存する道具 (`godot --headless --path . -s world/redwoods_bake.gd`。形か、森の立つ地面を変えたら動かす) / 保存した形 (起動の時は読むだけ) / 針葉の絵を作る道具 (`uv run --with numpy --with pillow python world/needle.py`) / その絵 |

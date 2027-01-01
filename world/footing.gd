@@ -18,6 +18,7 @@ static func hollow(m: Material) -> bool:
 class Rock:
 	var node: MeshInstance3D; var kind: String; var at: Transform3D; var inv: Transform3D; var high: float   # 節の置き場所は動かないので、写しておく。回る部分だけは turned で写し直す
 	var seat: Transform3D; var unseat: Transform3D; var box: AABB; var mid: Vector3   # 地面に据えた姿勢 (Y が上) と、それで測った囲み。回る部分では、親の姿勢と、回りきる範囲
+	var held := false        # 近いので、面を持っておくか (tick)
 	var brim := 6.0; var wide := 0.0; var _own := false   # wide: まん中からこれより遠い所には、当たらない / brim: 真上から見て、囲みからこの隔たりまでを、そばとみなす / _own: 節は自分で持っている (野の岩)
 	var _pose := Transform3D.IDENTITY; var _turns := false; var _twin: Rock   # _twin: 同じメッシュを先に読む岩。面を分けてもらう
 	var _mesh: Mesh; var _tri: TriangleMesh; var _faces: PackedVector3Array; var _job := -1; var _next := []; var _parts := []   # _next: 裏の糸で読んでいる [mesh, 面, 三角形の木, 部品]
@@ -65,6 +66,7 @@ class Rock:
 	func _notification(what: int) -> void: if what == NOTIFICATION_PREDELETE and _own:   # 消える途中では、自分の関数を呼べない
 			if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job)
 			node.free()
+	func let_go() -> void: if _job < 0: _mesh = null; _tri = null; _faces = PackedVector3Array(); _parts = []
 	func drop() -> void: if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
 
 	func over(dir: Vector3, grow := brim) -> bool:   # 真上から見て、岩のあるあたりか
@@ -106,7 +108,9 @@ var rocks: Array[Rock] = []
 var _cells := {}             # 升 -> その近くの岩
 var _level: float            # 星の半径
 
-# 面は、星を作る時に全部読む。飛んでいる途中で初めて読むと、頂点の写し取りで 0.15 秒も止まることがある
+# 面は、近づいた遺産の分だけを持つ。全部を持つと 100 MB を超える。技の狙い (3000m) より遠くから、裏の糸で読みはじめ、離れたら手放す。いちばん速く飛んでも、着くまで 6 秒ある
+# 読む前に尋ねられたら、その場で読んで答える (cast)。セーブを開いて遺産の上に出た時も、足場のない瞬間はない
+const SOON := 3000.0; const AWAY := 4000.0   # 目から囲みの縁まで
 func _init(nodes: Array, radius: float) -> void:
 	_level = radius
 	var first := {}   # メッシュ -> それを読む岩
@@ -114,13 +118,27 @@ func _init(nodes: Array, radius: float) -> void:
 		_add(Rock.new(n, first.get(n.mesh)), first)
 		for m in n.get_children(): if m.has_meta("turn"): _add(Rock.new(m, first.get(m.mesh), n), first)
 func _add(q: Rock, first: Dictionary) -> void:
-	first.get_or_add(q.node.mesh, q); q.read(false); rocks.append(q); var c := q.mid; var r := q.box.size.length() / 2 + 60; var lo := Vector3i(((c - Vector3.ONE * r) / CELL).floor()); var hi := Vector3i(((c + Vector3.ONE * r) / CELL).floor())
+	first.get_or_add(q.node.mesh, q); rocks.append(q); var c := q.mid; var r := q.box.size.length() / 2 + 60; var lo := Vector3i(((c - Vector3.ONE * r) / CELL).floor()); var hi := Vector3i(((c + Vector3.ONE * r) / CELL).floor())
 	for x in range(lo.x, hi.x + 1): for y in range(lo.y, hi.y + 1): for z in range(lo.z, hi.z + 1): _cells.get_or_add(Vector3i(x, y, z), []).append(q)
 func drop() -> void: for q in rocks: q.drop()
 
-# 読み終えた面を受け取り、形の変わった岩を読み直す
-func tick() -> void:
-	for q in rocks: if q._job >= 0 or q._mesh != q.node.mesh: q.read(false)
+# 近い岩の面を読み、読み終えた面を受け取り、形の変わった岩を読み直す。eye: 目の位置 (星の座標)
+var _eye := Vector3.INF
+func tick(eye: Vector3) -> void:
+	if eye.distance_squared_to(_eye) > 100 * 100:
+		_eye = eye; var held := {}   # 同じ形の岩は面を分け合うので、どれか一つでも近ければ、みな持つ
+		for q in rocks:
+			var far := q.mid.distance_to(eye) - q.wide
+			if far < SOON or q.held and far < AWAY: held[q.node.mesh] = true
+		for q in rocks:
+			q.held = held.has(q.node.mesh)
+			if not q.held: q.let_go()
+	var begun := false   # 頂点の写し取りは表の糸を止めるので、一コマに一つだけ読みはじめる
+	for q in rocks:
+		if q._job >= 0:
+			q.read(false)
+			if not q.held: q.let_go()   # 読んでいる途中で離れた
+		elif q.held and q._mesh != q.node.mesh and not begun: q.read(false); begun = true
 
 func _by(pos: Vector3, far := 0.0) -> Array:
 	var got: Array = _cells.get(Vector3i((pos / CELL).floor()), [])

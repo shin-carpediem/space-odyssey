@@ -107,7 +107,7 @@ func falls() -> void:
 	var tops := sites.map(func(q): return hear.call(q, Vector3(0, 0, 8))[0]); check(tops[-1] > tops.slice(0, -1).max() and tops[-1] > tops[0] * 1.2, "大きい滝ほど大きい %s" % [tops])
 	hear.call(wee, Vector3(0, 0, 8)); var thin: float = s.voices.fall_low.player.pitch_scale; hear.call(big, Vector3(0, 0, 8)); check(s.voices.fall_low.player.pitch_scale < thin * .75, "大きい滝ほど低い")
 	check(s.voices.fall_low.player.position.distance_to(earth.position + big.feet[2]) < 60, "霧の立つ所から聞こえる")
-	var was: Array = hear.call(big, Vector3(0, 0, 30)); var w := earth.grand; w.strike(big.node.transform * (big.node.mesh.get_aabb().get_center() + Vector3.UP * 10), 60); await real(func(): w.settle(true); return w._busy.is_empty()); earth.rocks.tick(); await frames(5)
+	var was: Array = hear.call(big, Vector3(0, 0, 30)); var w := earth.grand; w.strike(big.node.transform * (big.node.mesh.get_aabb().get_center() + Vector3.UP * 10), 60); await real(func(): w.settle(true); return w._busy.is_empty()); earth.rocks.tick(big.node.position); await frames(5)
 	var now: Array = hear.call(big, Vector3(0, 0, 30)); check(absf(now[0] - was[0]) < was[0] * .55 and now[0] > 0, "崖が欠けても、滝の音は続く %s %s" % [was, now])
 	for q: Falls.Site in sites: await stand(q.dir * earth.R); await frames(60); check(want("waves") < .05, "滝つぼでは、波の音がしない %s %.2f" % [q.node.get_meta("name"), want("waves")])
 	await boarded(); await fly_at(earth, (big.feet[2] as Vector3).normalized(), 60); await settle(1); check(g.mode == Game.Mode.FLY and want("fall_low") > .05, "鳥の背でも、近ければ聞こえる %.3f" % want("fall_low"))

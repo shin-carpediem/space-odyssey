@@ -13,7 +13,7 @@ func seen_mesh(n: MeshInstance3D) -> TriangleMesh:
 
 func run() -> void:
 	p = Planet.new(); p.setup(Galaxy.earth(), 1); p.position = Vector3.ZERO
-	check(p.rocks.rocks.all(func(q): return q._mesh == q.node.mesh or q._job >= 0), "星を作った時に、すべての岩を読みはじめている")
+	check(p.rocks.rocks.all(func(q): return q._mesh == null and q._job < 0), "星を作っただけでは、岩の面を読まない (tests/underfoot.gd)")
 	Walker.clock = func() -> float: return frame * 1000.0 / 60   # 揺れもコマ数で進め、いつも同じ結果にする
 	var kinds := {}; var walked := 0; var only := OS.get_environment("CLIMB")
 	for n in p.wonders:
@@ -118,7 +118,7 @@ func rush() -> void:
 	var fresh := Footing.new([n], p.R); var t0 := Time.get_ticks_msec(); var got := fresh.under(up); var took := Time.get_ticks_msec() - t0
 	check(took < 200 and got == want, "待たずに答える (%d ms)" % took)
 	for id in busy: WorkerThreadPool.wait_for_task_completion(id)
-	OS.delay_msec(100); fresh.tick(); check(fresh.under(up) == want and fresh.rocks[0]._job < 0, "頼んだ分も、あとで受け取る"); fresh.drop()
+	OS.delay_msec(100); fresh.tick(n.position); check(fresh.under(up) == want and fresh.rocks[0]._job < 0, "頼んだ分も、あとで受け取る"); fresh.drop()
 
 # 滝の縁から落ちて、途中の棚に引っかかっても、そこから上へも下へも行ける
 func ledges(n: MeshInstance3D) -> void:
