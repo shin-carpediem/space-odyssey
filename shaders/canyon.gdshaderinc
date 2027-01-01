@@ -22,6 +22,7 @@ vec3 cavern(vec3 p,vec3 n,float deep,float clear){
 	vec3 sky=daylit(), to=normalize(mix(way[1].xyz+vec3(0.0,1.5,6.0),way[4].xyz+vec3(0.0,1.0,0.0),smoothstep(20.0,32.0,deep))-p);
 	vec3 e=vec3(0.030,0.031,0.036)*(0.65+0.35*n.y)+sky*(max(dot(n,to),0.0)*0.8+0.2)*(exp(-deep*0.17)*1.5+0.03*smoothstep(62.0,24.0,deep));
 	float in_=smoothstep(24.0,36.0,deep), side=max(dot(n,SUN),0.0);
+	e+=in_*(1.0-daytime())*vec3(0.036,0.045,0.062)*(0.5-0.5*n.x); // 夜は、月明かりの帯の外でも、縞がうっすら読めるように
 	if(in_>0.0){ vec3 sun=shaftlight(); vec3 l=vec3(-25.0,3.2,-60.0)-p; float d=dot(l,l);
 		e+=in_*sun*(side*clear*(1.25*beam(p,0.7)+0.20+0.16*smoothstep(12.0,2.0,distance(p.xz,vec2(-17.0,-60.0))))+vec3(1.0,0.82,0.62)*(max(dot(n,l*inversesqrt(d)),0.0)*0.85+0.15)*3.6/(d+26.0)); // 帯そのもの / 裂け目のまわりの空の明るさ / 照らされた砂からの照り返し
 		if(p.y>13.0) e+=in_*sun*2.5*smoothstep(14.5,23.0,p.y); }
