@@ -40,7 +40,7 @@ vec3 beyond(vec3 o,vec3 v){ // よその空。水平線、黒い日、水に立�
 	return low?sky*vec3(0.55,0.66,0.66):sky; }
 void fragment(){
 	vec3 v=normalize(q-eye), N=normalize(n);
-	if(part==5){ if(length(p.yz)<0.62&&p.x<0.0) discard; ALBEDO=vec3(0.004); }
+	if(part==5){ if(length(p.yz)<0.62&&p.x<0.0) discard; ALBEDO=enc(vec3(0.040,0.025,0.020)); } // 壁の欠けた跡の継ぎ目に、針穴のように見えるので、岩の色にする
 	else if(part==4){ float far=inset(p.xy); if(far<0.0) discard;
 		for(int i=1;i<8;i++){ vec2 a=p.xy; if((i&1)>0){ if(turns.x<1.0) continue; a.x=-a.x; } if((i&2)>0){ if(turns.y<1.0) continue; a.y=-a.y; } if((i&4)>0){ if(turns.z<1.0) continue; a.x=sign(a.x)*(3.35-abs(a.x)); } far=max(far,inset(a)); } // 重なった面は、合わせて一つの輪郭にする。別々に光らせると、内側にもふちが出る
 		if(turns.x>=1.0) far=min(far,abs(p.x)); if(turns.y>=1.0) far=min(far,abs(p.y)); if(turns.z>=1.0) far=min(far,abs(abs(p.x)-1.675)); // 前に折った辺も、ふちになる
@@ -48,7 +48,7 @@ void fragment(){
 	else if(part==3){ float e=chip(normalize(dir),bit); if(e<0.0) discard; ALBEDO=enc(vec3(0.0012)+vec3(0.85,0.90,0.60)*smoothstep(0.022,0.004,e)); } // 塊と同じ黒。ふちだけが光る
 	else if(part==2) ALBEDO=enc(beyond(q,v)*0.8*smoothstep(0.0,0.25,open)*(1.0-smoothstep(0.7,1.0,fold)));
 	else {
-		float cut=cutline(p); if(part==0?cut>0.0:cut<0.0) discard; float lip=smoothstep(0.075,0.0,abs(cut))*smoothstep(0.02,0.3,open);
+		float cut=cutline(p); if(part==0?cut>0.0:cut<0.0) discard; float lip=smoothstep(0.075,0.0,abs(cut))*smoothstep(0.02,0.3,open)*smoothstep(0.30,0.75,abs(dot(N,v))); // 輪郭へ回り込む所では消す。残すと、ふちに白い点や鉤が出る
 			if(torn>0.0) for(int i=0;i<5;i++){ float e=chip(normalize(dir),i); if(e>0.0) discard; lip=max(lip,smoothstep(-0.020,-0.002,e)); } // かけらの抜けた穴
 			if(FRONT_FACING){ float rim=pow(1.0-abs(dot(N,v)),5.0); vec3 c=vec3(0.0012)+rim*vec3(0.030,0.012,0.010)+vec3(0.80,0.88,0.60)*lip*0.8;
 				if(ripple>=0.0){ float a=acos(clamp(dot(normalize(p),touch),-1.0,1.0)), w=(a-ripple*1.9)*7.0; c+=vec3(0.16,0.20,0.15)*exp(-w*w)*exp(-ripple*1.3); } ALBEDO=enc(c); } // 光を返さない。縁だけが、かすかに部屋の赤を拾う
