@@ -21,7 +21,7 @@ var _mist := Shape.shader("mist")   # 地球の朝・夕・夜の靄。奥行き
 var _veil := MeshInstance3D.new()
 var _vale := PackedFloat32Array(); var _vale_at := Vector3.ZERO; var _vale_h := 0.0; var _vale_i := 0   # あたりの地面の高さ (低い所に靄がたまる)
 var bright := 0.0            # 空の明るさ 0〜1。大気の底の昼が1、夜と宇宙は0
-var rain := 0.0              # 雨の強さ 0〜1。場所と時刻でゆっくり移ろう
+var rain := 0.0              # 雨の強さ 0〜1。ふだんは 0 (shower)
 
 func _init() -> void: sun.directional_shadow_max_distance = 350   # スマホでは main.gd の _fit_scale が縮める
 func _ready() -> void:
@@ -108,7 +108,8 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	if kind == "terra" and near.body.map and (absf(up.y) > .86 or cold > .5): kind = "ice"   # 地球の極地と氷河のあたりには、綿毛でなく雪が舞う
 	var storm := smoothstep(.72, .86, .5 + .5 * sin(Time.get_ticks_msec() * .00002 + up.dot(Vector3(13, 7, 5)) * 9)) if weather and near and near.landable and a > .9 else 0.0
 	var wet_sky: bool = near != null and near.body.type in ["terra", "exotic"]   # 雨が降る星
-	rain = lerpf(rain, storm * (1 - cold) if wet_sky else 0.0, .01); gale = lerpf(gale, storm * (1.0 if near and near.body.type == "desert" else cold), .01)   # 金星とトリトンでは砂嵐、地球の凍てつく土地では、雨の代わりに吹雪が吹く
+	var pour := shower(near, eye - near.position, get_process_delta_time()) if weather and wet_sky and near.landable else 0.0
+	rain = lerpf(rain, pour * (1 - cold) if a > .9 else 0.0, .01); gale = lerpf(gale, storm * (1.0 if near and near.body.type == "desert" else cold), .01)   # 金星とトリトンでは砂嵐、地球の凍てつく土地では、雨の代わりに吹雪が吹く
 	if apart: rain = 0.0; gale = 0.0
 	snow = 0.0 if near and near.body.type == "desert" else gale
 	air.visible = not apart; air.emitting = AIR.has(kind) and not (kind == "ice" and snow > .25)   # 吹雪の粒は Blizzard が描く
@@ -187,6 +188,28 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	for p in planets:
 		if p.atmo_mat: p.atmo_mat.set_shader_parameter("fade", 1.0 - (a if p == near else a * .6))
 	return block * maxf(day, 1 - a) < .4 or shelter > .4
+
+# 雨の番。ふだんは晴れで、ときどき一度だけ降る。場所ごとの波で決めると、少し歩くだけで次の雨に入るので、遊ぶ人に付いた時計で数える。戻り値は、雨の強さ 0〜1
+const SHOWER := 111.0           # 一度の雨の長さ (秒)
+const CLEAR := Vector2(300, 1700)   # 雨と雨のあいだ (秒)。湿った土地ほど早く過ぎる
+const ROAM := 1500.0            # これだけ移れば、別の空。降っていた雨は抜け、着いてすぐには降らない
+const ARRIVED := 60.0           # 着いてから、少なくとも降らない秒数
+var _dry := randf_range(CLEAR.x, CLEAR.y); var _pour := -1.0; var _sky_at := Vector3.ZERO; var _eye := Vector3.ZERO   # 次の雨まで / 降り出してからの秒 (降っていなければ -1) / この空に入った所 / 前のコマの目
+var _damp := 1.0                # 時計の進む速さ。1 なら、全体の 1 割ほどが雨
+func shower(p: Planet, at: Vector3, dt: float) -> float:
+	var leap := at.distance_to(_eye) > 300; _eye = at
+	if leap: rain = 0   # 扉や地図で移った先では、前の土地の雨を引きずらない
+	if leap or at.distance_to(_sky_at) > ROAM:
+		_sky_at = at; if _pour >= 0: _pour = -1; _dry = randf_range(CLEAR.x, CLEAR.y)
+		_dry = maxf(_dry, ARRIVED)
+		var up := at.normalized(); _damp = clampf(1 + 2 * p.moisture(up, p.lowness(p.natural_height(up))), .3, 1.9)
+	if _pour < 0:
+		_dry -= dt * (_damp if _dry > ARRIVED else 1.0)
+		if _dry <= 0: _pour = 0; _sky_at = at
+		return 0.0
+	_pour += dt
+	if _pour > SHOWER: _pour = -1; _dry = randf_range(CLEAR.x, CLEAR.y); return 0.0
+	return smoothstep(.72, .86, .5 + .5 * cos((_pour - SHOWER / 2) * .02))
 
 # 地球の、凍てつく土地の度合い 0〜1。極地と、名のある氷河のまわり。夜のオーロラと、ときどきの吹雪は、ここだけに出る。どの街にもかからない広さ
 static func frost(p: Planet, up: Vector3) -> float:
