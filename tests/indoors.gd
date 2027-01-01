@@ -93,7 +93,7 @@ func halls() -> void:
 func town() -> void:
 	title = "光の街"; var l := p.lumen; l.make(); l.sky.on = true; land.clear(); const N := 130; const CELL := 1.5; var wide := N * 2 + 1
 	var spot := func(i: int, y: float) -> Vector3: return l.transform * l.in_town(Vector3((i % wide - N) * CELL, y, (i / wide - N) * CELL)).origin
-	var index := func(at: Vector3) -> int: var v: Vector3 = (l.transform * l.in_town(Vector3.ZERO)).affine_inverse() * at; return roundi(v.x / CELL) + N + (roundi(v.z / CELL) + N) * wide
+	var index := func(at: Vector3) -> int: var v: Vector3 = (l.transform * l.in_town(Vector3.ZERO)).affine_inverse() * at; return roundi(v.x / CELL) + N + (roundi(v.z / CELL) + N) * wide if maxf(absf(v.x), absf(v.z)) < N * CELL else -1   # -1: 升の外
 	var open := PackedByteArray(); open.resize(wide * wide); var decks := []
 	for i in open.size():
 		var q: Vector3 = spot.call(i, 0); var d := q.normalized(); open[i] = int([Vector3.ZERO, l.basis.x, -l.basis.x, l.basis.z, -l.basis.z].all(func(o: Vector3) -> bool: return p.rocks.under((q + o * .7).normalized(), q.length()) < q.length() + .5))   # 体の幅で立てるか
@@ -110,14 +110,11 @@ func town() -> void:
 		for f in 600: w.step(p, Vector2(2.0 if f % 90 < 20 else 0.0, 0), Vector2(0, 1), i % 4 > 1, f % 30 == 0, DT); if w.grounded: high = maxf(high, w.pos.length() - floor_)
 		var j: int = index.call(w.pos); var t := 0
 		while j != home and t < 4800:   # 本当に歩いて戻る。段の上なら、まず端から降りる
-			if w.pos.length() - (spot.call(j, 0) as Vector3).length() > 1.5 or not back.has(j):
-				var side := [j - 1, j + 1, j - wide, j + wide, j - 1 - wide, j + 1 - wide, j - 1 + wide, j + 1 + wide].filter(func(q): return back.has(q)); var k_ := floori(t / 90.0)   # 道筋の外。隣の道筋か、口の方へ。塔の角につかえないよう、一度おきに、わきへそれる
+			if not back.has(j) or w.pos.length() - (spot.call(j, 0) as Vector3).length() > 1.5:
+				var side := [j - 1, j + 1, j - wide, j + wide, j - 1 - wide, j + 1 - wide, j - 1 + wide, j + 1 + wide].filter(func(q): return j >= 0 and back.has(q)); var k_ := floori(t / 90.0)   # 道筋の外。隣の道筋か、口の方へ。塔の角につかえないよう、一度おきに、わきへそれる
 				if t % 90 == 0: w.facing = ((spot.call(side[k_ % side.size()] if side else home, 0) as Vector3) - w.pos).slide(w.pos.normalized()).normalized().rotated(w.pos.normalized(), 0.0 if side or k_ % 2 == 0 else k_ * .9)
 				w.step(p, Vector2.ZERO, Vector2(0, 1), false, t % 60 == 0, DT); t += 1; j = index.call(w.pos); continue
 			var to: Vector3 = spot.call(back[j], 0); var way := (to - w.pos).slide(w.pos.normalized()); if way.length() < .6: j = back[j]; continue
 			w.facing = way.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), true, false, DT); t += 1
-		if j != home:
-			var T := l.transform * l.in_town(Vector3.ZERO); var me := T.affine_inverse() * w.pos; var lev: float = (spot.call(j, 0) as Vector3).length(); print('詰 ', i, me.snappedf(.01), ' 高 %.2f' % (w.pos.length() - lev), ' 道内 ', back.has(j), ' 開 ', open[j], ' 立 ', w.grounded, ' 手 ', w.grip, ' 滑 ', w._slip, ' 次 ', (T.affine_inverse() * (spot.call(back.get(j, j), 0) as Vector3)).snappedf(.1))
-			for z in range(-6, 7): print('   図 ', range(-6, 7).map(func(x): var q: Vector3 = T * (me + Vector3(x * .5, 0, z * .5)); return '%5.1f' % clampf(p.rocks.under(q.normalized(), w.pos.length()) - w.pos.length(), -99, 99)))
 		tried += 1; if j != home: left.append(((l.transform * l.in_town(Vector3.ZERO)).affine_inverse() * w.pos).snappedf(.1))
 	check(left.is_empty(), "どこで走って跳んでも、口まで歩いて戻れる (%d 通り) %s" % [tried, left]); check(high < 7, "塔や段の壁を登れない (%.1f m)" % high); l.sky.on = false
