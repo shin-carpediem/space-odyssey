@@ -112,6 +112,23 @@ func _yield(go: Vector3, at: Vector3, up: Vector3) -> Vector3:
 	if l < r + 2: go -= d * maxf(go.dot(d), 0)
 	return go - d * row[6] * clampf((1 - l / r) * 4, 0, 1) if l < r else go
 
+# go へ進んでも、体が海に入らないか。前と左右だけを見る。後ろは、もう通った所
+var _inland := true; var _look_sea := 0.0   # 前に見た答え / 次に見るまでの秒
+func _dry(p: Planet, go: Vector3, dt: float) -> bool:
+	_look_sea -= dt
+	if go.is_zero_approx() or _look_sea > 0: return _inland
+	var out := go.normalized() * big() * girth; var up := pos.normalized(); _look_sea = .3
+	_inland = range(-4, 5).all(func(i): var o := out.rotated(up, i * .4); return [1.0, .7, .4].all(func(k): return p.height((pos + o * k).normalized()) >= p.sea)); return _inland
+
+# 規格外の巨体は、裾の差し渡しが 1km を超える。丸く起伏のある大地で、低い側の裾が宙に浮かないよう、裾の先がみな埋まるまで体を沈める
+var _deep := 0.0; var _deeper := 0.0; var _look_deep := 0.0   # いま沈む深さ / 沈みたい深さ / 次に測るまでの秒
+func _bury(p: Planet, dt: float) -> void:
+	_look_deep -= dt
+	if _look_deep <= 0:
+		_look_deep = .3; _deeper = 0; var up := pos.normalized()
+		for i in 32: var d := (pos + fwd.slide(up).normalized().rotated(up, i * TAU / 16) * big() * (3.0 if i < 16 else 3.6)).normalized(); _deeper = maxf(_deeper, pos.length() - (p.R + p.height(d)) * d.dot(up) - big() * .1 + 12)   # 裾の先の芯は、足もとより大きさの 1 割低い
+	_deep = _deeper if born < .5 else lerpf(_deep, _deeper, 1 - exp(-1.5 * dt))
+
 # me は人 (星の座標)
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	var up := pos.normalized(); var sz := big()
@@ -131,10 +148,11 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	held -= dt; down -= dt; brace -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
 	var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 	var dir := (pos + go * dt).normalized()
-	if p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or ward == "" and p.ruin_near(pos + go * dt, room() + 50) and not p.ruin_near(pos, room() + 50) or rise <= 0 and p.solid(dir) > p.height(dir) + 1 and p.solid(up) <= p.height(up) + 1: dir = up; timer = minf(timer, 0) if not pause else timer; _go = Vector3.ZERO   # 街にも、遺構のそばにも、自然遺産の岩にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
-	pos = dir * (p.R + (p.wade(dir) if ward != "" else maxf(p.height(dir), p.sea - (sz * .5 if rise > 0 else 0.0))))   # 規格外の巨体は、海の底を踏んで歩く
+	if ward == "" and not _dry(p, go, dt) or p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or ward == "" and p.ruin_near(pos + go * dt, room() + 50) and not p.ruin_near(pos, room() + 50) or rise <= 0 and p.solid(dir) > p.height(dir) + 1 and p.solid(up) <= p.height(up) + 1: dir = up; timer = minf(timer, 0) if not pause else timer; _go = Vector3.ZERO   # 海にも、街にも、遺構のそばにも、自然遺産の岩にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
+	pos = dir * (p.R + (p.wade(dir) if ward != "" else maxf(p.height(dir), p.sea)))
+	if kind == Monsters.VAST: _bury(p, dt)
 	lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 	_bow = lerpf(_bow, BOW.get(row[1], .1) if peer else 0.0, 1 - exp(-1.1 * dt))
 	phase += dt * rate; hurt = maxf(0, hurt - dt)
-	transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, _rear - _bow - lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * (smoothstep(.25, Monsters.EMERGE, born) if rise <= 0 else 1.0)), pos + dir * (lift - (sz * tall * (1 - smoothstep(0, rise, born)) if rise > 0 else 0.0) + sz * (_leg * (cos(_swing * stride * sin(phase)) - 1) if _leg > 0 else absf(sin(phase)) * .08 * stride)))
+	transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, _rear - _bow - lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * (smoothstep(.25, Monsters.EMERGE, born) if rise <= 0 else 1.0)), pos + dir * (lift - _deep - (sz * tall * (1 - smoothstep(0, rise, born)) if rise > 0 else 0.0) + sz * (_leg * (cos(_swing * stride * sin(phase)) - 1) if _leg > 0 else absf(sin(phase)) * .08 * stride)))
 	sway()
