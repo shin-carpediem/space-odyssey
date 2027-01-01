@@ -3,7 +3,7 @@ render_mode unshaded,blend_premul_alpha,depth_draw_never,cull_back,skip_vertex_t
 #include "haven.gdshaderinc"
 #include "screen.gdshaderinc"
 // 光の矢の大群 (magic/volley.gd)。一本の道すじを時計 age から出し、まとめて一回で描く。両端のとがった、ふくらみのある楕円で、尾も羽根も無い。線で縁取らず、重なれば明るくなる。敵の体に当たったものは、えぐれてひびの入った傷になって冷める
-// 行列: x 列 = 当たる所まで、z 列の向き = 当たる面の外向き、長さ = 矢の長さ、位置 = 生まれる所。INSTANCE_CUSTOM = (生まれる時刻, 飛ぶ秒, 生まれた時の長さの割合, 体に傷が残る秒。地面なら 0)
+// 行列: x 列 = 当たる所まで、y 列の長さ = 画面の幅に対する、長さの上限、z 列の向き = 当たる面の外向き、長さ = 矢の長さ、位置 = 生まれる所。INSTANCE_CUSTOM = (生まれる時刻, 飛ぶ秒, 生まれた時の長さの割合, 体に傷が残る秒。地面なら 0)
 uniform float age=0.0; uniform float lit=1.0; // lit: 光の強さの設定
 uniform vec3 shift=vec3(0.0); uniform mat4 pose=mat4(1.0); // 放った人が動いた分 (鳥の背から) / 的が動いた分
 uniform float rush=2.0; // 飛ぶほど速くなる割合
@@ -16,7 +16,8 @@ void vertex(){
 	if(lean<least&&scar<0.5) way=see*sign(deep)*sqrt(1.0-least*least)+over/max(lean,1e-4)*least;
 	vec3 y=way, x=normalize(cross(see,y)), z=vec3(0.0), wide; drag=0.45*(1.0-far); wide=vec3(1.45,1.05*(1.25+drag),1.0); // いつもこちらを向く、平たい一枚に描く。まわりのにじみの分だけ大きい。手前の速い間は、後ろに短いにじみを引く
 	if(scar>0.5){ y=normalize(way-n*dot(way,n)+x*0.01); z=n; x=cross(y,z); wide=vec3(4.4,1.6,0.12); } // 体に沿って平たい
-	float s=size*mix(c.z,1.0,k)*alive; vec3 v=VERTEX*wide;
+	float s=size*mix(c.z,1.0,k); if(scar<0.5) s=min(s,length(MODEL_MATRIX[1].xyz)*2.0*length(at-CAMERA_POSITION_WORLD)/PROJECTION_MATRIX[0][0]); s*=alive; // 目のすぐ前を通る矢が、画面をふさがない
+	 vec3 v=VERTEX*wide;
 	VERTEX=(VIEW_MATRIX*vec4(at+(x*v.x+y*v.y+z*v.z)*s,1.0)).xyz;
 }
 void fragment(){
