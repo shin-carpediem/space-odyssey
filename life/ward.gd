@@ -56,6 +56,7 @@ func face_at(eye: Vector3, look: Vector3) -> Array[Vector3]:
 		var hit: Dictionary = (_nets[kind] as TriangleMesh).intersect_ray(from, (inv.basis * to).normalized()); if hit.is_empty(): continue
 		var at: Vector3 = xf * (hit.position as Vector3); return [at, ((eye - at).normalized() * .6 + (xf.basis * (hit.normal as Vector3)).normalized() * .4).normalized()]
 	return super(eye, look)
+func open_to(from: Vector3) -> bool: var b := ruin.basis.inverse(); var at := b * (heart() - home); var to := b * (from - home) - at; return Crypt.reach(at, to.normalized(), to.length()) >= to.length()
 func sealed() -> bool: return act == "recoil" or act == "warn" or act == "open" and left > OPEN - .9   # 殻を閉じ、床が突き上がりきるまでは、何も通さない
 
 # 技が当たった。殻が通したら true。by は何回目に唱えた技か (技でなければ -1)、crush は一度の当たりで一段砕く重い技
