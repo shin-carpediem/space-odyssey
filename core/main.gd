@@ -124,7 +124,7 @@ func _process(dt: float) -> void:
 	match mode:
 		Mode.FLY: _fly(dt)
 		Mode.WALK: _walk(dt)
-	bird.tick(walker.pos, dt)
+	bird.tick(walker.pos, dt, walker.facing)
 	magic.tick(dt); progress.tick(dt); resume.tick()
 	hush = maxf(0, hush - dt); var stir := 1 - smoothstep(0, .4, hush); clock += dt * stir; heavens.air.speed_scale = stir
 	_wildlife(dt)
@@ -248,18 +248,27 @@ func _mount() -> void:
 			bird.pose_between(k, 1.0 if k > .12 else 0.0, dt); bird.aim_camera(cam, dt), 0.0, 1.0, 1.7).set_trans(Tween.TRANS_SINE)
 		t.tween_callback(func(): mode = Mode.FLY; bird.speed = 22))
 
-# 大きな鳥を呼ぶ。もうそばにいれば、背に乗る
+# 大きな鳥を呼ぶ。来れば、そのまま背に乗る。来る途中でもう一度呼ぶと、帰す。もうそばにいれば、すぐ乗る
 func call_bird() -> void:
 	if mode != Mode.WALK or not near.landable: return
 	var me := walker.pos - near.position
-	if bird.can_mount(near, me): _mount(); return
-	if bird.way == Bird.Way.COME: return
-	if not bird.come(near, me, walker.facing): hud.say("鳥は、空の開けた所で呼べる", 3)
+	if bird.can_mount(near, me): _mount()
+	elif bird.called: bird.leave(me); hud.say("鳥を帰した", 2)
+	elif not bird.come(near, me, walker.facing): hud.say("鳥は、空の開けた所で呼べる", 3)
+
+# 呼んだ鳥が着いたら、背に乗る。空の見えない所へ入っていたら、鳥は外で待ち、出てくれば迎えに来る
+func _meet() -> void:
+	var me := walker.pos - near.position; var out := Bird.open(near, me)
+	if bird._t == 0 and not out: hud.say("鳥は、外で待っている", 3)
+	if not out or walker.dodging > 0: return
+	if bird.can_mount(near, me): _mount()
+	elif Engine.get_process_frames() % 20 == 0: bird.come(near, me, walker.facing)
 
 # --- 徒歩 ---
 func _walk(dt: float) -> void:
 	alt = 0
 	walker.step(near, mouse, Controls.move(), Controls.on("boost"), Controls.on("jump"), dt)
+	if bird.called and bird.way == Bird.Way.WAIT: _meet(); if mode != Mode.WALK: return
 	cam.transform = walker.eye(near)
 	cam.fov = lerpf(cam.fov, 75 + 16 * clampf((walker.vel.length() - 12) / 40, 0, 1), 1 - exp(-8 * dt))   # 駆け抜けるとき、視界が広がって速さが出る
 
@@ -286,6 +295,7 @@ func interact() -> void:
 func _pass_gate(gate: Array) -> void:
 	var dir: Vector3 = gate[1].normalized()
 	walker.place(near.position + dir * (near.R + near.ground(dir)), walker.facing)
+	if bird.called: bird._go(Bird.Way.AWAY); bird.come(near, walker.pos - near.position, walker.facing)   # 呼んだ鳥は、出た先の空から来る
 	ahead.hop(); fauna.clear(); monsters.clear(); hud.flash = 1.0; hud.say("扉を抜けた ── %s" % (gate[0].title if gate[0] else "遠い地"), 4)
 
 func _flying_action() -> Action:

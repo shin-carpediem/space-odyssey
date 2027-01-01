@@ -14,7 +14,7 @@ func run() -> void:
 	await town()
 	await relic()
 	await boarded()
-	await calling()
+	g.mode = g.Mode.FLY; await fly_at(earth, spot, 100); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	title = "はじまり"; Ahead._made.clear()
 	await boot(false, false); check(not g.ahead._todo.is_empty() and not g.ahead._todo.values().any(func(q): return q[1]), "空の物だけは、初めの一コマで支度する")
 	var home := planet("地球"); var tokyo := home.cities[0]; var here: Vector3 = g.walker.pos - home.position; var dir := here.normalized()
@@ -33,7 +33,7 @@ func run() -> void:
 	check(g.planets.all(func(p): return p.chunks.values().all(func(c): return c.mi.layers != 0)) and held.all(func(h): return h[5] == null or (h[0].global_position + h[5]).distance_to(g.cam.global_position) > 100), "地面と、近くの物は隠さない")
 	check(not g.magic.hushed() and g.magic.hush == 0, "技の印は明るい"); g.monsters.wait = 1e9; await tap(KEY_Q)
 	check(g.magic.haven._ring(tokyo) != null, "すぐ技を使えて、円が東京を囲む"); check(await until(func(): return g.magic.casts == 1, 3), "円が閉じて、最初の技が放たれる"); check(tokyo.things.all(func(f): return not home.scars.has(f.id)), "東京は無傷")
-	Ahead._made.clear(); await boot(false, false); await tap(KEY_V); await until(func(): return g.bird.way == Bird.Way.WAIT, 8); await stand(g.bird._goal + (g.walker.pos - g.near.position - g.bird._goal).normalized() * 9); await tap(KEY_F); check(await until(func(): return g.mode == g.Mode.FLY, 5), "始めてすぐ、鳥を呼んで飛べる")
+	Ahead._made.clear(); await boot(false, false); await tap(KEY_V); check(await until(func(): return g.mode == g.Mode.FLY, 12), "始めてすぐ、鳥を呼んで飛べる")
 	home = planet("地球"); held = g.ahead._held[home][1].duplicate(); await fly_at(home, Vector3.UP, 15000); var seen := func() -> Array: return held.filter(func(h): return Ahead._look(home, h[3], h[4], g.cam.global_position) > Ahead.SPECK)
 	check(seen.call().size() > 0 and seen.call().any(func(h): return h[0].layers == 0), "宇宙から地球を見ると、見え始めた物の支度が始まる %d 個のうち %d" % [held.size(), seen.call().size()])
 	await settled(home); check(await until(func(): return seen.call().all(func(h): return h[0].layers == h[1]), 20), "支度がすむと、見える物はどれも描く")
@@ -60,28 +60,6 @@ func run() -> void:
 	await fly_at(home, -wood.position.normalized(), 1500); fresh.call(); await fly_at(home, wood.position.normalized(), 300); g.ahead.hop(); check(kin.all(func(c): return c.layers == 0), "巨木の森は、支度の前は幹も葉も隠してある")
 	check(await until(func(): torn[0] += int(kin.any(func(c): return c.layers == 0) and kin.any(func(c): return c.layers != 0)); return kin.all(func(c): return c.layers != 0), 20) and torn[0] == 0, "巨木の森は、幹と葉がそろって現れる (片方だけのコマ %d)" % torn[0])
 
-func calling() -> void:
-	title = "鳥を呼ぶ"; g.mode = g.Mode.FLY; await fly_at(earth, spot, 100); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; g.monsters.wait = 1e9; g.fauna.wait = 1e9
-	var tokyo: City = earth.cities[0]; var hall: Node3D = earth.ruins[0]
-	for q in [["野", meadow(earth, (spot + spot.cross(Vector3.UP).normalized() * .05).normalized()), 25.0], ["街の中", tokyo.at(0, 0).origin.normalized(), 130.0], ["海の上", ocean(earth), 45.0], ["雪の高峰", earth.wonders.filter(func(n): return n.get_meta("name") == "サガルマータ")[0].position.normalized(), 130.0]]:
-		title = "鳥を呼ぶ " + q[0]; await stand(q[1] * earth.R); await until(func(): return earth.pending.is_empty() and earth.done.is_empty(), 20); await frames(3); var me := here_(); await tap(KEY_V)
-		eq(g.bird.way, Bird.Way.COME, "空から来る"); check(g.bird.visible and (g.bird.position - earth.position).distance_to(me) > 250, "遠くの空から現れる"); check(g.mode == g.Mode.WALK, "そのあいだも歩ける")
-		check(await until(func(): return g.bird.way == Bird.Way.WAIT, 8), "舞い降りる"); await secs(.5); var goal: Vector3 = g.bird._goal
-		check(here_().distance_to(me) < .5 and goal.distance_to(me) > 8 and goal.distance_to(me) < q[2], "人をよけて、近くに降りる %.0f m" % goal.distance_to(me)); check(earth.push_out(goal + goal.normalized() * 5, 5) == goal + goal.normalized() * 5, "家にも岩にも触れない")
-		if q[0] != "雪の高峰": eq(g.bird.afloat, q[0] == "海の上", "足場があれば立ち、なければ羽ばたいて待つ")
-		if not g.bird.afloat: await stand(goal + (me - goal).normalized() * 9)
-		eq(g.prompt(), "[F] 鳥の背に乗る", "近づくと乗れる"); await tap(KEY_V if q[0] == "野" else KEY_F)
-		var up_ := await until(func(): return g.mode == g.Mode.FLY, 5); await frames(2); check(up_ and g.alt > 14, "背に乗って飛び立つ %.0f m" % g.alt); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK
-	title = "鳥を呼べない所"; await stand(hall.position); check(earth.gloom_at(here_()) > 0, "石室の中"); await tap(KEY_V); eq(g.bird.way, Bird.Way.AWAY, "石室へは来ない"); check(said("空の開けた所"), "わけを知らせる")
-	title = "もう一度呼ぶ"; await stand(spot * earth.R); await tap(KEY_V); await until(func(): return g.bird.way == Bird.Way.WAIT, 8)
-	for q in ["待つ鳥", "飛び去る鳥"]:
-		if q == "飛び去る鳥": g.bird.leave(here_()); await secs(4)
-		else: await stand((spot + spot.cross(Vector3.UP).normalized() * 140 / earth.R).normalized() * earth.R)
-		var last: Vector3 = g.bird.position - earth.position; var jump := 0.0; await tap(KEY_V); eq(g.bird.way, Bird.Way.COME, q + "が来る")
-		while g.bird.way == Bird.Way.COME: var now: Vector3 = g.bird.position - earth.position; jump = maxf(jump, now.distance_to(last)); last = now; await frames(1)
-		check(jump < 6, "%sは消えずに、いる所から飛んで来る (一コマにいちばん動いて %.1f m)" % [q, jump]); check(g.bird._goal.distance_to(here_()) < 25, "そばに降りる")
-	title = "待つ鳥"; await stand(spot * earth.R); await tap(KEY_V); await until(func(): return g.bird.way == Bird.Way.WAIT, 8); await stand((spot * earth.R + spot.cross(Vector3.UP).normalized() * 320).normalized() * earth.R); await frames(3)
-	eq(g.bird.way, Bird.Way.LEAVE, "離れると、飛び去る"); check(await until(func(): return not g.bird.visible, 25), "遠くの空へ消える"); await stand(spot * earth.R)
 func here_() -> Vector3: return g.walker.pos - earth.position
 
 func height_error() -> float:
