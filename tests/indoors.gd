@@ -48,9 +48,7 @@ func flood() -> void:
 	for i in 24:   # 床のあちこちから、壁へ向かって走り、跳びつづける
 		var w := Walker.new(); var at: Vector3 = seen[all[int(all.size() * (i + .5) / 24)]][0]; var up := at.normalized(); w.place(at, c.node.basis.x.slide(up).normalized().rotated(up, i * 2.4)); var low := 0.0
 		for f in 420:
-			var b4 := w.pos; var bg := w.grip; var bs := [w.grounded, w._slip, w.rise, w.vel.length(), w._base - w.pos.length()]
 			w.step(p, Vector2(3.0 if f % 90 < 20 else 0.0, 0), Vector2(0, 1), i % 2 == 0, i % 3 > 0 and f % 25 == 0, DT)
-			if absf(w.pos.length() - b4.length()) > .7 or low and w.grip and w.pos.length() - low > 1.5 and w.pos.length() > b4.length() + .05: print('跳ね %d %d ' % [i, f], inv * b4, ' → ', inv * w.pos, ' 手 ', bg, w.grip, bs, [w.grounded, w._slip, w.rise], ' 床 ', ground(b4.normalized(), b4.length()) - b4.length(), ' ', ground(w.pos.normalized(), w.pos.length()) - w.pos.length(), ' 前で ', ground(w.pos.normalized(), b4.length()) - b4.length())
 			if not w.grip or not p.sealed(w.pos): low = 0
 			else: low = low if low else w.pos.length(); held = maxf(held, w.pos.length() - low)   # 手をかけてから、上がった高さ
 		for f in 90: w.step(p, Vector2.ZERO, Vector2.ZERO, false, false, DT)

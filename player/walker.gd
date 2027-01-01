@@ -123,7 +123,7 @@ static func _indoors(at: Vector3, move: Vector3, ground: Callable, stood: bool, 
 static func _ledge(at: Vector3, side: Vector3, top: float, ground: Callable) -> bool:
 	var was := -INF; var flat := 0
 	for k in 7:
-		var h: float = ground.call((at + side * .25 * (k + 1)).normalized(), top - Footing.LIP); if h > top: return false
+		var h: float = ground.call((at + side * .25 * (k + 1)).normalized(), maxf(top - Footing.LIP, at.length())); if h > top: return false
 		flat = flat + 1 if h - was < STEEP else 0; was = h; if flat == 2: return true
 	return false
 # 立っていられない急な面なら、滑り落ちる向き。くぼみの底と、段の角では ZERO
