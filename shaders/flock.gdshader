@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded,cull_disabled,skip_vertex_transform,shadows_disabled,fog_disabled; // 灯りを受ける描き方は、初めて見る時に画面が止まる
 #include "screen.gdshaderinc"
 // 自然遺産の上を舞う鳥の大群 (world/flock.gd)。一羽は三角二枚。VERTEX は場所ではなく、群れの中での [先頭からの順 0〜1, 芯からの遠さ 0〜1, 芯のまわりの角]。飛ぶ道はここで決める
-global uniform float game_time; global uniform vec3 sky_col; global uniform vec3 sky_up; global uniform vec3 air_sun;
+global uniform float game_time; global uniform vec3 sky_col;
 const float HIGH=500.0; const float FALL=0.035; // HIGH: 群れの高さ。FALL: 群れを離れ、真下の地面へらせんで下りる鳥の割合
 vec3 spine(float a,float t){ float r=188.0+56.0*sin(a*2.0+t*0.13); return vec3(cos(a)*r+34.0*sin(t*0.031),HIGH+70.0*sin(a+t*0.11)+22.0*sin(t*0.047),sin(a)*r+34.0*cos(t*0.037)); }
 vec3 path(vec3 q,float t){
@@ -20,7 +20,7 @@ void vertex(){
 	vec3 go=normalize(path(VERTEX,t+0.25)-p); vec3 wing=normalize(cross(go,vec3(0.0,1.0,0.0))); wing=normalize(wing-vec3(0.0,0.35,0.0)); vec3 back=cross(wing,go); // 内へ傾いて回る
 	float dot_px=d*2.0/(abs(PROJECTION_MATRIX[1][1])*VIEWPORT_SIZE.y); float size=max(1.2,dot_px*2.2); // ウェブの描き方では、縦の符号が逆になる。 遠くても、一羽が点として残る
 	mat3 eye=transpose(mat3(MODELVIEW_MATRIX)); float flat_on=smoothstep(1.0,2.5,dot_px*4.0/1.2); wing=mix(wing,normalize(eye[0]),flat_on); go=mix(go,normalize(eye[1]),flat_on); // 真横から見た鳥は厚みがなく、点にもならずに消える。遠くでは、こちらを向く影にする
-	size*=smoothstep(3800.0,2800.0,d)*smoothstep(-0.10,0.03,dot(sky_up,air_sun)); // 空の高みからは見えない。夜はねぐらに帰る
+	size*=smoothstep(3800.0,2800.0,d); // 空の高みからは見えない
 	float flap=sin(t*9.0+VERTEX.z*31.0)*smoothstep(-0.5,0.4,sin(t*0.7+VERTEX.y*40.0)); // 羽ばたきと滑空
 	p+=(wing*UV.x+go*UV.y+back*abs(UV.x)*flap*0.55)*size; v=(MODELVIEW_MATRIX*vec4(p,1.0)).xyz; POSITION=PROJECTION_MATRIX*vec4(v,1.0); VERTEX=v;
 }
