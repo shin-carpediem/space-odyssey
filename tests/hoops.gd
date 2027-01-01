@@ -7,9 +7,9 @@ func run() -> void:
 	await land(p, c.mouth + c.out * 60); await stand(c.mouth + c.out * 60); var mo := g.monsters; g.set_process(false); mo.clear(); mo.wait = 1e9
 	var hall: Vector3 = n.mesh.get_meta("spots").heart; var posts: Array = n.mesh.get_meta("spots").pillars; var at := func(x: float, z: float) -> Vector3: return n.transform * (hall + Vector3(x, .3, z))
 	var go := func(me: Vector3, sec: float) -> void: for i in int(sec / STEP): mo.tick(p, me, STEP)
-	title = "いる所"; go.call(n.transform * _on(20), 1); check(not mo.list.any(func(q): return q is Hoops) or mo.list.filter(func(q): return q is Hoops)[0].asleep, "通路では静か")
-	go.call(c.mouth + c.out * 30, .2); check(mo.list.filter(func(q): return q is Hoops).all(func(q): return q._sets.all(func(m): return not m.visible)), "外からは見えないので、描かない")
-	go.call(at.call(-2, -29), 1); h = mo.list.filter(func(q): return q is Hoops)[0]; check(h.asleep, "口に立っただけでは、動かない")
+	title = "いる所"; go.call(n.transform * _on(20), 1); check(_hoops().is_empty() or _hoops()[0].asleep, "通路では静か")
+	go.call(c.mouth + c.out * 30, .2); check(_hoops().all(func(q): return q._sets.all(func(m): return not m.visible)), "外からは見えないので、描かない")
+	go.call(at.call(-2, -29), 1); h = _hoops()[0]; check(h.asleep, "口に立っただけでは、動かない")
 	check(h.home.distance_to(n.transform * (hall + Vector3(0, 14, 0))) < 1 and h.wide > 30, "部屋の真ん中を受け持つ"); check(h.rest.size() == Hoops.MANY, "輪がそろっている (%d)" % h.rest.size())
 	var hit := 0; for i in h.rest.size(): for q: Array in posts: if Geometry3D.get_closest_point_to_segment(h.rest[i], q[0], q[1]).distance_to(h.rest[i]) < h.size[i] + float(q[3]) * .8: hit += 1
 	eq(hit, 0, "柱に重ならない")
@@ -38,6 +38,7 @@ func run() -> void:
 	var gems: Grotto.Glitter = h.room_.gems; go.call(me, 5); check(not gems.waves.is_empty() or gems.answered > 0 or gems._hush > 0, "最期に、大空洞が鳴る"); go.call(me, 5); check(not mo.list.has(h), "消える")
 	await secs(.2); check(int(floor_.get_shader_parameter("marked")) == 0, "床の印を残さない"); check(_open(), "入口への道は開いている"); g.set_process(true)
 
+func _hoops() -> Array: return g.monsters.list.filter(func(q): return q is Hoops)
 func _on(s: float) -> Vector3:
 	var way := Curve3D.new(); for v in c.path.slice(0, -1): way.add_point(Vector3(v.x, v.y, v.z))
 	return way.sample_baked(s)
