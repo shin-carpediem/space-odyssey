@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled,alpha_to_coverage,specular_disabled; // 照り返しは付けない。低い日が葉をかすめると、葉の色を失って白く光る
 #include "screen.gdshaderinc"
 global uniform float game_time;
+global uniform vec4 sweep; // 低く飛ぶ光の矢の下 (magic/volley.gd)。放った所と、強さ
 #include "noise.gdshaderinc"
 #include "emerge.gdshaderinc"
 #include "dent.gdshaderinc"
@@ -12,7 +13,7 @@ uniform sampler2D clump:filter_linear_mipmap_anisotropic,repeat_disable; // 遠�
 #include "rebirth.gdshaderinc"
 #endif
 varying vec2 crown; varying float char_; // 焼け跡に立つ草は、地面 (terrain.gdshader) と一緒に焦げる
-varying float arid; varying float tone; varying float top; varying float dry; varying float gust; varying float ny;
+varying float arid; varying float tone; varying float top; varying float dry; varying float gust; varying float ny; varying float swept;
 void vertex(){
 #ifdef REBIRTH
 	re_p=VERTEX;
@@ -23,6 +24,8 @@ void vertex(){
 	arid=mode==2?1.0-COLOR.r:0.0; ny=NORMAL.y; dry=vnoise(o*0.035); gust=wind>0.0?0.6+0.8*vnoise(vec3(o.xz*0.02+game_time*0.25,o.y*0.02)):0.0; // 風は波になって草原を渡る
 	float ph=game_time*1.7+tone*6.0+VERTEX.x*0.7;
 	VERTEX.x+=(sin(ph)+0.5*sin(ph*2.3)+(mode==2?gust*2.0:0.0))*k*wind*gust; VERTEX.z+=cos(ph*0.8)*k*wind*gust;
+	swept=0.0; if(mode==2&&sweep.w>0.0){ vec3 w=o-sweep.xyz; float d=length(w); swept=sweep.w*smoothstep(45.0,12.0,d)*smoothstep(1.0,4.0,d)*pow(0.5+0.5*sin(d*0.4-game_time*30.0+tone*1.5),2.0); // 明るみは、矢と同じく奥へ走る
+		VERTEX+=normalize(w*mat3(MODEL_MATRIX))*vec3(1.0,0.0,1.0)*VERTEX.y*VERTEX.y*(0.5+0.3*sin(game_time*31.0+tone*9.0))*swept; }
 	if(mess_n>0&&(mode==2||reach>0.0)) VERTEX.y*=crushed(o);
 	if(reach>0.0) VERTEX*=emerge(o+INSTANCE_CUSTOM.xyz+dent_mid(o+INSTANCE_CUSTOM.xyz),MAIN_CAM_INV_VIEW_MATRIX[3].xyz,INSTANCE_CUSTOM.w);
 	char_=mode==2?1.0-COLOR.a:0.0; // 溝や穴が動き終わって置き直した草は、焦げた度合いを株の色に持つ (world/planet.gd の _press)
@@ -67,5 +70,5 @@ void fragment(){
 	c=mix(c,vec3(0.030,0.026,0.022),char_*0.85);
 	if(!FRONT_FACING) NORMAL=-NORMAL;
 	ALBEDO=c; BACKLIGHT=c*0.7;
-	ALBEDO=enc(ALBEDO); BACKLIGHT=enc(BACKLIGHT);
+	ALBEDO=enc(ALBEDO); BACKLIGHT=enc(BACKLIGHT); EMISSION=enc(vec3(0.025,0.09,0.29)*swept*clamp(top*1.6,0.1,1.0)*(0.4+0.6*c.g/0.2));
 }

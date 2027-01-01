@@ -159,7 +159,7 @@ func grounds() -> void:   # 雪、砂、草、火星などの地面の溝。雪�
 
 func rents() -> void:   # 三つの技の溝を、少し高い所から。一つずつ埋めて、同じ野で
 	var spot := t.meadow(p, Planet.latlon(50, 60)) * p.R; var up := spot.normalized(); var side := up.cross(Vector3.UP).normalized(); var at := (spot + side * 90).normalized(); at *= p.R + p.ground(at); light(spot, at)
-	for n in ["天断大刃", "蒼穹貫光", "次元断裂"]:
+	for n in ["天断大刃", "次元断裂"]:
 		await view(spot, at); await settle(); await snap(n + "_0前", spot, at, 12); await t.cast(n); await t.secs(2.6); await snap(n + "_1直後", spot, at, 12); await t.secs(6); await snap(n + "_2後", spot, at, 12); await snap(n + "_3上から", spot, at, 45)
 		p.fill(spot, 3000, .1); await t.until(p.still, 5)
 

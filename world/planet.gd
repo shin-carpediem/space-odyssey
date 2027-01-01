@@ -954,7 +954,7 @@ func adopt(mesh: Mesh) -> void:
 		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_sea", Body.NO_SEA if body.gem else sea); m.set_shader_parameter("dent_at", _told); _tell_dents([m], _close); _mess = [null]
 
 # 壊した跡を残す。同じ所なら広げるだけ
-func wreck(pos: Vector3, r: float, kept: Array[City] = [], mark := Scars.Mark.NONE) -> void:
+func wreck(pos: Vector3, r: float, kept: Array[City] = [], mark: int = Scars.Mark.NONE) -> void:
 	var a: Array = scars.wrecks.get_or_add(_crater_key(), []); var d := pos.normalized()
 	kept = _met(kept, d, r); var spare := _marks(kept)
 	var near := a.filter(func(w): return Vector3(w[0], w[1], w[2]).distance_to(d) * R < w[3] * .5 and _named(w[4] if w.size() > 4 else []) == kept)
