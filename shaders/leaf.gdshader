@@ -80,5 +80,5 @@ void fragment(){
 		float low=smoothstep(-0.1,0.7,-dot(VIEW,sv))*smoothstep(-0.08,-0.02,e)*smoothstep(0.32,0.12,e)*(1.0-char_);
 		ALBEDO=mix(c,dot(c,vec3(0.3,0.6,0.1))*vec3(1.7,1.1,0.4),low*edge*0.3); BACKLIGHT+=vec3(1.8,0.8,0.15)*edge*edge*low;
 	}
-	ALBEDO=enc(ALBEDO); BACKLIGHT=enc(BACKLIGHT); EMISSION=enc(vec3(0.055,0.20,0.66)*swept*clamp(top*1.6,0.1,1.0)*(0.4+0.6*c.g/0.2));
+	ALBEDO=enc(ALBEDO); BACKLIGHT=enc(BACKLIGHT); EMISSION=enc(vec3(0.025,0.09,0.29)*swept*clamp(top*1.6,0.1,1.0)*(0.4+0.6*c.g/0.2));
 }

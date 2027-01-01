@@ -14,8 +14,8 @@ func form() -> void:
 func flock() -> void:
 	title = "群れ"; var f := await foe("懸層岩", 110); f.held = 1e9; await secs(Monsters.EMERGE + .3); await cast("光矢奔流"); var s: Arcana.Stage = get_nodes_in_group("spell").back()
 	var n: MultiMeshInstance3D = s.get_children().filter(func(q): return q is MultiMeshInstance3D and q.material_override.shader.resource_path.ends_with("volley.gdshader"))[0]
-	check(n.multimesh.instance_count == Volley.MANY and Volley.MANY >= 100 and Volley.MANY <= 300, "百本を超え、一回で描く"); check(s.find_children("*", "Light3D", true, false).is_empty(), "一本ごとの明かりは無い")
-	var dark: MeshInstance3D = s.get_children().filter(func(q): return q is MeshInstance3D and q.material_override and q.material_override.shader.resource_path.ends_with("dusk.gdshader"))[0]; await secs(.6); near_eq(dark.material_override.get_shader_parameter("dark"), Volley.DUSK, .01, "放つ間は、まわりが暗く落ちる"); await secs((Volley.SPAN + 1.3) / Fx.PACE); check(not dark.visible, "すぐに戻る")
+	check(n.multimesh.instance_count == Volley.MANY and Volley.MANY >= 100 and Volley.MANY <= 400, "百本を超え、一回で描く"); check(s.find_children("*", "Light3D", true, false).is_empty(), "一本ごとの明かりは無い")
+	var dark: MeshInstance3D = s.get_children().filter(func(q): return q is MeshInstance3D and q.material_override and q.material_override.shader.resource_path.ends_with("dusk.gdshader"))[0]; await secs(.6); near_eq(dark.material_override.get_shader_parameter("dark"), Volley.DUSK, .01, "放つ間は、まわりが暗く落ちる"); await secs((Volley.SPAN + 1.3) / Fx.PACE); check(not dark.visible, "すぐに戻る"); near_eq(g.heavens.env.ssao_intensity, Heavens.NOOK, .01, "隅の陰も戻る")
 	var rows := Volley.plan(s, g.cam, false, Volley._foe(s, g), 15); var cam := g.cam.global_transform.affine_inverse(); var left := 0; var right := 0; var over := 0; var mid := 0; var back := 0; var deep := 0; var hits := 0
 	for q in rows:
 		var from: Vector3 = cam * s.to_global(q[2]); var to := s.to_global(q[3])
