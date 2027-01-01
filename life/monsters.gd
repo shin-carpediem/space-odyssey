@@ -59,7 +59,7 @@ func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	p.add_child(f); list.append(f); f.held = maxf(EMERGE, f.rise); f.tick(p, at + face, 0)
 	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25
 	if k == VAST: _swell(p, f)
-	elif not f is Lode: g.hush = EMERGE; rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6, smoothstep(.1, -.15, (g.star.position - p.position).normalized().dot(up)))
+	elif not f is Lode: g.hush = EMERGE; rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6)
 	if f.giant() and not f is Lode:   # 巨体は現れるなり咆哮する: 衝撃の輪が広がり、地が揺れる
 		f.create_tween().tween_callback(func():   # 歪みから出きってから吠える
 			Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, up)   # 足もとの土が吹き飛ぶ
@@ -139,8 +139,8 @@ func _dwell(p: Planet, me: Vector3, dt: float) -> void:
 		var f: Denizen = p.dwellers[i][1].call(g, p, c, key); p.add_child(f); list.append(f)
 
 # 時空の歪み: 景色が縦に引き伸ばされて色と光を失い、足もとから細い暗がりが立ちのぼる。敵はその奥から抜け出てくる。出きると、暗がりは上から消え、景色が戻る
-static func rift(to: Planet, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float, dark: float) -> void:
-	var r := Fx.part(to, Fx._keep("quad", func(): return QuadMesh.new()), "still", Color.WHITE, {"aspect": high / wide * 2, "seed": fposmod(at.x + at.z, TAU), "span": SPAN, "loft": LOFT, "dark": dark, "water": Shape.v3((to.body.water * lerpf(.7, .015, dark)).linear_to_srgb())})
+static func rift(to: Planet, at: Vector3, up: Vector3, fwd: Vector3, high: float, wide: float) -> void:
+	var r := Fx.part(to, Fx._keep("quad", func(): return QuadMesh.new()), "still", Color.WHITE, {"aspect": high / wide * 2, "seed": fposmod(at.x + at.z, TAU), "span": SPAN, "loft": LOFT, "water": Shape.v3((to.body.water * .7).linear_to_srgb())})
 	r.basis = Basis(up, fwd.cross(up).normalized(), fwd) * Basis.from_scale(Vector3(high * LOFT, wide * SPAN, 1)); r.position = at + up * high * (LOFT - 1) / 2
 	Fx.put(r, "hub", r.transform.affine_inverse() * Vector3.ZERO); Fx.put(r, "sea", to.R + to.sea if to.body.has_sea() else 0.0)
 	r.material_override.render_priority = -3   # 半透明の物の中でいちばん先、海(-2)と靄(-1)よりも先に描く。後に描くと、透ける体の敵や技の光を塗りつぶす
@@ -177,8 +177,8 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	wait -= dt; busy -= dt; rest -= dt; _wards(p, me, dt); _dwell(p, me, dt)
 	if ripe == "" and wait < AHEAD and g.on_foot(): _ripen(p, me.normalized())
 	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and p.gloom_at(me) == 0 and not p.in_city(me.normalized()) and _come(p, me.normalized()):
-		var up := me.normalized(); var night: bool = (g.star.position - p.position).normalized().dot(up) < -.1   # 夜は敵が活気づく: 早く現れる
-		wait = randf_range(60, 132) * (.6 if night else 1.0)
+		var up := me.normalized()
+		wait = randf_range(51, 112)
 		var side := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU)
 		var form := ripe; var k := Haunts.kind_of(form); ripe = ""; late = null
 		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
