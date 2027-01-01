@@ -20,7 +20,7 @@ static func plan(s: Arcana.Stage, cam: Camera3D, fly: bool, foe: Monsters.Foe, w
 			at = Arcana._disk(wide) * Vector3(1.25, 0, 1)
 			if s.p: at = _floor(s, at)
 			else: at += Arcana._disk(wide * .8).rotated(Vector3.RIGHT, PI / 2)
-		var size := clampf(s.dist * .034, 2.6, 20) / Arcana.BIG * randf_range(.8, 1.2) * (1.9 if last else 1.0); var near := minf(2.4 * (1.6 if fly else 1.0) * (1.5 if last else 1.0) / Arcana.BIG / size, 1)
+		var size := clampf(s.dist * .04, 2.6, 32) / Arcana.BIG * randf_range(.8, 1.2) * (1.9 if last else 1.0); var near := minf(2.4 * (1.6 if fly else 1.0) * (1.5 if last else 1.0) / Arcana.BIG / size, 1)
 		out.append([t0, FLY * randf_range(.88, 1.12), from, at, n, (right * cos(turn) * 1.3 + top * absf(sin(turn))) * from.distance_to(at) * randf_range(.03, .1), size, near, on])
 	return out
 static func _floor(s: Arcana.Stage, at: Vector3) -> Vector3: return s.basis.inverse() * (s.force.floor_at((s.position + s.basis * at).normalized()) - s.position)
@@ -30,11 +30,13 @@ static func fire(a: Arcana) -> void:
 	var wide := clampf(s.dist * .3, 12, 60) / Arcana.BIG * minf(k / 5.6, 1.3)   # 当たる所の広がり
 	var rows := plan(s, g.cam, g.mode == Game.Mode.FLY, foe, wide); var ground := rows.filter(func(q): return not q[8]); var arrows := _many(Fx._keep("dart", dart), Shape.shader("volley", {"lit": Settings.flash})); s.add_child(arrows)
 	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], q[5], q[4] * q[6]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[7], SCAR if q[8] else 0.0))
-	var bits := _bits(s, rows); var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := foe.pos if foe else Vector3.ZERO; var long := SPAN + FLY + SCAR
+	var bits := _bits(s, rows); var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := (s.global_transform.affine_inverse() * foe.global_transform).affine_inverse() if foe else Transform3D(); var long := SPAN + FLY + SCAR
 	Fx.flow(s, func(q: float):
 		var age := q * long; Fx.put(arrows, "age", age); Fx.put(arrows, "shift", g.cam.global_position - s.to_global(was))
 		var f: Monsters.Foe = mark.get_ref() if mark else null
-		if f and f.dying < 0: Fx.put(arrows, "drift", s.p.global_basis * (f.pos - home))
+		if f and f.dying < 0:   # 当たる所は、のけぞる体についていく
+			var now := s.global_transform; var moved := now.affine_inverse() * f.global_transform * home; Fx.put(arrows, "pose", now * moved * now.affine_inverse())
+			if bits: bits.transform = moved
 		elif mark: arrows.visible = age < SPAN + FLY   # 倒れた体には、跡を残さない
 		if bits: Fx.put(bits, "age", age), long).tween_callback(arrows.queue_free)
 	a._launch(s); a._say(s, [[0.0, "flurry", s.grip(), .8], [FLY, "burst", Vector3.ZERO, .6], [SPAN * .6, "crumble", Vector3.ZERO, .6], [SPAN + FLY * .9, "burst", Vector3.ZERO, 1.0, .85]])
@@ -62,9 +64,9 @@ static func _peck(a: Arcana, s: Arcana.Stage, r: float) -> void:
 # 当たった所ごとにはじける、土と岩。大きな物が当たった時の土くれ (crash.gdshader) を、小さく使う
 static func _bits(s: Arcana.Stage, rows: Array) -> MultiMeshInstance3D:
 	if not s.p: return null
-	var soil: Color = s.p.body.cols[0].lerp(Color(.42, .37, .32), .6); var n := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": soil}))
+	var soil: Color = s.p.body.cols[0].lerp(Color(.36, .31, .26), .7); var n := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": Fx.tone(soil)}))
 	for i in MANY:
-		var q: Array = rows[i]; var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU); var size: float = q[6] * randf_range(.3, .55)
+		var q: Array = rows[i]; var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU); var size: float = q[6] * randf_range(.22, .42)
 		n.multimesh.set_instance_transform(i, Transform3D(Basis((side + q[4]) * size * 2.5, (Vector3.UP * .4 + q[4]) * size * 1.8, Vector3.BACK * size), q[3])); n.multimesh.set_instance_custom_data(i, Color(q[0] + q[1], randf() * .5, 2.0, 0.0))
 	s.add_child(n); return n
 
@@ -97,7 +99,7 @@ static func dart() -> ArrayMesh:
 		var y := j * 2.0 / Y - 1; var d := Vector3(cos(TAU * i / A), 0, sin(TAU * i / A)); st.set_normal((d + Vector3.UP * 4 * R * y).normalized()); st.add_vertex(d * R * (1 - y * y) + Vector3.UP * y * .5)
 	for j in Y: for i in A:
 		var q := j * (A + 1) + i
-		for v in [q, q + A + 1, q + 1, q + 1, q + A + 1, q + A + 2]: st.add_index(v)
+		for v in [q, q + 1, q + A + 1, q + 1, q + A + 2, q + A + 1]: st.add_index(v)
 	return st.commit()
 
 # 描き方の支度 (core/prewarm.gd) のための、見えない写し: 矢と、はじける土

@@ -7,6 +7,9 @@ func run() -> void:
 func form() -> void:
 	title = "形"; var a := Volley.dart().surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var wide := func(y: float) -> float: return Array(v).filter(func(q): return absf(q.y - y) < .02).map(func(q): return Vector2(q.x, q.z).length()).max()
 	check(wide.call(-.5) < .001 and wide.call(.5) < .001, "両端がとがる"); check(wide.call(0) > wide.call(.3) and wide.call(.3) > wide.call(.4) and wide.call(0) * 2 > .3 and wide.call(0) * 2 < .6, "まん中がふくらんだ楕円 %.2f" % (wide.call(0) * 2))
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var out := 0.0
+	for i in range(0, ix.size(), 3): out += (v[ix[i + 2]] - v[ix[i]]).cross(v[ix[i + 1]] - v[ix[i]]).dot(v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]])
+	check(out > 0, "面は外を向く")
 
 func flock() -> void:
 	title = "群れ"; var f := await foe("懸層岩", 110); f.held = 1e9; await cast("月矢連天"); var s: Arcana.Stage = get_nodes_in_group("spell").back()

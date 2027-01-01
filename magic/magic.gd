@@ -36,7 +36,7 @@ func _init(game: Game) -> void:
 		Spell.new(1, "千樹縛鎖", 1, "巨木の根が地を割って噴き上がり、敵を絡め取って締め上げる", a.call(arcana.roots), arcana.reach, Arcana.JADE),
 		Spell.new(1, "次元断裂", 1.125, "遠くまで空間ごと断ち切る", a.call(arcana.sever), arcana.reach, Arcana.VOID),
 		Spell.new(2, "天断大刃", 1, "反りのある鋼の大刃で、目の前を横一文字に重く薙ぐ", a.call(arcana.sweep), arcana.reach, Arcana.MOON),
-		Spell.new(2, "月矢連天", 1.125, "月の色の光の矢が、両わきと頭の上から群れをなして生まれ、正面の奥へ降りそそぐ", a.call(Volley.fire.bind(arcana)), arcana.reach, Arcana.AZURE),
+		Spell.new(2, "月矢連天", 1.125, "月の色の光の矢の群れが、両わきと頭の上から正面の奥へ飛ぶ", a.call(Volley.fire.bind(arcana)), arcana.reach, Arcana.AZURE),
 		Spell.new(2, "万剣降臨", 1.125, "巨大な鋼の剣が雨のように降って突き立ち、塵芥になって消える", a.call(arcana.blades), arcana.reach, Arcana.THUNDER)]
 	current = spells[0]
 
