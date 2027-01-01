@@ -16,7 +16,7 @@ vec2 gash(int kind,vec2 v,float r,float mid,float fine,float grain,float dist,in
 		float w=float(kind/16)/255.0*6.2831853, c=r*0.13; vec2 ax=vec2(cos(w),sin(w)), q=vec2(dot(v,ax),dot(v,vec2(-ax.y,ax.x))); vec2 tilt=vec2(0.0);
 		q.x*=0.55; vec2 id=floor(q/c), h=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3))))*43758.5453); if(length((id+0.5)*c/vec2(0.55,1.0))>r*(0.75+0.3*h.x)) return tilt;
 		vec2 p=(q-(id+0.34+h*0.32)*c)/vec2(0.55,1.0)/(c*(0.7+0.5*h.y)); vec2 e=p/vec2(0.52,0.17); float g=length(e)+(fine-0.5)*0.35;
-		col=mix(col,soil*mix(0.6,1.1,smoothstep(0.2,1.0,g)),smoothstep(1.45,0.9,g)*0.9); if(g<1.3) tilt=(e.x*ax*0.35+e.y*vec2(-ax.y,ax.x))*0.9*(1.0-g*g*0.6);
+		col=mix(col,soil*mix(0.28,1.4,smoothstep(0.35,1.1,g)),smoothstep(1.5,1.0,g)*0.95); if(g<1.3) tilt=(e.x*ax*0.35+e.y*vec2(-ax.y,ax.x))*1.3*(1.0-g*g*0.6);
 		return tilt; }
 	// 剣の刺さった跡。細い切れ込みと、わずかにめくれた土
 	float c=r*0.27; vec2 id=floor(v/c); vec2 h=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3))))*43758.5453); vec2 p=v-(id+0.3+h*0.4)*c; if(length((id+0.5)*c)>r) return vec2(0.0);
