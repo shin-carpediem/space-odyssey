@@ -54,6 +54,7 @@ func foes() -> void:
 		var rim := func(r: float) -> bool: return range(8).all(func(i): return earth.height((vast.pos + vast.fwd.rotated(vast.pos.normalized(), i * TAU / 8) * r).normalized()) > earth.sea)
 		check(rim.call(Monsters.SKIRT), "立ち上がる所は、裾まで陸"); vast.held = 0; vast.born = 99; var from := vast.pos; var wet := [0, 0]
 		for i in 4000: vast.tick(earth, back * -1, .5); for j in 2: if not rim.call([150.0, 400.0][j]): wet[j] += 1   # 海の向こうの人へ向かって歩き続ける
+		print("OK WET ", wet, " ", vast.pos.distance_to(from))
 		check(wet[0] == 0 and wet[1] < 200 and vast.pos.distance_to(from) > 500, "海へは入らない (%.0f m 歩き、4000 回のうち、150 m 先が海だったのは %d 回、裾に近い 400 m 先は %d 回)" % [vast.pos.distance_to(from), wet[0], wet[1]])
 	mo.rare = 0; mo.clear()
 	mo.clear(); await stand(back)
