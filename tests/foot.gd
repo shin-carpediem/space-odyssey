@@ -176,10 +176,14 @@ func town() -> void:
 		check(g.alt < 6, "地面の上に出る %.1f" % g.alt)
 	var shut := []; var astray := []
 	for i in earth.doors.size():   # どの扉にも、少し離れた所から歩いて入れ、相方の前へ出る
-		var d := earth.doors[i]; await stand(d.position + d.basis.z * 20)
-		for k in 8:
+		var d := earth.doors[i]
+		for again in 2:
+			if again: await settled(earth)   # 歩いている途中で、裏の糸の作った岩が行く手に現れると、手間取る。まわりがそろってから、もう一度だけ歩く
+			await stand(d.position + d.basis.z * 20)
+			for k in 8:
+				if g.prompt().contains("扉をくぐる"): break
+				await look(d.position); await hold([KEY_W, KEY_SHIFT], .3)
 			if g.prompt().contains("扉をくぐる"): break
-			await look(d.position); await hold([KEY_W, KEY_SHIFT], .3)
 		if not g.prompt().contains("扉をくぐる"): shut.append(i); continue
 		await tap(KEY_F); await frames(2)
 		if (g.walker.pos - g.near.position).distance_to(earth.doors[i ^ 1].position) > 6: astray.append(i)
