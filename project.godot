@@ -91,6 +91,10 @@ rebirth={
 "type": "float",
 "value": 0.0
 }
+sweep={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 sky_up={
 "type": "vec3",
 "value": Vector3(0, 1, 0)
