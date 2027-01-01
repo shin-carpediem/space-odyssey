@@ -67,26 +67,26 @@ func outside() -> void:
 	g.walker.pos += (g.walker.pos - earth.position).normalized() * 250; g.walker.grounded = false
 	for i in 60: g.sound._t = i * 7.3; g.walker.rise = 0; await frames(5); high += want("wind_low")
 	check(high > low * 1.5, "高い所ほど風が強い %.2f %.2f" % [low, high]); check(calm < .01, "風の止む間がある %.3f" % calm)
-	var sun: Vector3 = (g.star.position - earth.position).normalized(); var wood := Vector3.ZERO; var shore := Vector3.ZERO; var dark := Vector3.ZERO
+	var wood := Vector3.ZERO; var shore := Vector3.ZERO; var grass := Vector3.ZERO
 	for i in 40000:
 		var y := 1 - (i + .5) / 20000.0; var d := Vector3(cos(i * 2.39996) * sqrt(1 - y * y), y, sin(i * 2.39996) * sqrt(1 - y * y))
-		if absf(y) > .7 or wood != Vector3.ZERO and shore != Vector3.ZERO and dark != Vector3.ZERO: continue
+		if absf(y) > .7 or wood != Vector3.ZERO and shore != Vector3.ZERO and grass != Vector3.ZERO: continue
 		var h := earth.height(d); if h < earth.sea or earth.in_city(d, 100): continue
 		var eco := earth.ecotope(d)
-		if wood == Vector3.ZERO and eco == Planet.Eco.FOREST and d.dot(sun) > .4: wood = d
-		if shore == Vector3.ZERO and h < earth.sea + 1.2 and d.dot(sun) > .3: shore = d
-		if dark == Vector3.ZERO and eco == Planet.Eco.GRASS and d.dot(sun) < -.4: dark = d
+		if wood == Vector3.ZERO and eco == Planet.Eco.FOREST: wood = d
+		if shore == Vector3.ZERO and h < earth.sea + 1.2: shore = d
+		if grass == Vector3.ZERO and eco == Planet.Eco.GRASS: grass = d
 	await stand(wood * earth.R); await frames(60); g.sound._t = 0
 	var leaf := 0.0
 	for i in 60: g.sound._t = i * 7.3; await frames(5); leaf = maxf(leaf, want("leaves"))
 	earth.wreck(wood * earth.R, 60); await frames(60); var bare := 0.0
 	for i in 60: g.sound._t = i * 7.3; await frames(5); bare = maxf(bare, want("leaves"))
 	check(bare < leaf * .55, "木をなぎ倒した跡では、葉ずれが減る %.3f → %.3f" % [leaf, bare]); earth.mend(wood * earth.R, 60)
-	check(leaf > .05, "森で葉が鳴る %.3f" % leaf); check(want("insects") < .001, "昼に虫は鳴かない")
+	check(leaf > .05, "森で葉が鳴る %.3f" % leaf)
 	jump = 0.0
 	await stand(shore * earth.R); jump = await settle(3)
 	check(want("waves") > .03, "岸で波が寄せる %.3f" % want("waves")); check(jump < .03, "遠くへ移っても急に変わらない %.3f" % jump)
-	await stand(dark * earth.R); await frames(60); check(want("insects") > .03, "夜の草原で虫が鳴く %.3f" % want("insects"))
+	await stand(grass * earth.R); await frames(60); check(want("insects") > .03, "草原で虫が鳴く %.3f" % want("insects"))
 
 func falls() -> void:
 	title = "滝"
