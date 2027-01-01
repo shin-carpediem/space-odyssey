@@ -26,10 +26,10 @@ func clear(eye: Vector3, aim: Vector3) -> bool:   # 体の幅で、見通せる�
 	var to := aim - eye; var side := to.cross(eye).normalized() * .6; return [Vector3.ZERO, side, -side].all(func(q: Vector3) -> bool: return p.rocks.reach(eye + q, to.normalized(), to.length()) >= to.length() - .1)
 func place(at: Vector3) -> void: var d := at.normalized(); g.walker.place(p.position + d * (p.R + p.wade(d, at.length())), g.walker.facing); g.walker.grounded = true; await frames(3)
 func go(how: String, side: float, deeper: bool) -> void:
-	var long := way.get_baked_length(); var most := 0.0; var back := 0.0; var t := 0.0; var aim := me(); var last := long * 2.5 / (11.0 if KEY_SHIFT in KEYS[how] else 7.0) + 12; var idle := 0.0; var still := 0.0
+	var long := way.get_baked_length(); var most := 0.0; var back := 0.0; var t := 0.0; var aim := me(); var last := long * 2.5 / (11.0 if KEY_SHIFT in KEYS[how] else 7.0) + 12; var idle := 0.0; var still := 0.0; var within := false   # within: 一度でも、中に入ったか
 	for k: Key in KEYS[how]: press(k, true)
 	while t < last:
-		var here := way.get_closest_offset(me()); var high := deeper and (me() - way.sample_baked(here)).dot(me().normalized()) > 3 and not p.sealed(g.walker.pos - p.position); var s := (minf(here, 14) if high else here) if deeper else long - here; still = 0.0 if s > most else still + 1 / fps; idle = maxf(idle, still); most = maxf(most, s); back = maxf(back, most - s); if s > long - 3: break
+		var here := way.get_closest_offset(me()); var high := deeper and (me() - way.sample_baked(here)).dot(me().normalized()) > 3 and not p.sealed(g.walker.pos - p.position); within = within or p.sealed(g.walker.pos - p.position); var s := (here if within else minf(here, 14)) if deeper else long - here; still = 0.0 if s > most else still + 1 / fps; idle = maxf(idle, still); most = maxf(most, s); back = maxf(back, most - s); if s > long - 3: break
 		if int(t * 2) != int((t - 1 / fps) * 2) or t == 0:
 			var eye := me() + me().normalized() * Walker.EYE
 			for far: float in range(36, 0, -2): aim = way.sample_baked(here + far if deeper else here - far); if clear(eye, aim): break

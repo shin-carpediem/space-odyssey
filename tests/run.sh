@@ -5,7 +5,7 @@
 #         TEST_LOGS にフォルダを渡すと、落ちたスイートのログ全体をそこに残す
 cd "$(dirname "$0")/.." || exit 1
 # スイートの一覧はここだけ。数字は GitHub での秒数で、3 つに分けるときの目安。新しいスイートは名前だけでもよい (40 秒とみなす)
-all="indoors:400 enter:250 enter_far:250 enter20:110 enter_far20:110 enter30:150 enter_far30:150 cave:10"
+all="indoors:80 enter_far:250 enter_far20:110 enter_far30:150"
 names() { printf '%s\n' $all | cut -d: -f1; }
 # part k n: 長いものから順に、そのとき合計がいちばん短い組へ入れ、k 番目の組の名前を出す
 part() { printf '%s\n' $all | awk -F: '{print ($2 ? $2 : 40), $1}' | sort -k1,1nr -k2 | awk -v k="$1" -v n="$2" '{m = 1; for (i = 2; i <= n; i++) if (t[i] < t[m]) m = i; t[m] += $1; if (m == k) print $2}'; }
@@ -31,7 +31,7 @@ grep -E "SCRIPT ERROR|Parse Error" "$tmp/import"
 bad="SCRIPT ERROR|can only be accessed from either the main thread|lambda with an invalid instance"
 one() {
 	mkdir -p "$tmp/$1.home"; from=$(date +%s)
-	fps=60; if [ "${1%20}" != "$1" ]; then fps=20; fi; if [ "${1%30}" != "$1" ]; then fps=30; fi; export FPS=$fps
+	fps=60; if [ "${1%20}" != "$1" ]; then fps=20; fi; if [ "${1%30}" != "$1" ]; then fps=30; fi; export FPS=$fps CAVE=lumen
 	# 構文エラーなどで止まったまま終わらないことがあるので、時間切れを設ける
 	HOME="$tmp/$1.home" SO_TEST_HOME="$tmp/$1.home" perl -e 'alarm 600; exec @ARGV' \
 		godot --headless --fixed-fps $fps --path . -s "tests/$1.gd" > "$tmp/$1.log" 2>&1

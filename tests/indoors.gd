@@ -116,5 +116,8 @@ func town() -> void:
 				w.step(p, Vector2.ZERO, Vector2(0, 1), false, t % 60 == 0, DT); t += 1; j = index.call(w.pos); continue
 			var to: Vector3 = spot.call(back[j], 0); var way := (to - w.pos).slide(w.pos.normalized()); if way.length() < .6: j = back[j]; continue
 			w.facing = way.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), true, false, DT); t += 1
+		if j != home:
+			var T := l.transform * l.in_town(Vector3.ZERO); var me := T.affine_inverse() * w.pos; var lev: float = (spot.call(j, 0) as Vector3).length(); print('詰 ', i, me.snappedf(.01), ' 高 %.2f' % (w.pos.length() - lev), ' 道内 ', back.has(j), ' 開 ', open[j], ' 立 ', w.grounded, ' 手 ', w.grip, ' 滑 ', w._slip, ' 次 ', (T.affine_inverse() * (spot.call(back.get(j, j), 0) as Vector3)).snappedf(.1))
+			for z in range(-6, 7): print('   図 ', range(-6, 7).map(func(x): var q: Vector3 = T * (me + Vector3(x * .5, 0, z * .5)); return '%5.1f' % clampf(p.rocks.under(q.normalized(), w.pos.length()) - w.pos.length(), -99, 99)))
 		tried += 1; if j != home: left.append(((l.transform * l.in_town(Vector3.ZERO)).affine_inverse() * w.pos).snappedf(.1))
 	check(left.is_empty(), "どこで走って跳んでも、口まで歩いて戻れる (%d 通り) %s" % [tried, left]); check(high < 7, "塔や段の壁を登れない (%.1f m)" % high); l.sky.on = false
