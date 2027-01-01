@@ -41,7 +41,7 @@ var _need: Array = []         # ripe の支度
 
 var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
-var rare := .06              # 規格外の巨体が現れる割合
+var rare := .063             # 規格外の巨体が現れる割合
 static var _made := {}
 static var _clod := []         # 割れて持ち上がる地面の形 (_clods)
 const WARDS := ["石番兵", "氷晶兵", "鋼球兵"]   # 遺構の番人の姿。番兵と同じ形で、見上げる大きさ
@@ -85,17 +85,18 @@ func _swell(p: Planet, f: Foe) -> void:
 # 割れて持ち上がる地面。模様が伸び縮みしないよう、頂点は星の座標で持ち、体ごと上げ下げする
 static func _sod(to: Transform3D, sag := PackedFloat32Array()) -> ArrayMesh:
 	if _clod.is_empty(): _clod = _clods()
-	var arr := _clod.duplicate(); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var nor: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-	if sag: for i in v.size():   # 斜面の低い側の縁が宙に浮かないよう、外ほど、地面の下がりに沿って垂らす
-		var k := Vector2(v[i].x, v[i].z).length(); var t := clampf((k - .45) / .55, 0, 1)
+	var arr := _clod.duplicate(true); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var nor: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	for i in (v.size() if sag and Array(sag).max() > 0 else 0):   # 急な斜面の低い側で縁が宙に浮かないよう、縁の外側だけを、地面に届くまで下へ延ばす
+		var k := Vector2(v[i].x, v[i].z).length(); var t := clampf((k - .9) / .35, 0, 1)
 		if t <= 0: continue
 		var a := fposmod(atan2(v[i].z, v[i].x), TAU) / TAU * sag.size(); var j := int(a); var low := lerpf(sag[j % sag.size()], sag[(j + 1) % sag.size()], a - j)
-		v[i].y -= low * t * t * (3 - 2 * t); nor[i] = (nor[i] / nor[i].y + Vector3(v[i].x, 0, v[i].z) / k * low * 6 * t * (1 - t) / .55).normalized()
+		v[i].y -= low * t; nor[i] = (nor[i] / nor[i].y + Vector3(v[i].x, 0, v[i].z) / k * low / .35).normalized()
 	arr[Mesh.ARRAY_VERTEX] = to * v; arr[Mesh.ARRAY_NORMAL] = Transform3D(to.basis.inverse().transposed(), Vector3.ZERO) * nor
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
-# 盛り上がりの縁から見て、まわりの地面がどれだけ低いか。盛り上がりの高さを 1 とし、ひとまわりを同じ間で測る
+# 盛り上がりの縁を、あとどれだけ下へ延ばせば地面に埋まるか。盛り上がりの高さを 1 とし、ひとまわりを同じ間で測る。埋まっていれば 0
 static func _sag(p: Planet, to: Transform3D) -> PackedFloat32Array:
-	return PackedFloat32Array(range(32).map(func(i): return maxf(0, [.9, 1.0, 1.15].map(func(k: float): var at := to * (Vector3(cos(i * TAU / 32), 0, sin(i * TAU / 32)) * k); return at.length() - p.R - p.ground(at.normalized())).max() / to.basis.y.length() + .05)))
+	var low := range(48).map(func(i): var at := to * Vector3(cos(i * TAU / 48) * 1.25, -.9, sin(i * TAU / 48) * 1.25); return maxf(0, (at.length() - p.R - p.height(at.normalized())) / to.basis.y.length() + .1))   # 縁の下の端は、いちばん浅い所で高さの 0.9 倍
+	return PackedFloat32Array(range(48).map(func(i): return maxf(low[i], maxf(low[i - 1], low[(i + 1) % 48]))))
 # その場所の地面の色。森の床は暗く、高い所は雪 (terrain.gdshader と同じ割合)
 static func _turf(p: Planet, up: Vector3) -> Vector3:
 	var h := p.height(up); var c: Color = p.body.cols[2 if h > p.amp * .8 or (p.body.map and absf(up.y) > .9) else 1]; var v := Vector3(pow(c.r, 1.75), pow(c.g, 1.75), pow(c.b, 1.75)) * .8

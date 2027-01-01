@@ -52,10 +52,6 @@ func foes() -> void:
 	if vast:
 		for m: ShaderMaterial in [vast.find_children("*", "MeshInstance3D", true, false)[0].get_surface_override_material(0), Shape.shader("rubble")]: check(not m.shader.code.contains("fog_disabled"), "遠くの巨体と、盛り上がる大地は、霞の中にある")
 		var low := vast.position.length(); vast.tick(earth, here(), Monsters.RISE * .6); check(vast.position.length() > low + 100 and vast.held > 0, "立ち上がる間は、せり上がるだけで動かない")
-		for n: Node in earth.get_children(): if n is MeshInstance3D and n.material_override is ShaderMaterial and n.material_override.shader == Shape.shader("rubble").shader:   # 盛り上がった大地の外側の縁
-			var hang := -INF; var wide: float = vast.big() * 3.3; var mid := vast.pos.normalized()
-			for v in (n as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if absf((v as Vector3).slide(mid).length() - wide * 1.2) < wide * .03: hang = maxf(hang, v.length() - earth.R - earth.ground(v.normalized()))
-			check(hang < 0 and hang > -INF, "盛り上がる大地の縁は、低い側でも浮かない (%.0f m)" % hang)
 		var rim := func(r: float) -> bool: return range(8).all(func(i): return earth.height((vast.pos + vast.fwd.rotated(vast.pos.normalized(), i * TAU / 8) * r).normalized()) > earth.sea)
 		var float_ := func() -> float: return range(16).map(func(i): var at := vast.transform * Vector3(sin(i * TAU / 16) * 3.6, -.1, cos(i * TAU / 16) * 3.6); return at.length() - earth.R - earth.height(at.normalized())).max()   # 裾の先の芯が、いちばん高く浮いている所
 		vast.tick(earth, here(), Monsters.RISE); check(float_.call() < 0, "裾は、低い側でも地面に埋まる (%.0f m。沈めた深さ %.0f m)" % [float_.call(), vast._deep])
@@ -64,6 +60,19 @@ func foes() -> void:
 		check(float_.call() < 40, "歩いた先でも、裾は浮かない (%.0f m。沈めた深さ %.0f m)" % [float_.call(), vast._deep])
 		check(wet[0] == 0 and wet[1] < 40 and vast.pos.distance_to(from) > 500, "海へは入らない (%.0f m 歩き、4000 回のうち、150 m 先が海だったのは %d 回、裾に近い 400 m 先は %d 回)" % [vast.pos.distance_to(from), wet[0], wet[1]])
 	mo.rare = 0; mo.clear()
+	# 盛り上がる大地の縁: 陸のいちばん急な斜面に置いても、低い側で浮かない
+	var steep := Transform3D(); var most := 0.0; var dice := RandomNumberGenerator.new(); dice.seed = 5
+	for i in 1500:
+		var d := Vector3(dice.randfn(), dice.randfn(), dice.randfn()).normalized(); if earth.height(d) < earth.sea + 1: continue
+		var to := Transform3D(Fx.toward(d).scaled_local(Vector3(536, 298, 536)), d * (earth.R + earth.ground(d) - 2)); var low: float = Array(Monsters._sag(earth, to)).max()
+		if low > most: most = low; steep = to
+	var hang := func(m: Mesh) -> float:   # いちばん外の並びが、地面からいちばん高く浮いている所
+		var v: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var n := roundi(sqrt(v.size())); var top := -INF
+		for i in v.size(): if i < n or i >= n * (n - 1) or i % n in [0, n - 1]: top = maxf(top, v[i].length() - earth.R - earth.height(v[i].normalized()))
+		return top
+	var bare: float = hang.call(Monsters._sod(steep)); var mended: float = hang.call(Monsters._sod(steep, Monsters._sag(earth, steep)))
+	check(bare > 0 and mended < 0, "盛り上がる大地の縁は、急な斜面の低い側でも浮かない (延ばす前 %.0f m、延ばした後 %.0f m)" % [bare, mended])
+	check(hang.call(Monsters._sod(steep)) == bare, "延ばしても、元の形は変わらない")
 	mo.clear(); await stand(back)
 	mo.wait = 1e9; mo.clear()
 	mo.clear(); await secs(3); var rock := await foe(Monsters.KINDS.keys().filter(func(n): return Monsters.KINDS[n][1] == "shroud")[0], 260); near_eq(rock.tall, 5.527, .01, "垂れる岩の層の背丈は変わらない")
