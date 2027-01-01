@@ -1,5 +1,5 @@
 class_name Magic
-# 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。見栄えのする大技は arcana.gd。
+# 魔法。呪文の追加は _init() の spells に1行と、効果の関数を1つ。見栄えのする大技は arcana.gd。閉じた場所の中では、棚が inner に替わる (close.gd)
 const SCHOOLS := ["破壊", "生命・時空", "光刃"]
 const POWER := 5.0           # 技の倍率。範囲も見た目もこの倍
 
@@ -25,6 +25,10 @@ var force: Force             # いま放つ技の、大地への出口
 
 var imbue := 0.0; var _tint := Arcana.MOON   # 放った技の力が残っている秒と、その色。弱点の敵によく効く
 var chain := 0; var _chain_t := 0.0; var _last: Spell   # 連携の段、切れるまでの秒、直前の技
+var stale := false           # いま放った技は、続けて同じ技か
+var close: Close; var inner: Array[Spell]; var nook: Nook   # 閉じた場所だけの技 / その一覧 / いまいる閉じた場所 (外なら null)
+var outer: Spell             # 外で選んでいる技。中にいる間も覚えておく
+var turn := 1.0              # 棚を替えてからの度合い 0〜1。画面の絵は、これに合わせて静かに入れかわる
 func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
 	var a := func(f: Callable) -> Callable: return func(): return f
@@ -38,22 +42,38 @@ func _init(game: Game) -> void:
 		Spell.new(2, "天断大刃", 1, "反りのある鋼の大刃で、目の前を横一文字に重く薙ぐ", a.call(arcana.sweep), arcana.reach, Arcana.MOON),
 		Spell.new(2, "光矢奔流", 1.125, "青白い光の矢の群れが、両わきと頭の上から正面の奥へ飛ぶ", a.call(Volley.fire.bind(arcana)), arcana.reach, Arcana.AZURE),
 		Spell.new(2, "万剣降臨", 1.125, "巨大な鋼の剣が雨のように降って突き立ち、塵芥になって消える", a.call(arcana.blades), arcana.reach, Arcana.THUNDER)]
-	current = spells[0]
+	current = spells[0]; outer = current; close = Close.new(g, self)
+	inner = [
+		Spell.new(0, "こだま", 1, "床を打った震えが壁で返り、重なる所で敵の足もとを突き上げる", close.echo, Callable(), Arcana.FIRE),
+		Spell.new(1, "水の糸", 1, "集めた水が柱を回り込み、継ぎ目に染みて凍り、内から割る", close.thread, Callable(), Arcana.JADE),
+		Spell.new(2, "かけらの刃", 1, "足もとの石が三枚はがれ、低く速く走って切る", close.flakes, Callable(), Arcana.THUNDER)]
+
+# いま選べる技。閉じた場所の中では、外の技は元に戻す技も含めてしまわれ、三つの技に替わる
+func shelf() -> Array[Spell]: return spells if nook == null else inner
+func settle() -> void:   # いる所に棚を合わせる。外で唱えはじめた技は、中へ入っても続く
+	var was := shelf(); nook = Nook.at(g.near, _eye()) if g.on_foot() and is_instance_valid(g.near) and not hushed() else null
+	if current in shelf(): return
+	if nook: outer = current if was == spells else outer; current = inner[current.school]
+	else: current = outer
+	if shelf() != was: turn = 0.0
 
 # 系統を選ぶ。選んでいる系統をもう一度選ぶと次の呪文へ
 func choose(school: int, step := 1) -> void:
-	var own := spells.filter(func(s): return s.school == school)
+	var own := shelf().filter(func(s): return s.school == school)
 	current = own[posmod(own.find(current) + step, own.size())]
 
 const SPELL := 7.0          # 放ってから、隕石が当たって土くれが落ち着くまでの秒
 var _spell_t := 0.0          # その残り。このあいだは、技に要る描き方の支度だけを急ぐ (Crash.rush)
 # 並び順に、前後の技へ(系統をまたぐ)
-func step(by: int) -> void: current = spells[posmod(spells.find(current) + by, spells.size())]
+func step(by: int) -> void: var all := shelf(); current = all[posmod(all.find(current) + by, all.size())]
 
 func cast() -> void:
 	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK]:
 		_fizzle("ここでは魔法を使えない"); return
 	if hushed(): _unravel(); return
+	settle()
+	if nook: if close.ready(): casts += 1; _link(current); current.run.call(nook)
+	if nook: return
 	var out: Variant = current.run.call()
 	if out is String and out != "": _fizzle(out); return
 	if not out is Callable: casts += 1; return
@@ -102,22 +122,33 @@ func _release(spell: Spell, out: Callable, cities: Array[City], waited: bool) ->
 	casts += 1; _spell_t = SPELL
 	if g.near and cities.is_empty() and g.near.gloom_at(_eye()) > 0: cities = g.near.kept()   # 石室からの技は円を張らないが、街はやはり避ける
 	force = Force.new(g.near, cities, _eye() if g.near else Vector3.ZERO, haven.take); haven.keep(force)
-	chain = mini(chain + 1, 4) if _chain_t > 0 and spell != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
-	_last = spell; _chain_t = 5.0
-	if spell.col != Color.WHITE: _tint = spell.col; imbue = 12.0   # 放った技の力が、しばらく残る
+	_link(spell)
 	power = POWER * spell.big * (1 + .15 * chain)
 	out.call()
+
+func _link(spell: Spell) -> void:
+	stale = _chain_t > 0 and spell == _last; chain = mini(chain + 1, 4) if _chain_t > 0 and spell != _last else 0   # 連携: 違う技を続けて放つほど、威力も規模も増す
+	_last = spell; _chain_t = 5.0
+	if spell.col != Color.WHITE: _tint = spell.col; imbue = 12.0   # 放った技の力が、しばらく残る
 
 func _fizzle(why: String) -> void:
 	g.hud.say(why, 2)
 
 func tick(dt: float) -> void:
+	settle(); turn = minf(turn + dt / .5, 1); close.tick(dt); _stock(dt)
 	_spell_t -= dt; Crash.rush = _spell_t > 0 or not haven._queue.is_empty()
 	_chain_t -= dt; imbue = maxf(0, imbue - dt)
 	if _chain_t <= 0: chain = 0
 	if not g.mode in [Game.Mode.FLY, Game.Mode.WALK]: haven.forget()   # 待つあいだに、技を使えない場面へ移った
 	hush = move_toward(hush, 1.0 if hushed() else 0.0, dt * 2.5)
 	haven.tick(dt, g.cam.position)
+
+# 閉じた場所に近づいたら、中だけの技の描き方を支度しておく
+var _look_out := 0.0
+func _stock(dt: float) -> void:
+	_look_out -= dt; if _look_out > 0 or not is_instance_valid(g.near) or not g.near.landable: return
+	_look_out = 1.0; var me := _eye()
+	if g.near.caves.any(func(c: Cave) -> bool: return c.mouth.distance_to(me) < Monsters.AFAR) or g.near.ruins.any(func(n: Node3D) -> bool: return n.position.distance_to(me) < Monsters.SOON): g.prewarm.also(Prewarm.steps(Close.kit)); _look_out = 60.0
 
 # --- 狙い ---
 func _look() -> Vector3: return -g.cam.basis.z

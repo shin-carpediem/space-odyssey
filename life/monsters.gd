@@ -309,6 +309,7 @@ func _wear(f: Foe) -> void:
 # 弱点に入った一撃: 大きなかけらが何倍も飛び散り、傷口から光がほとばしる
 func _keen(f: Foe, chip: Color) -> void:
 	var r := f.big(); var up := f.pos.normalized(); var at := f.heart() + (g.cam.position - planet.position - f.heart()).normalized() * r * 1.1   # こちらを向いた側の傷口
+	if g.magic.nook: Shape.spray(planet, at, chip, 24, r * 5, 1.1, up, 1.2); return   # 閉じた場所の技は、石や氷そのものの動きを見せる。光では隠さない
 	Shape.spray(planet, at, chip, 60, r * 9, 1.4, up, 2.0, Color(f.row[3]))
 	var k := lerpf(.3, 1, Settings.flash)   # 閃光の強さを下げている人には、光を小さく少なく
 	Fx.burst(planet, at, Color(f.row[3]), r * (.9 if f.giant() else .4) * lerpf(.6, 1, Settings.flash), .9); Fx.motes(planet, at, Color(f.row[3]), int((40 if f.giant() else 16) * k), r * 2.4, 1.1, 0, r * .045 * k)
