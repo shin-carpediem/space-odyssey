@@ -140,6 +140,13 @@ static func _canyon(ground: Callable) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = b.slice(o + n * 12, o + n * 24).to_vector3_array(); a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = b.slice(o + n * 40, o + n * 40 + count * 4).to_int32_array()
 	var m := Shape.shader("canyon", {"base": Color(.56, .3, .19), "vivid": true, "way": CAVE}); var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.surface_set_material(0, m); out.set_meta("closed", true)
 	out.set_meta("skin", b.slice(o + n * 40 + count * 4)); return out   # 奥の壁で息をする岩肌 (life/breather.gd)
+# ハロン湾。world/halong.py が彫った、閉じた一つの立体
+static func _karst() -> ArrayMesh:
+	var b := FileAccess.get_file_as_bytes("res://world/halong.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE); var n := b.decode_s32(0); var o := 8; var a := []; a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = b.slice(o, o + n * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = b.slice(o + n * 12, o + n * 24).to_vector3_array(); a[Mesh.ARRAY_COLOR] = b.slice(o + n * 24, o + n * 40).to_color_array(); a[Mesh.ARRAY_INDEX] = b.slice(o + n * 40, o + n * 40 + b.decode_s32(4) * 4).to_int32_array()
+	var out := Cut.mesh([[a, Shape.shader("karst", {"vivid": true, "base": Color(.46, .44, .4)})]], true); out.set_meta("closed", true); out.set_meta("leaf", [a[Mesh.ARRAY_INDEX], a[Mesh.ARRAY_COLOR]]); return out
+# その根もとの洞窟。奥は光の街 (lumen.gd) へ続く。halong.py の WAY に合わせる
+const HALONG: Array[Vector4] = [Vector4(-41, 3.6, 47, 8), Vector4(-33, 3, 38, 6), Vector4(-24, 2.7, 29, 4.3), Vector4(-17, 2.5, 17, 4.1), Vector4(-7, 2.4, 9, 4), Vector4(-3, 2.3, -4, 4.1), Vector4(4, 2.3, -14, 4.3), Vector4(12, 2.3, -30, 4.3)]
 # グランドキャニオンの奥の洞窟。入口から奥へ [中心, 半径] (cave.gd)。canyon.py の WAY と HALL に合わせ、彫った空洞より少し大きく取る
 const CAVE: Array[Vector4] = [Vector4(-13, 5.3, -7, 5), Vector4(-11, 5.3, -18, 5.2), Vector4(-18, 5.4, -28, 5.2), Vector4(-21, 5.8, -36, 6), Vector4(-21, 6.5, -41, 8), Vector4(-21, 6.5, -46, 17), Vector4(-21, 6.5, -50, 20)]
 
@@ -156,7 +163,7 @@ static func wet(kind: String, l: Vector3) -> float:
 static func tread(kind: String, m: Mesh, hit: Dictionary, skin: ShaderMaterial) -> String:
 	if m.has_meta("snow"): var s: Array = m.get_meta("snow"); return "snow" if s[1][s[0][hit.face_index * 3]].a > .5 else "stone"
 	if wet(kind, hit.position) != 0: return "water"
-	if kind == "海の奇岩" and (skin.get_shader_parameter("base") as Color).s > .5: return "grass"   # 頂の木々
+	if m.has_meta("leaf"): var s: Array = m.get_meta("leaf"); return "grass" if s[1][s[0][hit.face_index * 3]].a > .75 else "stone"   # 棚と頂の木々
 	return {"氷河": "snow", "砂丘": "soil", "巨木の森": "soil"}.get(kind, "stone")
 
 static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:   # ground: 向きごとの、裾の地面の色 / name: 火山と高峰は、名前ごとに形が違う (省くと、その種類の最初の一つ)
@@ -173,19 +180,18 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 	if _made.has(kind): return _made[kind]
 	var rock := func(c: Color) -> Material: return Themes.mat(c, 0, 0, .95, 7)
 	var grey: Material = rock.call(Color(.33, .31, .29)); var snow := Themes.mat(Color(.92, .95, 1), 0, 0, .6, 9)
-	var leaf := Themes.mat(Color(.13, .33, .1), 0, 0, .8, 5)
 	var r := RandomNumberGenerator.new(); r.seed = kind.hash()
 	var spot := func(far: float) -> Vector3: var a := r.randf() * TAU; return Vector3(cos(a), 0, sin(a)) * sqrt(r.randf()) * far
 	var parts := []
 	match kind:
 		"一枚岩":   # 平原にただ一つ盛り上がる、赤い岩
 			parts = [_monolith()]
-		"石柱林", "海の奇岩":   # 細く高い岩の柱が林のように立つ。海のものは頂に木が茂る
+		"海の奇岩": _made[kind] = _karst(); return _made[kind]
+		"石柱林":   # 細く高い岩の柱が林のように立つ
 			for i in 16:
-				var isle := kind == "海の奇岩"; var at: Vector3 = spot.call(62); var w := r.randf_range(13, 22) if isle else r.randf_range(8, 14); var h := r.randf_range(30, 75) if isle else r.randf_range(50, 115)
+				var at: Vector3 = spot.call(62); var w := r.randf_range(8, 14); var h := r.randf_range(50, 115)
 				var pillar := func(u: float, n: float) -> float: return h * pow(1 - u, .3) * (1 + .12 * n) + 30 * u * u - 25 * u
 				parts.append(_mound(w, pillar, grey, i, at, 12))   # 根もとまで切り立つ
-				if isle: parts.append(_mound(w, func(u, n): return pillar.call(u, n) + 3.4 - 13 * u * u + .7 * sin(u * 31 + n * 9), leaf, i, at, 12, .6))   # 頂を覆う木々。岩に沿わせる
 		"滝": return Falls.of(name).rock()   # 水は Falls.dress が付ける
 		"石灰棚": _made[kind] = Pamukkale.mesh(); return _made[kind]   # 白い石灰の棚が段々に重なり、棚ごとに青い湯をたたえる丘。中に空洞がある
 		"熱水泉":   # 中心は深い青、縁へ緑・黄・橙と色の帯が乱れながら広がる泉。まわりは白く乾いた湯の華の、低い丘

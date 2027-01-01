@@ -509,7 +509,7 @@ static func _core(m: Material) -> Material:
 				9, 11, 12: return _frozen(c) if c.get_luminance() > .7 and c.b > c.r * .9 else rock.call(c.darkened(.1))   # 雪と氷は、奥ほど青い
 			if c.g > maxf(c.r, c.b) * 1.3: return tuft.call(Themes.mat(c.darkened(.3), 0, 0, .95, kind))   # 茂みは、中まで緑
 			return Themes.mat(c.lerp(Color(.5, .47, .43), .15), 0, 0, .95, 7)
-		"canyon": var o := m.duplicate(); o.set_shader_parameter("base", (m.get_shader_parameter("base") as Color) * Cut.FRESH); return o   # 地層は、そのまま中へ続く
+		"canyon", "karst": var o := m.duplicate(); o.set_shader_parameter("base", (m.get_shader_parameter("base") as Color) * (Cut.FRESH if m.shader.resource_path.contains("canyon") else .62)); return o   # 地層は、そのまま中へ続く
 		"cliff": var o := m.duplicate(); o.set_meta("bare", true); return o
 		"grotto", "grotto_gem": var o := m.duplicate(); o.set_shader_parameter("fresh_cut", true); return o   # 氷河の奥の水晶も、中まで同じ石
 		"works_rock": var o := m.duplicate(); o.shader = Works.ROCK; o.set_shader_parameter("raw", 1.0); return o   # 丘の中の岩 (pamukkale.gd)。外の光が届かない
