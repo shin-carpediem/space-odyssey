@@ -505,6 +505,7 @@ static func _core(m: Material) -> Material:
 	var rock := func(c: Color) -> Material: var o := Themes.mat(c, 0, 0, .95, 7); o.set_shader_parameter("moss", 0.0); return o
 	var tuft := func(o: Material) -> Material: o.set_meta("tuft", true); return o
 	var file: String = "works_rock" if m == Pamukkale.inner else m.shader.resource_path.get_file().get_basename()
+	if m.has_meta("thin"): return tuft.call(rock.call(Color(.6, .55, .45)))
 	if Footing.hollow(m) or m.has_meta("water"): return null   # water: 水面を、水ではない材質で描いた所 (礁湖)
 	if m.has_meta("vein"): var o: ShaderMaterial = rock.call(m.get_shader_parameter("base")); o.set_shader_parameter("vein", 1.2); return o   # 黒い中に、光の筋が細く走る
 	if m.has_meta("sand"): var o := m.duplicate(); return o   # 砂は、中まで同じ砂 (cut.gd の soft)
@@ -538,6 +539,7 @@ static func _core(m: Material) -> Material:
 		"lava" when m.has_meta("hole"): return m.duplicate()   # 中に洞窟のある火山。割れ口も、洞窟の明かりで見せる
 		"lava": var o := Themes.mat(Color(.2, .18, .17), 0, 0, .95, 7); o.set_meta("deep", true); o.set_shader_parameter("moss", 0.0); return o   # 皮の下は、冷えた黒い岩
 		"ice": return _frozen(Color(.42, .7, .86))   # 氷河の肌は、頂点の色で雪と土砂を分けるので、割れ口にはそのまま使えない
+		"coral": return rock.call(Color(.62, .58, .49))   # 珊瑚の下は、白っぽい石灰
 		"relic": return rock.call(Color(.43, .42, .39))   # 風化して黒ずんだ表面より、少しだけ明るい
 		"falls", "spray", "water": return null
 	return m

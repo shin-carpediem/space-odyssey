@@ -14,7 +14,7 @@ const HOLLOW := ["leaf", "pool"]   # 体が通り抜ける材質 (シェーダ�
 # 葉と水。立てず、割れもしない (breakage.gd)
 static func hollow(m: Material) -> bool:
 	if not m is ShaderMaterial: return false
-	var file: String = m.shader.resource_path.get_file().get_basename(); return file in HOLLOW
+	var file: String = m.shader.resource_path.get_file().get_basename(); return file in HOLLOW or m.has_meta("thin")   # thin: 枝珊瑚 (reef.gd)
 
 class Rock:
 	var node: MeshInstance3D; var kind: String; var at: Transform3D; var inv: Transform3D; var high: float   # 節の置き場所は動かないので、写しておく。回る部分だけは turned で写し直す

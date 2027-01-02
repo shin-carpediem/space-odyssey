@@ -141,12 +141,7 @@ static func mesh(kind: String, name := "", ground := Callable()) -> ArrayMesh:  
 		"滝": return Falls.form.rock()   # 水は Falls.dress が付ける
 		"石灰棚": _made[kind] = Pamukkale.mesh(); return _made[kind]   # 白い石灰の棚が段々に重なり、棚ごとに青い湯をたたえる丘。中に空洞がある
 		"氷河": return Grotto.mesh()
-		"珊瑚礁":   # 浅い海に、色とりどりの珊瑚が輪になって水面へ顔を出す。輪の中は明るい礁湖
-			parts.append(Themes.C(70, 82, 6, 0, -7, 0, Themes.mat(Color(.78, .8, .68), 0, 0, .8, 0), 30)); var lagoon := Themes.mat(Color(.3, .8, .78), 0, 0, .1, 9); lagoon.set_meta("water", true); parts.append(Themes.C(46, 46, .5, 0, -.9, 0, lagoon, 30))   # 水は割れない (breakage.gd)
-			var cols := [Color(.9, .45, .5), Color(.95, .6, .25), Color(.6, .35, .75), Color(.92, .88, .8), Color(.3, .7, .6)]
-			for i in 34:
-				var a := i * TAU / 34 + r.randfn() * .05; var d := r.randf_range(47, 66); var w := r.randf_range(3, 7)
-				parts.append(Shape.blob(w, w * r.randf_range(.4, .8), w, cos(a) * d, r.randf_range(-1.6, .2), sin(a) * d, Themes.mat(cols[i % cols.size()], 0, 0, .7, 0)))
+		"珊瑚礁": _made[kind] = Reef.mesh(); return _made[kind]
 		"巨木の森": _made[kind] = Redwoods.mesh(); return _made[kind]
 		"砂丘":   # 風に削られた、稜の立つ大きな砂の山が連なる
 			var sand := Themes.mat(Color(.66, .49, .30), 0, 0, .95, 14); sand.set_meta("sand", true)   # 角ばって割れず、なめらかに崩れる (breakage.gd)
