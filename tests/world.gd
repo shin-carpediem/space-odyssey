@@ -304,13 +304,15 @@ func run() -> void:
 	var kinds := {}
 	for spot in [Planet.latlon(50, 60), Planet.latlon(45, 50), Planet.latlon(5, -140), p.cities[2].center, p.cities[0].beside(PI, 120)]:   # 終わりは、東京の西の草の野。ノウサギに会うまで待つ
 		for i in (900 if spot != p.cities[0].beside(PI, 120) else 20000):
-			if i >= 900 and kinds.has("hop"): break
+			if i and i % 900 == 0:   # 入れ替わりは少ないので、顔ぶれを選び直す
+				if kinds.has("hop"): break
+				fa.clear()
 			fa.tick(p, spot * (p.R + p.ground(spot)), .05, i % 200 > 150)
 			for c in fa.list:
 				kinds[c.species.move] = true
 				if c.pos.is_finite() and c.species.lives_at(p, c.pos.normalized()): continue
 				check(false, "%s が入れない場所にいる" % c.species.name); break
-		check(fa.list.size() > 8 or p.in_city(spot), "生き物が少ない %d" % fa.list.size())
+		check((fa.list.size() > 8 or p.in_city(spot)) and fa.list.size() < Fauna.MAX + 4, "生き物の数 %d" % fa.list.size())
 	check(kinds.has("walk") and kinds.has("swim") and kinds.has("fly") and kinds.has("hop"), "動き方 %s" % kinds)
 	fa.clear()
 	p.free()

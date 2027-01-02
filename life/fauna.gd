@@ -1,6 +1,6 @@
 class_name Fauna
 # プレイヤーの周囲だけに生き物を出現させ、離れたら片づける。
-const MAX := 56
+const MAX := 28              # 同時にいる数。減らす時はここだけを変え、一つの群れの数 (1〜4) はそのままにする
 var list: Array[Creature] = []
 var planet: Planet
 var wait := 0.0              # 次の出現まで
