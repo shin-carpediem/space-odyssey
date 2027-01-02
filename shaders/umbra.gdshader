@@ -8,6 +8,7 @@ uniform float open=0.0; uniform float fold=0.0; uniform float torn=0.0; uniform 
 uniform vec4 turns=vec4(0.0); uniform int crease=0; uniform float leak=0.0; uniform float thin=0.0; uniform float gone=0.0; // 四度の折りの進み / いまの折り目と、もれる光 / 線まで細る度合い / 線が縮んで消える度合い
 const vec2 HALF=vec2(3.35,4.1); // 膜の半分の広さ
  uniform float ripple=-1.0; uniform vec3 touch=vec3(0.0,0.0,1.0); // 開き具合 / 畳まれる度合い / 技を吸った波紋の秒 (負なら無し) と、その向き
+uniform float lurch=0.0; // 登場の場面で、見ている方へ、ゆがみながら膨れ上がる度合い。縮む時は負
 uniform vec2 sun=vec2(0.0,12.0); // 黒い日の、よその空での場所
 global uniform float game_time; varying vec3 p; varying vec3 q; varying vec3 n; varying vec3 dir; varying float fromline; varying float lean;
 // かけらの形。中なら正で、ふちまでの角度 (ラジアン)
@@ -27,6 +28,7 @@ void vertex(){
 	} else {
 	vec3 v=lump(VERTEX); p=v; if(part==3&&chip(dir,bit)<-0.25) v=lump(normalize(SPOT[bit])/length(normalize(SPOT[bit])/vec3(3.1,3.8,2.7))); float s=part==0?-1.0:part==1?1.0:0.0;
 	if(ripple>=0.0&&part<2){ float a=acos(clamp(dot(normalize(v),touch),-1.0,1.0)); v+=normalize(v)*sin((a-ripple*1.9)*11.0)*0.16*exp(-pow((a-ripple*1.9)*2.2,2.0))*exp(-ripple*1.4); } // 面を、波紋がゆっくり広がる
+	if(lurch!=0.0){ vec3 d=normalize(v), to=normalize(eye); float face=0.5+0.5*dot(d,to); v*=1.0+lurch*(0.50+0.30*sin(d.y*3.7+d.x*2.9+lurch*2.2)+0.22*sin(d.x*5.3-d.y*4.1+d.z*3.0-lurch*3.0)); v+=to*max(lurch,0.0)*3.6*face*face; }
 	if(part<2){ float t=s*0.10*open, w=s*0.12*open; v.xy=mat2(vec2(cos(t),sin(t)),vec2(-sin(t),cos(t)))*v.xy; v.xz=mat2(vec2(cos(w),sin(w)),vec2(-sin(w),cos(w)))*v.xz; v.x+=s*open; }
 	if(fold>0.0) v.z*=mix(1.0,0.02,smoothstep(0.0,0.1,fold)); // まず、紙のように平たくなる
 	n=normalize(v/vec3(7.3,10.9,5.8)); q=v; VERTEX=v; }
