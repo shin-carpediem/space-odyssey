@@ -216,6 +216,28 @@ def lava():   # 吸うばかりで、吐かない息
     return wide(n, band(90, 350, -3)) * e[:, None] + wide(n, band(400, 1100, -5), .9) * (.5 * e ** 2)[:, None]
 
 
+# --- 閉じた場所 --- 棲むものを倒したあと、曲の代わりに残る音 (sound.gd の ROOMS)
+def cavern():   # 岩の空洞を抜ける、ゆっくりした息。空洞の鳴る高さが、入れ替わり膨らむ。小さなスピーカーでも分かるよう、上の方も残す
+    n = 29 * SR; out = wide(n, band(160, 900, -4), .9) * (.35 * sway(n, .12, .4))[:, None]
+    for f, w, a, p in [(138, 9, 1, 0), (207, 13, .8, -.4), (311, 20, .6, .45), (466, 34, .4, -.2), (702, 60, .22, .3)]:
+        out += pan(noise(n, lambda q: np.exp(-((q - f) / w) ** 2)), p) * (a * sway(n, .09) ** 1.5)[:, None]
+    return out
+
+
+def glow():   # 光の線が鳴らす、かすかな唸り。高さは音階にせず、ゆっくり揺れる。足もとの浅い水が、ときどき寄せる
+    n = 23 * SR; t = np.arange(n) / SR; out = np.zeros((n, 2))
+    for f, a, p in [(119, 1, 0), (238.4, .7, -.5), (357.1, .5, .5), (476.9, .34, -.3), (716.2, .2, .35), (1071.7, .08, 0)]:
+        for d in (0, .27): out += pan(np.sin(TAU * round((f + d) * 23) / 23 * t + rng.uniform(0, 6)), p) * (a * sway(n, .14, .15))[:, None]
+    return out + wide(n, band(350, 1600, -3), 1) * (.9 * sway(n, .3) ** 3)[:, None]
+
+
+def drip():   # しずくが一つ、水に落ちる。当たりのあと、泡が高く跳ね上がって鳴る
+    t = t_of(.9); f = rng.uniform(620, 1150); x = np.zeros(len(t))
+    for at, a, k in [(0, 1, 1), (rng.uniform(.07, .13), .45, rng.uniform(1.25, 1.6))]:
+        u = np.maximum(t - at, 0); x += a * np.sin(TAU * f * k * (u + 1.1 * u ** 2)) * np.exp(-u * 26) * np.minimum(u / .004, 1)
+    return x + noise(len(t), band(1500, 4500)) * np.exp(-t * 160) * np.minimum(t / .001, 1) * .12
+
+
 # --- 足音 --- それぞれ違う 6 歩。かかとが着き、少し遅れてつま先が着く
 SLOT = .32
 
@@ -448,9 +470,9 @@ def soften(x, up):
 LOOPS = [wind_low, wind_high, leaves, waves, rain, grass, fall_low, fall_high,
     None, None, None, steam, None,   # None: 使わなくなった番。詰めると、後ろの音の乱数が変わる。future、cyber、ancient、colony は式だけ残してあり、番に戻せば作り直せる
     machine, crystal, None, None,
-    None, lava, None, None]
+    None, lava, cavern, glow]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
-SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, flurry: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1, toll: 1, quake: 1, surge: 1}   # 技の音と、違う形の数
+SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, flurry: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1, toll: 1, quake: 1, surge: 1, drip: 5}   # 技の音と、違う形の数
 
 
 def tune(name, **keys):
@@ -470,7 +492,7 @@ for i, f in enumerate(LOOPS + STEPS + list(SPELLS) if __name__ == "__main__" els
     rng = np.random.default_rng(100 + i)   # 一つだけ作り直しても、ほかと同じ結果になる
     if f in LOOPS:   # 聞こえる大きさをそろえておき、場面ごとの音量は sound.gd で決める
         x = f(); k = np.arange(len(x)) / SR
-        if i > LOOPS.index(fall_high): x *= (np.clip(np.minimum(k - .1, len(x) / SR - .1 - k) / 1.6, 0, 1) ** 2)[:, None]   # 星だけの音は、ひと回りごとに静まる
+        if i > LOOPS.index(fall_high) and f not in (cavern, glow): x *= (np.clip(np.minimum(k - .1, len(x) / SR - .1 - k) / 1.6, 0, 1) ** 2)[:, None]   # 星だけの音は、ひと回りごとに静まる
         x *= 10 ** ((-26 - loud(x)) / 20)
         x = np.tanh(x / .5) * .5   # 飛び抜けた山だけを丸める
         if f in GENTLE: x = soften(x, GENTLE[f])
