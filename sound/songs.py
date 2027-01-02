@@ -13,6 +13,7 @@ import make
 from make import SR, TAU, band, grit, hump, knock, loud, noise, pan, put, sink, t_of, wide
 
 PARTS = [(-23, .5), (-26, 1), (-19, 1)]   # 重ねる三つ (地の節、動きだす拍、戦い) の、そろえる大きさ (LUFS) と、混ぜる強さ
+OPEN = -15   # 開始用の曲の大きさ (LUFS)。戦いの曲より、一段上
 
 
 # --- 部品 ---
@@ -164,13 +165,22 @@ def stone():
     hits = {"a": (0, 3, 6, 8, 11, 14), "b": (0, 3, 6, 10, 12, 14), "d": (0, 1.5, 3, 4, 5.5, 7, 8, 9.5, 11, 12, 13.5, 15), "r": (0, 4, 8, 10, 12, 13, 14, 15), "h": (0, 6, 8, 14), "x": (0, 3, 14, 15), "back": (4, 12)}
     spark = {"hit": (.35, plate), "a": [(s, (.5 if s in (3, 6, 11, 14) else .22, clack)) for s in range(16)] + [(0, (.5, plate)), (6, (.4, plate))], "h": [(0, (.8, plate)), (6, (.6, plate)), (14, (.6, plate))]}
     keys = [38, 38, 36, 38, 43, 45]; root = [deep(keys[b // 4] + lift[b]) for b in range(24)]; chord = [[m + lift[b] for m in {38: (50, 57, 62), 36: (48, 55, 63), 43: (50, 55, 62), 45: (51, 57, 64)}[keys[b // 4]]] for b in range(24)]
-    lead = tell(form, [[(0, 6, 62), (6, 6, 63), (12, 4, 57)], [(0, 6, 62), (6, 2, 63), (8, 8, 67)], [(0, 6, 60), (6, 6, 57), (12, 4, 55)], [(0, 3, 62), (3, 3, 63), (6, 10, 69)]], steps)
+    tune = [[(0, 6, 62), (6, 6, 63), (12, 4, 57)], [(0, 6, 62), (6, 2, 63), (8, 8, 67)], [(0, 6, 60), (6, 6, 57), (12, 4, 55)], [(0, 3, 62), (3, 3, 63), (6, 10, 69)]]; lead = tell(form, tune, steps)
     stir = np.zeros((60 * SR, 2))
     for b in range(24):   # 動きだす: 爪弾く低い弦と、小さな石
         for s, k in [(0, 0), (3, 0), (6, 1), (8, 0), (11, 7), (14, 0)]: put(stir, at(b, s), gut(root[b] + 12 + k, 0) * (.5 if s in (0, 8) else .3), .25)
         for s in (4, 10, 12): put(stir, at(b, s), pan(modes(880, .12, [(1, 1, 45), (1.83, .7, 60)]), 0).mean(1) * .12, -.6 + .1 * s)
     sing = [(chant, -12, .62, -.25, 6, 0), (chant, 0, .40, .25, 6, 0), (brass, -12, .30, 0, 0, 0), (chant, -24, .45, .4, 6, 1), (bite, 0, .22, -.5, 4, 1)]
-    return both(steps, six, form, stir, (2.4, .3, 150, 3000), hits, root, chord, lead, spark, fallen, lift=lift, skins=(94, 132, 205), chop=lambda m, l, b, s: gut(m - 12, 0), sing=sing, roar=chant, parts=(1.35, .55, .65, 1.0), room=(2.0, .2, 180, 5000))
+    look = dict(lift=lift, skins=(94, 132, 205), chop=lambda m, l, b, s: gut(m - 12, 0), sing=sing, roar=chant, parts=(1.35, .55, .65, 1.0), room=(2.0, .2, 180, 5000))
+    def begin():   # 開始用: 9 小節目から三つ。地響きの一打ごとに石の板が積み上がり (五つ。間が詰まっていく)、胸の筋が三つ灯り、響きだけを残して黙り、次の小節の頭へ踏みこむ
+        kinds = form[:9] + "hrx" + form[12:]; x = war(True, six, {**hits, "h": (0, 8), "r": (0, 6, 12), "x": (0, 3, 6, 14, 15)}, root, chord, tell(kinds, tune, steps), spark, fallen, steps=steps, form=kinds, **look)
+        boom = lambda: sink(1.6, 88, .42, 2.8, 1.3) + knock(1.6, 15, 1.1, .8)
+        for i, q in enumerate((0, 8, 16, 22, 28)): put(x, at(9, q), boom() * (.45 + .07 * i), 0); put(x, at(9, q), slab(38 + 5 * i) * .35, -.5 + .25 * i); x[int(at(9, q)):][:2 * SR] += fallen() * .5
+        for i, q in enumerate((0, 3, 6)):
+            put(x, at(11, q), boom() * (.8 + .1 * i), 0)
+            for m, g in ((50 + 7 * i, -.4), (57 + 7 * i, .4)): put(x, at(11, q), slab(m + 12, 1.6) * .4, g); put(x, at(11, q), chant(m, .4 if i < 2 else 1.1) * .22, -g)
+        return x, at(9), 3 * steps * six
+    return *both(steps, six, form, stir, (2.4, .3, 150, 3000), hits, root, chord, lead, spark, fallen, **look), begin()
 
 
 # --- 水晶の大空洞 --- 7 拍子 (十六分 14 個を 4+4+6)。明るく浮いた音階 (ミ・ファ♯・ソ♯・ラ♯・シ・ド♯・レ♯) を、低い音が暗く読みかえる。主役は硝子の輪で、3・5・7 の周期で回りながら打ち合う。太鼓は高く軽く、砕ける水晶が裏を割る
@@ -192,7 +202,18 @@ def crystal_hall():
     beam = lambda m, l: glass(m, max(l, .35)) * 1.1
     sing = [(beam, 0, .62, -.3, 3, 0), (bite, -12, .44, .2, 4, 0), (beam, 12, .30, .4, 3, 0), (brass, -24, .34, .1, 0, 0), (bite, 0, .32, -.45, 4, 1), (brass, -12, .30, .3, 0, 1)]
     def whirl(c, l, six_, b): x = np.zeros((int(l * SR) + SR, 2)); [put(x, i * six_ / 2 * SR, glass(c[i % 3] + 24 + b % 4, .5) * .08 * (1 + b % 4), np.sin(i * .9)) for i in range(int(l / six_) * 2)]; return x   # 輪が倍の速さで巻き上がる
-    return both(steps, six, form, stir, (3.5, .45, 250, 6500), hits, root, chord, lead, spark, burst, lift=lift, skins=(140, 196, 310), chop=lambda m, l, b, s: glass(m, .3) * .9, sing=sing, high_=whirl, parts=(.95, .55, 1.0, 1.1), room=(2.2, .26, 250, 7000))
+    look = dict(lift=lift, skins=(140, 196, 310), chop=lambda m, l, b, s: glass(m, .3) * .9, sing=sing, high_=whirl, parts=(.95, .55, 1.0, 1.1), room=(2.2, .26, 250, 7000))
+    def begin():   # 開始用: 4 小節目から四つ、7 秒。全員の一打のあと、輪の音だけが一つずつ、やがて倍々に増えて奥へ広がり、3.5 秒でいっせいに止まる。余韻のあと、四つ打って並び、5.25 秒から光が走る
+        kinds = form[:4] + "123d" + form[8:]; tune = list(lead); tune[4:8] = [[(0, 2, 73)], [(0, 2, 76)], [(0, 2, 80), (6, 2, 73), (8, 2, 76), (10, 2, 78), (12, 2, 80)], lead[14]]
+        x = war(True, six, {**hits, "1": (0,), "2": (0,), "3": (0, 6, 8, 10, 12)}, root, chord, tune, spark, burst, steps=steps, form=kinds, **look); go = lambda q: at(4) + q * SR; t = (np.arange(len(x)) - at(4)) / SR
+        x *= np.interp(t, [0, .25, .8, 3.48, 3.49, 3.7, 4.0, 4.23, 4.24, 5.2, 5.24], [1, 1, .01, .01, .85, .85, .02, .02, .55, .9, 1.12])[:, None]
+        tones_ = [76, 78, 80, 83, 71, 75, 85, 73]; turns = [(q, .9) for q in (.5, 1, 1.5)] + [(1.75 + 1.6 * (i / 44) ** .6, .42 + .008 * i) for i in range(44)]   # 向く輪
+        for i, (q, a) in enumerate(turns): deep_ = max(0, (q - 1.5) / 1.9); put(x, go(q), glass(tones_[i * 3 % 8] + 12 * (i % 3 == 2), 1.1) * a * (1 - .45 * deep_), (.25 + .7 * deep_) * (-1) ** i); put(x, go(q), crash(.06) * a * .3, .5 * (-1) ** i)
+        boom = lambda: sink(1.3, 112, .42, 3.4, 1.1) + knock(1.3, 18, 1.0, .9)
+        for q, a in ((0, .8), (3.5, .6), (4.25, .4), (4.5, .5), (4.75, .6), (5, .7), (5.25, 1.1)): put(x, go(q), boom() * a, 0); put(x, go(q), (glass(64, 1.6) + glass(71, 1.6)) * .35 * a, .2)
+        n = int(.5 * SR); put(x, go(5.25), noise(n, band(1500, 8000)) * np.exp(-t_of(.5) * 7) * np.minimum(t_of(.5) / .002, 1) * .5, 0)   # 光が筒を走り抜ける
+        return x, at(4), 4 * steps * six
+    return *both(steps, six, form, stir, (3.5, .45, 250, 6500), hits, root, chord, lead, spark, burst, **look), begin()
 
 
 # --- 氷晶兵 --- 6 拍子 (一小節 1.8 秒)。ヘ短調に、半音で軋む二音 (シ・ミ) を足した音階。弓で細くこすった高い弦と、氷の竪琴。主題は、六つの音がこぼれ落ちる形
@@ -206,11 +227,12 @@ def ice():
         for i in range(14): put(x, rng.uniform(0, .7) ** 2 * SR, shard(rng.uniform(.2, .8)), rng.uniform(-.9, .9))
         return x
     chip = lambda: pan(shard(1.0), rng.uniform(-.8, .8))
-    # 主題は、六つ落ちる音。二小節で一度、d では一小節に畳んで、氷の割れ目のように落とす
-    fall = [0, -4, -5, -7, -8, -7]; lead = []
-    for b, form in enumerate(FORM):
-        k = b // 8; top = [72, 73, 70, 73, 72][k]; f = [0, -3, -6, -9, -12, -9] if k == 3 else fall; half = f[:3] if b % 2 == 0 else f[3:]
-        lead.append({"d": [(i * 2, 2, top + d) for i, d in enumerate(f)], "x": [(0, 3, top), (3, 1, top + f[1]), (10, 1, top + f[2]), (11, 1, top + f[1])], "r": [(i * 2, 2, top + f[5 - i]) for i in range(6)], "h": [(0, 6, top + half[0]), (6, 3, top + half[1]), (9, 3, top + half[2])]}.get(form) or [(0, 3, top + half[0]), (3, 5, top + half[1]), (8, 4, top + half[2])])
+    def theme(form):   # 主題は、六つ落ちる音。二小節で一度、d では一小節に畳んで、氷の割れ目のように落とす
+        fall = [0, -4, -5, -7, -8, -7]; lead = []
+        for b, kind in enumerate(form):
+            k = b // 8; top = [72, 73, 70, 73, 72][k]; f = [0, -3, -6, -9, -12, -9] if k == 3 else fall; half = f[:3] if b % 2 == 0 else f[3:]
+            lead.append({"d": [(i * 2, 2, top + d) for i, d in enumerate(f)], "x": [(0, 3, top), (3, 1, top + f[1]), (10, 1, top + f[2]), (11, 1, top + f[1])], "r": [(i * 2, 2, top + f[5 - i]) for i in range(6)], "h": [(0, 6, top + half[0]), (6, 3, top + half[1]), (9, 3, top + half[2])]}.get(kind) or [(0, 3, top + half[0]), (3, 5, top + half[1]), (8, 4, top + half[2])])
+        return lead
     root = [(chords[b // 8][0] + LIFT[b] - 36) % 12 + 36 for b in range(40)]; chord = [[m + LIFT[b] for m in chords[b // 8][1:4]] for b in range(40)]
     hits = {"a": (0, 3, 6, 8, 10), "b": (0, 2, 3, 6, 9, 11), "d": (0, 1.5, 3, 4, 5, 6, 7.5, 9, 10, 11), "r": (0, 3, 6, 8, 9, 10, 11), "h": (0, 6, 11), "x": (0, 1.5, 3, 10, 11), "back": (3, 9)}
     spark = {"hit": (.55, chip), "a": [(3, (.62, chip)), (9, (.62, chip))] + [(s, (.3, chip)) for s in (1, 5, 7, 11)], "d": [(s, (.45, chip)) for s in range(1, 12, 2)], "r": [(s, (.15 + .04 * s, chip)) for s in range(12)], "h": [(3, (.8, chip)), (9, (.8, chip))]}
@@ -219,8 +241,15 @@ def ice():
         c = [m + LIFT[b] for m in chords[b // 8]]
         for i, j in enumerate([0, 2, 3, 4, 3, 2]): put(stir, at(b, i * 2), harp(c[j] + 12, 1.2, 1.4) * (.30 if i % 3 == 0 else .2), .5 * np.sin(i * 1.1))
         for s, a in [(0, .5), (6, .3)]: put(stir, at(b, s), harp(c[0] + (12 if c[0] < 50 else 0), 1.0, 1.8) * a, 0)
-    play = lambda foe: war(foe, six, hits, root, chord, lead, spark, crash)
-    return play(False), part(hall(stir, 2.0, .3, 250, 6000), six), play(True)
+    play = lambda foe, form=FORM: war(foe, six, hits, root, chord, theme(form), spark, crash, form=form)
+    def begin():   # 開始用: 8 小節目から四つ。重い三打、畳みかけ、詰めながら登り、四つめの頭で氷がすべて割れる。そのまま次の小節の頭へ走りこむ
+        x = play(True, FORM[:8] + "hdrh" + FORM[12:])
+        boom = lambda: sink(1.3, 104, .42, 3.2, 1.2) + knock(1.3, 16, 1.0, .9)
+        for b, s, a in [(8, 0, .5), (8, 6, .4), (8, 11, .4), (9, 0, .45), (10, 0, .4), (11, 0, .9), (11, 6, .5), (11, 11, .5)]: put(x, at(b, s), boom() * a, 0); put(x, at(b, s), brass(root[b] - 12, .7) * a * .5, -.3); put(x, at(b, s), brass(root[b], .7) * a * .4, .3)
+        for s in range(36): put(x, at(8, s), shard(.12 + .010 * s), .8 * np.sin(s * 1.7))   # ひびが、頂へ向かって増えていく
+        for d in (0, 1.5, 3): x[int(at(11, d)):][:int(1.6 * SR)] += crash() * (.9 - .2 * d)   # 頂
+        return x, at(8), 4 * 12 * six
+    return play(False), part(hall(stir, 2.0, .3, 250, 6000), six), play(True), begin()
 
 
 # --- 鋼球兵 --- 5 拍子 (十六分 20 個を 6+6+4+4、一小節 2.5 秒)。全音と半音が代わるがわる並ぶ、落ち着く所のない音階。機械のように乱れない刻み。銅鑼、鉄の管、鉄床、歯を食いしばるような歪んだ音が主役。主題は「ド・ファ♯・ミ♭」
@@ -235,14 +264,26 @@ def steel():
     hits = {"a": (0, 3, 6, 9, 12, 16, 18), "b": (0, 2, 6, 8, 12, 14, 16, 19), "d": (0, 3, 6, 8, 10, 13, 16, 18), "r": (0, 6, 12, 14, 16, 17, 18, 19), "h": (0, 6, 12, 16), "x": (0, 3, 6, 18, 19), "back": (6, 16)}
     spark = {"hit": (.45, anvil), "a": [(6, (.7, anvil)), (16, (.7, anvil))] + [(s, (.42, tube)) for s in (0, 3, 9, 12, 14)] + [(s / 2, (.34 if s % 4 == 0 else .18, tick)) for s in range(40)], "h": [(s, (.9, anvil)) for s in (0, 6, 12, 16)]}
     keys = [48, 48, 51, 54, 51, 45]; root = [deep(keys[b // 4] + lift[b]) for b in range(24)]; chord = [[deep(keys[b // 4]) + 12 + lift[b] + o for o in (0, 6, 9)] for b in range(24)]
-    lead = tell(form, [[(0, 6, 60), (6, 6, 66), (12, 8, 63)], [(0, 12, 64), (12, 4, 63), (16, 4, 60)], [(0, 6, 60), (6, 6, 66), (12, 8, 69)], [(0, 6, 70), (6, 6, 69), (12, 8, 66)]], steps)
+    tune = [[(0, 6, 60), (6, 6, 66), (12, 8, 63)], [(0, 12, 64), (12, 4, 63), (16, 4, 60)], [(0, 6, 60), (6, 6, 66), (12, 8, 69)], [(0, 6, 70), (6, 6, 69), (12, 8, 66)]]; lead = tell(form, tune, steps)
     stir = np.zeros((60 * SR, 2))
     for b in range(24):   # 動きだす: 鉄の管が 6+6+4+4 を刻み、低い音が一つ所で脈打つ
         for s, d, a in [(0, 0, .5), (6, 6, .3), (12, 3, .34), (16, 0, .3)]: put(stir, at(b, s), pipe(root[b] + 12 + d, 0) * a, -.4 + .05 * s)
         for s in range(0, 20, 2): put(stir, at(b, s), saw(root[b] + 12, .16, 1.2) * (.14 if s in (0, 6, 12, 16) else .06), .1)
     sing = [(grind, -12, .50, -.25, 0, 0), (grind, -11.93, .40, .3, 0, 0), (brass, -12, .34, .1, 0, 0), (grind, 0, .24, -.5, 0, 1), (brass, -24, .30, .4, 0, 1)]
     shriek = lambda c, l, six_, b: pan(sum(np.sin(TAU * np.cumsum(hz(c[2] + 24 + d) * 2 ** (.5 * t_of(l) / l)) / SR) for d in (0, .9, 1.1)) * (t_of(l) / l) ** 2 * edge(int(l * SR), .05, .01) * .05 * (1 + b % 4), .4 * (-1) ** b)   # 鉄が軋みながら、段々に高くなる
-    return both(steps, six, form, stir, (1.8, .25, 200, 5000), hits, root, chord, lead, spark, lambda: pan(gong(hz(48)), 0) + pan(gong(hz(54)), .4) * .6, lift=lift, skins=(122, 158, 262), chop=lambda m, l, b, s: saw(m - 12, l, 2.0), stab=lambda m, l: .6 * brass(m, l) + .6 * (pipe(m, 0) * edge(int(.8 * SR), 1e-4, .05))[:int(l * SR)], sing=sing, high_=shriek, roar=grind, parts=(.95, .75, .95, 1.0), room=(1.4, .16, 200, 6500))
+    look = dict(lift=lift, skins=(122, 158, 262), chop=lambda m, l, b, s: saw(m - 12, l, 2.0), stab=lambda m, l: .6 * brass(m, l) + .6 * (pipe(m, 0) * edge(int(.8 * SR), 1e-4, .05))[:int(l * SR)], sing=sing, high_=shriek, roar=grind, parts=(.95, .75, .95, 1.0), room=(1.4, .16, 200, 6500))
+    blast = lambda: pan(gong(hz(48)), 0) + pan(gong(hz(54)), .4) * .6
+    def begin():   # 開始用: 5 小節目から三つ。全員の一打のあと、銅鑼の余韻だけにして、球の転がる音を聞かせる。もう一打、また引いて、止まる一打。一息おいて、全員で火花の筋が走り、次の小節へなだれこむ
+        kinds = form[:5] + "hhd" + form[8:]; x = war(True, six, {**hits, "h": (0,)}, root, chord, tell(kinds, tune, steps), spark, blast, steps=steps, form=kinds, **look); t = (np.arange(len(x)) - at(5)) / SR
+        x *= np.interp(t, [0, .3, .8, 2.47, 2.49, 2.75, 3.2, 4.97, 4.99], [1, 1, .02, .02, 1, 1, .02, .02, 1])[:, None]
+        boom = lambda: sink(1.3, 108, .42, 3.4, 1.2) + knock(1.3, 17, 1.0, .9)
+        for q, a in ((0, .9), (20, .7), (35, 1.5), (40, 1.0)):
+            put(x, at(5, q), boom() * a, 0); x[int(at(5, q)):][:int(.8 * SR)] += anvil() * a * .6
+            if q != 35: put(x, at(5, q), gong(hz(36), 4) * .6 * a, -.2); put(x, at(5, q), gong(hz(42), 4) * .36 * a, .3)
+            else: put(x, at(5, q), (brass(36, .22) + brass(42, .22)) * .5, 0)
+        for i in range(40): x[int(at(7) + 2.4 * SR * (i / 40) ** .8):][:int(.09 * SR)] += tick() * (.25 + .012 * i)   # 火花の筋。詰まっていく
+        return x, at(5), 3 * steps * six
+    return *both(steps, six, form, stir, (1.8, .25, 200, 5000), hits, root, chord, lead, spark, blast, **look), begin()
 
 
 # --- 息をする壁 (グランドキャニオンの奥) --- 壁の一息と同じ 10 秒が、四小節。初めの二小節で一気に吐いて止まり、次の二小節で、吸い込むように詰めながら膨らむ。旋律は、一つの低い声の倍音だけで叫ぶ (平均律にない高さが混じる)。平たい太鼓の輪と、乾いた種の鳴り物。打ってのびる鐘のような音は使わない
@@ -267,7 +308,19 @@ def canyon():
     def breath(n): u = np.arange(n) / SR % 10 / 10; return np.where(u < .5, 1.12 - .3 * smooth(0, .5, u), .42 + .7 * smooth(.5, 1, u))   # 吐いて、吸う
     sing = [(cry, 0, .50, -.3, 5, 0), (cry, .09, .44, .3, 5, 0), (cry, -12, .44, 0, 5, 0), (cry, 12, .20, -.5, 5, 1), (brass, -24, .34, .4, 0, 1)]
     howl = lambda c, l, six_, b: pan(sum(np.sin(TAU * np.cumsum(hz(c[2] + 12) * d * 2 ** (.35 * smooth(0, l, t_of(l)))) / SR) + .4 * np.sin(2 * TAU * np.cumsum(hz(c[2] + 12) * d * 2 ** (.35 * smooth(0, l, t_of(l)))) / SR) for d in (1, 1.013)) * (1 + .4 * noise(int(l * SR), band(20, 70))) * hump(int(l * SR), .8) * .07 * (1 + .4 * (b % 4)), .35 * (-1) ** b)
-    return both(steps, six, form, stir, (1.6, .25, 250, 5000), hits, root, chord, lead, spark, gust, lift=lift, skins=(132, 176, 232), chop=lambda m, l, b, s: gut(m - 12), stab=lambda m, l: cry(m, l) * .8, bass=vowel, sing=sing, high_=howl, roar=lambda m, l: cry(m, l), rim=tek, parts=(1.1, .75, .7, 1.05), flow=breath, room=(1.1, .12, 220, 5500))
+    look = dict(lift=lift, skins=(132, 176, 232), chop=lambda m, l, b, s: gut(m - 12), stab=lambda m, l: cry(m, l) * .8, bass=vowel, sing=sing, high_=howl, roar=lambda m, l: cry(m, l), rim=tek, parts=(1.1, .75, .7, 1.05), room=(1.1, .12, 220, 5500))
+    def begin():   # 開始用: 1分に120拍で 6.5 秒。壁が四つ脈打ち、2 秒から吸いこんで詰めながら登り、4 秒で一度にふくらむ。5 秒から伸ばし、5.5 秒で吐ききって、次の息の頭へ入る
+        st = 20; cut = int(10 * SR); go = lambda q: (3.5 + q) * SR   # 戦いの曲の、二つめの一息の頭へつなぐ
+        tune = list(lead); tune[1] = [(8, 4, tone(8)), (12, 4, tone(9)), (16, 4, tone(10))]; tune[2] = [(0, 4, tone(11))] + [(q, 2, tone(8 + (q - 4) / 2)) for q in range(4, 20, 2)]; tune[3] = [(0, 8, tone(16)), (8, 4, tone(14)), (12, 2, tone(12))]
+        x = war(True, .125, {**hits, "1": (8, 12, 16), "r": (0, 4, 8, 12, 14, 16, 17, 18, 19), "3": (0, 8, 12)}, root, chord, tune, spark, gust, steps=st, form=form[0] + "1r3" + form[4:], **look); t = (np.arange(len(x)) - go(0)) / SR
+        x *= np.interp(t, [0, 1.4, 1.5, 2, 3.9, 4, 5.6, 6.3, 6.48, 6.5], [.7, .8, .95, .9, .95, 1.15, 1, .4, .25, 0])[:, None]
+        boom = lambda: sink(1.3, 104, .42, 3.2, 1.2) + knock(1.3, 16, 1.0, .9)
+        for q, a in ((0, .45), (.5, .5), (1, .58), (1.5, .68), (2, .7), (4, 1.1), (5, .75), (5.5, .8)): put(x, go(q), boom() * a, 0); x[int(go(q)):][:int(.5 * SR)] += skin() * a * .6; put(x, go(q), cry(31, .4) * a * .4, 0)
+        n = 2 * SR; u = np.arange(n) / n; put(x, go(2), (noise(n, band(300, 1500)) * (1 - u) + noise(n, band(1200, 5200)) * u) * u ** 1.6 * .5 * np.minimum((1 - u) * 60, 1), 0)   # 吸う
+        for m, g in ((43, -.4), (50, .4), (55, 0)): put(x, go(5), cry(m, .5) * .22, g)   # 伸ばす
+        n = SR; u = np.arange(n) / n; put(x, go(5.5), noise(n, band(250, 2400)) * np.minimum(u * 40, 1) * (1 - u) ** 1.2 * .55, 0)   # 吐く
+        x[cut:] = 0; return x, go(0), 6.5
+    return *both(steps, six, form, stir, (1.6, .25, 250, 5000), hits, root, chord, lead, spark, gust, flow=breath, **look), begin()
 
 
 # --- 黒い塊 (溶岩の火山の奥) --- 11 拍 (4+4+3、一小節 1.375 秒)。半音のさらに半分の高さが混じり、どこにも落ち着かない声の群れが、叫ばずに打つ。刻みは逆さに満ちて、切れる。一小節おきに、終わりで何もかもが、ふいに途切れる
@@ -295,7 +348,20 @@ def void():
         w = np.hanning(200); return np.fft.irfft(np.fft.rfft(g) * np.fft.rfft(np.pad(w / w.sum(), (0, n - 200))), n) * (.82 + .25 * (u % 4) / 4)
     sing = [(choir, 0, .52, -.3, 4, 0), (choir, -12, .52, .3, 4, 0), (brass, -24, .30, 0, 0, 0), (choir, 12.5, .18, -.6, 4, 1), (choir, -24, .40, .5, 4, 1)]
     def pile(c, l, six_, b): return sum(pan(choir(c[j % 3] + 12 + j * .5 + b % 4, l) * (t_of(l) / l) ** 1.5 * .10 * (1 + .3 * (b % 4)), (-.7, 0, .7)[j]) for j in range(3))   # 束のまま、段々に上がっていく
-    return both(steps, six, form, stir, (2.4, .3, 200, 3000), hits, root, chord, lead, spark, pit, lift=lift, skins=(84, 120, 176), chop=lambda m, l, b, s: suck(m, l), stab=lambda m, l: choir(m, min(l, .5)), bass=lambda m, l, d: suck(m, l) if l < .15 else growl(m, l, d), sing=sing, high_=pile, roar=lambda m, l: choir(m, l) * .8, parts=(1.3, .7, .75, .95), flow=snatch, room=(.9, .10, 200, 4500))
+    look = dict(lift=lift, skins=(84, 120, 176), chop=lambda m, l, b, s: suck(m, l), stab=lambda m, l: choir(m, min(l, .5)), bass=lambda m, l, d: suck(m, l) if l < .15 else growl(m, l, d), sing=sing, high_=pile, roar=lambda m, l: choir(m, l) * .8, parts=(1.3, .7, .75, .95), room=(.9, .10, 200, 4500))
+    def begin():   # 開始用: 6.5 秒。拍を持たず、全員の一打の間が詰まっていく。打の前には、逆さの息が明かりを飲む。4.3 秒から細かく詰めて登り、5.8 秒の一打で沈み、6.1 秒からは何も鳴らない
+        kinds = "x" * len(form); one = war(True, six, {**hits, "x": (0,)}, root, chord, [[(0, 2, 62)]] * len(form), {**spark, "x": [(0, (.5, toll))]}, pit, steps=steps, form=kinds, **look)
+        x = np.zeros((int(12 * SR), 2)); go = lambda q: (4.5 + q) * SR; n = int(.6 * SR); fall = np.clip((n / SR - t_of(.6)) / .42, 0, 1)[:, None] ** 1.5
+        beats = [0, 1, 1.8, 2.5, 3.1, 3.6, 4, 4.3, 5.8]
+        for i, q in enumerate(beats):
+            a = .7 + .04 * i if i < 8 else 1.5; b = 2 + 3 * i; x[int(go(q)):][:n] += one[int(at(b)):][:n] * fall * a; x[int(go(q)):][:int(1.4 * SR)] += pit() * .5 * a
+            for m, g in ((50 + i * .5, -.5), (56.5 + i * .5, .5)): put(x, go(q), choir(m, .3) * .22 * a, g)
+            if 0 < i < 8: l = min(.55, (q - beats[i - 1]) * .7); put(x, go(q - l), suck(50 + i, l) * .75, .5 * (-1) ** i)
+        for i in range(30):   # 詰める: 声と逆さの息が、四分の一音ずつ登る
+            q = 4.3 + 1.5 * (i + 1) / 31; w = .3 + .7 * i / 30; x[int(go(q - .1)):][:int(.16 * SR)] += rush() * w * 1.6; put(x, go(q), choir(50 + i * .5, .07) * w * 1.1, .6 * (-1) ** i); put(x, go(q), (sink(.16, 130, .5, 24, .8) + knock(.16, 40, 1.0, 1.6)) * w * 1.3, 0)
+        x[int(go(4.3)):][:int(1.5 * SR)] += pile([c + 2 for c in chord[8]], 1.5, six, 3) * 4
+        x *= np.clip((6.08 - (np.arange(len(x)) / SR - 4.5)) / .12, 0, 1)[:, None]; return x, go(0), 6.5
+    return *both(steps, six, form, stir, (2.4, .3, 200, 3000), hits, root, chord, lead, spark, pit, flow=snatch, **look), begin()
 
 
 # --- 歯車と蒸気の街 (パムッカレの地下) --- 大歯車の歯が一枚進む 1.8 秒が、3 拍子の一小節。40 小節 (72 秒) で歯車が一回りする。レから始まる、古い踊りの音階。足踏みの風琴、木の板、はじく弦、太い管。薄い金属の高い鳴りは使わない (相手の折れる音のため)
@@ -326,7 +392,16 @@ def gears():
         for s in (1, 2): put(stir, at(b, s), string(c[1 + s % 2] + (12 if c[1] < 54 else 0), .3), .3); put(stir, at(b, s), string(c[3], .25), .3)
         for s in range(6): put(stir, at(b, s / 2), wood(c[[1, 3, 4, 2, 4, 3][s]] + (12 if s % 2 else 0), .5) * (.20 if s % 2 == 0 else .13), -.5 + .2 * s); put(stir, at(b, s / 2), tock(700 if s % 2 else 470, .10), .6)
     play = lambda foe: war(foe, six, hits, root, chord, lead, spark, blast)
-    return play(False), part(hall(stir, 1.4, .2, 250, 4000), six), play(True)
+    def begin():   # 開始用: 3 小節目から五つ、7.5 秒。初めから全開で回り、3 秒で機械が止まる。湯気の中で板が二度折れ、4.5 秒から二歩、6 秒の一打でまた回りだす
+        kinds = FORM[:3] + "ad12d" + FORM[8:]; tune_ = list(lead); tune_[3:8] = [lead[2], lead[6], [(0, 2, 62)], [(0, 3, 62), (6, 3, 65)], lead[14]]
+        x = war(True, six, {**hits, "1": (0,), "2": (0, 6)}, root, chord, tune_, spark, blast, form=kinds); go = lambda q: at(3) + q * SR; t = (np.arange(len(x)) - at(3)) / SR
+        x *= np.interp(t, [0, 1.48, 1.5, 2.98, 3, 3.15, 3.5, 4.48, 4.49, 4.75, 5, 5.23, 5.24, 5.5, 5.75, 5.97, 5.99], [.9, .9, .95, .95, 1, .9, .01, .01, .8, .7, .08, .08, .9, .8, .1, .1, 1.1])[:, None]
+        boom = lambda: sink(1.3, 104, .42, 3.4, 1.2) + knock(1.3, 17, 1.0, .9)
+        for q, a in ((0, .7), (1.5, .6), (3, .8), (4.5, .75), (5.25, .85), (6, 1.15)): put(x, go(q), boom() * a, 0); put(x, go(q), (wood(38) + string(38, 1, 1.0)) * .5 * a if q != 3 else iron(420, 1.0) * .6, 0)
+        n = int(1.3 * SR); put(x, go(3.15), noise(n, band(1500, 5000)) * edge(n, .1, .5) * .035, -.4)   # 湯気が細く抜ける
+        for q, f in ((3.5, 900), (4, 1150)): put(x, go(q), tock(f, .9), .15); put(x, go(q), string(50, .35, .5), .15)   # 折り目が入る
+        return x, at(3), 5 * 12 * six
+    return play(False), part(hall(stir, 1.4, .2, 250, 4000), six), play(True), begin()
 
 
 # --- 浮いた街 (武陵源の奥の別世界) --- 上も下も同じ空の所。レ・ミ・ソ・ラ・ド は、軸の音から上と下へ同じ開きで並ぶ。どの節も、二つおくれて、軸で裏返した節が追う。主役は、細い刃のような管と、折れる板。刻みの長さが 8・4・2・1・1 と、半分、また半分に折れて詰まる。太鼓は高く乾き、低い音は薄い
@@ -352,7 +427,21 @@ def sky():
         t = t_of(l); out = np.zeros((len(t), 2))
         for g in (-1, 1): ph = TAU * np.cumsum(hz(c[1] + 24) * 2 ** (g * (t / l) ** 1.6 * (.25 + .1 * (b % 4)))) / SR; out += pan(sum(np.sin(h * ph) / h for h in (1, 2, 3)) * edge(len(t), .08, .03) * (.4 + .6 * t / l) * .09, .6 * g)
         return out
-    return both(steps, six, form, stir, (2.4, .3, 300, 5000), hits, root, chord, lead, spark, slam, lift=[0] * 30, skins=(150, 210, 330), chop=lambda m, l, b, s: pluck(m), stab=blade, sing=sing, high_=split, roar=blade, rim=lambda a: a * leaf(1180), parts=(.9, .45, 1.0, 1.1), room=(1.2, .15, 280, 7500))
+    look = dict(lift=[0] * 30, skins=(150, 210, 330), chop=lambda m, l, b, s: pluck(m), stab=blade, sing=sing, high_=split, roar=blade, rim=lambda a: a * leaf(1180), parts=(.9, .45, 1.0, 1.1), room=(1.2, .15, 280, 7500))
+    def begin():   # 開始用: 5 小節目から三つ、6 秒。頭がいちばん強く、打の間が倍ずつに開いて、小さくなる。3 秒から静まり、4 秒で一つの音が上と下へ開きはじめ、5 秒から太鼓が詰めて登る
+        kinds = form[:5] + "12r" + form[8:]; x = war(True, six, {**hits, "1": (0, 2, 4, 8), "2": (0,)}, root, chord, [[(0, 2, 69)] if b in (5, 6) else q for b, q in enumerate(lead)], spark, slam, lift=[0] * 30, steps=steps, form=kinds, **{k: v for k, v in look.items() if k != "lift"})
+        go = lambda q: at(5) + q * SR; t = (np.arange(len(x)) - at(5)) / SR
+        x *= np.interp(t, [0, .2, .24, .4, .49, .7, .98, .99, 1.2, 1.6, 1.98, 1.99, 2.2, 2.7, 3.98, 4, 4.9, 5, 5.9, 6], [1.25, 1.1, .9, .5, .8, .2, .1, .68, .5, .04, .03, .55, .4, .012, .012, .22, .35, .55, 1.15, 1])[:, None]
+        boom = lambda: sink(1.2, 124, .45, 4, 1.0) + knock(1.2, 20, 1.0, 1.0)
+        for i, (q, a) in enumerate(((0, 1.2), (.25, .7), (.5, .62), (1, .54), (2, .45), (4, .22), (5, .4))):
+            put(x, go(q), boom() * a, 0)
+            if i < 5: x[int(go(q)):][:int(.16 * SR)] += fold(i)[1]() * a; x[int(go(q)):][:SR] += slam() * a * .6   # 板が折れる
+        t = t_of(2); up = (t / 2) ** 1.5
+        for g in (-1, 1):   # 一つの音が、上と下へ一オクターブずつ開く
+            ph = TAU * np.cumsum(hz(69) * 2 ** (g * (t / 2) ** 1.4)) / SR; put(x, go(4), sum(np.sin(h * ph) / h for h in range(1, 7)) * (.10 + .30 * up) * edge(len(t), .04, .02) * .5, .6 * g)
+        for i in range(24): q = 4 + 2 * (i / 24) ** .7; put(x, go(q), pluck(81 + [0, 7, 5, 12][i % 4]) * (.05 + .008 * i), .7 * (-1) ** i)   # 空に光る折り目
+        return x, at(5), 3 * steps * six
+    return *both(steps, six, form, stir, (2.4, .3, 300, 5000), hits, root, chord, lead, spark, slam, **look), begin()
 
 
 # --- 光の街 (ハロン湾の洞窟の奥) --- 7 拍子 (十六分 14 個)。音の並びは ファ♯・ソ♯・ラ・シ・ド♯・レ♯・ミ。主役は、角のある電気の音。厚い和音は、動く狭い窓が通った所だけが聞こえ、窓は小節ごとに、高みから落ち、次の小節で下から走り抜ける。見えない体を、光の幕が切っていくのと同じ作り
@@ -383,23 +472,44 @@ def lumen():
         for i, s in enumerate((0, 3, 6, 9, 12)): put(stir, at(b, s), slit(chord[b][(i * 2 + b) % 3] + 12, .34, round(gate(b // 2, s))) * (.34 if i % 2 == 0 else .24), .6 * np.sin(i * 1.9))
         for s, a in [(0, .4), (6, .25)]: put(stir, at(b, s), sink(.6, hz(root[b] + 12), .5, 7, a), 0)
     sing = [(volt, 0, .46, -.2, 0, 0), (volt, .08, .36, .3, 0, 0), (volt, -12, .44, .05, 0, 0), (volt, 12, .18, -.5, 0, 1), (brass, -24, .34, .3, 0, 1)]
-    return both(steps, six, form, stir, (2.2, .28, 250, 5000), hits, root, chord, lead, spark, drop, lift=lift, skins=(112, 168, 244), chop=lambda m, l, b, s: slit(m, l, round(gate(b, s))), stab=volt, sing=sing, high_=curtain, roar=volt, rim=clap, parts=(.9, .85, 1.25, 1.1), room=(1.3, .15, 220, 8000))
+    look = dict(lift=lift, skins=(112, 168, 244), chop=lambda m, l, b, s: slit(m, l, round(gate(b, s))), stab=volt, sing=sing, high_=curtain, roar=volt, rim=clap, parts=(.9, .85, 1.25, 1.1), room=(1.3, .15, 220, 8000))
+    def begin():   # 開始用: 4 小節目から四つ、7 秒。幕が一度落ち、一度走り、3.5 秒ですべて同時に光って全身が見える。4 秒から低い脈だけの闇、5.25 秒から詰めて登る
+        kinds = form[:4] + "ab1r" + form[8:]; tune = list(lead); tune[4:8] = [lead[0], lead[1], [(0, 4, 78)], [(i * 2, 2, 69 + [0, 2, 4, 6, 7, 9, 11][i]) for i in range(7)]]
+        x = war(True, six, {**hits, "1": (0,)}, root, chord, tune, spark, drop, steps=steps, form=kinds, **look); go = lambda q: at(4) + q * SR; t = (np.arange(len(x)) - at(4)) / SR
+        x *= np.interp(t, [0, 1.3, 1.74, 3.1, 3.48, 3.5, 4, 4.25, 5.23, 5.24, 6, 7], [.9, .75, .9, .8, .7, 1.2, 1, .012, .012, .95, 1, 1.05])[:, None]
+        boom = lambda: sink(1.3, 100, .44, 3.4, 1.2) + knock(1.3, 18, 1.0, .9)
+        for q, a in ((0, .7), (1.75, .7), (3.5, 1.2), (5.25, .9)): put(x, go(q), boom() * a, 0); x[int(go(q)):][:int(.22 * SR)] += zap() * a * .7
+        for m, g in ((54, -.5), (61, .5), (66, -.2), (73, .2)): put(x, go(3.5), volt(m, .55) * .30, g)   # 伸ばす
+        for b in (4, 5): x[int(go(3.5)):][:int(.5 * SR)] += curtain(chord[6], .5, six, b)[:int(.5 * SR)] * 1.5   # 落ちる幕と走る幕が、同時に
+        for q in (4.25, 4.5, 4.75, 5): put(x, go(q), sink(.24, 66, .5, 12, 1) * edge(int(.24 * SR), .004, .05) * .4, 0)   # 闇の中の、低い脈
+        return x, at(4), 4 * steps * six
+    return *both(steps, six, form, stir, (2.2, .28, 250, 5000), hits, root, chord, lead, spark, drop, **look), begin()
 
 
 SONGS = [stone, crystal_hall, ice, steel, canyon, void, gears, sky, lumen]   # 並びは変えない。番号が乱数のもとになる
 
 
+def save(name, x, once=False):
+    """24 kHz の ogg に書く。once は、繰り返さない曲"""
+    file = make.HERE / name; rate = 24000; n = len(x) * rate // SR
+    y = np.fft.irfft(np.fft.rfft(x, axis=0)[:n // 2 + 1], n, axis=0) * rate / SR   # 輪のまま目を粗くする
+    y = np.concatenate([y[-rate:], y, y[:rate // 2]]); y[rate - 256:rate + 256] *= np.abs(np.arange(-256, 256) / 256)[:, None]   # 余白と回り方は make.py と同じ
+    with sf.SoundFile(file, "w", rate, 2, format="OGG", subtype="VORBIS", compression_level=.9) as o:   # .9: 太鼓の当たりがにじまない圧縮の強さ
+        for j in range(0, len(y), rate): o.write(y[j:j + rate])
+    make.tune(name, loop=str(not once).lower(), loop_offset=1.0, bpm=60.0, beat_count=-(-n // rate) + 1)
+    y = sf.read(file)[0]; y[rate:rate + 256] += y[rate + n:rate + n + 256] * np.linspace(1, 0, 256)[:, None]; y = y[rate:rate + n]   # つなぎ目は Godot と同じに重ねる
+    print(f"{name:24} {n / rate:5.1f} 秒  {loud(np.fft.irfft(np.fft.rfft(y, axis=0), len(x), axis=0) * SR / rate):6.1f} LUFS  最大 {20 * np.log10(abs(y).max()):5.1f} dB  {file.stat().st_size // 1024} KB"); return y
+
+
+def level(x, lufs): return np.tanh(x * 10 ** ((lufs - loud(x)) / 20) / .7) * .7
+
+
 if __name__ == "__main__":
-    out = os.environ.get("OUT"); rate = 24000   # 書き出す目の細かさ
+    out = os.environ.get("OUT")
     for i, f in enumerate(SONGS):
         if len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]: continue
-        make.rng = np.random.default_rng(500 + i); name = f"song_{f.__name__}.ogg"; file = make.HERE / name; x = 0
-        for (lufs, a), y in zip(PARTS, f()): y *= 10 ** ((lufs - loud(y)) / 20); x = x + np.tanh(y / .7) * .7 * a
-        n = len(x) * rate // SR; y = np.fft.irfft(np.fft.rfft(x, axis=0)[:n // 2 + 1], n, axis=0) * rate / SR   # 輪のまま目を粗くする
-        y = np.concatenate([y[-rate:], y, y[:rate // 2]]); y[rate - 256:rate + 256] *= np.abs(np.arange(-256, 256) / 256)[:, None]   # 余白と回り方は make.py と同じ
-        with sf.SoundFile(file, "w", rate, 2, format="OGG", subtype="VORBIS", compression_level=.9) as o:   # .9: 太鼓の当たりがにじまない圧縮の強さ
-            for j in range(0, len(y), rate): o.write(y[j:j + rate])
-        make.tune(name, loop="true", loop_offset=1.0, bpm=60.0, beat_count=n // rate + 1)
-        y = sf.read(file)[0]; y[rate:rate + 256] += y[rate + n:rate + n + 256] * np.linspace(1, 0, 256)[:, None]; y = y[rate:rate + n]   # つなぎ目は Godot と同じに重ねる
-        print(f"{name:24} {n / rate:5.1f} 秒  {loud(np.fft.irfft(np.fft.rfft(y, axis=0), len(x), axis=0) * SR / rate):6.1f} LUFS  最大 {20 * np.log10(abs(y).max()):5.1f} dB  {file.stat().st_size // 1024} KB")
-        if out: sf.write(Path(out) / f"{f.__name__}.mp3", np.tanh(np.tile(y, (2, 1)) / .9) * .9, rate, format="MP3", subtype="MPEG_LAYER_III")
+        make.rng = np.random.default_rng(500 + i); parts = f(); y = save(f"song_{f.__name__}.ogg", sum(level(x, lufs) * a for (lufs, a), x in zip(PARTS, parts)))
+        if out: sf.write(Path(out) / f"{f.__name__}.mp3", np.tanh(np.tile(y, (2, 1)) / .9) * .9, 24000, format="MP3", subtype="MPEG_LAYER_III")
+        for x, a, sec in parts[3:]:   # 開始用の曲 [音、始まる所、長さ]。戦いの曲と同じ目盛りに置く。終わりは次の小節の頭を薄く重ねて、戦いの曲へ渡す
+            k = np.arange(len(x)) - int(a); x = x[:int(a + (sec + .6) * SR)]; k = k[:len(x)]
+            save(f"song_{f.__name__}_open.ogg", level(x * (np.clip(k / 72, 0, 1) * np.clip((sec + .55 - k / SR) / .35, 0, 1) * np.interp(k / SR, [sec - .02, sec], [1, .35]))[:, None], OPEN), True)

@@ -5,10 +5,25 @@ on:
 permissions: {contents: read}
 concurrency: {group: pages, cancel-in-progress: true}
 jobs:
-  tests:   # 六つの組がすべて通らなければ、公開しない
+  check:   # 同じコミットが枝で全テストに通っていれば、tested が true になる。この段が落ちても、全部のテストへ進む
+    permissions: {contents: read, actions: read}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    outputs: {tested: "${{ steps.look.outputs.tested }}"}
+    steps:
+      - uses: actions/checkout@v7
+      - id: look
+        if: always()   # 取り出しに失敗した時も、わけを残す
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: .github/tested.sh try && .github/tested.sh "$GITHUB_SHA" || echo "全部のテストを走らせる。枝のテストの記録を調べられなかった" | tee -a "$GITHUB_STEP_SUMMARY"
+  tests:
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.tested != 'true' }}
     uses: ./.github/workflows/tests.yml
-  web:
-    needs: tests
+  web:   # 公開するのは、六つの組がすべて通った時と、通っていると分かってテストを省いた時だけ
+    needs: [check, tests]
+    if: ${{ !cancelled() && (needs.tests.result == 'success' || needs.tests.result == 'skipped' && needs.check.outputs.tested == 'true') }}
     permissions: {contents: read, pages: write, id-token: write}
     runs-on: ubuntu-latest
     timeout-minutes: 20

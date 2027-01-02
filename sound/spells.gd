@@ -10,6 +10,7 @@ const COMING := 10.0         # 隕石の唸り (fall) の中で、地に当た�
 const SAME := 3              # 同じ音が重なる数の上限。剣だけは、余韻が短いので 5 まで
 signal rang(what: String, at: Vector3)   # 技の音が鳴った。テストと録音の目印
 var g: Game
+var rest := 0.0             # いま鳴っている技の音が、全部終わるまでの秒。しずくと、鳥の羽音は数えない
 var _made := {}              # 名前 → AudioStream
 var _shots := []             # 技の音の鳴らし手 [AudioStreamPlayer3D, 乗っている物, その座標での位置, 重さ, 名前, 鳴りだした順, 満ちていく動き]
 var _count := 0
@@ -21,7 +22,8 @@ func _init(game: Game) -> void:
 		var p := AudioStreamPlayer3D.new(); p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED; p.attenuation_filter_db = 0; p.panning_strength = 2.4
 		add_child(p); _shots.append([p, null, Vector3.ZERO, 0.0, "", 0, null])
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	rest = maxf(rest - dt, 0)
 	for s in _shots: if s[0].playing: _place(s)
 
 func playing() -> int: return _shots.filter(func(s): return s[0].playing).size()
@@ -54,6 +56,7 @@ func _ring(what: String, at: Vector3, on: Node3D, force: float, pitch: float, di
 	p.volume_db = LEVEL + linear_to_db(force * lerpf(1, .5, smoothstep(40, 900, dist)) / sqrt(1 + same.size() * .6))   # 続けて放っても積み上がらない
 	if slot[6]: slot[6].kill(); slot[6] = null
 	if from > 0: var full := db_to_linear(p.volume_db); p.volume_linear = 0; slot[6] = p.create_tween(); slot[6].tween_property(p, "volume_linear", full, minf(.8, (COMING - from) * .4))
+	if what not in ["drip", "wing"]: var one: AudioStream = p.stream.get_stream(0) if KINDS[what] > 1 else p.stream; rest = maxf(rest, (one.get_length() - from) / pitch)   # 形がいくつもある音は、まとめての長さを持たない
 	p.play(from); rang.emit(what, p.global_position)
 
 func _place(s: Array) -> void:   # 星は動いているので、鳴っている間も乗せて運ぶ
