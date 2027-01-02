@@ -112,7 +112,7 @@ async function play(name, opts, drive) {
 	for (const e of errors.slice(0, 8)) console.log("  NG " + e.slice(0, 300));
 	bad += errors.length; await browser.close();   // メモリを分けて測るため、ブラウザは一回ごとに開く
 }
-const [W, H] = (process.env.SIZE || "1280x720").split("x").map(Number), PC = { viewport: { width: W, height: H } }, PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
+const PC = { viewport: { width: 1280, height: 720 } }, PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 if (scene) {   // 撮影: スクリプトが「SHOT:名前」と言ったら撮って、撮ったと知らせる。結果の行 (OK/NG …件中…) が出たら終わり
 	const browser = await launch(), page = await (await browser.newContext(process.env.PHONE ? PHONE : PC)).newPage(); let n = 0;
 	await spoil(page); await dull(page);
@@ -128,6 +128,7 @@ if (scene) {   // 撮影: スクリプトが「SHOT:名前」と言ったら撮�
 		page.on("console", async m => {
 			const t = m.text(); if (/^SHOT:|秒$/.test(t)) { mark = t.slice(0, 200); at = Date.now(); }
 			if (t.startsWith("SHOT:")) { const name = t.slice(5).trim(); await page.screenshot({ path: `${out}_${name}.png` }); n++; await page.evaluate(x => { window.__shot = x; }, name); }
+			else if (t.startsWith("SIZE:")) { const [width, height] = t.slice(5).split("x").map(Number); await page.setViewportSize({ width, height }); }   // 撮る画面の大きさを、スクリプトから変える
 			else if (/SCRIPT ERROR|USER ERROR|^NG/.test(t) || (m.type() === "error" && !/Pointer Lock/.test(t))) { console.log("  NG " + t.slice(0, 300)); bad++; }
 			else if (/秒$|^SHARDS /.test(t)) console.log("  " + t);   // 撮影スクリプトが測った時間
 			if (t === "READY") { console.log("  NG この場面は ab.mjs 用で、終わらない。見た目は breaks などで撮る"); bad++; ok(); }
