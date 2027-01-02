@@ -1,13 +1,13 @@
 extends RefCounted
 # 傷ついた巨体が画面をふさぐ近さでの、一コマの重さ。同じ場面のまま、一秒ごとに肌だけを取りかえて比べるので、ほかの仕事の波に惑わされない。
-# UNCAP=1 PHONE=1 ARGS='TOUCH=1&KIND=巨神' tests/shot/run.sh weight   比べたい前の肌を tests/shot/fur_old.gdshader に置くと、それも測る
+# UNCAP=1 PHONE=1 ARGS='TOUCH=1&KIND=懸層岩' tests/shot/run.sh weight   比べたい前の肌を tests/shot/fur_old.gdshader に置くと、それも測る
 func run(t: ShotStage) -> void:
 	await t.start(); var g := t.g
 	if t.arg("TOUCH") != "":
 		Controls.touch = true
 		for n in g.hud.get_children(): if n is Touch: n.visible = true
 		g._fit_scale()
-	var f: Monsters.Foe = await t.pose(t.arg("KIND", "巨神"), float(t.arg("FAR", "24")))
+	var f: Monsters.Foe = await t.pose(t.arg("KIND", "懸層岩"), float(t.arg("FAR", "24")))
 	var mi: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]; var skins := {"無傷": mi.get_surface_override_material(0)}
 	f.hp = f.row[5] * .3 + 1; f.poise = -1e9; g.monsters._hit(f, 1); skins["傷"] = f.skin
 	if ResourceLoader.exists("res://tests/shot/fur_old.gdshader"):
