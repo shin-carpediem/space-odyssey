@@ -18,7 +18,7 @@ static func roomy(p: Planet, from: Vector3) -> PeelSheet.Land:
 		var s := survey(p, d); if s.land: return s.land
 	return null
 func places() -> void:
-	title = "居場所"; eq(survey(earth, ocean(earth)).land, null, "海のまんなかには出ない"); var got := 0; var bad := 0; var tried := 0; var slow := 0.0
+	title = "居場所"; eq(survey(earth, ocean(earth)).land, null, "海のまんなかには出ない"); eq(survey(earth, Whorl.heart()).land, null, "渦の中心のくぼ地には出ない"); var got := 0; var bad := 0; var tried := 0; var slow := 0.0
 	for i in 60:
 		var a := i * 2.39996; var z := 1 - (i + .5) / 30.0; var d := Vector3(sqrt(1 - z * z) * cos(a), z, sqrt(1 - z * z) * sin(a)); if earth.height(d) < earth.sea + 2: continue
 		tried += 1; var s := Peel.Survey.new(earth, d); var t0 := Time.get_ticks_usec()

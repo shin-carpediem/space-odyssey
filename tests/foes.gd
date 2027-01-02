@@ -60,6 +60,14 @@ func foes() -> void:
 		for i in 4000: vast.tick(earth, back * -1, .5); for j in 2: if not rim.call([150.0, 400.0][j]): wet[j] += 1   # 海の向こうの人へ向かって歩き続ける
 		check(float_.call() < 40, "歩いた先でも、裾は浮かない (%.0f m。沈めた深さ %.0f m)" % [float_.call(), vast._deep])
 		check(wet[0] == 0 and wet[1] < 40 and vast.pos.distance_to(from) > 200, "海へは入らない (%.0f m 歩き、4000 回のうち、150 m 先が海だったのは %d 回、裾に近い 400 m 先は %d 回)" % [vast.pos.distance_to(from), wet[0], wet[1]])
+	mo.clear(); mo.late = null; var close := []; var came := 0; var heart := Whorl.heart()   # 渦の中心のくぼ地。縁のすぐ内と外、まんなかに立つ人へ、どの敵も出してみる
+	for r: float in [0.0, 600.0, Monsters.BASIN - 100, Monsters.BASIN + 100, Monsters.BASIN + 900]: for a in 12:
+		var up := (heart + heart.cross(Vector3.UP).normalized().rotated(heart, a * TAU / 12) * tan(r / earth.R)).normalized()
+		for k: String in ["懸層岩", Monsters.BOSS, Monsters.VAST]:
+			mo.late = earth; mo.ripe = k; mo.wait = -99; for i in 70: if mo.ripe != "": mo.tick(earth, up * (earth.R + earth.ground(up)), 0.0)
+			for f in mo.list.filter(func(q): return q.ward == ""): came += 1; if Monsters.hollow(earth, f.pos.normalized(), Monsters.SKIRT if k == Monsters.VAST else 0.0): close.append([k, r])
+			mo.clear(); mo.late = null
+	check(close.is_empty() and came > 10, "渦の中心のくぼ地には、どの敵も出ない。まわりには出る (%d 体) %s" % [came, close])
 	mo.rare = 0; mo.turf = .5; mo.clear()
 	mo.clear(); await stand(back)
 	mo.wait = 1e9; mo.clear()

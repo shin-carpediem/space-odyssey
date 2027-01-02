@@ -23,6 +23,7 @@ const BRIEF := 1.3   # 鉱脈蛇と泥甲獣は早く去るので、そのぶん
 const VAST := "山嶽"
 const GREAT := [VAST, "捲土"]   # 特別に大きいもの。rare を分け合い、同時には出ない。捲土 (peel.gd) は骨のある体ではないので、KINDS にはない
 const VAST_FAR := 870.0; const SKIRT := 660.0   # 規格外の巨体が立ち上がる所までの隔たり / その裾の半径
+const BASIN := 960.0            # 渦の中心のくぼ地の半径。この中には、野の敵を一体も出さない。追ってきて入るのはよい。尾根の頂まで。world/whorl.gd に RIM ができたら、Whorl.RIM[0] を読む
 const RISE := 10.0             # 規格外の巨体が立ち上がりきるまでの秒
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
 const SPAN := 2.6              # 裂け目のまわりで景色が乱れる幅。暗がりのまわりの幅の何倍か
@@ -96,7 +97,7 @@ static func _sod(to: Transform3D) -> ArrayMesh:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
 # その場所の地面の色。森の床は暗く、高い所は雪 (terrain.gdshader と同じ割合)
 static func _turf(p: Planet, up: Vector3) -> Vector3:
-	var h := p.height(up); var c: Color = p.body.cols[2 if h > p.amp * .8 or (p.body.map and absf(up.y) > .9) else 1]; var v := Vector3(pow(c.r, 1.75), pow(c.g, 1.75), pow(c.b, 1.75)) * .8
+	var h := p.height(up); var c: Color = p.body.cols[2 if h > p.amp * .8 or (p.body.map and p.ecotope(up, h) == Planet.Eco.SNOW) else 1]; var v := Vector3(pow(c.r, 1.75), pow(c.g, 1.75), pow(c.b, 1.75)) * .8
 	return v * Vector3(.75, .82, .65) if p.body.map and p.ecotope(up, h) == Planet.Eco.FOREST else v
 # 半径1、高さ1の、板のように割れて段になった土の山。縁の外は地面の下へ沈む
 static func _clods() -> Array:   # 色の赤は、割れ目の深さ
@@ -209,10 +210,12 @@ func _scout(p: Planet, up: Vector3) -> bool:
 	if _look == 0: _turn = randf() * TAU
 	var n := RINGS.size(); var way := floori(_look / float(n)); var s := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, _turn + way * TAU / WAYS)
 	var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT * RINGS[_look % n] / p.R
-	var dry := p.height(mid) > p.sea + 1 and range(24).all(func(j): return p.height((mid + out.rotated(mid, j * 7 * TAU / 24)).normalized()) > p.sea + 1)   # 早く見切れるよう、とびとびに
+	var dry := p.height(mid) > p.sea + 1 and not hollow(p, mid, SKIRT) and range(24).all(func(j): return p.height((mid + out.rotated(mid, j * 7 * TAU / 24)).normalized()) > p.sea + 1)   # 早く見切れるよう、とびとびに
 	_site = s if dry and _look % n == n - 1 else Vector3.ZERO
 	_look = 0 if _site != Vector3.ZERO else (_look + 1 if dry else (way + 1) * n) % (WAYS * n)
 	return _look == 0
+# dir のまわり room m が、渦の中心のくぼ地にかかるか
+static func hollow(p: Planet, dir: Vector3, room := 0.0) -> bool: return p.body.map and Whorl.heart().angle_to(dir) * p.R < BASIN + room
 static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != VAST and n not in WARDS)
 
 # me(惑星ローカル)のまわり。街の中と遺構のそばには出ない。陸にだけ出る
@@ -232,7 +235,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
 		var god := k == BOSS; var vast := k == VAST; var side := _site if vast else up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU); var dir := (up + side * (VAST_FAR if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層は見上げる高さなので、離れて現れる
-		if side != Vector3.ZERO and p.height(dir) > p.sea + 1 and p.solid(dir) < p.height(dir) + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 590 if vast else 170 if god else 45) and not p.ruin_near(dir * p.R, 910 if vast else 560 if god else 210):
+		if side != Vector3.ZERO and not hollow(p, dir, SKIRT if vast else 0.0) and p.height(dir) > p.sea + 1 and p.solid(dir) < p.height(dir) + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 590 if vast else 170 if god else 45) and not p.ruin_near(dir * p.R, 910 if vast else 560 if god else 210):
 			spawn(p, form, dir * (p.R + p.ground(dir)), -side)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 	for f in list.duplicate():
