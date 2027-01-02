@@ -27,7 +27,7 @@ class Voice:
 		elif player.playing: player.stop()
 
 const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "lava"]
-const CALM := {"wind_low": .03, "leaves": .04}   # 凪の底の大きさ。風の時より 20 dB 以上小さく、静かだが外にいると分かるくらい
+const CALM := {"wind_low": .024, "wind_high": .037, "leaves": .04}   # 凪の底の大きさ。wind_high は、低い音の出ないスマホのスピーカーのため。風の時より 20 dB 以上小さく、静かだが外にいると分かるくらい
 const FALLS := ["fall_low", "fall_high"]   # 滝の轟きと、足もとで砕ける水
 const FIELD := 24            # まわりの土地を見る点の数。一度に二点ずつ見る
 const STEP_BUS := &"Step"
@@ -135,7 +135,7 @@ func _listen() -> void:
 	var low := smoothstep(90, 10, me.length() - p.R - (p.ground(up) if p.landable else 0.0))   # 地面の近さ
 	var rain := smoothstep(.05, .8, g.heavens.rain)
 	_aim("wind_low", out * maxf(lerpf(.4, 1, blow) * smoothstep(.15 - blow * .4, .9, gust) * .75, CALM.wind_low * _breath(_t)))
-	_aim("wind_high", out * smoothstep(.3, 1, blow) * lerpf(lerpf(.35, 1, gust), 1, rush) * (.65 + .5 * rush))
+	_aim("wind_high", out * maxf(smoothstep(.3, 1, blow) * lerpf(lerpf(.35, 1, gust), 1, rush) * (.65 + .5 * rush), CALM.wind_high * _breath(_t) * (1 - maxf(wood, sea))))   # 森と岸には、葉と波の高い音がある
 	_aim("leaves", out * low * wood * maxf(lerpf(smoothstep(.25, 1, gust), 1, storm) * lerpf(.55, .8, blow), CALM.leaves * _breath(_t + 40)))
 	_aim("waves", out * low * smoothstep(0, .35, sea) * lerpf(1, .35, smoothstep(.7, 1, sea)) * .5)
 	_aim("rain", out * rain * .55)
