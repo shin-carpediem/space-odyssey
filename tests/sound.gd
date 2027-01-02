@@ -37,7 +37,7 @@ func outlet() -> void:
 	eq([Sound.AROUND - Sound.STEPS, Sound.AROUND + cap.ceiling_db], [3.0, 7.0], "環境音と足音の釣り合いと、抑えの効き始める所は、音量を変えても同じ")
 	eq(Array(range(1, AudioServer.bus_count)).map(func(i): return String(AudioServer.get_bus_name(i))), ["Out", "Step", "Spell", "Cast", "Music"], "出口の名")
 	eq(ProjectSettings.get_setting("audio/general/default_playback_type.web"), 0, "ブラウザでも、響きと抑えが効く鳴らし方")
-	for n in Sound.SHARED + Sound.FALLS:
+	for n in Sound.SHARED + Sound.FALLS + ["grass"]:
 		var a := Sound.loop(n); check(a.loop_mode == AudioStreamWAV.LOOP_FORWARD and a.loop_begin % 5120 != 0 and a.loop_end < a.get_length() * a.mix_rate - 1 if a is AudioStreamWAV else a.loop and a.beat_count > 0, n + " は繰り返す")
 
 func breeze() -> void:
@@ -65,10 +65,10 @@ func outside() -> void:
 	check(jump < .03, "降り立っても急に大きくならない %.3f" % jump)
 	g.heavens.rain = 1; await frames(5); check(want("rain") > .2, "雨"); g.heavens.rain = 0
 	var low := 0.0; var high := 0.0; var calm := 1.0; var thin := 1.0
-	for i in 60: g.sound._t = i * 7.3; await frames(5); low += want("wind_low"); calm = minf(calm, want("wind_low")); thin = minf(thin, want("wind_high"))
+	for i in 60: g.sound._t = i * 7.3; await frames(5); low += want("wind_low"); calm = minf(calm, want("wind_low")); thin = minf(thin, maxf(want("wind_high"), want("grass")))
 	g.walker.pos += (g.walker.pos - earth.position).normalized() * 250; g.walker.grounded = false
 	for i in 60: g.sound._t = i * 7.3; g.walker.rise = 0; await frames(5); high += want("wind_low")
-	check(high > low * 1.5, "高い所ほど風が強い %.2f %.2f" % [low, high]); check(calm > Sound.CALM.wind_low * .5 and calm < low / 60 * .2, "風の止む間も、ごく小さく残る %.3f、ふだん %.3f" % [calm, low / 60]); check(thin > Sound.CALM.wind_high * .25, "スマホで聞こえる高さの風も残る %.3f" % thin)
+	check(high > low * 1.5, "高い所ほど風が強い %.2f %.2f" % [low, high]); check(calm > Sound.CALM.wind_low * .5 and calm < low / 60 * .2, "風の止む間も、ごく小さく残る %.3f、ふだん %.3f" % [calm, low / 60]); check(thin > Sound.CALM.wind_high * .25, "スマホで聞こえる高さの風か草の音も残る %.3f" % thin)
 	var wood := Vector3.ZERO; var shore := Vector3.ZERO; var grass := Vector3.ZERO
 	for i in 40000:
 		var y := 1 - (i + .5) / 20000.0; var d := Vector3(cos(i * 2.39996) * sqrt(1 - y * y), y, sin(i * 2.39996) * sqrt(1 - y * y))
@@ -89,7 +89,21 @@ func outside() -> void:
 	await stand(shore * earth.R); jump = await settle(3)
 	check(want("waves") > .03, "岸で波が寄せる %.3f" % want("waves")); check(jump < .03, "遠くへ移っても急に変わらない %.3f" % jump)
 	await stand(grass * earth.R); await frames(60); var on: Array = g.sound.voices.keys().filter(func(n): return want(n) > 0)
-	check(on.all(func(n): return n in ["wind_low", "wind_high", "leaves", "waves"]), "昼の草原では、風と葉ずれと波のほかは鳴らない %s" % [on])
+	check(on.all(func(n): return n in ["wind_low", "wind_high", "leaves", "waves", "grass"]), "昼の草原では、風と草と葉ずれと波のほかは鳴らない %s" % [on])
+	await turf(grass)
+
+# 草むらの音: 見えている草の揺れ (leaf.gdshader) と同じ風の波で強まり、凪でも少し残り、草のない所では鳴らない
+func turf(at: Vector3) -> void:
+	title = "草むら"; var s: Sound = g.sound; var skin := earth.grass_mesh.surface_get_material(0) as ShaderMaterial; var heard := []; var calm := []; var bend := []
+	s._t = 0; while Sound._gust(s._t) < .98: s._t += .1
+	var t := s._t
+	for i in 40: s._t = t; g.clock = i * 1.3; s._listen(); heard.append([Sound.lean(g.cam.position, g.clock), want("grass")])
+	bend.append(skin.get_shader_parameter("wind")); heard.sort_custom(func(a, b): return a[0] < b[0]); var mean := func(l: Array) -> float: return l.reduce(func(sum, q): return sum + q[1], 0.0) / l.size()
+	var weak: float = mean.call(heard.slice(0, 10)); var full: float = mean.call(heard.slice(-10)); check(full > weak * 1.8 and full > .15, "草が大きく傾くほど、大きくすれる %.3f → %.3f" % [weak, full])
+	while Sound._gust(s._t) > .02: s._t += .1
+	t = s._t; for i in 40: s._t = t; g.clock = i * 1.3; s._listen(); calm.append(want("grass"))
+	bend.append(skin.get_shader_parameter("wind")); check(calm.min() > Sound.CALM.grass * .2 and calm.max() < full * .3, "風の止む間も、小さく残る %.3f〜%.3f" % [calm.min(), calm.max()]); check(bend[0] > bend[1] * 2, "草の揺れも、同じ風で強まり、凪で静まる %s" % [bend])
+	earth.wreck(at * earth.R, 120); await frames(60); check(want("grass") == 0, "草のない焼け跡では鳴らない %.3f" % want("grass")); earth.mend(at * earth.R, 120); await frames(60)
 
 func falls() -> void:
 	title = "滝"
