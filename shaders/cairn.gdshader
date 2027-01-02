@@ -23,6 +23,6 @@ void fragment(){
 		damp=smoothstep(0.25,0.5,soft(m*0.35+id*5.0)+0.25)*(1.0-0.6*top); c*=mix(1.0,0.34,damp); // 抜けたばかりの、濡れた黒い土
 	}
 	if(kind>0.5){ c=dec(soil.rgb)*vec3(0.95,0.66,0.44)*(0.35+0.75*vnoise(vec3(m.x*3.0,m.y*0.6,m.z*3.0))); h=0.0; damp=0.0; } // 根の茶色
-	if(moss>0.0){ float grow=smoothstep(0.62-0.5*moss,0.8-0.5*moss,soft(vec3(m.x*0.5,m.y*0.16,m.z*0.5)+id*3.0)+0.18*g.g); c=mix(c,vec3(0.055,0.095,0.022)*(0.5+1.1*g.g+0.5*lumps),grow*0.92); h+=grow*0.4*lumps; damp*=1.0-grow; } // 下へ垂れる苔
+	if(moss>0.0){ float grow=smoothstep(0.92-0.5*moss,1.02-0.5*moss,soft(vec3(m.x*0.5,m.y*0.16,m.z*0.5)+id*3.0)+0.18*g.g); c=mix(c,vec3(0.055,0.095,0.022)*(0.5+1.1*g.g+0.5*lumps),grow*0.92); h+=grow*0.4*lumps; damp*=1.0-grow; } // 下へ垂れる苔
 	ALBEDO=enc(c/(1.0+0.5*dot(c,c))); ROUGHNESS=mix(0.95,0.38,damp); SPECULAR=0.2+0.3*damp; NORMAL=bump(n,VERTEX,((g.g*0.18+g.b*0.12)*smoothstep(120.0,10.0,far)+h)*smoothstep(420.0,60.0,far)); vec4 f=haze(far); FOG=vec4(f.rgb,f.a*0.5); // 現れると空が白く煙るので、霞は弱めて掛ける。山の巨体 (fur.gdshader の VAST) と同じ
 }

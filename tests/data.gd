@@ -14,6 +14,7 @@ func run() -> void:
 	title = "住人と敵"
 	for k in ["earth"] + Themes.TOWNS.keys(): check(Species.of(k).any(func(s): return s.move in ["walk", "hop"]), "街を歩ける住人がいない: " + k)
 	for k in Monsters.KINDS:
+		if k == Monsters.BOSS: continue   # 浮くかけらの体には、骨がない (cairn.gd)
 		var body := Monsters.sculpt(k); var sk: Array = body.find_children("*", "Skeleton3D", true, false)
 		check(sk.size() == 1 and Species.moves_of(Monsters.KINDS[k][1]).keys().all(func(b): return sk[0].find_bone(b) >= 0), "敵の姿: " + k)
 		check(blunt(body.find_children("*", "MeshInstance3D", true, false)[0].mesh) or k == Monsters.VAST, "ツノは生やさない (山の峰は別): " + k)
