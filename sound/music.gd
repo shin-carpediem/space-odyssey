@@ -9,6 +9,8 @@ const LEVEL := 3.0           # 曲全体の大きさ (dB)。静かな時は足�
 const KEEP := 60.0           # 外へ出てから、曲と続きの位置を持っておく秒
 const AGAIN := 4.0          # 外にこれより長くいたら、次に入った時は頭から (秒)
 const CUT := .15             # 入った時に、漏れていた音を引く秒
+const LAST := {"stone": 57.5, "ice": 58.5, "steel": 57.5, "crystal_hall": 54.25, "canyon": 52.5, "void": 53.625, "gears": 58.5, "sky": 58.0, "lumen": 54.25}   # 全部で一度打って黙る小節の頭 (秒)。songs.py の型の、最後の x
+const RING := 1.2            # 倒した時、その一打から消えるまでの秒。次の音が入る前に消える
 const NEAR := 45.0           # 入口からこの近さで読み始める (m)
 var g: Game
 var player := AudioStreamPlayer.new()
@@ -21,6 +23,11 @@ var _away := 0.0             # 聞こえなくなってからの秒
 var _out := INF              # 中にいなくなってからの秒
 var _start := false          # 頭から鳴らし直すところ
 var _full := false           # 入ってから奥へ着くまで。浅い所でも、ふつうの大きさで鳴らす
+var _here := false           # 相手の棲む場所の、中か入口のそばにいる
+var _key := ""               # いちばん近い場所の相手の鍵 (Monsters.fallen)
+var _beaten := false         # その相手は倒されている
+var _ring := false           # 最後の一打を鳴らして、消えていくところ
+var _still := 99.0           # 倒して曲が消えてからの秒
 var _waiting := []           # 裏で読んでいる層
 
 func _init(game: Game) -> void: g = game; player.bus = &"Music"; add_child(player)
@@ -33,12 +40,16 @@ static func mix(h: float) -> Array: return [1 - .5 * smoothstep(.4, 1, h), smoot
 static func _door(far: float) -> float: return .3 * smoothstep(28, 4, far)
 
 # me (星の座標) の場所の [曲の名, 大きさ]。大きさは奥へ入るほど 1 に近づく。まだ遠い入口では、0 のまま名だけが出る。曲のない所は ""
-static func place(p: Planet, me: Vector3) -> Array:
-	for c in p.caves: if c.song != "" and (c.into(me) >= 0 or c.mouth.distance_to(me) < NEAR): return [c.song, maxf(c.gloom(me), _door(c.mouth.distance_to(me)))]
+static func place(p: Planet, me: Vector3) -> Array: return _spot(p, me).slice(0, 2)
+# その続きに、そこに棲む相手の鍵 (いなければ "") と、相手の戻らない近さにいるか (Monsters の _wards と _dwell と同じ)
+static func _spot(p: Planet, me: Vector3) -> Array:
+	for c in p.caves:
+		if c.song == "" or c.into(me) < 0 and c.mouth.distance_to(me) >= NEAR: continue
+		var i := p.dwellers.find_custom(func(d: Array) -> bool: return d[0].song == c.song); return [c.song, maxf(c.gloom(me), _door(c.mouth.distance_to(me))), "" if i < 0 else "cave:%d" % i, c.into(me) >= 0]
 	for i in p.ruins.size():
-		var n := p.ruins[i]; var name: String = GUARD.get(Monsters.guard(p, i), "")
-		if name != "" and n.position.distance_to(me) < Planet.HALL + NEAR: return [name, maxf(p.gloom_at(me), _door((n.position + n.basis.z * Planet.HALL).distance_to(me)))]
-	return ["", 0.0]
+		var n := p.ruins[i]; var name: String = GUARD.get(Monsters.guard(p, i), ""); var far := n.position.distance_to(me)
+		if name != "" and far < Planet.HALL + NEAR: return [name, maxf(p.gloom_at(me), _door((n.position + n.basis.z * Planet.HALL).distance_to(me))), "%d:%d:%d" % [p.sys_id, p.body.index, i], far < 60]
+	return ["", 0.0, "", false]
 
 # 同じ場所の中にいる敵で、いちばん激しいもの。起きて動いていれば .45、戦っていれば 1
 func _stirred(p: Planet, me: Vector3) -> float:
@@ -51,8 +62,20 @@ func _stirred(p: Planet, me: Vector3) -> float:
 #   攻めの前の止まり: hush(.8, .25)    倒れた瞬間に切る: hush(4, 0, .03)    倒した時に引いて、残る音を聞かせる: hush(6, 0, 1.5, 3)
 func hush(sec: float, to := 0.0, fall := .15, back := 1.5) -> void: _hush = [sec, to, maxf(fall, .01), maxf(back, .01)]
 
+# 相手を倒して、曲が消えてからの秒。曲が鳴っている間、引いている途中、倒した場所にいない時は -1。倒されている間に入り直した時は、初めから 99 より大きい
+func still() -> float: return _still if _beaten and _here and not _ring else -1.0
+
+# 倒されたか、戻ったかを見る。倒した時は、全部で一度打って黙る所へ飛び、響きだけを残して消える
+func _watch(at: Array, dt: float) -> void:
+	_still += dt; _here = at[2] != ""
+	if not _here: return
+	var was := _beaten; var same: bool = at[2] == _key; _key = at[2]; _beaten = g.monsters.fallen(_key, at[3])
+	if _beaten and not (was and same): _still = 0.0 if same else 99.0; if same and level > 0: _ring = true; player.play(1 + LAST[song])
+	if was and not _beaten: _out = INF   # 戻って来たあとは、頭から
+
 func tick(p: Planet, me: Vector3, on_foot: bool, dt: float) -> void:
-	var at := place(p, me) if on_foot and p.landable else ["", 0.0]; var deep: float = at[1]
+	var at := _spot(p, me) if on_foot and p.landable else ["", 0.0, "", false]; _watch(at, dt); if _beaten and _here: at[0] = ""   # 倒した場所では、入り直しても、入口の外でも鳴らさない
+	var deep: float = at[1]
 	if at[0] != song and level == 0 and at[0] != "": _drop(); _fetch(at[0])
 	if not _waiting.is_empty(): _ready_up()
 	var here: bool = at[0] == song and deep > 0; var inside := here and p.gloom_at(me) > 0
@@ -61,12 +84,14 @@ func tick(p: Planet, me: Vector3, on_foot: bool, dt: float) -> void:
 	if not inside: _full = false; _start = false
 	elif deep > .98: _full = false
 	var to := (1.0 if _full else deep) if here and player.stream else 0.0
-	if _start and player.stream:
+	if _ring:
+		level = move_toward(level, 0, dt / RING); if level == 0: _ring = false; _still = 0
+	elif _start and player.stream:
 		level = move_toward(level, 0, dt / CUT * .3)   # 漏れる音は .3 まで
 		if level == 0: _start = false; heat = 0; player.stream_paused = false; player.play(1); level = 1
 	else: level = move_toward(lerpf(level, to, 1 - exp(-dt / (1.3 if to < level else .3 if _full else 2.5))), to, dt * .004)
 	var hot := _stirred(p, me) if here and p.gloom_at(me) > 0 else 0.0
-	heat = lerpf(heat, hot, 1 - exp(-dt / (1.2 if hot > heat else 2.2)))
+	if not _ring: heat = lerpf(heat, hot, 1 - exp(-dt / (1.2 if hot > heat else 2.2)))
 	_hush[0] -= dt; dip = move_toward(dip, _hush[1], dt / _hush[2]) if _hush[0] > 0 else move_toward(dip, 1, dt / _hush[3])
 	if level > 0:
 		_away = 0
@@ -92,4 +117,4 @@ func _ready_up() -> void:
 
 func _drop() -> void:
 	for f in _waiting: ResourceLoader.load_threaded_get(f)   # 読みかけは、受け取ってから捨てる
-	player.stream_paused = false; player.stop(); player.stream = null; song = ""; _waiting = []; level = 0
+	player.stream_paused = false; player.stop(); player.stream = null; song = ""; _waiting = []; level = 0; _ring = false
