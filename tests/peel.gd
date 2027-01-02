@@ -56,7 +56,7 @@ func carry() -> void:
 	var wood := func() -> Array:
 		var all := []; for c in earth.chunks.values(): all.append_array(c.things.filter(func(t): return t.kind in [Fragile.TREE, Fragile.ROCK]))
 		return all
-	var hid: Array = wood.call().filter(func(t): return not t.shown and earth.stands(t)); var inside := func(t: Fragile, s: float) -> bool: var q := own.local(t.at.origin); return absf(q.x) < 190 * s and q.z < f.sheet.lead(q.x) + 8 and q.z > f.sheet.lead(q.x) - f.sheet.tail(f.sheet.rad(q.x)) * .8
+	var hid: Array = wood.call().filter(func(t): return not t.shown and earth.stands(t)); var inside := func(t: Fragile, s: float) -> bool: var q := own.local(t.at.origin); return absf(q.x) < 190 * s and q.z < f.sheet.lead(q.x) + 8 and q.z > f.sheet.lead(q.x) - f.sheet.tail(q.x, f.sheet.rad(q.x)) * .8
 	print("面に乗った木と岩 %d" % hid.size()); check(hid.all(func(t): return absf(own.local(t.at.origin).x) < 206), "隠すのは、体の下の木だけ"); var left: Array = wood.call().filter(func(t): return t.shown and inside.call(t, .8)); check(left.size() <= 3, "体の下に、本物の木は残らない (%d)" % left.size())
 	check(f.sheet.gap(own.at(0, f.sheet.foot(0) + 60, 2)) > 30, "前の地面は、体ではない")
 	for s: float in [-150.0, -60.0, 0.0, 70.0, 150.0]:
