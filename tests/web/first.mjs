@@ -1,4 +1,4 @@
-// 始まりに必ず使う描き方の元の文を集めて、web/first.gz に書き出す。読み込みの間に、ブラウザがこれを先に組み立てる (README の「読み込みを縮める仕掛け」)。
+// 始まりに必ず使う描き方の元の文を集めて、web/first.gz に書き出す。読み込みの間に、ブラウザがこれを先に組み立てる (docs/web.md)。
 // 使い方: tests/web/run.sh を一度動かしてから、 node build/webtest/first.mjs build/web   (中の1つの遊びを、始まりの所に立ったまま 40 秒見る)
 import { createServer } from "node:http";
 import { readFile, writeFile } from "node:fs/promises";
