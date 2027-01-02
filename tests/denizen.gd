@@ -38,7 +38,6 @@ func run() -> void:
 	for a in [["wake", false], ["warn", true], ["strike", true], ["open", true], ["", true]]: fresh._do(a[0]); eq(fresh.roused(), a[1], "傷がなくても、攻めはじめたら戦いの曲 (%s)" % a[0])
 	fresh.free()
 	title = "押される"; f.asleep = false; g.walker.vel = Vector3.ZERO; f.push = Vector3(3, 0, 0); f._do("strike"); go.call(hall, .1); check(g.walker.vel.x > 2.9 and g.walker.vel.x < 3.1, "押されるだけ"); g.walker.vel = Vector3.ZERO; go.call(hall, .5); check(g.walker.vel == Vector3.ZERO, "一度の攻めで一度だけ")
-	g.walker.dodging = .3; f._do("strike"); go.call(hall, .1); check(g.walker.vel == Vector3.ZERO, "避けている間は当たらない"); g.walker.dodging = 0; Engine.time_scale = 1
 	title = "終わり"; for i in 2: mo.hit_near(f.home, 5, 1e6, 10 + i)
 	eq(f.stage, 3); check(f.dying >= 0, "三段で倒れる"); go.call(hall, 5.5); check(f.last > .95 and not mo.list.has(f), "終わりを見せて消える")
 	go.call(hall, 60); eq(made.size(), 1, "すぐには現れない"); go.call(hall, 560); eq(made.size(), 1, "時がたっても、中に人がいる間は、目の前に現れない"); go.call(c.mouth + c.out * 5, .1); eq(made.size(), 2, "出れば、また現れる"); check(made[1].stage == 0, "傷のない姿で")

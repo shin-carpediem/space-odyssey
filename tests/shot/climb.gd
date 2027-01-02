@@ -17,7 +17,7 @@ func run(stage: ShotStage) -> void:
 		var w := Walker.new(); var from := (n.position + out * far).normalized(); w.place(p.position + from * (p.R + p.wade(from)), -out); var base := p.R + p.wade(from); var mid := false
 		for f in 60 * 120:
 			var lp := w.pos - p.position; if lp.normalized().angle_to(top) * p.R < .12: break
-			w.facing = (top * lp.length() - lp).slide(lp.normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, false, 1 / 60.0)
+			w.facing = (top * lp.length() - lp).slide(lp.normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, 1 / 60.0)
 			if not mid and w.pos.distance_to(p.position) > lerpf(base, high, .5): mid = true; await see(who + "_中腹", p, w, 12); await see(who + "_中腹から外", p, w, -10, PI)
 		await see(who + "_頂", p, w, -14)
 

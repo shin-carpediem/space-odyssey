@@ -171,13 +171,12 @@ func _burst() -> void:
 				hit[i] = true; if i % dusty == 0: Shape.spray(ruin, at, Color(.42, .38, .33), 12, 13, 1.1, Vector3.UP)
 				_hurt(at), sec).tween_callback(set_.queue_free)
 
-# 大技が当たった。倒れはしないが、突き飛ばされる。回避でぎりぎりかわすと見切り
+# 大技が当たった。倒れはしないが、突き飛ばされる
 func _hurt(at: Vector3) -> void:
 	if _wound or not g.on_foot(): return
 	var w := g.walker; var up := pos.normalized(); var d := (w.pos - p.position - ruin.position - ruin.basis * at)
 	if d.slide(up).length() > REACH or d.dot(up) > 7: return
 	_wound = true
-	if w.dodging > 0: g.struck(); return
 	w.vel = (w.pos - p.position - pos).slide(up).normalized() * 11; w.rise = 5; w.grounded = false; g.shake = maxf(g.shake, 2.6)
 
 func _many(mesh: Mesh, n: int, q := {}) -> MultiMeshInstance3D:

@@ -32,18 +32,17 @@ func run() -> void:
 	if only == "" and part() == 2 or only == "出っぱりの下": wedge()
 	p.rocks.drop(); p.free()
 
-# 高い所から落ちても、全力で走って飛び出しても、回避で駆け抜けても、面を突き抜けない
+# 高い所から落ちても、全力で走って飛び出しても、面を突き抜けない
 func fall(n: MeshInstance3D) -> void:
 	var tri := seen_mesh(n); var inv := n.transform.affine_inverse(); var deep := 0.0; var landed := 0; var x := n.basis.x; var up0 := n.position.normalized()
 	for i in 12:
 		var side := x.rotated(up0, i * 2.4); var dir := (n.position + side * i * 5).normalized(); var w := Walker.new(); w.place(dir * (n.position.length() + n.mesh.get_aabb().end.y + 40), side); w.grounded = false; w.rise = -60.0 if i & 1 else 0.0; w.vel = side * 15
 		for f in 900:
-			if f % 60 == 0: w.dash(Vector2(0, 1), w.pos.normalized())
-			w.step(p, Vector2.ZERO, Vector2(0, 1 if i % 3 else -1), true, f % 50 == 0, STEP)
+			w.step(p, Vector2.ZERO, Vector2(0, 1 if i % 3 else -1), true, STEP)
 			var up := w.pos.normalized(); var r := w.pos.length(); var hit := tri.intersect_ray(inv * (up * (r + 1.7)), inv.basis * -up)
 			if not hit.is_empty(): deep = maxf(deep, ((n.transform * (hit.position as Vector3)).length() - r - (1.2 if Wonders.kind_of(n) in ["石灰棚", "熱水泉"] else 0.0)) * absf((n.basis * (hit.normal as Vector3)).dot(up)))
 			if w.grounded: landed += 1; if f > 420: break
-	check(landed > 12 and deep < .06, "落ちても、跳んでも、駆け抜けても、面を突き抜けない (%.2f m)" % deep)
+	check(landed > 12 and deep < .06, "落ちても、走って飛び出しても、面を突き抜けない (%.2f m)" % deep)
 
 # 速く飛ぶ鳥が、どの向きから当たっても、岩の中へ入らない
 func ram(n: MeshInstance3D) -> void:
@@ -76,7 +75,7 @@ func reshape() -> void:
 		var a := old.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		for i in v.size(): v[i].y *= scale
 		a[Mesh.ARRAY_VERTEX] = v; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_material(0, old.surface_get_material(0)); n.mesh = m
-		for f in 400: w.step(p, Vector2.ZERO, Vector2.ZERO, false, false, STEP); OS.delay_msec(1)
+		for f in 400: w.step(p, Vector2.ZERO, Vector2.ZERO, false, STEP); OS.delay_msec(1)
 		var want := (n.transform * (seen_mesh(n).intersect_ray(Vector3(0, 400, 0), Vector3.DOWN).position as Vector3)).length()
 		check(w.grounded and absf(w.pos.length() - want) < .1, "高さが %.1f 倍になった岩の上に立つ (%.2f m のずれ)" % [scale, w.pos.length() - want])
 	n.mesh = old
@@ -97,9 +96,9 @@ func wedge() -> void:
 			for turn in 24:   # どの向きからでも
 				var out := n.basis.x.rotated(n.basis.y.normalized(), turn * TAU / 24); var w := Walker.new(); var from := (n.position + out * far).normalized(); w.place(from * (p.R + p.wade(from)), -out); var goal := (n.transform * best).normalized()
 				for f in 60 * (12 if run_ else 25):
-					var was := w.pos.length(); w.facing = (goal * was - w.pos).slide(w.pos.normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), run_, false, STEP); frame += 1; worst = maxf(worst, w.pos.length() - was)
+					var was := w.pos.length(); w.facing = (goal * was - w.pos).slide(w.pos.normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), run_, STEP); frame += 1; worst = maxf(worst, w.pos.length() - was)
 				var at := w.pos; w.facing = out
-				for f in 60 * 4: w.step(p, Vector2.ZERO, Vector2(0, 1), run_, false, STEP); frame += 1
+				for f in 60 * 4: w.step(p, Vector2.ZERO, Vector2(0, 1), run_, STEP); frame += 1
 				back = minf(back, at.distance_to(w.pos))
 			check(worst < Footing.LIP + .05, "%s: %s、一コマで跳ね上がらない (%.2f m)" % [name_, "走っても" if run_ else "歩いても", worst]); check(back > 2, "%s: 引き返せる (%.1f m)" % [name_, back])
 
@@ -131,7 +130,7 @@ func ledges(n: MeshInstance3D) -> void:
 		var a := lerpf(-form.flank.x, form.flank.x, (i + .5) / 8); var out := (n.basis * Vector3(sin(a), 0, cos(a))).normalized(); var from := form.heart + Vector2(sin(a), cos(a)) * (form.face(a, form.lip) - 2); var w := Walker.new()
 		var dir := (n.transform * Vector3(from.x, form.lip, from.y)).normalized(); w.place(dir * (p.R + p.wade(dir)), out); var air := 0
 		for f in 600:   # 走って縁を飛び出し、はじめに足の着いた所まで
-			w.step(p, Vector2.ZERO, Vector2(0, 1), air == 0, false, STEP); frame += 1
+			w.step(p, Vector2.ZERO, Vector2(0, 1), air == 0, STEP); frame += 1
 			if not w.grounded: air += 1
 			elif air > 5: break
 		var at := w.pos; if at.length() < n.position.length() + 3 or at.length() > brink - 2: continue   # 棚でなく、下まで落ちたか、まだ上にいる
@@ -140,7 +139,7 @@ func ledges(n: MeshInstance3D) -> void:
 			w.place(at, out * way); w.grounded = true; var gone := false; var last := at
 			for f in 60 * 60:
 				if f % 180 == 0: w.facing = (out * way if way < 0 else n.transform * Vector3(form.pool.x, 0, form.pool.y) - w.pos).slide(w.pos.normalized()).normalized().rotated(w.pos.normalized(), [0.0, .9, -.9][f / 180 % 3] if last.distance_to(w.pos) < 1 else 0.0); last = w.pos
-				w.step(p, Vector2.ZERO, Vector2(0, 1), true, false, STEP); frame += 1; var r := w.pos.length()
+				w.step(p, Vector2.ZERO, Vector2(0, 1), true, STEP); frame += 1; var r := w.pos.length()
 				if r > brink - 1 if way < 0 else r < n.position.length() + 2: gone = true; break
 			if not gone: stuck.append([i, "上" if way < 0 else "下", snappedf(at.length() - n.position.length(), .1), snappedf(w.pos.length() - n.position.length(), .1)])
 	print("%s: 縁から落ちて棚に乗った %d / 8、動けない %s" % [title, caught, stuck]); check(stuck.is_empty(), "落ちた棚から、上へも下へも行ける (%d か所の棚、動けない %s)" % [caught, stuck])
@@ -158,7 +157,7 @@ func cross(n: MeshInstance3D, kind: String, run_: bool) -> void:
 	var t := 0.0; var up_t := -1.0; var deep := 0.0; var hover := 0.0; var jerk := 0.0; var blind := 0; var air := 0; var stuck := 0.0; var last := w.pos; var seen_top := -1e9; var hidden := false; var from_eye := w.eye(p).origin
 	while t < 420:
 		var aim := top_dir if up_t < 0 else goal; var up := w.pos.normalized(); w.facing = (aim * w.pos.length() - w.pos).slide(up).normalized(); var was := w.pos
-		w.step(p, Vector2.ZERO, Vector2(0, 1), run_, false, STEP); t += STEP; frame += 1; up = w.pos.normalized(); var r := w.pos.length()
+		w.step(p, Vector2.ZERO, Vector2(0, 1), run_, STEP); t += STEP; frame += 1; up = w.pos.normalized(); var r := w.pos.length()
 		var hit := tri.intersect_ray(inv * (up * (r + 1.7)), inv.basis * -up); var top := (n.transform * (hit.position as Vector3)).length() if not hit.is_empty() else 0.0; var land := p.R + maxf(p.height(up), p.water(up) - p.sink(up)); var face := maxf(top, land); var tilt := (n.basis * (hit.normal as Vector3)).dot(up) if top > land else 1.0   # 面に垂直に測る。垂直に近い壁では、足が 1mm 離れただけでも、真下の面は何 cm も下にある
 		var skim := maxf(face, p.R + p.water(up) + .05) if run_ and face > p.R + p.water(up) - .75 else face   # 走れば水の上に立つ
 		var bath := 1.2 if kind in ["石灰棚", "熱水泉"] else 0.0   # 湯の深さ

@@ -3,7 +3,6 @@ extends "res://tests/enter.gd"
 func places() -> Array: return ["canyon", "void"]
 func sides() -> Array: return [0.0]
 func run() -> void: patience = 1.5; await super()
-func hows() -> Array: return ["歩", "走"]
 func level(at: Vector3) -> float: var d := at.normalized(); return p.R + p.deck(d, at.length())   # 道のまん中から見下ろした床
 func calm() -> void: while not p.grand._busy.is_empty(): OS.delay_msec(2); await process_frame
 func visit(mouth: Vector3, out: Vector3, path: Array) -> void:

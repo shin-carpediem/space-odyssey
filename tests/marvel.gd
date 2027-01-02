@@ -100,7 +100,7 @@ func walk() -> void:
 		_way = []; var out := n.basis.x.rotated(up0, i * TAU / 12 + .05); var from := (n.position + out * far).normalized(); var w := Walker.new(); w.place(from * (p.R + p.wade(from)), -out); var goal := (n.position + out.cross(up0) * (i % 3 - 1) * 25).normalized()
 		for f in 60 * 25:
 			if f < 60 * 14: w.facing = (goal * w.pos.length() - w.pos).slide(w.pos.normalized()).normalized()   # 中心を過ぎたら、そのまま向こうへ
-			var was := w.pos; var before := [w.grip != Vector3.ZERO, w.grounded, snappedf(w.rise, .1)]; go(w); w.step(p, Vector2.ZERO, Vector2(0, 1), true, f % 200 == 150, STEP); var up := w.pos.normalized(); var by := w.pos - was
+			var was := w.pos; var before := [w.grip != Vector3.ZERO, w.grounded, snappedf(w.rise, .1)]; go(w); w.step(p, Vector2.ZERO, Vector2(0, 1), true, STEP); var up := w.pos.normalized(); var by := w.pos - was
 			leap = maxf(leap, by.slide(up).length()); rise = maxf(rise, by.dot(up)); touched += int(w.grip != Vector3.ZERO)
 			trail.append([n.transform.affine_inverse() * w.pos, snappedf(p.rocks.under(up, w.pos.length()) - w.pos.length(), .01), n.transform.basis.inverse() * w.grip]); if trail.size() > 8: trail.pop_front()
 			if by.dot(up) > Footing.LIP + .05: tell("跳ね", i, f, was, w, before)
@@ -139,13 +139,13 @@ func wait() -> void:
 	var moved := 0.0; var sunk := 0; var held := 0; var up0 := n.position.normalized()
 	for i in 40:
 		var d := (n.position + n.basis.x.rotated(up0, i * 2.4) * (4 + i * 2.6)).normalized(); var w := Walker.new(); w.place(d * (p.R + p.wade(d)), n.basis.x); if hit(w.pos + d * .3, w.pos + d * 1.8): continue
-		w.grounded = true; for f in 5: w.step(p, Vector2.ZERO, Vector2.ZERO, false, false, STEP)
+		w.grounded = true; for f in 5: w.step(p, Vector2.ZERO, Vector2.ZERO, false, STEP)
 		var at := w.pos
 		for f in 60 * 180:
 			if go(w) == 0: held += 1; break   # 触れる手前で止まった。ここからは動かない
 			if f % 6: continue
-			w.step(p, Vector2.ZERO, Vector2.ZERO, false, false, STEP); moved = maxf(moved, w.pos.distance_to(at)); sunk += int(hit(w.pos + d * .3, w.pos + d * 1.8))
-		w.step(p, Vector2.ZERO, Vector2.ZERO, false, false, STEP); moved = maxf(moved, w.pos.distance_to(at)); sunk += int(hit(w.pos + d * .3, w.pos + d * 1.8))
+			w.step(p, Vector2.ZERO, Vector2.ZERO, false, STEP); moved = maxf(moved, w.pos.distance_to(at)); sunk += int(hit(w.pos + d * .3, w.pos + d * 1.8))
+		w.step(p, Vector2.ZERO, Vector2.ZERO, false, STEP); moved = maxf(moved, w.pos.distance_to(at)); sunk += int(hit(w.pos + d * .3, w.pos + d * 1.8))
 		for f in 60: turn([])   # 離れれば、また回る
 		check(n.get_meta("go") == 1.0, "離れると、また回る")
 	print("%s 待つ: 動いた %.2f 埋まり %d 止まった %d / 40" % [title, moved, sunk, held]); check(moved < .1 and sunk == 0, "立つ人は押されない (%.2f m、埋まり %d)" % [moved, sunk])
@@ -158,7 +158,7 @@ func top() -> void:
 		for i in range(0, faces.size(), 3):   # 上を向いた平らな面の真ん中
 			var a: Vector3 = q.at * faces[i]; var b: Vector3 = q.at * faces[i + 1]; var e: Vector3 = q.at * faces[i + 2]; var mid := (a + b + e) / 3; var up := mid.normalized(); var nor := (e - a).cross(b - a)
 			if nor.length() < 2 or nor.normalized().dot(up) < .97 or mid.length() < p.R + p.height(up) + 1 or absf(p.rocks.under(up, mid.length() + .2) - mid.length()) > .1: continue
-			var w := Walker.new(); w.place(mid, n.basis.x); w.grounded = true; for f in 120: go(w); w.step(p, Vector2.ZERO, Vector2.ZERO, false, false, STEP)
+			var w := Walker.new(); w.place(mid, n.basis.x); w.grounded = true; for f in 120: go(w); w.step(p, Vector2.ZERO, Vector2.ZERO, false, STEP)
 			worst = maxf(worst, w.pos.distance_to(mid)); stood += 1; c += 1; if c >= 8: break
 	print("%s 乗る: %d か所 ずれ %.2f" % [title, stood, worst]); check(stood == 0 or worst < .5, "乗ったまま動かない (%.2f m)" % worst)
 

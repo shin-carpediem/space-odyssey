@@ -52,4 +52,4 @@ func woods() -> void:
 
 func again() -> void:
 	title = "降りたすぐ後に呼ぶ"; await quiet(spot); await boarded(); await land(earth, spot); await secs(1); eq(g.bird.way, Bird.Way.LEAVE, "飛び去る途中"); var o := await called(); check(o[0] > 1 and o[1] < 1.6, "すぐ乗れる (一コマ %.2f m)" % o[1])
-	title = "跳んでいる間に呼ぶ"; await quiet(spot); press(KEY_SPACE, true); await secs(.4); press(KEY_SPACE, false); check(not g.walker.grounded, "宙にいる"); await called(.5)
+	title = "突き上げられて、宙にいる間に呼ぶ"; await quiet(spot); g.walker.rise = 8; g.walker.grounded = false; await secs(.4); check(not g.walker.grounded, "宙にいる"); await called(.5)

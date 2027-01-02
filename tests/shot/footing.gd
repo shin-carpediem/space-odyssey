@@ -52,7 +52,7 @@ func stay(p: Planet, n: MeshInstance3D) -> void:
 	if place == "登る":   # 先に一人で登らせて、中ほどの所と、つかんでいる壁を覚える
 		var w := Walker.new(); w.place(p.position + home, -out); var half := lerpf(home.length(), top.length(), .5)
 		for f in 60 * 40:
-			var me := w.pos - p.position; w.facing = (top - me).slide(me.normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, false, 1 / 60.0)
+			var me := w.pos - p.position; w.facing = (top - me).slide(me.normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, 1 / 60.0)
 			if w.grip and me.length() > from_.length(): from_ = w.pos - p.position; hand = w.grip
 			if hand and from_.length() > half: break
 		print("登り直す所: ふもとから %.1f m、頂まで %.1f m" % [from_.length() - home.length(), top.length() - from_.length()])

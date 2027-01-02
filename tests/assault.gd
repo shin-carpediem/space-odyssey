@@ -32,7 +32,6 @@ func pillar() -> void:
 		await secs(3); var far := here().distance_to(me); check(far > 1 and far < 12 and g.mode == g.Mode.WALK and g.walker.grounded, "当たっても倒れず、軽く押されるだけ %.1f m" % far); check(omens().is_empty() and beams().is_empty(), "済めば何も残らない")
 	title = "岩の層の攻め"; var f2 := await put("懸層岩", 130.0); f2.slam = 0; await frames(2); check(f2.slam > 10 and f2.brace > 0, "間をあけて攻める %.0f 秒" % f2.slam); await secs(4)
 	f2 = await put("懸層岩", 500.0); f2.slam = 0; await secs(1); check(f2.brace <= 0, "遠すぎる人は攻めない")
-	var up := here().normalized(); f2 = await put("懸層岩", 60.0); Assault._stomp(g, earth, f2); await secs(1.5); await tap(KEY_E); await secs(.15); g.struck(); check(said("見切り"), "ぎりぎりでかわすと見切り"); Engine.time_scale = 1; await secs(2)
 
 func fury() -> void:
 	title = "怒り"; var f := await put("懸層岩", 130.0); f.hp = f.row[5] * .4 + 1; g.monsters._hit(f, 5); check(f.rage and said("怒り狂った") and not f.leaving, "攻める巨体は、体力が4割を切ると怒り狂う"); f.held = 0; f.down = 0; f.slam = 0; await frames(3); check(f.slam < 11, "怒ると攻めの間が詰まる %.0f" % f.slam)
