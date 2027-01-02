@@ -28,7 +28,7 @@ class Glade:
 		floor_ = Grotto.mesh().surface_get_material(2)
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
-	super(game, planet, c, key); near = 5; wake_sec = 3.2; warn_sec = 3.4; quiet = .35; strike_sec = 2.4; open_sec = 3.6; rest_sec = 3.0; gone = 9.0
+	super(game, planet, c, key); near = 5; wake_sec = 3.2; warn_sec = 3.4; strike_sec = 2.4; open_sec = 3.6; rest_sec = 3.0; gone = 9.0
 	back = c.node.transform; into = back.affine_inverse(); room_ = Glade.new(c.node); var spots: Dictionary = c.node.mesh.get_meta("spots"); heart_ = spots.heart; _scatter(spots.pillars); _build()
 	_need = Prewarm.steps(Grotto.kit)
 # 初めて描く時に止まる物の見本。中へ入る前に、離れた所で一つずつ支度しておく (prewarm.gd)
@@ -123,7 +123,7 @@ func enter(what: String) -> void:
 		"wake": _sort(); _ring(heart_ + Vector3.UP * 12, .5, .5)
 		"warn":
 			_still(); turn += 1; move = ["barrel", ["drop", "barrel"][turn % 2], ["twin", "drop"][turn % 2], "barrel"][stage]; guns.clear(); drops.clear(); warn_sec = 3.4 if move != "drop" else 3.8; strike_sec = 1.7 if move == "barrel" else 1.7 + SECOND if move == "twin" else FALL + STEP * DROPS + .5
-			_sort(); if g: g.sound.spells.hit("strain", back * (heart_ + Vector3.UP * 12), p, 1.0, 3.4 / warn_sec)   # 長い前ぶれでは、低く長く
+			_sort(); if g: g.sound.spells.warn("strain", back * (heart_ + Vector3.UP * 12), p, 1.3, 3.4 / warn_sec)   # 長い前ぶれでは、低く長く
 		"open": _still()
 		"": _still(); guns.clear(); drops.clear(); move = ""
 func _still() -> void:

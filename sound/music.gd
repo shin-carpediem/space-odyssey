@@ -4,14 +4,13 @@ class_name Music extends Node
 # 頭から始まる時、開始用の曲 (OPENING) のある場所では、それが先に鳴り、終わりか join() で、戦いの曲の小節の頭へつながる
 # 曲は、相手に近づいた時に裏の糸で読み、離れたら放す。場所を足すには: 洞窟なら Cave.song に、遺構なら GUARD に、曲の名を書く
 const GUARD := {"石番兵": "stone", "氷晶兵": "ice", "鋼球兵": "steel"}   # 遺構の番人と、その石室の曲
-const LEVEL := 3.0           # 曲全体の大きさ (dB)。戦いでも技より小さい。技が鳴る間は、出口 (Music) がさらに下げる
+const LEVEL := 3.0           # 曲全体の大きさ (dB)。戦いでも技より小さい。相手が攻める間も、人が技を使う間も、下げない
 const KEEP := 60.0           # 離れてから、曲と続きの位置を持っておく秒
 const AGAIN := 30.0          # 離れてからこれより長くたてば、次に会った時は頭から (秒)
 const AWAY := 3.0            # 離れた時に、引いていく秒
 const BACK := .5             # 続きから鳴らす時に、戻る秒
 const LAST := {"stone": 57.5, "ice": 58.5, "steel": 57.5, "crystal_hall": 54.25, "canyon": 52.5, "void": 53.625, "gears": 58.5, "sky": 58.0, "lumen": 54.25}   # 全部で一度打って黙る小節の頭 (秒)。songs.py の型の、最後の x
 const OPENING := {"ice": [12.0, 6.0, .375], "stone": [22.5, 7.5, .625], "steel": [12.5, 7.5, .5], "canyon": [3.5, 6.5, .5], "void": [4.5, 6.5, .25], "crystal_hall": [7.0, 7.0, .25], "gears": [4.5, 7.5, .5], "sky": [10.0, 6.0, .5], "lumen": [7.0, 7.0, .25]}   # 開始用の曲のある場所: [戦いの曲の目盛りの上で始まる所, 長さ, 一拍] (秒)。足すと、つなぐ先の小節の頭
-const SHALLOW := .7          # 開始用の曲の間に、前ぶれで下げる先。ふだんは相手ごとに .05〜.35
 const RING := 1.2            # 倒した時、その一打から消えるまでの秒。次の音が入る前に消える
 const NEAR := 150.0          # 相手にこの近さで読み始める (m)
 var g: Game
@@ -37,12 +36,9 @@ func _exit_tree() -> void: _drop()
 # 相手の曲の名。なければ ""
 static func of(f: Monsters.Foe) -> String: return f.cave.song if f is Denizen else GUARD.get(f.kind, "")
 
-# 曲をひととき下げる。sec 秒のあいだ to (0〜1) にとどめ、fall 秒で下がり、back 秒で戻る。場所や敵の側から g.sound.music.hush(…) と呼ぶ
-#   攻めの前の止まり: hush(.8, .25)    倒れた瞬間に切る: hush(4, 0, .03)    倒した時に引いて、残る音を聞かせる: hush(6, 0, 1.5, 3)
+# 倒した時に、曲を引く。sec 秒のあいだ to (0〜1) にとどめ、fall 秒で下がり、back 秒で戻る。敵の側から g.sound.music.hush(…) と呼ぶ。攻めや技の間には使わない
+#   倒れた瞬間に切る: hush(4, 0, .03)    引いて、残る音を聞かせる: hush(6, 0, 1.5, 3)
 func hush(sec: float, to := 0.0, fall := .15, back := 1.5) -> void: _hush = [sec, to, maxf(fall, .01), maxf(back, .01)]
-
-# 攻めの前ぶれの間、毎コマ呼ぶ。開始用の曲が鳴っている間は、出会ってすぐの激しさを残すため、浅くだけ下げる
-func warn(to: float) -> void: hush(.2, to if _end == 0 else maxf(to, SHALLOW), .2)
 
 # 曲が鳴っていない秒。倒した時は、曲が消え、倒れる音も終わってから数える (それまでは 0)。まだ出会っていない時と、離れて曲が引いた後は 99 以上。鳴っている間と、引いている途中は -1
 func still() -> float: return -1.0 if level > 0 else _still

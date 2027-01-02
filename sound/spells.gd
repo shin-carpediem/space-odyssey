@@ -1,10 +1,10 @@
 class_name SpellSound extends Node
 # 技の音。技の振り付け (magic/) は、hit で「何が、どこで、どれだけ強く」だけを伝える。左右の位置、遠さ、同時に鳴る数、重なったときの大きさは、すべてここで決める。
-# 音の素は make.py の SPELLS。出口は Spell (default_bus_layout.tres): こもり、石室の響き、山の抑え。技は Cast を通ってから Spell へ出て、鳴る間は曲 (Music) を下げる。PLACE は Spell へじかに出て、曲を下げない
+# 音の素は make.py の SPELLS。出口は Spell (default_bus_layout.tres): こもり、石室の響き、山の抑え。相手の前ぶれ (warn) だけは Tell へ出て、曲の太鼓と重なる低い所を削り、技とは別に山を抑える。だから、重なっても、どちらも小さくならない。どれが鳴る間も、曲 (Music) は下げない
 const LEVEL := 5.0           # 技の全体の大きさ (dB)
 # 技の音と、違う形の数 (make.py の SPELLS と同じ)。1 なら一つきり
 const KINDS := {"cast": 3, "stab": 6, "last_stab": 1, "burst": 3, "crumble": 2, "flurry": 1, "fall": 1, "impact": 1, "pull": 1, "collapse": 1, "gather": 1, "crush": 1, "heave": 1, "squeeze": 3, "rift": 1, "shatter": 1, "swing": 1, "mend_rise": 1, "mend_flock": 2, "mend_set": 4, "mend_end": 1, "circle": 1, "push": 1, "wing": 4, "chime": 1, "chorus": 1, "toll": 1, "quake": 1, "surge": 1, "scrape": 1, "creak": 1, "rime": 1, "strain": 1, "drip": 5}
-const PLACE := ["chime", "chorus", "drip", "scrape", "creak", "rime", "strain"]   # その場所がずっと鳴らしている音は、戦いの間も鳴りやまないので、これで下げると、曲が埋もれたままになる。番人の前ぶれ (scrape から) は、番人の側が曲を下げる
+const LIFT := 24.0           # 前ぶれを、出口 (Tell) の抑えの手前で持ち上げる大きさ (dB)。鳴らし手は +3 dB までしか出せないので、その分を下げて渡す。抑えの pre_gain_db と同じ
 const MOST := 12             # 技の音が同時に鳴る数の上限
 const COMING := 10.0         # 隕石の唸り (fall) の中で、地に当たる秒。あとは余韻
 const SAME := 3              # 同じ音が重なる数の上限。剣だけは、余韻が短いので 5 まで
@@ -19,7 +19,7 @@ func _init(game: Game) -> void:
 	g = game
 	for n in KINDS: var a: AudioStreamWAV = load("res://sound/spell_%s.wav" % n); _made[n] = Sound.cut(a, KINDS[n]) if KINDS[n] > 1 else a
 	for i in MOST:   # 左右の位置だけを任せ、大きさと遠さは自分で決める
-		var p := AudioStreamPlayer3D.new(); p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED; p.attenuation_filter_db = 0; p.panning_strength = 2.4
+		var p := AudioStreamPlayer3D.new(); p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED; p.attenuation_filter_db = 0
 		add_child(p); _shots.append([p, null, Vector3.ZERO, 0.0, "", 0, null])
 
 func _process(dt: float) -> void:
@@ -32,7 +32,7 @@ func playing() -> int: return _shots.filter(func(s): return s[0].playing).size()
 func surround(airless: bool, hall: float) -> void:
 	var spell := AudioServer.get_bus_index(&"Spell"); var far: AudioEffectLowPassFilter = AudioServer.get_bus_effect(spell, 0)
 	far.cutoff_hz = 2600.0 if airless else 14000.0   # 空気がなくても、足の裏から伝わる
-	AudioServer.set_bus_effect_enabled(spell, 1, hall > .02); (AudioServer.get_bus_effect(spell, 1) as AudioEffectReverb).wet = .22 * hall
+	for n: Array in [[spell, 1], [AudioServer.get_bus_index(&"Tell"), 0]]: AudioServer.set_bus_effect_enabled(n[0], n[1], hall > .02); (AudioServer.get_bus_effect(n[0], n[1]) as AudioEffectReverb).wet = .22 * hall
 
 # 技の音を鳴らす。at は on の座標での位置 (on がなければ世界の座標)。force は強さで、枠が足りないときは強いものを残す。
 # late なら、大きな衝撃が遠くから、光より遅れて低く届く
@@ -43,17 +43,21 @@ func hit(what: String, at: Vector3, on: Node3D = null, force := 1.0, pitch := 1.
 		if wait > .02: get_tree().create_timer(wait, false).timeout.connect(func(): if on == null or is_instance_valid(on): _ring(what, at, on, force, pitch, dist)); return
 	_ring(what, at, on, force, pitch, dist)
 
+# 閉じた場所の相手の、攻めの前ぶれ。曲は下がらないので、force は、音の中心の帯で曲より大きくなるところまで上げておく
+func warn(what: String, at: Vector3, on: Node3D, force := 1.0, pitch := 1.0) -> void: _ring(what, at, on, force, pitch, (on.global_transform * at).distance_to(g.cam.global_position), 0, &"Tell")
+
 # from: 音の途中から鳴らすなら、その秒。いきなり始まらないよう、短く満ちてくる
-func _ring(what: String, at: Vector3, on: Node3D, force: float, pitch: float, dist: float, from := 0.0) -> void:
+func _ring(what: String, at: Vector3, on: Node3D, force: float, pitch: float, dist: float, from := 0.0, bus := &"Spell") -> void:
+	var tell := bus == &"Tell"; var weight := INF if tell else force   # 前ぶれは、技に押しのけられない
 	var same := _shots.filter(func(s): return s[0].playing and s[4] == what); var slot: Array
 	if same.size() >= (5 if what == "stab" else SAME): slot = same.reduce(func(a, b): return a if a[5] < b[5] else b)   # 同じ音が重なりすぎたら、いちばん古いものと入れ替える
 	else:
 		var free := _shots.filter(func(s): return not s[0].playing)
 		slot = free[0] if free else _shots.reduce(func(a, b): return a if a[3] < b[3] or a[3] == b[3] and a[5] < b[5] else b)
-		if not free and slot[3] > force: return
-	_count += 1; slot[1] = on; slot[2] = at; slot[3] = force; slot[4] = what; slot[5] = _count; _place(slot)
-	var p: AudioStreamPlayer3D = slot[0]; p.stop(); p.stream = _made[what]; p.pitch_scale = pitch; p.bus = &"Spell" if what in PLACE else &"Cast"
-	p.volume_db = LEVEL + linear_to_db(force * lerpf(1, .5, smoothstep(40, 900, dist)) / sqrt(1 + same.size() * .6))   # 続けて放っても積み上がらない
+		if not free and slot[3] > weight: return
+	_count += 1; slot[1] = on; slot[2] = at; slot[3] = weight; slot[4] = what; slot[5] = _count; _place(slot)
+	var p: AudioStreamPlayer3D = slot[0]; p.stop(); p.stream = _made[what]; p.pitch_scale = pitch; p.bus = bus; p.panning_strength = .8 if tell else 2.4   # 前ぶれは、片側へ寄せきると弱くなる
+	p.volume_db = LEVEL - (LIFT if tell else 0.0) + linear_to_db(force * lerpf(1, .5, smoothstep(40, 900, dist)) / sqrt(1 + same.size() * .6))   # 続けて放っても積み上がらない
 	if slot[6]: slot[6].kill(); slot[6] = null
 	if from > 0: var full := db_to_linear(p.volume_db); p.volume_linear = 0; slot[6] = p.create_tween(); slot[6].tween_property(p, "volume_linear", full, minf(.8, (COMING - from) * .4))
 	if what not in ["drip", "wing"]: var one: AudioStream = p.stream.get_stream(0) if KINDS[what] > 1 else p.stream; rest = maxf(rest, (one.get_length() - from) / pitch)   # 形がいくつもある音は、まとめての長さを持たない

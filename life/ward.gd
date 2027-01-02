@@ -6,7 +6,7 @@ class_name Ward extends Monsters.Foe
 const LIFE := 2600.0; const PART := LIFE / 3   # 三段に分ける
 const RECOIL := 2.5; const WARN := 1.9; const OPEN := 3.4; const REACH := 2.5   # のけぞり / 大技の前ぶれ / 隙 の秒数。大技が当たる半径
 const FALL := 4.2; const LINES := .75   # 崩れ落ちるまでの秒 / 番人がいるあいだの、壁の光の筋の明るさ
-const TELL := {"sentinel": "scrape", "prism": "rime", "orb": "creak"}; const QUIET := .35   # 前ぶれの音 / その間の、曲の大きさ
+const TELL := {"sentinel": ["scrape", 3.0], "prism": ["rime", 1.1], "orb": ["creak", 4.0]}   # 前ぶれの音と、その強さ
 const KIND := {"sentinel": 0, "prism": 1, "orb": 2}; const CHIP := {"sentinel": Color(.44, .39, .33), "prism": Color(.36, .55, .64), "orb": Color(.34, .35, .38)}   # 姿と、砕けて飛ぶかけらの色
 
 var g: Game; var p: Planet; var ruin: Node3D
@@ -99,7 +99,6 @@ func tick(q: Planet, me: Vector3, dt: float) -> void:
 			else: act = "open"; left = OPEN
 		elif act == "warn" and left < 0: _burst()
 		elif act == "open" and left < 0: act = ""; slam = 8.0
-	if act == "warn": g.sound.music.warn(QUIET)
 	var k := clampf(1 - left / WARN, 0, 1) if act == "warn" else 0.0
 	var tilt := -.30 * (1 - smoothstep(0, 1, _up))   # 構え: のけぞる → 腕を振り上げて伸び上がる → 打ち下ろす → 膝をつく
 	if act == "" and _up == 1:
@@ -128,7 +127,7 @@ func _shine(heat: float, lines: float, fall: float) -> void:
 
 # --- 大技 --- 前ぶれの光る裂け目が床を走り、そのとおりの所から突き上がる (鋼の番人は、天井から刃が降る)。裂け目のあいだに立てばよい。場所はどれも石室の座標
 func _warn(me: Vector3) -> void:
-	g.sound.spells.hit(TELL[row[1]], heart(), p); act = "warn"; left = WARN; held = 0; moves += 1; _spots = []; _clear_sign(); var to := ruin.basis.inverse()
+	g.sound.spells.warn(TELL[row[1]][0], heart(), p, TELL[row[1]][1]); act = "warn"; left = WARN; held = 0; moves += 1; _spots = []; _clear_sign(); var to := ruin.basis.inverse()
 	var a := to * (pos - home); a.y = Crypt.FLOOR; var b := to * (me - home); b.y = a.y; var d := b - a; var far := d.length(); d = d.normalized() if far > .5 else Vector3.BACK; var lines := []
 	match row[1]:
 		"sentinel":   # 番人の足もとから、扇に五本
@@ -160,7 +159,6 @@ func _clear_sign() -> void:
 	if _sign: _sign.queue_free(); _sign = null
 
 func _burst() -> void:
-	g.sound.music.hush(0, 1, .2, .05)   # 攻めが出た瞬間に、曲が戻る
 	act = "open"; left = OPEN; _wound = false; var drop: bool = row[1] == "orb"; var spots := _spots; var glow := _sign; _sign = null; var col := Fx.tone(Color(row[3]))
 	Fx.flow(glow, func(q): Fx.put(glow, "heat", 1 - q); Fx.put(glow, "col", col * (1 - q)), .7).tween_callback(glow.queue_free)   # 床の光は、番人が消えても残って薄れる。番人の持ち物 (row など) を中で読むと、消えた番人を読んで、ゲームごと落ちる
 	var mesh: Mesh = {"sentinel": Fx._keep("ward_pillar", func(): return Relic.drum([[1.0, -.5, 0, 0], [.95, -.2, .5, 0], [.8, .1, .6, 0], [.72, .32, .8, .2], [.45, .44, 1, .6], [.01, .5, 0, .6]], 8, .35, Vector3.ONE * 7)), "prism": Fx._keep("ward_spike", func(): return Shape.cyl(0, 1, 1, 6))}.get(row[1], Fx._keep("ward_blade", func(): return Relic.drum([[.01, -.5, 0, 0], [.8, -.34, .1, 0], [1.0, .12, .1, 0], [.55, .3, .2, 0], [.01, .5, 0, 0]], 4, .1, Vector3.ONE)))

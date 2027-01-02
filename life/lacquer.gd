@@ -18,7 +18,7 @@ var aim := 0.0                             # 表の向いている角 (足場の
 var fold := .75; var tilt := 0.0; var _high := 0.0; var heat := 0.0; var show_ := 0.0; var creases := Vector3.ZERO; var flash := 0.0; var _me := Vector3.ZERO; var _spun := 0.0; var _flip := 0.0; var _melt := 0.0; var _way2 := 1.0; var _light := MeshInstance3D.new(); var _bits: CPUParticles3D   # _flip: ひるがえった角 (PI で鏡がこちら) / _way2: 帯の進む側
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
-	super(game, planet, c, key); near = 20; wake_sec = 3.4; warn_sec = 3.2; quiet = .35; strike_sec = 1.7; open_sec = 4.6; rest_sec = 2.6; gone = 11.0
+	super(game, planet, c, key); near = 20; wake_sec = 3.4; warn_sec = 3.2; strike_sec = 1.7; open_sec = 4.6; rest_sec = 2.6; gone = 11.0
 	var sky: Aloft = c.node; back = sky.transform * Aloft.on(Aloft.FIELD); into = back.affine_inverse(); floor_ = sky.arena_skin()
 	body.mesh = Fx._keep("lacquer", _weave); _m = _skin(sky.turn()); body.material_override = _m; body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; body.custom_aabb = AABB(Vector3(-50, -5, -50), Vector3(100, 60, 100))
 	add_child(body); body.transform = transform.affine_inverse() * back
@@ -66,7 +66,7 @@ func enter(what: String) -> void:
 	match what:
 		"wake": aim -= PI; _flip = PI; _sound("push", .8, 1.5)
 		"warn":
-			turn += 1; var far := Vector2(_me.x, _me.z).length(); move = "spin" if turn % 2 == 0 and far < OUT + 4 else "sweep"; strike_sec = WAIT + SWEEP + .3 if move == "sweep" else 1.7; aim = atan2(_me.x, _me.z); _spun = 0; _flip = 0; _sound("gather", .8, 1.3)
+			turn += 1; var far := Vector2(_me.x, _me.z).length(); move = "spin" if turn % 2 == 0 and far < OUT + 4 else "sweep"; strike_sec = WAIT + SWEEP + .3 if move == "sweep" else 1.7; aim = atan2(_me.x, _me.z); _spun = 0; _flip = 0; g.sound.spells.warn("gather", back * (_along() * 15), p, 5.0, 1.3)
 			if move == "sweep": _way2 = -_way2; for q in [["band", Vector4(sin(aim), cos(aim), ZONE, LONG)], ["ring", Vector4.ZERO]]: floor_.set_shader_parameter(q[0], q[1])
 			else: floor_.set_shader_parameter("band", Vector4.ZERO); floor_.set_shader_parameter("ring", Vector4(NEAR_IN, OUT, 0, 0))
 		"strike": _sound("push" if move == "sweep" else "swing", 1.0, 1.9 if move == "sweep" else .7)

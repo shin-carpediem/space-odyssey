@@ -69,18 +69,18 @@ func vanish() -> void:
 		await secs(.7); check(not is_instance_valid(glow), "床の光は消え終わる")
 
 func fight(k: String) -> void:
-	title = "番人 " + k; await rouse(k); g.walker.pos = p.position + at(30); var n0 := 0; var seen := []; var warned := 0.0; var last := -9.0; var t := 0.0; var most := 0; var said := []; var m: Music = g.sound.music; var low := 1.0
+	title = "番人 " + k; await rouse(k); g.walker.pos = p.position + at(30); var n0 := 0; var seen := []; var warned := 0.0; var last := -9.0; var t := 0.0; var most := 0; var said := []; var m: Music = g.sound.music; var low := 1.0; var loud := 1.0
 	var ear := func(what: String, at_: Vector3) -> void: said.append([what, at_.distance_to(p.to_global(w.heart()))])
 	g.sound.spells.rang.connect(ear)
 	while is_instance_valid(w) and w.dying < 0 and t < 60:
 		await frames(1); t += 1 / 60.0
 		if not is_instance_valid(w): break
 		if seen.is_empty() or seen[-1] != [w.stage, w.act]: seen.append([w.stage, w.act])
-		low = minf(low, m._hush[1]) if w.act == "warn" else low; if w.act == "open" and w.left > Ward.OPEN - .1: eq(m._hush[1], 1.0, "攻めが出た瞬間に、曲が戻る")
+		low = minf(low, m.dip); if m.level == 1: loud = minf(loud, m.player.volume_linear / db_to_linear(Music.LEVEL))
 		if w.act == "warn": warned += 1 / 60.0; most = maxi(most, w._spots.size()); if warned < .1: check(w._sign != null and w._spots.size() >= 6, "大技の前に、床の裂け目が当たる所を知らせる")
 		if not w.sealed() and t - last > .5: last = t; n0 += 1; g.monsters._hit(w, 1e6, n0); g.monsters._hit(w, 1e6, n0)   # 一度の技が何度当たっても、一段だけ
-	seen.append([w.stage, ""]); g.sound.spells.rang.disconnect(ear); said = said.filter(func(q): return q[0] in Ward.TELL.values())
-	check(said.size() == w.moves and said.all(func(q): return q[0] == Ward.TELL[w.row[1]] and q[1] < 2), "前ぶれごとに、番人の所から、その体の音が一度鳴る %s" % [said]); check(low in [Ward.QUIET, Music.SHALLOW], "その間は、曲が引く %.2f。開始用の曲の間は、浅く" % low)
+	seen.append([w.stage, ""]); g.sound.spells.rang.disconnect(ear); said = said.filter(func(q): return Ward.TELL.values().any(func(v): return v[0] == q[0]))
+	check(said.size() == w.moves and said.all(func(q): return q[0] == Ward.TELL[w.row[1]][0] and q[1] < 2), "前ぶれごとに、番人の所から、その体の音が一度鳴る %s" % [said]); check(low == 1 and loud > .99, "前ぶれでも、攻めでも、人の技でも、曲は下がらない %.2f %.2f" % [low, loud])
 	eq(seen.map(func(q): return q[0]).reduce(func(a, q): return a if a[-1] == q else a + [q], [0]), [0, 1, 2, 3], "殻は三段の順に砕ける")
 	eq(w.moves, 2, "倒れるまでに、砕けるたび大技を見せる"); check(warned / 2 > 1.5, "前ぶれは避けられる長さ %.1f 秒" % (warned / 2))
 	check(t > 6 and t < 20, "長引かない %.1f 秒" % t)

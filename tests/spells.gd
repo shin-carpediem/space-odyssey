@@ -97,9 +97,10 @@ func mending() -> void:
 func pile() -> void:
 	title = "重ねる"
 	var cap := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Spell"), 2) as AudioEffectHardLimiter; check(cap != null and cap.ceiling_db <= -6, "技だけで山を抑える")
-	var duck := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Music"), 0) as AudioEffectCompressor; var at: Vector3 = g.walker.pos - earth.position; g.sound.spells.hit("flurry", at, earth); g.sound.spells.hit("chorus", at, earth)
-	var exit := func(n: String) -> StringName: return g.sound.spells._shots.filter(func(s): return s[4] == n and s[0].playing)[0][0].bus
-	eq([exit.call("flurry"), exit.call("chorus"), duck.sidechain, AudioServer.get_bus_send(AudioServer.get_bus_index(&"Cast"))], [&"Cast", &"Spell", &"Cast", &"Spell"], "曲を下げるのは技だけで、水晶の音では下げない")
+	var at: Vector3 = g.walker.pos - earth.position; var song := AudioServer.get_bus_index(&"Music"); var exits := range(AudioServer.bus_count).map(func(i): return AudioServer.get_bus_name(AudioServer.get_bus_index(AudioServer.get_bus_send(i))) if i else "")
+	eq([AudioServer.get_bus_effect_count(song), AudioServer.get_bus_volume_db(song), exits[song]], [0, 0.0, "Master"], "技が鳴っても、曲の出口は下がらない"); check(g.sound.spells._shots.all(func(s): return s[0].bus == &"Spell"), "技は、みな同じ出口")
+	g.sound.spells.warn("creak", at, earth, 4.0); var tell: Array = g.sound.spells._shots.filter(func(s): return s[0].bus == &"Tell"); var lift := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Tell"), 2) as AudioEffectHardLimiter
+	check(tell.size() == 1 and tell[0][0].volume_db <= 3, "前ぶれは別の出口。鳴らし手の上限 (+3 dB) で頭打ちにならない"); eq(lift.pre_gain_db, SpellSound.LIFT, "下げて渡した分を、出口で持ち上げる")
 	var vol := Settings.volume; Settings.volume = 1; g.heavens.rain = 1; await secs(2); var most := 0; var same := 0; var peak := -99.0
 	for i in 600:
 		if i % 12 == 0: cast(["万剣降臨", "光矢奔流", "暗黒太陽崩壊", "次元断裂", "天断大刃", "千樹縛鎖", "岩塊崩落"][i / 12 % 7])

@@ -1,7 +1,7 @@
 class_name Sound extends Node
 # 音。まわりの様子を毎コマ読んで、それぞれの音の大きさをゆっくり動かす。音の素は sound/make.py が作る。
 # どの音も 0 から満ち、0 へ引いてから止まる。風は強まっては凪ぐ。凪の間も、風と葉ずれをごく小さく残す (CALM)。
-# 出口 (default_bus_layout.tres): Out = 外の音、Step = 足音 (石室では響く)、Spell = 技と、水晶のように場所が鳴らす音 (重なっても、ここで山を抑える)、Cast = そのうち技だけ、Music = 閉じた場所の曲 (Cast が鳴る間は下がる)、Master = 全体。山は抑える
+# 出口 (default_bus_layout.tres): Out = 外の音、Step = 足音 (石室では響く)、Spell = 技と、水晶のように場所が鳴らす音 (重なっても、ここで山を抑える)、Tell = 閉じた場所の相手の前ぶれ、Music = 閉じた場所の曲、Master = 全体。山は抑える
 
 # 全体の大きさ (dB)。環境音と足音の釣り合いは、この二つだけで決める (技は spells.gd の LEVEL)。上げ下げするときは、山の抑え (default_bus_layout.tres の二つの ceiling_db) も同じだけ動かす
 const AROUND := 12.0
