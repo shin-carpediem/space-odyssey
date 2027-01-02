@@ -81,6 +81,9 @@ func hands() -> void:
 		if not far: check(a._dir(q).distance_to(d) < .002, "画面の場所と、地面の向きが行き来できる %s" % [[lat, lon]])
 		elif p.natural_height(d) > p.sea + 4: check(false, "地図からはみ出す陸がある %s" % [[lat, lon]])
 	check(a._spots.all(func(q: Vector2) -> bool: return box.has_point(q)), "印は、みな地図の中"); check(a._put(Whorl.heart()).distance_to(box.get_center()) < .1, "渦の中心が、地図のまん中"); var up: Vector3 = Whorl.heart(); check(a._put((up + Vector3.UP * .1).normalized()).y < a._put(up).y - 5, "北が上"); check(a._put((up + up.cross(Vector3.DOWN) * .1).normalized()).x > a._put(up).x + 5, "東が右 (裏返しでない)"); await tap(KEY_M)
+	title = "地図の後ろ"; await tap(KEY_M); await frames(3); check(root.disable_3d, "地図が出ている間は、見えない 3D を描かない"); a.aimed = true; a.at = a._spots[0]; a._snap(); var odd := []
+	for i in 90: await frames(1); if root.disable_3d == Ahead.asking() or g.cam.cull_mask != Ahead.LAYER: odd.append(i)
+	check(odd.is_empty() and not a._land.is_empty(), "描くのは、行き先の描き方を頼む板だけ %s" % [odd]); check(a._land == Travel.city(p, a.marks[0][3]), "コマを分けて探しても、立つ所は同じ"); await tap(KEY_M); await frames(1); check(not root.disable_3d and g.cam.cull_mask == 0xFFFFF, "閉じれば、また描く")
 	title = "海を指す"; var wet := ocean(p); await tap(KEY_M); a.aimed = true; a.at = a._put(wet); a._snap(); check(a.pick == -1, "印のない海"); var off := a._ring; await secs(1.2); check(not a._land.is_empty() and a._ring.distance_to(a._put(a._land[0].normalized())) < 2 and a._ring.distance_to(off) > 3, "決める前に、輪が岸へ寄る %.0f px" % a._ring.distance_to(off))
 	var shore: Vector3 = a._land[0]; a.go(); await until(func(): return g.mode == g.Mode.WALK, 20); check(here().distance_to(shore) < 15, "輪の所に立つ %.1f m" % here().distance_to(shore))
 	title = "パッド"; await push(JOY_BUTTON_BACK); check(a.visible, "VIEW で開く"); var i: int = a.marks.find_custom(func(m): return m[1] == Names.of("シドニー")); var n := 0
