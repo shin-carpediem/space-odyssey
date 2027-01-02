@@ -99,7 +99,7 @@ func tick(q: Planet, me: Vector3, dt: float) -> void:
 			else: act = "open"; left = OPEN
 		elif act == "warn" and left < 0: _burst()
 		elif act == "open" and left < 0: act = ""; slam = 8.0
-	if act == "warn": g.sound.music.hush(.2, QUIET, .2)
+	if act == "warn": g.sound.music.warn(QUIET)
 	var k := clampf(1 - left / WARN, 0, 1) if act == "warn" else 0.0
 	var tilt := -.30 * (1 - smoothstep(0, 1, _up))   # 構え: のけぞる → 腕を振り上げて伸び上がる → 打ち下ろす → 膝をつく
 	if act == "" and _up == 1:
