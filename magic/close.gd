@@ -55,8 +55,11 @@ class Act extends Node3D:
 func _act(n: Nook, at: Transform3D, sec: float, busy := true) -> Act:
 	var a := Act.new(at, sec); n.p.add_child(a); if busy: a.add_to_group("spell")
 	return a
+# 石と氷の描き方を、種類ごとの小さな物に分ける。一つのまま組み立てると、初めて描く時に 0.6 秒ほど止まる。計算は同じ
+static func _stone(kind: int, q := {}) -> ShaderMaterial:
+	var m := Shape.shader("close", q); m.shader = Fx._keep("close %d" % kind, func() -> Shader: return Prewarm._with(m.shader.code.replace("uniform int kind=0;", "const int kind=%d;" % kind), "")); return m
 func _skin(a: Act, n: Nook, kind: int, more := {}) -> ShaderMaterial:
-	var m := Shape.shader("close", n.stuff.look().merged({"kind": kind, "into": n.hall.global_transform.affine_inverse() if n.hall else Transform3D(a.global_basis.orthonormalized(), a.global_position).affine_inverse()}).merged(more, true)); a.skins.append(m); return m
+	var m := _stone(kind, n.stuff.look().merged({"into": n.hall.global_transform.affine_inverse() if n.hall else Transform3D(a.global_basis.orthonormalized(), a.global_position).affine_inverse()}).merged(more, true)); a.skins.append(m); return m
 static func _many(to: Node3D, mesh: Mesh, skin: Material, rows: Array, count := 0) -> MultiMesh:   # rows: [形, 値, 色]
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = maxi(rows.size(), count); mm.visible_instance_count = rows.size()
 	for i in rows.size(): _row(mm, i, rows[i])
@@ -284,8 +287,8 @@ static func _flake() -> ArrayMesh:   # 割り肌の薄い石。先は尖り、�
 	return _solid(f, v)
 static func _pipe() -> ArrayMesh: return _rings(range(41).map(func(i: int) -> Array: return [1.0, i / 40.0]), 14)
 
-# 初めて放つ時に止まらないための見本 (prewarm.gd)。描き方は三つだけ
+# 初めて放つ時に止まらないための見本 (prewarm.gd)。石と氷は、種類ごとに描き方が違う。形の並びはどれも同じ
 static func kit() -> Node3D:
-	var top := Node3D.new(); _many(top, _rock(), Shape.shader("close", {"kind": 3}), [[Transform3D(), Color(), Color()]])
+	var top := Node3D.new(); for kind in 6: _many(top, _rock(), _stone(kind), [[Transform3D(), Color(), Color()]])
 	for q: Array in [[BoxMesh.new(), "close_mark"], [_pipe(), "close_water"]]: var m := MeshInstance3D.new(); m.mesh = q[0]; m.material_override = Shape.shader(q[1]); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; top.add_child(m)
 	return top

@@ -11,7 +11,7 @@ func pick(name: String) -> void: g.magic.settle(); g.magic.current = g.magic.inn
 
 func shelves() -> void:
 	title = "棚の入れかえ"; var m := g.magic; eq(m.shelf().size(), 9, "外では九つ"); m.current = m.spells[7]
-	var need := Prewarm.steps(Close.kit).map(func(s): return s[0]); check(need.all(func(k): return g.prewarm._done.has(k) or g.prewarm._side.any(func(s): return s[0] == k)), "近づくと、描き方の支度を頼む")
+	var need := Prewarm.steps(Close.kit).map(func(s): return s[0]); check(need.all(func(k): return g.prewarm._done.has(k) or g.prewarm._side.any(func(s): return s[0] == k)), "近づくと、描き方の支度を頼む"); eq(range(6).filter(func(i): return not Close._stone(i).shader.code.contains("const int kind=%d;" % i)), [], "石と氷の描き方は、種類ごとに分けて小さくしてある")
 	await stand(at(20)); await frames(3); eq(m.shelf().map(func(s): return s.name), NAMES, "中では、この三つだけ"); check(m.current in m.inner, "選んでいる技も、中の技"); check(m.turn < 1, "絵は静かに替わる"); await secs(.7); eq(m.turn, 1.0, "替わり終わる")
 	for i in 3: m.choose(i); eq(m.current.name, NAMES[i], "%d で選べる" % (i + 1)); eq(g.hud.spell_at(g.hud.spell_rect(i, 0).get_center()), m.inner[i], "絵に触れて選べる")
 	eq(Resume.pack(g).spell, m.spells[7].name, "途中の控えには、外で選んだ技を残す"); var was := m.casts; var stood := g.walker.pos
