@@ -1,6 +1,6 @@
 extends RefCounted
 # 野に無作為に立ち、ぐるりと見回す。遠くに気になるものが見えるかを数えるため。 ARGS='ON=地球&N=10' tests/shot/run.sh afar 600   SKIP=5 なら6か所目から。場所はいつも同じ
-# 一か所に四枚 (北から右回り)。巨体は出さない (たまにしか出ないので、当てにできない)。AT=緯度,経度 なら、その一か所だけ
+# 一か所に四枚 (北から右回り)。巨体は出さない (たまにしか出ないので、当てにできない)。AT=緯度,経度;… なら、その所だけ
 var t: ShotStage; var g: Game
 
 func run(stage: ShotStage) -> void:
@@ -20,7 +20,7 @@ func run(stage: ShotStage) -> void:
 		return
 	for n in t.arg("ON", "地球").split(","):
 		var p := t.planet(n); var spots := wild(p, int(t.arg("N", "2")))
-		if t.arg("AT") != "": var at := t.arg("AT").split_floats(","); spots = [Planet.latlon(at[0], at[1])]
+		if t.arg("AT") != "": spots.assign(Array(t.arg("AT").uri_decode().split(";")).map(func(q: String) -> Vector3: var at := q.split_floats(","); return Planet.latlon(at[0], at[1])))
 		if t.arg("TO") != "":   # 名所 TO へ向かう道すがら: 一つ目の場所から見て、残りが 300m、130m の所。どれも名所の空を向く
 			var w: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == t.arg("TO"))[0]; var goal := w.position.normalized(); var from: Vector3 = spots[int(t.arg("SKIP", "0"))]; var far := from.angle_to(goal) * p.R
 			for m in [far, 300.0, 130.0]:

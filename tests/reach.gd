@@ -95,7 +95,11 @@ func outer(at: Vector3, place_: String) -> void:
 	for i in spots.size():
 		await place(spots[i]); check(await until(func(): return g.monsters.list.any(func(q): return q.ward == key), 30), "相手が中にいる"); f = g.monsters.list.filter(func(q): return q.ward == key)[0]
 		if f is Denizen: await until(func(): return f.prepared(), 60)
-		f.asleep = false; fresh(); await look(f.heart()); var see := ruin != null and i == 1; check(f.open_to(eye()) == see, "見通せるか %s" % see); check(g.magic.nook == null, "閉じた場所の外にいる")
+		f.asleep = false; fresh(); await look(f.heart()); var see := ruin != null and i == 1
+		if see: for z in [50, 44, 38]:   # 入口の前の地面が坂なら、敷居ごしに中が見える所まで寄る
+			if f.open_to(eye()): break
+			await place(ruin.position + ruin.basis.z * z); await look(f.heart())
+		check(f.open_to(eye()) == see, "見通せるか %s" % see); check(g.magic.nook == null, "閉じた場所の外にいる")
 		if see:   # 光矢奔流だけでも、正面からは届く
 			g.magic.settle(); g.magic.current = g.magic.spells.filter(func(s): return s.name == "光矢奔流")[0]; g.magic._chain_t = 0; g.magic.cast(); for k in 300: await process_frame
 			check(f.hp < f.LIFE or f.dying >= 0, "光矢奔流が外から届く (%.0f)" % f.hp); await sweep_(); fresh()
