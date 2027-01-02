@@ -207,9 +207,12 @@ func _come(p: Planet, up: Vector3) -> bool:
 	if ripe == "": return false   # まだ探している
 	if late != p:
 		if ripe == VAST and not _scout(p, up) or ripe == Peel.KIND and not _roam(p, up): return false
+		if ripe == Peel.KIND and _plan.land and not _prepared(): return false   # 支度が多く、選んでから出番までには終わらない。終わらないまま出ると、立ち上がる時に、残りをみな組み立てて何秒も止まる
 		if _plan.land != null if ripe == Peel.KIND else _site != Vector3.ZERO if ripe == VAST else Haunts.here(p, up, ripe): return true
 		ripe = ""; _plan = null; _ripen(p, up); return ripe != "" and g.prewarm.ready(_need)
-	return (g.prewarm.ready(_need) or wait < -AHEAD) and (ripe != VAST or _scout(p, up)) and (ripe != Peel.KIND or _roam(p, up))
+	return _prepared() and (ripe != VAST or _scout(p, up)) and (ripe != Peel.KIND or _roam(p, up))
+# 支度が済んだか。済まなくても、待ちきれなくなったか
+func _prepared() -> bool: return g.prewarm.ready(_need) or wait < (-Peel.LATE if ripe == Peel.KIND else -AHEAD)
 # 捲土の居場所。待つ間に人が動いていたら、いまの所のまわりで探し直す。済んだら true
 func _roam(p: Planet, up: Vector3) -> bool:
 	if not _plan or _plan.p != p or _plan._ok and _plan.land.done >= _plan.land.map.size() and not _plan.fits(up): _plan = Peel.Survey.new(p, up)
