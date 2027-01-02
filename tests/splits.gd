@@ -55,7 +55,7 @@ func volume(q: Mesh) -> float:
 func town() -> void:
 	title = "街"
 	for c in earth.cities.slice(0, 3): w.strike(c.origin(), 200)
-	await calm(); check(w.hosts.keys().all(func(k): return k.split(":")[2] in ["wonder", "ruin"]), "街の建物は、載らない")
+	await calm(); check(w.hosts.keys().all(func(k): return k.split(":")[2] in ["wonder", "ruin", "bluff"]), "街の建物は、載らない")
 
 func crystal() -> void:
 	title = "水晶の柱"; var p := planet("エウロパ")

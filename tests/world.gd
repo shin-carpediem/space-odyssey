@@ -186,7 +186,7 @@ func run() -> void:
 	var bays := ["ハロン湾", "キリマンジャロ", "パムッカレ"].map(func(k): return Whorl.spot(k)); var shaped := func(d: Vector3) -> bool: return bays.any(func(b): return d.distance_to(b) * p.R < 290)   # 口の前の地面は、物に合わせてある (world/ridges.py の shore、world/pamukkale.gd の Under)
 	var carved_n := 0; var high := 0; var wrong := 0; var where := []; var tops := 0; var fell := 0.0
 	for i in 60000:
-		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var gone := p._untrod(d); var was := p._plain_height(d) - gone; var deep := p.cut(d) - gone - Falls.dug(p, d, p.worn(d))   # gone: 街の敷地が野山へ戻った分
+		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var gone := p._untrod(d); var was := p._plain_height(d) - gone; var deep := p.cut(d) - gone - Falls.dug(p, d, p.worn(d)); for b in p.bluffs: deep += b.lift(d)   # gone: 街の敷地が野山へ戻った分。断崖の裏は、上げてある (tests/bluff.gd)
 		if p.pits.any(func(q): return q.deep(d, p.R + was) > 0): continue   # 空洞の下は、氷に隠れる所だけを掘る (tests/grotto.gd)
 		if (was < 18 and deep > .5 or deep < 0 or was - deep < 16 and deep > .5) and not shaped.call(d): wrong += 1; where.append([rad_to_deg(asin(d.y)), rad_to_deg(atan2(-d.z, d.x)), was, deep].map(func(v): return snappedf(v, .1)))   # 平野と海辺は元のまま
 		if was < 110: continue
