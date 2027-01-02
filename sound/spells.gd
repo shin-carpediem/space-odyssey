@@ -3,7 +3,7 @@ class_name SpellSound extends Node
 # 音の素は make.py の SPELLS。出口は Spell (default_bus_layout.tres): こもり、石室の響き、山の抑え。技は Cast を通ってから Spell へ出て、鳴る間は曲 (Music) を下げる。PLACE は Spell へじかに出て、曲を下げない
 const LEVEL := 5.0           # 技の全体の大きさ (dB)
 # 技の音と、違う形の数 (make.py の SPELLS と同じ)。1 なら一つきり
-const KINDS := {"cast": 3, "stab": 6, "last_stab": 1, "burst": 3, "crumble": 2, "flurry": 1, "fall": 1, "impact": 1, "pull": 1, "collapse": 1, "gather": 1, "crush": 1, "heave": 1, "squeeze": 3, "rift": 1, "shatter": 1, "swing": 1, "mend_rise": 1, "mend_flock": 2, "mend_set": 4, "mend_end": 1, "circle": 1, "push": 1, "wing": 4, "chime": 1, "chorus": 1, "toll": 1}
+const KINDS := {"cast": 3, "stab": 6, "last_stab": 1, "burst": 3, "crumble": 2, "flurry": 1, "fall": 1, "impact": 1, "pull": 1, "collapse": 1, "gather": 1, "crush": 1, "heave": 1, "squeeze": 3, "rift": 1, "shatter": 1, "swing": 1, "mend_rise": 1, "mend_flock": 2, "mend_set": 4, "mend_end": 1, "circle": 1, "push": 1, "wing": 4, "chime": 1, "chorus": 1, "toll": 1, "quake": 1, "surge": 1}
 const PLACE := ["chime", "chorus"]   # その場所がずっと鳴らしている音。戦いの間も鳴りやまないので、これで下げると、曲が埋もれたままになる
 const MOST := 12             # 技の音が同時に鳴る数の上限
 const COMING := 10.0         # 隕石の唸り (fall) の中で、地に当たる秒。あとは余韻
