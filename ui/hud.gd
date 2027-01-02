@@ -105,13 +105,21 @@ func text(ci: Control, p: Vector2, t: String, size := 17, col := Color.WHITE, ce
 	if center: p.x -= font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2
 	if edge: ci.draw_string_outline(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, .85 * col.a))
 	ci.draw_string(font, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	var ruby := Names.ruby(t); if ruby == "": return   # 造語の名には、まん中の上に小さくふりがな
+	var z := _ruby(size); if listening: drawn.append(ruby)
+	p += Vector2((_wide(t, size) - _wide(ruby, z)) / 2, -size)
+	ci.draw_string_outline(font, p, ruby, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 4, Color(0, 0, 0, .85 * col.a))   # 小さいので、いつも縁取る
+	ci.draw_string(font, p, ruby, HORIZONTAL_ALIGNMENT_LEFT, -1, z, col)
 
-func width(t: String, size: int) -> float: return font.get_string_size(Controls.glyphs(t), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+func _wide(t: String, size: int) -> float: return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+static func _ruby(size: int) -> int: return maxi(roundi(size * .62), 11)
+func width(t: String, size: int) -> float: return maxf(_wide(Controls.glyphs(t), size), _wide(Names.ruby(t), _ruby(size)))
+static func lift(t: String, size: int) -> float: return _ruby(size) if Names.ruby(t) else 0.0   # ふりがなのぶん、板を上へ伸ばす高さ
 
 # 板を敷いた中央寄せの文字
 func caption(p: Vector2, t: String, size: int, col := Color.WHITE) -> void:
-	var w := width(t, size)
-	c.draw_rect(Rect2(p.x - w / 2 - 12, p.y - size - 1, w + 24, size * 1.45), Color(PLATE, PLATE.a * col.a))
+	var w := width(t, size); var up := lift(t, size)
+	c.draw_rect(Rect2(p.x - w / 2 - 12, p.y - size - 1 - up, w + 24, size * 1.45 + up), Color(PLATE, PLATE.a * col.a))
 	text(c, p, t, size, col, true)
 
 # 名札をひとつ頼む。far はこれより遠いといちばん淡くなる距離。出すかどうかは _draw_marks がまとめて決める
@@ -130,15 +138,15 @@ func _draw_marks() -> void:
 		if (held or way > 0) and Rect2(Vector2.ZERO, c.size).has_point(s): o.append([off + m[4] * .3 - (.15 if held else 0.0) + (0.0 if way > 0 else 9.0), m, s, a, way])   # 見えている名札を優先し、入れ替わりでちらつかせない
 	o.sort_custom(func(x, y): return x[0] < y[0])
 	for q in o:
-		var m: Array = q[1]; var s: Vector2 = q[2]; var w := width(m[2], SMALL) + 24
-		var box := Rect2(s.x - w / 2, s.y - 38, w, 46)
+		var m: Array = q[1]; var s: Vector2 = q[2]; var w := width(m[2], SMALL) + 24; var up := lift(m[2], SMALL)
+		var box := Rect2(s.x - w / 2, s.y - 38 - up, w, 46 + up)
 		if taken.any(func(t): return t.intersects(box)): continue
 		var now := minf(was.get(m[0], 0.0) + _dt * 5 * q[4], 1)
 		if now <= 0: continue
 		taken.append(box); _seen[m[0]] = now
 		var col := Color(m[3], q[3] * _seen[m[0]])   # 薄めるのは、現れるときと消えるときの短い間だけ
 		_diamond(s, 7, col)
-		c.draw_rect(Rect2(box.position, Vector2(w, 23)), Color(PLATE, .7 * col.a)); text(c, s + Vector2(0, -21), m[2], SMALL, col.lerp(Color(1, 1, 1, col.a), .35), true, false)   # 淡いとき、縁取りは字をつぶすので付けない
+		c.draw_rect(Rect2(box.position, Vector2(w, 23 + up)), Color(PLATE, .7 * col.a)); text(c, s + Vector2(0, -21), m[2], SMALL, col.lerp(Color(1, 1, 1, col.a), .35), true, false)   # 淡いとき、縁取りは字をつぶすので付けない
 
 func _diamond(s: Vector2, r: float, col: Color) -> void:
 	ring(c, s, r, col, 1.5, 4)
@@ -173,11 +181,11 @@ func _draw_hud() -> void:
 			if best == null or me.distance_to(p.position + ct.origin()) < me.distance_to(p.position + best.origin()): best = ct
 		for ct in p.cities:
 			var cp: Vector3 = p.position + ct.center * (p.R + ct.h + 60)
-			if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 600): mark(ct, cp, ct.title, Color(1, .85, .95), 5000)
+			if me.distance_to(cp) > 280 and (ct == best or p.body.theme == "earth" and g.alt > 600): mark(ct, cp, Names.of(ct.title), Color(1, .85, .95), 5000)
 		var sight: Node3D   # いちばん近い自然遺産の名前
 		for n in p.wonders:
 			if sight == null or me.distance_to(p.position + n.position) < me.distance_to(p.position + sight.position): sight = n
-		if sight and me.distance_to(p.position + sight.position) < 2500: mark(sight, p.position + sight.position + sight.basis.y * (sight.get_meta("top") + 15.0), sight.get_meta("name"), Color(.8, 1, .85), 2500)
+		if sight and me.distance_to(p.position + sight.position) < 2500: mark(sight, p.position + sight.position + sight.basis.y * (sight.get_meta("top") + 15.0), Names.of(sight.get_meta("name")), Color(.8, 1, .85), 2500)
 	# 名札より先に決まっている所: 技の絵、説明、計器、ボタン、案内、せりふ
 	var spells := spell_rect(0, 0).merge(spell_rect(Magic.SCHOOLS - 1, 2)).grow(5).expand(Vector2(KEY_X, 40)); taken = [spells, credit.get_rect()] + _pads()
 	var pr: String = g.prompt(); var pw := width(pr, 22) / 2 + 12
