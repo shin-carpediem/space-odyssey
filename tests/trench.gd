@@ -10,7 +10,7 @@ func deep(d: Vector3) -> float: return earth.dip(d.normalized())
 func carving() -> void:
 	title = "溝を刻む"; var up := here().normalized(); var e := side(); var n := up.cross(e); var from := (up * earth.R + n * 60 - e * 300).normalized(); var to := (up * earth.R + n * 60 + e * 300).normalized()
 	var line := Trench.fit(earth, from, to, 26); check(line.size() == 2 and line[0].distance_to(from) < .001 and line[1].distance_to(to) < .001, "何もない所では、渡したとおりの線"); var wood := func() -> Array: return earth.things_near(from.slerp(to, .5) * (earth.R + earth.ground(up)), 300).filter(func(f): return f.kind == Fragile.TREE and f.land)
-	check(await until(func(): return earth.pending.is_empty() and earth.done.is_empty() and not wood.call().is_empty(), 60), "まわりに木が生えそろう"); var trees: Array = wood.call()
+	check(await built(func(): return earth.pending.is_empty() and earth.done.is_empty() and not wood.call().is_empty()), "まわりに木が生えそろう"); var trees: Array = wood.call()
 	var hot := func() -> float: return earth.mat.get_shader_parameter("trench_hot")[0]
 	var mid := from.slerp(to, .5) * earth.R; var log: Fragile = trees[0]; await until(func(): earth.stumps.prepare(log.mesh(), false); return earth.stumps.form(log.mesh()) != null, 20); var home := log.at   # 倒れて横たわる木を、溝の芯、溝の縁の内、溝の外に一本ずつ
 	for w: float in [0, 20, 60]: log.at = Transform3D(home.basis, (mid - n * w).normalized() * home.origin.length()); check(earth.stumps.fell(log, e), "木が倒れる")
