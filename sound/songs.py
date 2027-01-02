@@ -51,84 +51,94 @@ def reed(f, sec, bright, up, down, vib=0.0, shape=lambda q: 1.0):
 # 乾いた縁
 def snap(a=1.0): t = t_of(.2); return a * (noise(len(t), band(900, 6500)) * np.exp(-t * 34) * .55 + np.sin(TAU * 196 * t) * np.exp(-t * 40) * .6) * np.minimum(t / .001, 1)
 
-# --- 攻めの組み立て --- ひと回り 40 小節、一小節は十六分 12 個。小節ごとに型を一つ選び、太鼓も低音も弦も管も、同じ型の強拍へそろえて打つ
+# --- 攻めの楽器 --- 高さ (半音の番号) と秒から、一つの音を作る
+@functools.cache
+def growl(m, l, d=2.4):   # 低音。二枚の鋸をずらして重ね、歪ませる
+    t = t_of(l); y = sum(np.sin(TAU * hz(m + q) * h * t + q * 9) / h for h in range(1, 12) for q in (-.07, .08)); return np.tanh(d * y) * np.exp(-t * .55 / l) * edge(len(t), .003, .03)
+@functools.cache
+def brass(m, l):   # 低い管のかたまり。吹き込んだ所がいちばん明るい
+    t = t_of(l); e = edge(len(t), .014, min(.09, l / 3)); bite = .55 + .45 * np.exp(-t * 9)
+    return sum(np.tanh(1.5 * sum(np.sin(TAU * hz(m + d) * h * t + .5 * h * d) * h ** -.75 * (e * bite) ** (.5 + .16 * h) for h in range(1, 20) if hz(m) * h < 6500)) for d in (-.07, 0, .06)) * e / 3
+@functools.cache
+def bow(m, l): return (reed(hz(m - .06), l, .62, .006, .04, .03)[:int(l * SR)] + reed(hz(m + .07), l, .62, .009, .04, .03)[:int(l * SR)]) * .5
+def bite(m, l):   # 強く短い弦。弓が噛む音を混ぜる
+    y = bow(m, l); t = t_of(l); k = min(len(t), len(y)); return y[:k] * (.6 + .6 * np.exp(-t[:k] * 14)) + .22 * noise(len(t), band(1800, 6500))[:k] * np.exp(-t[:k] * 55)
+def crack(a): return a * (snap() + .5 * noise(int(.2 * SR), band(1500, 7500)) * np.exp(-t_of(.2) * 20) * np.minimum(t_of(.2) / .001, 1))
+def scream(c, l, six, b):   # 叫ぶ弦。半音でこすれ合う二つが、小節ごとに登る
+    out = np.zeros((int(l * SR), 2))
+    for m, g in ((c[2] + 24, -.5), (c[2] + 25, .5)): y = reed(hz(m), l, .7, .25, .06, .12); put(out, 0, y * (.55 + .45 * np.sign(np.sin(TAU * t_of(l)[:len(y)] / six))) * (.5 + .5 * np.arange(len(y)) / len(y)) * .11 * (1 + .3 * (b % 4)), g)
+    return out
+
+
+# --- 攻めの組み立て --- 一小節は steps 個の刻み。小節ごとに型を一つ選び、太鼓も低音も弦も管も、同じ型の強拍へそろえて打つ
 # a b 駆ける (強拍は裏へ食い込む)、d 半分の長さで二度畳みかける、r 詰めながら登る、h 半分の速さの重い打ち込み、x 全部で打って、黙り、また全部で打つ
 FORM = "abaxabdx" "ababaddr" "hhhxaddr" "abaxabdd" "ababadrx"
 LIFT = [0] * 20 + [1] * 4 + [2] * 8 + [3] * 8   # 調を上げていく。頭へ戻る前は黙るので、戻りは段にならない
-HUSH = range(4, 10)   # x の小節で、黙る所
-def war(foe, six, hits, root, chord, lead, spark, blast):
-    """foe は敵と戦う層。静かな層より、太鼓の人数と刻みが増え、和音が半音でぶつかり、足で踏む倍の刻み、叫ぶ高い弦、吠える低い管、場所の打楽器の強打が加わる。hits は型ごとの強拍、root と chord は小節ごとの低音と和音、lead は小節ごとの旋律 [(何個目, 長さ, 高さ)]、spark はその場所の打楽器、blast は節目に砕ける音"""
-    level = 2 if foe else 1; n = round(40 * 12 * six * SR); rng = make.rng; drum, low, high, sing = (np.zeros((n, 2)) for _ in range(4)); near = lambda ms: rng.normal(0, ms / 1000) * SR
-    at = lambda b, s=0.0: (b * 12 + s) * six * SR
+LEAD = [(bite, -.06, .42, -.35, 4, 0), (bite, .05, .42, .1, 4, 0), (brass, -12, .46, .2, 0, 0), (bite, 12, .22, -.5, 4, 1), (brass, -24, .26, .4, 0, 1)]   # 旋律の [楽器, 高さのずれ, 大きさ, 左右, 人のばらつき (ms), 戦いだけか]
+def hush_of(steps): return range(steps // 3, steps - 2)   # x の小節で、黙る所
+def war(foe, six, hits, root, chord, lead, spark, blast, steps=12, form=FORM, lift=LIFT, skins=(118, 165, 250), chop=lambda m, l, b, s: bite(m, l), stab=brass, bass=growl, sing=LEAD, held=False, high_=scream, roar=brass, rim=crack, parts=(1.15, .6, .8, 1.05), flow=None, room=(1.2, .13, 250, 6500)):
+    """foe は敵と戦う層。静かな層より、太鼓の人数と刻みが増え、和音が半音でぶつかり、足で踏む倍の刻み、叫ぶ高い弦、吠える低い管、場所の打楽器の強打が加わる。
+    hits は型ごとの強拍、root と chord は小節ごとの低音と和音、lead は小節ごとの旋律 [(何個目, 長さ, 高さ)]、spark はその場所の打楽器、blast は節目に砕ける音。
+    場所の色: skins 太鼓の張り (大中小)、chop 刻み、stab 強拍の和音、bass 低音、sing 旋律 (held なら打ち直さず伸ばす)、high_ 戦いの高い声、roar 吠える声、rim 裏を割る音、parts 太鼓・低音・刻みと和音・旋律の大きさ、flow(n) 全体の強さの波、room 響き"""
+    level = 2 if foe else 1; n = round(len(form) * steps * six * SR); rng = make.rng; drum, low, high, song = (np.zeros((n, 2)) for _ in range(4)); near = lambda ms: rng.normal(0, ms / 1000) * SR
+    at = lambda b, s=0.0: (b * steps + s) * six * SR; still = hush_of(steps); half = steps // 2
     def add(out, b, s, x, a): i = (int(at(b, s)) + np.arange(len(x))) % n; out[i] += x * a
     def gang(f, many, sec, sub):   # 大きい太鼓を、何人もで。少しずつずれ、皮の張りも立つ所も違う
         x = np.zeros((int((sec + .05) * SR), 2))
         for i in range(many):
             k = f * rng.uniform(.93, 1.07); y = sink(sec, k, .62, 5 / sec, .8) + knock(sec, 22, 1.1, k / 90); put(x, max(0, .012 + rng.normal(0, .006)) * SR, y * rng.uniform(.7, 1), 1.6 * (i + .5) / many - .8)
         put(x, .01 * SR, sink(sec, 88, .55, 8, 1) * sub * many ** .5); return np.tanh(x / many ** .5 * 1.5) * .8
-    big = [gang(118, 4 + 3 * level, .7, .5) for _ in range(4)]; mid = [gang(165, 3 + 2 * level, .32, 0) for _ in range(4)]; top = [gang(250, 3 + level, .2, 0) for _ in range(4)]
+    big = [gang(skins[0], 4 + 3 * level, .7, .5) for _ in range(4)]; mid = [gang(skins[1], 3 + 2 * level, .32, 0) for _ in range(4)]; top = [gang(skins[2], 3 + level, .2, 0) for _ in range(4)]
     step = sink(.16, 120, .55, 26, .8) + knock(.16, 40, 1.0, 1.6)
     any_ = lambda q: q[rng.integers(4)]
-    def crack(a): return a * (snap() + .5 * noise(int(.2 * SR), band(1500, 7500)) * np.exp(-t_of(.2) * 20) * np.minimum(t_of(.2) / .001, 1))
-    @functools.cache
-    def growl(m, l, d):   # 低音。二枚の鋸をずらして重ね、歪ませる
-        t = t_of(l); y = sum(np.sin(TAU * hz(m + q) * h * t + q * 9) / h for h in range(1, 12) for q in (-.07, .08)); return np.tanh(d * y) * np.exp(-t * .55 / l) * edge(len(t), .003, .03)
-    @functools.cache
-    def brass(m, l):   # 低い管のかたまり。吹き込んだ所がいちばん明るい
-        t = t_of(l); e = edge(len(t), .014, min(.09, l / 3)); bite = .55 + .45 * np.exp(-t * 9)
-        return sum(np.tanh(1.5 * sum(np.sin(TAU * hz(m + d) * h * t + .5 * h * d) * h ** -.75 * (e * bite) ** (.5 + .16 * h) for h in range(1, 20) if hz(m) * h < 6500)) for d in (-.07, 0, .06)) * e / 3
-    bow = functools.cache(lambda m, l: (reed(hz(m - .06), l, .62, .006, .04, .03)[:int(l * SR)] + reed(hz(m + .07), l, .62, .009, .04, .03)[:int(l * SR)]) * .5)
-    def bite(m, l):   # 強く短い弦。弓が噛む音を混ぜる
-        y = bow(m, l); t = t_of(l); k = min(len(t), len(y)); return y[:k] * (.6 + .6 * np.exp(-t[:k] * 14)) + .22 * noise(len(t), band(1800, 6500))[:k] * np.exp(-t[:k] * 55)
-    for b, form in enumerate(FORM):
-        hit = hits[form]; r, c, up = root[b], chord[b], b % 4 * 2; quiet = lambda s: form == "x" and int(s) in HUSH
-        rise = (lambda s: .45 + .55 * s / 12) if form == "r" else lambda s: 1.0
+    for b, kind in enumerate(form):
+        hit = hits[kind]; r, c, up = root[b], chord[b], b % 4 * 2; quiet = lambda s: kind == "x" and int(s) in still
+        rise = (lambda s: .45 + .55 * s / steps) if kind == "r" else lambda s: 1.0
         for s in hit:   # 強拍: 全員の太鼓、歪んだ低音、ぶつかる和音
-            heavy = s in (0, 6) or form in "hx"; w = rise(s)
-            add(drum, b, s, any_(big), (1.05 if heavy else .8) * w); put(low, at(b, s), growl(r - (12 if form == "h" else 0), (.42 if form == "h" else .2), 1.5 + level) * .34 * w)
+            heavy = s in (0, half) or kind in "hx"; w = rise(s)
+            add(drum, b, s, any_(big), (1.05 if heavy else .8) * w); put(low, at(b, s), bass(r - (12 if kind == "h" else 0), (.42 if kind == "h" else .2), 1.5 + level) * .34 * w)
             for j, m in enumerate([r, c[0], c[1], c[1] + 1 if foe else c[2]]):   # 半音でぶつける
-                put(high, at(b, s) + near(5), brass(m, six * (5 if form == "h" else 1.5)) * .17 * w, .5 - .25 * j)
-            for j, m in enumerate(c[1:]): put(high, at(b, s) + near(5), bite(m + 12, .16) * .13 * w, .7 * j - .7)
-        for s in range(12):   # 間を埋める中くらいの太鼓と、休まない低音と、弦の刻み
+                put(high, at(b, s) + near(5), stab(m, six * (5 if kind == "h" else 1.5)) * .17 * w, .5 - .25 * j)
+            for j, m in enumerate(c[1:]): put(high, at(b, s) + near(5), chop(m + 12, .16, b, s) * .13 * w, .7 * j - .7)
+        for s in range(steps):   # 間を埋める中くらいの太鼓と、休まない低音と、弦の刻み
             if quiet(s): continue
             on = s in hit; w = rise(s)
-            add(drum, b, s, any_(mid), (.50 if not on else .34) * w * (1 if foe or s % 2 or form in "dr" else .5) * (.45 if form == "h" else 1))
-            if foe and form != "h": add(drum, b, s + .5, any_(top), .2 * w)
-            put(low, at(b, s), growl(r + (12 if s in (4, 9) else 1 if s == 11 and foe else 0), six * .9, 1.2 + .9 * level) * (.30 if on else .19) * w)
-            for q in (0, .5) if foe or form in "dr" or b % 2 else (0,):
-                m = c[(s + int(q * 2)) % 3] + 12 + (up if form == "r" else 0); put(high, at(b, s + q) + near(3), bite(m, six * .7) * (.15 if on else .09) * w, -.6)
-                if foe: put(high, at(b, s + q) + near(3), bite(m + 7, six * .6) * .07 * w, .6)
+            add(drum, b, s, any_(mid), (.50 if not on else .34) * w * (1 if foe or s % 2 or kind in "dr" else .5) * (.45 if kind == "h" else 1))
+            if foe and kind != "h": add(drum, b, s + .5, any_(top), .2 * w)
+            put(low, at(b, s), bass(r + (12 if s in (steps // 3, steps * 3 // 4) else 1 if s == steps - 1 and foe else 0), six * .9, 1.2 + .9 * level) * (.30 if on else .19) * w)
+            for q in (0, .5) if foe or kind in "dr" or b % 2 else (0,):
+                m = c[(s + int(q * 2)) % 3] + 12 + (up if kind == "r" else 0); put(high, at(b, s + q) + near(3), chop(m, six * .7, b, s + q) * (.15 if on else .09) * w, -.6)
+                if foe: put(high, at(b, s + q) + near(3), chop(m + 7, six * .6, b, s + q) * .07 * w, .6)
         for s in hits["back"]:   # 裏を割る乾いた音
-            if not quiet(s): put(drum, at(b, s), crack(.62 + .1 * level), .1); add(drum, b, s, any_(top), .5)
-        if form == "r" or form == "x" or b % 4 == 3:   # 畳みかけ。終わりは倍の細かさ
-            for s in np.arange(10 if form == "x" else 0 if form == "r" else 6, 12, .5): add(drum, b, s, any_(top if int(s * 2) % 3 else mid), .35 + .5 * (s % 12) / 12); put(drum, at(b, s), crack(.1 + .35 * s / 12), .1)
-        for s, a in spark[form if form in spark else "a"]:
+            if not quiet(s): put(drum, at(b, s), rim(.62 + .1 * level), .1); add(drum, b, s, any_(top), .5)
+        if kind == "r" or kind == "x" or b % 4 == 3:   # 畳みかけ。終わりは倍の細かさ
+            for s in np.arange(steps - 2 if kind == "x" else 0 if kind == "r" else steps - 6, steps, .5): add(drum, b, s, any_(top if int(s * 2) % 3 else mid), .35 + .5 * (s % steps) / steps); put(drum, at(b, s), rim(.1 + .35 * s / steps), .1)
+        for s, a in spark[kind if kind in spark else "a"]:
             if not quiet(s): a, x = a; add(high, b, s, x(), a * (.75 + .25 * level))
         if foe:
-            for s in range(12):   # 足で踏む太鼓。駆ける馬のように、休まない
+            for s in range(steps):   # 足で踏む太鼓。駆ける馬のように、休まない
                 if not quiet(s): put(drum, at(b, s), step * (.62 if s % 3 else .8) * rise(s), 0)
             for s in hit: a, x = spark["hit"]; add(high, b, s, x(), a * rise(s))
-            if form != "x":   # 叫ぶ弦。半音でこすれ合う二つが、小節ごとに登る
-                for m, g in ((c[2] + 24, -.5), (c[2] + 25, .5)): l = 12 * six; y = reed(hz(m), l, .7, .25, .06, .12); put(high, at(b), y * (.55 + .45 * np.sign(np.sin(TAU * t_of(l)[:len(y)] / six))) * (.5 + .5 * np.arange(len(y)) / len(y)) * .11 * (1 + .3 * (b % 4)), g)
-            if b % 4 == 0 or form == "h" or FORM[b - 1] == "x":   # 吠える低い管
-                for m, g in ((r, 0), (r + 7, -.5), (r + 12, .5), (r + 13, .2)): put(high, at(b), brass(m, 7 * six) * .34, g)
-        if b % 8 == 0 or FORM[b - 1] in "xr": add(high, b, 0, blast(), .5 + .15 * level); add(drum, b, 0, any_(big), 1.1)
+            if kind != "x": add(high, b, 0, high_(c, steps * six, six, b), 1)
+            if b % 4 == 0 or kind == "h" or form[b - 1] == "x":   # 吠える低い管
+                for m, g in ((r, 0), (r + 7, -.5), (r + 12, .5), (r + 13, .2)): put(high, at(b), roar(m, 7 * six) * .34, g)
+        if b % 8 == 0 or form[b - 1] in "xr": add(high, b, 0, blast(), .5 + .15 * level); add(drum, b, 0, any_(big), 1.1)
         for s, l, m in lead[b]:   # 旋律。一つの音を、強く短く、何度も打つ
-            for p in np.arange(0, l, 1.0):
+            for p in (0,) if held else np.arange(0, l, 1.0):
                 if p % 4 == 1 and l > 2 or quiet(s + p): continue
-                w = (1 if p == 0 else .78 if p % 4 == 0 else .58) * rise(s); k = six * (1.9 if p % 4 == 0 and l > 2 else .9 if l >= 1 else .5); v = m + LIFT[b]
-                for d, g in [(-.06, -.35), (.05, .1)]: put(sing, at(b, s + p) + near(4), bite(v + d, k) * .42 * w, g)
-                put(sing, at(b, s + p), brass(v - 12, k) * .46 * w, .2)
-                if foe: put(sing, at(b, s + p) + near(4), bite(v + 12, k) * .22 * w, -.5); put(sing, at(b, s + p), brass(v - 24, k) * .26 * w, .4)
+                w = (1 if p == 0 else .78 if p % 4 == 0 else .58) * rise(s); k = six * (l * .95 if held else 1.9 if p % 4 == 0 and l > 2 else .9 if l >= 1 else .5); v = m + lift[b]
+                for f, d, a, g, ms, only in sing:
+                    if foe or not only: put(song, at(b, s + p) + (near(ms) if ms else 0), f(v + d, k) * a * w, g)
     # それぞれを一度つぶしてから重ねる。太鼓は芯を残す
     even = lambda x, a: np.tanh(x / np.sqrt((x ** 2).mean() + 1e-12) * a) / a
     drum = even(drum, .24); e = np.convolve(abs(drum).mean(1), np.hanning(1600) / 800, "same"); dip = (1 - .45 * np.clip(e / np.percentile(e, 95), 0, 1))[:, None]   # 太鼓の間は、ほかが少し引いて、当たりを通す
-    return hall(drum * 1.15 + (even(low, .45) * .6 + even(high, .3) * .8) * dip + even(sing, .3) * 1.05 * dip ** .4, 1.2, .13, 250, 6500)
+    x = drum * parts[0] + (even(low, .45) * parts[1] + even(high, .3) * parts[2]) * dip + even(song, .3) * parts[3] * dip ** .4
+    return hall(x if flow is None else x * flow(n)[:, None], *room)
 
 
-def part(out, six):   # 動きだす層も、調と、黙る所をそろえる
-    for b, form in enumerate(FORM):
-        if form == "x": i = np.arange(int((b * 12 + 3.6) * six * SR), int((b * 12 + 10) * six * SR)); k = np.minimum(np.minimum(np.arange(len(i)), np.arange(len(i))[::-1]) / 600, 1); out[i] *= (1 - .97 * k)[:, None]
+def part(out, six, steps=12, form=FORM):   # 動きだす層も、黙る所をそろえる
+    for b, kind in enumerate(form):
+        if kind == "x": i = np.arange(int((b * steps + steps // 3 - .4) * six * SR), int((b * steps + steps - 2) * six * SR)); k = np.minimum(np.minimum(np.arange(len(i)), np.arange(len(i))[::-1]) / 600, 1); out[i] *= (1 - .97 * k)[:, None]
     return out
 
 
