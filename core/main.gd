@@ -249,7 +249,7 @@ func _ease(dt: float) -> void:
 # --- 徒歩 ---
 func _walk(dt: float) -> void:
 	alt = 0
-	walker.step(near, mouse, Controls.move(), Controls.on("boost"), Controls.on("jump"), dt)
+	walker.step(near, mouse, Controls.move(), Controls.on("boost"), dt)
 	if near.lumen: near.lumen.carry(self, dt)
 	cam.transform = walker.eye(near)
 	cam.fov = lerpf(cam.fov, 75 + 16 * clampf((walker.vel.length() - 12) / 40, 0, 1), 1 - exp(-8 * dt))   # 駆け抜けるとき、視界が広がって速さが出る
@@ -310,8 +310,6 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseButton and ev.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Controls.touch and ev.device != InputEvent.DEVICE_ID_EMULATION: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif ev.is_action_pressed("interact"): interact()
 	elif ev.is_action_pressed("cast"): magic.cast()
-	elif ev.is_action_pressed("dodge") and mode == Mode.WALK and walker.dash(Controls.move(), (walker.pos - near.position).normalized()):
-		Fx.motes(near, walker.pos - near.position, Color(.8, .9, 1), 30, 3, .5)
 	elif ev.is_action_pressed("view"):
 		call_bird()
 	elif ev.is_action_pressed("map"): hud.atlas.open()

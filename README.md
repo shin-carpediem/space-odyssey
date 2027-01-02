@@ -228,8 +228,6 @@ M (パッドは VIEW / CREATE、スマホは右上の地球の印) で世界地�
 | W / S、↑ / ↓ | 羽ばたいて進む / 止まる | 前後 |
 | A / D、← / → | 左右へ曲がる | 左右 |
 | Shift | 力いっぱい羽ばたく | 走る (水の上も走れる) |
-| E | | 回避 |
-| Space | | ジャンプ / 噴射 |
 | F | 降りる (途中でもう一度押すと、また飛ぶ) | 話す |
 | 1〜3・ホイール / Q・右クリック | 魔法を選ぶ / 唱える | 同じ |
 | V | | 鳥に乗る (すぐ飛んでいる) |
@@ -247,9 +245,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 |---|---|---|
 | 左スティック | 進む・止まる / 曲がる | 移動 |
 | 右スティック | 旋回 | 視点 |
-| B / ○ | | 回避 |
 | LT / L2 | 力いっぱい羽ばたく | 走る |
-| A / × | | ジャンプ |
 | X / □ | 降りる | 話す |
 | Y / △ | | 鳥に乗る (すぐ飛んでいる) |
 | VIEW / CREATE | 世界地図。左スティックで選び、A / × で移る | 同じ |
@@ -266,7 +262,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 | 画面の左側をなぞる | 移動 (鳥の背では、進む・止まる・曲がる) |
 | 画面の右側をなぞる | 視点 (鳥の背では旋回) |
 | 技 | 魔法を唱える |
-| 跳 / 避 / 走 | ジャンプ・噴射 / 回避 / 走る・力いっぱい羽ばたく (押すたびに切り替え) |
+| 走 | 走る・力いっぱい羽ばたく (押すたびに切り替え) |
 | 話 / 降 / 飛 | 住人と話す / 鳥から降りる / 降りるのをやめて、また飛ぶ。同じ場所のボタンで、できることがある時だけ、その1文字で出ます |
 | 左上の技の絵に触れる | その技を選ぶ |
 | ≡ / 説 / 鳥 / 地球の印 | 設定 / 操作の説明を出す・隠す / 鳥に乗る (徒歩のときだけ) / 世界地図。行きたい所に触れて「ここへ」 |
@@ -280,7 +276,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 - 画面に数字が出ないこと、名札が重ならないことは `tests/show.gd` が調べます (`tests/run.sh show`)。撮るなら `ARGS='PART=巨神' tests/shot/run.sh quiet`
 - 守りの円は `tests/run.sh haven haven_rim haven_near haven_walk haven_city haven_else haven_crag` で調べます。撮るなら `ARGS='SPELL=万剣降臨' tests/shot/run.sh haven` (`WORLD=火星` ほかの星、`HIGH=400` 上空、`FAR=90` 縁からの隔たり)。重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1&WEIGHT=1' tests/shot/run.sh haven`
 - 自然遺産の登り下りは `tests/climb.gd` が、一つずつ、ふもとから頂、反対側のふもとまで歩いて調べます (`CLIMB=氷河 tests/run.sh climb` で、選んだ種類や名前だけ)。見た目は `tests/shot/climb.gd` が、ふもと・中腹・頂から撮ります
-- 閉じた場所の中で壁を登れないこと、歩いて立てる床のどこからでも入口へ歩いて戻れることは `tests/indoors.gd` と `tests/indoors_far.gd` が調べます (`CAVE=canyon tests/run.sh indoors` で一か所だけ。`crystal_hall`、`gears`、`lumen`、`遺構` も)。入口をキーの入力だけで出入りできることは `tests/enter.gd`、`tests/enter_far.gd`、`tests/enter_city.gd` が、歩く、走る、跳ぶ、避ける、斜めから入る、を並べて調べます (`PLACE=` に同じ名前で一か所だけ)
+- 閉じた場所の中で壁を登れないこと、歩いて立てる床のどこからでも入口へ歩いて戻れることは `tests/indoors.gd` と `tests/indoors_far.gd` が調べます (`CAVE=canyon tests/run.sh indoors` で一か所だけ。`crystal_hall`、`gears`、`lumen`、`遺構` も)。入口をキーの入力だけで出入りできることは `tests/enter.gd`、`tests/enter_far.gd`、`tests/enter_city.gd` が、歩く、走る、斜めから入る、を並べて調べます。技で荒らした入口、野の穴と溝、水から岸、街を、歩きと走りだけで通れることは `tests/onfoot*.gd` が、敵の攻めを歩きか走りだけでよけられることは `tests/evade.gd` と `tests/evade_deep.gd` が調べます (`PLACE=` に同じ名前で一か所だけ)
 - 遺産の立つ面を近づいてから読んでも、足場のない瞬間がないことは、`tests/underfoot.gd` が、鳥の急降下、遺産の上で終えた控えを開いた時、遠くの遺産を技で壊した時、モンスターが遺産の上を歩く時で調べます。読む前に尋ねられたら、その場で読んで答えます
 - 傷ついた巨体が画面をふさぐときの重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh weight` で測ります
 - 滝の見た目は `ARGS='QUICK=1&ONLY=岸,真下' tests/shot/run.sh falls 200` で撮ります (遠く・岸・真下・真上。`VIEW` には、空・後ろ・街も選べます。`AT=ナイアガラの滝` で滝を選び、`ALL=1` で五つすべてを、`VIEW=岸,真上` で選んだ場所から)

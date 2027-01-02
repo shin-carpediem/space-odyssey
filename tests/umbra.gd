@@ -35,12 +35,6 @@ func run() -> void:
 		go(Vector3.ZERO, 0, m.strike_sec - .1); check(m.act == "strike" and not m._done, "線の後ろへ回れば当たらない")
 		face(PI); go(Vector3.ZERO, 0, .05); fresh("warn"); m._way = way; m._from = PI; var to := (turned(PI - .95 * way) - here()) * Vector3(1, 0, 1); go(Vector3.ZERO, 0, .8); go(to.normalized(), 1, m.warn_sec - .85); while m.act == "warn": go(Vector3.ZERO, 0, .05)
 		go(Vector3.ZERO, 0, m.strike_sec - .1); check(not m._done, "線が見えてから、ふつうに歩いて間に合う (押された: %s)" % m._done)
-		ready.call(0.0); while m.act == "warn": go(Vector3.ZERO, 0, .05)
-		for i in 90:
-			if w.grounded and m.ahead(here() - Lava.HALL) > 0 and m.ahead(here() - Lava.HALL) < 2.5: w.step(p, Vector2.ZERO, Vector2.ZERO, false, true, 1 / 30.0); g.monsters.tick(p, me(), 1 / 30.0)
-			else: go(Vector3.ZERO, 0, .034)
-			if m.act != "strike": break
-		check(not m._done, "跳び越えれば当たらない")
 	title = "狙い"; fresh("open")
 	for a: float in [PI, PI * .5, -PI * .5, .3]: face(a); var eye := me() + me().normalized() * Walker.EYE; check(g.monsters.ahead(eye, (m.heart() - eye).normalized(), 400) == m, "部屋のどこからも狙える (%.1f)" % a)
 	put(-108, 0); check(g.monsters.ahead(me() + me().normalized(), (m.heart() - me()).normalized(), 400) == null, "外からは狙わない")

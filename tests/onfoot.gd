@@ -2,7 +2,6 @@ extends "res://tests/enter.gd"
 # 跳ばずに、歩きと走りだけで通れるか: 技で何度も荒らした入口を、外から部屋まで入り、出てくる。残りの場所は onfoot_○○.gd。野と街は onfoot_field.gd
 func places() -> Array: return ["canyon", "void"]
 func sides() -> Array: return [0.0]
-func hows() -> Array: return ["歩", "走"]
 func level(at: Vector3) -> float: var d := at.normalized(); return p.R + p.deck(d, at.length())   # 道のまん中から見下ろした床
 func calm() -> void: while not p.grand._busy.is_empty(): OS.delay_msec(2); await process_frame
 func visit(mouth: Vector3, out: Vector3, path: Array) -> void:

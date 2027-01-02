@@ -155,8 +155,7 @@ func touching() -> void:
 	g.magic.current = g.magic.spells[0]; var cast0: int = g.magic.casts   # 向きや地形によらず撃てる技で
 	await finger(2, at.call("cast"), true); await finger(2, at.call("cast"), false)
 	await until(func(): return g.magic.casts > cast0, 2); eq(g.magic.casts, cast0 + 1, "「技」で唱える")   # 近くに街があれば、守りの円が閉じてから放たれる
-	await finger(2, at.call("jump"), true); await frames(5); check(not g.walker.grounded, "「跳」で跳ぶ"); await finger(2, at.call("jump"), false)
-	await until(func(): return g.walker.grounded, 5)
+	check(pads._buttons().all(func(b): return not b[1] in ["跳", "避"]) and not Controls.guide(true).any(func(l): return l.contains("跳") or l.contains("避")), "「跳」と「避」は、ボタンにも説明にもない")
 	var bird: Vector2 = at.call("view"); await finger(2, bird, true); await finger(2, bird, false); eq(g.mode, g.Mode.FLY, "「鳥」に触れれば、もう鳥の背で飛んでいる"); await land(earth, meadow(earth, Planet.latlon(50, 60)))
 	await words(earth, pads); title = "触る操作"
 	await finger(2, at.call("pause"), true); await finger(2, at.call("pause"), false)

@@ -37,7 +37,7 @@ func _follow(w: Walker, from: float, to: float, run := false) -> Array:
 		var goal := _at(way.sample_baked(clampf(s, 0, long))); var gap := (goal - w.pos).slide(w.pos.normalized())
 		while gap.length() < 2.5 and s != to: s = move_toward(s, to, .5); goal = _at(way.sample_baked(clampf(s, 0, long))); gap = (goal - w.pos).slide(w.pos.normalized())
 		if s == to and gap.length() < 1.5: return [true, sec, out, fall]
-		w.facing = gap.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), run, false, STEP); sec += STEP; fall = maxf(fall, last - w.pos.length()); last = w.pos.length()
+		w.facing = gap.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), run, STEP); sec += STEP; fall = maxf(fall, last - w.pos.length()); last = w.pos.length()
 		if s > 14 and s < long - 1 and c.into(w.pos + w.pos.normalized()) < 0: out += 1
 	return [false, sec, out, fall]
 func _stand(s: float) -> Walker: var w := Walker.new(); w.place(_at(_under(way.sample_baked(s))), n.basis.x); return w
@@ -46,10 +46,10 @@ func _walk() -> void:
 	for run: bool in [false, true]:
 		var w := _stand(1.0); var to := _follow(w, 1, long, run); var back := _follow(w, long, 1, run)
 		check(to[0] and back[0], "入口から奥まで行き、帰れる (%.0f 秒と %.0f 秒)" % [to[1], back[1]]); check(to[2] + back[2] == 0, "途中で、中にいるかどうかが切れない (%d)" % (to[2] + back[2])); check(maxf(to[3], back[3]) < .6, "足もとが抜けない (%.2f m)" % maxf(to[3], back[3]))
-	var o := _stand(1.0); o.facing = -c.out; for f in 60: o.step(p, Vector2.ZERO, Vector2(0, -1), false, false, STEP)
+	var o := _stand(1.0); o.facing = -c.out; for f in 60: o.step(p, Vector2.ZERO, Vector2(0, -1), false, STEP)
 	check(c.into(o.pos + o.pos.normalized()) < 0 and p.gloom_at(o.pos) == 0, "入口から外の野へ出られる")
 
-# どの向きへ走っても、跳んでも、回避しても、氷の外や地面の下へ出ない
+# どの向きへ走っても、突き飛ばされても、氷の外や地面の下へ出ない
 func _walls() -> void:
 	title = "壁"; var long := way.get_baked_length(); var lost := 0; var sunk := 0; var tries := 0
 	for i in 26:
@@ -57,8 +57,8 @@ func _walls() -> void:
 		for k in 8:
 			var w := _stand(s); w.facing = w.facing.rotated(w.pos.normalized(), k * TAU / 8 + i); tries += 1
 			for f in 200:
-				if f % 50 == 20: w.dash(Vector2(0, 1), w.pos.normalized())
-				w.step(p, Vector2.ZERO, Vector2(0, 1), true, f % 40 == 0, STEP)
+				if f % 50 == 20: w.vel = w.facing * 42   # 攻めに突き飛ばされた速さ
+				w.step(p, Vector2.ZERO, Vector2(0, 1), true, STEP)
 			var l := n.transform.affine_inverse() * w.pos; if c.into(w.pos + w.pos.normalized()) < 0 and c.out.dot(w.pos - c.mouth) < 0: lost += 1; print("外へ: ", l, " 道 ", s, " 向き ", k)
 			if l.y < -17.6: sunk += 1
 	check(lost == 0 and sunk == 0, "%d 通りぶつかっても、外へ抜けない (外 %d、下 %d)" % [tries, lost, sunk])
