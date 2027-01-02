@@ -39,11 +39,11 @@ static func prepare(p: Planet, eye: Vector3) -> void:   # eye は星の座標
 # 場所が決まった滝に、水と崖を付ける。高さの元を滝つぼの水面に置き直す
 static func dress(p: Planet, n: MeshInstance3D) -> void:
 	var form := of(n.get_meta("name")); var site := Site.new()
-	n.basis = n.basis.rotated(n.basis.y, form.turn); var dir := n.position.normalized(); var lows := []
+	var dir := n.position.normalized(); var lows := []
 	for i in 60: var q := form.pool + Vector2.from_angle(i * 2.4) * 38 * sqrt(i / 60.0); lows.append(p._plain_height((n.transform * Vector3(q.x, 0, q.y)).normalized()))
 	lows.sort(); var level := maxf(lows[20] - form.sink, p.sea + 2)   # 低い側は土手に、高い側は切り通しになる。海辺では海面より高く盛り、海の水を滝つぼに重ねない
 	for i in n.mesh.get_surface_count():   # 崖の上と棚は、まわりの地面と同じ雪・土・草で覆う
-		var m: ShaderMaterial = n.mesh.surface_get_material(i).duplicate(); m.set_shader_parameter("at", dir * (p.R + level))
+		var m: ShaderMaterial = n.mesh.surface_get_material(i).duplicate(); m.set_shader_parameter("at", dir * (p.R + level)); m.set_shader_parameter("cold", p.chill(dir))
 		m.set_shader_parameter("arid", maxf(smoothstep(-.2, -.5, p.moisture(dir, p.lowness(level))), smoothstep(p.sea + 7, p.sea + 3, level)) * float(form.green == 0)); m.set_shader_parameter("lush", float(form.green > 0)); m.set_shader_parameter("velvet", float(form.lakes)); m.set_shader_parameter("R", p.R); n.set_surface_override_material(i, m)
 	n.position = dir * (p.R + level)
 	site.node = n; site.node_dir = dir; site.form = form; site.dir = (n.transform * Vector3(form.pool.x, 0, form.pool.y)).normalized(); site.level = level; site.near = cos((form.reach() + form.bank()) / p.R); site.inward = n.basis.inverse(); p.pools.append(site)
@@ -105,8 +105,8 @@ static func raised(p: Planet, dir: Vector3) -> float: return maxf(-dug(p, dir, p
 # あけておく所が決まったら、崖の後ろの土地を上げる。あけておく所・街・遺構・ほかの遺産の地面は動かさない
 static func settle(p: Planet) -> void:
 	for s: Site in p.pools: s.keep = Upland.kept(p, s.node)
-	var wet := p.pools.filter(func(s): return s.form.green > 0 or absf(s.node_dir.y) > .9).map(func(s): return Vector4(s.node_dir.x, s.node_dir.y, s.node_dir.z, 1 if s.form.green > 0 else -1))
-	p.mat.set_shader_parameter("oasis", wet)   # 数は terrain.gdshader の oasis と同じ 3。極地の滝は、雪の野に
+	var wet := p.pools.filter(func(s): return s.form.green > 0 or p.chill(s.node_dir) > .8).map(func(s): return Vector4(s.node_dir.x, s.node_dir.y, s.node_dir.z, 1 if s.form.green > 0 else -1))
+	p.mat.set_shader_parameter("oasis", wet)   # 数は terrain.gdshader の oasis と同じ 3。雪原の滝は、雪の野に
 	for s: Site in p.pools: s.land = cos((s.form.span_out() + absf(s.form.heart.y)) / p.R)
 
 # しぶきで湿り、草の青い所 (緑の濃い滝のまわり)。色だけに使い、何が生えるかは変えない。pos は星の座標

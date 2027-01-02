@@ -7,15 +7,15 @@ render_mode cull_back;
 // 座標は滝の節のもの (水面が高さ 0)。濡れ方は頂点の色で受け取る (world/falls.gd の _damp) ので、どんな形の崖にも使える
 // 画面の多くを占めるので、模様は計算せず、地面と同じ継ぎ目のない模様の画像を、壁に沿った向きに引き伸ばして読む
 uniform sampler2D tex:repeat_enable,filter_linear_mipmap;
-uniform vec2 heart; uniform vec3 at=vec3(0.0,1.0,0.0); uniform float arid=0.0; uniform float lush=0.0; uniform float velvet=0.0; // 崖の中心 (x,z) / 星の中心から見た節の場所 / 乾いた土地か浜なら1 / 壁まで苔に覆われるなら1
+uniform vec2 heart; uniform vec3 at=vec3(0.0,1.0,0.0); uniform float arid=0.0; uniform float cold=0.0; uniform float lush=0.0; uniform float velvet=0.0; // 崖の中心 (x,z) / 星の中心から見た節の場所 / 乾いた土地か浜なら1 / 壁まで苔に覆われるなら1
 global uniform vec3 air_sun; uniform float span=85.0; uniform float R=4000.0; // 岩の割れ目を刻む半径 / 星の半径
 uniform float fresh=0.0; // 割れ口 (breakage.gd) なら1。崩れたばかりの岩には、苔も土もない
 varying vec3 p; varying vec3 star; varying vec3 n; varying vec2 land; varying vec3 damp; // land: 雪 / 乾いた土
 void vertex(){
 	p=VERTEX; n=NORMAL; damp=COLOR.rgb;
 	vec3 l=at+mat3(MODEL_MATRIX)*VERTEX; star=l; vec3 u=normalize(at); vec3 w=pow(abs(u),vec3(4.0)); w/=w.x+w.y+w.z; vec3 q=l*0.0013;
-	float big=dot(vec3(textureLod(tex,q.yz,0.0).r,textureLod(tex,q.zx,0.0).r,textureLod(tex,q.xy,0.0).r),w); float lat=abs(u.y)+(big-0.5)*0.25;
-	land=vec2(smoothstep(0.86,0.93,lat),max(arid,smoothstep(0.2,0.3,lat)*smoothstep(0.56,0.46,lat)*smoothstep(0.44,0.56,textureLod(tex,l.xz*0.00021,0.0).r+(big-0.5)*0.3)*(1.0-lush)));
+	float big=dot(vec3(textureLod(tex,q.yz,0.0).r,textureLod(tex,q.zx,0.0).r,textureLod(tex,q.xy,0.0).r),w); 
+	land=vec2(smoothstep(0.82,0.95,cold+(big-0.5)*0.25),arid);
 }
 float T(vec2 u){ return texture(tex,u).r; }
 void fragment(){

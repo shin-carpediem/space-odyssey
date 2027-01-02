@@ -1,7 +1,7 @@
 class_name Galaxy
 # 空に浮かぶ太陽系。旅ができるのは地球だけで、ほかの星は景色。同じ番号からは、いつも同じ星ができる。
 const SEED := 20261226
-const EARTH_R := 4000.0                            # 地球の半径 (m)。変えたら、地面と、丸みに合わせて形を焼いた物 (world/*.py、world/*_bake.gd) も作り直す
+const EARTH_R := Whorl.R                           # 地球の半径 (m)。変えたら、地面と、丸みに合わせて形を焼いた物 (world/*.py、world/*_bake.gd) も作り直す
 const EARTH := 2                                    # 地球の番号
 const SUN := Color(1, .93, .78)                     # 日の色
 
@@ -24,7 +24,7 @@ static func bodies() -> Array[Body]:
 	out.append(_body(r, "barren", 0.0, Vector3.ZERO))   # なくした星 (水星) の番
 	world.call("金星", "steam", 2300.0, at.call(40000, 100), {"clouds": .75})
 	var e: Vector3 = at.call(60000, 255)  # 東京・カイロ・パリ・シドニーが昼になる向き
-	world.call("地球", "earth", EARTH_R, e, {"map": true, "amp": 240.0, "tree": 2, "leaf": Color(.14, .36, .1), "cols": [Color(.76, .68, .48), Color(.26, .3, .15), Color(.95, .97, 1), Color(.4, .36, .31)]})
+	world.call("地球", "earth", EARTH_R, e, {"map": true, "amp": 300.0, "tree": 2, "leaf": Color(.14, .36, .1), "cols": [Color(.76, .68, .48), Color(.26, .3, .15), Color(.95, .97, 1), Color(.4, .36, .31)]})
 	out.append(_body(r, "barren", 0.0, Vector3.ZERO))   # なくした星 (月) の番
 	world.call("火星", "future", 1900.0, at.call(84000, 330), {"cols": [Color(.72, .36, .2), Color(.62, .28, .15), Color(.85, .7, .62), Color(.42, .2, .13)], "sea": -1e9, "atmo": Color(.9, .6, .45), "clouds": .2, "tree": -1})
 	var j: Vector3 = at.call(118000, 60)

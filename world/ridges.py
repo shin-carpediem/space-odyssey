@@ -10,13 +10,14 @@ from numba import njit
 from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 
-ROOT = Path(__file__).parent.parent; sys.path.insert(0, str(ROOT / "world")); import earth
-R = earth.R
-W, H = 4096, 2048      # 地図の升。赤道で 6.1m
+ROOT = Path(__file__).parent.parent; sys.path.insert(0, str(ROOT / "world")); import whorl
+R = whorl.R
+W, H = 2560, 1280      # 地図の升。赤道で 6.1m
 TILE = 16              # 升をこの大きさの札に分け、削れた札だけを持つ
 UNIT = 1 / 16          # 深さの刻み (m)
-FOOT = 34.0            # この高さより下は平野。削らない
-NEAR, FADE = 170, 130  # 元は海だった新しい陸の山は、道筋と場所からこの近さ (m) だけを削る。表を大きくしないため。遠くの山は、なだらかなまま / 削る所から削らない所への移り
+FOOT = 20.0            # この高さより下は平野。削らない
+NEAR, FADE = 90, 50    # 崖とこぶの丘の、急な所からこの近さ (m) だけを削る。なだらかな野は、なだらかなまま。表も小さく済む / 削る所から削らない所への移り
+ROAD = 45              # 歩く道筋 (谷と近道) から、この近さは削らない
 STEP = 5.5             # 水を流す点の間隔 (m)
 SOFT, ROUNDS, TALUS, SHOULDER, HEAD = .35, 40, 1.15, 7.0, 20   # 一回に削れる強さ / 回数 / 谷の壁の、いちばん急な傾き / 頂のまわり (およそ70m) で削ってよい深さ (m) / 谷が始まるのに要る広さ (点の数)
 UNEVEN = .25           # 壁の急さのむら (割合)
@@ -30,6 +31,7 @@ func go():
 	var p := Planet.new(); p.setup(Galaxy.earth(), 1)
 	var keep := []
 	for c in p.cities: keep.append([c.center.x, c.center.y, c.center.z, c.radius + 180])
+	for q in Whorl.PLAINS: var d := Whorl.at(q[0], q[1]); keep.append([d.x, d.y, d.z, 340])
 	for n in p.ruins: keep.append([n.position.x, n.position.y, n.position.z, 130])
 	for n in p.spared: keep.append([n.origin.x, n.origin.y, n.origin.z, 12])
 	for n in p.wonders: keep.append([n.position.x, n.position.y, n.position.z, n.get_meta("r") + 8])
@@ -45,7 +47,7 @@ def ask(d, wild=False):   # wild: 街の建たない敷地が、ならさずに�
         subprocess.run(["godot", "--headless", "--path", str(ROOT), "-s", t + "/ask.gd"], check=True, capture_output=True)
         return np.fromfile(Path(t, "told.bin"), "<f4").astype(float), np.array(json.loads(Path(t, "keep.json").read_text()))
 
-def grid(w, h, y=0, n=None):   # 緯度経度の升の中心の向き (y 段めから n 段)。planet.gd の _land と同じ向き
+def grid(w, h, y=0, n=None):   # 緯度経度の升の中心の向き (y 段めから n 段)。planet.gd の latlon と同じ向き
     la = np.radians(90 - (np.arange(y, y + (n or h)) + .5) * 180 / h)[:, None]; lo = np.radians((np.arange(w) + .5) * 360 / w - 180)[None]
     return np.stack([np.cos(la) * np.cos(lo), np.sin(la) * np.ones_like(lo), -np.cos(la) * np.sin(lo)], -1)
 
@@ -106,7 +108,12 @@ def carve(h, fixed, low, soft, to, order, xyz, talus):
 def links(tree, xyz): far, near = tree.query(xyz, 9, distance_upper_bound=STEP * 2.5, workers=-1); return far[:, 1:], np.where(near == len(xyz), -1, near)[:, 1:]
 
 # 削ってよい度合い。0 以下は削らない、1 以上はふつうに削る
-def worth(p): return np.maximum((NEAR - cKDTree(earth.LINE * R).query(p * R, workers=-1)[0]) / FADE, (at(earth.real(), p) - .6) / .2)
+_steep = None
+def worth(p):
+    global _steep
+    if _steep is None:
+        g = grid(whorl.W, whorl.H); h = np.frombuffer(zlib.decompress((ROOT / "world/earth.bin").read_bytes()[129600:]), "<f2").reshape(whorl.H, whorl.W).astype(float); x = np.gradient(h, axis=1) / (2 * np.pi * R / 1280 * np.maximum(np.hypot(g[..., 0], g[..., 2]), .02)); y = np.gradient(h, axis=0) / (np.pi * R / 640); _steep = cKDTree(g[(np.hypot(x, y) > .3) & (h > FOOT)] * R)
+    return np.minimum((NEAR - _steep.query(p * R, workers=-1)[0]) / FADE, (cKDTree(whorl.ROAD * R).query(p * R, workers=-1)[0] - ROAD) / 40)
 
 def at(img, d): return map_coordinates(img, [(90 - np.degrees(np.arcsin(d[:, 1]))) / 180 * img.shape[0] - .5, (np.degrees(np.arctan2(-d[:, 2], d[:, 0])) + 180) / 360 * img.shape[1] - .5], order=1, mode="grid-wrap")
 
@@ -178,34 +185,7 @@ def paint(xyz, h0, cut, peak, keep):
     v = np.minimum(v, np.maximum(ask(g / R, True)[0] - 30, 0))   # 野山へ戻った敷地の、平野になる所は削らない
     img[j, i] = np.round(v / UNIT) * UNIT; return img
 
-# 道の途中の見せ場。二つの場所のあいだで、出発から u (m。負なら先の場所から戻って)、左へ v (m) の所の地面を、削るか盛る
-SCENES = {("富士山", "武陵源"): [("湖", 640, 95, 75), ("尾根", 810, 0, 24)], ("東京", "遺構1"): [("谷", 620, 0, 0), ("裾野", -5, 0, 560), ("尾根", 970, 0, 24), ("峰", 800, -150, 96)],
-    ("キリマンジャロ", "ナミブ砂海"): [("尾根", 830, 0, 30), ("谷", 590, 0, 0), ("荒れ地", 1180, 0, 230), ("切れ目", 1065, 0, 25), ("切れ目", 1260, 0, 21)], ("デナリ", "遺構1"): [("吹きだまり", 430, 0, 190), ("割れ目", 800, 0, 150), ("岩尾根", -640, 0, 30)]}
-def waves(x, size, seed): r = np.random.default_rng(seed); w = r.normal(size=(14, 3)); w *= (6.283 / size * r.uniform(.6, 1.5, 14) / np.linalg.norm(w, axis=1))[:, None]; return np.sin(x @ w.T + r.random(14) * 6.283).sum(1) / 7 ** .5
-def shape(kind, size, u, v, x, h, no):   # u, v: 見せ場の中心から、行く先へ、左へ (m)。h: いまの高さ
-    if kind in ("尾根", "岩尾根"):   # 道を横切る尾根。道の通る所だけ少し低い鞍部。岩尾根は向こう側が切り立ち、岩がのぞく
-        c = u - 24 * waves(x, 420, no) * smooth(20, 150, abs(v)) - .0006 * v * v; end = smooth(330, 170, abs(v)); top = size * (1 + .22 * waves(x, 150, no + 50)) * (1 - .4 * np.exp(-(v / 60) ** 2)); steep = kind == "岩尾根"
-        lift = top * np.exp(-np.abs(c / np.where(c < 0, 62, 62 - 24 * steep * smooth(30, 60, abs(v)))) ** (1.5 if steep else 1.9)) * end; return h + lift + (steep * 3.2 * np.abs(waves(x, 26, no + 9)) * smooth(.25, .8, lift / size) * smooth(12, 30, abs(v)))
-    if kind == "峰":   # 遠くから目を引く、とがった岩の峰
-        r = np.hypot(u, v) * (1 + .13 * waves(x, 90, no)); return h + size * np.clip(1 - r / 105, 0, 1) ** 1.35 * (1 + .1 * waves(x, 30, no + 3))
-    if kind == "裾野":   # 遺構の丘のまわりを低くひらき、遠くから塔が見えるようにする
-        r = np.hypot(u, v) * (1 + .08 * waves(x, 200, no)); return np.minimum(h, 24 - 10 * smooth(155, 270, r) + 1.5 * waves(x, 120, no + 1) + .4 * np.maximum(r - size, 0))
-    if kind == "切れ目":   # 尾根の先の丘を、道の幅だけ低くして、行く先を正面に見せる
-        return h + (np.minimum(h, size + .5 * np.maximum(np.abs(v - 14 * waves(x, 260, no)) - 55, 0)) - h) * smooth(230, 130, np.abs(u))
-    if kind == "谷":   # 道を横切る小川の谷。道の通る所だけ、石の浅瀬が水の上に出る
-        c = np.abs(u - 26 * waves(x, 380, no)); run = smooth(300, 190, abs(v)); bank = -1.6 + 3.2 * smooth(4, 11, c) + .30 * np.maximum(c - 11, 0) + 1.2 * np.maximum(c - 60, 0); ford = 1.35 * smooth(16, 8, np.abs(v - 5 * waves(x, 60, no + 4))) * (c < 12); bank = np.where(ford > 0, np.maximum(bank, ford), bank)
-        return h + (np.minimum(h, bank) - h) * run
-    if kind == "湖":   # 道の脇の湖。岸は入り江と岬でゆがむ
-        r = np.hypot(u, v) / size * (1 + .2 * waves(x, 120, no) + .08 * waves(x, 45, no + 1)); return np.minimum(h, -4 + 5.5 * smooth(.55, 1, r) + .26 * size * np.maximum(r - 1, 0) + 1e3 * (r > 3))
-    if kind == "荒れ地":   # 割れて段のついた岩場
-        on = smooth(1, .6, np.hypot(u / size, v / 170)); k = 9 * smooth(-.2, 1.6, waves(x, 85, no)); step = np.floor(k / 3) * 3 + 3 * smooth(.55, .95, k / 3 % 1); return h + on * (step + 1.2 * np.abs(waves(x, 22, no + 2)) - 1) * smooth(8, 26, np.abs(v - 14 * waves(x, 200, no + 5)))
-    if kind == "吹きだまり":   # 風下の切り立った、雪の波
-        on = smooth(1, .6, np.hypot(u / size, v / 220)); c = ((u + .35 * v + 16 * waves(x, 170, no)) / 78) % 1; return h + on * 11 * (.75 + .3 * waves(x, 130, no + 1)) * np.where(c < .72, c / .72, (1 - c) / .28) ** 1.3
-    if kind == "割れ目":   # 氷の割れ目。左右から互いちがいに口を開け、あいだを縫って歩く
-        for k in range(5):
-            side = 1 if k % 2 else -1; c = np.abs(u - (k - 2) * 58 - 9 * waves(x, 120, no + k)); w = side * v; on = smooth(-26, 4, w) * smooth(150, 90, w); h = h - 15 * on * smooth(11, 6, c) + 2.6 * on * np.exp(-((c - 15) / 5) ** 2)
-        return np.maximum(h, 2)
-# ハロン湾の浜。実在の海岸線の頃に、奇岩を囲んでいた地面の高さ (m)。奇岩の節の x、z を 30 m ごとに、-240 から 240 まで。洞窟の口 (-41, 47) の前だけ、水の上に出す
+# ハロン湾の浜。半径 4000 m の頃に、奇岩を囲んでいた地面の高さ (m)。奇岩の節の x、z を 30 m ごとに、-240 から 240 まで。洞窟の口 (-41, 47) の前だけ、水の上に出す
 SHORE = np.array([q.split() for q in """-23 -19 -16 -12 -9 -5 -2 6 19 45 88 130 157 165 194 195 181
 -23 -23 -18 -15 -12 -9 -5 -1 0 7 35 75 122 164 194 199 188
 -22 -21 -17 -17 -14 -11 -10 -6 -5 0 8 31 66 117 158 172 165
@@ -223,7 +203,7 @@ SHORE = np.array([q.split() for q in """-23 -19 -16 -12 -9 -5 -2 6 19 45 88 130 
 -4 0 7 16 28 37 48 48 48 43 41 45 54 60 61 60 58
 5 11 22 35 42 50 49 54 48 43 40 44 54 57 57 57 52
 29 40 47 54 58 60 59 58 51 44 36 39 48 51 46 44 42""".splitlines()], float).clip(-30, 60); MOUTH, BEACH = (-41, 47), (-52, 92)
-# キリマンジャロの西の斜面。実在の海岸線の頃に山腹を囲んでいた地面の、山の足もとから測った高さ (0.5 m きざみ)。山の節の x を -240 から 80 まで、z を -240 から 240 まで 20 m ごとに。洞窟の口 (-97, 0) の前を、山と同じ並びに保つ
+# キリマンジャロの西の斜面。半径 4000 m の頃に山腹を囲んでいた地面の、山の足もとから測った高さ (0.5 m きざみ)。山の節の x を -240 から 80 まで、z を -240 から 240 まで 20 m ごとに。洞窟の口 (-97, 0) の前を、山と同じ並びに保つ
 SLOPE = np.array([q.split() for q in """56 30 3 -8 -14 -26 -37 -40 -39 -42 -46 -45 -45 -48 -47 -47 -45
 60 36 6 -5 -15 -28 -35 -39 -41 -44 -43 -45 -47 -46 -45 -48 -47
 60 32 8 -5 -18 -25 -35 -40 -43 -45 -42 -44 -45 -46 -47 -47 -46
@@ -250,28 +230,15 @@ SLOPE = np.array([q.split() for q in """56 30 3 -8 -14 -26 -37 -40 -39 -42 -46 -
 218 231 227 231 229 209 196 173 167 156 160 160 137 111 95 77 58
 218 216 214 227 229 215 197 171 150 139 152 140 116 100 91 79 63""".splitlines()], float) / 2
 def shore(img):   # 場所の節の向きで、まわりの地面を表の高さにする
-    for k, turn, reach, full in (("ハロン湾", 33, 270, 150), ("キリマンジャロ", 1, 230, 165)):   # turn は SITES での番号。向きは wonders.gd の build と同じ
-        o = earth.AT[k]; x = earth.unit(np.cross(o, [.3, .8, .5])); a = turn * 1.7; x = x * np.cos(a) + np.cross(o, x) * np.sin(a); z = np.cross(x, o)
+    for k, reach, full in (("ハロン湾", 270, 150), ("キリマンジャロ", 230, 165)):
+        x, o, z = whorl.stand(k)
         la, lo = np.degrees(np.arcsin(o[1])), np.degrees(np.arctan2(-o[2], o[0])); mid = int((90 - la) / 180 * H); g = grid(W, H, mid - 56, 112); y, i = np.nonzero(R * np.arccos(np.clip(g @ o, -1, 1)) < reach + 15); d = g[y, i]; y += mid - 56; u, v = R * d @ x, R * d @ z; h0 = ask(d)[0]; h = h0 - img[y, i]; r = np.hypot(u, v)
         if k == "ハロン湾": new = map_coordinates(SHORE, [(v + 240) / 30, (u + 240) / 30], order=3, mode="nearest"); p, q = np.array(MOUTH), np.array(BEACH) - MOUTH; c = np.stack([u, v], 1) - p; t = np.clip(c @ q / (q @ q), 0, 1); new = np.maximum(new, 1.9 - .22 * np.maximum(np.linalg.norm(c - t[:, None] * q, axis=1) - 9, 0))
         else: base = max(h[r.argmin()], 0); new = base + np.maximum(map_coordinates(SLOPE, [(v + 240) / 20, (u + 240) / 20], order=1, mode="nearest"), -np.minimum(r / 20, 5))   # 海だった側は、山の足もとの高さの陸
         img[y, i] = np.round((h0 - (h + (new - h) * smooth(reach, full, r))) / UNIT) * UNIT; print(k, "地面を写す", len(d))
     return img
-def dress(img, keep):
-    for no, (kind, a, b, u, v, size) in enumerate([(s[0], *k, *s[1:]) for k, some in SCENES.items() for s in some]):
-        o, ahead = earth.along(a, b, u, v), earth.spot(b); t = earth.unit(ahead - o * (o @ ahead)); la, lo = np.degrees(np.arcsin(o[1])), np.degrees(np.arctan2(-o[2], o[0])); reach = 420 if kind != "裾野" else size + 190; rows = int(reach / 6) + 14; j = np.arange(max(int((90 - la) / 180 * H) - rows, 0), min(int((90 - la) / 180 * H) + rows, H)); g = grid(W, H, j[0], len(j)); far = R * np.arccos(np.clip(g @ o, -1, 1))
-        y, i = np.nonzero(far < reach); d = g[y, i]; y += j[0]; x = d * R; h0 = ask(d)[0]; h = h0 - img[y, i]; new = shape(kind, size, R * np.arcsin(d @ t), R * np.arcsin(d @ np.cross(o, t)), x, h, no * 7 + 1)
-        free = np.ones(len(d))
-        for *c, rr in keep: c = np.array(c); free = np.minimum(free, smooth(rr + 15, rr + 70, np.linalg.norm(x - c / np.linalg.norm(c) * R, axis=1)))
-        img[y, i] = np.round((h0 - (h + (new - h) * free * smooth(reach - 5, reach - 80, far[y - j[0], i]))) / UNIT) * UNIT; print(kind, a, b, "高さ %.0f〜%.0f → %.0f〜%.0f" % (h.min(), h.max(), (h0 - img[y, i]).min(), (h0 - img[y, i]).max()))
-    return img
-
-# 新しい陸と、道筋から遠い山では、深さの刻みを粗くして、表を小さくする
-def coarse(img):
-    road = cKDTree(earth.LINE * R); y, x = np.nonzero(img); d = np.concatenate([grid(W, H, k, 64)[y[on] - k, x[on]] for k in range(0, H, 64) for on in [(y >= k) & (y < k + 64)]]); new = (at(earth.real(), d) < .6) | (road.query(d * R, workers=-1)[0] > 500); img[y[new], x[new]] = np.round(img[y[new], x[new]] * 6) / 6; return img
-# 札の表 (経度 256 × 緯度 128、無い所は -1) のあとに、札ごとの深さ。札は隣の升を一つずつ重ねて持ち、継ぎ目をまたがずに読める
+# 札の表 (経度 160 × 緯度 80、無い所は -1) のあとに、札ごとの深さ。札は隣の升を一つずつ重ねて持ち、継ぎ目をまたがずに読める
 def pack(img):
-    img = coarse(img)
     wide = np.pad(np.pad(img, ((0, 0), (1, 1)), "wrap"), ((1, 1), (0, 0)), "edge"); at = np.full((H // TILE, W // TILE), -1, "<i4"); tiles = []
     for y in range(H // TILE):
         for x in range(W // TILE):
@@ -280,4 +247,4 @@ def pack(img):
     raw = at.tobytes() + np.array(tiles, "<f2").tobytes(); (ROOT / "world/ridges.bin").write_bytes(zlib.compress(raw, 9)); print("札", len(tiles), "書き出し", (ROOT / "world/ridges.bin").stat().st_size)
 
 if __name__ == "__main__":
-    xyz, h0, peak, ph, keep = gather(); cut, _ = erode(xyz, h0, peak, ph, keep); pack(shore(dress(paint(xyz, h0, cut, peak, keep), keep)))
+    xyz, h0, peak, ph, keep = gather(); cut, _ = erode(xyz, h0, peak, ph, keep); pack(shore(paint(xyz, h0, cut, peak, keep)))

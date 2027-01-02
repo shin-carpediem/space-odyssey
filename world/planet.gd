@@ -48,16 +48,13 @@ var grass_mesh: Mesh
 var tree_far: Mesh           # 遠くの木(板の少ない版)
 var flower_mesh: Mesh
 var flower_mesh2: Mesh       # 色違いの花。半分ずつ咲く
-static var earth_mask := PackedByteArray()   # 地球の陸と海、湿り気の足し引き (world/earth.py が作る。海岸線のもとは Natural Earth, パブリックドメイン)
+static var earth_mask := PackedByteArray()   # 地球の気候: 寒さと、湿り気の足し引き (world/whorl.py が作る)
+static var earth_high := PackedFloat32Array()   # 地球の地面の高さ (同じく)
 static var ridge_at := PackedInt32Array()   # 地球の山を水が削った深さ (world/ridges.py が作る): 札の表と、札ごとの深さ
 static var ridge := PackedFloat32Array()
+var air := 0.0               # 空の厚さのもと (m)。ふつうは半径。地球だけは、半径を 2500 m に縮めた時に、空と雲の高さを元のまま残した
 var carved := false          # 街・遺構・自然遺産・あけておく所は、谷を刻む前の地形で決める。置き終えたら刻む
-const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75.0], ["カイロ", 29.5, 31.0], ["パリ", 48.0, 2.5], ["リオデジャネイロ", -21.5, -44.5], ["シドニー", -33.0, 149.5],
-	["モスクワ", 55.7, 37.6], ["デリー", 28.6, 77.2], ["北京", 39.9, 116.4], ["ロサンゼルス", 34.0, -118.2], ["ケープタウン", -33.5, 19.0], ["メキシコシティ", 19.4, -99.1],
-	["シンガポール", 1.3, 103.8], ["ナイロビ", -1.3, 36.8], ["ブエノスアイレス", -34.6, -58.4], ["バンクーバー", 50.5, -122.0], ["リマ", -12.0, -76.5], ["ラゴス", 7.0, 4.0],
-	["オークランド", -37.0, 174.8], ["パース", -32.0, 116.5], ["アンカレッジ", 61.5, -150.0], ["ノヴォシビルスク", 55.0, 83.0], ["ドバイ", 24.5, 54.5], ["レイキャビク", 64.5, -21.0]]   # 敷地の計画。番号は建物の並びと記録の鍵なので、消したり並べ替えたりしない
-const RUINS := [[54.62, 159.14], [49.2, -48.39], [23.0, 42.5]]   # 遺構の場所 (緯度経度)。陸の道筋の、間のあく所 (world/earth.py)。番号は記録の鍵
-const STANDING := ["東京", "ニューヨーク", "カイロ", "パリ", "リオデジャネイロ", "シドニー"]   # そのうち、街が建つもの。残りの敷地は野に返る
+const STANDING := ["東京", "ニューヨーク", "カイロ", "パリ", "リオデジャネイロ", "シドニー"]   # 地球の街。場所は world/whorl.gd。番号は建物の並びと記録の鍵なので、消したり並べ替えたりしない
 var cities: Array[City] = []
 var lots: Array[City] = []      # 街の敷地の計画の全部。先頭から cities.size() 個だけに街が建つ (Themes.TOWNS。地球は STANDING)。残りは建てないが、遺構・岩・あけておく所の並びと番号は、ずれないよう全部の敷地で決める
 var _city_c := PackedVector3Array()   # 街の中心と、敷地のならしが届く距離 (割合の二乗)。高さを調べるたびに全部の街を見るので、速く飛ばすため
@@ -99,7 +96,7 @@ func sphere(radius: float, m: Material, seg := 128) -> MeshInstance3D:
 
 func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	body = b; R = b.R; sys_id = sys; scars = wounds
-	position = body.pos
+	position = body.pos; air = 4000.0 if body.map else R
 	landable = body.landable()
 	sea = body.sea
 	amp = body.amp
@@ -124,16 +121,16 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		img.generate_mipmaps()
 		detail_tex = ImageTexture.create_from_image(img); detail_img = img
 	if body.map and earth_mask.is_empty():
-		earth_mask = FileAccess.get_file_as_bytes("res://world/earth.bin")
+		earth_mask = FileAccess.get_file_as_bytes("res://world/earth.bin"); earth_high = _floats(earth_mask.slice(129600).decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE), HIGH_W); earth_mask.resize(129600)
 		var raw := FileAccess.get_file_as_bytes("res://world/ridges.bin")
 		if not raw.is_empty():
-			raw = raw.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE)
-			ridge_at = raw.slice(0, 131072).to_int32_array(); raw = raw.slice(131072)
-			var im := Image.create_from_data(RIDGE_W * RIDGE_W, raw.size() / (2 * RIDGE_W * RIDGE_W), false, Image.FORMAT_RH, raw); im.convert(Image.FORMAT_RF); ridge = im.get_data().to_float32_array()
+			raw = raw.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE); ridge_at = raw.slice(0, 51200).to_int32_array(); raw = raw.slice(51200)
+			ridge = _floats(raw, RIDGE_W * RIDGE_W)
 	if landable: _plan_cities(); _spare_towns(); _read_craters()   # 避ける街が決まってから読む
 	for c in craters: c.depth = c.goal; c.t = 1.0
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
 		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "dunes": 1.0 if body.type == "desert" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png")})
+	if body.map: mat.set_shader_parameter("chill", ImageTexture.create_from_image(Image.create_from_data(360, 180, false, Image.FORMAT_L8, earth_mask.slice(0, 64800))))
 	if Themes.LOOK.has(body.theme): mat.shader = Shape.variant("terrain", "ELSE"); mat.set_shader_parameter("style", Themes.LOOK[body.theme])
 	if body.gem: Gem.dye(mat)
 	if not cities.is_empty():
@@ -155,14 +152,14 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if body.has_sea() and not body.gem:   # 水晶の星の海は、地形そのもの (Gem.land)
 		sphere(R + sea, Shape.shader("water", {"col": Shape.v3(body.water)}), 256).material_override.render_priority = -2   # 透ける物の中で、先に描く
 	if body.clouds > 0:
-		var cl := sphere(R + amp * 1.9, Shape.shader("clouds", {"cover": body.clouds, "seed": float(body.seed % 50), "sea": R + sea if body.has_sea() and not body.gem else 0.0, "tint": Shape.v3(body.atmo.lerp(Color.WHITE, .75))}), 96)
+		var cl := sphere(R + (456.0 if body.map else amp * 1.9), Shape.shader("clouds", {"cover": body.clouds, "seed": float(body.seed % 50), "sea": R + sea if body.has_sea() and not body.gem else 0.0, "tint": Shape.v3(body.atmo.lerp(Color.WHITE, .75))}), 96)
 		cl.material_override.render_priority = 1  # 海(同じ中心の半透明)より後に描く
 	if body.atmo != Color.BLACK:
 		_atmosphere()
 	_tell_wrecks()
 	if landable: _make_props(); _tell_craters()
 	if body.map:   # 遺構は、地球の三か所
-		for q in RUINS: _make_ruin(latlon(q[0], q[1]))
+		for i in 3: _make_ruin(Whorl.spot("遺構%d" % (i + 1)), "遺構%d" % (i + 1))
 	if body.theme == "earth":
 		Wonders.build(self); rocks = Footing.new(wonders, R)
 		for n in wonders: if Wonders.kind_of(n) == "氷河": glaciers.append(n.position)
@@ -194,7 +191,7 @@ func _noise(n: FastNoiseLite, freq: float, oct: int, s: int) -> void:
 func _atmosphere() -> void:
 	atmo_mat = Shape.shader("atmosphere", {"col": Shape.v3(body.atmo)})
 	atmo_mat.render_priority = 2
-	sphere(R * 1.08, atmo_mat)
+	sphere(R + air * .08, atmo_mat)
 
 # --- 地形 ---
 func height(dir: Vector3) -> float:
@@ -239,9 +236,9 @@ func _untrod(dir: Vector3, raw := NAN) -> float:
 		return (_graded(dir, _city_c.size(), false, raw) - _graded(dir, cities.size(), true, raw)) * k
 	return 0.0
 func _gully(dir: Vector3) -> float:
-	var u := (atan2(-dir.z, dir.x) / TAU + .5) * 4096 - .5; var v := (.5 - asin(clampf(dir.y, -1, 1)) / PI) * 2048 - .5
-	var i := roundi(u); var j := clampi(roundi(v), 0, 2047)
-	var o := ridge_at[(j >> 4) * 256 + ((i >> 4) & 255)]
+	var u := (atan2(-dir.z, dir.x) / TAU + .5) * 2560 - .5; var v := (.5 - asin(clampf(dir.y, -1, 1)) / PI) * 1280 - .5
+	var i := roundi(u); var j := clampi(roundi(v), 0, 1279)
+	var o := ridge_at[(j >> 4) * 160 + (posmod(i, 2560) >> 4)]
 	if o < 0: return 0.0
 	o += (j & 15) * RIDGE_W + (i & 15)
 	var x := u - i; var y := v - j
@@ -290,9 +287,7 @@ func _graded(dir: Vector3, n: int, ragged := false, raw := NAN) -> float:
 func _raw_height(dir: Vector3) -> float:
 	var p := dir * R
 	if body.map:
-		var m := _land(dir) + n_mtn.get_noise_3dv(p * 1.6) * .06
-		var inland := smoothstep(.5, 1.0, m)
-		return ((m - .47) * .22 + inland * maxf(0, n_cont.get_noise_3dv(p * 2.0) + .05) * maxf(0, n_mtn.get_noise_3dv(p) + .35) * 1.5) * amp + n_det.get_noise_3dv(p) * 3.0
+		var h := _high(dir); return h + n_det.get_noise_3dv(p) * lerpf(1.0, 3.0, smoothstep(6, 14, absf(h)))   # 岸と、低い陸の橋では、むらを小さく
 	var c := n_cont.get_noise_3dv(p) + .06
 	var h := c * 1.1 + maxf(0, c + .1) * maxf(0, n_mtn.get_noise_3dv(p) + .25) * 1.3
 	if body.type == "barren":
@@ -306,7 +301,15 @@ static func latlon(lat: float, lon: float) -> Vector3:
 	var a := deg_to_rad(lat); var o := deg_to_rad(lon)
 	return Vector3(cos(a) * cos(o), sin(a), -cos(a) * sin(o))
 
-func _land(dir: Vector3) -> float: return _chart(dir, 0)
+# 地球の地面の高さ。升のあいだは、角の立たない重みでならす (_gully と同じ)
+const HIGH_W := 1280
+static func _floats(half: PackedByteArray, wide: int) -> PackedFloat32Array: var im := Image.create_from_data(wide, half.size() / (2 * wide), false, Image.FORMAT_RH, half); im.convert(Image.FORMAT_RF); return im.get_data().to_float32_array()
+static func _high(dir: Vector3) -> float:
+	var u := (atan2(-dir.z, dir.x) / TAU + .5) * HIGH_W - .5; var v := (.5 - asin(clampf(dir.y, -1, 1)) / PI) * HIGH_W / 2 - .5; var i := roundi(u); var j := roundi(v); var x := u - i; var y := v - j; var out := 0.0
+	var l := posmod(i - 1, HIGH_W); var m := posmod(i, HIGH_W); var n := posmod(i + 1, HIGH_W); var a := .5 * (.5 - x) * (.5 - x); var b := .75 - x * x; var c := .5 * (.5 + x) * (.5 + x)
+	for k in 3: var o := clampi(j + k - 1, 0, HIGH_W / 2 - 1) * HIGH_W; out += (earth_high[o + l] * a + earth_high[o + m] * b + earth_high[o + n] * c) * (.75 - y * y if k == 1 else .5 * (.5 + y * (k - 1)) * (.5 + y * (k - 1)))
+	return out
+func chill(dir: Vector3) -> float: return _chart(dir, 0) if body.map else 0.0   # 地球の寒さ。.8 から雪が残り、1 で雪原。気候は緯度ではなく、渦に沿った表 (Whorl.CLIMATE) で決まる
 func damp(dir: Vector3) -> float: return _chart(dir, 64800) * 2.008 - 1.008 if body.map else 0.0   # 行く先に向けて、足もとの草木と土を変える湿り気の足し引き
 func _chart(dir: Vector3, from: int) -> float:
 	var u := fposmod(rad_to_deg(atan2(-dir.z, dir.x)) + 179.5, 360.0)
@@ -330,8 +333,9 @@ func ecotope(dir: Vector3, h := NAN) -> Eco:
 	if h < sea: return Eco.WATER
 	if h < sea + 6: return Eco.SHORE
 	var top := amp * .55   # 森林限界
-	if h > top * 1.3 or (body.map and absf(dir.y) > .85 + .04 * n_det.get_noise_3dv(dir * R * .1)): return Eco.SNOW   # 高い峰と、地球の極地
-	if h > top: return Eco.ALPINE
+	var cold := chill(dir) + .04 * n_det.get_noise_3dv(dir * R * .1) if body.map else h / top * .66   # 地球では、土地の高さではなく、その場所の寒さで決まる
+	if cold > (.8 if body.map else .858): return Eco.SNOW
+	if cold > .66: return Eco.ALPINE
 	var low := lowness(h); var wet := moisture(dir, low)
 	if wet > .28 and low > .8: return Eco.WETLAND
 	if wet > 0: return Eco.FOREST
@@ -344,10 +348,10 @@ func _plan_cities() -> void:
 	rng.seed = body.seed + 77
 	var earth: bool = body.map
 	var plan: Array[City] = []
-	for i in (EARTH_CITIES.size() if earth else 16):
+	for i in (STANDING.size() if earth else 16):
 		var dir := Vector3.UP; var found := earth
 		if earth:
-			dir = latlon(EARTH_CITIES[i][1], EARTH_CITIES[i][2])
+			dir = Whorl.spot(STANDING[i])
 		else:
 			for tries in 300:
 				dir = Vector3(rng.randfn(), rng.randfn() * .7, rng.randfn()).normalized()
@@ -358,13 +362,13 @@ func _plan_cities() -> void:
 		if not found and i >= 4: continue   # 小さな星には、入るだけ
 		var sz := RandomNumberGenerator.new(); sz.seed = body.seed + 177 + i   # 街の広さは大小さまざま。最初の街だけは決まった広さ
 		var no := plan.size(); var stands: bool = no in Themes.TOWNS.get(body.theme, []); var c: City = (Town if stands else City).new(dir, maxf(_raw_height(dir), maxf(sea, -amp) + 7), R, 250.0 if i == 0 else sz.randf_range(110, 320), 0.0 if earth else sz.randf() * TAU)
-		if earth: c.map = City.streets().get(EARTH_CITIES[i][0], {}); c.title = EARTH_CITIES[i][0]   # 地球の街は、その街の実在の道
+		if earth: c.map = City.streets()[STANDING[i]]; c.title = STANDING[i]   # 地球の街は、その街の実在の道
 		elif stands: c.map = Town.maps()["%s#%d" % [body.theme, no]]; c.wide = c.map.radius; c.skirt = c.wide; c.land = self; c.title = Themes.city_name(body.theme, no, sys_id)   # ほかの星の街は、world/wide.py の広い街
 		c.tile = c.map.get("tile", -1)
 		if c.map.has("full"): c._full = Marshalls.base64_to_raw(c.map.full); c.fringe = Marshalls.base64_to_raw(c.map.get("cover", ""))
 		if c.map.has("guard"): c.wide = c.map.guard; c.skirt = c.map.skirt; c._brink = PackedFloat32Array(c.map.brink); c.land = self
 		c.no = no; add_child(c); plan.append(c)
-	var built := func(c: City) -> bool: return c.title in STANDING if earth else c.no in Themes.TOWNS.get(body.theme, [])
+	var built := func(c: City) -> bool: return earth or c.no in Themes.TOWNS.get(body.theme, [])
 	cities = plan.filter(built); lots = cities + plan.filter(func(c): return not built.call(c))
 	for c in lots: _city_c.append(c.center); _city_near = maxf(_city_near, pow((c.radius + 181) / R, 2))
 
@@ -427,13 +431,11 @@ const NEAR := 90.0   # ここより遠い木と岩は粗い版
 # 描き分ける距離は箱の中心から測られるので、近景と遠景に同じ箱を持たせる。形ごとの箱では中心がずれ、どちらも描かない所や、両方描く所ができる
 static func same_box(at: Array, near: Mesh, far: Mesh) -> AABB:
 	var one := near.get_aabb().merge(far.get_aabb()); return at.map(func(t): return t * one).reduce(func(a, b): return a.merge(b))
-const EARTH_SPARED: Array[int] = [140, 18, 54, 72, 81, 90, 230, 370, 379, 266, 67, 85, 243, 383, 130, 35, 175, 306, 211, 89, 98, 143, 21, 39, 48, 93, 102, 382, 260, 16, 25, 156, 52, 2, 264, 151, 38, 169, 47, 56, 196, 205, 232, 119, 164, 60, 200, 114]   # 地球の分。実在の海岸線の頃に選んだまま
 func _spare_spots() -> void:
-	if body.map: spared.assign(EARTH_SPARED.map(func(j: int) -> Transform3D: return _spot(_scattered(j)))); return
 	for i in SPARED * 8:   # 海・急斜面・街は飛ばす
 		if spared.size() >= SPARED: break
 		var dir := _scattered(i * 131 % (SPARED * 8))   # 飛び飛びに選んで、星じゅうへ散らす
-		if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_lot(dir, 60): continue
+		if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_lot(dir, 60) or body.map and wonders.any(func(n): return n.position.distance_to(dir * R) < n.get_meta("r") + 60): continue
 		spared.append(_spot(dir))
 	if spared.size() & 1: spared.pop_back()
 func _scattered(j: int) -> Vector3: var y := 1.0 - (j + .5) * 2.0 / (SPARED * 8); var a := j * 2.399963 + body.seed % 7; return Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))
@@ -653,12 +655,12 @@ func _install(k: Vector4i, r: Dictionary) -> void:
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.mesh = {"tree": tree_mesh, "rock": rock_mesh, "grass": grass_mesh, "flower": flower_mesh, "flower2": flower_mesh2}[kind]
-				var arid: bool = kind == "grass" and body.map   # 乾いた緯度帯では草が枯れ色になる。色の r を 1 から引いた分が乾き
+				var arid: bool = kind == "grass" and body.map   # 乾いた地と寒い所では草が枯れ色になる。色の r を 1 から引いた分が乾き
 				mm.use_colors = arid
 				mm.instance_count = r[kind].size()
 				for i in r[kind].size():
 					mm.set_instance_transform(i, r[kind][i])
-					if arid: var lat := absf(r[kind][i].origin.normalized().y); mm.set_instance_color(i, Color(1 - maxf(smoothstep(.2, .3, lat) * smoothstep(.56, .46, lat) * (1 - Falls.lush(self, r[kind][i].origin)), smoothstep(.42, .55, (r[kind][i].origin.length() - R) / amp)), 1, 1))   # 高みの草も枯れ色
+					if arid: var d: Vector3 = r[kind][i].origin.normalized(); mm.set_instance_color(i, Color(1 - maxf(smoothstep(-.35, -.7, damp(d)) * (1 - Falls.lush(self, r[kind][i].origin)), smoothstep(.5, .72, chill(d))), 1, 1))   # 乾いた地と、寒い所の草は枯れ色
 				var slots := [mm]
 				var mmi := MultiMeshInstance3D.new()
 				mmi.multimesh = mm
@@ -1241,7 +1243,7 @@ func _make_props() -> void:
 
 const HALL := 36.0; const HALL_H := 26.0; const GATE := 5.0   # 石室の内のりの半径と高さ、入口の半幅
 # 古代遺構: 窓のない円い石室。入口は一つ。中は暗く、奥に石柱が立ち、中心に番人が眠る
-func _make_ruin(dir: Vector3) -> void:
+func _make_ruin(dir: Vector3, who: String) -> void:
 	# 水没せず、石室が載るだけの平らな場所まで、決定的にずらす
 	var from := dir; var t := from.cross(Vector3(.3, .8, .5)).normalized()
 	for i in 1500:   # 元の場所から渦を巻いて外へ探す
@@ -1274,8 +1276,7 @@ func _make_ruin(dir: Vector3) -> void:
 		else: parts.append([Shape.cyl(1.2, 1.3, 5, 10), Transform3D(Basis(Vector3(1, 0, .3).normalized(), PI / 2).rotated(Vector3.UP, old.randf() * TAU), Vector3(x * 1.45, 1.0, z + old.randf_range(-2, 2))), stone])
 	var spire := BoxMesh.new(); spire.size = Vector3(4, 44, 4); parts.append([spire, Shape.at(HALL_H + 25), stone])   # 屋根の上の黒い尖塔。遠くからの目印
 	var ruin := Node3D.new()
-	var x := dir.cross(Vector3(.3, .8, .5)).normalized()
-	ruin.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
+	ruin.transform = Transform3D(Whorl.stand(who, dir), dir * (R + natural_height(dir)))
 	var mi := MeshInstance3D.new()
 	mi.mesh = Relic.weathered(self, ruin, parts, stone)
 	Crypt.line(ruin); ruin.add_child(mi)

@@ -43,21 +43,11 @@ const KINDS := {"火山": [0, 135, 118, 160], "高峰": [1, 120, 85, 230], "一�
 	"滝": [1, 125, 0, 75], "石灰棚": [1, 70, 0, 40], "熱水泉": [1, 65, 0, 12], "氷河": [0, 85, 0, 60], "珊瑚礁": [-1, 75, 0, 8], "巨木の森": [1, 70, 0, 110], "柱状節理": [1, 55, 0, 30], "砂丘": [1, 130, 0, 30]}
 static var _made := {}
 
-static func build(p: Planet) -> void:
-	var spots := []   # [場所, 半径]。やめた遺産の場所も空けておく
-	for i in SITES.size():
-		var s: Array = SITES[i]; var k: Array = KINDS[s[3]]; var from := Planet.latlon(s[1], s[2]); var t := from.cross(Vector3(.3, .8, .5)).normalized(); var dir := from; var ok := false
-		for j in 900:   # 実在の場所から渦を巻いて、置ける所を探す
-			dir = (from + t.rotated(from, j * 2.4) * sqrt(j) * 25 / p.R).normalized()
-			var h := p.natural_height(dir); var at := dir * (p.R + h)
-			if (k[0] > 0 and h < p.sea + 3) or (k[0] < 0 and h > p.sea - 4) or p.in_lot(dir, k[1] + 40) or p.ruin_near(at, k[1] + 150): continue
-			if k[0] > 0 and not range(6).all(func(q): return absf(p.natural_height((dir + t.rotated(dir, q * TAU / 6) * k[1] * .6 / p.R).normalized()) - h) < 14): continue   # 斜面には据えない。端が宙に浮く
-			if spots.all(func(q): return q[0].distance_to(at) > k[1] + q[1] + 30): ok = true; break
-		if not ok: continue
-		spots.append([dir * (p.R + maxf(p.natural_height(dir), p.sea)), k[1]])
-		if s[0] in GONE: continue
-		var n := MeshInstance3D.new(); var x := dir.cross(Vector3(.3, .8, .5)).normalized().rotated(dir, i * 1.7)
-		n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (p.R + maxf(p.natural_height(dir), p.sea)))
+static func build(p: Planet) -> void:   # 場所と向きは world/whorl.gd が決める
+	for s: Array in SITES:
+		if not Whorl.PLACES.has(s[0]): continue
+		var k: Array = KINDS[s[3]]; var dir := Whorl.spot(s[0]); var n := MeshInstance3D.new()
+		n.transform = Transform3D(Whorl.stand(s[0]), dir * (p.R + maxf(p.natural_height(dir), p.sea)))
 		n.mesh = mesh(s[3], s[0], func(a: float, far := 128.0) -> Array: return _ground(p, n.transform, a, far))
 		n.set_meta("name", s[0]); n.set_meta("r", k[1]); n.set_meta("wall", k[2]); n.set_meta("top", k[3])
 		p.add_child(n); p.wonders.append(n)
@@ -96,13 +86,12 @@ static func _ground(p: Planet, at: Transform3D, a: float, far: float) -> Array:
 	if h < p.sea + 1: return [Color(.095, .09, .088), p.sea - base, 16.0]
 	var tex := func(q: Vector2) -> float: return Planet.detail_img.get_pixel(posmod(int(q.x * 512), 512), posmod(int(q.y * 512), 512)).r
 	var lin := func(c: Color) -> Vector3: return Vector3(pow(c.r, 1.75), pow(c.g, 1.75), pow(c.b, 1.75))
-	var lp := dir * (p.R + h); var big: float = tex.call(Vector2(lp.y, lp.z) * .0013) - .5; var wv := p.moisture(dir, p.lowness(h)); var lat := absf(dir.y) + big * .25; var t := h / p.amp
-	var c: Vector3 = lin.call(p.body.cols[0]).lerp(lin.call(p.body.cols[1]), maxf(smoothstep(.02, .14, t), smoothstep(-.42, -.12, wv) * .9)).lerp(lin.call(p.body.cols[2]), smoothstep(.55, .8, t)) * Vector3(.9, .93, .87)
-	c = c.lerp(Vector3(.5, .34, .165), smoothstep(.2, .3, lat) * smoothstep(.56, .46, lat) * smoothstep(.44, .56, tex.call(Vector2(lp.x, lp.z) * .00021) + big * .3) * smoothstep(.7, .4, t))
+	var lp := dir * (p.R + h); var big: float = tex.call(Vector2(lp.y, lp.z) * .0013) - .5; var wv := p.moisture(dir, p.lowness(h)); var cold := p.chill(dir) + big * .25; var t := h / p.amp
+	var c: Vector3 = lin.call(p.body.cols[0]).lerp(lin.call(p.body.cols[1]), maxf(smoothstep(.02, .14, t), smoothstep(-.42, -.12, wv) * .9)).lerp(lin.call(p.body.cols[2]), smoothstep(.75, 1.0, cold)) * Vector3(.9, .93, .87)
 	c = c.lerp(c * Vector3(.4, .52, .34), smoothstep(-.08, .06, wv) * .85).lerp(Vector3(.33, .255, .14), smoothstep(-.26, -.5, wv) * .7)
 	c *= minf(1, .14 / c.dot(Vector3(.3, .6, .1)))   # 斜面は日を正面から受ける。乾いた砂の色のままでは、裾だけが白く浮く
-	c = c.lerp(Vector3(.62, .68, .78), smoothstep(.86, .93, lat)) * .7
-	c = c.lerp(c.dot(Vector3(.4, .4, .2)) * Vector3(1.3, 1, .66), .6 * smoothstep(.93, .86, lat))   # 芝のすき間の土
+	c = c.lerp(Vector3(.62, .68, .78), smoothstep(.78, .9, cold)) * .7
+	c = c.lerp(c.dot(Vector3(.4, .4, .2)) * Vector3(1.3, 1, .66), .6 * smoothstep(.9, .78, cold))   # 芝のすき間の土
 	return [Color(pow(c.x, .4545), pow(c.y, .4545), pow(c.z, .4545)), h - base, 30.0]
 
 # 一つずつ彫った火山と高峰。world/peaks.py が作った高さ・雪・岩の明るさを、輪と放射の網に載せる。色は頂点に持たせ、雪の量は a に入れる (surface.gdshader の岩が、雪の縁をざらつかせる)

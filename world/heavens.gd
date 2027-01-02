@@ -79,7 +79,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	var up := Vector3.UP
 	if near and near.landable and near.body.atmo != Color.BLACK:
 		up = (eye - near.position).normalized()
-		a = clampf(1.25 - (eye.distance_to(near.position) - near.R) / (near.R * .4), 0, 1)   # 高さ 0.1R までは空がそのまま、0.5R で宇宙
+		a = clampf(1.25 - (eye.distance_to(near.position) - near.R) / (near.air * .4), 0, 1)   # 高さ 0.1 air までは空がそのまま、0.5 air で宇宙
 		a = a * a * (3 - 2 * a)
 		col = near.body.atmo
 	var sdir := (light - eye).normalized()
@@ -91,7 +91,7 @@ func update(eye: Vector3, near: Planet, alt: float, light: Vector3, star_col: Co
 	var apart := near != null and near.lumen != null and near.lumen.inside()   # 光の街の中。外の天気も、綿毛も、星も届かない
 	var kind: String = near.body.type if near and near.landable and alt < 80 and not apart else ""
 	var cold := frost(near, up) if near and near.landable else 0.0
-	if kind == "terra" and near.body.map and (absf(up.y) > .86 or cold > .5): kind = "ice"   # 地球の極地と氷河のあたりには、綿毛でなく雪が舞う
+	if kind == "terra" and near.body.map and (near.chill(up) > .8 or cold > .5): kind = "ice"   # 地球の雪原と氷河のあたりには、綿毛でなく雪が舞う
 	var storm := smoothstep(.72, .86, .5 + .5 * sin(Time.get_ticks_msec() * .00002 + up.dot(Vector3(13, 7, 5)) * 9)) if weather and near and near.landable and a > .9 else 0.0
 	var wet_sky: bool = near != null and near.body.type in ["terra", "exotic"]   # 雨が降る星
 	var pour := shower(near, eye - near.position, get_process_delta_time()) if weather and wet_sky and near.landable else 0.0
@@ -176,10 +176,10 @@ func shower(p: Planet, at: Vector3, dt: float) -> float:
 	if _pour > SHOWER: _pour = -1; _dry = randf_range(CLEAR.x, CLEAR.y); return 0.0
 	return smoothstep(.72, .86, .5 + .5 * cos((_pour - SHOWER / 2) * .02))
 
-# 地球の、凍てつく土地の度合い 0〜1。極地と、名のある氷河のまわり。ときどきの吹雪は、ここだけに出る。どの街にもかからない広さ
+# 地球の、凍てつく土地の度合い 0〜1。雪原と、名のある氷河のまわり。ときどきの吹雪は、ここだけに出る。どの街にもかからない広さ
 static func frost(p: Planet, up: Vector3) -> float:
 	if not p.body.map: return 0.0
-	var most := smoothstep(.91, .96, absf(up.y))   # 北緯・南緯 65° から
+	var most := smoothstep(.8, .95, p.chill(up))
 	for at in p.glaciers: most = maxf(most, smoothstep(1100, 650, at.distance_to(up * at.length())))
 	return most
 

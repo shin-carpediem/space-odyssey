@@ -133,7 +133,7 @@ func _process(dt: float) -> void:
 func _listen() -> void:
 	var p := g.near; var foot := g.on_foot(); var me := g.cam.position - p.position; var up := me.normalized()
 	var tall := me.length() - p.R - maxf(p.sea, 0)       # 海面からの高さ
-	var thick := smoothstep(p.R * .3, p.R * .06, tall) if p.landable and p.body.atmo != Color.BLACK else 0.0   # 空気の濃さ
+	var thick := smoothstep(p.air * .3, p.air * .06, tall) if p.landable and p.body.atmo != Color.BLACK else 0.0   # 空気の濃さ
 	var ear := up
 	if _room == "ruin": for n in p.ruins: if n.position.distance_to(me) < Planet.HALL + 2: ear = (n.position + n.basis.z * (Planet.HALL + 45)).normalized()   # 石室では、戸口の先の土地の音が届く
 	for i in 2: _probe(p, ear)
