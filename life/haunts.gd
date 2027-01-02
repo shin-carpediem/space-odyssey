@@ -8,7 +8,7 @@ const OUTSKIRTS := 400.0        # 街の縁から、ここまでが「街の近�
 
 # 土地の姿。of: もとの種類 (体も、動きも、攻めも、強さも同じ)。skin・accent・vein・soil・stone: 肌の色。fall: 動いた時に落ちるものの色。bits: 体に付くもの (bits.gd)。look: 肌のほかの値
 const FORMS := {
-	"苔巨神": {"of": "巨神", "skin": "2e3324", "accent": "5a4a34", "vein": "c8e070", "fall": "4a6a2c", "look": {"coat": 14, "veins": 0.0}, "bits": [["moss", 260, .17, "any", "hang", "1e2c14", "5c7434", {"sway": .015}], ["leaf", 45, .15, "up", "up", "2c4a1c", "6a9a3a", {"sway": .01}]]},
+	"苔巨神": {"of": "巨神", "fall": "4a6a2c", "soil": "3a3020", "look": {"moss": 0.75}},   # 体は cairn.gd が苔で覆う
 	"草根獣": {"of": "泥甲獣", "skin": "1c1712", "soil": "4a3626", "vein": "ffd070", "fall": "3a2a1c", "bits": [["tuft", 110, .30, "up", "up", "33271a", "8f8c48", {"sway": .03}], ["strand", 60, .30, "low", "hang", "4a3a26", "8a7450", {"sway": .02}]]},
 	"白土獣": {"of": "泥甲獣", "look": {"muck": 0.25}, "skin": "5a4632", "soil": "e0d2b4", "stone": "c89a68", "vein": "ff9a40", "fall": "d8b888", "bits": [["slab", 46, .34, "up", "out", "a8784c", "e6c898", {}]]},
 	"霜鉱蛇": {"of": "鉱脈蛇", "skin": "3c5a78", "accent": "b8d4e4", "vein": "7ad0ff", "soil": "dfe8f0", "fall": "eef4fa", "bits": [["icicle", 90, .42, "low", "hang", "dcecf6", "9accec", {"gloss": .9, "glow": .05}], ["lump", 80, .42, "up", "up", "e8f0f6", "ffffff", {}]]},
@@ -36,12 +36,14 @@ static func kind_of(k: String) -> String: return FORMS[k].of if FORMS.has(k) els
 # 体 f を、土地の姿 k にする
 static func dress(f: Monsters.Foe, k: String) -> void:
 	if not FORMS.has(k): return
-	var form: Dictionary = FORMS[k]; f.form = k; var body: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]; body.set_surface_override_material(0, skin(k, body.get_surface_override_material(0)))
+	var form: Dictionary = FORMS[k]; f.form = k
+	if f is Cairn: return
+	var body: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]; body.set_surface_override_material(0, skin(k, body.get_surface_override_material(0)))
 	if form.has("vein") and body.mesh.get_surface_count() > 1: body.set_surface_override_material(1, _eye(k, Color(form.vein)))
 	Bits.dress(f, k, form.bits)
 static var _skins := {}; static var _eyes := {}
 static func _eye(k: String, c: Color) -> Material:
-	if not _eyes.has(k): _eyes[k] = Monsters.visor(c) if kind_of(k) == Monsters.BOSS else Themes.mat(c.darkened(.45), .5)
+	if not _eyes.has(k): _eyes[k] = Themes.mat(c.darkened(.45), .5)
 	return _eyes[k]
 static func skin(k: String, from: ShaderMaterial) -> ShaderMaterial:
 	if not _skins.has(k):

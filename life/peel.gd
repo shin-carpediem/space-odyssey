@@ -16,7 +16,7 @@ var act := "rise"; var _t := 0.0; var _v := 0.0; var _lost := 0.0; var _p: Plane
 var _line: Array[Vector3] = []; var _hit := false; var _toll := ""; var _open := 0.0; var _growl := 0.0; var _survey: Survey
 
 func _init(at: Vector3, face: Vector3) -> void:
-	super(KIND, at, face); row = ROW.duplicate(); base = 10; hp = row[5]; fwd = face; gone = DOWN + 1; mood = INF; slam = 14; tall = 2; girth = 7
+	super(KIND, at, face); row = ROW.duplicate(); base = 10; hp = row[5]; fwd = face; gone = DOWN + 1; slam = 14; tall = 2; girth = 7
 	sheet = PeelSheet.new(PeelSheet.BEAST); surge = PeelSheet.new(PeelSheet.WAVE); surge.visible = false; add_child(sheet); add_child(surge)
 func _exit_tree() -> void: _let_go()
 

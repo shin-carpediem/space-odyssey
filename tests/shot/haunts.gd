@@ -38,7 +38,7 @@ func one(q: String) -> void:
 	await t.land(p, d); await t.stand(on(d)); await t.secs(5); await t.secs(1); var up := t.here().normalized(); var face := g.walker.facing.slide(up).normalized()
 	var tall := Haunts.kind_of(Haunts.PLACES[q][0]) in ["鉱脈蛇", "巨神"]; var far := 200.0 if tall else 78.0; face = open(t.here(), face, far, 45.0 if tall else 14.0, false); var at := (t.here() + face * far).normalized()
 	g.magic._break(p, (p.things_near(on(at), far * 1.05) + p.things_near(t.here(), 45)).filter(func(x): return x.kind in [Fragile.TREE, Fragile.ROCK] and not p.in_city(x.at.origin.normalized())), false); await t.secs(3)   # 見通しをよくする
-	g.monsters.clear(); var f: Monsters.Foe = g.monsters.spawn(p, Haunts.PLACES[q][0], on(at), -face.rotated(up, .6)); f.slam = 1e9; f.timer = 1e9; f.mood = 1e9
+	g.monsters.clear(); var f: Monsters.Foe = g.monsters.spawn(p, Haunts.PLACES[q][0], on(at), -face.rotated(up, .6)); f.slam = 1e9; f.timer = 1e9
 	if t.arg("DO") == "頭": await head(q, f); return
 	if f is Lode:
 		await t.until(func(): return f.state == f.OUT and f._s > f._len * .72, 20); await snap(q + "_中", on((f._a + f._b)) + up * 45); var out := (t.here() - on(f._a)).slide(up).normalized(); out = open(on(f._a), out, 48, 18, true)

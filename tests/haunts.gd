@@ -37,6 +37,7 @@ func bodies(earth: Planet) -> void:
 	for k: String in Haunts.FORMS:
 		mo.clear(); var d := (here() + g.walker.facing * 200).normalized(); var f := mo.spawn(earth, k, d * (earth.R + earth.ground(d)), -g.walker.facing); var own: String = Haunts.FORMS[k].of; var bits := f.find_child("bits", true, false) as MeshInstance3D
 		check(f.kind == own and f.form == k and f.hp == Monsters.KINDS[own][5] and is_equal_approx(f.big(), Monsters.KINDS[own][4] * Monsters.GROW[own]) and f.fierce() == Assault.FIERCE.has(own), k + ": 強さも大きさも攻めも、もとの種類と同じ")
+		if f is Cairn: check(bits == null and f._skins.all(func(q): return q.get_shader_parameter("moss") > .5), k + ": 浮くかけらが、苔に覆われる"); continue
 		var skel := f._skel; var bare := ["head", "neck", "seg00"].map(func(b): return skel.find_bone(b)).filter(func(b): return b >= 0); var many := 0; var clean := true
 		for i in bits.mesh.get_surface_count(): var a := bits.mesh.surface_get_arrays(i); many += a[Mesh.ARRAY_VERTEX].size() / 3; for b in range(0, a[Mesh.ARRAY_BONES].size(), 4): clean = clean and bits.skin.get_bind_bone(a[Mesh.ARRAY_BONES][b]) not in bare and bits.skin.get_bind_name(a[Mesh.ARRAY_BONES][b]) not in ["head", "neck", "seg00"]
 		check(clean, k + ": 頭には何も付かない"); check(own != "泥甲獣" or Bits._perch.loam.all(func(q): return q[2] > -.9), k + ": 目の上にも、その前にも、とがった物は立たない"); check(many > 500 and many < 24000, "%s: 付くものは三角 %d" % [k, many]); f.held = 0; f.born = 9; await secs(.2)
