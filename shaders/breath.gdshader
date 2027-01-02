@@ -46,6 +46,6 @@ void fragment(){
 				float slow=0.55+0.45*sin(phase*12.566+vnoise(vec3(q*0.5,9.0))*7.0); glow=vec3(1.0,0.30,0.055)*crease*crease*(0.10+0.55*slow)*heat*smoothstep(0.35,0.75,vnoise(vec3(q*0.8,3.0)));
 				dark=0.35+0.65*smoothstep(0.0,0.55,inner_.x); glow+=vec3(0.30,0.09,0.03)*lap*0.06*heat; } }
 		else { float wide=(0.20*gape*smoothstep(0.25,0.7,t.b)+0.05*smoothstep(0.3,1.0,puff))*edge, slit=wide>0.004?smoothstep(wide,wide*0.5,s.x):0.0, lip=smoothstep(0.35,0.0,s.x)*max(gape,step(0.001,raw)); // 開いた継ぎ目と、めくれた縁
-			h+=lip*0.07+(s.y-0.5)*0.2*gape*edge; c*=1.0+0.25*lip; dark=1.0-0.93*slit; glow=vec3(1.0,0.28,0.05)*slit*smoothstep(wide*0.7,0.0,s.x)*heat*mix(0.6,0.22,daytime())*smoothstep(0.3,0.7,vnoise(vec3(p.xy*0.9,phase))); }
+			h+=lip*0.07+(s.y-0.5)*0.2*gape*edge; c*=1.0+0.25*lip; dark=1.0-0.93*slit; glow=vec3(1.0,0.28,0.05)*slit*smoothstep(wide*0.7,0.0,s.x)*heat*0.6*smoothstep(0.3,0.7,vnoise(vec3(p.xy*0.9,phase))); }
 		NORMAL=bump(NORMAL,VERTEX,h); vec3 lit=c*dark*cavern(at,normalize(back*NORMAL),50.0,clear)+glow; ALBEDO=enc(lit); }
 }
