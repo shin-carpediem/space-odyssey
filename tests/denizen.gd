@@ -37,6 +37,11 @@ func run() -> void:
 	var fresh := Dummy.new(g, p, c, "x"); fresh.asleep = false
 	for a in [["wake", false], ["warn", true], ["strike", true], ["open", true], ["", true]]: fresh._do(a[0]); eq(fresh.roused(), a[1], "傷がなくても、攻めはじめたら戦いの曲 (%s)" % a[0])
 	fresh.free()
+	title = "前ぶれと曲"; var m: Music = g.sound.music; f.asleep = false; f.quiet = .2; var pass_ := func(sec: float) -> void: for i in roundi(sec * 20): mo.tick(p, hall, .05); m.tick(p, hall, true, .05)
+	f._do("warn"); pass_.call(.3); near_eq(m.dip, .2, .01, "前ぶれに入ると、すぐ曲が引く"); pass_.call(f.warn_sec - .5); near_eq(m.dip, .2, .01, "攻めるまで引いたまま"); while f.act == "warn": pass_.call(.05)
+	pass_.call(.1); eq([f.act, m.dip], ["strike", 1.0], "攻めが出ると、すぐ戻る")
+	f._do("warn"); for i in 20: f.stagger(Vector3.ZERO); pass_.call(.3)
+	check(f.act == "warn" and m.dip == 1, "技で前ぶれがやり直しになりつづけても、曲は戻る %.2f" % m.dip); f.quiet = 1; f._do("warn"); pass_.call(.3); eq(m.dip, 1.0, "引かない相手もいる"); f._do("")
 	title = "押される"; f.asleep = false; g.walker.vel = Vector3.ZERO; f.push = Vector3(3, 0, 0); f._do("strike"); go.call(hall, .1); check(g.walker.vel.x > 2.9 and g.walker.vel.x < 3.1, "押されるだけ"); g.walker.vel = Vector3.ZERO; go.call(hall, .5); check(g.walker.vel == Vector3.ZERO, "一度の攻めで一度だけ")
 	title = "終わり"; for i in 2: mo.hit_near(f.home, 5, 1e6, 10 + i)
 	eq(f.stage, 3); check(f.dying >= 0, "三段で倒れる"); go.call(hall, 5.5); check(f.last > .95 and not mo.list.has(f), "終わりを見せて消える")
