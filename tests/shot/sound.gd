@@ -1,7 +1,8 @@
 extends "res://tests/play.gd"
 # 音の録り: 場面ごとに全体の出口を録って wav に書く。画面は要らず、ブラウザも使わない (実時間で進む)。
-# 使い方: SCENE=meadow OUT=/置き場 [LEN=秒] godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd
+# 使い方: SCENE=meadow OUT=/置き場 [LEN=秒] [GUST=風の時計] godot --headless --audio-driver CoreAudio --path . -s tests/shot/sound.gd
 #   --headless だけだと音が約 0.09 秒刻みでしか出始めず、足音の間が狂って録れるので、本物の出力 (Mac は CoreAudio) を使う。スピーカーには出ない
+#   GUST: 風の波のどこから録るか。前後を同じ風で比べるため、鳴っている音も決まった所から始める。13738.8 なら、14 秒後から、いちばん長い 18.5 秒の凪に入る
 #   SCENE: start (始まりから8秒を10回、start_0〜9.wav) startlong (始まりから75秒) meadow forest shore city (街の通り) rain gale step_grass step_soil step_stone step_snow step_water hall space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい) spells (九つの技を順に) mend (森を壊して元へ戻す。見た目の節目も書く) barrage (嵐の岸を走りながら技を連発)
 var out := OS.get_environment("OUT")
 var earth: Planet
@@ -66,8 +67,12 @@ func run() -> void:
 	if scene == "rain": g.heavens.weather = false; g.heavens.rain = 1
 	if scene in ["rain", "gale", "loud", "barrage"]:
 		process_frame.connect(func(): for k in ["rain", "gale"]: if scene in [k, "loud", "barrage"]: g.heavens.set(k, 1.0))
+	var gust := OS.get_environment("GUST"); if gust: g.sound._t = float(gust)
 	if scene != "transit": for i in 40: g.sound._listen(); for v in g.sound.voices.values(): v.tick(.05, 1)
 	await secs(3)
+	if gust:   # 混んだパソコンでコマが落ちても、風の時計は実時間どおりに進める
+		clock = Time.get_ticks_msec(); process_frame.connect(func(): g.sound._t = float(gust) + (Time.get_ticks_msec() - clock) / 1000.0)
+		for v in g.sound.voices.values(): if v.player.playing: v.player.play(2)
 	match scene:
 		"spells":   # 剣の雨と光の矢を初めに。最後に元へ戻す
 			await gaze(); tape(0); g.sound.spells.rang.connect(func(n, _at): print("RANG %.3f %s" % [(Time.get_ticks_msec() - clock) / 1000.0, n]))
