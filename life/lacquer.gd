@@ -18,7 +18,7 @@ var aim := 0.0                             # 表の向いている角 (足場の
 var fold := .75; var tilt := 0.0; var _high := 0.0; var heat := 0.0; var show_ := 0.0; var creases := Vector3.ZERO; var flash := 0.0; var _me := Vector3.ZERO; var _spun := 0.0; var _flip := 0.0; var _melt := 0.0; var _way2 := 1.0; var _light := MeshInstance3D.new(); var _bits: CPUParticles3D   # _flip: ひるがえった角 (PI で鏡がこちら) / _way2: 帯の進む側
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
-	super(game, planet, c, key); near = 20; wake_sec = 3.4; warn_sec = 3.2; strike_sec = 1.7; open_sec = 4.6; rest_sec = 2.6; gone = 11.0
+	super(game, planet, c, key); near = 20; wake_sec = 3.4; warn_sec = 3.2; quiet = .35; strike_sec = 1.7; open_sec = 4.6; rest_sec = 2.6; gone = 11.0
 	var sky: Aloft = c.node; back = sky.transform * Aloft.on(Aloft.FIELD); into = back.affine_inverse(); floor_ = sky.arena_skin()
 	body.mesh = Fx._keep("lacquer", _weave); _m = _skin(sky.turn()); body.material_override = _m; body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; body.custom_aabb = AABB(Vector3(-50, -5, -50), Vector3(100, 60, 100))
 	add_child(body); body.transform = transform.affine_inverse() * back

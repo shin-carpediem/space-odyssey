@@ -14,7 +14,7 @@ var _bend := [0.0, 0.0]; var _was := [0.0, 0.0]; var _turn := Vector3.BACK; var 
 var _m: ShaderMaterial; var _shade: ShaderMaterial; var _mark: MeshInstance3D; var _jolt := 0.0; var _palm: Transform3D; var _size := Vector2(WIDE, LONG[0]); var _rang := 0; var _folds := 0
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
-	super(game, planet, c, key); wake_sec = 3.8; warn_sec = 1.8; strike_sec = .5; open_sec = 3.0; rest_sec = RISE + STEP * 2; near = 11; gone = 6.5; transform = c.node.transform
+	super(game, planet, c, key); wake_sec = 3.8; warn_sec = 1.8; quiet = .35; strike_sec = .5; open_sec = 3.0; rest_sec = RISE + STEP * 2; near = 11; gone = 6.5; transform = c.node.transform
 	var plane := PlaneMesh.new(); plane.size = Vector2.ONE; plane.subdivide_width = 15; plane.subdivide_depth = 35; plane.orientation = PlaneMesh.FACE_Z; plane.custom_aabb = AABB(Vector3(-20, -22, -58), Vector3(44, 26, 40))
 	var skin := MeshInstance3D.new(); skin.mesh = plane; _m = Shape.shader("sheet"); skin.material_override = _m; _shade = Shape.shader("sheet_shade"); _m.next_pass = _shade; skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(skin)
 	var quad := PlaneMesh.new(); quad.size = Vector2.ONE; _mark = MeshInstance3D.new(); _mark.mesh = quad; _mark.material_override = Shape.shader("sheet_mark"); _mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _mark.visible = false; add_child(_mark); _stand()
