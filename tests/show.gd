@@ -10,19 +10,18 @@ func run() -> void:
 	await fighting(earth)
 	await marking(earth)
 	await flying(earth)
-	await touching()
+	await naming(); await touching()
 
 # n コマのあいだに画面へ書かれた文。押すキーの名 (技の系統と操作の説明) だけは数字でよい
 func texts(n := 3) -> Array:
 	g.hud.drawn.clear(); g.hud.listening = true; await frames(n); g.hud.listening = false
-	var keys := []
-	for i in Magic.SCHOOLS.size(): keys.append_array(["▶ %d %s" % [i + 1, Magic.SCHOOLS[i]], "    %d %s" % [i + 1, Magic.SCHOOLS[i]]])
+	var keys := range(Magic.SCHOOLS).map(func(i): return str(i + 1))
 	for q in [true, false]: keys.append_array(Controls.guide(q))
 	return g.hud.drawn.filter(func(t): return t not in keys)
 
 func quiet(what: String) -> Array:
 	var all := await texts(); var bad := all.filter(func(t): return digit.search(t))
-	check(not all.is_empty() and bad.is_empty(), "%sに数字が出ない %s" % [what, bad]); return all
+	check(not g.hud.drawn.is_empty() and bad.is_empty(), "%sに数字が出ない %s" % [what, bad]); return all
 
 func names() -> void:
 	title = "名"
@@ -93,11 +92,19 @@ func flying(earth: Planet) -> void:
 	for l in g.hud.menu.find_children("*", "Label", true, false): check(not digit.search(l.text), "設定に数字が出ない " + l.text)
 	g.hud.menu.close()
 
+# 技の名は、替えた時だけ短く出て、ひとりでに消える。1〜3 の数字は、キーで選ぶ時だけ
+func naming() -> void:
+	title = "技の名"; var m := g.magic; var drew := func(t: String) -> bool: await texts(); return t in g.hud.drawn
+	m.current = m.spells[0]; await secs(Hud.NAMED + .3); check(not await drew.call(m.current.name), "替えなければ、出ない")
+	m.choose(1); var t := m.current.name; check(await drew.call(t), "替えると出る"); await secs(Hud.NAMED + .3); check(not await drew.call(t), "ひとりでに消える")
+	check(await drew.call("1"), "キーで選ぶ時は、数字が出る"); Controls.pad = true; check(not await drew.call("1"), "コントローラーでは出ない"); Controls.pad = false
+	Controls.touch = true; check(not await drew.call("1"), "触る操作では出ない"); Controls.touch = false
+
 func touching() -> void:
 	title = "触る操作"
 	Controls.touch = true; root.size = Vector2i(844, 390); root.content_scale_factor = 1.5; var pads: Touch = g.hud.get_children().filter(func(n): return n is Touch)[0]; pads.visible = true; await frames(3)
 	var drew := [0, 0]; g.hud.book.draw.connect(func(): drew[0] += 1); pads.draw.connect(func(): drew[1] += 1); await frames(30)
-	eq(drew, [0, 0], "技の板とボタンは、変わらない間は描き直さない (描き直すたびに、ブラウザ版のメモリが増える)")
+	eq(drew, [0, 0], "技の絵とボタンは、変わらない間は描き直さない (描き直すたびに、ブラウザ版のメモリが増える)")
 	g.magic.step(1); await frames(3); g.magic.step(-1); pads._run = true; await frames(3); pads._run = false; await frames(3)
 	eq(drew, [2, 2], "変われば描き直す")
 	var k0 := root.content_scale_factor; root.content_scale_factor = k0 * 1.2; await frames(3); check(drew[0] > 2 and drew[1] > 2, "文字の大きさが変われば描き直す"); drew[0] = 0; drew[1] = 0
@@ -108,6 +115,10 @@ func touching() -> void:
 		for mode in [Game.Mode.WALK, Game.Mode.FLY]:
 			g.mode = mode; var was := pads._word; pads._word = "降"; var all := pads._buttons(); pads._word = was; g.mode = mode0
 			for i in all.size(): for j in i: check(all[i][2].distance_to(all[j][2]) > all[i][3] + all[j][3], "%s と %s のボタンが重ならない %s" % [all[i][1], all[j][1], pads.size])
+		g.hud.help = false; g.hud.toggle_help()   # 説明と、替えた技の名を、いっしょに出す
+		for s in g.magic.spells:
+			g.magic.current = s; g.hud.name_t = 1; await frames(3); check(g.hud.name_t > 0, "名が出ている"); var ps := g.hud._pads(); var own: Array = g.hud.taken.filter(func(r): return r not in ps and r.size.x < 1000)
+			for r in own: check(g.hud.taken.all(func(q): return q == r or q.size.x >= 1000 or not q.intersects(r)), "技の絵、名、説明、ボタンが重ならない %s %s" % [big, r])
 	check(pads.size.y < 500, "文字を大きくすると、画面の縦が短くなる"); Settings.text = text0; Settings.apply(); await frames(3)
 	g.hud.help = false; g.hud.toggle_help(); await frames(3)
 	var bs := g.hud._pads(); check(bs.size() >= 5, "ボタンがある")
