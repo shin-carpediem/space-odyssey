@@ -63,6 +63,12 @@ func hands() -> void:
 	var near := func() -> bool: return here().distance_to(p.wonders.filter(func(n): return n.get_meta("name") == "ウルル")[0].position) < 250
 	title = "マウス"; g.travel.go(p, Travel.city(p, p.cities[0])); await until(func(): return g.mode == g.Mode.WALK, 20); await tap(KEY_M); check(a.visible, "開く"); await click(a._spots[uluru.call()] + Vector2(8, 5)); check(not a.visible and not paused, "一度のクリックで移る"); await until(func(): return g.mode == g.Mode.WALK, 20); check(near.call(), "指した印のそばに着く")
 	await tap(KEY_M); await tap(KEY_ESCAPE); check(not a.visible and not g.hud.menu.visible and not paused, "ESC は地図だけを閉じる")
+	title = "丸い地図"; await until(func(): return a._step == 0, 60); await tap(KEY_M); var box := a._rect().grow(1)
+	for lat in range(-80, 90, 10): for lon in range(-180, 180, 20):
+		var d := Planet.latlon(lat, lon); var q := a._put(d); var far: bool = Atlas._flat(d).length() > a._far
+		if not far: check(a._dir(q).distance_to(d) < .002, "画面の場所と、地面の向きが行き来できる %s" % [[lat, lon]])
+		elif p.natural_height(d) > p.sea + 4: check(false, "地図からはみ出す陸がある %s" % [[lat, lon]])
+	check(a._spots.all(func(q: Vector2) -> bool: return box.has_point(q)), "印は、みな地図の中"); check(a._put(Whorl.heart()).distance_to(box.get_center()) < .1, "渦の中心が、地図のまん中"); var up: Vector3 = Whorl.heart(); check(a._put((up + Vector3.UP * .1).normalized()).y < a._put(up).y - 5, "北が上"); await tap(KEY_M)
 	title = "海を指す"; var wet := ocean(p); await tap(KEY_M); a.aimed = true; a.at = a._put(wet); a._snap(); check(a.pick == -1, "印のない海"); var off := a._ring; await secs(1.2); check(not a._land.is_empty() and a._ring.distance_to(a._put(a._land[0].normalized())) < 2 and a._ring.distance_to(off) > 3, "決める前に、輪が岸へ寄る %.0f px" % a._ring.distance_to(off))
 	var shore: Vector3 = a._land[0]; a.go(); await until(func(): return g.mode == g.Mode.WALK, 20); check(here().distance_to(shore) < 15, "輪の所に立つ %.1f m" % here().distance_to(shore))
 	title = "パッド"; await push(JOY_BUTTON_BACK); check(a.visible, "VIEW で開く"); var i: int = a.marks.find_custom(func(m): return m[1] == "シドニー"); var n := 0
