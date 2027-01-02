@@ -51,6 +51,7 @@ static func pack(g: Game) -> Dictionary:
 	var w := g.walker; var o := g.near.position; var foot := g.on_foot()
 	var name_ := g.magic.outer.name if g.magic.nook else g.magic.current.name   # 中だけの技は控えず、外で選んでいた技を残す
 	if g.near.lumen and g.near.lumen.inside(): var c := g.near.lumen.well; return {"walk": true, "clock": g.clock, "spell": name_, "at": _list(c.mouth + c.out * 9), "face": _list(-c.out), "pitch": 0.0}   # 別世界の中からは、洞窟の前へ
+	if g.near.aloft and g.near.aloft.inside(): var a := g.near.aloft; return {"walk": true, "clock": g.clock, "spell": name_, "at": _list(a.outside()), "face": _list(-a.well.out), "pitch": 0.0}   # 別世界の中からは、裂け目の前へ
 	return {"walk": foot, "clock": g.clock, "spell": name_, "at": _list((w.pos if foot else g.bird.position) - o), "face": _list(w.facing if foot else -g.bird.basis.z), "pitch": w.pitch}
 
 # 控えの場所へ置く。飛んでいたなら、鳥の背から。控えが使えないか、宇宙が開いていた頃の、よその星や宇宙の控えなら false

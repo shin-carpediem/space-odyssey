@@ -6,32 +6,38 @@ func places() -> Array: return ["canyon", "void", "遺構"]   # 残りは indoor
 func run() -> void:
 	p = Planet.new(); p.setup(Galaxy.earth(), 1); p.position = Vector3.ZERO; var only := [OS.get_environment("CAVE")] if OS.get_environment("CAVE") else places()   # 手元では、一つずつ分けて並べて動かせる
 	check(p.dwellers.size() >= 2, "洞窟がある")
-	for q: Array in p.dwellers: if q[0].song in only: c = p.lumen.well if q[0] is Lumen.Above else q[0]; inv = c.node.transform.affine_inverse(); title = "洞窟 " + c.song; flood()
+	for q: Array in p.dwellers: if q[0].song in only and q[0] is not Aloft.Above: c = p.lumen.well if q[0] is Lumen.Above else q[0]; inv = c.node.transform.affine_inverse(); title = "洞窟 " + c.song; flood()
 	if "遺構" in only: halls()
 	if "lumen" in only: town()
+	if "sky" in only: sky()
 	p.rocks.drop(); p.free()
 
 func ground(d: Vector3, foot: float) -> float:
 	if not land.has(d): land[d] = p.R + p.footing(d)[0]
 	return maxf(land[d], p.crags(d * foot).under(d, foot))
 func cell(v: Vector3) -> Vector3i: return Vector3i((inv * v / GRID).round())
+# 壁を登らずに、at から一歩で行ける所
+func paces(at: Vector3, side: Vector3) -> Array[Vector3]:
+	var out: Array[Vector3] = []; var x := side.slide(at.normalized()).normalized(); var s := Walker._slope(at, ground); var ways: Array = [s] if s else range(8).map(func(i): return x.rotated(at.normalized(), i * TAU / 8))
+	for w: Vector3 in ways:
+		var b := at; var ok := true
+		for i in 5:
+			var d := (b + w * .25).normalized(); var h := ground(d, b.length())
+			if h - b.length() > Walker.STEEP:
+				if not Walker._ledge(b, w, b.length() + Walker.STEP, ground): ok = false; break
+				h = ground(d, b.length() + Walker.STEP - Footing.LIP)
+			b = d * h
+		if ok: out.append(b)
+	return out
 # 壁を登らない歩みで、入口から行ける所の全部をたどり、そこから入口へ戻れるかを見る
 func flood() -> void:
 	land.clear(); seen.clear(); var todo := [c.along(3)]; if c.song == "gears": p.works.make(true); todo.append(c.node.transform * Vector3(32, -7, 14))   # 受け台で上がる、街の上の段からも
 	for i in todo.size(): var q: Vector3 = todo[i]; todo[i] = q.normalized() * ground(q.normalized(), q.length()); seen[cell(todo[i])] = [todo[i], []]
 	var home := cell(todo[0])
 	while todo:
-		var at: Vector3 = todo.pop_back(); var k := cell(at); var x := c.node.basis.x.slide(at.normalized()).normalized(); var s := Walker._slope(at, ground); var ways: Array = [s] if s else range(8).map(func(i): return x.rotated(at.normalized(), i * TAU / 8))
-		for w: Vector3 in ways:
-			var b := at; var ok := true
-			for i in 5:
-				var d := (b + w * .25).normalized(); var h := ground(d, b.length())
-				if h - b.length() > Walker.STEEP:
-					if not Walker._ledge(b, w, b.length() + Walker.STEP, ground): ok = false; break
-					h = ground(d, b.length() + Walker.STEP - Footing.LIP)
-				b = d * h
-			if not ok or c.into(b) < 0: continue
-			var q := cell(b); if q == k: continue
+		var at: Vector3 = todo.pop_back(); var k := cell(at)
+		for b in paces(at, c.node.basis.x):
+			var q := cell(b); if c.into(b) < 0 or q == k: continue
 			if not seen.has(q): seen[q] = [b, []]; todo.append(b)
 			seen[q][1].append(k)
 	var back := {home: home}; var open := [home]   # 升 -> 入口へ向かう、次の升
@@ -148,3 +154,44 @@ func town() -> void:
 		tried += 1; if j != home: left.append(((l.transform * l.in_town(Vector3.ZERO)).affine_inverse() * w.pos).snappedf(.1))
 	creep(range(72).map(func(i): return decks[decks.size() * (i / 2) / 36] if i % 2 else spot.call(todo[todo.size() * i / 72], 0)), l.basis.x)
 	check(left.is_empty(), "どこで走っても、口まで歩いて戻れる (%d 通り) %s" % [tried, left]); check(high < 7, "塔や段の壁を登れない (%.1f m)" % high); l.sky.on = false
+
+# 浮いた街: 裂け目の中でも、街のどの段でも、壁を登らずに、入った所へ歩いて戻れる。落ちた人を風が戻すのと、石を渡る道は tests/aloft.gd
+func sky() -> void:
+	title = "浮いた街"; root.add_child(p); var a := p.aloft; c = a.well; var out := c.out; var high := 0.0; var left := []
+	for i in 24:   # 裂け目の奥で、壁へ歩き、走りつづけてから、外へ出て、また奥まで入る
+		var w := Walker.new(); var at := c.along(13.5); var up := at.normalized(); w.place(up * (p.R + p.wade(up, at.length())), out.slide(up).normalized().rotated(up, i * 2.4)); var low := w.pos.length()
+		for f in 420:
+			if c.into(w.pos) < 6: break   # 外へ出たら、そこまで。石柱の外の面は、登ってよい
+			w.step(p, Vector2(2.0 if f % 90 < 20 else 0.0, 0), Vector2(0, 1), i % 2 == 0, DT); high = maxf(high, w.pos.length() - low)
+		var t := 0
+		var road := range(12, -1, -1).map(func(m: int) -> Vector3: return c.along(m)) + [c.mouth + out * 12]; var gone := false
+		for to: Vector3 in road + range(14).map(func(m: int) -> Vector3: return c.along(m)):   # 道のまん中を、外まで出て、また奥まで
+			while t < 2400 and (to - w.pos).slide(w.pos.normalized()).length() > .7: w.facing = (to - w.pos).slide(w.pos.normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), i % 2 == 0, DT); t += 1
+			gone = gone or not p.sealed(w.pos)
+		if t >= 2400 or not gone: left.append((c.node.transform.affine_inverse() * w.pos).snappedf(.1))
+	check(left.is_empty(), "裂け目のどこからも、歩いて出て、また奥まで入れる %s" % [left]); check(high < 3, "裂け目の壁を登れない (%.1f m)" % high)
+	a._res = load(Aloft.FILE); a._plan(); while a._todo: a._todo.pop_front().call()
+	a.sky.on = true; for q in a._rocks: p.rocks.solid(q, true)
+	var flat := a.transform * Aloft.on(Aloft.TOWN); inv = flat.affine_inverse(); land.clear(); seen.clear(); var from := flat * Vector3(6, .2, 30); var home := cell(from); seen[home] = [from, []]; var todo := [from]
+	while todo:
+		var at: Vector3 = todo.pop_back(); var k := cell(at)
+		for b in paces(at, flat.basis.x):
+			var q := cell(b); if q == k or (inv * b).y < -2: continue   # 縁の外へは落ちて、風に戻される
+			if not seen.has(q): seen[q] = [b, []]; todo.append(b)
+			seen[q][1].append(k)
+	var back := {home: true}; var open := [home]
+	while open: for f in seen[open.pop_back()][1]: if not back.has(f): back[f] = true; open.append(f)
+	var freed := func(w: Walker) -> bool:   # 道筋から外れた所 (すきまなど) からも、歩けば、道筋へ戻れるか。縁から落ちれば、風に戻される
+		for t in 1920:
+			if (inv * w.pos).y < -2 or w.grounded and back.has(cell(w.pos)): return true
+			w.facing = flat.basis.x.slide(w.pos.normalized()).normalized().rotated(w.pos.normalized(), floorf(t / 240.0) * TAU / 8); w.step(p, Vector2.ZERO, Vector2(0, 1), false, DT)
+		return false
+	var odd := seen.keys().filter(func(q): return not back.has(q)); var lost := odd.filter(func(q): var w := Walker.new(); w.place(seen[q][0], flat.basis.x); return not freed.call(w))
+	check(seen.size() > 5000 and odd.size() < 40 and lost.is_empty(), "歩ける %d か所のどこからも、着いた所へ戻れる (確かめ直し %d) %s" % [seen.size(), odd.size(), lost.slice(0, 5)])
+	for q: Array in preload("res://world/aloft_bake.gd").DECKS: check(back.keys().any(func(k): var v: Vector3 = inv * seen[k][0] - q[0]; return absf(v.y) < .6 and Vector2(v.x, v.z).length() < q[1] * .6), "高さ %.0f m の床へ、歩いて行き来できる" % q[0].y)
+	var all := back.keys(); var stuck := []
+	for i in 32:   # 床のあちこちから、塔や花びらへ歩き、走りつづける
+		var w := Walker.new(); var at: Vector3 = seen[all[int(all.size() * (i + .5) / 32)]][0]; var up := at.normalized(); w.place(at, flat.basis.x.slide(up).normalized().rotated(up, i * 2.4))
+		for f in 420: if (inv * w.pos).y > -2: w.step(p, Vector2(2.0 if f % 90 < 20 else 0.0, 0), Vector2(0, 1), i % 2 == 0, DT)
+		if not freed.call(w): stuck.append((inv * w.pos).snappedf(.1))
+	check(stuck.is_empty(), "どこで壁へ走っても、道筋へ戻れる %s" % [stuck]); a.sky.on = false; root.remove_child(p)

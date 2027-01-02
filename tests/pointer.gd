@@ -71,7 +71,7 @@ func crypt() -> void:
 	await face(n.position + n.basis.z * 27, mid, 90); w._die(); Engine.time_scale = 1; eq(o.seek(g)[0], Pointer.Goal.NONE, "倒せば出ない。中なので、外の場所も指さない"); await wait_lit(false, "消える"); g.monsters._back.clear(); g.monsters.clear()
 
 func caves() -> void:
-	for q: Array in p.dwellers.filter(func(d): return d[0] is not Lumen.Above):   # 光の街は、中にいる間だけ在る (tests/lumen.gd)
+	for q: Array in p.dwellers.filter(func(d): return d[0] is not Lumen.Above and d[0] is not Aloft.Above):   # 光の街と浮いた街は、中にいる間だけ在る (tests/lumen.gd、tests/aloft.gd)
 		var c: Cave = q[0]; title = "洞窟 " + c.song; var end := c.node.transform * c._at(c.path.size() - 1); var mouth := c.mouth - c.out * 4; var mo := g.monsters; g.set_process(false); mo.clear(); mo.wait = 1e9
 		mo.tick(p, c.mouth + c.out * 6, .05); check(mo.list.any(func(f): return f is Denizen) and mo.quarry(c.mouth + c.out * 6) == null, "外からは指さない"); mo.tick(p, mouth, .05); var f: Denizen = mo.quarry(mouth)
 		check(f != null and f.asleep and f.lead(mouth) != Vector3.ZERO, "入れば、指す"); var far := 0.0; for i in c.path.size() - 1: far += c._at(i).distance_to(c._at(i + 1))

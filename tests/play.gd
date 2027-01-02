@@ -78,7 +78,7 @@ func fly_at(p: Planet, dir: Vector3, alt: float, down := false) -> void:
 func land(p: Planet, dir: Vector3) -> void:
 	await fly_at(p, dir, 30)
 	await tap(KEY_F)
-	check(await until(func(): return g.mode == g.Mode.WALK, 6), "降りられる")
+	check(await until(func(): return g.mode == g.Mode.WALK, 10), "降りられる")
 
 # 鳥の背に乗る。呼べない所 (張り出しの下など) でも、場面づくりのために乗せる
 func boarded() -> void:

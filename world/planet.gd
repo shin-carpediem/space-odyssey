@@ -1280,8 +1280,11 @@ var caves: Array[Cave] = []   # 自然遺産の中の空洞 (cave.gd)
 var works: Works   # パムッカレの丘の中の仕掛け
 var pits: Array[Cave.Pit] = []   # 空洞のために、遺産の下で掘り下げた地面 (cave.gd)
 var lumen: Lumen              # ハロン湾の洞窟の奥の、光の街の別世界 (lumen.gd)。地球だけ
+var aloft: Aloft              # 武陵源の奥の、浮いた街の別世界 (aloft.gd)。地球だけ
 # 守りの円で囲む街。別世界の中では、そこの街だけ
-func kept() -> Array[City]: return [lumen.keep] as Array[City] if lumen and lumen.inside() else cities
+func kept() -> Array[City]:
+	if lumen and lumen.inside(): return [lumen.keep]
+	return [aloft.town] if aloft and aloft.inside() else cities
 var dwellers := []            # そこに棲む相手: [空洞, 作る関数 (Game, Planet, Cave, 鍵) -> Denizen, 描き方の支度の列を返す関数 (なくてもよい。頼んだら外す)] (monsters.gd の _dwell)
 func cave_at(pos: Vector3) -> Cave: var i := caves.find_custom(func(c: Cave) -> bool: return c.into(pos) >= 0); return caves[i] if i >= 0 else null
 # 閉じた場所 (空洞か石室) の中か。方角の矢印も、使える技の入れかえも、これで決まる
@@ -1308,7 +1311,7 @@ func walled(eye: Vector3, pos: Vector3) -> bool:
 # 壁を登れない所か (walker.gd)。洞窟、別世界、石室の中と、入口の前 PORCH m までの、岩の屋根の下。空の下の岩は、入口の上の崖も、洞窟の上の丘も、外と同じに登れる。入口から遠く離れた、空に浮く別世界は、天井がなくても中
 const PORCH := 6.0
 func sealed(pos: Vector3) -> bool:
-	var i := caves.find_custom(func(c: Cave) -> bool: return c.into(pos) >= 0 or c.into(pos - c.out * PORCH) >= 0)
+	var i := caves.find_custom(func(c: Cave) -> bool: var far := c.into(pos - c.out * PORCH); return far >= 0 and far <= PORCH + 1 or c.into(pos) >= 0)
 	return gloom_at(pos) > 0 if i < 0 else pos.distance_to(caves[i].mouth) > 900 or caves[i].into(pos + pos.normalized() * 2) > Cave.DARK.y or rocks.reach(pos + pos.normalized(), pos.normalized(), 60) < 60
 # 石室や洞窟の奥へ入るほど 1 に近づく。外は 0
 func gloom_at(pos: Vector3) -> float:
