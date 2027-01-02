@@ -250,6 +250,7 @@ func flat(p: Planet, at: Vector3) -> Vector3:
 	for i in 1200:
 		var d := (up + side.rotated(up, i * 2.4) * sqrt(i) * 4 / p.R).normalized(); var h := p.deck(d, at.length())
 		if beside(d, 5) or h > at.length() - p.R or p.water(d) > h - .3: continue
+		var body := d * (p.R + h + Bird.TALL); if room(body, 2.4).distance_to(body) > .5: continue   # 幹や壁のすぐ脇では、鳥の体がつかえて足が着かない (2.4 は main.gd の _fly と同じ)
 		if range(6).all(func(k): return absf(p.deck((d + side.rotated(up, k * TAU / 6) * 4.5 / p.R).normalized(), at.length()) - h) < 1.4) and sight(at, d * (p.R + h + 1.5), 0).distance_to(d * (p.R + h + 1.5)) < .1: return d
 	return up if under(up) == NONE and p.height(up) > p.water(up) else Vector3.ZERO   # 岩の外の野山なら、斜面にも降りる
 
