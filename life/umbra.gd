@@ -8,6 +8,7 @@ const FOLD := 1.4; const EACH := 1.35                          # 倒れてから
 const HEAVY := 1.6                                             # 影に触れて、体が重い秒
 var halves: Array[ShaderMaterial] = []; var _rocks: Array; var _film: MeshInstance3D; var _folds := 0
 var _gape := 0.0; var _face := 0.0; var _way := 1.0; var _from := 0.0; var _sun := Vector2(0, 12); var _ripple := -1.0; var _touch := Vector3.BACK; var _heavy := 0.0; var _dim := 0.0; var _shade := 0.0
+var quench := 0.0   # 登場の場面 (intro_void.gd) で、部屋の明かりが飲まれた度合い。終わると、ひとりでに戻る
 var _in: Transform3D; var _me := Vector3.ZERO
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
@@ -79,6 +80,7 @@ func pose(me: Vector3, dt: float) -> void:
 	_shade = ease.call(_shade, 1.0 if act == "warn" and t > .8 or act == "strike" else 0.0, .35)
 	var c := Lava.HALL + Vector3.UP * 5.3; _cast("gleam", Vector4(c.x, c.y, c.z, maxf(_gape * (1 - flat), leak * .9) * 1.4))
 	_cast("shade", Vector4(_line(), .85 if act == "strike" and t > .1 else .16, _shade * .96, _way)); _cast("hush", maxf(_dim, smoothstep(1, 3, dying) * (1 - smoothstep(gone - .7, gone, dying)) if dead else 0.0))
+	quench = move_toward(quench, 0, dt * 8); _cast("quench", quench)
 	if _heavy > 0: _heavy -= dt; if g.on_foot(): g.walker.vel *= exp(-dt * 2.5)   # 体が重い
 func _cast(k: String, v: Variant) -> void: for m: ShaderMaterial in _rocks: m.set_shader_parameter(k, v)
-func _exit_tree() -> void: for k in ["gleam", "shade"]: _cast(k, Vector4.ZERO)
+func _exit_tree() -> void: _cast("quench", 0.0); for k in ["gleam", "shade"]: _cast(k, Vector4.ZERO)

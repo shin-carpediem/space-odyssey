@@ -25,10 +25,10 @@ void fragment(){
 	vec2 uv=UV; vec4 skin=COLOR; if(fresh>0.0){ uv=vec2(-20.0,-inside(p)*0.01); skin=vec4(0.20,0.18,0.17,0.0); } // 技で欠けた所の中身は、冷えた黒い岩
 	if(uv.y<-0.02){ // 山腹の洞窟の中 (-uv.y×100 が、入口から何 m 奥か)。なめらかな黒い岩を、自分の明かりだけで見せる
 		float deep=-uv.y*100.0, dist=length(VERTEX), k=smoothstep(2.0,15.0,deep), close=smoothstep(16.0,4.0,dist); mat3 to=mat3(VIEW_MATRIX*MODEL_MATRIX); vec3 view=normalize(VIEW*to);
-		float rope=1.0-abs(vnoise(vec3(p.x*0.30,p.y*0.95+vnoise(p*0.33)*2.4,p.z*0.30))*2.0-1.0); rope*=rope; float f=vnoise(p*1.7), ff=vnoise(p*7.0), fine=close>0.0?vnoise(p*31.0):0.5, flat_=smoothstep(0.75,0.92,n.y)*smoothstep(15.0,14.0,p.y); vec2 v=flat_>0.0?veins(p,f,ff):vec2(0.0,9.0);
+		float rope=1.0-abs(vnoise(vec3(p.x*0.30,p.y*0.95+vnoise(p*0.33)*2.4,p.z*0.30))*2.0-1.0); rope*=rope; float f=vnoise(p*1.7), ff=vnoise(p*7.0), fine=close>0.0?vnoise(p*31.0):0.5, flat_=smoothstep(0.75,0.92,n.y)*smoothstep(15.0,14.0,p.y); vec3 v=flat_>0.0?veins(p,f,ff):vec3(0.0,9.0,1.0);
 		vec3 c=(1.0+0.9*fresh)*mix(vec3(0.040,0.034,0.030),vec3(0.18,0.155,0.15),smoothstep(6.0,24.0,deep))*mix(0.40+0.85*rope,0.75,smoothstep(0.75,0.92,n.y))*(0.25+0.65*f+0.85*ff)*(1.0-0.55*smoothstep(0.05,0.0,abs(vnoise(p*0.8+7.0)-0.5+(ff-0.5)*0.10))*(1.0-flat_))*mix(1.0,0.7+0.6*fine,close); float h=rope*0.42*(1.0-flat_)+f*0.16+ff*0.035+fine*0.008*close-smoothstep(0.5,0.0,v.y)*0.10*flat_;
 		NORMAL=bump(NORMAL,VERTEX,h); vec3 N=normalize(NORMAL*to); vec3 e=c*cellar(p,N,view,deep)+sheen(p,normalize(n+0.42*(vec3(f,rope,1.0-f)-0.5)+0.10*(ff-0.5)),view)*(0.5+0.5*fine)*mix(0.45*rope,1.0,flat_)*smoothstep(26.0,34.0,deep);
-		e+=(mix(vec3(0.55,0.030,0.003),vec3(2.2,0.42,0.045),v.x)*v.x+vec3(0.30,0.028,0.004)*exp(-v.y*2.6)*0.5)*flat_*(1.0-0.75*hush)*(1.0-0.97*swept(p))*smoothstep(26.0,36.0,deep);
+		e+=(mix(vec3(0.55,0.030,0.003),vec3(2.2,0.42,0.045),v.x)*v.x+vec3(0.30,0.028,0.004)*exp(-v.y*2.6)*0.5*v.z)*flat_*(1.0-0.75*hush)*(1.0-0.97*swept(p))*smoothstep(26.0,36.0,deep);
 		ALBEDO=enc(c*(1.0-k)); EMISSION=enc(e*k); ROUGHNESS=0.9; SPECULAR=0.0; AO=1.0-k;
 	} else {
 	float dist=length(VERTEX), near=smoothstep(45.0,5.0,dist), mid=smoothstep(260.0,30.0,dist), heat=clamp(uv.y,0.0,1.0), live=smoothstep(0.03,0.2,uv.y), lake=smoothstep(1.2,1.9,uv.y); vec3 w=pow(abs(n),vec3(8.0)); w/=w.x+w.y+w.z;
