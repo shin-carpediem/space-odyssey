@@ -137,7 +137,7 @@ func _bury(p: Planet, dt: float) -> void:
 	_look_deep -= dt
 	if _look_deep <= 0:
 		_look_deep = .3; var up := pos.normalized(); var low := pos - up * (_deeper + big() * .1); _deeper = 0   # 沈んだ体の裾は、星が丸い分だけ外の地面に着く。前に測った深さから見る
-		for i in 32: var d := (low + fwd.slide(up).normalized().rotated(up, i * TAU / 16) * big() * (3.0 if i < 16 else 3.6)).normalized(); _deeper = maxf(_deeper, pos.length() - (p.R + p.height(d)) * d.dot(up) - big() * .1 + 12)   # 裾の先の芯は、足もとより大きさの 1 割低い
+		for i in 32: var d := (low + fwd.slide(up).normalized().rotated(up, i * TAU / 16) * big() * (3.0 if i < 16 else 3.6)).normalized(); _deeper = maxf(_deeper, pos.length() - (p.R + maxf(p.height(d), p.sea - 6)) * d.dot(up) - big() * .1 + 12)   # 裾の先の芯は、足もとより大きさの 1 割低い
 	_deep = _deeper if born < .5 else lerpf(_deep, _deeper, 1 - exp(-1.5 * dt))
 
 # me は人 (星の座標)
@@ -159,7 +159,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	held -= dt; down -= dt; brace -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
 	var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 	var dir := (pos + go * dt).normalized()
-	if ward == "" and not _dry(p, go, dt) or p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or ward == "" and p.ruin_near(pos + go * dt, room() + 50) and not p.ruin_near(pos, room() + 50) or rise <= 0 and p.solid(dir) > p.height(dir) + 1 and p.solid(up) <= p.height(up) + 1: dir = up; timer = minf(timer, 0) if not pause else timer; _go = Vector3.ZERO   # 海にも、街にも、遺構のそばにも、自然遺産の岩にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
+	if ward == "" and not _dry(p, go, dt) or p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or ward == "" and p.ruin_near(pos + go * dt, room() + 50) and not p.ruin_near(pos, room() + 50) or kind == Monsters.VAST and not Trench._free(p, dir, Monsters.SKIRT) and Trench._free(p, up, Monsters.SKIRT) or rise <= 0 and p.solid(dir) > p.height(dir) + 1 and p.solid(up) <= p.height(up) + 1: dir = up; timer = minf(timer, 0) if not pause else timer; _go = Vector3.ZERO   # 海にも、街にも、遺構のそばにも、自然遺産の岩にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
 	pos = dir * (p.R + (p.wade(dir) if ward != "" else maxf(p.height(dir), p.sea)))
 	if kind == Monsters.VAST: _bury(p, dt)
 	lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
