@@ -19,7 +19,8 @@ func arg(k: String, fallback := "") -> String:
 
 func shot(n: String) -> void:
 	await frames(2); print("SHOT:" + n)   # ブラウザの外から撮ってもらい、撮れたと知らされるまで待つ
-	for i in 600:
+	var from := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - from < 120000:   # コマの数で待つと、混んだ時に写真が遅れ、次の場面が写る
 		if JavaScriptBridge.eval("window.__shot === '%s'" % n): return
 		await process_frame
 
