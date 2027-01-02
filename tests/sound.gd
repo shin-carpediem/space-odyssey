@@ -64,11 +64,11 @@ func outside() -> void:
 	var jump := await settle(10)
 	check(jump < .03, "降り立っても急に大きくならない %.3f" % jump)
 	g.heavens.rain = 1; await frames(5); check(want("rain") > .2, "雨"); g.heavens.rain = 0
-	var low := 0.0; var high := 0.0; var calm := 1.0
-	for i in 60: g.sound._t = i * 7.3; await frames(5); low += want("wind_low"); calm = minf(calm, want("wind_low"))
+	var low := 0.0; var high := 0.0; var calm := 1.0; var thin := 1.0
+	for i in 60: g.sound._t = i * 7.3; await frames(5); low += want("wind_low"); calm = minf(calm, want("wind_low")); thin = minf(thin, want("wind_high"))
 	g.walker.pos += (g.walker.pos - earth.position).normalized() * 250; g.walker.grounded = false
 	for i in 60: g.sound._t = i * 7.3; g.walker.rise = 0; await frames(5); high += want("wind_low")
-	check(high > low * 1.5, "高い所ほど風が強い %.2f %.2f" % [low, high]); check(calm > Sound.CALM.wind_low * .5 and calm < low / 60 * .2, "風の止む間も、ごく小さく残る %.3f、ふだん %.3f" % [calm, low / 60])
+	check(high > low * 1.5, "高い所ほど風が強い %.2f %.2f" % [low, high]); check(calm > Sound.CALM.wind_low * .5 and calm < low / 60 * .2, "風の止む間も、ごく小さく残る %.3f、ふだん %.3f" % [calm, low / 60]); check(thin > Sound.CALM.wind_high * .25, "スマホで聞こえる高さの風も残る %.3f" % thin)
 	var wood := Vector3.ZERO; var shore := Vector3.ZERO; var grass := Vector3.ZERO
 	for i in 40000:
 		var y := 1 - (i + .5) / 20000.0; var d := Vector3(cos(i * 2.39996) * sqrt(1 - y * y), y, sin(i * 2.39996) * sqrt(1 - y * y))
