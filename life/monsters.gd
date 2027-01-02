@@ -43,7 +43,7 @@ var _need: Array = []         # ripe の支度
 
 var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
-var rare := .11              # 特別に大きいもの (GREAT) を試す割合。二つ合わせて。陸のうち、山の裾が収まる所は三つに一つなので、出会うのは 3.8% ほど
+var rare := .045             # 特別に大きいもの (GREAT) を試す割合。二つ合わせて。陸の九割で山の居場所が見つかるので、出会うのは 4% ほど
 var turf := .5                # そのうち、捲土になる割合
 var _plan: Peel.Survey       # 捲土の居場所探し
 static var _made := {}
@@ -217,7 +217,7 @@ func _roam(p: Planet, up: Vector3) -> bool:
 # up に立つ人から見て、規格外の巨体が、裾まで陸に収まり、街にも遺構にも自然遺産にもかからない向きを _site に探す。なければ ZERO。探し終えたら true
 # 高さを調べる数が多いので、1 コマに、1 つの向きの、裾の 1 まわりだけ。細い入り江を見落とさないよう 24 に分けて見る
 const WAYS := 16; const RINGS: Array[float] = [1.0, .85, .67, .45]   # 探す向きの数 / 裾の縁と、その内側
-const STANDS: Array[float] = [VAST_FAR, 1080.0, 1290.0]; const WET := [12, 8, 0, 0]   # 試す隔たり / 裾まで陸の所がどこにもない時に、まわりごとに 24 のうちいくつまで海でよいか。岸の海に浸かった裾は、水の下へ沈める (foe.gd の _bury)
+const STANDS: Array[float] = [VAST_FAR, 1080.0, 1290.0]; const WET := [24, 12, 6, 0]   # 試す隔たり / 裾まで陸の所がどこにもない時に、まわりごとに 24 のうちいくつまで海でよいか。岸の海に浸かった裾は、水の下へ沈める (foe.gd の _bury)
 var _site := Vector3.ZERO; var _afar := VAST_FAR; var _look := 0; var _turn := 0.0   # 見つけた向きと隔たり / 次に見るまわり / 見始める向き
 func _scout(p: Planet, up: Vector3) -> bool:
 	if _look == 0: _turn = randf() * TAU
