@@ -34,6 +34,10 @@ func rouse(k: String) -> void:
 
 func chamber() -> void:
 	title = "石室"; await stand(at(60)); await secs(1)
+	for q in p.ruins:
+		var top := -INF
+		for i in 12: for j in 60: top = maxf(top, p.natural_height((q.position + q.basis * Vector3.BACK.rotated(Vector3.UP, j * TAU / 60) * (Planet.HALL + 10.5) * i / 11.0).normalized()) + p.R - q.position.length())
+		check(top < 1.45, "どの遺構でも、石の床から地面が頭を出さない (床 1.5 m、地面のいちばん高い所 %.2f m)" % top)
 	Crypt.tell(n); Crypt.tell(p.ruins[1]); check(Crypt._at == n, "明かりを伝えるのは、いちばん近い石室だけ")
 	var town := at(-900) + n.basis.y * 20; var outside := at(150)
 	var eye := func(z: float) -> Vector3: return at(z) + n.basis.y * 3.2

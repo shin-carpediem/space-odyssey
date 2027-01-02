@@ -1291,7 +1291,9 @@ func _make_ruin(dir: Vector3, who: String) -> void:
 		else: parts.append([Shape.cyl(1.2, 1.3, 5, 10), Transform3D(Basis(Vector3(1, 0, .3).normalized(), PI / 2).rotated(Vector3.UP, old.randf() * TAU), Vector3(x * 1.45, 1.0, z + old.randf_range(-2, 2))), stone])
 	var spire := BoxMesh.new(); spire.size = Vector3(4, 44, 4); parts.append([spire, Shape.at(HALL_H + 25), stone])   # 屋根の上の黒い尖塔。遠くからの目印
 	var ruin := Node3D.new()
-	ruin.transform = Transform3D(Whorl.stand(who, dir), dir * (R + natural_height(dir)))
+	var turn := Whorl.stand(who, dir); var high := natural_height(dir)   # 床 (1.5 m) が、いちばん高い地面も覆う高さまで持ち上げる。まん中に合わせるだけだと、緩い坂が床から頭を出す
+	for i in 7: for j in 24: high = maxf(high, natural_height((dir * R + turn * Vector3.BACK.rotated(Vector3.UP, j * TAU / 24) * (HALL + 10.5) * (i + 1) / 7.0).normalized()) - 1.1)
+	ruin.transform = Transform3D(turn, dir * (R + high))
 	var mi := MeshInstance3D.new()
 	mi.mesh = Relic.weathered(self, ruin, parts, stone)
 	Crypt.line(ruin); ruin.add_child(mi)
