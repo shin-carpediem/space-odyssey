@@ -46,6 +46,8 @@ func run() -> void:
 	check(g.cam.get_node("warm_assault").get_children().any(func(n): return n is CPUParticles3D and n.mesh.material is ShaderMaterial and n.mesh.material.shader == dirt.mesh.surface_get_material(0).shader), "一撃の土くれの岩は、攻めの支度が粒で描いておく"); dirt.free()
 	var clad := func(): var n := Monsters.sculpt("懸層岩"); var bit := Shape.speck(QuadMesh.new()); bit.material_override = Shape.shader("ice"); n.add_child(bit); return n
 	eq(Prewarm.steps(clad).size(), Prewarm.steps(Monsters.sculpt.bind("懸層岩")).size() + 3, "体に付いた飾りの分も拾う")
+	for make: Callable in [Peel.timber.bind(planet("地球")), Volley.debris]:
+		for s in Prewarm.steps(make): var at := Node3D.new(); s[1].call(at); check(Prewarm._drawn(at).filter(func(n): return n.layers).all(func(n): return n.custom_aabb.has_surface()), "束の見本にも大きさがあり、本当に描かれる"); at.free()
 	title = "影の描き方が変わる時"
 	var sun := g.heavens.sun; var mode := sun.directional_shadow_mode; var far := sun.directional_shadow_max_distance; g.prewarm._done["前の影"] = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; Controls.touch = true; g._fit_scale(); Controls.touch = false
 	check(not g.prewarm._done.has("前の影"), "スマホの影に切りかわったら、支度をやり直す"); sun.directional_shadow_mode = mode; sun.directional_shadow_max_distance = far
