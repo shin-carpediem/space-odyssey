@@ -50,10 +50,15 @@ func fight() -> void:
 	check(await until(func(): return g.monsters.list.any(func(f): return f is Section), 10), "黒い水の上にいる"); var s: Section = g.monsters.list.filter(func(f): return f is Section)[0]
 	check(s.asleep and not g.magic.hushed(), "静かにそこにいて、ここでは技が使える"); await secs(3); check(s.asleep and g.sound.music.still() > 90, "近づくまで、襲わず、曲も鳴らない"); await arrow(s)
 	await put(Lumen.FIELD + Vector3(0, 0, 17)); check(await until(func(): return g.sound.music.level == 1, 5) and g.sound.music.song == "lumen" and s.asleep and g.monsters.facing == s, "気づかれる手前で出会い、曲が始まる"); await put(Lumen.FIELD + Vector3(0, 0, 40))
-	s.strike(40, 1); check(not s.asleep and s.hp < Denizen.LIFE, "技が当たると動きだす"); var seen := {}; var hits := 0; var was := g.walker.pos
-	for i in 30 * 60: await frames(1); seen[s.act] = true; if g.walker.vel.length() > 10.5: hits += 1; 
+	s.strike(40, 1); check(not s.asleep and s.hp < Denizen.LIFE, "技が当たると動きだす"); var seen := {}; var hits := 0; var line := [0.0, 0.0, 0.0]; var was := g.walker.pos
+	for i in 30 * 60:
+		await frames(1); seen[s.act] = true
+		if g.walker.vel.length() > 10.5: hits += 1
+		if s.act == "warn": line[0] = s._near_hit()
+		elif s.act == "strike" and s._turn % 2 and not s._hit_: line[1] = s._near_hit()
+		elif s.act == "strike" and s._turn % 2 == 0 and absf(s.t * Section.RUN - Section.LANE / 2) < .5: line[2] = s._near_hit()
 	check(g.sound.music.song == "lumen" and g.sound.music.level == 1, "戦いの曲が鳴る %.2f" % g.sound.music.level)
-	check(seen.has("warn") and seen.has("strike") and seen.has("open"), "前ぶれ、攻め、隙が順に来る %s" % [seen.keys()]); check(hits > 0, "止まっていれば押される")
+	check(seen.has("warn") and seen.has("strike") and seen.has("open"), "前ぶれ、攻め、隙が順に来る %s" % [seen.keys()]); check(hits > 0, "止まっていれば押される"); check(line[0] < .95 and line[1] > .97 and line[2] > .97, "枠の線は、幕が当たる時に、まん中へ着く %s" % [line])
 	await put(Lumen.FIELD + Vector3(0, 0, 30)); check(await until(func(): return s.act == "open" and s.soft() > 1.6, 30), "幕が芯を通る間は、深く効く")
 	for i in 3: s.strike(900, 10 + i); await secs(1); check(s.stage == i + 1, "傷の段が進む %d" % s.stage)
 	check(s.dying >= 0 and g.monsters.quarry(here_()) == null, "最期。矢印も、もう指さない"); check(await until(func(): return not g.monsters.list.any(func(f): return f is Section), 15), "全身を見せてから消える")
