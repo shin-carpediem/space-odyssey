@@ -35,7 +35,7 @@ var _sweep := -.3; var _lie := 0.0; var _tail := 2.0; var _core := 0.0; var _glo
 var _mid := Vector3.ZERO; var _face := 0.0; var _half := Vector2.ZERO   # 水の枠 [体の座標のまん中, 向き, 半分の大きさ]
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
-	super(game, planet, c, key); near = 13; wake_sec = 3.6; warn_sec = 3.0; strike_sec = 1.9; open_sec = 5.0; rest_sec = 2.6; gone = 9.5
+	super(game, planet, c, key); near = 13; wake_sec = 3.6; warn_sec = 3.0; quiet = .35; strike_sec = 1.9; open_sec = 5.0; rest_sec = 2.6; gone = 9.5
 	var l := p.lumen; l.stage.add_child(veil); veil.transform = l.in_town(Lumen.FIELD + Vector3.UP * HIGH); back = l.transform * veil.transform; into = back.affine_inverse()
 	var q := QuadMesh.new(); q.size = Vector2(60, 40); ghost.mesh = q; ghost.material_override = _skin; ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ghost.hide(); veil.add_child(ghost)
 func _exit_tree() -> void: _mark(0); if is_instance_valid(veil): veil.queue_free()
