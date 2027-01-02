@@ -50,8 +50,17 @@ func spread() -> void:
 			a.aimed = true; a.at = a._spots[k]; a._snap(); a._dots.queue_redraw(); await frames(2); if a.pick != k: bad.append("選べない " + a.marks[k][1]); continue
 			var big := a._big(); var tags: Array = a._tags.values(); var shut := Rect2(a._shut_button(), Vector2.ZERO).grow(a._shut_button().y * .7); if not a.get_rect().encloses(big) or big.intersects(shut) or Controls.touch and big.intersects(a._go_button()): bad.append("%s が、端かボタンにかかる" % a.marks[k][1])
 			for i in tags.size(): if not a.get_rect().encloses(tags[i]) or tags[i].intersects(big) or range(i).any(func(j): return tags[i].intersects(tags[j])): bad.append("%s を選ぶと %s" % [a.marks[k][1], a.marks[a._tags.keys()[i]][1]])
-		a.aimed = false; a._snap(); a._dots.queue_redraw(); await frames(2); eq(a._tags.size(), 6, "街の名は6つとも出る"); eq(bad, [], "名が重ならない %s 文字 %.2f" % [q[0], q[2]]); a.close()
+		a.aimed = false; a._snap(); a._dots.queue_redraw(); await frames(2); eq(a._tags.size(), 6, "街の名は6つとも出る"); eq(bad, [], "名が重ならない %s 文字 %.2f" % [q[0], q[2]]); a.close(); await dodged(q)
 	Settings.text = 1.0; Settings.apply(); Controls.touch = false; root.size = Vector2i(1280, 1280); await frames(3)
+# 遊び始めの場所では、自分の印がどの名も隠さない。どの名の上に立っても、よけた名が、ほかの名や点、端にかからない
+func dodged(q: Array) -> void:
+	var a: Atlas = g.hud.atlas; var p := planet("地球"); var was := g.walker.pos; var bad := []; var moved := 0; check(g.on_foot(), "歩いている")
+	g.walker.pos = p.position + p.cities[0].beside(deg_to_rad(Game.FROM.x), Game.FROM.y) * p.R; a.open(); await frames(2); eq(a._tags.values().filter(a._under), [], "遊び始めの場所で、名が印に隠れない %s 文字 %.2f" % [q[0], q[2]]); a.close()
+	for i in a._tags.keys():
+		a.open(); await frames(2); g.walker.pos = p.position + a._dir(a._tags[i].get_center()) * p.R; a._dots.queue_redraw(); await frames(2); var b: Rect2 = a._tags[i]; if a._under(b): a.close(); continue
+		moved += 1; if not a.get_rect().encloses(b) or a._tags.keys().any(func(j): return j != i and a._tags[j].intersects(b)) or a._spots.any(func(m): return b.has_point(m)): bad.append(a.marks[i][1])
+		a.close()
+	check(moved > 0, "よける名がある %d" % moved); eq(bad, [], "よけた名が、何にもかからない"); g.walker.pos = was
 var drawn_ := 0
 # 空から見て、名札が出る。at は宇宙での場所、from は星の中の場所
 func near(key: String, at: Vector3, from: Vector3) -> void:

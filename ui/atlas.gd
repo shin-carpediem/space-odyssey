@@ -167,8 +167,18 @@ func _draw_dots() -> void:
 	var chosen := pick >= 0 and aimed; var big := _big() if chosen else Rect2(); var ring := Rect2(_spots[pick], Vector2.ZERO).grow(19 * _z()) if chosen else Rect2()   # 選んだ所の名か輪に重なる間は、出さない
 	for i in marks.size():
 		if marks[i][0] != Kind.CITY or chosen and i == pick: continue
-		var box := _tag(i); if box.intersects(big) or box.intersects(ring): continue
-		_tags[i] = box; g.hud.text(_dots, box.position + Vector2(2, _small() * .95 + Hud.lift(marks[i][1], _small())), marks[i][1], _small(), Color(1, 1, 1, .7), false, false)
+		var box := _tag(i); if not (box.intersects(big) or box.intersects(ring)): _tags[i] = box
+	_dodge([big, ring])
+	for i: int in _tags: g.hud.text(_dots, _tags[i].position + Vector2(2, _small() * .95 + Hud.lift(marks[i][1], _small())), marks[i][1], _small(), Color(1, 1, 1, .7), false, false)
+# 自分の印に隠れる名だけ、点の反対側へ。そこが、ほかの名、点、画面の端、ボタンにかかるなら、そのまま
+func _under(b: Rect2) -> bool: var me := _me(); return me.distance_to(me.clamp(b.position, b.end)) < 10 * _z()
+func _dodge(taken: Array) -> void:
+	taken = taken + [Rect2(_shut_button(), Vector2.ZERO).grow(_shut_button().y * .7)] + ([_go_button()] if Controls.touch else [])
+	for i: int in _tags:
+		var b: Rect2 = _tags[i]; if not _under(b): continue
+		b.position = _spots[i] * 2 - b.end
+		if _under(b) or not get_rect().encloses(b) or (taken + _tags.keys().filter(func(j: int) -> bool: return j != i).map(func(j: int) -> Rect2: return _tags[j])).any(func(u: Rect2) -> bool: return b.intersects(u)) or _spots.any(func(m: Vector2) -> bool: return b.grow(_dot).has_point(m)): continue
+		_tags[i] = b
 # 街の名だけは、どこなのかの手がかりに、いつも小さく薄く出す。右、左、下、上のうち、先に置いた名と点に、いちばん重ならない側
 func _small() -> int: return 20 if Controls.touch else 16
 func _tag(i: int) -> Rect2:
