@@ -14,7 +14,7 @@ func woods() -> void:
 	for f: Fragile in [tree, rock]: check(st.upper(f) != f.mesh() and st.upper(f).get_aabb().position.y > f.mesh().get_aabb().position.y + .1 and st.form(f.mesh()).low.get_aabb().size.y < f.mesh().get_aabb().size.y * .95, "下が残り、上が離れる")
 	var made := st.form(tree.mesh()); var whole := volume(tree.mesh()); check(absf(volume(made.low) + volume(made.top) - whole) < absf(whole) * .05, "折れた下と上を合わせると、元の幹になる %.3f + %.3f / %.3f" % [volume(made.low), volume(made.top), whole])
 	var k := tree.at.basis.get_scale().y; check(made.high * k < 2.0 and made.low.get_aabb().end.y > made.high * 1.03 and made.low.get_aabb().end.y * k < 3.2, "人の背ほどまでの低い所で折れ、裂けた繊維が立つ %.2f〜%.2f" % [made.high * k, made.low.get_aabb().end.y * k])
-	await stand(tree.pos() + tree.pos().cross(Vector3.UP).normalized() * 12); await look(tree.pos() + tree.pos().normalized() * 2); await cast("天断大刃")
+	await stand(tree.pos() + tree.pos().cross(Vector3.UP).normalized() * 12); await look(tree.pos() + tree.pos().normalized() * (Walker.EYE + .25)); await cast("天断大刃")   # わずかに見上げて、溝が木の根もとを通らない所へ放つ
 	check(await until(func(): return broken(tree), 5), "木が折れる"); await secs(3)
 	check(not tree.shown and st.standing.has(tree.id), "根もとは立ったまま残る"); check(earth.things_near(here(), 1500).all(func(f): return not f.land or st.standing.has(f.id) == (broken(f) and not earth._cleared(f))), "根もとが見えるのは、折れた木と割れた岩だけ")
 	var grass := earth.plants[0]; check(await until(func(): return grass.get_shader_parameter("mess_n") == earth.scars.wrecks[earth._crater_key()].size(), 2) and Vector3(grass.get_shader_parameter("mess")[0].x, grass.get_shader_parameter("mess")[0].y, grass.get_shader_parameter("mess")[0].z).distance_to(tree.pos() + earth.position) < 80, "壊した跡の草花が低く寝る")
