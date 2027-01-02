@@ -29,7 +29,7 @@ func run() -> void:
 		await boot(true, false)
 		check(g.mode == g.Mode.WALK and g.near.body.name == "地球" and (g.walker.pos - g.near.position).distance_to(began) < 1, "星系 %d での記録は、東京のすぐ外から始まる" % id)
 		var after: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-		check(g.near.craters.size() == 1 and g.progress.scars.broken.has("tree:1:2:2:23:57:3") and after.craters.has("1:2"), "地球で壊したものは残る"); check(not after.has("wards") and g.monsters.lairs(g.near).size() == g.near.ruins.size() + g.near.dwellers.size(), "番人を倒した前の記録は、読まずに捨てる。番人はみないる")
+		check(g.near.craters.is_empty() and g.progress.scars.broken.keys() == ["tree:7:1:0:5:5:3", "rock:1:4:2:3:4:1"] and after.craters.keys() == ["14:0", "1:4"], "地面の替わった地球の傷だけを捨て、ほかの星の傷は残る"); check(not after.has("wards") and g.monsters.lairs(g.near).size() == g.near.ruins.size() + g.near.dwellers.size(), "番人を倒した前の記録は、読まずに捨てる。番人はみないる")
 		g.progress.save(); check(not (JSON.parse_string(FileAccess.get_file_as_string(PATH)) as Dictionary).has("wards"), "保存し直しても、番人の記録は書かない")
 	title = "なくした星の記録"   # どの星 (0〜12) にも、番人、野、遺構の欠け、穴、溝、もう無い街の物の記録がある
 	var all := {"version": 1, "sys": 1, "broken": {}, "wards": {}, "craters": {}, "trenches": {}, "wrecks": {}, "bites": {}}
@@ -56,7 +56,7 @@ func run() -> void:
 	for q in [["そばの穴", 60.0, 100.0, 30.0], ["東京をめぐる大きな穴", 0.0, 576.0, 173.0]]:   # 始まる所がえぐれていたら、別の側か、次の街から
 		var d: Vector3 = first.normalized() if q[1] > 0 else tokyo
 		write(JSON.stringify({"version": 3, "sys": 1, "visited": {"1": true}, "craters": {"1:2": [[d.x, d.y, d.z, q[2], q[3]]]}})); await boot(true, false)
-		check(not g.near.in_crater(spot.call()) and g.near.overlooks(spot.call().normalized(), g.near.cities[0]), q[0] + ": 始まる所は富士山の足もとで、えぐれずに残る")
+		check(not g.near.in_crater(spot.call()) and g.near.cities.slice(0, 1 if q[1] > 0 else 99).any(func(c): return g.near.overlooks(spot.call().normalized(), c)), q[0] + ": 始まる所は街の見える所で、えぐれずに残る")
 		for c in g.near.craters: c.kept.assign(c.kept.filter(func(k): return k is City))   # 足もとの守りがない所でも、逃げ場を選べるか
 		g._start_by_city(); var at: Vector3 = spot.call(); var dir := at.normalized(); var near: City = g.near.cities.reduce(func(a, b): return a if a.distance(dir) < b.distance(dir) else b)
 		check(at.distance_to(first) > 20 and not g.magic.hushed() and g.near.overlooks(dir, near) and (near == g.near.cities[0]) == (q[1] > 0), "%s: 立てて街の見える所から始まる (%s)" % [q[0], near.title])
@@ -90,7 +90,7 @@ func run() -> void:
 	write('{"sys":99999,"relics":["a"]}')
 	await boot(true)
 	eq(g.near.body.name, "地球", "ない番号の星系は、地球から")
-	write('{"sys":0,"relics":7,"wards":"x","broken":"x","music":3,"craters":{"1:2":[[0,1,0,20,8]]}}')
+	write('{"sys":0,"relics":7,"wards":"x","broken":"x","music":3,"craters":{"1:4":[[0,1,0,20,8]]}}')
 	await boot(true)
 	eq([g.progress.scars.broken, g.progress.scars.craters.size()], [{}, 1], "種類の違う値だけ初期値にする")
 

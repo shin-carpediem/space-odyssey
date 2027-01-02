@@ -134,13 +134,12 @@ func creatures() -> void:
 func town() -> void:
 	title = "街"
 	var c = earth.cities[0]
-	var sangay := Vector3(-.202664, .034899, -.978626).normalized()   # 前にサンガイの山があった所の真裏
-	var by: City = earth.lots.filter(func(q): return q.distance(sangay) < q.radius)[0]
-	var rim := (sangay - by.center * sangay.dot(by.center)).normalized(); await stand((by.center + rim * (by.distance(sangay) + 150) / earth.R).normalized() * earth.R)
+	var rim: Vector3 = (Whorl.at(Whorl.PLACES[c.title][0] - .03) - c.center).slide(c.center).normalized()   # 谷を、渦の中心の側へ出た所から
+	var edge: Vector3 = (c.center + rim * c.span() * .9 / earth.R).normalized(); await stand((c.center + rim * (c.span() * .9 + 150) / earth.R).normalized() * earth.R)
 	for i in 30:
-		await look(sangay * (earth.R + earth.ground(sangay))); await hold([KEY_W], .7)
-	var left: float = (g.walker.pos - g.near.position).normalized().distance_to(sangay) * earth.R
-	check(left < 60, "山の真裏にあたる街の端へ、外から歩いて入れる (%s, 残り %.0f m)" % [by.title, left])
+		await look(edge * (earth.R + earth.ground(edge))); await hold([KEY_W], .7)
+	var left: float = (g.walker.pos - g.near.position).normalized().distance_to(edge) * earth.R
+	check(left < 60, "街の端へ、外の谷から歩いて入れる (%s, 残り %.0f m)" % [c.title, left])
 	await stand(c.at(17, 60).origin); await secs(1)
 	var zone := [c.center, 700.0]; earth.falling.append(zone); await secs(1.5)
 	var seen: Array = c.people.filter(func(p): return p.node.visible)
@@ -188,8 +187,9 @@ func relic() -> void:
 	eq(earth.ruins.size(), 3, "地球の遺構は三か所")
 	var at: Vector3 = earth.ruins[0].position; var side: Vector3 = earth.ruins[0].basis.z
 	await land(earth, at + side * 120)
-	await stand(at + side * 100); await frames(3)
-	var w: Array = g.monsters.list.filter(func(f): return f.ward != "" and f.home.distance_to(at) < 1)
+	await stand(at + side * 100)
+	var wards := func() -> Array: return g.monsters.list.filter(func(f): return f.ward != "" and f.home.distance_to(at) < 1)
+	await until(func(): return not wards.call().is_empty(), 20); var w: Array = wards.call()   # 近づいてから支度を始めるので、済むまで待つ
 	check(w.size() == 1 and w[0].asleep and w[0].big() > 4 and w[0].pos.distance_to(at) < 3, "遺構の中心に、大きな番人が眠っている %d %s" % [w.size(), g.monsters.list.map(func(f): return f.ward)])
 	if w.is_empty(): return
 	var was: Vector3 = w[0].pos; await secs(1); check(w[0].asleep and w[0].pos.distance_to(was) < .01, "離れているあいだは動かない")
