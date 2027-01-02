@@ -109,10 +109,10 @@ func text(ci: Control, p: Vector2, t: String, size := 17, col := Color.WHITE, ce
 	var z := _ruby(size); if listening: drawn.append(ruby)
 	p += Vector2((_wide(t, size) - _wide(ruby, z)) / 2, -size)
 	ci.draw_string_outline(font, p, ruby, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 4, Color(0, 0, 0, .85 * col.a))   # 小さいので、いつも縁取る
-	ci.draw_string(font, p, ruby, HORIZONTAL_ALIGNMENT_LEFT, -1, z, col)
+	for i in 2: ci.draw_string(font, p, ruby, HORIZONTAL_ALIGNMENT_LEFT, -1, z, col)   # 細い字は、縁の色がにじんで薄く見えるので、重ねる
 
 func _wide(t: String, size: int) -> float: return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-static func _ruby(size: int) -> int: return maxi(roundi(size * .62), 11)
+static func _ruby(size: int) -> int: return maxi(roundi(size * .62), 13)   # これより小さいと、PC で読めない
 func width(t: String, size: int) -> float: return maxf(_wide(Controls.glyphs(t), size), _wide(Names.ruby(t), _ruby(size)))
 static func lift(t: String, size: int) -> float: return _ruby(size) if Names.ruby(t) else 0.0   # ふりがなのぶん、板を上へ伸ばす高さ
 
