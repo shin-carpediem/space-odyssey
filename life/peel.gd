@@ -118,7 +118,7 @@ func _roar(g: Game) -> void:   # 波と一緒に動く音。どちらから来�
 func _sweep(g: Game, me: Vector3) -> void:
 	var q := surge.land.local(me); var to := clear_way(_p, me, surge.land.side * (signf(q.x) if absf(q.x) > .5 else 1.0) + surge.land.fwd * .5)
 	if to != Vector3.ZERO: Assault.toss(g, to, .45)
-	else: g.struck()   # どちらへ流しても危ない所なら、その場で揺さぶるだけ
+	else: g.shake = maxf(g.shake, 1.2)   # どちらへ流しても危ない所なら、その場で揺さぶるだけ
 
 # --- 技の当たり --- めくれた面、巻いた縁、裂け目の奥、背中の、どこにでも当たる
 func within(at: Vector3, r: float) -> bool: return act != "seek" and sheet.gap(at) < r
