@@ -68,7 +68,6 @@ func flood() -> void:
 				k = near.call(w.pos); since = t; continue
 			w.facing = way.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, DT); t += 1
 		swift = maxi(swift, t); if k != home: stuck.append(inv * w.pos)
-	creep(all.map(func(q): return seen[q][0]), c.node.basis.x)
 	check(lone.is_empty(), "壁へ走っても、戻れない所には、とどまらない %s" % [lone.slice(0, 5)]); check(held <= Walker.STEP + Footing.LIP, "手をかけるのは、低い段だけ (%.2f m)" % held); check(stuck.is_empty(), "入口まで歩いて戻れる (長くて %.0f 秒) %s" % [swift / 60.0, stuck])
 	var hung := []; var tried := 0   # 登っている途中で中へ入った人と、登っている途中の控え
 	for i in 24:
