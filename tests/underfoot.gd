@@ -73,7 +73,7 @@ func struck() -> void:
 	var tri := seen_mesh(n); check(before - top(n, tri, up) > 5, "頂がへこんでいる (%.1f m)" % (before - top(n, tri, up)))
 	check(absf(p.rocks.under(up) - top(n, tri, up)) < .05, "読む前に尋ねても、欠けた形で答える"); await away(n)
 	await fly_at(p, up, 200); var w := Walker.new(); w.place(p.position + up * (top(n, tri, up) + 30), n.basis.x.normalized()); w.grounded = false; var deep := 0.0
-	for i in 400: w.step(p, Vector2.ZERO, Vector2.ZERO, false, false, 1 / 60.0); var at: Vector3 = w.pos - p.position; deep = maxf(deep, top(n, tri, at.normalized()) - at.length())
+	for i in 400: w.step(p, Vector2.ZERO, Vector2.ZERO, false, 1 / 60.0); var at: Vector3 = w.pos - p.position; deep = maxf(deep, top(n, tri, at.normalized()) - at.length())
 	check(w.grounded and deep < .1 and (w.pos - p.position).distance_to(up * before) > 3, "落ちた人は、へこみの底に立つ (沈み %.2f m)" % deep)
 
 # 人が遠くにいて面を手放していても、モンスターは遺産の上を沈まずに歩き、野の敵は岩へ踏み込まない

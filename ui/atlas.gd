@@ -84,7 +84,7 @@ func open() -> void:
 
 func close() -> void:
 	visible = false; get_tree().paused = false
-	for a in ["jump", "interact", "fire"]: Input.action_release(a)   # 決めた指やボタンで、着いた途端に跳ばないように
+	for a in ["interact", "fire"]: Input.action_release(a)   # 決めた指やボタンで、着いた途端に話したりしないように
 	g.held = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
 func go() -> void: var to := _land if _land else _aim(); var who: String = marks[pick][1] if pick >= 0 else ""; close(); g.travel.go(g.near, to, who)
@@ -138,7 +138,7 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventMouse and (ev.device == InputEvent.DEVICE_ID_EMULATION or Controls.touch): return   # 指に続いて届く、まねのマウス
 	elif ev is InputEventMouseMotion: aimed = true; at = at + ev.screen_relative / get_tree().root.content_scale_factor if _held else ev.position; _snap()
 	elif ev.is_action_pressed("map") or ev.is_action_pressed("pause") or ev.is_action_pressed("ui_cancel"): close()
-	elif ev.is_action_pressed("fire") or ev.is_action_pressed("jump") or ev.is_action_pressed("interact") or ev.is_action_pressed("ui_accept"): go()
+	elif ev.is_action_pressed("fire") or ev.is_action_pressed("interact") or ev.is_action_pressed("ui_accept"): go()
 
 # --- 描く ---
 func _lay() -> void:

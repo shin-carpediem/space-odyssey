@@ -7,13 +7,11 @@ var pitch := 0.0
 var vel := Vector3.ZERO      # 接平面方向
 var rise := 0.0              # 上向きの速さ
 var grounded := true
-var dodging := 0.0           # 回避で駆け抜けている残り秒。その間に攻めが届けば、見切りになる
-var dodge_wait := 0.0
 var soft := false            # 魔法で宙に出た。次の着地では傷つかない
 var grip := Vector3.ZERO     # 自然遺産の崖で、手をかけている壁の向き
 var _stay := Vector3.ZERO; var _held := 0.0; var _drop := 0.0   # 手をかけたまま動けない所と、その秒数 / 手を離して落ちる残り秒
 var _slip := Vector3.ZERO; var _base := 0.0   # 中の急な面で、滑り落ちている向き / 中で段に手をかけた時の、足の高さ
-var _shut := false; var _asked := Vector3.INF   # 壁を登れない所 (Planet.sealed) にいるか。重いので、壁に押し付けて止まっている間 (5cm 動くまで) だけ使い回す。歩く、走る、跳ぶ、場所が飛ぶ時は、毎コマ調べ直す / それを尋ねた場所
+var _shut := false; var _asked := Vector3.INF   # 壁を登れない所 (Planet.sealed) にいるか。重いので、壁に押し付けて止まっている間 (5cm 動くまで) だけ使い回す。歩く、走る、場所が飛ぶ時は、毎コマ調べ直す / それを尋ねた場所
 var lean := Vector3.ZERO     # 岩に目が入らないよう、頭をずらす分
 
 func place(at: Vector3, face: Vector3) -> void:
@@ -23,28 +21,18 @@ func place(at: Vector3, face: Vector3) -> void:
 func halt() -> void:
 	pitch = 0; vel = Vector3.ZERO; rise = 0; grip = Vector3.ZERO; lean = Vector3.ZERO; _slip = Vector3.ZERO; _asked = Vector3.INF
 
-# 回避: 入力の向き(なければ正面)へ一気に駆け抜ける
-func dash(move: Vector2, up: Vector3) -> bool:
-	if dodge_wait > 0: return false
-	var d := facing * move.y + facing.cross(up) * move.x
-	vel = (d.normalized() if d.length() > .1 else facing) * 42; dodging = .3; dodge_wait = .8
-	return true
-
 func look(mouse: Vector2) -> void:
 	pitch = clampf(pitch - mouse.y * .0025, -1.45, 1.45)
 
 # move: x=右 y=前 の入力。戻り値は着地したときの落下速度(空中や歩行中は0)
-func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: float) -> float:
+func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, dt: float) -> float:
 	var lp := pos - p.position
 	var up := lp.normalized()
 	var rad := lp.length()
 	facing = facing.slide(up).normalized().rotated(up, -mouse.x * .0025)
 	look(mouse)
 	var wish := (facing * move.y + facing.cross(up) * move.x).limit_length(1) * (15.0 if run else 7.0)
-	dodging -= dt; dodge_wait -= dt
-	vel = vel.slide(up) if dodging > 0 else vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
-	if jump and grounded and not _slip:
-		rise = 8; grounded = false; grip = Vector3.ZERO
+	vel = vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
 	rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
 	var crags := p.crags(lp)
 	if crags.close(lp): return _climb(p, crags, lp, run, dt)
@@ -112,7 +100,7 @@ func _climb(p: Planet, crags: Footing, lp: Vector3, run: bool, dt: float) -> flo
 	return impact
 
 # --- 閉じた場所の中 --- 壁は登れない (Planet.sealed)。歩ける坂と STEP までの段だけを上り、壁に当たれば、沿って滑る。狭い通路で壁を登ると、すぐ天井につかえ、張り出しを外へ伝う動き (Footing._around) が、入口の方へ戻しつづけるため
-const STEP := 1.2; const STEEP := .25 * 1.26; const SLIDE := 6.0   # ひとりでに上がれる段の高さ。これより高い段は、跳んで上がる / 立っていられる、いちばん急な坂の、25cm ごとの上がり (およそ 51 度。Footing.stride の、歩ける坂と同じ) / 急な面を滑り落ちる速さ
+const STEP := 1.2; const STEEP := .25 * 1.26; const SLIDE := 6.0   # ひとりでに上がれる段の高さ。これより高い段は、上がれない / 立っていられる、いちばん急な坂の、25cm ごとの上がり (およそ 51 度。Footing.stride の、歩ける坂と同じ) / 急な面を滑り落ちる速さ
 static func _indoors(at: Vector3, move: Vector3, ground: Callable, stood: bool, leap: bool, hold: Vector3, top: float) -> Array:
 	var up := at.normalized(); var way := move.slide(up)
 	if way.length() > 1e-4: for a: float in [0.0, .5, -.5, 1.0, -1.0, 1.4, -1.4]:

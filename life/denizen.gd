@@ -65,7 +65,7 @@ func roused() -> bool: return not asleep and act != "wake" or super()   # 傷が
 func _do(what: String) -> void: act = what; t = 0; _done = false; enter(what)
 
 # 人を v (m/s) で流す。歩けば逆らえる。毎コマ呼ぶ。姿勢も画面も揺らさない
-func drift(v: Vector3, dt: float) -> void: if g.on_foot() and g.walker.dodging <= 0: g.walker.vel += v * (10.0 if g.walker.grounded else 2.5) * dt   # 足が止めようとする速さ (walker.gd) と釣り合う
+func drift(v: Vector3, dt: float) -> void: if g.on_foot(): g.walker.vel += v * (10.0 if g.walker.grounded else 2.5) * dt   # 足が止めようとする速さ (walker.gd) と釣り合う
 
 func tick(_p: Planet, me: Vector3, dt: float) -> void:
 	born += dt; t += dt; reeling -= dt
@@ -88,10 +88,9 @@ func tick(_p: Planet, me: Vector3, dt: float) -> void:
 
 func wake() -> void: asleep = false; _do("wake")
 
-func _push(v: Vector3) -> void:   # 倒れはしない。押されるだけで、避けている間は当たらない
+func _push(v: Vector3) -> void:   # 倒れはしない。押されるだけ
 	if v == Vector3.ZERO or not g.on_foot(): return
 	_done = true; var w := g.walker
-	if w.dodging > 0: g.struck(); return
 	w.vel = v; w.rise = 2; w.grounded = false; g.shake = maxf(g.shake, 1.2)
 
 # 技が当たった (Monsters._hit)。by は何回目に唱えた技か (技でなければ -1)。一度の技で進む傷は、一段まで。効いたら真
