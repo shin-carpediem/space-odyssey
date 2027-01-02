@@ -22,14 +22,14 @@ func attack(what: String, f: Monsters.Foe, me: Vector3) -> void:
 		"一撃": Assault._cleave(g, earth, f, me)
 
 func pillar() -> void:
-	for q in [["光", 260.0, 1.5], ["連弾", 130.0, 1.5], ["踏みつけ", 60.0, 1.5]]:
+	for q in [["光", 260.0, 2.6], ["連弾", 130.0, 2.4], ["踏みつけ", 42.0, 3.2]]:   # 攻め、隔たり、予兆の秒
 		title = "岩の層の" + q[0]; var f := await put("懸層岩", q[1]); g.shake = 0; var me := here(); var near: float = q[1]
 		attack(q[0], f, me); await frames(3); check(omens().size() == (3 if q[0] == "連弾" else 1), "届く所の地面が、放つ前に光る"); check(f.get_children().filter(func(n): return n is CPUParticles3D).size() >= 3, "体の光がすきまへ集まる")
 		if q[0] == "光": check(beams().size() == 6 and Assault.GAPS.all(func(v): return beams().filter(func(n): return n.position.distance_to(f.transform * v) < f.big() * .3).size() == 2), "体のすきまの三か所から、細い線が狙いを示す")
 		var sec := .05; var at := f.pos
 		while g.shake < .85 and sec < 5: await frames(1); sec += 1 / 60.0
-		check(sec > q[2] and sec < 2.4, "予兆は %.1f 秒" % sec); check(f.pos.distance_to(at) < 3, "予兆のあいだは立ち止まる %.1f m" % f.pos.distance_to(at))
-		await secs(3); check(here().distance_to(me) < .1 and g.mode == g.Mode.WALK, "当たっても倒れず、動かされない"); check(omens().is_empty() and beams().is_empty(), "済めば何も残らない")
+		check(sec > q[2] - .5 and sec < q[2] + .4, "予兆は %.1f 秒" % sec); check(f.pos.distance_to(at) < 3, "予兆のあいだは立ち止まる %.1f m" % f.pos.distance_to(at))
+		await secs(3); var far := here().distance_to(me); check(far > 1 and far < 12 and g.mode == g.Mode.WALK and g.walker.grounded, "当たっても倒れず、軽く押されるだけ %.1f m" % far); check(omens().is_empty() and beams().is_empty(), "済めば何も残らない")
 	title = "岩の層の攻め"; var f2 := await put("懸層岩", 130.0); f2.slam = 0; await frames(2); check(f2.slam > 10 and f2.brace > 0, "間をあけて攻める %.0f 秒" % f2.slam); await secs(4)
 	f2 = await put("懸層岩", 500.0); f2.slam = 0; await secs(1); check(f2.brace <= 0, "遠すぎる人は攻めない")
 	var up := here().normalized(); f2 = await put("懸層岩", 60.0); Assault._stomp(g, earth, f2); await secs(1.5); await tap(KEY_E); await secs(.15); g.struck(); check(said("見切り"), "ぎりぎりでかわすと見切り"); Engine.time_scale = 1; await secs(2)
