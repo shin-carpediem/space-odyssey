@@ -93,8 +93,11 @@ static func dug(p: Planet, dir: Vector3, gully := 0.0) -> float:   # gully: そ�
 
 # 滝つぼとその岸を、掘り下げた深さ。草と花の生え方は、木と岩と同じに、掘る前の地面で決める。低く据えた滝の岸だけが湿って、草と花だらけにならない
 static func dredged(p: Planet, dir: Vector3) -> float: return 0.0 if pool_at(p, dir).is_empty() else maxf(dug(p, dir, p.worn(dir)), 0.0)
-# 滝のために、崖の後ろの土地を上げた高さ。森か雪かは、雪の色 (terrain.gdshader) と同じに、上げる前の高さで決まる
-static func raised(p: Planet, dir: Vector3) -> float: return maxf(-dug(p, dir, p.worn(dir)), 0.0) if p.pools.any(func(s: Site) -> bool: return dir.dot(s.node_dir) >= s.land) else 0.0
+# 滝と断崖 (bluff.gd) のために、崖の後ろの土地を上げた高さ。森か雪かは、雪の色 (terrain.gdshader) と同じに、上げる前の高さで決まる
+static func raised(p: Planet, dir: Vector3) -> float:
+	var h := 0.0
+	for b: Bluff in p.bluffs: h += b.lift(dir)
+	return h + (maxf(-dug(p, dir, p.worn(dir)), 0.0) if p.pools.any(func(s: Site) -> bool: return dir.dot(s.node_dir) >= s.land) else 0.0)
 
 # あけておく所が決まったら、崖の後ろの土地を上げる。あけておく所・街・遺構・ほかの遺産の地面は動かさない
 static func settle(p: Planet) -> void:

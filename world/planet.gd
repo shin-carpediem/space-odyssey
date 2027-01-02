@@ -36,6 +36,7 @@ var glaciers: PackedVector3Array = []   # 氷河の場所。吹雪が、まわ�
 var wonders: Array[Node3D] = []   # 地球の自然遺産 (wonders.gd)。ほかの星では、野に立つ異物 (marvels.gd)
 var rocks: Footing           # 自然遺産と異物の上の、立つ面 (footing.gd)
 var pools: Array[Falls.Site] = []   # 地球の滝 (falls.gd)
+var bluffs: Array[Bluff] = []   # 自然遺産のそばの断崖絶壁 (bluff.gd)
 var ruins: Array[Node3D] = []   # 古代遺構。それぞれの中に番人が眠る
 var spared: Array[Transform3D] = []   # あけておく所。前に野の扉が立っていた。いまは何もないが、まわりの地面、柱、家の並びがこれをよけて決まるので、場所と順番は変えない (変えると、前のセーブの傷跡が別の物に移る)
 var tree_mesh: Mesh
@@ -172,7 +173,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	if body.theme == "earth":
 		_free_spots()
 		for q: Array in wonders.map(func(n): return [n.position, n.get_meta("r")]) + spared.map(func(t): return [t.origin, 12]): var d: Vector3 = q[0].normalized(); var r: float = q[1] + 8; if lots.any(func(c): return c.distance(d) < c.radius + 240 + r): _held.append(Vector4(d.x, d.y, d.z, r))
-		Falls.settle(self)
+		Falls.settle(self); Bluff.build(self)
 	if not body.map:
 		_wild = true
 		spared.assign(spared.map(_settle_spot))
@@ -224,6 +225,7 @@ const RIDGE_W := 18   # 札の一辺 (16 と、両脇の重なり)
 func cut(dir: Vector3, raw := NAN, gone := NAN) -> float:
 	if not carved: return 0.0 if body.map else _plain_height(dir) - _open_height(dir)
 	var g := _gully(dir) + (_untrod(dir, raw) if is_nan(gone) else gone); if pools: g += Falls.dug(self, dir, g)
+	for b in bluffs: g -= b.lift(dir)
 	for q in pits: if dir.dot(q.dir) >= q.near: g += q.deep(dir, R + _graded(dir, _city_c.size(), false, raw) - g)
 	return g
 # 滝を据える前に下がっている分: 谷と、街の建たない敷地や街のすそが、元の野山へ戻る分

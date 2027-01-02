@@ -42,6 +42,7 @@ func _sights() -> void:
 			if kind == "氷河": h.bed = 1.2; h.ground = ground
 		_node(name_of("wonder:" + n.get_meta("name") + ("/2" if kind in ["巨木の森", "氷河", "石柱林"] else "")), n, n.transform, float(n.get_meta("r")) * float({"火山": .2, "高峰": .2, "砂丘": .24, "巨木の森": .05}.get(kind, .16)), [], 0, 4.2 if kind == "巨木の森" else 1.0, dress)
 		# /2: 形を作り直した遺産。前の形に付いた欠けの記録は、いまの幹に合わず、切り倒すことがあるので使わない
+	for b: Bluff in p.bluffs: _node(name_of("bluff:" + b.who), b.node, b.node.transform, 12.0, [], 0, 1.0, func(h: Host) -> void: h.flat = .6)
 # ほかの星の異物
 func _marvels() -> void:
 	for i in p.wonders.size():   # 異物は、同じ名の物が三つある
