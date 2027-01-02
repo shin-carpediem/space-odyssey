@@ -47,7 +47,7 @@ static func _mound(r: float, f: Callable, m: Material, sd := 0, at := Vector3.ZE
 
 # 山の裾が触れる所の地面: [色, 山の根もとから見た高さ, 色が変わりきるまでの高さ]。色は shaders/terrain.gdshader の、草木を除いたおおまかな写し。水に入る所は、波に洗われた黒い岩
 static func _ground(p: Planet, at: Transform3D, a: float, far: float) -> Array:
-	var dir := (at * Vector3(cos(a) * far, 0, sin(a) * far)).normalized(); var h := p.natural_height(dir); var base := at.origin.length() - p.R
+	var dir := (at * Vector3(cos(a) * far, 0, sin(a) * far)).normalized(); var h := p.natural_height(dir); var base := at.origin.length() - p.R + far * far / (2 * p.R)   # 星の丸みで、離れるほど地面は下がる
 	if h < p.sea + 1: return [Color(.095, .09, .088), p.sea - base, 16.0]
 	var tex := func(q: Vector2) -> float: return Planet.detail_img.get_pixel(posmod(int(q.x * 512), 512), posmod(int(q.y * 512), 512)).r
 	var lin := func(c: Color) -> Vector3: return Vector3(pow(c.r, 1.75), pow(c.g, 1.75), pow(c.b, 1.75))

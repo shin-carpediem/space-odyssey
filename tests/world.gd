@@ -183,7 +183,7 @@ func run() -> void:
 				var at: Vector3 = n.basis.inverse() * (o * q - n.position); var hit := rock.intersect_ray(Vector3(at.x, 1000, at.z), Vector3.DOWN)
 				if not hit.is_empty() and hit.position.y > at.y or Vector2(at.x, at.z).length() < n.get_meta("wall") + .6: hidden.append([i, n.get_meta("name")]); break
 	check(hidden.is_empty(), "あけておく所は、自然遺産の岩や水に埋まらず、押し返す所にも入らない %s" % [hidden])
-	var bays := ["ハロン湾", "キリマンジャロ"].map(func(k): return Whorl.spot(k)); var shaped := func(d: Vector3) -> bool: return bays.any(func(b): return d.distance_to(b) * p.R < 290)   # 口の前の地面は、物に合わせてある (world/ridges.py の shore)
+	var bays := ["ハロン湾", "キリマンジャロ", "パムッカレ"].map(func(k): return Whorl.spot(k)); var shaped := func(d: Vector3) -> bool: return bays.any(func(b): return d.distance_to(b) * p.R < 290)   # 口の前の地面は、物に合わせてある (world/ridges.py の shore、world/pamukkale.gd の Under)
 	var carved_n := 0; var high := 0; var wrong := 0; var where := []; var tops := 0; var fell := 0.0
 	for i in 60000:
 		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var gone := p._untrod(d); var was := p._plain_height(d) - gone; var deep := p.cut(d) - gone - Falls.dug(p, d, p.worn(d))   # gone: 街の敷地が野山へ戻った分

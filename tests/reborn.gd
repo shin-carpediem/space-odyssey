@@ -72,10 +72,10 @@ func chipped() -> void:
 	await until(func(): return earth.reborn == null, 20); check(n.mesh != whole and b.log.has(h.id), "途中で欠けた分は、欠けたまま")
 	await cast("万象再生"); await wait(6); var home := here().normalized(); await stand((home + home.cross(Vector3.UP).normalized() * 5000 / earth.R).normalized() * earth.R)
 	check(await until(func(): return earth.reborn == null, 3) and h.bites.is_empty() and not b.log.has(h.id), "遠くへ離れれば、すぐ戻り終わる")
-	var idle := func() -> bool:
+	var calm := func() -> bool:
 		if h.task >= 0: OS.delay_msec(30)
 		return h.task < 0
-	check(await until(idle, 20) and n.mesh == whole, "走りかけの裏の計算が済めば、元の形に戻る")
+	check(await until(calm, 20) and n.mesh == whole, "走りかけの裏の計算が済めば、元の形に戻る")
 
 func again() -> void:
 	title = "途中でもう一度"

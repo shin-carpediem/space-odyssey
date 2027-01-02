@@ -79,8 +79,14 @@ static func _bath(i: int, r: float) -> ArrayMesh:   # 棚の湯。見えてい�
 
 # 丘に隠れる所だけ、地面を下げる
 class Under extends Cave.Pit:
-	func _init(p: Planet, n: Node3D) -> void: super(p, n, BED, 64)
+	func _init(p: Planet, n: Node3D) -> void: super(p, n, BED, 90)
 	func share(l: Vector3) -> float: return smoothstep(58.5, 55.0, sqrt(l.x * l.x + l.z * l.z))
+	# 入口の前は、床の高さまでのゆるい坂にする。平らな地面のままでは、床が 3 m 高く、歩いて入れない。もとの地面のほうが高ければ、そのまま
+	func deep(d: Vector3, land: float) -> float:
+		if d.dot(dir) < near: return 0.0
+		var l: Vector3 = into * d * base; var lift := 0.0
+		if l.x > 40: var want: float = base + (l.x * l.x + l.z * l.z) / (2 * Galaxy.EARTH_R) + 1.9 - .2 * maxf(l.x - 60, 0); lift = maxf(want - land, 0) * smoothstep(20.0, 9.0, absf(l.z + 10))
+		return super(d, land + lift) - lift
 # 空洞。大空間の囲みは丸く取ってあり、丘のてっぺんより上へはみ出すので、天井の岩より上は外と数える
 class Hollow extends Cave:
 	func into(pos: Vector3) -> float:
