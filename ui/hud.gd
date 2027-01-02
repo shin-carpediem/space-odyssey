@@ -1,7 +1,7 @@
 class_name Hud extends CanvasLayer
 var g: Game
 var c := Control.new()
-var book := Control.new()    # 左上の技の板。毎コマは変わらないので、変わった時だけ描き直す (fresh)
+var book := Control.new()    # 左上の技の絵。毎コマは変わらないので、変わった時だけ描き直す (fresh)
 var font := SystemFont.new()
 var msgs: Array = []
 var _dt := 0.0
@@ -12,6 +12,8 @@ var bound := ""              # その間に出す、行き先の名
 var help := true             # 操作の説明を出すか (H)。しばらくすると、ひとりでに薄れて消える
 var help_t := HELP           # 消えるまでの残り秒
 var _taught := {}            # 説明を見せた乗り方。初めての乗り方になったら、もう一度見せる
+var _held: Magic.Spell       # 前のコマで選んでいた技
+var name_t := 0.0            # 技を替えた時に出す、その名が消えるまでの残り秒
 var marks := []              # このコマに出したい名札 [鍵, 場所, 文字, 色, 遠さ 0〜1]
 var taken := []              # このコマで、ほかの名札を重ねてはいけない所 (板・ボタン・先に置いた名札)
 var drawn := []              # テストだけが使う: ここへ、画面に書いた文をすべて控える
@@ -22,6 +24,7 @@ var atlas := Atlas.new()     # 行き先を選ぶ世界地図
 var menu := Menu.new()
 var pointer := Pointer.new()   # 閉じた場所の敵か、いちばん近い遺構の方角
 const HELP := 25.0
+const NAMED := 2.4           # 技の名を出しておく秒。終わりの 0.5 秒で薄れる
 const FAINT := .8            # いちばん遠い名札の濃さ。これより淡いと、昼の空で読めない
 const CY := Color(.55, .88, 1)
 const PLATE := Color(.02, .02, .08, .5)   # 文字の下に敷く板。明るい空の上でも読めるように
@@ -70,8 +73,10 @@ func tick(dt: float) -> void:
 	_dt = dt; flash = maxf(0, flash - dt * 2)
 	for m in msgs: m[1] -= dt
 	msgs = msgs.filter(func(m): return m[1] > 0)
+	name_t = maxf(0, name_t - dt)
+	if g.magic.current != _held: name_t = NAMED if _held else 0.0; _held = g.magic.current
 	c.queue_redraw()
-	if listening or fresh(book, [g.magic.current, g.magic.hush, g.magic.turn, Controls.pad, get_tree().root.size, get_tree().root.content_scale_factor]):   # 画面の大きさと文字の大きさが変わっても、古い字を残さない
+	if listening or fresh(book, [g.magic.current, g.magic.hush, g.magic.turn, _keys(), get_tree().root.size, get_tree().root.content_scale_factor]):   # 画面の大きさと文字の大きさが変わっても、古い字を残さない
 		book.queue_redraw()
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: touched = true
 
@@ -178,8 +183,8 @@ func _draw_hud() -> void:
 		for n in p.wonders:
 			if sight == null or me.distance_to(p.position + n.position) < me.distance_to(p.position + sight.position): sight = n
 		if sight and me.distance_to(p.position + sight.position) < 2500: mark(sight, p.position + sight.position + sight.basis.y * (sight.get_meta("top") + 15.0), sight.get_meta("name"), Color(.8, 1, .85), 2500)
-	# 名札より先に決まっている所: 技の板、説明、計器、ボタン、案内、せりふ
-	taken = [Rect2(28, 24, 310, _magic_h()), credit.get_rect()] + _pads()
+	# 名札より先に決まっている所: 技の絵、説明、計器、ボタン、案内、せりふ
+	var spells := spell_rect(0, 0).merge(spell_rect(Magic.SCHOOLS.size() - 1, 2)).grow(5).expand(Vector2(KEY_X, 40)); taken = [spells, credit.get_rect()] + _pads()
 	var pr: String = g.prompt(); var pw := width(pr, 22) / 2 + 12
 	var pat := Vector2(sz.x / 2, sz.y * .88)
 	for b in _pads(): if b.intersects(Rect2(pat.x - pw, pat.y - 24, pw * 2, 34)): pat.x = b.position.x - pw - 10   # 長い案内は、ボタンの左へ寄せる
@@ -189,11 +194,13 @@ func _draw_hud() -> void:
 		for l in m[0].split("\n"):
 			lines.append([l, y, minf(1, m[1])]); var lw := width(l, 20) + 24; taken.append(Rect2((sz.x - lw) / 2, y - 21, lw, 30)); y += 30
 		y += 6
-	var help_a := minf(help_t, 1) if help else 0.0; var ls := Controls.guide(walking); var hw := 0.0
+	var help_a := minf(help_t, 1) if help else 0.0; var hw := 0.0
+	var right := sz.x - 16 + (Touch.TOP[-1][2].x - 42 if Controls.touch else 0.0)   # 触る操作では、右上のボタンの左へ
+	var ls := _fold(Controls.guide(walking), right - spells.end.x - 36)
 	for l in ls: hw = maxf(hw, width(l, 15))
-	var hr := Rect2(sz.x - hw - 44, 24, hw + 28, ls.size() * 25 + 16)
-	if Controls.touch: hr.position.x += Touch.TOP[-1][2].x - 42   # 触る操作では、右上のボタンの左へ
+	var hr := Rect2(right - hw - 28, 24, hw + 28, ls.size() * 25 + 16)
 	if help_a > 0: taken.append(hr)
+	if name_t > 0: _draw_name(hr if help_a > 0 else Rect2())
 	if not _waiting(): pointer.draw(self)   # 名札より先に場所を取り、名札のほうがよける
 	_draw_marks()
 	if g.near:
@@ -236,28 +243,42 @@ static func _cloud() -> ImageTexture:
 		im.set_pixel(x, y, Color(1, 1, 1, smoothstep(.08, .85, (1 - far) * 1.15 + rough.get_noise_2d(x, y) * .75) * smoothstep(1, .7, far)))
 	return ImageTexture.create_from_image(im)
 
-func _magic_h() -> float: return 18 + Magic.SCHOOLS.size() * 42.0 + 44
+# 説明の行を、幅 room に入るように「・」で折る。文字を大きくした小さな画面では、左上の技の絵に重なるため
+func _fold(ls: Array, room: float) -> Array:
+	var out := []
+	for l: String in ls:
+		var now := ""
+		for q in l.split(" ・ "):
+			var more := q if now == "" else now + " ・ " + q
+			if now != "" and width(more, 15) > room: out.append(now); now = q
+			else: now = more
+		out.append(now)
+	return out
 
-const VIOLET := Color(.8, .7, 1)
+# 技を替えた時だけ、その名を、絵の段の右に短く出す。説明とぶつかるなら、絵の下に
+func _draw_name(help_at: Rect2) -> void:
+	var m := g.magic; var t := m.current.name; var i := m.current.school; var n := m.shelf().filter(func(s: Magic.Spell) -> bool: return s.school == i).size()
+	var last := spell_rect(i, n - 1); var at := Vector2(last.end.x + 14, last.get_center().y + 6); var box := Rect2(at - Vector2(4, 19), Vector2(width(t, 18) + 8, 26))
+	if box.intersects(help_at): at = Vector2(spell_rect(0, 0).position.x, spell_rect(Magic.SCHOOLS.size() - 1, 0).end.y + 28); box.position = at - Vector2(4, 19)
+	taken.append(box); text(c, at, t, 18, Color(1, 1, 1, minf(name_t / .5, 1) * (1 - .65 * m.hush)))
+
+# 1〜3 のキーで選ぶ操作か。パッドと触る操作では、数字を出さない
+static func _keys() -> bool: return not (Controls.pad or Controls.touch or Controls.phone)
+const KEY_X := 14.0          # その数字の左端
 func _draw_magic() -> void:
 	var m := g.magic; var lit := (1 - .65 * m.hush) * absf(1 - 2 * m.turn)   # 街の中では使えないので、静かに暗くなる
-	const ROW := 42.0; const BOX := 36.0
 	var all := m.shelf(); var now := m.current   # 閉じた場所を出入りすると、前の絵が薄れてから、次の絵が浮かぶ
 	if m.turn < .5: all = m.spells if m.nook else m.inner; now = m.outer if m.nook else m.inner[m.current.school]
-	book.draw_rect(Rect2(28, 24, 310, _magic_h()), PLATE)
-	for i in Magic.SCHOOLS.size():   # 系統ごとに一段。技は名前ではなく絵で並べ、選んでいるものを枠と地で示す
-		var on := now.school == i; var y := 34.0 + i * ROW
-		text(book, Vector2(40, y + 24), "%s%d %s" % ["▶ " if on else "    ", i + 1, Magic.SCHOOLS[i]], 15, Color(VIOLET, lit) if on else Color(1, 1, 1, .75 * lit))
+	for i in Magic.SCHOOLS.size():   # 系統ごとに一段。絵だけを並べ、選んでいるものを枠で示す
+		if _keys(): text(book, Vector2(KEY_X, spell_rect(i, 0).get_center().y + 5), str(i + 1), 15, Color(1, 1, 1, .8 * lit))
 		var own := all.filter(func(s): return s.school == i)
 		for k in own.size():
 			var r := spell_rect(i, k); var pick: bool = own[k] == now
-			if pick: book.draw_rect(r.grow(3), Color(.8, .7, 1, .4 * lit)); book.draw_rect(r.grow(3), Color(1, 1, 1, lit), false, 2)
-			else: book.draw_rect(r, Color(1, 1, 1, .08))
-			_icon(own[k].name, r.get_center(), BOX * .36, Color(1, 1, 1, lit if pick else .6 * lit))
-	text(book, Vector2(40, 34 + Magic.SCHOOLS.size() * ROW + 16), now.note, 13, Color(1, 1, 1, .75 * lit), false, 276)   # 説明は二行ぶん
+			if pick: for q: Array in [[4, Color(0, 0, 0, .45 * lit)], [2, Color(1, 1, 1, lit)]]: book.draw_rect(r.grow(2), q[1], false, q[0])
+			book.draw_mesh(_icon(own[k].name), null, Transform2D(0, r.get_center()), Color(1, 1, 1, lit if pick else .75 * lit))
 
 # 技の一覧の、i 段目 k 番目の絵の枠
-func spell_rect(i: int, k: int) -> Rect2: return Rect2(160 + k * 44, 34 + i * 42, 36, 36)
+func spell_rect(i: int, k: int) -> Rect2: return Rect2(36 + k * 44, 30 + i * 42, 36, 36)
 
 # 画面の p にある技。なければ null (触る操作で、絵をじかに選ぶ)
 func spell_at(p: Vector2) -> Magic.Spell:
@@ -266,22 +287,29 @@ func spell_at(p: Vector2) -> Magic.Spell:
 		for k in own.size(): if spell_rect(i, k).grow(4).has_point(p): return own[k]
 	return null
 
-# 技の絵。p を中心に、半径 r の中へ描く。色ではなく形で見分ける
-func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
-	var L := func(pts: Array, w := 2.0): book.draw_polyline(PackedVector2Array(pts.map(func(q): return p + q * r)), col, w)
-	var F := func(pts: Array): book.draw_colored_polygon(PackedVector2Array(pts.map(func(q): return p + q * r)), col)
+# 技の絵。色ではなく形で見分ける。一度だけ作って置く (わけは fresh)。板を敷かないので、明るい空や雪でも見えるように、暗い縁を外へ薄めて重ねる
+static var _icons := {}
+static func _icon(id: String) -> ArrayMesh:
+	if _icons.has(id): return _icons[id]
+	const R := 14.0; var parts := []   # [点の列, 線の太さ (面なら 0)]
+	var L := func(pts: Array, w := 2.0) -> void: parts.append([PackedVector2Array(pts.map(func(q: Vector2) -> Vector2: return q * R)), w])   # 線
+	var F := func(pts: Array) -> void: parts.append([PackedVector2Array(pts.map(func(q: Vector2) -> Vector2: return q * R)), 0.0])   # 面
+	var A := func(p: Vector2, r: float, from: float, to: float, w: float) -> void:   # 弧。輪は、半分ずつ
+		var n := ceili((to - from) / PI - .01)
+		for h in n: L.call(range(17).map(func(k: int) -> Vector2: return p + Vector2.from_angle(lerpf(from, to, (h + k / 16.0) / n)) * r), w)
+	var D := func(p: Vector2, r: float) -> void: F.call(range(20).map(func(k: int) -> Vector2: return p + Vector2.from_angle(k * TAU / 20) * r))   # 丸
 	match id:
 		"巨星隕墜":   # 尾を引いて落ちる隕石
-			book.draw_circle(p + Vector2(-.3, .35) * r, r * .55, col)
+			D.call(Vector2(-.3, .35), .55)
 			for k in 3: L.call([Vector2(.1 + k * .3, -.05 + k * .12), Vector2(.75 + k * .12, -.95 + k * .3)])
 		"暗黒太陽崩壊":   # 輪だけの黒い太陽と、吸いこまれる筋
-			book.draw_arc(p, r * .55, 0, TAU, 24, col, 2.5)
+			A.call(Vector2.ZERO, .55, 0, TAU, 2.5)
 			for k in 8: var d := Vector2.RIGHT.rotated(k * TAU / 8); L.call([d * .8, d * 1.1])
 		"岩塊崩落":   # 角ばった岩と、こぼれるかけら
 			F.call([Vector2(-.8, -.1), Vector2(-.35, -.85), Vector2(.5, -.8), Vector2(.9, -.15), Vector2(.4, .4), Vector2(-.45, .35)])
 			F.call([Vector2(-.6, .65), Vector2(-.3, .6), Vector2(-.45, .95)]); F.call([Vector2(.2, .7), Vector2(.55, .65), Vector2(.4, 1)])
 		"万象再生":   # 陣の輪と、芽
-			book.draw_arc(p, r * .95, 0, TAU, 24, col, 1.5)
+			A.call(Vector2.ZERO, .95, 0, TAU, 1.5)
 			L.call([Vector2(0, .6), Vector2(0, -.1)]); L.call([Vector2(0, .1), Vector2(-.5, -.4)]); L.call([Vector2(0, -.1), Vector2(.5, -.6)])
 		"千樹縛鎖":   # 地面から噴き上がる根
 			L.call([Vector2(-1, .9), Vector2(1, .9)], 1.5)
@@ -289,18 +317,27 @@ func _icon(id: String, p: Vector2, r: float, col: Color) -> void:
 		"次元断裂":   # 斜めに断たれてずれた面
 			F.call([Vector2(-.9, -.75), Vector2(.35, -.75), Vector2(-.9, .5)]); F.call([Vector2(.9, .75), Vector2(-.35, .75), Vector2(.9, -.5)])
 		"天断大刃":   # 横一文字の弧
-			book.draw_arc(p + Vector2(0, .9) * r, r * 1.3, PI * 1.2, PI * 1.8, 16, col, 4)
+			A.call(Vector2(0, .9), 1.3, PI * 1.2, PI * 1.8, 4)
 			L.call([Vector2(-.9, .55), Vector2(.9, .55)], 1.5)
 		"蒼穹貫光":   # 手もとの玉から、先へ広がって伸びる光条
-			book.draw_circle(p + Vector2(-.7, .55) * r, r * .28, col); F.call([Vector2(-.6, .35), Vector2(.95, -.95), Vector2(.95, -.3), Vector2(-.45, .65)])
+			D.call(Vector2(-.7, .55), .28); F.call([Vector2(-.6, .35), Vector2(.95, -.95), Vector2(.95, -.3), Vector2(-.45, .65)])
 		"こだま":   # 床の線と、跳ねた敷石、走る輪
 			L.call([Vector2(-1, .85), Vector2(1, .85)], 1.5); F.call([Vector2(-.3, .1), Vector2(.25, -.1), Vector2(.38, .25), Vector2(-.18, .45)])
-			for k in 2: book.draw_arc(p + Vector2(0, .85) * r, r * (1.05 + k * .5), PI * 1.22, PI * 1.78, 14, col, 2)
+			for k in 2: A.call(Vector2(0, .85), 1.05 + k * .5, PI * 1.22, PI * 1.78, 2)
 		"水の糸":   # 柱を回り込む一筋と、先のひび
 			L.call([Vector2(.05, -.95), Vector2(.05, .95)], 5)
-			var way := PackedVector2Array(); for k in 13: var u := k / 12.0; way.append(p + Vector2(lerpf(-1, .75, u), .75 - 1.1 * u + sin(u * PI) * .55) * r)
-			book.draw_polyline(way, col, 2, true); for k in 3: L.call([Vector2(.75, -.35), Vector2(.75, -.35) + Vector2.from_angle(-1.5 + k * .75) * .42], 1.5)
+			L.call(range(13).map(func(k: int) -> Vector2: var u := k / 12.0; return Vector2(lerpf(-1, .75, u), .75 - 1.1 * u + sin(u * PI) * .55)))
+			for k in 3: L.call([Vector2(.75, -.35), Vector2(.75, -.35) + Vector2.from_angle(-1.5 + k * .75) * .42], 1.5)
 		"かけらの刃":   # 低く走る三枚の薄い石
 			for k in 3: var y := (k - 1) * .6; var x := -.25 * k + .2; F.call([Vector2(x - .75, y + .1), Vector2(x - .2, y - .17), Vector2(x + .75, y - .12), Vector2(x + .05, y + .16)])
 		"万剣降臨":   # 切っ先を下に降る三本の剣
 			for k in 3: var x := (k - 1) * .65; var y := absf(k - 1) * -.25; L.call([Vector2(x, y - .7), Vector2(x, y + .9)], 2.5); L.call([Vector2(x - .22, y - .35), Vector2(x + .22, y - .35)])
+	var v := PackedVector2Array(); var col := PackedColorArray(); var ix := PackedInt32Array()
+	for q: Array in [[3.0, Color(0, 0, 0, .14)], [2.2, Color(0, 0, 0, .3)], [1.4, Color(0, 0, 0, .55)], [.4, Color(1, 1, 1, .5)], [0.0, Color.WHITE]]:
+		for part: Array in parts:
+			var pts: PackedVector2Array = part[0]; if part[1] == 0 and Geometry2D.is_polygon_clockwise(pts): pts.reverse()
+			for poly: PackedVector2Array in Geometry2D.offset_polygon(pts, q[0], Geometry2D.JOIN_ROUND) if part[1] == 0 else Geometry2D.offset_polyline(pts, part[1] / 2 + q[0], Geometry2D.JOIN_ROUND, Geometry2D.END_BUTT if q[0] == 0 else Geometry2D.END_ROUND):
+				for i in Geometry2D.triangulate_polygon(poly): ix.append(v.size() + i)
+				for p in poly: v.append(p); col.append(q[1])
+	var all := []; all.resize(Mesh.ARRAY_MAX); all[Mesh.ARRAY_VERTEX] = v; all[Mesh.ARRAY_COLOR] = col; all[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all); _icons[id] = m; return m

@@ -15,8 +15,7 @@ func run() -> void:
 # n コマのあいだに画面へ書かれた文。押すキーの名 (技の系統と操作の説明) だけは数字でよい
 func texts(n := 3) -> Array:
 	g.hud.drawn.clear(); g.hud.listening = true; await frames(n); g.hud.listening = false
-	var keys := []
-	for i in Magic.SCHOOLS.size(): keys.append_array(["▶ %d %s" % [i + 1, Magic.SCHOOLS[i]], "    %d %s" % [i + 1, Magic.SCHOOLS[i]]])
+	var keys := range(Magic.SCHOOLS.size()).map(func(i): return str(i + 1))
 	for q in [true, false]: keys.append_array(Controls.guide(q))
 	return g.hud.drawn.filter(func(t): return t not in keys)
 
