@@ -13,6 +13,7 @@ import make
 from make import SR, TAU, band, grit, hump, knock, loud, noise, pan, put, sink, t_of, wide
 
 PARTS = [(-23, .5), (-26, 1), (-19, 1)]   # 重ねる三つ (地の節、動きだす拍、戦い) の、そろえる大きさ (LUFS) と、混ぜる強さ
+OPEN = -15   # 開始用の曲の大きさ (LUFS)。戦いの曲より、一段上
 
 
 # --- 部品 ---
@@ -206,11 +207,12 @@ def ice():
         for i in range(14): put(x, rng.uniform(0, .7) ** 2 * SR, shard(rng.uniform(.2, .8)), rng.uniform(-.9, .9))
         return x
     chip = lambda: pan(shard(1.0), rng.uniform(-.8, .8))
-    # 主題は、六つ落ちる音。二小節で一度、d では一小節に畳んで、氷の割れ目のように落とす
-    fall = [0, -4, -5, -7, -8, -7]; lead = []
-    for b, form in enumerate(FORM):
-        k = b // 8; top = [72, 73, 70, 73, 72][k]; f = [0, -3, -6, -9, -12, -9] if k == 3 else fall; half = f[:3] if b % 2 == 0 else f[3:]
-        lead.append({"d": [(i * 2, 2, top + d) for i, d in enumerate(f)], "x": [(0, 3, top), (3, 1, top + f[1]), (10, 1, top + f[2]), (11, 1, top + f[1])], "r": [(i * 2, 2, top + f[5 - i]) for i in range(6)], "h": [(0, 6, top + half[0]), (6, 3, top + half[1]), (9, 3, top + half[2])]}.get(form) or [(0, 3, top + half[0]), (3, 5, top + half[1]), (8, 4, top + half[2])])
+    def theme(form):   # 主題は、六つ落ちる音。二小節で一度、d では一小節に畳んで、氷の割れ目のように落とす
+        fall = [0, -4, -5, -7, -8, -7]; lead = []
+        for b, kind in enumerate(form):
+            k = b // 8; top = [72, 73, 70, 73, 72][k]; f = [0, -3, -6, -9, -12, -9] if k == 3 else fall; half = f[:3] if b % 2 == 0 else f[3:]
+            lead.append({"d": [(i * 2, 2, top + d) for i, d in enumerate(f)], "x": [(0, 3, top), (3, 1, top + f[1]), (10, 1, top + f[2]), (11, 1, top + f[1])], "r": [(i * 2, 2, top + f[5 - i]) for i in range(6)], "h": [(0, 6, top + half[0]), (6, 3, top + half[1]), (9, 3, top + half[2])]}.get(kind) or [(0, 3, top + half[0]), (3, 5, top + half[1]), (8, 4, top + half[2])])
+        return lead
     root = [(chords[b // 8][0] + LIFT[b] - 36) % 12 + 36 for b in range(40)]; chord = [[m + LIFT[b] for m in chords[b // 8][1:4]] for b in range(40)]
     hits = {"a": (0, 3, 6, 8, 10), "b": (0, 2, 3, 6, 9, 11), "d": (0, 1.5, 3, 4, 5, 6, 7.5, 9, 10, 11), "r": (0, 3, 6, 8, 9, 10, 11), "h": (0, 6, 11), "x": (0, 1.5, 3, 10, 11), "back": (3, 9)}
     spark = {"hit": (.55, chip), "a": [(3, (.62, chip)), (9, (.62, chip))] + [(s, (.3, chip)) for s in (1, 5, 7, 11)], "d": [(s, (.45, chip)) for s in range(1, 12, 2)], "r": [(s, (.15 + .04 * s, chip)) for s in range(12)], "h": [(3, (.8, chip)), (9, (.8, chip))]}
@@ -219,8 +221,15 @@ def ice():
         c = [m + LIFT[b] for m in chords[b // 8]]
         for i, j in enumerate([0, 2, 3, 4, 3, 2]): put(stir, at(b, i * 2), harp(c[j] + 12, 1.2, 1.4) * (.30 if i % 3 == 0 else .2), .5 * np.sin(i * 1.1))
         for s, a in [(0, .5), (6, .3)]: put(stir, at(b, s), harp(c[0] + (12 if c[0] < 50 else 0), 1.0, 1.8) * a, 0)
-    play = lambda foe: war(foe, six, hits, root, chord, lead, spark, crash)
-    return play(False), part(hall(stir, 2.0, .3, 250, 6000), six), play(True)
+    play = lambda foe, form=FORM: war(foe, six, hits, root, chord, theme(form), spark, crash, form=form)
+    def begin():   # 開始用: 8 小節目から四つ。重い三打、畳みかけ、詰めながら登り、四つめの頭で氷がすべて割れる。そのまま次の小節の頭へ走りこむ
+        x = play(True, FORM[:8] + "hdrh" + FORM[12:])
+        boom = lambda: sink(1.3, 104, .42, 3.2, 1.2) + knock(1.3, 16, 1.0, .9)
+        for b, s, a in [(8, 0, .5), (8, 6, .4), (8, 11, .4), (9, 0, .45), (10, 0, .4), (11, 0, .9), (11, 6, .5), (11, 11, .5)]: put(x, at(b, s), boom() * a, 0); put(x, at(b, s), brass(root[b] - 12, .7) * a * .5, -.3); put(x, at(b, s), brass(root[b], .7) * a * .4, .3)
+        for s in range(36): put(x, at(8, s), shard(.12 + .010 * s), .8 * np.sin(s * 1.7))   # ひびが、頂へ向かって増えていく
+        for d in (0, 1.5, 3): x[int(at(11, d)):][:int(1.6 * SR)] += crash() * (.9 - .2 * d)   # 頂
+        return x, at(8), 4 * 12 * six
+    return play(False), part(hall(stir, 2.0, .3, 250, 6000), six), play(True), begin()
 
 
 # --- 鋼球兵 --- 5 拍子 (十六分 20 個を 6+6+4+4、一小節 2.5 秒)。全音と半音が代わるがわる並ぶ、落ち着く所のない音階。機械のように乱れない刻み。銅鑼、鉄の管、鉄床、歯を食いしばるような歪んだ音が主役。主題は「ド・ファ♯・ミ♭」
@@ -389,17 +398,27 @@ def lumen():
 SONGS = [stone, crystal_hall, ice, steel, canyon, void, gears, sky, lumen]   # 並びは変えない。番号が乱数のもとになる
 
 
+def save(name, x, once=False):
+    """24 kHz の ogg に書く。once は、繰り返さない曲"""
+    file = make.HERE / name; rate = 24000; n = len(x) * rate // SR
+    y = np.fft.irfft(np.fft.rfft(x, axis=0)[:n // 2 + 1], n, axis=0) * rate / SR   # 輪のまま目を粗くする
+    y = np.concatenate([y[-rate:], y, y[:rate // 2]]); y[rate - 256:rate + 256] *= np.abs(np.arange(-256, 256) / 256)[:, None]   # 余白と回り方は make.py と同じ
+    with sf.SoundFile(file, "w", rate, 2, format="OGG", subtype="VORBIS", compression_level=.9) as o:   # .9: 太鼓の当たりがにじまない圧縮の強さ
+        for j in range(0, len(y), rate): o.write(y[j:j + rate])
+    make.tune(name, loop=str(not once).lower(), loop_offset=1.0, bpm=60.0, beat_count=-(-n // rate) + 1)
+    y = sf.read(file)[0]; y[rate:rate + 256] += y[rate + n:rate + n + 256] * np.linspace(1, 0, 256)[:, None]; y = y[rate:rate + n]   # つなぎ目は Godot と同じに重ねる
+    print(f"{name:24} {n / rate:5.1f} 秒  {loud(np.fft.irfft(np.fft.rfft(y, axis=0), len(x), axis=0) * SR / rate):6.1f} LUFS  最大 {20 * np.log10(abs(y).max()):5.1f} dB  {file.stat().st_size // 1024} KB"); return y
+
+
+def level(x, lufs): return np.tanh(x * 10 ** ((lufs - loud(x)) / 20) / .7) * .7
+
+
 if __name__ == "__main__":
-    out = os.environ.get("OUT"); rate = 24000   # 書き出す目の細かさ
+    out = os.environ.get("OUT")
     for i, f in enumerate(SONGS):
         if len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]: continue
-        make.rng = np.random.default_rng(500 + i); name = f"song_{f.__name__}.ogg"; file = make.HERE / name; x = 0
-        for (lufs, a), y in zip(PARTS, f()): y *= 10 ** ((lufs - loud(y)) / 20); x = x + np.tanh(y / .7) * .7 * a
-        n = len(x) * rate // SR; y = np.fft.irfft(np.fft.rfft(x, axis=0)[:n // 2 + 1], n, axis=0) * rate / SR   # 輪のまま目を粗くする
-        y = np.concatenate([y[-rate:], y, y[:rate // 2]]); y[rate - 256:rate + 256] *= np.abs(np.arange(-256, 256) / 256)[:, None]   # 余白と回り方は make.py と同じ
-        with sf.SoundFile(file, "w", rate, 2, format="OGG", subtype="VORBIS", compression_level=.9) as o:   # .9: 太鼓の当たりがにじまない圧縮の強さ
-            for j in range(0, len(y), rate): o.write(y[j:j + rate])
-        make.tune(name, loop="true", loop_offset=1.0, bpm=60.0, beat_count=n // rate + 1)
-        y = sf.read(file)[0]; y[rate:rate + 256] += y[rate + n:rate + n + 256] * np.linspace(1, 0, 256)[:, None]; y = y[rate:rate + n]   # つなぎ目は Godot と同じに重ねる
-        print(f"{name:24} {n / rate:5.1f} 秒  {loud(np.fft.irfft(np.fft.rfft(y, axis=0), len(x), axis=0) * SR / rate):6.1f} LUFS  最大 {20 * np.log10(abs(y).max()):5.1f} dB  {file.stat().st_size // 1024} KB")
-        if out: sf.write(Path(out) / f"{f.__name__}.mp3", np.tanh(np.tile(y, (2, 1)) / .9) * .9, rate, format="MP3", subtype="MPEG_LAYER_III")
+        make.rng = np.random.default_rng(500 + i); parts = f(); y = save(f"song_{f.__name__}.ogg", sum(level(x, lufs) * a for (lufs, a), x in zip(PARTS, parts)))
+        if out: sf.write(Path(out) / f"{f.__name__}.mp3", np.tanh(np.tile(y, (2, 1)) / .9) * .9, 24000, format="MP3", subtype="MPEG_LAYER_III")
+        for x, a, sec in parts[3:]:   # 開始用の曲 [音、始まる所、長さ]。戦いの曲と同じ目盛りに置く。終わりは次の小節の頭を薄く重ねて、戦いの曲へ渡す
+            k = np.arange(len(x)) - int(a); x = x[:int(a + (sec + .6) * SR)]; k = k[:len(x)]
+            save(f"song_{f.__name__}_open.ogg", level(x * (np.clip(k / 72, 0, 1) * np.clip((sec + .55 - k / SR) / .35, 0, 1) * np.interp(k / SR, [sec - .02, sec], [1, .35]))[:, None], OPEN), True)
