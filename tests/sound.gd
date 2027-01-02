@@ -12,7 +12,7 @@ func run() -> void:
 	await outside()
 	await falls()
 	await hall()
-	await music()
+	await music(); await opening()
 	grounds()
 	await pacing()
 	await settings()
@@ -195,6 +195,33 @@ func music() -> void:
 	mo._back.clear(); mo.clear(); await stand(hall); check(await real(func(): return m.level == 1), "セーブを開き直すと、また鳴る")
 	await stand(field); await pass_time.call(Music.AWAY + 1); check(quiet.call() and m.song == "stone", "しばらくは持っておく"); m._away = Music.KEEP; await frames(2); play = null; check(m.song == "" and m.player.stream == null, "離れたままなら放す"); check(await real(func(): return not ResourceLoader.has_cached("res://sound/song_stone.ogg")), "メモリからも消える")
 	mo._back.clear(); mo.clear()
+
+# 開始用の曲: 出会うと鳴り、どこで切れても、二重に鳴らず、止まったままにもならず、戦いの曲の小節の頭へつながる
+func opening() -> void:
+	title = "開始用の曲"; var m: Music = g.sound.music; eq(Music.opening("stone"), 0.0, "ない場所では 0"); eq(m.opened(), -1.0); m.join(); eq(m.opened(), -1.0, "鳴っていない時に呼んでも変わらない"); var mo := g.monsters
+	var n: Node3D = earth.ruins[range(3).filter(func(q): return Monsters.guard(earth, q) == "氷晶兵")[0]]; var hall := n.position + n.basis.z * 27; var door := n.position + n.basis.z * (Planet.HALL + 34); var field := meadow(earth, Planet.latlon(50, 60))
+	for k in Music.OPENING: var q: Array = Music.OPENING[k]; var file: AudioStreamOggVorbis = load("res://sound/song_%s_open.ogg" % k); check(not file.loop and file.get_length() > 1 + q[0] + q[1] + .5, "戦いの曲と重なる所まである %.2f" % file.get_length()); check(fmod(q[1], q[2]) == 0 and fmod(q[0], q[2]) == 0, "拍で始まり、拍で終わる")
+	var o: Array = Music.OPENING.ice; var head: float = 1 + o[0] + o[1]; var vol := func(i: int) -> float: return db_to_linear((m.player.stream as AudioStreamSynchronized).get_sync_stream_volume(i))
+	var alone := func() -> bool: return m.opened() >= 0 and vol.call(1) > .9 and vol.call(0) < .01 and not m.player.stream_paused
+	var fight := func() -> bool: return m.opened() < 0 and m.player.playing and not m.player.stream_paused and m.level == 1 and vol.call(1) < .01 and vol.call(0) == 1
+	var fresh := func() -> void: mo._back.clear(); mo._known.clear(); mo.clear(); m._drop(); await stand(field); await frames(3)
+	# 最後まで鳴れば、自動でつながる。同じ目盛りの上なので、鳴っている所は飛ばない
+	await fresh.call(); await stand(door); check(await real(func(): return m.player.stream != null), "近づくと読んでおく"); await stand(hall); await frames(3); check(alone.call() and m.opened() < .6, "出会うと、開始用の曲だけが頭から鳴る %.2f" % m.opened()); var play := m.player.get_stream_playback()
+	var late := [0.0]; check(await real(func(): late[0] = maxf(late[0], m.opened()); return m.opened() < 0), "終わる"); check(late[0] > o[1] - .5, "終わりまで鳴る %.2f" % late[0]); check(await real(fight), "戦いの曲へつながる"); check(m.player.get_stream_playback() == play and m.player.get_playback_position() > head - .05, "鳴らし直さずに続く")
+	# 途中で飛ばす
+	await fresh.call(); await stand(hall); await real(func(): return m.opened() > .5); m.join(); var end := m._end; check(end < 2.5 and absf(fmod(end + .001, o[2])) < .01 and end > m.opened(), "次の拍で移る %.3f" % end); m.join(); check(m._end <= end + o[2], "二度呼んでもよい")
+	check(await real(func(): return m.opened() < 0), "移る"); near_eq(m.player.get_playback_position(), head, .3, "小節の頭へ跳ぶ"); check(await real(fight), "飛ばしても、戦いの曲が鳴る"); m.join(); check(fight.call(), "終わったあとに呼んでも変わらない")
+	# 倒さずに離れて、すぐ戻れば、鳴らし直さない。長く離れれば、場面なしでも、開始用の曲から
+	await stand(door); await secs(Music.AWAY + 1); await stand(hall); await frames(3); check(m.opened() < 0 and vol.call(0) == 1, "すぐ戻れば、戦いの曲の続き"); await stand(field); await secs(Music.AGAIN + 1); await stand(hall); await frames(3); check(alone.call(), "長く離れて戻れば、開始用の曲から")
+	# 鳴っている途中で出る
+	await fresh.call(); await stand(hall); await real(alone); await stand(door); await secs(Music.AWAY + 1); check(m.level == 0 and m.player.stream_paused and m.still() >= 99, "すぐ出れば消える"); await stand(hall); await frames(3); check(m.level > 0 and not m.player.stream_paused, "戻れば続きから"); check(await real(fight), "そのまま戦いの曲へ")
+	# 一時停止は、場面と一緒に止まり、続きから鳴る
+	await fresh.call(); await stand(hall); await real(func(): return m.opened() > .3); paused = true; await frames(3); var at := m.player.get_playback_position(); check(m.player.stream_paused, "一時停止で止まる"); OS.delay_msec(300); await frames(5); near_eq(m.player.get_playback_position(), at, .05, "進まない"); paused = false; await frames(3); check(not m.player.stream_paused and m.opened() >= 0, "続きから"); check(await real(fight), "そのあと、戦いの曲へ")
+	# 瞬間移動で着く: まだ読み終わっていない所から
+	await fresh.call(); await stand(hall); check(await real(func(): return m.opened() >= 0), "読めてから鳴る"); check(alone.call(), "開始用の曲だけ"); g.mode = g.Mode.TWEEN; g.set_process(false); await secs(1); check(m.level == 1, "歩いていない場面の間も鳴る"); g.set_process(true); g.mode = g.Mode.WALK
+	# 途中で倒せば、最後の一打へ
+	await fresh.call(); await stand(hall); await real(alone); mo.list.filter(func(f): return f.ward != "" and f.home == n.position)[0]._die(); await frames(3); check(m.opened() < 0 and m._ring, "途中で倒せば、最後の一打"); await secs(2); check(m.level == 0 and m.still() > 0 and m.still() < 2, "消えて数えはじめる")
+	await fresh.call(); mo.clear()
 
 func grounds() -> void:
 	title = "足もと"
