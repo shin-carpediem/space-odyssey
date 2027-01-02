@@ -126,4 +126,4 @@ func meadow(p: Planet, from: Vector3) -> Vector3:
 			if ok.call(d, flat): return d
 	check(false, "平地がない"); return dir
 
-func ocean(p: Planet) -> Vector3: return Planet.latlon(5, -140)
+func ocean(p: Planet) -> Vector3: return Planet.latlon(-16, -148)

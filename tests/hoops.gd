@@ -5,6 +5,7 @@ var p: Planet; var c: Cave; var h: Hoops
 func run() -> void:
 	await boot(); p = planet("地球"); c = p.caves.filter(func(q): return q.node.get_meta("name") == Grotto.WHERE)[0]; var n := c.node
 	title = "支度"; var den: Array = p.dwellers.filter(func(o): return o[0] == c)[0]; eq(den.size(), 3, "東京では、まだ頼まない")
+	check(await until(func(): return g.prewarm._side.is_empty(), 60), "東京のそばの分 (光矢と、遺構の番人) の支度が済む")
 	await fly_at(p, (c.mouth + c.out * 1200).normalized(), 150); await frames(3); eq(den.size(), 2, "1500 m より近づけば、中の描き方の支度を頼む"); check(_hoops().is_empty(), "棲む相手が現れるより先に")
 	check(await until(func(): return g.prewarm.ready(Prewarm.steps(Grotto.kit) + Prewarm.steps(Hoops.kit)), 80) and g.mode == Game.Mode.FLY, "飛んでいる間に済む")   # 始めに飛んだ所の、歯車の世界と浮いた街の分が先に並ぶ
 	await land(p, c.mouth + c.out * 60); await stand(c.mouth + c.out * 60); var mo := g.monsters; g.set_process(false); mo.clear(); mo.wait = 1e9
