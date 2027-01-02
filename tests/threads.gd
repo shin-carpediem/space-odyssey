@@ -10,7 +10,7 @@ const SECS := 6.0
 func run() -> void:
 	title = "裏の糸"
 	var code := FileAccess.get_file_as_string("res://world/planet.gd"); var from := code.find("func _scatter("); var body := code.substr(from, code.find("\nfunc ", from) - from)
-	var loop := "for i in n * ("; check(body.count(loop) == 1, "並べる数を減らせる"); body = body.replace(loop, "for i in mini(n, 3) * (")   # 「初めて」は、はじめの数本で済む
+	var loop := "var full := n * ("; check(body.count(loop) == 1, "並べる数を減らせる"); body = body.replace(loop, "var full := mini(n, 3) * (")   # 「初めて」は、はじめの数本で済む
 	body = "\n".join(Array(body.split("\n")).filter(func(l: String): return not "Flora.wild(" in l and not "Gem.ledges(" in l))   # ほかのファイルの関数は、写しても「初めて」に戻らない
 	check(from > 0 and body.length() > 2000, "木や草を並べる関数が見つかる")
 	var s := GDScript.new(); s.source_code = 'extends "res://world/planet.gd"\n' + "\n".join(range(COPIES).map(func(i): return body.replace("func _scatter(", "func copy_%d(" % i)))
