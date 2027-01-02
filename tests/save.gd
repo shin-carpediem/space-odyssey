@@ -50,25 +50,25 @@ func run() -> void:
 	title = "始まる場所"   # 記録に場所はない。初めてでも続きでも、東京のすぐ外から始まる
 	var spot := func() -> Vector3: return g.walker.pos - g.near.position
 	await boot(false, false); var first: Vector3 = spot.call(); var tokyo: Vector3 = g.near.cities[0].center
-	write('{"version":1,"sys":1,"visited":{"1":true,"9":true},"broken":{"tree:1:2:2:23:57:3":true,"xb:1:2:0:0":true},"wards":{"1:3:0":true},"craters":{"1:4":[[0,1,0,20,8]]},"wrecks":{"1:4":[[0,1,0,20]]}}')
+	write('{"version":3,"sys":1,"visited":{"1":true,"9":true},"broken":{"tree:1:2:2:23:57:3":true,"xb:1:2:0:0":true},"wards":{"1:3:0":true},"craters":{"1:4":[[0,1,0,20,8]]},"wrecks":{"1:4":[[0,1,0,20]]}}')
 	await boot(true, false); check(spot.call().distance_to(first) < 1, "続きも、初めてと同じ所から %.2f m" % spot.call().distance_to(first))
 	check(g.progress.scars.broken.has("tree:1:2:2:23:57:3") and g.progress.scars.craters["1:4"].size() == 1 and g.progress.scars.wrecks["1:4"].size() == 1, "傷跡が残る")
 	for q in [["そばの穴", 60.0, 100.0, 30.0], ["東京をめぐる大きな穴", 0.0, 576.0, 173.0]]:   # 始まる所がえぐれていたら、別の側か、次の街から
 		var d: Vector3 = first.normalized() if q[1] > 0 else tokyo
-		write(JSON.stringify({"version": 2, "sys": 1, "visited": {"1": true}, "craters": {"1:2": [[d.x, d.y, d.z, q[2], q[3]]]}})); await boot(true, false)
+		write(JSON.stringify({"version": 3, "sys": 1, "visited": {"1": true}, "craters": {"1:2": [[d.x, d.y, d.z, q[2], q[3]]]}})); await boot(true, false)
 		check(not g.near.in_crater(spot.call()) and g.near.overlooks(spot.call().normalized(), g.near.cities[0]), q[0] + ": 始まる所は富士山の足もとで、えぐれずに残る")
 		for c in g.near.craters: c.kept.assign(c.kept.filter(func(k): return k is City))   # 足もとの守りがない所でも、逃げ場を選べるか
 		g._start_by_city(); var at: Vector3 = spot.call(); var dir := at.normalized(); var near: City = g.near.cities.reduce(func(a, b): return a if a.distance(dir) < b.distance(dir) else b)
 		check(at.distance_to(first) > 20 and not g.magic.hushed() and g.near.overlooks(dir, near) and (near == g.near.cities[0]) == (q[1] > 0), "%s: 立てて街の見える所から始まる (%s)" % [q[0], near.title])
 
-	title = "海を減らす前の記録"   # 地面の変わらない所の傷だけが残り、自然遺産と遺構の欠けは、移った先に付く
+	title = "渦巻きの大陸になる前の記録"   # 地球の野の傷は捨て、ほかの星の傷は残る。自然遺産と遺構の欠けは、移った先に付く
 	var still := [-.179, .804, -.567]; var sea := [0, 1, 0]; var old := {"broken": {"tree:1:2:2:23:57:3": true, "tree:1:2:0:5:5:3": true, "rock:1:2:0:5:5:3": true, "rock:7:2:0:5:5:3": true}, "craters": {"1:2": [still + [20, 8], sea + [20, 8]]}, "wrecks": {"1:2": [sea + [20], still + [20]]},
 		"trenches": {"1:2": [still + [-.178, .805, -.566, 6, 3], still + sea + [6, 3]]}, "bites": {"1:2:wonder:ウルル": [[0, 30, .3, 20, 7, 0, 0, 1, .5]], "1:2:ruin:1": [[36.5, 5, 0, 3, 7, -1, 0, 0, .5]]}}
 	write(JSON.stringify(old.merged({"version": 1, "sys": 1}))); await boot(true, false); var sc := g.progress.scars; var earth: Planet = g.planets[0]
-	eq(sc.broken, {"tree:1:2:2:23:57:3": true, "rock:7:2:0:5:5:3": true}, "地面の変わった区画の木と岩だけを捨てる"); eq([sc.craters["1:2"].size(), sc.wrecks["1:2"].size(), sc.trenches["1:2"].size()], [1, 1, 1], "穴、焼け跡、溝も同じ")
+	eq(sc.broken, {"rock:7:2:0:5:5:3": true}, "地球の木と岩だけを捨てる"); check([sc.craters, sc.wrecks, sc.trenches].all(func(q): return q.get("1:2", []).is_empty()), "穴、焼け跡、溝も同じ")
 	check(await until(func(): return earth.grand._busy.is_empty(), 30) and ["wonder:ウルル", "ruin:1"].all(func(k): return earth.grand.hosts[earth.grand.name_of(k)].bites.size() == 1), "自然遺産と遺構の欠けは残る")
-	g.progress.save(); await boot(true, false); eq([sc.broken.size(), g.progress.scars.craters["1:2"].size()], [2, 1], "保存し直した後は、もう捨てない")
-	write(JSON.stringify(old.merged({"version": 2, "sys": 1}))); await boot(true, false); eq(g.progress.scars.craters["1:2"].size(), 2, "新しい記録は、どこも捨てない")
+	g.progress.save(); await boot(true, false); eq(g.progress.scars.broken.size(), 1, "保存し直しても、残した分は残る")
+	write(JSON.stringify(old.merged({"version": 3, "sys": 1}))); await boot(true, false); eq(g.progress.scars.craters["1:2"].size(), 2, "新しい記録は、どこも捨てない")
 
 	title = "欠けた物"
 	var dent := func(y: float, r: float, sd := 7) -> Array: return [0, y, .3, r, sd, 0, 0, 1, .5]

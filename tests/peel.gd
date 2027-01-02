@@ -2,7 +2,7 @@ extends "res://tests/magic.gd"
 # 捲土 (大地をめくって進むもの): 出てよい所だけに立ち上がり、木を借りて返し、何も壊さず、倒れると草原に戻ること。避けられることは peel_walk.gd、技が当たることは peel_hit.gd
 var mo: Monsters; var home: PeelSheet.Land
 func run() -> void:
-	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; mo = g.monsters; mo.wait = 1e9
+	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); g.fauna.wait = 1e9; mo = g.monsters; mo.wait = 1e9
 	places(); share(); await carry(); await near(); push()
 
 # 探し方のとおりに、d に立つ人のまわりから

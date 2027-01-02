@@ -3,7 +3,7 @@ extends "res://tests/magic.gd"
 const FAR := {"懸層岩": 110.0, "巨神": 200.0, "山嶽": 600.0}
 var total := {}
 func run() -> void:
-	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9
+	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); g.fauna.wait = 1e9
 	for k: String in FAR: await most(k)
 	await meteor(); await sun(); await whole()
 

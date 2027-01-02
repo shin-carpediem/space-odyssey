@@ -2,7 +2,7 @@ extends "res://tests/assault.gd"
 # 岩の層の攻めは、跳んだり避けたりしなくても、歩きか走りだけでよけられる。当たれば軽く押されるが、水、街、穴、崖、岩へは入らない
 const LATE := .6   # 前ぶれに気づいて動きだすまでの秒
 func run() -> void:
-	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1); base = here()
+	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1); base = here()
 	var only := OS.get_environment("ONLY")
 	for q: Callable in [dodged, marked, volleys, pushed]: if only == "" or q.get_method() == only: await q.call()
 

@@ -33,7 +33,7 @@ func flying() -> void:
 	await secs(2); check(absf(g.bird.bank) < .02, "放すと、水平に戻る")
 	await hold([KEY_UP], 4); check(g.bird.speed > 100, "矢印キーでも前へ進む %s" % g.bird.speed)
 	await secs(12); check(g.bird.speed > 38 and g.bird.speed < 75, "何もしなければ、ゆっくり滑空する %s" % g.bird.speed); await dive(earth)
-	await fly_at(earth, meadow(earth, Planet.latlon(50, 60)), 150)
+	await fly_at(earth, meadow(earth, Whorl.field(0)), 150)
 	await hold([KEY_W, KEY_SHIFT], 3)
 	check(g.bird.speed < 300, "地表近くでは最高速が下がる %s" % g.bird.speed)
 	await tap(KEY_V); eq(g.mode, g.Mode.FLY, "飛んでいる間は、Vで何も起きない"); check(g.cam.global_position.distance_to(g.bird.global_position) < 4, "いつも背からの眺め")
@@ -50,7 +50,7 @@ func dive(earth: Planet) -> void:
 func accidents() -> void:
 	var earth := planet("地球")
 	title = "墜落"
-	var field := meadow(earth, Planet.latlon(50, 60))
+	var field := meadow(earth, Whorl.field(0))
 	await fly_at(earth, field, 60, true)
 	g.bird.speed = 200; g.bird.vel = -g.bird.basis.z * 200
 	for i in 200:
@@ -66,7 +66,7 @@ func landing() -> void:
 	check(not g.prompt().begins_with("[F]"), "海には降りられない")
 	await tap(KEY_F)
 	eq(g.mode, g.Mode.FLY, "海では何も起きない")
-	var spot := meadow(earth, Planet.latlon(50, 60))
+	var spot := meadow(earth, Whorl.field(0))
 	await fly_at(earth, spot, 200)
 	eq(g.prompt(), "", "高い空では、案内を出さない")
 	await land(earth, spot)
@@ -78,7 +78,7 @@ func landing() -> void:
 func lofty() -> void:
 	title = "昇れる高さ"; var earth := planet("地球"); var top := earth.R + Loft.TOP; var high := func() -> float: return g.bird.position.distance_to(earth.position)
 	for q in [["ふつうに", [KEY_W], 1.0], ["全速で", [KEY_W, KEY_SHIFT], 1.0], ["真上へ全速で", [KEY_W, KEY_SHIFT], 0.0]]:
-		var dir := meadow(earth, Planet.latlon(50, 60)); await fly_at(earth, dir, 300); var side := g.bird.basis.z
+		var dir := meadow(earth, Whorl.field(0)); await fly_at(earth, dir, 300); var side := g.bird.basis.z
 		g.bird.basis = Basis.looking_at((dir - side * q[2]).normalized(), side if q[2] == 0 else dir); var worst := 0.0; var was: float = high.call(); var up_was := 0.0; var jolt := 0.0; var over := 0.0
 		for k in q[1]: press(k, true)
 		for i in 60 * 14:

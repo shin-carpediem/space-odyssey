@@ -82,7 +82,7 @@ func wonder(who: String) -> void:
 	await t.secs(4); await snap(who + "_3何度も", at, to, lift); print("%s: 欠け %d 秒" % [who, h.bites.size()]); await back(who, at, to, lift)
 
 func wood() -> void:
-	var spot := t.meadow(p, Planet.latlon(20, 60)) * p.R; await view(spot, spot + spot.cross(Vector3.UP)); await settle()
+	var spot := t.meadow(p, Whorl.field(0)) * p.R; await view(spot, spot + spot.cross(Vector3.UP)); await settle()
 	var all := p.things_near(spot, 400).filter(func(f): return f.kind == Fragile.TREE); var best := spot; var most := -1
 	for f in all.slice(0, 80): var n: int = all.filter(func(q): return q.pos().distance_to(f.pos()) < 40).size(); if n > most: most = n; best = f.pos()
 	var out := (best - spot).normalized(); var at := best - out * 24; var to := best + best.normalized() * 3; light(at, to); await view(at, to); await settle(); await t.until(func(): return p.stumps._wanted.is_empty() and p.stumps._making == null, 20)
@@ -97,7 +97,7 @@ func wood() -> void:
 		t.m._break(p, [f], false, a, 20); await t.secs(.4); await t.shot("岩%d_1その時" % i); await t.secs(4); await snap("岩%d_2そのあと" % i, a, q + q.normalized() * k)
 
 func marks() -> void:
-	var spot := t.meadow(p, Planet.latlon(50, 60)) * p.R; var up := spot.normalized(); var side := up.cross(Vector3.UP).normalized(); light(spot, spot + side); var i := 0
+	var spot := t.meadow(p, Whorl.field(0)) * p.R; var up := spot.normalized(); var side := up.cross(Vector3.UP).normalized(); light(spot, spot + side); var i := 0
 	for q in [["くぼみ", Scars.Mark.HOLLOW], ["割れた土", Scars.Mark.ROOTS], ["刺し跡", Scars.Mark.STABS]]:
 		var to := (spot + side * 60).normalized(); to *= p.R + p.ground(to); await view(spot, to, 14); await settle()
 		if i == 0: await snap("跡_0無傷", spot, to, 14)
@@ -140,8 +140,8 @@ func grounds() -> void:   # 雪、砂、草、火星などの地面の溝。雪�
 				var uv := Vector2(d.x, d.z) * p.R * .00021; var k := img.get_pixel(int(fposmod(uv.x, 1) * img.get_width()), int(fposmod(uv.y, 1) * img.get_height())).r if who == "砂" else -h * .001
 				if k > best: best = k; spot = d
 			print("  %s: %.2f" % [who, best])
-		elif who == "草": spot = t.meadow(p, Planet.latlon(50, 60))
-		else: p = t.planet(who); spot = t.meadow(p, Planet.latlon(20, 40))
+		elif who == "草": spot = t.meadow(p, Whorl.field(0))
+		else: p = t.planet(who); spot = t.meadow(p, Whorl.field(0))
 		await t.land(p, spot); spot *= p.R; var up := spot.normalized(); var at := (spot + up.cross(Vector3.UP).normalized() * 90).normalized(); at *= p.R + p.ground(at); light(spot, at); await view(spot, at); await settle(); await snap(who + "_0前", spot, at, 25)
 		await view(spot, at); await t.cast("天断大刃"); await t.secs(6); await snap(who + "_1後", spot, at, 12); await snap(who + "_2上から", spot, at, 45)
 		var cuts: Array = p.craters.filter(func(c): return c is Trench)   # 溝の縁に立ち、向かいの壁と先の方を見る
@@ -150,7 +150,7 @@ func grounds() -> void:   # 雪、砂、草、火星などの地面の溝。雪�
 			var ahead := (core.lerp(end, .45) - (spot.normalized() - core).normalized() * line.r * .6 / p.R).normalized(); await snap(who + "_3目の高さ", near * (p.R + p.ground(near)), ahead * (p.R + p.ground(ahead)))
 
 func rents() -> void:   # 三つの技の溝を、少し高い所から。一つずつ埋めて、同じ野で
-	var spot := t.meadow(p, Planet.latlon(50, 60)) * p.R; var up := spot.normalized(); var side := up.cross(Vector3.UP).normalized(); var at := (spot + side * 90).normalized(); at *= p.R + p.ground(at); light(spot, at)
+	var spot := t.meadow(p, Whorl.field(0)) * p.R; var up := spot.normalized(); var side := up.cross(Vector3.UP).normalized(); var at := (spot + side * 90).normalized(); at *= p.R + p.ground(at); light(spot, at)
 	for n in ["天断大刃", "次元断裂"]:
 		await view(spot, at); await settle(); await snap(n + "_0前", spot, at, 12); await t.cast(n); await t.secs(2.6); await snap(n + "_1直後", spot, at, 12); await t.secs(6); await snap(n + "_2後", spot, at, 12); await snap(n + "_3上から", spot, at, 45)
 		p.fill(spot, 3000, .1); await t.until(p.still, 5)

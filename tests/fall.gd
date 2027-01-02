@@ -1,7 +1,7 @@
 extends "res://tests/magic.gd"
 # 倒れた体: 割れ石に置きかわって崩れ、地面に積もり、しばらくして消える (life/fall.gd)
 func run() -> void:
-	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9
+	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9
 	for k: String in ["懸層岩", Monsters.VAST, "石番兵"]: await crumbles(k, 600 if k == Monsters.VAST else 110)
 	title = "地面の下"; var low := await foe("石番兵", 60); low.position -= low.pos.normalized() * 1000; check(Fall.make(earth, low, Color.GRAY) == null and piles().is_empty(), "見える所がない体は、塊を作らない"); g.monsters.clear(); await frames(2)
 	title = "鉱脈蛇"; var f := await foe("鉱脈蛇", 170); g.monsters._hit(f, 1e9); Engine.time_scale = 1; check(piles().is_empty(), "自分の節ばらけ方で崩れる"); g.monsters.clear()

@@ -27,7 +27,7 @@ func shot(n: String) -> void:
 # 地球の草原に降り、鳥が写り込まない所まで離れて立つ。生き物と敵は勝手には出ない
 func start() -> void:
 	await boot()
-	m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60))
+	m = g.magic; earth = planet("地球"); spot = meadow(earth, Whorl.field(0))
 	await land(earth, spot)
 	g.fauna.wait = 1e9; g.monsters.wait = 1e9; g.hud.help = false
 	await stand(here() + here().cross(Vector3.UP).normalized() * 80); await secs(1)

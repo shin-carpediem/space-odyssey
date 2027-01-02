@@ -9,7 +9,7 @@ func run() -> void:
 		if not b.landable(): continue
 		var p := made(b); var want: int = 6 if b.map else Themes.TOWNS.get(b.theme, []).size()
 		check(p.cities.size() <= want and (p.cities.size() == want or p.lots.size() < want), "%s の街 %d" % [b.name, p.cities.size()])
-		check(range(p.cities.size()).all(func(i): return p.cities[i] == p.lots[i] and p.cities[i].title == (Planet.EARTH_CITIES[p.cities[i].no][0] if b.map else Themes.city_name(b.theme, Themes.TOWNS[b.theme][i], 1)) and (b.map or p.cities[i].no == Themes.TOWNS[b.theme][i])), b.name + ": 残る街の番号と名は、減らす前と同じ")
+		check(range(p.cities.size()).all(func(i): return p.cities[i] == p.lots[i] and p.cities[i].title == (Planet.STANDING[p.cities[i].no] if b.map else Themes.city_name(b.theme, Themes.TOWNS[b.theme][i], 1)) and (b.map or p.cities[i].no == Themes.TOWNS[b.theme][i])), b.name + ": 残る街の番号と名は、減らす前と同じ")
 		if b.map: fields(p); hem(p); away(p); continue
 		check(p.spared.size() % 2 == 0 and p.spared.size() > 20 and p.spared.all(func(d): var up: Vector3 = d.basis.y; return absf(d.origin.length() - p.R - p.height(up)) < .05 and p.height(up) >= p.sea + 8 and p.push_out(d * Vector3(0, 0, 4.5), .6) == d * Vector3(0, 0, 4.5)), b.name + ": あけておく所は陸にあり、ふさがれない")
 		var bad := 0   # 建たない敷地には、ならした跡も当たりも残らない

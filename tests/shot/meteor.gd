@@ -2,7 +2,7 @@ extends RefCounted
 # 空中の陣から落ちる隕石を、プレイヤーの目線で、時を止めながら撮る。 ARGS の FAR で狙う所までの距離、AT=星の名 で地球以外、CITY=1 で街を遠くから、HIT=1 で当たる前後を細かく、SEA=1 で海へ
 func run(t: ShotStage) -> void:
 	await t.start(); var g := t.g; var p := t.earth; var far := float(t.arg("FAR", "800"))
-	if t.arg("AT") != "": p = t.planet(t.arg("AT")); await t.boarded(); await t.land(p, t.meadow(p, Planet.latlon(20, 60))); await t.secs(2)
+	if t.arg("AT") != "": p = t.planet(t.arg("AT")); await t.boarded(); await t.land(p, t.meadow(p, Whorl.field(0))); await t.secs(2)
 	if t.arg("CITY") != "": var c := p.cities[0]; var hour := deg_to_rad(float(t.arg("SUN", "40"))); await t.stand(c.at(c.radius + far, 0).origin); var up3 := t.here().normalized(); g.star.position = p.position + (up3 * sin(hour) + c.south * cos(hour)) * g.star.position.distance_to(p.position); await t.secs(4); await t.look(c.at(0, 0).origin)
 	elif t.arg("SEA") != "":   # 岸に立って、沖の海を狙う
 		for i in 1500:

@@ -7,13 +7,13 @@ func run(stage: ShotStage) -> void:
 	t = stage; await t.start(); g = t.g; p = t.earth; g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9; var web := OS.has_feature("web")
 	var slash := t.arg("SLASH") != ""
 	if slash:
-		var on := t.meadow(p, Planet.latlon(50, 60)) * p.R; var toward := (on + on.normalized().cross(Vector3.UP).normalized() * 90).normalized(); toward *= p.R + p.ground(toward); await t.stand(on); await t.look(toward); await calm()
+		var on := t.meadow(p, Whorl.field(0)) * p.R; var toward := (on + on.normalized().cross(Vector3.UP).normalized() * 90).normalized(); toward *= p.R + p.ground(toward); await t.stand(on); await t.look(toward); await calm()
 		for k in [1, 2]:
 			await t.secs(2); await t.stand(on); await t.look(toward); t.m.current = t.m.spells.filter(func(s): return s.name == "天断大刃")[0]
 			await part("溝 %d発目 唱えた瞬間" % k, func(): t.m.cast(), .5); await part("溝 %d発目 刻む" % k, Callable(), 6)
 	var who := t.arg("WHO", "ウルル"); var to: Vector3; var eye: Vector3; var up: Vector3
 	if who == "木":
-		eye = t.meadow(p, Planet.latlon(20, 60)) * p.R; await t.stand(eye); await calm(); up = eye.normalized()
+		eye = t.meadow(p, Whorl.field(0)) * p.R; await t.stand(eye); await calm(); up = eye.normalized()
 		var tree: Fragile = p.things_near(eye, 200).filter(func(f): return f.kind == Fragile.TREE and f.pos().distance_to(eye) > 40)[0]; to = tree.pos() + up
 	elif who == "参道": var n := p.ruins[0]; up = n.basis.y; to = n.position + n.basis.z * 75 + up * 5; eye = to + n.basis.z * 60 + n.basis.x * 14
 	else:

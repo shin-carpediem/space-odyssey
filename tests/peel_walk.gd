@@ -3,7 +3,7 @@ extends "res://tests/magic.gd"
 const FAR: Array[float] = [26.0, 60.0, 130.0, 230.0]
 var mo: Monsters
 func run() -> void:
-	await boot(); earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; mo = g.monsters; mo.wait = 1e9; m = g.magic
+	await boot(); earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); g.fauna.wait = 1e9; mo = g.monsters; mo.wait = 1e9; m = g.magic
 	for k: String in ["平ら", "斜面", "木の多い所", "丘の向こう"]: await dodge(k)
 	await struck()
 

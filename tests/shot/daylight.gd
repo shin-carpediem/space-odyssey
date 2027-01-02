@@ -35,7 +35,7 @@ func city(c: City) -> void:
 		await t.stand(spot * p.R); await t.settled(p); await t.look((spot + (c.center - spot).normalized() * 60 / p.R) * (p.R + p.ground(spot)) + up * 9); await t.secs(3); await snap(c.title + q[0])
 
 func wild(what: String) -> void:
-	var d := t.meadow(p, Planet.latlon(50, 60)) if what == "野" else t.meadow(p, Planet.latlon(44, -100)) if what in ["雨"] else Planet.latlon(72, 100)
+	var d := t.meadow(p, Whorl.field(0)) if what == "野" else t.meadow(p, Planet.latlon(44, -100)) if what in ["雨"] else Planet.latlon(72, 100)
 	if what == "海":
 		for i in 4000:
 			d = Planet.latlon(20 * sin(i * .7), -50 + i * .01); if p.height(d) > p.sea + .5 and p.height(d) < p.sea + 2: break
@@ -45,7 +45,7 @@ func wild(what: String) -> void:
 
 func sky() -> void:
 	await t.boarded()
-	for q in [["東京の上", Planet.latlon(35.7, 139.7)], ["球の裏", Planet.latlon(20, -105)]]: for h in [250, 1090]:
+	for q in [["東京の上", Whorl.spot("東京")], ["球の裏", -Whorl.heart()]]: for h in [250, 1090]:
 		for w in [["日を背に", -1.0], ["日へ", 1.0]]:
 			var up: Vector3 = q[1]; var at: Vector3 = up * (p.R + h); var see := func() -> void: g.bird.stop(); g.bird.position = p.position + at; g.bird.basis = Basis.looking_at((sunward(up).rotated(up, .4) * w[1] - up * .25).normalized(), up)
 			for k in 150: see.call(); await t.process_frame

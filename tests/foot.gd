@@ -7,7 +7,7 @@ var spot: Vector3
 func run() -> void:
 	await boot()
 	earth = planet("地球")
-	spot = meadow(earth, Planet.latlon(50, 60))
+	spot = meadow(earth, Whorl.field(0))
 	await land(earth, spot)
 	await walking()
 	await creatures()
@@ -21,7 +21,7 @@ func run() -> void:
 	check(g.mode == g.Mode.WALK and tokyo.title == "東京" and not tokyo.holds(here) and tokyo.distance(dir) - tokyo.span() < 120, "東京のすぐ外に立って始まる 縁から %.0f m" % (tokyo.distance(dir) - tokyo.span()))
 	check(g.walker.facing.dot((tokyo.center - dir).slide(dir).normalized()) > .99 and home.overlooks(dir, tokyo) and home.normal_at(dir).dot(dir) > .95, "平らな地面から、街を向いている")
 	await built(func(): return home.pending.is_empty() and home.done.is_empty()); await frames(5)
-	var off: Vector3 = Planet.latlon(50, 60) * (home.R + 30); var fine := func(): return home.chunks.keys().any(func(k): return k.y > 0 and home.chunks[k].mi.visible and home.chunks[k].mi.scale.x > .5)
+	var off: Vector3 = Whorl.field(0) * (home.R + 30); var fine := func(): return home.chunks.keys().any(func(k): return k.y > 0 and home.chunks[k].mi.visible and home.chunks[k].mi.scale.x > .5)
 	paused = true; home.prepare_ground(off); home._patience = 1; var early := [0]   # ゲームを止め、off に立つ人の目だけで見る。歩く人の目でも見ると、off の地面は見えない所とみなされ、そろうそばから捨てられることがある
 	var gaze := func() -> bool: home.update_lod(off, g.clock); var busy := not home._crew.is_empty(); early[0] += int(busy and fine.call()); return not busy
 	check(not gaze.call() and early[0] == 0, "先に頼んだ地面は、そろうまで見せない"); var there := await built(gaze); check(there and early[0] == 0, "途中の細かさは、一コマも見せない %d" % early[0])

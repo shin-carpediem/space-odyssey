@@ -38,10 +38,10 @@ func anywhere() -> void:
 		else: print("海 %s から岸まで %.0f m、%.0f ms" % [d, far, ms])
 		await moved(to); await sound_("%d 番" % i)
 	print("所を選ぶのに、長くて %.0f ms" % slow)
-	title = "深い穴を指す"; var hole := meadow(p, Planet.latlon(50, 60)); p.dig(hole * p.R, 60, 20); await until(p.still, 10); await moved(Travel.spot(p, hole)); await sound_("穴")
+	title = "深い穴を指す"; var hole := meadow(p, Whorl.field(0)); p.dig(hole * p.R, 60, 20); await until(p.still, 10); await moved(Travel.spot(p, hole)); await sound_("穴")
 
 func anytime() -> void:
-	title = "いつでも"; var far := Travel.spot(p, Planet.latlon(50, 60)); var back := Travel.city(p, p.cities[0])
+	title = "いつでも"; var far := Travel.spot(p, Whorl.field(0)); var back := Travel.city(p, p.cities[0])
 	await boarded(); check(g.mode == g.Mode.FLY, "乗っている"); await moved(far); check(not g.bird.visible and g.bird.way == Bird.Way.AWAY, "背からでも移り、鳥はいなくなる"); await sound_("背から")
 	await boarded(); await secs(1); await tap(KEY_F); check(await until(func(): return g.mode == g.Mode.TWEEN, 10), "背から降りる途中"); await moved(back); await secs(2); check(here().distance_to(back[0]) < 30 and g.mode == g.Mode.WALK, "降りる途中の動きに、引き戻されない")
 	var c: Cave = p.caves[0]; g.walker.pos = p.position + c.along(1e6); await frames(2); check(p.gloom_at(here()) > .5, "洞窟のいちばん奥"); await moved(far); await sound_("洞窟から")

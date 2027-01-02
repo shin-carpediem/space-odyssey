@@ -1,23 +1,25 @@
 extends "res://tests/base.gd"
-# 東京のすぐ外から、歩きと走りの入力だけで、水に入らずに、街・遺構・洞窟の入口のどこへも歩き着き、帰ってこられる (陸の道筋は world/earth.py の ROADS)
+# 東京のすぐ外から、歩きと走りの入力だけで、水に入らずに、街・遺構・洞窟の入口のどこへも歩き着き、帰ってこられる (順は world/whorl.gd の PLACES)。腕から腕へ渡る近道も歩く
 const CELL := 24.0; const WIDE := 30   # 道を探す升の大きさ (m) と、まっすぐな線から左右へ探す升の数
+const GORGE: Array[Vector2] = [Vector2(-122, -8), Vector2(-96, -6), Vector2(-84, 0), Vector2(-72, 4), Vector2(-64, 8), Vector2(-48, 12), Vector2(-30, 8), Vector2(-14, 12)]   # グランドキャニオンの外から、谷の底を通って洞窟の前まで (台地の節の x、z)。狭い谷なので、24 m の升では探せない
 var p: Planet; var walked := 0.0; var wet := 0
 
 func run() -> void:
 	p = Planet.new(); p.setup(Galaxy.earth(), 1); p.position = Vector3.ZERO
 	var goals := {}   # 名前 → 着く所 (星の座標)
-	for c in p.cities: var to := Planet.latlon(35.4, 138.7) if c.title == "東京" else p.cities[0].center; goals[c.title] = _dry(c.center, to, c.radius + 30, c.radius + 260)
+	for c in p.cities: var to := Whorl.spot("富士山") if c.title == "東京" else p.cities[0].center; goals[c.title] = _dry(c.center, to, c.radius + 30, c.radius + 260)
 	for n in p.wonders: goals[n.get_meta("name")] = _dry(n.position.normalized(), p.cities[0].center, n.get_meta("r") if Wonders.kind_of(n) == "滝" else 0.0, n.get_meta("r") + 130)   # 滝は、川と滝つぼの外の岸
 	for i in p.ruins.size(): goals["遺構%d" % (i + 1)] = (p.ruins[i].transform * Vector3(0, 2, Planet.HALL + 62)).normalized()
-	for i in p.ruins.size(): var off := p.ruins[i].position.normalized().angle_to(Planet.latlon(Planet.RUINS[i][0], Planet.RUINS[i][1])) * p.R; check(off < 150, "遺構%d は、決めた所のそばに立つ (%.0f m)" % [i + 1, off])   # 平らな所を探して遠くへずれると、道の景色も、隕石の落とせる野も変わる
+	for i in p.ruins.size(): var off := p.ruins[i].position.normalized().angle_to(Whorl.spot("遺構%d" % (i + 1))) * p.R; check(off < 150, "遺構%d は、決めた所のそばに立つ (%.0f m)" % [i + 1, off])   # 平らな所を探して遠くへずれると、道の景色も、隕石の落とせる野も変わる
 	var mouths := {}
 	for c in p.caves: if c.node.get_meta("name") != "": mouths[c.node.get_meta("name")] = c; goals[c.node.get_meta("name")] = (c.mouth + c.out * 26).normalized()   # 名のない空洞は、洞窟の奥からだけ行く別世界
 	check(mouths.size() >= 3 and p.ruins.size() == 3, "入口のある所 %s" % [mouths.keys()])
-	var text := FileAccess.get_file_as_string("res://world/earth.py"); var roads: Array[PackedStringArray] = []; var from := text.find("ROADS = ["); var got := RegEx.create_from_string("\"([^\"]+)\"")
-	for m in got.search_all(text.substr(from, text.find("]", from) - from)): roads.append(m.get_string(1).split(" "))
-	check(roads.size() == 6 and roads[0][0] == "東京", "道筋の一覧"); var reached := {"東京": true}; var w := Walker.new()
+	var gorge: Array = GORGE.map(func(q): return (mouths["グランドキャニオン"].node.transform * Vector3(q.x, 0, q.y)).normalized()); goals["グランドキャニオン"] = gorge[0]
+	var roads := [Whorl.PLACES.keys()]; for i in Whorl.BRIDGES.size():
+		var t: float = Whorl.BRIDGES[i][0]; var two := ["近道%d の外の腕" % (i + 1), "近道%d の内の腕" % (i + 1)]; goals[two[0]] = _dry(Whorl.at(t, 330 - Whorl.half(t)), Whorl.at(t), 0, 200); goals[two[1]] = _dry(Whorl.at(t - 1, Whorl.half(t - 1) - 330), Whorl.at(t - 1), 0, 200); roads.append(two)
+	var reached := {"東京": true}; var w := Walker.new()
 	for road in roads: for i in road.size() - 1:
-		title = road[i] + "→" + road[i + 1]; var a := _spot(goals, road[i]); var b := _spot(goals, road[i + 1]); var path := _path(a, b)
+		title = road[i] + "→" + road[i + 1]; var a: Vector3 = goals[road[i]]; var b: Vector3 = goals[road[i + 1]]; var path := _path(a, b)
 		check(not path.is_empty(), "水に入らない道がある"); if path.is_empty(): continue
 		_put(w, a); walked = 0; wet = 0; var ok := true
 		for q in path: ok = ok and _go_to(w, q, 3.0, true)
@@ -25,22 +27,21 @@ func run() -> void:
 		if not ok: continue
 		path.reverse(); path.append(a); walked = 0; wet = 0; for q in path: ok = ok and _go_to(w, q, 3.0, true)
 		check(ok and wet == 0, "歩いて帰れる (%.0f m、水の中 %d 歩、残り %.0f m)" % [walked, wet, w.pos.normalized().angle_to(a) * p.R])
-	for k: String in goals: check(reached.has(k), "東京から続いている " + k)
+	for k: String in goals: if not k.begins_with("近道"): check(reached.has(k), "東京から続いている " + k)
 	for k: String in mouths:
 		title = "入口 " + k; var c: Cave = mouths[k]; _put(w, goals[k]); wet = 0; var at := INF
+		if k == "グランドキャニオン": check(gorge.all(func(q): return _go_to(w, q, 2.5, true)), "谷の底を通って、洞窟の前へ歩ける")
 		for i in 30 * 14: _step(w, c.along(8), true); at = c.into(w.pos); if at > 0: break   # くぐるまで。光の街の洞窟の中は、はじめから浅い水
 		for i in 30 * 8: var was := wet; _step(w, c.along(8), true); wet = was; at = c.into(w.pos); if at > 4: break
 		check(at > 4 and at < 1e9 and wet == 0, "入口の前から中へ入れる (%.1f m 奥、水の中 %d 歩)" % [at, wet])
+		if k == "グランドキャニオン": for i in gorge.size() - 1: _go_to(w, gorge[-1 - i], 2.5, true)
 		check(_go_to(w, goals[k], 3.0, true), "中から、入口の前へ歩いて出られる (残り %.0f m)" % (w.pos.normalized().angle_to(goals[k]) * p.R))
 	for i in p.ruins.size():
 		title = "遺構%d" % (i + 1); _put(w, goals[title]); wet = 0; for k in 30 * 14: _step(w, p.ruins[i].transform * Vector3(0, 2, 12), true)
 		check(p.ruins[i].position.distance_to(w.pos) < 20 and wet == 0, "参道から石室へ入れる (残り %.0f m)" % p.ruins[i].position.distance_to(w.pos))
 		check(_go_to(w, goals[title], 3.0, true), "石室から、参道の外へ歩いて出られる (残り %.0f m)" % (w.pos.normalized().angle_to(goals[title]) * p.R))
 
-func _spot(goals: Dictionary, k: String) -> Vector3:
-	if goals.has(k): return goals[k]
-	var q := k.split_floats(","); return _dry(Planet.latlon(q[0], q[1]), p.cities[0].center, 0, 300)
-func _open(d: Vector3) -> bool: var h := p.height(d); return h > p.sea + .8 and p.water(d) < h and p.ground(d) - h < .6 and not p.in_city(d, 4)
+func _open(d: Vector3) -> bool: var h := p.height(d); return h > p.sea + .8 and p.water(d) < h and p.ground(d) - h < .6 and not p.in_city(d, 4) and not p.ruin_near(d * p.R, Planet.HALL + 24)
 # ぬれずに、広い野まで歩き出せるか。崖の途中の棚、川の中の岩、柱のあいだを、出発点に選ばない
 func _roomy(d: Vector3) -> bool:
 	var t := d.cross(Vector3(.3, .8, .5)).normalized(); var s := d.cross(t); var seen := {Vector2i.ZERO: d}; var next: Array[Vector2i] = [Vector2i.ZERO]

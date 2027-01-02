@@ -12,7 +12,7 @@ func walk_to(goal: Callable, sec: float, near := 1.5, run_ := true) -> bool:   #
 func run() -> void:
 	await boot(); earth = planet("地球"); l = earth.lumen; var n := l.host; title = "光の街"
 	check(not l.inside() and not l.stage.visible and l.stage.get_child_count() == 0, "離れている間は、何も作らない")
-	await land(earth, meadow(earth, Planet.latlon(50, 60))); g.walker.pos = earth.position + n.transform * Vector3(-60, 1, 66); await frames(2); g.fauna.wait = 1e9; g.monsters.wait = 1e9
+	await land(earth, meadow(earth, Whorl.field(0))); g.walker.pos = earth.position + n.transform * Vector3(-60, 1, 66); await frames(2); g.fauna.wait = 1e9; g.monsters.wait = 1e9
 	check(await until(func(): return l.ready_(), 20), "近づくと、裏で作り終える"); check(not l.stage.visible, "外からは見えない")
 	g.walker.pos = earth.position + n.transform * Vector3(-52, 1.0, 58); g.walker.grounded = true; await frames(3)
 	for i in Wonders.HALONG.size() - 1:

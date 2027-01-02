@@ -15,21 +15,21 @@ func mark(g: Game, what: String) -> Callable:
 		"街": return func(): return Travel.city(p, p.cities[1])
 		"遺構": return func(): return Travel.ruin(p, p.ruins[1])
 		"洞窟": return func(): return Travel.cave(p, p.caves[0])
-		"野": return func(): return Travel.spot(p, Planet.latlon(50, 60))
+		"野": return func(): return Travel.spot(p, Whorl.field(0))
 	return func(): return Travel.site(p, p.wonders.filter(func(n): return n.get_meta("name") == what)[0], sun)
 
 func look(t: ShotStage) -> void:
 	await t.start(); var g := t.g; var a := g.hud.atlas; Controls.touch = t.arg("TOUCH", "") != ""; await t.until(func(): return a._step == 0, 60)
 	g.hud.atlas.open(); await t.secs(.3); await t.shot("地図_0開く")
 	for who in ["ウルル", "東京", "富士山", "グランドキャニオン"]: var i: int = a.marks.find_custom(func(m): return m[1] == who); a.aimed = true; a.at = a._spots[i] + Vector2(6, 4); a._snap(); await t.secs(.2); await t.shot("地図_" + who)
-	a.at = a._put(Planet.latlon(62, 95)); a._snap(); await t.secs(.2); await t.shot("地図_印のない所"); a.close()
+	a.at = a._put(-Whorl.heart()); a._snap(); await t.secs(.2); await t.shot("地図_印のない所"); a.close()
 	for who in t.arg("TO", "街,ウルル,洞窟,遺構,野,ナイアガラの滝").split(","): g.travel.go(t.g.near, mark(g, who).call()); await t.until(func(): return g.mode == Game.Mode.WALK and g.hud.veil == 0, 10); await t.shot("着いた_" + who); await t.secs(1.5); await t.shot("着いた_%s_あと" % who)
 
 func strip(t: ShotStage) -> void:
 	await t.start(); var g := t.g; var a := g.hud.atlas; Controls.touch = t.arg("TOUCH", "") != ""; await t.until(func(): return a._step == 0, 60)
 	for who in t.arg("TO", "街,遺構,洞窟,野,海").split(","):
 		await t.shot(who + "_1前"); a.open(); a.aimed = true; var kind: int = {"街": Atlas.Kind.CITY, "遺構": Atlas.Kind.RUIN, "洞窟": Atlas.Kind.CAVE}.get(who, -1)
-		a.at = a._put(Planet.latlon(50, 60) if who == "野" else Planet.latlon(30, -45)) if kind < 0 else a._spots[range(a.marks.size()).filter(func(i): return a.marks[i][0] == kind)[-1]]
+		a.at = a._put(Whorl.field(0) if who == "野" else Planet.latlon(30, -45)) if kind < 0 else a._spots[range(a.marks.size()).filter(func(i): return a.marks[i][0] == kind)[-1]]
 		a._snap(); await t.secs(1.2); await t.shot(who + "_2地図"); a.go(); await t.frames(1)
 		for i in 4: if g.mode == Game.Mode.TWEEN: await t.shot(who + "_3途中%d" % i); await t.secs(.1)
 		await t.until(func(): return g.mode == Game.Mode.WALK and g.hud.veil < .6, 20); await t.shot(who + "_4晴れる"); await t.until(func(): return g.hud.veil == 0, 3); await t.shot(who + "_5着いた"); await t.secs(2)

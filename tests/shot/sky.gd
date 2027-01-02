@@ -10,7 +10,7 @@ func run(t: ShotStage) -> void:
 		await t.look(t.here() + to * 1e5); await t.secs(7); if q[4]: g.set_process(false); g.cam.fov = q[4]; await t.secs(.3)
 		await t.shot(q[0]); if q[4]: g.cam.fov = 75; g.set_process(true)
 	if not only or only in "7雲の上から":
-		g.mode = g.Mode.FLY; var up := Planet.latlon(30, 142); await t.fly_at(p, up, 950)
+		g.mode = g.Mode.FLY; var up := Whorl.spot("東京"); await t.fly_at(p, up, 950)
 		var side := (Vector3(.768, 0, .641).slide(up).normalized() - up * .12).normalized()
 		for k in 240: g.bird.position = p.position + up * (p.R + 950); g.bird.look_at(g.bird.position + side, up); g.bird.stop(); await t.process_frame
 		await t.shot("7雲の上から")

@@ -6,7 +6,7 @@ const SEC := .5                       # 一歩ぶんの秒
 const BEFORE := {"金星": 164, "地球": 83, "火星": 161, "エウロパ": 109, "トリトン": 151}   # 出現を、半分、さらに半分にする前の回数 (同じ種と道のり、2 時間)。夜に早く出た頃の数なので、夜のない今は、4分の1より少し減る
 
 func run() -> void:
-	await boot(); await land(planet("地球"), Planet.latlon(20, 30)); title = "野で出会う回数"; var hours := float(OS.get_environment("HOURS")) if OS.get_environment("HOURS") else 2.0; var sum := [0, 0]; g.monsters.clear(); g.set_process(false); g.set_physics_process(false)
+	await boot(); await land(planet("地球"), Whorl.field(1)); title = "野で出会う回数"; var hours := float(OS.get_environment("HOURS")) if OS.get_environment("HOURS") else 2.0; var sum := [0, 0]; g.monsters.clear(); g.set_process(false); g.set_physics_process(false)
 	for name: String in BEFORE:
 		var p := planet(name)
 		var all := range(TIMES).map(func(i: int) -> int: return walk(p, int(hours * 3600 / SEC), i)); var n := roundi(all.reduce(func(a: int, b: int) -> int: return a + b) / float(TIMES)); print("%s %d 回 %s (%d)" % [p.body.name, n, all, BEFORE[p.body.name]]); await process_frame

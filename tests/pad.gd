@@ -54,7 +54,7 @@ func flying() -> void:
 func walking() -> void:
 	title = "パッドで歩く"
 	var earth := planet("地球")
-	await fly_at(earth, meadow(earth, Planet.latlon(50, 60)), 30)
+	await fly_at(earth, meadow(earth, Whorl.field(0)), 30)
 	eq(Controls.glyphs(g.prompt()), "[X] 降りる", "案内がボタン名になる")
 	await push(JOY_BUTTON_X)
 	check(await until(func(): return g.mode == g.Mode.WALK, 5), "Xで降りる")
@@ -67,7 +67,7 @@ func walking() -> void:
 	g.walker.pitch = 0.0; await until(func(): return g.walker.grounded, 5)
 	for b: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_B]: p = g.walker.pos.distance_to(earth.position); button(b, true); await frames(10); check(g.walker.grounded and g.walker.vel.length() < .5 and absf(g.walker.pos.distance_to(earth.position) - p) < .1, "A と B では、何も起きない"); button(b, false)
 	await push(JOY_BUTTON_Y); eq(g.mode, g.Mode.FLY, "Yを押せば、もう鳥の背で飛んでいる")
-	await land(earth, meadow(earth, Planet.latlon(50, 60)))
+	await land(earth, meadow(earth, Whorl.field(0)))
 	await tap(KEY_H); check(not Controls.pad and Controls.glyphs("[F]") == "[F]", "キーを押すとキーの案内に戻る"); await tap(KEY_H)
 
 func spells() -> void:
@@ -126,7 +126,7 @@ func words(earth: Planet, pads: Touch) -> void:
 	var at: Vector2 = own.call()[0][2]; await finger(2, at, true); check(g.hud.msgs.is_empty() and pads._roles[2] != "interact", "出た瞬間の指では、話さない"); await finger(2, at, false)
 	await near.call(.5); await finger(2, at, true); await finger(2, at, false); check(g.hud.msgs.size() == 1, "「話」で話す")
 	await boarded(); await fly_at(earth, ocean(earth), 30); eq(word.call(), "", "海の上では出さない"); await fly_at(earth, ocean(earth), 500); eq(word.call(), "", "海の上の高い所でも出さない")
-	var spot := meadow(earth, Planet.latlon(50, 60)); await fly_at(earth, spot, 500); eq(word.call(), "降", "高い所"); await fly_at(earth, spot, 70); eq(word.call(), "降", "低い所"); still = rest.call()
+	var spot := meadow(earth, Whorl.field(0)); await fly_at(earth, spot, 500); eq(word.call(), "降", "高い所"); await fly_at(earth, spot, 70); eq(word.call(), "降", "低い所"); still = rest.call()
 	await secs(.5); at = own.call()[0][2]; await finger(2, at, true); await finger(2, at, false); eq(g.bird.way, Bird.Way.SINK, "「降」で降りはじめる"); eq(word.call(), "飛", "降りる途中"); eq(rest.call(), still, "ほかのボタンは動かない")
 	await finger(2, at, true); await finger(2, at, false); eq(g.bird.way, Bird.Way.SINK, "文字が変わった瞬間の、二度目の指では、飛び上がらない")
 	await secs(.5); await finger(2, at, true); await finger(2, at, false); eq(g.bird.way, Bird.Way.RIDE, "「飛」で、また飛ぶ"); await land(earth, spot)
@@ -136,7 +136,7 @@ func words(earth: Planet, pads: Touch) -> void:
 func touching() -> void:
 	title = "触る操作"
 	await boot(); root.content_scale_factor = 1.0; await frames(2)
-	var earth := planet("地球"); await land(earth, meadow(earth, Planet.latlon(50, 60))); g.monsters.clear()
+	var earth := planet("地球"); await land(earth, meadow(earth, Whorl.field(0))); g.monsters.clear()
 	var sz := root.get_visible_rect().size; var pads: Touch = g.hud.get_children().filter(func(n): return n is Touch)[0]
 	check(not Controls.touch and not pads.visible, "触れるまでは出ない")
 	var sun := g.heavens.sun; check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS and sun.directional_shadow_max_distance == 350, "触れるまでは、PC の影")
@@ -156,7 +156,7 @@ func touching() -> void:
 	await finger(2, at.call("cast"), true); await finger(2, at.call("cast"), false)
 	await until(func(): return g.magic.casts > cast0, 2); eq(g.magic.casts, cast0 + 1, "「技」で唱える")   # 近くに街があれば、守りの円が閉じてから放たれる
 	check(pads._buttons().all(func(b): return not b[1] in ["跳", "避"]) and not Controls.guide(true).any(func(l): return l.contains("跳") or l.contains("避")), "「跳」と「避」は、ボタンにも説明にもない")
-	var bird: Vector2 = at.call("view"); await finger(2, bird, true); await finger(2, bird, false); eq(g.mode, g.Mode.FLY, "「鳥」に触れれば、もう鳥の背で飛んでいる"); await land(earth, meadow(earth, Planet.latlon(50, 60)))
+	var bird: Vector2 = at.call("view"); await finger(2, bird, true); await finger(2, bird, false); eq(g.mode, g.Mode.FLY, "「鳥」に触れれば、もう鳥の背で飛んでいる"); await land(earth, meadow(earth, Whorl.field(0)))
 	await words(earth, pads); title = "触る操作"
 	await finger(2, at.call("pause"), true); await finger(2, at.call("pause"), false)
 	check(g.hud.menu.visible, "「≡」で設定を開く"); g.hud.menu.close()

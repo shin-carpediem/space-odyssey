@@ -6,7 +6,7 @@ func run() -> void:
 	await woods(); await marks(); await temple(); await town(); await crystal()
 
 func woods() -> void:
-	title = "木と岩"; await land(earth, meadow(earth, Planet.latlon(50, 60))); var st := earth.stumps
+	title = "木と岩"; await land(earth, meadow(earth, Whorl.field(0))); var st := earth.stumps
 	var done := func() -> bool: return not st._forms.is_empty() and st._wanted.is_empty() and st._making == null
 	var late := Time.get_ticks_msec() + 60000; while not done.call() and Time.get_ticks_msec() < late: await process_frame   # 形は裏の糸が作るので、早回しのゲームの中の時間でなく、実際の時間で待つ
 	check(done.call(), "折れた形は、近づいたうちに出来ている %d" % st._forms.size())

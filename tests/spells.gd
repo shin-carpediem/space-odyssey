@@ -10,7 +10,7 @@ func run() -> void:
 	await field(); parts(); await swords(); await volley(); await blade(); await meteor(); await each(); await mending(); await pile()
 
 func field() -> void:   # 平らな草原で、130m ほど先を見る
-	await land(earth, meadow(earth, Planet.latlon(50, 60)))
+	await land(earth, meadow(earth, Whorl.field(0)))
 	var me := g.walker.pos - earth.position; var d := (me + g.walker.facing.slide(me.normalized()).normalized() * 130).normalized(); await look(d * (earth.R + earth.ground(d)))
 
 func cast(n: String) -> int:

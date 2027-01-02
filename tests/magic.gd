@@ -9,7 +9,7 @@ func run() -> void:
 	m = g.magic
 	await choosing()
 	earth = planet("地球")
-	spot = meadow(earth, Planet.latlon(50, 60))
+	spot = meadow(earth, Whorl.field(0))
 	await land(earth, spot)
 	g.fauna.wait = 1e9
 	await glimpses(); await settled(earth)   # 石室から戻ると、草原の木が並び直すまで間がある

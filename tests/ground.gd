@@ -4,7 +4,7 @@ var earth: Planet
 
 func run() -> void:
 	await boot()
-	earth = planet("地球"); var spot := meadow(earth, Planet.latlon(50, 60))
+	earth = planet("地球"); var spot := meadow(earth, Whorl.field(0))
 	await land(earth, spot); g.fauna.wait = 1e9
 	await built(func(): return earth.pending.is_empty() and earth.done.is_empty() and earth.things_near(spot * earth.R, 200).size() > 5)
 	for slow in [1.0, 6.0]:   # 1コマ 1/60 秒と、混んだ機械の 1/10 秒
@@ -35,14 +35,14 @@ func shoal() -> void:
 	var at: Vector3 = spots[i]; var ring: Array = around.call(at).filter(shallow)
 	earth.dig(at * earth.R, WIDE, WIDE * .3); check(await until(earth.still, 5) and earth.dip(at) < -100, "海の底がえぐれる")
 	var out := ring.filter(func(q): return earth.height(q) >= earth.sea); check(ring.size() >= 16 and out.is_empty(), "浅い海の %d か所のうち、陸になった所 %d" % [ring.size(), out.size()])
-	var land := meadow(earth, Planet.latlon(50, 60)); var high: Array = around.call(land).filter(func(q): return earth.natural_height(q) > earth.sea + Planet.SHORE)
+	var land := meadow(earth, Whorl.field(0)); var high: Array = around.call(land).filter(func(q): return earth.natural_height(q) > earth.sea + Planet.SHORE)
 	earth.dig(land * earth.R, WIDE, WIDE * .3); await until(earth.still, 5); var most: float = high.map(func(q): return earth.dip(q)).max(); check(not high.is_empty() and most > 25, "陸の穴の縁は盛り上がる %.0f m" % most)
 	earth.fill(at * earth.R, 10); earth.fill(land * earth.R, 10); await until(earth.still, 5)
 
 # 地面が沈んで水が入った所では、火が消える。水より上の火は燃えつづける
 func soak() -> void:
 	title = "水と火"
-	var up := meadow(earth, Planet.latlon(50, 60)); var side := up.cross(Vector3.UP).normalized(); var burn := func() -> Array: return g.get_tree().get_nodes_in_group("fire").filter(func(n): return n.get_parent() == earth)
+	var up := meadow(earth, Whorl.field(0)); var side := up.cross(Vector3.UP).normalized(); var burn := func() -> Array: return g.get_tree().get_nodes_in_group("fire").filter(func(n): return n.get_parent() == earth)
 	for n in burn.call(): n.free()
 	for i in 24: var d := (up + side.rotated(up, i * 2.4) * i * 40 / earth.R).normalized(); Fx.fire(earth, d * (earth.R + earth.ground(d) + .5), 3.0, 60.0, .1 * (i % 3))
 	await frames(20); var lit: int = burn.call().size(); earth.dig(up * earth.R, 420, 220); await until(earth.still, 5); var left: Array = burn.call()
@@ -84,7 +84,7 @@ func brooks() -> void:
 # 近景と遠景は、同じ中心から同じ距離で切り替わる。穴が動く間も、木が消えた後も
 func swap() -> void:
 	title = "近景と遠景"
-	var up := meadow(earth, Planet.latlon(50, 60)); var side := up.cross(Vector3.UP).normalized()
+	var up := meadow(earth, Whorl.field(0)); var side := up.cross(Vector3.UP).normalized()
 	await stand(up * earth.R); await frames(5); await built(func(): return earth.pending.is_empty() and earth.done.is_empty())
 	check(swaps() == "", "どの木と岩も、同じ所で切り替わる %s" % swaps())
 	for c in earth.chunks.values(): for n in (c.props.get_children() if c.props else []): n.set_meta("box", n.multimesh.custom_aabb)   # 描画のない試験では get_aabb() が空なので、本物と同じ箱を渡しておく

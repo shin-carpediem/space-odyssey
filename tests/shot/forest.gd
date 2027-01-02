@@ -4,7 +4,7 @@ func run(t: ShotStage) -> void:
 	await t.boot(false, false); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9
 	await t.boarded(); await t.fly_at(t.planet("地球"), Vector3(.3, .5, .8), 900)
 	var earth := t.planet("地球")
-	await t.land(earth, t.meadow(earth, Planet.latlon(50, 60))); g.fauna.wait = 1e9
+	await t.land(earth, t.meadow(earth, Whorl.field(0))); g.fauna.wait = 1e9
 	await t.stand(t.here() + t.here().cross(Vector3.UP).normalized() * 80); await t.secs(2)
 	for i in 4:
 		await t.shot("向き%d" % i); g.walker.facing = g.walker.facing.rotated(t.here().normalized(), 1.57); await t.secs(.5)

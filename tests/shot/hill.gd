@@ -4,7 +4,7 @@ func run(t: ShotStage) -> void:
 	await t.boot(false, false); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9
 	await t.boarded(); await t.fly_at(t.planet("地球"), Vector3(.3, .5, .8), 900)
 	var earth := t.planet("地球")
-	var spot := t.meadow(earth, Planet.latlon(50, 60)); await t.land(earth, spot); g.fauna.wait = 1e9
+	var spot := t.meadow(earth, Whorl.field(0)); await t.land(earth, spot); g.fauna.wait = 1e9
 	var sea := (-earth.position).normalized().rotated(Vector3.UP, .5)
 	for i in 400:
 		if earth.height(sea) < earth.sea - 3: break

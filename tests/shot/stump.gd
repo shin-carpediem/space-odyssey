@@ -10,7 +10,7 @@ func view(at: Vector3, to: Vector3) -> void: for i in 24: await t.stand(at); awa
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.start(); g = t.g; p = t.earth; g.monsters.wait = 1e9; g.fauna.wait = 1e9; g.hud.visible = false
-	var spot := t.meadow(p, Planet.latlon(20, 60)) * p.R; await view(spot, spot + spot.cross(Vector3.UP)); await t.until(func(): return p.pending.is_empty() and p.done.is_empty(), 25)
+	var spot := t.meadow(p, Whorl.field(0)) * p.R; await view(spot, spot + spot.cross(Vector3.UP)); await t.until(func(): return p.pending.is_empty() and p.done.is_empty(), 25)
 	var all := p.things_near(spot, 400).filter(func(f): return f.kind == Fragile.TREE); var best := spot; var most := -1
 	for f in all.slice(0, 80): var n: int = all.filter(func(q): return q.pos().distance_to(f.pos()) < 40).size(); if n > most: most = n; best = f.pos()
 	var out := (best - spot).normalized(); var at := best - out * 24; light(at, best); await view(at, best)

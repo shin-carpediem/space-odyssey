@@ -6,7 +6,7 @@ func run() -> void:
 	names()
 	await boot(false, false)
 	await helping()
-	var earth := planet("地球"); await boarded(); await land(earth, meadow(earth, Planet.latlon(50, 60)))
+	var earth := planet("地球"); await boarded(); await land(earth, meadow(earth, Whorl.field(0)))
 	await fighting(earth)
 	await marking(earth)
 	await flying(earth)

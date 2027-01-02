@@ -14,13 +14,13 @@ func run(stage: ShotStage) -> void:
 		g._fit_scale()
 	var eye: Vector3; var to: Vector3; var up: Vector3; var hit: Callable
 	if what == "森":
-		var spot := t.meadow(p, Planet.latlon(20, 60)) * p.R; await t.stand(spot); await calm()
+		var spot := t.meadow(p, Whorl.field(0)) * p.R; await t.stand(spot); await calm()
 		var all := p.things_near(spot, 400).filter(func(f): return f.kind == Fragile.TREE); var most := -1; var mid := spot
 		for f in all.slice(0, 80): var many: int = all.filter(func(q): return q.pos().distance_to(f.pos()) < 40).size(); if many > most: most = many; mid = f.pos()
 		var out := (mid - spot).normalized(); eye = mid - out * 26; to = mid + mid.normalized() * 3; up = mid.normalized()
 		hit = func(i: int) -> void: var at := mid + out.rotated(up, i * 2.4) * (0.0 if i == 0 else 14.0); t.m._break(p, p.things_near(at, 16).filter(func(f): return f.shown or i > n), true, at + out * 4, 16)
 	elif what == "溝":   # 四本まで。溝を残す技のない版では、無傷のまま写る
-		eye = t.meadow(p, Planet.latlon(50, 60)) * p.R; up = eye.normalized(); var side := up.cross(Vector3.UP).normalized(); to = eye + side * 90; n = mini(n, 4); var force = Force.new(p)
+		eye = t.meadow(p, Whorl.field(0)) * p.R; up = eye.normalized(); var side := up.cross(Vector3.UP).normalized(); to = eye + side * 90; n = mini(n, 4); var force = Force.new(p)
 		hit = func(i: int) -> void: if force.has_method("rend"): var at := eye + side * (60 + i % 4 * 35); var way := up.cross(side).rotated(up, .3 * sin(i)) * 130; force.rend(at - way, at + way, 11, 6.5, i > n)
 	else:
 		var foot: Vector3; var high: float; var wide: float

@@ -7,7 +7,7 @@ func run() -> void:
 	var base := await field(); for k in HERE: await beside(k, base)
 
 func field() -> Vector3:
-	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9
+	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9
 	await stand(here() + here().cross(Vector3.UP).normalized() * 80); await secs(1); return here()
 
 # 何もせずに立っている人が、sec 秒のあいだに少しでも動かされたか、画面を光らされたか、時をゆるめられたか

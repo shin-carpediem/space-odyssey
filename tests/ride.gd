@@ -4,7 +4,7 @@ var earth: Planet; var spot: Vector3
 
 func run() -> void: await ready_(); await once(); await cliffs(); await shut()
 
-func ready_() -> void: await boot(); earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; off(); g._eased = false; check(await until(func(): return g._eased, 15), "始まりの支度は済む"); await early()
+func ready_() -> void: await boot(); earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); g.fauna.wait = 1e9; off(); g._eased = false; check(await until(func(): return g._eased, 15), "始まりの支度は済む"); await early()
 
 # 始まりの支度のあいだに呼ぶと、済むまで待ってから乗る。待っている間も歩ける
 func early() -> void:

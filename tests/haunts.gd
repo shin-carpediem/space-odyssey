@@ -11,7 +11,7 @@ func table() -> void:
 	var land: Array = Monsters.KINDS.keys().filter(func(k): return k not in Monsters.WARDS and k not in [Monsters.VAST, "懸層岩"]); check(land.all(func(k): return Haunts.PLACES.values().any(func(r): return r.any(func(q): return Haunts.kind_of(q) == k))), "どの種類にも、出る場所がある")
 
 func shares() -> void:
-	title = "割合"; seed(5); const N := 1200; var earth := planet("地球"); var seen := {}; var up := meadow(earth, Planet.latlon(50, 60)); var q := Haunts.place(earth, up)
+	title = "割合"; seed(5); const N := 1200; var earth := planet("地球"); var seen := {}; var up := meadow(earth, Whorl.field(0)); var q := Haunts.place(earth, up)
 	for i in N: var k := Haunts.pick(earth, up); seen[k] = seen.get(k, 0) + 1
 	check(absf(seen["懸層岩"] / float(N) - 1 / 6.0) < .04, "%s: 垂れる岩の層は、6回に1回 %s" % [q, seen]); check(seen[Haunts.PLACES[q][0]] > N * .35 and seen.size() == Haunts.PLACES[q].size() + 1, "ここだけの姿に、いちばんよく会う")
 
@@ -22,7 +22,7 @@ func lands(earth: Planet) -> void:
 
 # 歩いていて現れるのは、その場所のものだけ。巨神は地平に一体だけ立つ
 func meets(earth: Planet) -> void:
-	title = "現れるもの"; var mo := g.monsters; mo.rare = 0; await land(earth, meadow(earth, Planet.latlon(50, 60))); var done := 0
+	title = "現れるもの"; var mo := g.monsters; mo.rare = 0; await land(earth, meadow(earth, Whorl.field(0))); var done := 0
 	for i in 3000:
 		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); if done >= 60: break
 		if earth.height(d) < earth.sea + 6 or earth.in_city(d, 30) or earth.ruin_near(d * earth.R, 700) or earth.dwellers.any(func(q): return q[0].mouth.distance_to(d * earth.R) < 500): continue   # 洞窟の主は、いつもそこにいる

@@ -2,16 +2,16 @@ extends "res://tests/magic.gd"
 # 壊れた木、岩、大地が、塵と光からゆっくり戻る流れ (world/rebirth.gd)
 func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); g.fauna.wait = 1e9; g.monsters.wait = 1e9
-	await land(earth, meadow(earth, Planet.latlon(20, 60))); await settle(earth); Engine.time_scale = 3   # 長い流れを、三コマに一コマの速さで確かめる
+	await land(earth, meadow(earth, Whorl.field(0))); await settle(earth); Engine.time_scale = 3   # 長い流れを、三コマに一コマの速さで確かめる
 	await wood(); await joined(); await again(); await away(); await chipped()
-	var mars := planet("火星"); title = "ほかの星の岩場"; await boarded(); await land(mars, meadow(mars, Planet.latlon(20, 60))); await settle(mars)
+	var mars := planet("火星"); title = "ほかの星の岩場"; await boarded(); await land(mars, meadow(mars, Whorl.field(0))); await settle(mars)
 	var all := ruin(mars); await cast("万象再生"); await wait(3); check(all.size() > 5 and all.all(func(f): return not f.shown) and mars.reborn != null, "すぐには戻らない %d" % all.size())
 	check(await until(func(): return mars.reborn == null, 18) and back(all), "ゆっくり戻る")
 
 func wait(sec: float) -> void: var to := g.clock + sec; await until(func(): return g.clock >= to, sec * 2)   # 時の速さによらず、ゲームの中の秒で待つ
 
 func settle(p: Planet) -> void:
-	await stand(meadow(p, Planet.latlon(20, 60)) * p.R); await wait(3)
+	await stand(meadow(p, Whorl.field(0)) * p.R); await wait(3)
 	await built(func(): return p.pending.is_empty() and p.done.is_empty() and p.things_near(here(), 200).size() > 5); await settled(p); await look(here() + here().normalized().cross(Vector3.UP).normalized() * 60)
 
 func ruin(p: Planet) -> Array:

@@ -1,7 +1,7 @@
 extends "res://tests/magic.gd"
 # 一直線の溝: 刻む、街と遺構と自然遺産の手前で止まる、立つ高さと見える高さが合う、草木が消える、記録に残る、復活の魔法で戻る
 func run() -> void:
-	await boot(); earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1)
+	await boot(); earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1)
 	await carving(); stopping(); await mending(); weathering(); crystal(); await shoal(); await spelled()
 
 func side() -> Vector3: return here().normalized().cross(Vector3.UP).normalized()

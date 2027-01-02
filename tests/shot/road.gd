@@ -1,5 +1,5 @@
 extends RefCounted
-# 陸の道筋 (world/earth.py) を、歩く目の高さで 30 秒 (210 m) ごとに見る。そのあと、鳥から見た奥地と、高い所からの全体。 ARGS='WAY=東京,富士山,武陵源;東京,遺構1' tests/shot/run.sh road 900
+# 陸の道筋 (world/whorl.gd) を、歩く目の高さで 30 秒 (210 m) ごとに見る。そのあと、鳥から見た奥地と、高い所からの全体。 ARGS='WAY=東京,富士山,武陵源;東京,遺構1' tests/shot/run.sh road 900
 # WAY: 通る場所を , で、別の道を ; で区切る。UP=緯度,経度,高さ;… なら、そこの空から見下ろす
 const STEP := 210.0
 func run(t: ShotStage) -> void:
@@ -12,6 +12,9 @@ func run(t: ShotStage) -> void:
 				var d := a.slerp(b, s / far); var side := a.cross(b).normalized(); for o: float in [0, 40, -40, 80, -80, 120, -120, 160, -160]: if p.height((d + side * o / p.R).normalized()) > p.sea + 1.5: d = (d + side * o / p.R).normalized(); break   # 水の上なら、脇の岸から
 				var to := Node3D.new(); to.position = b * (p.R + maxf(p.height(b), 0)); g.hud.visible = false
 				await afar.gaze(p, d, "%s-%s_%02d_%04.0fm" % [stops[0], stops[-1], k, s], to); to.free(); k += 1; s += STEP
+	var line := t.arg("LINE", "").uri_decode().split(",", false)   # 緯度/経度 の並び: 曲がった道の、一点ごとに、次の次の点へ向いて見る
+	for i in line.size() - 1:
+		var d := at(p, line[i]); var b := at(p, line[mini(i + 2, line.size() - 1)]); var to := Node3D.new(); to.position = b * (p.R + maxf(p.height(b), 0)); await afar.gaze(p, d, "道_%02d" % i, to); to.free()
 	for q in t.arg("EYE", "").uri_decode().split(";", false):   # 出発,行く先,道のり: 尾根の上のような、見せ場の一点から行く先を見る
 		var v := q.split(","); var a := at(p, v[0]); var b := at(p, v[1]); var to := Node3D.new(); to.position = b * (p.R + maxf(p.height(b), 0)); await afar.gaze(p, a.slerp(b, float(v[2]) / (a.angle_to(b) * p.R)), "見せ場_%s-%s_%sm" % [v[0].replace("/", "_"), v[1], v[2]], to); to.free()
 	for q in t.arg("UP", "").split(";", false):

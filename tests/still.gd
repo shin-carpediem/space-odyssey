@@ -13,7 +13,7 @@ func run() -> void:
 
 func fresh(saving := false) -> void:
 	_pin = Vector3.INF; await boot(saving); if not process_frame.is_connected(hold_here): process_frame.connect(hold_here)
-	g.fauna.wait = 1e9; p = planet("地球"); s = g.sound; m = s.music; field = meadow(p, Planet.latlon(50, 60)); await land(p, field)
+	g.fauna.wait = 1e9; p = planet("地球"); s = g.sound; m = s.music; field = meadow(p, Whorl.field(0)); await land(p, field)
 
 # 外の音と場所の音が、出口でどれだけ鳴っているか
 func out_bus() -> float: return AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(&"Out"))

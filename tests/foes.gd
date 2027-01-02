@@ -5,7 +5,7 @@ func run() -> void:
 	await boot()
 	m = g.magic
 	earth = planet("地球")
-	spot = meadow(earth, Planet.latlon(50, 60))
+	spot = meadow(earth, Whorl.field(0))
 	await land(earth, spot)
 	g.fauna.wait = 1e9
 	await foes()
@@ -30,23 +30,23 @@ func foes() -> void:
 			await cast(n)
 			check(await until(func(): return f.hp < 1e6, 9), "%s が %s に当たる" % [n, k])
 			await until(func(): return earth.get_children().filter(func(c): return c is Arcana.Stage).is_empty(), 12)
-	await stand(meadow(earth, Planet.latlon(45, 50)) * earth.R); await secs(1)   # 技でえぐれて段差だらけの土地を離れる
+	await stand(meadow(earth, Whorl.field(2)) * earth.R); await secs(1)   # 技でえぐれて段差だらけの土地を離れる
 	var wolf := await foe("石番兵", 30); var far := wolf.pos.distance_to(here())
 	await secs(20); check(wolf.pos.distance_to(here()) < far, "小さいものは、こちらへ近づく")   # 攻めないことは calm.gd、攻めるものは assault.gd が調べる
 	var big: Monsters.Foe
 	big = await foe("石番兵", 20); await cast("天断大刃"); await secs(.5); check(big.skin and big.lift > 0, "当てると体に傷みが出て、敵が跳ね上がる")
-	await stand(meadow(earth, Planet.latlon(20, 30)) * earth.R)   # 技でえぐれていない土地で
+	await stand(meadow(earth, Whorl.field(1)) * earth.R)   # 技でえぐれていない土地で
 	mo.clear()
 	mo.rare = 0   # 場所ごとに何が出るかは haunts.gd
 	mo.clear()
-	var back := here(); await stand(Planet.latlon(0, -150) * earth.R)   # 太平洋のまんなかで
+	var back := here(); await stand(-Whorl.heart() * earth.R)   # 太平洋のまんなかで
 	for i in 100: mo.clear(); mo.ripe = "懸層岩"; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
 	check(mo.list.is_empty(), "海の上には、ふつうの敵は出ない")
 	var seek := func(): mo.ripe = ""; for i in 70: if mo.ripe == "": mo._ripen(earth, here().normalized())   # 居場所は、何コマかに分けて探す
 	mo.rare = 1.0; mo.turf = 0; mo.wait = 0; seek.call(); check(mo.ripe not in ["", Monsters.VAST], "海のまんなかでは、規格外の巨体を選ばない")
 	for i in 100: mo.clear(); mo.late = earth; mo.ripe = Monsters.VAST; mo.wait = -99; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break   # 支度を待たずに出番にする
 	check(mo.list.is_empty(), "海の上には、規格外の巨体も出ない"); mo.late = null
-	await stand(meadow(earth, Planet.latlon(50, 90)) * earth.R); mo.wait = 0; seek.call(); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
+	await stand(meadow(earth, Whorl.heart()) * earth.R); mo.wait = 0; seek.call(); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
 	for i in 100: mo.clear(); mo.ripe = Monsters.VAST; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
 	var vast: Monsters.Foe = mo.list[0] if not mo.list.is_empty() else null
 	check(vast and vast.kind == Monsters.VAST and vast.big() * vast.tall > 300 and vast.pos.distance_to(here()) > 500 and said("大地が山のように"), "規格外の巨体は、大地を盛り上げて遠くに立ち上がる")

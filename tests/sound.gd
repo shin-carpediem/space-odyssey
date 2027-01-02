@@ -59,7 +59,7 @@ func sky() -> void:
 
 func outside() -> void:
 	title = "地上"
-	var spot := meadow(earth, Planet.latlon(50, 60))
+	var spot := meadow(earth, Whorl.field(0))
 	await land(earth, spot)
 	var jump := await settle(10)
 	check(jump < .03, "降り立っても急に大きくならない %.3f" % jump)
@@ -128,7 +128,7 @@ func falls() -> void:
 	var now: Array = hear.call(big, Vector3(0, 0, 30)); check(absf(now[0] - was[0]) < was[0] * .55 and now[0] > 0, "崖が欠けても、滝の音は続く %s %s" % [was, now])
 	for q: Falls.Site in sites: await stand(q.dir * earth.R); await frames(60); check(want("waves") < .05, "滝つぼでは、波の音がしない %s %.2f" % [q.node.get_meta("name"), want("waves")])
 	await boarded(); await fly_at(earth, (big.feet[2] as Vector3).normalized(), 60); await settle(1); check(g.mode == Game.Mode.FLY and want("fall_low") > .05, "鳥の背でも、近ければ聞こえる %.3f" % want("fall_low"))
-	await land(earth, meadow(earth, Planet.latlon(50, 60))); await settle(4); check(level("fall_low") < .002, "離れれば消える")
+	await land(earth, meadow(earth, Whorl.field(0))); await settle(4); check(level("fall_low") < .002, "離れれば消える")
 
 func hall() -> void:
 	title = "石室"
@@ -138,7 +138,7 @@ func hall() -> void:
 	for v in g.sound.voices: check(level(v) < .002, "曲の間は、外の音が消える " + v)
 	var echo: AudioEffectReverb = AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Step"), 1)
 	check(echo.wet > .25, "足音が響く %.2f" % echo.wet); eq(Sound.surface(earth, g.walker.pos - earth.position), "stone", "石の床")
-	await stand(meadow(earth, Planet.latlon(50, 60))); await settle(5); check(echo.wet < .01, "外へ出れば響かない")
+	await stand(meadow(earth, Whorl.field(0))); await settle(5); check(echo.wet < .01, "外へ出れば響かない")
 
 # 裏の糸が読む曲や、音の糸が放す曲は、早回しのコマの数でなく、実際の時間で待つ (最長 60 秒)。step が偽なら、ゲームは進めない
 func real(ok: Callable, step := true) -> bool:
@@ -155,7 +155,7 @@ func music() -> void:
 		var o: AudioStreamOggVorbis = load("res://sound/song_%s.ogg" % k); check(o.loop and o.loop_offset == 1, "繰り返す " + k); check(Music.LAST[k] + Music.RING < o.beat_count - 1, "最後の一打は、繰り返す前に消える " + k)
 		check(k in Music.GUARD.values() or earth.dwellers.any(func(d): return d[0].song == k), "相手の棲む場所 " + k)
 	title = "石室の曲"; var m: Music = g.sound.music; var i := range(3).filter(func(q): return Monsters.guard(earth, q) == "石番兵")[0] as int; var n: Node3D = earth.ruins[i]; var mo := g.monsters
-	var field := meadow(earth, Planet.latlon(50, 60)); var spot := func(z: float) -> Vector3: return n.position + n.basis.z * z
+	var field := meadow(earth, Whorl.field(0)); var spot := func(z: float) -> Vector3: return n.position + n.basis.z * z
 	var door: Vector3 = spot.call(Planet.HALL + 34); var sill: Vector3 = spot.call(Planet.HALL - 2); var hall: Vector3 = spot.call(27)   # 24 m まで寄ると、番人が起きる
 	var jump := [0.0]; var last := [0.0]; var met := []; mo.met.connect(func(f: Monsters.Foe, first: bool) -> void: met.append([f.home == n.position, first, f.asleep]))
 	var pass_time := func(sec: float) -> void: last[0] = m.level; for q in int(sec * 60): await process_frame; jump[0] = maxf(jump[0], absf(m.level - last[0])); last[0] = m.level
@@ -222,8 +222,8 @@ func lane(at: Vector3) -> Vector3:
 
 func pacing() -> void:   # 揺れの時計をコマ数で進め、混んだパソコンでも同じ結果にする
 	title = "歩調"; Walker.clock = func() -> float: return Engine.get_process_frames() * 1000 / 60.0
-	await boarded(); await land(earth, meadow(earth, Planet.latlon(50, 60)))
-	var spot := meadow(earth, Planet.latlon(50, 60)); var way := lane(spot); var off := []   # 足の着く所 (揺れの底か頂) からのずれ
+	await boarded(); await land(earth, meadow(earth, Whorl.field(0)))
+	var spot := meadow(earth, Whorl.field(0)); var way := lane(spot); var off := []   # 足の着く所 (揺れの底か頂) からのずれ
 	var count := func(keys: Array) -> int:
 		await stand(spot); var n := 0; g.walker.facing = way
 		for k in keys: press(k, true)

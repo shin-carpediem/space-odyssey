@@ -2,7 +2,7 @@ extends "res://tests/ride.gd"
 # 跳ばずに、歩きと走りだけで通れるか: 野の穴と溝、水から岸、滝つぼ、遺構の床、街。建物に囲まれて歩いて出られない所では、鳥に乗るか、地図で移れる
 const DT := 1 / 30.0
 func run() -> void:
-	await boot(); earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; off(); g._eased = false; await until(func(): return g._eased, 15)
+	await boot(); earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); g.fauna.wait = 1e9; off(); g._eased = false; await until(func(): return g._eased, 15)
 	var only := OS.get_environment("ONLY")
 	for q: Callable in [pits, shores, halls, towns]: if only == "" or q.get_method() == only: await q.call()
 

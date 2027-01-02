@@ -42,7 +42,7 @@ func run() -> void:
 	var rubble := "%x" % Shape.shader("rubble").shader.code.hash()
 	var with := func(k: String, part: String): return names.call(Monsters.steps(k)).filter(func(n): return n.begins_with(part))
 	check(not with.call(Monsters.VAST, rubble).is_empty(), "山嶽が割って出る土の山の岩も入る")
-	var top := Planet.latlon(50, 60); var dirt := Assault._dirt(g, planet("地球"), top * planet("地球").R, 1, 1.0, 1.0, top); check(dirt.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "一撃の土くれは影を落とさない")
+	var top := Whorl.field(0); var dirt := Assault._dirt(g, planet("地球"), top * planet("地球").R, 1, 1.0, 1.0, top); check(dirt.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "一撃の土くれは影を落とさない")
 	check(g.cam.get_node("warm_assault").get_children().any(func(n): return n is CPUParticles3D and n.mesh.material is ShaderMaterial and n.mesh.material.shader == dirt.mesh.surface_get_material(0).shader), "一撃の土くれの岩は、攻めの支度が粒で描いておく"); dirt.free()
 	var clad := func(): var n := Monsters.sculpt("懸層岩"); var bit := Shape.speck(QuadMesh.new()); bit.material_override = Shape.shader("ice"); n.add_child(bit); return n
 	eq(Prewarm.steps(clad).size(), Prewarm.steps(Monsters.sculpt.bind("懸層岩")).size() + 3, "体に付いた飾りの分も拾う")
@@ -61,7 +61,7 @@ func run() -> void:
 	title = "次に出る種類"
 	var mo := g.monsters
 	for k: String in Monsters.roaming() + [Monsters.VAST] + Haunts.FORMS.keys(): check((Monsters.steps(k).size() + 2) * Prewarm.EACH < Monsters.AHEAD, k + " の支度は、出る前に終わる")
-	g.set_process(true); await land(planet("地球"), meadow(planet("地球"), Planet.latlon(50, 60))); var foot := (g.walker.pos - planet("地球").position).normalized(); var last := [""]
+	g.set_process(true); await land(planet("地球"), meadow(planet("地球"), Whorl.field(0))); var foot := (g.walker.pos - planet("地球").position).normalized(); var last := [""]
 	check(await until(func(): var l := Monsters._loose(planet("地球"), foot); var same: bool = not l.is_empty() and l[0][0].count(" ") >= 2 and planet("地球").pending.is_empty() and planet("地球").done.is_empty() and planet("地球").stumps._wanted.is_empty() and planet("地球").stumps._making == null; last[0] = l[0][0] if same else ""; return same, 30), "近くに木と岩が並ぶ")
 	mo.wait = Monsters.AHEAD - 1; await until(func(): return mo.ripe != "", 5); var k := mo.ripe   # 規格外の巨体なら、居場所を探す間、何コマか空のまま
 	check(k != "", "少し前に選んでおく"); eq(mo._need.slice(-2).map(func(q): return q[0]), [last[0], last[0] + " 折れた形"], "倒される木と岩も、丸ごとと折れた形を支度する"); var cut := Node3D.new(); mo._need.back()[1].call(cut); check(cut.get_child_count() > 0, "折れた形ができている"); cut.free()

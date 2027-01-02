@@ -2,7 +2,7 @@ extends "res://tests/power.gd"
 # 捲土に、9つの技が、歩きからも鳥の背からも当たること。倒すまでの発数を、山の巨体と並べて表にする
 var home: PeelSheet.Land
 func run() -> void:
-	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9
+	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9
 	home = load("res://tests/peel.gd").roomy(earth, spot); check(home != null, "場所がある"); var half := OS.get_environment("HALF")   # 手元で二つに分けて並べて走らせる時だけ
 	for bird in [false, true]: if half in ["", str(int(bird))]: await table(bird)
 

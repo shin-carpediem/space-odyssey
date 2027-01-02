@@ -8,10 +8,10 @@ func run(t: ShotStage) -> void:
 	await t.hold([KEY_W], 4); await t.shot("04街を歩く")
 	await t.boarded(); await t.fly_at(t.planet("地球"), Vector3(.3, .5, .8), 900)
 	var earth := t.planet("地球"); t.earth = earth; t.m = g.magic
-	await t.fly_at(earth, Planet.latlon(35, 139), 12000, true); await t.secs(2); await t.shot("05上空12km")
-	await t.fly_at(earth, Planet.latlon(20, 100), 900000, true); await t.secs(2); await t.shot("06宇宙から地球")
-	await t.fly_at(earth, Planet.latlon(50, 60), 400); await t.secs(3); await t.shot("07低空の鳥の背")
-	var spot := t.meadow(earth, Planet.latlon(50, 60)); t.spot = spot
+	await t.fly_at(earth, Whorl.spot("東京"), 12000, true); await t.secs(2); await t.shot("05上空12km")
+	await t.fly_at(earth, Whorl.heart(), 900000, true); await t.secs(2); await t.shot("06宇宙から地球")
+	await t.fly_at(earth, Whorl.field(0), 400); await t.secs(3); await t.shot("07低空の鳥の背")
+	var spot := t.meadow(earth, Whorl.field(0)); t.spot = spot
 	await t.land(earth, spot); g.fauna.wait = 1e9
 	await t.stand(t.here() + t.here().cross(Vector3.UP).normalized() * 80); await t.secs(2); await t.shot("08草原")
 	var trees: Array = earth.things_near(t.here(), 200).filter(func(f): return f.kind == Fragile.TREE)

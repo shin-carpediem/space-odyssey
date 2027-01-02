@@ -2,7 +2,7 @@ extends "res://tests/magic.gd"
 # 攻める巨体: 柱のような岩の層と、山の巨体。どの種類が攻めるかは assault.gd の表だけで決まる。遺構の番人は assault_ward.gd、攻めない種類は calm.gd
 var base: Vector3
 func run() -> void:
-	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1); base = here()
+	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1); base = here()
 	title = "描き方の支度"; var kit: Node3D = g.cam.get_node("warm_assault"); check(kit.get_child_count() == 10 and not kit.visible, "始めに少しだけ描いて、あとは隠れている")
 	title = "攻める種類"; eq(Monsters.KINDS.keys().filter(func(k): return Assault.FIERCE.has(k)), ["石番兵", "氷晶兵", "鋼球兵", "懸層岩", "鉱脈蛇", "泥甲獣", "山嶽"], "攻めるのは、遺構の番人と、大きな四種だけ")
 	await pillar(); await fury(); await gathering(); await flares(); await cleaving(); await sparing(); await turns(); await vanishing(); await rocky()

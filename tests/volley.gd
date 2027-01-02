@@ -1,7 +1,7 @@
 extends "res://tests/magic.gd"
 # 光の矢の大群: 形、生まれる所、届く所、街と遺産、威力、後始末。見た目の良し悪しは tests/shot/volley.gd で見る
 func run() -> void:
-	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); form(); g.fauna.wait = 1e9; g.monsters.wait = 1e9
+	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Whorl.field(0)); await land(earth, spot); form(); g.fauna.wait = 1e9; g.monsters.wait = 1e9
 	await flock(); await body(); await falls(); await snake(); await ground(); await aloft()
 
 func form() -> void:
