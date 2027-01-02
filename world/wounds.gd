@@ -96,6 +96,10 @@ func strike(at: Vector3, r: float, safe := Callable()) -> void:
 		for k in p.gem.shelves: for q: Gem.Pillar in p.gem.shelves[k]: if near.call(q): _crystal(_shelf(q), q)
 	_turn(); hit(at, r, safe)
 
+# 洞窟の中の技は、薄い壁の向こうの、外の面を欠けさせない。外の面から見ると、当たった所は面の裏へ 1 m より深くにある (内側のでこぼこは、ほとんどが 1 m より浅い)
+func _spots(h: Host, bites: Array, at: Vector3, r: float) -> Array:
+	var got := super(h, bites, at, r); return got if r != SCAR else got.filter(func(q: Array) -> bool: return (at - q[0][0]).dot(q[1]) > -1)
+
 func _process(dt: float) -> void:
 	super(dt); _tick += 1
 	if _tick % 30 == 0: ready_near(_eye(), NEAR)
