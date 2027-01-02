@@ -60,7 +60,7 @@ func _choose(me: Vector3) -> Vector3:
 		if bad < least: least = bad; best = d
 	return best
 
-func meets(me: Vector3) -> bool: return super(me) and (not asleep or p.works._fit > 2)   # 広間の壁と歯車を描く支度が済むまで、出会わない。灰色の岩の中で、場面が始まらないように
+func prepared() -> bool: return super() and (not asleep or p.works._fit > 2)   # 広間の壁と歯車を描く支度も待つ。灰色の岩の中で、場面が始まらないように
 func pose(star: Vector3, dt: float) -> void:   # 大空間の床に下りるまでは、岩に隠れて見えない。描き始めるのも、それから
 	transform = cave.node.transform; var me := transform.affine_inverse() * star; me.y = FLOOR; visible = not asleep or cave.into(star) > 170; _jolt = move_toward(_jolt, 0, dt * 3)
 	if dying < 0:

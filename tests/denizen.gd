@@ -56,6 +56,7 @@ func run() -> void:
 		if row[0] == c: continue
 		row[0].set("on", true)   # 光の街の空は、街に入っている間だけ中と数える (world/lumen.gd)
 		var d: Denizen = row[1].call(g, p, row[0], "near"); p.add_child(d); for s: Array in d._stock: g.prewarm._done[s[0]] = true
+		if d is Sheet: p.works._fit = 5   # 広間の支度も済んでいる
 		var path := Curve3D.new(); for v: Vector4 in row[0].path: path.add_point(row[0].node.transform * Vector3(v.x, v.y, v.z))
 		path.add_point(d.heart()); var k := 0.0; var woke := -1.0; var met_ := -1.0
 		while woke < 0 and k < path.get_baked_length(): var me := path.sample_baked(k); met_ = d.gap(me) if met_ < 0 and d.meets(me) else met_; d.tick(p, me, .02); k += .1; if not d.asleep: woke = d.gap(me)

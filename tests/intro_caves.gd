@@ -23,10 +23,12 @@ func put(at: Vector3) -> void: var w := g.walker; w.pos = p.position + at; w.vel
 # まだ会っていない相手へ、場面が始まるまで寄る
 func enter() -> void:
 	g.monsters._known.clear(); g.monsters.facing = null; put(from); g.monsters.clear()
-	check(await built(func() -> bool: put(from); return mine() != null and mine().prepared() and mine().debut != null and (not mine() is Sheet or p.works._fit > 2)), "そばで支度が済む"); check(not i.on, "部屋の口では、始まらない")
+	check(await built(func() -> bool: put(from); return mine() != null and mine().prepared() and mine().debut != null), "そばで支度が済む"); check(not i.on, "部屋の口では、始まらない")
 	for k in 200: if not i.on: put(from.lerp(to, k / 200.0)); await frames(1)
 	check(i.on, "寄ると、場面が始まる")
-func lit(f: Denizen) -> bool: return f is Section or is_equal_approx(Grotto.mesh().surface_get_material(2).get_shader_parameter("gain"), 1)   # 暗くした部屋が、元の明るさに戻ったか
+func lit(f: Denizen) -> bool:
+	if f is Sheet: return f._m.get_shader_parameter("hall").z == 0   # 板に映る広間も
+	return f is Section or is_equal_approx(Grotto.mesh().surface_get_material(2).get_shader_parameter("gain"), 1)   # 暗くした部屋が、元の明るさに戻ったか
 func eye() -> Transform3D: return g.cam.transform.translated(-p.position)
 func same(was: Transform3D, name: String) -> void: var now := eye(); check(now.origin.distance_to(was.origin) < .06 and now.basis.z.distance_to(was.basis.z) < .01, "%s、視点が元どおり (%.3f m)" % [name, now.origin.distance_to(was.origin)])
 
