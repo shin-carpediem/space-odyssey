@@ -5,14 +5,13 @@ class_name Denizen extends Monsters.Foe
 const LIFE := 900.0; const PART := LIFE / 3
 const AWAY := 10.0     # 部屋を出てから、静かに戻るまでの秒
 var wake_sec := 4.0; var warn_sec := 2.5; var strike_sec := 2.0; var open_sec := 4.0; var rest_sec := 3.0   # 動きごとの長さ
-var quiet := 1.0        # 前ぶれの間の、曲の大きさ。小さくするほど、前ぶれの音が聞こえる
 var near := 12.0       # 当たる所から、これより近づくと気づく
 
 var g: Game; var p: Planet; var cave: Cave
 var wide: float        # 部屋の半径
 var stage := 0         # 傷の段。3 で倒れる
 var act := ""; var t := 0.0   # いまの動き "" (静か、または間) "wake" "warn" "strike" "open" と、それに入ってからの秒
-var _away := 0.0; var _felt := {}; var _done := false; var _warned := 0.0   # 部屋の外にいる秒 / もう一段進めた技 / この攻めが、もう当たったか / 前ぶれに入ってからの秒。技で前ぶれがやり直しになっても続く
+var _away := 0.0; var _felt := {}; var _done := false   # 部屋の外にいる秒 / もう一段進めた技 / この攻めが、もう当たったか
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
 	super(key, Vector3.ZERO, Vector3.ZERO); g = game; p = planet; cave = c; ward = key; asleep = true
@@ -64,9 +63,7 @@ func beside(eye: Vector3) -> bool: return _inside(eye)
 func _inside(at: Vector3) -> bool: return cave.into(at) >= 0 and at.distance_to(home) < wide
 func meets(me: Vector3) -> bool: return _inside(me) and (not asleep or gap(me) < near + Monsters.EARLY and prepared() and open_to(me + me.normalized() * 1.7))
 func faces(me: Vector3) -> bool: return cave.into(me) >= 0 and me.distance_to(home) < wide + 3
-func _do(what: String) -> void:
-	if act == "warn" and what == "strike" and quiet < 1: g.sound.music.hush(0, 1, .2, .05)   # 攻めが出た瞬間に、曲が戻る
-	act = what; t = 0; _warned = 0; _done = false; enter(what)
+func _do(what: String) -> void: act = what; t = 0; _done = false; enter(what)
 
 # 人を v (m/s) で流す。歩けば逆らえる。毎コマ呼ぶ。姿勢も画面も揺らさない
 func drift(v: Vector3, dt: float) -> void: if g.on_foot(): g.walker.vel += v * (10.0 if g.walker.grounded else 2.5) * dt   # 足が止めようとする速さ (walker.gd) と釣り合う
@@ -87,7 +84,6 @@ func tick(_p: Planet, me: Vector3, dt: float) -> void:
 		"strike": if t > strike_sec: _do("open")
 		"open": if t > open_sec: _do("")
 		"": if t > rest_sec and inside: _do("warn")
-	if act == "warn" and quiet < 1 and _warned < warn_sec + 1: _warned += dt; g.sound.music.warn(quiet)   # 前ぶれの間は、曲が引く。やり直しが続いても、引いたままにはしない
 	if act == "strike" and not _done: _push(reach(me))
 	pose(me, dt)
 

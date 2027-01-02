@@ -11,7 +11,7 @@ var _gape := 0.0; var _face := 0.0; var _way := 1.0; var _from := 0.0; var _sun 
 var _in: Transform3D; var _me := Vector3.ZERO
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
-	super(game, planet, c, key); near = 7; warn_sec = 2.8; quiet = .05; strike_sec = SPIN; open_sec = 1.6; rest_sec = 4; gone = 9
+	super(game, planet, c, key); near = 7; warn_sec = 2.8; strike_sec = SPIN; open_sec = 1.6; rest_sec = 4; gone = 9
 	var n: MeshInstance3D = c.node; _in = n.transform.affine_inverse(); home = n.transform * (Lava.HALL + Vector3.UP * 5.3); pos = home; position = home; basis = n.basis; _rocks = [n.mesh.surface_get_material(0), Breakage.core_of(n.mesh.surface_get_material(0))]   # 部屋の岩と、その割れ口
 	var body := _egg(64, 40)
 	for part in 3: _piece(body, part).scale = Vector3.ONE * (.93 if part == 2 else 1.0)
@@ -40,10 +40,10 @@ func _line() -> float: return _from + _way * lerpf(RED.x, RED.y, smoothstep(0, 1
 
 # --- 動き ---
 func enter(what: String) -> void:
-	if what == "warn": _from = _bearing(_me); _way = -1.0 if randf() < .5 else 1.0; g.sound.spells.hit("pull", home, p, .7, .35)
+	if what == "warn": _from = _bearing(_me); _way = -1.0 if randf() < .5 else 1.0; g.sound.spells.hit("pull", home, p, 1.7, .8)
 	if what == "strike": g.sound.spells.hit("push", home, p, .8, .4)
-func absorbed(_at: Vector3) -> void:   # 技を吸った。面に波紋が広がり、部屋の音も光も、ひととき沈む
-	_ripple = 0; _touch = (basis.inverse() * (_me - home)).rotated(Vector3.UP, -_face).normalized(); _dim = 1; g.sound.music.hush(.7, .1, .05); g.sound.spells.hit("pull", home, p, .5, 1.6)
+func absorbed(_at: Vector3) -> void:   # 技を吸った。面に波紋が広がり、部屋の光が、ひととき沈む
+	_ripple = 0; _touch = (basis.inverse() * (_me - home)).rotated(Vector3.UP, -_face).normalized(); _dim = 1; g.sound.spells.hit("pull", home, p, .5, 1.6)
 func wounded() -> void: g.shake = maxf(g.shake, .6); g.sound.spells.hit("crumble", home, p, 1.0, .5); if stage == 3: g.sound.music.hush(8, 0, .03)
 # 影から、なぞる向きへ何 m 先にいるか。通り過ぎた後は負。l: 部屋のまん中からの位置
 func ahead(l: Vector3) -> float: var far := Vector2(l.x, l.z).length(); return _way * angle_difference(_line() + _way * far * .035, atan2(l.z, l.x)) * far
