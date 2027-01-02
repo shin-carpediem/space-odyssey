@@ -14,7 +14,7 @@ var _sand: CPUParticles3D; var _wind: CPUParticles3D; var _mist: CPUParticles3D 
 var _in: Transform3D                     # 星の座標 → 遺産の節の座標
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
-	super(game, planet, c, key); warn_sec = 3 + HOLD; gone = 6; near = 10
+	super(game, planet, c, key); warn_sec = 3 + HOLD; quiet = .2; gone = 6; near = 10
 	var n: MeshInstance3D = c.node; _in = n.transform.affine_inverse(); add_child(hide); hide.transform = transform.affine_inverse() * n.transform
 	hide.mesh = _weave(n.mesh.get_meta("skin")); _lamp = MeshInstance3D.new(); _lamp.mesh = _light(); _air = Shape.shader("shaft", {"way": Wonders.CAVE}); _lamp.material_override = _air; _lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hide.add_child(_lamp)
 	hide.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hide.custom_aabb = AABB(MID - Vector3(12, 8, 4), Vector3(24, 16, 14))
@@ -105,7 +105,6 @@ func pose(me: Vector3, dt: float) -> void:
 	_phase += dt / BREATH * (1.0 if stage < 2 else 1.25 + .6 * sin(born * 1.9))   # 深く傷つくと、息が乱れる
 	if act == "warn":
 		_full = lerpf(-.3, 1, smoothstep(0, warn_sec - HOLD, t))
-		if t >= warn_sec - HOLD and t - dt < warn_sec - HOLD: g.sound.music.hush(HOLD, .25)   # 止まる間は、曲も息をひそめる
 	else: _full = ease.call(_full, 0.0 if dead or act == "" else -.3, .5 if act == "strike" else 1.0)   # 気づいた時と、吐ききった時は、くぼむ
 	_tide = ease.call(_tide, -4.5 if act == "strike" else 3.5 * _full + _calm * sin(_phase * TAU) * 1.2, .5 if act == "strike" else .9); _air.set_shader_parameter("tide", _tide)
 	_gape = ease.call(_gape, 0.0 if dead else 1.0 if act == "strike" else .75 if act == "open" else .35 * _full, .15 if act == "strike" else .6)
