@@ -19,7 +19,7 @@ func walk(p: Planet, steps: int) -> int:
 		if mo.ripe == "" and mo.wait < Monsters.AHEAD: mo.ripe = Haunts.pick(p, d)   # 数だけを見るので、描き方の支度は頼まない
 		mo._need = []; mo.tick(p, d * (p.R + p.ground(d)), SEC)
 		for f in mo.list:
-			for k in ["slam", "mood", "bite"]: f.set(k, 1e9)
+			for k in ["slam", "bite"]: f.set(k, 1e9)
 			f.held = 0; f.rise = 0
 			if f.ward == "" and not known.has(f.get_instance_id()): known[f.get_instance_id()] = 1; count += 1
 		if i % 40 == 0:

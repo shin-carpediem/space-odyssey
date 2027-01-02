@@ -9,7 +9,6 @@ global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 
 uniform bool vivid=false; // 色を頂点から取る (花、名のある山)
 uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大きく揺れる
 uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; uniform float strata=0.0; // 木肌の苔 (地球の森) / 水平の地層の帯 (赤い一枚岩)
-uniform float gather=0.0; // 巨神の割れ目の光を、中ほどに集めて端を暗くする強さ (UV.x が、彫ったときの横の位置)
 uniform float crag=0.0; // 名のある高峰と花こう岩の一枚岩 (wonders.gd) を、遠くからも割れた岩に見せる強さ
 uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌の割れ目と苔 (bark.png) か、高峰と花こう岩の割れ (ground.png。まわりの山 terrain.gdshader と同じ絵)。どちらも world/ground.py が作る
 #include "emerge.gdshaderinc"
@@ -142,7 +141,7 @@ void fragment(){
 	}
 	float top=max(c.r,max(c.g,c.b)); c*=1.0/(1.0+0.4*top*top); // 白い壁や石も、日なたで陰影が残る明るさに収める
 	c=mix(c,vec3(0.030,0.026,0.022),char_*0.85);
-	float ebb=exp(-UV.x*UV.x*gather); ALBEDO=c*ebb; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit*lamp*ebb+stars;
+	ALBEDO=c; METALLIC=me; ROUGHNESS=ro; SPECULAR=0.4; EMISSION=base_c*emit*lamp+stars;
 	if(vein>0.0){ float v=abs(vnoise(p*0.3+vnoise(p*1.1)*0.35)-0.5), w=fwidth(v), k=smoothstep(0.02+w,0.006,v)*min(0.02/max(w,1e-4),1.0)*smoothstep(0.45,0.6,vnoise(p*0.17+9.0)); EMISSION+=mix(vec3(1.0,0.1,0.55),vec3(0.1,0.75,1.0),step(0.5,vnoise(p*0.09+3.0)))*k*vein; }
 	if(kind==6) NORMAL=tilt(NORMAL,VERTEX,vec2(dFdx(h),dFdy(h))+rise); else if(h!=0.0){ vec3 bare=NORMAL; NORMAL=bump(NORMAL,VERTEX,h); if(kind==7&&earthly>0.0) NORMAL=graze(bare,NORMAL,(VIEW_MATRIX*vec4(air_sun,0.0)).xyz); }
 #ifdef REBIRTH

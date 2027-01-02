@@ -12,7 +12,7 @@ const KINDS := {
 	"鉱脈蛇": ["こうみゃくだ", "lode", "4a4d57", "ffc27a", 11.0, 850.0, 41.0],
 	"泥甲獣": ["でいこうじゅう", "loam", "2b241e", "ffb35a", 14.0, 800.0, 3.4],
 	# 地平に立つ、山のような一体
-	"巨神": ["きょしん", "titan", "3a2226", "ff4a2a", 22.0, 2500.0, 5.0],
+	"巨神": ["きょしん", "titan", "4a3e32", "1e1610", 22.0, 2500.0, 5.0],
 	# 規格外。山そのものの姿をした、高さ740mほどの一体。手も足もなく、山のまま地を割って進む。大地が山のように盛り上がって、その中から立ち上がる。陸にだけ出る
 	"山嶽": ["さんがく", "massif", "6a6d5e", "ffb45a", 125.0, 9000.0, 14.0]}
 # 大きさの倍率。KINDS の大きさに掛かる。技の大きさに見合うように、ここだけで変える。速さはこの平方根だけ増え、歩みはそのぶんゆっくりになる
@@ -240,7 +240,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			f.tick(p, me, dt)
 			if f.dying > f.gone: f.queue_free(); list.erase(f)
 			continue
-		if f.towering(): g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * f.stride * clampf(1 - f.pos.distance_to(me) / (3900.0 if f.rise > 0 else 560.0), 0, 1))   # 一歩ごとに地が揺れる
+		if f.towering() and not f is Cairn: g.shake = maxf(g.shake, pow(absf(sin(f.phase)), 8) * .7 * f.stride * clampf(1 - f.pos.distance_to(me) / (3900.0 if f.rise > 0 else 560.0), 0, 1))   # 一歩ごとに地が揺れる
 		var foot: float = f.footing()
 		if f.giant() and f.dying < 0 and f.held <= 0 and f.stride > .4 and foot != f.foot and f.pos.distance_to(me) > 2 + f.big() * 2.6:   # 巨体の一歩ごとに土煙
 			Shape.spray(p, f.landing(), Haunts.fall(f, Color(.42, .38, .33)), 14, f.big() * 2.2, 1.0, f.pos.normalized())
@@ -256,8 +256,6 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			f.live(g, me, dt)
 			if f.ward != "" or f.held > 0 or f.dying >= 0: continue
 			if f.fierce(): Assault.tick(g, p, f, me, dt); continue
-			f.mood -= dt
-			if f.mood < 0: f.mood = randf_range(16, 28); Gesture.play(f)
 	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.towering() and f.rise <= 0 and f.dying < 0) else 0.0, minf(dt * .7, 1))
 
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
@@ -292,24 +290,25 @@ func _hit(f: Foe, dmg: float, by := -1, crush := false, fell := false) -> void:
 	elif not f.leaving and f.hp > 0 and f.hp < f.row[5] * .4:
 		f.leaving = true; if f.giant(): g.hud.say("巨体は背を向け、離れていく", 3)
 	if f.giant() and not f.broke and f.hp > 0 and f.hp < f.row[5] * .7:
-		f.broke = true; g.hud.say("外殻を砕いた", 3); g.shake = maxf(g.shake, 1.2)
-		Shape.spray(planet, f.heart(), _chip(f), 40, f.big() * 4, 1.6, f.pos.normalized(), 1, Color(f.row[3]))
+		f.broke = true; g.hud.say("外殻を砕いた" if not f is Cairn else "かけらが、こぼれ落ちはじめた", 3); g.shake = maxf(g.shake, 1.2)
+		if not f is Cairn: Shape.spray(planet, f.heart(), _chip(f), 40, f.big() * 4, 1.6, f.pos.normalized(), 1, Color(f.row[3]))
 	if up_before and f.down > 0 and f.hp > 0:
 		g.hud.say("体勢を崩した! 今が好機", 3); g.shake = maxf(g.shake, 1.5); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, f.big() * 5, 1.2, f.pos.normalized())
 	g.shake = maxf(g.shake, .35)
 	var chip := _chip(f); Shape.spray(planet, f.heart(), chip, 10, f.big() * 5, .6, f.pos.normalized(), 1, Color(f.row[3]))   # 当たると、光ではなく体のかけらが飛ぶ
 	if keen and fresh: _keen(f, chip)
 	if f.hp > 0: return
+	if f is Cairn: f.dying = 0; g.shake = maxf(g.shake, 1.5); g.hud.say("巨神を討ち取った", 6); return   # 倒れ方は、体のかけらが自分で見せる
 	f.dying = 0; if not f is Lode: Fall.make(planet, f, chip)
 	var sz := f.big()   # 倒れるときは、光ではなく体が砕けて散る
 	Shape.spray(planet, f.heart(), chip, 70, sz * 9, 1.8, f.pos.normalized(), 1, Color(f.row[3])); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, sz * 6, 1.6, f.pos.normalized())
 	g.shake = maxf(g.shake, minf(sz * .5, 3))
 	Engine.time_scale = .12; g.get_tree().create_timer(.3 if f.giant() else .1, true, false, true).timeout.connect(func(): Engine.time_scale = 1)   # 仕留めた一瞬、時が止まる
-	if f.towering():   # 巨神の最期: 鎧が崩れ落ち、岩と土ぼこりが高く舞う
+	if f.towering():   # 山の巨体の最期: 岩と土ぼこりが高く舞う
 		var up := f.pos.normalized()
 		for i in 5: Shape.spray(planet, f.pos + up * i * sz * .55, chip, 60, 90, 3.0, up, 3, Color(f.row[3]))
 		Shape.spray(planet, f.pos, Color(.4, .36, .32), 120, 140, 3.5, up, 2)
-		g.shake = 3; g.hud.say("巨神を討ち取った" if f.kind == BOSS else "山のような巨体が崩れ落ちた", 6)
+		g.shake = 3; g.hud.say("山のような巨体が崩れ落ちた", 6)
 	g.hud.say("モンスターを討伐", 3)
 
 # 飛び散るかけらの色。体が黒に近い巨体のかけらは、そのままだと空に黒い穴があいたように見えるので、割れたての石の明るさまで上げる
@@ -322,11 +321,11 @@ func _chip(f: Foe) -> Color:
 const STAGES := [1.0, .7, .4, .15, 0.0]   # 段の境。一段目は「外殻が砕ける」、二段目は「怒り狂う」か「離れていく」と同じ
 func _wear(f: Foe) -> void:
 	var left := clampf(f.hp / f.row[5], 0, 1); var n := STAGES.slice(1, 4).filter(func(k): return left < k).size()
-	if not f.skin:
+	if not f.skin and not f is Cairn:   # 浮くかけらの体は、こぼれ落ちる数で見せる (cairn.gd)
 		var mi: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]
 		f.skin = mi.get_surface_override_material(0).duplicate(); mi.set_surface_override_material(0, f.skin)
-	f.skin.set_shader_parameter("wear", minf(n + inverse_lerp(STAGES[n], STAGES[n + 1], left), 3.99))
-	if n > f.worn: Shape.spray(planet, f.heart(), _chip(f), 26 + n * 12, f.big() * 6, 1.8, f.pos.normalized(), 2.2, Color(f.row[3]))   # 剝がれた殻
+	if f.skin: f.skin.set_shader_parameter("wear", minf(n + inverse_lerp(STAGES[n], STAGES[n + 1], left), 3.99))
+	if n > f.worn and not f is Cairn: Shape.spray(planet, f.heart(), _chip(f), 26 + n * 12, f.big() * 6, 1.8, f.pos.normalized(), 2.2, Color(f.row[3]))   # 剝がれた殻
 	f.worn = n
 
 # 弱点に入った一撃: 大きなかけらが何倍も飛び散り、傷口から光がほとばしる
@@ -367,15 +366,14 @@ func ahead(eye: Vector3, look: Vector3, far: float) -> Foe:
 	return best
 
 # --- 姿 --- 形は creatures/make.py が彫った骨つきの体。肌は shaders/fur.gdshader、目や紋は光る
-const COAT := {"titan": 10, "massif": 12, "sentinel": 9, "prism": 7, "orb": 10, "shroud": 13}   # 姿ごと: 石・氷・鋼板・なめらか・山・垂れる岩の層
-const VEINS := {"titan": .1}   # 肌を光のひびが走る姿と、その強さ。無傷のうちはほのかに。傷みの光 (wear) と見分けがつくように。ほかは素材の肌理だけで見せる
-const ACCENT := {"titan": "8a6a3a", "massif": "e4e8ec", "lode": "6e4228", "prism": "e6f8ff", "orb": "c8ccd4", "shroud": "71675c"}   # 無ければ体色を少し明るく
-static func visor(c: Color) -> ShaderMaterial: var m := Themes.mat(c.darkened(.15), 1.5); m.set_shader_parameter("gather", 60.0); return m   # 巨神の、兜の割れ目の奥の光。明るすぎると、色が白く飛ぶ
+const COAT := {"massif": 12, "sentinel": 9, "prism": 7, "orb": 10, "shroud": 13}   # 姿ごと: 石・氷・鋼板・なめらか・山・垂れる岩の層
+const ACCENT := {"massif": "e4e8ec", "lode": "6e4228", "prism": "e6f8ff", "orb": "c8ccd4", "shroud": "71675c"}   # 無ければ体色を少し明るく
 static func sculpt(k: String) -> Node3D:
+	if k == BOSS: return Cairn.sample()   # 巨神の体は、彫った形ではない
 	var row: Array = KINDS[k]
 	if not _made.has(k):
 		if Beasts.SKIN.has(row[1]): _made[k] = [Beasts.skin(k, Color(ACCENT.get(row[1], row[2]))), Themes.mat(Color(row[3]).darkened(.5), .5)]   # 目は、影の奥の鈍い光
-		else: _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "veins": VEINS.get(row[1], 0.0), "size": row[4], "grow": GROW[k]}), Themes.mat(Color(row[3]), 3.5) if k != BOSS else visor(Color(row[3]))]
+		else: _made[k] = [Shape.shader("fur", {"skin": Color(row[2]), "accent": Color(ACCENT[row[1]]) if ACCENT.has(row[1]) else Color(row[2]).lightened(.18), "coat": COAT[row[1]], "seed": float(k.hash() % 97), "vein": Color(row[3]), "size": row[4], "grow": GROW[k]}), Themes.mat(Color(row[3]), 3.5)]
 		if k == VAST: _made[k][0].shader = Shape.variant("fur", "VAST")   # 霞を弱めて掛ける
 	var n: Node3D = load("res://creatures/%s.glb" % row[1]).instantiate()
 	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]

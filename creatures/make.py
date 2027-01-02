@@ -16,7 +16,7 @@ SKIN, ACCENT, DARK = 0, 1, 2
 
 class Body:
     def __init__(self, h=.03, k=.05):
-        self.h, self.k = h, k; self.bones = {"root": (None, (0, 0, 0))}; self.parts = []; self.eyes = []; self.moves = {}; self.reduce = .6; self.lamps = []; self.tall = None; self.slits = []
+        self.h, self.k = h, k; self.bones = {"root": (None, (0, 0, 0))}; self.parts = []; self.eyes = []; self.moves = {}; self.reduce = .6; self.lamps = []; self.tall = None
 
     def bone(self, name, parent, at, move=None):
         self.bones[name] = (parent, at)
@@ -37,7 +37,6 @@ class Body:
 
     def eye(self, c, r, bone="head"): self.eyes.append((np.array(c, float), r, bone))
 
-    def slit(self, c, wide, high, deep): self.slits.append((np.array(c, float), wide, high, deep))   # 正面 (-Z) の面に入った、横長の割れ目。面から deep だけ奥まる
 
     def form(self, bone, c, e, f, tint=SKIN, k=None):   # 式で決める形。f(点) は表面までの近さ。c±e に収まること
         self.parts.append(("form", np.array(c, float), np.array(e, float), bone, tint, k, f))
@@ -55,7 +54,6 @@ class Body:
         for part in self.parts:
             q = self.dist(part, p); k = part[5] or self.k
             hh = np.clip(.5 + .5 * (d - q) / k, 0, 1); d = d * (1 - hh) + q * hh - k * hh * (1 - hh)   # なめらかに溶け合わせる
-        for c, wide, high, deep in self.slits: q = np.abs(p - c); d = np.maximum(d, np.minimum(-np.maximum.reduce([q[:, 1] - high, q[:, 0] - wide, p[:, 2] - c[2]]), d + deep))
         return d
 
     def mesh(self):
@@ -107,10 +105,8 @@ def write(name, body):
             v, n = v * keep[:, None] + d["v"] * (1 - keep[:, None]), n * keep[:, None] + d["n"] * (1 - keep[:, None]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         base = np.percentile(shade, 30); shade = np.clip((shade - base) / (1 - base), 0, 1)   # 開けた面は暗くしない。奥まった所だけ落とす
         if len(body.lamps): tint[:, DARK] = 1 - np.exp(-d["lit"] * .28)   # 黒い所の代わりに、奥の灯りが岩肌に落ちる強さを記す
-    rim = np.zeros(len(v))   # 割れ目の縁の岩に、奥の光がにじむ強さ。端へ行くほど弱い
-    for c, wide, high, deep in body.slits: q = np.abs(v - c); rim = np.maximum(rim, np.exp(-(np.maximum(q[:, 1] - high, 0) / .022) ** 2) * np.clip(1.1 - (q[:, 0] / wide) ** 2, 0, 1) * (v[:, 2] < c[2]))
     if body.tall: v[:, 1] *= body.tall / v[:, 1].max()
-    col = np.concatenate([tint[:, [ACCENT]], tint[:, [DARK]], shade[:, None], 1 - rim[:, None]], 1)
+    col = np.concatenate([tint[:, [ACCENT]], tint[:, [DARK]], shade[:, None], np.ones((len(v), 1))], 1)
     prims = [prim(v, n, f, W, (col * 255).astype("u1"))]
     if body.eyes:   # 目(クラゲは光る芯)は別の面にして、つやを付ける
         ev, en, ef, ew = [], [], [], []; base = 0
@@ -425,32 +421,6 @@ def swimmer(kind):   # 魚・イルカ・クジラ。体の中心が原点。尾
         b.eye((s * wide * .8, .04, -.56), .035 if kind != "fish" else .05, "root")
     return b
 
-def ring(b, bone, c, r, tilt, n, thick, tint=SKIN, gap=()):   # 傾いた輪。gap の番号の節は欠ける
-    ca, sa = np.cos(tilt), np.sin(tilt); pt = lambda i: np.array(c) + (np.cos(i * 2 * np.pi / n) * r, np.sin(i * 2 * np.pi / n) * r * sa, np.sin(i * 2 * np.pi / n) * r * ca)
-    for i in range(n):
-        if i not in gap: b.rod(bone, pt(i), pt(i + 1), thick, thick, tint)
-
-def titan():   # 鎧の巨人。顔はなく、丸い兜に入った横長の割れ目の奥で、一つ目が光る。首を低い襟が囲む
-    b = Body(.034, .05)
-    b.ball("root", (0, 1.25, .02), (.34, .26, .25)); b.rod("root", (0, 1.35, .03), (0, 1.95, -.02), .3, .42)
-    b.ball("root", (0, 2.0, -.05), (.58, .34, .34)); b.ball("root", (0, 2.05, .2), (.5, .3, .25))
-    b.box("root", (0, 1.22, 0), (.36, .09, .27), ACCENT, .02); b.eye((0, 1.95, -.36), np.array((.1, .17, .07)), "root")
-    nk = b.bone("neck", "root", (0, 2.25, -.05), (X, .4, .05, 2)); b.rod(nk, (0, 2.2, -.05), (0, 2.42, -.1), .17, .15)
-    h = b.bone("head", nk, (0, 2.38, -.08), (Y, 0, .12, 2)); b.ball(h, (0, 2.56, -.12), (.2, .24, .23), ACCENT)
-    b.ball(h, (0, 2.67, -.09), (.25, .17, .27), ACCENT, .02)   # 頭にかぶさる、丸い兜の鉢
-    b.slit((0, 2.66, -.12), .18, .024, .05); b.eye((0, 2.66, -.09), np.array((.235, .06, .232)), h)   # 兜の、目の高さの細い割れ目。底の全体が光り、頭の面より前へは出ない
-    ring(b, "root", (0, 2.27, -.02), .27, .12, 16, .085, ACCENT)   # 首をぐるりと囲む、低い襟
-    for s, n in ((-1, "L"), (1, "R")):
-        ph = 0 if s > 0 else np.pi
-        b.ball("root", (s * .66, 2.15, -.02), (.29, .21, .3), ACCENT); b.ball("root", (s * .76, 1.96, -.02), (.25, .14, .28), DARK, .02)   # 二枚重ねの肩当て
-        arm = b.bone("arm_" + n, "root", (s * .7, 2.05, 0), (X, ph, .5, 0)); fore = b.bone("fore_" + n, arm, (s * .8, 1.42, .02), (X, ph + .6, .45, 1))
-        b.rod(arm, (s * .7, 2.02, 0), (s * .8, 1.42, .02), .19, .15); b.rod(fore, (s * .8, 1.42, .02), (s * .84, .85, -.08), .16, .19)
-        b.rod(fore, (s * .82, 1.25, 0), (s * .84, .95, -.06), .2, .22, ACCENT); b.ball(fore, (s * .85, .68, -.1), (.2, .22, .2))
-        leg = b.bone("leg_" + n, "root", (s * .22, 1.15, 0), (X, ph + np.pi, .45, 0)); shin = b.bone("shin_" + n, leg, (s * .25, .62, -.03), (X, ph + np.pi + 1.2, -.6, 1))
-        b.rod(leg, (s * .22, 1.15, 0), (s * .25, .62, -.03), .24, .17); b.rod(shin, (s * .25, .62, -.03), (s * .26, .14, .02), .17, .14)
-        b.rod(shin, (s * .25, .5, -.03), (s * .26, .22, 0), .19, .18, ACCENT); b.ball(shin, (s * .27, .1, -.1), (.17, .1, .28), DARK)
-    return b
-
 def sentinel():   # 石の番兵。首のない角ばった胴に、地に届く太い腕。胸に三筋の光
     b = Body(.034, .02); rng = np.random.default_rng(11)
     b.box("root", (0, 1.45, 0), (.62, .5, .42)); b.box("root", (0, 2.0, .02), (.44, .16, .34), ACCENT); b.box("root", (0, .85, 0), (.36, .18, .28))
@@ -569,7 +539,6 @@ PLANS = {"deer": deer, "horse": lambda: deer("horse"), "quad": quad, "sheep": sh
     "bear": lambda: quad("bear"),
     "lizard": lizard, "spider": spider,
     "crab": crab, "bird": bird, "jelly": jelly, "fish": lambda: swimmer("fish"), "dolphin": lambda: swimmer("dolphin"), "whale": lambda: swimmer("whale"),
-    "titan": titan,
     "sentinel": sentinel, "prism": prism, "orb": orb, "shroud": shroud, "massif": massif}
 
 def build(names, plans):

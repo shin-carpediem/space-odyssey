@@ -8,6 +8,7 @@ static func body(k: String, at: Vector3, face: Vector3) -> Monsters.Foe:
 	match Monsters.KINDS[k][1]:
 		"lode": return Lode.new(k, at, face)
 		"loam": return Loam.new(k, at, face)
+		"titan": return Cairn.new(k, at, face)
 	return Monsters.Foe.new(k, at, face)
 
 static func skin(k: String, accent: Color) -> ShaderMaterial:

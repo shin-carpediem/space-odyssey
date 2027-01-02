@@ -1,12 +1,7 @@
 extends "res://tests/manner.gd"
-# 攻めない代わりのふるまい: だれにも向けない静かなしぐさ、弱ると背を向けて離れていく
+# 攻めない代わりのふるまい: 弱ると背を向けて離れていく
 func run() -> void:
-	var base := await field(); await gestures(base); await leaving(base)
-
-func gestures(base: Vector3) -> void:
-	for k in Gesture.LENGTH.keys().map(func(q): return Monsters.KINDS.keys().filter(func(n): return Monsters.KINDS[n][1] == q)[0]):
-		title = "静かなしぐさ " + k; var f := await put(k, base, 90); var n0 := f.get_child_count(); f.mood = 0; await secs(1)
-		check(f.get_child_count() > n0 and f.mood > 10, "ときどき、光が体からもれる"); await still(9); calm("しぐさのあいだも"); eq(f.get_child_count(), n0, "しぐさが済めば、何も残らない")
+	var base := await field(); await leaving(base)
 
 func leaving(base: Vector3) -> void:
 	for k in ["巨神"]:
