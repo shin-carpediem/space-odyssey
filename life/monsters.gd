@@ -300,7 +300,7 @@ func _hit(f: Foe, dmg: float, by := -1, crush := false, fell := false) -> void:
 	var chip := _chip(f); Shape.spray(planet, f.heart(), chip, 10, f.big() * 5, .6, f.pos.normalized(), 1, Color(f.row[3]))   # 当たると、光ではなく体のかけらが飛ぶ
 	if keen and fresh: _keen(f, chip)
 	if f.hp > 0: return
-	f.dying = 0
+	f.dying = 0; if not f is Lode: Fall.make(planet, f, chip)
 	var sz := f.big()   # 倒れるときは、光ではなく体が砕けて散る
 	Shape.spray(planet, f.heart(), chip, 70, sz * 9, 1.8, f.pos.normalized(), 1, Color(f.row[3])); Shape.spray(planet, f.pos, Color(.4, .36, .32), 40, sz * 6, 1.6, f.pos.normalized())
 	g.shake = maxf(g.shake, minf(sz * .5, 3))

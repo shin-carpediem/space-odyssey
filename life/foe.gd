@@ -146,7 +146,7 @@ func _bury(p: Planet, dt: float) -> void:
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	var up := pos.normalized(); var sz := big()
 	if dying >= 0:
-		dying += dt; scale = Vector3.ONE * sz * maxf(.01, 1 - dying * 1.6); position = pos - up * dying * sz
+		dying += dt; visible = dying < Fall.HIDE   # あとは、割れ石が崩れ落ちる (fall.gd)
 		return
 	var to := (me - pos).slide(up); var go := _will(to, me, up, dt)
 	if want.slide(up).length() > .1: fwd = fwd.slide(up).normalized().rotated(up, clampf(fwd.signed_angle_to(want.slide(up), up), -1, 1) * dt * (.8 if giant() else 4.0))   # 大きな体は、ゆっくり向きを変える
