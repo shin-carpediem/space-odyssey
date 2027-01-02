@@ -21,7 +21,7 @@ jobs:
     needs: check
     if: ${{ !cancelled() && needs.check.outputs.tested != 'true' }}
     uses: ./.github/workflows/tests.yml
-  web:   # 公開するのは、六つの組がすべて通った時と、通っていると分かってテストを省いた時だけ
+  web:   # 公開するのは、八つの組がすべて通った時と、通っていると分かってテストを省いた時だけ
     needs: [check, tests]
     if: ${{ !cancelled() && (needs.tests.result == 'success' || needs.tests.result == 'skipped' && needs.check.outputs.tested == 'true') }}
     permissions: {contents: read, pages: write, id-token: write}

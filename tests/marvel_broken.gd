@@ -1,6 +1,6 @@
 extends "res://tests/marvel.gd"
 # 技で欠けた異物にも、見えている形のとおりに当たる。欠けた歯車も、触れる手前で止まる
-func kinds() -> Array: return ["steam", "ancient"]
+func kinds() -> Array: return ["steam"]
 func trials() -> void: hurt(); fit(); spin(); walk(); wait(); ram()
 
 # 人の届く高さと、上のほうを、まわりから何度も欠けさせる

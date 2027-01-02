@@ -321,7 +321,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 
 ## 開発
 
-- テスト: `tests/run.sh` (一部だけなら `tests/run.sh fly foot`)。スイートの一覧は `tests/run.sh` の `all` だけにあり、GitHub ではそれを6つに分けて走らせます (`tests/run.sh 1/6`)。枝に送った時は、main から変えたスイートだけの組 (`tests (0)`) も同時に走り、落ちれば早く分かります。セーブデータは隔離するので、遊んだ記録には触れません
+- テスト: `tests/run.sh` (一部だけなら `tests/run.sh fly foot`)。スイートの一覧は `tests/run.sh` の `all` だけにあり、GitHub ではそれを8つに分けて走らせます (`tests/run.sh 1/8`)。枝に送った時は、main から変えたスイートだけの組 (`tests (0)`) も同時に走り、落ちれば早く分かります。セーブデータは隔離するので、遊んだ記録には触れません
 - 裏の糸 (`WorkerThreadPool`) で走る関数では、演算 (`==`、`+`、`in` など) の両側の型を決めておきます。`Array` や `Dictionary` から出した値、型を書かない `for` の変数とラムダの引数は、型が決まりません。`for kind: String in …`、`float(d.x)`、`Array[float]` のように書きます。決まっていないと、何本もの糸が初めて同時に走った時に、エンジンごと落ちることがあります。いま裏の糸で走るのは、地形を作る `Planet._job` から先、広い街の下ごしらえをする `Town._prepare` から先、自然遺産の立つ面を読む `Footing.Rock._knit`、大きな物の欠けを削る `Breakage._work`、切り株と割れ岩の形を作る `Stumps._cut` です。整数どうしの `/` と `%` は、型が決まっていても公開版では同じことが起きるので、`posmod` などで書きます。`tests/run.sh typed` が、裏の糸に渡した関数から呼び先をたどり、決まっていない演算が一つでもあれば場所を言って落ちます (たどった関数は `LIST=1 godot --headless --path . -s tests/typed.gd`)。`tests/run.sh threads` は、木や草を並べる所をいっせいに走らせ、落ちずに同じ答えになることを見ます
 - 画面に数字が出ないこと、名札が重ならないことは `tests/show.gd` が調べます (`tests/run.sh show`)。撮るなら `ARGS='PART=巨神' tests/shot/run.sh quiet`
 - 守りの円は `tests/run.sh haven haven_rim haven_near haven_walk haven_city haven_else haven_crag` で調べます。撮るなら `ARGS='SPELL=万剣降臨' tests/shot/run.sh haven` (`WORLD=火星` ほかの星、`HIGH=400` 上空、`FAR=90` 縁からの隔たり)。重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1&WEIGHT=1' tests/shot/run.sh haven`

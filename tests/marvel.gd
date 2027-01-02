@@ -6,7 +6,7 @@ var n: MeshInstance3D
 var trail := []            # 直前の足もとの [位置, 立つ面までの高さ, 手をかけた壁]。落ちた時に出す
 var parts: Array            # n の、動かない形と回る部分
 
-# 調べる異物の種類。長いので、二つずつ marvel_*.gd に分ける
+# 調べる異物の種類。長いので、marvel_*.gd に分ける
 func kinds() -> Array: return ["machine", "colony"]
 # その異物の立つ星。星のなくなった種類は、火星の野に立ててみる。逆さの神殿は、いた星と同じ大きさと起伏の野に。火星の大きさでは、欠けた縁の薄い角を一コマだけ 17cm かすめる所がある (まだ直していない)
 static func land(kind: String) -> Body:
