@@ -117,9 +117,14 @@ func gorge() -> void:
 # 裏の糸が地形づくりで埋まっていても、まだ読んでいない岩に急に近づいた時、列に並んで待たない
 func rush() -> void:
 	title = "急に近づく"; var n: MeshInstance3D = p.wonders.filter(func(q): return q.get_meta("name") == "グランドキャニオン")[0]; var up := n.position.normalized(); var want := p.rocks.under(up)
-	var busy := []; for i in OS.get_processor_count() * 2: busy.append(WorkerThreadPool.add_task(func(): OS.delay_msec(300)))
-	var fresh := Footing.new([n], p.R); var t0 := Time.get_ticks_msec(); var got := fresh.under(up); var took := Time.get_ticks_msec() - t0
-	check(took < 200 and got == want, "待たずに答える (%d ms)" % took)
+	var open := [false]; var late := [0]; var jam := func() -> void:   # 答えが返るまで、裏の糸をどれもふさいでおく。並んで待つと、3 秒たって late が増える。かかった ms で測ると、混んだ機械では、待たなくても遅い
+		var till := Time.get_ticks_msec() + 3000
+		while not open[0]:
+			if Time.get_ticks_msec() > till: late[0] += 1; return
+			OS.delay_msec(2)
+	var busy := []; for i in OS.get_processor_count() * 2: busy.append(WorkerThreadPool.add_task(jam))
+	var fresh := Footing.new([n], p.R); var t0 := Time.get_ticks_msec(); var got := fresh.under(up); var took := Time.get_ticks_msec() - t0; var waited: int = late[0]; open[0] = true
+	check(waited == 0 and got == want, "待たずに答える (%d ms、ほどけた仕事 %d)" % [took, waited])
 	for id in busy: WorkerThreadPool.wait_for_task_completion(id)
 	OS.delay_msec(100); fresh.tick(n.position); check(fresh.under(up) == want and fresh.rocks[0]._job < 0, "頼んだ分も、あとで受け取る"); fresh.drop()
 
