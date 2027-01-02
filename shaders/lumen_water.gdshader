@@ -12,5 +12,5 @@ void fragment(){
 	float rip=vnoise(vec3(w.xz*vec2(0.9,0.9),TIME*0.25))*0.6+vnoise(vec3(w.xz*2.7,TIME*0.4))*0.4; vec3 to=normalize(heart-w); float path=pow(max(dot(normalize(v.xz),normalize(to.xz)),0.0),10.0); // 街の灯りの、水の上の道
 	o+=mix(PINK,CYAN,smoothstep(0.55,0.75,vnoise(vec3(w.xz*0.05,3.0))))*pow(rip,5.0)*path*1.6*smoothstep(0.0,0.3,1.0-abs(v.y))*wave(heart+vec3(20.0,0.0,0.0)).x*exp(-dist*0.006);
 	if(warn.w>0.0){ vec2 q=w.xz-warn_at.xz; float s=sin(warn.z), c=cos(warn.z); q=abs(vec2(q.x*c-q.y*s,q.x*s+q.y*c)); vec2 e=warn.xy-q; float in_=min(e.x,e.y);
-		if(in_>-1.0) o=o*(in_>0.0?0.25:1.0)+WARN*(ln(in_,0.06,px)*(0.6+0.8*warn.w)+step(0.0,in_)*(0.05+0.16*warn.w)+step(0.0,in_)*ln(in_-(1.0-warn.w)*min(warn.x,warn.y),0.05,px)*0.9); } // 縁から内へ寄る線が、まん中に着いた時に落ちる
+		if(in_>-1.0) o=o*(in_>0.0?0.25:1.0)+WARN*(ln(in_,0.06,px)*(0.6+0.8*warn.w)+step(0.0,in_)*(0.05+0.16*warn.w)+step(0.0,in_)*ln(in_-warn.w*min(warn.x,warn.y),0.05,px)*0.9); } // 縁から内へ寄る線が、まん中に着いた時に落ちる
 	o+=damp(v,dist)*0.5; ALBEDO=o; }
