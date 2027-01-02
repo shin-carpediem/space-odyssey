@@ -8,6 +8,7 @@ const PLAIN := .04           # これより大きければ、支度を急ぐ。�
 const HOLD := .12            # これより大きければ、支度がすまなくても描く。差し渡し 130 m の遺構なら 1100 m 手前。ふつうは、そこへ着くより何秒も前に支度がすむ
 const HEAD := 2500            # 裏に頼んでから、本物を描くまでの ms。混んだ機械では、でき上がりに 1 秒を超える。できる前に描くと、残りを待たされる
 const SOAK := 900             # 一気に移る時に、裏に頼んでから描くまでの ms。画面を隠しているので、ふつう (HEAD) ほどは待たない
+const LAYER := 1 << 19        # 板だけの層。地図の後ろでは、カメラがこの層だけを描く
 const LOOKS := 12            # 一コマに、星ごとに見直す物の数
 static var busy := true       # 隕石と氷の支度 (magic/crash.gd) を待たせるか。始めてすぐ見回すのがいちばん多いので、空が先
 static var _made := {}       # 作った描き方: 材質 (捨てると描き方も捨てられる)
@@ -135,12 +136,16 @@ func _ask(cam: Camera3D, keys: Array) -> bool:
 	_put(cam, some, Prewarm.marked); _shown = 2; for k: Array in some: _asked[k] = Time.get_ticks_msec()   # 頼むだけなら、一度描けばよい
 	return true
 
-# まだ行かない所 (at、世界の座標) で見える物を、先に頼んでおく。地図で指している間に、毎コマ呼ぶ
+# まだ行かない所 (at、世界の座標) で見える物を、先に頼んでおく。地図で指している間に、毎コマ呼ぶ。見える物を集めるのは、行き先が変わった時だけ
+var _bound := Vector3.INF; var _wish := []   # その行き先 / そこで見える物の、まだ頼んでいない描き方
 func soon(cam: Camera3D, p: Planet, at: Vector3) -> void:
-	_wane(); _gather(p, at); if is_instance_valid(_plate) or not _held.has(p): return
-	var keys := []; for h: Array in _held[p][1]: if _look(p, h[3], h[4], at) > SPECK: keys.append_array(h[2])
-	_ask(cam, _wanting(keys.filter(func(k): return not _made.has(k))).slice(0, 1))
-func _wane() -> void:   # 描き終わった板を片づける
+	if at != _bound:
+		_bound = at; _wish = []; _gather(p, at)
+		if _held.has(p): for h: Array in _held[p][1]: if _look(p, h[3], h[4], at) > SPECK: _wish.append_array(h[2])
+	if _wish.is_empty() or is_instance_valid(_plate): return
+	_wish = _wanting(_wish).filter(func(k: Array) -> bool: return not _made.has(k)); _ask(cam, _wish.slice(0, 1))
+static func asking() -> bool: return is_instance_valid(_plate)   # 板を描いている間か
+func _wane() -> void:   # 描き終わった板を片づける。毎コマ呼ぶ
 	if is_instance_valid(_plate): _shown += 1; if _shown > 3: _plate.queue_free()
 
 # 始まりに必ず使う分 (空、遠くで光る物) は、読み込みの画面の下で描かれる初めの一コマに、まとめて描く。始まってから作ると、最初の6秒に短い停止が並ぶ。元の文は先に頼んである (web/first.gz) ので、読み込みは延びない
@@ -156,5 +161,5 @@ func _board(k: Array) -> GeometryInstance3D:
 	var quad := QuadMesh.new()
 	var n: GeometryInstance3D = Shape.speck(quad) if k[-1] else MeshInstance3D.new()
 	if not k[-1]: n.mesh = quad
-	n.material_override = _todo[k][0]; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.transform = Transform3D(Basis.from_scale(Vector3.ONE * (1.0 if k[-1] else 1e-5)), Vector3(0, 0, -FAR))
+	n.material_override = _todo[k][0]; n.layers |= LAYER; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.transform = Transform3D(Basis.from_scale(Vector3.ONE * (1.0 if k[-1] else 1e-5)), Vector3(0, 0, -FAR))
 	return n
