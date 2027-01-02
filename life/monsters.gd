@@ -126,7 +126,7 @@ func fallen(key: String, inside := false) -> bool: return _back.has(key) and (in
 const SOON := 2500.0; const DOOR := 65.0   # 支度を頼む近さ / 支度が済まなくても番人を出す近さ。石室の中にいるので、外からはほとんど見えない。鳥は 5 秒ほどで来るので、間に合わないことがある
 func _hall(k: String) -> Array:   # 支度の前に星を離れてもよいように、遺構そのものには触れない
 	var ivy := func() -> Node3D: var n := MeshInstance3D.new(); n.material_override = Flora.woodland(Color.BLACK); n.mesh = Flora._cards([[Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3.BACK, Color.WHITE]], n.material_override)[0]; return n
-	return Prewarm.steps(Ward.new.bind(g, null, g, k, "")) + Prewarm.steps(ivy).filter(func(s): return s[0].ends_with(" 影"))
+	return Prewarm.steps(Ward.new.bind(g, null, g, k, "")) + Prewarm.steps(ivy).filter(func(s): return s[0].ends_with(" 影")) + (Prewarm.steps(Intro.SCENES[Music.GUARD[k]].kit) if Intro.SCENES.has(Music.GUARD[k]) else [])
 
 # 遺構の輪の中心に、番人が像のように眠っている。近づくか打つと目を覚ます
 func _wards(p: Planet, me: Vector3, dt: float) -> void:
@@ -261,7 +261,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		f.foot = foot
 		if f.dying > f.gone or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.asleep:
-			if f.pos.distance_to(me) > Ward.NOTICE and f.hp >= f.row[5]: f.tick(p, f.pos + f.fwd, 0); continue
+			if f.debut or f.pos.distance_to(me) > Ward.NOTICE and f.hp >= f.row[5]: f.tick(p, f.pos + f.fwd, 0); continue
 			f.asleep = false; g.hud.say("遺構の番人が目を覚ました", 4); g.shake = maxf(g.shake, 1.2); Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, f.pos.normalized())
 		else:
 			f.tick(p, me, dt)
@@ -277,7 +277,7 @@ const WEAK := {"titan": Arcana.VOID, "massif": Arcana.MOON, "peel": Arcana.FIRE,
 const LEFT := .1
 # by は何回目に唱えた技か、crush は番人の殻を一度の当たりで砕く重い技か (crush は番人だけが使う)、fell は無傷の山の巨体も一度で倒す技か
 func _hit(f: Foe, dmg: float, by := -1, crush := false, fell := false) -> void:
-	if f.dying >= 0: return
+	if f.dying >= 0 or f.debut or g.intro.on: return
 	var keen := false; var fresh := f.hurt <= 0   # 弱点に入ったか / 続けざまの当たりではないか
 	if g.magic.imbue > 0 and WEAK.get(f.row[1]) == g.magic._tint:
 		dmg *= 1.5; keen = true

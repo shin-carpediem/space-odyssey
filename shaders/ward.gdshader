@@ -34,6 +34,8 @@ void fragment(){
 	if(blade){ c=vec3(0.30,0.33,0.38)*(0.6+0.6*grain); ro=0.3; } // 降ってくる刃は、錆びずに白く光る
 	if(!raw){ c*=1.0-0.75*COLOR.b; c=mix(c,c*0.25,COLOR.g); }
 	if(mark){ c=hot*0.012; em=mix(hot,white,clamp(heat*0.18,0.0,0.6))*heat*0.8; }
+	if(mark&&kind==1){ float d=p.y<1.7?abs(p.y-1.5)/0.05:length(vec2(p.x/0.055,(p.y-1.98)/0.23)), fire=heat/(1.0+heat*0.45); ro=0.9; sp=0.0; // 氷の番兵の目と帯 (形は creatures/make.py の prism)。縁は暗く、氷の奥で火がともる
+		em=mix(hot*0.55,white,smoothstep(0.55,0.0,d)*0.5)*fire*(0.02+1.5*pow(smoothstep(1.0,0.0,d),1.8))*(0.75+0.5*vnoise(p*14.0+vec3(0.0,TIME*0.5,0.0))); }
 	else if(raw){ if(!blade){ ro=0.95; sp=0.1; } float w=abs(fbm(p*7.0)-0.5)*2.0; em=hot*heat*(smoothstep(4.5,0.5,q.y+wide*2.0)*(0.05+0.8*smoothstep(0.05,0.0,w))); } // 床から突き出た根もとだけが、まだ熱い
 	else{
 		vec3 s=shard(p*3.4); float rank=s.y*0.55+s.z*0.42; float gone=broken<0.5?-1.0:broken<1.5?0.50:broken<2.5?0.86:9.0;
