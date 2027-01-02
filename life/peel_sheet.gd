@@ -30,15 +30,18 @@ class Land:
 
 var land: Land; var size: Vector4; var bow: Vector4; var huge: bool
 var run := 0.0; var tm := 0.0; var low := 1.0   # 進んだ道のり / うねりの時計 / 0 立っている 〜 1 草原
-var tears: Array[Vector4] = []; var mats: Array[ShaderMaterial] = []
+var tears: Array[Vector4] = []; var mats: Array[ShaderMaterial] = []; var wood: Array[ShaderMaterial] = []; var _said := {}   # 自分の材質 / 乗せている木の材質 / 渡した値
 
 func _init(form: Dictionary) -> void:
 	size = form.size; bow = form.bow; huge = size.z > .5; var box := AABB(Vector3(-240, -90, -380), Vector3(480, 260, 900)) if huge else AABB(Vector3(-60, -90, -60), Vector3(120, 180, 600)); var twigs := _rip()
-	var own := [_part("peel", _grid(320 if huge else 110, 148 if huge else 78), {"rows": Vector4(84, 9, 12, 40) if huge else Vector4(44, 7, 6, 18)}, true)]
-	if huge: own += [_part("peel_body", _grid(160, 30)), _part("peel", Fx._keep("peel_roots", _roots), {"what": 4}, true), _many("peel_tuft", "peel_tufts", _tuft, _sown.bind(6000)), _many("peel_bits", "peel_bits", _clod, _spilt), _many("peel_dust", "peel_dust", _card, _puffs)]
+	var own := [_part("peel", _grid(240, 112), {"rows": Vector4(64, 7, 8, 30)}), _shade()] if huge else [_part("peel", _grid(110, 78), {"rows": Vector4(44, 7, 6, 18)}, true)]
+	if huge: own += [_part("peel_body", _grid(160, 30)), _part("peel", Fx._keep("peel_roots", _roots), {"what": 4}), _many("peel_tuft", "peel_tufts", _tuft, _sown.bind(3600)), _many("peel_bits", "peel_bits", _clod, _spilt), _many("peel_dust", "peel_dust", _card, _puffs)]
 	else: own += [_part("peel", _grid(13, 500), {"what": 5}), _path(), _many("peel_tuft", "peel_tufts_few", _tuft, _sown.bind(1600)), _many("peel_bits", "peel_stones", _clod, _rolled), _many("peel_dust", "peel_plumes", _card, _plumes)]
 	for o: GeometryInstance3D in own: o.custom_aabb = box; add_child(o); mats.append(o.material_override)
 	for q in [["size", size], ["bow", bow], ["tears", tears], ["twigs", twigs]]: put(q[0], q[1])
+func _shade() -> MeshInstance3D:   # 影だけは、粗い網で落とす。支度 (Prewarm) で別の並びと数えられるよう、名の違う板にする
+	var m := Fx._keep("peel_shade", func(): var q := QuadMesh.new(); q.orientation = PlaneMesh.FACE_Y; q.size = Vector2.ONE; q.subdivide_width = 79; q.subdivide_depth = 54; return q)
+	var o := _part("peel", m, {"rows": Vector4(30, 3, 5, 14)}); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; return o
 func _part(shader: String, mesh: Mesh, params := {}, shade := false) -> MeshInstance3D:
 	var o := MeshInstance3D.new(); o.mesh = mesh; o.material_override = Shape.shader(shader, params); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shade else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return o
 func _many(shader: String, key: String, mesh: Callable, spots: Callable) -> MultiMeshInstance3D:
@@ -50,10 +53,12 @@ func _many(shader: String, key: String, mesh: Callable, spots: Callable) -> Mult
 		mm.buffer = buf; return mm); return o
 
 func _path() -> MultiMeshInstance3D: var o := _many("peel_dust", "peel_path", func(): return PlaneMesh.new(), func(): return PackedColorArray([Color.WHITE])); o.multimesh.mesh = _grid(16, 90); o.material_override.set_shader_parameter("path", true); return o
-func put(k: String, v: Variant) -> void: for m in mats: m.set_shader_parameter(k, v)
+func put(k: String, v: Variant) -> void:
+	_said[k] = v; for m in mats + wood: m.set_shader_parameter(k, v)
+func join(m: ShaderMaterial) -> void: wood.append(m); for k: String in _said: m.set_shader_parameter(k, _said[k])
 func lay(on: Land) -> void:   # この土地に載せる
 	land = on; transform = Transform3D(Basis(on.side, on.up, on.fwd), on.up * on.base); put("land", on.tex()); put("lay", Vector4(on.from.x, on.from.y, on.step, on.base)); put("frame", transform.basis)
-	for k: String in ["c_low", "c_mid", "R", "amp", "sea", "tex", "ground"]: put(k, on.p.mat.get_shader_parameter(k))   # 芝は、まわりの地面と同じ色 (shaders/meadow.gdshaderinc)
+	for k: String in ["c_low", "c_mid", "R", "amp", "sea", "tex", "ground"]: for m in mats: m.set_shader_parameter(k, on.p.mat.get_shader_parameter(k))   # 芝は、まわりの地面と同じ色 (shaders/meadow.gdshaderinc)
 	var c := Beasts.soils(on.p, on.up); var l := func(q: Color) -> Vector3: return Vector3(pow(q.r, 2.2), pow(q.g, 2.2), pow(q.b, 2.2))
 	put("turf", l.call(c[2]) * .78); put("loam", l.call(c[0]) * .62); put("clay", l.call(c[0].lerp(c[1], .45)) * .9)
 func pose() -> void: visible = low < 1 or not huge; for q in [["run", run], ["tm", fposmod(tm, TAU / .8 * 1000)], ["low", low]]: put(q[0], q[1])
@@ -70,13 +75,14 @@ func foot(s: float) -> float: return lead(s) + rad(s)   # 面が地面から立�
 func prof(s: float, r: float, z: float, a: float, off := 0.0) -> Vector2:   # めくれた面の断面 [前, 高さ]
 	var q := r * (1 - .38 * maxf(0, a - PI / 2) / 1.2); var e := sag(s)
 	return Vector2(z + r - cos(a) * (q + off) * .92 + e * r * .8 * smoothstep(-.6, 1.4, a), (2 * r - q + sin(a) * (q + off)) * (1 - .88 * e) * (1 - calm()) - 4 * calm())
-func tail(r: float) -> float: return bow.z + (bow.w + .9) * r
-func back(s: float, r: float, z: float, w: float) -> Vector2: return Vector2(z + .9 * r - w * tail(r), (2 * r + .75 * clampf(r * .2, .5 * size.z, 7 * size.z)) * (1 - .88 * sag(s)) * (1 - calm()) * (1 - smoothstep(0, 1, pow(w, .8))))
+func fore(s: float, r: float) -> float: return r * (.9 + .8 * sag(s))
+func tail(s: float, r: float) -> float: return bow.z + bow.w * r + fore(s, r)
+func back(s: float, r: float, z: float, w: float) -> Vector2: return Vector2(z + fore(s, r) - w * tail(s, r), (2 * r + .75 * clampf(r * .2, .5 * size.z, 7 * size.z)) * (1 - .88 * sag(s)) * (1 - calm()) * (1 - smoothstep(0, 1, pow(w, .8))))
 
 # 星の上の点から、めくれた面、巻いた縁、裂け目の奥、背中までの、いちばん近い隔たり。体の中なら 0
 func gap(pos: Vector3) -> float:
 	var q := land.local(pos); var s := clampf(q.x, -size.x * .95, size.x * .95); var r := rad(s); var z := lead(s); var here := Vector2(q.z, q.y); var best := INF
-	var w := (z + .9 * r - q.z) / tail(r); var top := back(s, r, z, clampf(w, 0, 1)).y; if w > 0 and w < 1: best = absf(q.y - top)
+	var w := (z + fore(s, r) - q.z) / tail(s, r); var top := back(s, r, z, clampf(w, 0, 1)).y; if w > 0 and w < 1: best = absf(q.y - top)
 	if w > 0 and w < 1 and q.y < top and q.z < prof(s, r, z, clampf(asin(clampf((q.y - r) / r, -1, 1)), -1.5, 1.5)).x: best = 0
 	for a: float in [-1.5, -1.0, -.5, 0.0, .5, 1.0, 1.5, 2.1]: best = minf(best, here.distance_to(prof(s, r, z, a)))
 	for k: float in [.15, .5, 1.0]: best = minf(best, here.distance_to(back(s, r, z, k)))
@@ -99,7 +105,7 @@ func _rip() -> Array[Vector4]:
 static func _dice() -> RandomNumberGenerator: var g := RandomNumberGenerator.new(); g.seed = 7; return g
 static func _tuft() -> Mesh:
 	var g := _dice(); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 10:
+	for i in 7:
 		var a := g.randf() * TAU; var o := Vector3(g.randfn(), 0, g.randfn()) * .32; var w := Vector3(cos(a), 0, sin(a)) * .03
 		for v: Vector3 in [o - w, o + Vector3(g.randfn() * .12, g.randf_range(.3, .8), g.randfn() * .12), o + w]: st.add_vertex(v)
 	st.generate_normals(); return st.commit()

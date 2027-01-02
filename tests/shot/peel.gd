@@ -52,17 +52,20 @@ func fall() -> void:
 	for i in 8: await t.until(func(): return not is_instance_valid(f) or f.dying > .8 + i * 1.25, 12); await snap("倒れる_%d" % (i + 1), 14, f_z() + 150, 16, home.at(0, 0, 22))
 func hits() -> void:
 	await rise(20, f_z() + 190); f.hp = 1e6
-	for n in t.arg("SPELLS", "次元断裂,蒼穹貫光,暗黒太陽崩壊").split(","): await t.look(f.heart()); await t.cast(n); for i in 4: await t.secs(.7); await t.shot("技_%s_%d" % [n, i + 1])
+	for n in t.arg("SPELLS", "次元断裂,光矢奔流,暗黒太陽崩壊").split(","): await t.look(f.heart()); await t.cast(n); for i in 4: await t.secs(.7); await t.shot("技_%s_%d" % [n, i + 1])
 
-# 重さ。同じ場面で、いない・待機・前ぶれと波を交互に出して比べる (UNCAP=1)
+# 重さ。同じ場面で、いない・待機・攻撃中を交互に出して比べ、山の巨体とも並べる (UNCAP=1)。山の攻めは地形を変えるので、後に測る
 func cost() -> void:
-	var ms := {}; var calls := {}
-	for r in 4: for k in ["いない", "待機", "攻め"]:
-		if k == "いない": t.g.monsters.clear(); await t.stand(home.at(20, 170, 0)); await t.look(home.at(0, 30, 25)); await t.secs(1.5)
+	var ms := {}; var calls := {}; var mo := t.g.monsters; var hill := home.at(0, -700, 0)
+	for k: String in ["いない", "待機", "攻撃中", "いない", "待機", "攻撃中", "いない", "待機", "攻撃中", "山 いない", "山 待機", "山 攻撃中", "山 いない", "山 待機", "山 攻撃中"]:
+		mo.busy = 0; mo.rest = 0
+		if k.ends_with("いない"): mo.clear(); await t.stand(home.at(20, 170, 0)); await t.look(home.at(0, 30, 25)); await t.secs(1.5)
 		elif k == "待機":
-			f = t.g.monsters.spawn(p, Peel.KIND, home.up * home.base, home.fwd); f.slam = 1e9; f.held = 1e9; f.tick(p, t.here(), 8); await t.secs(2)
-		else: f.held = 0; f.slam = -1; f.act = "rest"; f._t = 0; t.g.monsters.busy = 0; t.g.monsters.rest = 0; await t.until(func(): return f.act == "aim" and f._t > 3, 12); await t.look(home.at(0, 30, 25))
-		await sample(ms.get_or_add(k, []), 3.0 if k != "攻め" else 7.0); calls[k] = [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]
+			f = mo.spawn(p, Peel.KIND, home.up * home.base, home.fwd); f.slam = 1e9; f.held = 1e9; f.tick(p, t.here(), 8); await t.secs(2)
+		elif k == "攻撃中": f.held = 0; f.slam = -1; f.act = "rest"; f._t = 0; await t.until(func(): return f.act == "aim" and f._t > 3, 12); await t.look(home.at(0, 30, 25))
+		elif k == "山 待機": var v := mo.spawn(p, Monsters.VAST, hill, home.fwd); v.rise = 0; v.slam = 1e9; v.held = 1e9; await t.secs(2)
+		else: mo.list[0].held = 0; mo.list[0].slam = -1; t.check(await t.until(func(): return mo.list[0].brace > 0, 6), "山が攻める"); await t.look(home.at(0, 30, 25))
+		await sample(ms.get_or_add(k, []), 7.0 if k.ends_with("攻撃中") else 3.0); calls[k] = [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]
 	for k in ms: var a: Array = ms[k]; a.sort(); print("WEIGHT %s: 中央 %.2f ms / 速い側4分の1 %.2f / 平均 %.2f / 最長 %.1f / 描く回数と三角 %s / %d コマ / 計 1 秒" % [k, a[a.size() / 2], a[a.size() / 4], a.reduce(func(x, y): return x + y, 0.0) / a.size(), a[-1], calls[k], a.size()])
 func sample(to: Array, sec: float) -> void:
 	var last := Time.get_ticks_usec(); var end := last + sec * 1e6
@@ -77,4 +80,25 @@ func hitch() -> void:
 func longest(k: String, done: Callable, most: float) -> void:
 	var ms := []; var from := Time.get_ticks_msec()
 	while not done.call() and Time.get_ticks_msec() - from < most * 1000: await sample(ms, .01)
+	if ms.is_empty(): return
 	ms.sort(); print("HITCH %s: 最長 %s ms / 中央 %.1f / %d コマ / 計 %d 秒" % [k, ms.slice(-4).map(func(x): return int(x)), ms[ms.size() / 2], ms.size(), (Time.get_ticks_msec() - from) / 1000])
+
+# どの部品が重いか。待機のまま、一つずつ外して比べる (UNCAP=1)
+func parts() -> void:
+	await t.stand(home.at(20, 170, 0)); f = t.g.monsters.spawn(p, Peel.KIND, home.up * home.base, home.fwd); f.slam = 1e9; f.held = 1e9; f.tick(p, t.here(), 8); await t.look(home.at(0, 30, 25)); await t.secs(4)
+	var own := f.sheet.get_children(); var names := ["面", "影の網", "体", "根", "株", "土くれ", "土ぼこり"]; var cast := own.map(func(o): return o.cast_shadow); var ms := {}; var packs := func(on: bool) -> void: for k in f._packs: f._packs[k][0].visible = on
+	for r in 4: for k: String in ["全部", "影なし", "運ぶ計算なし", "木の写しなし"] + names:
+		var kept := f._riders
+		match k:
+			"影なし": own[1].visible = false
+			"運ぶ計算なし": f._riders = []
+			"木の写しなし": packs.call(false)
+		if k in names: own[names.find(k)].visible = false
+		await t.frames(8); await sample(ms.get_or_add(k, []), 1.0)
+		for i in own.size(): own[i].visible = true; own[i].cast_shadow = cast[i]
+		f._riders = kept; packs.call(true)
+	var base := 0.0
+	for k in ms: var a: Array = ms[k]; a.sort(); base = base if base > 0 else a[a.size() / 2]; print("WEIGHT %s: 中央 %.2f ms (差 %.2f) / 計 1 秒" % [k, a[a.size() / 2], base - a[a.size() / 2]])
+	var n := 0; var from := Time.get_ticks_usec()
+	while n < 200: n += 1; f.tick(p, t.here(), .016)
+	print("WEIGHT 動かす計算 1 コマ %.2f ms / 木と岩 %d / 計 1 秒" % [(Time.get_ticks_usec() - from) / 200000.0, f._riders.size()])
