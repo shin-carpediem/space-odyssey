@@ -25,7 +25,7 @@ func meets(earth: Planet) -> void:
 	title = "現れるもの"; var mo := g.monsters; mo.rare = 0; await land(earth, meadow(earth, Planet.latlon(50, 60))); var done := 0
 	for i in 3000:
 		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); if done >= 60: break
-		if earth.height(d) < earth.sea + 6 or earth.in_city(d, 30) or earth.ruin_near(d * earth.R, 700): continue
+		if earth.height(d) < earth.sea + 6 or earth.in_city(d, 30) or earth.ruin_near(d * earth.R, 700) or earth.dwellers.any(func(q): return q[0].mouth.distance_to(d * earth.R) < 500): continue   # 洞窟の主は、いつもそこにいる
 		mo.clear(); mo.ripe = Haunts.pick(earth, d); mo.wait = -1; mo.tick(earth, d * (earth.R + earth.ground(d)), 0.0); if mo.list.is_empty(): continue
 		done += 1; var f: Monsters.Foe = mo.list[0]; var k: String = f.form if f.form != "" else f.kind; var far := f.pos.distance_to(d * (earth.R + earth.ground(d)))
 		if mo.list.size() != 1 or not Haunts.here(earth, d, k) or far < (200 if f.kind == Monsters.BOSS else 120): check(false, "%s に %s が %.0f m" % [Haunts.place(earth, d), k, far])

@@ -134,6 +134,9 @@ void fragment(){
 		vec2 l=smoothstep(w*2.0,w,d)*min(vec2(0.007)/w,1.0); float line=max(l.x,l.y);
 		float flat_=n.y>0.98&&length(fwidth(n))<0.02*length(fwidth(p))?1.0:0.0, here=smoothstep(170.0,40.0,dist)*mix(1.0,flat_,step(0.5,inlay.y)); c*=1.0+hash13(vec3(id,4.0))*0.8*here; ro=clamp(rough+(0.10+0.34*hash13(vec3(id,5.0))+(wear-0.5)*0.2)*here,0.05,1.0); // 遠くでは、升も線も消えて、ただの黒
 		stars=mix(vec3(0.10,0.11,0.17),hue,0.08*(1.0-inlay.y))*(1.0-0.7*inlay.y)*here*(0.008+0.11*edge)*(0.6+0.8*wear)*(0.6+0.8*hash13(vec3(id,6.0)))+hue*line*0.15*here;
+	}else if(kind==14){ // 砂丘: 風の筋。足もとの細かな波と、遠くからも見える太い帯。切り立つ風下の面は、色が沈む
+		float bend=vnoise(p*0.05)*9.0+vnoise(p*0.35)*1.6; float fine=sin((p.x*0.8+p.z*0.6)*9.0+p.y*3.0+bend*2.2), band=vnoise(vec3(p.x*0.12+bend*0.25,p.y*0.55,p.z*0.12)); float steep=smoothstep(0.93,0.74,n.y);
+		c*=mix(0.78,1.14,band)*mix(1.0,0.86+0.14*fine,near)*mix(1.0,0.74,steep); c=mix(c,c*vec3(1.0,0.90,0.78),smoothstep(0.35,0.75,g)*0.6); h=fine*0.012*near+band*0.25*mid; ro=0.95;
 	}else if(kind==13){ // 繊維は縦に通る。立った面では長い筋、上を向いた面では細かな木口になる
 		vec3 s=vec3(p.x,p.y*0.045,p.z); float fine=smoothstep(10.0,3.0,dist), slab=vnoise(s*11.0+2.0), thread=vnoise(s*42.0), hair=fine>0.0?vnoise(s*130.0):0.5;
 		c*=mix(0.85,1.12,g)*mix(1.0,0.5+0.95*slab,mid)*mix(1.0,0.32+1.3*thread,near)*mix(1.0,0.72+0.56*hair,fine); h=(slab*0.03+thread*0.012)*near+hair*0.003*fine; ro=0.92;
