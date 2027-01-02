@@ -95,6 +95,7 @@ func _snap() -> void:
 	var r := _rect(); var was := pick; var all := r.expand(_shut_button()); at = at.clamp(all.position, all.end); pick = -1; var best := 46.0 if Controls.touch else 20.0
 	for i in _spots.size(): var far := at.distance_to(_spots[i]); if far < best: best = far; pick = i
 	if pick < 0 or pick != was: _land = []; _rest = 0
+	if pick != was or not aimed: _dots.queue_redraw()
 	_ring = _spots[pick] if pick >= 0 else at; _hand.queue_redraw()
 func _steer(dt: float) -> void:
 	if _held and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and OS.has_feature("web"): close(); return   # ブラウザの ESC は、マウスを放すだけ
@@ -132,8 +133,8 @@ func _input(ev: InputEvent) -> void:
 func _lay() -> void:
 	var r := _rect(); _map.position = r.position; _map.size = r.size
 	for m: Array in marks: _spots.append(_put(m[2]))
-	_dot = 6.2 if Controls.touch else 3.5   # いちばん近い二つも、くっつかない大きさまで
-	for i in _spots.size(): for j in i: _dot = minf(_dot, _spots[i].distance_to(_spots[j]) / 2 - 1)
+	_dot = 6.2   # いちばん近い二つも、くっつかない大きさまで
+	for i in _spots.size(): for j in i: _dot = minf(_dot, (_spots[i].distance_to(_spots[j]) - 2) / (_wide(i) + _wide(j)))
 	_dots.queue_redraw()
 
 # 自分の印の場所: 下の印を隠さないように、少し脇へ寄せる
@@ -147,7 +148,23 @@ func _big() -> Rect2:   # 選んだ印の、大きな名の場所。上、下、
 		var b := Rect2(q + o, Vector2(w, 32)); b.position.x = clampf(b.position.x, room.position.x, room.end.x - w) if absf(o.y) > 20 else b.position.x
 		var hid := float(all.filter(func(m: Vector2) -> bool: return b.grow(4).has_point(m)).size()) + (0 if room.encloses(b) else 100); if hid < least: least = hid; best = b
 	return best
-func _draw_dots() -> void: for q: Vector2 in _spots: Hud.disc(_dots, q, _dot, Color(1, 1, 1, .8))
+func _wide(i: int) -> float: return 1.3 if marks[i][0] == Kind.CITY else 1.0   # 街の点は、少し大きい
+var _tags := {}              # いま出している街の名の場所
+func _draw_dots() -> void:
+	_tags.clear(); for i in _spots.size(): Hud.disc(_dots, _spots[i], _dot * _wide(i), Color(1, 1, 1, .8))
+	var big := _big() if pick >= 0 and aimed else Rect2()   # 選んだ所の名に重なる間は、出さない
+	for i in marks.size():
+		if marks[i][0] != Kind.CITY or i == pick and aimed: continue
+		var box := _tag(i); if box.intersects(big): continue
+		_tags[i] = box; g.hud.text(_dots, box.position + Vector2(2, _small() * .95), marks[i][1], _small(), Color(1, 1, 1, .6), false, false)
+# 街の名だけは、どこなのかの手がかりに、いつも小さく薄く出す。右、左、下、上のうち、点にいちばん重ならない側
+func _small() -> int: return 20 if Controls.touch else 16
+func _tag(i: int) -> Rect2:
+	var q: Vector2 = _spots[i]; var w: float = g.hud.width(marks[i][1], _small()) + 4; var tall := _small() * 1.3; var best := Rect2(); var least := INF; var off := _dot * 1.3 + 4
+	for o: Vector2 in [Vector2(off, -tall / 2), Vector2(-off - w, -tall / 2), Vector2(-w / 2, off), Vector2(-w / 2, -off - tall)]:
+		var b := Rect2(q + o, Vector2(w, tall)); var hid := float(_spots.filter(func(m: Vector2) -> bool: return b.grow(_dot).has_point(m)).size()) + (0 if get_rect().encloses(b) else 100)
+		if hid < least: least = hid; best = b
+	return best
 
 func _draw_hand() -> void:
 	var d := _here(); var face: Vector3 = g.walker.facing if g.on_foot() else -g.bird.basis.z; var on := (_put((d + face.slide(d).normalized() * .02).normalized()) - _put(d)).normalized() * 9 * _z(); var side := on.orthogonal() * .72; var me := _me()
