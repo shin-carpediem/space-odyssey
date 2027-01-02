@@ -29,15 +29,20 @@ func into(pos: Vector3) -> float:
 # pos で放った、半径 r の技がかかる壁と床。道のまん中から見える所だけなので、岩の外の面は入らない。狙った所を先に、近い順に MARKS か所まで
 const MARKS := 3
 func marks(rocks: Footing, pos: Vector3, r: float) -> Array[Vector3]:
-	var l := node.transform.affine_inverse() * pos; var mid := _at(0)
-	for i in path.size() - 1: var q := Geometry3D.get_closest_point_to_segment(l, _at(i), _at(i + 1)); if q.distance_to(l) < mid.distance_to(l): mid = q
-	var from := node.transform * mid; var up := from.normalized(); var x := out.slide(up).normalized(); var ways: Array[Vector3] = [-up, up]; var found: Array[Vector3] = []
+	var from := _mid_at(pos); var up := from.normalized(); var x := out.slide(up).normalized(); var ways: Array[Vector3] = [-up, up]; var found: Array[Vector3] = []
 	if from.distance_to(pos) > .5: ways.append((pos - from).normalized())
 	for i in 12: ways.append((x.rotated(up, i * TAU / 12) + up * .35 * (i % 3 - 1)).normalized())
 	for w in ways:
 		var far := rocks.reach(from, w, _wide); var q := from + w * far
 		if far < _wide and q.distance_to(pos) < r and into(q) >= 0: found.append(q)
 	found.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(pos) < b.distance_to(pos)); return found.slice(0, MARKS)
+# 道のいちばん近い所から見て、pos が岩の向こうか
+func over(rocks: Footing, pos: Vector3) -> bool:
+	var from := _mid_at(pos); var to := pos - from; return rocks.reach(from, to.normalized(), to.length()) < to.length() - .5
+func _mid_at(pos: Vector3) -> Vector3:   # 道のまん中の、pos にいちばん近い所。星の座標
+	var l := node.transform.affine_inverse() * pos; var mid := _at(0)
+	for i in path.size() - 1: var q := Geometry3D.get_closest_point_to_segment(l, _at(i), _at(i + 1)); if q.distance_to(l) < mid.distance_to(l): mid = q
+	return node.transform * mid
 # 入口から道なりに s m 奥の、道のまん中。いちばん奥より先は、いちばん奥。星の座標
 func along(s: float) -> Vector3:
 	for i in path.size() - 1:
