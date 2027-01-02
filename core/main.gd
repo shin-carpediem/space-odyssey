@@ -317,10 +317,10 @@ func _input(ev: InputEvent) -> void:
 	elif ev.is_action_pressed("help"): hud.toggle_help()
 	elif ev.is_action_pressed("spell_next"): magic.choose(magic.current.school)
 	elif ev.is_action_pressed("spell_prev"): magic.choose(magic.current.school, -1)
-	elif ev.is_action_pressed("school_next"): magic.choose((magic.current.school + 1) % Magic.SCHOOLS.size())
-	elif ev.is_action_pressed("school_prev"): magic.choose(posmod(magic.current.school - 1, Magic.SCHOOLS.size()))
+	elif ev.is_action_pressed("school_next"): magic.choose((magic.current.school + 1) % Magic.SCHOOLS)
+	elif ev.is_action_pressed("school_prev"): magic.choose(posmod(magic.current.school - 1, Magic.SCHOOLS))
 	else:
-		for i in Magic.SCHOOLS.size(): if ev.is_action_pressed("school_%d" % (i + 1)): magic.choose(i)
+		for i in Magic.SCHOOLS: if ev.is_action_pressed("school_%d" % (i + 1)): magic.choose(i)
 
 
 func _exit_tree() -> void: resume.close()
