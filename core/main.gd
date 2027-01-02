@@ -212,7 +212,7 @@ func _land() -> void: var why := bird.sink(near); if why: hud.say(why, 3)
 # 背から降りて、振り返る。全身が見える所まで離れると、鳥は飛び去る
 func _alight(p: Planet, foot: Vector3, fwd: Vector3) -> void:
 	mode = Mode.TWEEN; bird.settle(p, foot, fwd); var up := foot.normalized(); var side := fwd.cross(up)
-	var outs := [side, -side, fwd, -fwd].map(func(s: Vector3) -> Vector3: return p.push_out(foot + s * 13 + up, 1).normalized())
+	var outs := range(12).map(func(i: int) -> Vector3: return p.push_out(foot + [side, -side, fwd, -fwd][i % 4] * [13, 8, 5][i / 4] + up, 1).normalized())   # 細い柱の頂では、近くに降ろす
 	var fall := func(d: Vector3) -> float: return absf(p.R + p.deck(d, foot.length() + 2) - foot.length())
 	var out: Vector3 = outs[0] if not p.crags(foot).close(foot) and not p.crags(foot).beside(foot, 14) else outs.reduce(func(a, b): return b if fall.call(b) < fall.call(a) - .5 else a)   # 岩の上では、段差のない側へ降りる
 	var at := out * (p.R + p.deck(out, foot.length() + 2)); walker.place(p.position + at, (foot - at).slide(out).normalized()); walker.pitch = .16
@@ -251,6 +251,7 @@ func _walk(dt: float) -> void:
 	alt = 0
 	walker.step(near, mouse, Controls.move(), Controls.on("boost"), Controls.on("jump"), dt)
 	if near.lumen: near.lumen.carry(self, dt)
+	if near.aloft: near.aloft.carry(self, dt)
 	cam.transform = walker.eye(near)
 	cam.fov = lerpf(cam.fov, 75 + 16 * clampf((walker.vel.length() - 12) / 40, 0, 1), 1 - exp(-8 * dt))   # 駆け抜けるとき、視界が広がって速さが出る
 
