@@ -68,7 +68,7 @@ static func _tune(v: Vector2) -> Vector2: return v * Settings.look * Vector2(1, 
 static func guide(walking: bool) -> Array:
 	var a := ["×", "△", "L1", "R1", "L2", "R2", "OPTIONS"] if sony else ["A", "Y", "LB", "RB", "LT", "RT", "MENU"]
 	var o := []
-	if touch or phone: return ["左側をなぞる 移動 / 右側をなぞる 視点 ・ 走 走る・力いっぱい羽ばたく", "技 唱える ・ 跳 ジャンプ/噴射 ・ 避 回避", "F 話す・鳥から降りる ・ 左上の絵に触れる 魔法を選ぶ", "≡ 設定 ・ 説 説明を出す・隠す ・ 地球の印 行きたい所へ移る" + (" ・ 鳥 大きな鳥に乗る" if walking else "")]
+	if touch or phone: return ["左側をなぞる 移動 / 右側をなぞる 視点 ・ 走 走る・力いっぱい羽ばたく", "技 唱える ・ 跳 ジャンプ/噴射 ・ 避 回避", ("話 そばの住人と話す" if walking else "降 鳥から降りる ・ 飛 また飛ぶ") + " ・ 左上の絵に触れる 魔法を選ぶ", "≡ 設定 ・ 説 説明を出す・隠す ・ 地球の印 行きたい所へ移る" + (" ・ 鳥 大きな鳥に乗る" if walking else "")]
 	if walking: o = ["左スティック 移動 / 右スティック 視点", a[4] + " 走る(水の上も) ・ " + a[0] + " ジャンプ/噴射 ・ " + ("○" if sony else "B") + " 回避", "[F] 話す ・ " + a[1] + " 大きな鳥に乗る"] if pad else ["WASD・矢印キー 移動 / マウス 視点", "Shift 走る(水の上も) ・ Space ジャンプ/噴射 ・ E 回避", "F 話す ・ V 大きな鳥に乗る"]
 	else: o = ["右スティック 向き / 左スティック 左右 傾いて回る", "左スティック 上 進む ・ 下 その場で羽ばたく", "%s 力いっぱい羽ばたく" % a[4], "[F] 降りる"] if pad else ["マウス 向き / A D・← → 傾いて回る", "W・↑ 進む ・ S・↓ その場で羽ばたく", "Shift 力いっぱい羽ばたく", "F 降りる"]
 	o.append_array(["十字キー 魔法を選ぶ ・ %s 唱える" % a[3], "%s 地図 (行きたい所へ移る)" % ("CREATE" if sony else "VIEW"), "%s 設定 ・ %s 説明を出す・隠す" % [a[6], a[2]]] if pad else ["1〜3 / ホイール 魔法を選ぶ ・ Q / 右クリック 唱える", "M 地図 (行きたい所へ移る)", "ESC 設定 ・ H 説明を出す・隠す"])

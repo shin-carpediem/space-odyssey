@@ -106,7 +106,7 @@ func touching() -> void:
 	for big in [1.0, 1.25]:   # 文字の大きさが、ふつうの時と、いちばん大きい時
 		Settings.text = big; Settings.apply(); await frames(3)
 		for mode in [Game.Mode.WALK, Game.Mode.FLY]:
-			g.mode = mode; var all := pads._buttons(); g.mode = mode0
+			g.mode = mode; var was := pads._word; pads._word = "降"; var all := pads._buttons(); pads._word = was; g.mode = mode0
 			for i in all.size(): for j in i: check(all[i][2].distance_to(all[j][2]) > all[i][3] + all[j][3], "%s と %s のボタンが重ならない %s" % [all[i][1], all[j][1], pads.size])
 	check(pads.size.y < 500, "文字を大きくすると、画面の縦が短くなる"); Settings.text = text0; Settings.apply(); await frames(3)
 	g.hud.help = false; g.hud.toggle_help(); await frames(3)

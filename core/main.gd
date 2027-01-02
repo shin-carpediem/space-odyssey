@@ -6,7 +6,8 @@ enum Mode { FLY, TWEEN, WALK }
 class Action:
 	var text: String
 	var run: Callable
-	func _init(t: String, r := Callable()) -> void: text = t; run = r
+	var word: String   # 触る操作のボタンに出す1文字 (touch.gd)。空なら、いまはできることがなく、ボタンを出さない
+	func _init(t: String, r := Callable(), w := "") -> void: text = t; run = r; word = w
 
 var progress := Progress.new()
 var resume := Resume.new()
@@ -260,8 +261,8 @@ func action() -> Action:
 	return null
 
 func prompt() -> String:
-	var a := action()
-	return a.text if a else ""
+	var a := action(); if a == null: return ""
+	return a.text.replace("[F]", "[%s]" % a.word) if Controls.touch or Controls.phone else a.text
 
 func can_act() -> bool:
 	var a := action()
@@ -274,15 +275,16 @@ func interact() -> void:
 # 高い空では、案内を出さない。降りる操作は、どの高さでも効く
 func _flying_action() -> Action:
 	if not near or not near.landable: return null
-	if bird.way == Bird.Way.SINK: return Action.new("[F] また飛ぶ", bird.ride)
-	if alt >= 80: return Action.new("", _land)
-	if not near.body.gem and near.ground((bird.position - near.position).normalized()) <= near.sea + 1: return Action.new("水の上には降りられない")
-	return Action.new("[F] 降りる", _land)
+	if bird.way == Bird.Way.SINK: return Action.new("[F] また飛ぶ", bird.ride, "飛")
+	var wet := not near.body.gem and near.ground((bird.position - near.position).normalized()) <= near.sea + 1
+	if alt >= 80: return Action.new("", _land, "" if wet else "降")
+	if wet: return Action.new("水の上には降りられない")
+	return Action.new("[F] 降りる", _land, "降")
 
 func _walking_action() -> Action:
 	var me := walker.pos - near.position
 	var who := near.person_near(me)
-	if who: return Action.new("[F] 話しかける", _talk.bind(who, Themes.INFO[near.body.theme].lines))
+	if who: return Action.new("[F] 話しかける", _talk.bind(who, Themes.INFO[near.body.theme].lines), "話")
 	return null
 
 func _talk(who: Person, lines: Array) -> void:

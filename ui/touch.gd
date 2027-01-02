@@ -6,8 +6,9 @@ const STICK := 95.0          # スティックを倒しきる距離
 # [動作, ラベル, 右下からの位置, 半径, 押している間ずっと効くか]。上段は右上からの位置
 const PADS := [
 	["jump", "跳", Vector2(-330, -105), 60.0], ["cast", "技", Vector2(-150, -150), 82.0],
-	["dodge", "避", Vector2(-300, -265), 50.0], ["interact", "F", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
-const LOW := Vector2(-420, -230)   # 縦が短い時の F の場所。「避」の左
+	["dodge", "避", Vector2(-300, -265), 50.0], ["interact", "", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
+const LOW := Vector2(-420, -230)   # 縦が短い時の interact の場所。「避」の左
+const SETTLE := .35          # interact の文字が変わってから、押せるまで (秒)。変わる瞬間の指で、違うことをさせない
 const TOP := [["pause", "≡", Vector2(-60, 60)], ["view", "鳥", Vector2(-155, 60)], ["help", "説", Vector2(-250, 60)], ["map", "", Vector2(-345, 60)]]
 var g: Game
 var font: Font
@@ -15,6 +16,8 @@ var _roles := {}             # 指の番号 → "stick" / "look" / ボタンの�
 var _from := Vector2.ZERO    # スティックの中心
 var _tilt := Vector2.ZERO
 var _run := false            # 「走」は押すたびに切り替わる
+var _word := ""              # interact のボタンに出している、いまできること (main.gd の Action)。空なら出さない
+var _age := 0.0              # それが変わってからの秒
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -24,7 +27,8 @@ func _buttons() -> Array:    # [動作, ラベル, 中心, 半径]
 	var o := []
 	var fly: bool = g.mode == Game.Mode.FLY
 	for b in PADS:   # 飛んでいる間は使わないものを出さない
-		if not (fly and b[0] in ["jump", "dodge"]): o.append([b[0], b[1], size + (LOW if b[0] == "interact" and size.y < 570 else b[2]), b[3]])   # 文字を大きくすると画面の縦が短くなり、F が上段の「鳥」に重なる
+		var act: bool = b[0] == "interact"; if act and _word == "": continue
+		if not (fly and b[0] in ["jump", "dodge"]): o.append([b[0], _word if act else b[1], size + (LOW if act and size.y < 570 else b[2]), b[3]])   # 文字を大きくすると画面の縦が短くなり、上段の「鳥」に重なる
 	for b in TOP: if not (fly and b[0] == "view"): o.append([b[0], b[1], Vector2(size.x + b[2].x, b[2].y), 42.0])
 	return o
 
@@ -50,7 +54,7 @@ func _input(ev: InputEvent) -> void:
 		if not _roles.is_empty(): _drop()
 		return
 	if ev is InputEventScreenTouch and ev.pressed:
-		var hit := _buttons().filter(func(b): return ev.position.distance_to(b[2]) < b[3] * 1.15)
+		var hit := _buttons().filter(func(b): return ev.position.distance_to(b[2]) < b[3] * 1.15 and (b[0] != "interact" or _age >= SETTLE and _now() == _word))
 		var spell := g.hud.spell_at(ev.position)   # 魔法は、左上の一覧の絵をじかに触って選ぶ
 		if spell: g.magic.current = spell
 		elif not hit.is_empty():
@@ -72,8 +76,12 @@ func _globe(p: Vector2, r: float, col: Color) -> void:
 	Hud.ring(self, p, r, col, 2)
 	draw_mesh(Hud._shape(r, 2, 48), null, Transform2D(Vector2(.42, 0), Vector2(0, 1), p), col); draw_rect(Rect2(p - Vector2(r, 1), Vector2(r * 2, 2)), col)
 
-func _process(_dt: float) -> void:
-	if visible and Hud.fresh(self, [size, get_tree().root.content_scale_factor, g.mode == Game.Mode.FLY, g.hud.covered(), g.magic.hush, _run, _roles.values(), _from, _tilt]): queue_redraw()   # 毎コマは描き直さない (わけは hud.gd)
+func _now() -> String: var a := g.action(); return a.word if a else ""
+
+func _process(dt: float) -> void:
+	if not visible: return
+	var now := _now(); _age = _age + dt if now == _word else 0.0; _word = now
+	if Hud.fresh(self, [size, get_tree().root.content_scale_factor, g.mode == Game.Mode.FLY, g.hud.covered(), g.magic.hush, _run, _word, _roles.values(), _from, _tilt]): queue_redraw()   # 毎コマは描き直さない (わけは hud.gd)
 
 func _draw() -> void:
 	if g.hud.covered(): return

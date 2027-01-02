@@ -114,6 +114,24 @@ func finger(i: int, at: Vector2, down: bool) -> void:
 	var e := InputEventScreenTouch.new(); e.index = i; e.position = root.get_final_transform() * at; e.pressed = down   # 窓の画素で送る
 	Input.parse_input_event(e); Input.flush_buffered_events(); await frames(2)
 
+# スマホ: いまできることを、1文字のボタンで出す。できることがなければ出さず、ほかのボタンは動かさない
+func words(earth: Planet, pads: Touch) -> void:
+	title = "1文字のボタン"; g.fauna.clear(); var own := func() -> Array: return pads._buttons().filter(func(b): return b[0] == "interact")
+	var word := func() -> String: return own.call()[0][1] if own.call() else ""
+	var rest := func() -> Array: return pads._buttons().filter(func(b): return b[0] != "interact")
+	await secs(.5); eq(word.call(), "", "野では出さない"); var still: Array = rest.call()
+	var c := earth.cities[0]; await stand(c.at(17, 60).origin); await until(func(): return not c.people.is_empty(), 3); await frames(3); var who = c.people[0]
+	var near := func(sec: float) -> void: for i in int(sec * 60): await stand(who.node.position)
+	g.hud.msgs.clear(); await near.call(.1); eq(word.call(), "話", "住人のそば"); check(g.prompt().begins_with("[話]"), "案内も同じ文字 " + g.prompt()); eq(rest.call(), still, "ほかのボタンは動かない")
+	var at: Vector2 = own.call()[0][2]; await finger(2, at, true); check(g.hud.msgs.is_empty() and pads._roles[2] != "interact", "出た瞬間の指では、話さない"); await finger(2, at, false)
+	await near.call(.5); await finger(2, at, true); await finger(2, at, false); check(g.hud.msgs.size() == 1, "「話」で話す")
+	await boarded(); await fly_at(earth, ocean(earth), 30); eq(word.call(), "", "海の上では出さない"); await fly_at(earth, ocean(earth), 500); eq(word.call(), "", "海の上の高い所でも出さない")
+	var spot := meadow(earth, Planet.latlon(50, 60)); await fly_at(earth, spot, 500); eq(word.call(), "降", "高い所"); await fly_at(earth, spot, 70); eq(word.call(), "降", "低い所"); still = rest.call()
+	await secs(.5); at = own.call()[0][2]; await finger(2, at, true); await finger(2, at, false); eq(g.bird.way, Bird.Way.SINK, "「降」で降りはじめる"); eq(word.call(), "飛", "降りる途中"); eq(rest.call(), still, "ほかのボタンは動かない")
+	await finger(2, at, true); await finger(2, at, false); eq(g.bird.way, Bird.Way.SINK, "文字が変わった瞬間の、二度目の指では、飛び上がらない")
+	await secs(.5); await finger(2, at, true); await finger(2, at, false); eq(g.bird.way, Bird.Way.RIDE, "「飛」で、また飛ぶ"); await land(earth, spot)
+	check(not Controls.guide(true).any(func(l): return l.contains("F")) and not Controls.guide(false).any(func(l): return l.contains("F")), "説明にも F は出ない")
+
 # スマホ: 画面に触れるだけで遊べるか
 func touching() -> void:
 	title = "触る操作"
@@ -140,6 +158,7 @@ func touching() -> void:
 	await finger(2, at.call("jump"), true); await frames(5); check(not g.walker.grounded, "「跳」で跳ぶ"); await finger(2, at.call("jump"), false)
 	await until(func(): return g.walker.grounded, 5)
 	var bird: Vector2 = at.call("view"); await finger(2, bird, true); await finger(2, bird, false); eq(g.mode, g.Mode.FLY, "「鳥」に触れれば、もう鳥の背で飛んでいる"); await land(earth, meadow(earth, Planet.latlon(50, 60)))
+	await words(earth, pads); title = "触る操作"
 	await finger(2, at.call("pause"), true); await finger(2, at.call("pause"), false)
 	check(g.hud.menu.visible, "「≡」で設定を開く"); g.hud.menu.close()
 	eq(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless", true, "触る操作ではマウスを捕まえない")
