@@ -56,7 +56,8 @@ func chipped() -> void:
 	title = "欠けた自然遺産"
 	var b := earth.grand; var h: Breakage.Host = b.hosts[b.name_of("wonder:サガルマータ")]; var n: MeshInstance3D = earth.wonders.filter(func(q): return q.get_meta("name") == "サガルマータ")[0]; var whole := n.mesh; var up := n.position.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized()
 	await stand(n.position + side * 170); await wait(2); await look(n.position + side * 100); check(earth.wonders.all(func(q): return b.hosts.values().any(func(o): return o.id.begins_with(b.name_of("wonder:" + q.get_meta("name"))))), "自然遺産は、すべて載っている")
-	var chip := func() -> bool: b.hit(n.position + side * 70 + up * 20, 40); return await until(func(): return h.task < 0 and not h.bites.is_empty() and n.mesh != whole, 20)
+	var face := func(way: Vector3) -> Vector3: var d := (n.position + way * 70).normalized(); return d * earth.rocks.under(d)   # 岩の面
+	var chip := func() -> bool: b.hit(face.call(side), 40); return await until(func(): return h.task < 0 and not h.bites.is_empty() and n.mesh != whole, 20)
 	check(await chip.call() and b.log.has(h.id), "欠ける"); var wide: float = h.bites[0][1]; var chipped := n.mesh; await cast("万象再生"); var r := earth.reborn
 	check(r != null and not b.log.has(h.id) and n.mesh != whole, "唱えた時に記録は戻り、姿はまだ欠けている")
 	if r == null: return
@@ -67,7 +68,7 @@ func chipped() -> void:
 	check(await until(held, 15) and h.bites[0][1] < wide and n.mesh != whole, "途中では、欠けが浅くなっている")
 	check(await until(func(): return earth.reborn == null and h.task < 0, 20) and n.mesh == whole and h.bites.is_empty() and h.chunks.is_empty(), "終わりには、元の形そのものに戻る")
 	eq(b.heal(here(), 1500, 0), false, "戻す物がなければ、ないと答える")
-	check(await chip.call(), "戻ったあとも、また欠ける"); await cast("万象再生"); await wait(6); b.hit(n.position + side.rotated(up, .4) * 70 + up * 20, 40); check(await until(func(): return b.log.has(h.id) and h.task < 0, 20), "戻る途中でも、また欠ける")
+	check(await chip.call(), "戻ったあとも、また欠ける"); await cast("万象再生"); await wait(6); b.hit(face.call(side.rotated(up, .4)), 40); check(await until(func(): return b.log.has(h.id) and h.task < 0, 20), "戻る途中でも、また欠ける")
 	await until(func(): return earth.reborn == null, 20); check(n.mesh != whole and b.log.has(h.id), "途中で欠けた分は、欠けたまま")
 	await cast("万象再生"); await wait(6); var home := here().normalized(); await stand((home + home.cross(Vector3.UP).normalized() * 5000 / earth.R).normalized() * earth.R)
 	check(await until(func(): return earth.reborn == null, 3) and n.mesh == whole and not b.log.has(h.id), "遠くへ離れれば、すぐ戻り終わる")

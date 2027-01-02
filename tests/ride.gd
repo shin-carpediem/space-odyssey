@@ -65,7 +65,7 @@ func shut() -> void:
 	var eave := _eave(); check(not eave.is_empty(), "張り出しがある"); if eave: places.append(["張り出しの下"] + eave)
 	for q in places:
 		title = q[0]; await quiet(q[1].normalized()); g.walker.pos = earth.position + q[2]; g.walker.vel = Vector3.ZERO; g.walker.rise = 0; await frames(1); check(not Bird.open(earth, here_()), "空が見えない"); await tap(KEY_V); eq(g.mode, g.Mode.WALK, "中では呼べない"); check(said("空の開けた所"), "わけを知らせる")
-		await quiet(q[1].normalized()); var o := await called(); check(o[0] > .3, "外では乗れて、めり込まない (%.1f m)" % o[0])
+		await quiet(q[1].normalized()); g.walker.facing = ((q[1] - q[2]) as Vector3).slide(q[1].normalized()).normalized(); await frames(1); var o := await called(); check(o[0] > .3, "外では乗れて、めり込まない (%.1f m)" % o[0])
 
 # 張り出しの [外, 下] の、人の立つ所
 func _eave() -> Array:
@@ -73,7 +73,7 @@ func _eave() -> Array:
 		var side: Vector3 = n.basis.x.normalized(); var up: Vector3 = n.position.normalized()
 		for i in 300:
 			var d: Vector3 = (n.position + side.rotated(up, i * 2.4) * sqrt(i) * 3).normalized(); var low := earth.open_ground(d); if earth.ground(d) - low < 12 or low < earth.sea + 2 or absf(earth.ground(d, earth.R + low + 3) - low) > .1: continue
-			for k in 12: var o := (d * earth.R + side.rotated(up, k * TAU / 12) * 40).normalized(); if absf(earth.ground(o) - earth.open_ground(o)) < .1 and Bird.open(earth, o * (earth.R + earth.ground(o))): return [o * earth.R, d * (earth.R + low)]
+			for k in 24: var o := (d * earth.R + side.rotated(up, k * TAU / 12) * (40 if k < 12 else 110)).normalized(); if (o * earth.R).distance_to(n.position.normalized() * earth.R) > n.get_meta("r") and absf(earth.ground(o) - earth.open_ground(o)) < .1 and Bird.open(earth, o * (earth.R + earth.ground(o))): return [o * earth.R, d * (earth.R + low)]
 	return []
 
 # 見えている面。立つ面の仕組みとは別に、葉と水を除いたメッシュから直に作る (tests/underfoot.gd と同じ)

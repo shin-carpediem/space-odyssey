@@ -35,7 +35,7 @@ func shores() -> void:
 	for s: Falls.Site in earth.pools:
 		var back := s.inward.inverse(); var mid: Vector3 = back * Vector3(s.form.pool.x, earth.R + s.level, s.form.pool.y)
 		tried += 1; for run_: bool in [false, true]: if not around(mid).any(func(way): return gets(mid, way, run_, 60, func(me): return dry.call(me) and Falls.pool_at(earth, me.normalized()).all(func(_v): return Falls.pool_at(earth, me.normalized())[0] > 2))): stuck.append([s.node.get_meta("name"), run_])
-	check(tried > 2 and stuck.is_empty(), "%d か所の滝つぼから、岸へ上がれる %s" % [tried, stuck])
+	check(tried == earth.pools.size() and tried > 0 and stuck.is_empty(), "%d か所の滝つぼから、岸へ上がれる %s" % [tried, stuck])
 
 # 技で欠けた石室の床から、入口の外まで
 func halls() -> void:

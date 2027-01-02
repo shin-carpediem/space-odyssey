@@ -63,7 +63,7 @@ func heritage() -> void:
 	check(wall.bites.size() > 5, "氷の壁のふもとが欠ける %d" % wall.bites.size()); eq(holes(wall, ice), 0, "敷いてある土砂に、穴はあかない"); await whole()
 	var h := host("wonder:サガルマータ"); var n := wonder("サガルマータ"); var up := n.position.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized(); var mesh := n.mesh
 	title = "狙い"; await stand(n.position + side * 170); var eye := here() + up * 1.7; var seen := earth.raycast(eye, (n.position + up * 20 - eye).normalized(), 400); check(seen != Vector3.INF and seen.distance_to(n.position) > 40, "狙いの線は、見えている岩に当たる")
-	title = "守られた所"; earth.grand.strike(n.position + side * 70 + up * 20, 40, func(_d): return true); await calm(); check(h.bites.is_empty(), "守りの円の中は欠けない")
+	title = "守られた所"; var on_face := (n.position + side * 70).normalized(); earth.grand.strike(on_face * earth.rocks.under(on_face), 40, func(_d): return true); await calm(); check(h.bites.is_empty(), "守りの円の中は欠けない")
 	title = "欠けた所に立つ人"; var on := func() -> bool: var at := here(); var foot := earth.R + earth.ground(at.normalized(), at.length() + .3); return absf(at.length() - foot) < .4 and not earth.sunken(at)   # 面の上にいて、岩に埋もれていない
 	for k in 3:   # 頂の近く、中ほど、壁の外の足もと
 		var out: float = [10, 60, 160][k]; while k == 2 and earth.solid((n.position + side.rotated(up, k * 2.0) * (out - 5)).normalized()) < earth.height((n.position + side.rotated(up, k * 2.0) * (out - 5)).normalized()) + 2: out -= 2

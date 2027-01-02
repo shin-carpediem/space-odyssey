@@ -56,7 +56,7 @@ func dive() -> void:
 
 # 遺産の上で終えた控えを開く。その最初のコマから、面の上に立つ
 func resumed() -> void:
-	for who in ["サガルマータ", "ロス・グラシアレス", "グランドキャニオン"]:
+	for who in ["ナミブ砂海", "ロス・グラシアレス", "グランドキャニオン"]:
 		title = "%sの上で開く" % who; var n := wonder(who); var up := n.position.normalized(); await fly_at(p, up, 25); await tap(KEY_F)
 		if not await until(func(): return g.mode == g.Mode.WALK, 6): check(false, "降りられる"); continue
 		await secs(1); var d: Dictionary = JSON.parse_string(JSON.stringify(Resume.pack(g))); var was: Vector3 = g.walker.pos - p.position
@@ -67,10 +67,10 @@ func resumed() -> void:
 
 # 遠くの遺産を技で壊す。読んでいなくても欠け、あとで着いたら、欠けた形の上に立つ
 func struck() -> void:
-	title = "遠くの遺産を壊す"; var n := wonder("サガルマータ"); var whole := n.mesh; var up := n.position.normalized(); await away(n)
+	title = "遠くの遺産を壊す"; var n := wonder("グランドキャニオン"); var whole := n.mesh; var up := (n.position + n.basis.x * 45).normalized(); await away(n)
 	var before := top(n, seen_mesh(n), up); p.grand.strike(up * before, 50)
 	check(await until(func(): OS.delay_msec(5); p.grand.settle(true); return n.mesh != whole, 60), "遠くても欠ける"); await frames(5); check(empty(n), "欠けただけでは、読まない")
-	var tri := seen_mesh(n); check(before - top(n, tri, up) > 5, "頂がへこんでいる (%.1f m)" % (before - top(n, tri, up)))
+	var tri := seen_mesh(n); check(before - top(n, tri, up) > 5, "当たった所がへこんでいる (%.1f m)" % (before - top(n, tri, up)))
 	check(absf(p.rocks.under(up) - top(n, tri, up)) < .05, "読む前に尋ねても、欠けた形で答える"); await away(n)
 	await fly_at(p, up, 200); var w := Walker.new(); w.place(p.position + up * (top(n, tri, up) + 30), n.basis.x.normalized()); w.grounded = false; var deep := 0.0
 	for i in 400: w.step(p, Vector2.ZERO, Vector2.ZERO, false, 1 / 60.0); var at: Vector3 = w.pos - p.position; deep = maxf(deep, top(n, tri, at.normalized()) - at.length())

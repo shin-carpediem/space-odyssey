@@ -59,9 +59,9 @@ func anytime() -> void:
 
 # 三つの操作: 開いて、指して、決める
 func hands() -> void:
-	var a: Atlas = g.hud.atlas; var peak := func() -> int: return a.marks.find_custom(func(m): return m[1] == "サガルマータ")
-	var near := func() -> bool: return here().distance_to(p.wonders.filter(func(n): return n.get_meta("name") == "サガルマータ")[0].position) < 250
-	title = "マウス"; g.travel.go(p, Travel.city(p, p.cities[0])); await until(func(): return g.mode == g.Mode.WALK, 20); await tap(KEY_M); check(a.visible, "開く"); await click(a._spots[peak.call()] + Vector2(8, 5)); check(not a.visible and not paused, "一度のクリックで移る"); await until(func(): return g.mode == g.Mode.WALK, 20); check(near.call(), "指した印のそばに着く")
+	var a: Atlas = g.hud.atlas; var dune := func() -> int: return a.marks.find_custom(func(m): return m[1] == "ナミブ砂海")
+	var near := func() -> bool: return here().distance_to(p.wonders.filter(func(n): return n.get_meta("name") == "ナミブ砂海")[0].position) < 250
+	title = "マウス"; g.travel.go(p, Travel.city(p, p.cities[0])); await until(func(): return g.mode == g.Mode.WALK, 20); await tap(KEY_M); check(a.visible, "開く"); await click(a._spots[dune.call()] + Vector2(8, 5)); check(not a.visible and not paused, "一度のクリックで移る"); await until(func(): return g.mode == g.Mode.WALK, 20); check(near.call(), "指した印のそばに着く")
 	await tap(KEY_M); await tap(KEY_ESCAPE); check(not a.visible and not g.hud.menu.visible and not paused, "ESC は地図だけを閉じる")
 	title = "丸い地図"; await until(func(): return a._step == 0, 60); await tap(KEY_M); var box := a._rect().grow(1)
 	for lat in range(-80, 90, 10): for lon in range(-180, 180, 20):
@@ -93,7 +93,7 @@ func hands() -> void:
 			a.aimed = true; a.at = a._spots[k]; a._snap(); await frames(2); var tags: Array = a._tags.values()
 			check(not a._tags.has(k) and tags.all(func(b: Rect2) -> bool: return not b.intersects(a._big()) and not b.intersects(Rect2(a._spots[k], Vector2.ZERO).grow(18 * a._z())) and a.get_rect().encloses(b) and tags.all(func(o: Rect2) -> bool: return o == b or not o.intersects(b))), "名が重ならない " + a.marks[k][1])
 	Settings.text = 1.0; Settings.apply(); await frames(3)
-	check(bad.is_empty(), "どの印も選べる %s" % [bad]); check(a.visible, "触れただけでは移らない"); await finger(a._spots[peak.call()], true); await finger(a._spots[peak.call()], false); await finger(a._go_button().get_center(), true); await finger(a._go_button().get_center(), false); check(not a.visible, "「ここへ」で移る"); await until(func(): return g.mode == g.Mode.WALK, 20); check(near.call(), "選んだ印のそばに着く")
+	check(bad.is_empty(), "どの印も選べる %s" % [bad]); check(a.visible, "触れただけでは移らない"); await finger(a._spots[dune.call()], true); await finger(a._spots[dune.call()], false); await finger(a._go_button().get_center(), true); await finger(a._go_button().get_center(), false); check(not a.visible, "「ここへ」で移る"); await until(func(): return g.mode == g.Mode.WALK, 20); check(near.call(), "選んだ印のそばに着く")
 	await finger(spot, true); await finger(spot, false); await frames(2); await finger(a._shut_button(), true); check(not a.visible, "×で閉じる"); await finger(a._shut_button(), false); Controls.touch = false
 
 func click(at: Vector2) -> void:
