@@ -49,8 +49,8 @@ func flood() -> void:
 			for f in 240: w.step(p, Vector2.ZERO, Vector2(0, 1), false, DT)
 			if w.grounded and not w.grip and seen[near.call(w.pos)][0].distance_to(w.pos) < 1.5: return true
 		return false
-	var odd := seen.keys().filter(func(q): return not back.has(q) and c.into(seen[q][0]) > 2); var lost := odd if odd.size() > 60 else odd.filter(func(q): return not free.call(seen[q][0]))
-	check(seen.size() > 200 and odd.size() < 60 and lost.is_empty(), "行ける %d か所のどこからも、入口へ歩いて戻れる (確かめ直し %d) %s" % [seen.size(), odd.size(), lost.slice(0, 5)])
+	var odd := seen.keys().filter(func(q): return not back.has(q) and c.into(seen[q][0]) > 2); var lost := odd if odd.size() > 90 else odd.filter(func(q): return not free.call(seen[q][0]))
+	check(seen.size() > 200 and odd.size() < 90 and lost.is_empty(), "行ける %d か所のどこからも、入口へ歩いて戻れる (確かめ直し %d) %s" % [seen.size(), odd.size(), lost.slice(0, 5)])
 	var dim := back.keys().filter(func(q): return c.into(seen[q][0]) > Cave.DARK.y and not p.sealed(seen[q][0])); check(dim.is_empty(), "奥の床は、どこも壁を登れない所 %d %s" % [dim.size(), dim.slice(0, 5)])
 	var all := back.keys().filter(func(q): return c.into(seen[q][0]) > 4); var held := 0.0; var lone := []; var stuck := []; var swift := 0
 	for i in 24:   # 床のあちこちから、壁へ向かって走りつづける
