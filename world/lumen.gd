@@ -22,6 +22,7 @@ class Above extends Cave:
 	var on := false
 	func into(pos: Vector3) -> float: return 100.0 if on and pos.distance_to(node.position) < DOME else -1.0
 	func marks(_rocks: Footing, _pos: Vector3, _r: float) -> Array[Vector3]: return []
+	func over(_rocks: Footing, _pos: Vector3) -> bool: return false   # 水の下の街は、山の中にない
 # 街の守りの円。家も住人も持たない
 class Keep extends City:
 	func roof() -> float: return 190.0
