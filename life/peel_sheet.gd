@@ -35,7 +35,7 @@ var tears: Array[Vector4] = []; var mats: Array[ShaderMaterial] = []; var wood: 
 func _init(form: Dictionary) -> void:
 	size = form.size; bow = form.bow; huge = size.z > .5; var box := AABB(Vector3(-240, -90, -380), Vector3(480, 260, 900)) if huge else AABB(Vector3(-60, -90, -60), Vector3(120, 180, 600)); var twigs := _rip()
 	var own := [_part("peel", _grid(240, 112), {"rows": Vector4(64, 7, 8, 30)}), _shade()] if huge else [_part("peel", _grid(110, 78), {"rows": Vector4(44, 7, 6, 18)}, true)]
-	if huge: own += [_part("peel_body", _grid(160, 30)), _part("peel", Fx._keep("peel_roots", _roots), {"what": 4}), _many("peel_tuft", "peel_tufts", _tuft, _sown.bind(3600)), _many("peel_bits", "peel_bits", _clod, _spilt), _many("peel_dust", "peel_dust", _card, _puffs)]
+	if huge: own += [_part("peel_body", _grid(160, 30)), _part("peel", Fx._keep("peel_roots", _roots), {"what": 4}), _many("peel_tuft", "peel_tufts", _tuft, _sown.bind(1800)), _many("peel_bits", "peel_bits", _clod, _spilt), _many("peel_dust", "peel_dust", _card, _puffs)]
 	else: own += [_part("peel", _grid(13, 500), {"what": 5}), _path(), _many("peel_tuft", "peel_tufts_few", _tuft, _sown.bind(1600)), _many("peel_bits", "peel_stones", _clod, _rolled), _many("peel_dust", "peel_plumes", _card, _plumes)]
 	for o: GeometryInstance3D in own: o.custom_aabb = box; add_child(o); mats.append(o.material_override)
 	for q in [["size", size], ["bow", bow], ["tears", tears], ["twigs", twigs]]: put(q[0], q[1])
@@ -105,7 +105,7 @@ func _rip() -> Array[Vector4]:
 static func _dice() -> RandomNumberGenerator: var g := RandomNumberGenerator.new(); g.seed = 7; return g
 static func _tuft() -> Mesh:
 	var g := _dice(); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 7:
+	for i in 5:
 		var a := g.randf() * TAU; var o := Vector3(g.randfn(), 0, g.randfn()) * .32; var w := Vector3(cos(a), 0, sin(a)) * .03
 		for v: Vector3 in [o - w, o + Vector3(g.randfn() * .12, g.randf_range(.3, .8), g.randfn() * .12), o + w]: st.add_vertex(v)
 	st.generate_normals(); return st.commit()
@@ -113,7 +113,7 @@ static func _clod() -> Mesh: return Fx._keep("peel_clod", func(): var s := Shape
 static func _card() -> Mesh: return QuadMesh.new()
 # 並びの一つは [横 0〜1, 場所か種, 散らばり, 大きさと動き] (それぞれのシェーダーの頭にある)
 static func _sown(n: int) -> PackedColorArray:
-	var g := _dice(); var out := PackedColorArray(); for i in n: out.append(Color(g.randf(), g.randf(), g.randf_range(1.0, 1.9) if n > 3000 else g.randf_range(.5, 1.1), g.randf_range(.02, 1) * (1 if i % 5 < 3 else -1)))
+	var g := _dice(); var out := PackedColorArray(); for i in n: out.append(Color(g.randf(), g.randf(), g.randf_range(1.3, 2.3) if n > 1700 else g.randf_range(.5, 1.1), g.randf_range(.02, 1) * (1 if i % 5 < 3 else -1)))
 	return out
 static func _spilt() -> PackedColorArray:   # こぼれる土は、いくつかの所に固まって落ちる。暗い体の前には降らせない
 	var g := _dice(); var out := PackedColorArray(); var spouts: Array[float] = []
