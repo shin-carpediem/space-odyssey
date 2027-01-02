@@ -1,12 +1,12 @@
 extends RefCounted
-# 地球の遺構の山場: 歩いて入り、番人と向き合い、歩いて出る。晴れと雨で。 ARGS='SET=昼,雨' (歩いて出入り) か SET=戦 (番人との一戦を、放つ技ごとに。 SPELLS=天断大刃,光矢奔流、KEEP=1 で、閉じているあいだも唱え続ける)
+# 地球の遺構の山場: 歩いて入り、番人と向き合い、歩いて出る。晴れと雨で。 ARGS='SET=晴れ,雨' (歩いて出入り) か SET=戦 (番人との一戦を、放つ技ごとに。 SPELLS=天断大刃,光矢奔流、KEEP=1 で、閉じているあいだも唱え続ける)
 var t: ShotStage; var g: Game; var p: Planet; var n: Node3D; var wet := false
 
 func run(stage: ShotStage) -> void:
 	t = stage; await t.start(); g = t.g; p = t.planet(t.arg("P", "地球")); t.m = g.magic; n = p.ruins[int(t.arg("N", "0"))]; Controls.touch = t.arg("TOUCH") == "1"
 	if p != t.earth: await t.boarded(); await t.land(p, n.position + n.basis.z * 150); g.fauna.wait = 1e9; g.monsters.wait = 1e9
 	t.process_frame.connect(func(): if wet: g.heavens.rain = 1.0)
-	for job in t.arg("SET", "昼,雨").split(","):
+	for job in t.arg("SET", "晴れ,雨").split(","):
 		wet = job == "雨"; sun()
 		if job == "戦": await fight()
 		elif job == "星": await world()
