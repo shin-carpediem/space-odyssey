@@ -77,7 +77,7 @@ func outside() -> void:
 		var eco := earth.ecotope(d)
 		if wood == Vector3.ZERO and eco == Planet.Eco.FOREST: wood = d
 		if shore == Vector3.ZERO and h < earth.sea + 1.2: shore = d
-		if grass == Vector3.ZERO and eco == Planet.Eco.GRASS: grass = d
+		if grass == Vector3.ZERO and eco == Planet.Eco.GRASS and range(24).all(func(k: int) -> bool: return earth.ecotope((d + d.cross(Vector3(.3, .8, .5)).normalized().rotated(d, k * TAU / 8) * [12, 35, 80][k / 8] / earth.R).normalized()) in Sound.LAWN): grass = d   # まわりの 80 m も草むら
 	await stand(wood * earth.R); await frames(60); g.sound._t = 0
 	var leaf := 0.0; var lull := 1.0
 	for i in 60: g.sound._t = i * 7.3; await frames(5); leaf = maxf(leaf, want("leaves")); lull = minf(lull, want("leaves"))

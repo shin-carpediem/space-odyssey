@@ -266,9 +266,9 @@ func run() -> void:
 	for n in p.wonders:   # 立つ面が、星の真裏まで届いていない
 		var back: Vector3 = -n.position.normalized(); check(p.rocks.under(back) == Footing.NONE or p.wonders.any(func(q): return q.position.normalized().angle_to(back) * p.R < 200), "%s の真裏には、見えない岩がない" % n.get_meta("name"))
 	title = "エコトープ"
-	eq(p.ecotope(Whorl.spot("ロス・グラシアレス")), Planet.Eco.SNOW, "極地は雪"); eq(p.ecotope(-Whorl.heart()), Planet.Eco.WATER, "海は水")
+	eq(p.ecotope(Whorl.spot("サガルマータ")), Planet.Eco.SNOW, "サガルマータのまわりは雪"); eq(p.ecotope(-Whorl.heart()), Planet.Eco.WATER, "海は水")
 	var fall: Node3D = p.wonders.filter(func(n: Node3D) -> bool: return n.get_meta("name") == "イグアスの滝")[0]; var o := fall.position.normalized(); var rock := range(12).map(func(k: int) -> Vector3: return o.rotated(o.cross(Vector3.UP).normalized(), 250 / p.R).rotated(o, k * TAU / 12)).filter(func(d: Vector3) -> bool: return Falls.raised(p, d) > 20)
-	check(rock.size() > 1 and rock.all(func(d: Vector3) -> bool: return p.ecotope(d) in [Planet.Eco.FOREST, Planet.Eco.EDGE]), "滝のために上げた崖の上も、まわりと同じ森 %s" % [rock.map(func(d: Vector3) -> Array: return [roundi(p.natural_height(d)), roundi(Falls.raised(p, d)), p.ecotope(d)])])
+	check(rock.size() > 1 and rock.all(func(d: Vector3) -> bool: return p.ecotope(d) == p.ecotope(d, p._plain_height(d) - p.worn(d))), "滝のために上げた崖の上の区分は、上げる前の高さで決まる %s" % [rock.map(func(d: Vector3) -> Array: return [roundi(p.natural_height(d)), roundi(Falls.raised(p, d)), p.ecotope(d)])])
 	var seen := {}
 	for i in 4000: seen[p.ecotope(Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized())] = true
 	check(seen.size() >= 7, "地球には、ほとんどの区分がそろう %s" % [seen.keys()])
@@ -304,7 +304,7 @@ func run() -> void:
 	p._drop(key)
 	daylight(p)
 	title = "雪原の天気"   # 吹雪は、地球の雪原と氷河のあたりだけ
-	check(p.glaciers.size() > 0 and range(p.glaciers.size()).all(func(i): return Heavens.frost(p, p.glaciers[i].normalized()) == 1) and Heavens.frost(p, Whorl.at(.502)) == 1 and ["ナミブ砂海", "レッドウッド"].all(func(k): return Heavens.frost(p, Whorl.spot(k)) == 0), "雪原と、すべての氷河で凍てつき、砂漠や森では凍てつかない %s" % [[Vector3.UP, Whorl.at(.502), Whorl.spot("ナミブ砂海"), Whorl.spot("レッドウッド")].map(func(d): return Heavens.frost(p, d))])
+	check(p.glaciers.size() > 0 and range(p.glaciers.size()).all(func(i): return Heavens.frost(p, p.glaciers[i].normalized()) == 1) and Heavens.frost(p, Whorl.spot("サガルマータ")) == 1 and ["ナミブ砂海", "レッドウッド"].all(func(k): return Heavens.frost(p, Whorl.spot(k)) == 0), "雪原と、すべての氷河で凍てつき、砂漠や森では凍てつかない %s" % [[Whorl.spot("サガルマータ"), Whorl.spot("ナミブ砂海"), Whorl.spot("レッドウッド")].map(func(d): return Heavens.frost(p, d))])
 	eq(p.cities.filter(func(c): return Heavens.frost(p, c.center) >= .01).map(func(c): return c.title), [], "どの街にも、吹雪は出ない")
 	showers(p)
 	title = "生き物"

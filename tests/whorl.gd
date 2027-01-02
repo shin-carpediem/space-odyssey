@@ -14,5 +14,5 @@ func run() -> void:
 		var e := Whorl.ends(i); var t: float = Whorl.BRIDGES[i][0]; check(absf(far.call(e[0], e[1]) - Whorl.STRAIT) < 5 and Whorl.arm(e[0].slerp(e[1], .5)).z < -100 and minf(far.call(e[0], Whorl.heart()), far.call(e[1], Whorl.heart())) > Whorl.CALM + 300, "近道 %d は内海だけを渡る %.0f m" % [i, far.call(e[0], e[1])])
 	for i in Whorl.PLAINS.size():
 		var d := Whorl.field(i); var a := Whorl.arm(d); var gap: float = names.map(func(n: String) -> float: return far.call(d, Whorl.spot(n))).min(); check(a.z > 400 and gap > 600, "広い野 %d: 岸まで %.0f m、見どころまで %.0f m" % [i, a.z, gap])
-	check(Whorl.HIGH.keys() == names and Whorl.climate(1.332) == Vector2(.15, -1) and Whorl.climate(.56).x > .85, "高さと気候の表")
+	check(Whorl.HIGH.keys() == names and Whorl.climate(1.332) == Vector2(.15, -1) and Whorl.climate(Whorl.PLACES["サガルマータ"][0]).x == 1 and Whorl.PLACES.keys().all(func(n: String) -> bool: return n == "サガルマータ" or Whorl.climate(Whorl.PLACES[n][0]).x < .8), "高さと気候の表。雪が残るのは、サガルマータのまわりだけ")
 	var line: Array = names.map(func(n: String) -> float: return Whorl.HIGH[n]); check(range(1, line.size()).filter(func(i: int) -> bool: return line[i] < line[i - 1]).size() >= 6 and Whorl.FLOOR < Whorl.SADDLE and Whorl.SADDLE < Whorl.RIM[1] and Whorl.RIM[1] < Whorl.LIP[1], "進む先は、登りとは限らない。中心は、尾根に囲まれたくぼ地")
