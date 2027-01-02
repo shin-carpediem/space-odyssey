@@ -6,7 +6,8 @@ func run(t: ShotStage) -> void:
 	var top: Vector3 = spot.call(0, b.rim(0) - 2); var views := [["縁", spot.call(0, b.rim(0) - 2.2), n.position + n.position.normalized() * 25], ["縁2", spot.call(-40, b.rim(-40) - 6), spot.call(30, b.rim(30) - 1)],
 		["下", spot.call(16, b.rim(0) + 52), spot.call(-6, b.rim(-6) - 1, -28)], ["横", spot.call(150, b.rim(0) + 120), spot.call(0, b.rim(0) - 2, -35)], ["遠く", spot.call(-90, 330), spot.call(0, b.rim(0), -30)]]
 	if t.arg("BEFORE") != "":
-		p.rocks.rocks.filter(func(q): return q.node == b.node).map(p.rocks.part); b.node.visible = false; p.bluffs.clear()
+		for q in p.rocks.rocks.filter(func(q): return q.node == b.node): p.rocks.part(q)
+		b.node.visible = false; p.bluffs.clear()
 		for q: Array in views: var d: Vector3 = q[1].normalized(); q[1] = d * (p.R + p.deck(d, p.R + 500))
 	g.travel.go(p, [views[-1][1], (top - views[-1][1]).slide(top.normalized()).normalized()]); await t.until(func(): return g.mode == Game.Mode.WALK and g.hud.veil == 0, 20); await t.secs(2)
 	var tag := "前" if t.arg("BEFORE") != "" else "後"; views.reverse()

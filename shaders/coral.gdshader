@@ -29,7 +29,7 @@ void fragment(){
 	if(plate>0.0){ float bud=mid>0.0?vnoise(p*vec3(19.0,9.0,19.0)):0.5; c*=mix(1.0,0.45+1.1*bud,mid*smoothstep(-0.2,0.5,n.y)+0.0); h+=bud*0.035*mid; } // 上の面いっぱいの、短い枝
 	if(twig>0.0){ c*=mix(1.0,0.72+0.56*fine,near); h+=fine*0.006*near; } // 小さなポリプの粒
 	c*=mix(1.0,0.55,smoothstep(0.1,-0.02,deep)*smoothstep(-0.55,-0.12,deep)*(1.0-sand*0.5)); // 波に濡れた、水ぎわ
-	float wet=smoothstep(-0.45,0.0,deep); if(deep>0.05&&mid>0.0) c*=1.0+(mesh(p.xz+p.y*0.4)*1.5-0.22)*smoothstep(0.05,0.5,deep)*smoothstep(9.0,2.0,deep)*mid*max(n.y,0.0);
+	float wet=smoothstep(-0.45,0.0,deep); if(deep>0.05&&mid>0.0) c*=1.0+(mesh(p.xz*2.1+p.y*0.4)*0.55-0.08)*smoothstep(0.05,0.5,deep)*smoothstep(9.0,2.0,deep)*mid*max(n.y,0.0);
 	NORMAL=bump(NORMAL,VERTEX,h); ROUGHNESS=mix(0.95,0.5,wet); SPECULAR=0.35;
 	vec3 o=vec3(0.0);
 #ifdef REBIRTH

@@ -18,12 +18,12 @@ static func mesh() -> ArrayMesh:
 		var y := level(at); var tall := minf(big, high - y + sink * big) if high < 9 else big; if tall < .25: return
 		parts.append([m, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(big, tall, big)), Vector3(at.x, y - sink * tall - _dip(at.length()), at.y)), what])
 	# 群れ: 礁の上に、同じ種類がかたまって生える。礁湖には、離れた根がいくつか
-	for i in 64:
-		var a := i * 2.39996; var far := r.randf_range(43, 65) * _rim(a) if i < 52 else r.randf_range(8, 34); var mid := Vector2(cos(a), sin(a)) * far
+	for i in 78:
+		var a := i * 2.39996; var far := r.randf_range(43, 65) * _rim(a) if i < 66 else r.randf_range(8, 34); var mid := Vector2(cos(a), sin(a)) * far
 		if mid.distance_to(CAY) < 19 or level(mid) < -3.4: continue
 		var kind := r.randf(); var horn: Mesh = horns[r.randi() % 5]; var table: Mesh = tables[r.randi() % 3]
 		for j in r.randi_range(4, 7):
-			var at := mid + Vector2.RIGHT.rotated(r.randf() * TAU) * r.randf_range(.3, 4.2); var high := r.randf_range(-.25, .16)
+			var at := mid + Vector2.RIGHT.rotated(r.randf() * TAU) * r.randf_range(.3, 4.2); var high := r.randf_range(-.1, .55) if i < 66 else r.randf_range(-.3, .1)
 			if kind < .55: put.call(horn, at, r.randf_range(1.0, 2.2), .1, high, thin)
 			elif kind < .75: put.call(table, at, r.randf_range(.7, 1.9), .0, high - .15, skin)
 			if j < 2: put.call(domes[r.randi() % 4], at + Vector2(r.randf_range(-3, 3), r.randf_range(-3, 3)), r.randf_range(.5, 1.9), .25, high - .1, skin)
@@ -36,14 +36,14 @@ static func _rim(a: float) -> float: return 1 + .16 * _noise.get_noise_2d(cos(a)
 static func level(q: Vector2) -> float:
 	var a := q.angle(); var u := q.length() / _rim(a); var n := _noise.get_noise_2d(q.x * 1.6, q.y * 1.6); var fine := _noise.get_noise_2d(q.x * 7, q.y * 7)
 	var gap := smoothstep(.22, .42, _noise.get_noise_2d(cos(a) * 34 + 200, sin(a) * 34))   # 礁の切れ目。潮の通り道
-	var flat := lerpf(-1.45 + n * .5, -3.2, gap) + .8 * smoothstep(54, 60, u) * (1 - gap); var y := lerpf(-2.9 + n * 1.3, flat, smoothstep(36, 46, u + n * 5))
-	y = lerpf(y, -11.0, pow(smoothstep(60, 86, u + 2.5 * sin(a * 41 + n * 4) * smoothstep(60, 66, u)), .8))   # 外の斜面。波が彫った溝が並ぶ
+	var flat := lerpf(-1.45 + n * .5, -3.2, gap) + .8 * smoothstep(54, 60, u) * (1 - gap); var y := lerpf(-2.7 + n * .6, flat, smoothstep(36, 46, u + n * 5))
+	y = lerpf(y, -11.0, pow(smoothstep(60, 86, u + 1.1 * sin(a * 41 + n * 4) * smoothstep(60, 66, u)), .8))   # 外の斜面。波が彫った溝が並ぶ
 	return maxf(y + fine * .28, .75 - pow(q.distance_to(CAY) / 15.0 * (1 + n * .5), 2) * 2.2 + n * .2)
 
 static func _floor() -> ArrayMesh:   # 下まで閉じた一つの塊
 	var st := _begin(); var tint := func(q: Vector2, y: float) -> Color:
 		var u := q.length() / _rim(q.angle()); var n := _noise.get_noise_2d(q.x * 3 + 70, q.y * 3); var hard := clampf(smoothstep(39, 46, u + n * 9) + smoothstep(.25, .5, n) * .7, 0, 1) * smoothstep(8, 17, q.distance_to(CAY))
-		var c := Color(.84, .79, .66).lerp(Color(.47, .42, .30), hard * .85).lerp(Color(.24, .26, .21), smoothstep(-2.5, -7, y) * smoothstep(58, 66, u)); c.a = hard / 3; return c
+		var c := Color(.84, .79, .66).lerp(Color(.47, .42, .30), hard * .85).lerp(Color(.70, .66, .54), smoothstep(-2.5, -5, y) * smoothstep(58, 64, u)); c.a = hard / 3; return c
 	for i in RINGS.size(): for j in SPOKES:
 		var q := Vector2.RIGHT.rotated(j * TAU / SPOKES) * RINGS[i]; var y := level(q); st.set_color(tint.call(q, y)); st.add_vertex(Vector3(q.x, y - _dip(q.length()), q.y))
 	for j in SPOKES: var q := Vector2.RIGHT.rotated(j * TAU / SPOKES) * (WIDE + 2); st.set_color(Color(.2, .2, .17, .33)); st.add_vertex(Vector3(q.x, -24, q.y))
