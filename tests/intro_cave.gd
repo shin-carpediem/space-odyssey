@@ -38,12 +38,12 @@ func waits() -> void:
 
 func whole() -> void:
 	title = who + " 終わりまで"; await enter(); check(i.on, "近づくと始まる"); if not i.on: return
-	var f := foe(); var was := g.walker.eye(p).translated(-p.position); var t := 0.0; var bad := 0; var still := true; var near := INF; var dark := 0.0; var jump := 0.0; var last := eye().origin
+	var f := foe(); var was := g.walker.eye(p).translated(-p.position); var t := 0.0; var bad := 0; var still := true; var near := INF; var dark := 0.0; var jump := 0.0; var last := eye().origin; var idle := true
 	while i.on and t < 12:
-		await frames(1); t += 1 / 60.0; var at := eye().origin; bad += int(in_stone(at)); near = minf(near, _off(f, at)); still = still and g.walker.vel.length() < .01 and f.act in ["", "wake"]
+		await frames(1); t += 1 / 60.0; var at := eye().origin; bad += int(in_stone(at)); idle = idle and Fx.Pace.calm < 2; near = minf(near, _off(f, at)); still = still and g.walker.vel.length() < .01 and f.act in ["", "wake"]
 		if i._back > 0: jump = maxf(jump, last.distance_to(at))
 		last = at; if AudioServer.is_bus_mute(AudioServer.get_bus_index("Out")): dark += 1 / 60.0
-	check(t >= 5 and t <= 8.2, "長さは 5〜8 秒 (%.1f)" % t); eq(bad, 0, "どのコマも、カメラは岩の外"); check(near > .5, "相手の体にも入らない (%.1f m)" % near); check(still, "その間は攻めず、人は動かない"); check(jump < 1.6, "戻りはなめらか (%.2f m)" % jump)
+	check(t >= 5 and t <= 8.2, "長さは 5〜8 秒 (%.1f)" % t); eq(bad, 0, "どのコマも、カメラは岩の外"); check(near > .5, "相手の体にも入らない (%.1f m)" % near); check(still, "その間は攻めず、人は動かない"); check(idle, "その間は、次に出る物の支度を始めない"); check(jump < 1.6, "戻りはなめらか (%.2f m)" % jump)
 	if f is Umbra: check(dark >= .25, "まっ暗な間は、場所の音も足音も黙る (%.2f 秒)" % dark)
 	await frames(2); check(eye().origin.distance_to(was.origin) < .06 and eye().basis.z.distance_to(was.basis.z) < .01, "元の場所と向きに戻る (%.3f m)" % eye().origin.distance_to(was.origin)); await secs(.5); tidy("見終えると")
 	var quiet := 0.0
