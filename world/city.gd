@@ -79,6 +79,8 @@ func cover(x: float, z: float) -> float:
 	return lerpf(lerpf(fringe[k], fringe[k + 1], f), lerpf(fringe[k + GRID], fringe[k + GRID + 1], f), v - int(v)) / 255
 func sight() -> float: return 500.0   # 住人と乗り物を描く距離
 var buildings: Array[Building] = []
+const FOLK := 30             # 一つの街を歩く住人の数
+const RIDES := 17            # 通りを走る乗り物の数。12 台は車、残りは住人がこぐ自転車
 var people: Array[Passerby] = []
 var vehicles: Array[Vehicle] = []
 var things: Array[Fragile] = []
@@ -258,13 +260,13 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 			elif Vector2(green[j], green[j + 1]).length() < radius - 16: rows.append(at(green[j], green[j + 1], 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
 		_place(style.tree, rows, Fragile.TREE, prefix)
 	if not map.is_empty(): _plan_routes(rng)
-	_people(style, rng, 60); _traffic(style, index, rng, 0, 22); _movers(style, rng)
+	_people(style, rng, FOLK); _traffic(style, index, rng, 0, RIDES); _movers(style, rng)
 	if land: job = WorkerThreadPool.add_task(_measure)
 
 # 通りを、その土地の生き物が行き交う
 func _people(style: Dictionary, rng: RandomNumberGenerator, count: int) -> void:
 	for i in count:
-		var p := Passerby.new(style.theme, rng.randi())
+		var p := Passerby.new(style.theme, people.size())   # 種は順に配る。少ない数でも、どの街にもすべての種がいる
 		p.x = (rng.randi_range(-6, 5) + .5) * Themes.CELL + rng.randf_range(-3, 3); p.z = rng.randf_range(-170, 170)
 		p.span = rng.randf_range(8, 40); p.beat = rng.randf() * TAU; p.swap = rng.randf() < .5; p.line = rng.randi()
 		if not routes.is_empty(): p.route = routes[rng.randi() % routes.size()]; p.span = minf(p.span, p.route[1][-1] * .45); p.z = rng.randf_range(p.span, p.route[1][-1] - p.span)   # 道筋の端を越えない (端で立ち止まると、そこが交差点なら車をふさぐ)
