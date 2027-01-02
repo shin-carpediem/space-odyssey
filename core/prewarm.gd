@@ -103,6 +103,8 @@ static func _ask(to: Node3D, step: Callable) -> void:
 	step.call(to)
 	for n: GeometryInstance3D in _drawn(to): if n.layers and _skin(n) is ShaderMaterial: n.material_override = marked(_skin(n))
 static func marked(m: ShaderMaterial) -> ShaderMaterial: return _copy(m, "const int AHEAD=0;")   # 本物を裏に頼むための写し
-static func _copy(m: ShaderMaterial, add: String) -> ShaderMaterial:   # 一行を足した写し
-	var out: ShaderMaterial = m.duplicate(); var sh := Shader.new(); out.shader = sh
-	sh.code = m.shader.code.replace("shader_type spatial;", "shader_type spatial;\n" + add).replace("#include \"", "#include \"res://shaders/").replace("res://shaders/res://shaders/", "res://shaders/"); return out
+static func _copy(m: ShaderMaterial, add: String) -> ShaderMaterial:   # 一行を足した写し。同じ文は一つを使い回す。別々に作ると、裏で組み立てた物は一度しか渡されず、残りをその場で組み立てて止まる
+	var out: ShaderMaterial = m.duplicate(); out.shader = Fx._keep("prewarm %s%x" % [add, m.shader.code.hash()], _with.bind(m.shader.code, add)); return out
+static func _with(code: String, add: String) -> Shader:
+	var sh := Shader.new()
+	sh.code = code.replace("shader_type spatial;", "shader_type spatial;\n" + add).replace("#include \"", "#include \"res://shaders/").replace("res://shaders/res://shaders/", "res://shaders/"); return sh
