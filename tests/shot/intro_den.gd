@@ -1,0 +1,30 @@
+extends RefCounted
+# 洞窟と別世界の、登場の場面 (core/intro.gd) の続き絵。相手のそばまで寄って、AT 秒ごとに止めて撮る。終わりに、戻った視点も撮る。撮り方は intro.gd と同じ
+# ARGS='SONG=crystal_hall,lumen&AT=.3,1.1,2.6' tests/shot/run.sh intro_den 300    FILM=1 なら止めずに流し、始まりと終わりを知らせる (録画用)
+func run(t: ShotStage) -> void:
+	await t.boot(false, false); var g := t.g; g.hud.help = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9; Intro.shows = true; g._fit_scale()
+	for song in t.arg("SONG", "crystal_hall,lumen").split(","): await one(t, song)
+func one(t: ShotStage, song: String) -> void:
+	var g := t.g; var p := t.planet("地球"); var steps: Array   # 歩いて寄る所。星の座標
+	if song == "lumen":
+		var l := p.lumen; var n := l.host; await t.land(p, n.position.normalized()); g.walker.pos = p.position + n.transform * Vector3(-52, 1, 58); g.walker.grounded = true; await t.built(l.ready_, 90.0)
+		l.show_(g, true); steps = range(30, 13, -1).map(func(z: int) -> Vector3: return l.transform * l.in_town(Lumen.FIELD + Vector3(-3, .1, z)).origin)
+	else:
+		var c: Cave = p.caves.filter(func(q: Cave) -> bool: return q.song == song)[0]; var hall: Vector3 = c.node.mesh.get_meta("spots").heart; await t.land(p, (c.mouth + c.out * 24).normalized())
+		steps = range(60).map(func(i: int) -> Vector3: return c.node.transform * (hall + Vector3(-2, .3, -30 + i * .25)))
+	var go := func(at: Vector3, to: Vector3) -> void: var w := g.walker; w.pos = p.position + at; w.vel = Vector3.ZERO; w.rise = 0; w.grounded = true; w.facing = (to - at).slide(at.normalized()).normalized(); w.pitch = .2
+	var mine := func() -> Array: return g.monsters.list.filter(func(f: Monsters.Foe) -> bool: return f.ward != "" and Music.of(f) == song)
+	var from := Time.get_ticks_msec(); while Time.get_ticks_msec() - from < 90000 and (mine.call().is_empty() or not mine.call()[0].prepared() or not p.settled() or Time.get_ticks_msec() - from < 4000): go.call(steps[0], steps[-1]); await t.frames(1)
+	print("支度 %.1f 秒" % ((Time.get_ticks_msec() - from) / 1000.0)); var f: Monsters.Foe = mine.call()[0]; go.call(steps[0], f.heart()); await t.frames(2); await t.shot(song + "0前"); print("FILM:start")
+	for at: Vector3 in steps: if not g.intro.on: go.call(at, f.heart()); await t.frames(4)
+	print("始まり %s 人 %s" % [g.intro.on, g.walker.pos - p.position])
+	if t.arg("FILM") == "1":
+		while g.intro.on: await t.process_frame
+		from = Time.get_ticks_msec(); while Time.get_ticks_msec() - from < 3000: await t.process_frame
+		print("FILM:end"); return
+	var k := 1
+	for s in t.arg("AT", ".5,1.2,2.6,3.55,4.1,4.8,5.6,6.7").split(","):
+		while g.intro.on and g.intro.t < float(s): await t.process_frame
+		t.paused = true; await t.shot("%s%d_%s秒" % [song, k, s]); t.paused = false; k += 1
+	while g.intro.on: await t.process_frame
+	await t.shot(song + "9戻った")
