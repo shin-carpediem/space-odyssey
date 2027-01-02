@@ -171,7 +171,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	carved = body.map and not ridge_at.is_empty()
 	if body.theme == "earth":
 		_free_spots()
-		for q: Array in wonders.map(func(n): return [n.position, n.get_meta("r")]) + spared.map(func(t): return [t.origin, 12]): var d: Vector3 = q[0].normalized(); var r: float = q[1] + 8; if lots.any(func(c): return c.distance(d) < c.radius + 240 + r): _held.append(Vector4(d.x, d.y, d.z, r))
+		for q: Array in wonders.map(func(n): return [n.position, n.get_meta("r")]) + leveled + spared.map(func(t): return [t.origin, 12]): var d: Vector3 = q[0].normalized(); var r: float = q[1] + 8; if lots.any(func(c): return c.distance(d) < c.radius + 240 + r): _held.append(Vector4(d.x, d.y, d.z, r))
 		Falls.settle(self)
 	if not body.map:
 		_wild = true
@@ -228,7 +228,8 @@ func cut(dir: Vector3, raw := NAN, gone := NAN) -> float:
 	return g
 # 滝を据える前に下がっている分: 谷と、街の建たない敷地や街のすそが、元の野山へ戻る分
 func worn(dir: Vector3) -> float: return _gully(dir) + _untrod(dir)
-var _held: Array[Vector4] = []   # 跡地のそばの自然遺産と、あけておく所: [向き, 半径]。ならした地面に据えてあるので、足もとは戻さず、離れるにつれて野山へつなぐ
+var leveled := []   # やめた遺産の足もと: [向き, 半径] (wonders.gd の LEVELED)
+var _held: Array[Vector4] = []   # 跡地のそばの自然遺産と、やめた遺産の足もとと、あけておく所: [向き, 半径]。ならした地面に据えてあるので、足もとは戻さず、離れるにつれて野山へつなぐ
 func _untrod(dir: Vector3, raw := NAN) -> float:
 	for i in _city_c.size():
 		if dir.distance_squared_to(_city_c[i]) >= _city_near or i < cities.size() and dir.distance_to(_city_c[i]) * R < lots[i].brink(dir): continue   # 街の立つ台は平らなまま
@@ -450,6 +451,7 @@ func _settle_spot(at: Transform3D) -> Transform3D:
 
 # 自然遺産の岩や、押し返す所に重なる所だけを、中心から外へまっすぐ出す。番号は変えない (選び直すと、後の所がみなずれる)
 func _free_spots() -> void:
+	spared[29] = _spot(Vector3(-.3539891, .9184659, .1763862))   # デナリの岩から出した所。岩はもうないが、まわりの地面がこれに合わせてあるので、動かさない
 	for k in spared.size():
 		var o := spared[k].origin
 		for n in wonders:

@@ -38,6 +38,8 @@ const GONE := [   # 姿のはっきり違う12か所だけを残した
 	"屋久島", "セコイア", "バオバブの並木", "白神山地", "ビャウォヴィエジャの森",
 	"済州の溶岩", "デビルスタワー", "ジャイアンツ・コーズウェー",
 	"ルート砂漠", "タクラマカン"]
+# 街の跡地のそばで、ならした地面に立っていた、やめた遺産。地面の形を変えないよう、足もとはならしたままにする (planet.gd の _held)
+const LEVELED := ["デナリ", "ナンダ・デヴィ", "ヨセミテ", "ナイアガラの滝", "プリトヴィツェ", "グトルフォス", "イエローストーン"]
 # 種類: [置ける所 (1 陸 / -1 海 / 0 どちらでも), 足もとの半径 (草木を生やさない), Planet.spared を置かない半径 (0 なら岩の真下だけ), 高さ (目印を出す所)]。一枚岩、熱水泉、柱状節理は、もう一つも立たない。やめた遺産の場所を空けておく広さだけを使う
 const KINDS := {"火山": [0, 135, 118, 160], "高峰": [1, 120, 85, 230], "一枚岩": [1, 110, 80, 50], "卓状台地": [1, 110, 0, 85], "石柱林": [1, 75, 0, 120], "海の奇岩": [-1, 75, 0, 90],
 	"滝": [1, 125, 0, 75], "石灰棚": [1, 70, 0, 40], "熱水泉": [1, 65, 0, 12], "氷河": [0, 85, 0, 60], "珊瑚礁": [-1, 75, 0, 8], "巨木の森": [1, 70, 0, 110], "柱状節理": [1, 55, 0, 30], "砂丘": [1, 130, 0, 30]}
@@ -55,6 +57,7 @@ static func build(p: Planet) -> void:
 			if spots.all(func(q): return q[0].distance_to(at) > k[1] + q[1] + 30): ok = true; break
 		if not ok: continue
 		spots.append([dir * (p.R + maxf(p.natural_height(dir), p.sea)), k[1]])
+		if s[0] in LEVELED: p.leveled.append([dir, k[1]])
 		if s[0] in GONE: continue
 		var n := MeshInstance3D.new(); var x := dir.cross(Vector3(.3, .8, .5)).normalized().rotated(dir, i * 1.7)
 		n.transform = Transform3D(Basis(x, dir, x.cross(dir)), dir * (p.R + maxf(p.natural_height(dir), p.sea)))
