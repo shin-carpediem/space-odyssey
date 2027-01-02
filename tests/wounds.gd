@@ -41,6 +41,7 @@ func heritage() -> void:
 	check(gone == 0, "幹も太い枝も芯が残り、上の枝葉が宙に残らない (抜けた芯 %d / %d)" % [gone, core.size()])
 	var also := grove.also; var fell := also._shown.keys(); var laid := fell.filter(func(i): return also._shown[i] is Transform3D); var left := 0
 	for t in 10:   # 落ちた枝の葉が、宙に残っていない
+		if also._kids[t * 3].mesh.get_surface_count() < 2: continue   # 葉がみな落ちた木
 		var a := also._kids[t * 3].mesh.surface_get_arrays(1); for i in also._held(Grove._roots(a, .94), PackedInt32Array(fell.filter(func(i): return also._of(i) == t)), true): left += int(i >= 0)
 	check(fell.size() > 200 and laid.size() > 40 and left == 0, "欠けのまわりの枝が、葉ごと落ちて、根もとに横たわる (落ちた枝 %d、横たわる枝 %d、宙に残る葉 %d)" % [fell.size(), laid.size(), left])
 	var toppled := fell.filter(func(i): return i < 0); var stem: Array = also._kids[-2].mesh.surface_get_arrays(0); var lead: PackedVector3Array = stem[Mesh.ARRAY_VERTEX]; var used := Array(stem[Mesh.ARRAY_INDEX])

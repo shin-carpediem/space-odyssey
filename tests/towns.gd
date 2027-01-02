@@ -58,7 +58,7 @@ func hem(p: Planet) -> void:
 		check(range(48).all(func(i): var d: Vector3 = c.at(cos(i * TAU / 48) * c.span() * 1.0, sin(i * TAU / 48) * c.span()).origin.normalized(); return c.R + c.h + c.sill(d) >= p.R + p.natural_height(d) - .3), c.title + ": 円のすそは、縁の地面に沿う")
 
 # 星の姿と、置いた物の場所の指紋: 性質・地形・遺構・あけておく所・水晶の柱。ほかの星をなくしても、足しても、変わらない。わざと変えたときは、出た値に書きかえる
-const KEPT := {"金星": "1e26d5abb67f4094d7469fedb36f4ad5", "地球": "c11463df3c252f4fd9a08327b4c51e82", "火星": "960d452c432da7085574128446beb14c", "エウロパ": "98c3322c3affb35b11d0635d6cbf2703", "トリトン": "ce2b247ae26ea0a66c85c29caa4aefdc"}
+const KEPT := {"金星": "1e26d5abb67f4094d7469fedb36f4ad5", "地球": "22204858be3b6703c3e80e26f00f1380", "火星": "960d452c432da7085574128446beb14c", "エウロパ": "98c3322c3affb35b11d0635d6cbf2703", "トリトン": "ce2b247ae26ea0a66c85c29caa4aefdc"}
 func kept() -> void:
 	title = "残した星"
 	for b in Galaxy.bodies().filter(func(q): return q.landable()):

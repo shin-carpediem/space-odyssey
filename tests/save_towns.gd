@@ -4,7 +4,7 @@ func run() -> void:
 	var home := OS.get_environment("SO_TEST_HOME")
 	if home == "" or not OS.get_user_data_dir().begins_with(home): check(false, "本物のセーブを守るため tests/run.sh から実行すること"); return
 	title = "壊れた街の記録"
-	await boot(false, false); var broken := {}; var pits := {}; var burns := {}; var rest := {"rock:1:2:3:4:1": true, "tree:1:2:0:5:5:3": true}
+	await boot(false, false); var broken := {}; var pits := {}; var burns := {}; var rest := {"rock:1:2:3:4:1": true, "tree:1:2:2:23:57:3": true}
 	for p: Planet in [planet("地球"), planet("火星")]:
 		var c: City = p.cities[0]; var a := c.center; var side := c.east; var key := p._crater_key()
 		var at := func(d: float) -> Array: var v := (a + side * d / p.R).normalized(); return [v.x, v.y, v.z]
@@ -13,7 +13,7 @@ func run() -> void:
 		for k in 0 if p.body.map else 460: broken["%sb:%s:0:%d" % [City.MARK, key, k]] = true   # ほかの星の街は、広くなる前の番号。壊れえたのは、その頃だけ
 		pits[key] = [at.call(20) + [60, 15], at.call(c.span() + 60) + [120, 40], at.call(c.span() + 900) + [20, 8]]; burns[key] = [at.call(20) + [60], at.call(c.span() + 60) + [120], at.call(c.span() + 900) + [20]]
 	var all := broken.duplicate(); all.merge(rest)
-	write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true, "9": true}, "broken": all, "wards": {"1:3:0": true}, "craters": pits, "wrecks": burns}))
+	write(JSON.stringify({"version": 2, "sys": 1, "visited": {"1": true, "9": true}, "broken": all, "wards": {"1:3:0": true}, "craters": pits, "wrecks": burns}))
 	for turn in ["読んだとき", "書いて読み直しても"]:
 		await boot(true, false)
 		eq(g.progress.scars.broken, rest, turn + ": 街の壊れた記録は消え、外のものは残る"); check(g.progress.scars.craters.size() == pits.size(), turn + ": ほかの記録は失われない")
