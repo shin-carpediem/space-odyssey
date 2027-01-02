@@ -63,6 +63,8 @@ func blade() -> void:
 
 func meteor() -> void:
 	title = "隕石"
+	var me_ := g.walker.pos - earth.position; for n in earth.ruins: if n.position.distance_to(me_) < 2000: g.walker.facing = (me_ - n.position).slide(me_.normalized()).normalized()   # 遺構の結界の中へは落とせないので、背を向ける
+	await frames(2)
 	cast("巨星隕墜")
 	while not g.magic.haven._queue.is_empty(): await process_frame   # 近くの街を円で囲むあいだ、隕石は待つ
 	var t := now(); var hit := -1; var zone: Array = earth.falling.back(); var rock: Node3D = get_nodes_in_group("meteor").back(); var out := -1

@@ -46,10 +46,10 @@ func woods() -> void:
 			for f in Bird._trees(earth, b, 25): if b.length() < f.pos().length() + Bird._tall(f): near = minf(near, (f.pos() - b).slide(b.normalized()).length() - Bird._broad(f))
 		print("%s: %.1f 秒、いちばん近い木まで %.1f m" % [title, n / 60.0, near]); check(n < 60 * 12, "待たせすぎない %.1f 秒" % (n / 60.0)); check(near > 1, "木に触れない %.1f m" % near); await until(func(): return g.mode == g.Mode.WALK, 3)
 	title = "降りるあいだに木が生えた"; if g.mode == g.Mode.WALK: await boarded()
-	var oak: Fragile = all[all.size() / 2]; await fly_at(earth, oak.pos().normalized(), 60); await secs(1); await tap(KEY_F); g.bird._goal = oak.pos(); g.bird._wood = 0; g.bird._look = 0; await frames(2)
-	check((g.bird._goal - oak.pos()).slide(oak.pos().normalized()).length() > Bird._broad(oak) + 3, "幹から離れた所を選び直す"); await until(func(): return g.mode == g.Mode.WALK, 12)
+	var fit := all.filter(func(f: Fragile) -> bool: var d := f.pos().normalized(); return earth.normal_at(d).dot(d) > .95 and not earth.rocks.close(f.pos())); var oak: Fragile = fit[fit.size() / 2]; await fly_at(earth, oak.pos().normalized(), 60); check(await until(func(): g.bird.speed = 0; var near_ := Bird._trees(earth, oak.pos(), 110); return near_.size() > 5 and near_.any(func(f: Fragile) -> bool: return f.pos().distance_to(oak.pos()) < .1), 20), "その木も、まわりの木も生えそろう"); await tap(KEY_F); g.bird._goal = oak.pos(); g.bird._wood = 0; g.bird._look = 0; await frames(2)
+	var off_ := (g.bird._goal - oak.pos()).slide(oak.pos().normalized()).length(); check(off_ > Bird._broad(oak) + 3, "幹から離れた所を選び直す (%.1f m、枝の張り %.1f m、まわりの木 %d、形 %d)" % [off_, Bird._broad(oak), g.bird._wood, g.bird.way]); await until(func(): return g.mode == g.Mode.WALK, 12)
 	off()
 
 func again() -> void:
-	title = "降りたすぐ後に呼ぶ"; await quiet(spot); await boarded(); await land(earth, spot); await secs(1); eq(g.bird.way, Bird.Way.LEAVE, "飛び去る途中"); var o := await called(); check(o[0] > 1 and o[1] < 1.6, "すぐ乗れる (一コマ %.2f m)" % o[1])
+	title = "降りたすぐ後に呼ぶ"; await quiet(spot); var seen := [-1, 0]; check(await until(func(): var now := Bird._trees(earth, spot * earth.R, 130).size(); seen[1] = seen[1] + 1 if now == seen[0] else 0; seen[0] = now; return seen[1] > 60, 20), "木が生えそろう"); await boarded(); await land(earth, spot); await secs(1); eq(g.bird.way, Bird.Way.LEAVE, "飛び去る途中"); var o := await called(); check(o[0] > 1 and o[1] < 1.6, "すぐ乗れる (いちばん狭い隔たり %.2f m、一コマ %.2f m)" % [o[0], o[1]])
 	title = "跳んでいる間に呼ぶ"; await quiet(spot); press(KEY_SPACE, true); await secs(.4); press(KEY_SPACE, false); check(not g.walker.grounded, "宙にいる"); await called(.5)

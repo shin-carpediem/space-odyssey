@@ -82,6 +82,7 @@ void fragment(){
 		woods=soft*smoothstep(-0.08,0.06,wv); col=mix(col,col*vec3(0.4,0.52,0.34),woods*0.85);
 		col=mix(col,col*vec3(0.5,0.62,0.6),soft*smoothstep(0.24,0.32,wv)*smoothstep(0.74,0.84,eco.g)*0.8);
 		col=mix(col,vec3(0.33,0.255,0.14)*(0.6+0.8*patch_n),soft*smoothstep(-0.26,-0.50,wv+(g3.g-0.35)*0.25)*0.7);
+		float dust=earth*soft*smoothstep(-0.62,-0.92,wv+(patch_n-0.5)*0.5+(g3.g-0.35)*0.2); col=mix(col,vec3(0.40,0.27,0.13)*(0.85+0.3*mid),dust); sandy=max(sandy,dust); // 砂丘に近い、草の絶えた地は砂
 	}
 	float beach=0.0;
 	if(sea>-1e8&&earth>0.5){ beach=smoothstep(sea+3.6,sea+1.4,h+(mid-0.5)*2.5)*(1.0-rocky)*(1.0-smoothstep(0.7,1.0,lush)); col=mix(col,vec3(0.34,0.28,0.18),beach); sandy=max(sandy,beach); } // 波打ち際の砂浜
