@@ -23,7 +23,7 @@ func top(n: MeshInstance3D, tri: TriangleMesh, dir: Vector3) -> float:
 
 # n から遠い空へ移って、面が手放されるまで待つ
 func away(n: MeshInstance3D) -> void:
-	await fly_at(p, -n.position.normalized(), 900); check(await until(func(): return empty(n), 5), "離れたら、面を手放す")
+	await fly_at(p, -n.position.normalized(), 900); check(await until(func(): OS.delay_msec(5); return empty(n), 60), "離れたら、面を手放す")   # 裏の糸が読み終えるまでは手放さない。画面なしではコマが速く進むので、実際の時間も待つ
 
 func near_only() -> void:
 	title = "近い分だけ"; await boot(false, false); p = planet("地球"); await until(func(): return p.rocks.rocks.all(func(q): return q._job < 0 and (not q.held or q._mesh == q.node.mesh)), 20)
