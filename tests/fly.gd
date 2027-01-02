@@ -69,8 +69,9 @@ func landing() -> void:
 	var spot := meadow(earth, Whorl.field(0))
 	await fly_at(earth, spot, 200)
 	eq(g.prompt(), "", "高い空では、案内を出さない")
+	await fly_at(earth, spot, 30); check(await built(func(): return earth.pending.is_empty() and earth.done.is_empty()), "地面がそろう")   # そばの岩は、そこの地面ができるまでない。降り立つ所は岩で変わるので、そろえてから降りる
 	await land(earth, spot)
-	eq(g.bird.way, Bird.Way.LEAVE, "降ろすと、鳥は飛び去る"); near_eq(g.walker.pos.distance_to(g.bird.position), 12, 5, "全身の見える所に降りる。ふだんは 13 m、そばに岩がある時は 8 m (main.gd の _alight)"); var seen: Vector3 = g.cam.global_transform.affine_inverse() * g.bird.global_position; check(seen.z < 0 and absf(seen.x) < 3, "鳥のほうを向いている")
+	eq(g.bird.way, Bird.Way.LEAVE, "降ろすと、鳥は飛び去る"); var goal := g.bird._goal; var rough := earth.crags(goal).close(goal) or earth.crags(goal).beside(goal, 14); var off := (g.walker.pos - earth.position - goal).slide(goal.normalized()).length(); print("降り立つ所: 鳥から %.1f m、そばの岩 %s" % [off, rough]); check((([13.0, 8.0, 5.0] if rough else [13.0]) as Array).any(func(m: float) -> bool: return absf(off - m) < 1), "全身の見える所に降りる。ふだんは 13 m、そばに岩がある時だけ 8 m か 5 m (main.gd の _alight)。%.1f m" % off); var seen: Vector3 = g.cam.global_transform.affine_inverse() * g.bird.global_position; check(seen.z < 0 and absf(seen.x) < 3, "鳥のほうを向いている")
 	check(absf((g.walker.pos - earth.position).length() - earth.R - earth.ground((g.walker.pos - earth.position).normalized())) < .2, "人は地面に立つ"); await secs(4); check(g.bird.visible and g.bird.position.distance_to(g.walker.pos) > 25, "空へ上がっていく"); check(await until(func(): return g.bird.way == Bird.Way.AWAY, 25), "見えなくなる")
 	await boarded(); await frames(2); eq(g.mode, g.Mode.FLY, "また乗れる"); check(g.alt > 4, "飛んでいる")
 

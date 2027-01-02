@@ -1,12 +1,13 @@
 extends "res://tests/base.gd"
 # 氷河の奥の、水晶の別世界 (world/grotto.gd)。入口から大空洞まで歩いて行き帰りでき、どこからも外へ抜けず、外の景色は前のまま
+# 壁へぶつかる検査は、208 通り歩くので長い。grotto_wall_a と grotto_wall_b に半分ずつ分けてある
 const STEP := 1 / 60.0
 var p: Planet; var n: MeshInstance3D; var c: Cave; var tri: TriangleMesh; var way := Curve3D.new()
-func run() -> void:
+func run() -> void: _made(); _shape(); _walk(); _still(); _answer(); _gone()
+func _made() -> void:
 	p = Planet.new(); root.add_child(p); p.setup(Galaxy.earth(), 1); p.position = Vector3.ZERO; n = p.wonders.filter(func(q): return q.get_meta("name") == Grotto.WHERE)[0]; c = p.caves.filter(func(q): return q.node == n)[0]
 	tri = n.mesh.generate_triangle_mesh(); for v in c.path.slice(0, -1): way.add_point(Vector3(v.x, v.y, v.z))
-	_shape(); _walk(); _still(); _answer(); await _walls()
-	p.rocks.drop(); p.free()
+func _gone() -> void: p.rocks.drop(); p.free()
 
 func _at(l: Vector3) -> Vector3: return n.transform * l
 func _dir(v: Vector3) -> Vector3: return (n.basis * v).normalized()
@@ -49,10 +50,10 @@ func _walk() -> void:
 	var o := _stand(1.0); o.facing = -c.out; for f in 60: o.step(p, Vector2.ZERO, Vector2(0, -1), false, STEP)
 	check(c.into(o.pos + o.pos.normalized()) < 0 and p.gloom_at(o.pos) == 0, "入口から外の野へ出られる")
 
-# どの向きへ走っても、突き飛ばされても、氷の外や地面の下へ出ない
-func _walls() -> void:
+# どの向きへ走っても、突き飛ばされても、氷の外や地面の下へ出ない。half: 26 か所のうち、偶数番目 (0) か奇数番目 (1) か
+func _walls(half: int) -> void:
 	title = "壁"; var long := way.get_baked_length(); var lost := 0; var sunk := 0; var tries := 0
-	for i in 26:
+	for i in range(half, 26, 2):
 		var s := lerpf(20, long - 3, i / 25.0)
 		for k in 8:
 			var w := _stand(s); w.facing = w.facing.rotated(w.pos.normalized(), k * TAU / 8 + i); tries += 1
@@ -61,9 +62,10 @@ func _walls() -> void:
 				w.step(p, Vector2.ZERO, Vector2(0, 1), true, STEP)
 			var l := n.transform.affine_inverse() * w.pos; if c.into(w.pos + w.pos.normalized()) < 0 and c.out.dot(w.pos - c.mouth) < 0 and not p.sealed(w.pos): lost += 1; print("外へ: ", l, " 道 ", s, " 向き ", k)
 			if l.y < -17.6: sunk += 1
-	check(lost == 0 and sunk == 0, "%d 通りぶつかっても、外へ抜けない (外 %d、下 %d)" % [tries, lost, sunk])
-	_notch()
-	title = "技"; var before := n.mesh; var high := func(at: Vector3) -> float: return _under(at).y
+	check(tries == 104 and lost == 0 and sunk == 0, "%d 通りぶつかっても、外へ抜けない (外 %d、下 %d)" % [tries, lost, sunk])
+
+func _blast() -> void:
+	title = "技"; var long := way.get_baked_length(); var before := n.mesh; var high := func(at: Vector3) -> float: return _under(at).y
 	var spots := []; for q: float in [40.0, 160.0, long - 30]: spots.append(way.sample_baked(q))
 	var was := spots.map(high); for at: Vector3 in spots: for k in 4: p.grand.strike(_at(at), 30)
 	for i in 6000: if not p.grand._busy.is_empty(): OS.delay_msec(2); await process_frame
