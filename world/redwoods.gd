@@ -43,7 +43,7 @@ static func build(ground: Callable) -> ArrayMesh:
 		twigs.generate_normals()
 		crowns.append([Shape.merge([[twigs.commit(), Transform3D(), bark]]), Shape.merge([_cards(far.filter(func(c): return not face.call(c)), leaf)]), Shape.merge([_cards(far.filter(face), leaf)])].map(func(m): return Wonders._upright(Flora.tight(m)))); leaves.append(_fold(near))
 	wood.generate_normals(); lead.generate_normals(); crowns.append([[[_long(lead.commit()), Transform3D(), bark]], [_cards(shade, leaf)]].map(func(m): return Wonders._upright(Shape.merge(m))))
-	var out := Wonders._upright(Flora.tight(Shape.merge([[_long(wood.commit()), Transform3D(), bark]]))); out.set_meta("crowns", crowns); out.set_meta("leaves", leaves); for i in _core.size(): var o := _core[i]; var wide_ := 1 + o.y / 4000; _core[i] = Vector3(o.x * wide_, o.y, o.z * wide_)
+	var out := Wonders._upright(Flora.tight(Shape.merge([[_long(wood.commit()), Transform3D(), bark]]))); out.set_meta("crowns", crowns); out.set_meta("leaves", leaves); for i in _core.size(): var o := _core[i]; var wide_ := 1 + o.y / Galaxy.EARTH_R; _core[i] = Vector3(o.x * wide_, o.y, o.z * wide_)
 	out.set_meta("core", _core); out.set_meta("limbs", _close(limbs)); limbs = _open(out.get_meta("limbs"))
 	for q in crowns + [[out]]: for o: ArrayMesh in q: for i in o.get_surface_count(): o.surface_set_material(i, null)   # 材質は mesh() が付ける
 	return out
@@ -52,7 +52,7 @@ static func _close(list: Array) -> PackedByteArray:
 	var out := PackedByteArray(); out.resize(list.size() * 32)
 	for k in list.size():
 		out[k * 32] = list[k][0]; out[k * 32 + 1] = roundi(list[k][1] * 200)
-		for j in 5: var o: Vector3 = list[k][2][j]; o *= Vector3(1 + o.y / 4000, 1, 1 + o.y / 4000); for i in 3: out.encode_s16(k * 32 + 2 + j * 6 + i * 2, roundi(o[i] * 128))
+		for j in 5: var o: Vector3 = list[k][2][j]; o *= Vector3(1 + o.y / Galaxy.EARTH_R, 1, 1 + o.y / Galaxy.EARTH_R); for i in 3: out.encode_s16(k * 32 + 2 + j * 6 + i * 2, roundi(o[i] * 128))
 	return out
 static func _open(b: PackedByteArray) -> Array:
 	var out := []
@@ -64,7 +64,7 @@ static func _open(b: PackedByteArray) -> Array:
 static func _fold(cards: Array) -> PackedByteArray:
 	var out := PackedByteArray(); out.resize(cards.size() * 16)
 	for k in cards.size():
-		var c: Array = cards[k]; var o: Vector3 = c[0]; var wide_ := 1 + o.y / 4000; var bend := func(v: Vector3) -> Vector3: return Vector3(v.x * wide_ + o.x * v.y / 4000, v.y, v.z * wide_ + o.z * v.y / 4000)
+		var c: Array = cards[k]; var o: Vector3 = c[0]; var wide_ := 1 + o.y / Galaxy.EARTH_R; var bend := func(v: Vector3) -> Vector3: return Vector3(v.x * wide_ + o.x * v.y / Galaxy.EARTH_R, v.y, v.z * wide_ + o.z * v.y / Galaxy.EARTH_R)
 		var u: Vector3 = bend.call(c[1]) * 48; var w: Vector3 = bend.call(c[2]) * 48; var n: Vector3 = c[3] * 127; o *= Vector3(wide_, 1, wide_) * 256
 		for i in 3: out.encode_s16(k * 16 + i * 2, roundi(o[i])); out.encode_s8(k * 16 + 6 + i, clampi(roundi(u[i]), -127, 127)); out.encode_s8(k * 16 + 9 + i, clampi(roundi(w[i]), -127, 127)); out.encode_s8(k * 16 + 12 + i, roundi(n[i]))
 		out[k * 16 + 15] = roundi(c[4].g * 255)

@@ -124,7 +124,7 @@ func _dye(a: Array, what: int) -> Array:
 func _add(m: ArrayMesh, a: Array) -> void:   # 高い所ほど外へ開く (Wonders._upright と同じ)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; for i in v.size(): v[i] = _tall(v[i])
 	a[Mesh.ARRAY_VERTEX] = v; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-static func _tall(p: Vector3) -> Vector3: var k := 1 + p.y / 4000; return Vector3(p.x * k, p.y, p.z * k)
+static func _tall(p: Vector3) -> Vector3: var k := 1 + p.y / Galaxy.EARTH_R; return Vector3(p.x * k, p.y, p.z * k)
 
 # --- 大空洞の中 ---
 func _foot(q: Array) -> Vector3: return HEART + Vector3(q[0], -1.0, q[1])

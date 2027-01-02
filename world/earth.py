@@ -10,7 +10,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 
-ROOT = Path(__file__).parent.parent; R = 4000.0; SHORE = .47
+ROOT = Path(__file__).parent.parent; R = float(re.search(r"EARTH_R := ([\d.]+)", (ROOT / "world/galaxy.gd").read_text()).group(1)); SHORE = .47
 REAL = "34dedce2:world/earth.bin"   # 実在の海岸線 (Natural Earth, パブリックドメイン)。git の記録から読む
 GOAL = .215                         # 海の割合
 # 陸の道筋。数字は、湾をよけて曲がる所 (緯度,経度)。東京から東へも西へも、一回りして戻れる輪と、三本の枝

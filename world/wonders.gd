@@ -222,7 +222,7 @@ static func _upright(m: ArrayMesh) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	for i in m.get_surface_count():
 		var a := m.surface_get_arrays(i); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		for k in v.size(): var wide := 1 + v[k].y / 4000; v[k].x *= wide; v[k].z *= wide   # 地球の半径
+		for k in v.size(): var wide := 1 + v[k].y / Galaxy.EARTH_R; v[k].x *= wide; v[k].z *= wide   # 地球の半径
 		a[Mesh.ARRAY_VERTEX] = v; out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.surface_set_material(i, m.surface_get_material(i))
 	return out
 
