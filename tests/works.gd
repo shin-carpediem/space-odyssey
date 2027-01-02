@@ -13,14 +13,14 @@ func run() -> void:
 		for i in int(sec * 30):
 			var d: Vector3 = to - inv * (w.pos - p.position); d.y = 0
 			if d.length() < 1.2: return true
-			w.facing = (n.basis * d).slide((w.pos - p.position).normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, false, 1 / 30.0)
+			w.facing = (n.basis * d).slide((w.pos - p.position).normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, 1 / 30.0)
 		return false
 	title = "道"; k.t = 0; k.tick(cam, 0, null); put.call(Vector3(78, 3, -9)); var sec := 0
 	for c: Vector4 in Pamukkale.WAY: check(walk.call(Vector3(c.x, c.y, c.z), 12), "歩いて着く %s (いま %s)" % [c, (inv * (w.pos - p.position)).snappedf(.1)])
 	near_eq((inv * (w.pos - p.position)).y, -20, .4, "奥の広間の床"); eq(p.gloom_at(w.pos - p.position), 1.0, "中は暗い")
 	title = "受け台"; put.call(Vector3(17.6, -19.7, 14)); var top := -99.0
 	for i in 30 * 26:
-		k.tick(cam, 1 / 30.0, w); var l := inv * (w.pos - p.position); top = maxf(top, l.y); var off := l.y > -8.05 and l.z < 0 or l.x > 20; w.facing = n.basis.x; w.step(p, Vector2.ZERO, Vector2(0, float(off and l.x < 36)), false, false, 1 / 30.0)
+		k.tick(cam, 1 / 30.0, w); var l := inv * (w.pos - p.position); top = maxf(top, l.y); var off := l.y > -8.05 and l.z < 0 or l.x > 20; w.facing = n.basis.x; w.step(p, Vector2.ZERO, Vector2(0, float(off and l.x < 36)), false, 1 / 30.0)
 	check(top > -8.1 and (inv * (w.pos - p.position)).x > 30 and (inv * (w.pos - p.position)).y > -8.3, "乗ったまま上がり、橋を渡って街の上の段へ %s" % (inv * (w.pos - p.position)))
 	check(k.town(w.pos - p.position) and not k.town(n.transform * Vector3(34, 1, -29)) and not k.town(n.transform * Vector3(4, -19, 14)) and not k.town(n.transform * Vector3(2, -19, -39)), "技が使えないのは、街の段の上だけ")
 	title = "折り板"; var home: Array = p.dwellers.filter(func(q): return q[0].node == n)[0]; var c: Cave = home[0]; var f: Sheet = home[1].call(g, p, c, "試し"); p.add_child(f); var worst := 0.0; var low := 0.0; var seen := {}; var was: Array = []; var me: Vector3 = n.transform * Vector3(3, -19, -40)

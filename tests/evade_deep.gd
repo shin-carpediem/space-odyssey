@@ -8,7 +8,7 @@ func put(at: Vector3) -> void: var d := at.normalized(); w.place(p.position + d 
 func stage(at: Vector3) -> void: await land(p, at.normalized()); g.set_process(false); g.monsters.clear(); g.monsters.wait = 1e9; g.fauna.wait = 1e9
 func go(way: Vector3) -> void:
 	way = way.slide(me().normalized()); if way.length() > .01: w.facing = way.normalized()
-	w.step(p, Vector2.ZERO, Vector2(0, float(way.length() > .01)), false, false, DT); g.monsters.tick(p, me(), DT)
+	w.step(p, Vector2.ZERO, Vector2(0, float(way.length() > .01)), false, DT); g.monsters.tick(p, me(), DT)
 
 func hoops() -> void:
 	var c: Cave = p.dwellers.filter(func(o): return o[0].song == "crystal_hall")[0][0]; await stage(c.mouth + c.out * 90); var n := c.node; var hall: Vector3 = n.mesh.get_meta("spots").heart

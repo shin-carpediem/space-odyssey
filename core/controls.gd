@@ -8,8 +8,7 @@ const MAP := {
 	"look_up": [0, 0, NONE, -(JOY_AXIS_RIGHT_Y + 1)], "look_down": [0, 0, NONE, JOY_AXIS_RIGHT_Y + 1],
 	"look_left": [0, 0, NONE, -(JOY_AXIS_RIGHT_X + 1)], "look_right": [0, 0, NONE, JOY_AXIS_RIGHT_X + 1],
 	"boost": [KEY_SHIFT, 0, NONE, JOY_AXIS_TRIGGER_LEFT + 1], "fire": [0, MOUSE_BUTTON_LEFT, NONE, JOY_AXIS_TRIGGER_RIGHT + 1],
-	"jump": [KEY_SPACE, 0, JOY_BUTTON_A, 0], "interact": [KEY_F, 0, JOY_BUTTON_X, 0],
-	"dodge": [KEY_E, 0, JOY_BUTTON_B, 0], "cast": [KEY_Q, MOUSE_BUTTON_RIGHT, JOY_BUTTON_RIGHT_SHOULDER, 0], "view": [KEY_V, 0, JOY_BUTTON_Y, 0],
+	"interact": [KEY_F, 0, JOY_BUTTON_X, 0], "cast": [KEY_Q, MOUSE_BUTTON_RIGHT, JOY_BUTTON_RIGHT_SHOULDER, 0], "view": [KEY_V, 0, JOY_BUTTON_Y, 0],
 	"pause": [KEY_ESCAPE, 0, JOY_BUTTON_START, 0],
 	"school_prev": [0, 0, JOY_BUTTON_DPAD_LEFT, 0], "school_next": [0, 0, JOY_BUTTON_DPAD_RIGHT, 0],
 	"spell_prev": [0, 0, JOY_BUTTON_DPAD_UP, 0], "spell_next": [0, 0, JOY_BUTTON_DPAD_DOWN, 0],
@@ -68,8 +67,8 @@ static func _tune(v: Vector2) -> Vector2: return v * Settings.look * Vector2(1, 
 static func guide(walking: bool) -> Array:
 	var a := ["×", "△", "L1", "R1", "L2", "R2", "OPTIONS"] if sony else ["A", "Y", "LB", "RB", "LT", "RT", "MENU"]
 	var o := []
-	if touch or phone: return ["左側をなぞる 移動 / 右側をなぞる 視点 ・ 走 走る・力いっぱい羽ばたく", "技 唱える ・ 跳 ジャンプ/噴射 ・ 避 回避", ("話 そばの住人と話す" if walking else "降 鳥から降りる ・ 飛 また飛ぶ") + " ・ 左上の絵に触れる 魔法を選ぶ", "≡ 設定 ・ 説 説明を出す・隠す ・ 地球の印 行きたい所へ移る" + (" ・ 鳥 大きな鳥に乗る" if walking else "")]
-	if walking: o = ["左スティック 移動 / 右スティック 視点", a[4] + " 走る(水の上も) ・ " + a[0] + " ジャンプ/噴射 ・ " + ("○" if sony else "B") + " 回避", "[F] 話す ・ " + a[1] + " 大きな鳥に乗る"] if pad else ["WASD・矢印キー 移動 / マウス 視点", "Shift 走る(水の上も) ・ Space ジャンプ/噴射 ・ E 回避", "F 話す ・ V 大きな鳥に乗る"]
+	if touch or phone: return ["左側をなぞる 移動 / 右側をなぞる 視点 ・ 走 走る・力いっぱい羽ばたく", "技 唱える ・ 左上の絵に触れる 魔法を選ぶ", "話 そばの住人と話す" if walking else "降 鳥から降りる ・ 飛 また飛ぶ", "≡ 設定 ・ 説 説明を出す・隠す ・ 地球の印 行きたい所へ移る" + (" ・ 鳥 大きな鳥に乗る" if walking else "")]
+	if walking: o = ["左スティック 移動 / 右スティック 視点", a[4] + " 走る(水の上も)", "[F] 話す ・ " + a[1] + " 大きな鳥に乗る"] if pad else ["WASD・矢印キー 移動 / マウス 視点", "Shift 走る(水の上も)", "F 話す ・ V 大きな鳥に乗る"]
 	else: o = ["右スティック 向き / 左スティック 左右 傾いて回る", "左スティック 上 進む ・ 下 その場で羽ばたく", "%s 力いっぱい羽ばたく" % a[4], "[F] 降りる"] if pad else ["マウス 向き / A D・← → 傾いて回る", "W・↑ 進む ・ S・↓ その場で羽ばたく", "Shift 力いっぱい羽ばたく", "F 降りる"]
 	o.append_array(["十字キー 魔法を選ぶ ・ %s 唱える" % a[3], "%s 地図 (行きたい所へ移る)" % ("CREATE" if sony else "VIEW"), "%s 設定 ・ %s 説明を出す・隠す" % [a[6], a[2]]] if pad else ["1〜3 / ホイール 魔法を選ぶ ・ Q / 右クリック 唱える", "M 地図 (行きたい所へ移る)", "ESC 設定 ・ H 説明を出す・隠す"])
 	return o

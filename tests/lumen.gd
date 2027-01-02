@@ -56,7 +56,7 @@ func fight() -> void:
 	check(seen.has("warn") and seen.has("strike") and seen.has("open"), "前ぶれ、攻め、隙が順に来る %s" % [seen.keys()]); check(hits > 0, "止まっていれば押される")
 	await put(Lumen.FIELD + Vector3(0, 0, 30)); check(await until(func(): return s.act == "open" and s.soft() > 1.6, 30), "幕が芯を通る間は、深く効く")
 	for i in 3: s.strike(900, 10 + i); await secs(1); check(s.stage == i + 1, "傷の段が進む %d" % s.stage)
-	check(s.dying >= 0 and g.monsters.quarry(here_()) == null, "最期。矢印も、もう指さない"); check(await until(func(): return not g.monsters.list.any(func(f): return f is Section), 15), "全身を見せてから消える"); g.walker.dodging = 0
+	check(s.dying >= 0 and g.monsters.quarry(here_()) == null, "最期。矢印も、もう指さない"); check(await until(func(): return not g.monsters.list.any(func(f): return f is Section), 15), "全身を見せてから消える")
 func here_() -> Vector3: return g.walker.pos - earth.position
 func arrow(s: Section) -> void:   # 方角の矢印 (ui/pointer.gd)
 	var o := g.hud.pointer; check(g.monsters.quarry(here_()) == s, "街のどこにいても、指す相手は断面"); check(s.lead(l.host.transform * Vector3(-60, 1, 66)) == Vector3.ZERO, "外の浜へは教えない")

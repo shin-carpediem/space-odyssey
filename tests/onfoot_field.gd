@@ -9,7 +9,7 @@ func run() -> void:
 # at から way へ、跳ばずに sec 秒。着いたら真。着いた所は、free で見る
 func gets(at: Vector3, way: Vector3, run_: bool, sec: float, free: Callable) -> bool:
 	var w := Walker.new(); var d := at.normalized(); w.place(earth.position + d * (earth.R + earth.wade(d, at.length())), way.slide(d).normalized()); w.grounded = true
-	for f in int(sec / DT): w.step(earth, Vector2.ZERO, Vector2(0, 1), run_, false, DT); if free.call(w.pos - earth.position): return true
+	for f in int(sec / DT): w.step(earth, Vector2.ZERO, Vector2(0, 1), run_, DT); if free.call(w.pos - earth.position): return true
 	return false
 func around(at: Vector3, n := 8) -> Array: var up := at.normalized(); var x := up.cross(Vector3(.3, .8, .5)).normalized(); return range(n).map(func(i): return x.rotated(up, i * TAU / n))
 
@@ -49,7 +49,7 @@ func halls() -> void:
 			for f in 1200:
 				var to: Vector3 = (goals[0] - (w.pos - earth.position)).slide(d); if to.length() < 3: goals.pop_front()
 				if goals.is_empty(): break
-				w.facing = to.normalized(); w.step(earth, Vector2.ZERO, Vector2(0, 1), run_, false, DT)
+				w.facing = to.normalized(); w.step(earth, Vector2.ZERO, Vector2(0, 1), run_, DT)
 			if goals: stuck.append([n.transform.affine_inverse() * (w.pos - earth.position), run_])
 		check(stuck.is_empty(), "技で荒らした床のどこからも、外へ出られる %s" % [stuck]); earth.grand.heal(n.position, 400, 0); earth.grand.heal(n.position, 400, 1); while not earth.grand._busy.is_empty(): OS.delay_msec(2); await process_frame
 
