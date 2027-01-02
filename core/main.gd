@@ -251,7 +251,7 @@ func _ease(dt: float) -> void:
 
 # --- 徒歩 ---
 func _walk(dt: float) -> void:
-	alt = 0; if intro.on: intro.play(dt); return
+	alt = 0; if intro.on: intro.play(dt); Fx.Pace.calm = 0; return   # 場面の間は、次に出る物の支度を始めない。一つで 0.5 秒ほど止まり、曲とずれる
 	walker.step(near, mouse, Controls.move(), Controls.on("boost"), dt)
 	if near.lumen: near.lumen.carry(self, dt)
 	if near.aloft: near.aloft.carry(self, dt)
