@@ -71,14 +71,18 @@ static func shard() -> Mesh: return Fx._keep("intro_shard", func() -> Mesh:
 	for k in 4: var j := (k + 1) % 4; _face(st, [belt[k], Vector3(.15, 1.3, -.1), belt[j]], Vector3.ONE); _face(st, [belt[j], Vector3(-.2, -.9, .15), belt[k]], Vector3.ONE)
 	return st.commit())
 
-# 床をはう冷気: 高さの違う三枚の板
+# 床をはう冷気: 高さの違う三枚の寝た板と、氷の根もとと体のまわりに立つ靄
+const CARD := [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]   # 一枚の板の、角の順
 static func _sheets() -> Mesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for y: float in [.25, .6, 1.0]: for v: Array in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]: st.set_uv(Vector2(v[0], v[1])); st.add_vertex(Vector3(v[0] * 33, Crypt.FLOOR + y, v[1] * 33))
+	for y: float in [.25, .6, 1.0]: for v: Array in CARD: st.set_uv(Vector2(v[0], v[1])); st.set_uv2(Vector2.ZERO); st.add_vertex(Vector3(v[0] * 33, Crypt.FLOOR + y, v[1] * 33))
+	for i in 30:
+		var r := 4.0 + 9.0 * fposmod(i * .618, 1); var at := Vector3.BACK.rotated(Vector3.UP, i * 2.4) * r + Vector3.UP * Crypt.FLOOR; var size := Vector2(3.2 + 2.0 * fposmod(i * .37, 1), lerpf(3.4, 1.5, (r - 4) / 9))   # 内ほど高い
+		for v: Array in CARD: st.set_uv(Vector2(v[0], v[1])); st.set_uv2(size); st.add_vertex(at)
 	return st.commit()
 static func _card() -> Mesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for v: Array in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]: st.set_uv(Vector2(v[0], v[1])); st.add_vertex(Vector3(v[0], v[1], 0))
+	for v: Array in CARD: st.set_uv(Vector2(v[0], v[1])); st.set_uv2(Vector2.ZERO); st.add_vertex(Vector3(v[0], v[1], 0))
 	return st.commit()
 
 # 番人と一緒に消える物
@@ -104,7 +108,7 @@ func play(t: float, dt: float) -> Array:
 	# 床と氷。針は、いちばん強い一打で消える
 	for i in PATH: var q: Array = _row[i]; var s: Transform3D = q[1]; _pins.multimesh.set_instance_transform(i, s.scaled_local(Vector3.ONE * maxf(_grow(t - .1 - q[0] * 1.4) * (1 - smoothstep(0, .15, late)), .001)))
 	Fx.put(_crack, "grow", HITS.reduce(func(a: float, h: float) -> float: return a + .334 * (1 - exp(-maxf(t - h, 0) * 9)), 0.0))
-	Fx.put(_mist, "amount", .35 + .35 * smoothstep(0, .8, t) - .2 * smoothstep(3.0, 4.0, t) + .3 * exp(-late * 2.0) * float(t >= PEAK)); _freeze(t); for q: GeometryInstance3D in [_ice, _pins, _bits]: Fx.put(q, "heat", .3 + 1.6 * flame)
+	Fx.put(_mist, "amount", .35 + .35 * smoothstep(0, .8, t) + .2 * exp(-late * 2.0) * float(t >= PEAK)); _freeze(t); for q: GeometryInstance3D in [_ice, _pins, _bits]: Fx.put(q, "heat", .3 + 1.6 * flame)
 	while _done < RISE.size() and t >= RISE[_done]: _strike(_done); _done += 1
 	if _done == RISE.size() and t >= PEAK: _done += 1; _break()
 	if _done == RISE.size() + 1 and t >= ARMS: _done += 1; g.shake = maxf(g.shake, .9)
@@ -140,7 +144,7 @@ func _break() -> void:
 # 目の前の、白い息。はじめの一打のあとに一度
 func _breathe(t: float, cam: Transform3D) -> void:
 	var k := clampf((t - .1) / 1.2, 0, 1); _puff.visible = k > 0 and k < 1; if not _puff.visible: return
-	Fx.put(_puff, "age", t); Fx.put(_puff, "amount", .5 * smoothstep(0, .2, k) * smoothstep(1, .4, k))
+	Fx.put(_puff, "age", t); Fx.put(_puff, "amount", .9 * smoothstep(0, .2, k) * smoothstep(1, .4, k))
 	var at := cam * Transform3D(Basis.from_scale(Vector3.ONE * lerpf(.25, 1.1, sqrt(k))), Vector3(.12 * k, lerpf(-.5, -.15, k), -1.6)); _puff.transform = Transform3D(_turn * at.basis, _turn * at.origin)
 
 # カメラ (_turn の向きの石室の座標)。人の目から、走る割れ目を追って低く入り、氷のそばを回り、床の近くから目を見上げて寄る。砕ける時は、足もとから全身を見上げる。口の帯は、上から見ると笑って見えるので、砕けるまでは床の下に置き、いつも下から見る

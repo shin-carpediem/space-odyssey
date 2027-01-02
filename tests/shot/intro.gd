@@ -9,7 +9,10 @@ func run(t: ShotStage) -> void:
 	var from := Time.get_ticks_msec(); while Time.get_ticks_msec() - from < 90000 and not (g.prewarm.ready(n.get_meta("asked", [["", null]])) and p.settled()): await t.frames(1)
 	print("支度 %.1f 秒" % ((Time.get_ticks_msec() - from) / 1000.0)); await t.shot("0前"); print("支度の残り ", g.prewarm._side.size()); print("FILM:start"); t.press(KEY_W, true); await t.until(func() -> bool: return g.intro.on, 15); t.press(KEY_W, false)
 	if t.arg("FILM") == "1":
-		while g.intro.on: await t.process_frame
+		var beats := [0.0, .75, 1.375, 4.5, 5.25, 5.875]; var m := g.sound.music   # 打つ所ごとに、場面と曲の秒を比べる
+		while g.intro.on:
+			if beats and m.opened() >= beats[0]: print("拍 %.3f: 場面 %.3f 曲 %.3f 差 %.3f" % [beats.pop_front(), g.intro.t, m.opened(), g.intro.t - m.opened()])
+			await t.process_frame
 		from = Time.get_ticks_msec(); while Time.get_ticks_msec() - from < 3000: await t.process_frame
 		print("FILM:end"); return
 	var k := 1
