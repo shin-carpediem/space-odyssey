@@ -22,7 +22,7 @@ func run() -> void:
 	title = "気づく"; h.wake(); var me: Vector3 = at.call(0, -12); g.walker.vel = Vector3.ZERO; var acts := {}; var first := -1.0; var sec := 0.0
 	while first < 0 and sec < 20: mo.tick(p, me, STEP); sec += STEP; acts[h.act] = true; if h.act == "strike": first = sec
 	check(first > h.wake_sec + 3.3 and g.walker.vel == Vector3.ZERO, "攻めるまで、%.1f 秒ある (押し %s)" % [first, g.walker.vel])
-	title = "曲"; var song: Music = g.sound.music; eq(Music.place(p, me), ["crystal_hall", 1.0], "大空洞の曲がある"); check(Music.LAYERS.all(func(l): return ResourceLoader.exists("res://sound/crystal_hall_%s.ogg" % l)), "三つの層がそろう"); eq(song._stirred(p, me), 1.0, "攻めてくると、戦いの曲になる"); check(song._hush[0] <= 0, "戦う間は下げない")
+	title = "曲"; var song: Music = g.sound.music; eq(Music.of(h), "crystal_hall", "大空洞の曲がある"); check(song._hush[0] <= 0, "戦う間は下げない")
 	title = "印"
 	var look := func(eye: Vector3) -> Vector3: return (h.heart() - eye).normalized()
 	var high := func(q: Vector3) -> Vector3: return q + q.normalized() * 1.6
@@ -40,7 +40,7 @@ func run() -> void:
 	h.stage = 0; g.walker.vel = Vector3.ZERO; h.turn = 1; h._do("warn"); go.call(me, h.warn_sec + 1.6); check(g.walker.vel != Vector3.ZERO and h.act == "strike" and not h._bolts[0].visible, "人に当たっても、輪は宙に残らない")
 	title = "傷"; var floor_ := h.room_.floor_; h._do(""); h.stage = 0; h.hp = h.row[5]; g.walker.vel = Vector3.ZERO; var was := h.bodies().size(); eq(was, Hoops.MANY); var left := [was]
 	for k in 3: mo.hit_near(h.heart(), 40, 1e6, 50 + k); go.call(me, .5); left.append(h.bodies().size())
-	check(left[1] < left[0] - 30 and left[2] < left[1] - 30 and left[3] <= left[2], "傷むほど、輪が減る %s" % [left]); eq(h.stage, 3); check(h.dying >= 0 and h._bolts.all(func(b): return not b.visible) and int(floor_.get_shader_parameter("marked")) == 0, "三段で終わり、攻めの印も消える"); check(song._hush[0] > h.gone * .38 + 1 and song._stirred(p, me) == 0, "最期は曲が引いて、大空洞の響きを聞かせる")
+	check(left[1] < left[0] - 30 and left[2] < left[1] - 30 and left[3] <= left[2], "傷むほど、輪が減る %s" % [left]); eq(h.stage, 3); check(h.dying >= 0 and h._bolts.all(func(b): return not b.visible) and int(floor_.get_shader_parameter("marked")) == 0, "三段で終わり、攻めの印も消える"); check(song._hush[0] > h.gone * .38 + 1, "最期は曲が引いて、大空洞の響きを聞かせる")
 	var gems: Grotto.Glitter = h.room_.gems; go.call(me, 5); check(not gems.waves.is_empty() or gems.answered > 0 or gems._hush > 0, "最期に、大空洞が鳴る"); go.call(me, 5); check(not mo.list.has(h), "消える")
 	await secs(.2); check(int(floor_.get_shader_parameter("marked")) == 0, "床の印を残さない"); check(_open(), "入口への道は開いている"); g.set_process(true)
 

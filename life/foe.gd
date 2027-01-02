@@ -61,7 +61,9 @@ func shown(_eye: Vector3) -> bool: return true   # eye から、印を付けて�
 func lead(_me: Vector3) -> Vector3: return Vector3.ZERO
 func in_sight(_eye: Vector3, _at: Vector3) -> bool: return true   # 画面に入っていれば、さえぎられずに見えるか。見えている間は、矢印を消す
 func giant() -> bool: return base > 4       # 見上げる巨体か
-func roused() -> bool: return hp < row[5] or brace > 0   # 戦っているか。閉じた場所の曲 (sound/music.gd) が盛り上がる
+# 閉じた場所の相手との出会い (Monsters._face)。me は人の足もと (星の座標)
+func meets(_me: Vector3) -> bool: return false   # 同じ部屋で、姿が見え、気づかれる少し手前まで来たか。もう起きていれば、部屋に入っただけで出会う
+func faces(_me: Vector3) -> bool: return false   # 出会ったあと、まだ部屋にいるか。境で行き来しても切れないよう、少し外まで
 func towering() -> bool: return base > 15   # 地平に立つ、山のような体か
 func heart() -> Vector3: return pos + pos.normalized() * big() * .9    # 狙う所
 func crown() -> Vector3: return pos + pos.normalized() * (big() * tall + .4)   # 名札を出す所

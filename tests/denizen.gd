@@ -23,6 +23,11 @@ func run() -> void:
 	title = "流れ"; go.call(at.call(0, 5, -9), .2); eq(f.seen, ["wake"], "近づくと気づく"); go.call(hall, 3); eq(f.seen, ["wake"], "いきなり襲わない")
 	go.call(hall, 13); eq(f.seen.slice(0, 6), ["wake", "warn", "strike", "open", "", "warn"], "前ぶれ、攻め、隙、間をくり返す")
 	go.call(way, .2); eq(f.act, "", "部屋を出れば、攻めをやめる"); go.call(way, 11); check(f.asleep, "やがて静かに戻る")
+	title = "出会い"; var met := []; mo.met.connect(func(q: Monsters.Foe, first: bool) -> void: met.append([q, first, q.asleep])); mo.facing = null; mo._known.clear(); g.mode = g.Mode.WALK
+	go.call(way, 1); go.call(at.call(0, 3, 6), 1); check(met.is_empty() and mo.facing == null, "通路から見通せるだけでは、出会わない"); var lip: Vector3 = at.call(0, 6, -20) + n.basis.z * 14.5; f.near = 1.0; go.call(lip, 1); check(f.gap(lip) > 7 and met.is_empty(), "部屋に入っても、遠ければまだ %.1f" % f.gap(lip)); f.near = 12
+	go.call(lip, .05); eq(met, [[f, true, true]], "気づかれる前に、一度だけ知らせる"); eq(mo.facing, f); go.call(hall, 2); eq(met.size(), 1, "向き合っている間は、くり返さない"); check(not f.asleep, "そのあとで気づく")
+	for q in 4: go.call(at.call(0, 6, -20) + n.basis.z * 16.5, .2); go.call(lip, .2)
+	eq(met.size(), 1, "部屋の境で行き来しても、くり返さない"); go.call(way, .1); eq(mo.facing, null, "離れれば終わる"); go.call(lip, .1); eq(met.size(), 2); eq(met[1].slice(0, 2), [f, false], "二度めは、初めてではない"); go.call(way, 12); check(f.asleep, "静かに戻る"); g.mode = g.Mode.FLY; go.call(hall, .1); eq(mo.facing, null, "乗っている間は出会わない"); g.mode = g.Mode.WALK; go.call(way, 12); f.seen.clear()
 	title = "技"; check(mo.hit_near(at.call(0, 60, -20), 60, 1e6, 1) == 0 and f.asleep, "岩の外で放った技は届かない")
 	mo.hit_near(f.home, 5, 1e6, 2); eq(f.stage, 1, "一度の技で一段"); mo.hit_near(f.home, 5, 1e6, 2); eq(f.stage, 1, "同じ技の続きは通らない"); check(not f.asleep, "打たれれば気づく")
 	f.deaf = true; mo.hit_near(f.home, 5, 1e6, 3); check(f.stage == 1 and f.sucked == 1, "吸う時は、傷つかずに返事をする"); f.deaf = false
@@ -34,9 +39,6 @@ func run() -> void:
 	p.rocks = Footing.new([wall], p.R); check(mo.ahead(hall, look.call(hall), 400) == null and mo.threats(hall).is_empty(), "同じ部屋でも、柱や壁の陰にいれば狙わない"); var side: Vector3 = at.call(9, 5, -18); check(mo.ahead(side, look.call(side), 400) == f, "陰から出れば狙える"); p.rocks.drop(); p.rocks = old; wall.free()
 	var wild := Monsters.Foe.new("懸層岩", hall + (hall - f.heart()).normalized() * 30, n.basis.z); mo.list.append(wild); check(mo.ahead(far, (wild.heart() - far).normalized(), 1000) == wild and mo.threats(far) == [wild], "外を歩く敵の狙い方は変わらない"); mo.list.erase(wild); wild.free()
 	f.asleep = true; check(mo.ahead(hall, look.call(hall), 400) == null, "眠っている間は、照準の印でそこにいると知らせない"); f.asleep = false
-	var fresh := Dummy.new(g, p, c, "x"); fresh.asleep = false
-	for a in [["wake", false], ["warn", true], ["strike", true], ["open", true], ["", true]]: fresh._do(a[0]); eq(fresh.roused(), a[1], "傷がなくても、攻めはじめたら戦いの曲 (%s)" % a[0])
-	fresh.free()
 	title = "前ぶれと曲"; var m: Music = g.sound.music; f.asleep = false; f.quiet = .2; var pass_ := func(sec: float) -> void: for i in roundi(sec * 20): mo.tick(p, hall, .05); m.tick(p, hall, true, .05)
 	f._do("warn"); pass_.call(.3); near_eq(m.dip, .2, .01, "前ぶれに入ると、すぐ曲が引く"); pass_.call(f.warn_sec - .5); near_eq(m.dip, .2, .01, "攻めるまで引いたまま"); while f.act == "warn": pass_.call(.05)
 	pass_.call(.1); eq([f.act, m.dip], ["strike", 1.0], "攻めが出ると、すぐ戻る")
@@ -56,7 +58,7 @@ func run() -> void:
 		row[0].set("on", true)   # 光の街の空は、街に入っている間だけ中と数える (world/lumen.gd)
 		var d: Denizen = row[1].call(g, p, row[0], "near"); p.add_child(d); for s: Array in d._stock: g.prewarm._done[s[0]] = true
 		var path := Curve3D.new(); for v: Vector4 in row[0].path: path.add_point(row[0].node.transform * Vector3(v.x, v.y, v.z))
-		path.add_point(d.heart()); var k := 0.0; var woke := -1.0
-		while woke < 0 and k < path.get_baked_length(): var me := path.sample_baked(k); d.tick(p, me, .02); k += .1; if not d.asleep: woke = d.gap(me)
-		print("目覚める距離 %s %.2f m (near %.1f)" % [d.get_script().get_global_name(), woke, d.near]); check(woke > 0 and woke <= d.near and (woke > d.near - .5 or path.sample_baked(k - .1).distance_to(d.home) > d.wide - .5), "%s は %.1f m で目を覚ます (%.2f)" % [d.get_script().get_global_name(), d.near, woke]); d.free(); row[0].set("on", false)
+		path.add_point(d.heart()); var k := 0.0; var woke := -1.0; var met_ := -1.0
+		while woke < 0 and k < path.get_baked_length(): var me := path.sample_baked(k); met_ = d.gap(me) if met_ < 0 and d.meets(me) else met_; d.tick(p, me, .02); k += .1; if not d.asleep: woke = d.gap(me)
+		print("目覚める距離 %s %.2f m (near %.1f)、出会い %.2f m" % [d.get_script().get_global_name(), woke, d.near, met_]); check(woke > 0 and woke <= d.near and (woke > d.near - .5 or path.sample_baked(k - .1).distance_to(d.home) > d.wide - .5), "%s は %.1f m で目を覚ます (%.2f)" % [d.get_script().get_global_name(), d.near, woke]); check(met_ >= woke and met_ <= d.near + Monsters.EARLY, "その手前で出会う (%.2f)" % met_); d.free(); row[0].set("on", false)
 	g.set_process(true)

@@ -51,8 +51,6 @@ func run() -> void:
 		var e: Vector3 = n.transform * Vector3(x, y, z)
 		for o: Vector3 in [Vector3(72, 1, -13), Vector3(72, 4, -10), Vector3(72, 7, -7), Vector3(72, 4, -7), Vector3(72, 2, -10)]: var to: Vector3 = n.transform * o - e; if c.into(e) >= 0 and p.rocks.reach(e, to.normalized(), to.length()) >= to.length() - .01: bare += 1
 	eq(bare, 0, "縮める所から、外は見えない"); k.tick(cam, 0, null)
-	title = "曲"; var loud := func(l: Vector3) -> Array: return Music.place(p, n.transform * l)
-	check(loud.call(Vector3(4, -18.4, 14)) == ["gears", 1.0] and Music.LAYERS.all(func(q): return ResourceLoader.exists("res://sound/gears_%s.ogg" % q)), "大空間では、いっぱいに鳴る"); var hint: Array = loud.call(Vector3(70, 2, -10)); check(hint[0] == "gears" and hint[1] > 0 and hint[1] < .35, "入口のそばでは、小さく漏れる %s" % [hint]); check(loud.call(Vector3(-62, 2, 0))[1] == 0, "丘の裏では聞こえない")
 	title = "狙い"; f = home[1].call(g, p, c, "狙い"); p.add_child(f); var mo := g.monsters; mo.list.append(f); var seen_by := func(l: Vector3) -> bool: var e: Vector3 = n.transform * l; return mo.ahead(e, (f.heart() - e).normalized(), 900) == f and mo.threats(e) == [f]
 	var lost := 0; var last := []
 	for act: String in ["wake", "", "warn", "open"]:
