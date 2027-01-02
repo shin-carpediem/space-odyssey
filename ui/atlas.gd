@@ -2,7 +2,7 @@ class_name Atlas extends Control
 # 行き先を選ぶ世界地図。指した所へ、すぐに移る (core/travel.gd)。開いている間は世界が止まる
 # 絵は、陸と海の二色だけ。地面を作る同じ高さ (Planet) から、始まったあとに裏の糸で少しずつ作る。陸や場所が変われば、ひとりでに変わる
 enum Kind { CITY, RUIN, CAVE, SITE }
-const WIDE := 256; const TALL := 128   # 調べる点の数。絵は半分に縮めて、小さな池や入り組みをならす
+const WIDE := 192                      # 絵の一辺の画素
 const ROUGH := 4                       # はじめは、この幅ごとの粗い絵。すぐ開いても、白紙にはならない
 const DEEP := Color(.045, .075, .15)  # 海と、地図の下
 const LAND := Color(.27, .36, .42)
@@ -19,13 +19,13 @@ var _spots := []; var _dot := 0.0   # 印の画面の場所と、点の半径。
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; visible = false; mouse_filter = MOUSE_FILTER_IGNORE; set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var under := ColorRect.new(); under.color = DEEP
-	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/atlas.gdshader"); mat.set_shader_parameter("size", Vector2(WIDE, TALL) / 2); mat.set_shader_parameter("sea", DEEP); mat.set_shader_parameter("land", LAND)
+	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/atlas.gdshader"); mat.set_shader_parameter("size", float(WIDE)); mat.set_shader_parameter("sea", DEEP); mat.set_shader_parameter("land", LAND)
 	_map.material = mat; _map.texture = PlaceholderTexture2D.new(); _map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	for n: Control in [under, _map, _dots, _hand]: add_child(n); n.mouse_filter = MOUSE_FILTER_IGNORE; n.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_dots.draw.connect(_draw_dots); _hand.draw.connect(_draw_hand)
 
 # --- 絵 ---
-var _high := PackedFloat32Array()
+var _high := PackedFloat32Array(); var _reach := 0.0; var _far := 1.0   # 塗りながら見つけた、いちばん遠い陸 / 地図に出す所。裏側の一点が 1。遠い陸より先の外海は、入れない
 var _row := 0; var _step := ROUGH; var _job := -1
 func _exit_tree() -> void: if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
 # 一コマに一段だけ頼む。地面を作っている間は待つ。裏の糸は少ないので、ふさがない
@@ -35,9 +35,9 @@ func _process(_dt: float) -> void:
 	if _job >= 0:
 		if not WorkerThreadPool.is_task_completed(_job): return
 		WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _row += _step
-		if _row >= TALL: _row = 0; _step = 1 if _step > 1 else 0; _show_land(); _ask(); return
+		if _row >= WIDE: _row = 0; _step = 1 if _step > 1 else 0; _show_land(); _ask(); return
 	if not g.near.settled() and not visible: return
-	if _high.is_empty(): _high.resize(WIDE * TALL)
+	if _high.is_empty(): _high.resize(WIDE * WIDE)
 	_job = WorkerThreadPool.add_task(_paint.bind(g.near, _row, _step))
 
 # 地図の描き方を、開く前に、ブラウザの裏で組み立てさせておく (core/prewarm.gd と同じ印)。頼まないと、初めて開く時に 0.5 秒止まる
@@ -48,15 +48,24 @@ func _ask() -> void:
 	dot.queue_free()
 
 func _show_land() -> void:
-	var tall := Image.create_from_data(WIDE, TALL, false, Image.FORMAT_RF, _high.to_byte_array()); tall.shrink_x2(); tall.convert(Image.FORMAT_RH)
+	var tall := Image.create_from_data(WIDE, WIDE, false, Image.FORMAT_RF, _high.to_byte_array()); tall.convert(Image.FORMAT_RH)
 	_map.material.set_shader_parameter("tall", ImageTexture.create_from_image(tall))
+	_far = minf(_reach + .03, 1) if _reach > 0 else 1.0; _reach = 0.0; _map.material.set_shader_parameter("far", _far); if visible: _spots.clear(); _lay(); _snap()
 	if _step == 0: _high = PackedFloat32Array()
 
 # 裏の糸で走る。演算の両側の型を決めておく (tests/typed.gd)
 func _paint(p: Planet, row: int, step: int) -> void:
 	for x in range(0, WIDE, step):
-		var mid := (step - 1) * .5; var d := Planet.latlon(90 - (row + mid + .5) * 180.0 / TALL, (x + mid + .5) * 360.0 / WIDE - 180); var h := clampf((p.natural_height(d) - p.sea) / 4, -1, 1)   # 陸 1、海 -1。深さや山の高さに、岸を引っぱらせない
+		var mid := (step - 1) * .5; var v := _off(x + mid, row + mid); var h := -1.0
+		if v.length() < 1: h = clampf((p.natural_height(_from(v)) - p.sea) / 4, -1, 1)   # 陸 1、海 -1。深さや山の高さに、岸を引っぱらせない
+		if h > 0: _reach = maxf(_reach, v.length())
 		for j in step: for i in step: _high[(row + j) * WIDE + x + i] = h
+
+# --- 丸い地図 ---
+# 渦の中心 (Whorl.heart) の真上から見て、北が上。中心からの道のりが、そのまま半径になる。裏側の一点が 1
+static func _off(x: float, y: float) -> Vector2: return Vector2(x + .5, y + .5) * 2 / WIDE - Vector2.ONE
+static func _from(v: Vector2) -> Vector3: return Whorl.dir(minf(v.length(), 1) * PI * Whorl.R, atan2(v.x, -v.y) / TAU + Whorl.NORTH)
+static func _flat(d: Vector3) -> Vector2: var q := Whorl.polar(d); return Vector2.UP.rotated((q.y - Whorl.NORTH) * TAU) * q.x / (PI * Whorl.R)
 
 # --- 開く、閉じる、決める ---
 func open() -> void:
@@ -87,16 +96,17 @@ func _aim() -> Array:
 func _here() -> Vector3: return ((g.walker.pos if g.on_foot() else g.bird.position) - g.near.position).normalized()
 
 # --- 指す ---
-func _rect() -> Rect2: var w := minf(size.x * .97, (size.y - 96) * 2); return Rect2(Vector2((size.x - w) / 2, (size.y - 60 - w / 2) / 2), Vector2(w, w / 2))
-func _put(d: Vector3) -> Vector2: var r := _rect(); return r.position + Vector2(atan2(-d.z, d.x) / TAU + .5, .5 - asin(clampf(d.y, -1, 1)) / PI) * r.size
-func _dir(q: Vector2) -> Vector3: var r := _rect(); var u := (q - r.position) / r.size; return Planet.latlon(90 - clampf(u.y, 0, 1) * 180, clampf(u.x, 0, 1) * 360 - 180)
+func _room() -> bool: return size.x > size.y + 400   # 横に空きがあれば、地図を高さいっぱいに広げ、「ここへ」は右へ
+func _rect() -> Rect2: var w := size.y - 24 if _room() else minf(size.x * .97, size.y - 96); return Rect2((size.x - w) / 2, 12, w, w)
+func _put(d: Vector3) -> Vector2: var r := _rect(); return r.get_center() + _flat(d) / _far * r.size.x / 2
+func _dir(q: Vector2) -> Vector3: var r := _rect(); return _from(((q - r.get_center()) * 2 / r.size.x).limit_length(1) * _far)
 # いちばん近い印に吸い付く。近くに印がなければ、その場所
 func _snap() -> void:
 	var r := _rect(); var was := pick; var all := r.expand(_shut_button()); at = at.clamp(all.position, all.end); pick = -1; var best := 46.0 if Controls.touch else 20.0
 	for i in _spots.size(): var far := at.distance_to(_spots[i]); if far < best: best = far; pick = i
 	if pick < 0 or pick != was: _land = []; _rest = 0
 	if pick != was or not aimed: _dots.queue_redraw()
-	_ring = _spots[pick] if pick >= 0 else at; _hand.queue_redraw()
+	_ring = _spots[pick] if pick >= 0 else _put(_dir(at)); _hand.queue_redraw()
 func _steer(dt: float) -> void:
 	if _held and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and OS.has_feature("web"): close(); return   # ブラウザの ESC は、マウスを放すだけ
 	if _rect() != Rect2(_map.position, _map.size): _spots.clear(); _lay(); _snap()
@@ -110,7 +120,7 @@ func _steer(dt: float) -> void:
 	var to := _put(_land[0].normalized()); if _ring.distance_to(to) > .2: _ring = _ring.lerp(to, 1 - exp(-dt * 9)); _hand.queue_redraw()
 # 指で触る小さな画面では、印も大きく
 func _z() -> float: return 1.3 if Controls.touch else 1.1
-func _go_button() -> Rect2: return Rect2(size.x / 2 - 80, size.y - 62, 160, 50)
+func _go_button() -> Rect2: return Rect2((_rect().end.x + size.x) / 2 - 80, size.y * .7, 160, 50) if _room() else Rect2(size.x / 2 - 80, size.y - 62, 160, 50)
 func _shut_button() -> Vector2: var e := 60.0 if Controls.touch else 44.0; return Vector2(size.x - e, e)
 func _shutting() -> bool: return aimed and not Controls.pad and at.distance_to(_shut_button()) < _shut_button().y * .8   # 「閉じる」を指しているか
 
@@ -139,11 +149,11 @@ func _lay() -> void:
 
 # 自分の印の場所: 下の印を隠さないように、少し脇へ寄せる
 func _me() -> Vector2:
-	var me := _put(_here())
+	var all := get_rect().grow(-16); var me := _put(_here()).clamp(all.position, all.end)   # 外海の鳥の背では、地図のふちに
 	for again in 3: for q: Vector2 in _spots: if q.distance_to(me) < 17 * _z(): me = q + ((me - q).normalized() if me.distance_to(q) > .5 else Vector2.DOWN) * 17.5 * _z()
 	return me
 func _big() -> Rect2:   # 選んだ印の、大きな名の場所。上、下、右、左のうち、ほかの印をいちばん隠さない側
-	var q: Vector2 = _spots[pick]; var w: float = g.hud.width(marks[pick][1], 22) + 24; var best := Rect2(); var least := INF; var all := _spots + [_me()]; var room := Rect2(6, 6, size.x - 12, size.y - 76)
+	var q: Vector2 = _spots[pick]; var w: float = g.hud.width(marks[pick][1], 22) + 24; var best := Rect2(); var least := INF; var all := _spots + [_me()]; var room := Rect2(6, 6, size.x - 12, size.y - (12 if _room() else 76))
 	for o: Vector2 in [Vector2(-w / 2, -56), Vector2(-w / 2, 24), Vector2(26, -16), Vector2(-26 - w, -16)]:
 		var b := Rect2(q + o, Vector2(w, 32)); b.position.x = clampf(b.position.x, room.position.x, room.end.x - w) if absf(o.y) > 20 else b.position.x
 		var hid := float(all.filter(func(m: Vector2) -> bool: return b.grow(4).has_point(m)).size()) + (0 if room.encloses(b) else 100); if hid < least: least = hid; best = b
