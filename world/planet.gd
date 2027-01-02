@@ -1285,7 +1285,8 @@ func kept() -> Array[City]: return [lumen.keep] as Array[City] if lumen and lume
 var dwellers := []            # そこに棲む相手: [空洞, 作る関数 (Game, Planet, Cave, 鍵) -> Denizen, 描き方の支度の列を返す関数 (なくてもよい。頼んだら外す)] (monsters.gd の _dwell)
 func cave_at(pos: Vector3) -> Cave: var i := caves.find_custom(func(c: Cave) -> bool: return c.into(pos) >= 0); return caves[i] if i >= 0 else null
 # 閉じた場所 (空洞か石室) の中か。方角の矢印も、使える技の入れかえも、これで決まる
-func shut(pos: Vector3) -> bool: return cave_at(pos) != null or gloom_at(pos) > 0
+func shut(pos: Vector3) -> bool:
+	var c := cave_at(pos); return gloom_at(pos) > 0 if c == null else not (c.into(pos) > 20 and pos.length() > rocks.under(pos.normalized(), INF) and c.over(rocks, pos))   # 広い部屋の真上の、山の上は外
 func _in_hall(pos: Vector3) -> Array:
 	for n in ruins:
 		if n.position.distance_squared_to(pos) > 6400: continue
