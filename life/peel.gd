@@ -9,6 +9,7 @@ const UP := 7.0; const DOWN := 9.0              # 起き上がる秒 / 端から
 const NEAR := 100.0                             # 人がこれより近ければ、進まずに待つ
 const WARN := 8.5; const HALF := 21.0; const REACH := 330.0; const PACE := 24.0   # 前ぶれの長さ。人との隔たりによらない / 波の半幅 / 届く隔たり / 波の速さ
 const PAST := 110.0; const GAP: Array[float] = [26.0, 40.0]   # 波が人の先まで進む長さ / 次の波まで
+const PUSH := .45                               # 波に当たった人を流す強さ (Assault.toss)
 const LOST := 6.0                               # 人が前からいなくなって、場所を変えるまでの秒
 
 var sheet: PeelSheet; var surge: PeelSheet; var land: PeelSheet.Land
@@ -86,15 +87,23 @@ func _span() -> float: return _line[0].distance_to(_line[1]) * _p.R
 func touched(at: Vector3) -> bool:
 	if act != "wave" or surge.low > .6: return false
 	var q := surge.land.local(at); return absf(q.x) < HALF * .95 and q.y < 9 and q.z < surge.foot(q.x) + 2 and q.z > surge.run - 14
-# 流してよい向き。水の中、深い穴、岩、自然遺産の中へは押し込まない。横、後ろ、前の順に探し、なければ ZERO
+# 流してよい向き。水の中、深い穴、岩、自然遺産の中へは押し込まない。横、後ろ、前の順に探し、なければ ZERO。野の岩にすぐぶつかる向きは、ほかにない時だけ
 static func clear_way(p: Planet, at: Vector3, out: Vector3) -> Vector3:
-	var up := at.normalized(); var h := p.solid(up)
+	var up := at.normalized(); var h := p.solid(up); var spare := Vector3.ZERO
 	for a: float in [0.0, .5, -.5, 1.0, -1.0, 1.57, -1.57, 2.3, -2.3, PI]:
 		var to := out.slide(up).normalized().rotated(up, a); var ok := true
 		for k: float in [5.0, 12.0, 20.0, 30.0]:
 			var d := (at + to * k).normalized(); var low := p.height(d); if low < p.sea + .5 or p.water(d) > low + .1 or p.solid(d) > low + .5 or low < h - 9 or low > h + 14 or p.danger(d) != Vector3.ZERO or p.rocks and p.rocks.near(d * (p.R + low), 2): ok = false; break
-		if ok: return to
-	return Vector3.ZERO
+		if ok and _flies(p, at, to): return to
+		if ok and not spare: spare = to
+	return spare
+# at から to へ流された人の弧 (walker.gd の落ち方と、宙での弱まり) が、着く前に野の岩に触れないか。触れると、そこに着いたとみなされて止まってしまう
+static func _flies(p: Planet, at: Vector3, to: Vector3) -> bool:
+	var crags := p.crags(at, 20); var far := 60 * PUSH / 2.5
+	for i in range(1, 30):
+		var x := i * .35; var t := -log(1 - x / far) / 2.5; var foot := at.length() + 24 * PUSH * t - 5.5 * t * t
+		if crags.under((at + to * x).normalized(), foot) > foot - .15: return false
+	return true
 
 func live(g: Game, me: Vector3, dt: float) -> void:
 	var near := clampf(1 - (_near.z - sheet.foot(clampf(_near.x, -190, 190))) / 700, 0, 1) if act != "seek" else 0.0; _growl -= dt
@@ -117,7 +126,7 @@ func _roar(g: Game) -> void:   # 波と一緒に動く音。どちらから来�
 	Fx.flow(n, at, sec + 2).tween_callback(n.queue_free)
 func _sweep(g: Game, me: Vector3) -> void:
 	var q := surge.land.local(me); var to := clear_way(_p, me, surge.land.side * (signf(q.x) if absf(q.x) > .5 else 1.0) + surge.land.fwd * .5)
-	if to != Vector3.ZERO: Assault.toss(g, to, .45)
+	if to != Vector3.ZERO: Assault.toss(g, to, PUSH)
 	else: g.shake = maxf(g.shake, 1.2)   # どちらへ流しても危ない所なら、その場で揺さぶるだけ
 
 # --- 技の当たり --- めくれた面、巻いた縁、裂け目の奥、背中の、どこにでも当たる

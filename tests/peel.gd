@@ -3,7 +3,7 @@ extends "res://tests/magic.gd"
 var mo: Monsters; var home: PeelSheet.Land
 func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; mo = g.monsters; mo.wait = 1e9
-	places(); share(); await carry(); await near(); push()
+	places(); share(); await carry(); await near(); await push()
 
 # 探し方のとおりに、d に立つ人のまわりから
 static func survey(p: Planet, d: Vector3) -> Peel.Survey:
@@ -92,3 +92,9 @@ func push() -> void:
 		var d: Vector3 = (w.position + w.basis.x.normalized().rotated(w.position.normalized(), i * TAU / 8) * (w.get_meta("r") + 12)).normalized(); var at := d * (earth.R + earth.height(d)); var to := Peel.clear_way(earth, at, w.position - at); if to == Vector3.ZERO: continue
 		for k in range(4, 30, 5): var q := (at + to * k).normalized(); if earth.solid(q) > earth.height(q) + 1: close += 1
 	eq(close, 0, "岩や自然遺産の中へ押し込まない")
+	await fly_at(earth, spot, 30); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; await stand(spot * earth.R); await settled(earth); var short := []; var flown := 0; var bent := 0
+	for t: Fragile in earth.things_near(spot * earth.R, 260).filter(func(q): return q.kind == Fragile.ROCK and q.shown).slice(0, 24):   # すぐそばの野の岩へ流されると、2〜3 m で止まっていた
+		var up := t.pos().normalized(); var at := (t.pos() + up.cross(Vector3(.3, .8, .5)).normalized() * 3).normalized(); await stand(at * earth.R); await frames(10); var from := here(); if not g.walker.grounded or from.distance_to(at * (earth.R + earth.ground(at))) > .5: continue
+		var way := (t.pos() - from).slide(up).normalized(); var to := Peel.clear_way(earth, from, way); if to == Vector3.ZERO: continue
+		bent += int(to.dot(way) < .99); Assault.toss(g, to, Peel.PUSH); await frames(150); flown += 1; if here().distance_to(from) < 8: short.append("%.1f m" % here().distance_to(from))
+	check(flown > 12 and bent > 0 and short.is_empty(), "すぐそばの岩をよけて、最後まで流される (%d 回、よけた %d、途中で止まった %s)" % [flown, bent, short])
