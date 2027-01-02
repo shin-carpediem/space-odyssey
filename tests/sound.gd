@@ -30,6 +30,8 @@ func settle(sec := 4.0) -> float:
 	return jump
 
 func outlet() -> void:
+	title = "夜の音"
+	eq(Sound.SHARED, ["wind_low", "wind_high", "leaves", "waves", "rain", "lava"], "まわりの音は、昼のものだけ"); check(not ResourceLoader.exists("res://sound/insects.ogg"), "夜の虫の音は作らない")
 	title = "出口"
 	var cap := AudioServer.get_bus_effect(0, 0) as AudioEffectHardLimiter; check(cap != null and cap.ceiling_db <= -3, "全体の山を、割れる手前で抑える")
 	eq([Sound.AROUND - Sound.STEPS, Sound.AROUND + cap.ceiling_db], [3.0, 7.0], "環境音と足音の釣り合いと、抑えの効き始める所は、音量を変えても同じ")
@@ -52,7 +54,7 @@ func sky() -> void:
 	title = "高い空"
 	await fly_at(earth, Vector3(-1, .2, .3), 900)
 	await settle(12)
-	for n in ["insects", "waves", "leaves"]: check(not g.sound.voices[n].player.playing, n + " は聞こえない")
+	for n in ["waves", "leaves"]: check(not g.sound.voices[n].player.playing, n + " は聞こえない")
 	var calm := want("wind_high"); g.bird.speed = 400; g.sound._listen(); check(want("wind_high") > calm + .1, "速く飛ぶほど、風を切る音が増す %.2f %.2f" % [calm, want("wind_high")])
 
 func outside() -> void:
@@ -61,7 +63,7 @@ func outside() -> void:
 	await land(earth, spot)
 	var jump := await settle(10)
 	check(jump < .03, "降り立っても急に大きくならない %.3f" % jump)
-	g.heavens.rain = 1; await frames(5); check(want("rain") > .2, "雨"); eq(want("insects"), 0.0, "雨に虫は鳴かない"); g.heavens.rain = 0
+	g.heavens.rain = 1; await frames(5); check(want("rain") > .2, "雨"); g.heavens.rain = 0
 	var low := 0.0; var high := 0.0; var calm := 1.0
 	for i in 60: g.sound._t = i * 7.3; await frames(5); low += want("wind_low"); calm = minf(calm, want("wind_low"))
 	g.walker.pos += (g.walker.pos - earth.position).normalized() * 250; g.walker.grounded = false
@@ -86,7 +88,8 @@ func outside() -> void:
 	jump = 0.0
 	await stand(shore * earth.R); jump = await settle(3)
 	check(want("waves") > .03, "岸で波が寄せる %.3f" % want("waves")); check(jump < .03, "遠くへ移っても急に変わらない %.3f" % jump)
-	await stand(grass * earth.R); await frames(60); check(want("insects") > .03, "草原で虫が鳴く %.3f" % want("insects"))
+	await stand(grass * earth.R); await frames(60); var on: Array = g.sound.voices.keys().filter(func(n): return want(n) > 0)
+	check(on.all(func(n): return n in ["wind_low", "wind_high", "leaves", "waves"]), "昼の草原では、風と葉ずれと波のほかは鳴らない %s" % [on])
 
 func falls() -> void:
 	title = "滝"

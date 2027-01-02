@@ -67,7 +67,6 @@ func run() -> void:
 	if scene in ["rain", "gale", "loud", "barrage"]:
 		process_frame.connect(func(): for k in ["rain", "gale"]: if scene in [k, "loud", "barrage"]: g.heavens.set(k, 1.0))
 	if scene != "transit": for i in 40: g.sound._listen(); for v in g.sound.voices.values(): v.tick(.05, 1)
-	g.sound.voices.insects.awake = true; g.sound.voices.insects.wait = 99
 	await secs(3)
 	match scene:
 		"spells":   # 剣の雨と光の矢を初めに。最後に元へ戻す

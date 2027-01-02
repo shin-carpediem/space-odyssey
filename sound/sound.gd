@@ -1,6 +1,6 @@
 class_name Sound extends Node
 # 音。まわりの様子を毎コマ読んで、それぞれの音の大きさをゆっくり動かす。音の素は sound/make.py が作る。
-# どの音も 0 から満ち、0 へ引いてから止まる。鳴りっぱなしにはせず、黙っている間を挟む。
+# どの音も 0 から満ち、0 へ引いてから止まる。風は鳴りっぱなしにはせず、凪を挟む。
 # 出口 (default_bus_layout.tres): Out = 外の音、Step = 足音 (石室では響く)、Spell = 技と、水晶のように場所が鳴らす音 (重なっても、ここで山を抑える)、Cast = そのうち技だけ、Music = 閉じた場所の曲 (Cast が鳴る間は下がる)、Master = 全体。山は抑える
 
 # 全体の大きさ (dB)。環境音と足音の釣り合いは、この二つだけで決める (技は spells.gd の LEVEL)。上げ下げするときは、山の抑え (default_bus_layout.tres の二つの ceiling_db) も同じだけ動かす
@@ -13,27 +13,20 @@ class Voice:
 	var name := ""
 	var level := 0.0         # 今の大きさ
 	var want := 0.0          # 向かう先
-	var rest := 0.0          # 黙る長さの目安 (秒)。0 なら休まない
-	var awake := false
-	var wait := 0.0          # 鳴く・黙るが入れ替わるまで
-	func _init(bus: StringName, quiet := 0.0, aimed := false) -> void:
+	func _init(bus: StringName, aimed := false) -> void:
 		if aimed: player = AudioStreamPlayer3D.new(); player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED; player.attenuation_filter_db = 0; player.max_db = 6   # 左右だけを任せ、遠さは自分で決める。6 dB より大きくは鳴らせない (level なら .5)
 		else: player = AudioStreamPlayer.new()
-		player.bus = bus; rest = quiet; wait = randf_range(.1, .35) * quiet
+		player.bus = bus
 	func tune(n: String) -> void:
 		name = n; player.stream = Sound.loop(n)
 	func tick(dt: float, pace: float) -> void:
-		if rest > 0:
-			wait -= dt
-			if wait <= 0: awake = not awake; wait = rest * randf_range(.5, .9) if awake else rest * randf_range(.7, 1.5)
-		var to := want if awake or rest == 0 else 0.0
-		level = move_toward(lerpf(level, to, 1 - exp(-dt / pace)), to, dt * .002)
+		level = move_toward(lerpf(level, want, 1 - exp(-dt / pace)), want, dt * .002)
 		if level > .0005:
 			if not player.playing: player.play(1 + randf() * (player.stream.get_length() - 2.5))   # 毎回同じ所からは始めない
 			player.volume_linear = level * db_to_linear(AROUND)
 		elif player.playing: player.stop()
 
-const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "insects", "lava"]
+const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "lava"]
 const FALLS := ["fall_low", "fall_high"]   # 滝の轟きと、足もとで砕ける水
 const FIELD := 24            # まわりの土地を見る点の数。一度に二点ずつ見る
 const STEP_BUS := &"Step"
@@ -67,8 +60,8 @@ static func loop(n: String) -> AudioStream:
 
 func _init(game: Game) -> void:
 	g = game; process_mode = PROCESS_MODE_ALWAYS   # 一時停止中も、音量を耳で確かめられるように
-	for n in SHARED: _voice(n, &"Out", 40.0 if n == "insects" else 0.0).tune(n)
-	for n in FALLS: _voice(n, &"Out", 0.0, true).tune(n)
+	for n in SHARED: _voice(n, &"Out").tune(n)
+	for n in FALLS: _voice(n, &"Out", true).tune(n)
 	for s in ["grass", "soil", "stone", "snow", "water"]:
 		var p := AudioStreamPlayer.new(); p.stream = cut(load("res://sound/step_%s.wav" % s)); p.bus = STEP_BUS; p.max_polyphony = 4
 		add_child(p); steps[s] = p
@@ -88,8 +81,8 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT: _away = true
 	elif w == NOTIFICATION_APPLICATION_FOCUS_IN: _away = false
 
-func _voice(n: String, bus: StringName, rest := 0.0, aimed := false) -> Voice:
-	var v := Voice.new(bus, rest, aimed); voices[n] = v; add_child(v.player)
+func _voice(n: String, bus: StringName, aimed := false) -> Voice:
+	var v := Voice.new(bus, aimed); voices[n] = v; add_child(v.player)
 	return v
 
 # count 個ぶん並んだ録りを切り分ける。続けて同じものは出ず、高さと強さも毎回少し違う
@@ -118,7 +111,7 @@ func _process(dt: float) -> void:
 	_look -= dt
 	if _look <= 0: _look = 1 / 15.0; _listen()   # まわりを見るのは毎秒 15 回。大きさは毎コマなめらかに動かす
 	_hall = lerpf(_hall, _deep, 1 - exp(-dt / .6))
-	for n in voices: voices[n].tick(dt, 1.4 if n in ["wind_low", "insects", "rain"] else .8)
+	for n in voices: voices[n].tick(dt, 1.4 if n in ["wind_low", "rain"] else .8)
 	_muffle(g.near.body.atmo == Color.BLACK)
 	spells.surround(g.near.body.atmo == Color.BLACK, _hall)
 	music.tick(g.near, g.cam.position - g.near.position, g.on_foot(), dt)
@@ -145,8 +138,6 @@ func _listen() -> void:
 	_aim("leaves", out * low * wood * lerpf(smoothstep(.25, 1, gust), 1, storm) * lerpf(.55, .8, blow))
 	_aim("waves", out * low * smoothstep(0, .35, sea) * lerpf(1, .35, smoothstep(.7, 1, sea)) * .5)
 	_aim("rain", out * rain * .55)
-	var alive := p.body.type == "terra" and p.body.tree >= 0 and absf(up.y) < .8
-	_aim("insects", out * low * float(alive) * (1 - rain) * (1 - p.dusk_at(me)) * (1 - sea) * .14)   # 昼の草むらの虫。風より前へは出ない
 	var fire := 0.0; for n in p.wonders: if n.has_meta("lava"): fire = maxf(fire, smoothstep(230, 60, me.distance_to(n.position + n.basis.y * clampf((me - n.position).dot(n.basis.y), 0, 150))))   # 火山の軸からの近さ
 	_aim("lava", out * fire * .5)
 	_cascade(p, me, out)

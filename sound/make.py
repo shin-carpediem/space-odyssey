@@ -111,21 +111,6 @@ def rain():
     return out
 
 
-def insects():   # 草むらの虫。一匹ごとに高さも間も違い、遠いものほど小さい
-    n = 19 * SR; out = np.zeros((n, 2))
-    for _ in range(9):
-        f = rng.uniform(3300, 4700); gap = rng.uniform(.55, 1.5); far = rng.uniform(.15, 1) ** 1.5; p = rng.uniform(-1, 1)
-        at = rng.uniform(0, 19); beats = rng.integers(3, 6); left = rng.integers(5, 11)
-        for _ in range(int(19 / gap)):
-            if left > 0:   # 幾度か鳴いては、しばらく黙る
-                for b in range(beats):
-                    t = t_of(.032)
-                    put(out, (at + b * .042) * SR, np.sin(TAU * f * t + .6 * np.sin(TAU * 60 * t)) * hump(len(t), .4) * far * (.6 + .4 * b / beats), p)
-            elif left < -4: left = rng.integers(5, 11)
-            left -= 1; at += gap * rng.uniform(.93, 1.07)
-    return out
-
-
 def fall_low():   # 滝の轟き。水の塊が次々と落ちて腹に響く。小さなスピーカーでも分かるよう、上の方も少し残す
     n = 13 * SR
     return wide(n, band(45, 190, -3)) * sway(n, 1.2, .6)[:, None] + grains(13, 45, 55, 240, (.15, .5)) * .45 + wide(n, band(190, 800, -5), .8) * (.5 * sway(n, .6, .6))[:, None]
@@ -430,7 +415,7 @@ def soften(x, up):
 
 # --- 書き出し ---
 # None は、なくした音の番。詰めると、後ろの音の乱数が変わる
-LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, fall_low, fall_high,
+LOOPS = [wind_low, wind_high, leaves, waves, rain, None, fall_low, fall_high,
     None, None, None, steam, None,   # None: 使わなくなった番。詰めると、後ろの音の乱数が変わる。future、cyber、ancient、colony は式だけ残してあり、番に戻せば作り直せる
     machine, crystal, None, None,
     None, lava, None, None]
