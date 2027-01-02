@@ -28,6 +28,7 @@ var monsters := Monsters.new(self)
 var magic := Magic.new(self)
 var prewarm := Prewarm.new([Volley.steps] + Monsters.first())
 var travel := Travel.new(self)
+var intro := Intro.new(self)   # 閉じた場所の相手の、登場の場面
 var step_: Tween             # 目を移している途中の動き (_step_over)
 var clock := 0.0             # 世界の時計
 var hush := 0.0              # 風が止む残り秒。敵の裂け目が開くと、草も塵もしばらく止まり、また動きだす
@@ -128,7 +129,7 @@ func _process(dt: float) -> void:
 	match mode:
 		Mode.FLY: _fly(dt)
 		Mode.WALK: _walk(dt)
-	travel.tick(dt); bird.tick(dt)
+	intro.watch(dt); travel.tick(dt); bird.tick(dt)
 	magic.tick(dt); progress.tick(dt); resume.tick()
 	hush = maxf(0, hush - dt); var stir := 1 - smoothstep(0, .4, hush); clock += dt * stir; heavens.air.speed_scale = stir
 	_wildlife(dt)
@@ -152,7 +153,9 @@ func _process(dt: float) -> void:
 
 func _wildlife(dt: float) -> void:
 	var me := walker.pos if on_foot() else bird.position
-	if near and near.landable and alt < 260: fauna.tick(near, me - near.position, dt, not on_foot() or Controls.on("boost")); monsters.tick(near, me - near.position, dt)
+	if near and near.landable and alt < 260: 
+		fauna.tick(near, me - near.position, dt, not on_foot() or Controls.on("boost"))
+		if not intro.on: monsters.tick(near, me - near.position, dt)   # 登場の場面の間は、だれも攻めない
 	elif fauna.planet and alt > 400: fauna.clear(); monsters.clear()
 
 # 高解像度の画面では3Dだけ縦1200px相当で描いて拡大する(文字は等倍のまま)
@@ -248,7 +251,7 @@ func _ease(dt: float) -> void:
 
 # --- 徒歩 ---
 func _walk(dt: float) -> void:
-	alt = 0
+	alt = 0; if intro.on: intro.play(dt); return
 	walker.step(near, mouse, Controls.move(), Controls.on("boost"), dt)
 	if near.lumen: near.lumen.carry(self, dt)
 	if near.aloft: near.aloft.carry(self, dt)
@@ -300,6 +303,7 @@ func _input(ev: InputEvent) -> void:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: mouse += Controls.turn(ev)
 		return
 	if ev.is_action_pressed("pause"): hud.menu.open()
+	elif intro.on: intro.press(ev)   # 場面を飛ばすだけ。技は出ない
 	elif ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: magic.step(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1)   # ホイールで技を前後へ
 	elif ev is InputEventMouseButton and ev.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Controls.touch and ev.device != InputEvent.DEVICE_ID_EMULATION: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif ev.is_action_pressed("interact"): interact()

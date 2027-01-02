@@ -20,7 +20,7 @@ func aim(n: Nook, wide: float, hidden := false) -> Array:
 	var hand := eye + g.cam.basis * Vector3(.46, -.34, -1.25)   # 水の糸は手もとから走るので、かげの敵への道もここから測る
 	hidden = hidden and n.clear(eye, hand, 0)   # 壁ぎわで、手が壁の向こうへ出ていない時だけ
 	for f: Monsters.Foe in g.monsters.list:
-		if f.dying >= 0 or not n.p.shut(f.heart()): continue
+		if f.dying >= 0 or f.debut or not n.p.shut(f.heart()): continue
 		var q := f.face_at(eye, look); var d: Vector3 = q[0] - eye; var off := look.angle_to(d); if q.size() > 2: off = minf(off, look.angle_to(q[2] - eye))
 		if off > score or d.length() > 60: continue
 		if n.clear(eye, q[0], f.big() * .5 + .6) or hidden and f.beside(eye) and (n.clear(hand, q[0] + q[1] * .4) or not n.around(hand, q[0] + q[1] * .4, eye).is_empty()): score = off; best = [f, q[0], q[1]]
@@ -121,8 +121,8 @@ func echo(n: Nook) -> void:
 	a.at(t0 + (wall[posmod(roundi(atan2(ahead.x, ahead.z) / TAU * WAYS), WAYS)]) / WAVE, func(): s.hit("crumble", foot + xf.basis * ahead * 14, p, .55, .8 * tone))
 	var prey := [foe]; a.at(meet, func():
 		s.hit("heave", at, p, 1.1, .8 * tone); s.hit("crumble", at, p, .8, .9 * tone); g.shake = maxf(g.shake, 1.1); if n.cave: n.cave.rippled.emit(at, WAVE)
-		for f: Monsters.Foe in g.monsters.list.duplicate(): if f == prey[0] or p.shut(f.heart()) and f.within(at, 5.0) and n.clear(at + up, f.face_at(at + up, (f.heart() - at - up).normalized())[0], f.big() * .5 + .6): _hurt(f, "重なり", cast); _reel(f, at))
-	for f: Monsters.Foe in g.monsters.list: if f.dying < 0 and p.shut(f.heart()): var far := foot.distance_to(f.heart()); if far < FAR and n.clear(eye, f.face_at(eye, magic._look())[0], f.big() * .5 + .6): var one := [f]; a.at(t0 + far / WAVE, func(): _hurt(one[0], "こだま", cast))
+		for f: Monsters.Foe in g.monsters.list.duplicate(): if f == prey[0] or not f.debut and p.shut(f.heart()) and f.within(at, 5.0) and n.clear(at + up, f.face_at(at + up, (f.heart() - at - up).normalized())[0], f.big() * .5 + .6): _hurt(f, "重なり", cast); _reel(f, at))
+	for f: Monsters.Foe in g.monsters.list: if f.dying < 0 and not f.debut and p.shut(f.heart()): var far := foot.distance_to(f.heart()); if far < FAR and n.clear(eye, f.face_at(eye, magic._look())[0], f.big() * .5 + .6): var one := [f]; a.at(t0 + far / WAVE, func(): _hurt(one[0], "こだま", cast))
 # 重なりに足もとを突き上げられた敵は、よろめく
 func _reel(f: Monsters.Foe, at: Vector3) -> void: if f.dying < 0: f.reeling = 4.0; f.stagger(at)
 # 砂の床: 床の高さに沿う、ひと続きの面を敷く。畝も、立ち上がりも、風紋も、描く時に床の座標から出る (close.gdshader の dune)。頂からは砂がこぼれる

@@ -13,7 +13,7 @@ func _init(game: Game) -> void: g = game; Planet.haste = false
 
 # to は spot などの答え: [立つ所 (星の座標), 正面の向き、(あれば) 正面に見せる所]。乗っていても、石室や洞窟の中からでも移れる
 func go(p: Planet, to: Array, name := "") -> void:   # name は、隠している間に出す行き先の名
-	g.hud.bound = name
+	g.hud.bound = name; g.intro.drop()
 	if g.step_: g.step_.kill()
 	g.bird.stop(); g.bird._go(Bird.Way.AWAY); g.fauna.clear(); g.monsters.clear(); g.monsters.wait = maxf(g.monsters.wait, 20)   # 着いてすぐには、目の前に現れない
 	g.near = p; _look = to[2] if to.size() > 2 else Vector3.ZERO; _stand(p, to); g.shift_origin(g.walker.pos); g.cam.fov = 75; g.cam.transform = g.walker.eye(p)
