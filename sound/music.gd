@@ -20,7 +20,9 @@ var _hush := [0.0, 0.0, 1.0, 1.0]   # 下げておく残り秒、下げる先、
 var _key := ""               # いま戦っている相手の鍵 (Foe.ward)。曲を鳴らしている間だけ入る
 var _out := INF              # 離れてからの秒。INF なら、次は頭から
 var _ring := false           # 最後の一打を鳴らして、消えていくところ
-var _still := 99.0           # 倒して曲が消えてからの秒。離れて引いた後は 99 から
+var _still := 99.0           # 倒して、曲も倒れる音も消えてからの秒。離れて引いた後は 99 から
+var _body: Denizen           # 倒れていく相手。番人は、音を立てずに崩れるので入れない
+var _tail := 0.0             # 倒れる音の残り秒
 var _away := 0.0             # 曲の要らない所にいる秒
 var _path := ""              # 裏で読んでいる曲
 
@@ -34,7 +36,7 @@ static func of(f: Monsters.Foe) -> String: return f.cave.song if f is Denizen el
 #   攻めの前の止まり: hush(.8, .25)    倒れた瞬間に切る: hush(4, 0, .03)    倒した時に引いて、残る音を聞かせる: hush(6, 0, 1.5, 3)
 func hush(sec: float, to := 0.0, fall := .15, back := 1.5) -> void: _hush = [sec, to, maxf(fall, .01), maxf(back, .01)]
 
-# 曲が鳴っていない秒。倒した時は、曲が消えてから数える。まだ出会っていない時と、離れて曲が引いた後は 99 以上。鳴っている間と、引いている途中は -1
+# 曲が鳴っていない秒。倒した時は、曲が消え、倒れる音も終わってから数える (それまでは 0)。まだ出会っていない時と、離れて曲が引いた後は 99 以上。鳴っている間と、引いている途中は -1
 func still() -> float: return -1.0 if level > 0 else _still
 
 func tick(p: Planet, me: Vector3, on_foot: bool, dt: float) -> void:
@@ -44,7 +46,8 @@ func tick(p: Planet, me: Vector3, on_foot: bool, dt: float) -> void:
 	if near != "" and near != song and level == 0: _drop(); _fetch(near)
 	if _path != "" and ResourceLoader.load_threaded_get_status(_path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS: player.stream = ResourceLoader.load_threaded_get(_path); _path = ""
 	_still += dt; _out += dt
-	if _key != "" and g.monsters.fallen(_key, true): _key = ""; _ring = true; player.play(1 + LAST[song])
+	if _key != "" and g.monsters.fallen(_key, true): _body = _falling(_key); _key = ""; _ring = true; player.play(1 + LAST[song])
+	_tail = g.sound.spells.rest if is_instance_valid(_body) and _body.dying <= _body.gone else _tail - dt   # 倒れきったあとに人が放つ技は、待たない
 	if _ring:
 		level = move_toward(level, 0, dt / RING)
 		if level == 0: _ring = false; _still = 0; _out = INF
@@ -54,6 +57,7 @@ func tick(p: Planet, me: Vector3, on_foot: bool, dt: float) -> void:
 	else:
 		_key = ""
 		if level > 0: level = move_toward(level, 0, dt / AWAY); _still = 99
+		elif is_instance_valid(_body) or _tail > 0: _still = 0
 	_hush[0] -= dt; dip = move_toward(dip, _hush[1], dt / _hush[2]) if _hush[0] > 0 else move_toward(dip, 1, dt / _hush[3])
 	if level > 0: player.stream_paused = false; player.volume_linear = level * dip * db_to_linear(LEVEL)
 	elif song != "":
@@ -61,6 +65,10 @@ func tick(p: Planet, me: Vector3, on_foot: bool, dt: float) -> void:
 		if near == song: _away = 0
 		_away += dt
 		if _away > KEEP: _drop()
+
+func _falling(key: String) -> Denizen:
+	for f: Monsters.Foe in g.monsters.list: if f is Denizen and f.ward == key and f.dying >= 0: return f
+	return null
 
 # そばにいる相手の曲
 func _near(p: Planet, me: Vector3) -> String:

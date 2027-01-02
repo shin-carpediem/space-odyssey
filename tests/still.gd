@@ -1,7 +1,7 @@
 extends "res://tests/play.gd"
-# 閉じた場所の、場所の音: 入ってから出会うまでと、離れて曲が引いたあとは、いつも鳴る。倒せば、曲が消えてから黙り、少しして戻る。遺構では外と同じ音、洞窟と別世界ではその場所の音。
+# 閉じた場所の、場所の音: 入ってから出会うまでと、離れて曲が引いたあとは、いつも鳴る。倒せば、曲と倒れる音が消えてから黙り、少しして戻る。遺構では外と同じ音、洞窟と別世界ではその場所の音。
 # 出入り、瞬間移動、相手の戻り、セーブの開き直しでも、曲が残ったり、無音のままになったりしない。聞こえ方の良し悪しはここでは分からない
-# 遺構一つと洞窟はここ、水晶の大空洞と別世界は still_far.gd。PLACE=void などで一か所だけ
+# 石番兵の遺構と洞窟はここ、氷晶兵と鋼球兵の遺構は still_ruin.gd、水晶の大空洞と別世界は still_far.gd。PLACE=void などで一か所だけ
 var p: Planet; var s: Sound; var m: Music; var field: Vector3
 
 func places() -> Array: return ["stone", "canyon", "void"]
@@ -83,7 +83,12 @@ func one(song: String) -> void:
 	# 倒さずに離れる: 曲が引けば、場所の音に戻る
 	await leave(song); await frames(5); await edge(song); await secs(Music.AWAY + 1); await steady(8); check(hush.call(), "離れると、曲が引く"); await back(song, free, mine, 1.05); await enter(song); check(await real(func(): return m.level > .9), "また出会えば鳴る"); await secs(8); check(s._room == "", "場所の音は引く")
 	# 倒してから、音が戻るまで
-	slay(foe(song)); check(await until(func(): return m.still() >= 0, 4), "曲が消える"); await secs(1.5)
+	var dead := foe(song); slay(dead); check(await until(func(): return m.still() >= 0, 4), "曲が消える")
+	var early := false
+	for i in 1800:
+		if m.still() > 0: early = not old and (is_instance_valid(dead) or s.spells.rest > .05); break
+		await frames(1)
+	check(m.still() > 0 and not early, "倒れる音が終わってから、静かな間を数える"); await secs(1.5)
 	var hushed := 0.0; var jump := 0.0; var was := out_bus()
 	for i in 300: if m.still() < Sound.PAUSE: await frames(1); hushed = maxf(hushed, out_bus())
 	check(hushed < .01, "間は、足音と響きだけ %.3f" % hushed); check(s._hall > .95, "部屋の響きは残る")
@@ -104,7 +109,7 @@ func one(song: String) -> void:
 	await leave(song); await secs(6); await near_door(song); await enter(song); check(await real(func(): return foe(song) != null and m.level > .9), "戻ったあとに入ると、曲が鳴る"); await secs(8); check(s._room == "" and outside() < .01 and mine.all(func(n: String) -> bool: return s.voices[n].level < .01), "場所の音は引いている")
 	# 倒した直後に離れる: 黙ったままにも、曲が残りもしない
 	slay(foe(song)); await frames(20); await leave(song); windy(); await secs(7); check(m.level == 0 and out_bus() > .99 and outside() > .05, "倒してすぐ離れれば、外の音 %.3f" % outside())
-	await enter(song); await until(func(): return m.still() > 9, 15); check(out_bus() > .99 and s._room != "" and m.level == 0, "戻れば、場所の音")
+	await enter(song); await until(func(): return m.still() > 9, 40); check(out_bus() > .99 and s._room != "" and m.level == 0, "戻れば、場所の音")
 	await leave(song)
 
 func back(song: String, free: float, mine: Array, most := .95) -> void:
