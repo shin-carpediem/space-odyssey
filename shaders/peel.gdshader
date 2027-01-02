@@ -52,13 +52,13 @@ void vertex(){
 void fragment(){
 	if(hole>0.0) discard;
 	float dist=length(VERTEX), near=smoothstep(60.0,8.0,dist), mid=smoothstep(420.0,60.0,dist);
-	vec3 q=vec3(uv,c0.b*12.0); float a=vnoise(q*0.06)*0.6+vnoise(q*0.14)*0.4, b=fbm(q*0.35+4.0), f=vnoise(q*2.3+9.0)*0.6+vnoise(q*5.1)*0.4;
+	vec3 q=vec3(uv,c0.b*12.0); vec2 at=uv+q.z*vec2(0.37,0.61); float b=texture(tex,at*0.05).r, f=texture(tex,at*0.33+0.4).r*0.6+texture(tex,at*0.81).r*0.4; // 計算の模様は重いので、画像のむらを読む
 	float deep=c0.b*12.0+(b-0.5)*2.2, grassy=c0.r, dent=0.0, dark=1.0;
 	if(part>2.5&&part<3.5){ // 背中の芝は、持ち上げられて板に割れる。低い尾では、割れ目も消えて元の草原
-		vec2 x=uv/15.0+0.28*vec2(vnoise(vec3(uv*0.09,1.0)),vnoise(vec3(uv*0.09,8.0))), g=floor(x); float f1=9.0,f2=9.0,id=0.0;
+		vec2 x=uv/15.0+0.28*vec2(texture(tex,uv*0.012).r,texture(tex,uv*0.012+0.5).r), g=floor(x); float f1=9.0,f2=9.0,id=0.0;
 		for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ vec2 h=g+vec2(float(i),float(j)); float n=hash13(vec3(h,4.0)); vec2 o=h+vec2(n,fract(n*57.3))-x; float l=dot(o,o); if(l<f1){ f2=f1; f1=l; id=n; } else if(l<f2) f2=l; }
-		float up=smoothstep(2.0,14.0,-hole), px=length(fwidth(uv))/15.0, gap=smoothstep(0.10+px,0.02,(sqrt(f2)-sqrt(f1))*(0.8+0.5*b))*up*min(1.0,0.08/(0.06+px))*smoothstep(0.40,0.62,vnoise(vec3(uv*0.05,3.0))*0.7+b*0.3); grassy*=1.0-0.8*gap; dark=1.0-0.6*gap; // 割れるのは所々。どこも同じに割れると、獣の柄に見える
-	 dent=(-gap*1.6+(id-0.5)*0.8*up)*smoothstep(0.06,0.015,px); // 画素より細くなる遠さでは、線を太く淡くし、凹凸も付けない。点線に見えるのを防ぐ
+		float up=smoothstep(2.0,14.0,-hole), px=length(fwidth(uv))/15.0, gap=smoothstep(0.10+px,0.02,(sqrt(f2)-sqrt(f1))*(0.8+0.5*b))*up*min(1.0,0.08/(0.06+px))*smoothstep(0.40,0.62,texture(tex,uv*0.006+0.3).r*0.7+b*0.3); grassy*=1.0-0.8*gap; dark=1.0-0.6*gap; // 割れるのは所々。どこも同じに割れると、獣の柄に見える
+		dent=(-gap*1.6+(id-0.5)*0.8*up)*smoothstep(0.06,0.015,px); // 画素より細くなる遠さでは、線を太く淡くし、凹凸も付けない。点線に見えるのを防ぐ
 	}
 	vec3 g=grassy>0.0?meadow(born.xyz,born.w,dist):vec3(0.0);
 	vec3 s=mix(loam*0.45,loam,smoothstep(0.4,1.6,deep)); s=mix(s,clay*0.75,smoothstep(3.2,5.4,deep)*0.7); // 黒土、土、明るい下の土
@@ -66,5 +66,5 @@ void fragment(){
 	s=mix(s,vec3(0.060,0.018,0.050)*(0.7+0.6*b),c0.a); // いちばん下だけ、この土地に無い色
 	ALBEDO=enc(mix(s,g,grassy)*(mix(0.2,1.8,c0.g)*dark)); ROUGHNESS=0.95; SPECULAR=0.1; FOG=haze(dist);
 	vec3 n=part>4.5?normalize(cross(dFdy(VERTEX),dFdx(VERTEX))):NORMAL; if(part>4.5&&dot(n,VIEW)<0.0) n=-n;
-	NORMAL=bump(n,VERTEX,(b*1.2+f*0.25)*mid*mix(1.0,0.6,grassy)+dent+vnoise(q*9.0)*0.05*near);
+	NORMAL=bump(n,VERTEX,(b*1.2+f*0.25)*mid*mix(1.0,0.6,grassy)+dent+texture(tex,at*2.1).r*0.05*near);
 }
