@@ -70,8 +70,11 @@ func run() -> void:
 	var gust := OS.get_environment("GUST"); if gust: g.sound._t = float(gust)
 	if scene != "transit": for i in 40: g.sound._listen(); for v in g.sound.voices.values(): v.tick(.05, 1)
 	await secs(3)
-	if gust:   # 混んだパソコンでコマが落ちても、風の時計は実時間どおりに進める
-		clock = Time.get_ticks_msec(); process_frame.connect(func(): g.sound._t = float(gust) + (Time.get_ticks_msec() - clock) / 1000.0)
+	if gust:   # 混んだパソコンでコマが落ちても、風の時計と音の動きは実時間どおりに進める
+		clock = Time.get_ticks_msec(); var last := [clock]
+		process_frame.connect(func():
+			var now := Time.get_ticks_msec(); var lost: float = (now - last[0]) / 1000.0 - .05; last[0] = now; g.sound._t = float(gust) + (now - clock) / 1000.0
+			if lost > 0: for v in g.sound.voices.values(): v.tick(lost, 1))   # sound.gd は一コマを .05 秒までしか数えない
 		for v in g.sound.voices.values(): if v.player.playing: v.player.play(2)
 	match scene:
 		"spells":   # 剣の雨と光の矢を初めに。最後に元へ戻す
