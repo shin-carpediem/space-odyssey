@@ -200,7 +200,7 @@ func _ripen(p: Planet, up: Vector3) -> void:
 		if ripe == VAST: _plan = null   # 残すと、次からも抽選をせずに、ずっと山になる
 	if wait < 0: wait = 0; late = p
 	_need = steps(ripe) + _loose(p, up)
-	if ripe == Peel.KIND: _need += Prewarm.steps(Peel.timber.bind(p)); g.prewarm.also(_need)   # 一つが重いので、先にブラウザの裏で組み立てさせる
+	if ripe == Peel.KIND: _need += Prewarm.steps(Peel.timber.bind(p)); g.prewarm.also(_need); g.prewarm.hurry(_need)   # 一つが重いので、先にブラウザの裏で組み立てさせる
 	else: g.prewarm.want(_need, wait)
 # 出してよいか。支度の間に別の土地へ移っていたら、選び直して、その支度が済むまで待つ。待つのは1回だけなので、歩き続けても、技を放ち続けても、いつかは出る
 func _come(p: Planet, up: Vector3) -> bool:
