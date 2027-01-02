@@ -8,9 +8,9 @@ uniform vec4 base:source_color=vec4(1.0);
 global uniform float game_time; global uniform vec3 sky_up; global uniform vec3 air_sun; global uniform float earthly;
 uniform bool vivid=false; // 色を頂点から取る (花、名のある山)
 uniform float sway=0.0; // 風に揺れる量(花)。高いところほど大きく揺れる
-uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; uniform float strata=0.0; // 木肌の苔 (地球の森) / 水平の地層の帯 (赤い一枚岩)
-uniform float crag=0.0; // 名のある高峰と花こう岩の一枚岩 (wonders.gd) を、遠くからも割れた岩に見せる強さ
-uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌の割れ目と苔 (bark.png) か、高峰と花こう岩の割れ (ground.png。まわりの山 terrain.gdshader と同じ絵)。どちらも world/ground.py が作る
+uniform float metal=0.0; uniform float rough=0.85; uniform float emit=0.0; uniform int kind=0; uniform float moss=1.0; uniform float lush=0.0; uniform float strata=0.0; // 木肌の苔 (地球の森) / 水平の地層の帯 (石柱)
+uniform float crag=0.0; // 名のある高峰 (wonders.gd) と石柱 (pillars.gd) を、遠くからも割れた岩に見せる強さ
+uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; // 木肌の割れ目と苔 (bark.png) か、高峰と石柱の割れ (ground.png。まわりの山 terrain.gdshader と同じ絵)。どちらも world/ground.py が作る
 #include "emerge.gdshaderinc"
 uniform float vein=0.0; // 割れ口に走る、細い光の筋 (宙に止まった黒い立方体)
 uniform float fresh=0.0; // 割れ口 (breakage.gd)

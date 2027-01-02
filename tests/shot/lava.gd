@@ -5,7 +5,7 @@ func sun(g: Game, p: Planet, up: Vector3, side: Vector3) -> void:
 
 func run(t: ShotStage) -> void:
 	await t.start(); var g := t.g; var p := t.earth; g.monsters.wait = 1e9; g.fauna.wait = 1e9; g.hud.help = false; g.hud.visible = false
-	if t.arg("STAY") != "":   # 重さを測る時に留まる所。溶岩のない版とも同じ眺めになるよう、向きは数で渡す。 STAY=ガラパゴス諸島&AT=向き (度),中心からの遠さ,地面からの高さ,見る高さの割合
+	if t.arg("STAY") != "":   # 重さを測る時に留まる所。溶岩のない版とも同じ眺めになるよう、向きは数で渡す。 STAY=富士山&AT=向き (度),中心からの遠さ,地面からの高さ,見る高さの割合
 		var n: MeshInstance3D = p.wonders.filter(func(q): return q.get_meta("name") == t.arg("STAY"))[0]; var up := n.position.normalized(); var q := t.arg("AT", "0,175,2,.4").split_floats(","); var side := n.basis * Vector3.RIGHT.rotated(Vector3.DOWN, deg_to_rad(q[0]))
 		sun(g, p, up, side); var at := n.position + side * q[1]; var head := at.normalized(); var foot := Vector3.ZERO
 		for i in 400:

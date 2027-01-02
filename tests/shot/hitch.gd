@@ -1,5 +1,5 @@
 extends RefCounted
-# 大きな物が壊れる時と戻る時の、コマの長さ。どの版でも同じ所で同じ技を使う。  ARGS='WHO=ウルル' tests/shot/run.sh hitch 90
+# 大きな物が壊れる時と戻る時の、コマの長さ。どの版でも同じ所で同じ技を使う。  ARGS='WHO=サガルマータ' tests/shot/run.sh hitch 90
 # WHO: 遺産の名前、木、参道。1発目と、戻さずに同じ所へ続けた3発目の、唱えた瞬間 (0.5 秒) と、当たって欠けるまで (そのあと 6 秒)。それから戻りはじめ (2 秒) と戻り終わりまで。それぞれの、いちばん長い一コマを出す。N は繰り返す回数。SLASH=1 なら、先に野原で地面に溝を刻む大刃を二度放ち、戻す所は測らない
 var t: ShotStage; var g: Game; var p: Planet
 
@@ -11,7 +11,7 @@ func run(stage: ShotStage) -> void:
 		for k in [1, 2]:
 			await t.secs(2); await t.stand(on); await t.look(toward); t.m.current = t.m.spells.filter(func(s): return s.name == "天断大刃")[0]
 			await part("溝 %d発目 唱えた瞬間" % k, func(): t.m.cast(), .5); await part("溝 %d発目 刻む" % k, Callable(), 6)
-	var who := t.arg("WHO", "ウルル"); var to: Vector3; var eye: Vector3; var up: Vector3
+	var who := t.arg("WHO", "サガルマータ"); var to: Vector3; var eye: Vector3; var up: Vector3
 	if who == "木":
 		eye = t.meadow(p, Whorl.field(0)) * p.R; await t.stand(eye); await calm(); up = eye.normalized()
 		var tree: Fragile = p.things_near(eye, 200).filter(func(f): return f.kind == Fragile.TREE and f.pos().distance_to(eye) > 40)[0]; to = tree.pos() + up

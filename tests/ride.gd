@@ -48,7 +48,7 @@ func once() -> void:
 
 # 崖ぎわ: 岩の足もとと上のふちで、岩のほうを向いて呼ぶ。遺産の面を読む前でも同じ
 func cliffs() -> void:
-	for who in ["ウルル", "グランドキャニオン", "武陵源", "富士山"]:
+	for who in ["サガルマータ", "グランドキャニオン", "武陵源", "富士山"]:
 		var n: MeshInstance3D = earth.wonders.filter(func(q): return q.get_meta("name") == who)[0]; var up := n.position.normalized(); var side := n.basis.x.normalized(); var tri := _seen(n)
 		var beside := up; var k := 1; while _top(n, tri, beside) > earth.R + earth.open_ground(beside) - 1: beside = (n.position + side * k * 4).normalized(); k += 1
 		for q in [["上", up, 1.0], ["すぐそばで岩へ", (beside * earth.R + side * 6).normalized(), -1.0], ["すぐそばで外へ", (beside * earth.R + side * 6).normalized(), 1.0]]:

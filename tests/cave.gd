@@ -2,7 +2,7 @@ extends "res://tests/base.gd"
 # 洞窟 (world/cave.gd): 中と外、奥行き、暗さ、遠くの印、雨の置き場所、技の届き方
 func run() -> void:
 	var p := Planet.new(); root.add_child(p); p.setup(Galaxy.bodies().filter(func(b): return b.theme == "earth")[0], 1); p.position = Vector3.ZERO
-	var n: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]; var at := func(x: float, y: float, z: float) -> Vector3: return n.transform * Vector3(x, y, z)
+	var n: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == "サガルマータ")[0]; var at := func(x: float, y: float, z: float) -> Vector3: return n.transform * Vector3(x, y, z)
 	# 入口から奥へ下り、元の地面より低い所で折り返して、上の道の下を通る
 	var c := Cave.new(n, [Vector4(0, 3, 40, 4), Vector4(0, 3, 0, 4), Vector4(20, -8, 0, 4), Vector4(0, -20, 30, 12)]); p.caves.append(c)
 	title = "奥行き"

@@ -21,7 +21,7 @@ func run(stage: ShotStage) -> void:
 		var a := (n.position + side * 1900).normalized() * (n.position.length() + 330); var b := n.position + side * 160 + up * 300
 		g.bird.speed = 0; g.bird.vel = Vector3.ZERO
 		all.append(await meter("%s 近づく" % who, 9, func(s: float): g.bird.position = p.position + a.lerp(b, clampf((s - 2) / 5, 0, 1)); g.bird.basis = Basis.looking_at((n.position - g.bird.position + p.position).normalized(), up); g.bird.vel = Vector3.ZERO; g.bird.speed = 0))
-	for who: String in t.arg("LAND", "ウルル,グランドキャニオン,ナミブ砂海").split(","):   # 近づいて、すぐ降りる
+	for who: String in t.arg("LAND", "サガルマータ,グランドキャニオン,ナミブ砂海").split(","):   # 近づいて、すぐ降りる
 		var n: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == who)[0]; var up := n.position.normalized(); var far := (n.position + n.basis.x * 1900).normalized() * (n.position.length() + 330)
 		g.bird.position = p.position + far; g.bird.vel = Vector3.ZERO; g.bird.speed = 0; hour(p, up, 0, 42, -70); await t.frames(3)
 		var f := [false]

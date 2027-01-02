@@ -2,13 +2,12 @@ class_name Lava
 # 火山を流れる溶岩。火口に湖をため、ふちの低い所から、山の谷に沿って下らせる。水のように別の面を重ねるのではなく、山の面そのものを細かく割って溶岩にするので、技で欠けても宙に残らず、立つ形も一つで済む。
 # 山ぜんたいを一つの描き方 (lava.gdshader) で描くので、岩と溶岩の境に継ぎ目がない。面の座標: UV.x 流れの縁から内へ何 m か (外は負) / UV.y 熱さ 0〜1、湖は 2、冷えて固まった古い流れは 0 / UV2.x 赤い筋の中心から横へ何 m か、UV2.y 流れに沿って何 m か
 
-# 名: {file: 作り置き, lake: 湖がふちの何 m 下か, smoke: [煙の高さ, 太さ], steam: 湯気の [高さ, 太さ, これより低い所に立つ, これより高い所に立つ (頂との割合)], old: 古い流れの跡の本数, soot: 縁から外へ焦げる幅, fine: 面の細かさ, tip: 先端の熱さ,
+# 名: {file: 作り置き, lake: 湖がふちの何 m 下か, smoke: [煙の高さ, 太さ], steam: 湯気の [高さ, 太さ, これより高い所に立つ (頂との割合)], old: 古い流れの跡の本数, soot: 縁から外へ焦げる幅, fine: 面の細かさ, tip: 先端の熱さ,
 # runs: 流れを、山をひと回りする順に [幅の半分, 止まる高さ (頂との割合), 曲がりくねり, すそで分かれる指の数, 脇へ分かれる枝の数, 途切れない赤い筋が通るか]}
 const FORMS := {
 	"キリマンジャロ": {"file": "kilimanjaro", "lake": 3.0, "smoke": [620.0, 1.9], "steam": [], "old": 6, "soot": 10.0, "fine": 2.3, "tip": .78,   # いちばん激しい山
 		"runs": [[5.4, .10, .30, 3, 0, true], [2.3, .58, .12, 0, 0, false], [4.0, .26, .50, 0, 1, true], [2.9, .42, .22, 0, 0, false], [5.0, .06, .20, 3, 1, true], [2.0, .70, .10, 0, 0, false], [3.4, .18, .38, 0, 0, true]]},
-	"富士山": {"file": "fuji", "lake": 3.5, "smoke": [330.0, .75], "steam": [17.0, .17, 1.0, .62], "old": 0, "soot": 3.5, "fine": 1.3, "tip": .12, "runs": [[1.6, .45, .20, 0, 0, true]]},   # 静かな山。雪の中を細く一本だけ流れ、中腹で黒く固まる
-	"ガラパゴス諸島": {"file": "galapagos", "lake": 5.0, "smoke": [460.0, 1.5], "steam": [52.0, .38, .02, -1.0], "old": 4, "soot": 10.0, "fine": 2.3, "tip": .95, "runs": [[5.2, -.012, .30, 2, 0, true], [3.9, -.012, .42, 0, 1, true]]}}   # 海へ落ちる山
+	"富士山": {"file": "fuji", "lake": 3.5, "smoke": [330.0, .75], "steam": [17.0, .17, .62], "old": 0, "soot": 3.5, "fine": 1.3, "tip": .12, "runs": [[1.6, .45, .20, 0, 0, true]]}}   # 静かな山。雪の中を細く一本だけ流れ、中腹で黒く固まる
 # キリマンジャロの山腹の洞窟。入口から奥へ [中心, 半径] (cave.gd)。cellar.py の WAY と HALL に合わせ、彫った空洞より少し大きく取る
 const CELLAR: Array[Vector4] = [Vector4(-97, 16.6, .2, 4.6), Vector4(-93, 16.4, .5, 4.6), Vector4(-84, 15.5, 4, 4.7), Vector4(-76, 14.9, 3.5, 5), Vector4(-69, 14.8, 0, 6.5), Vector4(-62, 15.4, -2, 10), Vector4(-54, 16.2, -2, 18)]
 const HALL := Vector3(-54, 11.6, -2)   # 部屋のまん中の床
@@ -106,8 +105,8 @@ static func pour(who: String, rock: ArrayMesh, net: PackedVector3Array, rings: i
 	n.fill(Vector3.ZERO)
 	for t in range(0, idx.size(), 3): var w := (v[idx[t + 2]] - v[idx[t]]).cross(v[idx[t + 1]] - v[idx[t]]); for k in 3: n[idx[t + k]] += w
 	for i in n.size(): n[i] = n[i].normalized()
-	var wet := PackedVector3Array()   # 湯気の立つ所。雪に触れる所と、海に落ちる所
-	if form.steam: for t in paths: if t.vein: for i in range(4, t.at.size(), 5) if form.steam[2] > .1 else [t.at.size() - 1]: var y := hill.high(t.at[i]); if y <= maxf(top * form.steam[2], 0) and y > top * form.steam[3]: wet.append(Vector3(t.at[i].x, maxf(y, 0), t.at[i].y))
+	var wet := PackedVector3Array()   # 湯気の立つ、雪に触れる所
+	if form.steam: for t in paths: if t.vein: for i in range(4, t.at.size(), 5): var y := hill.high(t.at[i]); if y > top * form.steam[2]: wet.append(Vector3(t.at[i].x, y, t.at[i].y))
 	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = idx; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = uv2; a[Mesh.ARRAY_TANGENT] = null
 	var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.set_meta("lake", level); out.set_meta("steam", wet); return out
 
@@ -131,18 +130,18 @@ static func _trace(hill: Hill, from: Vector2, way: Vector2, w: float, heat: floa
 	for i in range(n - last, n): var k := (i - (n - last)) / float(last - 1); t.wide[i] *= (1 + .55 * sin(k * PI * .75)) * sqrt(maxf(1 - pow(k, 6), .2)); if heat > 0: t.heat[i] = lerpf(t.heat[i], tip, k)   # 先は丸くふくらみ、まだ赤い
 	return t
 
-# 火口の煙と、雪や海に触れる所の湯気。滝の水煙 (spray) と同じ、いつもこちらを向く板。昇って流れて消えるのは描き方の側 (smoke.gdshader)
+# 火口の煙と、雪に触れる所の湯気。滝の水煙 (spray) と同じ、いつもこちらを向く板。昇って流れて消えるのは描き方の側 (smoke.gdshader)
 static func dress(n: MeshInstance3D) -> void:
 	var form: Dictionary = FORMS[n.get_meta("name")]; var wet: PackedVector3Array = n.mesh.get_meta("steam"); n.set_meta("lava", true)   # 音 (sound.gd) が尋ねる
 	n.add_child(plume([Vector3(0, n.mesh.get_meta("lake"), 0)], 30, form.smoke, 0.0))
-	if wet: n.add_child(plume(Array(wet).map(func(q): return q + Vector3(q.x, 0, q.z).normalized() * (6.0 if form.steam[2] < .1 else 0.0)), 9 if form.steam[2] < .1 else 5, form.steam, 1.0))   # 海の湯気は、溶岩が水に触れる、岸のすぐ外から
-# 滝の霧と熱水泉の湯気も、同じ板で描く。glow: 溶岩に照らされる赤み / root: 湯気の立つ水面の半径 / bow: 虹のかかる所 (あれば)
-static func plume(from: Array, many: int, size: Array, pale: float, glow := 1.0, root := 0.0, bow: Variant = null) -> MeshInstance3D:
+	if wet: n.add_child(plume(Array(wet), 5, form.steam, 1.0))
+# 滝の霧も、同じ板で描く。glow: 溶岩に照らされる赤み / bow: 虹のかかる所 (あれば)
+static func plume(from: Array, many: int, size: Array, pale: float, glow := 1.0, bow: Variant = null) -> MeshInstance3D:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var box := AABB(from[0], Vector3.ZERO)
 	for k in from.size():
 		box = box.expand(from[k])
 		for i in many: for q in [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]:
 			st.set_uv(Vector2(q[0], q[1])); st.set_color(Color(fposmod(float(i) / many + k * .37, 1), float(i % 2), fposmod(i * .618 + k * .41, 1))); st.add_vertex(from[k])
 	if bow != null: for q in [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]: st.set_uv(Vector2(q[0], q[1])); st.set_color(Color(0, 0, 0, 0)); st.add_vertex(bow)
-	st.set_material(Shape.shader("smoke", {"tex": Planet.detail_tex, "tall": size[0], "wide": size[1], "pale": pale, "glow": glow, "root": root})); var n := MeshInstance3D.new(); n.mesh = st.commit()
+	st.set_material(Shape.shader("smoke", {"tex": Planet.detail_tex, "tall": size[0], "wide": size[1], "pale": pale, "glow": glow})); var n := MeshInstance3D.new(); n.mesh = st.commit()
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.custom_aabb = box.grow(size[0] * .5 + 60 * size[1]); n.custom_aabb.size.y += size[0]; return n

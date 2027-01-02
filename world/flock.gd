@@ -1,7 +1,7 @@
 class_name Flock extends MeshInstance3D
 # 自然遺産の上を舞いつづける鳥の大群。丘と木立の向こうにある、低い名所のありかを、遠くの空に見せる。形は動かず、飛ぶ道は描き方の側 (flock.gdshader)。
 # 出ているのは、全体の半分ほどの時間。見ている人の向こうから星の丸みに沿って渡ってきて、名所の上でしばらく舞い、また向こうへ去る。現すのも消すのも、見えない所でだけ
-const OVER := ["パムッカレ", "ジャイアンツ・コーズウェー", "グレートバリアリーフ"]   # 低くて、遠くからは見えない名所だけ。増やすと、見分ける目印にならない
+const OVER := ["パムッカレ", "グレートバリアリーフ"]   # 低くて、遠くからは見えない名所だけ。増やすと、見分ける目印にならない
 const MANY := 6000
 static var _mesh: ArrayMesh   # どの名所でも同じ形
 static var _all: Array[Flock] = []; static var _step := 0; static var _wait := 0.0; static var _pace := Fx.Pace.new()   # 置いた群れ / 支度がどこまで進んだか / 次までの秒

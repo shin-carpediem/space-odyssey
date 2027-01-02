@@ -34,7 +34,7 @@ func near_only() -> void:
 
 # 鳥で、遺産の上へまっすぐ速く降りる。遠くから飛んできても、すぐ上に突然出ても、岩に入らない
 func dive() -> void:
-	for who in ["ウルル", "ロス・グラシアレス", "グランドキャニオン", "富士山"]:
+	for who in ["サガルマータ", "ロス・グラシアレス", "グランドキャニオン", "富士山"]:
 		var n := wonder(who); var tri := seen_mesh(n); var up := n.position.normalized(); var roof := maxf(top(n, tri, up), p.R + p.ground(up)); var goal := up * roof
 		for far in [Footing.SOON + 1500, 0.0]:
 			title = "%sへ %.0f m 先から急降下" % [who, far]; await away(n)
@@ -56,7 +56,7 @@ func dive() -> void:
 
 # 遺産の上で終えた控えを開く。その最初のコマから、面の上に立つ
 func resumed() -> void:
-	for who in ["ウルル", "ロス・グラシアレス", "グランドキャニオン"]:
+	for who in ["サガルマータ", "ロス・グラシアレス", "グランドキャニオン"]:
 		title = "%sの上で開く" % who; var n := wonder(who); var up := n.position.normalized(); await fly_at(p, up, 25); await tap(KEY_F)
 		if not await until(func(): return g.mode == g.Mode.WALK, 6): check(false, "降りられる"); continue
 		await secs(1); var d: Dictionary = JSON.parse_string(JSON.stringify(Resume.pack(g))); var was: Vector3 = g.walker.pos - p.position
@@ -67,7 +67,7 @@ func resumed() -> void:
 
 # 遠くの遺産を技で壊す。読んでいなくても欠け、あとで着いたら、欠けた形の上に立つ
 func struck() -> void:
-	title = "遠くの遺産を壊す"; var n := wonder("ウルル"); var whole := n.mesh; var up := n.position.normalized(); await away(n)
+	title = "遠くの遺産を壊す"; var n := wonder("サガルマータ"); var whole := n.mesh; var up := n.position.normalized(); await away(n)
 	var before := top(n, seen_mesh(n), up); p.grand.strike(up * before, 50)
 	check(await until(func(): OS.delay_msec(5); p.grand.settle(true); return n.mesh != whole, 60), "遠くても欠ける"); await frames(5); check(empty(n), "欠けただけでは、読まない")
 	var tri := seen_mesh(n); check(before - top(n, tri, up) > 5, "頂がへこんでいる (%.1f m)" % (before - top(n, tri, up)))
@@ -84,7 +84,7 @@ func trodden() -> void:
 		for i in 600:
 			f.tick(p, up * p.R + n.basis.x.normalized() * 300, .05); var h := top(n, tri, f.pos.normalized()); deep = maxf(deep, h - f.pos.length()); on += int(h > p.R + p.height(f.pos.normalized()) + 1); went += was.distance_to(f.pos) if i else 0.0; was = f.pos
 		check(went > 20 and on > 100 and deep < .1, "面の上を歩く (%.0f m、岩の上に %d コマ、沈み %.2f m)" % [went, on, deep]); f.free(); g.set_process(true)
-	title = "岩へ向かう野の敵"; var n := wonder("ウルル"); var tri := seen_mesh(n); await away(n); g.set_process(false); var into := 0
+	title = "岩へ向かう野の敵"; var n := wonder("サガルマータ"); var tri := seen_mesh(n); await away(n); g.set_process(false); var into := 0
 	var f := Monsters.Foe.new("懸層岩", n.position + n.basis.x.normalized() * (n.mesh.get_aabb().size.x * .5 + 60), -n.basis.x.normalized()); p.add_child(f); f.pos = f.pos.normalized() * (p.R + p.height(f.pos.normalized())); check(empty(n), "まだ読んでいない")
 	for i in 900: f.tick(p, n.position, .05); var d: Vector3 = f.pos.normalized(); into += int(top(n, tri, d) > p.R + p.height(d) + 1.5)
 	eq(into, 0, "岩の中へ入らない"); f.free(); g.set_process(true)

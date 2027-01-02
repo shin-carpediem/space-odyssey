@@ -48,7 +48,7 @@ func anytime() -> void:
 	g.walker.pos = p.position + p.ruins[0].position; await frames(2); await moved(back); await sound_("石室から")
 	title = "戦いの最中"; var foe := g.monsters.spawn(p, "山嶽", (here() + g.walker.facing * 60).normalized() * p.R, -g.walker.facing); foe.rise = 0; foe.held = 0; foe.born = 9; await secs(2); check(g.monsters.list.has(foe), "相手が目の前にいる"); await moved(far); await secs(2); check(g.monsters.list.is_empty() and here().distance_to(far[0]) < 3, "相手は付いて来ず、飛ばされもしない"); await sound_("戦いから")
 	title = "先に作る"; var old := here(); g.travel.ready(p, far); await secs(.3); var seen: bool = p.shown.keys().any(func(n): return n == p.chunks.values().filter(func(c): return c.size < 40 and c.center.distance_to(here()) < 40)[0].mi); check(seen, "先に作る間も、足もとの細かい地面は消えない"); g.travel.ready(p, back); await built(p.settled); check(p._working == 0 and p._ahead.is_empty(), "途中で行き先を変えても、仕事が残らない"); check(here().distance_to(old) < 1, "先に作るだけでは、動かない")
-	title = "近くでしか描かない物"; Ahead._made.clear(); g.ahead = Ahead.new(g.planets, g.star, g.cam.global_position); var falls: Node3D = p.wonders.filter(func(n): return n.get_meta("name") == "ナイアガラの滝")[0]; var mists := falls.find_children("*", "GeometryInstance3D", true, false).filter(func(n): return n.visibility_range_end > 0); for n in mists: n.layers = 1
+	title = "近くでしか描かない物"; Ahead._made.clear(); g.ahead = Ahead.new(g.planets, g.star, g.cam.global_position); var falls: Node3D = p.wonders.filter(func(n): return n.get_meta("name") == "イグアスの滝")[0]; var mists := falls.find_children("*", "GeometryInstance3D", true, false).filter(func(n): return n.visibility_range_end > 0); for n in mists: n.layers = 1
 	await frames(2); g.ahead.soon(g.cam, p, p.position + falls.position)
 	check(mists.size() > 0 and mists.all(func(n): return n.layers != 0), "指している間は、いまの景色から消さない"); g.travel.go(p, Travel.site(p, falls, Vector3.UP)); check(mists.any(func(n): return n.layers == 0), "支度の前は、着いたコマに水煙をいちどに出さない")
 	if g.travel._till: g.travel._till += 60000   # 見るのは、そろって見せる時。遅い機械の時間切れ (LONG) では、支度の前に見せる
@@ -59,9 +59,9 @@ func anytime() -> void:
 
 # 三つの操作: 開いて、指して、決める
 func hands() -> void:
-	var a: Atlas = g.hud.atlas; var uluru := func() -> int: return a.marks.find_custom(func(m): return m[1] == "ウルル")
-	var near := func() -> bool: return here().distance_to(p.wonders.filter(func(n): return n.get_meta("name") == "ウルル")[0].position) < 250
-	title = "マウス"; g.travel.go(p, Travel.city(p, p.cities[0])); await until(func(): return g.mode == g.Mode.WALK, 20); await tap(KEY_M); check(a.visible, "開く"); await click(a._spots[uluru.call()] + Vector2(8, 5)); check(not a.visible and not paused, "一度のクリックで移る"); await until(func(): return g.mode == g.Mode.WALK, 20); check(near.call(), "指した印のそばに着く")
+	var a: Atlas = g.hud.atlas; var peak := func() -> int: return a.marks.find_custom(func(m): return m[1] == "サガルマータ")
+	var near := func() -> bool: return here().distance_to(p.wonders.filter(func(n): return n.get_meta("name") == "サガルマータ")[0].position) < 250
+	title = "マウス"; g.travel.go(p, Travel.city(p, p.cities[0])); await until(func(): return g.mode == g.Mode.WALK, 20); await tap(KEY_M); check(a.visible, "開く"); await click(a._spots[peak.call()] + Vector2(8, 5)); check(not a.visible and not paused, "一度のクリックで移る"); await until(func(): return g.mode == g.Mode.WALK, 20); check(near.call(), "指した印のそばに着く")
 	await tap(KEY_M); await tap(KEY_ESCAPE); check(not a.visible and not g.hud.menu.visible and not paused, "ESC は地図だけを閉じる")
 	title = "丸い地図"; await until(func(): return a._step == 0, 60); await tap(KEY_M); var box := a._rect().grow(1)
 	for lat in range(-80, 90, 10): for lon in range(-180, 180, 20):
@@ -93,7 +93,7 @@ func hands() -> void:
 			a.aimed = true; a.at = a._spots[k]; a._snap(); await frames(2); var tags: Array = a._tags.values()
 			check(not a._tags.has(k) and tags.all(func(b: Rect2) -> bool: return not b.intersects(a._big()) and not b.intersects(Rect2(a._spots[k], Vector2.ZERO).grow(18 * a._z())) and a.get_rect().encloses(b) and tags.all(func(o: Rect2) -> bool: return o == b or not o.intersects(b))), "名が重ならない " + a.marks[k][1])
 	Settings.text = 1.0; Settings.apply(); await frames(3)
-	check(bad.is_empty(), "どの印も選べる %s" % [bad]); check(a.visible, "触れただけでは移らない"); await finger(a._spots[uluru.call()], true); await finger(a._spots[uluru.call()], false); await finger(a._go_button().get_center(), true); await finger(a._go_button().get_center(), false); check(not a.visible, "「ここへ」で移る"); await until(func(): return g.mode == g.Mode.WALK, 20); check(near.call(), "選んだ印のそばに着く")
+	check(bad.is_empty(), "どの印も選べる %s" % [bad]); check(a.visible, "触れただけでは移らない"); await finger(a._spots[peak.call()], true); await finger(a._spots[peak.call()], false); await finger(a._go_button().get_center(), true); await finger(a._go_button().get_center(), false); check(not a.visible, "「ここへ」で移る"); await until(func(): return g.mode == g.Mode.WALK, 20); check(near.call(), "選んだ印のそばに着く")
 	await finger(spot, true); await finger(spot, false); await frames(2); await finger(a._shut_button(), true); check(not a.visible, "×で閉じる"); await finger(a._shut_button(), false); Controls.touch = false
 
 func click(at: Vector2) -> void:

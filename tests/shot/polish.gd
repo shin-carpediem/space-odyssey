@@ -1,6 +1,6 @@
 extends RefCounted
 # 決まったカメラから世界の見た目を撮り、そのつどコマ時間も測る。変える前と後で同じ画を見比べるために。
-# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花) か SET=small (岩山・赤い岩・遠くの海) か SET=walk (森と参道を歩く連写と、老木の幹の間近) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,岸 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
+# ARGS='SET=earth' (既定) か SET=worlds か SET=aged (遺構・森・草花) か SET=small (岩山・高峰・遠くの海) か SET=walk (森と参道を歩く連写と、老木の幹の間近) か SET=move (進みながらの連写。tests/shot/flicker.py でちらつきを測る)。 ONLY=森,岸 で名前の一部が合うものだけ。 UNCAP=1 を付けて動かすとコマ時間が画面の更新に縛られない
 var t: ShotStage; var g: Game; var only: PackedStringArray
 
 func run(stage: ShotStage) -> void:
@@ -163,8 +163,8 @@ func walk() -> void:
 func small() -> void:
 	var p := t.planet("地球"); var home := g.star.position - p.position; var grass := Vector3(.56226, .595681, -.573609)
 	hour(p, grass, 30, 42, 150); await view("1岩山", p, grass, 1.75, 38, 6, 35)
-	var red: Node3D = p.wonders.filter(func(w): return w.get_meta("name") == "ウルル")[0]; var up := red.position.normalized(); var side := up.cross(Vector3.UP).normalized(); var at := (red.position + side * 420).normalized(); at *= p.R + p.ground(at) + 40
-	hour(p, up, 180, 42, 40); await frame("3赤い岩", p, at, (red.position + up * 20 - at).normalized(), up, 40)
+	var tall: Node3D = p.wonders.filter(func(w): return w.get_meta("name") == "サガルマータ")[0]; var up := tall.position.normalized(); var side := up.cross(Vector3.UP).normalized(); var at := (tall.position + side * 420).normalized(); at *= p.R + p.ground(at) + 40
+	hour(p, up, 180, 42, 40); await frame("3高峰", p, at, (tall.position + up * 20 - at).normalized(), up, 40)
 	g.star.position = p.position + home
 	await view("4海岸の上", p, find(p, func(d): return d.dot(sun_of(p)) > .5 and p.ecotope(d) == Planet.Eco.SHORE), 1200, 0, -35)
 	await view("4軌道の海", p, (sun_of(p) + sun_of(p).cross(Vector3.UP) * .6 + Vector3(0, .35, 0)).normalized(), 7000, 0, -90, 55)

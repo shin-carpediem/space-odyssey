@@ -3,12 +3,12 @@ render_mode unshaded,cull_disabled,depth_draw_never,skip_vertex_transform,shadow
 #include "screen.gdshaderinc"
 // 火口から立つ煙 (world/lava.gd)。こちらを向く板が、昇りながら太って風に流れ、薄れて消える。根もとの下側だけ、溶岩に照らされて赤い
 global uniform float game_time; global uniform vec3 sky_col; global uniform vec3 air_sun; uniform sampler2D tex:repeat_enable,filter_linear_mipmap;
-uniform sampler2D depth_tex:hint_depth_texture,filter_nearest; uniform float tall=300.0; uniform float wide=1.0; uniform float pale=0.0; uniform float glow=1.0; uniform float root=0.0; // glow: 溶岩に照らされる赤み。0 なら、滝の霧と泉の湯気。root: 泉の水面の半径 (0 なら滝)。水面じゅうから立って一本に集まり、時々だけ高く上がる。頂点の色の a が 0 の板は、滝の霧にかかる虹。pale: 雪や海に触れて立つ、白い湯気
+uniform sampler2D depth_tex:hint_depth_texture,filter_nearest; uniform float tall=300.0; uniform float wide=1.0; uniform float pale=0.0; uniform float glow=1.0; // glow: 溶岩に照らされる赤み。0 なら、滝の霧。頂点の色の a が 0 の板は、滝の霧にかかる虹。pale: 雪に触れて立つ、白い湯気
 varying float id; varying float high; varying float full; varying float under; varying float bow;
 void vertex(){
-	bow=1.0-COLOR.a; float low=pale*glow; float wet=pale-low; float gush=root>0.0?smoothstep(0.25,0.8,sin(game_time*0.09)):1.0; float lift=tall*mix(0.34,1.0,gush); float go=fract(COLOR.r+game_time*mix(mix(0.011,0.045,low),0.016,wet)); id=COLOR.b*37.0; high=go; vec3 v0=VERTEX+vec3(cos(id*3.0),0.0,sin(id*3.0))*(9.0*wide*(1.0+go*1.5)+root*sqrt(fract(id*7.3))*(1.0-smoothstep(0.0,0.45,go))); v0.y+=pow(go,mix(mix(0.8,1.7,low),1.25,wet))*lift; v0.x+=go*go*tall*mix(0.42,0.75,wet)+sin(go*7.0+game_time*0.05)*7.0*go*wide; v0.z+=sin(go*5.0+id)*9.0*go*wide;
+	bow=1.0-COLOR.a; float low=pale*glow; float wet=pale-low; float go=fract(COLOR.r+game_time*mix(mix(0.011,0.045,low),0.016,wet)); id=COLOR.b*37.0; high=go; vec3 v0=VERTEX+vec3(cos(id*3.0),0.0,sin(id*3.0))*9.0*wide*(1.0+go*1.5); v0.y+=pow(go,mix(mix(0.8,1.7,low),1.25,wet))*tall; v0.x+=go*go*tall*mix(0.42,0.75,wet)+sin(go*7.0+game_time*0.05)*7.0*go*wide; v0.z+=sin(go*5.0+id)*9.0*go*wide;
 	vec3 v=(MODELVIEW_MATRIX*vec4(v0,1.0)).xyz; float dist=length(v); vec3 up=normalize((MODELVIEW_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz), side=normalize(cross(up,-v)); vec3 top=normalize(cross(-normalize(v),side));
-	float r=(13.0+44.0*pow(go,0.75))*wide; full=smoothstep(0.0,0.07,go)*smoothstep(1.0,mix(0.45,0.25,low),go)*smoothstep(20.0*wide,70.0*wide,dist)*mix(1.0,(1.0-go)*mix(1.0,1.35,gush*step(0.1,root)),wet); full*=mix(mix(0.35,1.0,smoothstep(100.0,350.0,dist)),1.0,glow); if(dist>1500.0&&COLOR.g>0.5) full=0.0; // 霧は、近くでは薄れて滝を隠さない。遠くでは半分の枚数
+	float r=(13.0+44.0*pow(go,0.75))*wide; full=smoothstep(0.0,0.07,go)*smoothstep(1.0,mix(0.45,0.25,low),go)*smoothstep(20.0*wide,70.0*wide,dist)*mix(1.0,1.0-go,wet); full*=mix(mix(0.35,1.0,smoothstep(100.0,350.0,dist)),1.0,glow); if(dist>1500.0&&COLOR.g>0.5) full=0.0; // 霧は、近くでは薄れて滝を隠さない。遠くでは半分の枚数
 	if(bow>0.5){ // 日を背にして見る時だけかかる
 		vec3 sunv=(VIEW_MATRIX*vec4(air_sun,0.0)).xyz; v=(MODELVIEW_MATRIX*vec4(VERTEX,1.0)).xyz; dist=length(v); side=normalize(cross(up,-v)); top=up; r=tall;
 		full=smoothstep(-0.05,-0.55,dot(v/dist,sunv))*smoothstep(90.0,220.0,dist);

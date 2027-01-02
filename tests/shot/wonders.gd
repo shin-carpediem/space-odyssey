@@ -13,7 +13,7 @@ func run(t: ShotStage) -> void:
 		return
 	var sun: Vector3 = t.earth.global_basis.inverse() * (t.g.star.position - t.earth.position).normalized(); var best := {}   # 種類ごとに、いちばん日の当たっている一つ
 	for n in t.earth.wonders:
-		var kind: String = Wonders.SITES.filter(func(s): return s[0] == n.get_meta("name"))[0][3]
+		var kind: String = Wonders.kind_of(n)
 		if kind in t.arg("ONLY", kind).split(",") and (not best.has(kind) or n.position.normalized().dot(sun) > best[kind].position.normalized().dot(sun)): best[kind] = n
 	for kind in best:
 		var n: Node3D = best[kind]

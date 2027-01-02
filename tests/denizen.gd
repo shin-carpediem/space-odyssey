@@ -10,7 +10,7 @@ class Dummy extends Denizen:
 var p: Planet; var c: Cave; var made := []
 
 func run() -> void:
-	await boot(); p = planet("地球"); var n: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]
+	await boot(); p = planet("地球"); var n: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == "サガルマータ")[0]
 	var out := n.position + n.basis.z * (float(n.get_meta("r")) + 40); await land(p, out); await stand(out); var mo := g.monsters
 	c = Cave.new(n, [Vector4(0, 3, 60, 4), Vector4(0, 3, 0, 4), Vector4(0, 6, -20, 15)]); p.caves.append(c)
 	p.dwellers.append([c, func(game, planet, cave, key): var d := Dummy.new(game, planet, cave, key); made.append(d); return d])
