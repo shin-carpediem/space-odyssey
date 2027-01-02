@@ -9,7 +9,7 @@ func run() -> void:
 
 # 大きくなった番人が、立つ所のどこでも、天井・壁・奥の石柱にめり込まない。体の点を一つずつ確かめる
 func fits(k: String) -> void:
-	title = "石室に収まる " + k; var n := earth.ruins[0]; var w := Ward.new(g, earth, n, k, "x"); var pts := []; var gap := 1e9; var wall := 1e9; var post := 1e9
+	title = "石室に収まる " + k; var n := earth.ruins[0]; var w := Ward.make(g, earth, n, k, "x"); var pts := []; var gap := 1e9; var wall := 1e9; var post := 1e9
 	for mi in w.find_children("*", "MeshInstance3D", true, false): for i in mi.mesh.get_surface_count(): for v in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]: pts.append(v * w.big())
 	var at := Ward.POSTS.duplicate(); for i in 8: at.append(Vector3.BACK.rotated(Vector3.UP, i * TAU / 8) * Ward.ROAM)
 	for q: Vector3 in at: for turn in 3:
@@ -21,7 +21,7 @@ func hall(k: String) -> void:
 	title = "番人の攻め " + k; var n := earth.ruins[0]; var at := func(z: float, x := 0.0) -> Vector3: return n.position + n.basis.z * z + n.basis.x * x
 	g.monsters._back.clear(); g.monsters.clear(); await stand(at.call(18.0)); g.walker.facing = -n.basis.z
 	g.monsters.clear()   # 立っている間に、ゲームが置いた番人。二体いると、片方が待つ
-	var w := Ward.new(g, earth, n, k, "%d:%d:0" % [earth.sys_id, earth.body.index]); g.monsters.planet = earth; earth.add_child(w); g.monsters.list.append(w); await secs(1); check(not w.asleep, "奥へ進むと目を覚ます")
+	var w := Ward.make(g, earth, n, k, "%d:%d:0" % [earth.sys_id, earth.body.index]); g.monsters.planet = earth; earth.add_child(w); g.monsters.list.append(w); await secs(1); check(not w.asleep, "奥へ進むと目を覚ます")
 	await great(w, n, at); w.slam = 1e9; await until(func(): return w.act == "", 8)
 	for q in [1, 2]:
 		await stand(at.call(18.0)); g.monsters._hit(w, 1e6, q); eq(w.stage, q, "殻が砕ける"); await secs(.5); Engine.time_scale = 1
@@ -62,6 +62,6 @@ func gone(n: Node3D, k: String) -> void:
 	await stand(n.position + n.basis.z * 18); g.monsters.clear(); g.monsters.planet = earth; g.monsters._back["%d:%d:0" % [earth.sys_id, earth.body.index]] = 1e9; await secs(3)   # 次の番人が勝手に起きないように
 	for when in [.5, 1.7, 2.0, 2.5, 3.2]: for how in ["free", "queue_free"]:
 		for q in g.monsters.list: q.free()
-		g.monsters.list.clear(); var w := Ward.new(g, earth, n, k, "%d:%d:0" % [earth.sys_id, earth.body.index]); earth.add_child(w); g.monsters.list.append(w); w.asleep = false; w.slam = 1e9; await secs(.2); check(is_instance_valid(w), "番人がいる"); var had := n.get_child_count()
+		g.monsters.list.clear(); var w := Ward.make(g, earth, n, k, "%d:%d:0" % [earth.sys_id, earth.body.index]); earth.add_child(w); g.monsters.list.append(w); w.asleep = false; w.slam = 1e9; await secs(.2); check(is_instance_valid(w), "番人がいる"); var had := n.get_child_count()
 		w._warn(here()); await secs(when); g.monsters.list.erase(w); w.call(how); await secs(2.4)
 		check(n.get_child_count() <= had and not n.get_children().any(func(c): return c is MeshInstance3D and c.material_override is ShaderMaterial and c.material_override.shader.resource_path.ends_with("fissure.gdshader")), "%.1f 秒で%s: 前ぶれも大技も残らない" % [when, how])

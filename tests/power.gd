@@ -26,7 +26,7 @@ func most(k: String) -> void:
 func meteor() -> void:
 	title = "隕石"; near_eq(total["巨星隕墜"], 1500, 1, "一度の威力"); var f := await put("懸層岩", 400); f.hp = 1e6; f.poise = -1e9
 	m._last = m.spells[1]; m._chain_t = 9; m.chain = 1; await cast("巨星隕墜"); eq(m.chain, 2, "連携"); await quiet(); near_eq(1e6 - f.hp, 1500 * 1.3, 1, "連携の上乗せが掛かる")
-	var w := Ward.new(g, earth, earth.ruins[0], "石番兵", "試し"); g.monsters.clear(); g.monsters.planet = earth; earth.add_child(w); g.monsters.list.append(w); w.pos = here() + g.walker.facing * 400
+	var w := Ward.make(g, earth, earth.ruins[0], "石番兵", "試し"); g.monsters.clear(); g.monsters.planet = earth; earth.add_child(w); g.monsters.list.append(w); w.pos = here() + g.walker.facing * 400
 	m._impact(Force.new(earth), w.pos, 300, 1, 7001); eq(w.stage, 1, "番人の殻も、一度で一段砕く"); m._impact(Force.new(earth), w.pos, 300, 1, 7001); eq(w.stage, 1, "同じ一度では、二段めは砕けない"); g.monsters.clear(); Engine.time_scale = 1
 
 func sun() -> void:

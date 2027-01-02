@@ -12,7 +12,7 @@ func run(stage: ShotStage) -> void:
 	if who in Monsters.WARDS:
 		var n := p.ruins[0]; await t.stand(n.position + n.basis.z * 21); sun(); await t.look(n.position + n.basis.y * 7); await t.secs(1)
 		for q in g.monsters.list: q.free()
-		g.monsters.list.clear(); f = Ward.new(g, p, n, who, "%d:%d:0" % [p.sys_id, p.body.index]); p.add_child(f); g.monsters.list.append(f)
+		g.monsters.list.clear(); f = Ward.make(g, p, n, who, "%d:%d:0" % [p.sys_id, p.body.index]); p.add_child(f); g.monsters.list.append(f)
 	else:
 		sun(); var d: Vector3 = (base + face * FAR.get(who, 75.0)).normalized(); f = g.monsters.spawn(p, who, d * (p.R + p.ground(d)), -face)
 	if who == "山嶽": f.rise = 0; f.held = 0   # 立ち上がりを待たない

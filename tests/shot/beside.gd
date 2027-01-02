@@ -23,7 +23,7 @@ func run(stage: ShotStage) -> void:
 func ward(k: String, off: float, high: float) -> Monsters.Foe:   # 遺構から off m 離れて立ち、高さ high m を見て、番人を出す
 	var n := p.ruins[0]; g.monsters._back.clear(); await t.stand(n.position + n.basis.z * off); sun(); await t.look(n.position + n.basis.y * high); await t.secs(1)
 	for q in g.monsters.list: q.free()
-	g.monsters.list.clear(); var f := Ward.new(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); p.add_child(f); g.monsters.list.append(f); return f
+	g.monsters.list.clear(); var f := Ward.make(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); p.add_child(f); g.monsters.list.append(f); return f
 
 func aim(f: Monsters.Foe, k: float) -> void:   # 目は、ゆっくり追う
 	var was: Vector3 = g.walker.facing; var pit: float = g.walker.pitch; await t.look(f.position + f.position.normalized() * f.big() * f.tall * .5)

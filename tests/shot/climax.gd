@@ -34,7 +34,7 @@ func walk(job: String) -> void:
 # いる敵をみな消して、番人 kind を出す
 func place(kind: String) -> void:
 	for f in g.monsters.list: f.free()
-	g.monsters.list.clear(); foe = Ward.new(g, p, n, kind, "%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(n)]); p.add_child(foe); g.monsters.list.append(foe)
+	g.monsters.list.clear(); foe = Ward.make(g, p, n, kind, "%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(n)]); p.add_child(foe); g.monsters.list.append(foe)
 
 # ほかの星で: 入口の前、敷居、石室の中、大技の前ぶれと、突き上がったところ
 func world() -> void:
