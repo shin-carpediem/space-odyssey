@@ -13,7 +13,7 @@ var pick := -1               # 吸い付いた印。-1 なら、印のない所
 var aimed := false           # 開いてから、行き先を指したか
 var _map := TextureRect.new(); var _dots := Control.new(); var _hand := Control.new()
 var _held := false           # マウスを捕まえたまま開いたか
-var _land := []; var _rest := 0.0; var _ring := Vector2.ZERO   # 実際に立つ所と向き / 指が止まってからの秒 / 選ぶ輪のいまの場所
+var _land := []; var _hunt := {}; var _rest := 0.0; var _ring := Vector2.ZERO   # 実際に立つ所と向き / それを探す途中 / 指が止まってからの秒 / 選ぶ輪のいまの場所
 var _spots := []; var _dot := 0.0   # 印の画面の場所と、点の半径。大きさが変わった時だけ決め直す
 
 func _ready() -> void:
@@ -27,10 +27,12 @@ func _ready() -> void:
 # --- 絵 ---
 var _high := PackedFloat32Array(); var _reach := 0.0; var _far := 1.0   # 塗りながら見つけた、いちばん遠い陸 / 地図に出す所。裏側の一点が 1。遠い陸より先の外海は、入れない
 var _row := 0; var _step := ROUGH; var _job := -1
-func _exit_tree() -> void: if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+func _exit_tree() -> void:
+	_rest_world(false); if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
 # 一コマに一段だけ頼む。地面を作っている間は待つ。裏の糸は少ないので、ふさがない
 func _process(_dt: float) -> void:
 	if visible: _steer(_dt)
+	_rest_world(visible and not Ahead.asking())
 	if _step == 0 or g.near == null: return
 	if _job >= 0:
 		if not WorkerThreadPool.is_task_completed(_job): return
@@ -39,6 +41,11 @@ func _process(_dt: float) -> void:
 	if not g.near.settled() and not visible: return
 	if _high.is_empty(): _high.resize(WIDE * WIDE)
 	_job = WorkerThreadPool.add_task(_paint.bind(g.near, _row, _step))
+
+# 地図は画面をすべておおうので、後ろの 3D は描かない。描き続けると、止まった世界のために、歩く時と同じ手間が毎コマかかる。行き先の描き方を頼む板を描く間だけは、その板だけを描く
+func _rest_world(off: bool) -> void:
+	if get_viewport().disable_3d != off: get_viewport().disable_3d = off
+	var only := Ahead.LAYER if visible else 0xFFFFF; if g.cam and g.cam.cull_mask != only: g.cam.cull_mask = only
 
 # 地図の描き方を、開く前に、ブラウザの裏で組み立てさせておく (core/prewarm.gd と同じ印)。頼まないと、初めて開く時に 0.5 秒止まる
 func _ask() -> void:
@@ -76,7 +83,7 @@ func open() -> void:
 	for n in p.ruins: marks.append([Kind.RUIN, "古代遺構", n.position.normalized(), n])
 	for n in p.wonders: if not p.caves.any(func(c: Cave) -> bool: return c.node == n): marks.append([Kind.SITE, n.get_meta("name"), n.position.normalized(), n])
 	for m: Array in marks: m[1] = Names.of(m[1])   # 画面に出す名
-	visible = true; get_tree().paused = true; aimed = false; pick = -1; _land = []; _spots.clear(); _lay(); at = _put(_here()); _snap()
+	visible = true; get_tree().paused = true; aimed = false; pick = -1; _land = []; _hunt = {}; _spots.clear(); _lay(); at = _put(_here()); _snap()
 
 func close() -> void:
 	visible = false; get_tree().paused = false
@@ -84,12 +91,13 @@ func close() -> void:
 	g.held = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
 func go() -> void: var to := _land if _land else _aim(); var who: String = marks[pick][1] if pick >= 0 else ""; close(); g.travel.go(g.near, to, who)
-# 指している所の、立つ所と向き
-func _aim() -> Array:
+# 指している所の、立つ所と向き。till (us) までに見つからなければ空。次のコマに続きを探す
+const SPARE := 6000   # 一コマで探す長さ (us)
+func _aim(till := INF) -> Array:
 	var p := g.near; if pick < 0: return Travel.spot(p, _dir(at))
 	var it: Variant = marks[pick][3]
 	match marks[pick][0]:
-		Kind.CITY: return Travel.city(p, it)
+		Kind.CITY: return Travel.city(p, it, _hunt, till)
 		Kind.RUIN: return Travel.ruin(p, it)
 		Kind.CAVE: return Travel.cave(p, it)
 	return Travel.site(p, it, g.star.position - p.position)
@@ -105,7 +113,7 @@ func _dir(q: Vector2) -> Vector3: var r := _rect(); return _from(((q - r.get_cen
 func _snap() -> void:
 	var r := _rect(); var was := pick; var all := r.expand(_shut_button()); at = at.clamp(all.position, all.end); pick = -1; var best := 46.0 if Controls.touch else 20.0
 	for i in _spots.size(): var far := at.distance_to(_spots[i]); if far < best: best = far; pick = i
-	if pick < 0 or pick != was: _land = []; _rest = 0
+	if pick < 0 or pick != was: _land = []; _hunt = {}; _rest = 0
 	if pick != was or not aimed: _dots.queue_redraw()
 	_ring = _spots[pick] if pick >= 0 else _put(_dir(at)); _hand.queue_redraw()
 func _steer(dt: float) -> void:
@@ -113,9 +121,11 @@ func _steer(dt: float) -> void:
 	if _rect() != Rect2(_map.position, _map.size): _spots.clear(); _lay(); _snap()
 	var by := Controls.move() * Vector2(1, -1)
 	if by: aimed = true; at += by * by.length() * size.y * (.35 if pick >= 0 else .8) * dt; _snap()   # 印の上では、ゆっくり
-	_rest += dt
+	_rest += dt; if g.ahead: g.ahead._wane()
 	if _rest < .12 or not aimed or _shutting(): return
-	if _land.is_empty(): _land = _aim(); g.travel.ready(g.near, _land)   # 指が止まったら、立つ所を決めて、地面を先に作り始める。海では、いちばん近い岸へ、輪が寄っていく
+	if _land.is_empty():
+		_land = _aim(Time.get_ticks_usec() + SPARE); if _land.is_empty(): return
+		g.travel.ready(g.near, _land)   # 指が止まったら、立つ所を決めて、地面を先に作り始める。海では、いちばん近い岸へ、輪が寄っていく
 	if g.ahead: g.ahead.soon(g.cam, g.near, g.near.position + _land[0])   # そこで見える物の描き方も、先に頼んでおく
 	if pick >= 0: return
 	var to := _put(_land[0].normalized()); if _ring.distance_to(to) > .2: _ring = _ring.lerp(to, 1 - exp(-dt * 9)); _hand.queue_redraw()
