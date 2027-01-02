@@ -30,7 +30,7 @@ func snap(n: String, s: float, z: float, y: float, at: Vector3, fov := 0.0) -> v
 
 func front() -> void:
 	for far: float in [200.0, 100.0]:
-		await rise(24, f_z() + far); f._do("rest"); await t.secs(.5); print("正面 ", far, " near ", f._near, " run ", f.sheet.run, " foot ", f.sheet.foot(24), " low ", f.sheet.low); await snap("正面_%dm" % far, 24, f.sheet.foot(24) + far, 1.75, home.at(0, f.sheet.lead(0), 32 if far > 150 else 42))
+		await rise(24, f_z() + far); f._do("rest"); await t.secs(.5); print("WEIGHT 正面 %d m: 人 %s 進み %.0f 伏せ %.2f 動き %s 計 1 秒" % [far, f._near, f.sheet.run, f.sheet.low, f.act]); await snap("正面_%dm" % far, 24, f.sheet.foot(24) + far, 1.75, home.at(0, f.sheet.lead(0), 32 if far > 150 else 42)); print("WEIGHT 目の所 %s 計 1 秒" % home.local(t.g.cam.global_position - p.global_position))
 func f_z() -> float: return 34.0
 func gash() -> void:
 	await rise(10, 330)
