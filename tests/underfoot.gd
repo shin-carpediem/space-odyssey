@@ -4,7 +4,7 @@ var p: Planet
 
 func run() -> void:
 	await boot(); p = planet("地球"); var only := OS.get_environment("ONLY")   # 手元では、一つずつ分けて並べて動かせる
-	for q: Callable in [near_only, dive, resumed, struck, trodden, shared]: if only == "" or q.get_method() == only: await q.call()
+	for q: Callable in [near_only, dive, resumed, trodden, struck, shared]: if only == "" or q.get_method() == only: await q.call()
 
 func wonder(who: String) -> MeshInstance3D: return p.wonders.filter(func(q): return q.get_meta("name") == who)[0]
 func rock(n: MeshInstance3D) -> Footing.Rock: return p.rocks.rocks.filter(func(q): return q.node == n)[0]
