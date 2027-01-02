@@ -11,7 +11,7 @@ var _gape := 0.0; var _face := 0.0; var _way := 1.0; var _from := 0.0; var _sun 
 var _in: Transform3D; var _me := Vector3.ZERO
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
-	super(game, planet, c, key); near = 7; warn_sec = 2.8; strike_sec = SPIN; open_sec = 1.6; rest_sec = 4; gone = 9
+	super(game, planet, c, key); near = 7; warn_sec = 2.8; quiet = .05; strike_sec = SPIN; open_sec = 1.6; rest_sec = 4; gone = 9
 	var n: MeshInstance3D = c.node; _in = n.transform.affine_inverse(); home = n.transform * (Lava.HALL + Vector3.UP * 5.3); pos = home; position = home; basis = n.basis; _rocks = [n.mesh.surface_get_material(0), Breakage.core_of(n.mesh.surface_get_material(0))]   # 部屋の岩と、その割れ口
 	var body := _egg(64, 40)
 	for part in 3: _piece(body, part).scale = Vector3.ONE * (.93 if part == 2 else 1.0)
