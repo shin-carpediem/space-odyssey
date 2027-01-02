@@ -31,6 +31,8 @@ func marked() -> void:
 		await sound_(m[1]); var far: float = [m[3].span() if m[0] == Atlas.Kind.CITY else 0.0, 110.0, 45.0, maxf(m[3].get_meta("r") + 16, m[3].get_meta("top") * 1.5) * 1.7 + 30 if m[0] == Atlas.Kind.SITE else 0.0][m[0]]
 		if m[0] == Atlas.Kind.SITE and p.natural_height(m[2]) < p.sea: far = maxf(far, 900)   # 海の中の切り立った岩は、いちばん近い岸から眺める
 		check(to.length() < far, "%s: そばに着く %.0f m" % [m[1], to.length()])
+		if m[0] == Atlas.Kind.RUIN: to = m[3].position + m[3].basis.z * (Planet.HALL + 2) - me; flat = to.slide(me.normalized())   # 戸口
+		if m[0] != Atlas.Kind.CITY: check(not Travel.hid(p, here(), g.travel._look), m[1] + ": すぐ前の木に、隠れない")
 		check(look.angle_to(flat.normalized()) < .5, m[1] + ": 街のまん中、入口、遺産が正面")
 
 func anywhere() -> void:
