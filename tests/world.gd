@@ -241,10 +241,22 @@ func run() -> void:
 		check(tall > (50.0 if n.get_meta("name") == "プリトヴィツェ" else 110.0), "%s から、遠くまで見える煙か水煙が立つ (%.0f m)" % [n.get_meta("name"), tall])
 	var birds := w.filter(func(q): return q.has_node("Flock"))   # 低い名所の上の、鳥の大群
 	eq(birds.map(func(q): return q.get_meta("name")).size(), Flock.OVER.size(), "鳥の大群が、決めた名所のすべてに舞う"); check(birds.size() in [3, 4] and birds.all(func(q): return float(q.get_meta("top")) <= 40 and q.get_node("Flock").mesh == birds[0].get_node("Flock").mesh), "低い名所の 3〜4 か所だけで、一つの形を分け合う")
-	var eye := Camera3D.new(); root.add_child(eye); eye.make_current(); Flock._step = 0; for q in birds: q.get_node("Flock").hide()   # 描き方の支度がすむまでは出さず、すめば必ず出す
+	var eye := Camera3D.new(); root.add_child(eye); eye.make_current(); Flock._step = 0; for q in birds: q.get_node("Flock").hide()   # 描き方の支度がすむまでは出さない
 	var early := false; for k in 9:
 		early = early or Flock._step < 3 and birds.any(func(q): return q.get_node("Flock").visible); Flock._wait = 0; Fx.Pace.calm = 99; Flock.prepare(eye)
-	check(not early and Flock._step == 3 and eye.get_child_count() == 1 and birds.all(func(q): return q.get_node("Flock").visible), "鳥の大群は、描き方の支度がすんでから出る (%d)" % Flock._step); eye.free()
+	check(not early and Flock._step == 3 and eye.get_child_count() == 1, "鳥の大群は、描き方の支度がすんでから出る (%d)" % Flock._step); eye.free()
+	for spot in [[700.0, 2.0], [2500.0, 2.0], [300.0, 900.0], [40.0, 300.0]]:   # 名所からの隔たりと、目の高さ。2時間ぶん見る
+		var home: Node3D = birds[0]; var f: Flock = home.get_node("Flock"); var me: Vector3 = (home.position + home.basis.x * spot[0]).normalized() * (home.position.length() + spot[1])
+		var on := 0; var jumps := 0; var pops := 0; var turns := 0; var was := f.visible; var last := Vector3.ZERO; var stays := 0
+		for k in 28800:
+			f.fly(me, .25); var mid: Vector3 = (home.transform * f.transform).origin; var up := mid.normalized(); var side := up.cross(me).normalized()
+			if f.visible != was:   # 出入りの時、群れの端々は、目から 3800 m より遠いか、地面の丸みに隠れている
+				turns += 1
+				for q in [up * 650, up * 650 + side * 430, up * 650 - side * 430, up * 650 + side.cross(up) * 430, up * 650 - side.cross(up) * 430]:
+					var near := Geometry3D.get_closest_point_to_segment(Vector3.ZERO, me, mid + q); pops += int((mid + q).distance_to(me) < 3800 and near.length() > home.position.length())
+			elif f.visible: jumps += int(mid.distance_to(last) > 15.1)
+			was = f.visible; last = mid; on += int(f.visible); stays += int(f.visible and f._far == 0)
+		check(pops == 0 and jumps == 0 and turns > 10 and stays > 0 and on > 28800 * .4 and on < 28800 * .65, "鳥の大群は、見えない所で現れて消え、半分ほどの時間だけいる (隔たり %d m 高さ %d m: 出ている割合 %.2f、名所の上 %.2f、出入り %d、見える所での出入り %d、飛び移り %d)" % [spot[0], spot[1], on / 28800.0, stays / 28800.0, turns, pops, jumps])
 	for n in p.wonders:   # 立つ面が、星の真裏まで届いていない
 		var back: Vector3 = -n.position.normalized(); check(p.rocks.under(back) == Footing.NONE or p.wonders.any(func(q): return q.position.normalized().angle_to(back) * p.R < 200), "%s の真裏には、見えない岩がない" % n.get_meta("name"))
 	title = "エコトープ"
