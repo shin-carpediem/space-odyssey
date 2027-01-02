@@ -20,10 +20,12 @@ func run() -> void:
 	var home := planet("地球"); var tokyo := home.cities[0]; var here: Vector3 = g.walker.pos - home.position; var dir := here.normalized()
 	check(g.mode == g.Mode.WALK and tokyo.title == "東京" and not tokyo.holds(here) and tokyo.distance(dir) - tokyo.span() < 120, "東京のすぐ外に立って始まる 縁から %.0f m" % (tokyo.distance(dir) - tokyo.span()))
 	check(g.walker.facing.dot((tokyo.center - dir).slide(dir).normalized()) > .99 and home.overlooks(dir, tokyo) and home.normal_at(dir).dot(dir) > .95, "平らな地面から、街を向いている")
-	await until(func(): return home.pending.is_empty() and home.done.is_empty(), 20); await frames(5)
+	await built(func(): return home.pending.is_empty() and home.done.is_empty()); await frames(5)
 	var off: Vector3 = Planet.latlon(50, 60) * (home.R + 30); var fine := func(): return home.chunks.keys().any(func(k): return k.y > 0 and home.chunks[k].mi.visible and home.chunks[k].mi.scale.x > .5)
-	home.prepare_ground(off); home._patience = 1; await frames(3); check(not home._crew.is_empty() and not fine.call(), "先に頼んだ地面は、そろうまで見せない")
-	await until(func(): return home._crew.is_empty(), 60); home.update_lod(off, g.clock); check(home.pending.is_empty() and fine.call() and home.chunks.keys().any(func(k): return k.y == home.max_depth and home.chunks[k].mi.visible), "そろったら、いちばん細かい所まで、いちどに見せる")
+	paused = true; home.prepare_ground(off); home._patience = 1; var early := [0]   # ゲームを止め、off に立つ人の目だけで見る。歩く人の目でも見ると、off の地面は見えない所とみなされ、そろうそばから捨てられることがある
+	var gaze := func() -> bool: home.update_lod(off, g.clock); var busy := not home._crew.is_empty(); early[0] += int(busy and fine.call()); return not busy
+	check(not gaze.call() and early[0] == 0, "先に頼んだ地面は、そろうまで見せない"); var there := await built(gaze); check(there and early[0] == 0, "途中の細かさは、一コマも見せない %d" % early[0])
+	check(home.pending.is_empty() and fine.call() and home.chunks.keys().any(func(k): return k.y == home.max_depth and home.chunks[k].mi.visible), "そろったら、いちばん細かい所まで、いちどに見せる (残り %d)" % home.pending.size()); paused = false; await frames(2); await settled(home)
 	var eye: Vector3 = g.cam.position - home.position; var ahead := home.things_near(eye, 60).filter(func(f): var to: Vector3 = f.pos() - eye; return f.kind == Fragile.TREE and not f in tokyo.things and to.normalized().dot(g.walker.facing) > .95 and f.at.basis.y.length() * f.top > to.length() * .15)
 	check(ahead.is_empty(), "正面の塔を隠すほど、大きく見える木はない %s" % [ahead.map(func(f): return "%.0f m 大きさ %.2f" % [f.pos().distance_to(eye), f.at.basis.y.length()])])
 	check(g.bird.way == Bird.Way.AWAY and g.prompt() == "", "鳥は、呼ぶまでいない " + g.prompt())
@@ -54,7 +56,7 @@ func run() -> void:
 	check(await until(swapped, 12) and rock.layers == 0, "隠している間に技が当たって、形が差し替わる"); g.magic._spell_t = 0.0
 	await fly_at(home, rock.position.normalized(), 900); check(await until(func(): return rock.layers != 0, 20), "差し替わった形も、近づけば必ず現れる")
 	await fly_at(odd[0][0], gear.position.normalized(), 5000); check(await until(func(): return gear.layers != 0, 20), "点の大きさの時に隠した異物も、元の大きさで見える所まで近づけば必ず現れる")
-	fresh.call(); await until(func(): return g.planets.all(func(p): return p._crew.is_empty()), 20); Fx.Pace.calm = 99; g.ahead.hop(g.near, g.cam.global_position); g.ahead._due[g.ahead._todo.keys()[0]] = 1.0; var before: int = g.ahead._todo.size(); g.ahead.tick(g.cam, g.planets, 0.0)
+	fresh.call(); await built(func(): return g.planets.all(func(p): return p._crew.is_empty())); Fx.Pace.calm = 99; g.ahead.hop(g.near, g.cam.global_position); g.ahead._due[g.ahead._todo.keys()[0]] = 1.0; var before: int = g.ahead._todo.size(); g.ahead.tick(g.cam, g.planets, 0.0)
 	check(before > 0 and g.ahead._todo.size() == before, "一気に移った瞬間の一コマには、支度を重ねない"); check(await until(func(): return g.ahead._todo.size() < before, 5), "その後は、支度を続ける")
 	var wood: MeshInstance3D = home.wonders.filter(func(n): return n.get_meta("name") == "レッドウッド")[0]; var kin := [wood] + wood.get_children().filter(func(c): return c is MeshInstance3D and c.visibility_range_end == 0); var torn := [0]
 	await fly_at(home, -wood.position.normalized(), 1500); fresh.call(); await fly_at(home, wood.position.normalized(), 300); g.ahead.hop(g.near, g.cam.global_position); check(kin.all(func(c): return c.layers == 0), "巨木の森は、支度の前は幹も葉も隠してある")
