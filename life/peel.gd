@@ -49,7 +49,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if dying < 0 and act in ["go", "rest"]:
 		if sheet.run > minf(RUN, land.reach) or _lost > LOST: _do("lie"); _toll = "quake"
 		elif _t > (16.0 if act == "go" else 6.0): _do("rest" if act == "go" else "go")
-	_wave(p, dt); sheet.put("me", Vector3(_near.x, _near.z, _beside())); _place(); _carry(p)
+	_wave(p, dt); sheet.put("man", Vector3(_near.x, _near.z, _beside())); _place(); _carry(p)
 func _beside() -> float: return smoothstep(110, 80, _near.y)   # 人か鳥が、面の上の縁より低い所にいるか。そのそばでは地面に戻り、中へ入ることはない
 func _do(what: String) -> void: act = what; _t = 0
 
@@ -141,53 +141,54 @@ func strike(g: Game, dmg: float, least: float) -> void:
 	dying = 0; _toll = "quake"; g.hud.say("力の抜けた大地が、端から順に伏せていく", 6); g.hud.say("モンスターを討伐", 3)
 
 # --- 木と岩 --- 本物を隠し、写しを面に乗せて運ぶ。過ぎれば本物に戻す。本物の記録には触れない
-const BAND := 8   # 何コマかに分けて見て回る
-var _riders := []; var _seen := {}; var _packs := {}; var _tour := 0; var _round := 0   # [本物, 横, 前, 組, 番号, 傾ける前の姿, いまの段] / 見た地形 / 形ごとの束
+const BAND := 24   # 何コマかに分けて見て回る。運ぶ動きは、描き方の側で決まる (shaders/peel_ride.gdshaderinc)
+var _riders := []; var _seen := {}; var _packs := {}; var _tour := 0; var _round := 0   # [本物, 横, 前, 組, 番号, 乗っているか] / 見た地形 / 形ごとの束
 func _let_go() -> void:
-	for r in _riders: if r[6] != 0 and is_instance_valid(_p): _back(r)
+	for r in _riders: if r[5] and is_instance_valid(_p): _back(r)
 	for k in _packs: _packs[k][0].queue_free()
-	_riders.clear(); _seen.clear(); _packs.clear()
+	_riders.clear(); _seen.clear(); _packs.clear(); sheet.wood.clear()
 func _back(r: Array) -> void: var f: Fragile = r[0]; f.shown = not _p.stands(f); f.draw(_p.stands(f))
 func _carry(p: Planet) -> void:
 	var keys := p.chunks.keys()
 	for i in mini(24, keys.size()):   # 近くの新しい地形を、1 コマに一つまで
 		_tour = (_tour + 1) % keys.size(); if _meet(p.chunks[keys[_tour]]): break
 	_round = (_round + 1) % BAND
-	for i in range(0, _riders.size()):
-		var r: Array = _riders[i]; if r[6] == 1 or i % BAND == _round: _ride(r)
+	for i in range(_round, _riders.size(), BAND): _ride(_riders[i])
 func _meet(c: Dictionary) -> bool:
 	if c.things.is_empty() or _seen.has(c.things[0].id) and is_same(_seen[c.things[0].id], c.things[0]) or c.center.distance_to(pos) > c.size + 520: return false
 	_seen[c.things[0].id] = c.things[0]; var fresh := {}
 	for f: Fragile in c.things:
 		if f.kind not in [Fragile.TREE, Fragile.ROCK]: continue
-		var q := land.local(f.at.origin); if absf(q.x) < 205 and q.z > -350 and q.z < RUN + 60: fresh[f.id] = [f, q.x, q.z, null, -1, Transform3D(sheet.transform.basis.inverse() * f.at.basis, Vector3.ZERO), 0]
+		var q := land.local(f.at.origin); if absf(q.x) < 205 and q.z > -350 and q.z < RUN + 60: fresh[f.id] = [f, q.x, q.z, null, -1, false]
 	for r in _riders.filter(func(o): return fresh.has(o[0].id)): _drop(r); _riders.erase(r)   # 作り直された地形の木は、新しい物に替える
 	_riders.append_array(fresh.values()); return true
-func _drop(r: Array) -> void: if r[4] >= 0: _packs[r[3]][1].append(r[4]); _packs[r[3]][0].multimesh.set_instance_transform(r[4], Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO)); r[4] = -1
+func _drop(r: Array) -> void: if r[4] >= 0: _packs[r[3]][1].append(r[4]); _packs[r[3]][0].multimesh.set_instance_transform(r[4], NONE); r[4] = -1
+# 面が来る少し前に、本物を隠して写しに替え、過ぎたら戻す
 func _ride(r: Array) -> void:
-	var s: float = r[1]; var z: float = r[2]; var rr := sheet.rad(s); var ld := sheet.lead(s); var foot := ld + rr; var at := Vector2.ZERO; var up := Vector2(0, 1); var k := 1.0; var on := 0
-	if rr > 2 and z < foot and sheet.low < 1:
-		var a := (foot - z) / rr - PI / 2; var w := (ld + .9 * rr - z) / sheet.tail(rr)
-		if a < 1.25: on = 1; at = sheet.prof(s, rr, ld, a, .6); var ahead := sheet.prof(s, rr, ld, a + .05, .6) - at; up = Vector2(ahead.y, -ahead.x).normalized().lerp(Vector2(0, 1), .3).normalized(); k = smoothstep(1.25, 1.0, a) * (0.0 if absf(s - sheet.tears[0].x) < sheet.tears[0].z + 3 and a > -.9 or a > -1.3 and r[0].kind == Fragile.ROCK else 1.0)   # 立った面に付いた岩は、白い貼り紙に見える
-		elif w < 1: on = 2; at = Vector2(z, sheet.back(s, rr, ld, w).y - .4); k = smoothstep(.16, .22, w)
-		if on and absf(_near.x - s) < 60 and absf(_near.z - at.x) < 60: at.y *= 1 - _beside() * smoothstep(60, 16, Vector2(_near.x - s, _near.z - at.x).length())
-	var f: Fragile = r[0]
-	if on == 0 or _p.scars.has(f.id):
-		if r[6] != 0: _drop(r); r[6] = 0; _back(r)
+	var s: float = r[1]; var rr := sheet.rad(s); var ld := sheet.lead(s); var f: Fragile = r[0]
+	if sheet.low >= 1 or rr <= 2 or r[2] > ld + rr + 12 or r[2] < ld + sheet.fore(s, rr) - sheet.tail(s, rr) or _p.scars.has(f.id):
+		if r[5]: _drop(r); r[5] = false; _back(r)
 		return
-	if r[6] == 0: f.draw(false)
-	r[6] = on
-	if r[4] < 0:
-		var m: Mesh = f.slots[-1].mesh; r[3] = m;   # 遠景の形で足りる。人は 100 m ほど離れている
-		if not _packs.has(m): _packs[m] = _pack(m)
-		if _packs[m][1].is_empty(): return   # 束がいっぱいなら、その木は、過ぎるまで見えないだけ
-		r[4] = _packs[m][1].pop_back()
-	var tilt := Basis(Vector3.RIGHT, atan2(up.x, up.y)); var b: Basis = sheet.transform.basis * tilt * r[5].basis; _packs[r[3]][0].multimesh.set_instance_transform(r[4], Transform3D(b * maxf(k, 1e-5), land.at(s, at.x, at.y)))
-const PACK := 96
+	if not r[5]: f.draw(false); r[5] = true
+	if r[4] >= 0: return
+	var m: Mesh = f.slots[-1].mesh; r[3] = m   # 遠景の形で足りる。人は 100 m ほど離れている
+	if not _packs.has(m): _packs[m] = _pack(m)
+	if _packs[m][1].is_empty(): return   # 束がいっぱいなら、その木は、過ぎるまで見えないだけ
+	r[4] = _packs[m][1].pop_back(); var mm: MultiMesh = _packs[m][0].multimesh; mm.set_instance_custom_data(r[4], Color(s, r[2], 1.0 if f.kind == Fragile.ROCK else 0.0)); mm.set_instance_transform(r[4], f.at)
+const PACK := 96; const NONE := Transform3D(Vector3.RIGHT * 1e-5, Vector3.UP * 1e-5, Vector3.BACK * 1e-5, Vector3.ZERO)
 func _pack(m: Mesh) -> Array:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = PACK; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.custom_aabb = AABB(pos - Vector3.ONE * 700, Vector3.ONE * 1400); add_child(o)
-	for i in PACK: mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO))
+	var o := bundle(m, PACK); o.custom_aabb = AABB(pos - Vector3.ONE * 700, Vector3.ONE * 1400); add_child(o); sheet.join(o.material_override)
+	for i in PACK: o.multimesh.set_instance_transform(i, NONE)
 	return [o, range(PACK)]
+# 面に乗る写しの束。元の材質の文に、運ばれる動きを足す
+static func bundle(m: Mesh, n: int) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; mm.instance_count = n
+	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var skin: ShaderMaterial = m.surface_get_material(0).duplicate(); skin.shader = _riding(skin.shader); o.material_override = skin; return o
+static func _riding(s: Shader) -> Shader: return Fx._keep("peel_ride %x" % s.code.hash(), func(): var n := Shader.new(); n.code = s.code.replace('#include "res://shaders/', '#include "').replace('#include "noise.gdshaderinc"', '#include "peel_ride.gdshaderinc"').replace('#include "', '#include "res://shaders/').replace("void vertex(){", "void vertex(){ mat4 rode=ride(MODEL_MATRIX,INSTANCE_CUSTOM); MODELVIEW_MATRIX=VIEW_MATRIX*rode; MODELVIEW_NORMAL_MATRIX=mat3(VIEW_MATRIX)*mat3(rode);"); return n)
+# 木と岩の写しの、支度の見本
+static func timber(p: Planet) -> Node3D:
+	var top := Node3D.new(); for m: Mesh in p.tree_forms[1] + [p.rock_far]: top.add_child(bundle(m, 1))
+	return top
 
 # 初めて描く時に止まる物の見本 (Prewarm)
 static func sample() -> Node3D:
