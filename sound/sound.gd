@@ -29,8 +29,8 @@ class Voice:
 const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "lava"]
 const CALM := {"wind_low": .024, "wind_high": .037, "leaves": .04, "grass": .04}   # 凪の底の大きさ。wind_high は、低い音の出ないスマホのスピーカーのため。風の時より 20 dB 以上小さく、静かだが外にいると分かるくらい
 const LAWN := [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.WETLAND]   # 草むらの土地
-# 閉じた場所で、棲むものを倒したあとに残る音。曲の名 → 音の名と大きさ。遺構は外の音、歯車の街はそこで回る物の音 (world/works.gd) が戻るので、ここにはない
-const ROOMS := {"canyon": {"cavern": .2}, "void": {"lava": .22, "cavern": .1}, "crystal_hall": {"crystal": .07, "cavern": .07}, "lumen": {"glow": .13}, "sky": {"wind_low": .2, "wind_high": .1}}
+# 閉じた場所で、曲が鳴っていない間の音 (出会うまでと、倒したあと)。曲の名 → 音の名と大きさ。遺構は外の音、歯車の街はそこで回る物の音 (world/works.gd) が鳴るので、ここにはない。"way" は、棲むもののいない通り道
+const ROOMS := {"way": {"cavern": .12}, "canyon": {"cavern": .17}, "void": {"lava": .18, "cavern": .1}, "crystal_hall": {"crystal": .1, "cavern": .1}, "lumen": {"glow": .13}, "sky": {"wind_low": .2, "wind_high": .1}}
 const DRIPS := {"crystal_hall": 3.0, "lumen": 7.0}   # しずくの落ちる間 (秒) のめやす
 const PAUSE := 3.5           # 曲が消えてから、足音と響きだけにしておく秒
 const RETURN := 4.0          # そのあと、まわりの音が入るまでの秒
@@ -55,7 +55,7 @@ var _air := 0.0              # 宙にいる秒数
 var _hall := 0.0             # 石室の奥にいる度合い
 var _deep := 0.0             # それが向かう先
 var _calm := 1.0             # 閉じた場所で、まわりの音をどれだけ出すか。倒した直後の間だけ 0 へ引く
-var _room := ""              # 曲の代わりに音の戻る場所の、曲の名
+var _room := ""              # 曲の代わりに場所の音を鳴らしている所の、曲の名。遺構は "ruin"、曲が鳴っていれば ""
 var _drop := 0.0             # 次のしずくまで
 var _seen := [0.0, 0.0, 0.0, 0.0, 0.0]   # 滝の足もとの五か所が、見通せるか
 var _fall: Falls.Site        # いま聞いている滝
@@ -138,7 +138,8 @@ func _listen() -> void:
 	if _room == "ruin": for n in p.ruins: if n.position.distance_to(me) < Planet.HALL + 2: ear = (n.position + n.basis.z * (Planet.HALL + 45)).normalized()   # 石室では、戸口の先の土地の音が届く
 	for i in 2: _probe(p, ear)
 	_deep = p.gloom_at(me) if foot and p.landable else 0.0
-	var still := music.still() if _deep > 0 else -1.0; var c := p.cave_at(me) if still >= 0 else null; _room = "" if still < PAUSE * .5 else c.song if c else "ruin"   # 曲が消えきって、間に入ってから用意する。満ちるのは _quiet が決める
+	var c := p.cave_at(me) if _deep > 0 else null; var where := "" if _deep == 0 else "ruin" if c == null else c.song if c.song else "way"
+	_room = where if where == "way" or music.still() > PAUSE * .5 else ""   # 倒したあとは、曲が消えきって、間に入ってから用意する。満ちるのは _quiet が決める
 	var out := thick * (lerpf(1, INDOORS, _hall) if _room == "ruin" else 1 - _hall)
 	var gust := _gust(_t); var storm := maxf(g.heavens.gale, g.heavens.rain * .5)
 	var high := smoothstep(25, 260, tall if foot else tall * .7)
@@ -158,8 +159,8 @@ func _listen() -> void:
 	var fire := 0.0; for n in p.wonders: if n.has_meta("lava"): fire = maxf(fire, smoothstep(230, 60, me.distance_to(n.position + n.basis.y * clampf((me - n.position).dot(n.basis.y), 0, 150))))   # 火山の軸からの近さ
 	_aim("lava", out * fire * .5)
 	_cascade(p, me, out)
-	var here: Dictionary = ROOMS.get(_room, {}); for n in ["cavern", "glow", "crystal"]: _aim(n, here.get(n, 0.0) * _hall)
-	for n in here: if n in SHARED: voices[n].want = maxf(voices[n].want, here[n] * _hall * (lerpf(.35, 1, gust) if n.begins_with("wind") else 1.0))
+	var here: Dictionary = ROOMS.get(_room, {}); for n in ["cavern", "glow", "crystal"]: _aim(n, 0)
+	for n: String in here: voices[n].want = maxf(voices[n].want if n in SHARED else 0.0, here[n] * _hall * lerpf(.45, 1, _gust(_t * .7 + n.length() * 40)))   # 音ごとに違う波で、ゆっくり満ち引きする。くり返しが耳につかないように
 
 # 倒したあとの間と、まわりの音の戻り。曲が消えたら 1 秒で引き、PAUSE 秒黙って、RETURN 秒で満ちる。外では、いつも出す
 func _quiet(dt: float) -> void:
