@@ -1,7 +1,7 @@
 """閉じた場所の曲を作る道具。録音は使わず、make.py の部品と、ここの数式だけから作る。
 使い方: [OUT=置き場] uv run --with numpy --with soundfile --with pyloudnorm python sound/songs.py [名前 ...]
-一曲は、同じ長さの三つの層 (calm 静か、stir 動きだす、fight 戦い)。どれもひと回りでちょうど元に戻るので、いつ足し引きしてもずれず、つなぎ目がない。
-sound/ に、層ごとの <名前>_<層>.ogg を書く。鳴らすのは music.gd。OUT を渡すと、静か → 戦い → 静かを続けて聞ける <名前>.mp3 もそこに書く。
+一曲は、同じ長さの三つ (地の節、動きだす拍、戦い) を重ねた、戦いの曲。ひと回りでちょうど元に戻るので、つなぎ目がない。
+sound/ に song_<名前>.ogg を書く。鳴らすのは music.gd。OUT を渡すと、二回り続けて聞ける <名前>.mp3 もそこに書く。
 """
 import functools
 import os
@@ -12,12 +12,11 @@ import soundfile as sf
 import make
 from make import SR, TAU, band, grit, hump, knock, loud, noise, pan, put, sink, t_of, wide
 
-LAYERS = {"calm": -23, "stir": -26, "fight": -19}   # 層と、その大きさ (LUFS)
-PRESS = {"calm": .97, "stir": .97, "fight": .9}   # ogg の圧縮の強さ。戦いは、太鼓の当たりがにじまないように、少しゆるめる
-RATE = {"calm": 16000, "stir": 16000, "fight": 24000}   # 書き出す目の細かさ。配る量を減らすため、高い音のほとんどない二つの層は粗くする
+PARTS = [(-23, .5), (-26, 1), (-19, 1)]   # 重ねる三つ (地の節、動きだす拍、戦い) の、そろえる大きさ (LUFS) と、混ぜる強さ
 
 
 # --- 部品 ---
+def smooth(a, b, x): x = np.clip((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x)
 def hz(m): return 440 * 2 ** ((m - 69) / 12)
 
 
@@ -390,35 +389,17 @@ def lumen():
 SONGS = [stone, crystal_hall, ice, steel, canyon, void, gears, sky, lumen]   # 並びは変えない。番号が乱数のもとになる
 
 
-# --- 足し引き --- 盛り上がり heat (0〜1) から、層ごとの大きさ。ゲームでも同じ式を使う
-def smooth(a, b, x): x = np.clip((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x)
-def mix(heat): return {"calm": 1 - .5 * smooth(.4, 1, heat), "stir": smooth(0, .45, heat), "fight": smooth(.4, 1, heat)}
-
-
-def show(layers, sec=92):
-    """静か (36 秒) → 動きだす → 戦い → 倒す (70 秒) → 静か。盛り上がりは 2 秒、静まりは 4 秒ほどでなじむ"""
-    step = SR // 60; heat = 0.0; line = []
-    for i in range(sec * 60):
-        t = i / 60; to = .45 if 36 < t < 44 else 1.0 if 44 <= t < 70 else 0.0
-        heat += (to - heat) * (1 - np.exp(-1 / 60 / (1.2 if to > heat else 2.2))); line.append(heat)
-    n = sec * SR; k = np.arange(n); h = np.interp(k / step, np.arange(len(line)), line); g = mix(h)
-    x = sum(layers[q][k % len(layers[q])] * g[q][:, None] for q in LAYERS)
-    return x * (smooth(0, 4, k / SR) * smooth(0, 6, sec - k / SR))[:, None]
-
-
 if __name__ == "__main__":
-    out = os.environ.get("OUT")
+    out = os.environ.get("OUT"); rate = 24000   # 書き出す目の細かさ
     for i, f in enumerate(SONGS):
         if len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]: continue
-        make.rng = np.random.default_rng(500 + i); layers = {}
-        for q, x in zip(LAYERS, f()):
-            name = f"{f.__name__}_{q}.ogg"; file = make.HERE / name; rate = RATE[q]
-            x *= 10 ** ((LAYERS[q] - loud(x)) / 20); x = np.tanh(x / .7) * .7; n = len(x) * rate // SR
-            y = np.fft.irfft(np.fft.rfft(x, axis=0)[:n // 2 + 1], n, axis=0) * rate / SR   # 輪のまま目を粗くする
-            y = np.concatenate([y[-rate:], y, y[:rate // 2]]); y[rate - 256:rate + 256] *= np.abs(np.arange(-256, 256) / 256)[:, None]   # 余白と回り方は make.py と同じ
-            with sf.SoundFile(file, "w", rate, 2, format="OGG", subtype="VORBIS", compression_level=PRESS[q]) as o:
-                for j in range(0, len(y), rate): o.write(y[j:j + rate])
-            make.tune(name, loop="true", loop_offset=1.0, bpm=60.0, beat_count=n // rate + 1)
-            y = sf.read(file)[0]; y[rate:rate + 256] += y[rate + n:rate + n + 256] * np.linspace(1, 0, 256)[:, None]; layers[q] = np.fft.irfft(np.fft.rfft(y[rate:rate + n], axis=0), len(x), axis=0) * SR / rate   # つなぎ目は Godot と同じに重ねる。聞き比べは、ゲームで鳴る圧縮後の音から作る
-            print(f"{name:24} {n / rate:5.1f} 秒  {loud(x):6.1f} LUFS  最大 {20 * np.log10(abs(x).max()):5.1f} dB  {file.stat().st_size // 1024} KB")
-        if out: x = show(layers); sf.write(Path(out) / f"{f.__name__}.mp3", np.tanh(x / .9) * .9, SR, format="MP3", subtype="MPEG_LAYER_III")
+        make.rng = np.random.default_rng(500 + i); name = f"song_{f.__name__}.ogg"; file = make.HERE / name; x = 0
+        for (lufs, a), y in zip(PARTS, f()): y *= 10 ** ((lufs - loud(y)) / 20); x = x + np.tanh(y / .7) * .7 * a
+        n = len(x) * rate // SR; y = np.fft.irfft(np.fft.rfft(x, axis=0)[:n // 2 + 1], n, axis=0) * rate / SR   # 輪のまま目を粗くする
+        y = np.concatenate([y[-rate:], y, y[:rate // 2]]); y[rate - 256:rate + 256] *= np.abs(np.arange(-256, 256) / 256)[:, None]   # 余白と回り方は make.py と同じ
+        with sf.SoundFile(file, "w", rate, 2, format="OGG", subtype="VORBIS", compression_level=.9) as o:   # .9: 太鼓の当たりがにじまない圧縮の強さ
+            for j in range(0, len(y), rate): o.write(y[j:j + rate])
+        make.tune(name, loop="true", loop_offset=1.0, bpm=60.0, beat_count=n // rate + 1)
+        y = sf.read(file)[0]; y[rate:rate + 256] += y[rate + n:rate + n + 256] * np.linspace(1, 0, 256)[:, None]; y = y[rate:rate + n]   # つなぎ目は Godot と同じに重ねる
+        print(f"{name:24} {n / rate:5.1f} 秒  {loud(np.fft.irfft(np.fft.rfft(y, axis=0), len(x), axis=0) * SR / rate):6.1f} LUFS  最大 {20 * np.log10(abs(y).max()):5.1f} dB  {file.stat().st_size // 1024} KB")
+        if out: sf.write(Path(out) / f"{f.__name__}.mp3", np.tanh(np.tile(y, (2, 1)) / .9) * .9, rate, format="MP3", subtype="MPEG_LAYER_III")

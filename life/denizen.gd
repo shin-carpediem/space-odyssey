@@ -62,7 +62,8 @@ func in_sight(eye: Vector3, _to: Vector3) -> bool: return _open and cave.into(ey
 func open_to(from: Vector3) -> bool: return bodies().any(func(b: Vector4) -> bool: return _clear(from, Vector3(b.x, b.y, b.z), b.w + .5))
 func beside(eye: Vector3) -> bool: return _inside(eye)
 func _inside(at: Vector3) -> bool: return cave.into(at) >= 0 and at.distance_to(home) < wide
-func roused() -> bool: return not asleep and act != "wake" or super()   # 傷がなくても、攻めはじめたら戦っている
+func meets(me: Vector3) -> bool: return _inside(me) and (not asleep or gap(me) < near + Monsters.EARLY and prepared() and open_to(me + me.normalized() * 1.7))
+func faces(me: Vector3) -> bool: return cave.into(me) >= 0 and me.distance_to(home) < wide + 3
 func _do(what: String) -> void:
 	if act == "warn" and what == "strike" and quiet < 1: g.sound.music.hush(0, 1, .2, .05)   # 攻めが出た瞬間に、曲が戻る
 	act = what; t = 0; _warned = 0; _done = false; enter(what)

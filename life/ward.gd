@@ -46,7 +46,9 @@ func _will(to: Vector3, me: Vector3, _u: Vector3, _dt: float) -> Vector3:
 	var go := (post - l) * Vector3(1, 0, 1); return ruin.basis * go.limit_length(1) * row[6] if go.length() > .5 else Vector3.ZERO
 
 func lead(me: Vector3) -> Vector3: return heart() if me.distance_to(home) < 60 and p.gloom_at(me) > 0 else Vector3.ZERO   # 石室の中にいる人へ
-func roused() -> bool: return moves > 0 or super()   # 起きてから、はじめの大技の前ぶれまでは、まだ静か
+const NOTICE := 24.0   # これより近づくと目を覚ます
+func meets(me: Vector3) -> bool: return p.gloom_at(me) > 0 and me.distance_to(home) < Planet.HALL and (not asleep or me.distance_to(pos) < NOTICE + Monsters.EARLY and open_to(me + me.normalized() * 1.7))
+func faces(me: Vector3) -> bool: return p.gloom_at(me) > 0 and me.distance_to(home) < Planet.HALL + 3
 # 見ている先の、体の面の上の点。体の網へ光線を当てる。網は同じ姿で一つを使い回す
 static var _nets := {}; var _body: MeshInstance3D
 func face_at(eye: Vector3, look: Vector3) -> Array[Vector3]:

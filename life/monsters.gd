@@ -142,6 +142,18 @@ func _wards(p: Planet, me: Vector3, dt: float) -> void:
 		p.add_child(f); list.append(f); f.tick(p, n.position + n.basis.z, 0)
 	if not beside: Crypt.leave()
 
+# --- 出会い --- 閉じた場所の相手に出会ったかどうかは、ここだけで決める。曲 (sound/music.gd)、登場の場面、場所の音は、これを見る
+# met は、出会ったコマに一度だけ出る。first: 初めて会ったか、倒した相手が戻ってから初めて会った。相手が目を覚ますより EARLY m 手前で出るので、場面の間に襲われたくなければ、相手を眠らせたまま近づけない
+signal met(f: Foe, first: bool)
+const EARLY := 6.0
+var facing: Foe = null       # いま向き合っている相手。部屋を離れるか、倒すと null
+var _known := {}             # もう会った相手の鍵。倒すと忘れる。セーブには残さない
+func _face(me: Vector3) -> void:
+	if g.mode == Game.Mode.TWEEN: me = g.walker.pos - planet.position   # 瞬間移動と、歩いていない場面の間
+	if facing and (not is_instance_valid(facing) or facing not in list or facing.dying >= 0 or g.mode == Game.Mode.FLY or not facing.faces(me)): facing = null
+	if facing or not g.on_foot(): return
+	for f in list: if f.ward != "" and f.dying < 0 and f.meets(me): facing = f; var first := not _known.has(f.ward); _known[f.ward] = true; met.emit(f, first); return
+
 # 洞窟などに棲む相手 (denizen.gd)。入口か部屋に近づくと、静かな姿でそこにいる。離れれば片づける
 const REACH := 260.0; const AFAR := 1500.0   # 現れる近さ / そこの描き方の支度を始める近さ
 func _dwell(p: Planet, me: Vector3, dt: float) -> void:
@@ -219,8 +231,8 @@ static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != 
 func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if planet != p: clear(); planet = p
 	wait -= dt; busy -= dt; rest -= dt; _clock += dt
-	for f in list: if f.ward != "" and f.dying >= 0 and not _back.has(f.ward): _back[f.ward] = _clock + AGAIN   # 倒された
-	_wards(p, me, dt); _dwell(p, me, dt)
+	for f in list: if f.ward != "" and f.dying >= 0 and not _back.has(f.ward): _back[f.ward] = _clock + AGAIN; _known.erase(f.ward)   # 倒された
+	_wards(p, me, dt); _dwell(p, me, dt); _face(me)
 	if ripe == "" and wait < AHEAD and g.on_foot() and p.gloom_at(me) == 0: _ripen(p, me.normalized())
 	if wait < 0 and list.filter(func(f): return f.ward == "").size() < MAX and g.on_foot() and p.gloom_at(me) == 0 and not p.in_city(me.normalized()) and _come(p, me.normalized()):
 		var up := me.normalized()
@@ -249,7 +261,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		f.foot = foot
 		if f.dying > f.gone or f.pos.distance_to(me) > 330 + f.big() * 20: f.queue_free(); list.erase(f)
 		elif f.asleep:
-			if f.pos.distance_to(me) > 24 and f.hp >= f.row[5]: f.tick(p, f.pos + f.fwd, 0); continue
+			if f.pos.distance_to(me) > Ward.NOTICE and f.hp >= f.row[5]: f.tick(p, f.pos + f.fwd, 0); continue
 			f.asleep = false; g.hud.say("遺構の番人が目を覚ました", 4); g.shake = maxf(g.shake, 1.2); Shape.spray(p, f.pos, Color(.4, .36, .32), 50, f.big() * 6, 1.4, f.pos.normalized())
 		else:
 			f.tick(p, me, dt)
