@@ -48,6 +48,8 @@ func run() -> void:
 	eq(Prewarm.steps(clad).size(), Prewarm.steps(Monsters.sculpt.bind("懸層岩")).size() + 3, "体に付いた飾りの分も拾う")
 	for make: Callable in [Peel.timber.bind(planet("地球")), Volley.debris]:
 		for s in Prewarm.steps(make): var at := Node3D.new(); s[1].call(at); check(Prewarm._drawn(at).filter(func(n): return n.layers).all(func(n): return n.custom_aabb.has_surface()), "束の見本にも大きさがあり、本当に描かれる"); at.free()
+	var face := Node3D.new(); Prewarm.steps(Peel.sample).filter(func(s): return s[0].ends_with(" 色"))[0][1].call(face); var on := Prewarm._drawn(face).filter(func(n): return n.layers)
+	check(on.size() > 1 and on.all(func(n): return n.material_override.shader == on[0].material_override.shader), "同じ文の写しは、一つを使い回す"); face.free()
 	title = "影の描き方が変わる時"
 	var sun := g.heavens.sun; var mode := sun.directional_shadow_mode; var far := sun.directional_shadow_max_distance; g.prewarm._done["前の影"] = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; Controls.touch = true; g._fit_scale(); Controls.touch = false
 	check(not g.prewarm._done.has("前の影"), "スマホの影に切りかわったら、支度をやり直す"); sun.directional_shadow_mode = mode; sun.directional_shadow_max_distance = far
