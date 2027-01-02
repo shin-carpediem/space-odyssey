@@ -56,12 +56,12 @@ func run() -> void:
 	await boot(); g.sound._t = 0.0; g.fauna.wait = 1e9; earth = planet("地球")
 	var sun: Vector3 = (g.star.position - earth.position).normalized(); var len := float(OS.get_environment("LEN")) if OS.has_environment("LEN") else 16.0
 	var flat := func(d: Vector3) -> bool: return earth.height(d) > earth.sea + 3 and not earth.in_city(d, 250) and earth.normal_at(d).dot(d) > .985
-	var eco := func(e: Planet.Eco, lit: float) -> Vector3: return find(func(d): return d.dot(sun) * signf(lit) > absf(lit) and absf(d.y) < .7 and earth.ecotope(d) == e and flat.call(d))
-	if scene in ["meadow", "spells"]: await down(earth, eco.call(Planet.Eco.GRASS, .4))
-	elif scene in ["forest", "mend"]: await down(earth, eco.call(Planet.Eco.FOREST, .4))
+	var eco := func(e: Planet.Eco) -> Vector3: return find(func(d): return d.dot(sun) > .4 and absf(d.y) < .7 and earth.ecotope(d) == e and flat.call(d))
+	if scene in ["meadow", "spells"]: await down(earth, eco.call(Planet.Eco.GRASS))
+	elif scene in ["forest", "mend"]: await down(earth, eco.call(Planet.Eco.FOREST))
 	elif scene in ["shore", "loud", "barrage"]: await down(earth, find(func(d): return d.dot(sun) > .4 and absf(d.y) < .7 and earth.height(d) > earth.sea and earth.height(d) < earth.sea + 1.2 and not earth.in_city(d, 100)))
 	elif scene == "city": await down(earth, find(func(d): return earth.in_city(d, -40) and earth.built(d)))
-	elif scene == "rain" or scene == "gale": await down(earth, eco.call(Planet.Eco.GRASS, .4))
+	elif scene == "rain" or scene == "gale": await down(earth, eco.call(Planet.Eco.GRASS))
 	elif scene == "falls": await down(earth, earth.pools[0].dir); g.walker.facing = earth.pools[0].node.basis.x
 	elif scene.begins_with("step_"):
 		var s := scene.trim_prefix("step_")
@@ -79,7 +79,7 @@ func run() -> void:
 		if ruin: lane.add_point(ruin.position)
 		else: for k in cave.path.size(): lane.add_point(cave.node.transform * cave._at(k))
 	elif scene == "space": await fly_at(earth, Vector3(-1, .2, .3), earth.R * 2)
-	elif scene == "transit": await land(earth, eco.call(Planet.Eco.FOREST, .4))
+	elif scene == "transit": await land(earth, eco.call(Planet.Eco.FOREST))
 	if scene == "rain": g.heavens.weather = false; g.heavens.rain = 1
 	if scene in ["rain", "gale", "loud", "barrage"]:
 		process_frame.connect(func(): for k in ["rain", "gale"]: if scene in [k, "loud", "barrage"]: g.heavens.set(k, 1.0))
@@ -132,7 +132,7 @@ func run() -> void:
 		"transit":
 			tape(0); mark("森に立つ"); await secs(6); mark("鳥に乗る"); await boarded(); await secs(6)
 			mark("高く飛ぶ"); await fly_at(earth, (g.bird.position - earth.position).normalized(), 900); await secs(6)
-			mark("森へ降りる"); await land(earth, eco.call(Planet.Eco.FOREST, .4)); await secs(8)
+			mark("森へ降りる"); await land(earth, eco.call(Planet.Eco.FOREST)); await secs(8)
 		_:
 			tape(0); if scene.begins_with("step_") or scene in ["falls", "loud"]: press(KEY_W, true); if scene in ["falls", "loud"]: press(KEY_SHIFT, true)
 			await secs(8 if scene.begins_with("step_") else len)
