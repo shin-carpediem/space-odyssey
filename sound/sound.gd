@@ -29,6 +29,12 @@ class Voice:
 const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "lava"]
 const CALM := {"wind_low": .024, "wind_high": .037, "leaves": .04, "grass": .04}   # 凪の底の大きさ。wind_high は、低い音の出ないスマホのスピーカーのため。風の時より 20 dB 以上小さく、静かだが外にいると分かるくらい
 const LAWN := [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.WETLAND]   # 草むらの土地
+# 閉じた場所で、棲むものを倒したあとに残る音。曲の名 → 音の名と大きさ。遺構は外の音、歯車の街はそこで回る物の音 (world/works.gd) が戻るので、ここにはない
+const ROOMS := {"canyon": {"cavern": .2}, "void": {"lava": .22, "cavern": .1}, "crystal_hall": {"crystal": .07, "cavern": .07}, "lumen": {"glow": .13}, "sky": {"wind_low": .2, "wind_high": .1}}
+const DRIPS := {"crystal_hall": 3.0, "lumen": 7.0}   # しずくの落ちる間 (秒) のめやす
+const PAUSE := 3.5           # 曲が消えてから、足音と響きだけにしておく秒
+const RETURN := 4.0          # そのあと、まわりの音が入るまでの秒
+const INDOORS := .7          # 石室の中で聞く、外の音の大きさ
 const FALLS := ["fall_low", "fall_high"]   # 滝の轟きと、足もとで砕ける水
 const FIELD := 24            # まわりの土地を見る点の数。一度に二点ずつ見る
 const STEP_BUS := &"Step"
@@ -48,6 +54,9 @@ var _since := 1.0            # 前の一歩からの秒数
 var _air := 0.0              # 宙にいる秒数
 var _hall := 0.0             # 石室の奥にいる度合い
 var _deep := 0.0             # それが向かう先
+var _calm := 1.0             # 閉じた場所で、まわりの音をどれだけ出すか。倒した直後の間だけ 0 へ引く
+var _room := ""              # 曲の代わりに音の戻る場所の、曲の名
+var _drop := 0.0             # 次のしずくまで
 var _seen := [0.0, 0.0, 0.0, 0.0, 0.0]   # 滝の足もとの五か所が、見通せるか
 var _fall: Falls.Site        # いま聞いている滝
 var _eye := 0                # いま見通しを調べる所
@@ -63,6 +72,7 @@ static func loop(n: String) -> AudioStream:
 func _init(game: Game) -> void:
 	g = game; process_mode = PROCESS_MODE_ALWAYS   # 一時停止中も、音量を耳で確かめられるように
 	for n in SHARED: _voice(n, &"Out").tune(n)
+	for n in ["cavern", "glow", "crystal"]: _voice(n, &"Out").tune(n)
 	for n in FALLS + ["grass"]: _voice(n, &"Out", true).tune(n)
 	for s in ["grass", "soil", "stone", "snow", "water"]:
 		var p := AudioStreamPlayer.new(); p.stream = cut(load("res://sound/step_%s.wav" % s)); p.bus = STEP_BUS; p.max_polyphony = 4
@@ -114,7 +124,7 @@ func _process(dt: float) -> void:
 	if _look <= 0: _look = 1 / 15.0; _listen()   # まわりを見るのは毎秒 15 回。大きさは毎コマなめらかに動かす
 	_hall = lerpf(_hall, _deep, 1 - exp(-dt / .6))
 	for n in voices: voices[n].tick(dt, 1.4 if n in ["wind_low", "rain"] else .8)
-	_muffle(g.near.body.atmo == Color.BLACK)
+	_quiet(dt); _muffle(g.near.body.atmo == Color.BLACK)
 	spells.surround(g.near.body.atmo == Color.BLACK, _hall)
 	music.tick(g.near, g.cam.position - g.near.position, g.on_foot(), dt)
 	if not get_tree().paused: _walk(dt)
@@ -124,9 +134,12 @@ func _listen() -> void:
 	var p := g.near; var foot := g.on_foot(); var me := g.cam.position - p.position; var up := me.normalized()
 	var tall := me.length() - p.R - maxf(p.sea, 0)       # 海面からの高さ
 	var thick := smoothstep(p.R * .3, p.R * .06, tall) if p.landable and p.body.atmo != Color.BLACK else 0.0   # 空気の濃さ
-	for i in 2: _probe(p, up)
+	var ear := up
+	if _room == "ruin": for n in p.ruins: if n.position.distance_to(me) < Planet.HALL + 2: ear = (n.position + n.basis.z * (Planet.HALL + 45)).normalized()   # 石室では、戸口の先の土地の音が届く
+	for i in 2: _probe(p, ear)
 	_deep = p.gloom_at(me) if foot and p.landable else 0.0
-	var out := thick * (1 - _hall)
+	var still := music.still() if _deep > 0 else -1.0; var c := p.cave_at(me) if still >= 0 else null; _room = "" if still < PAUSE * .5 else c.song if c else "ruin"   # 曲が消えきって、間に入ってから用意する。満ちるのは _quiet が決める
+	var out := thick * (lerpf(1, INDOORS, _hall) if _room == "ruin" else 1 - _hall)
 	var gust := _gust(_t); var storm := maxf(g.heavens.gale, g.heavens.rain * .5)
 	var high := smoothstep(25, 260, tall if foot else tall * .7)
 	var rush := 0.0 if foot else smoothstep(20, 420, g.bird.speed)   # 飛ぶ速さで切る風
@@ -145,6 +158,20 @@ func _listen() -> void:
 	var fire := 0.0; for n in p.wonders: if n.has_meta("lava"): fire = maxf(fire, smoothstep(230, 60, me.distance_to(n.position + n.basis.y * clampf((me - n.position).dot(n.basis.y), 0, 150))))   # 火山の軸からの近さ
 	_aim("lava", out * fire * .5)
 	_cascade(p, me, out)
+	var here: Dictionary = ROOMS.get(_room, {}); for n in ["cavern", "glow", "crystal"]: _aim(n, here.get(n, 0.0) * _hall)
+	for n in here: if n in SHARED: voices[n].want = maxf(voices[n].want, here[n] * _hall * (lerpf(.35, 1, gust) if n.begins_with("wind") else 1.0))
+
+# 倒したあとの間と、まわりの音の戻り。曲が消えたら 1 秒で引き、PAUSE 秒黙って、RETURN 秒で満ちる。外では、いつも出す
+func _quiet(dt: float) -> void:
+	var still := music.still(); var to := 1.0 if still < 0 else smoothstep(PAUSE, PAUSE + RETURN, still)
+	_calm = move_toward(_calm, lerpf(1, to, _hall), dt / (1.0 if still >= 0 and still < PAUSE else 2.0))
+	var bus := AudioServer.get_bus_index(&"Out"); AudioServer.set_bus_volume_linear(bus, _calm)
+	var shut := _hall if _room == "ruin" else 0.0; AudioServer.set_bus_effect_enabled(bus, 0, shut > .01)   # 石室の厚い壁ごしに、外の音がこもる
+	(AudioServer.get_bus_effect(bus, 0) as AudioEffectLowPassFilter).cutoff_hz = 14000 * pow(4200.0 / 14000, shut)
+	_drop -= dt
+	if _drop > 0 or not DRIPS.has(_room) or _calm < .5 or _hall < .5 or get_tree().paused: return
+	_drop = DRIPS[_room] * randf_range(.35, 1.9); var me := g.cam.position - g.near.position; var up := me.normalized()
+	spells.hit("drip", me + up.cross(Vector3(.3, .8, .5)).normalized().rotated(up, randf() * TAU) * randf_range(8, 30), g.near, randf_range(.03, .09), randf_range(.8, 1.25))
 
 # 草むらの音。風の波 (leaf.gdshader の gust) が通って、草が大きく傾いた時に鳴る。左右の耳の側を別々に見るので、波と一緒に草むらを渡っていく
 func _rustle(up: Vector3, amount: float, breeze: float) -> void:
