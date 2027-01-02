@@ -46,22 +46,22 @@ func _face(x: float, y: float, top: float, low: float) -> Array:
 	var out := .05 * (top - y) + bed.y * (.7 + 1.6 * _n(x * .025, bed.x * 3.1)) + 1.6 * _n(x * .09, y * .05, sd); var shade := bed.z
 	out += 5.5 * smoothstep(-.1, .25, _n(x * .012, sd + 12)) * smoothstep(1, -1, y - low - (top - low) * .58)   # 所々の棚
 	for c in _cracks: var k := maxf(1 - absf(x - c.x - 7 * _n(y * .02, c.x)) / c.y, 0) * smoothstep(0, 14, top - low); out -= c.z * sqrt(k) * (.75 + .5 * _n(y * .06, c.x)); shade *= 1 - .3 * k
-	return [out + maxf(low + _heap(x, top - low) - y, 0) * 1.25, shade]
+	var pile := maxf(low + _heap(x, top - low) - y, 0); return [out + pile * 1.25 + (2.6 * _n(x * .3, y * .3, sd) + 1.6 * _n(x * .11, y * .16, sd + 3)) * smoothstep(0, 2, pile), shade * (1 - .18 * smoothstep(0, 3, pile))]   # 岩くずの坂は、ごろごろと荒い
 func _heap(x: float, h: float) -> float: return minf(5 + 24 * maxf(_n(x * .022, sd + 15) + .1, 0), h * .3)
 func _rock(r: RandomNumberGenerator) -> ArrayMesh:
 	const RINGS := 11; var from := -ends.x - 120; var cols := int((ends.x + ends.y + 225) / 2.8); var rows := [1e9]
 	for i in range(_beds.size() - 1, -1, -1):
 		var up: float = _beds[i + 1].x if i + 1 < _beds.size() else _beds[i].x + 8; rows.append_array([up - .3, (up + _beds[i].x) / 2, _beds[i].x + .3])
 	var line := range(cols + 1).map(func(j: int) -> Array: var x := from + j * 2.8; var z := rim(x); return [x, z, _cap(x, 0), _foot.call(x, z + 6)])
-	var tone := func(k: float) -> Color: var c := Color(.46, .41, .35) * k; c.a = 0; return c
+	var tone := func(k: float, soil := 0.0) -> Color: var c := (Color(.50, .405, .32) * k).lerp(Color(.235, .225, .125), soil); c.a = 0; return c   # soil: 上の面では、縁から奥へ、土と草の色になる
 	var at := func(i: int, j: int) -> Array:
 		var q: Array = line[j]; var x: float = q[0]; var top: float = q[2]; var low: float = minf(q[3], top)
 		if i <= RINGS:
-			var back := CAP * pow(1 - float(i) / RINGS, 1.5); return [_bend(x, _cap(x, back) - [6.0, 2.0][i] if i < 2 else _cap(x, back), q[1] - back + (_face(x, top, top, low)[0] if i == RINGS else 0.0)), tone.call(1.0), Vector2.ZERO, Vector2.ZERO]
+			var back := CAP * pow(1 - float(i) / RINGS, 1.5); return [_bend(x, _cap(x, back) - [6.0, 2.0][i] if i < 2 else _cap(x, back), q[1] - back + (_face(x, top, top, low)[0] if i == RINGS else 0.0)), tone.call(1.0, smoothstep(1.5, 9, back + 14 * _n(x * .09, back * .09, sd))), Vector2.ZERO, Vector2.ZERO]
 		var y := clampf(rows[i - RINGS], low - 7, top); var f := _face(x, y, top, low); return [_bend(x, y, q[1] + f[0]), tone.call(f[1]), Vector2.ZERO, Vector2.ZERO]
 	var skin := Pillars.mesh().surface_get_material(0); var parts := [[Cascade.grid(cols, RINGS + rows.size() - 1, at, false), Transform3D(), skin]]; var forms := range(4).map(func(k: int) -> ArrayMesh: return Cascade._boulder(k + 30, tone.call(.9)))
-	for i in 46:   # 崩れ落ちた岩くずと、縁に残った岩
-		var up := i % 6 == 0; var x := r.randf_range(-ends.x - 25, ends.y + 25); var big := lerpf(.5, 4.4, pow(r.randf(), 2.6)) * (.45 if up else 1.0); var z := rim(x); var top := _cap(x, 0); var low: float = _foot.call(x, z + 6); var y: float
+	for i in 90:   # 崩れ落ちた岩くずと、縁に残った岩
+		var up := i % 6 == 0; var x := r.randf_range(-ends.x - 25, ends.y + 25); var big := lerpf(.6, 4.6, pow(r.randf(), 2.2)) * (.45 if up else 1.0); var z := rim(x); var top := _cap(x, 0); var low: float = _foot.call(x, z + 6); var y: float
 		if up: var back := r.randf_range(3, 16); y = _cap(x, back); z -= back
 		else: var heap := _heap(x, top - low); var out := r.randf_range(.5, 1.5) * (heap * 1.25 + 5); z += out + .05 * (top - low); y = maxf(_foot.call(x, z), low + heap - out / 1.25)
 		parts.append([forms[i % 4], Transform3D(Basis.from_euler(Vector3(r.randf() * .5, r.randf() * TAU, 0)).scaled_local(Vector3(1.2, .8, 1) * big), _bend(x, y + big * .12, z)), skin])
