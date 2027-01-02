@@ -5,7 +5,7 @@ func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); g.fauna.wait = 1e9; g.monsters.wait = 1e9; await secs(1); base = here()
 	title = "描き方の支度"; var kit: Node3D = g.cam.get_node("warm_assault"); check(kit.get_child_count() == 10 and not kit.visible, "始めに少しだけ描いて、あとは隠れている")
 	title = "攻める種類"; eq(Monsters.KINDS.keys().filter(func(k): return Assault.FIERCE.has(k)), ["石番兵", "氷晶兵", "鋼球兵", "懸層岩", "鉱脈蛇", "泥甲獣", "山嶽"], "攻めるのは、遺構の番人と、大きな四種だけ")
-	await pillar(); await fury(); await gathering(); await flares(); await cleaving(); await sparing(); await turns(); await vanishing()
+	await pillar(); await fury(); await gathering(); await flares(); await cleaving(); await sparing(); await turns(); await vanishing(); await rocky()
 
 func put(k: String, far: float) -> Monsters.Foe:
 	g.monsters.clear(); await stand(base); var f := g.monsters.spawn(earth, k, (base + g.walker.facing * far).normalized() * earth.R, -g.walker.facing); f.rise = 0; f.held = 0; f.born = 9; f.slam = 1e9; await secs(1.6); return f   # 抜け出てきた揺れが収まるまで
@@ -140,3 +140,15 @@ func vanishing() -> void:
 			await secs(.1); check(omens().is_empty() and beams().is_empty() and earth.falling.is_empty(), "%s %.1f 秒で%s: 前ぶれも光も一緒に消える" % [q[2], when, how])
 			if q[2] == "一撃": Engine.time_scale = 1; await secs(4.5 - minf(when, 4)); check(earth.craters.is_empty() != last, "%.1f 秒で%s: 溝は、放ったあとだけ残る" % [when, how]); earth.fill(base, 5000); await until(earth.still, 5)
 	Engine.time_scale = 1; g.monsters.clear()
+
+# 人を飛ばす攻めは、みな Assault.toss を通る。すぐそばの野の岩へ飛ばされても、触れて 2〜4 m で止まらず、よけて飛ぶ
+func rocky() -> void:
+	title = "岩のそば"; g.monsters.clear(); await stand(base); await settled(earth); var rocks := earth.things_near(base, 260).filter(func(q): return q.kind == Fragile.ROCK and q.shown).slice(0, 24)   # 急な上り坂のそばの岩も混じる
+	for k: float in [1.0, Lode.FORCE, Loam.FORCE, Peel.PUSH]:
+		var flown := 0; var bent := 0; var short := []
+		for t: Fragile in rocks:
+			var up := t.pos().normalized(); var at := (t.pos() + up.cross(Vector3(.3, .8, .5)).normalized() * 3).normalized(); await stand(at * earth.R); await frames(10); var from := here(); if not g.walker.grounded or from.distance_to(at * (earth.R + earth.ground(at))) > .5: continue
+			var way := (t.pos() - from).slide(up).normalized(); Assault.toss(g, way, k); var got := g.walker.vel.normalized(); bent += int(got.dot(way) < .99); flown += 1
+			check(absf(g.walker.vel.length() - 60 * k) < .1 and got.dot(way) > 0, "速さは同じで、後ろへは飛ばさない"); await frames(45)
+			if here().distance_to(from) < 7: short.append("%.1f m" % here().distance_to(from))
+		check(flown > 12 and bent > 0 and bent < flown and short.is_empty(), "強さ %.2f: よけて飛ぶ (%d 回、よけた %d、途中で止まった %s)" % [k, flown, bent, short])

@@ -225,5 +225,5 @@ static func build(t: String) -> Dictionary:
 # 街角の小物: 街灯
 static func street(t: String) -> ArrayMesh:
 	var i: Dictionary = INFO[t]
-	var me := mat(Color(.16, .17, .19), 0, .6, .45); var li := mat(i.get("line", Color(1, .85, .6)), 2.5)
+	var me := mat(Color(.16, .17, .19), 0, .6, .45); var li := mat(Color(.78, .79, .76), 0, 0, .3) if t == "earth" else mat(i.get("line", Color(1, .85, .6)), 2.5)   # 地球の街灯は、昼は灯を消している
 	return Shape.merge([C(.16, .26, .5, 0, 0, 0, me), C(.07, .1, 5, 0, .4, 0, me), B(.09, .09, 1.5, 0, 5.3, -.6, me), B(.3, .12, .75, 0, 5.2, -1.2, me), B(.22, .04, .62, 0, 5.17, -1.2, li), C(.13, .13, .08, 0, 1.4, 0, me)])
