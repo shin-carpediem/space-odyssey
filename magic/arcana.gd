@@ -199,6 +199,7 @@ func boulder() -> void:
 
 # 黒陽: 光を呑む黒い太陽が、あたりを吸い上げてから爆ぜる
 const ORB := .75             # 玉の大きさの倍率。吸い上げと爆発の届く範囲には掛けない
+const BLAST := .25           # 爆ぜてから、力が届くまでの秒。白い光が引いてから、体が崩れはじめる
 const SUN := 2800.0          # 爆発の威力。合計が、二番目に強い断裂より2割以上大きい (断裂は、裂け目の傾きで、山の巨体に重なって当たる数が変わる。いちばん多い時と比べる)。技の威力は tests/power.gd が比べる
 func black_sun() -> void:
 	var s := _stage(6.0); s.crush = true; s.fell = true; var k := s.k; var r := minf(minf(5.0 * k, maxf(s.dist / BIG * .3, 8)), s.cap / 2.5); var draw := r * 5; var c := Vector3.UP * r * 1.3; r *= ORB   # 地面すれすれに浮かぶ。水平線の上に見える。玉を小さくしても、浮かぶ高さは変えない (下げると、まわりの円盤を上から見る形になる)
@@ -210,6 +211,9 @@ func black_sun() -> void:
 		var d: float = off.call(back); var wide_r := minf(r * BIG, 10 * ORB); var fits := func(q: float) -> bool: return range(13).all(func(i): return Crypt.FLOOR + 1 + q + q * sin(i * PI / 12) < Crypt.roof(d + q * cos(i * PI / 12)) - .3) and d + q < Crypt.APO - .5
 		while wide_r > 2 and not fits.call(wide_r * 1.14): wide_r -= .25
 		r = wide_r / BIG; c = (Vector3.UP * (Crypt.FLOOR + 1 + wide_r * 1.14 - s.p._in_hall(s.position)[1].y) + Vector3.FORWARD * back) / BIG; blast = c
+	var foe := Volley._foe(s, g)
+	if foe and foe.kind == Monsters.VAST:   # 山の巨体では、足もとに置くと体の中に隠れる。目から体の中ほどへ向かう途中、手前の斜面よりさらに手前へ出す。近い分だけ小さくして、画面での大きさを保つ
+		var eye := s.to_local(g.cam.global_position); c = eye + (s.basis.inverse() * (foe.heart() - s.position) - eye) * .3; r *= .3; c += Vector3.UP * r * 1.2   # 手前の木の上に見える高さ
 	_launch(s); _say(s, [[0, "cast", s.grip(), .35], [.02, "pull", c, .8], [2.25, "collapse", blast, 1.1, 1.0, true]])
 	var hole := MeshInstance3D.new(); hole.mesh = Fx._keep("ball", func(): return Shape.ball(1, 2, 64))
 	hole.material_override = Shape.shader("pitch"); hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hole.position = c; s.add_child(hole)
@@ -229,9 +233,14 @@ func black_sun() -> void:
 		Fx.script(s, [[.7, func(): _lift(s, things, c)]])
 	Fx.script(s, [[2.25, func():
 		for n in [hole, rim, disk, glow]: n.queue_free()
-		Fx.burst(s, blast, DUSK, 6.0 if room else 26 * k, 2.0, dim); Fx.burst(s, blast, Color(1, .75, .5), 3.5 if room else 14 * k, 1.1, dim); Magic._ring(s, Vector3.UP, DUSK * lit, 14.0 if room else 70 * k, 1.4)
+		# 白い光は一瞬だけ。あとは桃色の薄い幕を残し、空と景色を少し暗く落として、崩れる体とかけらを浮き立たせる
+		var star := Fx.halo(s, c, Color(1, .8, .75), r * (3.0 if room else 4.0)); Fx.flow(star, func(q): Fx.put(star, "col", Fx.tone(Color(1, .8, .75)) * (1 - q) * 1.6 * lit), .15).tween_callback(star.queue_free)
+		Fx.burst(s, blast, DUSK, 5.0 if room else 9 * k, .8, dim * .25); Magic._ring(s, Vector3.UP, DUSK * lit * (1.0 if room else .35), 14.0 if room else 70 * k, 1.4)
 		_shake(2.2 * k)
-		_smite(s, Vector3.ZERO, 28 * k, true, SUN); _crater(s, 26 * k)]])
+		if room: return
+		var dusk := Volley._dusk(); s.add_child(dusk); var sink := Volley.DUSK * lerpf(.3, 1, Settings.flash); dusk.tree_exiting.connect(g.heavens.shade.bind(1.0))
+		Fx.flow(s, func(q): var on := smoothstep(0, .08, q) * smoothstep(1, .6, q); Fx.put(dusk, "dark", on * sink); g.heavens.shade(1 - on), 2.6).tween_callback(dusk.queue_free)],
+		[BLAST, func(): _smite(s, Vector3.ZERO, 28 * k, true, SUN); _crater(s, 26 * k)]])
 
 # 壊れたものが渦を巻いて吸い上げられる
 func _lift(s: Stage, things: Array, c: Vector3) -> void:

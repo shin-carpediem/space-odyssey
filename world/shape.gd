@@ -102,12 +102,23 @@ static func speck(mesh: Mesh) -> MultiMeshInstance3D:
 	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO)); mm.set_instance_custom_data(0, Color(0, 0, 0, 0)); mm.set_instance_color(0, Color.BLACK)
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; return o
 
+# 割れた石の塊。差し渡しはおよそ 1。平らな割れ口が、不ぞろいに並ぶ。頂点の並びは PrismMesh と同じなので、描き方を新しく作らずに済む
+static var _stone: ArrayMesh
+static func stone() -> ArrayMesh:
+	if _stone: return _stone
+	var c := Cut.chunk(Vector3.ZERO, .7, 5, 11, .32); var box := AABB(Vector3.ONE * -2, Vector3.ONE * 4); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in c.size():
+		var poly := Cut._rim(c, i, box); var side := Plane(c[i].normal.cross(Vector3(.3, .9, .2)).normalized(), 1)
+		for k in range(1, poly.size() - 1): for p: Vector3 in Cut._facing(poly[0], poly[k], poly[k + 1], c[i].normal): st.set_normal(c[i].normal); st.set_tangent(side); st.set_uv(Vector2.ZERO); st.add_vertex(p)
+	st.index(); _stone = st.commit(); return _stone
+
 # 四方に散って消える粒。明るい色(1を超える値)は光って見える
 static func spray(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec: float, up := Vector3.ZERO, big := 1.0, ember := Color.BLACK) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var m: Material = shader("rubble", {"tint": col, "ember": ember})   # 土くれや岩は、石の肌で日に照らされる
 	if col.v > .75: m = spark(col)
-	var chip := PrismMesh.new(); chip.size = Vector3(1.7, 1.2, .8); chip.left_to_right = .3; p.mesh = chip; chip.material = m   # 角ばったかけら。丸い粒だと近くで平たい六角形に見える
+	if ember != Color.BLACK: p.mesh = stone(); p.material_override = m   # 敵の体のかけらは、割れ石の形
+	else: var chip := PrismMesh.new(); chip.size = Vector3(1.7, 1.2, .8); chip.left_to_right = .3; p.mesh = chip; chip.material = m   # 角ばったかけら。丸い粒だと近くで平たい六角形に見える
 	p.particle_flag_align_y = true   # 飛ぶ向きに寝かせる。でないと全部が同じ向きに並ぶ
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # すぐ消える小さな粒の影は見えないのに、描く回数が倍になる
 	p.one_shot = true; p.amount = n; p.explosiveness = 1; p.lifetime = sec; p.local_coords = true
