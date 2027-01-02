@@ -25,8 +25,8 @@ func places() -> void:
 		while not s.step():
 			var t1 := Time.get_ticks_usec(); slow = maxf(slow, (t1 - t0) / 1000.0); t0 = t1
 		if not s.land: continue
-		got += 1; var l := s.land
-		for z2: float in [-330.0, -200.0, -80.0, 0.0, 120.0, 240.0, 360.0]: for x: float in [-215.0, -110.0, 0.0, 110.0, 215.0]:
+		got += 1; var l := s.land   # 進めるのは reach まで。前の縁は、その 46 m ほど先に届く
+		for z2: float in [-330.0, -200.0, -80.0, 0.0, 120.0, 240.0, 360.0].filter(func(z3): return z3 < l.reach + 46) + [minf(360, l.reach + 46)]: for x: float in [-215.0, -110.0, 0.0, 110.0, 215.0]:
 			var q := l.dir(x, z2); var h := earth.height(q)
 			if h < earth.sea + 1 or earth.in_city(q, 120) or earth.ruin_near(q * earth.R, 150) or earth.caves.any(func(c): return c.mouth.distance_to(q * earth.R) < 170) or earth.solid(q) > h + 3 or absf(l.ground(x, z2) + l.base - earth.R - h) > 4: bad += 1
 	check(got > 3 and bad == 0, "陸 %d か所のうち %d か所に出られ、街・入口・海・岩にかからない (%d)" % [tried, got, bad]); print("捲土の居場所 %d/%d、探す 1 コマの最長 %.2f ms" % [got, tried, slow])
