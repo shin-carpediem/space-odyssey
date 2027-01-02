@@ -55,6 +55,7 @@ jobs:
           ! grep -E "SCRIPT ERROR|Parse Error" export.log
           test "$(stat -c %s build/web/index.pck)" -gt 10000000
           test -s build/web/first.gz   # 先に組み立てる描き方の表。書き出しが置く (addons/first)
+          test -s build/web/cover/cover.js   # 読み込みの画面。同じく addons/first が置く
           # 新しい版をすぐ有効にする。そのままだと、開いているタブをすべて閉じるまで古い版が出続ける
           echo "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));" >> build/web/index.service.worker.js
       - uses: actions/upload-pages-artifact@v5
