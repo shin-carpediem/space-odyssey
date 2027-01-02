@@ -1,7 +1,7 @@
 """閉じた場所の曲を作る道具。録音は使わず、make.py の部品と、ここの数式だけから作る。
 使い方: [OUT=置き場] uv run --with numpy --with soundfile --with pyloudnorm python sound/songs.py [名前 ...]
 一曲は、同じ長さの三つ (地の節、動きだす拍、戦い) を重ねた、戦いの曲。ひと回りでちょうど元に戻るので、つなぎ目がない。
-sound/ に song_<名前>.ogg を書く。鳴らすのは music.gd。OUT を渡すと、二回り続けて聞ける <名前>.mp3 もそこに書く。
+sound/ に song_<名前>.ogg を書く。鳴らすのは music.gd。OUT を渡すと、二回り続けて聞ける <名前>.mp3 もそこに書く。 地層を泳ぐエイの曲 (canyon) だけは、重ねずに一つで作る。その開始用の曲は、息をする壁の時の物を、作り直さずに使う
 """
 import functools
 import os
@@ -286,8 +286,7 @@ def steel():
     return *both(steps, six, form, stir, (1.8, .25, 200, 5000), hits, root, chord, lead, spark, blast, **look), begin()
 
 
-# --- 息をする壁 (グランドキャニオンの奥) --- 壁の一息と同じ 10 秒が、四小節。初めの二小節で一気に吐いて止まり、次の二小節で、吸い込むように詰めながら膨らむ。旋律は、一つの低い声の倍音だけで叫ぶ (平均律にない高さが混じる)。平たい太鼓の輪と、乾いた種の鳴り物。打ってのびる鐘のような音は使わない
-def canyon():
+def wall():   # 開始用の曲だけに使う。息をする壁の声: 一つの低い声の倍音だけで叫び、平たい太鼓の輪と、乾いた種の鳴り物が刻む
     six = 10 / 64; steps = 16; form = "bxar" "dbar" "bxhr" "ddar" "bxar" "dxar"; lift = [0] * 16 + [2] * 8; rng = make.rng; at = lambda b, s=0.0: (b * steps + s) * six * SR
     tone = lambda h: 31 + 12 * np.log2(h)   # h 番目の倍音の高さ
     def cry(m, l): x = reed(hz(m), l + .06, .55, .03, .07, .08); return np.tanh(1.6 * x * (1 + .35 * noise(len(x), band(20, 70)))) * .8   # しわがれた叫び
@@ -301,11 +300,6 @@ def canyon():
     spark = {"hit": (.55, skin), "a": [(s / 2, (.55 if s % 8 == 4 else .28, seed)) for s in range(32)] + [(s, (.45, skin)) for s in (3, 6, 10, 14)], "r": [(s / 2, (.15 + .02 * s, seed)) for s in range(32)]}
     keys = [43] * 12 + [41] * 4 + [43] * 8; root = [deep(keys[b] + lift[b]) for b in range(24)]; chord = [[tone(h) + keys[b] - 43 + lift[b] for h in (3, 4, 5)] for b in range(24)]
     lead = tell(form, [[(s, l, tone(h)) for s, l, h in p] for p in ([(0, 12, 8), (12, 4, 9)], [(0, 8, 10), (8, 8, 11)], [(0, 6, 12), (6, 6, 11), (12, 4, 9)], [(0, 4, 14), (4, 4, 12), (8, 8, 10)])], steps)
-    stir = np.zeros((60 * SR, 2))
-    for b in range(24):   # 動きだす: 種の鳴り物と、指先で打つ太鼓が、息に合わせて寄せては引く
-        for s in range(0, 16, 2): put(stir, at(b, s), noise(1900, band(2600, 7500)) * hump(1900, .25) * (.06 + .10 * np.sin(np.pi * (((b + 2) % 4) * 16 + s + 2) / 68) ** 2), .6 * np.sin(s * .4))
-        for s, a in [(0, .6), (6, .34), (10, .42)]: put(stir, at(b, s), modes(172 if s == 0 else 205, .6, [(1, 1, 11), (1.59, .55, 15), (2.14, .4, 19)], .002) * a, -.2)
-    def breath(n): u = np.arange(n) / SR % 10 / 10; return np.where(u < .5, 1.12 - .3 * smooth(0, .5, u), .42 + .7 * smooth(.5, 1, u))   # 吐いて、吸う
     sing = [(cry, 0, .50, -.3, 5, 0), (cry, .09, .44, .3, 5, 0), (cry, -12, .44, 0, 5, 0), (cry, 12, .20, -.5, 5, 1), (brass, -24, .34, .4, 0, 1)]
     howl = lambda c, l, six_, b: pan(sum(np.sin(TAU * np.cumsum(hz(c[2] + 12) * d * 2 ** (.35 * smooth(0, l, t_of(l)))) / SR) + .4 * np.sin(2 * TAU * np.cumsum(hz(c[2] + 12) * d * 2 ** (.35 * smooth(0, l, t_of(l)))) / SR) for d in (1, 1.013)) * (1 + .4 * noise(int(l * SR), band(20, 70))) * hump(int(l * SR), .8) * .07 * (1 + .4 * (b % 4)), .35 * (-1) ** b)
     look = dict(lift=lift, skins=(132, 176, 232), chop=lambda m, l, b, s: gut(m - 12), stab=lambda m, l: cry(m, l) * .8, bass=vowel, sing=sing, high_=howl, roar=lambda m, l: cry(m, l), rim=tek, parts=(1.1, .75, .7, 1.05), room=(1.1, .12, 220, 5500))
@@ -320,7 +314,61 @@ def canyon():
         for m, g in ((43, -.4), (50, .4), (55, 0)): put(x, go(5), cry(m, .5) * .22, g)   # 伸ばす
         n = SR; u = np.arange(n) / n; put(x, go(5.5), noise(n, band(250, 2400)) * np.minimum(u * 40, 1) * (1 - u) ** 1.2 * .55, 0)   # 吐く
         x[cut:] = 0; return x, go(0), 6.5
-    return *both(steps, six, form, stir, (1.6, .25, 250, 5000), hits, root, chord, lead, spark, gust, flow=breath, **look), begin()
+    return begin()
+
+
+# --- 地層を泳ぐエイ (グランドキャニオンの奥) --- ト短調。1分に120拍で、開始用の曲と同じ速さ。2 秒の小節を 3+3+3+3+2+2 に割り、低い弦がうねる。低い声の群れと笛が、切らずにすべる一本の旋律を歌い、笛の影が半拍おくれて追う。吸い込んで黙ったあとの一打で、飛び出す。高さはどれも平均律に合わせる
+def canyon():
+    six = .125; steps = 16; bar = steps * six; form = "abab" "abdr" "hbdr" "abab" "hhhb" "abdr" "hbdr" "abrx"; bars = len(form); n = int(bars * bar * SR); rng = make.rng; at = lambda b, s=0.0: (b * steps + s) * six * SR
+    jumps = ((8, 9), (24, 10), (31, 6), (0, 6)); lift = [0] * 20 + [2] * 7 + [0] * 5   # 大きな一打の小節と、ふだんよりどれだけ大きいか (dB)。初めの二つが、飛び出す所。あとは、最後の一打と、戦いの頭
+    hits = {"a": (0, 3, 6, 9, 12, 14), "b": (0, 3, 6, 8, 11, 14), "d": (0, 1.5, 3, 4.5, 6, 8, 9.5, 11, 12, 14), "r": (0, 4, 8, 10, 12, 13), "h": (0, 6, 9, 12, 14), "x": (0, 2, 4, 14, 15), "back": (4, 12)}
+    root = [43, 43, 36, 38, 43, 41, 39, 38, 43, 46, 36, 38, 43, 39, 36, 38, 36, 43, 39, 38, 43, 41, 39, 38, 43, 46, 36, 38, 43, 43, 38, 43]
+    chord = [{43: (50, 55, 58), 36: (48, 55, 63), 38: (50, 54, 57), 41: (48, 53, 57), 39: (51, 55, 58), 46: (50, 53, 58)}[r] for r in root]
+    swim = [[(0, 3, 55), (3, 3, 58), (6, 6, 62), (12, 2, 60), (14, 2, 58)], [(0, 3, 56), (3, 3, 60), (6, 6, 62), (12, 4, 55)], [(0, 3, 60), (3, 3, 63), (6, 6, 67), (12, 2, 65), (14, 2, 63)], [(0, 6, 62), (6, 3, 60), (9, 3, 57), (12, 4, 54)]]
+    rise = [[(0, 3, 55), (3, 3, 58), (6, 6, 62), (12, 2, 65), (14, 2, 62)], [(0, 3, 60), (3, 3, 65), (6, 6, 69), (12, 2, 67), (14, 2, 65)], [(0, 3, 67), (3, 3, 63), (6, 6, 70), (12, 4, 67)], [(0, 4, 62), (4, 4, 66), (8, 6, 69)]]
+    leap = [[(0, 6, 74), (6, 3, 70), (9, 3, 67), (12, 2, 68), (14, 2, 70)], [(0, 6, 74), (6, 3, 77), (9, 3, 74), (12, 4, 70)], [(0, 3, 72), (3, 3, 75), (6, 6, 79), (12, 2, 75), (14, 2, 72)], [(0, 4, 74), (4, 4, 69), (8, 4, 66), (12, 3, 62)]]
+    turn = [[(0, 3, 62), (3, 3, 58), (6, 6, 55), (12, 2, 57), (14, 2, 58)], [(0, 3, 63), (3, 3, 58), (6, 6, 55), (12, 4, 58)], [(0, 3, 60), (3, 3, 63), (6, 6, 67), (12, 4, 63)], [(0, 6, 62), (6, 3, 66), (9, 3, 69), (12, 4, 66)]]
+    dive = [[(0, 8, 60), (8, 8, 63)], [(0, 8, 62), (8, 8, 58)], [(0, 8, 63), (8, 8, 67)], [(0, 6, 62), (6, 6, 66), (12, 4, 69)]]   # 深く潜る
+    tune = swim + rise + leap + turn + dive + rise + leap + swim[:2] + [[(0, 4, 62), (4, 4, 66), (8, 6, 69)], [(0, 2, 67), (2, 3, 55), (14, 2, 54)]]
+    def line(notes, voice, shift, glide, seed, wave):   # 切らずにすべる、一本の声。強さは一小節に一度、波のように寄せる。ひと回りで位相も元に戻す
+        k = np.arange(n) / SR; m, a = np.zeros(n), np.zeros(n); cyc = lambda x, sec, back: np.roll(np.fft.irfft(np.fft.rfft(x) * np.fft.rfft(np.hanning(int(sec * SR)) / np.hanning(int(sec * SR)).sum(), n), n), -int(back * SR))
+        for b, bar_ in enumerate(notes):
+            for s, l, p in bar_: i, j = int(at(b, s)), int(at(b, s + l)); m[i:j] = p + shift + lift[b]; a[i:j] = 1 - .35 * np.linspace(0, 1, j - i) ** 2
+        on = np.maximum.accumulate(np.where(a > 0, np.arange(n), 0)); m = cyc(m[on], glide * 2, glide * 1.0); a = np.clip(cyc(a, .05, .025), 0, 1)
+        f = hz(m + .13 * np.sin(TAU * 5 * k + seed) * smooth(.1, .5, a) + .025 * np.sin(TAU * .25 * k + seed)); f *= np.round(f.sum() / SR) / (f.sum() / SR)
+        return voice(TAU * np.cumsum(f) / SR, f, a * (1 - wave + wave * np.sin(np.pi * (k % bar) / bar) ** .7))
+    def strings(ph, f, a): return sum(np.sin(h * ph + h * h) * h ** -.75 * np.exp(-(h * f / 5200) ** 2) * a ** (1 + .12 * h) / (1 + (150 / (h * f)) ** 2) for h in range(1, 22))
+    def voices(ph, f, a): o = .5 - .5 * np.cos(TAU * np.arange(n) / SR / bar); return sum(np.sin(h * ph + h * h) * (np.exp(-((h * f - 420 - 330 * o) / 170) ** 2) + .55 * np.exp(-((h * f - 900 - 250 * o) / 220) ** 2) + .16 / h) for h in range(1, 24)) * a   # 口の形が、ゆっくり「お」から「あ」へ開く
+    def flute(ph, f, a): return (np.sin(ph) + .34 * np.sin(2 * ph) + .2 * np.sin(3 * ph) * a + .1 * np.sin(4 * ph) + .22 * noise(n, band(700, 5000)) * (.6 + .4 * np.sin(ph))) * a   # 息の混じる、太い笛
+    def many(notes, voice, shift, who, spread, width, glide, wave=.35, hard=.5):   # 少しずつ高さも揺れも違う、何人もで
+        q = [2 * i / (who - 1) - 1 for i in range(who)]; x = sum(pan(line(notes, voice, shift + spread * u, glide, 2.4 * i, wave), width * u) for i, u in enumerate(q)); return np.tanh(x / np.sqrt((x ** 2).mean()) * hard) / hard
+    def waves():   # 低い弦: 根音と五度を、3 個ずつの波で寄せては返す
+        low = [[(0, 6, r), (6, 6, r + 7), (12, 4, r + (3 if r in (43, 36) else 4))] for r in root]; x = many(low, strings, 0, 4, .07, .7, .16, 0, .35) + .6 * many(low, strings, 12, 2, .08, .9, .16, 0, .35)
+        s = np.arange(n) / SR / six % steps; u = np.where(s < 12, s % 3 / 3, s % 2 / 2); return x * (.45 + .55 * np.sin(np.pi * u) ** 2 * (1 - .25 * u))[:, None]
+    def hands():   # 手で打つ、速い太鼓
+        out = np.zeros((n, 2)); skin = [[sink(.22, f * rng.uniform(.97, 1.03), .66, 20, .8) + knock(.22, 34, .8, f / 110) for _ in range(4)] for f in (104, 150, 212)]
+        for b, kind in enumerate(form):
+            for s in np.arange(0, steps, .5 if kind in "drx" else 1):
+                if kind == "x" and 5 <= s < 14: continue
+                on = s in hits["a"]; i = 0 if on else (0, 2, 1, 2, 0, 1, 2, 2)[int(s * 2) % 8]; put(out, at(b, s) + max(rng.normal(0, .0025), -.004) * SR, skin[i][rng.integers(4)] * (1 if on else .42 if s % 1 == 0 else .25) * (.35 + .75 * s / steps if kind == "r" else 1), (-.5, .1, .55)[i])
+        return out
+    def burst(b):   # 飛び出す: 吸い込んで、黙り、岩の割れる一打と、沈む低音、飛び散るかけら
+        x = np.zeros((n, 2)); m = int(1.75 * SR); u = np.arange(m) / m; t = t_of(1.6); put(x, at(b - 1), noise(m, band(300, 3800)) * u ** 2.2 * np.minimum((1 - u) * 50, 1) * .5); put(x, at(b), sink(2.4, 82, .42, 1.7, 1.9) * edge(int(2.4 * SR), 1e-3, .5))
+        for p in (-.7, 0, .7): put(x, at(b) + abs(rng.normal(0, .004)) * SR, sink(1.1, 108 * rng.uniform(.95, 1.05), .5, 4, 1.1) * edge(int(1.1 * SR), 1e-3, .2) + knock(1.1, 9, 1.0, .8), p)
+        put(x, at(b), noise(len(t), band(500, 6000)) * (np.exp(-t * 5) + .6 * np.exp(-t * 40)) * edge(len(t), .002, .3) * .8)
+        for _ in range(70): m = int(rng.uniform(.02, .07) * SR); put(x, at(b) + (rng.exponential(.35) + .03) * SR, noise(m, band(900, 5000)) * hump(m, .08) * .3 * rng.random(), rng.uniform(-.9, .9))
+        for q, g in ((31, 0), (43, -.4), (50, .4), (55, -.6), (58, .6), (62, 0)): put(x, at(b), brass(q + lift[b], 1.4) * .3, g)
+        return x
+    drop = lambda: pan(modes(190, .3, [(1, 1, 16), (1.59, .6, 22), (2.14, .45, 28)]), rng.uniform(-.5, .5)); gust = lambda: pan(noise(int(1.2 * SR), band(300, 2600)) * np.exp(-t_of(1.2) * 3.4) * edge(int(1.2 * SR), .01, .2), 0)
+    beat = war(False, six, hits, root, chord, [[]] * bars, {"a": [(s, (.3, drop)) for s in (3, 9, 14)]}, gust, steps=steps, form=form, lift=lift, skins=(98, 140, 200), parts=(.9, .5, .2, 0), room=(1.1, .1, 220, 6000))
+    late = np.roll(many(tune, flute, 12, 2, .05, .5, .12), int(2 * six * SR), 0)
+    x = sum(y * 10 ** ((g - loud(y)) / 20) for g, y in ((-24, beat), (-27, hands()), (-27, waves()), (-22, many(tune, voices, -12, 5, .09, .8, .11)), (-25, many(tune, voices, 0, 3, .08, .8, .11)), (-24, many(tune, flute, 12, 2, .05, .4, .1)), (-31, late)))
+    k = np.arange(n) / SR
+    for b, _ in jumps[:2]: x *= np.interp(k - b * bar, [-.27, -.22, -.01, 0, .05, .5], [1, .06, .06, .7, .7, 1])[:, None]
+    x *= np.interp(k - jumps[2][0] * bar, [5 * six - .1, 5 * six, 14 * six - .03, 14 * six], [1, .05, .05, 1])[:, None]; r = np.sqrt((x ** 2).mean())
+    for b, up in jumps: z = burst(b) * (((k - b * bar) % k[-1] < 3) | (b in (8, 24)))[:, None]; x += z * r * 10 ** (up / 20) / np.sqrt((z[int(at(b)):][:int(.3 * SR)] ** 2).mean())
+    x *= np.interp(k, [0, 4, 8], [1.22, 1.22, 1])[:, None]   # 開始用の曲から入る所で、大きさが落ちないように
+    return np.roll(x, 10 * SR, 0), None, None, wall()   # 開始用の曲の終わり (10 秒) に、旋律の頭を置く
 
 
 # --- 黒い塊 (溶岩の火山の奥) --- 11 拍 (4+4+3、一小節 1.375 秒)。半音のさらに半分の高さが混じり、どこにも落ち着かない声の群れが、叫ばずに打つ。刻みは逆さに満ちて、切れる。一小節おきに、終わりで何もかもが、ふいに途切れる
@@ -508,7 +556,7 @@ if __name__ == "__main__":
     out = os.environ.get("OUT")
     for i, f in enumerate(SONGS):
         if len(sys.argv) > 1 and f.__name__ not in sys.argv[1:]: continue
-        make.rng = np.random.default_rng(500 + i); parts = f(); y = save(f"song_{f.__name__}.ogg", sum(level(x, lufs) * a for (lufs, a), x in zip(PARTS, parts)))
+        make.rng = np.random.default_rng(500 + i); parts = f(); y = save(f"song_{f.__name__}.ogg", level(parts[0], -17.1) if parts[1] is None else sum(level(x, lufs) * a for (lufs, a), x in zip(PARTS, parts)))
         if out: sf.write(Path(out) / f"{f.__name__}.mp3", np.tanh(np.tile(y, (2, 1)) / .9) * .9, 24000, format="MP3", subtype="MPEG_LAYER_III")
         for x, a, sec in parts[3:]:   # 開始用の曲 [音、始まる所、長さ]。戦いの曲と同じ目盛りに置く。終わりは次の小節の頭を薄く重ねて、戦いの曲へ渡す
             k = np.arange(len(x)) - int(a); x = x[:int(a + (sec + .6) * SR)]; k = k[:len(x)]
