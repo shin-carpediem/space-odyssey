@@ -1,9 +1,10 @@
 # 撮った絵 (tests/shot/cover.gd) を、読み込みの画面とアイコンで使う軽い絵にする。黒い地と白い地で撮った二枚の差から、透ける所を求める
-# 使い方: uv run -q --with pillow --with numpy python tests/shot/cover.py 画面 岩の絵の前置き 景色の絵 出す前置き 幅
-#         uv run -q --with pillow --with numpy python tests/shot/cover.py アイコン 岩の絵の前置き 景色の絵 出す前置き
+# 使い方: uv run -q --with pillow --with numpy --with shapely python tests/shot/cover.py 画面 岩の絵の前置き 景色の絵 出す前置き 幅
+#         uv run -q --with pillow --with numpy --with shapely python tests/shot/cover.py アイコン 岩の絵の前置き 景色の絵 出す前置き
 import json, re, sys
 import numpy as np
-from PIL import Image, ImageChops, ImageEnhance, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
+from shapely import Polygon, box, unary_union
 kind, src, view, out = sys.argv[1:5]
 
 def rgba(rgb, a): return Image.fromarray((np.dstack([np.clip(rgb, 0, 1), a]) * 255).astype("uint8"), "RGBA")
@@ -34,18 +35,26 @@ if kind == "画面":
         (ax, ay), (bx, by) = q[0], q[-1]; l = max(((bx - ax) ** 2 + (by - ay) ** 2) ** .5, 1e-9)
         d = [abs((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / l if l > 1e-6 else ((x - ax) ** 2 + (y - ay) ** 2) ** .5 for x, y in q]; i = max(range(len(q)), key=d.__getitem__)
         return slim(q[:i + 1], far)[:-1] + slim(q[i:], far) if d[i] > far else [q[0], q[-1]]
-    o = json.loads(re.search(r"SHARDS " + src.rsplit("_", 1)[1] + " (.*)$", open(f"{src.rsplit('_', 1)[0]}.log").read(), re.M).group(1)); seen = lambda s: all(max(p[i] for p in s) > 0 and min(p[i] for p in s) < 1 for i in (0, 1))
-    json.dump({"crack": slim(o["crack"]), "stones": [(lambda h: slim(s[:h + 1])[:-1] + slim(s[h:] + s[:1])[:-1])(len(s) // 2) for s in o["stones"] if seen(s)]}, open(f"{out}-shards.json", "w"), separators=(",", ":"))
+    o = json.loads(re.search(r"SHARDS " + src.rsplit("_", 1)[1] + " (.*)$", open(f"{src.rsplit('_', 1)[0]}.log").read(), re.M).group(1)); aspect = leaf.width / leaf.height
+    fat = lambda s: Polygon([(x * aspect, y) for x, y in s]).buffer(.0012, join_style="mitre")   # 隣の石と、すき間なく重なるだけ太らせる
+    stones = [g for g in map(fat, o["stones"]) if g.intersects(box(0, 0, aspect, 1))]
+    while len(stones) > 55:   # 小さい物から、境をいちばん長く分け合う隣とまとめる。小さいままの石も、いくつか残す
+        stones.sort(key=lambda g: g.area); g = stones.pop(8); i = max(range(len(stones)), key=lambda i: stones[i].intersection(g).area); stones[i] = unary_union([stones[i], g])
+    ring = lambda g: [[round(x / aspect, 3), round(y, 3)] for x, y in (max(g.geoms, key=lambda q: q.area) if g.geom_type == "MultiPolygon" else g).exterior.simplify(.0016).coords[:-1]]
+    json.dump({"crack": slim(o["crack"]), "stones": [ring(g) for g in stones]}, open(f"{out}.json", "w"), separators=(",", ":"))
 else:
     N = 1024; fit = lambda im: im.resize((N, N), Image.LANCZOS); edge, leaf = fit(clear("edge")), fit(clear("leaf")); solid = edge.getchannel("A")
+    def far():   # 180 以下の景色。空、上の平らな断崖、白い滝、暗い緑だけを、はっきりした形で描く
+        y = np.linspace(0, 1, N)[:, None, None]; im = Image.fromarray(np.broadcast_to(np.array([96, 158, 222]) * (1 - y) + np.array([226, 226, 214]) * y, (N, N, 3)).astype("uint8")); d = ImageDraw.Draw(im)
+        d.polygon([(380, 262), (700, 262), (724, 248), (1024, 248), (1024, 800), (200, 800)], (150, 112, 82))   # 断崖
+        for x, w, c in [(430, 70, (116, 84, 64)), (610, 66, (122, 89, 66)), (838, 56, (118, 85, 63)), (940, 84, (178, 136, 98))]: d.polygon([(x, 262), (x + w, 262), (x + w - 14, 800), (x - 20, 800)], c)   # 太い割れ目と、日の当たる面
+        d.polygon([(380, 262), (700, 262), (724, 248), (1024, 248), (1024, 282), (380, 296)], (84, 116, 58)); d.polygon([(712, 256), (792, 254), (812, 790), (692, 790)], (252, 253, 255))   # 上の緑と、滝
+        d.polygon([(0, 742), (420, 716), (700, 760), (812, 760), (1024, 722), (1024, 1024), (0, 1024)], (34, 70, 42)); return im
     def make(small):   # small: 180 以下。暗い岩、斜めの明るい境、白い滝の三つだけにする
-        im = fit(scene(1.3, 1.25))
-        if small:
-            y = np.clip((np.arange(N) / N - .6) / .4, 0, 1)[:, None, None]; a = np.asarray(im.filter(ImageFilter.GaussianBlur(20))).astype(float); g = np.clip((np.arange(N) / N - .62) / .12, 0, 1)[:, None, None]; a = a * (1 - g) + (np.array([58, 100, 56]) * (1 - y) + np.array([14, 36, 22]) * y) * g
-            fine = np.asarray(im).astype(float); white = np.clip((fine.min(2) - 190) / 40, 0, 1) * (1 - g[..., 0]); top = (fine.min(2)[int(N * .2):int(N * .6)] > 225).mean(0); mid = int(np.average(np.arange(N), weights=top ** 3)); white[:, :mid - 34] = 0; white[:, mid + 34:] = 0; white = np.asarray(Image.fromarray((white * 255).astype("uint8")).filter(ImageFilter.MaxFilter(27)).filter(ImageFilter.GaussianBlur(5))).astype(float)[..., None] / 255   # 滝の筋だけを太らせる
-            im = Image.fromarray(np.clip(a * np.where((a[..., 2] > a[..., 0] + 14)[..., None], 1, .66) * (1 - white) + 255 * white, 0, 255).astype("uint8"))
-        rim = ImageChops.subtract(solid, solid.filter(ImageFilter.GaussianBlur(44 if small else 26)).point(lambda v: max(0, min(255, int((v - 150) * 4)))))   # 岩の、境に近い所
-        rim = ImageChops.darker(rim, solid); o = im.convert("RGBA"); o = Image.alpha_composite(o, shadow(solid, 24, .35, 12, 8)); rock = ImageEnhance.Brightness(edge).enhance(.5 if small else .8); rock.putalpha(solid); o = Image.alpha_composite(o, rock)
-        lit = Image.new("RGBA", (N, N), (255, 196, 112, 255)); lit.putalpha(rim.filter(ImageFilter.GaussianBlur(3)).point(lambda v: int(v * (1 if small else .55)))); o = Image.alpha_composite(o, lit)
+        im = far() if small else fit(scene(1.3, 1.25)); mask = solid.filter(ImageFilter.GaussianBlur(7)).point(lambda v: max(0, min(255, int((v - 118) * 12)))) if small else solid
+        rim = ImageChops.subtract(mask, ImageChops.offset(mask, -30, 16) if small else mask.filter(ImageFilter.GaussianBlur(26)).point(lambda v: max(0, min(255, int((v - 150) * 4)))))   # 岩の、境に近い所
+        if small: ImageDraw.Draw(rim).rectangle((0, 0, 60, N), 0); ImageDraw.Draw(rim).rectangle((0, 0, N, 20), 0)   # 画面の端には、光の線を出さない
+        o = im.convert("RGBA"); o = o if small else Image.alpha_composite(o, shadow(solid, 24, .35, 12, 8)); rock = ImageEnhance.Brightness(edge).enhance(.5 if small else .8); rock = Image.composite(rock, Image.new("RGBA", (N, N), (30, 26, 26, 255)), solid); rock.putalpha(mask); o = Image.alpha_composite(o, rock)
+        lit = Image.new("RGBA", (N, N), (255, 196, 112, 255)); lit.putalpha(rim if small else rim.filter(ImageFilter.GaussianBlur(3)).point(lambda v: int(v * .55))); o = Image.alpha_composite(o, lit)
         return o.convert("RGB") if small else Image.alpha_composite(Image.alpha_composite(o, shadow(leaf.getchannel("A"), 12, .75, -8, 12)), leaf).convert("RGB")
-    for n in (512, 180, 32): make(n <= 180).resize((n, n), Image.LANCZOS).save(f"{out}-{n}.png")
+    for n in (512, 180, 32): im = make(n <= 180).resize((n, n), Image.LANCZOS); (im.quantize(128) if n <= 180 else im).save(f"{out}-{n}.png", optimize=True)

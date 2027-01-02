@@ -25,7 +25,23 @@ func size(w: int, h: int) -> void:
 # ---- 景色 ----   舞台の座標: 滝が x=0、断崖の面が z=0 のあたり、カメラは +z の側、高さ 0 が海面
 const VIEWS := {"wide": [Vector3(-90, 72, 330), Vector3(-122, 46, 0), 60.0], "tall": [Vector3(-90, 72, 330), Vector3(-64, 46, 0), 82.0], "icon": [Vector3(-90, 72, 330), Vector3(-46, 74, 0), 46.0]}
 const BROOK := [Vector2(4, 42), Vector2(38, 84), Vector2(14, 124), Vector2(-46, 146), Vector2(-70, 176), Vector2(-34, 204), Vector2(18, 224), Vector2(70, 262)]
-var hills := FastNoiseLite.new(); var brook := Curve2D.new(); var mesa := Cascade.new()
+var hills := FastNoiseLite.new(); var brook := Curve2D.new(); var mesa := Bluff.new()
+
+# 硬い角で折れる、幅の不ぞろいな平らな面と、太い割れ目の断崖。高さで三つの段に分かれ、段の境もそろわない
+class Bluff extends Cascade:
+	var _flat := [[], [], []]; var _gash := []   # 段ごとの面 [始まり, 終わり, 出っぱり, 傾き] / 割れ目 [場所, 幅の半分, 深さ, 倒れ]
+	func _init() -> void:
+		var r := RandomNumberGenerator.new(); r.seed = 23
+		for t in 3:
+			var s := -380.0
+			while s < 380: var w := r.randf_range(9, 20) if r.randf() < .4 else r.randf_range(26, 62); _flat[t].append([s, s + w, r.randf_range(-7, 7), r.randf_range(-.34, .34)]); s += w
+		for s in [-205, -148, -118, -61, -31, 24, 47, 96, 163, 214]: _gash.append([s + r.randf_range(-7, 7), r.randf_range(1.8, 5.5), r.randf_range(9, 24), r.randf_range(-.1, .1)])
+	func face(a: float, y: float) -> float:
+		a = wrapf(a, -PI, PI); var s := a * span; var step := 20 * sin(floorf(s / 37) * 2.4) + .5 * (fposmod(s, 37) - 18); var t := 0 if y > 118 + step else 1 if y > 58 - step * .8 else 2
+		var out: float = t * 6.5 + Cascade._noise(Vector3(s * .035, y * .03, 4)) * 3.0 - .04 * maxf(y, 0)
+		for q in _flat[t]: if s >= q[0] and s < q[1]: out += q[2] + (s - (q[0] + q[1]) * .5) * q[3]
+		for q in _gash: var far: float = absf(s - q[0] - y * q[3]) / q[1]; if far < 1: out -= q[2] * (1 - far * far)
+		return edge(a) * .985 - 8 + out
 
 func earth() -> void:
 	var p := t.planet("地球")
@@ -64,7 +80,10 @@ func dress(p: Planet, n: Node3D, icon: bool) -> void:
 		_show(n, _ribbon(rows), _code(RUN)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# 滝の筋と、根もとのしぶき
 	var a: float = mesa.chutes[0].x; var rows := []; var big := 2.2 if icon else 1.3
-	for i in 41: var y := lerpf(mesa.lip - 2, 3, i / 40.0); var q := mesa.heart + mesa._to(a) * (mesa.face(a, y) + 2.5); var w := lerpf(3.5, 7.0, i / 40.0) * big; rows.append([Vector3(q.x - w, y, q.y), Vector3(q.x + w, y, q.y)])
+	var out := 0.0
+	for i in 41:   # 下ほど前へ。岩の出っぱりに、途中で隠れない
+		var y := lerpf(mesa.lip - 2, 3, i / 40.0); var w := lerpf(3.5, 7.0, i / 40.0) * big; for k in 7: out = maxf(out, mesa.face(a + (k - 3) * w / 500, y) + 2.5)
+		var q := mesa.heart + mesa._to(a) * out; rows.append([Vector3(q.x - w, y, q.y), Vector3(q.x + w, y, q.y)])
 	_show(n, _ribbon(rows), _code(DROP)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(Lava.plume([Vector3(-9, 2, 30), Vector3(3, 2, 34), Vector3(14, 2, 30)], 4, [46.0, .6], .8))
 	# 森。谷と、断崖の上の縁
@@ -100,10 +119,11 @@ const AIR := "\nvec3 far_(vec3 c,float d,out vec3 glow){ float f=1.0-exp(-max(d-
 const MESA := "shader_type spatial; uniform sampler2D tex:repeat_enable,filter_linear_mipmap; uniform sampler2D ground:repeat_enable,filter_linear_mipmap_anisotropic; varying vec3 p; varying vec3 n; void vertex(){ p=VERTEX; n=NORMAL; }
 float T(vec2 u){ return texture(tex,u).r; }" + AIR + "
 void fragment(){ float s=atan(p.x,p.z+150.0)*172.0, y=p.y; float g=T(vec2(s,y)*0.006), f=T(vec2(s,y)*0.045+0.3);
-float stain=T(vec2(s*0.021+g*0.1,y*0.0022)), rust=T(vec2(s*0.009+0.6,y*0.0031+0.2)), bed=T(vec2(s*0.0008,y*0.021+g*0.25)); float joint=smoothstep(0.035,0.0,abs(T(vec2(s*0.016+f*0.02,y*0.0016+0.4))-0.5)); float crack=texture(ground,vec2(s*0.9,y*0.35)*0.021).b*0.6+texture(ground,vec2(s,y*0.5)*0.09).b*0.4;
-vec3 c=mix(vec3(0.20,0.135,0.085),vec3(0.42,0.30,0.20),smoothstep(0.3,0.7,g*0.5+f*0.5)); c=mix(c,vec3(0.40,0.17,0.07),0.55*smoothstep(0.5,0.68,rust)); c=mix(c,vec3(0.055,0.045,0.04),0.75*smoothstep(0.53,0.66,stain)); c=mix(c,vec3(0.52,0.43,0.32),0.45*smoothstep(0.46,0.34,stain));
+float stain=T(vec2(s*0.011+g*0.3,y*0.006+f*0.05)), rust=T(vec2(s*0.009+0.6,y*0.0031+0.2)), bed=T(vec2(s*0.0008,y*0.021+g*0.25)); float joint=smoothstep(0.02,0.0,abs(T(vec2(s*0.013+y*0.002,y*0.005+0.4))-0.5)); float crack=texture(ground,vec2(s*0.9,y*0.35)*0.021).b*0.6+texture(ground,vec2(s,y*0.5)*0.09).b*0.4;
+vec3 c=mix(vec3(0.20,0.135,0.085),vec3(0.42,0.30,0.20),smoothstep(0.3,0.7,g*0.5+f*0.5)); c=mix(c,vec3(0.40,0.17,0.07),0.55*smoothstep(0.5,0.68,rust)); c=mix(c,vec3(0.055,0.045,0.04),0.5*smoothstep(0.53,0.66,stain)); c=mix(c,vec3(0.52,0.43,0.32),0.45*smoothstep(0.46,0.34,stain));
 c*=(0.86+0.28*smoothstep(0.35,0.65,bed))*(0.45+1.1*crack)*(1.0-0.6*joint); float top=smoothstep(0.5,0.75,n.y+(f-0.5)*0.5); c=mix(c,vec3(0.05,0.085,0.02)*(0.6+0.9*f),top);
-vec3 glow; ALBEDO=far_(c,length(VERTEX),glow); EMISSION=glow+ALBEDO*vec3(1.0,0.66,0.36)*2.2*pow(clamp(dot(normalize(n),vec3(0.93,0.34,-0.16)),0.0,1.0),1.5); ROUGHNESS=0.95; SPECULAR=0.1; }"
+vec3 flat_=normalize(cross(dFdx(p),dFdy(p))); if(dot(flat_,n)<0.0) flat_=-flat_; flat_=normalize(mix(n,flat_,0.5*(1.0-top))); NORMAL=normalize((VIEW_MATRIX*MODEL_MATRIX*vec4(flat_,0.0)).xyz);
+vec3 glow; ALBEDO=far_(c,length(VERTEX),glow); EMISSION=glow+ALBEDO*vec3(1.0,0.66,0.36)*2.2*pow(clamp(dot(flat_,vec3(0.93,0.34,-0.16)),0.0,1.0),1.5); ROUGHNESS=0.95; SPECULAR=0.1; }"
 const SOIL := "shader_type spatial; uniform sampler2D tex:repeat_enable,filter_linear_mipmap; varying vec3 p; varying float bank; void vertex(){ p=VERTEX; bank=COLOR.r; }" + AIR + "
 void fragment(){ float g=texture(tex,p.xz*0.007).r, f=texture(tex,p.xz*0.06).r, k=texture(tex,p.xz*0.5).r; vec3 c=mix(vec3(0.020,0.040,0.009),vec3(0.062,0.084,0.022),f*0.6+k*0.4)*(0.6+0.8*g); c=mix(c,vec3(0.24,0.19,0.12)*(0.6+0.8*k),smoothstep(0.35,0.75,bank+(f-0.5)*0.6)); vec3 glow; ALBEDO=far_(c,length(VERTEX),glow); EMISSION=glow; ROUGHNESS=1.0; SPECULAR=0.0; }"
 const WAVE := "float h(vec2 q){ return fract(sin(dot(q,vec2(12.9,78.2)))*43758.5); } float v(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.0),f.x),f.y); }"
@@ -125,7 +145,7 @@ func rocks(kind: String) -> void:
 	var fill := DirectionalLight3D.new(); fill.light_color = Color(.72, .8, 1); fill.light_energy = .62; world.add_child(fill); fill.look_at_from_position(Vector3(-5, 7, 5), Vector3.ZERO)   # 空の明るさ。陰になった面にも、岩の肌が見える
 	RenderingServer.global_shader_parameter_set("air_sun", sun.basis.z); RenderingServer.global_shader_parameter_set("sky_up", Vector3.UP); RenderingServer.global_shader_parameter_set("haze_density", 0.0)
 	var cam := Camera3D.new(); world.add_child(cam); cam.make_current()
-	var all := _stone(world, func(_c): return true); var left := _stone(world, func(c): return c.left); var green := _green(world, 4.0 if icon else 1.0)
+	var all := _stone(world, func(_c): return true); var left := _stone(world, func(c): return c.left); var green := _green(world, 2.8 if icon else 1.0)
 	# 壁は正面から。縁の形が、そのまま画面の場所になる
 	left.visible = false; green.visible = false; cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = HIGH * S; cam.position = Vector3(0, 0, AWAY * S)
 	await t.frames(30); await t.shot(kind + "_wall")
@@ -241,10 +261,10 @@ func _green(to: Node3D, big: float) -> MeshInstance3D:
 		for q in rim: var w := exp(-pow((q.y - y) / .45, 2)); sum += q.x * w; all += w
 		return sum / all
 	var z_at := func(q: Vector2) -> float: return .32 + bump.get_noise_2d(q.x * 3, q.y * 3) * .2
-	var vines := 3 if big > 2 else 20 if wide > HIGH else 13
+	var vines := 1 if big > 2 else 20 if wide > HIGH else 13
 	for i in vines:   # 下ほど多く、上へ行くほどまばら。縁から岩の上へ、左上へ広がる
 		var k := i / float(vines); var y := lerpf(-HIGH * .56, HIGH * .36, pow(k, 1.3)); var q := Vector2(edge.call(y) + r.randf_range(-.1, .6), y)
-		var a := r.randf_range(.8, 1.9); var n := int(r.randf_range(16, 40) * (1.1 - k * .45) / sqrt(big)); var was := Vector3(q.x, q.y, z_at.call(q))
+		var a := r.randf_range(.8, 1.9); var n := int(r.randf_range(16, 40) * (1.1 - k * .45) / sqrt(big)) if big < 2 else 21; var was := Vector3(q.x, q.y, z_at.call(q))
 		for j in n:
 			a += r.randfn() * .22 + (1.25 - a) * .04; q += Vector2(cos(a), sin(a)) * .12 * sqrt(big); var rim_x: float = edge.call(q.y)
 			if q.x > rim_x + .55: a = maxf(a, 1.5); q.x -= (q.x - rim_x - .55) * .5   # 岩の縁から、宙へは出すぎない
@@ -252,10 +272,10 @@ func _green(to: Node3D, big: float) -> MeshInstance3D:
 			for s in 2 if r.randf() < .8 else 1:
 				var b := a + (1.1 if s else -1.1) + r.randfn() * .5
 				_leaf(st, at, Vector3(cos(b), sin(b), r.randf_range(.2, .9)).normalized(), r.randf_range(.15, .31) * big * (1.15 - .55 * j / n), Color.from_hsv(r.randf_range(.2, .33), r.randf_range(.55, .8), r.randf_range(.17, .42)))
+			if big > 2 and j == 12: _bloom(st, at + Vector3(.1, 0, .7), .36, Color(.97, .95, .9))   # アイコンの花は一つだけ
 			if big < 2 and r.randf() < .016:   # 花は、ところどころに固まって咲く
 				var hue: Color = Color(.95, .94, .9) if r.randf() < .72 else Color(.93, .55, .42)
 				for c in r.randi_range(4, 8): _bloom(st, at + Vector3(r.randfn() * .13, r.randfn() * .13, r.randf_range(.08, .16)), .034 + .05 * pow(r.randf(), 1.5), hue.lightened(r.randf() * .2))
-	if big > 2: for q in [[-.17, -.34, .36], [.16, -.5, .27]]: var y: float = HIGH * q[0]; _bloom(st, Vector3(edge.call(y) + q[1], y, .9), q[2], Color(.97, .95, .9))   # アイコンは二つだけ
 	if big < 2: for i in 200:   # 縁の下に茂る草
 		var y := -HIGH * .58 + absf(r.randfn()) * 1.5; var q := Vector2(edge.call(y) + r.randf_range(-1.3, .15) * (1.0 - (y + HIGH * .58) / HIGH), y)
 		_blade(st, Vector3(q.x, q.y, z_at.call(q) - .05), Vector3(r.randfn() * .2, r.randf_range(.3, .85), r.randf_range(0, .3)), Color.from_hsv(r.randf_range(.18, .28), r.randf_range(.5, .75), r.randf_range(.16, .36)))
