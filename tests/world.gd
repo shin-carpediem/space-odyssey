@@ -279,6 +279,8 @@ func run() -> void:
 		var back: Vector3 = -n.position.normalized(); check(p.rocks.under(back) == Footing.NONE or p.wonders.any(func(q): return q.position.normalized().angle_to(back) * p.R < 200), "%s の真裏には、見えない岩がない" % n.get_meta("name"))
 	title = "エコトープ"
 	eq(p.ecotope(Planet.latlon(-85, 60)), Planet.Eco.SNOW, "極地は雪"); eq(p.ecotope(Planet.latlon(0, -150)), Planet.Eco.WATER, "海は水")
+	var fall: Node3D = p.wonders.filter(func(n: Node3D) -> bool: return n.get_meta("name") == "エンジェルフォール")[0]; var o := fall.position.normalized(); var rock := range(12).map(func(k: int) -> Vector3: return o.rotated(o.cross(Vector3.UP).normalized(), 250 / p.R).rotated(o, k * TAU / 12)).filter(func(d: Vector3) -> bool: return Falls.raised(p, d) > 100 and p.natural_height(d) > p.amp * .715)
+	check(rock.size() > 1 and rock.all(func(d: Vector3) -> bool: return p.ecotope(d) != Planet.Eco.SNOW), "滝のために上げた岩山の上は、雪の峰とみなさない %s" % [rock.map(func(d: Vector3) -> Array: return [roundi(p.natural_height(d)), roundi(Falls.raised(p, d)), p.ecotope(d)])])
 	var seen := {}
 	for i in 4000: seen[p.ecotope(Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized())] = true
 	check(seen.size() >= 7, "地球には、ほとんどの区分がそろう %s" % [seen.keys()])

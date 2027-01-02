@@ -13,12 +13,13 @@ func run(t: ShotStage) -> void:
 				var to := Node3D.new(); to.position = b * (p.R + maxf(p.height(b), 0)); g.hud.visible = false
 				await afar.gaze(p, d, "%s-%s_%02d_%04.0fm" % [stops[0], stops[-1], k, s], to); to.free(); k += 1; s += STEP
 	for q in t.arg("EYE", "").uri_decode().split(";", false):   # 出発,行く先,道のり: 尾根の上のような、見せ場の一点から行く先を見る
-		var v := q.split(","); var a := at(p, v[0]); var b := at(p, v[1]); var to := Node3D.new(); to.position = b * (p.R + maxf(p.height(b), 0)); await afar.gaze(p, a.slerp(b, float(v[2]) / (a.angle_to(b) * p.R)), "見せ場_%s-%s_%sm" % [v[0], v[1], v[2]], to); to.free()
+		var v := q.split(","); var a := at(p, v[0]); var b := at(p, v[1]); var to := Node3D.new(); to.position = b * (p.R + maxf(p.height(b), 0)); await afar.gaze(p, a.slerp(b, float(v[2]) / (a.angle_to(b) * p.R)), "見せ場_%s-%s_%sm" % [v[0].replace("/", "_"), v[1], v[2]], to); to.free()
 	for q in t.arg("UP", "").split(";", false):
 		var v := q.split_floats(","); var d := Planet.latlon(v[0], v[1]); if g.mode == g.Mode.WALK: await t.boarded()
 		g.star.position = p.position + (d * .62 + d.cross(Vector3.UP).normalized() * .78) * g.star.position.distance_to(p.position); await t.fly_at(p, d, minf(v[2], 900)); await t.secs(4); await t.until(func(): return p.pending.is_empty() and p.done.is_empty(), 20)
 		g.set_process(false); var north := Vector3.UP.slide(d).normalized(); g.cam.global_position = p.position + d * (p.R + maxf(p.height(d), 0) + v[2]); g.cam.look_at(g.cam.global_position + north - d * (.25 if v[2] < 500 else .8 if v[2] < 3000 else 40.0), north); await t.secs(1); await t.shot("空_%.0f_%.0f_%.0fm" % [v[0], v[1], v[2]]); g.set_process(true)
-static func at(p: Planet, who: String) -> Vector3:
+static func at(p: Planet, who: String) -> Vector3:   # 緯度/経度 でもよい
+	if "/" in who: var q := who.split_floats("/"); return Planet.latlon(q[0], q[1])
 	for n in p.wonders: if n.get_meta("name") == who: return n.position.normalized()
 	for c in p.cities: if c.title == who: return c.center
 	return p.ruins[int(who.right(1)) - 1].position.normalized()

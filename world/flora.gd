@@ -296,7 +296,7 @@ static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float, tree
 		var list := []
 		for i in WILD[kind]:
 			var d := Planet.face_dir(k.x, a0 + r.randf() * step, b0 + r.randf() * step); var yaw := r.randf() * TAU; var s := r.randf(); var luck := r.randf()
-			var h := p.natural_height(d); var e := p.ecotope(d, h); var shade := p.n_det.get_noise_3dv(d * p.R * 4.1 + Vector3.ONE * 9)   # 下草は、所々に寄り集まる
+			var h := p.natural_height(d); var e := p.ecotope(d, h - Falls.raised(p, d)); var shade := p.n_det.get_noise_3dv(d * p.R * 4.1 + Vector3.ONE * 9)   # 下草は、所々に寄り集まる
 			var keep := (1.0 if e == Planet.Eco.FOREST else .55 if e == Planet.Eco.EDGE else 0.0) * (clampf(.45 + shade * 2.6, .05, 1) if kind in ["fern", "shrub"] else .8)
 			if luck > keep or h < p.sea + 3 or p.built(d): continue
 			var nor := p.normal_at(d)
@@ -306,7 +306,7 @@ static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float, tree
 			list.append(Transform3D((Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)).scaled_local(Vector3.ONE * z), d * (p.R + h - .04)))
 		if not list.is_empty(): out[kind] = list
 	for t: Transform3D in trees:   # 落ち葉と下草は、木の根もとに寄り集まる
-		var at := t.origin.normalized(); var h := p.natural_height(at); var s := t.basis.y.length(); var e := p.ecotope(at, h)
+		var at := t.origin.normalized(); var h := p.natural_height(at); var s := t.basis.y.length(); var e := p.ecotope(at, h - Falls.raised(p, at))
 		if s < .5 or not e in [Planet.Eco.FOREST, Planet.Eco.EDGE]: continue
 		for i in 1 + roundi(s * 2):
 			var kind := "litter" if i == 0 else "shrub" if r.randf() < .2 and s < 1.4 else "fern"; var side := at.cross(Vector3(.31, .8, .52)).normalized().rotated(at, r.randf() * TAU)
