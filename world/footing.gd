@@ -86,13 +86,15 @@ class Rock:
 	# 足の高さ foot の体が立つ面: [高さ, 当たった所]。頭がつかえずにくぐれる張り出しは、その下を答える。詰まった所にいるなら、その岩の上の面
 	# again: 部品の継ぎ目をかすめて、入った数と出た数が合わなかったので、3cm ずつ別の向きへずらして数え直した回数。異物だけ (自然遺産には底のない形がある)
 	func under(dir: Vector3, foot: float, again := 0) -> Array:
-		var r := high; var best := []; var deep := 0; var last := []   # last: いま出た塊の、上の面
+		var r := high; var best := []; var deep := 0; var last := []; var was := -1; var went := false   # last: いま出た塊の、上の面 / was、went: 前に当たった三角形と、入ったか
 		for i in 64:   # 歯車のように、部品が縦に何枚も重なるものもある
 			var hit := cast(dir * r, -dir)
 			if hit.is_empty():
 				if deep > 0 and kind == "" and not _own and again < 3: return _off(dir, r, foot, again)
 				break   # 野の岩には、底の開いた形がある (水晶の星)。入ったまま出なければ、下まで詰まっている
 			r = (at * (hit.position as Vector3)).length(); var f: int = hit.face_index * 3; var enter := (_faces[f + 2] - _faces[f]).cross(_faces[f + 1] - _faces[f]).dot(inv.basis * dir) > 0   # 表は時計回り
+			if was >= 0 and enter == went and _meets(was, f): was = f; r -= .002; continue   # 垂直に近い面では、2mm 下ろしても、位置の丸めで、同じ三角形か、そのとなりに当たる。二度入ったと数えない
+			was = f; went = enter
 			if _own and not enter and deep == 0 and again < 3: return _off(dir, r, foot, again)   # 入らずに出た。玉の極では三角形がつぶれていて、入る面が数えられない
 			if enter and deep == 0:
 				best = [r, hit]
@@ -105,6 +107,7 @@ class Rock:
 				best = []
 			r -= .002
 		return best
+	func _meets(a: int, b: int) -> bool: return a == b or range(9).any(func(i: int) -> bool: return _faces[a + i / 3] == _faces[b + i % 3])   # 角を分け合う三角形か
 	func _off(dir: Vector3, r: float, foot: float, again: int) -> Array: return under((dir * r + (seat.basis * Vector3(.02, 0, .025)).rotated(dir, again * 2.4)).normalized(), foot, again + 1)
 
 var rocks: Array[Rock] = []
