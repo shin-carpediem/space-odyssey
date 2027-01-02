@@ -26,6 +26,7 @@ func _heave() -> void:   # 腕の振り上げ (_raise)
 
 var g: Game; var p: Planet; var ruin: Node3D
 var stage := 0; var act := ""; var left := 0.0   # 砕けた段階 / いまの動き "" "recoil" "warn" "open" と、その残り秒
+var wind := WARN; var after := 2.6; var lull := 8.0   # いまの前ぶれの長さ / 放ってから、ほかの巨体が待つ秒 (突き上がったものが引っ込むまで) / 次に放つまでの間
 var _felt := {}          # 当たった技 (何回目に唱えたか) -> もう殻を砕いたか。砕いた技の続きの当たりは通らない
 var _up := 0.0           # 目を覚まして立ち上がった度合い 0〜1。眠るあいだは膝をついている
 var _watch := 0.0        # 起きて向き合っている秒。ときどき身を乗り出し、またゆっくり戻る
@@ -107,11 +108,11 @@ func tick(q: Planet, me: Vector3, dt: float) -> void:
 		if act == "" and _up == 1 and me.distance_to(home) < 34: slam -= dt   # 攻めるのは、石室の中にいる人だけ
 		if act == "recoil" and left < 0 or act == "" and slam < 0:
 			if fierce():
-				if g.monsters.busy <= 0: g.monsters.busy = WARN + 2.6; _warn(me)   # ほかの巨体が放っている間は、待つ。2.6 は、突き上がったものが引っ込むまで (_burst)
+				if g.monsters.busy <= 0: _warn(me); g.monsters.busy = wind + after   # ほかの巨体が放っている間は、待つ
 			else: act = "open"; left = OPEN
 		elif act == "warn" and left < 0: _burst()
-		elif act == "open" and left < 0: act = ""; slam = 8.0
-	var k := clampf(1 - left / WARN, 0, 1) if act == "warn" else 0.0
+		elif act == "open" and left < 0: act = ""; slam = lull
+	var k := clampf(1 - left / wind, 0, 1) if act == "warn" else 0.0
 	var tilt := -.30 * (1 - smoothstep(0, 1, _up))   # 構え: のけぞる → 腕を振り上げて伸び上がる → 打ち下ろす → 膝をつく
 	if act == "" and _up == 1:
 		var was := _watch; _watch += dt
@@ -175,7 +176,9 @@ func _hurt(at: Vector3) -> void:
 	if _wound or not g.on_foot(): return
 	var w := g.walker; var up := pos.normalized(); var d := (w.pos - p.position - ruin.position - ruin.basis * at)
 	if d.slide(up).length() > REACH or d.dot(up) > 7: return
-	_wound = true
+	_fling()
+func _fling() -> void:
+	_wound = true; var w := g.walker; var up := pos.normalized()
 	w.vel = (w.pos - p.position - pos).slide(up).normalized() * 11; w.rise = 5; w.grounded = false; g.shake = maxf(g.shake, 2.6)
 
 func _many(mesh: Mesh, n: int, q := {}) -> MultiMeshInstance3D:
