@@ -148,7 +148,9 @@ var _look_out := 0.0
 func _stock(dt: float) -> void:
 	_look_out -= dt; if _look_out > 0 or not is_instance_valid(g.near) or not g.near.landable: return
 	_look_out = 1.0; var me := _eye()
-	if g.near.caves.any(func(c: Cave) -> bool: return c.mouth.distance_to(me) < Monsters.AFAR) or g.near.ruins.any(func(n: Node3D) -> bool: return n.position.distance_to(me) < Monsters.SOON): g.prewarm.also(Prewarm.steps(Close.kit)); _look_out = 60.0
+	if g.near.caves.any(func(c: Cave) -> bool: return c.mouth.distance_to(me) < Monsters.AFAR) or g.near.ruins.any(func(n: Node3D) -> bool: return n.position.distance_to(me) < Monsters.SOON):
+		_look_out = 60.0; var q := g.prewarm; var kit := Prewarm.steps(Close.kit); q.also(kit)   # 敵に次の番を譲っても、こちらに残る
+		q.want((kit.map(func(s: Array) -> Array: return [s[0] + Prewarm.AHEAD, q._ask.bind(s[1])]) if Prewarm.able() else []) + kit + q._next)   # 列の後ろのままでは、起動の時に頼んだ物を待つうちに唱えられ、そこで 1 秒ほど止まる
 
 # --- 狙い ---
 func _look() -> Vector3: return -g.cam.basis.z
