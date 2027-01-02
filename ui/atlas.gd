@@ -14,7 +14,7 @@ var aimed := false           # 開いてから、行き先を指したか
 var _map := TextureRect.new(); var _dots := Control.new(); var _hand := Control.new()
 var _held := false           # マウスを捕まえたまま開いたか
 var _land := []; var _rest := 0.0; var _ring := Vector2.ZERO   # 実際に立つ所と向き / 指が止まってからの秒 / 選ぶ輪のいまの場所
-var _spots := []             # 印の画面の場所。大きさが変わった時だけ決め直す
+var _spots := []; var _dot := 0.0   # 印の画面の場所と、点の半径。大きさが変わった時だけ決め直す
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; visible = false; mouse_filter = MOUSE_FILTER_IGNORE; set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -92,7 +92,7 @@ func _put(d: Vector3) -> Vector2: var r := _rect(); return r.position + Vector2(
 func _dir(q: Vector2) -> Vector3: var r := _rect(); var u := (q - r.position) / r.size; return Planet.latlon(90 - clampf(u.y, 0, 1) * 180, clampf(u.x, 0, 1) * 360 - 180)
 # いちばん近い印に吸い付く。近くに印がなければ、その場所
 func _snap() -> void:
-	var r := _rect(); var was := pick; at = at.clamp(r.position, r.end); pick = -1; var best := 46.0 if Controls.touch else 20.0
+	var r := _rect(); var was := pick; var all := r.expand(_shut_button()); at = at.clamp(all.position, all.end); pick = -1; var best := 46.0 if Controls.touch else 20.0
 	for i in _spots.size(): var far := at.distance_to(_spots[i]); if far < best: best = far; pick = i
 	if pick < 0 or pick != was: _land = []; _rest = 0
 	_ring = _spots[pick] if pick >= 0 else at; _hand.queue_redraw()
@@ -102,7 +102,7 @@ func _steer(dt: float) -> void:
 	var by := Controls.move() * Vector2(1, -1)
 	if by: aimed = true; at += by * by.length() * size.y * (.35 if pick >= 0 else .8) * dt; _snap()   # 印の上では、ゆっくり
 	_rest += dt
-	if _rest < .12 or not aimed: return
+	if _rest < .12 or not aimed or _shutting(): return
 	if _land.is_empty(): _land = _aim(); g.travel.ready(g.near, _land)   # 指が止まったら、立つ所を決めて、地面を先に作り始める。海では、いちばん近い岸へ、輪が寄っていく
 	if g.ahead: g.ahead.soon(g.cam, g.near, g.near.position + _land[0])   # そこで見える物の描き方も、先に頼んでおく
 	if pick >= 0: return
@@ -110,7 +110,8 @@ func _steer(dt: float) -> void:
 # 指で触る小さな画面では、印も大きく
 func _z() -> float: return 1.3 if Controls.touch else 1.1
 func _go_button() -> Rect2: return Rect2(size.x / 2 - 80, size.y - 62, 160, 50)
-func _shut_button() -> Vector2: return Vector2(size.x - 60, 60)
+func _shut_button() -> Vector2: var e := 60.0 if Controls.touch else 44.0; return Vector2(size.x - e, e)
+func _shutting() -> bool: return aimed and not Controls.pad and at.distance_to(_shut_button()) < _shut_button().y * .8   # 「閉じる」を指しているか
 
 func _input(ev: InputEvent) -> void:
 	if not visible: return
@@ -123,12 +124,16 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventMouse and (ev.device == InputEvent.DEVICE_ID_EMULATION or Controls.touch): return   # 指に続いて届く、まねのマウス
 	elif ev is InputEventMouseMotion: aimed = true; at = at + ev.screen_relative / get_tree().root.content_scale_factor if _held else ev.position; _snap()
 	elif ev.is_action_pressed("map") or ev.is_action_pressed("pause") or ev.is_action_pressed("ui_cancel"): close()
-	elif ev.is_action_pressed("fire") or ev.is_action_pressed("jump") or ev.is_action_pressed("interact") or ev.is_action_pressed("ui_accept"): go()
+	elif ev.is_action_pressed("fire") or ev.is_action_pressed("jump") or ev.is_action_pressed("interact") or ev.is_action_pressed("ui_accept"):
+		if _shutting(): close()
+		else: go()
 
 # --- 描く ---
 func _lay() -> void:
 	var r := _rect(); _map.position = r.position; _map.size = r.size
 	for m: Array in marks: _spots.append(_put(m[2]))
+	_dot = 6.2 if Controls.touch else 3.5   # いちばん近い二つも、くっつかない大きさまで
+	for i in _spots.size(): for j in i: _dot = minf(_dot, _spots[i].distance_to(_spots[j]) / 2 - 1)
 	_dots.queue_redraw()
 
 # 自分の印の場所: 下の印を隠さないように、少し脇へ寄せる
@@ -142,16 +147,14 @@ func _big() -> Rect2:   # 選んだ印の、大きな名の場所。上、下、
 		var b := Rect2(q + o, Vector2(w, 32)); b.position.x = clampf(b.position.x, room.position.x, room.end.x - w) if absf(o.y) > 20 else b.position.x
 		var hid := float(all.filter(func(m: Vector2) -> bool: return b.grow(4).has_point(m)).size()) + (0 if room.encloses(b) else 100); if hid < least: least = hid; best = b
 	return best
-# 変わらない物: 行ける所の点と、触る操作の「閉じる」
-func _draw_dots() -> void:
-	for q: Vector2 in _spots: Hud.disc(_dots, q, 3.2 * _z(), Color(1, 1, 1, .8))
-	if Controls.touch: var c := _shut_button(); Hud.disc(_dots, c, 42, Color(1, 1, 1, .1)); Hud.ring(_dots, c, 42, Color(1, 1, 1, .45), 2); g.hud.text(_dots, c + Vector2(0, 11), "×", 31, Color(1, 1, 1, .85), true)
+func _draw_dots() -> void: for q: Vector2 in _spots: Hud.disc(_dots, q, _dot, Color(1, 1, 1, .8))
 
 func _draw_hand() -> void:
 	var d := _here(); var face: Vector3 = g.walker.facing if g.on_foot() else -g.bird.basis.z; var on := (_put((d + face.slide(d).normalized() * .02).normalized()) - _put(d)).normalized() * 9 * _z(); var side := on.orthogonal() * .72; var me := _me()
 	var dart := PackedVector2Array([me + on, me - on * .8 + side, me - on * .35, me - on * .8 - side, me + on]); _hand.draw_polyline(dart, Color(DEEP, .8), 4, true); _hand.draw_colored_polygon(dart.slice(0, 4), Color.WHITE); _hand.draw_polyline(dart, Color.WHITE, 1, true)   # 自分: 向きの分かる矢じり
+	if not Controls.pad: var c := _shut_button(); var big := c.y * .7; Hud.disc(_hand, c, big, Color(1, 1, 1, .3 if _shutting() else .1)); Hud.ring(_hand, c, big, Color(1, 1, 1, .45), 2); g.hud.text(_hand, c + Vector2(0, c.y * .18), "×", int(c.y * .52), Color(1, 1, 1, .85), true)
 	if not aimed: return
-	Hud.ring(_hand, _ring, 18 * _z(), Color.WHITE, 2.2)
+	if not _shutting(): Hud.ring(_hand, _ring, 18 * _z(), Color.WHITE, 2.2)
 	if pick >= 0:
 		var b := _big(); _hand.draw_rect(b, Color(DEEP, .85)); g.hud.text(_hand, b.position + Vector2(b.size.x / 2, 23), marks[pick][1], 22, Color.WHITE, true)
 	else: Hud.disc(_hand, at, 2.5, Color.WHITE)
