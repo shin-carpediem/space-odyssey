@@ -35,6 +35,11 @@ static func able() -> bool: return OS.has_feature("web") and JavaScriptBridge.ev
 
 func ready(steps: Array) -> bool: return steps.all(func(s): return _done.has(s[0]))   # もう済んでいるか
 
+# also で頼んだうち、先に要る物を、列の前へ出す。先に並んだ場所の分が多いと、出番に間に合わない
+func hurry(steps: Array) -> void:
+	var names := steps.map(func(s): return s[0]); var mine := func(s): return s[0].trim_suffix(AHEAD) in names
+	_side = _side.filter(mine) + _side.filter(func(s): return not mine.call(s))
+
 # 毎コマ呼ぶ。waiting は始まりの画面か。calm は、支度を重ねてよい時か (空の支度が済み、技も攻めもない)
 func tick(cam: Node3D, waiting: bool, calm: bool, dt: float) -> void:
 	var at := cam.transform; _due -= dt
