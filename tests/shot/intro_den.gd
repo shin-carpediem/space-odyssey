@@ -16,15 +16,23 @@ func one(t: ShotStage, song: String) -> void:
 	var mine := func() -> Array: return g.monsters.list.filter(func(f: Monsters.Foe) -> bool: return f.ward != "" and Music.of(f) == song)
 	var from := Time.get_ticks_msec(); while Time.get_ticks_msec() - from < 90000 and (mine.call().is_empty() or not mine.call()[0].prepared() or not p.settled() or Time.get_ticks_msec() - from < 4000): go.call(steps[0], steps[-1]); await t.frames(1)
 	print("支度 %.1f 秒" % ((Time.get_ticks_msec() - from) / 1000.0)); var f: Monsters.Foe = mine.call()[0]; go.call(steps[0], f.heart()); await t.frames(2); await t.shot(song + "0前"); print("FILM:start")
-	for at: Vector3 in steps: if not g.intro.on: go.call(at, f.heart()); await t.frames(4)
+	for at: Vector3 in steps:
+		if g.intro.on: break
+		go.call(at, f.heart()); await t.frames(4)
 	print("始まり %s 人 %s" % [g.intro.on, g.walker.pos - p.position])
 	if t.arg("FILM") == "1":
-		while g.intro.on: await t.process_frame
-		from = Time.get_ticks_msec(); while Time.get_ticks_msec() - from < 3000: await t.process_frame
-		print("FILM:end"); return
+		var m := g.sound.music; var last := Time.get_ticks_usec(); var beat := 0.0; var worst := 0.0   # 半秒ごとに、場面と曲の秒を比べる。長く止まったコマも書く
+		while g.intro.on:
+			var now := Time.get_ticks_usec(); if now - last > 80000: print("止まり %s %.3f 秒に %.2f 秒" % [song, g.intro.t, (now - last) / 1e6])
+			last = now; var sung := m.opened()
+			if sung >= 0 and g.intro._back < 0: worst = maxf(worst, absf(g.intro.t - sung))
+			if g.intro.t >= beat and g.intro._back < 0: print("拍 %s %.1f: 場面 %.3f 曲 %.3f 秒" % [song, beat, g.intro.t, sung]); beat += .5
+			await t.process_frame
+		print("ずれ %s いちばん大きい所 %.3f 秒" % [song, worst]); from = Time.get_ticks_msec(); while Time.get_ticks_msec() - from < 3000: await t.process_frame
+		print("FILM:end"); g.sound.music._drop(); return
 	var k := 1
 	for s in t.arg("AT", ".5,1.2,2.6,3.55,4.1,4.8,5.6,6.7").split(","):
 		while g.intro.on and g.intro.t < float(s): await t.process_frame
 		t.paused = true; await t.shot("%s%d_%s秒" % [song, k, s]); t.paused = false; k += 1
 	while g.intro.on: await t.process_frame
-	await t.shot(song + "9戻った")
+	await t.shot(song + "9戻った"); g.sound.music._drop()   # 曲が鳴ったまま終わると、片づけ残しの知らせが出る

@@ -12,6 +12,7 @@ const FACE := Vector3(1, 9, -27)   # 輪が向く所。カメラはここから�
 const DARK := .38                  # 場面の間の、部屋の明るさ。輪が、後ろの水晶に埋もれないように
 const PEAK := 5.25; const END := 7.0
 const FROM := Vector3(5, 12.5, 16); const TO := Vector3(-3, 11.5, -11)   # 筒の両端。どちらの口も大きく、まん中へ細くなる。片方だけ細いと、ツノに見える
+const BOW := -13.0                  # 奥の口が、横へずれる隔たり (m)。まっすぐだと、正面から見て的に見える
 const SWIFT := 1.25                # 光が筒を抜けるまでの秒
 var h: Hoops
 var _eye: Transform3D; var _rank := PackedInt32Array(); var _hit := 0; var _order := []; var _room: Array = []; var _g: Game
@@ -35,11 +36,14 @@ func play(t: float, dt: float) -> Array:
 # k 番目に近い輪が、向きはじめる時
 func _when(k: int) -> float: return ONE[k] if k < ONE.size() else lerpf(WAVE.x, WAVE.y - .2, pow(float(k - ONE.size()) / (h.rest.size() - ONE.size()), .8))
 
+# 筒の k (0 奥 〜 1 手前) の所と、そこでの向き。一打のあと bow が 0 から 1 へ上がり、奥ほど横へ曲がる
+static func _pipe(k: float, bow: float) -> Array: var side := (TO - FROM).cross(Vector3.UP).normalized() * BOW * bow; return [FROM.lerp(TO, k) + side * (1 - k) * (1 - k), (TO - FROM - side * 2 * (1 - k)).normalized()]
+
 # 大きい方から k 番目の輪の、筒での所。0 が奥の口、1 が手前の口。一つおきに両端へ分ける
 func _along(k: int) -> float: var off := .5 - .5 * pow(float(k) / (h.rest.size() - 1), .75); return .5 + (off if k % 2 == 0 else -off)
 
 func _turn(t: float, dt: float) -> void:
-	var n := h.rest.size(); var d := (TO - FROM).normalized(); var me := h.heart_ + FACE; var push := d * NEARER * pow(clampf((t - RUSH) / (END - RUSH), 0, 1), 2); h._clock += dt * (1 - smoothstep(WAVE.y, STOP, t))
+	var n := h.rest.size(); var d := (TO - FROM).normalized(); var me := h.heart_ + FACE; var push := d * NEARER * pow(clampf((t - RUSH) / (END - RUSH), 0, 1), 2); var bow := smoothstep(PEAK, 6.1, t); h._clock += dt * (1 - smoothstep(WAVE.y, STOP, t))
 	for k in n:
 		var i: int = _order[k]; var s := t - _when(k); var on := 0.0 if s < 0 else 1 - exp(-s * 6) * cos(s * 10)   # 少し行き過ぎて、止まる
 		var at := h.rest[i] + Vector3(0, .28 * sin(h._clock * .45 + i * 1.7), 0); var own := h.own[i].rotated(Vector3.UP, .22 * sin(h._clock * .2 + i)); var to := (me - at).normalized() * (1.0 if h.own[i].dot(me - at) >= 0 else -1.0)
@@ -47,10 +51,11 @@ func _turn(t: float, dt: float) -> void:
 		if t >= STOP: hot += .4 * exp(-(t - STOP) * 3.5)
 		var r := float(_rank[i]) / (n - 1); var j := mini(int(r * 4), 3); var go := clampf((t - LINE[j] + .02) / .28, 0, 1); go = 1 - pow(1 - go, 3)
 		if go > 0:
-			at = at.lerp(h.heart_ + FROM.lerp(TO, _along(_rank[i])) + push, go); way = way.slerp(d if way.dot(d) >= 0 else -d, go).normalized(); hot = lerpf(hot, .22, go)
-			if t >= PEAK: var late := t - PEAK - _along(_rank[i]) * SWIFT; hot = .06 + (.7 * exp(-late * 6.0) + .1 if late >= 0 else 0.0)   # 走った後ろは、暗く戻る。光ったままだと、正面から見た穴のまん中が、白くつぶれて目玉に見える
+			var u := _along(_rank[i]); var spot := _pipe(u, bow); var face: Vector3 = spot[1]
+			at = at.lerp(h.heart_ + spot[0] + push, go); way = way.slerp(face if way.dot(face) >= 0 else -face, go).normalized(); hot = lerpf(hot, .22, go)
+			if t >= PEAK: var late := t - PEAK - u * SWIFT; hot = .06 if late < 0 else lerpf(lerpf(-.95, .12, smoothstep(.45, .85, u)), .85, exp(-late * 6.0))   # 走った後ろは、奥ほど暗く沈んで (負は、輪そのものを暗くする)、底の見えない穴になる
 		h.at[i] = at; h.face[i] = way; h.heat[i] = hot; h.tone[i] = 0
-	var run := (t - PEAK) / SWIFT; var at_ := h.heart_ + FROM.lerp(TO, run)   # 床にも、走る光が映る。光の輪そのものは、近くでは白い板に見えるので出さない
+	var run := (t - PEAK) / SWIFT; var at_ := h.heart_ + (_pipe(clampf(run, 0, 1), bow)[0] as Vector3)   # 床にも、走る光が映る。光の輪そのものは、近くでは白い板に見えるので出さない
 	h.room_.floor_.set_shader_parameter("bolts", PackedVector4Array([Vector4(at_.x, at_.y, at_.z, float(run >= 0 and run < 1.3)), Vector4.ZERO])); h._draw()
 
 # カメラ [Transform3D, 画角]
@@ -62,8 +67,8 @@ func _camera(t: float) -> Array:
 		return [Transform3D(Basis(_eye.basis.get_rotation_quaternion().slerp(Basis.looking_at(to - eye).get_rotation_quaternion(), smoothstep(0, .3, t))), eye), lerpf(75, 52, smoothstep(0, .5, t))]
 	elif t < LINE[0] - .05: var k := smoothstep(WAVE.x, WAVE.x + 1.2, t); eye = close.lerp(FACE, k); to = front.lerp(Vector3(0, 11.5, 4), k); fov = lerpf(52, 78, k)
 	else:   # 横から筒が並ぶのを見て、一打のあと、手前の口の正面へ回る
-		var k := smoothstep(PEAK + .05, 6.3, t); var d := (TO - FROM).normalized(); var side := Vector3(-15.5, 6, 4); var bend := Vector3(-16, 9.5, -14); var end := TO + d * 12
-		eye = side.lerp(bend, k).lerp(bend.lerp(end, k), k); to = (FROM + TO) / 2; fov = lerpf(80, 62, k)
+		var k := smoothstep(PEAK + .05, 6.3, t); var d := (TO - FROM).normalized(); var side := Vector3(-15.5, 6, 4); var bend := Vector3(-16, 9.5, -14); var end := TO + d * 10 + Vector3(-5, 1.5, 0)   # 口のまん中から外す。正面だと、的に見える
+		eye = side.lerp(bend, k).lerp(bend.lerp(end, k), k); to = ((FROM + TO) / 2).lerp(TO - d * 4, k); fov = lerpf(80, 62, k)
 	return [Transform3D(Basis.looking_at(to - eye), eye), fov]
 
 func finish() -> void:
