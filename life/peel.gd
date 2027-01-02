@@ -215,8 +215,8 @@ class Survey:
 			else: _ok = true; land.reach = (y - 1) * WIDE - 340 - 46   # 体の入る所が開けていれば、行ける所まで進む
 			return false
 		return false
-	# 街、遺構と洞窟と自然遺産、水のそば、えぐれた跡を避ける
+	# 街、遺構と洞窟と自然遺産、水のそば、えぐれた跡、渦の中心のくぼ地を避ける
 	static func open(p: Planet, d: Vector3, h: float) -> bool:
-		return h > p.sea + 4 and p.water(d) < h and not p.in_city(d, 160) and Trench._free(p, d, 60) and p.danger(d) == Vector3.ZERO and p.solid(d) < h + 1 and p.caves.all(func(c): return c.mouth.distance_to(d * p.R) > 220)
+		return h > p.sea + 4 and not Monsters.hollow(p, d) and p.water(d) < h and not p.in_city(d, 160) and Trench._free(p, d, 60) and p.danger(d) == Vector3.ZERO and p.solid(d) < h + 1 and p.caves.all(func(c): return c.mouth.distance_to(d * p.R) > 220)
 	# しばらくして、up に移った人の前に、まだふさわしいか
 	func fits(at: Vector3) -> bool: var q := land.local(at * (p.R + p.height(at))); return absf(q.x) < 170 and q.z > 170 and q.z < 480 and land.pits == p.craters.size()
