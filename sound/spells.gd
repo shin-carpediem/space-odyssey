@@ -1,10 +1,9 @@
 class_name SpellSound extends Node
 # 技の音。技の振り付け (magic/) は、hit で「何が、どこで、どれだけ強く」だけを伝える。左右の位置、遠さ、同時に鳴る数、重なったときの大きさは、すべてここで決める。
-# 音の素は make.py の SPELLS。出口は Spell (default_bus_layout.tres): こもり、石室の響き、山の抑え。技は Cast を通ってから Spell へ出て、鳴る間は曲 (Music) を下げる。PLACE は Spell へじかに出て、曲を下げない
+# 音の素は make.py の SPELLS。出口は Spell (default_bus_layout.tres): こもり、石室の響き、山の抑え。技が鳴る間も、曲 (Music) は下げない
 const LEVEL := 5.0           # 技の全体の大きさ (dB)
 # 技の音と、違う形の数 (make.py の SPELLS と同じ)。1 なら一つきり
 const KINDS := {"cast": 3, "stab": 6, "last_stab": 1, "burst": 3, "crumble": 2, "flurry": 1, "fall": 1, "impact": 1, "pull": 1, "collapse": 1, "gather": 1, "crush": 1, "heave": 1, "squeeze": 3, "rift": 1, "shatter": 1, "swing": 1, "mend_rise": 1, "mend_flock": 2, "mend_set": 4, "mend_end": 1, "circle": 1, "push": 1, "wing": 4, "chime": 1, "chorus": 1, "toll": 1, "quake": 1, "surge": 1, "scrape": 1, "creak": 1, "rime": 1, "strain": 1, "drip": 5}
-const PLACE := ["chime", "chorus", "drip", "scrape", "creak", "rime", "strain"]   # その場所がずっと鳴らしている音は、戦いの間も鳴りやまないので、これで下げると、曲が埋もれたままになる。番人の前ぶれ (scrape から) は、番人の側が曲を下げる
 const MOST := 12             # 技の音が同時に鳴る数の上限
 const COMING := 10.0         # 隕石の唸り (fall) の中で、地に当たる秒。あとは余韻
 const SAME := 3              # 同じ音が重なる数の上限。剣だけは、余韻が短いので 5 まで
@@ -20,7 +19,7 @@ func _init(game: Game) -> void:
 	for n in KINDS: var a: AudioStreamWAV = load("res://sound/spell_%s.wav" % n); _made[n] = Sound.cut(a, KINDS[n]) if KINDS[n] > 1 else a
 	for i in MOST:   # 左右の位置だけを任せ、大きさと遠さは自分で決める
 		var p := AudioStreamPlayer3D.new(); p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED; p.attenuation_filter_db = 0; p.panning_strength = 2.4
-		add_child(p); _shots.append([p, null, Vector3.ZERO, 0.0, "", 0, null])
+		p.bus = &"Spell"; add_child(p); _shots.append([p, null, Vector3.ZERO, 0.0, "", 0, null])
 
 func _process(dt: float) -> void:
 	rest = maxf(rest - dt, 0)
@@ -52,7 +51,7 @@ func _ring(what: String, at: Vector3, on: Node3D, force: float, pitch: float, di
 		slot = free[0] if free else _shots.reduce(func(a, b): return a if a[3] < b[3] or a[3] == b[3] and a[5] < b[5] else b)
 		if not free and slot[3] > force: return
 	_count += 1; slot[1] = on; slot[2] = at; slot[3] = force; slot[4] = what; slot[5] = _count; _place(slot)
-	var p: AudioStreamPlayer3D = slot[0]; p.stop(); p.stream = _made[what]; p.pitch_scale = pitch; p.bus = &"Spell" if what in PLACE else &"Cast"
+	var p: AudioStreamPlayer3D = slot[0]; p.stop(); p.stream = _made[what]; p.pitch_scale = pitch
 	p.volume_db = LEVEL + linear_to_db(force * lerpf(1, .5, smoothstep(40, 900, dist)) / sqrt(1 + same.size() * .6))   # 続けて放っても積み上がらない
 	if slot[6]: slot[6].kill(); slot[6] = null
 	if from > 0: var full := db_to_linear(p.volume_db); p.volume_linear = 0; slot[6] = p.create_tween(); slot[6].tween_property(p, "volume_linear", full, minf(.8, (COMING - from) * .4))

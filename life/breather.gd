@@ -14,7 +14,7 @@ var _sand: CPUParticles3D; var _wind: CPUParticles3D; var _mist: CPUParticles3D 
 var _in: Transform3D                     # 星の座標 → 遺産の節の座標
 
 func _init(game: Game, planet: Planet, c: Cave, key: String) -> void:
-	super(game, planet, c, key); warn_sec = 3 + HOLD; quiet = .2; gone = 6; near = 10
+	super(game, planet, c, key); warn_sec = 3 + HOLD; gone = 6; near = 10
 	var n: MeshInstance3D = c.node; _in = n.transform.affine_inverse(); add_child(hide); hide.transform = transform.affine_inverse() * n.transform
 	hide.mesh = _weave(n.mesh.get_meta("skin")); _lamp = MeshInstance3D.new(); _lamp.mesh = _light(); _air = Shape.shader("shaft", {"way": Wonders.CAVE}); _lamp.material_override = _air; _lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hide.add_child(_lamp)
 	hide.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hide.custom_aabb = AABB(MID - Vector3(12, 8, 4), Vector3(24, 16, 14))
@@ -87,7 +87,7 @@ func soft() -> float: return 1.0 if act == "open" else .4
 func _sound(what: String, force: float, pitch: float) -> void: g.sound.spells.hit(what, cave.node.transform * Vector3(_crest, 7, MID.z), p, force, pitch)
 func enter(what: String) -> void:
 	_sand.emitting = what == "warn"; _wind.emitting = what == "strike"
-	if what == "warn": _crest = clampf((_in * _me).x, MID.x - 5.5, MID.x + 5.5); _sound("pull", .8, .5)   # 立っている人の正面が、いちばん高くふくらむ。あとからは追わない
+	if what == "warn": _crest = clampf((_in * _me).x, MID.x - 5.5, MID.x + 5.5); _sound("pull", 1.5, .93)   # 立っている人の正面が、いちばん高くふくらむ。あとからは追わない
 	if what == "strike": _wind.position.x = _crest; _sound("push", 1.1, .55)
 func wounded() -> void:
 	_sound("crumble", 1.3, .7); g.shake = maxf(g.shake, .8)

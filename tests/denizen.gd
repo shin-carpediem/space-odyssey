@@ -39,11 +39,10 @@ func run() -> void:
 	p.rocks = Footing.new([wall], p.R); check(mo.ahead(hall, look.call(hall), 400) == null and mo.threats(hall).is_empty(), "同じ部屋でも、柱や壁の陰にいれば狙わない"); var side: Vector3 = at.call(9, 5, -18); check(mo.ahead(side, look.call(side), 400) == f, "陰から出れば狙える"); p.rocks.drop(); p.rocks = old; wall.free()
 	var wild := Monsters.Foe.new("懸層岩", hall + (hall - f.heart()).normalized() * 30, n.basis.z); mo.list.append(wild); check(mo.ahead(far, (wild.heart() - far).normalized(), 1000) == wild and mo.threats(far) == [wild], "外を歩く敵の狙い方は変わらない"); mo.list.erase(wild); wild.free()
 	f.asleep = true; check(mo.ahead(hall, look.call(hall), 400) == null, "眠っている間は、照準の印でそこにいると知らせない"); f.asleep = false
-	title = "前ぶれと曲"; var m: Music = g.sound.music; f.asleep = false; f.quiet = .2; var pass_ := func(sec: float) -> void: for i in roundi(sec * 20): mo.tick(p, hall, .05); m.tick(p, hall, true, .05)
-	f._do("warn"); pass_.call(.3); near_eq(m.dip, .2, .01, "前ぶれに入ると、すぐ曲が引く"); pass_.call(f.warn_sec - .5); near_eq(m.dip, .2, .01, "攻めるまで引いたまま"); while f.act == "warn": pass_.call(.05)
-	pass_.call(.1); eq([f.act, m.dip], ["strike", 1.0], "攻めが出ると、すぐ戻る")
-	f._do("warn"); for i in 20: f.stagger(Vector3.ZERO); pass_.call(.3)
-	check(f.act == "warn" and m.dip == 1, "技で前ぶれがやり直しになりつづけても、曲は戻る %.2f" % m.dip); f.quiet = 1; f._do("warn"); pass_.call(.3); eq(m.dip, 1.0, "引かない相手もいる"); f._do("")
+	title = "攻めと曲"; var m: Music = g.sound.music; f.asleep = false; var low := [1.0]; var pass_ := func(sec: float) -> void: for i in roundi(sec * 20): mo.tick(p, hall, .05); m.tick(p, hall, true, .05); low[0] = minf(low[0], m.dip)
+	f._do("warn"); var did := {}; for i in 30: pass_.call(.3); did[f.act] = true
+	check(did.has("warn") and did.has("strike") and did.has("open"), "前ぶれから、攻めて、隙まで %s" % [did.keys()]); f._do("warn"); for i in 20: f.stagger(Vector3.ZERO); pass_.call(.3)
+	eq([f.act, low[0]], ["warn", 1.0], "その間も、技で前ぶれがやり直しになる間も、曲は下がらない"); f._do("")
 	title = "押される"; f.asleep = false; g.walker.vel = Vector3.ZERO; f.push = Vector3(3, 0, 0); f._do("strike"); go.call(hall, .1); check(g.walker.vel.x > 2.9 and g.walker.vel.x < 3.1, "押されるだけ"); g.walker.vel = Vector3.ZERO; go.call(hall, .5); check(g.walker.vel == Vector3.ZERO, "一度の攻めで一度だけ")
 	title = "終わり"; for i in 2: mo.hit_near(f.home, 5, 1e6, 10 + i)
 	eq(f.stage, 3); check(f.dying >= 0, "三段で倒れる"); go.call(hall, 5.5); check(f.last > .95 and not mo.list.has(f), "終わりを見せて消える")
