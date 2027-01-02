@@ -15,5 +15,5 @@ dest_files=["res://.godot/imported/gears_calm.ogg-46e0879b3de689e1c3dd8e6c5dbde5
 loop=true
 loop_offset=1.0
 bpm=60.0
-beat_count=73
+beat_count=61
 bar_beats=4
