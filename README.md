@@ -328,6 +328,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 - 自然遺産の登り下りは `tests/climb.gd` が、一つずつ、ふもとから頂、反対側のふもとまで歩いて調べます (`CLIMB=氷河 tests/run.sh climb` で、選んだ種類や名前だけ)。見た目は `tests/shot/climb.gd` が、ふもと・中腹・頂から撮ります
 - 閉じた場所の中で壁を登れないこと、歩いて立てる床のどこからでも入口へ歩いて戻れることは `tests/indoors.gd` と `tests/indoors_far.gd` が調べます (`CAVE=canyon tests/run.sh indoors` で一か所だけ。`crystal_hall`、`gears`、`lumen`、`遺構` も)。入口をキーの入力だけで出入りできることは `tests/enter.gd`、`tests/enter_far.gd`、`tests/enter_city.gd` が、歩く、走る、斜めから入る、を並べて調べます。技で荒らした入口、野の穴と溝、水から岸、街を、歩きと走りだけで通れることは `tests/onfoot*.gd` が、敵の攻めを歩きか走りだけでよけられることは `tests/evade.gd` と `tests/evade_deep.gd` が調べます (`PLACE=` に同じ名前で一か所だけ)
 - 遺産の立つ面を近づいてから読んでも、足場のない瞬間がないことは、`tests/underfoot.gd` が、鳥の急降下、遺産の上で終えた控えを開いた時、遠くの遺産を技で壊した時、モンスターが遺産の上を歩く時で調べます。読む前に尋ねられたら、その場で読んで答えます
+- 遺構の番人3体の目や紋が光っているかは `tests/shot/run.sh wards 400` で撮って確かめます (暗ければ NG と出ます)。`shaders/ward.gdshader` を変えたら、3体とも見ます
 - 傷ついた巨体が画面をふさぐときの重さは `UNCAP=1 PHONE=1 ARGS='TOUCH=1' tests/shot/run.sh weight` で測ります
 - 滝の見た目は `ARGS='QUICK=1&ONLY=岸,真下' tests/shot/run.sh falls 200` で撮ります (遠く・岸・真下・真上。`VIEW=岸,空` のように、場所を選べます。空・後ろ・街・川もあります)
 - 見た目の確認: `tests/shot/run.sh monsters` で、確認用に書き出したWeb版の中で場面を作り、ブラウザの画面を撮って `build/shot/` に一枚に並べます (撮る内容は `tests/shot/*.gd`)

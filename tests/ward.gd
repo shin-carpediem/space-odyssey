@@ -5,11 +5,18 @@ var p: Planet; var n: Node3D; var w: Ward
 func run() -> void:
 	await boot(); p = planet("地球"); n = p.ruins[0]
 	await land(p, n.position + n.basis.z * 150); g.monsters.wait = 1e9
-	ready(); await chamber()
+	marks(); ready(); await chamber()
 	await casts()
 	await flying()
 	await vanish()
 	for k in Monsters.WARDS: await fight(k)
+
+# 目や紋の光が、あとの「殻の模様」に上書きされて黒くならないか。画面なしでは描けないので、描き方の文のつながりを見る。本当に光っているかは tests/shot/wards.gd
+func marks() -> void:
+	title = "光る所"; var code := FileAccess.get_file_as_string("res://shaders/ward.gdshader"); var i := code.find("if(mark){"); check(i > 0, "目や紋の描き方がある"); var deep := 0
+	for k in range(i, code.length()):
+		if code[k] == "{": deep += 1
+		elif code[k] == "}": deep -= 1; if deep == 0: check(code.substr(k + 1).strip_edges().begins_with("else if(raw)"), "目や紋と、殻の模様は、どちらか一つだけ"); return
 
 # 近づく前の支度が、本物の番人と蔦に使う描き方を、もれなく含むか
 func ready() -> void:
