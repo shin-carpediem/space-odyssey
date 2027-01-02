@@ -4,6 +4,9 @@ const STEP := 1 / 60.0
 var frame := 0
 var p: Planet
 
+# 長いので 3 本に分ける。場所は並びの順に、偶数番目をここ、奇数番目を climb_odd.gd で歩くので、場所を足しても必ずどちらかに入る。climb_wedge.gd は「出っぱりの下」だけ
+func part() -> int: return 0
+
 # 見えている面。立つ面の仕組みとは別に、葉と水を除いたメッシュから直に作る
 func seen_mesh(n: MeshInstance3D) -> TriangleMesh:
 	var am := ArrayMesh.new()
@@ -18,14 +21,15 @@ func run() -> void:
 	var kinds := {}; var walked := 0; var only := OS.get_environment("CLIMB")
 	for n in p.wonders:
 		var kind: String = Wonders.kind_of(n); if only != "" and not kind in only.split(",") and not n.get_meta("name") in only.split(","): continue
-		kinds[kind] = true; walked += 1; title = "%s %s" % [kind, n.get_meta("name")]
+		kinds[kind] = true; if only == "" and p.wonders.find(n) % 2 != part(): continue
+		walked += 1; title = "%s %s" % [kind, n.get_meta("name")]
 		if OS.get_environment("LEDGES") != "1": cross(n, kind, false); cross(n, kind, true); fall(n); ram(n); clear(n)
 		if kind == "滝" and OS.get_environment("LEDGES") != "0": ledges(n)   # 手元では二つに分けて動かせる
-	if only == "": check(kinds.size() == 14 and walked == 24, "すべての種類と場所 (%d 種類、%d か所)" % [kinds.size(), walked])
-	if only == "" or only == "形が変わる": reshape()
-	if only == "" or only == "急に近づく": rush()
-	if only == "" or only == "谷": gorge()
-	if only == "" or only == "出っぱりの下": wedge()
+	if only == "" and part() < 2: check(kinds.size() == 14 and p.wonders.size() == 24 and walked == (24 + 1 - part()) / 2, "すべての種類と場所 (%d 種類、%d か所のうち %d か所)" % [kinds.size(), p.wonders.size(), walked])
+	if only == "" and part() == 0 or only == "形が変わる": reshape()
+	if only == "" and part() == 0 or only == "急に近づく": rush()
+	if only == "" and part() == 0 or only == "谷": gorge()
+	if only == "" and part() == 2 or only == "出っぱりの下": wedge()
 	p.rocks.drop(); p.free()
 
 # 高い所から落ちても、全力で走って飛び出しても、回避で駆け抜けても、面を突き抜けない
