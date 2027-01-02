@@ -77,7 +77,7 @@ func tick(_p: Planet, me: Vector3, dt: float) -> void:
 	var inside := _inside(me)
 	_away = 0.0 if inside else _away + dt
 	if asleep:
-		if inside and gap(me) < near:
+		if inside and not debut and gap(me) < near:
 			_held += dt; if prepared() or _held > LATE: wake()
 	elif _away > AWAY: asleep = true; _do("")
 	elif _away > 0 and act in ["warn", "strike"]: _do("")   # 部屋を出た人は攻めない

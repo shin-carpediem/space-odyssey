@@ -37,6 +37,7 @@ var ward := ""            # 遺構の番人なら、その遺構の鍵。ふつ�
 var home := Vector3.ZERO  # 番人のいる石室の中心。そこから出ない
 var rise := 0.0           # 地の底から立ち上がる巨体なら、立ち上がりきるまでの秒
 var asleep := false       # 番人は、近づかれるか打たれるまで、像のように動かない
+var debut: RefCounted      # 登場の場面 (core/intro.gd) の前で、姿がまだない。その台本。狙えず、技も効かず、目も覚まさない
 var whole := -1          # 無傷の時に当たった技 (何回目に唱えたか)。山の巨体は、その一度では倒れない (Monsters.LEFT)。黒い太陽だけは別
 var poise := 0.0; var down := 0.0   # 巨体は、続けて大きく打たれると体勢を崩す。その残り秒
 var _skel: Skeleton3D
@@ -56,7 +57,7 @@ func _init(k: String, at: Vector3, face: Vector3) -> void:
 
 func big() -> float: return row[4]
 func fierce() -> bool: return giant() and Assault.FIERCE.has(kind)   # 攻める種類か。番兵の姿は、遺構の番人の大きさのときだけ
-func shown(_eye: Vector3) -> bool: return true   # eye から、印を付けて狙ってよいか
+func shown(_eye: Vector3) -> bool: return debut == null   # eye から、印を付けて狙ってよいか
 # 閉じた場所の矢印 (ui/pointer.gd) への口。me (人の足もと、星の座標) と同じ閉じた場所にいるなら、矢印の指す所。ほかは ZERO で、矢印は出ない
 func lead(_me: Vector3) -> Vector3: return Vector3.ZERO
 func in_sight(_eye: Vector3, _at: Vector3) -> bool: return true   # 画面に入っていれば、さえぎられずに見えるか。見えている間は、矢印を消す

@@ -75,7 +75,7 @@ func tick(dt: float) -> void:
 	msgs = msgs.filter(func(m): return m[1] > 0)
 	name_t = maxf(0, name_t - dt)
 	if g.magic.current != _held: name_t = NAMED if _held else 0.0; _held = g.magic.current
-	c.queue_redraw()
+	c.queue_redraw(); book.visible = not g.intro.on
 	if listening or fresh(book, [g.magic.current, g.magic.hush, g.magic.turn, _keys(), get_tree().root.size, get_tree().root.content_scale_factor]):   # 画面の大きさと文字の大きさが変わっても、古い字を残さない
 		book.queue_redraw()
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: touched = true
@@ -163,6 +163,9 @@ func _draw_hud() -> void:
 	if _waiting():
 		c.draw_rect(Rect2(0, sz.y / 2 - 50, sz.x, 84), Color(.02, .02, .08, .7))
 		text(c, Vector2(sz.x / 2, sz.y / 2), "画面に触れて操作を始める" if DisplayServer.is_touchscreen_available() else "画面をクリックして操作を始める", 28, Color.WHITE, true)
+	if g.intro.on:   # 登場の場面の間は、飛ばし方だけを小さく出す
+		if g.intro.skippable(): text(c, Vector2(sz.x / 2, sz.y - 34), Intro.HINT[int(Controls.touch or Controls.phone)], SMALL, Color(1, 1, 1, .9 * smoothstep(Intro.SKIP, Intro.SKIP + .4, g.intro.t)), true)
+		return
 	var me: Vector3 = g.cam.position
 	var walking: bool = g.on_foot()
 	marks.clear()
