@@ -5,7 +5,7 @@ const ORDER := ["万象再生", "巨星隕墜", "光矢奔流", "天断大刃", 
 var f: Monsters.Foe; var c: Cave; var ruin: Node3D; var stand_: Callable; var spot: Vector3
 func places() -> Array: return ["void", "canyon"]
 func eye() -> Vector3: return g.magic._eye()
-func put(q: Vector3) -> void: var d := q.normalized(); g.walker.place(p.position + d * (p.R + p.wade(d, q.length())), g.walker.facing); g.walker.grounded = true; g.walker.dodging = 0; await frames(2)
+func put(q: Vector3) -> void: var d := q.normalized(); g.walker.place(p.position + d * (p.R + p.wade(d, q.length())), g.walker.facing); g.walker.grounded = true; await frames(2)
 func fresh() -> void:
 	f.hp = f.LIFE; f.stage = 0; f.dying = -1; f.hurt = 0; g.magic.chain = 0; g.magic._last = null; g.magic._chain_t = 0; if f is Denizen: f._felt.clear()
 	if f is Umbra: f._ripple = -1

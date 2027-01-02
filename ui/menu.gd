@@ -35,7 +35,6 @@ func open() -> void:
 func close() -> void:
 	visible = false
 	get_tree().paused = false
-	Input.action_release("jump")   # 決定ボタンはジャンプと同じ。戻った途端に跳ばないように
 	g.held = false   # ブラウザはパッドの操作ではマウスを渡さない。それを ESC と取り違えて開き直さないように
 	Controls.grab()
 	if g.progress.save_enabled: Settings.save()
