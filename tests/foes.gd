@@ -48,7 +48,7 @@ func foes() -> void:
 	check(mo.list.is_empty(), "海の上には、規格外の巨体も出ない"); mo.late = null
 	var broad := func(d: Vector3) -> bool:
 		while not mo._scout(earth, d): pass
-		return mo._site != Vector3.ZERO
+		var mid := (d + mo._site * mo._afar / earth.R).normalized(); return mo._site != Vector3.ZERO and Monsters._soaked(earth, mid, mid.cross(d).normalized() * Monsters.SKIRT / earth.R, 0) == 0   # 岸の海に浸かる所は除く
 	var inland := range(40).map(func(i): return meadow(earth, Whorl.at(2.0 - i * .04))).filter(broad); check(not inland.is_empty(), "渦の腕の上に、巨体の裾まで収まる広い陸がある")   # 渦の中心のくぼ地には出ないので、腕を外からたどって探す
 	if inland.is_empty(): return
 	var lone := func(d: Vector3) -> float: return (earth.cities.map(func(c): return c.center) + earth.ruins.map(func(n): return n.position.normalized())).map(func(q): return q.distance_to(d)).min()   # 街と遺構のそばにも立ち上がらないので、いちばん離れた所で
