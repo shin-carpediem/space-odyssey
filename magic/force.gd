@@ -31,13 +31,13 @@ func targets(at: Vector3, r: float) -> Array: return [] if shut else p.things_ne
 
 func dig(at: Vector3, r: float, depth: float) -> void: p.dig(at, r, depth, kept)
 # from から to へ、一直線にえぐる。街、遺構、自然遺産の手前で止まり、海の底と、短い切れはしになる所には刻まない
-func rend(from: Vector3, to: Vector3, half: float, depth: float, hot := false) -> void:
+func rend(from: Vector3, to: Vector3, half: float, depth: float) -> void:
 	if p.sunk((from + to) / 2): return
 	var line := Trench.fit(p, from.normalized(), to.normalized(), half)
-	if not line.is_empty(): Trench.carve(p, line, half, depth, hot)
+	if not line.is_empty(): Trench.carve(p, line, half, depth, false)
 # 自然遺産のような大きな物を、かかった所だけ欠けさせる
 func chip(at: Vector3, r: float) -> void: if p.grand and (not shut or p.gloom_at(at) > 0): p.grand.strike(at, r, spares)
-func wreck(at: Vector3, r: float, mark := Scars.Mark.NONE) -> void: if not shut: p.wreck(at, r, kept, mark)
+func wreck(at: Vector3, r: float, mark: int = Scars.Mark.NONE) -> void: if not shut: p.wreck(at, r, kept, mark)
 
 # 逃げるべき所を告げる。戻り値を calm に渡すと、取り消す
 func warn(up: Vector3, r: float) -> Array:
