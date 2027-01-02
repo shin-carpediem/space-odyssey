@@ -43,7 +43,7 @@ func foes() -> void:
 	for i in 100: mo.clear(); mo.ripe = "懸層岩"; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
 	check(mo.list.is_empty(), "海の上には、ふつうの敵は出ない")
 	var seek := func(): mo.ripe = ""; for i in 70: if mo.ripe == "": mo._ripen(earth, here().normalized())   # 居場所は、何コマかに分けて探す
-	mo.rare = 1.0; mo.wait = 0; seek.call(); check(mo.ripe not in ["", Monsters.VAST], "海のまんなかでは、規格外の巨体を選ばない")
+	mo.rare = 1.0; mo.turf = 0; mo.wait = 0; seek.call(); check(mo.ripe not in ["", Monsters.VAST], "海のまんなかでは、規格外の巨体を選ばない")
 	for i in 100: mo.clear(); mo.late = earth; mo.ripe = Monsters.VAST; mo.wait = -99; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break   # 支度を待たずに出番にする
 	check(mo.list.is_empty(), "海の上には、規格外の巨体も出ない"); mo.late = null
 	await stand(meadow(earth, Planet.latlon(50, 90)) * earth.R); mo.wait = 0; seek.call(); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
@@ -60,7 +60,7 @@ func foes() -> void:
 		for i in 4000: vast.tick(earth, back * -1, .5); for j in 2: if not rim.call([150.0, 400.0][j]): wet[j] += 1   # 海の向こうの人へ向かって歩き続ける
 		check(float_.call() < 40, "歩いた先でも、裾は浮かない (%.0f m。沈めた深さ %.0f m)" % [float_.call(), vast._deep])
 		check(wet[0] == 0 and wet[1] < 40 and vast.pos.distance_to(from) > 200, "海へは入らない (%.0f m 歩き、4000 回のうち、150 m 先が海だったのは %d 回、裾に近い 400 m 先は %d 回)" % [vast.pos.distance_to(from), wet[0], wet[1]])
-	mo.rare = 0; mo.clear()
+	mo.rare = 0; mo.turf = .5; mo.clear()
 	mo.clear(); await stand(back)
 	mo.wait = 1e9; mo.clear()
 	mo.clear(); await secs(3); var rock := await foe(Monsters.KINDS.keys().filter(func(n): return Monsters.KINDS[n][1] == "shroud")[0], 260); near_eq(rock.tall, 5.527, .01, "垂れる岩の層の背丈は変わらない")
