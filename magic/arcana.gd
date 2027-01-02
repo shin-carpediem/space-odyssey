@@ -128,7 +128,6 @@ func _floor(s: Stage, at: Vector3) -> Vector3:
 # 星の座標の at から、真下の床。far より下なら、そこまで
 static func _bed(p: Planet, at: Vector3, far: float) -> Vector3: var up := at.normalized(); return up * maxf(at.length() - p.rocks.reach(at, -up, far), p.R + p.open_ground(up))
 
-func _normal(s: Stage) -> Vector3: return (s.basis.inverse() * s.p.normal_at(s.position.normalized())).normalized() if s.p else Vector3.UP
 func _shake(v: float) -> void: g.shake = maxf(g.shake, minf(v * .5, .9))   # 揺れは控えめに。大きく長く揺れると目が疲れる
 static func _disk(r: float) -> Vector3: return Vector3(0, 0, sqrt(randf()) * r).rotated(Vector3.UP, randf() * TAU)
 

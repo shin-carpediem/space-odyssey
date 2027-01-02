@@ -47,13 +47,6 @@ static func skin(m: Material, kind: int) -> Material:
 		m.set_meta(k, o)
 	return m.get_meta(k)
 
-static var _two: Shader
-static func two_sided(m: ShaderMaterial) -> void:
-	if _two == null:
-		_two = Shader.new()
-		_two.code = m.shader.code.replace("render_mode cull_back;", "render_mode cull_disabled;").replace('#include "', '#include "res://shaders/')
-	m.shader = _two
-
 static func glass(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c; m.metallic = .3; m.roughness = .08

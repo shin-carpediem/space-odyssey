@@ -390,35 +390,17 @@ static func _asteroid() -> ArrayMesh:
 
 # 補助の技の合図: 足もとに陣が開き、輪が広がり、光の粒が散って、あたりを照らす
 # --- 光と煙 --- 位置は親のローカル座標
-static func _glow(mesh: Mesh, col: Color, alpha: float) -> MeshInstance3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true
-	m.albedo_color = Color(col, alpha)
-	var n := MeshInstance3D.new()
-	n.mesh = mesh; n.material_override = m
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return n
-
-static func _fade(n: MeshInstance3D, a: float) -> void:
-	if n.material_override is ShaderMaterial: Fx.put(n, "fade", a)
-	else: n.material_override.albedo_color.a = a
-
-static func _flash(to: Node3D, at: Vector3, col: Color, r: float, sec: float) -> void:
-	_swell(to, _glow(Shape.ball(1, 2, 40), col, 1), at, Basis(), r, sec, maxf(Settings.flash, .15))
-
 static func _ring(to: Node3D, at: Vector3, col: Color, r: float, sec: float) -> void:
 	var o := TorusMesh.new(); o.inner_radius = .9; o.outer_radius = 1; o.rings = 64
 	var up := at.normalized() if at.length() > 1 else Vector3(.2, 1, .1).normalized()
 	var n := MeshInstance3D.new(); n.mesh = o; n.material_override = Shape.shader("flash", {"col": col}); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_swell(to, n, at, Basis(Quaternion(Vector3.UP, up)), r, sec)
 
-static func _swell(to: Node3D, n: MeshInstance3D, at: Vector3, b: Basis, r: float, sec: float, bright := 1.0) -> void:
+static func _swell(to: Node3D, n: MeshInstance3D, at: Vector3, b: Basis, r: float, sec: float) -> void:
 	to.add_child(n)
 	n.position = at
 	var t := n.create_tween()
-	t.tween_method(func(k): n.basis = b.scaled(Vector3.ONE * r * k); _fade(n, pow(1 - k, 1.5) * bright), .02, 1.0, sec).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_method(func(k): n.basis = b.scaled(Vector3.ONE * r * k); Fx.put(n, "fade", pow(1 - k, 1.5)), .02, 1.0, sec).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	t.tween_callback(n.queue_free)
 
 static func _dust(to: Node3D, at: Vector3, col: Color, n: int, speed: float, sec: float, big := 1.0) -> void:
