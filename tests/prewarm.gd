@@ -61,6 +61,11 @@ func run() -> void:
 		for m: Mesh in [Fx._keep("crumb", Clods._crumb), Fx._keep("clod", Clods._clod)]: var q := MeshInstance3D.new(); q.mesh = m; q.material_override = Shape.shader("clod"); n.add_child(q)
 		return n
 	var mixed := Node3D.new(); Prewarm.steps(two).back()[1].call(mixed); check(Prewarm._drawn(mixed).filter(func(n): return n.layers).size() == 2 and Prewarm.steps(two).size() == 3, "頂点の並びが違えば、同じ描き方でも両方を描く"); mixed.free()
+	var apart := Prewarm.new(); apart._wait = 0; apart.also([["並びの違う二つ", func(to: Node3D): to.add_child(two.call())]]); while not apart._root: apart.tick(g.cam, false, true, dt); await process_frame
+	check(apart._more.size() == 1 and not apart._done.has("並びの違う二つ"), "並びの違う物は、コマを分けて一つずつ描く"); for i in Prewarm.APART + 1: apart.tick(g.cam, false, true, dt)
+	check(apart._more.is_empty() and apart._done.has("並びの違う二つ"), "みな描いてから、済んだことにする"); apart._root.free()
+	apart = Prewarm.new(); var both := Prewarm.steps(two); apart._skip(both); eq(both.filter(func(s): return not apart._done.has(s[0])).map(func(s): return s[0].get_slice(" ", s[0].get_slice_count(" ") - 1)).filter(func(k): return k == "色"), [], "裏で組み立てるなら、色の分は省く"); check(not apart.ready(both), "奥行きと一緒に描く分は残る")
+	apart._done.clear(); apart._skip(Volley.steps().filter(func(s): return s[0].ends_with(" 色"))); check(apart._done.is_empty(), "色の分しかない物は、省かない")
 	check(not with.call("霜鉱蛇", "%x" % Shape.shader("bits").shader.code.hash()).is_empty(), "土地の姿は、体に付くものも支度する")
 	title = "次に出る種類"
 	var mo := g.monsters
