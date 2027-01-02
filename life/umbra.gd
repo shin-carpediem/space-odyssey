@@ -40,7 +40,7 @@ func _line() -> float: return _from + _way * lerpf(RED.x, RED.y, smoothstep(0, 1
 
 # --- 動き ---
 func enter(what: String) -> void:
-	if what == "warn": _from = _bearing(_me); _way = -1.0 if randf() < .5 else 1.0; g.sound.spells.hit("pull", home, p, 1.7, .8)
+	if what == "warn": _from = _bearing(_me); _way = -1.0 if randf() < .5 else 1.0; g.sound.spells.warn("pull", home, p, 8.0)
 	if what == "strike": g.sound.spells.hit("push", home, p, .8, .4)
 func absorbed(_at: Vector3) -> void:   # 技を吸った。面に波紋が広がり、部屋の光が、ひととき沈む
 	_ripple = 0; _touch = (basis.inverse() * (_me - home)).rotated(Vector3.UP, -_face).normalized(); _dim = 1; g.sound.spells.hit("pull", home, p, .5, 1.6)

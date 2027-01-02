@@ -87,7 +87,7 @@ func soft() -> float: return 1.0 if act == "open" else .4
 func _sound(what: String, force: float, pitch: float) -> void: g.sound.spells.hit(what, cave.node.transform * Vector3(_crest, 7, MID.z), p, force, pitch)
 func enter(what: String) -> void:
 	_sand.emitting = what == "warn"; _wind.emitting = what == "strike"
-	if what == "warn": _crest = clampf((_in * _me).x, MID.x - 5.5, MID.x + 5.5); _sound("pull", 1.5, .93)   # 立っている人の正面が、いちばん高くふくらむ。あとからは追わない
+	if what == "warn": _crest = clampf((_in * _me).x, MID.x - 5.5, MID.x + 5.5); g.sound.spells.warn("pull", cave.node.transform * Vector3(_crest, 7, MID.z), p, 6.0, .93)   # 立っている人の正面が、いちばん高くふくらむ。あとからは追わない
 	if what == "strike": _wind.position.x = _crest; _sound("push", 1.1, .55)
 func wounded() -> void:
 	_sound("crumble", 1.3, .7); g.shake = maxf(g.shake, .8)

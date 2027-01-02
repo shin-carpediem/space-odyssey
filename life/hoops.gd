@@ -123,7 +123,7 @@ func enter(what: String) -> void:
 		"wake": _sort(); _ring(heart_ + Vector3.UP * 12, .5, .5)
 		"warn":
 			_still(); turn += 1; move = ["barrel", ["drop", "barrel"][turn % 2], ["twin", "drop"][turn % 2], "barrel"][stage]; guns.clear(); drops.clear(); warn_sec = 3.4 if move != "drop" else 3.8; strike_sec = 1.7 if move == "barrel" else 1.7 + SECOND if move == "twin" else FALL + STEP * DROPS + .5
-			_sort(); if g: g.sound.spells.hit("strain", back * (heart_ + Vector3.UP * 12), p, 1.0, 3.4 / warn_sec)   # 長い前ぶれでは、低く長く
+			_sort(); if g: g.sound.spells.warn("strain", back * (heart_ + Vector3.UP * 12), p, 1.3, 3.4 / warn_sec)   # 長い前ぶれでは、低く長く
 		"open": _still()
 		"": _still(); guns.clear(); drops.clear(); move = ""
 func _still() -> void:

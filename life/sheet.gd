@@ -39,7 +39,7 @@ func enter(what: String) -> void:
 	_was = [pitch, creases[2].z if creases else 0.0]; _hit = false; _mark.visible = what == "warn" or what == "strike"
 	match what:
 		"wake": _sound("swing", .3, .6); rest_sec = RISE + STEP
-		"warn": _settle(); _was = [pitch, creases[2].z]; _sound("squeeze", 1.1, 1.5)
+		"warn": _settle(); _was = [pitch, creases[2].z]; g.sound.spells.warn("squeeze", transform * (edge + Vector3.UP), p, 6.0, 1.5)
 		"": _walked = -1; rest_sec = RISE + STEP * (1 + randi() % 2)
 	if asleep and what == "": _stand()
 

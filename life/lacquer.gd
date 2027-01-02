@@ -66,7 +66,7 @@ func enter(what: String) -> void:
 	match what:
 		"wake": aim -= PI; _flip = PI; _sound("push", .8, 1.5)
 		"warn":
-			turn += 1; var far := Vector2(_me.x, _me.z).length(); move = "spin" if turn % 2 == 0 and far < OUT + 4 else "sweep"; strike_sec = WAIT + SWEEP + .3 if move == "sweep" else 1.7; aim = atan2(_me.x, _me.z); _spun = 0; _flip = 0; _sound("gather", .8, 1.3)
+			turn += 1; var far := Vector2(_me.x, _me.z).length(); move = "spin" if turn % 2 == 0 and far < OUT + 4 else "sweep"; strike_sec = WAIT + SWEEP + .3 if move == "sweep" else 1.7; aim = atan2(_me.x, _me.z); _spun = 0; _flip = 0; g.sound.spells.warn("gather", back * (_along() * 15), p, 5.0, 1.3)
 			if move == "sweep": _way2 = -_way2; for q in [["band", Vector4(sin(aim), cos(aim), ZONE, LONG)], ["ring", Vector4.ZERO]]: floor_.set_shader_parameter(q[0], q[1])
 			else: floor_.set_shader_parameter("band", Vector4.ZERO); floor_.set_shader_parameter("ring", Vector4(NEAR_IN, OUT, 0, 0))
 		"strike": _sound("push" if move == "sweep" else "swing", 1.0, 1.9 if move == "sweep" else .7)
