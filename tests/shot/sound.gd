@@ -4,7 +4,7 @@ extends "res://tests/play.gd"
 #   --headless だけだと音が約 0.09 秒刻みでしか出始めず、足音の間が狂って録れるので、本物の出力 (Mac は CoreAudio) を使う。スピーカーには出ない
 #   GUST: 風の波のどこから録るか。前後を同じ風で比べるため、鳴っている音も決まった所から始める。13738.8 なら、14 秒後から、いちばん長い 18.5 秒の凪に入る
 #   ONLY: まわりの音のうち、その一つ (wind_low など。, で並べてもよい) だけを録る。どの音が元かを探すため
-#   SCENE: start (始まりから8秒を10回、start_0〜9.wav) startlong (始まりから75秒) meadow forest shore city (街の通り) rain gale step_grass step_soil step_stone step_snow step_water hall space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい) spells (九つの技を順に) mend (森を壊して元へ戻す。見た目の節目も書く) barrage (嵐の岸を走りながら技を連発) beaten (閉じた場所の相手を倒してから、まわりの音が戻るまで。PLACE=stone や canyon など、曲の名で場所を選ぶ)
+#   SCENE: start (始まりから8秒を10回、start_0〜9.wav) startlong (始まりから75秒) meadow forest shore city (街の通り) rain gale step_grass step_soil step_stone step_snow step_water hall space transit falls (滝つぼを走る) loud (嵐の岸を走る。いちばんうるさい) spells (九つの技を順に) mend (森を壊して元へ戻す。見た目の節目も書く) barrage (嵐の岸を走りながら技を連発) beaten (閉じた場所へ歩いて入り、出会い、倒し、音が戻り、歩いて出るまで。PLACE=stone や canyon など、曲の名で場所を選ぶ)
 var out := OS.get_environment("OUT")
 var earth: Planet
 var rec := AudioEffectRecord.new()
@@ -38,6 +38,15 @@ func cast(n: String) -> void:
 func down(p: Planet, d: Vector3) -> void:   # 地面に立つ
 	g.mode = g.Mode.FLY; await fly_at(p, d, 30); g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK; await stand(d * p.R)
 
+# 閉じた場所の道なりに、歩いて入る、出る
+var ruin: Node3D; var cave: Cave; var outdoor: Vector3
+func walk(inward: bool, done: Callable) -> void:
+	press(KEY_W, true); var t := Time.get_ticks_msec()
+	while not done.call() and Time.get_ticks_msec() - t < 40000:
+		var me := g.walker.pos - earth.position; var deep := -1.0 if ruin else cave.into(me); var to := ruin.position if ruin and inward else outdoor if ruin or not inward and deep < 6 else cave.along(maxf(deep, 0) + (5 if inward else -5))
+		g.walker.facing = (to - me).slide(me.normalized()).normalized(); await process_frame
+	press(KEY_W, false)
+
 func run() -> void:
 	var scene := OS.get_environment("SCENE"); Settings.volume = float(OS.get_environment("VOL")) if OS.has_environment("VOL") else .5
 	AudioServer.add_bus_effect(0, rec)   # 抑えのあとを録る。音量のつまみは録りのあとに効くので、書くときに掛ける
@@ -64,10 +73,10 @@ func run() -> void:
 		AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Out"), true)   # 足音だけを測る
 	elif scene == "hall": var n: Node3D = earth.ruins[0]; await down(earth, n.position.normalized()); await stand(n.position + n.basis.z * 90); g.walker.facing = -n.basis.z
 	elif scene == "beaten":
-		var song := OS.get_environment("PLACE"); var at: Vector3; var off: Vector3; var halls := Music.GUARD.values()
-		if song in halls: var n: Node3D = earth.ruins[range(3).filter(func(i: int) -> bool: return Music.GUARD[Monsters.guard(earth, i)] == song)[0]]; off = n.basis.z; at = n.position + off * 20
-		else: var c: Cave = earth.dwellers.filter(func(d: Array) -> bool: return d[0].song == song)[0][0]; var all := 0.0; for k in c.path.size() - 1: all += c._at(k).distance_to(c._at(k + 1)); at = c.along(all - 12); off = c.along(all - 20) - at
-		var mouth := at + off * 4; await down(earth, mouth.normalized()); await secs(2); g.walker.place(earth.position + at.normalized() * (earth.R + earth.wade(at.normalized(), at.length())), off); g.walker.grounded = true; g.walker.facing = off.slide(at.normalized()).normalized()
+		var song := OS.get_environment("PLACE"); var halls := Music.GUARD.values(); var door := Transform3D()   # 入口のまん中と、外への向き
+		if song in halls: ruin = earth.ruins[range(3).filter(func(i: int) -> bool: return Music.GUARD[Monsters.guard(earth, i)] == song)[0]]; door = Transform3D(Basis(), ruin.position + ruin.basis.z * Planet.HALL); door.basis.z = ruin.basis.z
+		else: cave = earth.dwellers.filter(func(d: Array) -> bool: return d[0].song == song)[0][0]; door.origin = cave.mouth; door.basis.z = cave.out
+		await down(earth, (door.origin + door.basis.z * 22).normalized()); outdoor = door.origin + door.basis.z * 45
 	elif scene == "space": await fly_at(earth, Vector3(-1, .2, .3), earth.R * 2)
 	elif scene == "transit": await land(earth, eco.call(Planet.Eco.FOREST, .4))
 	if scene == "rain": g.heavens.weather = false; g.heavens.rain = 1
@@ -102,19 +111,19 @@ func run() -> void:
 			await gaze(); tape(0); press(KEY_W, true); press(KEY_SHIFT, true)
 			for i in 32: cast(["万剣降臨", "光矢奔流", "暗黒太陽崩壊", "次元断裂", "天断大刃", "千樹縛鎖", "岩塊崩落", "巨星隕墜"][i % 8]); await secs(.5)
 		"beaten":
-			var all := func() -> Array: return g.monsters.list.filter(func(q: Monsters.Foe) -> bool: return q.ward != "" and q.pos.distance_to(g.walker.pos - earth.position) < 90)
-			while all.call().is_empty() or g.sound.music.level < .9: await process_frame
-			var f: Monsters.Foe = all.call()[0]; var hall := f is Ward; f.asleep = false
+			var mo := g.monsters; var m := g.sound.music; var me := func() -> Vector3: return g.walker.pos - earth.position
+			tape(0); mark("外"); await secs(4); mark("歩いて入る"); await walk(true, func() -> bool: return mo.facing != null or earth.gloom_at(me.call()) > (.2 if ruin else .95))
+			mark("出会う前"); await secs(8); mark("近づく"); await walk(true, func() -> bool: return mo.facing != null)
+			mark("出会い"); var f: Monsters.Foe = mo.facing; f.asleep = false
 			if f is Ward: f.slam = 1e9; f.moves = 1
-			else: f.act = ""; f.rest_sec = 1e9   # 攻めずに、戦いの曲だけを鳴らす
-			await secs(6); g.sound._t = 13; tape(0); mark("戦い"); await secs(6); mark("倒す")
+			else: f.act = ""; f.rest_sec = 1e9   # 攻めずに、曲だけを鳴らす
+			await secs(8); mark("倒す")
 			if f is Ward: f._die()
 			else: f.stage = 3; f.hp = 0; f.dying = 0; f.wounded()
-			while g.sound.music.still() < 0: await process_frame
-			mark("曲が消える"); press(KEY_W, true); await secs(1.2); press(KEY_W, false); while g.sound.music.still() < Sound.PAUSE: await process_frame
-			mark("音が戻りはじめる"); while g.sound.music.still() < Sound.PAUSE + Sound.RETURN: await process_frame
-			mark("戻りきる"); await secs(7)
-			if hall: mark("外へ歩く"); press(KEY_W, true); await secs(9); press(KEY_W, false); await secs(3)
+			while m.still() < 0: await process_frame
+			mark("曲が消える"); while m.still() < Sound.PAUSE: await process_frame
+			mark("音が戻りはじめる"); while m.still() < Sound.PAUSE + Sound.RETURN: await process_frame
+			mark("戻りきる"); await secs(8); mark("歩いて出る"); await walk(false, func() -> bool: return me.call().distance_to(outdoor) < 20); mark("外 (あと)"); await secs(5)
 		"hall":
 			tape(0); mark("参道を歩く"); press(KEY_W, true); await secs(8.5); mark("石室の中"); await secs(3); press(KEY_W, false); mark("立ち止まる"); await secs(4)
 		"transit":

@@ -132,8 +132,10 @@ func falls() -> void:
 
 func hall() -> void:
 	title = "石室"
-	var n: Node3D = earth.ruins[0]; await stand(n.position + n.basis.z * 14); await settle(8)
-	for v in g.sound.voices: check(level(v) < .002, "外の音が消える " + v)
+	var n: Node3D = earth.ruins[0]; var m := g.sound.music; await stand(n.position + n.basis.z * 33); var jump := await settle(8)
+	check(m.level == 0 and m.still() >= 99 and g.sound._hall > .2, "出会うまで、曲は鳴らない"); check(Sound.SHARED.any(func(v: String) -> bool: return level(v) > .01) and jump < .03, "外の音が聞こえる")
+	await stand(n.position + n.basis.z * 14); check(await real(func(): return m.level == 1), "番人に出会えば、曲が鳴る"); await settle(10)
+	for v in g.sound.voices: check(level(v) < .002, "曲の間は、外の音が消える " + v)
 	var echo: AudioEffectReverb = AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Step"), 1)
 	check(echo.wet > .25, "足音が響く %.2f" % echo.wet); eq(Sound.surface(earth, g.walker.pos - earth.position), "stone", "石の床")
 	await stand(meadow(earth, Planet.latlon(50, 60))); await settle(5); check(echo.wet < .01, "外へ出れば響かない")
