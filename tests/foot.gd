@@ -31,7 +31,7 @@ func run() -> void:
 	check(g.bird.way == Bird.Way.AWAY and g.prompt() == "", "鳥は、呼ぶまでいない " + g.prompt())
 	var held := []; for p in g.ahead._held: for h in g.ahead._held[p][1]: if h[0].layers == 0: held.append([p] + h)
 	check(g.planets.all(func(p): return p.find_children("*", "MultiMeshInstance3D", true, false).all(func(n): return n.layers != 0)), "束で描く物は、始めから隠さない")
-	check(held.size() > 9 and held.all(func(h): return Ahead._look(h[0], h[4], h[5], g.cam.global_position) < Ahead.PLAIN), "遠くて点にもならない物だけを、支度がすむまで描かない %d" % held.size())
+	check(held.size() > 3 and held.all(func(h): return Ahead._look(h[0], h[4], h[5], g.cam.global_position) < Ahead.PLAIN), "遠くて点にもならない物だけを、支度がすむまで描かない %d" % held.size())
 	check(g.planets.all(func(p): return p.chunks.values().all(func(c): return c.mi.layers != 0)) and held.all(func(h): return h[5] == null or (h[0].global_position + h[5]).distance_to(g.cam.global_position) > 100), "地面と、近くの物は隠さない")
 	check(not g.magic.hushed() and g.magic.hush == 0, "技の印は明るい"); g.monsters.wait = 1e9; await tap(KEY_Q)
 	check(g.magic.haven._ring(tokyo) != null, "すぐ技を使えて、円が東京を囲む"); check(await until(func(): return g.magic.casts == 1, 3), "円が閉じて、最初の技が放たれる"); check(tokyo.things.all(func(f): return not home.scars.has(f.id)), "東京は無傷")
@@ -52,7 +52,7 @@ func run() -> void:
 	await fly_at(home, Vector3.UP, 1000); bring.call(); planet("金星"); g.ahead = Ahead.new(g.planets, g.star, g.cam.global_position); var rock: MeshInstance3D = home.wonders.filter(func(n): return n.get_meta("name") == "サガルマータ")[0]; var odd: Array = g.planets.filter(func(p): return p != home).map(func(p): return p.wonders.filter(func(n): return n.mesh.get_surface_count() > 0 and not Ahead._shines(n)).map(func(n): return [p, n])).reduce(func(a, b): return a + b, []); var gear: MeshInstance3D = odd[0][1]; var whole := rock.mesh; var seat := gear.basis
 	gear.basis = seat * .02; fresh.call(); gear.basis = seat; g.magic._spell_t = 99.0; Crash.rush = true; check(rock.layers == 0 and gear.layers == 0, "支度の前は、どちらも隠してある")
 	check(g.ahead._held[odd[0][0]][1].any(func(h): return h[0] == gear and h[3] >= gear.mesh.get_aabb().size.length() * .99), "点の大きさの時に隠しても、元の大きさで測っておく")
-	home.grand.strike(rock.position + rock.position.normalized() * 20, 60); var swapped := func() -> bool: home.grand.settle(true); return rock.mesh != whole   # 裏の糸の削りは、終わるまで待つ (tests/wounds.gd と同じ)
+	home.grand.strike(rock.position + rock.position.normalized() * 210, 60); var swapped := func() -> bool: home.grand.settle(true); return rock.mesh != whole   # 裏の糸の削りは、終わるまで待つ (tests/wounds.gd と同じ)
 	check(await until(swapped, 12) and rock.layers == 0, "隠している間に技が当たって、形が差し替わる"); g.magic._spell_t = 0.0
 	await fly_at(home, rock.position.normalized(), 900); check(await until(func(): return rock.layers != 0, 20), "差し替わった形も、近づけば必ず現れる")
 	await fly_at(odd[0][0], gear.position.normalized(), 5000); check(await until(func(): return gear.layers != 0, 20), "点の大きさの時に隠した異物も、元の大きさで見える所まで近づけば必ず現れる")

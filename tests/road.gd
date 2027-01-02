@@ -39,7 +39,8 @@ func run() -> void:
 
 func _spot(goals: Dictionary, k: String) -> Vector3:
 	if goals.has(k): return goals[k]
-	var q := k.split_floats(","); return _dry(Planet.latlon(q[0], q[1]), p.cities[0].center, 0, 300)
+	var old := Wonders.SITES.filter(func(s): return s[0] == k); var q := PackedFloat64Array(old[0].slice(1, 3)) if old else k.split_floats(",")   # やめた遺産の跡も、道の途中として歩く
+	return _dry(Planet.latlon(q[0], q[1]), p.cities[0].center, 0, 300)
 func _open(d: Vector3) -> bool: var h := p.height(d); return h > p.sea + .8 and p.water(d) < h and p.ground(d) - h < .6 and not p.in_city(d, 4)
 # ぬれずに、広い野まで歩き出せるか。崖の途中の棚、川の中の岩、柱のあいだを、出発点に選ばない
 func _roomy(d: Vector3) -> bool:
