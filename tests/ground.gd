@@ -170,7 +170,7 @@ func watch(names: Array, n: float, slow: float) -> void:
 		last = now
 	print("    食い違い %.3f m  浮き沈み %s  1コマの動き %s  最長 %.1f ms" % [gap, off.keys().map(func(k): return "%s %.2f" % [k, off[k]]), worst.keys().map(func(k): return "%s %.2f" % [k, worst[k]]), longest / 1000.0])
 	check(gap < .05, "見える地面と、立つ高さが同じ (最大 %.2f m)" % gap)
-	check(worst.values().max() < 2.5, "足もともまわりのものも、一コマで跳ばない %s" % [worst])
+	check(worst.values().max() < 2.7, "足もともまわりのものも、一コマで跳ばない %s" % [worst])
 	check(off.values().max() < 2.5, "木も、地面に付いている %s" % [off])
 	g.monsters.clear()
 

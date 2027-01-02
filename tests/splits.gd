@@ -14,11 +14,13 @@ func woods() -> void:
 	for f: Fragile in [tree, rock]: check(st.upper(f) != f.mesh() and st.upper(f).get_aabb().position.y > f.mesh().get_aabb().position.y + .1 and st.form(f.mesh()).low.get_aabb().size.y < f.mesh().get_aabb().size.y * .95, "下が残り、上が離れる")
 	var made := st.form(tree.mesh()); var whole := volume(tree.mesh()); check(absf(volume(made.low) + volume(made.top) - whole) < absf(whole) * .05, "折れた下と上を合わせると、元の幹になる %.3f + %.3f / %.3f" % [volume(made.low), volume(made.top), whole])
 	var k := tree.at.basis.get_scale().y; check(made.high * k < 2.0 and made.low.get_aabb().end.y > made.high * 1.03 and made.low.get_aabb().end.y * k < 3.2, "人の背ほどまでの低い所で折れ、裂けた繊維が立つ %.2f〜%.2f" % [made.high * k, made.low.get_aabb().end.y * k])
-	await stand(tree.pos() + tree.pos().cross(Vector3.UP).normalized() * 12); await look(tree.pos() + tree.pos().normalized() * (Walker.EYE + .25)); await cast("天断大刃")   # わずかに見上げて、溝が木の根もとを通らない所へ放つ
+	var up := tree.pos().normalized(); var side := up.cross(Vector3.UP).normalized(); var rise := func(d: Vector3) -> float: return [10, 20, 40].map(func(k): return earth.height((tree.pos() - d * k).normalized())).max()
+	side = range(12).map(func(i): return side.rotated(up, i * TAU / 12)).reduce(func(a, b): return a if rise.call(a) < rise.call(b) else b)   # 木の先がいちばん低くなる側から。先が上り坂だと、そこへ当たって溝が木の根もとを通る
+	await stand(tree.pos() + side * 12); await look(tree.pos() + tree.pos().normalized() * (Walker.EYE + .25)); await cast("天断大刃")   # わずかに見上げて、溝が木の根もとを通らない所へ放つ
 	check(await until(func(): return broken(tree), 5), "木が折れる"); await secs(3)
 	check(not tree.shown and st.standing.has(tree.id), "根もとは立ったまま残る"); check(earth.things_near(here(), 1500).all(func(f): return not f.land or st.standing.has(f.id) == (broken(f) and not earth._cleared(f))), "根もとが見えるのは、折れた木と割れた岩だけ")
 	var grass := earth.plants[0]; check(await until(func(): return grass.get_shader_parameter("mess_n") == earth.scars.wrecks[earth._crater_key()].size(), 2) and Vector3(grass.get_shader_parameter("mess")[0].x, grass.get_shader_parameter("mess")[0].y, grass.get_shader_parameter("mess")[0].z).distance_to(tree.pos() + earth.position) < 80, "壊した跡の草花が低く寝る")
-	m._break(earth, [rock], false, rock.pos() + rock.pos().normalized(), 20); check(broken(rock) and st.standing.has(rock.id), "割れた岩が残る")
+	rock = all.filter(func(f): return f.kind == Fragile.ROCK and not broken(f) and not earth._cleared(f))[0]; m._break(earth, [rock], false, rock.pos() + rock.pos().normalized(), 20); check(broken(rock) and st.standing.has(rock.id), "割れた岩が残る")
 	await cast("万象再生"); check(not broken(tree) and st.standing.has(tree.id), "戻るまでは、根もとが残る"); check(await until(func(): return earth.reborn == null, 20) and tree.shown and st.standing.is_empty(), "木が戻り、根もとは消える %d" % st.standing.size())
 	check(await until(func(): return grass.get_shader_parameter("mess_n") == 0, 5), "草花も戻る")
 	earth.set_broken(tree, true); earth.dig(tree.pos(), 30, 9); await until(earth.still, 6); await frames(30); check(not st.standing.has(tree.id), "えぐれた跡には、根もとも残らない")
