@@ -97,7 +97,7 @@ func stand(pos: Vector3) -> void:
 func look(pos: Vector3) -> void:
 	var me: Vector3 = g.walker.pos - g.near.position
 	var up := me.normalized()
-	var to := pos - me - up * 1.75
+	var to := pos - me - up * g.walker.tall
 	g.walker.facing = to.slide(up).normalized()
 	g.walker.pitch = clampf(asin(to.normalized().dot(up)), -1.4, 1.4)
 	await frames(1)
