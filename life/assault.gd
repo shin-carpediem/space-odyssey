@@ -34,7 +34,7 @@ static func _near(g: Game, p: Planet, at: Vector3, r: float) -> bool:   # 坂で
 # 岩の層の攻めに当たった。倒れはしないが、from から外へ軽く押される。水、街、穴、崖、岩へ向くなら、脇へそらす。どこも塞がっていれば、揺れるだけ
 static func _nudge(g: Game, p: Planet, from: Vector3) -> void:
 	var w := g.walker
-	if not w.grounded or w.grip: return
+	if not w.grounded or w.grip or g.intro.safe(): return
 	var at := w.pos - p.position; var up := at.normalized(); var out := (at - from).slide(up); out = out.normalized() if out.length() > .5 else w.facing
 	for a: float in [0, .7, -.7, 1.5, -1.5]:
 		var way := out.rotated(up, a)
@@ -223,6 +223,7 @@ static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
 
 # 人を to の向きへ吹き飛ばす。k は強さで、山の巨体の一撃が 1。倒れはしない。すぐそばの野の岩や急な上り坂は、よける向きへ曲げる
 static func toss(g: Game, to: Vector3, k: float) -> void:
+	if g.intro.safe(): return
 	var w := g.walker; to = _past_rocks(g.near, w.pos - g.near.position, to, k)
 	w.vel = to.normalized() * 60 * k; w.rise = 24 * k; w.grounded = false; w.soft = true; g.shake = maxf(g.shake, 7.0 * k); g.hud.flash = maxf(g.hud.flash, .8 * k * lerpf(.3, 1, Settings.flash))
 

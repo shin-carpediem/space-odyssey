@@ -46,7 +46,7 @@ func _input(ev: InputEvent) -> void:
 		Controls.touch = true; visible = true
 		g._fit_scale(); g.hud.help = false   # 説明は「説」で出す。小さな画面をふさがない
 	if not Controls.touch: return
-	if g.hud.covered():
+	if g.hud.covered() or g.intro.on:
 		if not _roles.is_empty(): _drop()
 		return
 	if ev is InputEventScreenTouch and ev.pressed:
@@ -77,10 +77,10 @@ func _now() -> String: var a := g.action(); return a.word if a else ""
 func _process(dt: float) -> void:
 	if not visible: return
 	var now := _now(); _age = _age + dt if now == _word else 0.0; _word = now
-	if Hud.fresh(self, [size, get_tree().root.content_scale_factor, g.mode == Game.Mode.FLY, g.hud.covered(), g.magic.hush, _run, _word, _roles.values(), _from, _tilt]): queue_redraw()   # 毎コマは描き直さない (わけは hud.gd)
+	if Hud.fresh(self, [size, get_tree().root.content_scale_factor, g.mode == Game.Mode.FLY, g.hud.covered(), g.intro.on, g.magic.hush, _run, _word, _roles.values(), _from, _tilt]): queue_redraw()   # 毎コマは描き直さない (わけは hud.gd)
 
 func _draw() -> void:
-	if g.hud.covered(): return
+	if g.hud.covered() or g.intro.on: return
 	for b in _buttons():
 		var on: bool = b[0] in _roles.values() or (b[0] == "boost" and _run)
 		var lit: float = 1 - .65 * g.magic.hush if b[0] == "cast" else 1.0   # 技を使えない街の中では、静かに暗くなる
