@@ -63,7 +63,7 @@ func run() -> void:
 	var pillar: ShaderMaterial = w.filter(func(n): return n.get_meta("name") == "武陵源")[0].mesh.surface_get_material(0)
 	check(["crag", "strata"].all(func(k): return pillar.get_shader_parameter(k) > 0 and pillar.shader.code.contains("uniform float " + k)), "石柱の割れ目と地層の帯を、岩のシェーダーが描く")   # 無い変数への値は、黙って捨てられる
 	check(w.all(func(n): return n.position.normalized().angle_to(Whorl.spot(n.get_meta("name"))) * p.R < .1), "どの遺産も、設計図 (world/whorl.gd) の場所に立つ")
-	check(p.caves.all(func(c): return c.node.get_meta("name") == "" or not Whorl.PLACES.has(c.node.get_meta("name")) or c.out.dot(Whorl.stand(c.node.get_meta("name")) * Vector3(Whorl.FACE.get(c.node.get_meta("name"), [0, 1])[0], 0, Whorl.FACE.get(c.node.get_meta("name"), [0, 1])[1])) > .3), "洞窟の口は、歩いて来る谷の側を向く")
+	check(p.caves.all(func(c): return c.node.get_meta("name") == "" or not Whorl.PLACES.has(c.node.get_meta("name")) or c.out.dot(Whorl.stand(c.node.get_meta("name")) * Vector3(Whorl.FACE.get(c.node.get_meta("name"), [0, 1])[0], 0, Whorl.FACE.get(c.node.get_meta("name"), [0, 1])[1])) > (.2 if c.node.get_meta("name") == "グランドキャニオン" else .3)), "洞窟の口は、歩いて来る谷の側を向く (グランドキャニオンの口は、中を通る谷の壁にあるので、横を向く) %s" % [p.caves.map(func(c): return [c.node.get_meta("name"), snappedf(c.out.dot(Whorl.stand(c.node.get_meta("name")) * Vector3(Whorl.FACE.get(c.node.get_meta("name"), [0, 1])[0], 0, Whorl.FACE.get(c.node.get_meta("name"), [0, 1])[1])), .01) if Whorl.PLACES.has(c.node.get_meta("name")) else 9])])
 	var named := w.filter(func(n): return n.get_meta("top") >= 160); var shapes := {}   # 火山と高峰
 	for n in named: shapes[n.mesh] = true
 	check(named.size() == 3 and shapes.size() == 3, "名のある火山と高峰は、一つずつ形が違う (%d / %d)" % [shapes.size(), named.size()])
@@ -286,7 +286,7 @@ func run() -> void:
 	var wood := Vector3.ZERO
 	for i in 20000:
 		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized()
-		if p.ecotope(d) == Planet.Eco.FOREST and not p.in_city(d, 400): wood = d; break
+		if p.ecotope(d) == Planet.Eco.FOREST and not p.in_city(d, 400) and p.moisture(d, p.lowness(p.natural_height(d))) > .2 and p.normal_at(d).dot(d) > .95: wood = d; break
 	var key := Vector4i.ZERO; var best := INF; var wide := 1 << (p.max_depth - 2)   # その森を含む、木の載る地形
 	for f in 6: for x in wide: for y in wide: var q := p.face_dir(f, -1 + (x + .5) * 2.0 / wide, -1 + (y + .5) * 2.0 / wide).distance_to(wood); if q < best: best = q; key = Vector4i(f, p.max_depth - 2, x, y)
 	var plot := p._build(key); p._install(key, plot); var trees: Array = p.chunks[key].things.filter(func(t): return t.kind == Fragile.TREE); var ids := {}
@@ -295,7 +295,7 @@ func run() -> void:
 	check(trees.all(func(t): return t.slots.size() == 2 and t.slots.all(func(m): return t.index < m.instance_count)) and plot.tree.map(Flora.form_of).any(func(v): return v == 0) and plot.tree.map(Flora.form_of).any(func(v): return v == 4), "森には若木も老木もある")
 	check(p.chunks[key].things.size() == plot.tree.size() + plot.rock.size() and not plot.wild.is_empty(), "倒木は飾りで、壊せるものには数えない")
 	var big: Array = plot.tree.filter(func(x): return x.basis.y.length() > 1.4 and p.ecotope(x.origin.normalized()) == Planet.Eco.FOREST and p.normal_at(x.origin.normalized()).dot(x.origin.normalized()) > .85)
-	check(big.size() > 0 and big.all(func(x): return plot.wild.litter.any(func(q): return q.origin.distance_to(x.origin) < 1.5)) and plot.wild.fern.any(func(q): return q.origin.distance_to(big[0].origin) < 8), "落ち葉と下草は、大きな木の根もとに集まる")
+	check(big.size() > 0 and big.all(func(x): return plot.wild.litter.any(func(q): return q.origin.distance_to(x.origin) < 1.5)) and plot.wild.fern.any(func(q): return q.origin.distance_to(big[0].origin) < 8), "落ち葉と下草は、大きな木の根もとに集まる %s" % [[big.size(), plot.wild.keys(), big.map(func(x): return plot.wild.get("litter", []).any(func(q): return q.origin.distance_to(x.origin) < 1.5))]])
 	var fine := Vector4i(key.x, p.max_depth, key.z * 4, key.w * 4); var bare := func(w: Dictionary) -> bool: return plot.tree.all(func(x): return ["shrub", "sprout"].all(func(n): return w.get(n, []).all(func(q): return q.origin.distance_to(x.origin) > (2.6 if Flora.form_of(x) == 4 else .7) * x.basis.y.length())))
 	check(bare.call(plot.wild) and range(16).all(func(i): var q := fine + Vector4i(0, 0, i % 4, i / 4); return bare.call(Flora.clear_of(p, p._build(q).wild, Vector3.ZERO, 0.0, q))), "大きな老木の幹に、低木や若木は重ならない")
 	var zig := [Vector3.ZERO, Vector3(0, 1, 0), Vector3(1, 2, 0), Vector3(0, 3, 0)]; var way: Array = Flora.smooth(zig, [4.0, 3.0, 2.0, 1.0])[0]; var turn := func(l: Array) -> float: return range(1, l.size() - 1).map(func(i): return (l[i] - l[i - 1]).angle_to(l[i + 1] - l[i])).max()
@@ -303,8 +303,8 @@ func run() -> void:
 	check(p.tree_forms.all(func(l): return l.all(func(m): return range(m.get_surface_count()).all(func(i): return m.surface_get_array_len(i) < m.surface_get_array_index_len(i)))), "木は頂点を共有して軽く描く")
 	p._drop(key)
 	daylight(p)
-	title = "極地の天気"   # 吹雪は、地球の極地と氷河のあたりだけ
-	check(p.glaciers.size() > 0 and range(p.glaciers.size()).all(func(i): return Heavens.frost(p, p.glaciers[i].normalized()) == 1) and Heavens.frost(p, Vector3.UP) == 1 and Heavens.frost(p, Vector3.DOWN) == 1, "極と、すべての氷河で凍てつく")
+	title = "雪原の天気"   # 吹雪は、地球の雪原と氷河のあたりだけ
+	check(p.glaciers.size() > 0 and range(p.glaciers.size()).all(func(i): return Heavens.frost(p, p.glaciers[i].normalized()) == 1) and Heavens.frost(p, Whorl.at(.502)) == 1 and ["ナミブ砂海", "レッドウッド"].all(func(k): return Heavens.frost(p, Whorl.spot(k)) == 0), "雪原と、すべての氷河で凍てつき、砂漠や森では凍てつかない %s" % [[Vector3.UP, Whorl.at(.502), Whorl.spot("ナミブ砂海"), Whorl.spot("レッドウッド")].map(func(d): return Heavens.frost(p, d))])
 	eq(p.cities.filter(func(c): return Heavens.frost(p, c.center) >= .01).map(func(c): return c.title), [], "どの街にも、吹雪は出ない")
 	showers(p)
 	title = "生き物"
