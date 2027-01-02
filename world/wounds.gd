@@ -34,13 +34,13 @@ func _sights() -> void:
 		var kind := Wonders.kind_of(n)
 		if kind == "滝": n.mesh.set_meta("cover", n.get_children().filter(func(c): return c is MeshInstance3D and c.visibility_range_end == 0).map(func(c): return c.mesh))   # 前にかかる水。遠くで消える霧は除く
 		var dress := func(h: Host) -> void:
-			h.flat = {"火山": .42, "高峰": .42, "砂丘": .5, "熱水泉": .4, "滝": .6, "珊瑚礁": .3}.get(kind, 1.0); h.worn = kind == "火山"
+			h.flat = {"火山": .42, "高峰": .42, "砂丘": .5, "滝": .6, "珊瑚礁": .3}.get(kind, 1.0); h.worn = kind == "火山"
 			if kind in ["卓状台地", "火山"] and p.caves.any(func(c: Cave) -> bool: return c.node == n): h.limit = INSIDE + 26; h.hollow = true   # 洞窟の中に付いた跡で、外の崖の分を使いきらない
 			if kind == "巨木の森": h.also = Grove.new(n, ground); _grove = h
 			if kind == "珊瑚礁": h.tide = p.R + p.sea
 			h.halls = p.caves.filter(func(c: Cave) -> bool: return c.node == n).map(func(c: Cave) -> Array: return c.path)
 			if kind == "氷河": h.bed = 1.2; h.ground = ground
-		_node(name_of("wonder:" + n.get_meta("name") + ("/2" if kind in ["巨木の森", "氷河", "石柱林"] else "")), n, n.transform, float(n.get_meta("r")) * float({"火山": .2, "高峰": .2, "熱水泉": .28, "砂丘": .24, "巨木の森": .05}.get(kind, .16)), [], 0, 4.2 if kind == "巨木の森" else 1.0, dress)
+		_node(name_of("wonder:" + n.get_meta("name") + ("/2" if kind in ["巨木の森", "氷河", "石柱林"] else "")), n, n.transform, float(n.get_meta("r")) * float({"火山": .2, "高峰": .2, "砂丘": .24, "巨木の森": .05}.get(kind, .16)), [], 0, 4.2 if kind == "巨木の森" else 1.0, dress)
 		# /2: 形を作り直した遺産。前の形に付いた欠けの記録は、いまの幹に合わず、切り倒すことがあるので使わない
 # ほかの星の異物
 func _marvels() -> void:

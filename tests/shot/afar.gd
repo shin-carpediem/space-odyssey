@@ -15,7 +15,6 @@ func run(stage: ShotStage) -> void:
 					if p.height(d) > p.sea + 3 and range(1, 30).all(func(i: int) -> bool: var q := eye.lerp(top, i / 30.0); return q.length() > p.R + p.ground(q.normalized()) and not p.in_city(q.normalized(), 40)): break
 				await gaze(p, d, "%s_%04.0f_地" % [who, far], w)
 				g.set_process(false); var up := d; g.cam.global_position = p.position + d * (p.R + p.ground(d) + 60); g.cam.look_at(p.position + w.position + goal * 120, up); await t.secs(.5); await t.shot("%s_%04.0f_空" % [who, far])
-				if who == "イエローストーン": RenderingServer.global_shader_parameter_set("game_time", 18.0); await t.secs(.3); await t.shot("%s_%04.0f_空_噴" % [who, far])   # 湯気が高く上がった時
 				g.set_process(true)
 		return
 	for n in t.arg("ON", "地球").split(","):

@@ -21,9 +21,9 @@ func mark(g: Game, what: String) -> Callable:
 func look(t: ShotStage) -> void:
 	await t.start(); var g := t.g; var a := g.hud.atlas; Controls.touch = t.arg("TOUCH", "") != ""; await t.until(func(): return a._step == 0, 60)
 	g.hud.atlas.open(); await t.secs(.3); await t.shot("地図_0開く")
-	for who in ["ウルル", "東京", "富士山", "グランドキャニオン"]: var i: int = a.marks.find_custom(func(m): return m[1] == who); a.aimed = true; a.at = a._spots[i] + Vector2(6, 4); a._snap(); await t.secs(.2); await t.shot("地図_" + who)
+	for who in ["サガルマータ", "東京", "富士山", "グランドキャニオン"]: var i: int = a.marks.find_custom(func(m): return m[1] == who); a.aimed = true; a.at = a._spots[i] + Vector2(6, 4); a._snap(); await t.secs(.2); await t.shot("地図_" + who)
 	a.at = a._put(Planet.latlon(62, 95)); a._snap(); await t.secs(.2); await t.shot("地図_印のない所"); a.close()
-	for who in t.arg("TO", "街,ウルル,洞窟,遺構,野,ナイアガラの滝").split(","): g.travel.go(t.g.near, mark(g, who).call()); await t.until(func(): return g.mode == Game.Mode.WALK and g.hud.veil == 0, 10); await t.shot("着いた_" + who); await t.secs(1.5); await t.shot("着いた_%s_あと" % who)
+	for who in t.arg("TO", "街,サガルマータ,洞窟,遺構,野,イグアスの滝").split(","): g.travel.go(t.g.near, mark(g, who).call()); await t.until(func(): return g.mode == Game.Mode.WALK and g.hud.veil == 0, 10); await t.shot("着いた_" + who); await t.secs(1.5); await t.shot("着いた_%s_あと" % who)
 
 func strip(t: ShotStage) -> void:
 	await t.start(); var g := t.g; var a := g.hud.atlas; Controls.touch = t.arg("TOUCH", "") != ""; await t.until(func(): return a._step == 0, 60)
@@ -41,7 +41,7 @@ func cold(t: ShotStage) -> void:
 	var for_ := func(sec: float) -> Callable: var end := Time.get_ticks_usec() + int(sec * 1e6); return func(): return Time.get_ticks_usec() > end
 	await run_.call("立つ", for_.call(float(t.arg("WAIT", "8")))); print("PERF 地図の絵 段 %d 幅 %d" % [g.hud.atlas._row, g.hud.atlas._step])
 	g.hud.atlas.open(); await run_.call("地図", for_.call(1.0)); g.hud.atlas.close()
-	for who in t.arg("TO", "街,ウルル,洞窟,野").split(","):
+	for who in t.arg("TO", "街,サガルマータ,洞窟,野").split(","):
 		var to: Array = mark(g, who).call()
 		if t.arg("AIM"):   # 地図を開いて、AIM 秒だけ指してから移る。いつもの使い方に近い
 			var a := g.hud.atlas; a.open(); a.aimed = true; a.at = a._put(to[0].normalized()); a._snap(); a._land = to; g.travel.ready(t.g.near, a._land); await run_.call(who + " 指す", for_.call(float(t.arg("AIM")))); a.close()
@@ -56,6 +56,6 @@ func cold(t: ShotStage) -> void:
 
 func ten(t: ShotStage) -> void:
 	await t.boot(false, false); var g := t.g; Controls.touch = t.arg("TOUCH", "") != ""; g.monsters.wait = 1e9; await t.secs(8); var note := func(i: int) -> void: print("PERF メモリ %d 回: エンジン %.1f MB、物 %d、区画 %d、画面の側 %.1f MB" % [i, OS.get_static_memory_usage() / 1048576.0, Performance.get_monitor(Performance.OBJECT_COUNT), t.g.near.chunks.size(), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
-	note.call(0); var to := ["街", "ウルル", "洞窟", "野", "遺構", "ナイアガラの滝", "富士山", "サガルマータ", "ヨセミテ", "キリマンジャロ"]
+	note.call(0); var to := ["街", "サガルマータ", "洞窟", "野", "遺構", "イグアスの滝", "富士山", "キリマンジャロ"]
 	for turn in int(t.arg("TURNS", "2")): for i in to.size(): g.travel.go(t.g.near, mark(g, to[i]).call()); await t.until(func(): return g.mode == Game.Mode.WALK, 10); await t.secs(2.5); note.call(turn * 10 + i + 1)
 	await t.shot("十回"); print("OK atlas 1 件中 0 件失敗")

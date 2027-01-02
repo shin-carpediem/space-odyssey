@@ -63,22 +63,22 @@ func run() -> void:
 
 	title = "海を減らす前の記録"   # 地面の変わらない所の傷だけが残り、自然遺産と遺構の欠けは、移った先に付く
 	var still := [-.179, .804, -.567]; var sea := [0, 1, 0]; var old := {"broken": {"tree:1:2:2:23:57:3": true, "tree:1:2:0:5:5:3": true, "rock:1:2:0:5:5:3": true, "rock:7:2:0:5:5:3": true}, "craters": {"1:2": [still + [20, 8], sea + [20, 8]]}, "wrecks": {"1:2": [sea + [20], still + [20]]},
-		"trenches": {"1:2": [still + [-.178, .805, -.566, 6, 3], still + sea + [6, 3]]}, "bites": {"1:2:wonder:ウルル": [[0, 30, .3, 20, 7, 0, 0, 1, .5]], "1:2:ruin:1": [[36.5, 5, 0, 3, 7, -1, 0, 0, .5]]}}
+		"trenches": {"1:2": [still + [-.178, .805, -.566, 6, 3], still + sea + [6, 3]]}, "bites": {"1:2:wonder:サガルマータ": [[0, 30, .3, 20, 7, 0, 0, 1, .5]], "1:2:ruin:1": [[36.5, 5, 0, 3, 7, -1, 0, 0, .5]]}}
 	write(JSON.stringify(old.merged({"version": 1, "sys": 1}))); await boot(true, false); var sc := g.progress.scars; var earth: Planet = g.planets[0]
 	eq(sc.broken, {"tree:1:2:2:23:57:3": true, "rock:7:2:0:5:5:3": true}, "地面の変わった区画の木と岩だけを捨てる"); eq([sc.craters["1:2"].size(), sc.wrecks["1:2"].size(), sc.trenches["1:2"].size()], [1, 1, 1], "穴、焼け跡、溝も同じ")
-	check(await until(func(): return earth.grand._busy.is_empty(), 30) and ["wonder:ウルル", "ruin:1"].all(func(k): return earth.grand.hosts[earth.grand.name_of(k)].bites.size() == 1), "自然遺産と遺構の欠けは残る")
+	check(await until(func(): return earth.grand._busy.is_empty(), 30) and ["wonder:サガルマータ", "ruin:1"].all(func(k): return earth.grand.hosts[earth.grand.name_of(k)].bites.size() == 1), "自然遺産と遺構の欠けは残る")
 	g.progress.save(); await boot(true, false); eq([sc.broken.size(), g.progress.scars.craters["1:2"].size()], [2, 1], "保存し直した後は、もう捨てない")
 	write(JSON.stringify(old.merged({"version": 2, "sys": 1}))); await boot(true, false); eq(g.progress.scars.craters["1:2"].size(), 2, "新しい記録は、どこも捨てない")
 
 	title = "欠けた物"
 	var dent := func(y: float, r: float, sd := 7) -> Array: return [0, y, .3, r, sd, 0, 0, 1, .5]
-	write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true}, "bites": {"1:2:wonder:ウルル": [dent.call(30, 20), "x", [1, 2]], "1:2:door:0": [dent.call(4.6, .8)], "1:2:ruin:9999": [dent.call(1, 1)], "1:2:ruin:0": [dent.call(5, 3, -99)], "1:2:wonder:なくなった岩": [dent.call(1, 1)], "1:2:wonder:富士山": 3}}))
+	write(JSON.stringify({"version": 1, "sys": 1, "visited": {"1": true}, "bites": {"1:2:wonder:サガルマータ": [dent.call(30, 20), "x", [1, 2]], "1:2:door:0": [dent.call(4.6, .8)], "1:2:ruin:9999": [dent.call(1, 1)], "1:2:ruin:0": [dent.call(5, 3, -99)], "1:2:wonder:ウルル": [dent.call(30, 20)], "1:2:wonder:富士山": 3}}))
 	await boot(true, false); var land: Planet = g.planets.filter(func(p): return p.body.name == "地球")[0]; var w := land.grand; var had := func(what: String) -> int: return w.hosts[w.name_of(what)].bites.size()
-	check(await until(func(): return w._busy.is_empty(), 20) and had.call("wonder:ウルル") == 1 and not g.progress.scars.bites.has("1:2:door:0") and had.call("ruin:0") == 0 and had.call("wonder:富士山") == 0, "欠けた物は、欠けたまま戻る。形の違う記録と、いまは無い柱の記録は使わない。前の野の扉の記録は捨てる")
-	g.progress.save(); var back: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH)); check(back.bites.has("1:2:wonder:なくなった岩") and not back.bites.has("1:2:wonder:富士山"), "いまは無い物の記録も、捨てずに持ちつづける")
-	g.progress._due = -1; var rock: MeshInstance3D = land.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]; for i in 3: w.strike(rock.position + rock.position.normalized() * 30 + rock.basis.x * (i - 1) * 60, 50)
-	check(await until(func(): return w._busy.is_empty(), 30) and had.call("wonder:ウルル") > 1 and g.progress._due > 0, "続けて当てると、欠けが増え、セーブを頼む"); var shape := func(q: MeshInstance3D) -> Array: return range(q.mesh.get_surface_count()).map(func(i): return [q.mesh.surface_get_array_index_len(i), q.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX][-1]])
-	var was: Array = shape.call(rock); var box := rock.mesh.get_aabb(); g.progress.save(); await boot(true, false); land = g.planets.filter(func(p): return p.body.name == "地球")[0]; w = land.grand; rock = land.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]
+	check(await until(func(): return w._busy.is_empty(), 20) and had.call("wonder:サガルマータ") == 1 and not g.progress.scars.bites.has("1:2:door:0") and had.call("ruin:0") == 0 and had.call("wonder:富士山") == 0, "欠けた物は、欠けたまま戻る。形の違う記録と、いまは無い柱と、なくした遺産の記録は使わない。前の野の扉の記録は捨てる")
+	g.progress.save(); var back: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH)); check(back.bites.has("1:2:wonder:ウルル") and not back.bites.has("1:2:wonder:富士山"), "いまは無い物の記録も、捨てずに持ちつづける")
+	g.progress._due = -1; var rock: MeshInstance3D = land.wonders.filter(func(q): return q.get_meta("name") == "サガルマータ")[0]; for i in 3: w.strike(rock.position + rock.position.normalized() * 30 + rock.basis.x * (i - 1) * 60, 50)
+	check(await until(func(): return w._busy.is_empty(), 30) and had.call("wonder:サガルマータ") > 1 and g.progress._due > 0, "続けて当てると、欠けが増え、セーブを頼む"); var shape := func(q: MeshInstance3D) -> Array: return range(q.mesh.get_surface_count()).map(func(i): return [q.mesh.surface_get_array_index_len(i), q.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX][-1]])
+	var was: Array = shape.call(rock); var box := rock.mesh.get_aabb(); g.progress.save(); await boot(true, false); land = g.planets.filter(func(p): return p.body.name == "地球")[0]; w = land.grand; rock = land.wonders.filter(func(q): return q.get_meta("name") == "サガルマータ")[0]
 	check(await until(func(): return w._busy.is_empty(), 30), "読み直しても、削り終わる"); var now: Array = shape.call(rock); var same := now.size() == was.size() and range(was.size()).all(func(i): return absf(now[i][0] - was[i][0]) <= was[i][0] * .05 + 3 and now[i][1].distance_to(was[i][1]) < .5)   # 記録は 0.1 mm で丸めるので、割れ口の境目の三角だけがわずかに変わる
 	check(same and rock.mesh.get_aabb().size.distance_to(box.size) < .05, "壊した所で保存して読み直すと、同じ形で出る %s" % [[] if same else [now, was]])
 	write('{"version":1,"sys":1,"visited":{"1":true},"broken":{"1:2:5":true}}'); await boot(true, false); land = g.planets.filter(func(p): return p.body.name == "地球")[0]

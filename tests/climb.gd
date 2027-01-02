@@ -25,7 +25,7 @@ func run() -> void:
 		walked += 1; title = "%s %s" % [kind, n.get_meta("name")]
 		if OS.get_environment("LEDGES") != "1": cross(n, kind, false); cross(n, kind, true); fall(n); ram(n); clear(n)
 		if kind == "滝" and OS.get_environment("LEDGES") != "0": ledges(n)   # 手元では二つに分けて動かせる
-	if only == "" and part() < 2: check(kinds.size() == 14 and p.wonders.size() == 24 and walked == (24 + 1 - part()) / 2, "すべての種類と場所 (%d 種類、%d か所のうち %d か所)" % [kinds.size(), p.wonders.size(), walked])
+	if only == "" and part() < 2: check(kinds.size() == 11 and p.wonders.size() == 12 and walked == (12 + 1 - part()) / 2, "すべての種類と場所 (%d 種類、%d か所のうち %d か所)" % [kinds.size(), p.wonders.size(), walked])
 	if only == "" and part() == 0 or only == "形が変わる": reshape()
 	if only == "" and part() == 0 or only == "急に近づく": rush()
 	if only == "" and part() == 0 or only == "谷": gorge()
@@ -40,7 +40,7 @@ func fall(n: MeshInstance3D) -> void:
 		for f in 900:
 			w.step(p, Vector2.ZERO, Vector2(0, 1 if i % 3 else -1), true, STEP)
 			var up := w.pos.normalized(); var r := w.pos.length(); var hit := tri.intersect_ray(inv * (up * (r + 1.7)), inv.basis * -up)
-			if not hit.is_empty(): deep = maxf(deep, ((n.transform * (hit.position as Vector3)).length() - r - (1.2 if Wonders.kind_of(n) in ["石灰棚", "熱水泉"] else 0.0)) * absf((n.basis * (hit.normal as Vector3)).dot(up)))
+			if not hit.is_empty(): deep = maxf(deep, ((n.transform * (hit.position as Vector3)).length() - r - (1.2 if Wonders.kind_of(n) == "石灰棚" else 0.0)) * absf((n.basis * (hit.normal as Vector3)).dot(up)))
 			if w.grounded: landed += 1; if f > 420: break
 	check(landed > 12 and deep < .06, "落ちても、走って飛び出しても、面を突き抜けない (%.2f m)" % deep)
 
@@ -70,7 +70,7 @@ func clear(n: MeshInstance3D) -> void:
 
 # 技で欠けるなどして mesh が替わると、立つ面も替わる。読み終えるまでは前の面に立ち、宙にも岩の中にも残らない
 func reshape() -> void:
-	title = "形が変わる"; var n: MeshInstance3D = p.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]; var old := n.mesh; var up := n.position.normalized(); var w := Walker.new(); w.place(up * p.rocks.under(up), n.basis.x)
+	title = "形が変わる"; var n: MeshInstance3D = p.wonders.filter(func(q): return q.get_meta("name") == "サガルマータ")[0]; var old := n.mesh; var up := n.position.normalized(); var w := Walker.new(); w.place(up * p.rocks.under(up), n.basis.x)
 	for scale in [.5, 1.3]:
 		var a := old.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		for i in v.size(): v[i].y *= scale
@@ -130,7 +130,7 @@ func rush() -> void:
 
 # 滝の縁から落ちて、途中の棚に引っかかっても、そこから上へも下へも行ける
 func ledges(n: MeshInstance3D) -> void:
-	var form := Falls.of(n.get_meta("name")); var caught := 0; var stuck := []; var brink := n.position.length() + form.lip
+	var form := Falls.form; var caught := 0; var stuck := []; var brink := n.position.length() + form.lip
 	for i in 8:
 		var a := lerpf(-form.flank.x, form.flank.x, (i + .5) / 8); var out := (n.basis * Vector3(sin(a), 0, cos(a))).normalized(); var from := form.heart + Vector2(sin(a), cos(a)) * (form.face(a, form.lip) - 2); var w := Walker.new()
 		var dir := (n.transform * Vector3(from.x, form.lip, from.y)).normalized(); w.place(dir * (p.R + p.wade(dir)), out); var air := 0
@@ -165,7 +165,7 @@ func cross(n: MeshInstance3D, kind: String, run_: bool) -> void:
 		w.step(p, Vector2.ZERO, Vector2(0, 1), run_, STEP); t += STEP; frame += 1; up = w.pos.normalized(); var r := w.pos.length()
 		var hit := tri.intersect_ray(inv * (up * (r + 1.7)), inv.basis * -up); var top := (n.transform * (hit.position as Vector3)).length() if not hit.is_empty() else 0.0; var land := p.R + maxf(p.height(up), p.water(up) - p.sink(up)); var face := maxf(top, land); var tilt := (n.basis * (hit.normal as Vector3)).dot(up) if top > land else 1.0   # 面に垂直に測る。垂直に近い壁では、足が 1mm 離れただけでも、真下の面は何 cm も下にある
 		var skim := maxf(face, p.R + p.water(up) + .05) if run_ and face > p.R + p.water(up) - .75 else face   # 走れば水の上に立つ
-		var bath := 1.2 if kind in ["石灰棚", "熱水泉"] else 0.0   # 湯の深さ
+		var bath := 1.2 if kind == "石灰棚" else 0.0   # 湯の深さ
 		var sunk := (face - r - bath) * absf(tilt)
 		if sunk > .06:   # 垂直な岩の角をかすめる光は、始める高さしだいで当たったり外れたりする。前後左右 3mm のどこでも埋まっている時だけ数える
 			for e: Vector3 in [w.facing * .003, -w.facing * .003, w.facing.cross(up) * .003, -w.facing.cross(up) * .003]:

@@ -95,7 +95,7 @@ func lofty() -> void:
 # 自然遺産の上に降り、歩き、また乗る。脇から突っ込んでも、岩の中には入らない
 func crag() -> void:
 	var p := planet("地球")
-	for who in ["ウルル", "グランドキャニオン", "武陵源"]:
+	for who in ["サガルマータ", "グランドキャニオン", "武陵源"]:
 		title = who; var n: Node3D = p.wonders.filter(func(q): return q.get_meta("name") == who)[0]; var up := n.position.normalized()
 		var deep := func(at: Vector3) -> float: var d := at.normalized(); return p.R + p.ground(d, at.length()) - at.length()   # 足の下の面 (岩か、岩のあいだの地面) より、どれだけ沈んでいるか
 		var side := n.basis.x; await fly_at(p, (n.position + side * 200).normalized(), 25); g.bird.basis = Basis.looking_at(-side, up); g.bird.speed = 250; var worst := -INF

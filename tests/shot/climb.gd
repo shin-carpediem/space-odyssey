@@ -1,5 +1,5 @@
 extends "res://tests/shot/polish.gd"
-# 自然遺産を歩いて登り、ふもと、中腹、頂で、歩く人の目から撮る。ふもとと全景は、形が変わっても同じ場所から。 ARGS='QUICK=1&ONLY=ウルル' tests/shot/run.sh climb 900
+# 自然遺産を歩いて登り、ふもと、中腹、頂で、歩く人の目から撮る。ふもとと全景は、形が変わっても同じ場所から。 ARGS='QUICK=1&ONLY=サガルマータ' tests/shot/run.sh climb 900
 func run(stage: ShotStage) -> void:
 	t = stage; await t.boot(false, false); g = t.g; g.hud.visible = false; g.monsters.wait = 1e9; g.fauna.wait = 1e9
 	only = t.arg("ONLY", "").split(",", false); g.set_process(false)

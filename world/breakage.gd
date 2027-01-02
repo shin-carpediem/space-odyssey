@@ -538,7 +538,6 @@ static func _core(m: Material) -> Material:
 		"lava" when m.has_meta("hole"): return m.duplicate()   # 中に洞窟のある火山。割れ口も、洞窟の明かりで見せる
 		"lava": var o := Themes.mat(Color(.2, .18, .17), 0, 0, .95, 7); o.set_meta("deep", true); o.set_shader_parameter("moss", 0.0); return o   # 皮の下は、冷えた黒い岩
 		"ice": return _frozen(Color(.42, .7, .86))   # 氷河の肌は、頂点の色で雪と土砂を分けるので、割れ口にはそのまま使えない
-		"spring": return rock.call(Color(.62, .59, .53))   # 湯の華の白い岩。色の帯は、泉の表だけのもの
 		"relic": return rock.call(Color(.43, .42, .39))   # 風化して黒ずんだ表面より、少しだけ明るい
 		"falls", "spray", "water": return null
 	return m

@@ -107,26 +107,26 @@ func turf(at: Vector3) -> void:
 
 func falls() -> void:
 	title = "滝"
-	var s: Sound = g.sound; var sites := earth.pools.duplicate(); sites.sort_custom(func(a, b): return a.might < b.might); var big: Falls.Site = sites[-1]; var wee: Falls.Site = sites[0]
+	var s: Sound = g.sound; var big: Falls.Site = earth.pools[0]; var own := big.might; var sizes := [own * .2, own]   # 滝は一つ。小さい滝の音も、大きさの数字だけを変えて確かめる
 	var hear := func(q: Falls.Site, off: Vector3) -> Array:   # 霧の真ん中から off (滝の節の向き) だけ離れた、地面の上の耳
 		var dir: Vector3 = (q.node.transform * (q.node.transform.affine_inverse() * q.feet[2] + off)).normalized(); var me: Vector3 = dir * (earth.R + earth.wade(dir) + 1.7)
 		s._fall = null; s._cascade(earth, me, 1)
 		return [want("fall_low"), want("fall_high")]
-	check(sites.size() == 5 and big.might > .9 and wee.might < .2, "滝ごとに大きさが違う %s" % [sites.map(func(q): return snappedf(q.might, .01))])
-	for q: Falls.Site in sites:
-		var who: String = q.node.get_meta("name"); var near: Array = hear.call(q, Vector3(0, 0, 8)); var mid: Array = hear.call(q, Vector3(0, 0, 90)); var far: Array = hear.call(q, Vector3(0, 0, 200))
+	check(earth.pools.size() == 1 and own > .5, "大きな滝 %.2f" % own)
+	for size: float in sizes:
+		var q := big; q.might = size; var who := "大きさ %.2f" % size; var near: Array = hear.call(q, Vector3(0, 0, 8)); var mid: Array = hear.call(q, Vector3(0, 0, 90)); var far: Array = hear.call(q, Vector3(0, 0, 200))
 		check(near[0] > mid[0] and mid[0] > far[0] and far[0] > .01 and far[0] < .15 and far[1] == 0 and near[1] > .25, "%s: 遠くでは低い音だけがかすかで、足もとで高い音が重なる %s %s %s" % [who, near, mid, far]); eq(hear.call(q, Vector3(0, 0, 400)), [0.0, 0.0], who + ": 遠ければ聞こえない")
 		check(near.max() * db_to_linear(Sound.AROUND) <= db_to_linear(s.voices.fall_low.player.max_db) * 1.001, who + ": 頭打ちにならない")
 		var dips := 0.0; var best := 0.0
 		for d in range(300, 7, -4): var v: float = hear.call(q, Vector3(0, 0, d))[0]; best = maxf(best, v); if v > 0: dips = maxf(dips, linear_to_db(best / v))
 		check(dips < 1, "%s: 正面から近づく間、音が小さくなる所がない (%.2f dB)" % [who, dips])
 		var back: Array = hear.call(q, Vector3(0, 0, -60)); check(back[1] < Sound.splash(60, q.might) * .5 and back[0] > .05, "%s: 崖の裏では、高い音だけがこもる %s" % [who, back])
-	var tops := sites.map(func(q): return hear.call(q, Vector3(0, 0, 8))[0]); check(tops[-1] > tops.slice(0, -1).max() and tops[-1] > tops[0] * 1.2, "大きい滝ほど大きい %s" % [tops])
-	hear.call(wee, Vector3(0, 0, 8)); var thin: float = s.voices.fall_low.player.pitch_scale; hear.call(big, Vector3(0, 0, 8)); check(s.voices.fall_low.player.pitch_scale < thin * .75, "大きい滝ほど低い")
+	var tops := sizes.map(func(size): big.might = size; return hear.call(big, Vector3(0, 0, 8))[0]); check(tops[1] > tops[0] * 1.2, "大きい滝ほど大きい %s" % [tops])
+	big.might = sizes[0]; hear.call(big, Vector3(0, 0, 8)); var thin: float = s.voices.fall_low.player.pitch_scale; big.might = own; hear.call(big, Vector3(0, 0, 8)); check(s.voices.fall_low.player.pitch_scale < thin * .75, "大きい滝ほど低い")
 	check(s.voices.fall_low.player.position.distance_to(earth.position + big.feet[2]) < 60, "霧の立つ所から聞こえる")
 	var was: Array = hear.call(big, Vector3(0, 0, 30)); var w := earth.grand; w.strike(big.node.transform * (big.node.mesh.get_aabb().get_center() + Vector3.UP * 10), 60); await real(func(): w.settle(true); return w._busy.is_empty()); earth.rocks.tick(big.node.position); await frames(5)
 	var now: Array = hear.call(big, Vector3(0, 0, 30)); check(absf(now[0] - was[0]) < was[0] * .55 and now[0] > 0, "崖が欠けても、滝の音は続く %s %s" % [was, now])
-	for q: Falls.Site in sites: await stand(q.dir * earth.R); await frames(60); check(want("waves") < .05, "滝つぼでは、波の音がしない %s %.2f" % [q.node.get_meta("name"), want("waves")])
+	await stand(big.dir * earth.R); await frames(60); check(want("waves") < .05, "滝つぼでは、波の音がしない %.2f" % want("waves"))
 	await boarded(); await fly_at(earth, (big.feet[2] as Vector3).normalized(), 60); await settle(1); check(g.mode == Game.Mode.FLY and want("fall_low") > .05, "鳥の背でも、近ければ聞こえる %.3f" % want("fall_low"))
 	await land(earth, meadow(earth, Planet.latlon(50, 60))); await settle(4); check(level("fall_low") < .002, "離れれば消える")
 
@@ -175,7 +175,7 @@ func music() -> void:
 	w._die(); await pass_time.call(12); check(m.heat < .05 and not deaf.call(), "倒すと、静かな曲へ戻る %.2f" % m.heat); check(jump[0] < .02, "つなぎ目がない %.3f" % jump[0])
 	g.monsters._back.clear(); g.monsters.clear(); await frames(3); w = g.monsters.list.filter(func(f): return f.ward != "" and f.home == n.position)[0]; w.asleep = false; w.slam = 1e9; w.moves = 1; await pass_time.call(8); check(m.heat > .9, "ふたたび戦う")
 	await stand(field); await pass_time.call(14); check(m.level == 0 and m.heat < .05, "離れると静まる"); check(m.song == "stone", "しばらくは持っておく"); m._away = Music.KEEP; await frames(2); play = null; check(m.song == "" and m.player.stream == null, "離れたままなら放す"); check(await real(func(): return not ResourceLoader.has_cached("res://sound/stone_calm.ogg")), "メモリからも消える")
-	title = "洞窟の曲"; var u: Node3D = earth.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]; var c := Cave.new(u, [Vector4(0, 3, 40, 4), Vector4(0, 3, 0, 4)] as Array[Vector4]); var mid := u.transform * Vector3(0, 3, 10)
+	title = "洞窟の曲"; var u: Node3D = earth.wonders.filter(func(q): return q.get_meta("name") == "サガルマータ")[0]; var c := Cave.new(u, [Vector4(0, 3, 40, 4), Vector4(0, 3, 0, 4)] as Array[Vector4]); var mid := u.transform * Vector3(0, 3, 10)
 	earth.caves.append(c); eq(Music.place(earth, mid)[0], "", "名のない洞窟は鳴らない"); c.song = "stone"; eq(Music.place(earth, mid), ["stone", 1.0], "名を書けば鳴る")
 	check(await real(func(): m.tick(earth, mid, true, 0); return m.player.stream != null, false), "洞窟の曲を読み終わる")
 	for q in 60 * 8: m.tick(earth, mid, true, 1 / 60.0)

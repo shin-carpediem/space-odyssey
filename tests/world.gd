@@ -40,30 +40,25 @@ func run() -> void:
 	for n in w: wn[n.get_meta("name")] = true
 	var kept := Wonders.SITES.map(func(s): return s[0]).filter(func(s): return not s in Wonders.GONE)
 	check(w.map(func(n): return n.get_meta("name")) == kept and wn.size() == w.size(), "地球の自然遺産は、やめたもののほか、すべて置ける (%d / %d)" % [w.size(), kept.size()])
-	check(w.size() == 24 and range(Wonders.KINDS.size()).all(func(i): return Wonders.SITES.any(func(s): return s[3] == Wonders.KINDS.keys()[i] and s[0] in kept)), "残すのは24か所で、14の種類がすべてある")
+	check(w.size() == 12 and Wonders.KINDS.keys().filter(func(k): return not w.any(func(n): return Wonders.kind_of(n) == k)) == ["一枚岩", "熱水泉", "柱状節理"], "残すのは12か所で、11の種類がある")
 	check(Wonders.GONE.all(func(g): return Wonders.SITES.any(func(s): return s[0] == g)), "やめた遺産も一覧に行を残し、残る物の向きと場所を変えない")
 	check(w.all(func(n): return not p.in_city(n.position.normalized(), n.get_meta("r")) and not p.ruin_near(n.position, n.get_meta("r") + 100)), "街や遺構とは重ならない")
 	check(w.all(func(n): var k: Array = Wonders.KINDS[Wonders.SITES.filter(func(s): return s[0] == n.get_meta("name"))[0][3]]; var h := p._plain_height(n.position.normalized()); return k[0] == 0 or (k[0] > 0) == (h > p.sea)), "陸のものは陸に、海のものは海にある")
-	var hem := func(who: String) -> Array:   # 地面の際 (y 0〜4) の頂点の色。海の火山では、砂州の付く側を除く
+	var hem := func(who: String) -> Array:   # 地面の際 (y 0〜4) の頂点の色
 		var host: Node3D = w.filter(func(n): return n.get_meta("name") == who)[0]; var arr: Array = host.mesh.surface_get_arrays(0); var got := []
-		var dry := func(v: Vector3) -> bool: return range(-2, 3).any(func(k): return p.natural_height((host.transform * (Vector3(v.x, 0, v.z).normalized().rotated(Vector3.UP, k * TAU / 48) * 128)).normalized()) > p.sea + 1)
-		for i in arr[Mesh.ARRAY_VERTEX].size(): if arr[Mesh.ARRAY_VERTEX][i].y > 0 and arr[Mesh.ARRAY_VERTEX][i].y < 4 and not (who == "ガラパゴス諸島" and dry.call(arr[Mesh.ARRAY_VERTEX][i])): got.append(arr[Mesh.ARRAY_COLOR][i])
+		for i in arr[Mesh.ARRAY_VERTEX].size(): if arr[Mesh.ARRAY_VERTEX][i].y > 0 and arr[Mesh.ARRAY_VERTEX][i].y < 4: got.append(arr[Mesh.ARRAY_COLOR][i])
 		return got
-	check(hem.call("ガラパゴス諸島").size() > 40 and hem.call("ガラパゴス諸島").all(func(c): return c.s < .2 and c.v < .2) and hem.call("キリマンジャロ").any(func(c): return c.s > .2 and c.v > .25), "海に立つ火山の水ぎわは黒い岩、陸の火山の裾は地面の色")
-	var red_box: AABB = w.filter(func(n): return n.get_meta("name") == "ウルル")[0].mesh.get_aabb()
-	check(absf(red_box.end.y - 51.97) < .1 and red_box.end.x < 110.1 and red_box.position.x > -110.1 and red_box.end.z < 66.1 and red_box.position.z > -66.1, "赤い一枚岩は、溝を彫っても高さが変わらず、外へふくらまない")
-	for who in ["ヨセミテ"]:
-		var skin: ShaderMaterial = w.filter(func(n): return n.get_meta("name") == who)[0].mesh.surface_get_material(0)
-		check(skin.get_shader_parameter("crag") > 0 and skin.shader.code.contains("uniform float crag"), "%s の割れ目を、岩のシェーダーが描く" % who)   # 無い変数への値は、黙って捨てられる
-		var dome: Mesh = w.filter(func(n): return n.get_meta("name") == who)[0].mesh; var b := dome.get_aabb()
-		check(absf(b.end.y - 51.97) < .1 and b.end.x < 110.1 and b.position.x > -110.1 and b.end.z < 66.1 and b.position.z > -66.1 and dome.surface_get_material(0).get_shader_parameter("strata") == 0.0 and Array(dome.surface_get_arrays(0)[Mesh.ARRAY_COLOR]).all(func(c): return c.s < .1), "%s は灰色の花こう岩で、地層の帯がなく、高さと広さは元のまま" % who)
+	var bay_: Node3D = w.filter(func(n): return n.get_meta("name") == "ハロン湾")[0]; var surf: Color = range(24).map(func(q): return Wonders._ground(p, bay_.transform, q * TAU / 24, 128.0)[0]).reduce(func(a, b): return a if a.v < b.v else b)
+	check(surf.s < .2 and surf.v < .2 and hem.call("キリマンジャロ").any(func(c): return c.s > .2 and c.v > .25), "海に立つ岩の水ぎわは黒い岩、陸の火山の裾は地面の色")
+	var pillar: ShaderMaterial = w.filter(func(n): return n.get_meta("name") == "武陵源")[0].mesh.surface_get_material(0)
+	check(["crag", "strata"].all(func(k): return pillar.get_shader_parameter(k) > 0 and pillar.shader.code.contains("uniform float " + k)), "石柱の割れ目と地層の帯を、岩のシェーダーが描く")   # 無い変数への値は、黙って捨てられる
 	var off := 0.0
 	for s in Wonders.SITES:
 		for n in w: if n.get_meta("name") == s[0]: off = maxf(off, n.position.normalized().angle_to(Planet.latlon(s[1], s[2])) * p.R)
 	check(off < 650, "実在の場所から遠くへずれない (最大 %d m)" % off)
 	var named := w.filter(func(n): return n.get_meta("top") >= 160); var shapes := {}   # 火山と高峰
 	for n in named: shapes[n.mesh] = true
-	check(named.size() == 7 and shapes.size() == 7, "名のある火山と高峰は、一つずつ形が違う (%d / %d)" % [shapes.size(), named.size()])
+	check(named.size() == 3 and shapes.size() == 3, "名のある火山と高峰は、一つずつ形が違う (%d / %d)" % [shapes.size(), named.size()])
 	check(named.all(func(n): return absf(n.mesh.get_aabb().end.y - (140.3 if n.get_meta("top") == 160 else 225.8)) < (1.5 if Lava.FORMS.has(n.get_meta("name")) else .1) and n.mesh.get_aabb().position.y < -25), "頂の高さは種類ごとに決まっていて、すそは地面の下まで届く")
 	for n in named:   # 裾のいちばん外が、どの向きでも地面の下にある
 		var pts: PackedVector3Array = n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var wide := 146.0 if n.get_meta("top") == 160 else 126.0; var gap := -INF; var rim := 0
@@ -95,7 +90,7 @@ func run() -> void:
 			var spot := Vector2.from_angle(i * 2.4) * (form.girth.x - 6) * sqrt(i / 60.0) + form.pool; if form.rocks.any(func(r): return spot.distance_to(Vector2(r.x, r.z)) < r.y + 1): continue
 			var at: Vector3 = way.call(spot.x, spot.y); if p.rocks.under(at) > p.R + p.water(at) - .7 and not who in open: open.append(who)
 		for i in p.spared.size(): if Falls.dug(p, p.spared[i].origin.normalized()) != 0: sunk.append(i)
-	check(p.pools.size() == 5 and shallow.is_empty(), "五つの滝すべてに、胸より深い滝つぼがある (%d、浅い %s)" % [p.pools.size(), shallow])
+	check(p.pools.size() == 1 and shallow.is_empty(), "滝には、胸より深い滝つぼがある (%d、浅い %s)" % [p.pools.size(), shallow])
 	check(salty.is_empty(), "滝つぼのまわりの岸は海より高く、海の水が重ならない %s" % [salty])
 	check(slab.is_empty() and steep < 1.6, "滝つぼの水は岸の地面より低く、岸に崖ができない %s (いちばん急な所 %.2f、%s)" % [slab, steep, steepest])
 	var by_pool := []   # 地形は裏の糸でも計算する。節 (Node) には表の糸からしか尋ねられないので、裏で違う高さになっていないか比べる
@@ -105,19 +100,19 @@ func run() -> void:
 	WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(func(): for d in by_pool: behind.append(p.natural_height(d))))
 	root.remove_child(p)
 	check(in_front == behind, "滝のまわりの地面は、裏の糸で計算しても同じ高さになる")
-	var drops := {}; var broad := {}; var strands := {}
+	var broad := 0.0
 	for q in p.pools:
 		var form: Cascade = q.form; var who: String = q.node.get_meta("name"); var lip := 0; var lifted := 0.0; var foot := 1e9; var span := 0.0   # 落ち口の水は、縁の岩のすぐ上で折れる。離れていると、岸から見て空に重なる
 		var pour := form.sheet(); var wets := range(pour.get_surface_count()).map(func(i): return pour.surface_get_arrays(i))
 		for wv in wets: for i in wv[Mesh.ARRAY_VERTEX].size():
 			var w3: Vector3 = wv[Mesh.ARRAY_VERTEX][i]
 			foot = minf(foot, w3.y); span = maxf(span, absf(w3.x) * 2)
-			if wv[Mesh.ARRAY_TEX_UV][i].y < 0 or w3.y < form.lip - 2 or w3.y > form.lip - .3 or w3.z < form.front() - form.shelf(0) - form.skirt.y - 25: continue   # 奥の川は除く
+			if wv[Mesh.ARRAY_TEX_UV][i].y < 0 or w3.y < form.lip - 2 or w3.y > form.lip - .3 or w3.z < form.front() - form.shelf() - 25: continue   # 奥の川は除く
 			var rel := Vector2(w3.x, w3.z) - form.heart; var a := atan2(rel.x, rel.y); lip += 1; lifted = maxf(lifted, range(-20, 21).map(func(k): return rel.distance_to(Vector2(sin(a + k * .01), cos(a + k * .01)) * form.face(a + k * .01, w3.y))).min())   # 曲がった縁では、いちばん近い岩まで
 		check(lip > 8 and lifted < 4.5 and absf(foot) < .5, "%s: 水は縁の岩に沿って折れ、滝つぼの水面まで届く (%d、いちばん離れて %.1f m、足もと %.1f)" % [who, lip, lifted, foot])
-		drops[who] = form.lip; broad[who] = span; strands[who] = form.chutes.size()
-	check(drops["エンジェルフォール"] > 2.5 * drops["グトルフォス"] and broad["ナイアガラの滝"] > 5 * drops["ナイアガラの滝"] and strands["イグアスの滝"] >= 8 and Falls.of("イグアスの滝").steps[0].y > 10, "高い一筋、低く広い縁、段で落ちる幾筋もの流れが、別々の形をしている %s %s %s" % [drops, broad, strands])
-	var wet := Falls.of("イグアスの滝"); var grove := wet.grove(); check(grove.size() > 60 and not grove.any(func(t): return t.origin.z > wet.pool.y and absf(t.origin.x) < wet.girth.x * wet.girth.y), "イグアスの滝の岸の正面には木がなく、滝の全体が見える (%d 本)" % grove.size())
+		broad = span
+	check(broad > 3 * Falls.form.lip and Falls.form.chutes.size() >= 8 and Falls.form.steps[0].y > 10, "低く広い縁から、段で落ちる幾筋もの流れになっている (幅 %.0f m)" % broad)
+	var wet := Falls.form; var grove := wet.grove(); check(grove.size() > 60 and not grove.any(func(t): return t.origin.z > wet.pool.y and absf(t.origin.x) < wet.girth.x * wet.girth.y), "イグアスの滝の岸の正面には木がなく、滝の全体が見える (%d 本)" % grove.size())
 	var torn := []   # 上の川の岸に、段や裂け目がない。崖の中心より手前には、縁の岩の段がある
 	for q in p.pools:
 		var form: Cascade = q.form
@@ -156,10 +151,9 @@ func run() -> void:
 	check(pits.is_empty(), "滝の上の川は、岸から岸まで膝下で渡れる %s" % [pits.slice(0, 8)])
 	for q in p.pools:   # 水の網も川筋に沿う。落ち口が崖の奥にある滝で、まっすぐな帯になっていた
 		var form: Cascade = q.form
-		for wv: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if wv.y > form.lip - 12 and wv.z < form.front() - form.shelf(0) - form.skirt.y - 70 and absf(wv.x / form.spread(-99) - form._river(wv.z / form.spread(-99)).x) > form._reach(wv.z / form.spread(-99)) + .1: dry.append([q.node.get_meta("name"), "網", wv]); break
+		for wv: Vector3 in form.sheet().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if wv.y > form.lip - 12 and wv.z < form.front() - form.shelf() - 70 and absf(wv.x / form.spread(-99) - form._river(wv.z / form.spread(-99)).x) > form._reach(wv.z / form.spread(-99)) + .1: dry.append([q.node.get_meta("name"), "網", wv]); break
 	check(dry.is_empty(), "滝の上の川の水面は、川底のすぐ上にある %s" % [dry.slice(0, 8)])
-	var curl := Falls.of("ナイアガラの滝"); check(curl.heart.y + curl.edge(.6) * cos(.6) > curl.front() + 25, "ナイアガラの滝の縁は、両脇が手前へ回りこむ")
-	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.mesh.surface_get_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の上の色は、滝ごとに、その場所の地面から決まる")
+	check(p.pools.all(func(q): var skin: ShaderMaterial = q.node.mesh.surface_get_material(0); return skin and (skin.get_shader_parameter("at") as Vector3).distance_to(q.node.position) < .1), "崖の地層は、置いた場所の高さから決まる")
 	var blocked := []   # 滝の岩が、あけておく所 (Planet.spared) や街の道にかかる所
 	for q in p.pools:
 		var rock: PackedVector3Array = q.node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var by: Array = p.spared.filter(func(d): return d.origin.distance_to(q.node.position) < 400)
@@ -182,7 +176,7 @@ func run() -> void:
 				if not hit.is_empty() and hit.position.y > at.y or Vector2(at.x, at.z).length() < n.get_meta("wall") + .6: hidden.append([i, n.get_meta("name")]); break
 	check(hidden.is_empty(), "あけておく所は、自然遺産の岩や水に埋まらず、押し返す所にも入らない %s" % [hidden])
 	check([[0, Vector3(1044.09, 1075.86, -3720.28)], [15, Vector3(-898.43, 3284.29, -2154.40)], [17, Vector3(999.17, -2397.40, 3068.44)], [28, Vector3(-2586.16, -1437.64, -2735.44)], [30, Vector3(1349.44, 3492.62, -1483.77)], [47, Vector3(2388.32, 1623.26, -2798.82)]].all(func(q): return p.spared[q[0]].origin.normalized().distance_to(q[1].normalized()) * p.R < .1), "あけておく所の場所と番号は、野の扉が立っていた時と変わらない")
-	var legs := [["富士山", "武陵源"], ["東京", "遺構1"], ["キリマンジャロ", "ナミブ砂海"], ["デナリ", "遺構1"]].map(func(q): return q.map(func(k): return p.cities[0].center if k == "東京" else p.ruins[0].position.normalized() if k == "遺構1" else w.filter(func(n): return n.get_meta("name") == k)[0].position.normalized())); var bay: Vector3 = w.filter(func(n): return n.get_meta("name") == "ハロン湾")[0].position.normalized()
+	var legs := [["富士山", "武陵源"], ["東京", "遺構1"], ["キリマンジャロ", "ナミブ砂海"], ["デナリ", "遺構1"]].map(func(q): return q.map(func(k): return p.cities[0].center if k == "東京" else p.ruins[0].position.normalized() if k == "遺構1" else Planet.latlon(65.169, -156.313) if k == "デナリ" else w.filter(func(n): return n.get_meta("name") == k)[0].position.normalized())); var bay: Vector3 = w.filter(func(n): return n.get_meta("name") == "ハロン湾")[0].position.normalized()
 	var shaped := func(d: Vector3) -> bool: return d.distance_to(bay) * p.R < 290 or d.distance_to(p.ruins[0].position.normalized()) * p.R < 760 or legs.any(func(q): return range(41).any(func(k): return d.distance_to(q[0].slerp(q[1], k / 40.0)) * p.R < 440))   # 道の途中の見せ場 (world/ridges.py の SCENES、shore) は、平野にもある
 	var carved_n := 0; var high := 0; var wrong := 0; var where := []; var tops := 0; var fell := 0.0
 	for i in 60000:
@@ -242,11 +236,11 @@ func run() -> void:
 	for who: String in Lava.FORMS:   # 火山の溶岩も
 		var cone: MeshInstance3D = w.filter(func(q): return q.get_meta("name") == who)[0]; var poured := Wonders._carved("火山", who, func(q: float, far := 128.0) -> Array: return Wonders._ground(p, cone.transform, q, far)); var fresh_box: AABB = poured.get_aabb(); var old_box: AABB = cone.mesh.get_aabb()
 		var slip := maxf(old_box.position.distance_to(fresh_box.position), old_box.end.distance_to(fresh_box.end)); check(slip < .05 and cone.mesh.get_meta("whole", cone.mesh.surface_get_array_index_len(0)) == poured.surface_get_array_index_len(0), "%s の溶岩の作り置きが、いまの形と地面に合っている。違えば world/lava_bake.gd で作り直す (ずれ %.3f m)" % [who, slip])
-	for n in p.wonders.filter(func(q): return Wonders.kind_of(q) in ["火山", "滝", "熱水泉"]):   # 遠くから見える、煙と水煙
+	for n in p.wonders.filter(func(q): return Wonders.kind_of(q) in ["火山", "滝"]):   # 遠くから見える、煙と水煙
 		var tall: float = n.get_children().reduce(func(m: float, c: Node) -> float: var s := (c.mesh.surface_get_material(0) if c is MeshInstance3D and c.mesh else null) as ShaderMaterial; return maxf(m, s.get_shader_parameter("tall")) if s and s.shader.resource_path.ends_with("smoke.gdshader") else m, 0.0)
-		check(tall > (50.0 if n.get_meta("name") == "プリトヴィツェ" else 110.0), "%s から、遠くまで見える煙か水煙が立つ (%.0f m)" % [n.get_meta("name"), tall])
+		check(tall > 110.0, "%s から、遠くまで見える煙か水煙が立つ (%.0f m)" % [n.get_meta("name"), tall])
 	var birds := w.filter(func(q): return q.has_node("Flock"))   # 低い名所の上の、鳥の大群
-	eq(birds.map(func(q): return q.get_meta("name")).size(), Flock.OVER.size(), "鳥の大群が、決めた名所のすべてに舞う"); check(birds.size() in [3, 4] and birds.all(func(q): return float(q.get_meta("top")) <= 40 and q.get_node("Flock").mesh == birds[0].get_node("Flock").mesh), "低い名所の 3〜4 か所だけで、一つの形を分け合う")
+	eq(birds.map(func(q): return q.get_meta("name")).size(), Flock.OVER.size(), "鳥の大群が、決めた名所のすべてに舞う"); check(birds.size() == 2 and birds.all(func(q): return float(q.get_meta("top")) <= 40 and q.get_node("Flock").mesh == birds[0].get_node("Flock").mesh), "低い名所の2か所だけで、一つの形を分け合う")
 	var eye := Camera3D.new(); root.add_child(eye); eye.make_current(); Flock._step = 0; for q in birds: q.get_node("Flock").hide()   # 描き方の支度がすむまでは出さない
 	var early := false; for k in 9:
 		early = early or Flock._step < 3 and birds.any(func(q): return q.get_node("Flock").visible); Flock._wait = 0; Fx.Pace.calm = 99; Flock.prepare(eye)

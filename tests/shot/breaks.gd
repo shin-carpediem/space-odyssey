@@ -1,5 +1,5 @@
 extends RefCounted
-# 壊す技で一部が壊れた姿を、遊ぶときと同じ場所と仕組みで撮る。  ARGS='SHOW=遺産&WHO=ウルル' tests/shot/run.sh breaks 400
+# 壊す技で一部が壊れた姿を、遊ぶときと同じ場所と仕組みで撮る。  ARGS='SHOW=遺産&WHO=サガルマータ' tests/shot/run.sh breaks 400
 # SHOW: 遺産 (WHO に名前)、異物 (WHO に星の名)、木、柱、棚、遺構、跡 (浅い跡)、溝 (技の通り道)。 N は続けて当てる回数、AIM は最初に狙う所の番号、HEAL=1 で回復の技で戻る途中も
 var t: ShotStage; var g: Game; var p: Planet
 var way := Vector3.ZERO   # 異物を見る側
@@ -11,7 +11,7 @@ func run(stage: ShotStage) -> void:
 	else: await t.start(); g = t.g; p = t.earth
 	g.monsters.wait = 1e9; g.fauna.wait = 1e9; g.hud.help = false; g.hud.visible = false
 	match what:
-		"遺産": for who in t.arg("WHO", "ウルル").split(","): await wonder(who)
+		"遺産": for who in t.arg("WHO", "サガルマータ").split(","): await wonder(who)
 		"異物":
 			await t.boarded()
 			for who in t.arg("WHO", "金星").split(","):   # 海でなく、手前の丘に隠れない側 (marvel.gd と同じ) に降りる
