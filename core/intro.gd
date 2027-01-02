@@ -12,6 +12,7 @@ class_name Intro
 const SCENES := {
 	"ice": preload("res://life/intro_ice.gd"),
 	"crystal_hall": preload("res://life/intro_crystal_hall.gd"),
+	"gears": preload("res://life/intro_gears.gd"),
 	"lumen": preload("res://life/intro_lumen.gd"),
 }
 const LEN := 6.0              # 開始用の曲がない時の、場面の長さ (秒)

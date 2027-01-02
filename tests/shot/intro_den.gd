@@ -9,12 +9,14 @@ func one(t: ShotStage, song: String) -> void:
 	if song == "lumen":
 		var l := p.lumen; var n := l.host; await t.land(p, n.position.normalized()); g.walker.pos = p.position + n.transform * Vector3(-52, 1, 58); g.walker.grounded = true; await t.built(l.ready_, 90.0)
 		l.show_(g, true); steps = range(30, 13, -1).map(func(z: int) -> Vector3: return l.transform * l.in_town(Lumen.FIELD + Vector3(-3, .1, z)).origin)
+	elif song == "gears":
+		var c: Cave = p.caves.filter(func(q: Cave) -> bool: return q.song == song)[0]; await t.land(p, (c.mouth + c.out * 24).normalized()); p.works.make(true); steps = range(60).map(func(i: int) -> Vector3: return c.node.transform * (Sheet.MID + Vector3(0, .05, 11 - i * .2)))
 	else:
 		var c: Cave = p.caves.filter(func(q: Cave) -> bool: return q.song == song)[0]; var hall: Vector3 = c.node.mesh.get_meta("spots").heart; await t.land(p, (c.mouth + c.out * 24).normalized())
 		steps = range(60).map(func(i: int) -> Vector3: return c.node.transform * (hall + Vector3(-2, .3, -30 + i * .25)))
 	var go := func(at: Vector3, to: Vector3) -> void: var w := g.walker; w.pos = p.position + at; w.vel = Vector3.ZERO; w.rise = 0; w.grounded = true; w.facing = (to - at).slide(at.normalized()).normalized(); w.pitch = .2
 	var mine := func() -> Array: return g.monsters.list.filter(func(f: Monsters.Foe) -> bool: return f.ward != "" and Music.of(f) == song)
-	var from := Time.get_ticks_msec(); while Time.get_ticks_msec() - from < 90000 and (mine.call().is_empty() or not mine.call()[0].prepared() or not p.settled() or Time.get_ticks_msec() - from < 4000): go.call(steps[0], steps[-1]); await t.frames(1)
+	var from := Time.get_ticks_msec(); while Time.get_ticks_msec() - from < 240000 and (mine.call().is_empty() or not mine.call()[0].prepared() or not p.settled() or (song == "gears" and p.works._fit < 3) or Time.get_ticks_msec() - from < 4000): go.call(steps[0], steps[-1]); await t.frames(1)
 	print("支度 %.1f 秒" % ((Time.get_ticks_msec() - from) / 1000.0)); var f: Monsters.Foe = mine.call()[0]; go.call(steps[0], f.heart()); await t.frames(2); await t.shot(song + "0前"); print("FILM:start")
 	for at: Vector3 in steps:
 		if g.intro.on: break
@@ -35,4 +37,4 @@ func one(t: ShotStage, song: String) -> void:
 		while g.intro.on and g.intro.t < float(s): await t.process_frame
 		t.paused = true; await t.shot("%s%d_%s秒" % [song, k, s]); t.paused = false; k += 1
 	while g.intro.on: await t.process_frame
-	await t.shot(song + "9戻った")
+	await t.shot(song + "9戻った"); g.sound.music._drop()   # 曲が鳴ったまま終わると、片づけ残しの知らせが出る
