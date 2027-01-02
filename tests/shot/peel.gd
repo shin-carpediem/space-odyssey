@@ -34,9 +34,11 @@ func front() -> void:
 func f_z() -> float: return 34.0
 func gash() -> void:
 	await rise(10, 330)
-	for i in 8: f.held = 0; f._do("go"); f.tick(p, t.here() if i % 2 else home.at(0, 900, 0), 1.3); await t.secs(.2); var s := f.sheet.tears[0].x; await snap("ふち_%d" % (i + 1), s - 12 + 5 * (i % 5), f.sheet.foot(s) + 62, 3, home.at(s, f.sheet.lead(s), 15), 55)
+	for i in 8: f.held = 0; f._do("go"); f.tick(p, t.here() if i % 2 else home.at(0, 900, 0), 1.3); await t.secs(.2); var s := f.sheet.tears[0].x; await snap("ふち_%d" % (i + 1), s - 12 + 5 * (i % 5), f.sheet.foot(s) + 62, 12, home.at(s, f.sheet.lead(s), 15), 55)
 func bird() -> void:
-	await rise(0, 330); await t.boarded(); var at := home.at(60, -330, 130); t.g.bird.position = p.global_position + at; t.g.bird.stop(); t.g.bird.basis = Basis.looking_at((home.at(0, 60, 0) - at).normalized(), at.normalized()); await t.until(func(): return p.pending.is_empty() and p.done.is_empty(), 20); await t.secs(3); await t.shot("鳥の背_乗ったまま")
+	await rise(0, 330); await t.boarded(); var at := home.at(60, -330, 130); var hold := func(): t.g.bird.position = p.global_position + at; t.g.bird.stop(); t.g.bird.basis = Basis.looking_at((home.at(0, 60, 0) - at).normalized(), at.normalized())
+	for i in 400: hold.call(); await t.process_frame
+	await t.shot("鳥の背_乗ったまま")
 	await snap("鳥の背_うしろ上", 120, -420, 170, home.at(0, -40, 0)); await snap("鳥の背_横の尾", -290, -150, 60, home.at(-60, -120, 0)); await snap("鳥の背_まえ上", -150, 260, 160, home.at(0, -30, 10))
 func wave() -> void:
 	await rise(30, f_z() + 200); f.slam = -1; f.held = 0; f.act = "rest"; f._t = 0; await t.until(func(): return f.act == "aim" and f._t > 0, 9)
@@ -44,10 +46,10 @@ func wave() -> void:
 		await t.until(func(): return f._t > q[1], 9); await at_wave(q[0])
 	for z: float in [30.0, 100.0, 165.0]: await t.until(func(): return f.act != "wave" and f.act != "aim" or f.act == "wave" and f.surge.run > z, 12); await at_wave("波_%d" % z)
 func at_wave(n: String) -> void:   # 人の目のまま、帯の外へ出た所から、来るほうを見る
-	var l := f.surge.land; var z := 200.0; t.paused = true; var e := l.at(34, z, 1.75); t.g.cam.global_transform = Transform3D(Basis(), p.global_position + e).looking_at(p.global_position + l.at(0, maxf(z - 70, 0), 6), e.normalized()); await t.frames(4); await t.shot(n); t.paused = false
+	var l := f.surge.land; var z := 200.0; t.paused = true; var e := l.at(40, z, 9); t.g.cam.global_transform = Transform3D(Basis(), p.global_position + e).looking_at(p.global_position + l.at(0, maxf(z - 55, 0), 3), e.normalized()); await t.frames(4); await t.shot(n); t.paused = false
 func fall() -> void:
 	await rise(14, f_z() + 170); f.held = 0; t.g.monsters._hit(f, 1e6, -1, false, true)
-	for i in 8: await t.until(func(): return not is_instance_valid(f) or f.dying > .8 + i * 1.25, 12); await snap("倒れる_%d" % (i + 1), 14, f_z() + 190, 1.75, home.at(0, 0, 28))
+	for i in 8: await t.until(func(): return not is_instance_valid(f) or f.dying > .8 + i * 1.25, 12); await snap("倒れる_%d" % (i + 1), 14, f_z() + 150, 16, home.at(0, 0, 22))
 func hits() -> void:
 	await rise(20, f_z() + 190); f.hp = 1e6
 	for n in t.arg("SPELLS", "次元断裂,蒼穹貫光,暗黒太陽崩壊").split(","): await t.look(f.heart()); await t.cast(n); for i in 4: await t.secs(.7); await t.shot("技_%s_%d" % [n, i + 1])
