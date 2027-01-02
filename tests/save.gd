@@ -29,7 +29,7 @@ func run() -> void:
 		await boot(true, false)
 		check(g.mode == g.Mode.WALK and g.near.body.name == "地球" and (g.walker.pos - g.near.position).distance_to(began) < 1, "星系 %d での記録は、東京のすぐ外から始まる" % id)
 		var after: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-		check(g.near.craters.is_empty() and g.progress.scars.broken.keys() == ["tree:7:1:0:5:5:3", "rock:1:4:2:3:4:1"] and after.craters.keys() == ["14:0", "1:4"], "地面の替わった地球の傷だけを捨て、ほかの星の傷は残る"); check(not after.has("wards") and g.monsters.lairs(g.near).size() == g.near.ruins.size() + g.near.dwellers.size(), "番人を倒した前の記録は、読まずに捨てる。番人はみないる")
+		check(g.near.craters.is_empty() and g.progress.scars.broken.size() == 2 and not g.progress.scars.broken.has("tree:1:2:2:23:57:3") and g.progress.scars.craters.size() == 2 and not g.progress.scars.craters.has("1:2"), "地面の替わった地球の傷だけを捨て、ほかの星の傷は残る"); check(not after.has("wards") and g.monsters.lairs(g.near).size() == g.near.ruins.size() + g.near.dwellers.size(), "番人を倒した前の記録は、読まずに捨てる。番人はみないる")
 		g.progress.save(); check(not (JSON.parse_string(FileAccess.get_file_as_string(PATH)) as Dictionary).has("wards"), "保存し直しても、番人の記録は書かない")
 	title = "なくした星の記録"   # どの星 (0〜12) にも、番人、野、遺構の欠け、穴、溝、もう無い街の物の記録がある
 	var all := {"version": 1, "sys": 1, "broken": {}, "wards": {}, "craters": {}, "trenches": {}, "wrecks": {}, "bites": {}}

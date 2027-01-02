@@ -46,7 +46,9 @@ func foes() -> void:
 	mo.rare = 1.0; mo.turf = 0; mo.wait = 0; seek.call(); check(mo.ripe not in ["", Monsters.VAST], "海のまんなかでは、規格外の巨体を選ばない")
 	for i in 100: mo.clear(); mo.late = earth; mo.ripe = Monsters.VAST; mo.wait = -99; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break   # 支度を待たずに出番にする
 	check(mo.list.is_empty(), "海の上には、規格外の巨体も出ない"); mo.late = null
-	var broad := func(d: Vector3) -> bool: while not mo._scout(earth, d): pass; return mo._site != Vector3.ZERO
+	var broad := func(d: Vector3) -> bool:
+		while not mo._scout(earth, d): pass
+		return mo._site != Vector3.ZERO
 	var inland := range(40).map(func(i): return meadow(earth, Whorl.at(2.0 - i * .04))).filter(broad); check(not inland.is_empty(), "渦の腕の上に、巨体の裾まで収まる広い陸がある")   # 渦の中心のくぼ地には出ないので、腕を外からたどって探す
 	if inland.is_empty(): return
 	await stand(inland[0] * earth.R); mo.wait = 0; seek.call(); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
