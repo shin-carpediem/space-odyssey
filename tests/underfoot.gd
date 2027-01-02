@@ -93,7 +93,11 @@ func trodden() -> void:
 func shared() -> void:
 	title = "分け合う形"; var m := BoxMesh.new(); m.size = Vector3(40, 60, 40); m.material = Themes.mat(Color.GRAY, 0, 0, .9, 4); var ups: Array[Vector3] = [Vector3.UP, Vector3.DOWN]
 	var ns := ups.map(func(u: Vector3): var n := MeshInstance3D.new(); n.mesh = m; n.position = u * p.R; n.basis = Fx.toward(u); n.set_meta("name", ""); root.add_child(n); return n)
-	var f := Footing.new(ns, p.R); var wait := func(eye: Vector3) -> void: for i in 200: f.tick(eye); OS.delay_msec(1)
+	var f := Footing.new(ns, p.R); var busy := func(q: Footing.Rock) -> bool: return q._job >= 0 or q.held and q._mesh != m
+	var wait := func(eye: Vector3) -> void:   # 裏の読み込みは、遅い機械では長くかかるので、終わるまで待つ
+		var t := Time.get_ticks_msec(); var i := 0
+		while i < 200 or f.rocks.any(busy) and Time.get_ticks_msec() - t < 20000: f.tick(eye); OS.delay_msec(1); i += 1
+		check(not f.rocks.any(busy), "20 秒までに、読み込みが終わる")
 	check(f.rocks.all(func(q): return q._mesh == null and q._job < 0), "作った時には、読まない"); wait.call(ups[1] * (p.R + 100))
 	check(f.rocks.all(func(q): return q._mesh == m and not q._faces.is_empty()), "一つに近づけば、みな持つ"); var want := f.under(ups[1]); check(absf(want - p.R - 30) < .1, "面の高さ")
 	wait.call(ups[1] * (p.R + Footing.SOON + 400)); check(f.rocks.all(func(q): return q.held), "境目で、読んだり手放したりをくり返さない")
