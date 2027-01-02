@@ -71,7 +71,7 @@ func run() -> void:
 
 # 選ぶのは、1 コマに少しずつ。大きいものは居場所も探すので、何コマかかるかは抽選で変わる。秒では区切らず、探し終えるまで待つ
 func chosen(mo: Monsters, way: Array, wood: String) -> void:
-	title = "次に出る種類 " + way[0]; mo.clear(); mo.ripe = ""; mo._plan = null; mo.late = null; mo.rare = way[1]; mo.turf = way[2]; mo.wait = Monsters.AHEAD - 1; var n := 0
+	title = "次に出る種類 " + way[0]; mo.clear(); mo.ripe = ""; mo._plan = null; mo.late = null; mo.rare = way[1]; mo.turf = way[2]; mo._last = ""; mo.wait = Monsters.AHEAD - 1; var n := 0
 	while mo.ripe == "" and (n < 2 or mo._look > 0 or mo._plan): await process_frame; n += 1
 	var k := mo.ripe; print("%s: %s を %d コマで選んだ" % [title, k, n]); check(k != "", "少し前に選んでおく"); if k == "": return
 	check((k in Monsters.GREAT) == (way[1] == 1.0 and mo._site != Vector3.ZERO), "抽選どおりのもの (%s)。大きいものは、居場所があった時だけ" % k)
