@@ -270,7 +270,7 @@ static func fern(c: Color) -> ArrayMesh:
 	st.set_material(leaf(c.lerp(Color(.2, .25, .1), .6), 5)); return tight(st.commit())
 
 # 倒れた幹と、折れて残った幹。どちらも苔に覆われる。根こそぎ倒れた方は、土の付いた根が立ち上がる
-static func fallen(kind: int) -> ArrayMesh:
+static func fallen(kind: int, moss := .8) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = 21 + kind; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if kind == 0:
 		var pts := []; var rad := []
@@ -284,7 +284,7 @@ static func fallen(kind: int) -> ArrayMesh:
 			var at: Vector3 = Vector3(q[0] - 3.4, .22, 0); var d := Vector3(.55, sin(q[1]), cos(q[1])).normalized(); var e: Vector3 = at + d * (q[2] + .25); tube(st, [at, at + d * .3, e, e, e - d * .05], [.16, .12, .08, .06, .01], 6, 0, .05)   # 折れ残った枝
 	else:
 		tube(st, [Vector3(0, -.5, 0), Vector3(0, .1, 0), Vector3(.02, .6, 0), Vector3(.05, 1.3, .03), Vector3(.1, 2.1, .06), Vector3(.1, 1.95, .06), Vector3(.1, 1.0, .06)], [.75, .56, .44, .4, .37, .24, .03], 12, .5, .42)
-	st.generate_normals(); return tight(Shape.merge([[st.commit(), Transform3D(), bark(.8)]]))
+	st.generate_normals(); return tight(Shape.merge([[st.commit(), Transform3D(), bark(moss)]]))
 
 # 下草・若木・低木・倒木。飾りだけで、当たりも壊れもせず、記録にも番号にも関わらない。木や岩の並びを決める乱数とは別の乱数を使う
 const WILD := {"fern": 30, "shrub": 8, "sprout": 6, "log": 9, "snag": 5}
@@ -293,18 +293,21 @@ static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float, tree
 	if not p.body.map: return out
 	var r := RandomNumberGenerator.new(); r.seed = hash([p.body.seed, k, "wild"])
 	for kind: String in (["fern", "shrub", "sprout"] if k.y == p.max_depth else ["log", "snag"]):
-		var list := []
+		var list := []; var husks := []   # 苔のある物 / 枯れて乾いた物
 		for i in WILD[kind]:
 			var d := Planet.face_dir(k.x, a0 + r.randf() * step, b0 + r.randf() * step); var yaw := r.randf() * TAU; var s := r.randf(); var luck := r.randf()
 			var h := p.natural_height(d); var e := p.ecotope(d, h - Falls.raised(p, d)); var shade := p.n_det.get_noise_3dv(d * p.R * 4.1 + Vector3.ONE * 9)   # 下草は、所々に寄り集まる
 			var keep := (1.0 if e == Planet.Eco.FOREST else .55 if e == Planet.Eco.EDGE else 0.0) * (clampf(.45 + shade * 2.6, .05, 1) if kind in ["fern", "shrub"] else .8)
-			if luck > keep or h < p.sea + 3 or p.built(d) or Planet.trodden(d) > .1 or kind in ["log", "snag"] and Planet.lane(d) < 8: continue
+			var dead := Planet.strewn(d) if kind in ["log", "snag"] else 0.0   # くぼ地の手前の道の脇には、倒れて枯れた大木
+			var dry := dead > .1 and dead < .5; if dry: keep = 1.0; s = 1 + s * 1.2
+			if luck > keep or h < p.sea + 3 or p.built(d) or Planet.trodden(d) > .5 or kind in ["log", "snag"] and Planet.lane(d) < 8: continue
 			var nor := p.normal_at(d)
 			if nor.dot(d) < .88: continue
 			var up := d if kind in ["sprout", "snag"] else nor; var x := up.cross(Vector3(.31, .8, .52)).normalized()
 			var z: float = {"fern": lerpf(.6, 1.35, s), "shrub": lerpf(.5, 1.2, s), "sprout": lerpf(.12, .3, s * s), "log": lerpf(.55, 1.25, s), "snag": lerpf(.5, 1.2, s)}[kind]
-			list.append(Transform3D((Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)).scaled_local(Vector3.ONE * z), d * (p.R + h - .04)))
+			(husks if dry else list).append(Transform3D((Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)).scaled_local(Vector3.ONE * z), d * (p.R + h - .04)))
 		if not list.is_empty(): out[kind] = list
+		if not husks.is_empty(): out["dry_" + kind] = husks
 	for t: Transform3D in trees:   # 落ち葉と下草は、木の根もとに寄り集まる
 		var at := t.origin.normalized(); var h := p.natural_height(at); var s := t.basis.y.length(); var e := p.ecotope(at, h - Falls.raised(p, at))
 		if s < .5 or not e in [Planet.Eco.FOREST, Planet.Eco.EDGE]: continue
@@ -338,7 +341,7 @@ static func clear_of(p: Planet, wilds: Dictionary, mid: Vector3, size: float, k:
 	for kind in wilds: out[kind] = wilds[kind].filter(func(x): return keep_out.all(func(q): return x.origin.distance_to(q[0]) > q[1]) and not p.sunken(x.origin))
 	return out
 
-const REACH := {"litter": 45.0, "fern": 42.0, "shrub": 52.0, "sprout": 60.0, "log": 130.0, "snag": 130.0}   # 描く距離
+const REACH := {"litter": 45.0, "fern": 42.0, "shrub": 52.0, "sprout": 60.0, "log": 130.0, "snag": 130.0, "dry_log": 130.0, "dry_snag": 130.0}   # 描く距離
 static var _wild := {}
 static func plant(p: Planet, root: Node3D, c: Color, wilds: Dictionary) -> void:
 	for kind in wilds:
@@ -349,7 +352,7 @@ static func plant(p: Planet, root: Node3D, c: Color, wilds: Dictionary) -> void:
 				"fern": _wild[kind] = fern(c)
 				"shrub": _wild[kind] = grown(c.lerp(Color(.16, .2, .1), .5).darkened(.1), 31, {"w": .05, "h": .6, "bend": .09, "lean": .2, "limbs": 8, "low": .02, "out": 1.0, "rise": .42, "puff": .24, "leaf": .27, "n": 3, "flute": 0.0, "dead": 0, "moss": 0.0}, false, true)
 				"sprout": _wild[kind] = grown(c, 32, {"w": .1, "h": 6.2, "bend": .22, "lean": .15, "limbs": 11, "low": .22, "out": 2.3, "rise": .62, "puff": .5, "leaf": 1.15, "n": 1, "flute": 0.0, "dead": 0, "moss": 0.0}, false, true)
-				_: _wild[kind] = fallen(0 if kind == "log" else 1)
+				_: _wild[kind] = fallen(0 if kind.ends_with("log") else 1, 0.0 if kind.begins_with("dry") else .8)
 			_wild[kind].surface_get_material(0).set_shader_parameter("reach", REACH[kind])
 		p.adopt(_wild[kind]); var plots := {}   # 広い区画に散る根もとのものは、近い所だけ描けるよう小分けにする
 		for x: Transform3D in wilds[kind]: plots.get_or_add((x.origin / 32).floor() if wilds.has("litter") and REACH[kind] < 100 else Vector3.ZERO, []).append(x)

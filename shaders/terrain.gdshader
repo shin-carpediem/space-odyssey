@@ -99,15 +99,16 @@ void fragment(){
 		vec3 cover=mix(mix(dirt,blade,turf),leaves,litter*0.85);
 		col=mix(col,cover,bare*mix(1.0,smoothstep(1500.0,250.0,dist),step(-1e8,sea))); relief=(mix(g1.g*0.045,0.03+g1.r*0.035,turf)*(1.0-litter)+g1.a*0.03*litter+g2.g*0.05)*bare;
 	}
-	float tread=0.0, split=0.0, ash=0.0;
+	float tread=0.0, split=0.0, ash=0.0, pool=0.0;
 	if(earth>0.5){ // 巨大なものに踏み固められた、黒くなめらかな地面。くぼ地では、中心から外へひびが走る
-		float off=distance(up,heart.xyz)*R; tread=max(smoothstep(0.3,0.6,texture(trod,vec2(atan(-up.z,up.x)/6.2831853+0.5,0.5-asin(clamp(up.y,-1.0,1.0))/3.1415927)).r+(patch_n-0.5)*0.25),smoothstep(heart.w+12.0,heart.w-4.0,off+(patch_n-0.5)*60.0));
+		float off=distance(up,heart.xyz)*R; vec2 mark=texture(trod,vec2(atan(-up.z,up.x)/6.2831853+0.5,0.5-asin(clamp(up.y,-1.0,1.0))/3.1415927)).rg; pool=smoothstep(0.66,0.72,mark.g+(mid-0.5)*0.12); tread=max(smoothstep(0.3,0.6,mark.r+(patch_n-0.5)*0.25),smoothstep(heart.w+12.0,heart.w-4.0,off+(patch_n-0.5)*60.0));
 		if(tread>0.0){
 			if(off<heart.w+60.0){ vec3 gx=normalize(cross(heart.xyz,vec3(0.31,0.8,0.52))); float a=atan(dot(up,cross(heart.xyz,gx)),dot(up,gx))/6.2831853, px=dist*0.0016;
 				for(int i=0;i<2;i++){ float many=i==0?26.0:71.0, cell=6.2831853*off/many, k=a*many+(big-0.5)*1.6+(mid-0.5)*12.0/max(cell,12.0)*(1.0+float(i)), wide=(i==0?2.4:1.0)*(0.5+fine); float on=i==0?1.0:smoothstep(0.35,0.6,fract(sin(floor(k)*17.3)*43.7))*smoothstep(180.0,320.0,off);
 					float gap=abs(fract(k)-0.5)*cell, thin=on*min(1.0,wide/max(px,0.001)); split=max(split,smoothstep(wide+px,wide*0.35,gap)*thin); ash=max(ash,smoothstep(wide*5.0+px,wide,gap)*thin); } } // ash: ひびの縁に浮いた、白っぽい粉
 			vec3 tar=mix(vec3(0.030,0.029,0.032),vec3(0.062,0.058,0.058),smoothstep(0.3,0.7,mid*0.6+patch_n*0.4))*(0.75+0.35*g3.b+0.2*fine); col=mix(col,(tar+vec3(0.085,0.08,0.076)*ash*(0.4+0.8*patch_n))*(1.0-0.93*split),tread);
 			snow*=1.0-tread; icy*=1.0-tread; rocky*=1.0-0.7*tread; relief*=1.0-tread; ro=mix(ro,0.58,tread);
+			col=mix(col*(1.0-0.45*smoothstep(0.5,0.68,mark.g)),vec3(0.014,0.022,0.024),pool); // 跡にたまった水と、濡れた岸
 		}
 	}
 	col*=mix(plain?0.62+0.4*mid+0.25*(big-0.5)+0.1*fine:(0.35+0.75*fine+0.55*mid+0.25*(big-0.5))*(0.55+0.9*grain),0.5+0.16*fine+0.22*mid+0.12*grain,smoothstep(0.0,0.3,snow)*(1.0-0.6*rocky)); // 雪はむらが淡い
@@ -122,13 +123,14 @@ void fragment(){
 	if(style>0) col*=0.62/(1.0+0.9*dot(col,vec3(0.3,0.6,0.1))); // 日なたで飛ばず、色が残る明るさに
 	if(style>0) ro=mix(ro,max(ro,0.52),smoothstep(8.0,120.0,dist)); // 凹凸をぼかした分だけ荒らす。面がそろって日を返し、白く飛ぶのを防ぐ
 	ro=mix(ro,0.92,smoothstep(150.0,1200.0,dist)); // 磨かれた地面も、離れれば荒れた面。宇宙から見て日の照り返しが点々と飛ぶのを防ぐ
+	ro=mix(ro,0.06,pool); // たまった水は、空を映す
 	vec3 face=n;
 #ifdef ELSE
 	if(style==7) gem_ground(up,n,normalize((INV_VIEW_MATRIX*vec4(VIEW,0.0)).xyz),R,h-sea,eco.r,dist,rocky,game_time,col,ro,glow,face); // 水晶の星: 土も草もない
 #endif
 	ALBEDO=col; METALLIC=metal; ROUGHNESS=mix(ro,0.35,beach*smoothstep(sea+1.2,sea+0.2,h)); SPECULAR=mix(0.2,0.5,step(ro,0.7)); // 濡れた砂は光る
 	float bh=(fine*mix(0.02,0.05,rocky)+relief+g1.b*0.07*rocky+grain*0.004)*smoothstep(70.0,8.0,dist)+mid*mix(0.35,1.1,rocky)*smoothstep(700.0,100.0,dist)*smoothstep(15.0,100.0,dist)+rocky*(g2.b*0.55*smoothstep(260.0,30.0,dist)+(g3.b*(1.0-0.75*wall)+bed*0.6*wall)*3.2*smoothstep(1500.0,250.0,dist)*smoothstep(12.0,60.0,dist)); // 大きな起伏は近くで消す。模様の画素が引き伸ばされて、斜めの日で黒い角ばった斑点になる
-	bh-=0.5*split*tread*smoothstep(300.0,60.0,dist);
+	bh*=1.0-pool; bh-=0.5*split*tread*smoothstep(300.0,60.0,dist);
 	bh+=ab; if(style>0) bh*=1.0-0.6*smoothstep(8.0,120.0,dist);
 	bh*=1.0-0.9*smoothstep(0.0,0.25,snow)*(1.0-0.6*rocky); // 雪面はなめらか。細かな凹凸を付けると斜めの日でざらつく
 	if(dunes>0.5){ // 砂漠: 風紋と、砂丘の明暗

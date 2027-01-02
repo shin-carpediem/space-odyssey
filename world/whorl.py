@@ -1,6 +1,6 @@
 """渦巻きの大陸の地面 (world/earth.bin)。設計図は world/whorl.gd の const で、数はあちらにだけ書く。ここは、そこへ入り江、半島、小島、こぶの丘、巨体の足跡を足して、高さの表にする。
   uv run --with numpy --with scipy python -B world/whorl.py
-  world/earth.bin   360×180 の升が三枚 (寒さ 0〜1、湿り気の足し引き -1〜1、尾根と谷 -1〜1) のあとに、1280×640 の升の、高さ (m、半精度)、踏み固められた所 (0〜1)、道筋までの隔たり (m) を縮めたもの。どれも緯度経度で並ぶ (world/planet.gd)
+  world/earth.bin   360×180 の升が三枚 (寒さ 0〜1、湿り気の足し引き -1〜1、尾根と谷 -1〜1) のあとに、1280×640 の升の、高さ (m、半精度)、[踏み固められた所 (0〜1)、岩と枯れ木の多さか水 (marks)] の組、道筋までの隔たり (m) を縮めたもの。どれも緯度経度で並ぶ (world/planet.gd)
 変えたら world/ridges.py (山の谷) も動かす。"""
 import json, re, zlib
 from pathlib import Path
@@ -97,6 +97,26 @@ def _steps():
     return out
 STEPS = _steps()
 
+# 跡の古さ: 道筋に沿って、新しい物、水のたまった物、草木の生えた古い物、縁の崩れた物。形は変えず、表だけで描き分ける。水は、底が平らでまわりに囲まれ、道から底の見える跡にだけ置き (くぼ地の縁の、灰色の地には置かない)、残りは順に割り当てる
+_turn = np.arange(24) * TAU / 24
+def _ages(h):
+    out = []; k = 0
+    for i, (c, wide, _, o) in enumerate(STEPS):
+        s = np.arange(0, 1.45 * wide + 23, 3.); line = unit(c - o * ((wide + 22 - s) / R)[:, None]); y = pick(h, line) - s * s / (2 * R); u = unit(np.cross(c, [.3, .8, .5])); v = np.cross(c, u); ring = lambda x: pick(h, unit(c + (u * np.cos(_turn)[:, None] + v * np.sin(_turn)[:, None]) * x * wide / R)) - _lows[i]; level = max(np.abs(ring(x)).max() for x in (.2, .4, .55)) < .8 and ring(1.15).min() > .8 and polar(c)[0] > RIM[0] + 240; tilt = (y[1:] - y[0] - 2) / s[1:]   # 道に立つ目から、跡の底の奥まで
+        if level and tilt[-1] >= tilt[:-1].max() - .01 and (not out or out[-1] != 1): out.append(1)
+        else: out.append((0, 2, 3)[k % 3]); k += 1
+    return out
+def marks(g, h):   # [踏み固められた黒さ, 脇に置く物。0〜.5 は岩の多さ、.5 より上は水]
+    trod = np.zeros(g.shape[:2]); more = np.zeros_like(trod); rough = noise(g, 34, 71, 3); r = polar(g)[0]; road = _all.query(g.reshape(-1, 3) * R, distance_upper_bound=90, workers=-1)[0].reshape(r.shape)
+    n = 0
+    for kind, (c, wide, _, o) in zip(_ages(h), STEPS):
+        q, side, door = _print(g, c, wide, o); x = q / (1 + .24 * side + .2 * door); low = _lows[n]; n += 1
+        trod = np.maximum(trod, .42 * smooth(1.1, .7, x + .2 * rough) if kind == 2 else smooth(1.1, .92, x + .3 * rough * (kind == 3)))
+        if kind == 1: more = np.maximum(more, smooth(1.1, 1, x) * smooth(.9, .2, np.abs(h - low)))   # 水は、底の平らな所だけ。壁には登らない
+        if kind == 3: more = np.maximum(more, .5 * smooth(.62, .85, x) * smooth(1.5, 1.2, x))
+    ash = smooth(RIM[0] + 20, RIM[0] + 80, r) * smooth(1700, 1350, r) * smooth(8, 14, road) * smooth(75, 45, road)   # くぼ地の縁の手前の、灰色の地の道の脇
+    return np.maximum(trod, smooth(RIM[0] + 20, RIM[0] - 20, r)), np.maximum(more, .3 * ash)
+
 _peg = np.array([[*at(*PLACES[k]), h] for k, h in HIGH.items()] + [[*at(t, v), h] for t, v, h in RELIEF]); REACH = 330.0   # 高さの杭と、その効く広さ (m)
 def relief(p, road):   # 杭のあいだをなめらかにつなぎ、道から離れた所には、所々に崖のある棚を作る。中心は、尾根に囲まれたくぼ地
     f = p.reshape(-1, 3); w = -((1 - f @ _peg[:, :3].T) * 2 * R * R) / REACH ** 2; w = np.exp(w - w.max(1, keepdims=True)); h = ((w @ _peg[:, 3]) / w.sum(1)).reshape(road.shape); away = smooth(110, 320, road)
@@ -124,8 +144,9 @@ def height(p):
     return h, d, t
 
 # その所だけの高低。尾根で正、谷で負。まわり 400 m の陸の平らな高さと比べる。くぼ地の縁へ近づくほど、草木のない岩になる
+def pick(h, q): return map_coordinates(h, [(90 - np.degrees(np.arcsin(np.clip(q[..., 1], -1, 1)))) / 180 * H - .5, (np.degrees(np.arctan2(-q[..., 2], q[..., 0])) + 180) / 360 * W - .5], order=1, mode="grid-wrap")
 def lay(p, h):
-    img = lambda q: map_coordinates(h, [(90 - np.degrees(np.arcsin(np.clip(q[..., 1], -1, 1)))) / 180 * H - .5, (np.degrees(np.arctan2(-q[..., 2], q[..., 0])) + 180) / 360 * W - .5], order=1, mode="grid-wrap"); u = unit(np.cross(p, [.3, .8, .5])); v = np.cross(p, u); own = img(p); sum_ = np.maximum(own, 0); n = (own > 0) * 1.
+    img = lambda q: pick(h, q); u = unit(np.cross(p, [.3, .8, .5])); v = np.cross(p, u); own = img(p); sum_ = np.maximum(own, 0); n = (own > 0) * 1.
     for r in (90, 180, 290, 400):
         for a in np.arange(12) * TAU / 12 + r: q = img(unit(p + (u * np.cos(a) + v * np.sin(a)) * r / R)); sum_ = sum_ + np.maximum(q, 0); n = n + (q > 0)
     return np.maximum(np.clip((own - sum_ / np.maximum(n, 1)) / 20, -1, 1) * smooth(200, 420, near(p, [SPOT[k] for k in TOWNS])), smooth(1600, 1080, polar(p)[0]))
@@ -147,8 +168,8 @@ if __name__ == "__main__":
     g = grid(W, H); h, d, t = height(g); area = np.linalg.norm(np.cross(g, [0, 1, 0]), axis=-1); cold, wet = dry(grid(360, 180), climate(grid(360, 180)))
     print("海 %.1f%%  高さ %.0f〜%.0f m" % ((area * (h < 0)).sum() / area.sum() * 100, h.min(), h.max()))
     byte = lambda x: np.clip(np.round(x), 0, 255).astype("u1").tobytes(); tops = crests(h); lie = lay(grid(360, 180), h)
-    trod = np.max([(lambda q: smooth(1.1, .92, q[0] / (1 + .24 * q[1] + .2 * q[2])))(_print(g, c, wide, o)) for c, wide, _, o in STEPS] + [smooth(RIM[0] + 20, RIM[0] - 20, polar(g)[0])], 0)
+    trod, more = marks(g, h)
     gap = np.minimum(_all.query(g.reshape(-1, 3) * R, distance_upper_bound=40, workers=-1)[0], np.maximum(cKDTree(np.concatenate([q[0] for q in tops]) * R).query(g.reshape(-1, 3) * R, distance_upper_bound=70, workers=-1)[0] - 30, 0))
-    raw = zlib.compress((np.round(h * 16) / 16).astype("<f2").tobytes() + byte(trod * 255) + byte(np.minimum(gap, 40) * 6), 9); (ROOT / "world/earth.bin").write_bytes(byte(cold * 255) + byte(np.maximum(128 + wet * 127, 1)) + byte(128 + lie * 127) + raw); print("書き出し", 194400 + len(raw))
+    raw = zlib.compress((np.round(h * 16) / 16).astype("<f2").tobytes() + byte(np.stack([trod, more], -1) * 255) + byte(np.minimum(gap, 40) * 6), 9); (ROOT / "world/earth.bin").write_bytes(byte(cold * 255) + byte(np.maximum(128 + wet * 127, 1)) + byte(128 + lie * 127) + raw); print("書き出し", 194400 + len(raw))
     print("跡 %d  尾根の頂 %s" % (len(STEPS), [(round(q[1] * 6), round(q[2])) for q in tops]))
     for c in ROUTES: s = np.sort([far(c, q[0]).argmin() * 6 for q in STEPS if far(c, q[0]).min() < q[1] + 60]); print("  道筋 %d m、跡の間 %s" % (len(c) * 6, np.diff(s).tolist()))

@@ -49,7 +49,7 @@ var tree_far: Mesh           # 遠くの木(板の少ない版)
 var flower_mesh: Mesh
 var flower_mesh2: Mesh       # 色違いの花。半分ずつ咲く
 static var earth_mask := PackedByteArray()   # 地球の気候: 寒さと、湿り気の足し引き (world/whorl.py が作る)
-static var earth_trod := PackedByteArray(); static var earth_way := PackedByteArray()   # trodden と lane の表
+static var earth_trod := PackedByteArray(); static var earth_way := PackedByteArray()   # trodden と strewn、lane の表
 static var earth_high := PackedFloat32Array()   # 地球の地面の高さ (同じく)
 static var ridge_at := PackedInt32Array()   # 地球の山を水が削った深さ (world/ridges.py が作る): 札の表と、札ごとの深さ
 static var ridge := PackedFloat32Array()
@@ -122,7 +122,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		img.generate_mipmaps()
 		detail_tex = ImageTexture.create_from_image(img); detail_img = img
 	if body.map and earth_mask.is_empty():
-		earth_mask = FileAccess.get_file_as_bytes("res://world/earth.bin"); var all := earth_mask.slice(194400).decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE); var many := HIGH_W * HIGH_W / 2; earth_high = _floats(all.slice(0, many * 2), HIGH_W); earth_trod = all.slice(many * 2, many * 3); earth_way = all.slice(many * 3); earth_mask.resize(194400)
+		earth_mask = FileAccess.get_file_as_bytes("res://world/earth.bin"); var all := earth_mask.slice(194400).decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE); var many := HIGH_W * HIGH_W / 2; earth_high = _floats(all.slice(0, many * 2), HIGH_W); earth_trod = all.slice(many * 2, many * 4); earth_way = all.slice(many * 4); earth_mask.resize(194400)
 		var raw := FileAccess.get_file_as_bytes("res://world/ridges.bin")
 		if not raw.is_empty():
 			raw = raw.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE); ridge_at = raw.slice(0, 51200).to_int32_array(); raw = raw.slice(51200)
@@ -133,7 +133,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "dunes": 1.0 if body.type == "desert" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png")})
 	if body.map:
 		var two := PackedByteArray(); two.resize(129600); for i in 64800: two[i * 2] = earth_mask[i]; two[i * 2 + 1] = earth_mask[129600 + i]
-		mat.set_shader_parameter("chill", ImageTexture.create_from_image(Image.create_from_data(360, 180, false, Image.FORMAT_RG8, two))); mat.set_shader_parameter("trod", ImageTexture.create_from_image(Image.create_from_data(HIGH_W, HIGH_W / 2, false, Image.FORMAT_R8, earth_trod))); var h := Whorl.heart(); mat.set_shader_parameter("heart", Vector4(h.x, h.y, h.z, Whorl.RIM[0]))
+		mat.set_shader_parameter("chill", ImageTexture.create_from_image(Image.create_from_data(360, 180, false, Image.FORMAT_RG8, two))); mat.set_shader_parameter("trod", ImageTexture.create_from_image(Image.create_from_data(HIGH_W, HIGH_W / 2, false, Image.FORMAT_RG8, earth_trod))); var h := Whorl.heart(); mat.set_shader_parameter("heart", Vector4(h.x, h.y, h.z, Whorl.RIM[0]))
 	if Themes.LOOK.has(body.theme): mat.shader = Shape.variant("terrain", "ELSE"); mat.set_shader_parameter("style", Themes.LOOK[body.theme])
 	if body.gem: Gem.dye(mat)
 	if not cities.is_empty():
@@ -254,6 +254,7 @@ func _open_height(dir: Vector3) -> float:
 	if not _wild: return _plain_height(dir)
 	return Gem.land(self, dir) if body.gem else _graded(dir, cities.size())
 
+const STREW := 40   # 転がる岩を試す数
 const ROCK_WIDE := 3.6   # 大きさ 1 の岩の幅 (Flora.rock)
 # 立っている尾根の幅: 両側とも 3m 下がるまでの差し渡しの、いちばん狭い向き。片側でも下がらない向きは尾根ではない (広いとみなす)
 func ridge_width(dir: Vector3, h: float) -> float:
@@ -315,11 +316,12 @@ static func _high(dir: Vector3) -> float:
 func chill(dir: Vector3) -> float: return _chart(dir, 0) if body.map else 0.0   # 地球の寒さ。.8 から雪が残り、1 で雪原。気候は緯度ではなく、渦に沿った表 (Whorl.CLIMATE) で決まる
 func damp(dir: Vector3) -> float: return _chart(dir, 64800) * 2.008 - 1.008 if body.map else 0.0   # 行く先に向けて、足もとの草木と土を変える湿り気の足し引き
 func lie(dir: Vector3) -> float: return _chart(dir, 129600) * 2.008 - 1.008 if body.map else 0.0   # まわりより高い尾根で正、谷で負。くぼ地の縁では 1 で、草木のない岩
-static func trodden(dir: Vector3) -> float: return _spread(earth_trod, dir) / 255.0   # 巨体に踏み固められた黒い地面。くぼ地と足跡の中で 1
+static func trodden(dir: Vector3) -> float: return _spread(earth_trod, dir, 2) / 255.0   # 巨体に踏み固められた黒い地面。くぼ地と足跡の中で 1。草木の生えた古い跡では .4
 static func lane(dir: Vector3) -> float: return _spread(earth_way, dir) / 6.0   # 道筋までの隔たり (m、40 まで)。尾根の頂の、先を見せる所では 0
-static func _spread(img: PackedByteArray, dir: Vector3) -> float:
-	var u := (atan2(-dir.z, dir.x) / TAU + .5) * HIGH_W - .5; var v := clampf((.5 - asin(clampf(dir.y, -1, 1)) / PI) * HIGH_W / 2 - .5, 0, HIGH_W / 2 - 2); var x := floori(u); var y := int(v); var a := posmod(x, HIGH_W); var b := posmod(x + 1, HIGH_W); var o := y * HIGH_W
-	return lerpf(lerpf(img[o + a], img[o + b], u - x), lerpf(img[o + HIGH_W + a], img[o + HIGH_W + b], u - x), v - y)
+static func strewn(dir: Vector3) -> float: return _spread(earth_trod, dir, 2, 1) / 255.0   # 岩と枯れ木の転がる多さ (0〜.5)。.5 より上は、跡にたまった水
+static func _spread(img: PackedByteArray, dir: Vector3, many := 1, which := 0) -> float:
+	var u := (atan2(-dir.z, dir.x) / TAU + .5) * HIGH_W - .5; var v := clampf((.5 - asin(clampf(dir.y, -1, 1)) / PI) * HIGH_W / 2 - .5, 0, HIGH_W / 2 - 2); var x := floori(u); var y := int(v); var a := posmod(x, HIGH_W) * many; var b := posmod(x + 1, HIGH_W) * many; var o := y * HIGH_W * many + which; var down := o + HIGH_W * many
+	return lerpf(lerpf(img[o + a], img[o + b], u - x), lerpf(img[down + a], img[down + b], u - x), v - y)
 func _chart(dir: Vector3, from: int) -> float:
 	var u := fposmod(rad_to_deg(atan2(-dir.z, dir.x)) + 179.5, 360.0)
 	var v := clampf(89.5 - rad_to_deg(asin(clampf(dir.y, -1, 1))), 0, 179)
@@ -595,8 +597,10 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			n = 8
 		var fixed: bool = kind in ["tree", "rock"]   # 壊せるものの並びは、谷を刻む前の地面と、敷地の計画の全部で決める。番号がずれると記録と合わなくなる
 		var first := rng
-		for i in n * (2 if vacant and fixed else 1):   # 二巡目は、敷地の中の野を埋める分 (街の建たない敷地と、街の外れ)。並びの後ろに足す
-			if i == n: rng = RandomNumberGenerator.new(); rng.seed = hash([body.seed, k, kind, "vacant"])
+		var full := n * (2 if vacant and fixed else 1)   # 二巡目は、敷地の中の野を埋める分 (街の建たない敷地と、街の外れ)。並びの後ろに足す
+		for i in full + (STREW if kind == "rock" and body.map else 0):   # その後ろに、くぼ地の手前の道の脇と、縁の崩れた跡に転がる岩
+			var loose := i >= full
+			if i == n or i == full: rng = RandomNumberGenerator.new(); rng.seed = hash([body.seed, k, kind, "vacant" if not loose else "loose"])
 			var dir := face_dir(k.x, a0 + rng.randf() * step, b0 + rng.randf() * step)
 			var yaw := rng.randf() * TAU
 			var s := rng.randf_range(.6, 1.5)
@@ -605,13 +609,16 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 				if t < .3: s = lerpf(.22, .45, t / .3)
 				elif t > .9: s = lerpf(1.6, 2.4, (t - .9) / .1)
 			if kind == "rock" and s > 1.38: s *= 3.2   # ときどき大岩
+			if loose:
+				var many := strewn(dir); if many > .5 or rng.randf() >= many: continue
+				s = lerpf(.9, 3.4, pow(rng.randf(), 2))
 			var gone := built(dir)
-			if gone and (not fixed or i >= n) or fixed and in_lot(dir) == (i < n):
+			if gone and (not fixed or i >= n) or fixed and in_lot(dir) == (i < n or loose):
 				continue
 			var h := _plain_height(dir) if fixed else natural_height(dir)
 			var rule: Array = ECO_FLORA[ecotope(dir, h if fixed or pools.is_empty() else h + Falls.dredged(self, dir) - Falls.raised(self, dir))]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる。滝つぼの岸では、掘り下げる前の高さで決める
 			if body.gem and not fixed and n_det.get_noise_3dv(dir * R * 1.7) < (.02 if kind == "grass" else -.1) + .12 * rng.randf(): continue   # 足もとの細かな結晶は、寄り集まって床を覆う
-			if h < sea + 2.5 or rng.randf() >= (float(rule[ECO_COL[kind]]) if fixed or not body.gem else 1.0):
+			if h < sea + 2.5 or not loose and rng.randf() >= (float(rule[ECO_COL[kind]]) if fixed or not body.gem else 1.0):
 				continue
 			if kind == "tree": s *= float(rule[1])
 			var nor := normal_at(dir, fixed)
@@ -619,9 +626,9 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 				continue
 			if body.map:
 				var ridge := lie(dir)
-				if not fixed: if trodden(dir) > .3 or rng.randf() < (ridge - .75) * 4: continue
+				if not fixed: if trodden(dir) > .5 or rng.randf() < (ridge - .75) * 4: continue
 				if kind == "grass": s *= 1 - .35 * ridge   # 谷の草は深く、尾根の草は低い
-				if fixed: gone = gone or trodden(dir) > .1 or lane(dir) < (5 + 1.5 * s if kind == "tree" else 3 + ROCK_WIDE * s) or kind == "tree" and ridge > .85
+				if fixed: gone = gone or not loose and trodden(dir) > .5 or lane(dir) < (5 + 1.5 * s if kind == "tree" else 3 + ROCK_WIDE * s) or kind == "tree" and ridge > .85
 			if not fixed and h < water(dir) + .15: continue   # 滝つぼの中から草を生やさない
 			var sink := .15
 			if fixed and cut(dir) != 0:   # 刻まれた地面に据え直す。切り立った所の木は小さく、斜面の低い側が浮かない深さまで埋める
