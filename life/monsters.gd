@@ -43,8 +43,8 @@ var _need: Array = []         # ripe の支度
 
 var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
-var rare := .11              # 特別に大きいもの (GREAT) を試す割合。二つ合わせて。陸のうち、山の裾が収まる所は三つに一つなので、出会うのは 3.8% ほど
-var turf := .5                # そのうち、捲土になる割合
+var rare := .043             # 特別に大きいもの (GREAT) を試す割合。二つ合わせて。陸の九割で山の居場所が見つかるので、出会うのは 3.7% ほど
+var turf := .65               # そのうち、捲土を先に試す割合。なだらかな広い所がなければ山になるので、捲土になるのは四つに一つほど
 var _plan: Peel.Survey       # 捲土の居場所探し
 static var _made := {}
 static var _clod := []         # 割れて持ち上がる地面の形 (_clods)
@@ -217,15 +217,25 @@ func _roam(p: Planet, up: Vector3) -> bool:
 # up に立つ人から見て、規格外の巨体が、裾まで陸に収まり、街にも遺構にも自然遺産にもかからない向きを _site に探す。なければ ZERO。探し終えたら true
 # 高さを調べる数が多いので、1 コマに、1 つの向きの、裾の 1 まわりだけ。細い入り江を見落とさないよう 24 に分けて見る
 const WAYS := 16; const RINGS: Array[float] = [1.0, .85, .67, .45]   # 探す向きの数 / 裾の縁と、その内側
-var _site := Vector3.ZERO; var _look := 0; var _turn := 0.0   # 見つけた向き / 次に見るまわり / 見始める向き
+const STANDS: Array[float] = [VAST_FAR, 1080.0, 1290.0]; const WET := [24, 12, 6, 0]   # 試す隔たり / 裾まで陸の所がどこにもない時に、まわりごとに 24 のうちいくつまで海でよいか。岸の海に浸かった裾は、水の下へ沈める (foe.gd の _bury)
+var _site := Vector3.ZERO; var _afar := VAST_FAR; var _look := 0; var _turn := 0.0   # 見つけた向きと隔たり / 次に見るまわり / 見始める向き
 func _scout(p: Planet, up: Vector3) -> bool:
 	if _look == 0: _turn = randf() * TAU
-	var n := RINGS.size(); var way := floori(_look / float(n)); var s := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, _turn + way * TAU / WAYS)
-	var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT * RINGS[_look % n] / p.R
-	var dry := p.height(mid) > p.sea + 1 and not hollow(p, mid, SKIRT) and Trench._free(p, mid, SKIRT) and not p.ruin_near(mid * p.R, 910) and range(24).all(func(j): return p.height((mid + out.rotated(mid, j * 7 * TAU / 24)).normalized()) > p.sea + 1)   # 早く見切れるよう、とびとびに
-	_site = s if dry and _look % n == n - 1 else Vector3.ZERO
-	_look = 0 if _site != Vector3.ZERO else (_look + 1 if dry else (way + 1) * n) % (WAYS * n)
+	var n := RINGS.size(); var ring := _look % n; var way := floori(_look / float(n)); var lap := floori(way / float(WAYS)); var far := STANDS[lap % STANDS.size()]; var wet: int = WET[ring] if lap >= STANDS.size() else 0; var s := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, _turn + way * TAU / WAYS)
+	var mid := (up + s * far / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT * RINGS[ring] / p.R
+	var dry := p.height(mid) > p.sea + 1 and not hollow(p, mid, SKIRT) and roomy(p, mid) and not p.ruin_near(mid * p.R, 910) and _soaked(p, mid, out, wet) <= wet
+	_site = s if dry and ring == n - 1 else Vector3.ZERO; _afar = far
+	_look = 0 if _site != Vector3.ZERO else (_look + 1 if dry else (way + 1) * n) % (WAYS * n * STANDS.size() * 2)
 	return _look == 0
+# ひとまわり 24 のうち、海に入る数。most を超えたら数えるのをやめる。早く見切れるよう、とびとびに見る
+static func _soaked(p: Planet, mid: Vector3, out: Vector3, most: int) -> int:
+	var n := 0
+	for j in 24:
+		n += int(p.height((mid + out.rotated(mid, j * 7 * TAU / 24)).normalized()) <= p.sea + 1)
+		if n > most: break
+	return n
+# そこに立つ山の巨体の裾が、街にも遺構にも自然遺産にもかからないか
+static func roomy(p: Planet, dir: Vector3) -> bool: return Trench._free(p, dir, SKIRT)
 # dir のまわり room m が、渦の中心のくぼ地にかかるか
 static func hollow(p: Planet, dir: Vector3, room := 0.0) -> bool: return p.body.map and Whorl.heart().angle_to(dir) * p.R < BASIN + room
 static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != VAST and n not in WARDS)
@@ -246,7 +256,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 			_plan = null; return
 		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
-		var god := k == BOSS; var vast := k == VAST; var side := _site if vast else up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU); var dir := (up + side * (VAST_FAR if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層は見上げる高さなので、離れて現れる
+		var god := k == BOSS; var vast := k == VAST; var side := _site if vast else up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU); var dir := (up + side * (_afar if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層は見上げる高さなので、離れて現れる
 		if side != Vector3.ZERO and not hollow(p, dir, SKIRT if vast else 0.0) and p.height(dir) > p.sea + 1 and p.solid(dir) < p.height(dir) + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 590 if vast else 170 if god else 45) and not p.ruin_near(dir * p.R, 910 if vast else 560 if god else 210):
 			spawn(p, form, dir * (p.R + p.ground(dir)), -side)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)

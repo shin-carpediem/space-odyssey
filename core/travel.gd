@@ -93,13 +93,17 @@ static func _shore(p: Planet, d: Vector3) -> Vector3:
 		r *= 1.12
 	return d
 # 街: 広い通りで、まん中の目印の側が開けていて、見上げられる所。並木と街灯のすぐそばは避ける
-static func city(p: Planet, c: City) -> Array:
-	var posts := c.things.filter(func(f: Fragile) -> bool: return f.kind == Fragile.TREE or f.kind == Fragile.LAMP).map(func(f: Fragile) -> Vector3: return f.at.origin); var first := []
-	for i in range(300, 3000):
+# 1 か所に 0.1 秒かかることがある。till (us) を過ぎたら空を返し、同じ memo で呼べば、続きから探す
+static func city(p: Planet, c: City, memo := {}, till := INF) -> Array:
+	if memo.is_empty(): memo.i = 300; memo.first = []; memo.posts = c.things.filter(func(f: Fragile) -> bool: return f.kind == Fragile.TREE or f.kind == Fragile.LAMP).map(func(f: Fragile) -> Vector3: return f.at.origin)
+	var posts: Array = memo.posts; var first: Array = memo.first
+	while memo.i < 3000:
+		if Time.get_ticks_usec() > till: return []
+		var i: int = memo.i; memo.i += 1
 		var o := Vector2.RIGHT.rotated(i * 2.4) * sqrt(i) * 3; var d := c.at(o.x, o.y).origin.normalized(); var at := _on(p, d); var way := (c.origin() - at).slide(d).normalized()
 		if not c.open(o.x, o.y) or first and _clear(p, d, way) < 36 or not _firm(p, d, 4) or posts.any(func(q: Vector3) -> bool: return q.distance_squared_to(at) < 49): continue   # 手間の軽い順に
 		if _clear(p, d, way) >= 36: return [at, way]
-		if first.is_empty(): first = [at, _open(p, d)]
+		if first.is_empty(): first.append_array([at, _open(p, d)])
 	return first if first else spot(p, c.center)
 # 遺構: 入口の外で、入口が正面
 static func ruin(p: Planet, n: Node3D) -> Array: return _before(p, n.position, n.basis.z, Planet.HALL + 24, n.position + n.basis.y * 6)   # 床を目がけると、見通しが地面にもぐる

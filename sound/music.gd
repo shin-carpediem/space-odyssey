@@ -47,7 +47,11 @@ func still() -> float: return -1.0 if level > 0 else _still
 static func opening(name: String) -> float: return OPENING[name][1] if OPENING.has(name) else 0.0
 
 # 開始用の曲の、いま鳴っている所 (秒)。鳴っていなければ -1。場面の動きは、これに合わせる
-func opened() -> float: return -1.0 if _end == 0 else maxf(player.get_playback_position() + AudioServer.get_time_since_last_mix() - 1 - OPENING[song][0], 0)
+func opened() -> float: return -1.0 if _end == 0 else maxf(player.get_playback_position() + minf(since(), .5) - 1 - OPENING[song][0], 0)
+
+# 前に音を混ぜてからの秒。ふつうは 0.1 秒もなく、音の止まっている間は増えていく。ブラウザでは、わずかに負になる所で桁があふれて、まれに 1.8e13 のような値が返るので、その時は 0
+static func since() -> float: var v: float = clock.call(); return v if v >= 0 and v < 1e9 else 0.0
+static var clock: Callable = AudioServer.get_time_since_last_mix   # テストで差し替える
 
 # 次の拍で、戦いの曲へつなぐ。最後まで鳴った時は、呼ばなくてもつながる
 func join() -> void: if _end > 0: var beat: float = OPENING[song][2]; _end = minf(_end, ceilf((opened() + .06) / beat) * beat)
