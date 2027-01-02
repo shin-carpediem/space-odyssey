@@ -352,7 +352,7 @@ ESC 一時停止と設定 / H 説明を出す・隠す
 | | `wonders.gd` / `peaks.py` / `peaks.bin` / `canyon.py` / `canyon.bin` | 地球の自然遺産 (場所の一覧と、種類ごとの形。山の裾は立つ場所の地面の色に寄せ、海の火山の水ぎわは黒い岩にする) / 名のある火山と高峰を彫る道具 / その形 / グランドキャニオンを彫る道具 / その形 (谷の底から入る洞窟と、その奥の岩肌も含む) |
 | | `oddity.gd` | 地球へ移すのを待つ、野に転がる物 |
 | | `redwoods.gd` / `redwoods_bake.gd` / `redwoods.res` / `needle.py` / `needle.png` / `needles.png` | 巨木の森の形 / それを組み立てて保存する道具 (`godot --headless --path . -s world/redwoods_bake.gd`。形か、森の立つ地面を変えたら動かす) / 保存した形 (起動の時は読むだけ) / 針葉の絵を作る道具 (`uv run --with numpy --with pillow python world/needle.py`) / その絵 |
-| | `flock.gd` | 低い名所の上を舞う鳥の大群。形は全部の名所で一つを分け合い、飛ぶ道と、濃い塊と薄い所は `shaders/flock.gdshader` が決める。置く名所は `OVER` に書く |
+| | `flock.gd` | 低い名所の上を舞う鳥の大群。遠くから渡ってきて、しばらく舞い、また遠くへ去る。出ているのは半分ほどの時間。形は全部の名所で一つを分け合い、飛ぶ道と、濃い塊と薄い所は `shaders/flock.gdshader` が決める。置く名所は `OVER` に書く |
 | | `lava.gd` / `lava_bake.gd` / `cellar.py` / `lava_*.res` | 火山を流れる溶岩。山の高さを低い方へたどって道筋を決め、山の面そのものを細かく割って溶岩にする (描き方は `shaders/lava.gdshader`、煙と湯気は `shaders/smoke.gdshader`) / それを組み立てて保存する道具 (`godot --headless --path . -s world/lava_bake.gd`。溶岩か山の形、火山の立つ地面を変えたら動かす) / キリマンジャロの山腹に洞窟を彫る道具 (`lava_bake.gd` が呼ぶ) / 保存した形 (起動の時は読むだけ) |
 | | `grove.gd` | 巨木の森が技で欠ける時の枝: 技の範囲の枝葉と太い枝を付け根から落とし、折れ口を残して、根もとに横たえる。先の方の枝がほとんど落ちた木は、若い梢も倒れて、幹の先がささくれる。どの枝が落ちたかは、削れた跡から決まる (記録は増えない) |
 | | `icefield.gd` | 氷河の形。割れ目で分かれた氷の塔の一つずつが閉じた立体 (描き方は `shaders/ice.gdshader`) |
