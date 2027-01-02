@@ -78,13 +78,23 @@ func one(place_: String) -> void:
 		for n: String in ORDER.slice(1): await put(hid); await look(f.heart()); var r := await lands(n); line.append(n.left(2) + (" 当たる" if r[0] else " 届かない"))
 		print("壁ごし %s %.0f m: %s" % [place_, far, " / ".join(line)])
 	await secs(1); var bites := 0; var outside := 0
-	for h in p.grand.hosts.values(): for b: Array in h.bites: bites += 1; if not p.caves.any(func(q): return q.into(b[0]) >= 0): outside += 1
+	for h in p.grand.hosts.values(): for b: Array in h.bites: bites += 1; if not p.caves.any(inner.bind(b)): outside += 1; print("外の欠け %s %s 半径 %.2f" % [h.id, h.at.affine_inverse() * (b[0] as Vector3), b[1]])
 	var same: bool = marks[1] == p.scars.trenches and marks[2] == p.scars.wrecks; print("跡 穴 %d→%d 溝と汚れが同じ %s 壊れた物 %d→%d 欠け %d うち洞窟の外 %d" % [marks[0], p.craters.size(), same, marks[3], p.scars.broken.size(), bites, outside])
 	if c: check(same and p.craters.size() == marks[0] and outside == 0, "外の山には、穴も跡も欠けも残らない")
 	if f is Umbra or f is Breather: await kill()
 	g.monsters.clear()
 	if p.lumen.inside(): p.lumen.show_(g, false)
 	await place(mouth + flat * 16); for how: String in ["歩", "走"]: await go(how, 0.0, true); await go(how, 0.0, false)
+# 欠け b は、洞窟 q の内側の面に付いたか。into は道に沿った太さのおおよそなので、くぼんだ壁や天井は、その外へ出る。入口より奥で、中の道から見えれば内側
+func inner(q: Cave, b: Array) -> bool:
+	var at: Vector3 = b[0]; if q.into(at) >= 0: return true
+	if (at - q.mouth).dot(q.out) >= 0: return false
+	at += (b[3] as Vector3).normalized() * .25; var s := 0.0; var from := q.along(0)
+	while s < 400:
+		if from.distance_to(at) < 30 and p.rocks.sight(from, at, 0).distance_to(at) < .05: return true
+		s += 2; var next := q.along(s); if next == from: break
+		from = next
+	return false
 func kill() -> void:
 	f.hp = f.LIFE; f.stage = 0; f.dying = -1; var t := 0; var casts := 0; var i := 2; var at := []
 	while f.dying < 0 and t < 60 * 180:
