@@ -15,5 +15,5 @@ dest_files=["res://.godot/imported/lumen_stir.ogg-25cd37032f01915eb7a8bc29960338
 loop=true
 loop_offset=1.0
 bpm=60.0
-beat_count=71
+beat_count=57
 bar_beats=4
