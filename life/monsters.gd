@@ -21,6 +21,7 @@ const GROW := {"石番兵": 1.35, "氷晶兵": 1.35, "鋼球兵": 1.35, "懸層�
 const BOSS := "巨神"
 const BRIEF := 1.3   # 鉱脈蛇と泥甲獣は早く去るので、そのぶん次までの間をあける。出会う回数を増やさないため
 const VAST := "山嶽"
+const GREAT := [VAST, "捲土"]   # 特別に大きいもの。rare を分け合い、同時には出ない。捲土 (peel.gd) は骨のある体ではないので、KINDS にはない
 const VAST_FAR := 870.0; const SKIRT := 660.0   # 規格外の巨体が立ち上がる所までの隔たり / その裾の半径
 const RISE := 10.0             # 規格外の巨体が立ち上がりきるまでの秒
 const EMERGE := 1.3            # 歪みから出きるまでの秒。そのあいだは動かない
@@ -41,7 +42,9 @@ var _need: Array = []         # ripe の支度
 
 var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
-var rare := .063             # 規格外の巨体が現れる割合
+var rare := .063             # 特別に大きいもの (GREAT) が現れる割合。二つ合わせて
+var turf := .5                # そのうち、捲土になる割合
+var _plan: Peel.Survey       # 捲土の居場所探し
 static var _made := {}
 static var _clod := []         # 割れて持ち上がる地面の形 (_clods)
 const WARDS := ["石番兵", "氷晶兵", "鋼球兵"]   # 遺構の番人の姿。番兵と同じ形で、見上げる大きさ
@@ -51,13 +54,17 @@ func _init(game: Game) -> void: g = game
 func clear() -> void:
 	for f in list:
 		if is_instance_valid(f): f.free()
-	list.clear(); planet = null
+	list.clear(); planet = null; _plan = null
 
 func spawn(p: Planet, k: String, at: Vector3, face: Vector3) -> Foe:
 	if planet != p: clear(); planet = p
 	var form := k; k = Haunts.kind_of(k); var f := Beasts.body(k, at, face); Haunts.dress(f, form)   # k は種類か、土地の姿の名
 	if k == VAST: f.rise = RISE
-	p.add_child(f); list.append(f); f.held = maxf(EMERGE, f.rise); f.tick(p, at + face, 0)
+	p.add_child(f); list.append(f)
+	if f is Peel:   # 裂け目からではなく、草原の縁がそのまま巻き上がる
+		if _plan and _plan.land: f.settle(_plan.land); _plan = null
+		f.tick(p, at + face * 400, 0); g.hud.say("草原の端が巻き上がり、大地がこちらへ動きだす", 6); return f
+	f.held = maxf(EMERGE, f.rise); f.tick(p, at + face, 0)
 	var up := at.normalized(); var high: float = f.big() * f.tall * 1.25
 	if k == VAST: _swell(p, f)
 	elif not f is Lode: g.hush = EMERGE; rift(p, at + up * high * .45 - f.fwd * f.big() * .4, up, f.fwd, high, f.big() * 2.6)
@@ -169,19 +176,29 @@ static func _hush(to: Node3D, at: Vector3, up: Vector3, wide: float) -> void:
 
 # 次に現れるものを選び、支度を頼む。もう出番なら、支度の分だけ延ばす。規格外の巨体の居場所を探す間は、ripe が空のまま、次のコマに続ける
 func _ripen(p: Planet, up: Vector3) -> void:
-	var vast := _look > 0 or (randf() < rare and not list.any(func(f): return f.kind == VAST))   # 規格外の巨体だけは、まれに。裾まで陸に収まる所があれば
-	if vast and not _scout(p, up): return
-	ripe = VAST if vast and _site != Vector3.ZERO else Haunts.pick(p, up)
+	if not _plan:
+		var vast := _look > 0 or (randf() < rare and not list.any(func(f): return f.kind in GREAT))   # 特別に大きいものは、まれに。山の裾まで陸に収まる所があれば
+		if vast and not _scout(p, up): return
+		ripe = VAST if vast and _site != Vector3.ZERO else Haunts.pick(p, up)
+		if ripe == VAST and randf() < turf: ripe = ""; _plan = Peel.Survey.new(p, up)
+	if _plan:   # 山の代わりに捲土。なだらかな所がなければ、山のまま。二つ合わせた回数は変わらない
+		if not _plan.step(): return
+		ripe = Peel.KIND if _plan.land else VAST
 	if wait < 0: wait = 0; late = p
 	_need = steps(ripe) + _loose(p, up); g.prewarm.want(_need, wait)
 # 出してよいか。支度の間に別の土地へ移っていたら、選び直して、その支度が済むまで待つ。待つのは1回だけなので、歩き続けても、技を放ち続けても、いつかは出る
 func _come(p: Planet, up: Vector3) -> bool:
 	if ripe == "": return false   # まだ探している
 	if late != p:
-		if ripe == VAST and not _scout(p, up): return false
+		if ripe == VAST and not _scout(p, up) or ripe == Peel.KIND and not _roam(p, up): return false
+		if ripe == Peel.KIND: return _plan.land != null
 		if _site != Vector3.ZERO if ripe == VAST else Haunts.here(p, up, ripe): return true
 		ripe = ""; _ripen(p, up); return ripe != "" and g.prewarm.ready(_need)
-	return (g.prewarm.ready(_need) or wait < -AHEAD) and (ripe != VAST or _scout(p, up))
+	return (g.prewarm.ready(_need) or wait < -AHEAD) and (ripe != VAST or _scout(p, up)) and (ripe != Peel.KIND or _roam(p, up))
+# 捲土の居場所。待つ間に人が動いていたら、いまの所のまわりで探し直す。済んだら true
+func _roam(p: Planet, up: Vector3) -> bool:
+	if not _plan or _plan.p != p or _plan._ok and _plan.land.done >= _plan.land.map.size() and not _plan.fits(up): _plan = Peel.Survey.new(p, up)
+	return _plan.step()
 # up に立つ人から見て、規格外の巨体が裾まで陸に収まる向きを _site に探す。まわりが海ばかりなら ZERO。探し終えたら true
 # 高さを調べる数が多いので、1 コマに、1 つの向きの、裾の 1 まわりだけ。細い入り江を見落とさないよう 24 に分けて見る
 const WAYS := 16; const RINGS: Array[float] = [1.0, .85, .67, .45]   # 探す向きの数 / 裾の縁と、その内側
@@ -207,6 +224,9 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		var up := me.normalized()
 		wait = randf_range(126, 277)
 		var form := ripe; var k := Haunts.kind_of(form); ripe = ""; late = null
+		if k == Peel.KIND:
+			if _plan.land: spawn(p, k, _plan.land.up * _plan.land.base, _plan.land.fwd)
+			_plan = null; return
 		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
 		var god := k == BOSS; var vast := k == VAST; var side := _site if vast else up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU); var dir := (up + side * (VAST_FAR if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層は見上げる高さなので、離れて現れる
@@ -239,7 +259,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	g.heavens.dread = lerpf(g.heavens.dread, 1.0 if list.any(func(f): return f.towering() and f.rise <= 0 and f.dying < 0) else 0.0, minf(dt * .7, 1))
 
 # 姿ごとの弱点。その色の技を放ってしばらくの間は 1.5 倍効く
-const WEAK := {"titan": Arcana.VOID, "massif": Arcana.MOON, "lode": Arcana.THUNDER, "loam": Arcana.JADE, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "shroud": Arcana.GOLD}
+const WEAK := {"titan": Arcana.VOID, "massif": Arcana.MOON, "peel": Arcana.FIRE, "lode": Arcana.THUNDER, "loam": Arcana.JADE, "sentinel": Arcana.JADE, "prism": Arcana.FIRE, "orb": Arcana.THUNDER, "shroud": Arcana.GOLD}
 
 # 山の巨体は、無傷から、一度放った技だけでは倒れず、これだけ残る。少しでも減っていれば、次の一度でふつうに倒れる
 const LEFT := .1
@@ -258,8 +278,9 @@ func _hit(f: Foe, dmg: float, by := -1, crush := false, fell := false) -> void:
 		return
 	var up_before := f.down <= 0
 	if not up_before: dmg *= 1.5   # 崩れている間は、よく効く
-	if f.kind == VAST and by >= 0 and f.hp >= f.row[5]: f.whole = by
+	if f.kind in GREAT and by >= 0 and f.hp >= f.row[5]: f.whole = by
 	var least := minf(f.hp, f.row[5] * LEFT) if by >= 0 and by == f.whole and not fell else -INF   # 同じ一度の、遅れて届く当たりでも倒れない
+	if f is Peel: f.strike(g, dmg, least); return   # 弱り方も倒れ方も、自分で見せる。砕け散らない
 	f.take(dmg); f.hp = maxf(f.hp, least); _wear(f)
 	if f.fierce():
 		if not f.rage and f.hp > 0 and f.hp < f.row[5] * .4:
@@ -360,6 +381,7 @@ static func sculpt(k: String) -> Node3D:
 
 # k (種類か、土地の姿の名) が現れる時に初めて使う描き方の支度 (Prewarm)。種類や姿を足しても、KINDS と FORMS だけから決まる。体の外の物は、山嶽が割って出る土の山、ほかの敵が出てくる歪みと土ぼこり、大地の二種の土くれと泥
 static func steps(k: String) -> Array:
+	if k == Peel.KIND: return Prewarm.steps(Peel.sample)
 	var kind := Haunts.kind_of(k); var body := Prewarm.steps(func(): var f := Beasts.body(kind, Vector3.UP, Vector3.FORWARD); Haunts.dress(f, k); return f)
 	if k == VAST: return Prewarm.steps(func(): var n := MeshInstance3D.new(); n.mesh = _sod(Transform3D()); n.material_override = Shape.shader("rubble", {"soil": 1.0}); return n) + body
 	if Beasts.SKIN.has(KINDS[kind][1]): body = Prewarm.steps(Clods.sample.bind(KINDS[kind][1] == "loam")) + body
@@ -380,4 +402,4 @@ static func _loose(p: Planet, up: Vector3) -> Array:
 			for m in out:
 				var cut := p.stumps.form(m); if cut: for part: Mesh in [cut.low, cut.top]: var h := Heap.new(part, Stumps.LYING); h.put(h.take(AABB()), Transform3D()); to.add_child(h)]]
 # 始まりの画面で、よく出る種類から順に
-static func first() -> Array: return (roaming() + [VAST]).map(func(k): return steps.bind(k))
+static func first() -> Array: return (roaming() + GREAT).map(func(k): return steps.bind(k))

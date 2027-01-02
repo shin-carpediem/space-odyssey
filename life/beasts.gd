@@ -4,6 +4,7 @@ const SKIN := {"lode": "ore", "loam": "mud"}   # 姿 -> 肌 (shaders)
 static var _ground: Texture2D
 
 static func body(k: String, at: Vector3, face: Vector3) -> Monsters.Foe:
+	if k == Peel.KIND: return Peel.new(at, face)
 	match Monsters.KINDS[k][1]:
 		"lode": return Lode.new(k, at, face)
 		"loam": return Loam.new(k, at, face)

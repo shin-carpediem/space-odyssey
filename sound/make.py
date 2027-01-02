@@ -358,6 +358,17 @@ def heave():   # 根が地を割って噴き上がる
     return sink(1.9, 88, .7, 3.4, .9, .03) + grit(1.9, 110, 620, swell(1.9, .22, 1), .9, 22) + rubble(1.9, 40, lambda k: .45 * (1 - k))
 
 
+def quake():   # 大地がめくれる前ぶれの地鳴り。腹に響く低い唸りが、止まっては這い寄り、太っていく。低い音だけでは来る向きが分からないので、土の割れる、少し高いざらつきを混ぜる
+    sec = 10.5; t = t_of(sec); n = len(t); k = np.minimum(t / 8.5, 1); e = (.16 + .84 * k ** 1.6) * np.minimum(t / .5, 1) * np.clip((sec - t) / 2, 0, 1) ** 1.5
+    low = np.tanh(1.3 * noise(n, band(34, 78, -3))) * (.45 + .55 * sway(n, .9)) + .35 * np.tanh(1.5 * np.sin(TAU * np.cumsum(43 + 7 * k + 3 * sway(n, 1.5)) / SR))
+    return (low * .9 + grit(sec, 180, 760, lambda t: .25 + .75 * sway(n, 1.6), .55, 16)) * e + rubble(sec, 90, lambda q: .55 * q ** 1.5, (.55, 1.3), (.12, .3)) * np.clip((sec - t) / 2, 0, 1)
+
+
+def surge():   # 土の波が走る。重い土が、あとからあとから崩れて押し寄せる。続けて鳴らして、つながるように満ち引きする
+    sec = 5.6; t = t_of(sec); n = len(t); e = np.minimum(t / .9, 1) * np.clip((sec - t) / 1.1, 0, 1)
+    return (np.tanh(1.4 * noise(n, band(38, 110, -3))) * .8 + grit(sec, 160, 900, lambda t: .55 + .45 * sway(n, 2.5), 1.0, 26)) * e + rubble(sec, 130, lambda k: .6 * np.sin(np.pi * k) ** .5, (.6, 1.5), (.1, .26))
+
+
 def squeeze():   # 締め上げる。太い木がきしみ、鈍く詰まる
     sec = .95; t = t_of(sec); f = rng.uniform(44, 58); jerk = np.maximum(np.sin(TAU * np.cumsum(f * (1 + .5 * t / sec + .25 * sway(len(t), 9))) / SR), 0) ** 7   # 引っかかっては滑る、細かな繰り返し
     creak = np.fft.irfft(np.fft.rfft(jerk * (.6 + .4 * np.abs(noise(len(t), band(60, 900))))) * band(220, 620)(np.fft.rfftfreq(len(t), 1 / SR)), len(t))
@@ -434,7 +445,7 @@ LOOPS = [wind_low, wind_high, leaves, waves, rain, insects, fall_low, fall_high,
     machine, crystal, None, None,
     None, lava, None, None]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
-SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1, toll: 1}   # 技の音と、違う形の数
+SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, laser: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1, toll: 1, quake: 1, surge: 1}   # 技の音と、違う形の数
 
 
 def tune(name, **keys):
