@@ -69,7 +69,7 @@ func apart() -> void:
 func marking(earth: Planet) -> void:
 	title = "名札"
 	var me: Vector3 = g.walker.pos - earth.position; var far: City = earth.cities.reduce(func(a, b): return a if me.distance_to(a.origin()) < me.distance_to(b.origin()) else b); var id := far.get_instance_id(); await look(far.center * (earth.R + far.h + 60)); await secs(.5)
-	check(g.hud._seen.has(id), "見ている先の街には名札が出る"); check((await quiet("名札")).has(far.title), "名は残る")
+	check(g.hud._seen.has(id), "見ている先の街には名札が出る"); check((await quiet("名札")).has(Names.of(far.title)), "名は残る")
 	var near: Color = g.hud.marks.filter(func(m): return m[0] == id)[0][3]; check(near.a > 0, "色がある")
 	g.walker.facing = g.walker.facing.rotated((g.walker.pos - earth.position).normalized(), PI / 2); await secs(.3); check(not g.hud._seen.has(id), "視線から離れた名札は消える")
 	check(Hud.FAINT >= .75, "遠い名札も、読める濃さより淡くしない")

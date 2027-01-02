@@ -75,6 +75,7 @@ func open() -> void:
 	for c in p.caves: if c.node.get_meta("name"): marks.append([Kind.CAVE, c.node.get_meta("name"), c.mouth.normalized(), c])   # 中にいる物は明かさず、外の遺産の名で出す。名のない物は、ほかの入口の奥の別世界
 	for n in p.ruins: marks.append([Kind.RUIN, "古代遺構", n.position.normalized(), n])
 	for n in p.wonders: if not p.caves.any(func(c: Cave) -> bool: return c.node == n): marks.append([Kind.SITE, n.get_meta("name"), n.position.normalized(), n])
+	for m: Array in marks: m[1] = Names.of(m[1])   # 画面に出す名
 	visible = true; get_tree().paused = true; aimed = false; pick = -1; _land = []; _spots.clear(); _lay(); at = _put(_here()); _snap()
 
 func close() -> void:
@@ -155,7 +156,7 @@ func _me() -> Vector2:
 func _big() -> Rect2:   # 選んだ印の、大きな名の場所。上、下、右、左のうち、ほかの印をいちばん隠さない側
 	var q: Vector2 = _spots[pick]; var w: float = g.hud.width(marks[pick][1], 22) + 24; var best := Rect2(); var least := INF; var all := _spots + [_me()]; var room := Rect2(6, 6, size.x - 12, size.y - (12 if _room() else 76))
 	for o: Vector2 in [Vector2(-w / 2, -56), Vector2(-w / 2, 24), Vector2(26, -16), Vector2(-26 - w, -16)]:
-		var b := Rect2(q + o, Vector2(w, 32)); b.position.x = clampf(b.position.x, room.position.x, room.end.x - w) if absf(o.y) > 20 else b.position.x
+		var up := Hud.lift(marks[pick][1], 22); var b := Rect2(q + o - Vector2(0, up if o.y < 0 else 0.0), Vector2(w, 32 + up)); b.position.x = clampf(b.position.x, room.position.x, room.end.x - w) if absf(o.y) > 20 else b.position.x
 		var hid := float(all.filter(func(m: Vector2) -> bool: return b.grow(4).has_point(m)).size()) + (0 if room.encloses(b) else 100); if hid < least: least = hid; best = b
 	return best
 func _wide(i: int) -> float: return 1.3 if marks[i][0] == Kind.CITY else 1.0   # 街の点は、少し大きい
@@ -166,13 +167,13 @@ func _draw_dots() -> void:
 	for i in marks.size():
 		if marks[i][0] != Kind.CITY or chosen and i == pick: continue
 		var box := _tag(i); if box.intersects(big) or box.intersects(ring): continue
-		_tags[i] = box; g.hud.text(_dots, box.position + Vector2(2, _small() * .95), marks[i][1], _small(), Color(1, 1, 1, .7), false, false)
-# 街の名だけは、どこなのかの手がかりに、いつも小さく薄く出す。右、左、下、上のうち、点にいちばん重ならない側
+		_tags[i] = box; g.hud.text(_dots, box.position + Vector2(2, _small() * .95 + Hud.lift(marks[i][1], _small())), marks[i][1], _small(), Color(1, 1, 1, .7), false, false)
+# 街の名だけは、どこなのかの手がかりに、いつも小さく薄く出す。右、左、下、上のうち、先に置いた名と点に、いちばん重ならない側
 func _small() -> int: return 20 if Controls.touch else 16
 func _tag(i: int) -> Rect2:
-	var q: Vector2 = _spots[i]; var w: float = g.hud.width(marks[i][1], _small()) + 4; var tall := _small() * 1.3; var best := Rect2(); var least := INF; var off := _dot * 1.3 + 4
+	var q: Vector2 = _spots[i]; var w: float = g.hud.width(marks[i][1], _small()) + 4; var tall := _small() * 1.3 + Hud.lift(marks[i][1], _small()); var best := Rect2(); var least := INF; var off := _dot * 1.3 + 4
 	for o: Vector2 in [Vector2(off, -tall / 2), Vector2(-off - w, -tall / 2), Vector2(-w / 2, off), Vector2(-w / 2, -off - tall)]:
-		var b := Rect2(q + o, Vector2(w, tall)); var hid := float(_spots.filter(func(m: Vector2) -> bool: return b.grow(_dot).has_point(m)).size()) + (0 if get_rect().encloses(b) else 100)
+		var b := Rect2(q + o, Vector2(w, tall)); var hid := float(_spots.filter(func(m: Vector2) -> bool: return b.grow(_dot).has_point(m)).size()) + 10 * _tags.values().filter(func(u: Rect2) -> bool: return b.intersects(u)).size() + (0 if get_rect().encloses(b) else 100)
 		if hid < least: least = hid; best = b
 	return best
 
@@ -183,7 +184,7 @@ func _draw_hand() -> void:
 	if not aimed: return
 	if not _shutting(): Hud.ring(_hand, _ring, 18 * _z(), Color.WHITE, 2.2)
 	if pick >= 0:
-		var b := _big(); _hand.draw_rect(b, Color(DEEP, .85)); g.hud.text(_hand, b.position + Vector2(b.size.x / 2, 23), marks[pick][1], 22, Color.WHITE, true)
+		var b := _big(); _hand.draw_rect(b, Color(DEEP, .85)); g.hud.text(_hand, b.position + Vector2(b.size.x / 2, b.size.y - 9), marks[pick][1], 22, Color.WHITE, true)
 	else: Hud.disc(_hand, at, 2.5, Color.WHITE)
 	if Controls.touch: var b := _go_button(); _hand.draw_style_box(_pill(), b); g.hud.text(_hand, b.get_center() + Vector2(0, 8), "ここへ", 22, Color.WHITE, true)
 	elif not Controls.pad: _hand.draw_mesh(Hud._shape(0, 1, 3), null, Transform2D(Vector2(6, 4), Vector2(-5, 8), at + Vector2(4, 8)), Color.WHITE)
