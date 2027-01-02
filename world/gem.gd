@@ -36,7 +36,7 @@ const LAMP := Color(1.9, .72, .13, 1)   # LOW の割れ目の奥にともる、�
 const LOW_SLAB := 2.1; const HIGH_SLAB := 1.0      # 割れた区画の傾きの大きさ
 const LOW_PEAK := .45; const HIGH_PEAK := .85     # 山の高さ
 const LOW_CRACK := 11.0; const HIGH_CRACK := 6.0   # 割れ目の光が届く幅 (m)
-const CROWN := Vector3(.4168, .5708, .7074)        # HIGH のまん中。あけておく所と遺構から離れた陸で、日が低く、片側は夜にかかる。木星はいつも地平の下
+const CROWN := Vector3(.4168, .5708, .7074)        # HIGH のまん中。あけておく所と遺構から離れた陸。木星はいつも地平の下
 const DOOR := Vector3(.2430, .8724, .4241)          # 峰の土地に前からある、あけておく所の候補地。ここから渦を巻いて所を決める (Planet._settle_spot) ので、まわりの地面だけは変えず、同じ所に決めさせる
 const FROM := .765; const FULL := .945             # まん中との向きの近さ (cos)。ここから変わり始め、ここで変わりきる。半径およそ 900m と 430m
 # HIGH の重み 0〜1。shaders/gem.gdshaderinc の gem_bloom と同じ式

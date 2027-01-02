@@ -19,5 +19,5 @@ void fragment(){
 #endif
 	vec4 b=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.0-1.0,ndc,1.0); float gap=z<=1e-7?1e6:VERTEX.z-b.z/b.w; // 物に触れる所は、線にならずやわらかく消える
 	ALPHA=smoothstep(0.0,0.75,1.0-r-(1.0-n*0.65-f*0.35)*1.15+0.22)*0.8*thick*smoothstep(0.0,wide*0.3,gap);
-	vec3 h=clamp(haze_col,vec3(0.0),vec3(1.0)); ALBEDO=enc(dust*(0.03+1.25*h)+light*(0.012+max(h.r,max(h.g,h.b))*(0.15+0.4*(1.0-r)))); // 昼は日を受けて明るく、夜は闇に沈む
+	vec3 h=clamp(haze_col,vec3(0.0),vec3(1.0)); ALBEDO=enc(dust*(0.03+1.25*h)+light*(0.012+max(h.r,max(h.g,h.b))*(0.15+0.4*(1.0-r)))); // 日を受けて明るい
 }
