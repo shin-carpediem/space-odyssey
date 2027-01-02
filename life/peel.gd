@@ -182,7 +182,8 @@ func _pack(m: Mesh) -> Array:
 	return [o, range(PACK)]
 # 面に乗る写しの束。元の材質の文に、運ばれる動きを足す
 static func bundle(m: Mesh, n: int) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; mm.instance_count = n
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = m; mm.instance_count = n
+	for i in n: mm.set_instance_color(i, Color.WHITE)   # 色を持たせないと 0 と読まれ、葉まで幹の色になる
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var skin: ShaderMaterial = m.surface_get_material(0).duplicate(); skin.shader = _riding(skin.shader); o.material_override = skin; return o
 static func _riding(s: Shader) -> Shader: return Fx._keep("peel_ride %x" % s.code.hash(), func(): var n := Shader.new(); n.code = s.code.replace('#include "res://shaders/', '#include "').replace('#include "noise.gdshaderinc"', '#include "peel_ride.gdshaderinc"').replace('#include "', '#include "res://shaders/').replace("void vertex(){", "void vertex(){ mat4 rode=ride(MODEL_MATRIX,INSTANCE_CUSTOM); MODELVIEW_MATRIX=VIEW_MATRIX*rode; MODELVIEW_NORMAL_MATRIX=mat3(VIEW_MATRIX)*mat3(rode);"); return n)
 # 木と岩の写しの、支度の見本

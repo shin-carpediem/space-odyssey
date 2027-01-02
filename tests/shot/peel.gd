@@ -36,10 +36,10 @@ func gash() -> void:
 	await rise(10, 330)
 	for i in 8: f.held = 0; f._do("go"); f.tick(p, t.here() if i % 2 else home.at(0, 900, 0), 1.3); await t.secs(.2); var s := f.sheet.tears[0].x; await snap("ふち_%d" % (i + 1), s - 12 + 5 * (i % 5), f.sheet.foot(s) + 62, 12, home.at(s, f.sheet.lead(s), 15), 55)
 func bird() -> void:
-	await rise(0, 330); await t.boarded(); var at := home.at(60, -330, 130); var hold := func(): t.g.bird.position = p.global_position + at; t.g.bird.stop(); t.g.bird.basis = Basis.looking_at((home.at(0, 60, 0) - at).normalized(), at.normalized())
-	for i in 400: hold.call(); await t.process_frame
+	await rise(0, 330); await t.boarded(); var at := home.at(60, -330, 130); var hold := func(): f._lost = 0; t.g.bird.position = p.global_position + at; t.g.bird.stop(); t.g.bird.basis = Basis.looking_at((home.at(0, 60, 0) - at).normalized(), at.normalized())
+	t.process_frame.connect(hold); await t.frames(400)   # 撮り終わるまで鳥を止めておく。飛び続けると、原点がずれて、撮る目が外れる
 	await t.shot("鳥の背_乗ったまま")
-	await snap("鳥の背_うしろ上", 120, -420, 170, home.at(0, -40, 0)); await snap("鳥の背_横の尾", -290, -150, 60, home.at(-60, -120, 0)); await snap("鳥の背_まえ上", -150, 260, 160, home.at(0, -30, 10))
+	await snap("鳥の背_うしろ上", 120, -420, 170, home.at(0, -40, 0)); await snap("鳥の背_横の尾", -290, -150, 60, home.at(-60, -120, 0)); await snap("鳥の背_まえ上", -150, 260, 160, home.at(0, -30, 10)); t.process_frame.disconnect(hold)
 func wave() -> void:
 	await rise(30, f_z() + 200); f.slam = -1; f.held = 0; f.act = "rest"; f._t = 0; await t.until(func(): return f.act == "aim" and f._t > 0, 9)
 	for q in [["前ぶれ1", 1.2], ["前ぶれ2", 4.0], ["前ぶれ3", 7.6]]:
