@@ -22,7 +22,7 @@ func attack(what: String, f: Monsters.Foe, me: Vector3) -> void:
 		"一撃": Assault._cleave(g, earth, f, me)
 
 func pillar() -> void:
-	for q in [["光", 260.0, 2.6], ["連弾", 130.0, 2.0], ["踏みつけ", 42.0, 3.2]]:   # 攻め、隔たり、予兆の秒
+	for q in [["光", 260.0, 2.6], ["連弾", 130.0, 2.4], ["踏みつけ", 42.0, 3.2]]:   # 攻め、隔たり、予兆の秒
 		title = "岩の層の" + q[0]; var f := await put("懸層岩", q[1]); g.shake = 0; var me := here(); var near: float = q[1]
 		attack(q[0], f, me); await frames(3); check(omens().size() == (3 if q[0] == "連弾" else 1), "届く所の地面が、放つ前に光る"); check(f.get_children().filter(func(n): return n is CPUParticles3D).size() >= 3, "体の光がすきまへ集まる")
 		if q[0] == "光": check(beams().size() == 6 and Assault.GAPS.all(func(v): return beams().filter(func(n): return n.position.distance_to(f.transform * v) < f.big() * .3).size() == 2), "体のすきまの三か所から、細い線が狙いを示す")

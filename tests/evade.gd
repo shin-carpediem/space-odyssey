@@ -25,7 +25,7 @@ func dodged() -> void:
 			var f := await put("懸層岩", 130.0); if q[0] == "踏みつけ": f.pos = f.pos.normalized(); var up := base.normalized(); var side := g.walker.facing.rotated(up, i * TAU / 6); f.pos = (base - side * f.room()).normalized() * earth.R
 			seed(i); var me := here(); attack(q[0], f, me); var marks := omens().map(center); var far := INF; var way := (me - f.pos).slide(me.normalized()).normalized()
 			if q[0] != "踏みつけ":   # 光の外へ、いちばん早く出られる向き
-				var late := func(a: int) -> int: var d := way.rotated(me.normalized(), a * TAU / 16); return range(40).find_custom(func(k): return marks.all(func(c): return apart(me + d * k, c) > (24.0 if q[0] == "光" else 13.0) + 1))
+				var late := func(a: int) -> int: var d := way.rotated(me.normalized(), a * TAU / 16); return range(40).find_custom(func(k): return range(k, k + 7).all(func(s): return marks.all(func(c): return apart(me + d * s, c) > (24.0 if q[0] == "光" else 13.0) + 1)))   # 出た先も、別の光に入らない
 				var best := range(16).filter(func(a): return late.call(a) >= 0); best.sort_custom(func(a, b): return late.call(a) < late.call(b)); way = way.rotated(me.normalized(), best[0] * TAU / 16); far = late.call(best[0]) + .5
 			if await flee(way, q[1], q[2], far): hits.append(i)
 		check(hits.is_empty(), "気づくまで %.1f 秒でも、当たらない %s" % [LATE, hits])

@@ -3,6 +3,7 @@ extends "res://tests/play.gd"
 # PLACE=canyon などで一か所だけ。FPS は、--fixed-fps に渡したのと同じ数
 const KEYS := {"歩": [KEY_W], "走": [KEY_W, KEY_SHIFT]}
 var p: Planet; var way := Curve3D.new(); var fps := 60.0
+var patience := INF   # これより長く (秒) 進めなければ、人のように、わきへ一歩よける。荒らした入口 (onfoot.gd) だけで使う
 # 場所を足す時は、places だけを替えた enter_○○.gd を作り、run.sh の一覧に、GitHub での秒と一緒に足す。1本 300 秒までが目安で、長ければ enter_far のように sides でも分ける
 func places() -> Array: return ["canyon", "遺構"]
 func sides() -> Array: return [0.0, 1.0, -1.0]   # 正面と、左右の斜めから
@@ -37,6 +38,7 @@ func go(how: String, side: float, deeper: bool) -> void:
 			for far: float in range(36, 0, -2): aim = way.sample_baked(here + far if deeper else here - far); if clear(eye, aim): break
 			if high: aim = way.sample_baked(6)   # 入口の上の崖へ登ってしまったら、入口の前へ降りる
 		if aim.distance_to(me()) > .5: g.walker.facing = (aim - me()).slide(me().normalized()).normalized()
+		if still > patience and fmod(still, patience) < .7: g.walker.facing = (aim - me()).slide(me().normalized()).normalized().rotated(me().normalized(), floori(still / patience) * 2.4)
 		await process_frame; t += 1 / fps
 	for k: Key in KEYS[how]: press(k, false)
 	var c := p.cave_at(me()); var at: Vector3 = c.node.transform.affine_inverse() * me() if c else Vector3.ZERO

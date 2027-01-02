@@ -65,7 +65,7 @@ func walking() -> void:
 	Settings.invert = true; p = g.walker.pitch
 	await lean(JOY_AXIS_RIGHT_Y, -1, .2); check(g.walker.pitch < p - .1, "上下反転"); Settings.invert = false
 	g.walker.pitch = 0.0; await until(func(): return g.walker.grounded, 5)
-	button(JOY_BUTTON_A, true); await frames(3); check(not g.walker.grounded, "Aでジャンプ"); button(JOY_BUTTON_A, false)
+	for b: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_B]: p = g.walker.pos.distance_to(earth.position); button(b, true); await frames(10); check(g.walker.grounded and g.walker.vel.length() < .5 and absf(g.walker.pos.distance_to(earth.position) - p) < .1, "A と B では、何も起きない"); button(b, false)
 	await push(JOY_BUTTON_Y); eq(g.mode, g.Mode.FLY, "Yを押せば、もう鳥の背で飛んでいる")
 	await land(earth, meadow(earth, Planet.latlon(50, 60)))
 	await tap(KEY_H); check(not Controls.pad and Controls.glyphs("[F]") == "[F]", "キーを押すとキーの案内に戻る"); await tap(KEY_H)

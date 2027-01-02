@@ -59,6 +59,7 @@ func towns() -> void:
 	for c: City in earth.cities:
 		title = "街 " + c.title; var half := int((c.span() + 20) / C); var wide := half * 2 + 1; var open := PackedByteArray(); open.resize(wide * wide); var x := c.center.cross(Vector3.UP).normalized(); var z := c.center.cross(x)
 		var at := func(i: int) -> Vector3: var d := (c.center * earth.R + x * (i % wide - half) * C + z * (i / wide - half) * C).normalized(); return d * (earth.R + earth.ground(d))
+		var index := func(q: Vector3) -> int: var v := q.normalized() * earth.R - c.center * earth.R; return clampi(roundi(v.dot(x) / C) + half, 0, wide - 1) + clampi(roundi(v.dot(z) / C) + half, 0, wide - 1) * wide
 		for i in open.size(): var q: Vector3 = at.call(i); open[i] = int(c.push_out(q, .6) == q)
 		var seen := PackedByteArray(); seen.resize(open.size()); var todo := [0]; seen[0] = 1; var k := 0
 		while k < todo.size():
@@ -67,5 +68,5 @@ func towns() -> void:
 		var lost := range(open.size()).filter(func(i): return open[i] and not seen[i]); print("%s: 立てる升 %d、囲まれた升 %d" % [title, open.count(1), lost.size()]); check(lost.size() < 40, "囲まれた所は、わずか (%d)" % lost.size())
 		for i: int in [lost[0], lost[-1]] if lost else []:
 			await quiet((at.call(i) as Vector3).normalized()); var me := here_(); var o := await called(3.0); check(o[0] > 0 and apart(bird_(), me) > 30, "囲まれた所から、鳥で飛び立てる (%.0f m、家までの隔たり %.1f m)" % [apart(bird_(), me), o[0]])
-			await quiet((at.call(i) as Vector3).normalized()); me = here_(); g.travel.go(earth, Travel.city(earth, c)); check(await until(func(): return g.mode == g.Mode.WALK, 20) and apart(here_(), me) > 30, "地図でも移れる (%.0f m)" % apart(here_(), me))
+			await quiet((at.call(i) as Vector3).normalized()); me = here_(); g.travel.go(earth, Travel.city(earth, c)); check(await until(func(): return g.mode == g.Mode.WALK, 20) and seen[index.call(here_())], "地図で、歩いて外へ出られる所へ移れる (%.0f m)" % apart(here_(), me))
 func apart(a: Vector3, b: Vector3) -> float: return a.normalized().distance_to(b.normalized()) * earth.R

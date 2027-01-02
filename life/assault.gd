@@ -86,7 +86,7 @@ static func _unlit(p: Planet, had: int) -> void:
 
 # 足もとから噴き上がる連弾。土が舞いはじめた所から走って離れる
 static func _volley(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
-	const WARN := 2.0; const R := 13.0
+	const WARN := 2.4; const R := 13.0   # そばの岩を越える分、遅れても、走って出られる
 	var col := Color(f.row[3]); var up := me.normalized(); var side := up.cross(f.pos - me).normalized(); var steps := []; var hit := [false]; var n := _stage(p, f); f.brace = WARN + .5; _gather(f, col, WARN)
 	for i in 3:
 		var d := (me + (side * randf_range(-22, 22) + side.cross(up) * randf_range(-22, 22)) * (0.0 if i == 0 else 1.0)).normalized(); var at := _ground(p, d)
