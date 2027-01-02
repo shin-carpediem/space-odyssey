@@ -17,7 +17,8 @@ class Passerby extends Person:
 	var x: float; var z: float
 	var span: float; var beat: float   # 往復の幅と、時間のずれ
 	var swap: bool           # 東西に歩く
-	var stopped := false
+	var stopped := false; var late := false   # 立ち止まって話している / 車などをよけて、道筋から遅れている
+	var ahead := Vector2.DOWN   # いま向いている向き
 	var at := Vector2.INF     # いまいる所(街の平面座標)
 	var run := 0.0            # 技や隕石から逃げて走った距離
 	var away := Vector2.ZERO  # 逃げた向き
@@ -34,10 +35,22 @@ class Ride:   # 通りを走る車や自転車
 	var at := Vector2.INF     # いまいる所(街の平面座標)。見えていなければ INF
 	var route: Array = []     # 実在の道の街では、道筋に沿って走る (s が道のり、side が中心からのずれ)
 	var who: Person           # 自転車の乗り手、または荷車を引く生き物
-	var size := 1.6           # 当たりの半径
+	var long := .9; var broad := .35   # 車体の長さの半分と、幅の半分。当たりは、両端の丸い細長い形
+	var ahead := Vector2.DOWN # いま向いている向き
 	var held := 0.0           # 住人に道をふさがれて待っている秒数
+	var stuck := 0.0          # ほかの乗り物を待っている秒数
 	var run := 0.0            # 技や隕石から逃げて走った距離
 	var away := Vector2.ZERO  # 逃げた向き
+	# o が、行く手の 2m 先までの、wide の幅の中にいるか
+	func bars(o: Vector2, wide: float) -> bool: var d := o - at; var f := d.dot(ahead); return f > 0 and f < long + 2 and absf(d.dot(Vector2(-ahead.y, ahead.x))) < wide
+	# 乗り物 o の、まん中か前か後ろが、行く手にあるか
+	func faces(o: Ride) -> bool: var w := broad + o.broad + .1; return bars(o.at, w) or bars(o.at + o.ahead * (o.long - .3), w) or bars(o.at - o.ahead * (o.long - .3), w)
+
+# 細長い体どうしが重ならないように、o にいる者 (向き ahead、長さと幅の半分 long, broad) を、it (乗り物か住人) の体の外へ押し出す
+static func _clear_of(o: Vector2, ahead: Vector2, long: float, broad: float, it: Object) -> Vector2:
+	var reach: float = maxf(it.long - it.broad, 0); var near: Vector2 = it.at + it.ahead * clampf((o - it.at).dot(it.ahead), -reach, reach); var d := o - near; var l := d.length()
+	var n := d / l if l > .01 else Vector2(-it.ahead.y, it.ahead.x); var keep: float = it.broad + broad + maxf(long - broad, 0) * absf(n.dot(ahead)) + .1
+	return o if l >= keep else near + n * keep
 
 var rides: Array[Ride] = []
 var map := {}                # 実在の街の道 (world/streets.json の一項目)。空なら碁盤の目
@@ -257,7 +270,9 @@ func build(style: Dictionary, index: int, sd: int, prefix: String) -> void:
 		var green: Array = map.get("trees", [])
 		for j in range(0, green.size(), 2):
 			if green[j] == null: rows.append(null)
-			elif Vector2(green[j], green[j + 1]).length() < radius - 16: rows.append(at(green[j], green[j + 1], 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5)))
+			elif Vector2(green[j], green[j + 1]).length() < radius - 16:
+				var young := at(green[j], green[j + 1], 0, tr.randf() * TAU).scaled_local(Vector3.ONE * tr.randf_range(.3, .5))
+				rows.append(null if spots.any(func(l: Variant) -> bool: return l != null and l.origin.distance_squared_to(young.origin) < 9) else young)   # 街灯が枝の中に立つ所には、植えない
 		_place(style.tree, rows, Fragile.TREE, prefix)
 	if not map.is_empty(): _plan_routes(rng)
 	_people(style, rng, FOLK); _traffic(style, index, rng, 0, RIDES); _movers(style, rng)
@@ -278,12 +293,12 @@ func _traffic(style: Dictionary, index: int, rng: RandomNumberGenerator, from: i
 		var r := Ride.new(); var bike := i >= 12; var way := 1.0 if rng.randf() < .5 else -1.0
 		var mi := MeshInstance3D.new(); mi.mesh = wheels[-1] if bike else wheels[(i + index * 5) % (wheels.size() - 1)]; r.node.add_child(mi)
 		if bike:   # 乗り手は腰を落として前を起こし、脚でこぐ
-			r.who = Person.new(style.theme, rng.randi()); r.who.node.scale = Vector3.ONE * .6; r.size = .7
+			r.who = Person.new(style.theme, rng.randi()); r.who.node.scale = Vector3.ONE * .6
 			var s: float = .6 * r.who.sc
 			if r.who.species.plan in ["crane", "hopper"]: r.who.node.position = Vector3(0, 1.05 - .62 * s, .28)   # 二本足は、そのままサドルにまたがる
 			else: r.who.node.rotation.x = 1.0; r.who.node.position = Vector3(0, 1.05 - .08 * s, .32 - .96 * s)   # 四つ足は体を起こし、腰をサドルに、前脚をハンドルに、後ろ脚をペダルへ
 		if r.who: r.node.add_child(r.who.node)
-		if not bike: r.size = maxf(1.6, mi.mesh.get_aabb().size.z * .36)   # 長い車は、長さに見合う間合いを取る
+		if not bike: var box := mi.mesh.get_aabb().size; r.long = box.z / 2; r.broad = box.x / 2
 		r.lane = (rng.randi_range(-6, 5) + .5) * Themes.CELL; r.side = way * (3.0 if bike else 1.8); r.s = rng.randf_range(-200, 200)
 		r.speed = way * (rng.randf_range(2.5, 4) if bike else rng.randf_range(5, 8)); r.swap = rng.randf() < .5
 		if not routes.is_empty(): r.route = routes[rng.randi() % routes.size()]; r.speed = absf(r.speed); r.side = 2.3 if bike else 1.7; r.s = rng.randf() * r.route[1][-1] * 2
@@ -521,21 +536,24 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		elif not z.is_empty(): r.away = (Vector2(px, pz) - z[0]).normalized(); r.run += fast * dt; out = r.away   # 技や隕石が来る。道を外れてでも、中心から遠ざかる向きへ全速で走る
 		elif r.run > 0: r.run = maxf(r.run - fast * dt, 0); out = -r.away   # 収まったら、もとの道へ戻る
 		px += r.away.x * r.run; pz += r.away.y * r.run
-		r.at = Vector2(px, pz) if r.node.visible else Vector2.INF
-		# 行く手に住人やこちら、先に走る乗り物がいれば止まって待つ(番号の若い乗り物が先。にらみ合いにならない)
-		var gap := r.size * 2.5 + 2.5 + (3.4 if r.who and r.size > 1 else 0.0)
-		# 歩く者は、車の幅の中にいるときだけ道をふさぐ (歩道を歩く住人で止まらない)。乗り物どうしは、同じ車線なら止まる
-		var blocked := func(o: Vector2, wide: float, more := 0.0) -> bool: var d := o - r.at; var f := d.dot(ahead); return f > 0 and f < gap + more and absf(d.dot(Vector2(-ahead.y, ahead.x))) < wide
-		var body := minf(r.size * .5 + .5, room)
-		r.held = r.held + dt if walkers.any(func(o): return blocked.call(o, minf(body, .7))) else 0.0   # 住人を待つのは3秒まで。向かい合って動けなくなる前に、ゆっくり出る (住人は脇へよける)
-		var wait: bool = r.node.visible and out == Vector2.ZERO and (blocked.call(me, body) or (r.held > 0 and r.held < 3) or rides.slice(0, i).any(func(o): return blocked.call(o.at, 1.2, (o.size - 1.6) * 1.4)))   # 対向の車線 (3.4m 隣) の車では止まらない。前が長い車なら、その後ろ半分のぶん手前で止まる
-		if not wait: r.s += r.speed * dt
+		r.at = Vector2(px, pz) if r.node.visible else Vector2.INF; r.ahead = out if out != Vector2.ZERO else ahead
+		# 行く手に住人やこちら、ほかの乗り物がいれば止まって待つ。互いに行く手をふさぐ時は、番号の大きいほうだけが待つ
+		var wait := false; var body := minf(r.broad + .3, room)   # 歩く者は、車の幅の中にいるときだけ道をふさぐ (歩道を歩く住人で止まらない)
+		if r.node.visible and out == Vector2.ZERO:
+			r.held = r.held + dt if walkers.any(func(o: Vector2) -> bool: return r.bars(o, body)) else 0.0   # 住人を待つのは6秒まで。向かい合って動けなくなる前に、ゆっくり出る (住人は脇へよける)
+			var jam := false; var queue := false
+			for j in rides.size():
+				var o := rides[j]
+				if j != i and absf(o.at.x - px) + absf(o.at.y - pz) < 24 and r.faces(o) and (j < i or not o.faces(r)): jam = true; queue = queue or o.ahead.dot(ahead) > .7   # 対向の車線 (3.4m 隣) の車では止まらない
+			r.stuck = r.stuck + dt if jam else 0.0   # 交わる所で三台が互いに待ち合ったら、12秒で出る。前の車の後ろでは、いつまでも待つ
+			wait = r.bars(me, body) or (r.held > 0 and r.held < 6) or queue or (jam and r.stuck < 12)
+		if not wait: r.s += r.speed * dt * (.2 if r.held > 0 else 1.0)   # 前に住人がいる間は徐行する。押して運ばない
 		if r.who: r.who.move(t, 0.0 if wait else 1.0, .6)   # ゆっくり走るぶん、足もゆっくり
 		if not r.node.visible: continue
-		var face := out if out != Vector2.ZERO else ahead
-		var tr := at(px, pz, 0, atan2(-face.x, -face.y))
+		var tr := at(px, pz, 0, atan2(-r.ahead.x, -r.ahead.y))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized()); r.node.transform = tr
 	for p in people:
+		if p.stopped or p.late: p.beat -= dt / p.span   # 話している間と、よけて遅れた間は、歩みも止める。あとで先へ跳ばない
 		var ph := t * 1.0 / p.span + p.beat
 		var s := p.z + sin(ph) * p.span
 		var fw := cos(ph) > 0
@@ -543,7 +561,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		var px := me.x + wrapf((s if p.swap else p.x) - me.x, -WRAP, WRAP); var pz := me.y + wrapf((p.x if p.swap else s) - me.y, -WRAP, WRAP)
 		var walk := Vector2(1 if p.swap else 0, 0 if p.swap else 1) * (1.0 if fw else -1.0)
 		if not p.route.is_empty():   # 道筋の歩道を行き来する
-			var q: Array = _on(p.route, clampf(s, 0, p.route[1][-1])); var edge: float = (q[2] + .8) * (1.0 if p.swap else -1.0)
+			var q: Array = _on(p.route, clampf(s, 0, p.route[1][-1])); var edge: float = (q[2] + 1.6 + p.broad) * (1.0 if p.swap else -1.0)   # 街灯 (縁から .8m) と並木 (1.2m) の、家の側を歩く
 			px = q[0].x + q[1].y * edge; pz = q[0].y - q[1].x * edge; walk = q[1] * (1.0 if fw else -1.0)
 		if Vector2(px, pz).length() > wide - 12: p.node.visible = false; p.at = Vector2.INF; continue
 		var z := _zone(Vector2(px, pz), zs); var out := Vector2.ZERO
@@ -551,19 +569,22 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		if not z.is_empty(): p.away = (Vector2(px, pz) - z[0]).normalized(); p.run += 13 * dt; out = p.away   # 技や隕石から走って逃げる
 		elif p.run > 0: p.run = maxf(p.run - 13 * dt, 0); out = -p.away   # 収まったら、もとの道へ戻る
 		px += p.away.x * p.run; pz += p.away.y * p.run
-		for r in rides:   # 乗り物には重ならず、脇へよけて回りこむ
-			var d := Vector2(px, pz) - r.at; var keep := r.size + .8
-			if d.length() < keep: var o := r.at + (d / maxf(d.length(), .01)) * keep; px = o.x; pz = o.y
-		p.at = Vector2(px, pz)
-		var face := out if out != Vector2.ZERO else walk
-		var tr := at(px, pz, 0, atan2(-face.x, -face.y))
+		var to_ := Vector2(px, pz); var near := to_.distance_squared_to(me) < 14400
+		if near and p.at.distance_squared_to(to_) < 900: to_ = p.at.move_toward(to_, (16.0 if out != Vector2.ZERO else 2.5) * dt)   # 道の角でも、よけたあとも、跳ばずに歩いて戻る
+		var face := out if out != Vector2.ZERO else (Vector2(px, pz) - to_ if near and to_.distance_squared_to(Vector2(px, pz)) > .1 else walk).normalized()
+		if p.stopped and out == Vector2.ZERO: face = (me - to_).normalized()   # 話せる距離では、こちらを向く
+		p.ahead = p.ahead.rotated(clampf(p.ahead.angle_to(face), -4 * dt, 4 * dt)) if near and out == Vector2.ZERO else face   # 向きは、回って変える
+		if near:   # 乗り物にも、先の住人にも重ならず、脇へよけて回りこむ
+			for o in people: if o == p: break
+			elif absf(o.at.x - to_.x) + absf(o.at.y - to_.y) < 8: to_ = _clear_of(to_, p.ahead, p.long, p.broad, o)
+			for o in rides:
+				if absf(o.at.x - to_.x) + absf(o.at.y - to_.y) > 16: continue
+				var off := _clear_of(to_, p.ahead, p.long + .2, p.broad + .2, o); if off == to_: continue
+				var side := Vector2(-o.ahead.y, o.ahead.x); to_ = off + side * (1.0 if (off - o.at).dot(side) > 0 else -1.0) * 5 * dt   # 正面から押され続けず、脇へ抜ける
+		p.at = to_; p.late = near and to_.distance_squared_to(Vector2(px, pz)) > 9
+		var tr := at(to_.x, to_.y, 0, atan2(-p.ahead.x, -p.ahead.y))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized())
-		if out == Vector2.ZERO and p.at.distance_to(me) < 4.1 and tr.origin.distance_to(cam) < 6:  # 話せる距離ではこちらを向いて止まる
-			var to := (cam - tr.origin).slide(tr.origin.normalized())
-			if p.stopped and to.length() > .3: p.node.basis = Basis.looking_at(to.normalized(), tr.origin.normalized())
-			elif not p.stopped: p.node.transform = tr; p.stopped = true
-		else:
-			p.stopped = false; p.node.transform = tr
+		p.stopped = out == Vector2.ZERO and p.at.distance_to(me) < 4.1 and tr.origin.distance_to(cam) < 6; p.node.transform = tr   # 話せる距離では立ち止まる。立ち止まっていても、車はよける
 		var away := tr.origin.distance_to(cam)
 		p.node.visible = away < 260
 		if away < 140: p.move(t, 0.0 if p.stopped else (1.3 if out != Vector2.ZERO else clampf(absf(cos(ph)) * 1.3, .25, 1.3)), 1.0 if out != Vector2.ZERO else .75); if _awe > 0 and away < 70 and p.run == 0: p.look_up(_awe)
@@ -577,8 +598,9 @@ func person_near(pos: Vector3) -> Passerby:
 # 車や自転車にも当たる
 func _off_rides(pos: Vector3, x: float, z: float, alt: float, margin: float) -> Vector3:
 	for r in rides:
-		var q := Vector2(x, z).distance_to(r.at)
-		if alt < 2 and q < r.size + margin: var o := (Vector2(x, z) - r.at) / maxf(q, .01) * (r.size + margin); return (center + (east * (r.at.x + o.x) + south * (r.at.y + o.y)) / R).normalized() * pos.length()
+		if alt > 2 or absf(r.at.x - x) + absf(r.at.y - z) > 16: continue
+		var o := _clear_of(Vector2(x, z), r.ahead, margin, margin, r)
+		if o != Vector2(x, z): return (center + (east * o.x + south * o.y) / R).normalized() * pos.length()
 	return pos
 
 # 建物を円柱とみなして押し戻す
