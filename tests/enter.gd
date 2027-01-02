@@ -6,6 +6,7 @@ var p: Planet; var way := Curve3D.new(); var fps := 60.0
 # 場所を足す時は、places だけを替えた enter_○○.gd を作り、run.sh の一覧に、GitHub での秒と一緒に足す。1本 300 秒までが目安で、長ければ enter_far のように sides でも分ける
 func places() -> Array: return ["canyon", "遺構"]
 func sides() -> Array: return [0.0, 1.0, -1.0]   # 正面と、左右の斜めから
+func hows() -> Array: return KEYS.keys()
 func run() -> void:
 	if OS.get_environment("FPS"): fps = float(OS.get_environment("FPS"))
 	await boot(); p = planet("地球"); var only := [OS.get_environment("PLACE")] if OS.get_environment("PLACE") else places()
@@ -21,7 +22,7 @@ func me() -> Vector3: var at := g.walker.pos - p.position; return p.lumen.host.t
 func visit(mouth: Vector3, out: Vector3, path: Array) -> void:
 	way.clear_points(); var up := mouth.normalized(); var flat := out.slide(up).normalized(); way.add_point(mouth + flat * 14); for q: Vector3 in path: way.add_point(q)
 	await land(p, (mouth + flat * 90).normalized()); await place(mouth + flat * 30); await secs(2)
-	for how: String in KEYS: for side: float in sides():
+	for how: String in hows(): for side: float in sides():
 		g.monsters.clear(); await place(mouth + flat.rotated(up, side) * 18); await go(how, side, true); if not p.lumen.inside(): await place(way.sample_baked(way.get_baked_length() - 2))
 		await go(how, side, false)
 func clear(eye: Vector3, aim: Vector3) -> bool:   # 体の幅で、見通せるか
