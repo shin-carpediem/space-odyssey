@@ -82,7 +82,7 @@ class Column:
 	func at(k: int, h: int, i: int) -> Vector3:
 		var high: float = bands[k][h]; var a := _snap(angle(i, high, q.z * .95), i); var d := Vector2(cos(a), sin(a)); if _wide.is_empty(): _wide = range(seg + 1).map(_tame); _close()
 		if k + h > 0: high += .25 * n.get_noise_3d(d.x, (k + h) * 3.1, d.y) if k + h < bands.size() else 2.2 * n.get_noise_2d(d.x * 1.4, d.y * 1.4)
-		var wide: float = _wide[i][k * 2 + h]; var lean := 1 + high / 4000; return Vector3((q.x + d.x * wide) * lean, high, (q.y + d.y * wide) * lean)   # 高い所ほど外へ。縦の線が星の中心を向く
+		var wide: float = _wide[i][k * 2 + h]; var lean := 1 + high / Galaxy.EARTH_R; return Vector3((q.x + d.x * wide) * lean, high, (q.y + d.y * wide) * lean)   # 高い所ほど外へ。縦の線が星の中心を向く
 	# 上の層は、下の層より外へ出ない。張り出しがあると、よじ登る人の頭がつかえて、止まったり落ちたりする。上を引っこめた形と、下を太らせた形の、まん中を取る
 	var _wide := []
 	func _tame(i: int) -> Array:
@@ -111,7 +111,7 @@ class Column:
 			if k + 1 < bands.size(): st.set_smooth_group(k * 2 + 1); tri.call(dot(k, 1, i), dot(k, 1, m), dot(k + 1, 0, i)); tri.call(dot(k + 1, 0, i), dot(k, 1, m), dot(k + 1, 0, m))   # 次の層との段
 		for k in bands.size(): for i in seg: wall.call(k, i, i + 1)
 		if not is_nan(hole): wall.call(0, seg, 0)   # 裂け目の下。地面に埋まる
-		var last := bands.size() - 1; var moss := Color(.17, .19, .09, 0); var mid := Vector3(q.x, 0, q.y) * (1 + q.w / 4000) + Vector3.UP * (q.w + 1.2); var under := Vector3(q.x, -SINK, q.y); var rock: Color = bands[0][3]; rock.a = 0; var rim := moss.lerp(rock, .6)
+		var last := bands.size() - 1; var moss := Color(.17, .19, .09, 0); var mid := Vector3(q.x, 0, q.y) * (1 + q.w / Galaxy.EARTH_R) + Vector3.UP * (q.w + 1.2); var under := Vector3(q.x, -SINK, q.y); var rock: Color = bands[0][3]; rock.a = 0; var rim := moss.lerp(rock, .6)
 		for i in seg:   # 頂は土と苔
 			var a := at(last, 1, i); var b := at(last, 1, i + 1); var a1 := mid.lerp(a, .62) + Vector3.UP * .5; var b1 := mid.lerp(b, .62) + Vector3.UP * .5; st.set_smooth_group(9000)
 			tri.call([a, rim], [b, rim], [a1, moss]); tri.call([a1, moss], [b, rim], [b1, moss]); tri.call([a1, moss], [b1, moss], [mid, moss])
@@ -122,7 +122,7 @@ class Column:
 		var b: Array = bands[k]; var y: float = b[h]; var a := angle(i, y, WELL); var rough := 1 - smoothstep(.25, .9, y / Aloft.TOP); var d := Vector2(cos(a), sin(a)); var end := y <= Pillars.FLOOR or y >= Aloft.TOP
 		var wide := maxf(lerpf(Aloft.HOLE, WELL, rough) + rough * (float(b[4]) * .8 + .8 * n.get_noise_3d(d.x * 1.6, k * .9, d.y * 1.6)), Aloft.HOLE)
 		if not end: y += rough * .5 * n.get_noise_3d(d.x, (k + h) * 2.3, d.y)
-		return Vector3(d.x * wide, y, d.y * wide) * Vector3(1 + y / 4000, 1, 1 + y / 4000)
+		return Vector3(d.x * wide, y, d.y * wide) * Vector3(1 + y / Galaxy.EARTH_R, 1, 1 + y / Galaxy.EARTH_R)
 	static func put(st: SurfaceTool, v: Array) -> void: for w: Vector3 in v: st.set_uv(Vector2(atan2(w.z, w.x) * WELL, w.y)); st.add_vertex(w)
 	func well(st: SurfaceTool, to := Aloft.TOP) -> void:
 		var all := range(1, bands.size()).filter(func(k: int) -> bool: return bands[k][0] >= Pillars.FLOOR and bands[k][0] < to)
@@ -154,8 +154,8 @@ func _trees(m: Mesh, list: Array[Vector4], forms: int) -> Array:
 	var tri := m.generate_triangle_mesh(); var r := RandomNumberGenerator.new(); r.seed = 8; var out := []
 	for q in list:
 		for i in 60 + int(q.z * 18):
-			var top := i < 9 + q.z * 2.6; var a := r.randf() * TAU; var l := Vector3(q.x, 0, q.y) * (1 + q.w / 4000) + Vector3(cos(a), 0, sin(a)) * q.z * (sqrt(r.randf()) * .72 if top else r.randf_range(.9, 1.06))
+			var top := i < 9 + q.z * 2.6; var a := r.randf() * TAU; var l := Vector3(q.x, 0, q.y) * (1 + q.w / Galaxy.EARTH_R) + Vector3(cos(a), 0, sin(a)) * q.z * (sqrt(r.randf()) * .72 if top else r.randf_range(.9, 1.06))
 			var hit := tri.intersect_ray(l + Vector3.UP * (q.w + 20 if top else r.randf_range(.25, .9) * q.w), Vector3.DOWN); if hit.is_empty() or (hit.normal as Vector3).y < .6 or (hit.position as Vector3).y < 12: continue
-			var at: Vector3 = hit.position; var up := (at + Vector3.UP * 4000).normalized(); var x := up.cross(Vector3(.3, .2, .8)).normalized(); var s := r.randf_range(.34, .8) if top else r.randf_range(.18, .46)
+			var at: Vector3 = hit.position; var up := (at + Vector3.UP * Galaxy.EARTH_R).normalized(); var x := up.cross(Vector3(.3, .2, .8)).normalized(); var s := r.randf_range(.34, .8) if top else r.randf_range(.18, .46)
 			out.append([(list.find(q) * 2 + r.randi() % 2) % forms, Transform3D(Basis(x, up, x.cross(up)).rotated(up, r.randf() * TAU).scaled_local(Vector3(s, s * r.randf_range(.9, 1.3), s)), at - up * .25), list.find(q)])
 	return out

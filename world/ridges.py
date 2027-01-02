@@ -11,7 +11,7 @@ from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 
 ROOT = Path(__file__).parent.parent; sys.path.insert(0, str(ROOT / "world")); import earth
-R = 4000.0
+R = earth.R
 W, H = 4096, 2048      # 地図の升。赤道で 6.1m
 TILE = 16              # 升をこの大きさの札に分け、削れた札だけを持つ
 UNIT = 1 / 16          # 深さの刻み (m)
