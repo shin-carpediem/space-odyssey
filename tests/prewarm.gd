@@ -38,14 +38,14 @@ func run() -> void:
 	title = "描き方を拾う"
 	var names := func(steps: Array): return steps.map(func(q): return q[0])
 	for k: String in Monsters.KINDS: check(Prewarm.steps(Monsters.sculpt.bind(k)).size() >= 3, k + " の肌を、表から拾う")
-	eq(names.call(Monsters.steps("巨神")), names.call(Monsters.steps("懸層岩")), "同じ描き方は、同じ名"); check(names.call(Monsters.steps("巨神")) != names.call(Monsters.steps("泥甲獣")), "違う描き方は、違う名")
+	eq(names.call(Monsters.steps("巨神")), names.call(Monsters.steps("苔巨神")), "同じ描き方は、同じ名"); check(names.call(Monsters.steps("巨神")) != names.call(Monsters.steps("泥甲獣")), "違う描き方は、違う名")
 	var rubble := "%x" % Shape.shader("rubble").shader.code.hash()
 	var with := func(k: String, part: String): return names.call(Monsters.steps(k)).filter(func(n): return n.begins_with(part))
 	check(not with.call(Monsters.VAST, rubble).is_empty(), "山嶽が割って出る土の山の岩も入る")
 	var top := Planet.latlon(50, 60); var dirt := Assault._dirt(g, planet("地球"), top * planet("地球").R, 1, 1.0, 1.0, top); check(dirt.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "一撃の土くれは影を落とさない")
 	check(g.cam.get_node("warm_assault").get_children().any(func(n): return n is CPUParticles3D and n.mesh.material is ShaderMaterial and n.mesh.material.shader == dirt.mesh.surface_get_material(0).shader), "一撃の土くれの岩は、攻めの支度が粒で描いておく"); dirt.free()
-	var clad := func(): var n := Monsters.sculpt("巨神"); var bit := Shape.speck(QuadMesh.new()); bit.material_override = Shape.shader("ice"); n.add_child(bit); return n
-	eq(Prewarm.steps(clad).size(), Prewarm.steps(Monsters.sculpt.bind("巨神")).size() + 3, "体に付いた飾りの分も拾う")
+	var clad := func(): var n := Monsters.sculpt("懸層岩"); var bit := Shape.speck(QuadMesh.new()); bit.material_override = Shape.shader("ice"); n.add_child(bit); return n
+	eq(Prewarm.steps(clad).size(), Prewarm.steps(Monsters.sculpt.bind("懸層岩")).size() + 3, "体に付いた飾りの分も拾う")
 	title = "影の描き方が変わる時"
 	var sun := g.heavens.sun; var mode := sun.directional_shadow_mode; var far := sun.directional_shadow_max_distance; g.prewarm._done["前の影"] = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; Controls.touch = true; g._fit_scale(); Controls.touch = false
 	check(not g.prewarm._done.has("前の影"), "スマホの影に切りかわったら、支度をやり直す"); sun.directional_shadow_mode = mode; sun.directional_shadow_max_distance = far

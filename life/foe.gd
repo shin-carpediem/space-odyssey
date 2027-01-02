@@ -27,9 +27,8 @@ var leaving := false      # 弱って、背を向けて離れていく
 var pause := false; var timer := randf_range(8, 14)   # 立ち止まっているか、いまの歩みか休みの残り秒
 var want: Vector3; var way: Vector3   # 向きたい向き / 歩いていく向き
 var peer := false         # こちらを見つめている
-var mood := randf_range(9, 16)   # 次の静かなしぐさ (gesture.gd) まで
-var _bow := 0.0; var _rear := 0.0; var _neck := -1   # 見下ろす傾き / 天を仰ぐ傾き / 首の骨
-const BOW := {"titan": .09, "shroud": .07, "massif": 0.0}   # 見下ろすときに、体ごと傾く角
+var _bow := 0.0   # 見下ろす傾き
+const BOW := {"shroud": .07, "massif": 0.0}   # 見下ろすときに、体ごと傾く角
 var found := false        # 弱点を突かれたことがある
 var worn := 0             # 外から見える弱り具合の段。0 無傷 〜 3 倒れる寸前
 var skin: ShaderMaterial  # 傷ついた体の肌。傷ついた一体だけ複製する
@@ -50,7 +49,7 @@ func _init(k: String, at: Vector3, face: Vector3) -> void:
 	kind = k; row = Monsters.KINDS[k].duplicate(); base = row[4]; var grow: float = Monsters.GROW[k]; row[4] *= grow; row[6] *= sqrt(grow); hp = row[5]; pos = at; fwd = face; want = face; way = face
 	var m := Monsters.sculpt(k); add_child(m)
 	_skel = m.find_children("*", "Skeleton3D", true, false)[0]
-	var box: AABB = m.find_children("*", "MeshInstance3D", true, false)[0].get_aabb(); tall = box.end.y; girth = maxf(maxf(box.end.x, -box.position.x), maxf(box.end.z, -box.position.z)); _neck = _skel.find_bone("neck")
+	var box: AABB = m.find_children("*", "MeshInstance3D", true, false)[0].get_aabb(); tall = box.end.y; girth = maxf(maxf(box.end.x, -box.position.x), maxf(box.end.z, -box.position.z))
 	var leg := _skel.find_bone("leg_L"); if leg >= 0: _leg = _skel.get_bone_global_rest(leg).origin.y; _swing = Species.moves_of(row[1]).leg_L[2]
 	var mv := Species.moves_of(row[1])
 	for b in mv: _moves.append([_skel.find_bone(b), Vector3(mv[b][0][0], mv[b][0][1], mv[b][0][2]), mv[b][1], mv[b][2], int(mv[b][3])])
@@ -86,16 +85,12 @@ func sway() -> void:   # phase に合わせて骨を振る。立ち止まれば�
 	for m in _moves:
 		var s := sin(phase + m[2])
 		_skel.set_bone_pose_rotation(m[0], Quaternion(m[1], (maxf(s, 0) if m[4] == 1 else s) * m[3] * (1.0 if m[4] == 2 else maxf(stride, .06))))
-	if _neck >= 0: _skel.set_bone_pose_rotation(_neck, Quaternion(Vector3.RIGHT, _rear * 1.4 - _bow * 2))
 
 # 踏み出している足。符号が変わるときが、足の着く瞬間。脚のある体では、前へ振りきった足が着く
 func footing() -> float: return signf(cos(phase) if _leg > 0 else sin(phase))
 func landing() -> Vector3:   # その足の着いた所
 	var side := fwd.cross(pos.normalized()) * footing() * big()
 	return pos + (side * .26 + fwd * _leg * sin(_swing) * big() if _leg > 0 else side * .5)
-
-# sec 秒かけて、天を仰いで戻る
-func rear(sec: float) -> void: create_tween().tween_method(func(q): _rear = sin(PI * q) * .22, 0.0, 1.0, sec)
 
 func room() -> float: return big() * girth * 1.1 + 4   # 足もとの広さ。人へも、これより内へは踏み込まない
 
@@ -167,5 +162,5 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0
 	_bow = lerpf(_bow, BOW.get(row[1], .1) if peer else 0.0, 1 - exp(-1.1 * dt))
 	phase += dt * rate; hurt = maxf(0, hurt - dt)
-	transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, _rear - _bow - lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * (smoothstep(.25, Monsters.EMERGE, born) if rise <= 0 else 1.0)), pos + dir * (lift - _deep - (sz * tall * (1 - smoothstep(0, rise, born)) if rise > 0 else 0.0) + sz * (_leg * (cos(_swing * stride * sin(phase)) - 1) if _leg > 0 else absf(sin(phase)) * .08 * stride)))
+	transform = Transform3D((Basis.looking_at(fwd.slide(dir).normalized(), dir) * Basis(Vector3.RIGHT, -_bow - lean * .55)).scaled_local(Vector3.ONE * sz * (1 + hurt * .5) * (smoothstep(.25, Monsters.EMERGE, born) if rise <= 0 else 1.0)), pos + dir * (lift - _deep - (sz * tall * (1 - smoothstep(0, rise, born)) if rise > 0 else 0.0) + sz * (_leg * (cos(_swing * stride * sin(phase)) - 1) if _leg > 0 else absf(sin(phase)) * .08 * stride)))
 	sway()

@@ -2,7 +2,7 @@
 点は [x, y, z, 法線 x, y, z, 骨の番号, 泥の板なら剝がれる順番 (ほかは -1)]。どこまで取っても体じゅうに散らばる順に並ぶ
 使い方: uv run --with numpy python creatures/perch.py"""
 import json, struct, pathlib, numpy as np
-HERE = pathlib.Path(__file__).parent; BODIES = {"lode": 260, "loam": 220, "titan": 200}; BARE = {"loam": ["head"], "lode": ["seg00", "seg01", *(f"jaw{i}" for i in range(10))], "titan": ["head", "neck"]}   # 頭には何も付けない。ツノに見えるので
+HERE = pathlib.Path(__file__).parent; BODIES = {"lode": 260, "loam": 220}; BARE = {"loam": ["head"], "lode": ["seg00", "seg01", *(f"jaw{i}" for i in range(10))]}   # 頭には何も付けない。ツノに見えるので
 KIND = {5120: "i1", 5121: "u1", 5122: "i2", 5123: "u2", 5125: "u4", 5126: "f4"}; WIDE = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 out = {}
 for body, count in BODIES.items():

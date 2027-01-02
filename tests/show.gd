@@ -51,7 +51,8 @@ func fighting(earth: Planet) -> void:
 		var wear := [-1.0]
 		for n in 4:
 			f.hp = f.row[5] * [.9, .6, .3, .1][n] + 1; f.poise = -1e9; g.monsters._hit(f, 1.0); eq(f.worn, n, k + "の弱り具合の段")
-			var w: float = f.skin.get_shader_parameter("wear"); check(w > wear[-1] and int(w) == n, "弱るほど、ひびと光が増す"); wear.append(w)
+			if f is Cairn: await frames(2); var fell: int = f._lost; check(fell > wear[-1], "弱るほど、かけらがこぼれ落ちる %d" % fell); wear.append(fell)
+			else: var w: float = f.skin.get_shader_parameter("wear"); check(w > wear[-1] and int(w) == n, "弱るほど、ひびと光が増す"); wear.append(w)
 			await quiet("戦っているとき")
 	title = "弱点"
 	var f: Monsters.Foe = g.monsters.list[0]; f.poise = -1e9; f.down = 0
