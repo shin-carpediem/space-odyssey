@@ -15,5 +15,5 @@ dest_files=["res://.godot/imported/song_canyon.ogg-4c2c2ffb7118c3507fa0ba30de654
 loop=true
 loop_offset=1.0
 bpm=60.0
-beat_count=61
+beat_count=65
 bar_beats=4
