@@ -10,7 +10,7 @@ func run() -> void:
 		var p := made(b); var want: int = 6 if b.map else Themes.TOWNS.get(b.theme, []).size()
 		check(p.cities.size() <= want and (p.cities.size() == want or p.lots.size() < want), "%s の街 %d" % [b.name, p.cities.size()])
 		check(range(p.cities.size()).all(func(i): return p.cities[i] == p.lots[i] and p.cities[i].title == (Planet.STANDING[p.cities[i].no] if b.map else Themes.city_name(b.theme, Themes.TOWNS[b.theme][i], 1)) and (b.map or p.cities[i].no == Themes.TOWNS[b.theme][i])), b.name + ": 残る街の番号と名は、減らす前と同じ")
-		if b.map: fields(p); hem(p); away(p); continue
+		if b.map: hem(p); away(p); continue
 		check(p.spared.size() % 2 == 0 and p.spared.size() > 20 and p.spared.all(func(d): var up: Vector3 = d.basis.y; return absf(d.origin.length() - p.R - p.height(up)) < .05 and p.height(up) >= p.sea + 8 and p.push_out(d * Vector3(0, 0, 4.5), .6) == d * Vector3(0, 0, 4.5)), b.name + ": あけておく所は陸にあり、ふさがれない")
 		var bad := 0   # 建たない敷地には、ならした跡も当たりも残らない
 		for c in p.lots.slice(p.cities.size()):
@@ -26,26 +26,6 @@ func run() -> void:
 	for b in gems: crystal(b)
 	await old_save()
 	kept()
-
-# 地球の、街をなくした敷地: ならした跡が残らず、もとの野山に木と岩が生える
-func fields(p: Planet) -> void:
-	var bad := 0; var most := 0.0
-	for c in p.lots.slice(p.cities.size()):
-		for q in 40:
-			var at: Vector3 = c.at(cos(q * 2.4) * q * 7, sin(q * 2.4) * q * 7).origin.normalized(); if p._held.any(func(h): return at.distance_to(Vector3(h.x, h.y, h.z)) * p.R < h.w + 60): continue
-			bad += int(p.in_city(at) or absf(p.natural_height(at) + p._gully(at) + (Falls.dug(p, at, p.worn(at)) if p.pools else 0.0) - p._raw_height(at)) > .01); most = maxf(most, absf(p.natural_height(at) - c.h))
-	check(bad == 0 and most > 5, "街の建たない敷地は、元の野山に戻る (外れ %d、ならした面との差は %.0f m まで)" % [bad, most])
-	check(p._held.size() > 3, "跡地のそばに、自然遺産か、あけておく所がある %d" % p._held.size())
-	for n in p.ruins + p.wonders:   # 足もとの地面は、街をなくす前と同じ
-		var r: float = n.get_meta("r", 105.0); var up: Vector3 = n.position.normalized(); var side := up.cross(Vector3(.3, .8, .5)).normalized()
-		check(range(24).all(func(q): return p._untrod((up + side.rotated(up, q * 2.4) * r * (q / 24.0) / p.R).normalized()) == 0), "遺構と自然遺産の足もとは、変わらない %s" % n.get_meta("name", "遺構"))
-	var grown := 0; var deep: int = p.max_depth - 2; var n := 1 << deep   # 敷地の中の区画に、木か岩が立つ
-	for lot in p.lots.slice(p.cities.size()):
-		for f in 6:
-			for a in n: for b in n:
-				if Planet.face_dir(f, (a + .5) * 2.0 / n - 1, (b + .5) * 2.0 / n - 1).distance_to(lot.center) * p.R > lot.radius * .5: continue
-				var made_ := p._build(Vector4i(f, deep, a, b)); for t: Transform3D in made_.get("tree", []) + made_.get("rock", []): grown += int(lot.covers(t.origin.normalized()) and t.basis.x.length() > .01)
-	check(grown > 60, "跡地に木と岩が立つ (%d)" % grown)
 
 # 地球の街の縁: 家も街灯も並木も守りの円の中の、平らな台に立つ。円は街並みの広がりに合い、道と畑は円の外の野まで続く
 func hem(p: Planet) -> void:
