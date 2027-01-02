@@ -326,7 +326,7 @@ const ECO_COL := {"tree": 0, "grass": 2, "flower": 3, "rock": 4}
 func lowness(h: float) -> float: return 1 - (h - sea) / maxf(amp * .55 - sea, 1)   # 海辺で1、森林限界で0。低い土地ほど水が集まって湿る
 func moisture(dir: Vector3, low: float) -> float: return n_det.get_noise_3dv(dir * R * .25) + .25 * low - .12 + damp(dir) - (.35 if body.type in ["desert", "barren"] else 0.0)
 func ecotope(dir: Vector3, h := NAN) -> Eco:
-	if is_nan(h): h = natural_height(dir)
+	if is_nan(h): h = natural_height(dir) - Falls.raised(self, dir)
 	if h < sea: return Eco.WATER
 	if h < sea + 6: return Eco.SHORE
 	var top := amp * .55   # 森林限界
@@ -598,7 +598,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			if gone and (not fixed or i >= n) or fixed and in_lot(dir) == (i < n):
 				continue
 			var h := _plain_height(dir) if fixed else natural_height(dir)
-			var rule: Array = ECO_FLORA[ecotope(dir, h if fixed or pools.is_empty() else h + Falls.dredged(self, dir))]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる。滝つぼの岸では、掘り下げる前の高さで決める
+			var rule: Array = ECO_FLORA[ecotope(dir, h if fixed or pools.is_empty() else h + Falls.dredged(self, dir) - Falls.raised(self, dir))]   # その場所の区分の規則で、生えるか・どれだけ育つかが決まる。滝つぼの岸では、掘り下げる前の高さで決める
 			if body.gem and not fixed and n_det.get_noise_3dv(dir * R * 1.7) < (.02 if kind == "grass" else -.1) + .12 * rng.randf(): continue   # 足もとの細かな結晶は、寄り集まって床を覆う
 			if h < sea + 2.5 or rng.randf() >= (float(rule[ECO_COL[kind]]) if fixed or not body.gem else 1.0):
 				continue
