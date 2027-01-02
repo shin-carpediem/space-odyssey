@@ -21,7 +21,7 @@ func place(k: String) -> PeelSheet.Land:
 		for z: float in [70.0, 110.0, 150.0]: hump = maxf(hump, h.call(z) - maxf(h.call(40.0), h.call(230.0)))   # 間の丘が、目の高さをどれだけ越えるか
 		var q: float = {"平ら": -lean - absf(hump), "斜面": lean, "木の多い所": float(tried), "丘の向こう": hump}[k]
 		if q > top: top = q; best = l
-		if tried > 25: break
+		if tried > (60 if k == "丘の向こう" else 25): break
 	if best: best.fill(1 << 30); print("%s: 帯の横の高低差や丘 %.1f" % [k, top])
 	return best
 func raise(l: PeelSheet.Land, far: float, s := 12.0) -> Peel:
