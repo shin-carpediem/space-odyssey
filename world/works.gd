@@ -12,7 +12,7 @@ var land: Planet; var hill: MeshInstance3D; var t := 0.0
 var _spin := []              # 回る物 [節, 置いた姿勢, 一回りの秒 (負なら逆), はじめの角]
 var _seats: Array[MeshInstance3D] = []; var _ships := []; var _rock: ShaderMaterial; var _open := true; var _deep := false; var _away := false; var _solid: Array[MeshInstance3D] = []
 
-var _todo: Array[Callable] = [_train, _seat, _embed, _pipes, _town, _fumes, Shape.shader.bind("works_rock"), Shape.shader.bind("sheet"), Shape.shader.bind("sheet_shade"), Shape.shader.bind("sheet_mark")]   # 近づいてから、一コマに少しずつ作る。星を作る時に全部作ると、始まりが遅くなる
+var _todo: Array[Callable] = [_train, _seat, _embed, _pipes, _town, _stairs, _fumes, Shape.shader.bind("works_rock"), Shape.shader.bind("sheet"), Shape.shader.bind("sheet_shade"), Shape.shader.bind("sheet_mark")]   # 近づいてから、一コマに少しずつ作る。星を作る時に全部作ると、始まりが遅くなる
 func _soon(some: Array[Callable]) -> void: some.append_array(_todo); _todo = some   # 長い仕事は、分けて列の先へ入れる
 func _init(p: Planet, n: MeshInstance3D) -> void: land = p; hill = n; _rock = Pamukkale.inner; visible = false
 # 描き方の支度を、着く前に一つずつ済ませる (prewarm.gd)。まとめて作ると、初めて来た時に何秒も止まる。入口の湯気、岩、金物、街の順で、済んだ物から見せる。折り板は、着くころには済んでいる
@@ -188,6 +188,8 @@ static func _pipe(k: Kit, pts: Array, w: float, kind: float) -> void:
 	for i in range(2, pts.size() - 2, maxi(3, int(pts.size() * 2.6 / far))):   # 継ぎ手と、壁に打った留め具
 		var at: Vector3 = pts[i][0]; var y: Vector3 = (pts[i + 1][0] - pts[i - 1][0]).normalized(); var wall: Vector3 = (pts[i][1] as Vector3).slide(y).normalized(); var dim: float = lit.call(i); var x := y.cross(wall); var gap: float = pts[i][2]
 		k.rod(at - y * w * .5, at + y * w * .5, w * 1.3, w * 1.3, Color(.8, .4, kind, dim), 10); k.box(w * 2.2, gap + .3, w * .6, Transform3D(Basis(x, wall, y), at + wall * (gap + .3) / 2), Color(.3, .6, 1, dim)); k.box(w * 4, .1, w * 1.6, Transform3D(Basis(x, wall, y), at + wall * gap), Color(.4, .5, 1, dim))
+
+func _stairs() -> void: _soon(Stairs.todo(func(m: ArrayMesh) -> void: _put(m, Transform3D.IDENTITY, true)))   # 階段 (stairs.gd)
 
 # --- 街の一角 --- 煤町の形を小さくして、二つの段に置く。奥の列は、岩に半ば埋もれる [形の番号, x, z, 段の高さ, 大きさ, 向き]
 const HOMES := [[1, 28.8, 4.4, -14.0, .42, 0.0], [2, 28.6, 10.8, -14.0, .42, 0.0], [1, 28.9, 17.8, -14.0, .44, 0.0], [2, 38.6, 3.0, -8.0, .42, 0.0], [0, 39.2, 10.4, -8.0, .34, 0.0], [1, 38.9, 17.6, -8.0, .46, 0.0], [2, 43.4, 6.6, -8.0, .56, 0.0], [1, 44.2, 14.0, -8.0, .62, 0.0], [6, 42.6, 22.0, -8.0, .62, 0.0]]
