@@ -11,7 +11,7 @@ func run(t: ShotStage) -> void:
 		var f: Monsters.Foe = null
 		if how != "地":
 			var d := (base + face * (float(t.arg("FAR", "110")) if how == "敵" else far)).normalized(); f = g.monsters.spawn(t.earth, t.arg("KIND", "懸層岩") if how == "敵" else kind, d * (t.earth.R + t.earth.ground(d)), -face); f.rise = 0; f.slam = 1e9; f.held = 1e9; await t.secs(12.0 if kind == "山嶽" and how != "敵" else 2.2); f.hp = float(t.arg("HP", "1e6"))
-		if f is Lode: f.held = 0; await t.until(func(): return f.state == f.OUT and f._s > f._len * .5, 20)   # 地中を行く蛇は、弧を描いて飛び出した時に放つ
+		if f is Lode: f.held = 0; await t.until(func(): return f.state == f.OUT and f._s > f._len * float(t.arg("AT", ".5")), 40)   # 地中を行く蛇は、弧を描いて飛び出した時に放つ。AT は、頭が弧のどこまで進んだ時か (.15 出たばかり、.6 高い弧、1.5 潜りかけ)
 		var aim: Vector3 = f.pos + f.pos.normalized() * f.big() * f.tall * (.34 if how != "敵" else .45) if f and not f is Lode else f.heart() if f else base + face * 130
 		if how == "鳥":
 			g.bird.ride(); g.mode = Game.Mode.FLY; var up := base.normalized(); g.bird.position = t.earth.position + base + up * 130; g.bird.stop(); g.bird.basis = Basis.looking_at((aim - base - up * 130).normalized(), up); await t.secs(1.2)
