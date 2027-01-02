@@ -152,6 +152,7 @@ func touching() -> void:
 	d = InputEventScreenDrag.new(); d.index = 1; d.position = root.get_final_transform() * Vector2(sz.x * .6 + 200, 400); d.relative = root.get_final_transform().basis_xform(Vector2(200, 0)); Input.parse_input_event(d); Input.flush_buffered_events(); await frames(3)
 	check(g.walker.facing.angle_to(face) > .2, "右側をなぞると向きが変わる"); await finger(1, Vector2(sz.x * .6 + 200, 400), false)
 	var at := func(a: String) -> Vector2: return pads._buttons().filter(func(b): return b[0] == a)[0][2]
+	var land_ := planet("地球"); var me_ := g.walker.pos - land_.position; for n in land_.ruins: if n.position.distance_to(me_) < 2000: g.walker.facing = (me_ - n.position).slide(me_.normalized()).normalized()   # 遺構の結界の中へは落とせないので、背を向ける
 	g.magic.current = g.magic.spells[0]; var cast0: int = g.magic.casts   # 向きや地形によらず撃てる技で
 	await finger(2, at.call("cast"), true); await finger(2, at.call("cast"), false)
 	await until(func(): return g.magic.casts > cast0, 2); eq(g.magic.casts, cast0 + 1, "「技」で唱える")   # 近くに街があれば、守りの円が閉じてから放たれる
