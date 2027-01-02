@@ -15,6 +15,7 @@ const SCENES := {
 const LEN := 6.0              # 開始用の曲がない時の、場面の長さ (秒)
 const TAIL := .1              # 曲の終わりのこれだけ前に、元の視点へ戻りはじめる。続けて打つ音までは、相手を映しておく
 const LATE := 1.0             # 曲が鳴りだすのを待つ、いちばん長い秒。読めない時も、場面は進む
+const NEAR := .06             # 曲からこれより遅れない (秒)
 const SKIP := .5              # これだけたてば、飛ばせる
 const MASH := 1.5             # これより前は、前に押してから SKIP 秒あけて、新しく押した時だけ。出会う前からの連打で、場面が飛ばないように
 const BACK := .9
@@ -58,8 +59,9 @@ func _meet(f: Monsters.Foe, _first: bool) -> void:
 # 歩く代わりに、毎コマ呼ぶ
 func play(dt: float) -> void:
 	var p := g.near; var now := g.sound.music.opened() if tied else -1.0
+	if now > _len + .5: now = t   # ブラウザでは、混ぜてからの秒 (AudioServer) が、まれに桁のあふれた大きな数になる
 	if now < 0 and _wait < LATE: _wait += dt   # 鳴りだすまで、始まりの絵で待つ
-	else: _wait = LATE; t += dt * (clampf(1 + (now - t) * 4, .5, 2) if now >= 0 else 1.0)   # 曲に、なめらかに合わせる
+	else: _wait = LATE; t += dt * (clampf(1 + (now - t) * 4, .5, 1.5) if now >= 0 else 1.0); t = maxf(t, now - NEAR)   # 曲に、なめらかに合わせる。画面が止まって遅れた分は、飛ばして追いつく
 	if _back < 0 and t >= _len - TAIL: _turn_back()
 	if _back < 0: var q: Array = _scene.play(t, dt); cam(q[0], q[1]); return
 	_back += dt; var k := smoothstep(0, BACK, _back); var eye := g.walker.eye(p); eye.origin -= p.position; _scene.rest(dt)

@@ -9,9 +9,11 @@ func run(t: ShotStage) -> void:
 	var from := Time.get_ticks_msec(); while Time.get_ticks_msec() - from < 90000 and not (g.prewarm.ready(n.get_meta("asked", [["", null]])) and p.settled()): await t.frames(1)
 	print("支度 %.1f 秒" % ((Time.get_ticks_msec() - from) / 1000.0)); await t.shot("0前"); print("支度の残り ", g.prewarm._side.size()); print("FILM:start"); t.press(KEY_W, true); await t.until(func() -> bool: return g.intro.on, 15); t.press(KEY_W, false)
 	if t.arg("FILM") == "1":
-		var beats := [0.0, .75, 1.375, 4.5, 5.25, 5.875]; var m := g.sound.music   # 打つ所ごとに、場面と曲の秒を比べる
+		var beats := [0.0, .75, 1.375, 4.5, 5.25, 5.875]; var m := g.sound.music; var last := Time.get_ticks_usec(); var start := 0   # 打つ所ごとに、場面と曲の秒を比べる。曲が鳴りだしてからの、時計の秒も
 		while g.intro.on:
-			if beats and m.opened() >= beats[0]: print("拍 %.3f: 場面 %.3f 曲 %.3f 差 %.3f" % [beats.pop_front(), g.intro.t, m.opened(), g.intro.t - m.opened()])
+			var now := Time.get_ticks_usec(); if now - last > 80000: print("止まり %.3f 秒に %.2f 秒" % [g.intro.t, (now - last) / 1e6])
+			last = now; if start == 0 and m.opened() >= 0: start = now - int(m.opened() * 1e6)
+			if beats and g.intro.t >= beats[0]: print("拍 %.3f: 場面 %.3f 曲 %.3f 時計 %.3f" % [beats.pop_front(), g.intro.t, m.opened(), (now - start) / 1e6])
 			await t.process_frame
 		from = Time.get_ticks_msec(); while Time.get_ticks_msec() - from < 3000: await t.process_frame
 		print("FILM:end"); return
