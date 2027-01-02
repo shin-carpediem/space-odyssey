@@ -38,6 +38,8 @@ func run() -> void:
 		for k in tries: still += int(_round(q, at.call(sin(k * 2.4) * 11, cos(k * 2.4) * 11), false)); dodged += int(not _round(q, at.call(sin(k * 2.4) * 11, cos(k * 2.4) * 11), true))
 		eq(h.move, q[0], "攻めの順"); check(still == tries and dodged == tries, "%s: 立ち止まると %d 回当たり、走れば %d 回よけられる (%d 回ずつ)" % [q[0], still, dodged, tries])
 	h.stage = 0; g.walker.vel = Vector3.ZERO; h.turn = 1; h._do("warn"); go.call(me, h.warn_sec + 1.6); check(g.walker.vel != Vector3.ZERO and h.act == "strike" and not h._bolts[0].visible, "人に当たっても、輪は宙に残らない")
+	title = "前ぶれの音"; var said := []; var ear := func(what: String, at_: Vector3) -> void: said.append([what, at_.distance_to(p.to_global(h.home))])
+	g.sound.spells.rang.connect(ear); h._do("warn"); g.sound.spells.rang.disconnect(ear); check(said.size() == 1 and said[0][0] == "strain" and said[0][1] < 30, "輪の方から、張りつめる音が一度鳴る %s" % [said]); eq(h.quiet, .35, "曲が引く")
 	title = "傷"; var floor_ := h.room_.floor_; h._do(""); h.stage = 0; h.hp = h.row[5]; g.walker.vel = Vector3.ZERO; var was := h.bodies().size(); eq(was, Hoops.MANY); var left := [was]
 	for k in 3: mo.hit_near(h.heart(), 40, 1e6, 50 + k); go.call(me, .5); left.append(h.bodies().size())
 	check(left[1] < left[0] - 30 and left[2] < left[1] - 30 and left[3] <= left[2], "傷むほど、輪が減る %s" % [left]); eq(h.stage, 3); check(h.dying >= 0 and h._bolts.all(func(b): return not b.visible) and int(floor_.get_shader_parameter("marked")) == 0, "三段で終わり、攻めの印も消える"); check(song._hush[0] > h.gone * .38 + 1, "最期は曲が引いて、大空洞の響きを聞かせる")
