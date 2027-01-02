@@ -59,7 +59,7 @@ func run() -> void:
 	var mixed := Node3D.new(); Prewarm.steps(two).back()[1].call(mixed); check(Prewarm._drawn(mixed).filter(func(n): return n.layers).size() == 2 and Prewarm.steps(two).size() == 3, "頂点の並びが違えば、同じ描き方でも両方を描く"); mixed.free()
 	check(not with.call("霜鉱蛇", "%x" % Shape.shader("bits").shader.code.hash()).is_empty(), "土地の姿は、体に付くものも支度する")
 	title = "次に出る種類"
-	var mo := g.monsters
+	var mo := g.monsters; mo.turf = 0   # 捲土は、居場所探しが長く、支度の並びも違う。tests/peel.gd で見る
 	for k: String in Monsters.roaming() + [Monsters.VAST] + Haunts.FORMS.keys(): check((Monsters.steps(k).size() + 2) * Prewarm.EACH < Monsters.AHEAD, k + " の支度は、出る前に終わる")
 	g.set_process(true); await land(planet("地球"), meadow(planet("地球"), Whorl.field(0))); var foot := (g.walker.pos - planet("地球").position).normalized(); var last := [""]
 	check(await until(func(): var l := Monsters._loose(planet("地球"), foot); var same: bool = not l.is_empty() and l[0][0].count(" ") >= 2 and planet("地球").pending.is_empty() and planet("地球").done.is_empty() and planet("地球").stumps._wanted.is_empty() and planet("地球").stumps._making == null; last[0] = l[0][0] if same else ""; return same, 30), "近くに木と岩が並ぶ")
