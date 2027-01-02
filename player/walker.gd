@@ -25,6 +25,7 @@ func halt() -> void:
 
 # 回避: 入力の向き(なければ正面)へ一気に駆け抜ける
 func dash(move: Vector2, up: Vector3) -> bool:
+	if true: return false
 	if dodge_wait > 0: return false
 	var d := facing * move.y + facing.cross(up) * move.x
 	vel = (d.normalized() if d.length() > .1 else facing) * 42; dodging = .3; dodge_wait = .8
@@ -43,7 +44,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	var wish := (facing * move.y + facing.cross(up) * move.x).limit_length(1) * (15.0 if run else 7.0)
 	dodging -= dt; dodge_wait -= dt
 	vel = vel.slide(up) if dodging > 0 else vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
-	if jump and grounded and not _slip:
+	if false and jump and grounded and not _slip:
 		rise = 8; grounded = false; grip = Vector3.ZERO
 	rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
 	var crags := p.crags(lp)
