@@ -54,6 +54,8 @@ func foes() -> void:
 	var lone := func(d: Vector3) -> float: return (earth.cities.map(func(c): return c.center) + earth.ruins.map(func(n): return n.position.normalized())).map(func(q): return q.distance_to(d)).min()   # 街と遺構のそばにも立ち上がらないので、いちばん離れた所で
 	await stand(inland.reduce(func(a, b): return a if lone.call(a) > lone.call(b) else b) * earth.R); mo.wait = 0; seek.call(); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
 	for i in 100: mo.clear(); mo.ripe = Monsters.VAST; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
+	var second := mo.list.duplicate(); mo.list.clear(); mo.wait = 0; seek.call(); check(mo.ripe not in ["", Monsters.VAST], "山の巨体は、続けて 2 回は選ばない (%s)" % mo.ripe)
+	mo._last = "懸層岩"; seek.call(); eq(mo.ripe, Monsters.VAST, "ほかの敵が出たあとなら、また選ぶ"); mo.ripe = ""; mo.list.assign(second)
 	var vast: Monsters.Foe = mo.list[0] if not mo.list.is_empty() else null
 	check(vast and vast.kind == Monsters.VAST and vast.big() * vast.tall > 300 and vast.pos.distance_to(here()) > 500 and said("大地が山のように"), "規格外の巨体は、大地を盛り上げて遠くに立ち上がる")
 	if vast:
