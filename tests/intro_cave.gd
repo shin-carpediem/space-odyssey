@@ -5,11 +5,12 @@ var p: Planet; var n: MeshInstance3D; var c: Cave; var i: Intro; var who := ""
 
 func run() -> void:
 	await boot(); p = planet("地球"); i = g.intro; i.tied = false; Intro.shows = true; g.monsters.wait = 1e9
-	who = where(); n = p.wonders.filter(func(w): return w.get_meta("name") == who)[0]; c = p.caves.filter(func(w): return w.node == n)[0]
-	await land(p, n.transform * (PLACES[who][0] as Vector3)); await waits(); await whole()
+	who = where(); await arrive(); await waits(); await whole()
 	for at: float in [.6, 2.3, 4.4, 5.9, 6.2]: await skip(at)
 	await gone()
-func where() -> String: return "グランドキャニオン"   # キリマンジャロは intro_lava.gd
+func where() -> String: return "グランドキャニオン"   # キリマンジャロは intro_lava.gd、浮いた街は intro_aloft.gd
+func arrive() -> void:
+	n = p.wonders.filter(func(w): return w.get_meta("name") == who)[0]; c = p.caves.filter(func(w): return w.node == n)[0]; await land(p, n.transform * (PLACES[who][0] as Vector3))
 func foe() -> Denizen: var all := g.monsters.list.filter(func(f: Monsters.Foe) -> bool: return f is Denizen and f.cave == c); return all[0] if all else null
 func put() -> void: var at: Vector3 = n.transform * PLACES[who][0]; var d := at.normalized(); g.walker.pos = p.position + d * p.rocks.under(d, at.length()); g.walker.halt(); g.walker.rise = 0; g.walker.grounded = true; g.walker.pitch = 0; g.walker.facing = ((n.transform * (PLACES[who][1] as Vector3)) - at).slide(d).normalized()
 func stock() -> void: for s: Array in foe()._stock: g.prewarm._done[s[0]] = true
@@ -28,6 +29,7 @@ func tidy(name: String) -> void:
 	for b in ["Out", "Step", "Spell"]: check(not AudioServer.is_bus_mute(AudioServer.get_bus_index(b)), "%s、音 (%s) が戻る" % [name, b])
 	var f := foe(); check(not f.asleep and f.dying < 0 and f.visible, name + "、相手は起きている")
 	if f is Umbra: near_eq((n.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter("quench"), 0, .001, name + "、部屋の明かりが戻る")
+	elif f is Lacquer: check(f._melt == 0 and absf(angle_difference(f._flip, 0)) < .01 and f.body.visible, name + "、朱の面を見せて立っている")
 	else: check(not (f as Breather)._sand.emitting and (f as Breather)._sand.speed_scale == 1, name + "、砂の流れが戻る")
 
 func waits() -> void:
