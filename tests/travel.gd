@@ -9,12 +9,16 @@ func moved(to: Array) -> Array:
 	var t0 := Time.get_ticks_usec(); g.travel.go(p, to); var ms := (Time.get_ticks_usec() - t0) / 1000.0; var n := 0
 	while g.mode != g.Mode.WALK and (n < 1200 or Time.get_ticks_usec() - t0 < (Travel.LONG - 1000) * 1000): OS.delay_msec(2); await frames(1); n += 1
 	check(g.mode == g.Mode.WALK, "着く"); return [n / 60.0, ms]   # 遅い機械ではコマだけが先に進むので、時間でも待つ。時間切れ (LONG) で出るより前に、そろうこと
+# 立つ所 me のまわり 5 m で、いちばん低い足場までの落ち込み。3 m を超えたら、崖の縁
+func brink(me: Vector3) -> float:
+	var d := me.normalized(); var side := d.cross(Vector3(.3, .8, .5)).normalized()
+	return range(24).map(func(k: int) -> float: return me.length() - p.R - p.deck((me + side.rotated(d, k * TAU / 24) * 5).normalized(), me.length() + 2)).max()
 # 立っている所のよしあし
 func sound_(what: String) -> void:
 	var me := here(); var d := me.normalized(); await frames(30)
 	check(here().distance_to(me) < .6, "%s: 立ったまま、ずり落ちも押し出しもされない %.2f m" % [what, here().distance_to(me)]); me = here(); d = me.normalized()
 	check(me.length() - p.R > p.sea + .4 and p.water(d) < me.length() - p.R + .1, "%s: 水の中でない %.1f" % [what, me.length() - p.R - p.sea]); check(p.push_out(me + d, .5) == me + d, what + ": 家や壁の中でない")
-	check(p.dip(d) > -4, what + ": 深い穴でない"); check(p.gloom_at(me) == 0, what + ": 中へは入らない"); check(p.crags(me).reach(me + d * 1.2, d, 8) >= 8, what + ": 頭の上がふさがらない")
+	check(p.dip(d) > -4, what + ": 深い穴でない"); check(brink(me) < 3, "%s: 崖の縁でない %.1f m" % [what, brink(me)]); check(p.gloom_at(me) == 0, what + ": 中へは入らない"); check(p.crags(me).reach(me + d * 1.2, d, 8) >= 8, what + ": 頭の上がふさがらない")
 	check(p.things_near(me, 6).all(func(f): return not f.shown or f.pos().distance_to(me) > 1), what + ": 木や岩と重ならない"); check(g.monsters.list.all(func(f): return f.pos.distance_to(me) > 25), what + ": モンスターの足もとでない")
 
 func marked() -> void:
@@ -27,7 +31,9 @@ func marked() -> void:
 		await sound_(m[1]); var far: float = [m[3].span() if m[0] == Atlas.Kind.CITY else 0.0, 110.0, 45.0, maxf(m[3].get_meta("r") + 16, m[3].get_meta("top") * 1.5) * 1.7 + 30 if m[0] == Atlas.Kind.SITE else 0.0][m[0]]
 		if m[0] == Atlas.Kind.SITE and p.natural_height(m[2]) < p.sea: far = maxf(far, 900)   # 海の中の切り立った岩は、いちばん近い岸から眺める
 		check(to.length() < far, "%s: そばに着く %.0f m" % [m[1], to.length()])
-		if m[0] in [Atlas.Kind.RUIN, Atlas.Kind.CAVE]: check(look.angle_to(flat.normalized()) < .5, m[1] + ": 入口が正面")
+		if m[0] == Atlas.Kind.RUIN: to = m[3].position + m[3].basis.z * (Planet.HALL + 2) - me; flat = to.slide(me.normalized())   # 戸口
+		if m[0] != Atlas.Kind.CITY: check(not Travel.hid(p, here(), g.travel._look), m[1] + ": すぐ前の木に、隠れない")
+		check(look.angle_to(flat.normalized()) < .5, m[1] + ": 街のまん中、入口、遺産が正面")
 
 func anywhere() -> void:
 	title = "印のない所"; var seed_ := RandomNumberGenerator.new(); seed_.seed = 5; var slow := 0.0
@@ -38,6 +44,12 @@ func anywhere() -> void:
 		else: print("海 %s から岸まで %.0f m、%.0f ms" % [d, far, ms])
 		await moved(to); await sound_("%d 番" % i)
 	print("所を選ぶのに、長くて %.0f ms" % slow)
+	title = "陸のどこでも"; var n := 0; var edge := []; var wet := []; var most := 0.0
+	while n < 300:
+		var d := Vector3(seed_.randfn(), seed_.randfn(), seed_.randfn()).normalized(); if p.natural_height(d) < p.sea + 1.2: continue
+		n += 1; var at: Vector3 = Travel.spot(p, d)[0]; var low := brink(at); most = maxf(most, low); if low >= 3: edge.append([d, low])
+		if at.length() - p.R < p.sea + .4 or p.water(at.normalized()) > at.length() - p.R: wet.append(d)
+	print("300 か所の落ち込みは、大きくて %.1f m" % most); check(edge.is_empty(), "崖の縁に立たせない %d か所 %s" % [edge.size(), edge.slice(0, 5)]); check(wet.is_empty(), "水の中に立たせない %s" % [wet.slice(0, 5)])
 	title = "深い穴を指す"; var hole := meadow(p, Whorl.field(0)); p.dig(hole * p.R, 60, 20); await until(p.still, 10); await moved(Travel.spot(p, hole)); await sound_("穴")
 
 func anytime() -> void:
