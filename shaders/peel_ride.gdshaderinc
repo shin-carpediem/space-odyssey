@@ -2,6 +2,7 @@
 // 捲土 (life/peel.gd) の面に乗って運ばれる木と岩。元の木の材質に、この文を足した写しで描く。MODEL_MATRIX は元の所に立つ姿のままなので、色も風も変わらない
 // c: [横 s, 前 z, 1 なら岩]。面が届く前と、過ぎた後は、元の所に立つ姿とぴったり重なる。だから、本物との入れかわりは、いつでも見えない
 mat4 ride(mat4 m,vec4 c){
+	if(dot(m[0].xyz,m[0].xyz)<1e-6) return m; // 空いている番号
 	float s=c.x, z=c.y, r=rad(s), ld=lead(s), a=(ld+r-z)/r-HALF_PI, k=1.0, e=calm(), y=0.0; vec2 u=vec2(0.0,1.0), q=vec2(z,0.0);
 	if(r>2.0&&a>-HALF_PI){
 		if(a<1.25){ q=prof(s,r,ld,a,0.6); vec2 d=prof(s,r,ld,a+0.05,0.6)-q; u=normalize(mix(normalize(vec2(d.y,-d.x)),u,0.3)); q.y+=4.0*e; k=smoothstep(1.25,1.0,a);
