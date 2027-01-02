@@ -24,6 +24,7 @@ func enter() -> void:
 	check(await built(func() -> bool: put(from); return mine() != null and mine().prepared() and mine().debut != null), "そばで支度が済む"); check(not i.on, "部屋の口では、始まらない")
 	for k in 200: if not i.on: put(from.lerp(to, k / 200.0)); await frames(1)
 	check(i.on, "寄ると、場面が始まる")
+func lit(f: Denizen) -> bool: return f is Section or is_equal_approx(Grotto.mesh().surface_get_material(2).get_shader_parameter("gain"), 1)   # 暗くした部屋が、元の明るさに戻ったか
 func eye() -> Transform3D: return g.cam.transform.translated(-p.position)
 func same(was: Transform3D, name: String) -> void: var now := eye(); check(now.origin.distance_to(was.origin) < .06 and now.basis.z.distance_to(was.basis.z) < .01, "%s、視点が元どおり (%.3f m)" % [name, now.origin.distance_to(was.origin)])
 
@@ -48,7 +49,7 @@ func whole() -> void:
 		if i._back > 0: jump = maxf(jump, last.distance_to(eye().origin))
 		last = eye().origin
 	check(t >= 5 and t <= Music.opening(song) + Intro.BACK + .2, "長さは、曲と戻る分 (%.1f)" % t); check(least > .4, "カメラは、岩にも、床にも、体にも入らない (いちばん近い所で %.2f m、%.1f 秒)" % [least, when]); check(calm, "その間、攻めず、人は動かない")
-	check(jump < 1.6, "戻りはなめらか (1 コマに %.2f m)" % jump); await frames(2); same(was, "見終えると"); check(clean(f), "印も光も残らない")
+	check(jump < 1.6, "戻りはなめらか (1 コマに %.2f m)" % jump); await frames(2); same(was, "見終えると"); check(clean(f) and lit(f), "印も光も残らず、部屋の明るさも戻る")
 	var quiet := 0.0
 	while f.act == "" and quiet < 12: put(me - me.normalized() * Walker.EYE); await frames(1); quiet += 1 / 60.0
 	check(quiet > 1 and f.act == "warn", "1 秒は襲われず、そのあと、いつもどおり攻めてくる (%.1f 秒)" % quiet)
@@ -58,6 +59,6 @@ func skip() -> void:
 	for s: float in [.6, 3.6, Music.opening(song) - .6]:   # 始まり、いちばん明るい所、終わりの手前
 		await enter(); if not i.on: return
 		f = mine(); var was := g.walker.eye(p).translated(-p.position); await until(func() -> bool: return i.t > s, 9); await tap(KEY_Q); if i._back < 0: await secs(.6); await tap(KEY_Q)
-		check(i._back >= 0 and clean(f), "%.1f 秒で飛ばせて、すぐ印が消える" % s); await secs(Intro.BACK + .1); check(not i.on and not f.asleep and f.act == "", "相手は起きている"); same(was, "飛ばすと"); near_eq(g.cam.fov, 75, .5, "画角も戻る"); await secs(1); check(f.act == "", "1 秒は襲われない")
+		check(i._back >= 0 and clean(f), "%.1f 秒で飛ばせて、すぐ印が消える" % s); await secs(Intro.BACK + .1); check(not i.on and not f.asleep and f.act == "", "相手は起きている"); same(was, "飛ばすと"); near_eq(g.cam.fov, 75, .5, "画角も戻る"); check(lit(f), "部屋の明るさも戻る"); await secs(1); check(f.act == "", "1 秒は襲われない")
 	title = song + " 二度め"; put(from); g.monsters.facing = null; f.asleep = true; f._do(""); await secs(.3); for k in 200: if not i.on: put(from.lerp(to, k / 200.0)); await frames(1)
 	check(not i.on and f.debut == null, "倒さずにまた会っても、場面はない")
