@@ -1,11 +1,11 @@
 #!/bin/sh
 # 全テストを並列に実行する。セーブデータは一時フォルダに隔離し、本物には触れない。
-# 使い方: tests/run.sh [スイート名 ...]。2/3 のように渡すと、一覧を時間がそろうように 3 つに分けた 2 番目だけ (GitHub が使う)
+# 使い方: tests/run.sh [スイート名 ...]。2/6 のように渡すと、一覧を時間がそろうように 6 つに分けた 2 番目だけ (GitHub が使う)
 #         changed なら走らせず、main から変えたスイートの名前だけを出す (GitHub が、枝に送った時に先に走らせる)
 #         TEST_LOGS にフォルダを渡すと、落ちたスイートのログ全体をそこに残す
 cd "$(dirname "$0")/.." || exit 1
-# スイートの一覧はここだけ。数字は GitHub での秒数で、3 つに分けるときの目安。新しいスイートは名前だけでもよい (40 秒とみなす)
-all="pointer:35 grotto:144 hoops:37 cave:12 denizen:15 breather:107 umbra:170 works:26 power:67 marvel:57 marvel_turn:51 marvel_hall:67 ward:124 foot:84 save:106 assault_ward:64 sound:162 assault:176 climb:130 climb_odd:165 climb_wedge:155 underfoot:90 foes:90 manner:87 ground:90 magic:33 spells:38 haven_near:33 fly:63 ride:226 ride_town:138 ride_down:76 pad:46 haven_wide:50 haven_else:28 haven_walk:38 spawn:48 manner_show:27 save_towns:15 haven:36 trench:34 show:26 reborn:56 worlds:3 calm:106 towns:31 haven_crag:29 world:93 haven_rim:20 haven_city:19 save_lost:74 threads:20 typed:11 lumen:31 pelts:2 data:3 marvel_broken:248 breaks:16 wounds:170 splits:56 beasts_hunt:105 beasts:116 haunts:13 rocks:37 prewarm:18 manner_ward:36 travel:192 indoors:105 indoors_ice:135 indoors_far:155 indoors_city:80 enter:185 enter_ice:150 enter_void:135 enter_city:140 enter_far:135 enter_far_a:155 enter_far_b:170 reach:65 reach_far:90 reach_city:55"
+# スイートの一覧はここだけ。数字は GitHub での秒数で、組に分けるときの目安。新しいスイートは名前だけでもよい (40 秒とみなす)
+all="pointer:34 grotto:176 hoops:34 cave:10 denizen:13 breather:82 umbra:121 works:21 power:100 marvel:65 marvel_turn:40 marvel_hall:72 ward:72 foot:49 save:68 assault_ward:57 sound:120 assault:137 climb:86 climb_odd:129 climb_wedge:131 underfoot:58 foes:66 manner:94 ground:111 magic:44 spells:38 haven_near:35 fly:54 ride:160 ride_town:136 ride_down:55 pad:30 haven_wide:34 haven_else:29 haven_walk:31 spawn:32 manner_show:30 save_towns:12 haven:28 trench:39 show:22 reborn:48 worlds:2 calm:88 towns:26 haven_crag:28 world:55 haven_rim:23 haven_city:16 save_lost:49 threads:22 typed:8 lumen:32 pelts:3 data:3 marvel_broken:229 breaks:13 wounds:173 splits:37 beasts_hunt:84 beasts:89 haunts:10 rocks:32 prewarm:18 manner_ward:28 travel:186 indoors:103 indoors_ice:111 indoors_far:127 indoors_city:72 enter:149 enter_ice:133 enter_void:113 enter_city:118 enter_far:113 enter_far_a:105 enter_far_b:134 reach:58 reach_far:71 reach_city:46"
 names() { printf '%s\n' $all | cut -d: -f1; }
 # part k n: 長いものから順に、そのとき合計がいちばん短い組へ入れ、k 番目の組の名前を出す
 part() { printf '%s\n' $all | awk -F: '{print ($2 ? $2 : 40), $1}' | sort -k1,1nr -k2 | awk -v k="$1" -v n="$2" '{m = 1; for (i = 2; i <= n; i++) if (t[i] < t[m]) m = i; t[m] += $1; if (m == k) print $2}'; }

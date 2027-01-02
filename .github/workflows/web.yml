@@ -5,7 +5,7 @@ on:
 permissions: {contents: read}
 concurrency: {group: pages, cancel-in-progress: true}
 jobs:
-  tests:   # 三つの組がすべて通らなければ、公開しない
+  tests:   # 六つの組がすべて通らなければ、公開しない
     uses: ./.github/workflows/tests.yml
   web:
     needs: tests
