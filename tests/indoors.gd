@@ -4,7 +4,7 @@ const DT := 1 / 60.0; const GRID := Vector3(1, .8, 1)
 var p: Planet; var c: Cave; var inv: Transform3D; var land := {}; var seen := {}   # seen: 升 -> [場所, そこへ来られる升]
 func places() -> Array: return ["canyon", "void", "遺構"]   # 残りは indoors_○○.gd。場所を足す時も、そこへ分ける (enter.gd の頭の注と同じ)
 func run() -> void:
-	p = Planet.new(); p.setup(Galaxy.earth(), 1); p.position = Vector3.ZERO; var only := [OS.get_environment("CAVE")] if OS.get_environment("CAVE") else places()   # 手元では、一つずつ分けて並べて動かせる
+	Walker.still = true; p = Planet.new(); p.setup(Galaxy.earth(), 1); p.position = Vector3.ZERO; var only := [OS.get_environment("CAVE")] if OS.get_environment("CAVE") else places()   # 手元では、一つずつ分けて並べて動かせる
 	check(p.dwellers.size() >= 2, "洞窟がある")
 	for q: Array in p.dwellers: if q[0].song in only: c = p.lumen.well if q[0] is Lumen.Above else q[0]; inv = c.node.transform.affine_inverse(); title = "洞窟 " + c.song; flood()
 	if "遺構" in only: halls()
@@ -52,7 +52,9 @@ func flood() -> void:
 		for f in 420:
 			w.step(p, Vector2(3.0 if f % 90 < 20 else 0.0, 0), Vector2(0, 1), i % 2 == 0, i % 3 > 0 and f % 25 == 0, DT)
 			if not w.grip or not p.sealed(w.pos): low = 0
-			else: low = low if low else w.pos.length(); held = maxf(held, w.pos.length() - low)   # 手をかけてから、上がった高さ
+			else:
+				low = low if low else w.pos.length(); if w.pos.length() - low > 1.25 and w.pos.length() - low > held: print('  調べ 手をかけて上がった %.2f m 人 %d コマ %d 所 %s 立つ %s 足場 %.2f' % [w.pos.length() - low, i, f, inv * w.pos, w.grounded, ground(w.pos.normalized(), w.pos.length()) - w.pos.length()])
+				held = maxf(held, w.pos.length() - low)   # 手をかけてから、上がった高さ
 		for f in 90: w.step(p, Vector2.ZERO, Vector2.ZERO, false, false, DT)
 		if not p.sealed(w.pos): continue   # 外へ出た
 		var best: Vector3i = near.call(w.pos); var gap: float = seen[best][0].distance_to(w.pos)
@@ -64,7 +66,7 @@ func flood() -> void:
 		while k != home and t < 9000:
 			var to: Vector3 = seen[k][0]; up = w.pos.normalized(); var way := (to - w.pos).slide(up); if way.length() < .5: k = back[k]; continue
 			w.facing = way.normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), false, t % 240 > 200 and t % 20 == 0, DT); t += 1
-		swift = maxi(swift, t); if k != home: stuck.append(inv * w.pos)
+		swift = maxi(swift, t); if k != home: stuck.append(inv * w.pos); print('  調べ 止まった 人 %d 所 %s 向かう升 %s 場所 %s 奥 %.0f' % [i, inv * w.pos, k, inv * (seen[k][0] as Vector3), c.into(w.pos)])
 	check(lone.is_empty(), "壁へ走っても跳んでも、戻れない所には、とどまらない %s" % [lone.slice(0, 5)]); check(held <= Walker.STEP + Footing.LIP, "手をかけるのは、低い段だけ (%.2f m)" % held); check(stuck.is_empty(), "入口まで歩いて戻れる (長くて %.0f 秒) %s" % [swift / 60.0, stuck])
 	var hung := []; var tried := 0   # 登っている途中で中へ入った人と、登っている途中の控え
 	for i in 24:
@@ -121,7 +123,9 @@ func town() -> void:
 	var left := []; var high := 0.0; var tried := 0
 	for i in 32:   # 半分は段の上から、半分は水の上から、壁や塔へ走って跳びつづける
 		var w := Walker.new(); var at: Vector3 = decks[decks.size() * (i / 2) / 16] if i % 2 else spot.call(todo[todo.size() * i / 64], 0); var up := at.normalized(); w.place(at, l.basis.x.slide(up).normalized().rotated(up, i * 2.4)); w.grounded = true; var floor_ := at.length()
-		for f in 600: w.step(p, Vector2(2.0 if f % 90 < 20 else 0.0, 0), Vector2(0, 1), i % 4 > 1, f % 30 == 0, DT); if w.grounded: high = maxf(high, w.pos.length() - floor_)
+		for f in 600: w.step(p, Vector2(2.0 if f % 90 < 20 else 0.0, 0), Vector2(0, 1), i % 4 > 1, f % 30 == 0, DT); if w.grounded:
+			if w.pos.length() - floor_ > maxf(high, 5): print('  調べ 高い %.1f m 人 %d コマ %d 所 %s はじめ %s' % [w.pos.length() - floor_, i, f, (l.transform * l.in_town(Vector3.ZERO)).affine_inverse() * w.pos, (l.transform * l.in_town(Vector3.ZERO)).affine_inverse() * at])
+			high = maxf(high, w.pos.length() - floor_)
 		var j: int = index.call(w.pos); var t := 0
 		while j != home and t < 4800:   # 本当に歩いて戻る。段の上なら、まず端から降りる
 			if not back.has(j) or w.pos.length() - (spot.call(j, 0) as Vector3).length() > 1.5:

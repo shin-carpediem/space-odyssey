@@ -1,6 +1,7 @@
 class_name Walker
 # 惑星の上を歩くプレイヤー。pos は world 座標(原点シフトの対象)。
 const EYE := 1.75
+static var still := false
 var pos := Vector3.ZERO
 var facing := Vector3.FORWARD
 var pitch := 0.0
@@ -43,7 +44,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, jump: bool, dt: f
 	var wish := (facing * move.y + facing.cross(up) * move.x).limit_length(1) * (15.0 if run else 7.0)
 	dodging -= dt; dodge_wait -= dt
 	vel = vel.slide(up) if dodging > 0 else vel.slide(up).lerp(wish, 1 - exp(-(10.0 if grounded else 2.5) * dt))
-	if jump and grounded and not _slip:
+	if jump and not still and grounded and not _slip:
 		rise = 8; grounded = false; grip = Vector3.ZERO
 	rise -= (5.0 if p.body.type == "barren" else 11.0) * dt
 	var crags := p.crags(lp)
