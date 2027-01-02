@@ -23,7 +23,6 @@ class Host:
 	var slim := false         # 細い脚や棒を組んだ物。端の面に当たると、長さを厚みと取り違えて断ち切るので、そこの太さに合わせて小さく欠けさせる
 	var tide := 0.0           # 海に立つ物の、海面の高さ (星の中心から)。欠けは水面のすぐ上で止める。底が水をかぶると、海の色の透けた面に見える
 	var bed := 0.0; var ground := func(_dir: Vector3) -> float: return -INF   # ふもとに薄い土砂を敷いた物。欠けは、地面 (Breakage.ground と同じ) からこの高さで止める。敷物に穴があくと、下の草地が見える
-	var halls := []; var floors := PackedVector3Array()   # 中を歩ける道 [[まん中 (物の座標) と太さ], …] と、その床 (星の座標)。大きな欠けは、床のすぐ下で止める
 	var low := 0.0            # えぐれた跡で、置き場所が元の地面より下がっている分
 	var posts := []; var fell := 0   # 折れてよい柱 [足もと, 頂, 太さの半径] (物の座標) と、折れてよい本数
 	var solid: Cut.Solid; var bites := []   # [星の座標の中心, 半径, 種, 平たさ]。平たさは、表面の向き × 深さの割合 (1 なら丸い)。薄い物は、突き抜けずに広く浅く剥がれる。種が負なら、-種-1 番の柱が、頂から半径の長さだけ折れて無くなった所
@@ -98,7 +97,7 @@ func _start(h: Host) -> void:
 # 裏の糸で: 当たった所を探し、新しい欠けだけをくり抜く。戻る途中など、now が空なら、無傷の形から削り直す。
 # now、chunks、local は、始める時に表の糸が渡す。h から読むと、その間に heal が差し替えて、エンジンごと落ちる
 func _work(h: Host, bites: Array, hits: Array, now: Array, chunks: Array, local: Array, late: Array) -> void:
-	h.solid.mold(); _pave(h); var fresh := []; var add: bool = not now.is_empty(); var had := bites.size() if add else 0   # 今の形に、もう入っている欠けの数
+	h.solid.mold(); var fresh := []; var add: bool = not now.is_empty(); var had := bites.size() if add else 0   # 今の形に、もう入っている欠けの数
 	for q: Array in hits:   # 型については、cut.gd のはじめを参照
 		for find: Callable in [_snaps, _spots]:
 			var got: Array = find.call(h, bites + late, q[0], q[1]); fresh.append_array(got)
@@ -149,30 +148,11 @@ static func _chunk(h: Host, b: Array, lid := 0.0) -> Array[Plane]:   # lid: 上�
 			laid.append(flat * f)
 		if h.tide > 0: laid.append(Plane(-mid.normalized(), -.3 - h.tide))
 		if h.bed > 0: laid.append(_bed(h, mid, maxf(r, lid)))
-		if r > 1 and not h.floors.is_empty(): laid.append_array(_spare_floor(h, mid, maxf(r, lid)))   # 洞窟の中の技の跡は、これより小さく浅い
 		if open or h.worn and h.hollow: laid.append(flat * Plane(n, maxf(r, lid) / k))   # 縁を崩した塊は外へ開くので、洞窟では向かいの壁まで届いてしまう
 		return laid
 	var post: Array = h.posts[-sd - 1]; var foot: Vector3 = post[0]; var top: Vector3 = post[1]; var w: float = post[2]; w *= h.at.basis.get_scale().x * 1.5; var y := (h.at.basis * (top - foot)).normalized(); var x := y.cross(Vector3(.21, .32, .93)).normalized(); var out: Array[Plane] = []
 	for i in 6: out.append(Plane(x.rotated(y, i * TAU / 6), mid + x.rotated(y, i * TAU / 6) * w))
 	out.append(Plane(y, mid + y * w)); out.append(Plane((-y + x * .3).normalized(), mid - y * r)); return out   # 折れ口は斜め
-
-# 中の道の床を、初めに一度だけ測る
-static func _pave(h: Host) -> void:
-	if h.halls.is_empty() or not h.floors.is_empty(): return
-	var into := h.at.affine_inverse().basis; var out := PackedVector3Array()
-	for way: Array in h.halls: for i in way.size() - 1:
-		var a: Vector4 = way[i]; var b: Vector4 = way[i + 1]; var long := ceili((Vector3(b.x, b.y, b.z) - Vector3(a.x, a.y, a.z)).length() / 1.5)
-		for k in long:
-			var q := a.lerp(b, float(k) / long); var c := Vector3(q.x, q.y, q.z); var up := (into * (h.at * c).normalized()).normalized(); var side := (Vector3(b.x, b.y, b.z) - Vector3(a.x, a.y, a.z)).cross(up).normalized()
-			for s: float in [-.7, -.35, 0.0, .35, .7]: var from := c + side * q.w * s; var f := h.solid.first_face(from, from - up * q.w * 2); if not f.is_empty(): out.append(h.at * (f[0] as Vector3))
-	h.floors = out
-# 大きな欠けの端が、中の道にかかる時に、床を残す面。床が 1 m より深くえぐれると、中では壁を登れないので、歩いて通れなくなる
-const SHALLOW := .6          # 床から、これより下は削らない (m)
-static func _spare_floor(h: Host, mid: Vector3, r: float) -> Array[Plane]:
-	var up := mid.normalized(); var top := -INF
-	for q in h.floors: if (q - mid).slide(up).length_squared() < (r + 1) * (r + 1): top = maxf(top, q.dot(up))
-	if top == -INF: return []
-	return [Plane(-up, SHALLOW - top)] if mid.dot(up) > top - SHALLOW else [Plane(up, top - 2)]   # 床より下の崖の欠けは、床を 2 m 残して止める
 
 # 敷いた土砂のすぐ上を、地面の傾きに沿って通る面。欠けは、その上だけ
 static func _bed(h: Host, mid: Vector3, r: float) -> Plane:
