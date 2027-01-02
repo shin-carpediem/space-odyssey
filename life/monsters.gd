@@ -184,6 +184,7 @@ func _ripen(p: Planet, up: Vector3) -> void:
 	if _plan:   # 山の代わりに捲土。なだらかな所がなければ、山のまま。二つ合わせた回数は変わらない
 		if not _plan.step(): return
 		ripe = Peel.KIND if _plan.land else VAST
+		if ripe == VAST: _plan = null   # 残すと、次からも抽選をせずに、ずっと山になる
 	if wait < 0: wait = 0; late = p
 	_need = steps(ripe) + _loose(p, up)
 	if ripe == Peel.KIND: _need += Prewarm.steps(Peel.timber.bind(p)); g.prewarm.also(_need)   # 一つが重いので、先にブラウザの裏で組み立てさせる
@@ -193,9 +194,8 @@ func _come(p: Planet, up: Vector3) -> bool:
 	if ripe == "": return false   # まだ探している
 	if late != p:
 		if ripe == VAST and not _scout(p, up) or ripe == Peel.KIND and not _roam(p, up): return false
-		if ripe == Peel.KIND: return _plan.land != null
-		if _site != Vector3.ZERO if ripe == VAST else Haunts.here(p, up, ripe): return true
-		ripe = ""; _ripen(p, up); return ripe != "" and g.prewarm.ready(_need)
+		if _plan.land != null if ripe == Peel.KIND else _site != Vector3.ZERO if ripe == VAST else Haunts.here(p, up, ripe): return true
+		ripe = ""; _plan = null; _ripen(p, up); return ripe != "" and g.prewarm.ready(_need)
 	return (g.prewarm.ready(_need) or wait < -AHEAD) and (ripe != VAST or _scout(p, up)) and (ripe != Peel.KIND or _roam(p, up))
 # 捲土の居場所。待つ間に人が動いていたら、いまの所のまわりで探し直す。済んだら true
 func _roam(p: Planet, up: Vector3) -> bool:
