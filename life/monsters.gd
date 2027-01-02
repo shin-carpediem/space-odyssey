@@ -42,7 +42,7 @@ var _need: Array = []         # ripe の支度
 
 var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
-var rare := .063             # 特別に大きいもの (GREAT) が現れる割合。二つ合わせて
+var rare := .076             # 特別に大きいもの (GREAT) が現れる割合。二つ合わせて
 var turf := .5                # そのうち、捲土になる割合
 var _plan: Peel.Survey       # 捲土の居場所探し
 static var _made := {}
