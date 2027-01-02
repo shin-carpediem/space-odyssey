@@ -159,7 +159,7 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	held -= dt; down -= dt; brace -= dt; born += dt; poise = maxf(0, poise - row[5] * .04 * dt)
 	var lean := clampf(minf((4 - down) * 3, down * 2), 0, 1) if down > 0 else 0.0   # 崩れると前へ倒れ込み、やがて起き上がる
 	var dir := (pos + go * dt).normalized()
-	if ward == "" and not _dry(p, go, dt) or p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or ward == "" and p.ruin_near(pos + go * dt, room() + 50) and not p.ruin_near(pos, room() + 50) or kind == Monsters.VAST and not Trench._free(p, dir, Monsters.SKIRT) and Trench._free(p, up, Monsters.SKIRT) or rise <= 0 and p.solid(dir) > p.height(dir) + 1 and p.solid(up) <= p.height(up) + 1: dir = up; timer = minf(timer, 0) if not pause else timer; _go = Vector3.ZERO   # 海にも、街にも、遺構のそばにも、自然遺産の岩にも、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
+	if ward == "" and not _dry(p, go, dt) or p.in_city(dir) or (p.danger(dir) != Vector3.ZERO and p.danger(up) == Vector3.ZERO) or ward == "" and p.ruin_near(pos + go * dt, room() + 50) and not p.ruin_near(pos, room() + 50) or kind == Monsters.VAST and not Monsters.roomy(p, dir) and Monsters.roomy(p, up) or rise <= 0 and p.solid(dir) > p.height(dir) + 1 and p.solid(up) <= p.height(up) + 1: dir = up; timer = minf(timer, 0) if not pause else timer; _go = Vector3.ZERO   # 海にも、街にも、遺構のそばにも、自然遺産の岩にも (山の巨体は、裾も)、隕石の落ちる所やえぐれた跡にも入らない(中にいたものは出られる)
 	pos = dir * (p.R + (p.wade(dir) if ward != "" else maxf(p.height(dir), p.sea)))
 	if kind == Monsters.VAST: _bury(p, dt)
 	lift = maxf(0, lift + toss * dt); toss = toss - 30 * dt if lift > 0 else 0.0

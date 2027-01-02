@@ -217,15 +217,15 @@ func _roam(p: Planet, up: Vector3) -> bool:
 # up に立つ人から見て、規格外の巨体が、裾まで陸に収まり、街にも遺構にも自然遺産にもかからない向きを _site に探す。なければ ZERO。探し終えたら true
 # 高さを調べる数が多いので、1 コマに、1 つの向きの、裾の 1 まわりだけ。細い入り江を見落とさないよう 24 に分けて見る
 const WAYS := 16; const RINGS: Array[float] = [1.0, .85, .67, .45]   # 探す向きの数 / 裾の縁と、その内側
-const AFAR: Array[float] = [VAST_FAR, 1080.0, 1290.0]; const WET := [12, 8, 0, 0]   # 試す隔たり / 裾まで陸の所がどこにもない時に、まわりごとに 24 のうちいくつまで海でよいか。岸の海に浸かった裾は、水の下へ沈める (foe.gd の _bury)
+const STANDS: Array[float] = [VAST_FAR, 1080.0, 1290.0]; const WET := [12, 8, 0, 0]   # 試す隔たり / 裾まで陸の所がどこにもない時に、まわりごとに 24 のうちいくつまで海でよいか。岸の海に浸かった裾は、水の下へ沈める (foe.gd の _bury)
 var _site := Vector3.ZERO; var _afar := VAST_FAR; var _look := 0; var _turn := 0.0   # 見つけた向きと隔たり / 次に見るまわり / 見始める向き
 func _scout(p: Planet, up: Vector3) -> bool:
 	if _look == 0: _turn = randf() * TAU
-	var n := RINGS.size(); var ring := _look % n; var way := floori(_look / float(n)); var lap := floori(way / float(WAYS)); var far := AFAR[lap % AFAR.size()]; var wet: int = WET[ring] if lap >= AFAR.size() else 0; var s := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, _turn + way * TAU / WAYS)
+	var n := RINGS.size(); var ring := _look % n; var way := floori(_look / float(n)); var lap := floori(way / float(WAYS)); var far := STANDS[lap % STANDS.size()]; var wet: int = WET[ring] if lap >= STANDS.size() else 0; var s := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, _turn + way * TAU / WAYS)
 	var mid := (up + s * far / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT * RINGS[ring] / p.R
-	var dry := p.height(mid) > p.sea + 1 and not hollow(p, mid, SKIRT) and Trench._free(p, mid, SKIRT) and not p.ruin_near(mid * p.R, 910) and _soaked(p, mid, out, wet) <= wet
+	var dry := p.height(mid) > p.sea + 1 and not hollow(p, mid, SKIRT) and roomy(p, mid) and not p.ruin_near(mid * p.R, 910) and _soaked(p, mid, out, wet) <= wet
 	_site = s if dry and ring == n - 1 else Vector3.ZERO; _afar = far
-	_look = 0 if _site != Vector3.ZERO else (_look + 1 if dry else (way + 1) * n) % (WAYS * n * AFAR.size() * 2)
+	_look = 0 if _site != Vector3.ZERO else (_look + 1 if dry else (way + 1) * n) % (WAYS * n * STANDS.size() * 2)
 	return _look == 0
 # ひとまわり 24 のうち、海に入る数。most を超えたら数えるのをやめる。早く見切れるよう、とびとびに見る
 static func _soaked(p: Planet, mid: Vector3, out: Vector3, most: int) -> int:
@@ -234,6 +234,8 @@ static func _soaked(p: Planet, mid: Vector3, out: Vector3, most: int) -> int:
 		n += int(p.height((mid + out.rotated(mid, j * 7 * TAU / 24)).normalized()) <= p.sea + 1)
 		if n > most: break
 	return n
+# そこに立つ山の巨体の裾が、街にも遺構にも自然遺産にもかからないか
+static func roomy(p: Planet, dir: Vector3) -> bool: return Trench._free(p, dir, SKIRT)
 # dir のまわり room m が、渦の中心のくぼ地にかかるか
 static func hollow(p: Planet, dir: Vector3, room := 0.0) -> bool: return p.body.map and Whorl.heart().angle_to(dir) * p.R < BASIN + room
 static func roaming() -> Array: return KINDS.keys().filter(func(n): return n != VAST and n not in WARDS)
