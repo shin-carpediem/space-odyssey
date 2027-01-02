@@ -6,6 +6,7 @@ const GAP := 1.2             # 遊んでいる間の、次の1つまでの秒
 const EACH := GAP + .5        # 1つにみておく秒
 const CALM := .3             # 立ち止まってから、始めるまでの秒
 const AHEAD := " 先"; const SOON := .15   # 裏に頼むだけの支度の名に付ける印と、次の1つまでの秒
+const APART := 12            # 並びの違う物を、次に描くまでのコマ数
 const SHOWN := 4             # 1つを描いておくコマ数。影は、描かれないコマもある
 var _later: Array = []       # 始まりの画面で済ませる物の、まだ開いていない分。呼ぶと、支度 [名, 作り方] の列を返す。作り方は、置き場を受け取って、描き方1つ分の物を置く
 var _first: Array = []       # そのうち、開いた分
@@ -14,7 +15,8 @@ var _side: Array = []        # 近づいている場所の物。次に出る物�
 var _done := {}
 var _wait := SETTLE
 var _root: Node3D            # いま描いている置き場
-var _left := 0; var _light := false   # 描いておく残りのコマ数 / 裏に頼むだけの支度か
+var _left := 0; var _spent := 0.0; var _light := false   # 描いておく残りのコマ数 / 描き始めてからの秒 (次までの間に含める) / 裏に頼むだけの支度か
+var _now := ""; var _more: Array = []   # いまの支度の名 / いまの支度のうち、まだ描いていない並びの組。並びごとに GPU が組み立てるので、一コマに重ねない
 var _due := 0.0              # 次の物が出るまでの秒
 var _still := 0.0            # 立ち止まって、見回してもいない秒
 var _eye := Transform3D()
@@ -28,9 +30,14 @@ func want(steps: Array, sec := 0.0) -> void: _next = steps.filter(func(s): retur
 # 近づいている場所にある物。want と違い、後から頼んでも、前に頼んだ分は残る。歩いていても進める
 # 先に、印 (AHEAD) を付けた写しを一通り描く。ブラウザは、それと同じ文の本物を裏で組み立て始め (export_presets.cfg の「先に頼む」)、あとで本物を描く時に、できた物を渡す。一つで 0.5 秒かかっていた分の、半分ほどが止まらずに済む。裏で組み立てられないブラウザでは頼まず、いままでどおり一つずつ支度する
 func also(steps: Array) -> void:
+	if able(): _skip(steps)
 	var some := steps.filter(func(s): return not _done.has(s[0])); if able(): _side.append_array(some.map(func(s): return [s[0] + AHEAD, _ask.bind(s[1])]))
 	_side.append_array(some)
 
+# 裏で組み立ててあれば、止まるのは GPU の分だけになる。「色」は混ぜ方が本物と違い、GPU の分が二度手間になるので、奥行きと一緒に描く分があれば省く
+func _skip(steps: Array) -> void:
+	var names := steps.map(func(s): return s[0])
+	for k: String in names: if k.ends_with(" 色") and k.trim_suffix(" 色") in names: _done[k] = true
 static func able() -> bool: return OS.has_feature("web") and JavaScriptBridge.eval("!!(window.lean&&lean.ahead)") == 1
 
 func ready(steps: Array) -> bool: return steps.all(func(s): return _done.has(s[0]))   # もう済んでいるか
@@ -45,8 +52,9 @@ func tick(cam: Node3D, waiting: bool, calm: bool, dt: float) -> void:
 	var at := cam.transform; _due -= dt
 	_still = 0.0 if at.origin.distance_to(_eye.origin) > .3 * dt or at.basis.z.distance_to(_eye.basis.z) > .03 * dt else _still + dt; _eye = at
 	if _root:
-		_left -= 1
-		if _left <= 0: _root.hide(); _root = null; _wait = 0.0 if waiting else SOON if _light else GAP   # 消さずに隠すのは、材質を抱えておくため。捨てると、支度した描き方も捨てられる
+		_left -= 1; _spent += minf(dt, .1)
+		if _left <= 0 and not _more.is_empty(): _seen(_more.pop_front(), true); _rest(waiting); return
+		if _left <= 0: _root.hide(); _root = null; _wait = 0.0 if waiting else SOON if _light else maxf(GAP - _spent, GAP / 2)   # 消さずに隠すのは、材質を抱えておくため。捨てると、支度した描き方も捨てられる
 		return
 	_wait -= minf(dt, .1)   # 読み込みの長い一コマは、画面が出てからの秒に数えない
 	if _wait > 0 or not calm: return
@@ -55,9 +63,19 @@ func tick(cam: Node3D, waiting: bool, calm: bool, dt: float) -> void:
 	while not todo.is_empty() and _done.has(todo[0][0]): todo.pop_front()
 	if not waiting and not side and _still < CALM and _due > (todo.size() + 1) * EACH: return
 	if todo.is_empty() or not _pace.ready(dt, 2 if waiting else 10): return
-	var s: Array = todo.pop_front(); _done[s[0]] = true; _left = SHOWN; _light = s[0].ends_with(AHEAD)
+	var s: Array = todo.pop_front(); _now = s[0]; _spent = 0; _light = s[0].ends_with(AHEAD)
 	_root = Node3D.new(); _root.position = Vector3(0, 0, -2); _root.scale = Vector3.ONE * 1e-5; cam.add_child(_root); s[1].call(_root)
 	for n: GeometryInstance3D in _drawn(_root): if n.layers: n.layers = Shape.UNLIT   # 手もとの灯りを当てない。当たると描き方が別になり、夜、灯りの届かない所に現れる時の分が残る
+	_more = _apart(_root); _more.pop_front(); for some: Array in _more: _seen(some, false)
+	_rest(waiting)
+func _rest(waiting: bool) -> void: _left = SHOWN if waiting or _light or _more.is_empty() else APART; if _more.is_empty(): _done[_now] = true
+# 描く物を、頂点の並びごとに分ける
+static func _apart(top: Node3D) -> Array:
+	var by := {}
+	for n: GeometryInstance3D in _drawn(top): if n.layers: by.get_or_add(layout(n) if _shape(n) else "", []).append(n)
+	return by.values()
+static func _shape(n: GeometryInstance3D) -> Mesh: return (n.multimesh.mesh if n.multimesh else null) if n is MultiMeshInstance3D else n.get("mesh")   # 形を外した物や、形を持たない物では null
+static func _seen(some: Array, on: bool) -> void: for n: GeometryInstance3D in some: RenderingServer.instance_set_visible(n.get_instance(), on)   # hide() だと、付いている子まで消える
 
 # make が作る体の、描き方の支度。体や飾りの中の描く物を実物から拾うので、種類や姿を足しても、ここは変えなくてよい。名はシェーダーの文から決めるので、同じ描き方は一度で済む。
 # 一つを影 (落とす物だけ)・色・奥行きに分ける。ふつうに描くと三つが一コマに重なり、1 秒近く止まる。
