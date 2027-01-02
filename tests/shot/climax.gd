@@ -31,11 +31,16 @@ func walk(job: String) -> void:
 	for z in [25.0, 33.0, 37.5, 42.0, 56.0]:
 		await t.stand(at(z)); await t.look(at(110.0) + up * 6.0); await t.secs(1.2); await snap("%s_出%d" % [job, k]); k += 1
 
+# いる敵をみな消して、番人 kind を出す
+func place(kind: String) -> void:
+	for f in g.monsters.list: f.free()
+	g.monsters.list.clear(); foe = Ward.new(g, p, n, kind, "%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(n)]); p.add_child(foe); g.monsters.list.append(foe)
+
 # ほかの星で: 入口の前、敷居、石室の中、大技の前ぶれと、突き上がったところ
 func world() -> void:
 	g.monsters.clear(); var up := n.basis.y; var k := 0
 	for z in [90.0, 58.0, 44.0, 39.5, 27.0]: await t.stand(at(z)); await t.look(n.position + up * 7.0); await t.secs(3); await snap("%s_%d" % [p.body.name, k]); k += 1
-	foe = g.monsters.list.filter(func(f): return f.ward != "")[0]; if t.arg("AS"): foe.free(); g.monsters.list.clear(); foe = Ward.new(g, p, n, t.arg("AS"), "%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(n)]); p.add_child(foe); g.monsters.list.append(foe)
+	foe = g.monsters.list.filter(func(f): return f.ward != "")[0]; if t.arg("AS"): place(t.arg("AS"))
 	foe.asleep = false; await t.secs(1); foe._warn(g.walker.pos - p.position); await t.secs(1.4); await snap("%s_3前ぶれ" % p.body.name)
 	dodge(); await t.look(foe.pos + up * 4.0); await t.secs(.8); await snap("%s_4大技" % p.body.name)
 
@@ -45,8 +50,7 @@ func spells() -> void:
 	var out := t.arg("OUT") == "1"; Settings.flash = float(t.arg("FLASH", "1"))
 	for name in t.arg("SPELLS", ",".join(TIMES.keys())).split(","):
 		await t.stand(at(110 if out else 24)); await t.secs(.5)
-		for f in g.monsters.list: f.free()
-		g.monsters.list.clear(); foe = Ward.new(g, p, n, "石番兵", "%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(n)]); p.add_child(foe); g.monsters.list.append(foe); foe.asleep = out; foe.slam = 1e9; foe.held = 1e9
+		place("石番兵"); foe.asleep = out; foe.slam = 1e9; foe.held = 1e9
 		await t.look(at(300) if out else n.position + n.basis.y * 7.0); await t.secs(1); foe.act = "recoil"; foe.left = 1e9   # 閉じた殻は何も通さない
 		g.magic.current = g.magic.spells.filter(func(s): return s.name == name)[0]; var from := g.clock; g.magic.cast()
 		for sec in TIMES[name]:
@@ -58,8 +62,7 @@ func spells() -> void:
 func stages() -> void:
 	await t.stand(at(24)); await t.secs(.5)
 	for kind in Monsters.WARDS:
-		for f in g.monsters.list: f.free()
-		g.monsters.list.clear(); foe = Ward.new(g, p, n, kind, "%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(n)]); p.add_child(foe); g.monsters.list.append(foe); foe.asleep = false; foe.held = 1e9
+		place(kind); foe.asleep = false; foe.held = 1e9
 		for s in 3:
 			if s > 0: foe.strike(1e9, 1000 + s)
 			foe.act = ""; foe.slam = 1e9; foe.hp = Ward.PART * (2.6 - s); await t.look(n.position + n.basis.y * 7.0); await t.secs(3); await snap("%s_%d段" % [kind, s])
@@ -84,8 +87,8 @@ func fight() -> void:
 	for spell in t.arg("SPELLS", "天断大刃").split(","):
 		turn += 1; var kind := kinds[turn % kinds.size()]; var name := kind + spell
 		g.monsters._back.clear(); g.monsters.clear(); for m in 3: await t.process_frame
-		await t.stand(at(float(t.arg("FAR", "22")))); await t.look(n.position + n.basis.y * 7.0); await t.secs(.5); foe = g.monsters.list.filter(func(f): return f.ward != "")[0]
-		foe.free(); g.monsters.list.clear(); foe = Ward.new(g, p, n, kind, "%d:%d:%d" % [p.sys_id, p.body.index, p.ruins.find(n)]); p.add_child(foe); g.monsters.list.append(foe)
+		await t.stand(at(float(t.arg("FAR", "22")))); await t.look(n.position + n.basis.y * 7.0); await t.secs(.5)
+		place(kind)
 		foe.asleep = false; var from := g.clock; var n0 := g.magic.casts; var last := -9.0; var log := []; var done := {}; g.magic.current = g.magic.spells.filter(func(s): return s.name == spell)[0]
 		var once := func(k: String, on: bool) -> void:
 			if on and not done.has(k): done[k] = true; log.append("%s %.1f" % [k, g.clock - from]); if shoot: await snap("%s_%s" % [name, k])
