@@ -5,10 +5,10 @@ render_mode cull_disabled,depth_draw_never,skip_vertex_transform,shadows_disable
 #include "haven.gdshaderinc"
 // 大きな物が当たった所の土煙と土砂、海なら水しぶき (magic/crash.gd)。日に照らされる煙のかたまりを、こちらを向く板に描く。海では丸いかたまりにせず、縦に伸びる水の筋と、その上でほどける細かいしぶきにする
 uniform sampler2D depth_tex:hint_depth_texture,filter_nearest;
-uniform vec3 col; uniform float age=0.0; uniform float sea=0.0;
+uniform vec3 col; uniform float age=0.0; uniform float sea=0.0; uniform float thin=1.0; uniform float haste=1.0; // thin: 薄さ / haste: 早く消える割合 (magic/volley.gd)
 varying float seed; varying float thick; varying float heat; varying float wide; varying float kind; varying float tall; varying vec3 right; varying vec3 upv; varying float torn; varying float foot; // torn = 水の筋のほどけ具合、foot = 筋の根元を薄くする長さ (全体に対する割合)
 void vertex(){
-	vec4 c=INSTANCE_CUSTOM; float s=c.y, t=max(age-c.x,0.0); vec3 out_=MODEL_MATRIX[0].xyz, up=MODEL_MATRIX[1].xyz; float size=length(MODEL_MATRIX[2].xyz); vec3 at=MODEL_MATRIX[3].xyz; kind=c.z; seed=s*50.0;
+	vec4 c=INSTANCE_CUSTOM; float s=c.y, t=max(age-c.x,0.0)*haste; vec3 out_=MODEL_MATRIX[0].xyz, up=MODEL_MATRIX[1].xyz; float size=length(MODEL_MATRIX[2].xyz); vec3 at=MODEL_MATRIX[3].xyz; kind=c.z; seed=s*50.0;
 	float life,grow,high=0.0; torn=0.0; foot=0.05;
 	if(kind<0.5){ float e=1.0-exp(-t*(1.5+0.5*s)); at+=out_*(0.12+0.88*e)+up*e*(0.6+0.12*t); grow=0.35+0.65*e+0.05*t; life=smoothstep(8.0,2.5+2.0*s,t); } // 地を走り、だんだん遅くなって漂う
 	else if(kind<1.5){
@@ -32,6 +32,7 @@ void fragment(){
 		n=vnoise(vec3(w*2.2+seed,age*0.4))*0.6+vnoise(vec3(w2*5.1-seed,age*0.7))*0.4; f=vnoise(vec3(w*21.0-seed,age*1.3))*0.5+vnoise(vec3(w2*34.0+seed,age*1.7))*0.5; k=n*0.6+f*0.4;
 		a=smoothstep(1.0,0.1,r+(1.0-n)*0.7)*((low?0.75:0.25)*smoothstep(0.3,0.75,n)+(low?0.25:0.95)*smoothstep(0.58+0.1*torn,0.8,f));
 	} else { n=vnoise(vec3(u*1.9+seed,seed+age*0.25)); f=vnoise(vec3(u*4.7-seed,age*0.45)); k=n*0.62+f*0.38; a=smoothstep(0.05,0.42,1.0-r-(1.0-k)*0.75+0.12); }
+	if(a<=0.0) discard; // 何も塗らない所は、日の当たりを計算しない
 	float z=texture(depth_tex,SCREEN_UV).r, ndc=z;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ndc=z*2.0-1.0;
@@ -40,5 +41,5 @@ void fragment(){
 	vec2 lump=u*0.75+vec2(n-0.5,f-0.5)*1.5; float up=sqrt(max(1.0-dot(lump,lump),0.05)); NORMAL=normalize(right*lump.x+upv*lump.y-normalize(VERTEX)*up); // もこもこした面として日を受ける
 	ALBEDO=enc(col*(0.55+0.7*k)); ROUGHNESS=1.0; BACKLIGHT=vec3(0.25-0.1*sea);
 	EMISSION=enc(vec3(1.0,0.34,0.07)*heat*smoothstep(0.35,0.75,k+heat*0.25)*2.4);
-	ALPHA=a*thick*(kind<0.5?0.8:0.94)*smoothstep(0.0,wide*0.35,gap);
+	ALPHA=a*thick*thin*(kind<0.5?0.8:0.94)*smoothstep(0.0,wide*0.35,gap);
 }

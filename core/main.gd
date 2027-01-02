@@ -26,7 +26,7 @@ var walker := Walker.new()
 var fauna := Fauna.new()
 var monsters := Monsters.new(self)
 var magic := Magic.new(self)
-var prewarm := Prewarm.new(Monsters.first())
+var prewarm := Prewarm.new([Volley.steps] + Monsters.first())
 var travel := Travel.new(self)
 var step_: Tween             # 目を移している途中の動き (_step_over)
 var clock := 0.0             # 世界の時計
@@ -59,6 +59,7 @@ func _ready() -> void:
 	cam.add_child(lamp)
 	var warm := OmniLight3D.new(); warm.omni_range = 220; warm.light_energy = .0001; cam.add_child(warm)   # 見えない灯り。技の灯りが初めて点く瞬間に、見えている物すべての描き方を作り直して画面が止まるのを防ぐ
 	Gate.warm(cam); Crash.warm(cam); Assault.warm(cam); Pelt.warm(cam); Rebirth.warm(cam); Town.warm(cam); Crash.warm_first(cam); heavens.warm(cam)
+	prewarm.also(Volley.steps())   # 始まりの画面で済まないうちに触れても、歩きだしてから裏で済ませる
 	_make_world()
 	if was.is_empty() or not Resume.return_to(self, was): _start_by_city()   # 途中で読み込み直されたら、いた所から
 	if not OS.has_feature("web"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # ブラウザは、クリックされる前にマウスを捕まえようとすると断ってエラーを出す。クリックは _input が受ける
