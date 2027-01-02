@@ -43,8 +43,9 @@ var _need: Array = []         # ripe の支度
 
 var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
-var rare := .043             # 特別に大きいもの (GREAT) を試す割合。二つ合わせて。陸の九割で山の居場所が見つかるので、出会うのは 3.7% ほど
-var turf := .65               # そのうち、捲土を先に試す割合。なだらかな広い所がなければ山になるので、捲土になるのは四つに一つほど
+var rare := .092             # 特別に大きいもの (GREAT) を試す割合。二つ合わせて。出会う敵のうち、山の巨体は 8% ほどで、歩き続けて 1 時間に一度。捲土は 1% ほど
+var turf := .385              # そのうち、捲土を先に試す割合。なだらかな広い所がなければ山になるので、捲土になるのは八つに一つほど
+var _last := ""               # 最後に現れた野の敵。山の巨体は、続けて 2 回は出さない
 var _plan: Peel.Survey       # 捲土の居場所探し
 static var _made := {}
 static var _clod := []         # 割れて持ち上がる地面の形 (_clods)
@@ -190,7 +191,7 @@ static func _hush(to: Node3D, at: Vector3, up: Vector3, wide: float) -> void:
 # 次に現れるものを選び、支度を頼む。もう出番なら、支度の分だけ延ばす。規格外の巨体の居場所を探す間は、ripe が空のまま、次のコマに続ける
 func _ripen(p: Planet, up: Vector3) -> void:
 	if not _plan:
-		var vast := _look > 0 or (randf() < rare and not list.any(func(f): return f.kind in GREAT))   # 特別に大きいものは、まれに。山の裾まで陸に収まる所があれば
+		var vast := _look > 0 or (randf() < rare and _last != VAST and not list.any(func(f): return f.kind in GREAT))   # 特別に大きいものは、まれに。山の裾まで陸に収まる所があれば
 		if vast and not _scout(p, up): return
 		ripe = VAST if vast and _site != Vector3.ZERO else Haunts.pick(p, up)
 		if ripe == VAST and randf() < turf: ripe = ""; _plan = Peel.Survey.new(p, up)
@@ -255,13 +256,13 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 		wait = randf_range(126, 277)
 		var form := ripe; var k := Haunts.kind_of(form); ripe = ""; late = null
 		if k == Peel.KIND:
-			if _plan.land: spawn(p, k, _plan.land.up * _plan.land.base, _plan.land.fwd)
+			if _plan.land: _last = k; spawn(p, k, _plan.land.up * _plan.land.base, _plan.land.fwd)
 			_plan = null; return
 		if KINDS[k][1] in ["lode", "loam"]: wait *= BRIEF
 		if k == BOSS and list.any(func(f): return f.kind == BOSS): return
 		var god := k == BOSS; var vast := k == VAST; var side := _site if vast else up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, randf() * TAU); var dir := (up + side * (_afar if vast else 390.0 if god else 185.0) / p.R).normalized()   # 巨神だけは地平に立つ。垂れる岩の層は見上げる高さなので、離れて現れる
 		if side != Vector3.ZERO and not hollow(p, dir, SKIRT if vast else 0.0) and p.height(dir) > p.sea + 1 and p.solid(dir) < p.height(dir) + 1 and p.danger(dir) == Vector3.ZERO and not p.in_city(dir, 590 if vast else 170 if god else 45) and not p.ruin_near(dir * p.R, 910 if vast else 560 if god else 210):
-			spawn(p, form, dir * (p.R + p.ground(dir)), -side)
+			_last = k; spawn(p, form, dir * (p.R + p.ground(dir)), -side)
 			if k == BOSS: g.shake = maxf(g.shake, 1.5); g.hud.say("地平に、山のような巨神が現れた", 5)
 	for f in list.duplicate():
 		if f is Denizen:
