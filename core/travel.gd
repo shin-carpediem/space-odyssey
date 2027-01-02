@@ -36,11 +36,12 @@ func tick(dt: float) -> void:
 
 # --- 立つ所 ---
 static func _on(p: Planet, d: Vector3) -> Vector3: return d * (p.R + p.ground(d))
-# 人がそのまま立っていられるか: 乾いた、ゆるい地面で、深い穴でも、岩や家や石室の中でもない
+# 人がそのまま立っていられるか: 乾いた、ゆるい地面で、崖の縁でも、深い穴でも、岩や家や石室の中でもない
 static func _firm(p: Planet, d: Vector3, room := 1.5) -> bool:
 	var h := p.height(d); if h < p.sea + 1.2 or p.water(d) > h or p.dip(d) < -3: return false
 	var at := d * (p.R + h); var head := at + d; var side := d.cross(Vector3(.3, .8, .5)).normalized()
 	for i in 4: if absf(p.height((at + side.rotated(d, i * TAU / 4) * 3).normalized()) - h) > 1.3: return false
+	for i in 8: if h - p.height((at + side.rotated(d, i * TAU / 8) * 5).normalized()) > 2.4: return false   # 崖の縁
 	if absf(p.solid(d) - h) > .3 or p.push_out(head, room) != head or p.ruin_near(at, Planet.HALL + 18) or p.cave_at(head) or p.danger(at) != Vector3.ZERO or p.crags(at, 60).beside(at, 1.5): return false
 	return p.things_near(at, 8).all(func(f: Fragile) -> bool: return not f.shown or f.pos().distance_to(at) > 2.5 + f.at.basis.x.length())
 # d のいちばん近くで立てる所。なければ ZERO
