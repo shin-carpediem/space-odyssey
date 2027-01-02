@@ -68,6 +68,7 @@ static func tone(p: Planet, d: Vector3, h: float) -> Color:
 	var img := Planet.detail_img; var n := Vector2i(int(fposmod(d.x * p.R * .00021, 1.0) * img.get_width()), int(fposmod(d.z * p.R * .00021, 1.0) * img.get_height()))
 	var dry := smoothstep(.2, .3, lat) * smoothstep(.56, .46, lat) * smoothstep(.44, .56, img.get_pixelv(n).r)
 	col = col.lerp(sand * Color(1, .86, .68), dry * smoothstep(.7, .4, t))   # 砂漠
+	col = col.lerp(sand * Color(1, .86, .68), smoothstep(-.6, -.9, wet))   # 砂丘に近い、草の絶えた地
 	col = col.lerp(stone.lerp(sand, .2), smoothstep(.34, .55, t))\
 		.lerp(white * .86, maxf(smoothstep(.55, .8, t), smoothstep(.86, .93, lat)))
 	return col.lerp(Color(.5, .5, .5) * col.get_luminance() * 2, .12)

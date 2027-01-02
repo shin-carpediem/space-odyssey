@@ -7,8 +7,8 @@ func here() -> Vector3: return g.walker.pos - p.position
 # 移って、地面がそろうまで: [隠した秒, 呼んだコマの ms]
 func moved(to: Array) -> Array:
 	var t0 := Time.get_ticks_usec(); g.travel.go(p, to); var ms := (Time.get_ticks_usec() - t0) / 1000.0; var n := 0
-	while g.mode != g.Mode.WALK and n < 1200: OS.delay_msec(2); await frames(1); n += 1
-	check(g.mode == g.Mode.WALK, "着く"); return [n / 60.0, ms]
+	while g.mode != g.Mode.WALK and (n < 1200 or Time.get_ticks_usec() - t0 < (Travel.LONG - 1000) * 1000): OS.delay_msec(2); await frames(1); n += 1
+	check(g.mode == g.Mode.WALK, "着く"); return [n / 60.0, ms]   # 遅い機械ではコマだけが先に進むので、時間でも待つ。時間切れ (LONG) で出るより前に、そろうこと
 # 立っている所のよしあし
 func sound_(what: String) -> void:
 	var me := here(); var d := me.normalized(); await frames(30)

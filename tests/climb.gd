@@ -166,7 +166,12 @@ func cross(n: MeshInstance3D, kind: String, run_: bool) -> void:
 			for e: Vector3 in [w.facing * .003, -w.facing * .003, w.facing.cross(up) * .003, -w.facing.cross(up) * .003]:
 				var by := tri.intersect_ray(inv * (up * (r + 1.7) + e), inv.basis * -up); sunk = minf(sunk, (maxf((n.transform * (by.position as Vector3)).length() if not by.is_empty() else 0.0, land) - r - bath) * absf(tilt))
 		deep = maxf(deep, sunk)
-		if w.grounded and not w.grip: hover = maxf(hover, (r - skim - bath) * absf(tilt))
+		if w.grounded and not w.grip:
+			var gap := (r - skim - bath) * absf(tilt)
+			if gap > .06:   # 角をかすめる光の外れは、埋まりと同じ見方で除く
+				for e: Vector3 in [w.facing * .003, -w.facing * .003, w.facing.cross(up) * .003, -w.facing.cross(up) * .003]:
+					var by := tri.intersect_ray(inv * (up * (r + 1.7) + e), inv.basis * -up); if not by.is_empty(): gap = minf(gap, maxf((r - maxf((n.transform * (by.position as Vector3)).length(), skim) - bath) * absf(tilt), 0))
+			hover = maxf(hover, gap)
 		if not w.grounded and not p.caves.any(func(c: Cave) -> bool: return c.node == n and c.mouth.distance_to(w.pos) < 14): air += 1   # 洞窟の口の上の縁からは、下の地面へ跳び下りる
 		jerk = maxf(jerk, r - was.length())
 		# 目が岩の外にあるか: 目から真上に、くぐれない面がない。前後左右 15cm も
