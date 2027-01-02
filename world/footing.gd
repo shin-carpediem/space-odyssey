@@ -123,12 +123,18 @@ func _init(nodes: Array, radius: float) -> void:
 	for n: MeshInstance3D in nodes:
 		_add(Rock.new(n, first.get(n.mesh)), first)
 		for m in n.get_children(): if m.has_meta("turn"): _add(Rock.new(m, first.get(m.mesh), n), first)
-func _add(q: Rock, first: Dictionary) -> void:
-	first.get_or_add(q.node.mesh, q); rocks.append(q); var c := q.mid; var r := q.box.size.length() / 2 + 60; var lo := Vector3i(((c - Vector3.ONE * r) / CELL).floor()); var hi := Vector3i(((c + Vector3.ONE * r) / CELL).floor())
+func _add(q: Rock, first: Dictionary) -> void: first.get_or_add(q.node.mesh, q); rocks.append(q); _enter(q)
+func _enter(q: Rock) -> void:
+	var c := q.mid; var r := q.box.size.length() / 2 + 60; var lo := Vector3i(((c - Vector3.ONE * r) / CELL).floor()); var hi := Vector3i(((c + Vector3.ONE * r) / CELL).floor())
 	for x in range(lo.x, hi.x + 1): for y in range(lo.y, hi.y + 1): for z in range(lo.z, hi.z + 1): _cells.get_or_add(Vector3i(x, y, z), []).append(q)
 func join(m: MeshInstance3D, n: MeshInstance3D, first: Dictionary) -> void: _add(Rock.new(m, first.get(m.mesh), n), first); _eye = Vector3.INF   # あとから付いた、n の回る部分。近いかは、次のコマに測り直す
 func add(q: Rock) -> void: _add(q, {})   # 近づいてから置く物 (lumen.gd)
 func part(q: Rock) -> void: rocks.erase(q); for l: Array in _cells.values(): l.erase(q)
+# 別世界 (aloft.gd) の物。bring で面を読んでおき、solid で当たるようになる
+func bring(q: Rock) -> void: rocks.append(q); q.held = true
+func solid(q: Rock, on: bool) -> void:
+	for l: Array in _cells.values(): l.erase(q)
+	if on: _enter(q)
 func drop() -> void: for q in rocks: q.drop()
 
 # 近い岩の面を読み、読み終えた面を受け取り、形の変わった岩を読み直す。eye: 目の位置 (星の座標)
@@ -178,7 +184,7 @@ static func _lone(m: Mesh, at: Transform3D, twin: Rock) -> Rock:
 	var n := MeshInstance3D.new(); n.mesh = m; n.transform = at; n.set_meta("name", ""); var q := Rock.new(n, twin); q._own = true; return q
 func _over(dir: Vector3, foot: float) -> Array:   # [高さ, 当たった所, 岩] か []
 	var best := []
-	for q: Rock in _by(dir * (foot if foot > _level + LOFTY and foot < INF else minf(foot, _level))):   # 升は地上の高さで選ぶ。ずっと上の別世界 (lumen.gd) だけは、その高さで
+	for q: Rock in _by(dir * (foot if foot > _level + LOFTY and foot < INF else minf(foot, _level))):   # 升は地上の高さで選ぶ。ずっと上の別世界 (lumen.gd、aloft.gd) だけは、その高さで
 		if not q.over(dir): continue
 		var h := q.under(dir, foot)
 		if h and (best.is_empty() or h[0] > best[0]): best = [h[0] + (0.0 if q._turns else Wonders.wet(q.kind, h[1].position)), h[1], q]
