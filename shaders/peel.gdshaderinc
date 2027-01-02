@@ -17,7 +17,7 @@ float sag_(float s){ return (wilt()*1.5-(s+200.0)/400.0)*2.0; }
 float sag(float s){ return huge()?smoothstep(0.0,1.0,sag_(s)):0.0; }
 float roll(float s){ return sin(s*0.026-tm*0.8)*(1.0-sag(s)); } // 端から端へ伝わる、ゆっくりしたうねり
 float ripple(float x){ return 0.6*sin(x*0.047+1.3)+0.4*sin(x*0.021+4.0); }
-float rad(float s){ return max(0.5*size.z*size.z,size.y*pow(max(0.0,1.0-pow(abs(s)/(size.x*1.035),2.4)),0.6)*(1.0+0.11*ripple(s/size.z)+size.w*roll(s))); }
+float rad(float s){ return max(0.5*size.z*size.z,size.y*pow(max(0.0,1.0-pow(abs(s)/size.x,2.4)),0.6)*(1.0+0.11*ripple(s/size.z)+size.w*roll(s))); }
 float lead(float s){ float q=s/size.x; return run-bow.x*q*q+bow.y*ripple(s/size.z*0.7+300.0); }
 float thick(float r){ return clamp(r*0.2,0.5*size.z,7.0*size.z); }
 // めくれた面の断面 [z, 高さ]。a は下 (-90度) から奥 (0)、頂 (90度) を回り、その先は巻きをきつくして垂れる。off は裏の側へ
