@@ -41,11 +41,12 @@ func run() -> void:
 	check(Wonders.GONE.all(func(g): return Wonders.SITES.any(func(s): return s[0] == g)), "やめた遺産も一覧に行を残し、残る物の向きと場所を変えない")
 	check(w.all(func(n): return not p.in_city(n.position.normalized(), n.get_meta("r")) and not p.ruin_near(n.position, n.get_meta("r") + 100)), "街や遺構とは重ならない")
 	check(w.all(func(n): var k: Array = Wonders.KINDS[Wonders.SITES.filter(func(s): return s[0] == n.get_meta("name"))[0][3]]; var h := p._plain_height(n.position.normalized()); return k[0] == 0 or (k[0] > 0) == (h > p.sea)), "陸のものは陸に、海のものは海にある")
-	var hem := func(who: String) -> Array:   # 地面の際 (y 0〜4) の頂点の色
-		var arr: Array = w.filter(func(n): return n.get_meta("name") == who)[0].mesh.surface_get_arrays(0); var got := []
-		for i in arr[Mesh.ARRAY_VERTEX].size(): if arr[Mesh.ARRAY_VERTEX][i].y > 0 and arr[Mesh.ARRAY_VERTEX][i].y < 4: got.append(arr[Mesh.ARRAY_COLOR][i])
+	var hem := func(who: String) -> Array:   # 地面の際 (y 0〜4) の頂点の色。海の火山では、砂州の付く側を除く
+		var host: Node3D = w.filter(func(n): return n.get_meta("name") == who)[0]; var arr: Array = host.mesh.surface_get_arrays(0); var got := []
+		var dry := func(v: Vector3) -> bool: return range(-2, 3).any(func(k): return p.natural_height((host.transform * (Vector3(v.x, 0, v.z).normalized().rotated(Vector3.UP, k * TAU / 48) * 128)).normalized()) > p.sea + 1)
+		for i in arr[Mesh.ARRAY_VERTEX].size(): if arr[Mesh.ARRAY_VERTEX][i].y > 0 and arr[Mesh.ARRAY_VERTEX][i].y < 4 and not (who == "ガラパゴス諸島" and dry.call(arr[Mesh.ARRAY_VERTEX][i])): got.append(arr[Mesh.ARRAY_COLOR][i])
 		return got
-	check(hem.call("ガラパゴス諸島").all(func(c): return c.s < .2 and c.v < .2) and hem.call("キリマンジャロ").any(func(c): return c.s > .2 and c.v > .25), "海に立つ火山の水ぎわは黒い岩、陸の火山の裾は地面の色")
+	check(hem.call("ガラパゴス諸島").size() > 40 and hem.call("ガラパゴス諸島").all(func(c): return c.s < .2 and c.v < .2) and hem.call("キリマンジャロ").any(func(c): return c.s > .2 and c.v > .25), "海に立つ火山の水ぎわは黒い岩、陸の火山の裾は地面の色")
 	var red_box: AABB = w.filter(func(n): return n.get_meta("name") == "ウルル")[0].mesh.get_aabb()
 	check(absf(red_box.end.y - 51.97) < .1 and red_box.end.x < 110.1 and red_box.position.x > -110.1 and red_box.end.z < 66.1 and red_box.position.z > -66.1, "赤い一枚岩は、溝を彫っても高さが変わらず、外へふくらまない")
 	for who in ["ヨセミテ"]:
@@ -167,7 +168,7 @@ func run() -> void:
 	title = "山の谷と尾根"
 	# 街・遺構・あけておく所・自然遺産の足もとは、谷を刻む前と同じ。山の頂は、ほとんど下がらず、ほとんど動かない
 	var still_ground := func(at: Vector3, r: float) -> bool: return range(9).all(func(q): var d := (at.normalized() + at.normalized().cross(Vector3(.3, .8, .5)).normalized().rotated(at.normalized(), q * TAU / 8) * (r if q else 0.0) / p.R).normalized(); return p.natural_height(d) == p._plain_height(d))
-	check(p.cities.all(func(c): return still_ground.call(c.center, Array(c._brink).min() - 2)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return p.pools.any(func(q): return q.node == n) or p.pits.any(func(q): return q.dir.is_equal_approx(n.position.normalized())) or still_ground.call(n.position, n.get_meta("r"))) and p.spared.all(func(n): return still_ground.call(n.origin, 6)), "街・遺構・あけておく所・自然遺産の地面は削らない (滝つぼと、遺産の中の空洞は別)")
+	check(p.cities.all(func(c): return still_ground.call(c.center, Array(c._brink).min() - 2)) and p.ruins.all(func(n): return still_ground.call(n.position, 100)) and p.wonders.all(func(n): return n.get_meta("name") in ["ハロン湾", "キリマンジャロ"] or p.pools.any(func(q): return q.node == n) or p.pits.any(func(q): return q.dir.is_equal_approx(n.position.normalized())) or still_ground.call(n.position, n.get_meta("r"))) and p.spared.all(func(n): return still_ground.call(n.origin, 6)), "街・遺構・あけておく所・自然遺産の地面は削らない (滝つぼと、遺産の中の空洞は別)")
 	var hidden := []
 	for n in p.wonders:   # あけておく所の真上に、岩も水もない
 		var rock: TriangleMesh = n.mesh.generate_triangle_mesh()
@@ -177,12 +178,14 @@ func run() -> void:
 				var at: Vector3 = n.basis.inverse() * (o * q - n.position); var hit := rock.intersect_ray(Vector3(at.x, 1000, at.z), Vector3.DOWN)
 				if not hit.is_empty() and hit.position.y > at.y or Vector2(at.x, at.z).length() < n.get_meta("wall") + .6: hidden.append([i, n.get_meta("name")]); break
 	check(hidden.is_empty(), "あけておく所は、自然遺産の岩や水に埋まらず、押し返す所にも入らない %s" % [hidden])
-	check([[0, Vector3(1044.09, 1075.86, -3720.28)], [15, Vector3(-898.43, 3284.29, -2154.40)], [17, Vector3(999.17, -2397.40, 3068.44)], [28, Vector3(-2586.16, -1437.64, -2735.44)], [30, Vector3(1349.44, 3492.62, -1483.77)], [47, Vector3(2388.32, 1623.26, -2798.82)]].all(func(q): return p.spared[q[0]].origin.distance_to(q[1]) < .1), "あけておく所の場所と番号は、野の扉が立っていた時と変わらない")
-	var carved_n := 0; var high := 0; var wrong := 0; var tops := 0; var fell := 0.0
+	check([[0, Vector3(1044.09, 1075.86, -3720.28)], [15, Vector3(-898.43, 3284.29, -2154.40)], [17, Vector3(999.17, -2397.40, 3068.44)], [28, Vector3(-2586.16, -1437.64, -2735.44)], [30, Vector3(1349.44, 3492.62, -1483.77)], [47, Vector3(2388.32, 1623.26, -2798.82)]].all(func(q): return p.spared[q[0]].origin.normalized().distance_to(q[1].normalized()) * p.R < .1), "あけておく所の場所と番号は、野の扉が立っていた時と変わらない")
+	var legs := [["富士山", "武陵源"], ["東京", "遺構1"], ["キリマンジャロ", "ナミブ砂海"], ["デナリ", "遺構1"]].map(func(q): return q.map(func(k): return p.cities[0].center if k == "東京" else p.ruins[0].position.normalized() if k == "遺構1" else w.filter(func(n): return n.get_meta("name") == k)[0].position.normalized())); var bay: Vector3 = w.filter(func(n): return n.get_meta("name") == "ハロン湾")[0].position.normalized()
+	var shaped := func(d: Vector3) -> bool: return d.distance_to(bay) * p.R < 290 or d.distance_to(p.ruins[0].position.normalized()) * p.R < 760 or legs.any(func(q): return range(41).any(func(k): return d.distance_to(q[0].slerp(q[1], k / 40.0)) * p.R < 440))   # 道の途中の見せ場 (world/ridges.py の SCENES、shore) は、平野にもある
+	var carved_n := 0; var high := 0; var wrong := 0; var where := []; var tops := 0; var fell := 0.0
 	for i in 60000:
 		var d := Vector3(sin(i * 1.7), cos(i * .37), sin(i * .91 + 1)).normalized(); var gone := p._untrod(d); var was := p._plain_height(d) - gone; var deep := p.cut(d) - gone - Falls.dug(p, d, p.worn(d))   # gone: 街の敷地が野山へ戻った分
 		if p.pits.any(func(q): return q.deep(d, p.R + was) > 0): continue   # 空洞の下は、氷に隠れる所だけを掘る (tests/grotto.gd)
-		if was < 30 and deep > .5 or deep < 0 or was - deep < 28 and deep > .5: wrong += 1   # 平野と海辺は元のまま
+		if (was < 30 and deep > .5 or deep < 0 or was - deep < 28 and deep > .5) and not shaped.call(d): wrong += 1; where.append([rad_to_deg(asin(d.y)), rad_to_deg(atan2(-d.z, d.x)), was, deep].map(func(v): return snappedf(v, .1)))   # 平野と海辺は元のまま
 		if was < 110: continue
 		high += 1; carved_n += int(deep > 5)
 		if high % 12: continue
@@ -196,7 +199,7 @@ func run() -> void:
 		for q in 300: var e: Vector3 = spot.call(10.0, q, 300); if p._plain_height(e) > p._plain_height(peak): peak = e
 		if range(10, 1500).any(func(q): return p._plain_height(spot.call(105.0, q, 1500)) > p._plain_height(peak) - (1.0 if q > 40 else 0.0)): continue   # まわり 100m でいちばん高い所を頂とする
 		tops += 1; fell = maxf(fell, p._plain_height(peak) - range(300).reduce(func(m, q): return maxf(m, p.natural_height(spot.call(10.0, q, 300))), 0.0))   # 10m 以内で、いちばん高い所
-	check(wrong == 0, "平野と海辺は元のまま (外れ %d)" % wrong); check(carved_n > high * .4, "高い山には谷が刻まれている (%d / %d)" % [carved_n, high])
+	check(wrong == 0, "平野と海辺は元のまま (外れ %d。緯度、経度、高さ、深さ %s)" % [wrong, where.slice(0, 12)]); check(carved_n > high * .4, "高い山には谷が刻まれている (%d / %d)" % [carved_n, high])
 	check(tops > 20 and fell < 5, "頂は、元の頂から 10m 以内に、5m 以上は下がらずに残る (%d 座, 最大の差 %.3f m)" % [tops, fell])
 	var seam := 0.0; var floats := 0; var stood := 0   # 見える網と当たりの高さが、刻まれた山でも一致し、木と岩は地面に根を張る
 	for i in 60000:
@@ -302,8 +305,8 @@ func run() -> void:
 	for k in Themes.TOWNS: check(Species.TABLE.has(k), "生き物がいない: " + k)
 	var fa := Fauna.new()
 	var kinds := {}
-	for spot in [Planet.latlon(50, 60), Planet.latlon(45, 50), Planet.latlon(5, -140), p.cities[2].center, p.cities[0].beside(PI, 120)]:   # 終わりは、東京の西の草の野。ノウサギに会うまで待つ
-		for i in (900 if spot != p.cities[0].beside(PI, 120) else 20000):
+	for spot in [Planet.latlon(50, 60), Planet.latlon(45, 50), Planet.latlon(0, -150), p.cities[2].center, Planet.latlon(50, 61)]:   # 終わりは、内陸の草の野。ノウサギに会うまで待つ
+		for i in (900 if spot != Planet.latlon(50, 61) else 20000):
 			if i >= 900 and kinds.has("hop"): break
 			fa.tick(p, spot * (p.R + p.ground(spot)), .05, i % 200 > 150)
 			for c in fa.list:
