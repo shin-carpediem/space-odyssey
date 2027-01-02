@@ -46,7 +46,7 @@ func foes() -> void:
 	mo.rare = 1.0; mo.turf = 0; mo.wait = 0; seek.call(); check(mo.ripe not in ["", Monsters.VAST], "海のまんなかでは、規格外の巨体を選ばない")
 	for i in 100: mo.clear(); mo.late = earth; mo.ripe = Monsters.VAST; mo.wait = -99; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break   # 支度を待たずに出番にする
 	check(mo.list.is_empty(), "海の上には、規格外の巨体も出ない"); mo.late = null
-	await stand(meadow(earth, Whorl.heart()) * earth.R); mo.wait = 0; seek.call(); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
+	await stand(meadow(earth, Whorl.field(0)) * earth.R); mo.wait = 0; seek.call(); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
 	for i in 100: mo.clear(); mo.ripe = Monsters.VAST; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
 	var vast: Monsters.Foe = mo.list[0] if not mo.list.is_empty() else null
 	check(vast and vast.kind == Monsters.VAST and vast.big() * vast.tall > 300 and vast.pos.distance_to(here()) > 500 and said("大地が山のように"), "規格外の巨体は、大地を盛り上げて遠くに立ち上がる")
@@ -60,6 +60,14 @@ func foes() -> void:
 		for i in 4000: vast.tick(earth, back * -1, .5); for j in 2: if not rim.call([150.0, 400.0][j]): wet[j] += 1   # 海の向こうの人へ向かって歩き続ける
 		check(float_.call() < 40, "歩いた先でも、裾は浮かない (%.0f m。沈めた深さ %.0f m)" % [float_.call(), vast._deep])
 		check(wet[0] == 0 and wet[1] < 40 and vast.pos.distance_to(from) > 200, "海へは入らない (%.0f m 歩き、4000 回のうち、150 m 先が海だったのは %d 回、裾に近い 400 m 先は %d 回)" % [vast.pos.distance_to(from), wet[0], wet[1]])
+	var on := []; var sites := 0   # 名所のすぐそばに立つ人からも、裾が街、遺構、自然遺産にかからない所だけを選ぶ
+	for who: String in Whorl.PLACES:
+		var up := Whorl.spot(who); mo._look = 0
+		while not mo._scout(earth, up): pass
+		if mo._site == Vector3.ZERO: continue
+		sites += 1; var mid := (up + mo._site * Monsters.VAST_FAR / earth.R).normalized()
+		if earth.in_city(mid, Monsters.SKIRT) or earth.ruin_near(mid * earth.R, 910) or earth.wonders.any(func(n): return n.position.normalized().angle_to(mid) * earth.R < n.get_meta("r") + Monsters.SKIRT): on.append(who)
+	check(on.is_empty() and sites > 5, "山の巨体の裾は、街にも遺構にも自然遺産にもかからない (%d か所) %s" % [sites, on])
 	mo.clear(); mo.late = null; var close := []; var came := 0; var heart := Whorl.heart()   # 渦の中心のくぼ地。縁のすぐ内と外、まんなかに立つ人へ、どの敵も出してみる
 	for r: float in [0.0, 600.0, Monsters.BASIN - 100, Monsters.BASIN + 100, Monsters.BASIN + 900]: for a in 12:
 		var up := (heart + heart.cross(Vector3.UP).normalized().rotated(heart, a * TAU / 12) * tan(r / earth.R)).normalized()
