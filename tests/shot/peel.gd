@@ -8,6 +8,7 @@ func run(stage: ShotStage) -> void:
 
 # 出られる所を本物の探し方で見つけ、日が面に斜めに当たるものを選ぶ
 func ground() -> void:
+	if t.arg("SEED", "") != "": seed(int(t.arg("SEED", "")))   # 直しの前と後を、同じ場所で比べる
 	var sun: Vector3 = t.g.heavens.sun.global_basis.z; var best := -9.0; var v := sun.cross(Vector3(.3, .8, .5)).normalized(); var w := sun.cross(v)
 	for i in 900:
 		var a := i * 2.39996; var d := (sun + (v * cos(a) + w * sin(a)) * lerpf(1.0, 2.0, i / 900.0)).normalized(); if d.dot(sun) < .4 or p.ecotope(d) not in [Planet.Eco.GRASS, Planet.Eco.EDGE]: continue
