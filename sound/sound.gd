@@ -112,7 +112,7 @@ func _hush() -> void:
 func _process(dt: float) -> void:
 	dt = minf(dt, .05); if _heard: _t += dt
 	# ブラウザは、最初に触れられるまで音を通さない。通っていない間は 0 に留め、通ってからゆっくり満ちる
-	if AudioServer.get_time_since_last_mix() > .5: _hush()
+	if Music.since() > .5: _hush()
 	else:
 		_heard = true; var to := 0.0 if Settings.mute or _away else clampf(Settings.volume, 0, 1)
 		gain = lerpf(gain, to, 1 - exp(-dt / (.25 if to < gain or gain > .1 else 1.5)))
