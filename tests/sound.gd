@@ -151,6 +151,7 @@ func real(ok: Callable, step := true) -> bool:
 func music() -> void:
 	title = "曲"; for k in Monsters.WARDS: check(Music.GUARD.has(k), k + " の石室に曲がある")
 	for d: Array in earth.dwellers: check(d[0].song in Music.LAST, "相手の棲む洞窟に曲がある " + d[0].song)
+	eq(Music.OPENING.size(), Music.LAST.size(), "どの曲にも、開始用の曲がある")
 	for k in Music.LAST:
 		var o: AudioStreamOggVorbis = load("res://sound/song_%s.ogg" % k); check(o.loop and o.loop_offset == 1, "繰り返す " + k); check(Music.LAST[k] + Music.RING < o.beat_count - 1, "最後の一打は、繰り返す前に消える " + k)
 		check(k in Music.GUARD.values() or earth.dwellers.any(func(d): return d[0].song == k), "相手の棲む場所 " + k)
@@ -198,7 +199,7 @@ func music() -> void:
 
 # 開始用の曲: 出会うと鳴り、どこで切れても、二重に鳴らず、止まったままにもならず、戦いの曲の小節の頭へつながる
 func opening() -> void:
-	title = "開始用の曲"; var m: Music = g.sound.music; eq(Music.opening("gears"), 0.0, "ない場所では 0"); eq(m.opened(), -1.0); m.join(); eq(m.opened(), -1.0, "鳴っていない時に呼んでも変わらない"); var mo := g.monsters
+	title = "開始用の曲"; var m: Music = g.sound.music; eq(Music.opening(""), 0.0, "ない場所では 0"); eq(m.opened(), -1.0); m.join(); eq(m.opened(), -1.0, "鳴っていない時に呼んでも変わらない"); var mo := g.monsters
 	var n: Node3D = earth.ruins[range(3).filter(func(q): return Monsters.guard(earth, q) == "氷晶兵")[0]]; var hall := n.position + n.basis.z * 27; var door := n.position + n.basis.z * (Planet.HALL + 34); var field := meadow(earth, Planet.latlon(50, 60))
 	for k in Music.OPENING: var q: Array = Music.OPENING[k]; var file: AudioStreamOggVorbis = load("res://sound/song_%s_open.ogg" % k); check(not file.loop and file.get_length() > 1 + q[0] + q[1] + .5, "戦いの曲と重なる所まである %.2f" % file.get_length()); check(fmod(q[1], q[2]) == 0 and fmod(q[0], q[2]) == 0, "拍で始まり、拍で終わる")
 	var o: Array = Music.OPENING.ice; var head: float = 1 + o[0] + o[1]; var vol := func(i: int) -> float: return db_to_linear((m.player.stream as AudioStreamSynchronized).get_sync_stream_volume(i))
