@@ -11,7 +11,7 @@ void vertex(){
 	if(path){ float z=(0.5-VERTEX.z)*span; uv=vec2(VERTEX.x*2.0*size.x,z); e=1.0-abs(VERTEX.x)*2.0-step(open*span,z)-step(z,run); vec4 q=MODELVIEW_MATRIX*vec4(put(uv.x,vec2(z,0.16)),1.0); MODELVIEW_MATRIX=mat4(1.0); VERTEX=q.xyz; }
 	else {
 	if(mode<0.5){ float r=rad(s), w=fract(c.y+tm*0.3); vec2 at=prof(s,r,lead(s),2.3,thick(r)*0.5); p=put(s+c.z*3.0*k,vec2(at.x,at.y*(1.0-w))); thickness=r>6.0*k?0.16*(1.0-sag(s))*(1.0-calm())*sin(3.1416*min(w*1.2,1.0)):0.0; big*=0.6+w; }
-	else if(mode<1.5){ float age=(way>0.0?sag_(s)-0.5-0.5*z1:1.1-sag_(s)-0.5*z1)*2.0, q=clamp(age/4.5,0.0,1.0), r=rad(s), far=34.0*(1.0-pow(1.0-q,2.0))*(0.4+0.6*c.y); p=put(s+c.z*far,vec2(lead(s)+r*(0.9+1.1*z1)+far*(c.z>0.55?-3.5:1.0),1.0+big*0.16*(1.0+q))); thickness=low>0.0&&r>3.0?0.34*smoothstep(0.0,0.08,q)*pow(1.0-q,1.4):0.0; big*=0.5+1.3*q; }
+	else if(mode<1.5){ float age=(way>0.0?sag_(s)-0.5-0.5*z1:1.1-sag_(s)-0.5*z1)*2.0, q=clamp(age/4.5,0.0,1.0), r=rad(s), far=34.0*(1.0-pow(1.0-q,2.0))*(0.4+0.6*c.y); p=put(s+c.z*far,vec2(lead(s)+r*(0.9+1.1*z1)+far*(c.z>0.55?-3.5:1.0),1.0+big*0.16*(1.0+q))); thickness=low>0.0&&r>3.0?0.62*smoothstep(0.0,0.08,q)*pow(1.0-q,1.4):0.0; big*=0.5+1.3*q; }
 	else if(mode<2.5){ float z=c.y*span, w=fract(c.y*37.0+tm*0.22); p=put((c.z>0.0?1.0:-1.0)*size.x+(z1-0.5)*3.0,vec2(z,0.5+6.5*w)); thickness=step(z,open*span)*smoothstep(run-6.0,run+4.0,z)*0.5*sin(3.1416*w); big*=0.6+0.6*w; }
 	else { float w=fract(c.y*53.0+tm*0.35); p=put(s*0.95,vec2(run+2.0-28.0*c.y,6.0+12.0*pow(w,0.8))); thickness=0.42*(1.0-low)*sin(3.1416*w); big*=0.7+0.5*w; }
 	if(thickness<0.004) big=0.0;

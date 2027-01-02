@@ -49,7 +49,8 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	if dying < 0 and act in ["go", "rest"]:
 		if sheet.run > minf(RUN, land.reach) or _lost > LOST: _do("lie"); _toll = "quake"
 		elif _t > (16.0 if act == "go" else 6.0): _do("rest" if act == "go" else "go")
-	_wave(p, dt); sheet.put("me", Vector3(_near.x, _near.z, 1.0 if _near.y < 12 else 0.0)); _place(); _carry(p)
+	_wave(p, dt); sheet.put("me", Vector3(_near.x, _near.z, _beside())); _place(); _carry(p)
+func _beside() -> float: return smoothstep(110, 80, _near.y)   # 人か鳥が、面の上の縁より低い所にいるか。そのそばでは地面に戻り、中へ入ることはない
 func _do(what: String) -> void: act = what; _t = 0
 
 # --- 攻め ---
@@ -167,9 +168,9 @@ func _ride(r: Array) -> void:
 	var s: float = r[1]; var z: float = r[2]; var rr := sheet.rad(s); var ld := sheet.lead(s); var foot := ld + rr; var at := Vector2.ZERO; var up := Vector2(0, 1); var k := 1.0; var on := 0
 	if rr > 2 and z < foot and sheet.low < 1:
 		var a := (foot - z) / rr - PI / 2; var w := (ld + .9 * rr - z) / sheet.tail(rr)
-		if a < 1.25: on = 1; at = sheet.prof(s, rr, ld, a, .6); var ahead := sheet.prof(s, rr, ld, a + .05, .6) - at; up = Vector2(ahead.y, -ahead.x).normalized().lerp(Vector2(0, 1), .3).normalized(); k = smoothstep(1.25, 1.0, a) * (0.0 if absf(s - sheet.tears[0].x) < sheet.tears[0].z + 3 and a > -.9 else 1.0)
+		if a < 1.25: on = 1; at = sheet.prof(s, rr, ld, a, .6); var ahead := sheet.prof(s, rr, ld, a + .05, .6) - at; up = Vector2(ahead.y, -ahead.x).normalized().lerp(Vector2(0, 1), .3).normalized(); k = smoothstep(1.25, 1.0, a) * (0.0 if absf(s - sheet.tears[0].x) < sheet.tears[0].z + 3 and a > -.9 or a > -1.3 and r[0].kind == Fragile.ROCK else 1.0)   # 立った面に付いた岩は、白い貼り紙に見える
 		elif w < 1: on = 2; at = Vector2(z, sheet.back(s, rr, ld, w).y - .4); k = smoothstep(.16, .22, w)
-		if on and absf(_near.x - s) < 60 and absf(_near.z - at.x) < 60 and _near.y < 12: at.y *= smoothstep(16, 60, Vector2(_near.x - s, _near.z - at.x).length())
+		if on and absf(_near.x - s) < 60 and absf(_near.z - at.x) < 60: at.y *= 1 - _beside() * smoothstep(60, 16, Vector2(_near.x - s, _near.z - at.x).length())
 	var f: Fragile = r[0]
 	if on == 0 or _p.scars.has(f.id):
 		if r[6] != 0: _drop(r); r[6] = 0; _back(r)
@@ -177,7 +178,7 @@ func _ride(r: Array) -> void:
 	if r[6] == 0: f.draw(false)
 	r[6] = on
 	if r[4] < 0:
-		var m: Mesh = f.slots[-1].mesh; r[3] = m;   # 遠景の形で足りる。人のそばでは、本物が立っている
+		var m: Mesh = f.slots[-1].mesh; r[3] = m;   # 遠景の形で足りる。人は 100 m ほど離れている
 		if not _packs.has(m): _packs[m] = _pack(m)
 		if _packs[m][1].is_empty(): return   # 束がいっぱいなら、その木は、過ぎるまで見えないだけ
 		r[4] = _packs[m][1].pop_back()

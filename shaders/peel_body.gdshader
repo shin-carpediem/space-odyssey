@@ -16,5 +16,5 @@ void vertex(){
 }
 void fragment(){
 	vec3 up=(INV_VIEW_MATRIX*vec4(NORMAL,0.0)).xyz; float sky=clamp(dot(normalize(up),sky_up)*0.5+0.5,0.0,1.0), fr=pow(1.0-abs(dot(NORMAL,VIEW)),3.0), s=vnoise(vec3((uv.x-tm*7.0)*0.055,uv.y*0.10,2.0))*0.7+vnoise(vec3((uv.x-tm*7.0)*0.13,uv.y*0.45,7.0))*0.3;
-	ALBEDO=enc(vec3(0.020,0.0185,0.022)); ROUGHNESS=mix(0.62,0.42,taut); SPECULAR=0.3; EMISSION=enc(sky_col*(0.002+0.085*pow(sky,3.0)*(0.7+0.6*smoothstep(0.4,0.7,s))+0.05*fr*sky)); FOG=haze(length(VERTEX)); // 上を向いた所ほど空を映し、下へ回り込む所は黒く沈む。丸みは、この差で読める
+	ALBEDO=enc(vec3(0.020,0.0185,0.022)); ROUGHNESS=mix(0.62,0.42,taut); SPECULAR=0.3; EMISSION=enc(sky_col*(0.002+0.06*pow(sky,3.0)*(0.7+0.6*smoothstep(0.4,0.7,s))+0.05*fr*sky)); FOG=haze(length(VERTEX)); // 上を向いた所ほど空を映し、下へ回り込む所は黒く沈む。丸みは、この差で読める
 }
