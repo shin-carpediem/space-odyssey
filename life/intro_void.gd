@@ -18,16 +18,21 @@ static func drunk(t: float) -> float:
 
 func play(t: float, _dt: float) -> Array:
 	u.quench = drunk(t); u._cast("quench", u.quench); _mute(t >= DARK)
-	if t >= DARK: var eye := u.g.walker.eye(u.p); eye.origin -= u.p.position; return [eye, 75.0]
+	if t >= DARK: _bulge(0, u.home); var eye := u.g.walker.eye(u.p); eye.origin -= u.p.position; return [eye, 75.0]
+	var lurch := .05 * sin(t * 17) * smoothstep(4.3, 5.6, t) - .22 * smoothstep(5.5, 5.75, t)   # 息をためるように縮み、最後の一打で、こちらへ膨れ上がって明かりを隠す
+	if t >= LAST: lurch = lerpf(-.22, 1, 1 - exp(-(t - LAST) * 14) * cos((t - LAST) * 15))
 	var i := 0; while i < WAY.size() - 2 and t >= WAY[i + 1][0]: i += 1
 	var k := smoothstep(WAY[i][0], WAY[i + 1][0], t); var at: Vector3 = WAY[i][1].lerp(WAY[i + 1][1], k); var to: Vector3 = WAY[i][2].lerp(WAY[i + 1][2], k); var n := u.cave.node
-	return [n.transform * Transform3D(Basis.looking_at(to - at), Lava.HALL + at), lerpf(58, 64, smoothstep(2.5, 5.2, t))]
+	var cam := n.transform * Transform3D(Basis.looking_at(to - at), Lava.HALL + at); _bulge(lurch, cam.origin)
+	return [cam, lerpf(58, 64, smoothstep(2.5, 5.2, t))]
 
+func _bulge(k: float, eye: Vector3) -> void:
+	for i in 3: u.halves[i].set_shader_parameter("lurch", k); u.halves[i].set_shader_parameter("eye", (u.get_child(i) as Node3D).transform.affine_inverse() * (u.basis.inverse() * (eye - u.home)))
 func _mute(on: bool) -> void:
 	if on == _quiet: return
 	_quiet = on; for b: StringName in MUTE: AudioServer.set_bus_mute(AudioServer.get_bus_index(b), on)
 
 # 明かりは、戻る間に、部屋へ少しずつ返る (Umbra.pose)
-func finish() -> void: _mute(false); if is_instance_valid(u): u.wake()
+func finish() -> void: _mute(false); if is_instance_valid(u): _bulge(0, u.home); u.wake()
 func rest(dt: float) -> void: if is_instance_valid(u): u.pose(u.g.walker.pos - u.p.position, dt)
 static func kit() -> Node3D: return Node3D.new()   # 初めて描く物はない。部屋と相手の描き方だけで見せる

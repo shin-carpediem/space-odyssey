@@ -7,13 +7,14 @@ shader_type spatial;
 #ifdef REBIRTH
 #include "rebirth.gdshaderinc"
 #endif
+uniform float sink=0.0; // 息をする岩肌 (breath.gdshader) の裏の岩を、奥へ引っこめる深さ (m)。引っこめないと、岩肌がへこんだ時に、こちらが手前に出る
 uniform bool vivid=false; // 色を頂点から取る
 varying vec3 p; varying vec3 n;
 void vertex(){
 #ifdef REBIRTH
 	re_p=VERTEX;
 #endif
-	p=VERTEX; n=NORMAL; }
+	p=VERTEX; n=NORMAL; if(sink>0.0&&p.z<-58.0){ vec2 u=abs(p.xy-vec2(-21.0,8.7))/vec2(9.6,6.0); VERTEX.z-=sink*smoothstep(1.0,0.78,u.x)*smoothstep(1.0,0.78,u.y)*smoothstep(0.7,0.3,n.y); } }
 void fragment(){
 #ifdef REBIRTH
 	vec3 re=re_stage(re_one,re_p,length(VERTEX)); if(re.x<0.0) discard;
