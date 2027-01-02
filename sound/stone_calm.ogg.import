@@ -15,5 +15,5 @@ dest_files=["res://.godot/imported/stone_calm.ogg-c543d8bba521dd2ff9c7260982506f
 loop=true
 loop_offset=1.0
 bpm=60.0
-beat_count=81
+beat_count=61
 bar_beats=4

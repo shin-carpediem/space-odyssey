@@ -15,5 +15,5 @@ dest_files=["res://.godot/imported/steel_fight.ogg-46bf06756ea5257c743c209cc0a8d
 loop=true
 loop_offset=1.0
 bpm=60.0
-beat_count=81
+beat_count=61
 bar_beats=4
