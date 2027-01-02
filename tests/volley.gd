@@ -2,7 +2,7 @@ extends "res://tests/magic.gd"
 # 光の矢の大群: 形、生まれる所、届く所、街と遺産、威力、後始末。見た目の良し悪しは tests/shot/volley.gd で見る
 func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); form(); g.fauna.wait = 1e9; g.monsters.wait = 1e9
-	await flock(); await body(); await ground(); await aloft()
+	await flock(); await body(); await falls(); await ground(); await aloft()
 
 func form() -> void:
 	title = "形"; var a := Volley.dart().surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var wide := func(y: float) -> float: return Array(v).filter(func(q): return absf(q.y) > y - .001).map(func(q): return Vector2(q.x, q.z).length()).max()
@@ -45,6 +45,14 @@ func body() -> void:
 		if f.hp < hp: low.append(i); hp = f.hp
 	eq(low.size(), Volley.WAVES + Volley.CLOSE.size(), "数回の波にまとめて当たる"); check(low[-1] - low[0] > 90, "当たり続ける %s" % [low]); await until(func(): return get_nodes_in_group("spell").is_empty(), 12)
 	f = await foe("懸層岩", 110); f.hp = 1; await cast("光矢奔流"); check(await until(func(): return g.monsters.list.is_empty(), 4), "倒せる"); check(await until(func(): return get_nodes_in_group("spell").is_empty(), 12), "途中で敵が消えても、終わりまで進む"); Engine.time_scale = 1
+
+# 本当の体力で満タンなら、大群では倒れず、締めで倒れる。締めの光が体を走るのを見せるため
+func falls() -> void:
+	for k: String in ["懸層岩", "泥甲獣", "巨神"]:
+		title = "満タンの" + k; var f := await foe(k, 200 if k == "巨神" else 110); f.held = 1e9; f.slam = 1e9; f.rise = 0; await secs(.5); f.hp = f.row[5]; await look(f.heart()); await cast("光矢奔流"); var s: Arcana.Stage = get_nodes_in_group("spell").back()
+		var close := (Volley.SPAN + Volley.TAIL + Volley.GAP * (Volley.LAST - 1) + Volley.fly_time(s) * Volley.DASH) / Fx.PACE; var t := 0.0; var left := 1.0
+		while is_instance_valid(f) and f.dying < 0 and t < 8: left = f.hp / f.row[5]; await process_frame; t += 1 / 60.0
+		check(left > .3 and left < .9, "大群のあとも、まだ立っている (残り %.2f)" % left); check(t >= close and t < close + 1, "締めで倒れる (%.2f 秒、締めは %.2f 秒)" % [t, close]); Engine.time_scale = 1; await until(func(): return get_nodes_in_group("spell").is_empty(), 12)
 
 func ground() -> void:
 	title = "地面"; g.monsters.clear(); earth.scars.wrecks.erase(earth._crater_key()); var me := here(); var to := (me + g.walker.facing * 110).normalized(); await look(to * (earth.R + earth.ground(to))); await cast("光矢奔流"); await secs(4)

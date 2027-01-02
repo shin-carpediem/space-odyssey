@@ -11,7 +11,7 @@ const STREAMS := [[1.1, -1.0], [1.15, -.6], [1.15, -.15], [1.1, .3], [1.05, .75]
 const BURST := .18; const GUSH := 40                    # 締めの最後が刺さってから、体の割れ目が吹き出すまでの秒と、吹き出す所の数
 const DUSK := .27                                        # 放っている間、空と景色を暗く落とす割合
 const SCAR := 4.0                                        # 敵の体の当たり跡が消えるまでの秒
-const MIGHT := 35.0; const CLOSE := [355.0, 1300.0]      # 一波の威力と、締めの二度の威力。締めの一度目で巨体がよろめき、二度目がよく効く。合計は黒い太陽の次に大きい (tests/power.gd)
+const MIGHT := 7.0; const CLOSE := [356.0, 1430.0]      # 一波の威力と、締めの二度の威力。体力が満タンの相手は、山の巨体のほかは締めで倒れるよう、大群は軽く、締めに重く配る。締めの一度目で巨体がよろめき、二度目がよく効く。合計は黒い太陽の次に大きい (tests/power.gd)
 
 # 一本が届くまでの秒。遠い的でも、出てから一秒ほど
 static func fly_time(s: Arcana.Stage) -> float: return lerpf(.5, .8, clampf(s.dist / 850, 0, 1))
@@ -25,7 +25,7 @@ static func plan(a: Arcana, s: Arcana.Stage, fly: bool, foe: Monsters.Foe, wide:
 	var least := Vector2.INF; var most := -Vector2.INF   # 目から見た的の広がり
 	skin = _seen(skin, eye, right, top, ahead)
 	for q: Array in skin: least = least.min(q[2]); most = most.max(q[2])
-	var half := (most - least) / 2; var mid := least + half; var core := Vector2(clampf(0, least.x + half.x * .5, most.x - half.x * .5), mid.y + half.y * .4)   # core: 締めの一点。照準に近い所で、手前の木に隠れないよう、まん中より少し上
+	var half := (most - least) / 2; var mid := least + half; var core := Vector2(clampf(0, least.x + half.x * .5, most.x - half.x * .5), mid.y + half.y * (1.4 if foe is Loam else .4))   # core: 締めの一点。照準に近い所で、手前の木に隠れないよう、まん中より少し上。泥甲獣は打たれると前へ伏せるので、背の頂
 	if skin:   # 鳥の背からは、遠い斜面より手前の面を選ぶ。山がのけぞっても、手前の尾根に隠れない。歩きでは、裾が手前になり、木に隠れるので、ほとんど見ない
 		var close: float = skin.map(func(q): return q[3]).min(); var far := func(q: Array) -> float: return ((q[2] - core) / half.max(Vector2.ONE * 1e-4)).length_squared() + (q[3] / close - 1) * (.7 if fly else .1)
 		var q: Array = skin.reduce(func(a, b): return b if far.call(b) < far.call(a) else a); heart = q[0]; face = q[1]
