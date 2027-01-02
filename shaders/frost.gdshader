@@ -12,6 +12,6 @@ void fragment(){
 	float k=x*0.42+s, a=floor(k), jag=(mix(hash13(vec3(a,s,1.0)),hash13(vec3(a+1.0,s,1.0)),fract(k))-0.5)*0.42; // まっすぐな割れが、角で折れる
 	float d=abs(UV.y-jag), fern=vnoise(vec3(q.xz*2.2,s))*0.6+vnoise(vec3(q.xz*7.0,s+4.0))*0.4;
 	float wide=age*(0.25+0.55*vnoise(vec3(x*0.45,s,2.0)))*ends, white=smoothstep(-0.02,0.30,wide-d+(fern-0.5)*0.55*age)*step(0.001,age)*smoothstep(1.0,0.75,abs(UV.y));
-	float w=0.022*ends*(0.15+1.3*vnoise(vec3(x*1.3,s,6.0))), gap=smoothstep(w,w*0.5,d)*smoothstep(0.0,0.06,age), lip=smoothstep(w*4.0,w,d)*smoothstep(0.0,0.06,age)*(1.0-gap);
+	float w=0.022*ends*(0.15+1.3*vnoise(vec3(x*1.3,s,6.0))), px=fwidth(UV.y); w=max(w,px*0.8*ends); float gap=smoothstep(w,w*0.5,d)*smoothstep(0.0,0.06,age), lip=smoothstep(w*4.0,w,d)*smoothstep(0.0,0.06,age)*(1.0-gap);
 	vec3 l=crypt_light(q,vec3(0.0,1.0,0.0))*8.0+0.035; vec3 c=vec3(0.74,0.87,0.94)*l*(0.35+1.1*fern+lip*0.8); c=mix(c,col*0.015,gap);
 	ALBEDO=enc(c*used_to(eye)); ALPHA=max(white*(0.25+0.75*fern),max(gap,lip*0.7))*fade; }

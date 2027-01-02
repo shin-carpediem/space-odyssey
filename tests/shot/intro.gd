@@ -17,4 +17,4 @@ func run(t: ShotStage) -> void:
 		while g.intro.on and g.intro.t < float(s): await t.process_frame
 		t.paused = true; await t.shot("%d_%s秒" % [k, s]); t.paused = false; k += 1
 	while g.intro.on: await t.process_frame
-	await t.shot("9戻った")
+	await t.shot("9戻った"); g.sound.music._drop()   # 曲が鳴ったまま終わると、片づけ残しの知らせが出る
