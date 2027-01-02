@@ -34,6 +34,18 @@ func run() -> void:
 			if tk.rides[i].node.visible: moving += 1; still += int(tk.rides[i].s == last[i])
 			last[i] = tk.rides[i].s
 	check(moving > 0 and still < moving * .3, "街の乗り物は、ほとんどの時間走っている (止まっていた割合 %d%%)" % (still * 100 / maxi(moving, 1)))
+	for c in p.cities:   # どの街でも、住人は、車にも街灯にも並木にも重ならず、跳ばない
+		c._held = c.people.size() + c.rides.size(); c._fresh = false; var q: Array = City._on(c.routes[0], c.routes[0][1][-1] * .4); var eye: Vector3 = c.at(q[0].x, q[0].y).origin + c.center * 1.7; var seen := 0; var bad := 0; var hop := 0.0; var was := {}
+		var posts: Array = c.things.filter(func(f): return f.kind == Fragile.LAMP or f.kind == Fragile.TREE).map(func(f): return c._flat(f.at.origin.normalized()))
+		for f in 900:
+			c.animate(eye, 2000 + f / 30.0, p.ground, p.dip, [])
+			for w in c.people.filter(func(o): return o.node.visible and o.at.distance_to(q[0]) < 100):
+				if f > 60 and was.has(w): hop = maxf(hop, was[w].distance_to(w.at))
+				was[w] = w.at
+				if f % 10 or f < 60: continue
+				seen += 1; bad += int(c.rides.any(func(r): var d: Vector2 = w.at - r.at; return r.node.visible and absf(d.dot(r.ahead)) < r.long and absf(d.cross(r.ahead)) < r.broad + .2) or posts.any(func(o): return o.distance_to(w.at) < .4))
+		check(seen > 0 and bad <= seen * .01 and hop < 1, "%s の住人は、車や街灯と重ならず、跳ばない (重なり %d/%d, 1コマの動き %.2fm)" % [c.title, bad, seen, hop])
+		check(c.things.filter(func(f): return f.kind == Fragile.TREE).all(func(t): return c.things.all(func(l): return l.kind != Fragile.LAMP or l.at.origin.distance_to(t.at.origin) >= 3)), "%s の街灯は、並木の枝の中に立たない" % c.title)
 	check(not tk.vehicles.is_empty() and tk.vehicles.all(func(v): return v.alt > 50), "街を巡る乗り物は、空を行くものだけ。道の外の地面を走る車はない")
 	title = "自然遺産"
 	var w := p.wonders; var wn := {}
