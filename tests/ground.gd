@@ -6,7 +6,7 @@ func run() -> void:
 	await boot()
 	earth = planet("地球"); var spot := meadow(earth, Planet.latlon(50, 60))
 	await land(earth, spot); g.fauna.wait = 1e9
-	await until(func(): return earth.pending.is_empty() and earth.done.is_empty() and earth.things_near(spot * earth.R, 200).size() > 5, 60)
+	await built(func(): return earth.pending.is_empty() and earth.done.is_empty() and earth.things_near(spot * earth.R, 200).size() > 5)
 	for slow in [1.0, 6.0]:   # 1コマ 1/60 秒と、混んだ機械の 1/10 秒
 		title = "技の跡 (1コマ %.3f 秒)" % (slow / 60)
 		Engine.time_scale = slow
@@ -85,7 +85,7 @@ func brooks() -> void:
 func swap() -> void:
 	title = "近景と遠景"
 	var up := meadow(earth, Planet.latlon(50, 60)); var side := up.cross(Vector3.UP).normalized()
-	await stand(up * earth.R); await frames(5); await until(func(): return earth.pending.is_empty() and earth.done.is_empty(), 60)
+	await stand(up * earth.R); await frames(5); await built(func(): return earth.pending.is_empty() and earth.done.is_empty())
 	check(swaps() == "", "どの木と岩も、同じ所で切り替わる %s" % swaps())
 	for c in earth.chunks.values(): for n in (c.props.get_children() if c.props else []): n.set_meta("box", n.multimesh.custom_aabb)   # 描画のない試験では get_aabb() が空なので、本物と同じ箱を渡しておく
 	earth.dig((up * earth.R + side * 260).normalized() * earth.R, 200, 60); var bad := ""; var moved := false

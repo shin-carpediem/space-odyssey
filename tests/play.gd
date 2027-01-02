@@ -18,7 +18,15 @@ func frames(n: int) -> void:
 
 func secs(s: float) -> void: await frames(int(s * 60))
 
-# 条件が成り立つまで進める。地形の生成は別スレッドなので、その分だけ実時間も待つ
+# 裏の糸の仕事 (地面や、初めて描く物の支度) がそろうまで進める。混んだ機械ではコマだけが先に進むので、コマの数でなく、実際の秒で待つ
+func built(cond: Callable, sec := 60.0) -> bool:
+	var late := Time.get_ticks_msec() + int(sec * 1000)
+	while Time.get_ticks_msec() < late:
+		if cond.call(): return true
+		OS.delay_msec(1); await process_frame
+	return cond.call()
+
+# 条件が成り立つまで、ゲームの中の sec 秒だけ進める。裏の糸の仕事を待つ時は built
 func until(cond: Callable, sec := 20.0) -> bool:
 	for i in int(sec * 60):
 		if cond.call(): return true

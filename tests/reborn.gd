@@ -12,7 +12,7 @@ func wait(sec: float) -> void: var to := g.clock + sec; await until(func(): retu
 
 func settle(p: Planet) -> void:
 	await stand(meadow(p, Planet.latlon(20, 60)) * p.R); await wait(3)
-	await until(func(): return p.pending.is_empty() and p.done.is_empty() and p.things_near(here(), 200).size() > 5, 20); await settled(p); await look(here() + here().normalized().cross(Vector3.UP).normalized() * 60)
+	await built(func(): return p.pending.is_empty() and p.done.is_empty() and p.things_near(here(), 200).size() > 5); await settled(p); await look(here() + here().normalized().cross(Vector3.UP).normalized() * 60)
 
 func ruin(p: Planet) -> Array:
 	var out := p.things_near(here(), 200).filter(func(f): return f.shown and not p.scars.has(f.id))
