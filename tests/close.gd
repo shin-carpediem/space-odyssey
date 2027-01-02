@@ -30,7 +30,7 @@ func walls() -> void:
 	var q := Nook.at(p, at(20) + n.basis.y * 4); check(Nook.at(p, at(150)) == null and q.stuff == Crypt.stuff, "石室の床の材"); var hid := n.transform * Vector3(0, 4, -33); var far := n.transform * Vector3(0, 6, 0); var way := q.around(hid, far, hid); eq(way.size(), 2, "石柱のかげへは、脇を回る"); check(way.size() == 2 and q.clear(hid, way[0]) and q.clear(hid, way[1]), "回る道は空いていて、柱の縁は手前から見える"); check(q.around(n.transform * Vector3(0, 4, 20), far, n.transform * Vector3(0, 4, 20)).is_empty(), "見えていれば、まっすぐ")
 
 func rouse(k: String) -> void:
-	g.monsters._back.clear(); await stand(at(20)); g.monsters.clear(); w = Ward.new(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); g.monsters.planet = p; p.add_child(w); g.monsters.list.append(w); w.asleep = false; w._up = 1; await frames(2)
+	g.monsters._back.clear(); await stand(at(20)); g.monsters.clear(); w = Ward.make(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); g.monsters.planet = p; p.add_child(w); g.monsters.list.append(w); w.asleep = false; w._up = 1; await frames(2)
 # 立って狙い、放てる時に放つ。[秒, 技の数, 段]
 func battle(f: Monsters.Foe, names: Array, from: Vector3, most: float) -> Array:
 	var t := 0.0; var was := g.magic.casts; var i := 0; g.magic._chain_t = 0

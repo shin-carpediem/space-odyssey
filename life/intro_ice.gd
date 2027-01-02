@@ -136,7 +136,7 @@ func _freeze(t: float) -> void:
 
 func _strike(i: int) -> void:
 	var g := w.g; var r: Array = RINGS[i]; g.shake = maxf(g.shake, .5 + .3 * i)
-	for k in 5: Shape.spray(n, Vector3.BACK.rotated(Vector3.UP, k * TAU / 5) * r[1] + Vector3.UP * (Crypt.FLOOR + .3), Ward.CHIP.prism, 12, 9 + 3 * i, 1.0, Vector3.UP)
+	for k in 5: Shape.spray(n, Vector3.BACK.rotated(Vector3.UP, k * TAU / 5) * r[1] + Vector3.UP * (Crypt.FLOOR + .3), w.chip(), 12, 9 + 3 * i, 1.0, Vector3.UP)
 
 func _break() -> void:
 	w.g.shake = maxf(w.g.shake, 1.4); Fx.motes(n, Vector3.UP * 9, Color(w.row[3]), 60, 16, 1.0, 0, .05)
