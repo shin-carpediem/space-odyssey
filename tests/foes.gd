@@ -66,6 +66,14 @@ func foes() -> void:
 		for i in 4000: vast.tick(earth, back * -1, .5); far_ = maxf(far_, vast.pos.distance_to(from)); for j in 2: if not rim.call([150.0, 400.0][j]): wet[j] += 1   # 海の向こうの人へ向かって歩き続ける。腕の幅から裾を引くと、歩ける幅は広くない
 		check(float_.call() < 40, "歩いた先でも、裾は浮かない (%.0f m。沈めた深さ %.0f m)" % [float_.call(), vast._deep])
 		check(wet[0] == 0 and wet[1] < 40 and far_ > 60, "海へは入らない (%.0f m 離れ、4000 回のうち、150 m 先が海だったのは %d 回、裾に近い 400 m 先は %d 回)" % [far_, wet[0], wet[1]])
+	var on := []; var sites := 0   # 名所のすぐそばに立つ人からも、裾が街、遺構、自然遺産にかからない所だけを選ぶ
+	for who: String in Whorl.PLACES:
+		var up := Whorl.spot(who); mo._look = 0
+		while not mo._scout(earth, up): pass
+		if mo._site == Vector3.ZERO: continue
+		sites += 1; var mid := (up + mo._site * Monsters.VAST_FAR / earth.R).normalized()
+		if earth.in_city(mid, Monsters.SKIRT) or earth.ruin_near(mid * earth.R, 910) or earth.wonders.any(func(n): return n.position.normalized().angle_to(mid) * earth.R < n.get_meta("r") + Monsters.SKIRT): on.append(who)
+	check(on.is_empty() and sites > 5, "山の巨体の裾は、街にも遺構にも自然遺産にもかからない (%d か所) %s" % [sites, on])
 	mo.clear(); mo.late = null; var close := []; var came := 0; var heart := Whorl.heart()   # 渦の中心のくぼ地。縁のすぐ内と外、まんなかに立つ人へ、どの敵も出してみる
 	for r: float in [0.0, 600.0, Monsters.BASIN - 100, Monsters.BASIN + 100, Monsters.BASIN + 900]: for a in 12:
 		var up := (heart + heart.cross(Vector3.UP).normalized().rotated(heart, a * TAU / 12) * tan(r / earth.R)).normalized()

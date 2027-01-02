@@ -43,7 +43,7 @@ var _need: Array = []         # ripe の支度
 
 var busy := 0.0               # いま放っている巨体が、放ち終わるまでの秒。番人も含め、放つのは一度に一体だけ
 var rest := 0.0               # 山の巨体の、次の一撃まで待つ秒 (Assault.REST)
-var rare := .063             # 特別に大きいもの (GREAT) が現れる割合。二つ合わせて
+var rare := .11              # 特別に大きいもの (GREAT) を試す割合。二つ合わせて。陸のうち、山の裾が収まる所は三つに一つなので、出会うのは 3.8% ほど
 var turf := .5                # そのうち、捲土になる割合
 var _plan: Peel.Survey       # 捲土の居場所探し
 static var _made := {}
@@ -214,7 +214,7 @@ func _come(p: Planet, up: Vector3) -> bool:
 func _roam(p: Planet, up: Vector3) -> bool:
 	if not _plan or _plan.p != p or _plan._ok and _plan.land.done >= _plan.land.map.size() and not _plan.fits(up): _plan = Peel.Survey.new(p, up)
 	return _plan.step()
-# up に立つ人から見て、規格外の巨体が裾まで陸に収まる向きを _site に探す。まわりが海ばかりなら ZERO。探し終えたら true
+# up に立つ人から見て、規格外の巨体が、裾まで陸に収まり、街にも遺構にも自然遺産にもかからない向きを _site に探す。なければ ZERO。探し終えたら true
 # 高さを調べる数が多いので、1 コマに、1 つの向きの、裾の 1 まわりだけ。細い入り江を見落とさないよう 24 に分けて見る
 const WAYS := 16; const RINGS: Array[float] = [1.0, .85, .67, .45]   # 探す向きの数 / 裾の縁と、その内側
 var _site := Vector3.ZERO; var _look := 0; var _turn := 0.0   # 見つけた向き / 次に見るまわり / 見始める向き
@@ -222,7 +222,7 @@ func _scout(p: Planet, up: Vector3) -> bool:
 	if _look == 0: _turn = randf() * TAU
 	var n := RINGS.size(); var way := floori(_look / float(n)); var s := up.cross(Vector3(.3, .7, .64)).normalized().rotated(up, _turn + way * TAU / WAYS)
 	var mid := (up + s * VAST_FAR / p.R).normalized(); var out := mid.cross(up).normalized() * SKIRT * RINGS[_look % n] / p.R
-	var dry := p.height(mid) > p.sea + 1 and not hollow(p, mid, SKIRT) and range(24).all(func(j): return p.height((mid + out.rotated(mid, j * 7 * TAU / 24)).normalized()) > p.sea + 1)   # 早く見切れるよう、とびとびに
+	var dry := p.height(mid) > p.sea + 1 and not hollow(p, mid, SKIRT) and Trench._free(p, mid, SKIRT) and not p.ruin_near(mid * p.R, 910) and range(24).all(func(j): return p.height((mid + out.rotated(mid, j * 7 * TAU / 24)).normalized()) > p.sea + 1)   # 早く見切れるよう、とびとびに
 	_site = s if dry and _look % n == n - 1 else Vector3.ZERO
 	_look = 0 if _site != Vector3.ZERO else (_look + 1 if dry else (way + 1) * n) % (WAYS * n)
 	return _look == 0
