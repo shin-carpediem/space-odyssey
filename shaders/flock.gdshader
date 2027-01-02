@@ -20,7 +20,7 @@ void vertex(){
 	vec3 go=normalize(path(VERTEX,t+0.25)-p); vec3 wing=normalize(cross(go,vec3(0.0,1.0,0.0))); wing=normalize(wing-vec3(0.0,0.35,0.0)); vec3 back=cross(wing,go); // 内へ傾いて回る
 	float dot_px=d*2.0/(abs(PROJECTION_MATRIX[1][1])*VIEWPORT_SIZE.y); float size=max(1.2,dot_px*2.2); // ウェブの描き方では、縦の符号が逆になる。 遠くても、一羽が点として残る
 	mat3 eye=transpose(mat3(MODELVIEW_MATRIX)); float flat_on=smoothstep(1.0,2.5,dot_px*4.0/1.2); wing=mix(wing,normalize(eye[0]),flat_on); go=mix(go,normalize(eye[1]),flat_on); // 真横から見た鳥は厚みがなく、点にもならずに消える。遠くでは、こちらを向く影にする
-	size*=smoothstep(3800.0,2800.0,d); // 空の高みからは見えない
+	size*=smoothstep(3800.0,2800.0,d)*smoothstep(0.0,0.2,sin((t-30.0)*0.0261799)); // 空の高みからは見えない。2分舞っては、2分いない。一羽ずつが8秒かけて大きくなり、また小さくなって消える。一巡りの 240 秒は、game_time が戻る 3600 秒を割り切る
 	float flap=sin(t*9.0+VERTEX.z*31.0)*smoothstep(-0.5,0.4,sin(t*0.7+VERTEX.y*40.0)); // 羽ばたきと滑空
 	p+=(wing*UV.x+go*UV.y+back*abs(UV.x)*flap*0.55)*size; v=(MODELVIEW_MATRIX*vec4(p,1.0)).xyz; POSITION=PROJECTION_MATRIX*vec4(v,1.0); VERTEX=v;
 }
