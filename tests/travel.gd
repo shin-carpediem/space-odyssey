@@ -18,7 +18,7 @@ func sound_(what: String) -> void:
 	check(p.things_near(me, 6).all(func(f): return not f.shown or f.pos().distance_to(me) > 1), what + ": 木や岩と重ならない"); check(g.monsters.list.all(func(f): return f.pos.distance_to(me) > 25), what + ": モンスターの足もとでない")
 
 func marked() -> void:
-	title = "印へ"; g.hud.atlas.open(); var marks: Array = g.hud.atlas.marks.duplicate(); var bare := range(marks.size()).filter(func(i): return g.hud.atlas._tags[i] == Vector2.INF).map(func(i): return marks[i][1]); check(bare.is_empty(), "名の置き場のない印はない %s %s" % [g.hud.atlas.size, bare]); g.hud.atlas.close(); check(marks.size() >= p.cities.size() + p.ruins.size() + p.wonders.size() and marks.all(func(m): return m[1] != ""), "街、遺構、洞窟、遺産がみな、名と一緒に載る %d" % marks.size())
+	title = "印へ"; g.hud.atlas.open(); var marks: Array = g.hud.atlas.marks.duplicate(); g.hud.atlas.close(); check(marks.size() >= p.cities.size() + p.ruins.size() + p.wonders.size() and marks.all(func(m): return m[1] != ""), "街、遺構、洞窟、遺産がみな、名と一緒に載る %d" % marks.size())
 	for i in marks.size():
 		var m: Array = marks[i]; g.hud.atlas.open(); g.hud.atlas.pick = i; var t0 := Time.get_ticks_usec(); g.hud.atlas.go(); var ms := (Time.get_ticks_usec() - t0) / 1000.0; var n := 0
 		while g.mode != g.Mode.WALK and (n < 1200 or Time.get_ticks_usec() - t0 < Travel.LONG * 2000): OS.delay_msec(2); await frames(1); n += 1
@@ -73,11 +73,17 @@ func hands() -> void:
 	for x in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]: tilt(x, 0)
 	check(a.pick == i, "左スティックで印に届く"); await push(JOY_BUTTON_A); check(not a.visible, "A で移る"); await until(func(): return g.mode == g.Mode.WALK, 20); check(p.cities[5].distance(here().normalized()) < p.cities[5].span(), "シドニーに着く"); await frames(20); check(g.walker.grounded, "決めたボタンで、跳ばない")
 	await push(JOY_BUTTON_BACK); await push(JOY_BUTTON_B); check(not a.visible, "B で閉じる")
+	title = "名"; g.hud.listening = true; await tap(KEY_M); g.hud.drawn.clear(); a._snap(); await frames(2); eq(g.hud.drawn, ["×"], "開いたままでは、閉じる印のほかに文字を出さない"); a.aimed = true; a.at = a._spots[uluru.call()]; g.hud.drawn.clear(); a._snap(); await frames(2); eq(g.hud.drawn, ["×", "ウルル"], "選んだ所の名だけを出す"); Controls.pad = true; g.hud.drawn.clear(); a._snap(); await frames(2); eq(g.hud.drawn, ["ウルル"], "コントローラーでは、閉じる印を出さない"); Controls.pad = false
+	var was := here(); await click(a._shut_button()); check(not a.visible and not paused and g.mode == g.Mode.WALK and here().distance_to(was) < 1, "右上の × をクリックすると、移らずに閉じる"); g.hud.listening = false
 	title = "指"; root.size = Vector2i(844, 390); await finger(Vector2(5, 200), true); await finger(Vector2(5, 200), false); check(Controls.touch, "触る操作"); await frames(3); var pads: Touch = g.hud.get_children().filter(func(q): return q is Touch)[0]; var spot: Vector2 = pads._buttons().filter(func(b): return b[0] == "map")[0][2]
-	await finger(spot, true); await finger(spot, false); check(a.visible, "右上の印で開く"); await frames(2); check(range(a.marks.size()).all(func(i): return a.marks[i][0] != Atlas.Kind.CAVE or a._tags[i] != Vector2.INF), "小さな画面でも、入口の名は出る"); var bad := []
+	await finger(spot, true); await finger(spot, false); check(a.visible, "右上の印で開く"); await frames(2); var bad := []
 	for k in a.marks.size():   # どの印も、指で狙って選べる。近い印は、指を少し動かせば隣へ移る
 		await finger(a._spots[k], true); if a.pick != k: bad.append(a.marks[k][1])
 		await finger(a._spots[k], false)
+	for big in [1.0, 1.25]:
+		Settings.text = big; Settings.apply(); await frames(3); check(a._dot > 3, "点が小さすぎない %.1f" % a._dot)
+		for k in a._spots.size(): for l in k: check(a._spots[k].distance_to(a._spots[l]) > a._dot * 2, "点がくっつかない")
+	Settings.text = 1.0; Settings.apply(); await frames(3)
 	check(bad.is_empty(), "どの印も選べる %s" % [bad]); check(a.visible, "触れただけでは移らない"); await finger(a._spots[uluru.call()], true); await finger(a._spots[uluru.call()], false); await finger(a._go_button().get_center(), true); await finger(a._go_button().get_center(), false); check(not a.visible, "「ここへ」で移る"); await until(func(): return g.mode == g.Mode.WALK, 20); check(near.call(), "選んだ印のそばに着く")
 	await finger(spot, true); await finger(spot, false); await frames(2); await finger(a._shut_button(), true); check(not a.visible, "×で閉じる"); await finger(a._shut_button(), false); Controls.touch = false
 
