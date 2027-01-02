@@ -1,6 +1,6 @@
 class_name Assault
 # 巨体の攻め。攻めるのは、ここに名のある種類だけで、ほかはだれも襲わない。攻めのありなしは、ここだけで決める
-# 当たっても倒れない。揺さぶられるだけで、回避でぎりぎりかわせば「見切り」になる (Game.struck)
+# 当たっても倒れない。外へ押されるだけで、回避でぎりぎりかわせば「見切り」になる (Game.struck)
 # 次に攻めるまでの秒 (短い, 長い)、届く距離、怒ったときに間が縮む割合
 const FIERCE := {"懸層岩": [15.0, 24.0, 420.0, .45],
 	"山嶽": [45.0, 70.0, 1400.0, .8],   # 地形が変わるので、間は長い
@@ -21,7 +21,7 @@ static func tick(g: Game, p: Planet, f: Monsters.Foe, me: Vector3, dt: float) ->
 		else: f.slam = 3.0   # 街のそばなど、放てない所なら、少しおいて見直す
 		return
 	elif far > 240 or randf() < .5: _gaze(g, p, f, me)
-	elif far > 45 + f.big() * 2: _volley(g, p, f, me)
+	elif far > _wide(f): _volley(g, p, f, me)
 	else: _stomp(g, p, f)
 	g.monsters.busy = f.brace
 
@@ -29,7 +29,24 @@ static func tick(g: Game, p: Planet, f: Monsters.Foe, me: Vector3, dt: float) ->
 static func _hold(g: Game) -> void: g.monsters.busy = maxf(g.monsters.busy, .5); g.monsters.rest = REST
 
 # 惑星の上の at から r 以内に、人がいるか
-static func _near(g: Game, p: Planet, at: Vector3, r: float) -> bool: return g.on_foot() and (g.walker.pos - p.position).distance_to(at) < r
+static func _near(g: Game, p: Planet, at: Vector3, r: float) -> bool:   # 坂でも、前ぶれの光 (Omen.disc) の広さと同じになるよう、地面に沿って測る
+	var me := g.walker.pos - p.position; return g.on_foot() and me.normalized().distance_to(at.normalized()) * p.R < r and me.distance_to(at) < r * 2
+# 岩の層の攻めに当たった。倒れはしないが、from から外へ軽く押される。水、街、穴、崖、岩へ向くなら、脇へそらす。どこも塞がっていれば、揺れるだけ
+static func _nudge(g: Game, p: Planet, from: Vector3) -> void:
+	var w := g.walker
+	if w.dodging > 0: g.struck(); return
+	if not w.grounded or w.grip: return
+	var at := w.pos - p.position; var up := at.normalized(); var out := (at - from).slide(up); out = out.normalized() if out.length() > .5 else w.facing
+	for a: float in [0, .7, -.7, 1.5, -1.5]:
+		var way := out.rotated(up, a)
+		if _free(p, at, way): w.vel = way * 11; w.rise = 5; w.grounded = false; w.soft = true; return
+# at から way へ押しても、危ない所へ入らないか。押されて動くのは 5 m ほど
+static func _free(p: Planet, at: Vector3, way: Vector3) -> bool:
+	const FAR := 9.0
+	if p.crags(at).reach(at + at.normalized(), way, FAR) < FAR: return false
+	return range(1, 7).all(func(i: int) -> bool:
+		var to := at + way * FAR * i / 6; var d := to.normalized(); var h := p.solid(d, to.length() + 2)
+		return p.water(d) < h and at.length() - p.R - h < 3 and not p.in_crater(to) and not p.in_city(d))
 static func _ground(p: Planet, d: Vector3) -> Vector3: return d * (p.R + p.ground(d) + .6)
 
 # 一度の攻めの演出を載せる所。放った本人が倒れるか消えれば、前ぶれも光も一緒に消え、続きは放たれない。
@@ -45,7 +62,7 @@ static func _gather(f: Monsters.Foe, col: Color, sec: float) -> void:
 
 # 層のすきまの三か所から光がもれ、一点に集まって地を焼く。光の当たる所から逃げる
 static func _gaze(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
-	const WARN := 2.0; const SEC := WARN + 1.0; const R := 24.0
+	const WARN := 2.6; const SEC := WARN + 1.0; const R := 24.0   # 気づいてから走れば、出られる
 	var col := Color(f.row[3]); var d := me.normalized(); var at := _ground(p, d); var n := _stage(p, f); f.brace = SEC; _gather(f, col, WARN); Omen.disc(n, p, at, R, col, WARN)
 	for i in GAPS.size():
 		var from: Vector3 = f.transform * GAPS[i]; var b := Fx.beam(n, col); var k := 1.0 if i == 0 else .4; for o in b: Fx.put(o, "fray", 5.0)   # 地面に当たる先は、ほどけて消える。すぐそばで見ると、三角の板に見えた
@@ -55,7 +72,7 @@ static func _gaze(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 			Fx.span(b, from, at, k * (.5 if q < 1 else 7 * (1 - pow(s, 3)))); b[2].scale = Vector3.ONE * k * 34 * (q if q < 1 else 1 - s); for o in b: Fx.put(o, "fade", _dim() * (1.0 if q < 1 else _soft(g, p, at))), SEC)
 	Fx.script(n, [[WARN, func():
 		var soft := _soft(g, p, at) * lerpf(1, .82, Settings.flash); var had := p.get_child_count(); Fx.burst(p, at + d * 5, col, R * 1.3, 1.0, soft); Fx.light(p, at + d * 8, col, R * 6, 9 * soft, .8); _unlit(p, had); _dirt(g, p, at, 70, R * 1.8, 1.6, d); g.shake = maxf(g.shake, 2.0)
-		if _near(g, p, at, R): g.struck()], [SEC - WARN, n.queue_free]])
+		if _near(g, p, at, R): _nudge(g, p, at)], [SEC - WARN, n.queue_free]])
 
 # 閃きの明るさ。人のすぐそばでは抑える。そのままだと光の中に入り、画面がまっ白になって何も見えない。「閃光の強さ」も効かせる
 static func _soft(g: Game, p: Planet, at: Vector3) -> float:
@@ -70,23 +87,24 @@ static func _unlit(p: Planet, had: int) -> void:
 # 足もとから噴き上がる連弾。土が舞いはじめた所から走って離れる
 static func _volley(g: Game, p: Planet, f: Monsters.Foe, me: Vector3) -> void:
 	const WARN := 2.0; const R := 13.0
-	var col := Color(f.row[3]); var up := me.normalized(); var side := up.cross(f.pos - me).normalized(); var steps := []; var n := _stage(p, f); f.brace = WARN + .5; _gather(f, col, WARN)
+	var col := Color(f.row[3]); var up := me.normalized(); var side := up.cross(f.pos - me).normalized(); var steps := []; var hit := [false]; var n := _stage(p, f); f.brace = WARN + .5; _gather(f, col, WARN)
 	for i in 3:
 		var d := (me + (side * randf_range(-22, 22) + side.cross(up) * randf_range(-22, 22)) * (0.0 if i == 0 else 1.0)).normalized(); var at := _ground(p, d)
 		_dirt(g, p, at, 14, R * .5, WARN, d); Omen.disc(n, p, at, R, col, WARN + i * .25)   # 予兆は魔法陣ではなく、足もとから舞いはじめる土と、地の底からにじむ光
 		steps.append([WARN if i == 0 else .25, func():
 			var soft := _soft(g, p, at) * .6; var had := p.get_child_count(); Fx.burst(p, at + d * 4, col, R * 1.2, .7, soft); Fx.light(p, at + d * 6, col, R * 4, 6 * soft, .5); _unlit(p, had); _dirt(g, p, at, 30, R * 1.6, 1.2, d); g.shake = maxf(g.shake, .9)
-			if _near(g, p, at, R): g.struck()])
+			if not hit[0] and _near(g, p, at, R): hit[0] = true; _nudge(g, p, at)])   # 押すのは、一度の連弾で一回だけ
 	Fx.script(n, steps + [[.1, n.queue_free]])
 
-# 踏みつけて、衝撃の輪を広げる。跳べばかわせる
+# 踏みつけて、衝撃の輪を広げる。足もとからでも、気づいてから歩いて出られる
+static func _wide(f: Monsters.Foe) -> float: return f.room() + 14   # 輪の届く広さ
 static func _stomp(g: Game, p: Planet, f: Monsters.Foe) -> void:
-	const WARN := 1.8
-	var r := 30.0 + f.big() * 2; var up := f.pos.normalized(); var at := _ground(p, up); var col := Color(f.row[3]); var n := _stage(p, f); f.brace = WARN + .5; _gather(f, col, WARN); Omen.disc(n, p, at, r, col, WARN)
+	const WARN := 3.2
+	var r := _wide(f); var up := f.pos.normalized(); var at := _ground(p, up); var col := Color(f.row[3]); var n := _stage(p, f); f.brace = WARN + .5; _gather(f, col, WARN); Omen.disc(n, p, at, r, col, WARN)
 	_dirt(g, p, at, 24, r * .5, WARN, up)
 	Fx.script(n, [[WARN, func():
 		Magic._ring(p, at, col, r * 1.1, .7); _dirt(g, p, at, 60, r * 1.5, 1.4, up); g.shake = maxf(g.shake, 1.6)
-		if g.walker.grounded and _near(g, p, at, r): g.struck()], [.1, n.queue_free]])
+		if _near(g, p, at, r): _nudge(g, p, at)], [.1, n.queue_free]])
 
 # --- 山の巨体の一撃 --- 正面の裂け目に光を集め、地面に走る光の帯で通り道を見せてから、一直線に大地を断つ。通った跡は深い溝になる (trench.gd)
 const HALF := 26.0; const DEPTH := 18.0; const HIT := 18.0   # 溝の半幅と深さ / 当たる半幅。帯が見えてから歩いて (秒速 7m) 出られる広さ
