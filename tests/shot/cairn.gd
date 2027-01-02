@@ -2,7 +2,9 @@ extends RefCounted
 # 巨神の並び: 正面・よそから・気づいて向きを合わせる・倒れる・歩く・苔・弱った時。木の少ない所に立つ。 ARGS='ONLY=front,turn,fall,side,walk,moss,weak&FAR=170' tests/shot/run.sh cairn 400
 var t: ShotStage; var f: Cairn; var face: Vector3; var far: float
 func run(stage: ShotStage) -> void:
-	t = stage; await t.start(); t.g.hud.visible = false; far = float(t.arg("FAR", "170")); await clear()
+	t = stage; await t.start(); t.g.hud.visible = false
+	if t.arg("TOUCH") != "": Controls.touch = true; t.g._fit_scale()
+	far = float(t.arg("FAR", "170")); await clear()
 	if t.arg("SKY") == "晴れ": t.process_frame.connect(func(): t.g.heavens.dread = 0.0)
 	for k in t.arg("ONLY", "front,turn,fall").split(","): await call(k)
 func clear() -> void:   # 見通しをよくする: 間と足もとの木と岩を、そばまで行って片づける。遠いうちは、まだ読み込まれていない
@@ -35,3 +37,30 @@ func weak() -> void:
 	await rise(true)
 	f.hp = f.row[5] * .42 + 1; f.poise = -1e9; t.g.monsters._hit(f, 1); await t.secs(3); await still()   # これより弱ると、背を向けて離れていく
 	await snap("弱った", 0)
+
+# 重さ。同じ場面で、いない・合って立つ・歩くを、交互に出して比べる。 UNCAP=1 PHONE=1 ARGS='TOUCH=1&ONLY=first,cost' tests/shot/run.sh cairn 300   機械が静かな時に
+func cost() -> void:
+	var ms := {}; var calls := {}; t.g.fauna.clear()
+	for r in 4: for k: String in ["いない", "立つ", "歩く"]:
+		t.g.monsters.clear()
+		if k != "いない": await rise(k == "立つ"); if k == "歩く": f.held = 0; f.way = face.cross(f.pos.normalized())
+		await t.look((t.here() + face * far).normalized() * (t.earth.R + 45)); await t.secs(1); await sample(ms.get_or_add(k, []), 2.5)
+		calls[k] = [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]
+	for k in ms: var a: Array = ms[k]; a.sort(); print("WEIGHT %s: 中央 %.2f ms / 速い側4分の1 %.2f / 平均 %.2f / 最長 %.1f / 描く回数と三角 %s / %d コマ / 計 10 秒" % [k, a[a.size() / 2], a[a.size() / 4], a.reduce(func(x, y): return x + y, 0.0) / a.size(), a[-1], calls[k], a.size()])
+	await rise(true); f.held = 1e9; var me := t.here(); var out := []
+	for i in 300: var from := Time.get_ticks_usec(); f.tick(t.earth, me, .016); out.append((Time.get_ticks_usec() - from) / 1000.0)
+	out.sort(); print("WEIGHT 動かす計算 1 コマ: 中央 %.2f ms / 速い側4分の1 %.2f / 計 1 秒" % [out[150], out[75]])
+func sample(to: Array, sec: float) -> void:
+	var last := Time.get_ticks_usec(); var end := last + sec * 1e6
+	while last < end: await t.process_frame; var now := Time.get_ticks_usec(); to.append((now - last) / 1000.0); last = now
+# 止まり。支度から、本物の探し方で初めて現れるまでと、現れてからの、いちばん長い一コマ。cost より先に、この遊びで初めて出る時だけ意味がある
+func first() -> void:
+	var mo := t.g.monsters; await t.secs(3); var ms := []; await sample(ms, 5); said("何もない 5 秒", ms)
+	mo.ripe = "巨神"; mo.wait = 30; ms = []; var from := Time.get_ticks_msec()
+	while mo.list.is_empty() and Time.get_ticks_msec() - from < 90000:
+		if mo.ripe == "": mo.ripe = "巨神"
+		await sample(ms, .01)
+	said("支度と、現れる一コマ", ms)
+	if mo.list.is_empty(): t.check(false, "現れない"); return
+	mo.wait = 1e9; print("現れたもの ", mo.list[0].kind); ms = []; await sample(ms, 8); said("現れてからの 8 秒", ms); mo._hit(mo.list[0], 1e6, -1, false, true); ms = []; await sample(ms, 8); said("倒れる", ms); mo.clear()
+func said(k: String, ms: Array) -> void: ms.sort(); print("HITCH %s: 最長 %s ms / 中央 %.1f / %d コマ / 計 8 秒" % [k, ms.slice(-4).map(func(x): return int(x)), ms[ms.size() / 2], ms.size()])

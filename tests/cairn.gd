@@ -3,7 +3,7 @@ extends "res://tests/manner.gd"
 var f: Cairn
 func run() -> void:
 	var base := await field(); g.fauna.wait = 1e9; f = await put("巨神", base, 170); f.pause = true; f.timer = 1e9
-	title = "作り置き"; eq(Cairn.plan(), load("res://life/cairn_bake.gd").rows(), "かけらの並びが、作り置きと同じ。変えたら cairn_bake.gd を動かす")
+	title = "作り置き"; check(FileAccess.get_file_as_string("res://life/cairn.json") == JSON.stringify(load("res://life/cairn_bake.gd").rows()), "かけらの並びが、作り置きと同じ。変えたら cairn_bake.gd を動かす")
 	await aligned(); await reach(); await walk(); await weak(); await fall(base)
 
 # 目の所から見て、かけらが影の中の決めた所から、どれだけずれているか (m)。中ほどの値
