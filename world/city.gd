@@ -558,7 +558,7 @@ func animate(cam: Vector3, t: float, ground: Callable, dip: Callable, zones: Arr
 		var face := out if out != Vector2.ZERO else walk
 		var tr := at(px, pz, 0, atan2(-face.x, -face.y))
 		tr.origin += tr.origin.normalized() * dip.call(tr.origin.normalized())
-		if out == Vector2.ZERO and tr.origin.distance_to(cam) < 4.5:  # 話せる距離ではこちらを向いて止まる
+		if out == Vector2.ZERO and p.at.distance_to(me) < 4.1 and tr.origin.distance_to(cam) < 6:  # 話せる距離ではこちらを向いて止まる
 			var to := (cam - tr.origin).slide(tr.origin.normalized())
 			if p.stopped and to.length() > .3: p.node.basis = Basis.looking_at(to.normalized(), tr.origin.normalized())
 			elif not p.stopped: p.node.transform = tr; p.stopped = true
