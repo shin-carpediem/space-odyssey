@@ -95,8 +95,8 @@ func flying(earth: Planet) -> void:
 # 技の名は、替えた時だけ短く出て、ひとりでに消える。1〜3 の数字は、キーで選ぶ時だけ
 func naming() -> void:
 	title = "技の名"; var m := g.magic; var drew := func(t: String) -> bool: await texts(); return t in g.hud.drawn
-	m.current = m.spells[0]; await secs(Hud.NAMED + .3); check(not await drew.call(m.current.name), "替えなければ、出ない")
-	m.choose(1); var t := m.current.name; check(await drew.call(t), "替えると出る"); await secs(Hud.NAMED + .3); check(not await drew.call(t), "ひとりでに消える")
+	m.current = m.spells[0]; await secs(Hud.NAMED + .3); check(not await drew.call(m.current.title), "替えなければ、出ない")
+	m.choose(1); var t := m.current.title; check(await drew.call(t), "替えると出る"); await secs(Hud.NAMED + .3); check(not await drew.call(t), "ひとりでに消える")
 	check(await drew.call("1"), "キーで選ぶ時は、数字が出る"); Controls.pad = true; check(not await drew.call("1"), "コントローラーでは出ない"); Controls.pad = false
 	Controls.touch = true; check(not await drew.call("1"), "触る操作では出ない"); Controls.touch = false
 
