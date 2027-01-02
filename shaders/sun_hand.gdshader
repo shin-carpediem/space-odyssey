@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode shadows_disabled; // 影の届く距離の境目が、長い腕の途中に線になって出るため。地面へは影を落とす
 // 手。指を、節ごとに手のひらの側へ曲げる。INSTANCE_CUSTOM: 曲げ 0 開ききる〜1 握る / 腕ごとの違い / 手の長さ (m)
 #include "sun_digits.gdshaderinc"
 #include "sun_skin.gdshaderinc"
@@ -10,4 +11,4 @@ void vertex(){
 		vec3 o=ROOT[d]+WAY[d]*at; v=o+swing(v-o,HINGE[d],a); n=swing(n,HINGE[d],a); }
 	VERTEX=v; NORMAL=n; w=sun+vec3(sun_r*9.0); // 手は、いつも付け根から遠い
  }
-void fragment(){ vec3 c,em,n; float ro; skin(VERTEX,normalize(NORMAL),c,em,ro,n); ALBEDO=enc(c); EMISSION=enc(em); ROUGHNESS=ro; SPECULAR=0.3; NORMAL=n; vec4 f=haze(length(VERTEX)); FOG=vec4(f.rgb,f.a*0.5); }
+void fragment(){ vec3 c,em,n; vec4 air; float ro; skin(VERTEX,normalize(NORMAL),c,em,ro,n,air); ALBEDO=enc(c); EMISSION=enc(em); ROUGHNESS=ro; SPECULAR=0.3; NORMAL=n; FOG=air; }

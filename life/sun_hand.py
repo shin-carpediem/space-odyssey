@@ -13,12 +13,12 @@ from skimage.measure import marching_cubes
 
 HERE = Path(__file__).parent; OUT = HERE.parent / "build/sun"; rng = np.random.default_rng(11); STEP = .0062; FACES = 5200
 # 指: 付け根, 向き, 節の長さ, 付け根の太さ, 先の太さ
-DIGITS = [((-.150, .330, .00), (-.36, 1, .05), (.150, .125, .085, .070), .050, .024),
-          ((-.060, .400, .01), (-.07, 1, .07), (.190, .100, .120, .080, .060), .056, .022),
-          (( .050, .385, .01), ( .13, 1, .05), (.120, .145, .075, .060), .060, .026),
-          (( .135, .300, .00), ( .50, 1, .02), (.170, .080, .110, .070, .050), .047, .019),
-          ((-.120, .130, -.03), (-1, .42, -.25), (.130, .110, .075), .058, .024),
-          (( .105, .060, -.02), (1, .12, -.30), (.100, .090, .120, .060), .049, .020)]
+DIGITS = [((-.150, .330, .00), (-.36, 1, .05), (.150, .125, .085, .070), .045, .016),
+          ((-.060, .400, .01), (-.07, 1, .07), (.190, .100, .120, .080, .060), .049, .014),
+          (( .050, .385, .01), ( .13, 1, .05), (.120, .145, .075, .060), .053, .018),
+          (( .135, .300, .00), ( .50, 1, .02), (.170, .080, .110, .070, .050), .041, .012),
+          ((-.120, .130, -.03), (-1, .42, -.25), (.130, .110, .075), .051, .016),
+          (( .105, .060, -.02), (1, .12, -.30), (.100, .090, .120, .060), .044, .013)]
 unit = lambda v: np.array(v, float) / np.linalg.norm(v)
 low, high = np.array([-.62, -.13, -.22]), np.array([.66, 1.0, .20]); shape = np.ceil((high - low) / STEP).astype(int)
 G = np.stack(np.meshgrid(*[low[i] + STEP * np.arange(shape[i]) for i in range(3)], indexing="ij"), -1).astype(np.float32)
@@ -31,10 +31,10 @@ solid = np.full(shape, 9., np.float32); wrist = [(-.045, .02), (.0, -.03), (.048
 for i, (root, way, parts, fat, thin) in enumerate(DIGITS):
     root, way = np.array(root), unit(way); total = sum(parts); at = 0.; q = (wrist[i][0], -.13, wrist[i][1])
     mid = (np.array(q) + root) / 2 + (0, .02, .035 if i < 4 else -.01)   # 手首から付け根への筋。甲の側へ張る
-    cord = melt(bone(q, mid, .058, .042), bone(mid, root, .042, fat * .92), .02); one = cord
+    cord = melt(bone(q, mid, .050, .034), bone(mid, root, .034, fat * .92), .02); one = cord
     for j, l in enumerate(parts):
         a, b = root + way * at, root + way * (at + l); ra = fat + (thin - fat) * at / total; rb = fat + (thin - fat) * (at + l) / total
-        one = melt(one, bone(a, b, ra * .90, rb * .88), .03)   # 骨の細い所
+        one = melt(one, bone(a, b, ra * .90, rb * .86), .022)   # 骨の細い所
         one = melt(one, np.linalg.norm((G - a) * (1, .8, .86), axis=-1) - ra * (1.13 if j else 1.06), .026)   # 張り出す節
         back = np.array([0, 0, 1.]) - way * way[2]; one = melt(one, bone(a + back * ra * .75, b + back * rb * .55, ra * .30, rb * .24), .008)   # 甲の側の筋
         at += l

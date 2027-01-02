@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode shadows_disabled; // 影の届く距離の境目が、長い腕の途中に線になって出るため。地面へは影を落とす
 // 一本の網を、腕ごとの関節の点に沿って曲げる。点は life/basin_sun.gd が毎コマ決める
 const int ARMS=9, JOINTS=12;
 uniform vec4 joint[108]; uniform vec4 side[108]; // 点と太さ / 断面の向きと、付け根からの長さ
@@ -11,4 +12,4 @@ void vertex(){
 	float turn=grain*6.2832; mat2 spin=mat2(vec2(cos(turn),sin(turn)),vec2(-sin(turn),cos(turn))); vec2 o=spin*VERTEX.xz, no=spin*NORMAL.xz; // 腕ごとに、筋の並びを回しておく
 	m=vec3(o.x*at.w,s.w,o.y*at.w); VERTEX=at.xyz+(x*o.x+z*o.y)*at.w; NORMAL=normalize(x*no.x+z*no.y+along*NORMAL.y); w=VERTEX;
 }
-void fragment(){ vec3 c,em,n; float ro; skin(VERTEX,normalize(NORMAL),c,em,ro,n); ALBEDO=enc(c); EMISSION=enc(em); ROUGHNESS=ro; SPECULAR=0.3; NORMAL=n; vec4 f=haze(length(VERTEX)); FOG=vec4(f.rgb,f.a*0.5); }
+void fragment(){ vec3 c,em,n; vec4 air; float ro; skin(VERTEX,normalize(NORMAL),c,em,ro,n,air); ALBEDO=enc(c); EMISSION=enc(em); ROUGHNESS=ro; SPECULAR=0.3; NORMAL=n; FOG=air; }

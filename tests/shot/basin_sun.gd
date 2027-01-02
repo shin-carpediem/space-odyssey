@@ -15,10 +15,10 @@ func run(stage: ShotStage) -> void:
 func 遠く() -> void: await snap("遠く", 130, 905, 8, Vector3(0, 215, 0), 62)
 func 足もと() -> void: await snap("足もと", -40, 372, 1.75, Vector3(-30, 205, 0))
 func 攻め() -> void:   # 一本が頭の上で止まって指を開き (合図)、となりの一本は、もう地面をたたいている
-	var a := boss.arms[0]; var was := [a.goal, a.grip, a.palm, a.bow.duplicate()]; a.goal = Vector3(-34, 176, 318); a.grip = 0.0; a.palm = Vector3(.25, -.75, .65); a.bow.assign([Vector3(-170, 190, 60), Vector3(-70, 130, -40)]); var b := boss.arms[1]; b.grip = .05; boss._pose(boss._t)
-	await snap("攻め", 60, 430, 1.75, Vector3(10, 165, 100)); a.goal = was[0]; a.grip = was[1]; a.palm = was[2]; a.bow.assign(was[3]); b.grip = .16
+	var a := boss.arms[0]; var was := [a.goal, a.grip, a.palm, a.bow.duplicate()]; a.goal = Vector3(-168, 158, 306); a.grip = 0.0; a.palm = Vector3(.25, -.75, .65); a.bow.assign([Vector3(-170, 190, 60), Vector3(-70, 130, -40)]); var b := boss.arms[1]; var old := [b.goal, b.palm, b.bow.duplicate()]; b.goal = Vector3(118, 26, 288); b.palm = Vector3(0, -1, .1); b.bow.assign([Vector3(150, -60, 120), Vector3(40, 120, -60)]); b.grip = .05; boss._pose(boss._t)
+	await snap("攻め", 60, 430, 1.75, Vector3(10, 165, 100)); a.goal = was[0]; a.grip = was[1]; a.palm = was[2]; a.bow.assign(was[3]); b.goal = old[0]; b.palm = old[1]; b.bow.assign(old[2]); b.grip = .12
 func 手() -> void: await snap("手", -330, 330, 14, boss.arms[0].goal)
-func 影() -> void: await snap("影", 0, 1000, 60, Vector3(0, 290, 0), 50)   # 正面から見た、影の形
+func 影() -> void: await snap("影", 0, 760, 40, Vector3(0, 300, 0), 70)   # 正面から見た、影の形
 func 重さ() -> void:
 	await eye(-40, 372, 1.75, Vector3(-30, 205, 0)); boss.still = false; var ms := {}
 	for r in 4: for on: bool in [true, false]: boss.visible = on; boss.set_process(on); await t.frames(20); await sample(ms.get_or_add(on, []), 1.5)

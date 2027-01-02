@@ -11,5 +11,5 @@ void fragment(){
 	vec4 v=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.0-1.0,z,1.0);
 #endif
 	vec3 p=(into*(INV_VIEW_MATRIX*vec4(v.xyz/v.w,1.0))).xyz; float r=length(p.xz)/wide;
-	ALBEDO=vec3(0.010,0.011,0.020); ALPHA=fade*0.58*smoothstep(1.0,0.30,r)*smoothstep(75.0,20.0,p.y);
+	ALBEDO=vec3(0.010,0.011,0.020); ALPHA=fade*0.58*smoothstep(1.0,0.30,r)*smoothstep(28.0,6.0,p.y);
 }
