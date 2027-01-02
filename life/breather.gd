@@ -98,6 +98,12 @@ var _me := Vector3.ZERO
 func _band(l: Vector3) -> bool: return absf(l.x - _crest) < BAND and l.z < -38
 func reach(me: Vector3) -> Vector3: return cave.node.basis.z * SHOVE if t > .2 and _band(_in * me) else Vector3.ZERO
 
+# いまの姿を、岩肌の描き方へ渡す
+func _lay() -> void:
+	_air.set_shader_parameter("tide", _tide)
+	for q in [["phase", _phase], ["calm", _calm], ["full", _full], ["crest", _crest], ["gape", _gape], ["raw", _raw], ["heat", _heat]]: _m.set_shader_parameter(q[0], q[1])
+	for m: ShaderMaterial in [_rock, _m]: m.set_shader_parameter("ember", Vector4(_crest, 7, MID.z + 5, _gape * _heat * .4))
+
 func pose(me: Vector3, dt: float) -> void:
 	_me = me; var l := _in * me; var dead := dying >= 0; var ease := func(from: float, to: float, sec: float) -> float: return lerpf(from, to, 1 - exp(-dt / sec))
 	var hold := act == "wake" or act == "warn" or act == "strike"   # 気づくと、うねりが止まる
@@ -106,12 +112,11 @@ func pose(me: Vector3, dt: float) -> void:
 	if act == "warn":
 		_full = lerpf(-.3, 1, smoothstep(0, warn_sec - HOLD, t))
 	else: _full = ease.call(_full, 0.0 if dead or act == "" else -.3, .5 if act == "strike" else 1.0)   # 気づいた時と、吐ききった時は、くぼむ
-	_tide = ease.call(_tide, -4.5 if act == "strike" else 3.5 * _full + _calm * sin(_phase * TAU) * 1.2, .5 if act == "strike" else .9); _air.set_shader_parameter("tide", _tide)
+	_tide = ease.call(_tide, -4.5 if act == "strike" else 3.5 * _full + _calm * sin(_phase * TAU) * 1.2, .5 if act == "strike" else .9)
 	_gape = ease.call(_gape, 0.0 if dead else 1.0 if act == "strike" else .75 if act == "open" else .35 * _full, .15 if act == "strike" else .6)
 	_raw = ease.call(_raw, 1 - dying / gone if dead else [0.0, .45, .8, 1.0][stage], .5)
 	_heat = ease.call(_heat, 0.0 if dead else 1.0 if act == "open" else .7 if act == "strike" else .3 + .15 * stage, .4)
-	for q in [["phase", _phase], ["calm", _calm], ["full", _full], ["crest", _crest], ["gape", _gape], ["raw", _raw], ["heat", _heat]]: _m.set_shader_parameter(q[0], q[1])
-	for m: ShaderMaterial in [_rock, _m]: m.set_shader_parameter("ember", Vector4(_crest, 7, MID.z + 5, _gape * _heat * .4))
+	_lay()
 	var lit := lerpf(.12, 1, Fx.day); _mist.color = Color(.82 * lit, .84 * lit, .86 * lit, .4); lit = lerpf(.65, 1, Fx.day); _wind.color = Color(.42 * lit, .30 * lit, .24 * lit, .75)   # 自分では光らない。夜は、まわりと一緒に沈む
 	_mist.speed_scale = maxf(.3, 1 + .7 * sin(_phase * TAU + PI))
 	if not _inked and prepared() and (born > 1 or not asleep): _inked = true; _plate.render_target_update_mode = SubViewport.UPDATE_ONCE
