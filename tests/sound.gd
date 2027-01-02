@@ -210,8 +210,12 @@ func opening() -> void:
 	await fresh.call(); await stand(door); check(await real(func(): return m.player.stream != null), "近づくと読んでおく"); await stand(hall); await frames(3); check(alone.call() and m.opened() < .6, "出会うと、開始用の曲だけが頭から鳴る %.2f" % m.opened()); var play := m.player.get_stream_playback()
 	var late := [0.0]; check(await real(func(): late[0] = maxf(late[0], m.opened()); return m.opened() < 0), "終わる"); check(late[0] > o[1] - .5, "終わりまで鳴る %.2f" % late[0]); check(await real(fight), "戦いの曲へつながる"); check(m.player.get_stream_playback() == play and m.player.get_playback_position() > head - .05, "鳴らし直さずに続く")
 	# 途中で飛ばす
-	await fresh.call(); await stand(hall); await real(func(): return m.opened() > .5); m.join(); var end := m._end; check(end < 2.5 and absf(fmod(end + .001, o[2])) < .01 and end > m.opened(), "次の拍で移る %.3f" % end); m.join(); check(m._end <= end + o[2], "二度呼んでもよい")
-	check(await real(func(): return m.opened() < 0), "移る"); near_eq(m.player.get_playback_position(), head, .3, "小節の頭へ跳ぶ"); check(await real(fight), "飛ばしても、戦いの曲が鳴る"); m.join(); check(fight.call(), "終わったあとに呼んでも変わらない")
+	await fresh.call(); await stand(hall); await real(func(): return m.opened() > .5)
+	var low := func() -> float:
+		for i in 30: m.warn(.35); await process_frame
+		return m.dip
+	near_eq(await low.call(), Music.SHALLOW, .01, "前ぶれの間も、開始用の曲は浅くしか下がらない"); m.join(); var end := m._end; check(end < 2.5 and absf(fmod(end + .001, o[2])) < .01 and end > m.opened(), "次の拍で移る %.3f" % end); m.join(); check(m._end <= end + o[2], "二度呼んでもよい")
+	check(await real(func(): return m.opened() < 0), "移る"); near_eq(m.player.get_playback_position(), head, .3, "小節の頭へ跳ぶ"); check(await real(fight), "飛ばしても、戦いの曲が鳴る"); near_eq(await low.call(), .35, .01, "戦いの曲は、いつもの所まで下がる"); m.join(); check(fight.call(), "終わったあとに呼んでも変わらない")
 	# 倒さずに離れて、すぐ戻れば、鳴らし直さない。長く離れれば、場面なしでも、開始用の曲から
 	await stand(door); await secs(Music.AWAY + 1); await stand(hall); await frames(3); check(m.opened() < 0 and vol.call(0) == 1, "すぐ戻れば、戦いの曲の続き"); await stand(field); await secs(Music.AGAIN + 1); await stand(hall); await frames(3); check(alone.call(), "長く離れて戻れば、開始用の曲から")
 	# 鳴っている途中で出る

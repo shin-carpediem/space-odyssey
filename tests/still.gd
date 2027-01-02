@@ -83,12 +83,7 @@ func one(song: String) -> void:
 	# 倒さずに離れる: 曲が引けば、場所の音に戻る
 	await leave(song); await frames(5); await edge(song); await secs(Music.AWAY + 1); await steady(8); check(hush.call(), "離れると、曲が引く"); await back(song, free, mine, 1.05); await enter(song); check(await real(func(): return m.level > .9), "また出会えば鳴る"); await secs(8); check(s._room == "", "場所の音は引く")
 	# 倒してから、音が戻るまで
-	var dead := foe(song); slay(dead); check(await until(func(): return m.still() >= 0, 4), "曲が消える")
-	var early := false
-	for i in 1800:
-		if m.still() > 0: early = not old and (is_instance_valid(dead) or s.spells.rest > .05); break
-		await frames(1)
-	check(m.still() > 0 and not early, "倒れる音が終わってから、静かな間を数える"); await secs(1.5)
+	await down_(song, old); await secs(1.5)
 	var hushed := 0.0; var jump := 0.0; var was := out_bus()
 	for i in 300: if m.still() < Sound.PAUSE: await frames(1); hushed = maxf(hushed, out_bus())
 	check(hushed < .01, "間は、足音と響きだけ %.3f" % hushed); check(s._hall > .95, "部屋の響きは残る")
@@ -111,6 +106,19 @@ func one(song: String) -> void:
 	slay(foe(song)); await frames(20); await leave(song); windy(); await secs(7); check(m.level == 0 and out_bus() > .99 and outside() > .05, "倒してすぐ離れれば、外の音 %.3f" % outside())
 	await enter(song); await until(func(): return m.still() > 9, 40); check(out_bus() > .99 and s._room != "" and m.level == 0, "戻れば、場所の音")
 	await leave(song)
+	# 開始用の曲の途中で倒しても、静かな間に入るのは、倒れる音のあと
+	if old: return   # 番人は、音を立てずに崩れる
+	g.monsters._clock += Monsters.AGAIN + 1; await secs(6); await near_door(song); await enter(song); check(await real(func(): return foe(song) != null and m.opened() >= 0), "開始用の曲から始まる")
+	await down_(song, false); check(m.opened() < 0, "戦いの曲へは移らない"); await leave(song)
+
+# 倒す。曲、倒れる音、静かな間の順になるか
+func down_(song: String, old: bool) -> void:
+	var dead := foe(song); slay(dead); check(await until(func(): return m.still() >= 0, 4), "曲が消える")
+	var early := false
+	for i in 1800:
+		if m.still() > 0: early = not old and (is_instance_valid(dead) or s.spells.rest > .05); break
+		await frames(1)
+	check(m.still() > 0 and not early, "倒れる音が終わってから、静かな間を数える")
 
 func back(song: String, free: float, mine: Array, most := .95) -> void:
 	if song in Music.GUARD.values():
