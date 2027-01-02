@@ -1,9 +1,11 @@
 class_name Walker
 # 惑星の上を歩くプレイヤー。pos は world 座標(原点シフトの対象)。
-const EYE := 1.75
+static var EYE := 1.75
+const LOW := 1.75            # 天井の低い所で、いちばん下げた目の高さ。頭の上のすき間 (Footing.HEAD) より 25cm 下
 var pos := Vector3.ZERO
 var facing := Vector3.FORWARD
 var pitch := 0.0
+var tall := EYE              # いまの目の高さ。低い天井の下でだけ、EYE より下がる
 var vel := Vector3.ZERO      # 接平面方向
 var rise := 0.0              # 上向きの速さ
 var grounded := true
@@ -19,7 +21,7 @@ func place(at: Vector3, face: Vector3) -> void:
 	halt()
 
 func halt() -> void:
-	pitch = 0; vel = Vector3.ZERO; rise = 0; grip = Vector3.ZERO; lean = Vector3.ZERO; _slip = Vector3.ZERO; _asked = Vector3.INF
+	pitch = 0; vel = Vector3.ZERO; rise = 0; grip = Vector3.ZERO; lean = Vector3.ZERO; _slip = Vector3.ZERO; _asked = Vector3.INF; tall = EYE
 
 func look(mouse: Vector2) -> void:
 	pitch = clampf(pitch - mouse.y * .0025, -1.45, 1.45)
@@ -47,7 +49,7 @@ func step(p: Planet, mouse: Vector2, move: Vector2, run: bool, dt: float) -> flo
 		soft = false
 		rad = floor_r; rise = 0; grounded = true
 	else: grounded = false
-	pos = p.position + p.push_out(up * rad, .6)
+	pos = p.position + p.push_out(up * rad, .6); tall = lerpf(tall, EYE, 1 - exp(-4 * dt))
 	return impact
 
 # 縁の真上や、出っぱりのきわで、位置の丸めのために岩の中と出たときの、すぐそばの空いた所。なければ ZERO
@@ -92,12 +94,20 @@ func _climb(p: Planet, crags: Footing, lp: Vector3, run: bool, dt: float) -> flo
 	else: soft = false
 	_slip = _slope(up * foot, ground) if shut and grounded and not grip else Vector3.ZERO
 	pos = p.position + p.push_out(up * foot, .6)
-	var head := pos - p.position + up * (EYE - .08)   # 歩く揺れで、いちばん下がった目
+	_stoop(pos - p.position, crags, ground, dt); var head := pos - p.position + up * (tall - .08)   # 歩く揺れで、いちばん下がった目
 	var tall := up * .16; var clear := func(at: Vector3, far: float) -> Vector3: return crags.room(crags.room(at, far) + tall, far) - tall   # 揺れの底と上の、両方の高さで離れる
 	var inside := func(to_: Vector3) -> bool: return crags.under((head + to_).normalized(), (head + to_).length()) > (head + to_).length()
 	var want: Vector3 = clear.call(head, .5) - head; var held := lean; lean = lean.lerp(want, 1 - exp(-14 * dt))
 	if not clear.call(head + lean, .3).is_equal_approx(head + lean) or crags.sight(head, head + lean, .2) != head + lean: lean = held if inside.call(want) and not inside.call(held) else want   # 間に合わなければ、すぐに離れる。頭がちょうど岩の面に触れたコマでは、よける先が岩の中になることがある。その時は動かない
 	return impact
+
+# 天井が低ければ、目を下げる。少し先の天井も見て、着く前に下げはじめる。体の当たりは変えない
+func _stoop(at: Vector3, crags: Footing, ground: Callable, dt: float) -> void:
+	var up := at.normalized(); var free := func(foot: Vector3) -> float: return clampf(crags.reach(foot + up, up, EYE) + .75, LOW, EYE)
+	var most: float = free.call(at); var want := most
+	for s: float in [.12, .25]:
+		var d := (at + vel * s).normalized(); var h: float = ground.call(d, at.length()); if absf(h - at.length()) < STEP: want = minf(want, free.call(d * h))
+	tall = minf(lerpf(tall, want, 1 - exp(-(14.0 if want < tall else 4.0) * dt)), most)
 
 # --- 閉じた場所の中 --- 壁は登れない (Planet.sealed)。歩ける坂と STEP までの段だけを上り、壁に当たれば、沿って滑る。狭い通路で壁を登ると、すぐ天井につかえ、張り出しを外へ伝う動き (Footing._around) が、入口の方へ戻しつづけるため
 const STEP := 1.2; const STEEP := .25 * 1.26; const SLIDE := 6.0   # ひとりでに上がれる段の高さ。これより高い段は、上がれない / 立っていられる、いちばん急な坂の、25cm ごとの上がり (およそ 51 度。Footing.stride の、歩ける坂と同じ) / 急な面を滑り落ちる速さ
@@ -133,4 +143,4 @@ static func sway() -> float: return clock.call() * .011
 func eye(p: Planet) -> Transform3D:
 	var up := (pos - p.position).normalized()
 	var bob := sin(sway()) * .05 * clampf(vel.length() / 7, 0, 1.5) * float(grounded)
-	return Transform3D(Basis.looking_at(facing.slide(up).normalized(), up) * Basis(Vector3.RIGHT, pitch), pos + up * (EYE + bob) + lean)
+	return Transform3D(Basis.looking_at(facing.slide(up).normalized(), up) * Basis(Vector3.RIGHT, pitch), pos + up * (tall + bob) + lean)
