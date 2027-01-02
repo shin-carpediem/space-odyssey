@@ -63,7 +63,7 @@ func run() -> void:
 	for k: String in Monsters.roaming() + [Monsters.VAST] + Haunts.FORMS.keys(): check((Monsters.steps(k).size() + 2) * Prewarm.EACH < Monsters.AHEAD, k + " の支度は、出る前に終わる")
 	g.set_process(true); await land(planet("地球"), meadow(planet("地球"), Planet.latlon(50, 60))); var foot := (g.walker.pos - planet("地球").position).normalized(); var last := [""]
 	check(await until(func(): var l := Monsters._loose(planet("地球"), foot); var same: bool = not l.is_empty() and l[0][0].count(" ") >= 2 and planet("地球").pending.is_empty() and planet("地球").done.is_empty() and planet("地球").stumps._wanted.is_empty() and planet("地球").stumps._making == null; last[0] = l[0][0] if same else ""; return same, 30), "近くに木と岩が並ぶ")
-	mo.wait = Monsters.AHEAD - 1; await frames(3); var k := mo.ripe
+	mo.wait = Monsters.AHEAD - 1; await until(func(): return mo.ripe != "", 5); var k := mo.ripe   # 規格外の巨体なら、居場所を探す間、何コマか空のまま
 	check(k != "", "少し前に選んでおく"); eq(mo._need.slice(-2).map(func(q): return q[0]), [last[0], last[0] + " 折れた形"], "倒される木と岩も、丸ごとと折れた形を支度する"); var cut := Node3D.new(); mo._need.back()[1].call(cut); check(cut.get_child_count() > 0, "折れた形ができている"); cut.free()
 	mo.wait = 0; await until(func(): return not mo.list.is_empty() or mo.ripe != k, 3)
 	check(mo.list.is_empty() or (mo.list[0].form if mo.list[0].form != "" else mo.list[0].kind) == k, "選んだものが出る")
