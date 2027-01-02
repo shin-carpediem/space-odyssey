@@ -199,6 +199,7 @@ func music() -> void:
 # 開始用の曲: 出会うと鳴り、どこで切れても、二重に鳴らず、止まったままにもならず、戦いの曲の小節の頭へつながる
 func opening() -> void:
 	title = "開始用の曲"; var m: Music = g.sound.music; eq(Music.opening(""), 0.0, "ない場所では 0"); eq(m.opened(), -1.0); m.join(); eq(m.opened(), -1.0, "鳴っていない時に呼んでも変わらない"); var mo := g.monsters
+	var clock := Music.clock; eq([.02, 1.8e13, -.001, 3.0].map(func(v: float) -> float: Music.clock = (func() -> float: return v); return Music.since()), [.02, 0.0, 0.0, 3.0], "ブラウザがまれに返す、あり得ない秒は数えない"); Music.clock = clock
 	var n: Node3D = earth.ruins[range(3).filter(func(q): return Monsters.guard(earth, q) == "氷晶兵")[0]]; var hall := n.position + n.basis.z * 27; var door := n.position + n.basis.z * (Planet.HALL + 34); var field := meadow(earth, Planet.latlon(50, 60))
 	for k in Music.OPENING: var q: Array = Music.OPENING[k]; var file: AudioStreamOggVorbis = load("res://sound/song_%s_open.ogg" % k); check(not file.loop and file.get_length() > 1 + q[0] + q[1] + .5, "戦いの曲と重なる所まである %.2f" % file.get_length()); check(fmod(q[1], q[2]) == 0 and fmod(q[0], q[2]) == 0, "拍で始まり、拍で終わる")
 	var o: Array = Music.OPENING.ice; var head: float = 1 + o[0] + o[1]; var vol := func(i: int) -> float: return db_to_linear((m.player.stream as AudioStreamSynchronized).get_sync_stream_volume(i))
@@ -208,6 +209,9 @@ func opening() -> void:
 	# 最後まで鳴れば、自動でつながる。同じ目盛りの上なので、鳴っている所は飛ばない
 	await fresh.call(); await stand(door); check(await real(func(): return m.player.stream != null), "近づくと読んでおく"); await stand(hall); await frames(3); check(alone.call() and m.opened() < .6, "出会うと、開始用の曲だけが頭から鳴る %.2f" % m.opened()); var play := m.player.get_stream_playback()
 	var late := [0.0]; check(await real(func(): late[0] = maxf(late[0], m.opened()); return m.opened() < 0), "終わる"); check(late[0] > o[1] - .5, "終わりまで鳴る %.2f" % late[0]); check(await real(fight), "戦いの曲へつながる"); check(m.player.get_stream_playback() == play and m.player.get_playback_position() > head - .05, "鳴らし直さずに続く")
+	# 出会ってからずっと、桁のあふれた秒が返っても、開始用の曲は切れない
+	await fresh.call(); await stand(door); await real(func(): return m.player.stream != null); Music.clock = func() -> float: return 1.8e13
+	await stand(hall); await frames(3); check(alone.call() and m.opened() < .6, "桁があふれても、開始用の曲から鳴る %.2f" % m.opened()); await real(func(): return m.opened() > 1 or m.opened() < 0); check(alone.call(), "途中で戦いの曲へ飛ばない %.2f" % m.opened()); Music.clock = clock
 	# 途中で飛ばす
 	await fresh.call(); await stand(hall); await real(func(): return m.opened() > .5)
 	m.join(); var end := m._end; check(end < 2.5 and absf(fmod(end + .001, o[2])) < .01 and end > m.opened(), "次の拍で移る %.3f" % end); m.join(); check(m._end <= end + o[2], "二度呼んでもよい")
