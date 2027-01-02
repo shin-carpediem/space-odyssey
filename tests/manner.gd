@@ -14,7 +14,7 @@ func sizes() -> void:
 	for q in k: var f := Beasts.body(q, here(), g.walker.facing); check(f.giant() == (q not in Monsters.WARDS) and f.towering() == (q in [Monsters.BOSS, Monsters.VAST]) and is_equal_approx(f.big(), Monsters.KINDS[q][4] * Monsters.GROW[q]), "倍率を変えても、巨体かどうかは変わらない " + q); f.free()
 
 func strolling(k: String, base: Vector3) -> void:
-	title = "歩いては立ち止まる " + k; var f := await put(k, base, 95); f.mood = 1e9; f.slam = 1e9
+	title = "歩いては立ち止まる " + k; var f := await put(k, base, 95); f.slam = 1e9
 	var walked := 0.0; var paused := 0.0; var bowed := 0.0; var near := 1e9; var step := 0.0; var was := f.pos
 	for i in 60 * 60:
 		await frames(1); near = minf(near, (f.pos - here()).slide(here().normalized()).length())
