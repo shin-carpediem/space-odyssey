@@ -6,7 +6,7 @@ class_name Ward extends Monsters.Foe
 const LIFE := 2600.0; const PART := LIFE / 3   # 三段に分ける
 const RECOIL := 2.5; const WARN := 1.9; const OPEN := 3.4; const REACH := 2.5   # のけぞり / 大技の前ぶれ / 隙 の秒数。大技が当たる半径
 const FALL := 4.2; const LINES := .75   # 崩れ落ちるまでの秒 / 番人がいるあいだの、壁の光の筋の明るさ
-const TELL := {"sentinel": "scrape", "prism": "rime", "orb": "creak"}   # 前ぶれの音
+const TELL := {"sentinel": ["scrape", 3.0], "prism": ["rime", 1.1], "orb": ["creak", 4.0]}   # 前ぶれの音と、その強さ
 const KIND := {"sentinel": 0, "prism": 1, "orb": 2}; const CHIP := {"sentinel": Color(.44, .39, .33), "prism": Color(.36, .55, .64), "orb": Color(.34, .35, .38)}   # 姿と、砕けて飛ぶかけらの色
 
 var g: Game; var p: Planet; var ruin: Node3D
@@ -127,7 +127,7 @@ func _shine(heat: float, lines: float, fall: float) -> void:
 
 # --- 大技 --- 前ぶれの光る裂け目が床を走り、そのとおりの所から突き上がる (鋼の番人は、天井から刃が降る)。裂け目のあいだに立てばよい。場所はどれも石室の座標
 func _warn(me: Vector3) -> void:
-	g.sound.spells.hit(TELL[row[1]], heart(), p); act = "warn"; left = WARN; held = 0; moves += 1; _spots = []; _clear_sign(); var to := ruin.basis.inverse()
+	g.sound.spells.warn(TELL[row[1]][0], heart(), p, TELL[row[1]][1]); act = "warn"; left = WARN; held = 0; moves += 1; _spots = []; _clear_sign(); var to := ruin.basis.inverse()
 	var a := to * (pos - home); a.y = Crypt.FLOOR; var b := to * (me - home); b.y = a.y; var d := b - a; var far := d.length(); d = d.normalized() if far > .5 else Vector3.BACK; var lines := []
 	match row[1]:
 		"sentinel":   # 番人の足もとから、扇に五本

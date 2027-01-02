@@ -52,7 +52,7 @@ func enter(what: String) -> void:
 	_gave = Vector3.ZERO
 	match what:
 		"wake": p.rang.emit("heave", back * Vector3.ZERO, .5, .6)
-		"warn": _turn += 1; warn_sec = 3.0 - .25 * stage; _hit_ = false; p.rang.emit("chime", back * CORE, .7, .5 if _turn % 2 else .75)
+		"warn": _turn += 1; warn_sec = 3.0 - .25 * stage; _hit_ = false; if g: g.sound.spells.warn("chime", back * CORE, p, 1.0, .5 if _turn % 2 else .75)
 		"strike": strike_sec = FALL + .9 if _turn % 2 else LANE / RUN + .3
 		"open", "": _mark(0); ghost.hide()
 func _mark(k: float) -> void:
