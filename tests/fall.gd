@@ -5,6 +5,16 @@ func run() -> void:
 	for k: String in ["懸層岩", Monsters.VAST, "石番兵"]: await crumbles(k, 600 if k == Monsters.VAST else 110)
 	title = "地面の下"; var low := await foe("石番兵", 60); low.position -= low.pos.normalized() * 1000; check(Fall.make(earth, low, Color.GRAY) == null and piles().is_empty(), "見える所がない体は、塊を作らない"); g.monsters.clear(); await frames(2)
 	title = "鉱脈蛇"; var f := await foe("鉱脈蛇", 170); g.monsters._hit(f, 1e9); Engine.time_scale = 1; check(piles().is_empty(), "自分の節ばらけ方で崩れる"); g.monsters.clear()
+	await lies_down()
+
+# 捲土は砕けず、端から順に伏せて草原に戻る。割れ石は出ず、伏せきるまで体が消えない
+func lies_down() -> void:
+	title = "捲土"; var l: PeelSheet.Land = load("res://tests/peel.gd").roomy(earth, spot); if not l: check(false, "出られる所がある"); return
+	await fly_at(earth, l.up, 40); await stand(l.at(0, 300, 0)); await settled(earth); l.fill(1 << 30)
+	var f: Peel = g.monsters.spawn(earth, Peel.KIND, l.up * l.base, l.fwd); f.settle(l); f.slam = 1e9; check(await until(func(): return f.act == "go", 9), "立ち上がる")
+	g.monsters._hit(f, 1e9); check(f.dying >= 0, "倒れる"); var stones := 0; var gone := 0; var seen := 0; var low := 0.0
+	while is_instance_valid(f) and f.dying < Peel.DOWN - .2: stones += piles().size(); gone += int(not f.is_visible_in_tree() or not f.sheet.is_visible_in_tree()); seen += 1; low = f.sheet.low; await frames(1)
+	check(seen > 60 and low > .9, "伏せきるまで見た (%d コマ、%.2f)" % [seen, low]); eq(stones, 0, "割れ石は出ない"); eq(gone, 0, "体は途中で消えない"); g.monsters.clear()
 
 func piles() -> Array: return earth.get_children().filter(func(n): return n is Fall and not n.is_queued_for_deletion())
 func crumbles(k: String, far: float) -> void:
