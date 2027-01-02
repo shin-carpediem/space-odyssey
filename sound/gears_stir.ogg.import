@@ -15,5 +15,5 @@ dest_files=["res://.godot/imported/gears_stir.ogg-c37af41f7d45fa795a0e35d8463f00
 loop=true
 loop_offset=1.0
 bpm=60.0
-beat_count=73
+beat_count=61
 bar_beats=4

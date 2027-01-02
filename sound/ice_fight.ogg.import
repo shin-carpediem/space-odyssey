@@ -15,5 +15,5 @@ dest_files=["res://.godot/imported/ice_fight.ogg-f1ab2f49bec95c53aa16f2d990cdca9
 loop=true
 loop_offset=1.0
 bpm=60.0
-beat_count=73
+beat_count=61
 bar_beats=4
