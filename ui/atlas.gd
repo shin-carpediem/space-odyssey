@@ -153,11 +153,12 @@ func _me() -> Vector2:
 	var all := get_rect().grow(-16); var me := _put(_here()).clamp(all.position, all.end)   # 外海の鳥の背では、地図のふちに
 	for again in 3: for q: Vector2 in _spots: if q.distance_to(me) < 17 * _z(): me = q + ((me - q).normalized() if me.distance_to(q) > .5 else Vector2.DOWN) * 17.5 * _z()
 	return me
-func _big() -> Rect2:   # 選んだ印の、大きな名の場所。上、下、右、左のうち、ほかの印をいちばん隠さない側
+func _big() -> Rect2:   # 選んだ印の、大きな名の場所。上、下、右、左のうち、ほかの印をいちばん隠さず、ボタンにかからない側
+	var shut := Rect2(_shut_button(), Vector2.ZERO).grow(_shut_button().y * .7)
 	var q: Vector2 = _spots[pick]; var w: float = g.hud.width(marks[pick][1], 22) + 24; var best := Rect2(); var least := INF; var all := _spots + [_me()]; var room := Rect2(6, 6, size.x - 12, size.y - (12 if _room() else 76))
 	for o: Vector2 in [Vector2(-w / 2, -56), Vector2(-w / 2, 24), Vector2(26, -16), Vector2(-26 - w, -16)]:
 		var up := Hud.lift(marks[pick][1], 22); var b := Rect2(q + o - Vector2(0, up if o.y < 0 else 0.0), Vector2(w, 32 + up)); b.position.x = clampf(b.position.x, room.position.x, room.end.x - w) if absf(o.y) > 20 else b.position.x
-		var hid := float(all.filter(func(m: Vector2) -> bool: return b.grow(4).has_point(m)).size()) + (0 if room.encloses(b) else 100); if hid < least: least = hid; best = b
+		var hid := float(all.filter(func(m: Vector2) -> bool: return b.grow(4).has_point(m)).size()) + (0 if room.encloses(b) else 100) + (100 if Controls.touch and b.intersects(_go_button()) or b.intersects(shut) else 0); if hid < least: least = hid; best = b
 	return best
 func _wide(i: int) -> float: return 1.3 if marks[i][0] == Kind.CITY else 1.0   # 街の点は、少し大きい
 var _tags := {}              # いま出している街の名の場所
