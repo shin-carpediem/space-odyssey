@@ -55,6 +55,8 @@ func enter(what: String) -> void:
 		"warn": _turn += 1; warn_sec = 3.0 - .25 * stage; _hit_ = false; if g: g.sound.spells.warn("chime", back * CORE, p, 1.0, .5 if _turn % 2 else .75)
 		"strike": strike_sec = FALL + .9 if _turn % 2 else LANE / RUN + .3
 		"open", "": _mark(0); ghost.hide()
+# 枠の線の進み。幕が落ちきる時、走る幕なら道のまん中を通る時に、線もまん中に着く
+func _near_hit() -> float: return clampf((t + (warn_sec if act == "strike" else 0.0)) / (warn_sec + (FALL if _turn % 2 else LANE / 2 / RUN)), .02, 1)
 func _mark(k: float) -> void:
 	var w := p.lumen.water; if w == null: return
 	var v := veil.transform * _mid; w.set_shader_parameter("warn_at", Vector4(v.x, v.y, v.z, 0)); var d := veil.transform.basis * Vector3(cos(_face), 0, -sin(_face)); w.set_shader_parameter("warn", Vector4(_half.x, _half.y, atan2(-d.z, d.x), k))
@@ -92,8 +94,8 @@ func pose(me: Vector3, dt: float) -> void:
 	if asleep and dying < 0: want = [sin(_clock * .13) * .3 - .4, 0.0, 2.0, 0.0, .28, 0.0]
 	else: match act:
 		"wake": want[0] = lerpf(-1, .8, smoothstep(0, wake_sec, t)); want[4] = smoothstep(0, wake_sec * .6, t)
-		"warn": _aim(l); want[1] = .55 if _turn % 2 else 0.0; want[0] = lerpf(.9, -.5, t / warn_sec); _mark(clampf(t / warn_sec, .02, 1)); _ghost(t / warn_sec, l)
-		"strike": want[0] = -.5; want[1] = .55 if _turn % 2 else 0.0; want[4] = .7; _mark(1.0 if t < (FALL if _turn % 2 else LANE / RUN) else 0.0); _ghost(1 + t / strike_sec, l)
+		"warn": _aim(l); want[1] = .55 if _turn % 2 else 0.0; want[0] = lerpf(.9, -.5, t / warn_sec); _mark(_near_hit()); _ghost(t / warn_sec, l)
+		"strike": want[0] = -.5; want[1] = .55 if _turn % 2 else 0.0; want[4] = .7; _mark(_near_hit() if t < (FALL if _turn % 2 else LANE / RUN) else 0.0); _ghost(1 + t / strike_sec, l)
 		"open": want[0] = mid; want[3] = smoothstep(.5, 1.1, t) * smoothstep(open_sec, open_sec - .7, t)
 	if dying >= 0: var k := dying / gone; want = [lerpf(-1.05, 1.05, smoothstep(.08, .72, k)), 0.0, 60.0, 0.0, 1 - smoothstep(.78, .98, k), .35 * smoothstep(.55, .72, k)]
 	var by := 1 - exp(-(3.0 if dying < 0 else 8.0) * dt); _sweep = lerpf(_sweep, want[0], by); _lie = lerpf(_lie, want[1], by); _tail = lerpf(_tail, want[2], by); _core = lerpf(_core, want[3], by * 1.5); _glow = lerpf(_glow, want[4], by); _keep = lerpf(_keep, want[5], by)
