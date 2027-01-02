@@ -1,6 +1,6 @@
 @tool
 extends EditorPlugin
-# Web に書き出すたびに、先に組み立てる描き方の表 (web/first.gz) を隣に置く。手で書き出しても、確認用でも、公開でも、忘れずに入る (README の「読み込みを縮める仕掛け」)
+# Web に書き出すたびに、先に組み立てる描き方の表 (web/first.gz) を隣に置く。手で書き出しても、確認用でも、公開でも、忘れずに入る (docs/web.md)
 class Table extends EditorExportPlugin:
 	func _get_name() -> String: return "first"
 	func _export_begin(features: PackedStringArray, _debug: bool, path: String, _flags: int) -> void:
