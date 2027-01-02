@@ -46,6 +46,10 @@ func run() -> void:
 	check(g.cam.get_node("warm_assault").get_children().any(func(n): return n is CPUParticles3D and n.mesh.material is ShaderMaterial and n.mesh.material.shader == dirt.mesh.surface_get_material(0).shader), "一撃の土くれの岩は、攻めの支度が粒で描いておく"); dirt.free()
 	var clad := func(): var n := Monsters.sculpt("懸層岩"); var bit := Shape.speck(QuadMesh.new()); bit.material_override = Shape.shader("ice"); n.add_child(bit); return n
 	eq(Prewarm.steps(clad).size(), Prewarm.steps(Monsters.sculpt.bind("懸層岩")).size() + 3, "体に付いた飾りの分も拾う")
+	for make: Callable in [Peel.timber.bind(planet("地球")), Volley.debris]:
+		for s in Prewarm.steps(make): var at := Node3D.new(); s[1].call(at); check(Prewarm._drawn(at).filter(func(n): return n.layers).all(func(n): return n.custom_aabb.has_surface()), "束の見本にも大きさがあり、本当に描かれる"); at.free()
+	var face := Node3D.new(); Prewarm.steps(Peel.sample).filter(func(s): return s[0].ends_with(" 色"))[0][1].call(face); var on := Prewarm._drawn(face).filter(func(n): return n.layers)
+	check(on.size() > 1 and on.all(func(n): return n.material_override.shader == on[0].material_override.shader), "同じ文の写しは、一つを使い回す"); face.free()
 	title = "影の描き方が変わる時"
 	var sun := g.heavens.sun; var mode := sun.directional_shadow_mode; var far := sun.directional_shadow_max_distance; g.prewarm._done["前の影"] = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; Controls.touch = true; g._fit_scale(); Controls.touch = false
 	check(not g.prewarm._done.has("前の影"), "スマホの影に切りかわったら、支度をやり直す"); sun.directional_shadow_mode = mode; sun.directional_shadow_max_distance = far
@@ -57,6 +61,11 @@ func run() -> void:
 		for m: Mesh in [Fx._keep("crumb", Clods._crumb), Fx._keep("clod", Clods._clod)]: var q := MeshInstance3D.new(); q.mesh = m; q.material_override = Shape.shader("clod"); n.add_child(q)
 		return n
 	var mixed := Node3D.new(); Prewarm.steps(two).back()[1].call(mixed); check(Prewarm._drawn(mixed).filter(func(n): return n.layers).size() == 2 and Prewarm.steps(two).size() == 3, "頂点の並びが違えば、同じ描き方でも両方を描く"); mixed.free()
+	var apart := Prewarm.new(); apart._wait = 0; apart.also([["並びの違う二つ", func(to: Node3D): to.add_child(two.call())]]); while not apart._root: apart.tick(g.cam, false, true, dt); await process_frame
+	check(apart._more.size() == 1 and not apart._done.has("並びの違う二つ"), "並びの違う物は、コマを分けて一つずつ描く"); for i in Prewarm.APART + 1: apart.tick(g.cam, false, true, dt)
+	check(apart._more.is_empty() and apart._done.has("並びの違う二つ"), "みな描いてから、済んだことにする"); apart._root.free()
+	apart = Prewarm.new(); var both := Prewarm.steps(two); apart._skip(both); eq(both.filter(func(s): return not apart._done.has(s[0])).map(func(s): return s[0].get_slice(" ", s[0].get_slice_count(" ") - 1)).filter(func(k): return k == "色"), [], "裏で組み立てるなら、色の分は省く"); check(not apart.ready(both), "奥行きと一緒に描く分は残る")
+	apart._done.clear(); apart._skip(Volley.steps().filter(func(s): return s[0].ends_with(" 色"))); check(apart._done.is_empty(), "色の分しかない物は、省かない")
 	check(not with.call("霜鉱蛇", "%x" % Shape.shader("bits").shader.code.hash()).is_empty(), "土地の姿は、体に付くものも支度する")
 	title = "次に出る種類"
 	var mo := g.monsters

@@ -43,11 +43,16 @@ func share() -> void:
 		mo.ripe = ""; mo._plan = null; for i in 4000: if mo.ripe == "": mo._ripen(earth, up)
 		return mo.ripe
 	for i in 24: var k: String = pick.call(); n[k] = n.get(k, 0) + 1
-	check(n.get(Peel.KIND, 0) > 3 and n.get(Monsters.VAST, 0) > 3 and n.size() == 2, "山の巨体の出番を、半分ずつ分け合う %s" % n); mo.turf = 1; pick.call()
+	check(n.get(Peel.KIND, 0) > 3 and n.get(Monsters.VAST, 0) > 3 and n.size() == 2, "山の巨体の出番を、半分ずつ分け合う %s" % n); mo.turf = 1
+	var line: Array = g.prewarm._side; g.prewarm._side = [["洞窟", func(_to: Node3D): pass]]; pick.call(); var side: Array = g.prewarm._side.map(func(s): return s[0]); var want: Array = mo._need.map(func(s): return s[0]).filter(func(k): return not g.prewarm._done.has(k))
+	check(not want.is_empty() and side.slice(0, want.size()) == want and side.back() == "洞窟", "捲土の支度は、先に並んだ場所の分より前に出る"); g.prewarm._side = line
 	for k: String in Monsters.GREAT: mo.list.assign([Monsters.Foe.new(k, Vector3.UP, Vector3.RIGHT) if k != Peel.KIND else Peel.new(up, Vector3.RIGHT)]); check(pick.call() not in Monsters.GREAT, k + " がいる間は、もう一体の特別に大きいものは選ばない"); mo.list[0].free(); mo.list.clear()
 	var nowhere := func() -> void: mo._plan = Peel.Survey.new(earth, ocean(earth)); while not mo._plan.step(): pass
 	mo.rare = 0; nowhere.call(); mo.ripe = ""; mo._ripen(earth, up); mo.ripe = ""; mo._ripen(earth, up); check(mo.ripe not in ["", Monsters.VAST], "捲土の居場所がなくて山に替えたあと、次の出番は、また抽選で決まる (%s)" % mo.ripe)
-	nowhere.call(); mo.ripe = Peel.KIND; mo.late = null; mo.wait = -1; mo._come(earth, ocean(earth)); check(mo.ripe != Peel.KIND, "支度の間に人が動いて居場所がなくなれば、ほかの相手を選び直す"); mo.wait = 1e9; mo.late = null
+	nowhere.call(); mo.ripe = Peel.KIND; mo.late = null; mo.wait = -1; mo._come(earth, ocean(earth)); check(mo.ripe != Peel.KIND, "支度の間に人が動いて居場所がなくなれば、ほかの相手を選び直す")
+	mo.ripe = ""; mo._plan = null; mo.rare = 1; mo.turf = 1; while mo.ripe == "": mo._ripen(earth, up)
+	mo.late = null; mo._need = [["まだの支度", Callable()]]; mo.wait = -1; var due := func() -> bool: return range(4000).any(func(_i: int) -> bool: return mo._come(earth, up))
+	check(mo.ripe == Peel.KIND and not due.call(), "描き方の支度が済むまで、現れない"); mo.wait = -Peel.LATE - 1; check(due.call(), "支度がいつまでも済まなくても、いつかは出る"); mo.wait = -1; g.prewarm._done["まだの支度"] = true; check(due.call(), "支度が済めば、現れる"); mo.wait = 1e9; mo.late = null
 	mo.rare = 0; mo.turf = .5; mo.ripe = ""; mo._plan = null
 
 func raise(far := 300.0) -> Peel:
