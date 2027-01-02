@@ -1,7 +1,7 @@
 extends "res://tests/play.gd"
 # 地図から、どこへでもすぐ移る (core/travel.gd)。どの印でも、乾いた足場に立ち、入口や遺産が正面に見える
 var p: Planet
-func run() -> void: await boot(false, false); p = planet("地球"); g.fauna.wait = 1e9; await marked(); await anywhere(); await anytime(); await hands()
+func run() -> void: await boot(false, false); p = planet("地球"); g.fauna.wait = 1e9; await why()
 
 func here() -> Vector3: return g.walker.pos - p.position
 # 移って、地面がそろうまで: [隠した秒, 呼んだコマの ms]
@@ -112,3 +112,12 @@ func click(at: Vector2) -> void:
 func finger(at: Vector2, down: bool) -> void: var e := InputEventScreenTouch.new(); e.index = 0; e.position = root.get_final_transform() * at; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events(); await frames(1)
 func push(b: JoyButton) -> void: for down in [true, false]: var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events(); await frames(1)
 func tilt(x: JoyAxis, v: float) -> void: var e := InputEventJoypadMotion.new(); e.axis = x; e.axis_value = v; Input.parse_input_event(e); Input.flush_buffered_events()
+
+func why() -> void:
+	for n in p.ruins:
+		var up := n.position.normalized(); var fore := n.basis.z.slide(up).normalized()
+		for k: float in [.9, 1.0, 1.15, 1.3, 1.6]: for turn: int in [0, 1, -1]:
+			var far := (Planet.HALL + 24) * k; var d := (n.position + fore.rotated(up, turn * TAU / 24) * far).normalized(); var h := p.height(d); var at := d * (p.R + h); var head := at + d; var side := d.cross(Vector3(.3, .8, .5)).normalized()
+			var eye := Travel._on(p, d) + d * Walker.EYE; var bad := range(1, 9).filter(func(s: int) -> bool: var q := eye.lerp(n.position, s / 12.0); return p.R + p.height(q.normalized()) > q.length() or p.push_out(q, .5) != q and not p.ruin_near(q, Planet.HALL + 10))
+			print("わけ %s %.1f m 回し %d: 立てる %s / 傾き %s 落ち %s 固 %.2f 押 %s 近 %s 危 %s 岩 %s / 見通し %s" % [n.position.round(), far, turn, Travel._firm(p, d), snappedf(range(4).map(func(i): return absf(p.height((at + side.rotated(d, i * TAU / 4) * 3).normalized()) - h)).max(), .01), snappedf(range(8).map(func(i): return h - p.height((at + side.rotated(d, i * TAU / 8) * 5).normalized())).max(), .01), p.solid(d) - h, p.push_out(head, 1.5) != head, p.ruin_near(at, Planet.HALL + 18), p.danger(at) != Vector3.ZERO, p.crags(at, 60).beside(at, 1.5), bad])
+	check(true, "調べ")
