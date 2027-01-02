@@ -6,17 +6,18 @@ var _p: Planet; var _at: PackedVector3Array = []; var _go: PackedVector3Array = 
 var _t := 0.0; var _pull: float; var _n := 0; var _dust: MultiMeshInstance3D; var _last := 0.0
 
 static func make(p: Planet, f: Monsters.Foe, chip: Color) -> Fall:
-	var n := Fall.new(); n._p = p; var vast := f.kind == Monsters.VAST; n._build(f, 130 if f.towering() else 90 if f.giant() else 30)
+	var n := Fall.new(); n._p = p; var vast := f.kind == Monsters.VAST
+	if not n._build(f, 130 if f.towering() else 90 if f.giant() else 30): n.free(); return null   # 体が全部、地面の下にある
 	n.material_override = Shape.shader("rubble", {"tint": chip, "ember": Color.BLACK if vast else Color(f.row[3]) * .5, "soil": float(vast), "turf": Vector3(.15, .15, .125)})
 	p.add_child(n); return n
 
-func _build(f: Monsters.Foe, many: int) -> void:
+func _build(f: Monsters.Foe, many: int) -> bool:
 	var up := f.pos.normalized(); var mi: MeshInstance3D = f.find_children("*", "MeshInstance3D", true, false)[0]; var v: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var to := f.transform * (f.global_transform.affine_inverse() * mi.global_transform); var ground := _p.R + _p.ground(up); var spots: Array[Vector3] = []; var high := 0.0; var wide := 0.0
 	for i in many * 12:   # 地面より上に出ている所だけ
 		var q := to * v[randi() % v.size()]; var h := q.length() - _p.R - _p.ground(q.normalized())
 		if h > 0: spots.append(q); high = maxf(high, q.dot(up) - ground); wide = maxf(wide, q.slide(up).distance_to(f.pos.slide(up)))
-	if spots.is_empty(): set_process(false); queue_free(); return
+	if spots.is_empty(): return false
 	spots = spots.filter(func(q): return q.slide(up).distance_to(f.pos.slide(up)) < high * 1.3) if f.towering() else spots; wide = minf(wide, high * 1.3)   # 山の巨体の、地面に続く低い裾は、塊にしない
 	var mass := pow(wide * wide * maxf(high, 1), 1 / 3.0) * (.7 if f.towering() else 1.0); var sec := clampf(.4 + sqrt(high / 9.8) * .28, .5, 1.9); _pull = 2 * high / (sec * sec)   # どの大きさでも、崩れきるまでの秒はあまり変えない
 	multimesh = MultiMesh.new(); multimesh.transform_format = MultiMesh.TRANSFORM_3D; multimesh.use_colors = true; multimesh.use_custom_data = true; multimesh.mesh = Shape.stone(); multimesh.instance_count = many   # 粒と同じ並び。描き方を新しく作らずに済む
@@ -33,6 +34,7 @@ func _build(f: Monsters.Foe, many: int) -> void:
 	for i in puffs:   # 塊が落ちてくる頃に、裾から外へ
 		var side := face * Vector3.RIGHT.rotated(Vector3.UP, i * 2.39996); var d := (f.pos + side * wide * randf_range(.2, .8)).normalized()
 		_dust.multimesh.set_instance_transform(i, Transform3D(Basis(side * mass * randf_range(.3, .8), up * mass * randf_range(.08, .25), face.z * mass * randf_range(.2, .4)), d * (_p.R + _p.ground(d)))); _dust.multimesh.set_instance_custom_data(i, Color(HIDE + sec * randf_range(.35, 1.0), randf(), 0, 0))
+	return true
 
 func _process(dt: float) -> void:
 	_t += dt; _n += 1; _dust.material_override.set_shader_parameter("age", _t); var sink := clampf((_t - _last - STAY) / SINK, 0, 1)
