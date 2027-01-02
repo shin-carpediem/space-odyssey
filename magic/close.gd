@@ -161,7 +161,7 @@ func thread(n: Nook) -> void:
 	for i in 420:   # 床と壁ぎわの湿り気が、粒になって浮き、手もとへ集まる
 		var from := Vector3(randf_range(-1, 7), -down + randf() * randf() * 2.6, randf_range(-4.5, 4.5)); beads.append([Transform3D(Basis.from_scale(Vector3.ONE * randf_range(.006, .017)), Vector3.ZERO), Color(from.x - hand.x, from.y - hand.y, from.z - hand.z, randf() * .3), Color(randf(), 0, 0, 0)])
 	_many(a, Fx._keep("close_rock", _rock), _skin(a, n, 4, {"ahead": Vector3.RIGHT}), beads); var mist: MultiMeshInstance3D = a.get_child(0)
-	var ball := _water(a, {"ball": .01}); var flow := _water(a, {"head": .0}); flow[0].hide(); var run := [0.0, INF, 0.0]   # 放った時、届く時、長さ
+	var gloom := float(n.stuff.line != Vector3.ZERO); var ball := _water(a, {"ball": .01, "gloom": gloom}); var flow := _water(a, {"head": .0, "gloom": gloom}); flow[0].hide(); var run := [0.0, INF, 0.0]   # 放った時、届く時、長さ
 	s.hit("gather", eye + xf.basis * hand, p, .45, 1.5)
 	var shot := func() -> void:
 		var goal := aim(n, .7, true); var foe: Monsters.Foe = goal[0]; var at: Vector3 = goal[1]; var nor: Vector3 = goal[2]; var from := xf * (hold.call() as Vector3); var turn := n.around(from, at + nor * .4, magic._eye()); var ways: Array[Vector3] = [from, from.lerp(at, .33) + xf.basis * Vector3(0, .8, 1.5), from.lerp(at, .7) + xf.basis * Vector3(0, 1.3, 1.1), at]   # 脇へふくらんで走る。まっすぐだと、目の高さからは点にしか見えない
@@ -184,7 +184,7 @@ func _soak(n: Nook, cast: Array, foe: Variant, at: Vector3, nor: Vector3, eye: V
 	var out := (inv * nor).normalized(); var mine := (inv * (eye - at)).normalized(); var crack := _mark(a, n, 2, Vector3.ZERO, _facing(out, Vector3.UP), Vector3(big * 2.6, big * 1.8, big * 2.6), {"grow": 0.0, "lamp": Vector3(.20, .24, .28) if n.hall else n.stuff.high * .8})
 	var face := _facing(out, Vector3.UP); var ice := []; var drop := clampf(n.reach(at + nor * .3, -up, 20), .2, 20)
 	for i in 28:   # 割れ目に沿って、太さの違う柱
-		var r := sqrt(randf()); var t := floorf(randf() * 5) * TAU / 5 + randf_range(-.16, .16) + .4; var spot := (face.x * cos(t) + face.z * sin(t)) * r * big * 1.05 - out * r * r * big * .28; var y := (out * 1.1 + (face.x * cos(t) + face.z * sin(t)) * r * .9 + _wild() * .28).normalized(); var long := big * lerpf(1.35, .5, r) * randf_range(.6, 1.15)
+		var r := sqrt(randf()); var t := floorf(randf() * 5) * TAU / 5 + randf_range(-.16, .16) + .4; var spot := (face.x * cos(t) + face.z * sin(t)) * r * big * 1.05 - out * r * r * big * .28; var y := (out * 1.1 + (face.x * cos(t) + face.z * sin(t)) * r * .9 + _wild() * .28).normalized(); var long := big * lerpf(1.35, .5, r) * randf_range(.6, 1.15) * (1.4 if n.stuff.line != Vector3.ZERO else 1.0)   # 黒い所では、一回り大きく
 		ice.append([Transform3D(Fx.toward(y) * Basis.from_scale(Vector3(.85, 1, .85) * long), spot - out * .12 * big), Color(SEEP + r * .12, ICE, BREAK, 0), Color(randf(), 0, 0, 1)])
 	var edge := Vector3.INF
 	if turn:   # 柱のかげなら、回り込んだ柱の縁にも氷が張り、こちらへ突き出す
