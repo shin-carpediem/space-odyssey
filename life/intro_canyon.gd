@@ -4,7 +4,7 @@ extends RefCounted
 const BEAT := [0.0, .5, 1.0]                             # 面が脈打ち、砂が落ちる時
 const STOP := 1.5; const PULL := 2.0; const SWELL := 4.0; const TEAR := 5.0; const BLOW := 5.5   # 砂が止まる / 壁へ流れる / 壁全体がふくらむ / 割れ目が開く / 吐く
 const HITS := [[0.0, .3], [.5, .4], [1.0, .5], [SWELL, 1.6], [TEAR, .9], [BLOW, .6]]   # [時, 揺れ]
-const FAR := Vector3(-19.6, 4.1, -50.0)                  # 壁の全体が見える所
+const FAR := Vector3(-29.0, 3.9, -51.0)                  # 壁の全体が見える所
 var b: Breather; var _dust: CPUParticles3D; var _gust: CPUParticles3D; var _puff: CPUParticles3D; var _done := 0; var _wall := Breather.MID.z   # 目が滑る高さの、岩の面のいちばん手前の z
 
 func _init(foe: Breather) -> void: b = foe   # 出会うまでは、いつもの姿のまま
@@ -18,9 +18,9 @@ static func _hit(s: float, fall: float) -> float: return 0.0 if s < 0 else exp(-
 func play(t: float, dt: float) -> Array:
 	var g := b.g; var beat := 0.0; for i in BEAT.size(): beat += _hit(t - BEAT[i], 7) * (1 - exp(-maxf(t - BEAT[i], 0) * 40)) * (.24 + .08 * i)
 	var burst := 1 - exp(-maxf(t - SWELL, 0) * 9) * cos(maxf(t - SWELL, 0) * 11) if t > SWELL else 0.0
-	b._full = lerpf(beat - .35 * smoothstep(PULL, SWELL - .2, t), 1.0, burst) + .25 * (1 - _hit(t - TEAR, 12)) * float(t > TEAR)
-	if t > BLOW: b._full = lerpf(1.25, -.3, smoothstep(0, .8, t - BLOW))
-	b._crest = lerpf(-26.0, Breather.MID.x, smoothstep(STOP, SWELL - .5, t)); b._gape = minf(beat * 1.1, .4) + .15 * burst + .85 * (1 - _hit(t - TEAR, 10)) * float(t > TEAR); b._heat = .3 + minf(beat, .3) + .4 * smoothstep(SWELL, TEAR + .2, t)
+	b._full = lerpf(beat - 1.3 * smoothstep(PULL, SWELL - .15, t), 1.7, burst) + .4 * (1 - _hit(t - TEAR, 12)) * float(t > TEAR)
+	if t > BLOW: b._full = lerpf(2.1, -.3, smoothstep(0, .8, t - BLOW))
+	b._crest = lerpf(-26.0, Breather.MID.x, smoothstep(STOP, PULL + .3, t)); b._gape = minf(beat * 1.1, .4) + .05 * burst + .6 * (1 - _hit(t - TEAR, 10)) * float(t > TEAR); b._heat = .12 + .13 * smoothstep(SWELL, TEAR + .2, t); b.rake = smoothstep(STOP, PULL + .4, t) * (1 - smoothstep(BLOW, 6.4, t))
 	b._tide = move_toward(b._tide, 3.5 * smoothstep(PULL, SWELL, t) if t < BLOW else -4.5, dt * 12); b._lay()
 	# 砂: 打つたびに落ち、宙で止まり、壁へ吸われる
 	_dust.speed_scale = (.35 + 1.6 * BEAT.reduce(func(a: float, h: float) -> float: return maxf(a, _hit(t - h, 5)), 0.0)) * smoothstep(STOP, STOP - .12, t) if t < PULL else smoothstep(PULL, PULL + .5, t) * 1.6
@@ -35,9 +35,9 @@ func play(t: float, dt: float) -> Array:
 
 # カメラ。岩の面から 2 m の所を滑り、壁の全体が入るまで下がり、吐く息と一緒に、歩く人の目へ戻る
 func _look(t: float) -> Array:
-	var n := b.cave.node; var k := minf(t / STOP, 1); var x := lerpf(-27.5, -23.0, 1 - (1 - k) * (1 - k) * .6 - .4 * (1 - k)); var near := Vector3(x, 6.4, _wall + 2.7); var back := smoothstep(PULL, SWELL - .1, t)
-	var at := near.lerp(FAR, back); var to := Vector3(x + 2.6, 7.0, _wall - .2).lerp(Vector3(Breather.MID.x, 7.6, Breather.MID.z), back)
-	var cam := n.transform * Transform3D(Basis.looking_at(to - at), at); var fov := lerpf(62, 78, back) - 5 * (1 - exp(-maxf(t - SWELL, 0) * 3)); var home := smoothstep(BLOW, 6.4, t)
+	var n := b.cave.node; var k := minf(t / STOP, 1); var x := lerpf(-27.5, -23.0, 1 - (1 - k) * (1 - k) * .6 - .4 * (1 - k)); var near := Vector3(x, 6.4, _wall + 2.7); var back := smoothstep(STOP - .1, PULL + .25, t)
+	var at := near.lerp(FAR + Vector3(2.0, 0, -2.0) * (smoothstep(PULL, SWELL, t) - 1.5 * (1 - exp(-maxf(t - SWELL, 0) * 7))), back); var to := Vector3(x + 2.6, 7.0, _wall - .2).lerp(Vector3(-20.0, 7.8, -58.5), back)
+	var cam := n.transform * Transform3D(Basis.looking_at(to - at), at); var fov := lerpf(62, 74, back) - 5 * (1 - exp(-maxf(t - SWELL, 0) * 3)); var home := smoothstep(BLOW, 6.4, t)
 	if home > 0: var eye := b.g.walker.eye(b.p); eye.origin -= b.p.position; cam = Transform3D(Basis(cam.basis.get_rotation_quaternion().slerp(eye.basis.get_rotation_quaternion(), home)), cam.origin.lerp(eye.origin, home)); fov = lerpf(fov, 75, home)
 	return [cam, fov]
 

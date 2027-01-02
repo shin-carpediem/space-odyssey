@@ -10,6 +10,7 @@ const PULL := 2.0; const BLOW := 2.5; const SHOVE := 8.0   # 吸い寄せ、吐�
 var hide := MeshInstance3D.new(); var _m: ShaderMaterial; var _rock: ShaderMaterial; var _air: ShaderMaterial; var _lamp: MeshInstance3D
 var _face := PackedFloat32Array()        # 縮んだ時の、面の z
 var _phase := 0.0; var _tide := 0.0; var _full := 0.0; var _gape := 0.0; var _raw := 0.0; var _heat := 0.0; var _calm := 1.0; var _crest := MID.x   # うねりの進み、ふくらみ、割れ目、はがれ、赤み、うねりの大きさ、いちばん高い所の x
+var rake := 0.0   # 登場の場面 (intro_canyon.gd) で、横から当てる光。終わると、ひとりでに消える
 var _sand: CPUParticles3D; var _wind: CPUParticles3D; var _mist: CPUParticles3D   # 床を流れる砂 / 吐く息 / 入口の白い靄
 var _in: Transform3D                     # 星の座標 → 遺産の節の座標
 
@@ -100,30 +101,33 @@ func reach(me: Vector3) -> Vector3: return cave.node.basis.z * SHOVE if t > .2 a
 
 # いまの姿を、岩肌の描き方へ渡す
 func _lay() -> void:
+	for m: ShaderMaterial in [_rock, _m]: m.set_shader_parameter("rake", Vector4(-9.5, 4.6, MID.z + 7, rake))
 	_air.set_shader_parameter("tide", _tide)
 	for q in [["phase", _phase], ["calm", _calm], ["full", _full], ["crest", _crest], ["gape", _gape], ["raw", _raw], ["heat", _heat]]: _m.set_shader_parameter(q[0], q[1])
 	for m: ShaderMaterial in [_rock, _m]: m.set_shader_parameter("ember", Vector4(_crest, 7, MID.z + 5, _gape * _heat * .4))
 
 func pose(me: Vector3, dt: float) -> void:
+	rake = move_toward(rake, 0, dt * 1.5)
 	_me = me; var l := _in * me; var dead := dying >= 0; var ease := func(from: float, to: float, sec: float) -> float: return lerpf(from, to, 1 - exp(-dt / sec))
-	var hold := act == "wake" or act == "warn" or act == "strike"   # 気づくと、うねりが止まる
+	var hold := act == "warn" or act == "strike"   # 吸いはじめると、うねりが止まる
 	_calm = ease.call(_calm, 0.0 if hold or dead else 1.0, .7)
 	_phase += dt / BREATH * (1.0 if stage < 2 else 1.25 + .6 * sin(born * 1.9))   # 深く傷つくと、息が乱れる
 	if act == "warn":
 		_full = lerpf(-.3, 1, smoothstep(0, warn_sec - HOLD, t))
-	else: _full = ease.call(_full, 0.0 if dead or act == "" else -.3, .5 if act == "strike" else 1.0)   # 気づいた時と、吐ききった時は、くぼむ
+	else: _full = ease.call(_full, 0.0 if dead or act == "" or act == "wake" else -.3, .5 if act == "strike" else 1.0)   # 気づいた時と、吐ききった時は、くぼむ
 	_tide = ease.call(_tide, -4.5 if act == "strike" else 3.5 * _full + _calm * sin(_phase * TAU) * 1.2, .5 if act == "strike" else .9)
-	_gape = ease.call(_gape, 0.0 if dead else 1.0 if act == "strike" else .75 if act == "open" else .35 * _full, .15 if act == "strike" else .6)
+	_gape = ease.call(_gape, 0.0 if dead else 1.0 if act == "strike" else .75 if act == "open" else maxf(.35 * _full, 0.0 if asleep else .3), .15 if act == "strike" else .6)
 	_raw = ease.call(_raw, 1 - dying / gone if dead else [0.0, .45, .8, 1.0][stage], .5)
 	_heat = ease.call(_heat, 0.0 if dead else 1.0 if act == "open" else .7 if act == "strike" else .3 + .15 * stage, .4)
 	_lay()
 	var lit := lerpf(.12, 1, Fx.day); _mist.color = Color(.82 * lit, .84 * lit, .86 * lit, .4); lit = lerpf(.65, 1, Fx.day); _wind.color = Color(.42 * lit, .30 * lit, .24 * lit, .75)   # 自分では光らない。夜は、まわりと一緒に沈む
 	_mist.speed_scale = maxf(.3, 1 + .7 * sin(_phase * TAU + PI))
 	if not _inked and prepared() and (born > 1 or not asleep): _inked = true; _plate.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_rock.set_shader_parameter("sink", 6.0 if _inked else 0.0)
 	_lamp.visible = (cave.into(me) >= 0 or me.distance_to(cave.mouth) < 40) and _inked; hide.layers = int(_lamp.visible)   # 遠くからは描かない。入口の靄だけが見える。支度が済むまでは、裏の動かない岩が見えている
 	if cave.into(me) < 0 or not g.on_foot(): return
 	if act == "warn" and l.z > MID.z + 5: drift(-cave.node.basis.z * PULL * smoothstep(0, 1.2, t) * float(t < warn_sec - HOLD), dt)
 	if act == "strike" and _band(l): drift(cave.node.basis.z * BLOW, dt)
 	var wall := maxf(_swollen(l.x, l.y + .6), _swollen(l.x, l.y - .5)) + .8   # 動く岩肌には、足もとの当たりがない。前に立つ人を、ふくらんだ分だけそっと押す
 	if l.z < wall and l.z > MID.z - 4: g.walker.pos += cave.node.basis.z * (wall - l.z)
-func _exit_tree() -> void: _rock.set_shader_parameter("ember", Vector4.ZERO)
+func _exit_tree() -> void: _rock.set_shader_parameter("sink", 0.0); _rock.set_shader_parameter("rake", Vector4.ZERO); _rock.set_shader_parameter("ember", Vector4.ZERO)

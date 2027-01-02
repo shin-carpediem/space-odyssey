@@ -4,6 +4,7 @@ uniform vec3 base:source_color=vec3(0.56,0.30,0.19); uniform float fresh=0.0; //
 global uniform vec3 sky_up; global uniform vec3 air_sun; global uniform float wetness;
 uniform vec4 way[7]; // 洞窟の道筋 [中心, 半径] (Wonders.CAVE)。一つめが入口
 uniform vec4 ember=vec4(0.0); // 奥の壁の割れ目からもれる光の [中心, 強さ] (life/breather.gd)
+uniform vec4 rake=vec4(0.0); // 登場の場面で、壁のふくらみを横から照らす光の [中心, 強さ] (life/intro_canyon.gd)。ふだんは 0
 // 入口から何 m 奥か。洞窟の外なら 0
 float inner(vec3 p){
 	float done=0.0, best=1.5, deep=0.0; if(p.y>19.0||distance(p.xz,vec2(-18.0,-32.0))>46.0) return 0.0; // 谷のほとんどは、ここで終わる
@@ -26,6 +27,7 @@ vec3 cavern(vec3 p,vec3 n,float deep,float clear){
 	if(in_>0.0){ vec3 sun=shaftlight(); vec3 l=vec3(-25.0,3.2,-60.0)-p; float d=dot(l,l);
 		e+=in_*sun*(side*clear*(1.25*beam(p,0.7)+0.20+0.16*smoothstep(12.0,2.0,distance(p.xz,vec2(-17.0,-60.0))))+vec3(1.0,0.82,0.62)*(max(dot(n,l*inversesqrt(d)),0.0)*0.85+0.15)*3.6/(d+26.0)); // 帯そのもの / 裂け目のまわりの空の明るさ / 照らされた砂からの照り返し
 		if(p.y>13.0) e+=in_*sun*2.5*smoothstep(14.5,23.0,p.y); }
+	if(rake.w>0.0){ vec3 k=rake.xyz-p; float w=length(k); e+=vec3(0.62,0.74,1.0)*rake.w*max(dot(n,k/w),0.0)*60.0/(w*w+30.0); }
 	vec3 g=ember.xyz-p; float r=length(g); return e+vec3(0.62,0.17,0.035)*ember.w*(max(dot(n,g/r),0.0)*0.8+0.2)*9.0/(r*r+9.0);
 }
 // 粗い方から何段かだけ重ねた模様。残りの段は、平均の明るさだけを足す

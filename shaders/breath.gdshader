@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded,cull_disabled; // 明かりはすべて自分で計算する
+render_mode cull_disabled; // まわりの岩 (canyon.gdshader) と同じ受け方にする。違うと、縁が四角い継ぎ目に見える
 #include "screen.gdshaderinc"
 #include "noise.gdshaderinc"
 #include "bump.gdshaderinc"
@@ -26,11 +26,11 @@ void vertex(){
 		float a=swell(p.xy); puff=clamp(a*0.5,0.0,1.0); float ax=swell(p.xy+vec2(e,0.0)), ay=swell(p.xy+vec2(0.0,e)); VERTEX=drawn(p,a); NORMAL=normalize(NORMAL-vec3((ax-a)/e,(ay-a)/e,0.0)); }
 	layer=p.y+vnoise(p*0.16)*2.6; n=NORMAL; at=VERTEX; clear=1.0; // 光の来る方へたどり、ふくらみが遮るかを見る
 	for(int i=0;i<9;i++){ float s=0.5+float(i)*0.95; vec3 q=at+SUN*s; float over=UV2.x+swell(q.xy)-q.z; clear=min(clear,1.0-smoothstep(-0.12,0.10,over/s)); if(q.y>14.0) break; }
-	if(sand<0.5) clear=mix(1.0,clear,edge)*mix(0.45,1.0,smoothstep(1.0,0.62,(p.x-mid.x)/half_.x)); // 右の端は、陰になるまわりの壁へなじませる
+	if(sand<0.5) clear=mix(1.0,clear,edge)*mix(0.4,1.0,smoothstep(1.0,0.5,(p.x-mid.x)/half_.x)); // 縁は、まわりの岩と同じに照らす。右の端は、曲がって陰になる岩へなじませる
 }
 void fragment(){
-	float dist=length(VERTEX), h; mat3 back=transpose(mat3(VIEW_MATRIX*MODEL_MATRIX));
-	if(sand>0.5){ vec3 c=vec3(0.60,0.47,0.33); c=rock(p,vec3(0.0,1.0,0.0),dec(c),dist,true,h); vec2 d=dune(p,dist); NORMAL=bump(NORMAL,VERTEX,h*0.35+d.x); c*=d.y; ALBEDO=enc(c*cavern(at,normalize(back*NORMAL),50.0,clear)); }
+	ROUGHNESS=0.95; SPECULAR=0.0; AO=0.0; float dist=length(VERTEX), h; mat3 back=transpose(mat3(VIEW_MATRIX*MODEL_MATRIX));
+	if(sand>0.5){ vec3 c=vec3(0.60,0.47,0.33); c=rock(p,vec3(0.0,1.0,0.0),dec(c),dist,true,h); vec2 d=dune(p,dist); NORMAL=bump(NORMAL,VERTEX,h*0.35+d.x); c*=d.y; ALBEDO=enc(c); EMISSION=enc(c*cavern(at,normalize(back*NORMAL),50.0,clear)); }
 	else {
 		// 色と凹凸は、canyon.gdshaderinc の rock と同じ見え方にする
 		vec4 t=drawn_on(p.xy); float ff=vnoise(p*10.0), close=smoothstep(14.0,5.0,dist), fg=close>0.0?vnoise(p*41.0):0.5; h=(t.a*0.12+ff*0.03+fg*0.010*close)*0.35;
@@ -46,6 +46,6 @@ void fragment(){
 				float slow=0.55+0.45*sin(phase*12.566+vnoise(vec3(q*0.5,9.0))*7.0); glow=vec3(1.0,0.30,0.055)*crease*crease*(0.10+0.55*slow)*heat*smoothstep(0.35,0.75,vnoise(vec3(q*0.8,3.0)));
 				dark=0.35+0.65*smoothstep(0.0,0.55,inner_.x); glow+=vec3(0.30,0.09,0.03)*lap*0.06*heat; } }
 		else { float wide=(0.20*gape*smoothstep(0.25,0.7,t.b)+0.05*smoothstep(0.3,1.0,puff))*edge, slit=wide>0.004?smoothstep(wide,wide*0.5,s.x):0.0, lip=smoothstep(0.35,0.0,s.x)*max(gape,step(0.001,raw)); // 開いた継ぎ目と、めくれた縁
-			h+=lip*0.07+(s.y-0.5)*0.2*gape*edge; c*=1.0+0.25*lip; dark=1.0-0.93*slit; glow=vec3(1.0,0.28,0.05)*slit*smoothstep(wide*0.7,0.0,s.x)*heat*0.6*smoothstep(0.3,0.7,vnoise(vec3(p.xy*0.9,phase))); }
-		NORMAL=bump(NORMAL,VERTEX,h); vec3 lit=c*dark*cavern(at,normalize(back*NORMAL),50.0,clear)+glow; ALBEDO=enc(lit); }
+			h+=lip*0.07+(s.y-0.5)*0.2*gape*edge; c*=1.0+0.25*lip; dark=1.0-0.93*slit; glow=mix(vec3(0.40,0.045,0.03),vec3(1.0,0.28,0.05),smoothstep(0.26,0.45,heat))*slit*smoothstep(wide*0.7,0.0,s.x)*heat*0.6*smoothstep(0.3,0.7,vnoise(vec3(p.xy*0.9,phase))); }
+		NORMAL=bump(NORMAL,VERTEX,h); vec3 lit=c*dark*cavern(at,normalize(back*NORMAL),50.0,clear)+glow; ALBEDO=enc(c*dark); EMISSION=enc(lit); }
 }
