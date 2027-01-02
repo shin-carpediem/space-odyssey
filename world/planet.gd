@@ -48,7 +48,7 @@ var grass_mesh: Mesh
 var tree_far: Mesh           # 遠くの木(板の少ない版)
 var flower_mesh: Mesh
 var flower_mesh2: Mesh       # 色違いの花。半分ずつ咲く
-static var earth_mask := PackedByteArray()   # 360x180 の陸地マスク(Natural Earth, パブリックドメイン)
+static var earth_mask := PackedByteArray()   # 地球の陸と海、湿り気の足し引き (world/earth.py が作る。海岸線のもとは Natural Earth, パブリックドメイン)
 static var ridge_at := PackedInt32Array()   # 地球の山を水が削った深さ (world/ridges.py が作る): 札の表と、札ごとの深さ
 static var ridge := PackedFloat32Array()
 var carved := false          # 街・遺構・自然遺産・あけておく所は、谷を刻む前の地形で決める。置き終えたら刻む
@@ -56,6 +56,7 @@ const EARTH_CITIES := [["東京", 35.7, 139.7], ["ニューヨーク", 41.0, -75
 	["モスクワ", 55.7, 37.6], ["デリー", 28.6, 77.2], ["北京", 39.9, 116.4], ["ロサンゼルス", 34.0, -118.2], ["ケープタウン", -33.5, 19.0], ["メキシコシティ", 19.4, -99.1],
 	["シンガポール", 1.3, 103.8], ["ナイロビ", -1.3, 36.8], ["ブエノスアイレス", -34.6, -58.4], ["バンクーバー", 50.5, -122.0], ["リマ", -12.0, -76.5], ["ラゴス", 7.0, 4.0],
 	["オークランド", -37.0, 174.8], ["パース", -32.0, 116.5], ["アンカレッジ", 61.5, -150.0], ["ノヴォシビルスク", 55.0, 83.0], ["ドバイ", 24.5, 54.5], ["レイキャビク", 64.5, -21.0]]   # 敷地の計画。番号は建物の並びと記録の鍵なので、消したり並べ替えたりしない
+const RUINS := [[54.62, 159.14], [49.2, -48.39], [33.53, 52.47]]   # 遺構の場所 (緯度経度)。陸の道筋の、間のあく所 (world/earth.py)。番号は記録の鍵
 const STANDING := ["東京", "ニューヨーク", "カイロ", "パリ", "リオデジャネイロ", "シドニー"]   # そのうち、街が建つもの。残りの敷地は野に返る
 var cities: Array[City] = []
 var lots: Array[City] = []      # 街の敷地の計画の全部。先頭から cities.size() 個だけに街が建つ (Themes.TOWNS。地球は STANDING)。残りは建てないが、遺構・岩・あけておく所の並びと番号は、ずれないよう全部の敷地で決める
@@ -161,8 +162,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	_tell_wrecks()
 	if landable: _make_props(); _tell_craters()
 	if body.map:   # 遺構は、地球の三か所
-		var rr := RandomNumberGenerator.new(); rr.seed = body.seed * 31 + 7
-		for i in 3: _make_ruin(body.ruin_dir if i == 0 else Vector3(rr.randfn(), rr.randfn() * .6, rr.randfn()).normalized())
+		for q in RUINS: _make_ruin(latlon(q[0], q[1]))
 	if body.theme == "earth":
 		Wonders.build(self); rocks = Footing.new(wonders, R)
 		for n in wonders: if Wonders.kind_of(n) == "氷河": glaciers.append(n.position)
@@ -306,12 +306,14 @@ static func latlon(lat: float, lon: float) -> Vector3:
 	var a := deg_to_rad(lat); var o := deg_to_rad(lon)
 	return Vector3(cos(a) * cos(o), sin(a), -cos(a) * sin(o))
 
-func _land(dir: Vector3) -> float:
+func _land(dir: Vector3) -> float: return _chart(dir, 0)
+func damp(dir: Vector3) -> float: return _chart(dir, 64800) * 2.008 - 1.008 if body.map else 0.0   # 行く先に向けて、足もとの草木と土を変える湿り気の足し引き
+func _chart(dir: Vector3, from: int) -> float:
 	var u := fposmod(rad_to_deg(atan2(-dir.z, dir.x)) + 179.5, 360.0)
 	var v := clampf(89.5 - rad_to_deg(asin(clampf(dir.y, -1, 1))), 0, 179)
 	var x := int(u); var y := int(v)
-	var x1 := posmod(x + 1, 360); var y1 := mini(y + 1, 179)
-	return lerpf(lerpf(earth_mask[y * 360 + x], earth_mask[y * 360 + x1], u - x), lerpf(earth_mask[y1 * 360 + x], earth_mask[y1 * 360 + x1], u - x), v - y) / 255.0
+	var x1 := posmod(x + 1, 360); var o := from + y * 360; var o1 := from + mini(y + 1, 179) * 360
+	return lerpf(lerpf(earth_mask[o + x], earth_mask[o + x1], u - x), lerpf(earth_mask[o1 + x], earth_mask[o1 + x1], u - x), v - y) / 255.0
 
 # --- エコトープ ---
 # その場所の高さ・寒さ・湿り気で決まる、いちばん小さな生態の区分。草木も岩も生き物も、区分ごとの規則で住み分ける。
@@ -322,7 +324,7 @@ const ECO_FLORA := {Eco.WATER: [0, 1, 0, 0, .3], Eco.SHORE: [0, 1, .3, 0, .7], E
 	Eco.FOREST: [1, 1, .6, .25, .5], Eco.DRY: [.03, .7, .25, 0, 1], Eco.ALPINE: [.08, .4, .35, .2, 1], Eco.SNOW: [0, 1, 0, 0, .6]}
 const ECO_COL := {"tree": 0, "grass": 2, "flower": 3, "rock": 4}
 func lowness(h: float) -> float: return 1 - (h - sea) / maxf(amp * .55 - sea, 1)   # 海辺で1、森林限界で0。低い土地ほど水が集まって湿る
-func moisture(dir: Vector3, low: float) -> float: return n_det.get_noise_3dv(dir * R * .25) + .25 * low - .12 - (.35 if body.type in ["desert", "barren"] else 0.0)
+func moisture(dir: Vector3, low: float) -> float: return n_det.get_noise_3dv(dir * R * .25) + .25 * low - .12 + damp(dir) - (.35 if body.type in ["desert", "barren"] else 0.0)
 func ecotope(dir: Vector3, h := NAN) -> Eco:
 	if is_nan(h): h = natural_height(dir)
 	if h < sea: return Eco.WATER
@@ -425,15 +427,16 @@ const NEAR := 90.0   # ここより遠い木と岩は粗い版
 # 描き分ける距離は箱の中心から測られるので、近景と遠景に同じ箱を持たせる。形ごとの箱では中心がずれ、どちらも描かない所や、両方描く所ができる
 static func same_box(at: Array, near: Mesh, far: Mesh) -> AABB:
 	var one := near.get_aabb().merge(far.get_aabb()); return at.map(func(t): return t * one).reduce(func(a, b): return a.merge(b))
+const EARTH_SPARED: Array[int] = [140, 18, 54, 72, 81, 90, 230, 370, 379, 266, 67, 85, 243, 383, 130, 35, 175, 306, 211, 89, 98, 143, 21, 39, 48, 93, 102, 382, 260, 16, 25, 156, 52, 2, 264, 151, 38, 169, 47, 56, 196, 205, 232, 119, 164, 60, 200, 114]   # 地球の分。実在の海岸線の頃に選んだまま
 func _spare_spots() -> void:
+	if body.map: spared.assign(EARTH_SPARED.map(func(j: int) -> Transform3D: return _spot(_scattered(j)))); return
 	for i in SPARED * 8:   # 海・急斜面・街は飛ばす
 		if spared.size() >= SPARED: break
-		var j := i * 131 % (SPARED * 8)   # 飛び飛びに選んで、星じゅうへ散らす
-		var y := 1.0 - (j + .5) * 2.0 / (SPARED * 8); var a := j * 2.399963 + body.seed % 7
-		var dir := Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))
+		var dir := _scattered(i * 131 % (SPARED * 8))   # 飛び飛びに選んで、星じゅうへ散らす
 		if natural_height(dir) < sea + 8 or normal_at(dir).dot(dir) < .95 or in_lot(dir, 60): continue
 		spared.append(_spot(dir))
 	if spared.size() & 1: spared.pop_back()
+func _scattered(j: int) -> Vector3: var y := 1.0 - (j + .5) * 2.0 / (SPARED * 8); var a := j * 2.399963 + body.seed % 7; return Vector3(cos(a) * sqrt(1 - y * y), y, sin(a) * sqrt(1 - y * y))
 func _spot(dir: Vector3) -> Transform3D: var x := dir.cross(Vector3.UP if absf(dir.y) < .9 else Vector3.RIGHT).normalized(); return Transform3D(Basis(x, dir, x.cross(dir)), dir * (R + natural_height(dir)))
 
 # 地球のほかの星のあけておく所を、決まったあとの地面に据える。番号は変えない。急な斜面や水ぎわになった所だけ、渦を巻いて近くの平らな所へずらす
@@ -606,7 +609,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			if not fixed and h < water(dir) + .15: continue   # 滝つぼの中から草を生やさない
 			var sink := .15
 			if fixed and cut(dir) != 0:   # 刻まれた地面に据え直す。切り立った所の木は小さく、斜面の低い側が浮かない深さまで埋める
-				h -= cut(dir); nor = normal_at(dir)
+				h -= cut(dir); nor = normal_at(dir); gone = gone or kind == "tree" and h < sea + .6   # 川になった所の木は消す
 				if kind == "tree": s *= lerpf(.35, 1.0, smoothstep(.68, .84, nor.dot(dir))); sink += .4 * s * sqrt(1 - pow(minf(nor.dot(dir), 1), 2)) / nor.dot(dir)
 			if kind == "rock" and s > 2 and carved:   # 大岩は、立つ尾根の幅の半分までの大きさにして、深めに腰を据える。広い所では元のまま
 				var fit := ridge_width(dir, h) / (2 * ROCK_WIDE)
