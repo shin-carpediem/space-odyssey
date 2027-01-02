@@ -15,6 +15,7 @@ func run(t: ShotStage) -> void:
 		var aim: Vector3 = f.pos + f.pos.normalized() * f.big() * f.tall * (.34 if how != "敵" else .45) if f and not f is Lode else f.heart() if f else base + face * 130
 		if how == "鳥":
 			g.bird.ride(); g.mode = Game.Mode.FLY; var up := base.normalized(); g.bird.position = t.earth.position + base + up * 130; g.bird.stop(); g.bird.basis = Basis.looking_at((aim - base - up * 130).normalized(), up); await t.secs(1.2)
+			if f is Lode: g.bird.basis = Basis.looking_at((f.heart() + t.earth.position - g.bird.position).normalized(), up); await t.frames(2)   # 待つ間に蛇が動くので、放つ直前に狙い直す
 		else: await t.look(aim)
 		g.magic.current = g.magic.spells.filter(func(q): return q.name == name)[0]; await t.shot(how + "_0"); g.magic.cast(); var mark := Vector3.INF; var sec := 0.0; var i := 1
 		for at in t.arg("TIMES", ".6,1.5,2,2.7,3.6,6").split_floats(","):
