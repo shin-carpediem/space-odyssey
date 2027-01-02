@@ -21,7 +21,7 @@ func mark(g: Game, what: String) -> Callable:
 func look(t: ShotStage) -> void:
 	await t.start(); var g := t.g; var a := g.hud.atlas; Controls.touch = t.arg("TOUCH", "") != ""; await t.until(func(): return a._step == 0, 60)
 	g.hud.atlas.open(); await t.secs(.3); await t.shot("地図_0開く")
-	for who in ["ウルル", "東京", "富士山", "グランドキャニオン"]: var i: int = a.marks.find_custom(func(m): return m[1] == who); a.aimed = true; a.at = a._spots[i] + Vector2(6, 4); a._snap(); await t.secs(.2); await t.shot("地図_" + who)
+	for who in ["ウルル", "東京", "富士山", "グランドキャニオン"]: var i: int = a.marks.find_custom(func(m): return m[1] == Names.of(who)); a.aimed = true; a.at = a._spots[i] + Vector2(6, 4); a._snap(); await t.secs(.2); await t.shot("地図_" + who)
 	a.at = a._put(-Whorl.heart()); a._snap(); await t.secs(.2); await t.shot("地図_印のない所"); a.close()
 	for who in t.arg("TO", "街,ウルル,洞窟,遺構,野,ナイアガラの滝").split(","): g.travel.go(t.g.near, mark(g, who).call()); await t.until(func(): return g.mode == Game.Mode.WALK and g.hud.veil == 0, 10); await t.shot("着いた_" + who); await t.secs(1.5); await t.shot("着いた_%s_あと" % who)
 
