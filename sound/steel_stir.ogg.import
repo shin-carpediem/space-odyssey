@@ -15,5 +15,5 @@ dest_files=["res://.godot/imported/steel_stir.ogg-9a5b7031b66ee387476df17d4c75e5
 loop=true
 loop_offset=1.0
 bpm=60.0
-beat_count=81
+beat_count=61
 bar_beats=4

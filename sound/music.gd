@@ -9,7 +9,7 @@ const LEVEL := 3.0           # 曲全体の大きさ (dB)。静かな時は足�
 const KEEP := 60.0           # 外へ出てから、曲と続きの位置を持っておく秒
 const AGAIN := 4.0          # 外にこれより長くいたら、次に入った時は頭から (秒)
 const CUT := .15             # 入った時に、漏れていた音を引く秒
-const HEAD := {"stone": 3.7, "canyon": 3.5, "void": 4.4, "crystal_hall": 3.5}   # 鳴りはじめる所 (秒)。頭が静かに満ちてくる曲は、もう聞こえている所から。ほかは 1 (圧縮の余白のすぐあと)
+const HEAD := {"canyon": 3.5, "void": 4.4}   # 鳴りはじめる所 (秒)。頭が静かに満ちてくる曲は、もう聞こえている所から。ほかは 1 (圧縮の余白のすぐあと)
 const NEAR := 45.0           # 入口からこの近さで読み始める (m)
 var g: Game
 var player := AudioStreamPlayer.new()
