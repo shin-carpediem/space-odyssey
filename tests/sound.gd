@@ -160,7 +160,7 @@ func music() -> void:
 	var size := {}; for q in 3: var o: AudioStreamOggVorbis = (m.player.stream as AudioStreamSynchronized).get_sync_stream(q); check(o.loop and o.loop_offset == 1, "繰り返す"); size[o.beat_count] = 1
 	eq(size.size(), 1, "層の長さはどれも同じ")
 	await stand(n.position + n.basis.z * (Planet.HALL + 6)); await pass_time.call(12); check(m.level > .15 and m.level < .35, "入口の手前から、小さく聞こえる %.2f" % m.level); check(Music.place(earth, n.position - n.basis.z * (Planet.HALL + 6))[1] == 0, "裏手では聞こえない"); await stand(door); await pass_time.call(10); check(m.level == 0, "離れれば消える")
-	await stand(inside); await pass_time.call(.5); check(m.level > .95 and not deaf.call() and m.player.get_playback_position() < Music.HEAD.get(m.song, 1.0) + .8, "入ると、頭からすぐ、ふつうの大きさで鳴る %.2f (%.1f 秒の所)" % [m.level, m.player.get_playback_position()]); await pass_time.call(12); check(m.level > .5 and not deaf.call() and m.heat < .01, "奥で鳴る。番人が眠っている間は静か %.2f" % m.level)
+	await stand(inside); await pass_time.call(.5); check(m.level > .95 and not deaf.call() and m.player.get_playback_position() < 1.8, "入ると、頭からすぐ、ふつうの大きさで鳴る %.2f (%.1f 秒の所)" % [m.level, m.player.get_playback_position()]); await pass_time.call(12); check(m.level > .5 and not deaf.call() and m.heat < .01, "奥で鳴る。番人が眠っている間は静か %.2f" % m.level)
 	# 戸口を行き来しても、頭から鳴り直さない
 	var play: AudioStreamPlayback = m.player.get_stream_playback(); jump[0] = 0.0
 	for q in 4: await stand(door); await pass_time.call(1.5); await stand(inside); await pass_time.call(1.5)
