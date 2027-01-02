@@ -9,7 +9,6 @@ const LEVEL := 3.0           # 曲全体の大きさ (dB)。静かな時は足�
 const KEEP := 60.0           # 外へ出てから、曲と続きの位置を持っておく秒
 const AGAIN := 4.0          # 外にこれより長くいたら、次に入った時は頭から (秒)
 const CUT := .15             # 入った時に、漏れていた音を引く秒
-const HEAD := {"canyon": 3.5, "void": 4.4}   # 鳴りはじめる所 (秒)。頭が静かに満ちてくる曲は、もう聞こえている所から。ほかは 1 (圧縮の余白のすぐあと)
 const NEAR := 45.0           # 入口からこの近さで読み始める (m)
 var g: Game
 var player := AudioStreamPlayer.new()
@@ -64,14 +63,14 @@ func tick(p: Planet, me: Vector3, on_foot: bool, dt: float) -> void:
 	var to := (1.0 if _full else deep) if here and player.stream else 0.0
 	if _start and player.stream:
 		level = move_toward(level, 0, dt / CUT * .3)   # 漏れる音は .3 まで
-		if level == 0: _start = false; heat = 0; player.stream_paused = false; player.play(HEAD.get(song, 1.0)); level = 1
+		if level == 0: _start = false; heat = 0; player.stream_paused = false; player.play(1); level = 1
 	else: level = move_toward(lerpf(level, to, 1 - exp(-dt / (1.3 if to < level else .3 if _full else 2.5))), to, dt * .004)
 	var hot := _stirred(p, me) if here and p.gloom_at(me) > 0 else 0.0
 	heat = lerpf(heat, hot, 1 - exp(-dt / (1.2 if hot > heat else 2.2)))
 	_hush[0] -= dt; dip = move_toward(dip, _hush[1], dt / _hush[2]) if _hush[0] > 0 else move_toward(dip, 1, dt / _hush[3])
 	if level > 0:
 		_away = 0
-		if not player.playing and not player.stream_paused: player.play(HEAD.get(song, 1.0))   # 頭の 1 秒は、圧縮の余白
+		if not player.playing and not player.stream_paused: player.play(1)   # 頭の 1 秒は、圧縮の余白
 		player.stream_paused = false; player.volume_linear = level * dip * db_to_linear(LEVEL); _blend()
 	elif song != "":
 		if player.playing: player.stream_paused = true
