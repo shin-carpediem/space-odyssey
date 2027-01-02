@@ -165,13 +165,22 @@ def stone():
     hits = {"a": (0, 3, 6, 8, 11, 14), "b": (0, 3, 6, 10, 12, 14), "d": (0, 1.5, 3, 4, 5.5, 7, 8, 9.5, 11, 12, 13.5, 15), "r": (0, 4, 8, 10, 12, 13, 14, 15), "h": (0, 6, 8, 14), "x": (0, 3, 14, 15), "back": (4, 12)}
     spark = {"hit": (.35, plate), "a": [(s, (.5 if s in (3, 6, 11, 14) else .22, clack)) for s in range(16)] + [(0, (.5, plate)), (6, (.4, plate))], "h": [(0, (.8, plate)), (6, (.6, plate)), (14, (.6, plate))]}
     keys = [38, 38, 36, 38, 43, 45]; root = [deep(keys[b // 4] + lift[b]) for b in range(24)]; chord = [[m + lift[b] for m in {38: (50, 57, 62), 36: (48, 55, 63), 43: (50, 55, 62), 45: (51, 57, 64)}[keys[b // 4]]] for b in range(24)]
-    lead = tell(form, [[(0, 6, 62), (6, 6, 63), (12, 4, 57)], [(0, 6, 62), (6, 2, 63), (8, 8, 67)], [(0, 6, 60), (6, 6, 57), (12, 4, 55)], [(0, 3, 62), (3, 3, 63), (6, 10, 69)]], steps)
+    tune = [[(0, 6, 62), (6, 6, 63), (12, 4, 57)], [(0, 6, 62), (6, 2, 63), (8, 8, 67)], [(0, 6, 60), (6, 6, 57), (12, 4, 55)], [(0, 3, 62), (3, 3, 63), (6, 10, 69)]]; lead = tell(form, tune, steps)
     stir = np.zeros((60 * SR, 2))
     for b in range(24):   # 動きだす: 爪弾く低い弦と、小さな石
         for s, k in [(0, 0), (3, 0), (6, 1), (8, 0), (11, 7), (14, 0)]: put(stir, at(b, s), gut(root[b] + 12 + k, 0) * (.5 if s in (0, 8) else .3), .25)
         for s in (4, 10, 12): put(stir, at(b, s), pan(modes(880, .12, [(1, 1, 45), (1.83, .7, 60)]), 0).mean(1) * .12, -.6 + .1 * s)
     sing = [(chant, -12, .62, -.25, 6, 0), (chant, 0, .40, .25, 6, 0), (brass, -12, .30, 0, 0, 0), (chant, -24, .45, .4, 6, 1), (bite, 0, .22, -.5, 4, 1)]
-    return both(steps, six, form, stir, (2.4, .3, 150, 3000), hits, root, chord, lead, spark, fallen, lift=lift, skins=(94, 132, 205), chop=lambda m, l, b, s: gut(m - 12, 0), sing=sing, roar=chant, parts=(1.35, .55, .65, 1.0), room=(2.0, .2, 180, 5000))
+    look = dict(lift=lift, skins=(94, 132, 205), chop=lambda m, l, b, s: gut(m - 12, 0), sing=sing, roar=chant, parts=(1.35, .55, .65, 1.0), room=(2.0, .2, 180, 5000))
+    def begin():   # 開始用: 9 小節目から三つ。地響きの一打ごとに石の板が積み上がり (五つ。間が詰まっていく)、胸の筋が三つ灯り、響きだけを残して黙り、次の小節の頭へ踏みこむ
+        kinds = form[:9] + "hrx" + form[12:]; x = war(True, six, {**hits, "h": (0, 8), "r": (0, 6, 12), "x": (0, 3, 6, 14, 15)}, root, chord, tell(kinds, tune, steps), spark, fallen, steps=steps, form=kinds, **look)
+        boom = lambda: sink(1.6, 88, .42, 2.8, 1.3) + knock(1.6, 15, 1.1, .8)
+        for i, q in enumerate((0, 8, 16, 22, 28)): put(x, at(9, q), boom() * (.45 + .07 * i), 0); put(x, at(9, q), slab(38 + 5 * i) * .35, -.5 + .25 * i); x[int(at(9, q)):][:2 * SR] += fallen() * .5
+        for i, q in enumerate((0, 3, 6)):
+            put(x, at(11, q), boom() * (.8 + .1 * i), 0)
+            for m, g in ((50 + 7 * i, -.4), (57 + 7 * i, .4)): put(x, at(11, q), slab(m + 12, 1.6) * .4, g); put(x, at(11, q), chant(m, .4 if i < 2 else 1.1) * .22, -g)
+        return x, at(9), 3 * steps * six
+    return *both(steps, six, form, stir, (2.4, .3, 150, 3000), hits, root, chord, lead, spark, fallen, **look), begin()
 
 
 # --- 水晶の大空洞 --- 7 拍子 (十六分 14 個を 4+4+6)。明るく浮いた音階 (ミ・ファ♯・ソ♯・ラ♯・シ・ド♯・レ♯) を、低い音が暗く読みかえる。主役は硝子の輪で、3・5・7 の周期で回りながら打ち合う。太鼓は高く軽く、砕ける水晶が裏を割る
@@ -244,14 +253,26 @@ def steel():
     hits = {"a": (0, 3, 6, 9, 12, 16, 18), "b": (0, 2, 6, 8, 12, 14, 16, 19), "d": (0, 3, 6, 8, 10, 13, 16, 18), "r": (0, 6, 12, 14, 16, 17, 18, 19), "h": (0, 6, 12, 16), "x": (0, 3, 6, 18, 19), "back": (6, 16)}
     spark = {"hit": (.45, anvil), "a": [(6, (.7, anvil)), (16, (.7, anvil))] + [(s, (.42, tube)) for s in (0, 3, 9, 12, 14)] + [(s / 2, (.34 if s % 4 == 0 else .18, tick)) for s in range(40)], "h": [(s, (.9, anvil)) for s in (0, 6, 12, 16)]}
     keys = [48, 48, 51, 54, 51, 45]; root = [deep(keys[b // 4] + lift[b]) for b in range(24)]; chord = [[deep(keys[b // 4]) + 12 + lift[b] + o for o in (0, 6, 9)] for b in range(24)]
-    lead = tell(form, [[(0, 6, 60), (6, 6, 66), (12, 8, 63)], [(0, 12, 64), (12, 4, 63), (16, 4, 60)], [(0, 6, 60), (6, 6, 66), (12, 8, 69)], [(0, 6, 70), (6, 6, 69), (12, 8, 66)]], steps)
+    tune = [[(0, 6, 60), (6, 6, 66), (12, 8, 63)], [(0, 12, 64), (12, 4, 63), (16, 4, 60)], [(0, 6, 60), (6, 6, 66), (12, 8, 69)], [(0, 6, 70), (6, 6, 69), (12, 8, 66)]]; lead = tell(form, tune, steps)
     stir = np.zeros((60 * SR, 2))
     for b in range(24):   # 動きだす: 鉄の管が 6+6+4+4 を刻み、低い音が一つ所で脈打つ
         for s, d, a in [(0, 0, .5), (6, 6, .3), (12, 3, .34), (16, 0, .3)]: put(stir, at(b, s), pipe(root[b] + 12 + d, 0) * a, -.4 + .05 * s)
         for s in range(0, 20, 2): put(stir, at(b, s), saw(root[b] + 12, .16, 1.2) * (.14 if s in (0, 6, 12, 16) else .06), .1)
     sing = [(grind, -12, .50, -.25, 0, 0), (grind, -11.93, .40, .3, 0, 0), (brass, -12, .34, .1, 0, 0), (grind, 0, .24, -.5, 0, 1), (brass, -24, .30, .4, 0, 1)]
     shriek = lambda c, l, six_, b: pan(sum(np.sin(TAU * np.cumsum(hz(c[2] + 24 + d) * 2 ** (.5 * t_of(l) / l)) / SR) for d in (0, .9, 1.1)) * (t_of(l) / l) ** 2 * edge(int(l * SR), .05, .01) * .05 * (1 + b % 4), .4 * (-1) ** b)   # 鉄が軋みながら、段々に高くなる
-    return both(steps, six, form, stir, (1.8, .25, 200, 5000), hits, root, chord, lead, spark, lambda: pan(gong(hz(48)), 0) + pan(gong(hz(54)), .4) * .6, lift=lift, skins=(122, 158, 262), chop=lambda m, l, b, s: saw(m - 12, l, 2.0), stab=lambda m, l: .6 * brass(m, l) + .6 * (pipe(m, 0) * edge(int(.8 * SR), 1e-4, .05))[:int(l * SR)], sing=sing, high_=shriek, roar=grind, parts=(.95, .75, .95, 1.0), room=(1.4, .16, 200, 6500))
+    look = dict(lift=lift, skins=(122, 158, 262), chop=lambda m, l, b, s: saw(m - 12, l, 2.0), stab=lambda m, l: .6 * brass(m, l) + .6 * (pipe(m, 0) * edge(int(.8 * SR), 1e-4, .05))[:int(l * SR)], sing=sing, high_=shriek, roar=grind, parts=(.95, .75, .95, 1.0), room=(1.4, .16, 200, 6500))
+    blast = lambda: pan(gong(hz(48)), 0) + pan(gong(hz(54)), .4) * .6
+    def begin():   # 開始用: 5 小節目から三つ。全員の一打のあと、銅鑼の余韻だけにして、球の転がる音を聞かせる。もう一打、また引いて、止まる一打。一息おいて、全員で火花の筋が走り、次の小節へなだれこむ
+        kinds = form[:5] + "hhd" + form[8:]; x = war(True, six, {**hits, "h": (0,)}, root, chord, tell(kinds, tune, steps), spark, blast, steps=steps, form=kinds, **look); t = (np.arange(len(x)) - at(5)) / SR
+        x *= np.interp(t, [0, .3, .8, 2.47, 2.49, 2.75, 3.2, 4.97, 4.99], [1, 1, .02, .02, 1, 1, .02, .02, 1])[:, None]
+        boom = lambda: sink(1.3, 108, .42, 3.4, 1.2) + knock(1.3, 17, 1.0, .9)
+        for q, a in ((0, .9), (20, .7), (35, 1.5), (40, 1.0)):
+            put(x, at(5, q), boom() * a, 0); x[int(at(5, q)):][:int(.8 * SR)] += anvil() * a * .6
+            if q != 35: put(x, at(5, q), gong(hz(36), 4) * .6 * a, -.2); put(x, at(5, q), gong(hz(42), 4) * .36 * a, .3)
+            else: put(x, at(5, q), (brass(36, .22) + brass(42, .22)) * .5, 0)
+        for i in range(40): x[int(at(7) + 2.4 * SR * (i / 40) ** .8):][:int(.09 * SR)] += tick() * (.25 + .012 * i)   # 火花の筋。詰まっていく
+        return x, at(5), 3 * steps * six
+    return *both(steps, six, form, stir, (1.8, .25, 200, 5000), hits, root, chord, lead, spark, blast, **look), begin()
 
 
 # --- 息をする壁 (グランドキャニオンの奥) --- 壁の一息と同じ 10 秒が、四小節。初めの二小節で一気に吐いて止まり、次の二小節で、吸い込むように詰めながら膨らむ。旋律は、一つの低い声の倍音だけで叫ぶ (平均律にない高さが混じる)。平たい太鼓の輪と、乾いた種の鳴り物。打ってのびる鐘のような音は使わない
