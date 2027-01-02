@@ -172,7 +172,7 @@ func _big() -> Rect2:   # 選んだ印の、大きな名の場所。上、下、
 # 砂色や雪の上でも同じ濃さで読めるように、暗く縁取る。画素の途中に置くと、字も縁もにじんで薄くなるので、画素に合わせる。細い線が灰色に見えないように、字は二度重ねる
 func _tell(q: Vector2, who: String, col: Color) -> void:
 	var s := _names.get_viewport_transform().get_scale(); q = (q * s).round() / s
-	_names.draw_string_outline(g.hud.font, q, who, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(), 8, DEEP); _names.draw_string(g.hud.font, q, who, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(), col); g.hud.text(_names, q, who, _fs(), col, false, -1, false)
+	_names.draw_string_outline(g.hud.font, q, who, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(), 8, DEEP); _names.draw_string(g.hud.font, q, who, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs(), col); g.hud.text(_names, q, who, _fs(), col, false, 0)
 func _draw_names() -> void:
 	var big := _big() if pick >= 0 and (aimed or not Controls.touch) else Rect2()   # 大きな名に重なる小さい名は、その間だけ出さない
 	var z := _z()
