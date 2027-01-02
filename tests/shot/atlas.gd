@@ -6,6 +6,7 @@ func run(t: ShotStage) -> void:
 		"十": await ten(t)
 		"連": await strip(t)
 		"重": await lag(t)
+		"図": await pick(t)
 		_: await look(t)
 
 func mark(g: Game, what: String) -> Callable:
@@ -88,3 +89,18 @@ func lag(t: ShotStage) -> void:
 	for i in 5: a.open(); await t.secs(.3); a.close(); await t.secs(.2)
 	await spent.call("5 回開け閉めした後", 3, none)
 	g.travel.go(g.near, mark(g, "街").call()); await spent.call("移った直後", 10, none); await t.shot("おわり"); print("OK atlas 1 件中 0 件失敗")
+
+# 地図の画面を一枚と、開く時の止まりの内訳 (1 回め、2 回め、絵を描かない時)
+func pick(t: ShotStage) -> void:
+	await t.boot(false, false); var g := t.g; var a := g.hud.atlas; Controls.touch = t.arg("TOUCH", "") != ""; g.monsters.wait = 1e9; await t.until(func(): return a._step == 0 and g.near.settled(), 90); await t.secs(3)
+	var spent := {}
+	for q: Array in [["dots", a._dots, a._draw_dots], ["hand", a._hand, a._draw_hand]]:
+		q[1].draw.disconnect(q[2]); q[1].draw.connect(func() -> void: var u := Time.get_ticks_usec(); q[2].call(); spent[q[0]] = (Time.get_ticks_usec() - u) / 1000.0)
+	for turn in 3:
+		spent.clear(); var u := Time.get_ticks_usec(); a.open(); var own := (Time.get_ticks_usec() - u) / 1000.0
+		if turn == 2: a._sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		var all := []; for i in 8: var was := Time.get_ticks_usec(); await t.process_frame; all.append(int((Time.get_ticks_usec() - was) / 1000.0))
+		print("PERF %d 回め open %.1f ms、印 %s、コマ %s ms、絵 %s、計る秒" % [turn, own, spent, all, a._sheet.size])
+		if turn == 0: await t.shot("地図")
+		if turn < 2: a.close(); await t.secs(1)
+	print("OK atlas 1 件中 0 件失敗")

@@ -1,16 +1,18 @@
 class_name Atlas extends Control
 # 行き先を選ぶ世界地図。指した所へ、すぐに移る (core/travel.gd)。開いている間は世界が止まる
-# 絵は、陸と海の二色だけ。地面を作る同じ高さ (Planet) から、始まったあとに裏の糸で少しずつ作る。陸や場所が変われば、ひとりでに変わる
+# 絵は、地面を作る同じ高さ (Planet) から、始まったあとに裏の糸で少しずつ作る。陸や場所が変われば、ひとりでに変わる
 enum Kind { CITY, RUIN, CAVE, SITE }
-const WIDE := 192                      # 絵の一辺の画素
-const ROUGH := 4                       # はじめは、この幅ごとの粗い絵。すぐ開いても、白紙にはならない
-const DEEP := Color(.045, .075, .15)  # 海と、地図の下
-const LAND := Color(.27, .36, .42)
+const WIDE := 384                      # 絵の一辺の画素
+const ROUGH := 8                       # はじめは、この幅ごとの粗い絵。すぐ開いても、白紙にはならない
+const DEEP := Color(.03, .035, .045)   # 名の下の板と、印の縁
+const MOST := 1600   # 絵の長い辺の画素の上限
+const ME := Color(1, .76, .30)   # 自分の印
 var g: Game
 var marks: Array = []        # [種類, 名, 向き, 街・遺構・空洞・遺産]
 var at := Vector2.ZERO       # 指している所
 var pick := -1               # 吸い付いた印。-1 なら、印のない所
 var aimed := false           # 開いてから、行き先を指したか
+var _ink := ShaderMaterial.new(); var _sheet := SubViewport.new()   # 絵は、開いた時と、形が変わった時に一枚だけ描く。閉じている間は、場所を返す
 var _map := TextureRect.new(); var _dots := Control.new(); var _hand := Control.new()
 var _held := false           # マウスを捕まえたまま開いたか
 var _land := []; var _hunt := {}; var _rest := 0.0; var _ring := Vector2.ZERO   # 実際に立つ所と向き / それを探す途中 / 指が止まってからの秒 / 選ぶ輪のいまの場所
@@ -18,10 +20,11 @@ var _spots := []; var _dot := 0.0   # 印の画面の場所と、点の半径。
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; visible = false; mouse_filter = MOUSE_FILTER_IGNORE; set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var under := ColorRect.new(); under.color = DEEP
-	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/atlas.gdshader"); mat.set_shader_parameter("size", float(WIDE)); mat.set_shader_parameter("sea", DEEP); mat.set_shader_parameter("land", LAND)
-	_map.material = mat; _map.texture = PlaceholderTexture2D.new(); _map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	for n: Control in [under, _map, _dots, _hand]: add_child(n); n.mouse_filter = MOUSE_FILTER_IGNORE; n.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_ink.shader = load("res://shaders/atlas.gdshader"); var o := Whorl.heart(); var n_ := (Vector3.UP - o * o.y).normalized()
+	for q: Array in [["size", float(WIDE)], ["hub", o], ["nord", n_], ["east", n_.cross(o)], ["north", Whorl.NORTH], ["pitch", Whorl.PITCH], ["turns", Whorl.TURNS]]: _ink.set_shader_parameter(q[0], q[1])
+	_sheet.disable_3d = true; _sheet.size = Vector2i(2, 2); _sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED; var page := ColorRect.new(); page.material = _ink; page.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _sheet.add_child(page); add_child(_sheet)
+	_map.texture = _sheet.get_texture(); _map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	for n: Control in [_map, _dots, _hand]: add_child(n); n.mouse_filter = MOUSE_FILTER_IGNORE; n.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_dots.draw.connect(_draw_dots); _hand.draw.connect(_draw_hand)
 
 # --- 絵 ---
@@ -29,6 +32,9 @@ var _high := PackedFloat32Array(); var _reach := 0.0; var _far := 1.0   # 塗り
 var _row := 0; var _step := ROUGH; var _job := -1
 func _exit_tree() -> void:
 	_rest_world(false); if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+# 地面 (planet.gd) と同じ表を、絵に渡す
+func _dye() -> void:
+	for k: String in ["trod", "ground"]: _ink.set_shader_parameter(k, g.near.mat.get_shader_parameter(k))
 # 一コマに一段だけ頼む。地面を作っている間は待つ。裏の糸は少ないので、ふさがない
 func _process(_dt: float) -> void:
 	if visible: _steer(_dt)
@@ -37,7 +43,7 @@ func _process(_dt: float) -> void:
 	if _job >= 0:
 		if not WorkerThreadPool.is_task_completed(_job): return
 		WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _row += _step
-		if _row >= WIDE: _row = 0; _step = 1 if _step > 1 else 0; _show_land(); _ask(); return
+		if _row >= WIDE: _row = 0; _step = 1 if _step > 1 else 0; _show_land(); _ask(); _warm(); return
 	if not g.near.settled() and not visible: return
 	if _high.is_empty(): _high.resize(WIDE * WIDE)
 	_job = WorkerThreadPool.add_task(_paint.bind(g.near, _row, _step))
@@ -50,21 +56,25 @@ func _rest_world(off: bool) -> void:
 # 地図の描き方を、開く前に、ブラウザの裏で組み立てさせておく (core/prewarm.gd と同じ印)。頼まないと、初めて開く時に 0.5 秒止まる
 func _ask() -> void:
 	if _step == 0 or not Prewarm.able(): return
-	var dot := ColorRect.new(); dot.size = Vector2.ONE; var sh := Shader.new(); var mat: ShaderMaterial = _map.material.duplicate(); sh.code = mat.shader.code.replace("shader_type canvas_item;", "shader_type canvas_item;\nconst int AHEAD=0;"); mat.shader = sh; dot.material = mat
+	var dot := ColorRect.new(); dot.size = Vector2.ONE; var sh := Shader.new(); var mat: ShaderMaterial = _ink.duplicate(); sh.code = mat.shader.code.replace("shader_type canvas_item;", "shader_type canvas_item;\nconst int AHEAD=0;"); mat.shader = sh; dot.material = mat
 	g.hud.add_child(dot); for i in 2: await get_tree().process_frame
 	dot.queue_free()
 
+# 絵ができあがったら、開く前に、小さく一度だけ描いておく。初めて描くコマは、組み立て済みの描き方でも止まる
+func _warm() -> void:
+	if _step == 0 and not visible: _dye(); _sheet.size = Vector2i(4, 4); _sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+
 func _show_land() -> void:
 	var tall := Image.create_from_data(WIDE, WIDE, false, Image.FORMAT_RF, _high.to_byte_array()); tall.convert(Image.FORMAT_RH)
-	_map.material.set_shader_parameter("tall", ImageTexture.create_from_image(tall))
-	_far = minf(_reach + .03, 1) if _reach > 0 else 1.0; _reach = 0.0; _map.material.set_shader_parameter("far", _far); if visible: _spots.clear(); _lay(); _snap()
+	_ink.set_shader_parameter("tall", ImageTexture.create_from_image(tall))
+	_far = minf(_reach + .03, 1) if _reach > 0 else 1.0; _reach = 0.0; _ink.set_shader_parameter("far", _far); if visible: _spots.clear(); _lay(); _snap()
 	if _step == 0: _high = PackedFloat32Array()
 
 # 裏の糸で走る。演算の両側の型を決めておく (tests/typed.gd)
 func _paint(p: Planet, row: int, step: int) -> void:
 	for x in range(0, WIDE, step):
-		var mid := (step - 1) * .5; var v := _off(x + mid, row + mid); var h := -1.0
-		if v.length() < 1: h = clampf((p.natural_height(_from(v)) - p.sea) / 4, -1, 1)   # 陸 1、海 -1。深さや山の高さに、岸を引っぱらせない
+		var mid := (step - 1) * .5; var v := _off(x + mid, row + mid); var h := -26.0
+		if v.length() < 1: h = p.natural_height(_from(v)) - p.sea
 		if h > 0: _reach = maxf(_reach, v.length())
 		for j in step: for i in step: _high[(row + j) * WIDE + x + i] = h
 
@@ -83,10 +93,11 @@ func open() -> void:
 	for n in p.ruins: marks.append([Kind.RUIN, "古代遺構", n.position.normalized(), n])
 	for n in p.wonders: if not p.caves.any(func(c: Cave) -> bool: return c.node == n): marks.append([Kind.SITE, n.get_meta("name"), n.position.normalized(), n])
 	for m: Array in marks: m[1] = Names.of(m[1])   # 画面に出す名
+	_dye()
 	visible = true; get_tree().paused = true; aimed = false; pick = -1; _land = []; _hunt = {}; _spots.clear(); _lay(); at = _put(_here()); _snap()
 
 func close() -> void:
-	visible = false; get_tree().paused = false
+	visible = false; get_tree().paused = false; _sheet.size = Vector2i(2, 2)
 	for a in ["interact", "fire"]: Input.action_release(a)   # 決めた指やボタンで、着いた途端に話したりしないように
 	g.held = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
@@ -118,7 +129,7 @@ func _snap() -> void:
 	_ring = _spots[pick] if pick >= 0 else _put(_dir(at)); _hand.queue_redraw()
 func _steer(dt: float) -> void:
 	if _held and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and OS.has_feature("web"): close(); return   # ブラウザの ESC は、マウスを放すだけ
-	if _rect() != Rect2(_map.position, _map.size): _spots.clear(); _lay(); _snap()
+	if _rect() != _was: _spots.clear(); _lay(); _snap()
 	var by := Controls.move() * Vector2(1, -1)
 	if by: aimed = true; at += by * by.length() * size.y * (.35 if pick >= 0 else .8) * dt; _snap()   # 印の上では、ゆっくり
 	_rest += dt; if g.ahead: g.ahead._wane()
@@ -151,8 +162,11 @@ func _input(ev: InputEvent) -> void:
 		else: go()
 
 # --- 描く ---
+var _was := Rect2()          # いまの絵の、地図の場所
 func _lay() -> void:
-	var r := _rect(); _map.position = r.position; _map.size = r.size
+	var r := _rect(); _was = r; var fine := Vector2(get_window().size); _sheet.size = Vector2i((fine * minf(1, MOST / maxf(fine.x, fine.y))).max(Vector2(2, 2)))
+	for q: Array in [["res", size], ["mid", r.get_center()], ["half_", r.size / 2]]: _ink.set_shader_parameter(q[0], q[1])
+	_sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
 	for m: Array in marks: _spots.append(_put(m[2]))
 	_dot = 6.2   # いちばん近い二つも、くっつかない大きさまで
 	for i in _spots.size(): for j in i: _dot = minf(_dot, (_spots[i].distance_to(_spots[j]) - 2) / (_wide(i) + _wide(j)))
@@ -165,21 +179,28 @@ func _me() -> Vector2:
 	return me
 func _big() -> Rect2:   # 選んだ印の、大きな名の場所。上、下、右、左のうち、ほかの印をいちばん隠さず、ボタンにかからない側
 	var shut := Rect2(_shut_button(), Vector2.ZERO).grow(_shut_button().y * .7)
-	var q: Vector2 = _spots[pick]; var w: float = g.hud.width(marks[pick][1], 22) + 24; var best := Rect2(); var least := INF; var all := _spots + [_me()]; var room := Rect2(6, 6, size.x - 12, size.y - (12 if _room() else 76))
+	var q: Vector2 = _spots[pick]; var w: float = g.hud.width(marks[pick][1], 22, true) + 24; var best := Rect2(); var least := INF; var all := _spots + [_me()]; var room := Rect2(6, 6, size.x - 12, size.y - (12 if _room() else 76))
 	for o: Vector2 in [Vector2(-w / 2, -56), Vector2(-w / 2, 24), Vector2(26, -16), Vector2(-26 - w, -16)]:
-		var up := Hud.lift(marks[pick][1], 22); var b := Rect2(q + o - Vector2(0, up if o.y < 0 else 0.0), Vector2(w, 32 + up)); b.position.x = clampf(b.position.x, room.position.x, room.end.x - w) if absf(o.y) > 20 else b.position.x
+		var up := Hud.lift(marks[pick][1], 22, true); var b := Rect2(q + o - Vector2(0, up if o.y < 0 else 0.0), Vector2(w, 32 + up)); b.position.x = clampf(b.position.x, room.position.x, room.end.x - w) if absf(o.y) > 20 else b.position.x
 		var hid := float(all.filter(func(m: Vector2) -> bool: return b.grow(4).has_point(m)).size()) + (0 if room.encloses(b) else 100) + (100 if Controls.touch and b.intersects(_go_button()) or b.intersects(shut) else 0); if hid < least: least = hid; best = b
 	return best
-func _wide(i: int) -> float: return 1.3 if marks[i][0] == Kind.CITY else 1.0   # 街の点は、少し大きい
+func _wide(i: int) -> float: return 1.3 if marks[i][0] == Kind.CITY else 1.15   # 街の印は、少し大きい
+# 印の形。街は屋根、自然遺産は山、遺構は欠けた二本の柱。大きさ 1 の中に収まる
+const ROOF := [Vector2(0, -1), Vector2(1, -.1), Vector2(.72, -.1), Vector2(.72, .8), Vector2(-.72, .8), Vector2(-.72, -.1), Vector2(-1, -.1)]
+const PEAK := [Vector2(-.25, -.95), Vector2(.22, -.12), Vector2(.48, -.45), Vector2(1.05, .75), Vector2(-1.05, .75)]
+const SLAB := [Vector2(-.95, .9), Vector2(-.95, .55), Vector2(-.75, .55), Vector2(-.75, -1), Vector2(-.15, -.85), Vector2(-.15, .55), Vector2(.2, .55), Vector2(.2, -.25), Vector2(.75, -.45), Vector2(.75, .55), Vector2(.95, .55), Vector2(.95, .9)]
+func _mark(q: Vector2, r: float, kind: Kind) -> void:
+	var at_ := PackedVector2Array((ROOF if kind == Kind.CITY else SLAB if kind == Kind.RUIN else PEAK).map(func(v: Vector2) -> Vector2: return q + v * r * 1.12)); var loop := at_.duplicate(); loop.append(at_[0]); loop.append(at_[1])
+	_dots.draw_polyline(loop, Color(DEEP, .85), 4.5, true); _dots.draw_colored_polygon(at_, Color(.97, .97, .95)); _dots.draw_polyline(loop, Color(.97, .97, .95), .8, true)
 var _tags := {}              # いま出している街の名の場所
 func _draw_dots() -> void:
-	_tags.clear(); for i in _spots.size(): Hud.disc(_dots, _spots[i], _dot * _wide(i), Color(1, 1, 1, .8))
+	_tags.clear(); for i in _spots.size(): _mark(_spots[i], _dot * _wide(i), marks[i][0])
 	var chosen := pick >= 0 and aimed; var big := _big() if chosen else Rect2(); var ring := Rect2(_spots[pick], Vector2.ZERO).grow(19 * _z()) if chosen else Rect2()   # 選んだ所の名か輪に重なる間は、出さない
 	for i in marks.size():
 		if marks[i][0] != Kind.CITY or chosen and i == pick: continue
 		var box := _tag(i); if not (box.intersects(big) or box.intersects(ring)): _tags[i] = box
 	_dodge([big, ring])
-	for i: int in _tags: g.hud.text(_dots, _tags[i].position + Vector2(2, _small() * .95 + Hud.lift(marks[i][1], _small())), marks[i][1], _small(), Color(1, 1, 1, .7), false, false)
+	for i: int in _tags: g.hud.text(_dots, _tags[i].position + Vector2(2, _small() * .95 + Hud.lift(marks[i][1], _small(), true)), marks[i][1], _small(), Color(1, 1, 1, .95), false, true, true)
 # 自分の印に隠れる名だけ、点の反対側へ。そこが、ほかの名、点、画面の端、ボタンにかかるなら、そのまま
 func _under(b: Rect2) -> bool: var me := _me(); return me.distance_to(me.clamp(b.position, b.end)) < 10 * _z()
 func _dodge(taken: Array) -> void:
@@ -192,20 +213,20 @@ func _dodge(taken: Array) -> void:
 # 街の名だけは、どこなのかの手がかりに、いつも小さく薄く出す。右、左、下、上のうち、先に置いた名と点に、いちばん重ならない側
 func _small() -> int: return 20 if Controls.touch else 16
 func _tag(i: int) -> Rect2:
-	var q: Vector2 = _spots[i]; var w: float = g.hud.width(marks[i][1], _small()) + 4; var tall := _small() * 1.3 + Hud.lift(marks[i][1], _small()); var best := Rect2(); var least := INF; var off := _dot * 1.3 + 4
+	var q: Vector2 = _spots[i]; var w: float = g.hud.width(marks[i][1], _small(), true) + 4; var tall := _small() * 1.3 + Hud.lift(marks[i][1], _small(), true); var best := Rect2(); var least := INF; var off := _dot * 1.3 + 4
 	for o: Vector2 in [Vector2(off, -tall / 2), Vector2(-off - w, -tall / 2), Vector2(-w / 2, off), Vector2(-w / 2, -off - tall)]:
 		var b := Rect2(q + o, Vector2(w, tall)); var hid := float(_spots.filter(func(m: Vector2) -> bool: return b.grow(_dot).has_point(m)).size()) + 10 * _tags.values().filter(func(u: Rect2) -> bool: return b.intersects(u)).size() + (0 if get_rect().encloses(b) else 100)
 		if hid < least: least = hid; best = b
 	return best
 
 func _draw_hand() -> void:
-	var d := _here(); var face: Vector3 = g.walker.facing if g.on_foot() else -g.bird.basis.z; var on := (_put((d + face.slide(d).normalized() * .02).normalized()) - _put(d)).normalized() * 9 * _z(); var side := on.orthogonal() * .72; var me := _me()
-	var dart := PackedVector2Array([me + on, me - on * .8 + side, me - on * .35, me - on * .8 - side, me + on]); _hand.draw_polyline(dart, Color(DEEP, .8), 4, true); _hand.draw_colored_polygon(dart.slice(0, 4), Color.WHITE); _hand.draw_polyline(dart, Color.WHITE, 1, true)   # 自分: 向きの分かる矢じり
+	var d := _here(); var face: Vector3 = g.walker.facing if g.on_foot() else -g.bird.basis.z; var on := (_put((d + face.slide(d).normalized() * .02).normalized()) - _put(d)).normalized() * 11.5 * _z(); var side := on.orthogonal() * .74; var me := _me()
+	var dart := PackedVector2Array([me + on, me - on * .8 + side, me - on * .35, me - on * .8 - side, me + on]); _hand.draw_polyline(dart, Color(DEEP, .95), 7, true); _hand.draw_polyline(dart, Color.WHITE, 3, true); _hand.draw_colored_polygon(dart.slice(0, 4), ME)   # 自分: 向きの分かる矢じり
 	if not Controls.pad: var c := _shut_button(); var big := c.y * .7; Hud.disc(_hand, c, big, Color(1, 1, 1, .3 if _shutting() else .1)); Hud.ring(_hand, c, big, Color(1, 1, 1, .45), 2); g.hud.text(_hand, c + Vector2(0, c.y * .18), "×", int(c.y * .52), Color(1, 1, 1, .85), true)
 	if not aimed: return
 	if not _shutting(): Hud.ring(_hand, _ring, 18 * _z(), Color.WHITE, 2.2)
 	if pick >= 0:
-		var b := _big(); _hand.draw_rect(b, Color(DEEP, .85)); g.hud.text(_hand, b.position + Vector2(b.size.x / 2, b.size.y - 9), marks[pick][1], 22, Color.WHITE, true)
+		var b := _big(); _hand.draw_rect(b, Color(DEEP, .85)); g.hud.text(_hand, b.position + Vector2(b.size.x / 2, b.size.y - 9), marks[pick][1], 22, Color.WHITE, true, true, true)
 	else: Hud.disc(_hand, at, 2.5, Color.WHITE)
 	if Controls.touch: var b := _go_button(); _hand.draw_style_box(_pill(), b); g.hud.text(_hand, b.get_center() + Vector2(0, 8), "ここへ", 22, Color.WHITE, true)
 	elif not Controls.pad: _hand.draw_mesh(Hud._shape(0, 1, 3), null, Transform2D(Vector2(6, 4), Vector2(-5, 8), at + Vector2(4, 8)), Color.WHITE)
