@@ -1,26 +1,34 @@
 extends RefCounted
-# 無数の輪の登場 (core/intro.gd)。水晶の大空洞。静かに浮いていた輪が、いちばん近い一つから順にこちらを向き、向く輪が波になって奥へ走り、いっせいに止まる
-# みながこちらを向いた静けさのあと、四打で、大きい順に両端から並び、まん中の細い筒になり、いちばん強い一打で、光が筒を走り抜ける。音はすべて曲の中にある
+# 無数の輪の登場 (core/intro.gd)。水晶の大空洞。部屋が暗く沈み、静かに浮いていた輪が、目の前の大きな一つから順にこちらを向き、向く輪が波になって奥へ走り、いっせいに止まる
+# みながこちらを向いた静けさのあと、四打で、大きい順に両端から並び、まん中の細い筒になり、いちばん強い一打で、光が奥から手前へ走る。カメラは手前の口の正面へ回り、無数の輪が一つの穴になって、こちらへ迫る。音はすべて曲の中にある
 # 場所は、どれも氷河の座標で、床のまん中 (Hoops.heart_) から測る。人は必ず -Z の口から入ってくる
-const ONE := [0.0, .5, 1.0, 1.5]   # 輪が一つずつ向く時
+const ONE := [0.0, .5, 1.0, 1.5]   # 輪が一つずつ向く時。向く輪は FIRST の順
+const FIRST := [27, 8, 23, 6]      # 口に近く、初めは横を向いている、大きな輪 (Hoops.rest の番号)
 const WAVE := Vector2(1.75, 3.35)  # 向く輪が、奥へ走る間
 const STOP := 3.5
 const LINE := [4.25, 4.5, 4.75, 5.0]   # 大きい順に四つに分けて、並ぶ時
+const RUSH := 6.45; const NEARER := 5.5   # 筒が迫りはじめる時と、迫る隔たり (m)
+const FACE := Vector3(1, 9, -27)   # 輪が向く所。カメラはここから見る
+const DARK := .38                  # 場面の間の、部屋の明るさ。輪が、後ろの水晶に埋もれないように
 const PEAK := 5.25; const END := 7.0
 const FROM := Vector3(5, 12.5, 16); const TO := Vector3(-3, 11.5, -11)   # 筒の両端。どちらの口も大きく、まん中へ細くなる。片方だけ細いと、ツノに見える
-const SWIFT := .8                  # 光が筒を抜けるまでの秒
+const SWIFT := 1.25                # 光が筒を抜けるまでの秒
 var h: Hoops
-var _eye: Transform3D; var _rank := PackedInt32Array(); var _hit := 0; var _lit := 0.0
+var _eye: Transform3D; var _rank := PackedInt32Array(); var _hit := 0; var _order := []; var _room: Array = []; var _g: Game
 
 # 出会う前: 輪は宙に浮いているだけ。眠っている姿が、そのまま物に見えるので、隠さない
 func _init(hoops: Hoops) -> void: h = hoops
 
 func begin() -> void:
-	var g := h.g; _eye = h.into * Transform3D(g.cam.basis, g.cam.position - g.near.position); _eye.origin -= h.heart_; h.asleep = false; h._me = _eye.origin + h.heart_; h._sort()
+	var g := h.g; _eye = h.into * Transform3D(g.cam.basis, g.cam.position - g.near.position); _eye.origin -= h.heart_; h.asleep = false; h._me = _eye.origin + h.heart_; h._sort(); _order = FIRST + Array(h._near).filter(func(i: int) -> bool: return i not in FIRST)
+	_g = g; var m := Grotto.mesh(); _room = [h.room_.gems.skin if h.room_.gems else null, m.surface_get_material(2), m.surface_get_material(3)].filter(func(q: Variant) -> bool: return q != null)
 	var all := range(h.rest.size()); all.sort_custom(func(a: int, b: int) -> bool: return h.size[a] > h.size[b]); _rank.resize(all.size()); for k in all.size(): _rank[all[k]] = k
 
+# 部屋の明るさ。描き方は場所のものなので、終わりで必ず 1 へ戻す
+static func _dim(v: float, room: Array) -> void: for m: ShaderMaterial in room: m.set_shader_parameter("gain", v)
+
 func play(t: float, dt: float) -> Array:
-	var g := h.g; var cam := _camera(t); _turn(t, dt)
+	var g := h.g; var cam := _camera(t); _turn(t, dt); _dim(lerpf(1, DARK, smoothstep(0, .5, t)), _room)
 	while _hit < 6 and t >= [0.0, STOP, LINE[0], LINE[1], LINE[2], PEAK][_hit]: g.shake = maxf(g.shake, [.5, .7, .25, .25, .3, 1.3][_hit]); _hit += 1
 	return [h.back * Transform3D(cam[0].basis, cam[0].origin + h.heart_), cam[1]]
 
@@ -31,16 +39,16 @@ func _when(k: int) -> float: return ONE[k] if k < ONE.size() else lerpf(WAVE.x, 
 func _along(k: int) -> float: var off := .5 - .5 * pow(float(k) / (h.rest.size() - 1), .75); return .5 + (off if k % 2 == 0 else -off)
 
 func _turn(t: float, dt: float) -> void:
-	var n := h.rest.size(); var d := (TO - FROM).normalized(); var me := _eye.origin + h.heart_ + Vector3.UP * 1.2; h._clock += dt * (1 - smoothstep(WAVE.y, STOP, t))
+	var n := h.rest.size(); var d := (TO - FROM).normalized(); var me := h.heart_ + FACE; var push := d * NEARER * pow(clampf((t - RUSH) / (END - RUSH), 0, 1), 2); h._clock += dt * (1 - smoothstep(WAVE.y, STOP, t))
 	for k in n:
-		var i := h._near[k]; var s := t - _when(k); var on := 0.0 if s < 0 else 1 - exp(-s * 9) * cos(s * 14)   # 少し行き過ぎて、止まる
+		var i: int = _order[k]; var s := t - _when(k); var on := 0.0 if s < 0 else 1 - exp(-s * 6) * cos(s * 10)   # 少し行き過ぎて、止まる
 		var at := h.rest[i] + Vector3(0, .28 * sin(h._clock * .45 + i * 1.7), 0); var own := h.own[i].rotated(Vector3.UP, .22 * sin(h._clock * .2 + i)); var to := (me - at).normalized() * (1.0 if h.own[i].dot(me - at) >= 0 else -1.0)
-		var way := own.slerp(to, on) if own.dot(to) > -.99 else to; var hot := .10 + .36 * clampf(on, 0, 1) + (1.2 * exp(-s * 3) if s >= 0 else 0.0)
-		if t >= STOP: hot += .8 * exp(-(t - STOP) * 3.5)
+		var way := own.slerp(to, on) if own.dot(to) > -.99 else to; var hot := .12 + .55 * clampf(on, 0, 1) + (.8 * exp(-s * 3) if s >= 0 else 0.0)
+		if t >= STOP: hot += .4 * exp(-(t - STOP) * 3.5)
 		var r := float(_rank[i]) / (n - 1); var j := mini(int(r * 4), 3); var go := clampf((t - LINE[j] + .02) / .28, 0, 1); go = 1 - pow(1 - go, 3)
 		if go > 0:
-			at = at.lerp(h.heart_ + FROM.lerp(TO, _along(_rank[i])), go); way = way.slerp(d if way.dot(d) >= 0 else -d, go).normalized(); hot = lerpf(hot, .22, go) + .5 * exp(-(t - LINE[j]) * 9)
-			if t >= PEAK: var late := t - PEAK - _along(_rank[i]) * SWIFT; hot = .06 + (1.35 * exp(-late * 2.0) + .35 if late >= 0 else 0.0)
+			at = at.lerp(h.heart_ + FROM.lerp(TO, _along(_rank[i])) + push, go); way = way.slerp(d if way.dot(d) >= 0 else -d, go).normalized(); hot = lerpf(hot, .22, go)
+			if t >= PEAK: var late := t - PEAK - _along(_rank[i]) * SWIFT; hot = .06 + (.7 * exp(-late * 6.0) + .1 if late >= 0 else 0.0)   # 走った後ろは、暗く戻る。光ったままだと、正面から見た穴のまん中が、白くつぶれて目玉に見える
 		h.at[i] = at; h.face[i] = way; h.heat[i] = hot; h.tone[i] = 0
 	var run := (t - PEAK) / SWIFT; var at_ := h.heart_ + FROM.lerp(TO, run)   # 床にも、走る光が映る。光の輪そのものは、近くでは白い板に見えるので出さない
 	h.room_.floor_.set_shader_parameter("bolts", PackedVector4Array([Vector4(at_.x, at_.y, at_.z, float(run >= 0 and run < 1.3)), Vector4.ZERO])); h._draw()
@@ -48,14 +56,18 @@ func _turn(t: float, dt: float) -> void:
 # カメラ [Transform3D, 画角]
 func _camera(t: float) -> Array:
 	var eye: Vector3; var to: Vector3; var fov := 75.0
-	if t < WAVE.x:   # 人の目から、いちばん近い輪へ
-		var first := h.rest[h._near[0]] - h.heart_; eye = _eye.origin; to = first.lerp(Vector3(0, 9, 0), smoothstep(.5, WAVE.x, t))
-		return [Transform3D(Basis(_eye.basis.get_rotation_quaternion().slerp(Basis.looking_at(to - eye).get_rotation_quaternion(), smoothstep(0, .45, t))), eye), lerpf(75, 56, smoothstep(0, .5, t)) + 16 * smoothstep(1.0, WAVE.x, t)]
-	elif t < LINE[0] - .05: var k := smoothstep(WAVE.x, STOP, t); eye = Vector3(lerpf(2, 1, k), lerpf(7, 9, k), -27); to = Vector3(0, lerpf(10, 11.5, k), 4); fov = 78
-	else: var k := 1 - exp(-(t - LINE[0]) * 1.1); eye = Vector3(lerpf(-16, -15, k), lerpf(5, 6.5, k), 4); to = Vector3(2, 11.5, 2); fov = 84
+	var close := Vector3(-1.5, 9.5, -26.5); var front := Vector3(-1.5, 12.6, -15)   # 初めの三つの、正面
+	if t < WAVE.x:   # 人の目から、退きながら昇って、目の前の大きな輪へ
+		eye = _eye.origin.lerp(close, smoothstep(0, .5, t)); to = front
+		return [Transform3D(Basis(_eye.basis.get_rotation_quaternion().slerp(Basis.looking_at(to - eye).get_rotation_quaternion(), smoothstep(0, .3, t))), eye), lerpf(75, 52, smoothstep(0, .5, t))]
+	elif t < LINE[0] - .05: var k := smoothstep(WAVE.x, WAVE.x + 1.2, t); eye = close.lerp(FACE, k); to = front.lerp(Vector3(0, 11.5, 4), k); fov = lerpf(52, 78, k)
+	else:   # 横から筒が並ぶのを見て、一打のあと、手前の口の正面へ回る
+		var k := smoothstep(PEAK + .05, 6.3, t); var d := (TO - FROM).normalized(); var side := Vector3(-15.5, 6, 4); var bend := Vector3(-16, 9.5, -14); var end := TO + d * 12
+		eye = side.lerp(bend, k).lerp(bend.lerp(end, k), k); to = (FROM + TO) / 2; fov = lerpf(80, 62, k)
 	return [Transform3D(Basis.looking_at(to - eye), eye), fov]
 
 func finish() -> void:
+	if _room: _g.create_tween().tween_method(_dim.bind(_room), float(_room[0].get_shader_parameter("gain")), 1.0, Intro.BACK)
 	if not is_instance_valid(h): return
 	h._do("")   # 床に映る光も消える
 func rest(dt: float) -> void: if is_instance_valid(h): h.pose(h.g.walker.pos - h.g.near.position, dt)
