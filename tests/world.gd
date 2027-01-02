@@ -119,7 +119,8 @@ func run() -> void:
 			var rel := Vector2(w3.x, w3.z) - form.heart; var a := atan2(rel.x, rel.y); lip += 1; lifted = maxf(lifted, range(-20, 21).map(func(k): return rel.distance_to(Vector2(sin(a + k * .01), cos(a + k * .01)) * form.face(a + k * .01, w3.y))).min())   # 曲がった縁では、いちばん近い岩まで
 		check(lip > 8 and lifted < 4.5 and absf(foot) < .5, "%s: 水は縁の岩に沿って折れ、滝つぼの水面まで届く (%d、いちばん離れて %.1f m、足もと %.1f)" % [who, lip, lifted, foot])
 		broad = span
-	check(broad > 3 * Falls.form.lip and Falls.form.chutes.size() >= 8 and Falls.form.steps[0].y > 10, "低く広い縁から、段で落ちる幾筋もの流れになっている (幅 %.0f m)" % broad)
+	check(broad > 2 * Falls.form.lip and Falls.form.chutes.size() >= 8 and Falls.form.steps[0].y > 10, "広い縁から、段で落ちる幾筋もの流れになっている (幅 %.0f m)" % broad)
+	check([-.06, 0.0, .06].all(func(a): return Falls.form.face(a, 2) - Falls.form.face(a, 62) < 16), "まん中では、60 m を一気に落ちる")
 	var wet := Falls.form; var grove := wet.grove(); check(grove.size() > 60 and not grove.any(func(t): return t.origin.z > wet.pool.y and absf(t.origin.x) < wet.girth.x * wet.girth.y), "イグアスの滝の岸の正面には木がなく、滝の全体が見える (%d 本)" % grove.size())
 	var torn := []   # 上の川の岸に、段や裂け目がない。崖の中心より手前には、縁の岩の段がある
 	for q in p.pools:

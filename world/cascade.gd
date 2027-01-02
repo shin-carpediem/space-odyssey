@@ -8,8 +8,8 @@ var girth := Vector2(33, 1.4)   # 滝つぼの半径と、横への広さ (1 が
 var deep := 5.5                 # 滝つぼのいちばん深い所
 var heart := Vector2(0, -100)   # 崖の中心
 var rim: Array[float] = [122, 127, 137, 148, 146, 140, 134, 130, 128, 126, 125, 125, 125]   # 崖の外まわり。中心からの距離を、正面から真裏まで15度ごとに。正面は水に削られて奥へ引っこみ、両脇が前へ張り出す
-var steps: Array[Vector2] = [Vector2(21, 15)]   # 崖の途中の段を、上から順に: 高さ、奥行き。水はここで受けられ、縁からもう一度落ちる
-var lip := 47.0                 # 落ち口の水面の高さ
+var steps: Array[Vector2] = [Vector2(26, 15)]   # 崖の途中の段を、上から順に: 高さ、奥行き。水はここで受けられ、縁からもう一度落ちる
+var lip := 64.0                 # 落ち口の水面の高さ
 var chutes: Array[Vector2] = [Vector2(-.6, .018), Vector2(-.497, .07), Vector2(-.345, .016), Vector2(-.277, .027), Vector2(-.172, .038), Vector2(-.012, .084), Vector2(.15, .016), Vector2(.213, .023), Vector2(.337, .084), Vector2(.497, .026), Vector2(.6, .012)]   # 落ち口ごとの、向きの真ん中と幅の半分 (ラジアン)
 var river := Vector2(40, 88)    # 上の川の幅の半分。奥と、落ち口
 var stream := Vector3(230, 60, 4)   # 川をさかのぼる長さ、その間に横へ曲がる幅、上る高さ。奥ほど細り、丘のかげで消える
@@ -33,12 +33,14 @@ func bank() -> float: return 35 * pow(girth.y, 1.4)   # 岸から外へ、元の
 func edge(a: float) -> float:
 	a = wrapf(a, -PI, PI); var u := absf(a) / PI * 12; var i := mini(int(u), 11); var k := smoothstep(0, 1, u - i)
 	return lerpf(rim[i], rim[i + 1], k) + (2.6 * sin(a * 7 + 1) + 1.8 * sin(a * 17 + a * a)) * smoothstep(.3, .7, absf(a))
-# 向き a での段。正面のほかは、縦の割れ目で区切られた岩の塊ごとに、高さも奥行きもふぞろいで、所々で二段に割れる。奥行きの和は変えないので、上の縁の線は動かない
+# 段の奥行きが残る割合。正面のまん中には段がなく、水は一気に落ちる。そこから両脇へ、斜めにつながる
+func _ledged(a: float) -> float: return smoothstep(.1, .34, absf(a) + .05 * sin(a * 40))
+# 向き a での段。縦の割れ目で区切られた岩の塊ごとに、高さも奥行きもふぞろいで、所々で二段に割れる
 func tiers(a: float) -> Array[Vector2]:
-	var out: Array[Vector2] = []; var w := smoothstep(.2, .3, absf(a)); var s := a * span
+	var out: Array[Vector2] = []; var w := smoothstep(.1, .25, absf(a)); var s := a * span; var deep_ := _ledged(a)
 	for q: Vector2 in steps:
-		var low := clampf(q.x + w * (_block(s, 3) - .5) * 26, 8, lip - 15); var part := lerpf(1, clampf(_block(s, 8) * 1.5, .25, 1), w)
-		out.append(Vector2(low, q.y * part)); out.append(Vector2(minf(low + 7 + 12 * _block(s, 5), lip - 5), q.y * (1 - part)))
+		var low := clampf(q.x + w * (_block(s, 3) - .5) * 34, 9, lip - 20); var part := lerpf(1, clampf(_block(s, 8) * 1.5, .25, 1), w)
+		out.append(Vector2(low, q.y * deep_ * part)); out.append(Vector2(minf(low + 8 + 16 * _block(s, 5), lip - 5), q.y * deep_ * (1 - part)))
 	return out
 func _block(s: float, sd: float) -> float:   # 幅 9〜15 m ほどの塊ごとに決まる、0〜1 の数。となりとの境は、切り立つ
 	s = s / 12 + .35 * sin(s * .11 + sd); var i := floorf(s); return lerpf(fposmod(sin(i * 12.99 + sd) * 437.5, 1), fposmod(sin((i + 1) * 12.99 + sd) * 437.5, 1), smoothstep(.72, 1, s - i))
@@ -46,7 +48,7 @@ func _block(s: float, sd: float) -> float:   # 幅 9〜15 m ほどの塊ごと�
 func shelf(y := 1e9, a := 0.0) -> float:
 	var sum := 0.0
 	if y >= lip:   # 段はどれも縁より低い。地面を作る時は、いつもここで済む
-		for q: Vector2 in steps: sum += q.y
+		for q: Vector2 in steps: sum += q.y * _ledged(a)
 		return sum
 	for q: Vector2 in tiers(a): sum += q.y * smoothstep(q.x - 1.4, q.x + 1.4, y)
 	return sum
@@ -90,7 +92,7 @@ func _slant(z: float) -> float: var lean := _river(z - 1).x - _river(z).x; retur
 
 # 崖の上の面の高さ
 func summit(at: Vector2) -> float:
-	var v := at - heart; var a := atan2(v.x, v.y); var u := v.length() / (edge(a) - shelf()); var brow := (1 - side(a)) * smoothstep(.5, .75, u) * float(u < 1.2)   # brow: 崖の縁。中心の近くまで効かせると、向きの境が裂け目になる
+	var v := at - heart; var a := atan2(v.x, v.y); var u := v.length() / (edge(a) - shelf(1e9, a)); var brow := (1 - side(a)) * smoothstep(.5, .75, u) * float(u < 1.2)   # brow: 崖の縁。中心の近くまで効かせると、向きの境が裂け目になる
 	var top: float = land.top; var swell: float = land.swell; var back: float = land.back; var ledge: float = land.stair
 	var h := lip + top + swell * _noise(Vector3(at.x, 0, at.y) * .021) + back * smoothstep(-10, -85, at.y)
 	if brow > 0:   # 縁では、固い層ごとの段が出る。段の角は崩れて、なだらかに下りる
@@ -147,7 +149,7 @@ func _steps(top: float, foot: float, n: int, curve: float, a: float) -> Array:
 const CAP := 60.0   # 上の面の、縁から奥への幅。その先は本物の地面
 func cliff() -> ArrayMesh:
 	const RINGS := 14; var wide := flank.y + .12; var cols := clampi(int(2 * wide * span / 2.9), 90, 240); var down := []; var way := func(j: int) -> float: return lerpf(-wide, wide, float(j) / cols)
-	for j in cols + 1: var a: float = way.call(j); down.append(_steps(summit(heart + _to(a) * (edge(a) - shelf()) * .98), -36, clampi(int((lip + 36) / 3.4), 18, 56), 1.1, a))
+	for j in cols + 1: var a: float = way.call(j); down.append(_steps(summit(heart + _to(a) * (edge(a) - shelf(1e9, a)) * .98), -36, clampi(int((lip + 36) / 3.4), 18, 56), 1.1, a))
 	var at := func(i: int, j: int) -> Array:
 		var a: float = way.call(j); var y: float = down[j][maxi(i - RINGS, 0)]
 		var q: Vector2 = heart + _to(a) * (face(a, y) - (minf(CAP, face(a, y) - 10) * (1 - pow(float(i) / RINGS, .7)) if i <= RINGS else 0.0))
@@ -170,7 +172,7 @@ func grove() -> Array:
 		if spot == 0 and tiers(a)[i / 4 % (2 * steps.size())].y < 5: continue
 		if spot == 0: var on: Vector2 = tiers(a)[i / 4 % (2 * steps.size())]; q = heart + _to(a) * (face(a, on.x - 1.5) - 2.5 - fposmod(i * 2.7, 1) * (on.y - 4)); y = on.x - 1.3
 		elif spot == 1: var ray := Vector2.from_angle(i * 2.4); var e := 2 + 20 * fposmod(i * .37, 1); q = pool + ray * (shore(ray) + e); y = .13 * e - .2
-		else: q = heart + _to(a) * (edge(a) * .985 - lip * .05 - shelf() - 4.5 - fposmod(i * 3.3, 1) * 26); y = summit(q) - .15
+		else: q = heart + _to(a) * (edge(a) * .985 - lip * .05 - shelf(1e9, a) - 4.5 - fposmod(i * 3.3, 1) * 26); y = summit(q) - .15
 		if spot == 1 and absf(q.x) < girth.x * girth.y + 7: continue   # 岸の正面は空けて、滝の全体を見せる
 		if spot == 1 and _noise(Vector3(q.x, 4, q.y) * .045) < .06: continue   # 岸では、所々に寄り集まる
 		if spot == 1 and (q - heart).length() < edge(atan2(q.x - heart.x, q.y - heart.y)) + 4 or spot != 1 and aside(q) < 2.5 or spot > 1 and valley(q) < .9 and y < lip + .5: continue
