@@ -14,6 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: look
+        if: always()   # 取り出しに失敗した時も、わけを残す
         env: {GH_TOKEN: "${{ github.token }}"}
         run: .github/tested.sh try && .github/tested.sh "$GITHUB_SHA" || echo "全部のテストを走らせる。枝のテストの記録を調べられなかった" | tee -a "$GITHUB_STEP_SUMMARY"
   tests:
