@@ -103,7 +103,9 @@ func pose(me: Vector3, dt: float) -> void:
 	var hold := act == "wake" or act == "warn" or act == "strike"   # 気づくと、うねりが止まる
 	_calm = ease.call(_calm, 0.0 if hold or dead else 1.0, .7)
 	_phase += dt / BREATH * (1.0 if stage < 2 else 1.25 + .6 * sin(born * 1.9))   # 深く傷つくと、息が乱れる
-	if act == "warn": _full = lerpf(-.3, 1, smoothstep(0, warn_sec - HOLD, t)); if t >= warn_sec - HOLD and t - dt < warn_sec - HOLD: g.sound.music.hush(HOLD, .25)   # 止まる間は、曲も息をひそめる
+	if act == "warn":
+		_full = lerpf(-.3, 1, smoothstep(0, warn_sec - HOLD, t))
+		if t >= warn_sec - HOLD and t - dt < warn_sec - HOLD: g.sound.music.hush(HOLD, .25)   # 止まる間は、曲も息をひそめる
 	else: _full = ease.call(_full, 0.0 if dead or act == "" else -.3, .5 if act == "strike" else 1.0)   # 気づいた時と、吐ききった時は、くぼむ
 	_tide = ease.call(_tide, -4.5 if act == "strike" else 3.5 * _full + _calm * sin(_phase * TAU) * 1.2, .5 if act == "strike" else .9); _air.set_shader_parameter("tide", _tide)
 	_gape = ease.call(_gape, 0.0 if dead else 1.0 if act == "strike" else .75 if act == "open" else .35 * _full, .15 if act == "strike" else .6)
