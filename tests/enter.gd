@@ -3,9 +3,11 @@ extends "res://tests/play.gd"
 # PLACE=canyon などで一か所だけ。FPS は、--fixed-fps に渡したのと同じ数
 const KEYS := {"歩": [KEY_W], "走": [KEY_W, KEY_SHIFT], "跳": [KEY_W], "跳び走": [KEY_W, KEY_SHIFT], "避": [KEY_W]}
 var p: Planet; var way := Curve3D.new(); var fps := 60.0
+var patience := INF   # これより長く (秒) 進めなければ、人のように、わきへ一歩よける。荒らした入口 (onfoot.gd) だけで使う
 # 場所を足す時は、places だけを替えた enter_○○.gd を作り、run.sh の一覧に、GitHub での秒と一緒に足す。1本 300 秒までが目安で、長ければ enter_far のように sides でも分ける
 func places() -> Array: return ["canyon", "遺構"]
 func sides() -> Array: return [0.0, 1.0, -1.0]   # 正面と、左右の斜めから
+func hows() -> Array: return KEYS.keys()
 func run() -> void:
 	if OS.get_environment("FPS"): fps = float(OS.get_environment("FPS"))
 	await boot(); p = planet("地球"); var only := [OS.get_environment("PLACE")] if OS.get_environment("PLACE") else places()
@@ -21,7 +23,7 @@ func me() -> Vector3: var at := g.walker.pos - p.position; return p.lumen.host.t
 func visit(mouth: Vector3, out: Vector3, path: Array) -> void:
 	way.clear_points(); var up := mouth.normalized(); var flat := out.slide(up).normalized(); way.add_point(mouth + flat * 14); for q: Vector3 in path: way.add_point(q)
 	await land(p, (mouth + flat * 90).normalized()); await place(mouth + flat * 30); await secs(2)
-	for how: String in KEYS: for side: float in sides():
+	for how: String in hows(): for side: float in sides():
 		g.monsters.clear(); await place(mouth + flat.rotated(up, side) * 18); await go(how, side, true); if not p.lumen.inside(): await place(way.sample_baked(way.get_baked_length() - 2))
 		await go(how, side, false)
 func clear(eye: Vector3, aim: Vector3) -> bool:   # 体の幅で、見通せるか
@@ -39,6 +41,7 @@ func go(how: String, side: float, deeper: bool) -> void:
 		if aim.distance_to(me()) > .5: g.walker.facing = (aim - me()).slide(me().normalized()).normalized()
 		if "跳" in how: press(KEY_SPACE, fmod(t, .7) < .1)
 		if how == "避" and fmod(t, 1.0) < 1 / fps: press(KEY_E, true); press(KEY_E, false)
+		if still > patience and fmod(still, patience) < .7: g.walker.facing = (aim - me()).slide(me().normalized()).normalized().rotated(me().normalized(), floori(still / patience) * 2.4)
 		await process_frame; t += 1 / fps
 	for k: Key in KEYS[how] + [KEY_SPACE]: press(k, false)
 	var c := p.cave_at(me()); var at: Vector3 = c.node.transform.affine_inverse() * me() if c else Vector3.ZERO
