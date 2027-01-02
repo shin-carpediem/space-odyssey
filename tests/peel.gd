@@ -73,7 +73,7 @@ func near() -> void:
 	title = "そば"; var f := await raise(); await until(func(): return f.act == "go", 9); var l := f.land
 	await stand(l.at(0, f.sheet.foot(0) + 60, 0)); await secs(3); var run := f.sheet.run; await secs(3); check(f.sheet.run - run < 1, "近くの人の前では、進まずに待つ")
 	await stand(l.at(0, f.sheet.lead(0) - 60, 0)); var at := here(); await secs(2); check(here().distance_to(at) < 1 and absf(here().length() - earth.R - earth.ground(here().normalized())) < .1, "体の所へ入っても、放り出されず、地面に立っている")
-	check(await until(func(): return f.act == "lie", 12), "前に人がいなければ、伏せる"); check(await until(func(): return not is_instance_valid(f) or f.act == "rise" and f.land != l, 45), "別の所から立ち上がるか、いなくなる")
+	check(await until(func(): return f.act == "lie", 12), "前に人がいなければ、伏せる"); check(await until(func(): return not is_instance_valid(f) or f.act == "rise" and f.land != l, 45), "別の所から立ち上がるか、いなくなる (%s)" % ["いない" if not is_instance_valid(f) else "%s %.1f 道 %d 升 %d" % [f.act, f._t, f._survey._way if f._survey else -1, f._survey._i if f._survey else -1]])
 	mo.clear(); f = await raise(); f.tick(earth, here(), 8); mo._hit(f, 1e6, 77); near_eq(f.hp, 900, 1, "山の巨体と同じく、無傷からの一度では一割残る"); mo._hit(f, 1e6, 77); check(f.dying < 0, "同じ一度の、遅れた当たりでも倒れない"); mo._hit(f, 1e6, 78); check(f.dying >= 0, "次の一度で倒れる"); mo.clear()
 	f = await raise(); f.tick(earth, here(), 8); mo._hit(f, 1e6, 79, false, true); check(f.dying >= 0, "黒い太陽だけは、無傷からでも一度で倒す"); mo.clear()
 

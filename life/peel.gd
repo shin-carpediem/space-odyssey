@@ -23,7 +23,7 @@ func _exit_tree() -> void: _let_go()
 static func spread(p: Planet, at: Vector3, face: Vector3) -> PeelSheet.Land: return PeelSheet.Land.new(p, at, face, Vector2(-232, -350), Vector2(232, RUN + 110), 8)
 # on の上に立ち上がる
 func settle(on: PeelSheet.Land) -> void:
-	_let_go(); land = on; sheet.run = 0; sheet.low = 1; sheet.lay(land); act = "rise"; _t = 0; _v = 0; _lost = 0; _toll = "quake"; asleep = false; _place()
+	_let_go(); land = on; sheet.run = 0; sheet.low = 1; sheet.lay(land); act = "rise"; _t = 0; _v = 0; _lost = 0; _toll = "quake"; _place()
 func _place() -> void:
 	var s := sheet.tears[0].x; var z := sheet.lead(s) + sheet.rad(s) * .35; pos = land.at(s, z, 0); fwd = land.fwd.slide(pos.normalized()).normalized(); sheet.pose()
 
@@ -33,8 +33,12 @@ func tick(p: Planet, me: Vector3, dt: float) -> void:
 	born += dt; _t += dt; slam -= dt; held = maxf(0, held - dt); down -= dt; hurt = maxf(0, hurt - dt); poise = maxf(0, poise - row[5] * .04 * dt)
 	_near = land.local(me); var was := sheet.low; sheet.tm += dt * (.35 if held > 0 else 1.0)
 	if dying >= 0: dying += dt; sheet.low = maxf(was, minf(1, dying / DOWN))
-	elif act == "rise": sheet.low = maxf(0, 1 - _t / UP); if _t >= UP: _do("go")
-	elif act == "lie": sheet.low = minf(1, _t / DOWN); if _t >= DOWN: _let_go(); _do("seek"); asleep = true; _survey = Survey.new(p, me.normalized())
+	elif act == "rise":   # 1 行に詰めると、次の elif が中の if につながってしまう
+		sheet.low = maxf(0, 1 - _t / UP)
+		if _t >= UP: _do("go")
+	elif act == "lie":
+		sheet.low = minf(1, _t / DOWN)
+		if _t >= DOWN: _let_go(); _do("seek"); _survey = Survey.new(p, me.normalized())
 	elif act == "seek":
 		if not _survey.step(): return
 		if not _survey.land: dying = gone + 1; return   # 近くに出られる所がなければ、もう出てこない
@@ -58,7 +62,8 @@ func lane(p: Planet) -> Array[Vector3]:
 	for i in range(1, n + 1):
 		var h := p.height(all[0].slerp(all[1], i / float(n))); if h < p.sea + 1 or absf(h - was) > 7: all[1] = all[0].slerp(all[1], (i - 1) / float(n)); break
 		was = h
-	return all if all[0].distance_to(all[1]) * p.R > to.length() + 30 else [] as Array[Vector3]
+	if all[0].distance_to(all[1]) * p.R < to.length() + 30: all.clear()
+	return all
 func hunt(p: Planet) -> bool:
 	_line = lane(p); if _line.is_empty(): return false
 	var span := _line[0].distance_to(_line[1]) * p.R; surge.land = PeelSheet.Land.new(p, _line[0], _line[1] - _line[0], Vector2(-45, -45), Vector2(45, span + 45), 5)
@@ -132,7 +137,7 @@ func strike(g: Game, dmg: float, least: float) -> void:
 	var t := sheet.tears.duplicate(); t[0].z = 21 * (1 + .3 * (1 - clampf(hp / row[5], 0, 1))); sheet.tears = t; sheet.put("tears", t)   # 傷つくほど、裂け目が広がる
 	if fresh: Assault._dirt(g, _p, heart(), 24, 36, 2.0, pos.normalized(), 1.6); g.shake = maxf(g.shake, .35)
 	if hp > 0: return
-	dying = 0; asleep = false; _toll = "quake"; g.hud.say("力の抜けた大地が、端から順に伏せていく", 6); g.hud.say("モンスターを討伐", 3)
+	dying = 0; _toll = "quake"; g.hud.say("力の抜けた大地が、端から順に伏せていく", 6); g.hud.say("モンスターを討伐", 3)
 
 # --- 木と岩 --- 本物を隠し、写しを面に乗せて運ぶ。過ぎれば本物に戻す。本物の記録には触れない
 const BAND := 8   # 何コマかに分けて見て回る
@@ -143,18 +148,20 @@ func _let_go() -> void:
 	_riders.clear(); _seen.clear(); _packs.clear()
 func _back(r: Array) -> void: var f: Fragile = r[0]; f.shown = not _p.stands(f); f.draw(_p.stands(f))
 func _carry(p: Planet) -> void:
-	var keys := p.chunks.keys(); if not keys.is_empty(): _tour = (_tour + 1) % keys.size(); _meet(p.chunks[keys[_tour]])
+	var keys := p.chunks.keys()
+	for i in mini(24, keys.size()):   # 近くの新しい地形を、1 コマに一つまで
+		_tour = (_tour + 1) % keys.size(); if _meet(p.chunks[keys[_tour]]): break
 	_round = (_round + 1) % BAND
 	for i in range(0, _riders.size()):
 		var r: Array = _riders[i]; if r[6] == 1 or i % BAND == _round: _ride(r)
-func _meet(c: Dictionary) -> void:
-	if c.things.is_empty() or _seen.has(c.things[0].id) and is_same(_seen[c.things[0].id], c.things[0]) or c.center.distance_to(pos) > c.size + 520: return
+func _meet(c: Dictionary) -> bool:
+	if c.things.is_empty() or _seen.has(c.things[0].id) and is_same(_seen[c.things[0].id], c.things[0]) or c.center.distance_to(pos) > c.size + 520: return false
 	_seen[c.things[0].id] = c.things[0]; var fresh := {}
 	for f: Fragile in c.things:
 		if f.kind not in [Fragile.TREE, Fragile.ROCK]: continue
 		var q := land.local(f.at.origin); if absf(q.x) < 205 and q.z > -350 and q.z < RUN + 60: fresh[f.id] = [f, q.x, q.z, null, -1, Transform3D(sheet.transform.basis.inverse() * f.at.basis, Vector3.ZERO), 0]
 	for r in _riders.filter(func(o): return fresh.has(o[0].id)): _drop(r); _riders.erase(r)   # 作り直された地形の木は、新しい物に替える
-	_riders.append_array(fresh.values())
+	_riders.append_array(fresh.values()); return true
 func _drop(r: Array) -> void: if r[4] >= 0: _packs[r[3]][1].append(r[4]); _packs[r[3]][0].multimesh.set_instance_transform(r[4], Transform3D(Basis.from_scale(Vector3.ONE * 1e-5), Vector3.ZERO)); r[4] = -1
 func _ride(r: Array) -> void:
 	var s: float = r[1]; var z: float = r[2]; var rr := sheet.rad(s); var ld := sheet.lead(s); var foot := ld + rr; var at := Vector2.ZERO; var up := Vector2(0, 1); var k := 1.0; var on := 0
@@ -170,7 +177,8 @@ func _ride(r: Array) -> void:
 	if r[6] == 0: f.draw(false)
 	r[6] = on
 	if r[4] < 0:
-		var m := f.mesh(); r[3] = m; if not _packs.has(m): _packs[m] = _pack(m)
+		var m: Mesh = f.slots[-1].mesh; r[3] = m;   # 遠景の形で足りる。人のそばでは、本物が立っている
+		if not _packs.has(m): _packs[m] = _pack(m)
 		if _packs[m][1].is_empty(): return   # 束がいっぱいなら、その木は、過ぎるまで見えないだけ
 		r[4] = _packs[m][1].pop_back()
 	var tilt := Basis(Vector3.RIGHT, atan2(up.x, up.y)); var b: Basis = sheet.transform.basis * tilt * r[5].basis; _packs[r[3]][0].multimesh.set_instance_transform(r[4], Transform3D(b * maxf(k, 1e-5), land.at(s, at.x, at.y)))
@@ -187,7 +195,7 @@ static func sample() -> Node3D:
 
 # --- 居場所 --- 人から FAR 先の、幅 460 m・奥行き 750 m の広くなだらかな陸を探し、高さの絵まで作る。数が多いので、何コマにも分ける。済んだら true、見つかっていれば land がある
 class Survey:
-	const WAYS := 24; const WIDE := 46.0; const SLOPE := [.42, .32]; const LEAST := 166.0; const A_TICK := 7; const FINE := 50   # 試す向きの数 / 荒く見る升の幅と、一升と二升で許す傾き / 少なくともここまで先が開けていること / 1 コマに調べる数 (荒く見る時、高さの絵を作る時)
+	const WAYS := 24; const WIDE := 46.0; const SLOPE := [.42, .32]; const LEAST := 166.0; const A_TICK := 4; const FINE := 20   # 試す向きの数 / 荒く見る升の幅と、一升と二升で許す傾き / 少なくともここまで先が開けていること / 1 コマに調べる数 (荒く見る時、高さの絵を作る時)
 	const OFF: Array[float] = [FAR, 270, 420]   # 人からの隔たりも変えてみる
 	var land: PeelSheet.Land; var p: Planet; var up: Vector3; var _from := randf() * TAU; var _way := 0; var _i := 0; var _rough := PackedFloat32Array(); var _ok := false
 	func _init(planet: Planet, at: Vector3) -> void: p = planet; up = at
