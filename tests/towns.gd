@@ -112,7 +112,7 @@ func wide(p: Planet, c: Town) -> void:
 	eq(walls, 0, name + ": あけておく所を、建物でふさがない")
 	var far := c.buildings.filter(func(b): return Vector2(b.x, b.z).length() > c.wide * .6); var tops := c.buildings.map(func(b): return b.top); tops.sort()
 	check(c.wide >= 300 and far.size() > maxi(c.buildings.size() / 16, 20) and c.buildings[0].top >= tops[-2], "%s: 半径 %d、建物 %d (外れに %d)。中心の目印 %d m がいちばん高い" % [name, c.wide, c.buildings.size(), far.size(), c.buildings[0].top])
-	check(c.buildings.all(func(b): return b.id.begins_with("w:")) and c.people.size() >= 40 and c.vehicles.size() > 0 and c.routes.size() >= 20, "%s: 前の記録の建物と鍵が重ならず、住人 %d と乗り物 %d が道筋 %d を行く" % [name, c.people.size(), c.vehicles.size(), c.routes.size()])
+	check(c.buildings.all(func(b): return b.id.begins_with("w:")) and c.people.size() == City.FOLK and c.vehicles.size() > 0 and c.routes.size() >= 20, "%s: 前の記録の建物と鍵が重ならず、住人 %d と乗り物 %d が道筋 %d を行く" % [name, c.people.size(), c.vehicles.size(), c.routes.size()])
 
 # 街のない野に立つ異物: 街・遺構・あけておく所に重ならず、足もとは平らで、互いに離れている
 func marvels(p: Planet) -> void:

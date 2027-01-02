@@ -24,6 +24,9 @@ func run() -> void:
 		var N: Array = c.map.n; var E: Array = c.map.e   # 車の通る道筋だけでなく、地図のすべての道で確かめる
 		var bad := c.buildings.filter(func(b): return range(0, E.size(), 3).any(func(j): var q := Vector2(b.x, b.z); return Geometry2D.get_closest_point_to_segment(q, Vector2(N[E[j] * 2], N[E[j] * 2 + 1]), Vector2(N[E[j + 1] * 2], N[E[j + 1] * 2 + 1])).distance_to(q) <= E[j + 2] + b.radius * .5))
 		check(not c.routes.is_empty() and bad.is_empty(), "%s の建物は、実在の道の上に建たない (道 %d本, はみ出し %d/%d)" % [c.title, c.routes.size(), bad.size(), c.buildings.size()])
+	for c in p.cities:   # 数は控えめでも、どの街にもすべての種がいて、話しかけられる
+		var folk := {}; for w in c.people: folk[w.species.name] = 1
+		check(c.people.size() == City.FOLK and folk.size() == Species.of("earth").filter(func(s): return s.move in ["walk", "hop"]).size(), "%s の住人 %d 頭に、%d 種" % [c.title, c.people.size(), folk.size()])
 	var tk: City = p.cities[0]; var still := 0; var moving := 0; var last: Array = tk.rides.map(func(r): return r.s)   # 東京の乗り物は、歩道の住人や対向車で止まり続けない
 	for f in 900:
 		tk.animate(tk.at(0, 60).origin + tk.center * 30, f / 30.0, p.ground, p.dip, [])

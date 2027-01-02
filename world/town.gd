@@ -151,8 +151,8 @@ func raise(near: Vector2, all := false) -> bool:
 		WorkerThreadPool.wait_for_task_completion(job); job = -1
 		var rng := RandomNumberGenerator.new(); rng.seed = int(center.x * 1e6) + 3
 		_todo = [_plan_routes.bind(rng), _fleet.bind(rng), _steam]
-		for i in 15: _todo.append(_people.bind(_style, rng, 4))
-		for i in 11: _todo.append(_traffic.bind(_style, 0, rng, i * 2, i * 2 + 2))
+		for i in 15: _todo.append(_people.bind(_style, rng, FOLK / 15))
+		for i in range(0, RIDES, 2): _todo.append(_traffic.bind(_style, 0, rng, i, mini(i + 2, RIDES)))
 	while all or Time.get_ticks_usec() - t0 < SLICE:
 		if _todo.is_empty():
 			var left := plots.values().filter(func(p): return not p.up); if left.is_empty(): return false
