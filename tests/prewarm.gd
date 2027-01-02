@@ -61,6 +61,10 @@ func run() -> void:
 		for m: Mesh in [Fx._keep("crumb", Clods._crumb), Fx._keep("clod", Clods._clod)]: var q := MeshInstance3D.new(); q.mesh = m; q.material_override = Shape.shader("clod"); n.add_child(q)
 		return n
 	var mixed := Node3D.new(); Prewarm.steps(two).back()[1].call(mixed); check(Prewarm._drawn(mixed).filter(func(n): return n.layers).size() == 2 and Prewarm.steps(two).size() == 3, "頂点の並びが違えば、同じ描き方でも両方を描く"); mixed.free()
+	var apart := Prewarm.new(); apart._wait = 0; apart.also([["並びの違う二つ", func(to: Node3D): to.add_child(two.call())]]); while not apart._root: apart.tick(g.cam, false, true, dt); await process_frame
+	check(apart._more.size() == 1 and not apart._done.has("並びの違う二つ"), "並びの違う物は、コマを分けて一つずつ描く"); for i in Prewarm.APART + 1: apart.tick(g.cam, false, true, dt)
+	check(apart._more.is_empty() and apart._done.has("並びの違う二つ"), "みな描いてから、済んだことにする"); apart._root.free()
+	check(Prewarm._tint(Shape.shader("clod")).shader.code.contains("blend_disabled") and not Prewarm._tint(Shape.shader("crash")).shader.code.contains("blend_disabled"), "色の写しは、透けない物だけ、混ぜずに描く")
 	check(not with.call("霜鉱蛇", "%x" % Shape.shader("bits").shader.code.hash()).is_empty(), "土地の姿は、体に付くものも支度する")
 	title = "次に出る種類"
 	var mo := g.monsters
