@@ -80,17 +80,20 @@ static func fire(a: Arcana) -> void:
 	var dusk := _dusk(); s.add_child(dusk); var sink := DUSK * lerpf(.3, 1, Settings.flash); var low := s.p and g.mode == Game.Mode.WALK
 	arrows.tree_exiting.connect(_sweep.bind(Vector3.ZERO, 0.0))   # 途中で消えても、草の照りを残さない
 	arrows.tree_exiting.connect(g.heavens.shade.bind(1.0))
-	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], Vector3.UP * (.12 if i < MANY - LAST else .3) / Arcana.BIG, q[4] * q[5]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[6], 0.0 if not q[7] else SCAR if i < MANY - LAST and not shut else -1.0))
+	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], Vector3.UP * (.12 if i < MANY - LAST else .3) / Arcana.BIG, q[4] * q[5]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[6], 0.0 if not q[7] else SCAR if i < MANY - LAST and not shut and not foe is Lode else -1.0))
 	var gush := []; var tip: Array = rows[-1]; var out: Vector3 = tip[4]; var side := out.cross(Vector3.RIGHT if absf(out.x) < .8 else Vector3.UP).normalized()
-	for i in GUSH: gush.append([burst + randf() * .12, 0.0, Vector3.ZERO, tip[3] + side.rotated(out, randf() * TAU) * span * .8 * sqrt(randf()) + out * span * .04, out, span * randf_range(.2, .42), 0.0, false])
-	var bits := _bits(s, rows, .44 * haze) + _bits(s, gush, .62 * haze); var rifts := _fracture(s, foe, Transform3D(Basis(side, out.cross(side), out) * span, tip[3]), Vector3(close - GAP * (LAST - 1), close, burst), arrows) if foe and not foe is Denizen else []
+	var coil := rows.filter(func(q): return q[7]) if foe is Lode else []   # 細長い体は、一点のまわりではなく、体じゅうの当たった所から吹き出す
+	for i in GUSH:
+		if coil: var q: Array = coil.pick_random(); gush.append([burst + randf() * .12, 0.0, Vector3.ZERO, q[3], q[4], span * randf_range(.2, .42), 0.0, false]); continue
+		gush.append([burst + randf() * .12, 0.0, Vector3.ZERO, tip[3] + side.rotated(out, randf() * TAU) * span * .8 * sqrt(randf()) + out * span * .04, out, span * randf_range(.2, .42), 0.0, false])
+	var bits := _bits(s, rows, .44 * haze) + _bits(s, gush, .62 * haze); var rifts := _fracture(s, foe, Transform3D(Basis(side, out.cross(side), out) * span, tip[3]), Vector3(close - GAP * (LAST - 1), close, burst), arrows) if foe and not foe is Denizen and not foe is Lode else []   # 鉱脈蛇は、骨で大きく曲がるので、重ねた光が体の外へ伸びる。弱ると自分のひびが光る
 	var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := (s.global_transform.affine_inverse() * foe.global_transform).affine_inverse() if foe else Transform3D()
 	Fx.flow(s, func(q: float):
 		var age := q * long; var on := smoothstep(0, .15, age) * smoothstep(burst + .5, burst + .1, age); dusk.visible = on > 0; Fx.put(dusk, "dark", on * sink); g.heavens.shade(1 - on); if low: _sweep(g.cam.global_position, smoothstep(0, .15, age) * smoothstep(SPAN + TAIL + .5, SPAN + TAIL + .3, age))   # 矢が通り過ぎたら、すぐ元の色に
 		Fx.put(arrows, "age", age); Fx.put(arrows, "shift", g.cam.global_position - s.to_global(was))
 		var f: Monsters.Foe = mark.get_ref() if mark else null
-		if f and f.dying < 0:   # 当たる所は、のけぞる体についていく
-			var now := s.global_transform; var moved := now.affine_inverse() * f.global_transform * home; Fx.put(arrows, "pose", now * moved * now.affine_inverse())
+		if f and f.dying < 0:   # 当たる所は、のけぞる体についていく。鉱脈蛇は、道すじが動かないので、そのまま。体は流れて行くので、傷は付けない
+			var now := s.global_transform; var moved := Transform3D() if f is Lode else now.affine_inverse() * f.global_transform * home; Fx.put(arrows, "pose", now * moved * now.affine_inverse())
 			for n in bits: n.transform = moved
 		elif mark:   # 倒れた体には、跡を残さない。締めの前に倒れたら、割れ目も吹き出さない
 			arrows.visible = age < close + .05; if age < burst: for n in bits.slice(2): n.hide()
@@ -124,10 +127,10 @@ static func _dusk() -> MeshInstance3D:
 # 矢の下の草が、淡く青く照らされてなびく (leaf.gdshader)
 static func _sweep(at: Vector3, on: float) -> void: RenderingServer.global_shader_parameter_set("sweep", Vector4(at.x, at.y, at.z, on))
 
-# 狙う敵。舞台は、敵がいればその足もとにある
+# 狙う敵。舞台は、敵がいればその足もとにある。鉱脈蛇の足もとは弧のまん中の地面で、出たばかりの体は、まだその上に届いていない
 static func _foe(s: Arcana.Stage, g: Game) -> Monsters.Foe:
 	if not s.p: return null
-	for f in g.monsters.list: if f.dying < 0 and f.basis.determinant() > .001 and (f.within(s.position, 20) or f.within(s.position + s.position.normalized() * s.tall, 20)): return f   # 現れたばかりで、まだ大きさの無い体は狙えない
+	for f in g.monsters.list: if f.dying < 0 and f.basis.determinant() > .001 and (f.within(s.position, 20) or f.within(s.position + s.position.normalized() * s.tall, 20) or f is Lode and f.state == Lode.OUT and f.pos.distance_to(s.position) < 20): return f   # 現れたばかりで、まだ大きさの無い体は狙えない
 	return null
 
 # 地面に残る、細長い浅いくぼみの群れ。飛んできた向きにそろう
@@ -161,15 +164,21 @@ static func shard() -> ArrayMesh:
 		for k in range(1, poly.size() - 1): for p: Vector3 in Cut._facing(poly[0], poly[k], poly[k + 1], c[i].normal): st.set_normal((c[i].normal + p.normalized() * .9).normalized()); st.add_vertex(p)
 	st.index(); return st.commit()
 
+# 鉱脈蛇の体に沿う球。体は決まった道すじを流れるので、矢が届く頃にも体がある所だけを選ぶ: 尾は先に抜け、頭は先へ伸びている
+static func _coils(f: Lode) -> Array:
+	var tail := clampf(f._s - Lode.N * Lode.PITCH * f.big() + f.row[6] * 2.2, 0, f._len * .9); var head := clampf(f._s + f.row[6] * .4, tail, f._len)
+	return range(14).map(func(i): var c := f._at(lerpf(tail, head, (i + .5) / 14)); return Vector4(c.x, c.y, c.z, f.big() * .8))
+
 # 敵の体の、こちらを向いた面の点 [所, 外向き] (舞台の座標)
 const SAMPLES := 400
 static var _points := {}   # 形 -> [頂点, 向き] の抜き書き
 static func body(f: Monsters.Foe, s: Node3D, eye: Vector3) -> Array:
 	var out := []; var inv := s.global_transform.affine_inverse()
-	if f is Denizen:   # 閉じた場所の主は、体の形をシェーダーで動かす。頂点ではなく、当たりの球を狙う
-		for b: Vector4 in f.bodies():
+	if f is Denizen or f is Lode:   # 閉じた場所の主は体の形をシェーダーで、鉱脈蛇は骨で動かす。頂点ではなく、当たりの球を狙う
+		var each := 24 if f is Lode else 80
+		for b: Vector4 in _coils(f) if f is Lode else f.bodies():
 			var mid := s.basis.inverse() * (Vector3(b.x, b.y, b.z) - s.position); var look := Fx.toward(eye - mid); var wide := b.w / Arcana.BIG
-			for i in 80: var high := 1 - i / 80.0 * .8; var up := look * Vector3(cos(i * 2.4) * sqrt(1 - high * high), high, sin(i * 2.4) * sqrt(1 - high * high)); out.append([mid + up * wide * .7, up])
+			for i in each: var high := 1 - i / float(each) * .8; var up := look * Vector3(cos(i * 2.4) * sqrt(1 - high * high), high, sin(i * 2.4) * sqrt(1 - high * high)); out.append([mid + up * wide * .7, up])
 		return out
 	for n: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
 		if not n.visible or not n.mesh is ArrayMesh or not n.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_NORMAL: continue

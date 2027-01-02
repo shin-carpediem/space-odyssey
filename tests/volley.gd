@@ -2,7 +2,7 @@ extends "res://tests/magic.gd"
 # 光の矢の大群: 形、生まれる所、届く所、街と遺産、威力、後始末。見た目の良し悪しは tests/shot/volley.gd で見る
 func run() -> void:
 	await boot(); m = g.magic; earth = planet("地球"); spot = meadow(earth, Planet.latlon(50, 60)); await land(earth, spot); form(); g.fauna.wait = 1e9; g.monsters.wait = 1e9
-	await flock(); await body(); await falls(); await ground(); await aloft()
+	await flock(); await body(); await falls(); await snake(); await ground(); await aloft()
 
 func form() -> void:
 	title = "形"; var a := Volley.dart().surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var wide := func(y: float) -> float: return Array(v).filter(func(q): return absf(q.y) > y - .001).map(func(q): return Vector2(q.x, q.z).length()).max()
@@ -53,6 +53,17 @@ func falls() -> void:
 		var close := (Volley.SPAN + Volley.TAIL + Volley.GAP * (Volley.LAST - 1) + Volley.fly_time(s) * Volley.DASH) / Fx.PACE; var t := 0.0; var left := 1.0
 		while is_instance_valid(f) and f.dying < 0 and t < 8: left = f.hp / f.row[5]; await process_frame; t += 1 / 60.0
 		check(left > .3 and left < .9, "大群のあとも、まだ立っている (残り %.2f)" % left); check(t >= close and t < close + 1, "締めで倒れる (%.2f 秒、締めは %.2f 秒)" % [t, close]); Engine.time_scale = 1; await until(func(): return get_nodes_in_group("spell").is_empty(), 12)
+
+# 鉱脈蛇は弧を描いて流れつづける。矢は、届いた時にも体のある所へ当たる (弧の下の、何もない所ではなく)
+func snake() -> void:
+	for at: float in [.15, .6]:
+		title = "鉱脈蛇 %.2f" % at; var f: Lode = await foe("鉱脈蛇", 170); f.slam = 1e9; check(await until(func(): return f.state == Lode.OUT and f._s > f._len * at, 40), "弧を描いている"); f.hp = 1e6; await look(f.heart()); await cast("光矢奔流"); var s: Arcana.Stage = get_nodes_in_group("spell").back(); check(Volley._foe(s, g) == f, "蛇を狙う"); check(f.find_children("*", "MeshInstance3D", true, false).all(func(n): return n.material_overlay == null), "割れ目の光は重ねない")
+		var rows := Volley.plan(m.arcana, s, false, f, 15).filter(func(q): return q[7]).map(func(q): return [q[0] + q[1], s.transform * (q[3] as Vector3)]); check(rows.size() > 100, "体に散って当たる %d" % rows.size()); var age := 0.0; var off := 0; var all := rows.size()
+		while not rows.is_empty() and age < 6:
+			await process_frame; age += Fx.PACE / 60
+			for q in rows.filter(func(r): return r[0] <= age): if not range(Lode.N).any(func(i): return f._at(f._s - i * Lode.PITCH * f.big()).distance_to(q[1]) < f.big() * 1.1): off += 1
+			rows = rows.filter(func(r): return r[0] > age)
+		check(off <= all * .05, "届いた時、体のある所に当たる (外れ %d / %d)" % [off, all]); await until(func(): return get_nodes_in_group("spell").is_empty(), 12)
 
 func ground() -> void:
 	title = "地面"; g.monsters.clear(); earth.scars.wrecks.erase(earth._crater_key()); var me := here(); var to := (me + g.walker.facing * 110).normalized(); await look(to * (earth.R + earth.ground(to))); await cast("光矢奔流"); await secs(4)
