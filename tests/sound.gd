@@ -160,7 +160,7 @@ func music() -> void:
 	var size := {}; for q in 3: var o: AudioStreamOggVorbis = (m.player.stream as AudioStreamSynchronized).get_sync_stream(q); check(o.loop and o.loop_offset == 1, "繰り返す"); size[o.beat_count] = 1
 	eq(size.size(), 1, "層の長さはどれも同じ")
 	await stand(n.position + n.basis.z * (Planet.HALL + 6)); await pass_time.call(12); check(m.level > .15 and m.level < .35, "入口の手前から、小さく聞こえる %.2f" % m.level); check(Music.place(earth, n.position - n.basis.z * (Planet.HALL + 6))[1] == 0, "裏手では聞こえない"); await stand(door); await pass_time.call(10); check(m.level == 0, "離れれば消える")
-	await stand(inside); await pass_time.call(.5); check(m.level > .95 and not deaf.call() and m.player.get_playback_position() < 1.8, "入ると、頭からすぐ、ふつうの大きさで鳴る %.2f (%.1f 秒の所)" % [m.level, m.player.get_playback_position()]); await pass_time.call(12); check(m.level > .5 and not deaf.call() and m.heat < .01, "奥で鳴る。番人が眠っている間は静か %.2f" % m.level)
+	var t0 := Time.get_ticks_msec(); await stand(inside); await pass_time.call(.5); check(m.level > .95 and not deaf.call() and m.player.get_playback_position() < 1.3 + (Time.get_ticks_msec() - t0) / 1000.0, "入ると、頭からすぐ、ふつうの大きさで鳴る %.2f (%.1f 秒の所)" % [m.level, m.player.get_playback_position()]); await pass_time.call(12); check(m.level > .5 and not deaf.call() and m.heat < .01, "奥で鳴る。番人が眠っている間は静か %.2f" % m.level)
 	# 戸口を行き来しても、頭から鳴り直さない
 	var play: AudioStreamPlayback = m.player.get_stream_playback(); jump[0] = 0.0
 	for q in 4: await stand(door); await pass_time.call(1.5); await stand(inside); await pass_time.call(1.5)
@@ -172,9 +172,23 @@ func music() -> void:
 	var loud: float = m.player.volume_linear; m.hush(.8, .25); await pass_time.call(.5); near_eq(m.player.volume_linear / loud, .25, .03, "止まりの間は薄くなる"); await pass_time.call(2); near_eq(m.player.volume_linear / loud, 1, .03, "過ぎれば戻る")
 	m.hush(4, 0, .03); await pass_time.call(.1); check(m.player.volume_linear == 0 and not deaf.call(), "倒れた瞬間に切る。曲は止めずに回しておく"); await pass_time.call(6); near_eq(m.player.volume_linear / loud, 1, .03, "切っても、また戻る")
 	m.hush(6, 0, 1.5, 3); await pass_time.call(.75); check(m.dip > .4 and m.dip < .6, "ゆっくり引く %.2f" % m.dip); await pass_time.call(9)
-	w._die(); await pass_time.call(12); check(m.heat < .05 and not deaf.call(), "倒すと、静かな曲へ戻る %.2f" % m.heat); check(jump[0] < .02, "つなぎ目がない %.3f" % jump[0])
-	g.monsters._back.clear(); g.monsters.clear(); await frames(3); w = g.monsters.list.filter(func(f): return f.ward != "" and f.home == n.position)[0]; w.asleep = false; w.slam = 1e9; w.moves = 1; await pass_time.call(8); check(m.heat > .9, "ふたたび戦う")
+	check(jump[0] < .02, "つなぎ目がない %.3f" % jump[0]); eq(m.still(), -1.0, "戦う間は、曲が鳴っている")
+	# 倒すと、最後の一打を残して消え、鳴らないまま。still は、消えてからの秒
+	var won := func(what: String) -> void: check(m.level == 0 and deaf.call() and m.still() > 90, what + " %.1f" % m.still())
+	t0 = Time.get_ticks_msec(); w._die(); await frames(3); check(m._ring and not deaf.call() and absf(m.player.get_playback_position() - 1 - Music.LAST.stone) < .3 + (Time.get_ticks_msec() - t0) / 1000.0, "倒すと、最後の一打へ飛ぶ %.1f" % m.player.get_playback_position()); eq(m.still(), -1.0, "引いている途中"); await pass_time.call(Music.RING + .5)
+	check(m.level == 0 and deaf.call() and m.still() > 0 and m.still() < 1, "一打のあと消える %.2f" % m.still()); await pass_time.call(10); check(m.level == 0 and m.still() > 10 and m.still() < 12, "鳴らないまま、秒を数える %.1f" % m.still())
+	await stand(door); await pass_time.call(1); check(m.still() > 11, "戸口でも、外へ漏れない"); await stand(field); await pass_time.call(1); eq(m.still(), -1.0, "離れた野では数えない"); await stand(inside); await pass_time.call(1); check(m.level == 0 and deaf.call() and m.still() > 12, "入り直しても鳴らない")
+	var other: Node3D = earth.ruins[range(3).filter(func(q): return q != i)[0]]; await stand(other.position + other.basis.z * 27); await pass_time.call(1); eq(m.still(), -1.0, "ほかの石室は、今までどおり"); check(m.song != "stone" and await real(func(): return m.level > .9), "ほかの石室の曲は鳴る")
+	await stand(inside); await pass_time.call(9); won.call("ほかへ行って戻っても、倒されている間は鳴らない")
+	# 中にいる間に戻れば、頭から
+	t0 = Time.get_ticks_msec(); g.monsters._back.clear(); g.monsters.clear(); check(await real(func(): return m.level > .9) and m.song == "stone" and m.player.get_playback_position() < 1.3 + (Time.get_ticks_msec() - t0) / 1000.0, "戻って来れば、また頭から鳴る %.1f" % m.player.get_playback_position()); eq(m.still(), -1.0)
+	# 倒した直後に、外へ移っても、残らない
+	g.monsters.list.filter(func(f): return f.ward != "" and f.home == n.position)[0]._die(); await frames(2); await stand(field); await pass_time.call(Music.RING + .5); check(m.level == 0 and deaf.call() and m.still() == -1, "倒してすぐ離れても、消える")
+	# セーブを開き直すと、相手は戻っている
+	g.monsters._back.clear(); g.monsters.clear(); await stand(inside); check(await real(func(): return m.level > .9), "また鳴る")
+	w = g.monsters.list.filter(func(f): return f.ward != "" and f.home == n.position)[0]; w.asleep = false; w.slam = 1e9; w.moves = 1; await pass_time.call(8); check(m.heat > .9, "ふたたび戦う")
 	await stand(field); await pass_time.call(14); check(m.level == 0 and m.heat < .05, "離れると静まる"); check(m.song == "stone", "しばらくは持っておく"); m._away = Music.KEEP; await frames(2); play = null; check(m.song == "" and m.player.stream == null, "離れたままなら放す"); check(await real(func(): return not ResourceLoader.has_cached("res://sound/stone_calm.ogg")), "メモリからも消える")
+	title = "倒した一打"; for k in Music.LAST: var o: AudioStreamOggVorbis = load("res://sound/%s_fight.ogg" % k); check(Music.LAST[k] + Music.RING < o.beat_count - 1, "繰り返す前に消える " + k); check(k in Music.GUARD.values() or earth.dwellers.any(func(d): return d[0].song == k), "相手の棲む場所 " + k)
 	title = "洞窟の曲"; var u: Node3D = earth.wonders.filter(func(q): return q.get_meta("name") == "ウルル")[0]; var c := Cave.new(u, [Vector4(0, 3, 40, 4), Vector4(0, 3, 0, 4)] as Array[Vector4]); var mid := u.transform * Vector3(0, 3, 10)
 	earth.caves.append(c); eq(Music.place(earth, mid)[0], "", "名のない洞窟は鳴らない"); c.song = "stone"; eq(Music.place(earth, mid), ["stone", 1.0], "名を書けば鳴る")
 	check(await real(func(): m.tick(earth, mid, true, 0); return m.player.stream != null, false), "洞窟の曲を読み終わる")
