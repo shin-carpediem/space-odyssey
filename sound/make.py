@@ -432,6 +432,30 @@ def chorus():   # 大空洞じゅうの柱が、低い方から順に加わっ�
 GENTLE = {ancient: 24, colony: 18, cyber: 18, future: 18, machine: 18, steam: 18}
 
 
+# --- 番人の前ぶれ --- 攻めが出る少し前に止まる。息を詰める間を残して、当たりを待たせる
+def scrape():   # 石番兵。重い石の板が、引っかかっては滑り、急に止まる
+    sec = 1.75; t = t_of(sec); slip = np.cumsum(7 + 9 * t + 2.5 * noise(len(t), band(1, 9))) / SR % 1; catch = slip ** 2.2 * np.minimum((1 - slip) / .06, 1)
+    drag = (grit(sec, 320, 2600, lambda t: 1, 1.0, 120) + .5 * grit(sec, 120, 420, lambda t: 1, 1.0)) * (.25 + 1.3 * catch) * np.minimum(t / .05, 1) * (.55 + .45 * t / 1.45) * (t < 1.45)
+    i = int(1.45 * SR); drag[i:] += (knock(sec - 1.45, 17, 1.3) + sink(sec - 1.45, 112, .6, 14, .9) + grit(sec - 1.45, 300, 2200, die(30), .8))[:len(t) - i]; return drag
+
+def creak():   # 鋼球兵。大きな鉄の球が、軸の上できしみながら回り、回りきって止まる
+    sec = 1.75; n = int(sec * SR); t = t_of(sec); turn = np.cumsum(np.where(t < 1.5, 13 + 30 * (t / 1.5) ** 1.6, 0)) / SR; hit = np.zeros(n); at = np.flatnonzero(np.diff(np.floor(turn)) > 0); hit[at] = rng.uniform(.5, 1, len(at)) * (.5 + .5 * at / n)
+    ring = sum(a * np.sin(TAU * f * t_of(.4) * (1 + .05 * t_of(.4)) + f) * np.exp(-t_of(.4) * d) for f, a, d in [(196, 1, 14), (347, .9, 16), (611, .8, 20), (1043, .6, 26), (1710, .35, 34), (2630, .18, 42)])
+    x = np.fft.irfft(np.fft.rfft(hit, 2 * n) * np.fft.rfft(ring, 2 * n))[:n]; i = int(1.5 * SR); x[i:] += (ring[:n - i] * 1.2 + knock(sec - 1.5, 15, .8)[:n - i]); return x + .25 * grit(sec, 180, 900, swell(sec, 1.5, 1), 1)
+
+def rime():   # 氷晶兵。氷がきしんで、ひびが走る。高い所から落ちる短い音が、詰まっていく
+    sec = 1.75; n = int(sec * SR); x = .45 * grit(sec, 1400, 6000, swell(sec, 1.5, 1.5), 1, 160)
+    for k in np.linspace(0, 1, 26) ** .6:
+        m = rng.uniform(.08, .2); u = t_of(m); f = rng.uniform(900, 1500); y = np.sin(TAU * (f * u + f * 1.6 * .02 * (1 - np.exp(-u / .02)))) * np.exp(-u * 26) + .8 * noise(len(u), band(1800, 7000)) * np.exp(-u * 90); i = int(k * (n - len(y)) * .88); x[i:i + len(y)] += y * (.35 + .65 * k) * np.minimum(u / .001, 1)
+    return x
+
+def strain():   # 大空洞の輪。硝子が張りつめていく。わずかにずれた二つの高さが、うなりを速めながら上ずり、ふっと切れる
+    sec = 3.2; t = t_of(sec); up = 2 ** (7 / 12 * (t / sec) ** 2); x = np.zeros(len(t))
+    for r, a in [(1, 1), (2.32, .4), (4.25, .22)]:
+        for d in (1, 1.004 + .012 * t / sec): x += a * np.sin(TAU * np.cumsum(554.4 * r * d * up) / SR)
+    return x * (.12 + .88 * (t / sec) ** 1.3) * np.minimum(t / .03, 1) * np.minimum((sec - t) / .04, 1) + .15 * noise(len(t), band(2500, 7000)) * (t / sec) ** 3 * np.minimum((sec - t) / .04, 1)
+
+
 def soften(x, up):
     """静かな所からの鳴り出しだけを絞り、なだらかに立ち上げる。鳴りつづけている間は変えない"""
     h = SR // 100; n = len(x) // h
@@ -450,7 +474,7 @@ LOOPS = [wind_low, wind_high, leaves, waves, rain, grass, fall_low, fall_high,
     machine, crystal, None, None,
     None, lava, None, None]
 STEPS = [step_grass, step_soil, step_stone, step_snow, step_water]
-SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, flurry: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1, toll: 1, quake: 1, surge: 1}   # 技の音と、違う形の数
+SPELLS = {cast: 3, stab: 6, last_stab: 1, burst: 3, crumble: 2, flurry: 1, fall: 1, impact: 1, pull: 1, collapse: 1, gather: 1, crush: 1, heave: 1, squeeze: 3, rift: 1, shatter: 1, swing: 1, mend_rise: 1, mend_flock: 2, mend_set: 4, mend_end: 1, circle: 1, push: 1, wing: 4, chime: 1, chorus: 1, toll: 1, quake: 1, surge: 1, scrape: 1, creak: 1, rime: 1, strain: 1}   # 技の音と、違う形の数
 
 
 def tune(name, **keys):
