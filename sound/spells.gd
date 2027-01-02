@@ -3,7 +3,7 @@ class_name SpellSound extends Node
 # 音の素は make.py の SPELLS。出口は Spell (default_bus_layout.tres): こもり、石室の響き、山の抑え。技は Cast を通ってから Spell へ出て、鳴る間は曲 (Music) を下げる。PLACE は Spell へじかに出て、曲を下げない
 const LEVEL := 5.0           # 技の全体の大きさ (dB)
 # 技の音と、違う形の数 (make.py の SPELLS と同じ)。1 なら一つきり
-const KINDS := {"cast": 3, "stab": 6, "last_stab": 1, "burst": 3, "crumble": 2, "laser": 1, "fall": 1, "impact": 1, "pull": 1, "collapse": 1, "gather": 1, "crush": 1, "heave": 1, "squeeze": 3, "rift": 1, "shatter": 1, "swing": 1, "mend_rise": 1, "mend_flock": 2, "mend_set": 4, "mend_end": 1, "circle": 1, "push": 1, "wing": 4, "chime": 1, "chorus": 1, "toll": 1}
+const KINDS := {"cast": 3, "stab": 6, "last_stab": 1, "burst": 3, "crumble": 2, "flurry": 1, "fall": 1, "impact": 1, "pull": 1, "collapse": 1, "gather": 1, "crush": 1, "heave": 1, "squeeze": 3, "rift": 1, "shatter": 1, "swing": 1, "mend_rise": 1, "mend_flock": 2, "mend_set": 4, "mend_end": 1, "circle": 1, "push": 1, "wing": 4, "chime": 1, "chorus": 1, "toll": 1}
 const PLACE := ["chime", "chorus"]   # その場所がずっと鳴らしている音。戦いの間も鳴りやまないので、これで下げると、曲が埋もれたままになる
 const MOST := 12             # 技の音が同時に鳴る数の上限
 const COMING := 10.0         # 隕石の唸り (fall) の中で、地に当たる秒。あとは余韻
@@ -29,7 +29,7 @@ func playing() -> int: return _shots.filter(func(s): return s[0].playing).size()
 # まわりの様子に合わせる。airless: 空気がない、hall: 石室の奥にいる度合い
 func surround(airless: bool, hall: float) -> void:
 	var spell := AudioServer.get_bus_index(&"Spell"); var far: AudioEffectLowPassFilter = AudioServer.get_bus_effect(spell, 0)
-	far.cutoff_hz = 2600.0 if airless else 14000.0   # 空気がなくても、足の裏から伝わる。光条の高い音まで消さない
+	far.cutoff_hz = 2600.0 if airless else 14000.0   # 空気がなくても、足の裏から伝わる
 	AudioServer.set_bus_effect_enabled(spell, 1, hall > .02); (AudioServer.get_bus_effect(spell, 1) as AudioEffectReverb).wet = .22 * hall
 
 # 技の音を鳴らす。at は on の座標での位置 (on がなければ世界の座標)。force は強さで、枠が足りないときは強いものを残す。

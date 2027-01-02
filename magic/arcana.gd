@@ -90,7 +90,8 @@ func _smite(s: Stage, at: Vector3, r: float, save := true, dmg := 70.0) -> void:
 	if not s.p: return
 	var w := s.position + s.basis * at; r = minf(r * BIG * AREA, REACH)
 	m._break(s.p, s.force.targets(w, r), save, w, r, s.burn if s.burn >= 0 else {FIRE: .9, THUNDER: .5}.get(m._tint, .25), s.force)   # 火の技はよく燃え、雷も火を呼ぶ
-	s.force.chip(w, r); s.force.scatter(g.fauna, w, r * 4); _hit(s, w, r, dmg * s.k)
+	s.force.chip(w, r); s.force.scatter(g.fauna, w, r * 4); if dmg > 0: _hit(s, w, r, dmg * s.k)
+	else: s.force.press(w, r)
 
 # 大地をえぐる。遺構のそばと空中では何も起きない
 func _crater(s: Stage, r: float) -> void:
@@ -102,16 +103,16 @@ func _crater(s: Stage, r: float) -> void:
 	g.progress.save_soon()
 
 # 穴を開けない技が、地面に残す浅い跡 (見た目だけ)。壊す物が無い野原でも残る
-func _mark(s: Stage, r: float, mark: Scars.Mark) -> void:
+func _mark(s: Stage, r: float, mark: int) -> void:
 	if not s.p or absf(s.position.length() - s.p.R - s.p.ground(s.position.normalized())) > 4 or s.p.ruin_near(s.position, Planet.HALL + 15): return
 	s.force.wreck(s.position, minf(r * BIG * AREA, REACH), mark); g.progress.save_soon()
 
 # 薙いだり貫いたりする技が、通り道 a から b (s の中の点) に残す浅い溝。half と depth は m
-func _rend(s: Stage, a: Vector3, b: Vector3, half: float, depth: float, hot := false) -> void:
+func _rend(s: Stage, a: Vector3, b: Vector3, half: float, depth: float) -> void:
 	if not s.p or s.p != g.near or absf(s.position.length() - s.p.R - s.p.ground(s.position.normalized())) > 4: return
 	var me := s.to_local(g.cam.global_position); me.y = 0; var fit := minf(Geometry3D.get_closest_point_to_segment(me, a, b).distance_to(me) * BIG / 2.2 / half, 1)   # 術者の足もとまではえぐらない。近ければ、細く浅くなる (2.2 は、盛り上がるふちの外)
 	if fit * half < 3: return
-	s.force.rend(s.position + s.basis * a, s.position + s.basis * b, half * fit, depth * fit, hot)
+	s.force.rend(s.position + s.basis * a, s.position + s.basis * b, half * fit, depth * fit)
 	g.progress.save_soon()
 
 # 技を放つ合図。陣も光も出さず、足もとの土が舞うだけ
@@ -245,33 +246,6 @@ func _lift(s: Stage, things: Array, c: Vector3) -> void:
 			var out: Vector3 = (at.origin - Vector3(0, at.origin.y, 0)).rotated(Vector3.UP, q * q * 4) * (1 - q * q)
 			var to := out + Vector3.UP * lerpf(at.origin.y, c.y, q * q)
 			n.transform = Transform3D(Basis(spin, q * q * turn) * at.basis * maxf(1 - q * q * .97, .03), s.transform.affine_inverse() * s.force.outside(s.transform * to)), randf_range(.9, 1.4)).tween_callback(n.queue_free)
-
-# 蒼穹貫光: 手もとの一点から、遠くへ行くほど広がる太い光条を放つ。通り道のものをなぎ払い、的の先まで貫く
-func lance() -> void:
-	var s := _stage(3.6); var k := s.k
-	var from := s.to_local(g.cam.global_position + g.cam.global_basis * Vector3(1.5, -.9, -2.6)) if g.on_foot() else s.grip()   # 歩いているときは、腰の高さの右わきから放つ。正面からだと、自分には光の玉にしか見えない
-	var dir := (Vector3.UP * 1.2 - from).normalized()
-	var near := from.length(); var far := near + 45; var r := clampf(near * .09, 2.0, 4.0)   # 的の先まで届く。手もとの一点から、先へ行くほど放射状に広がる。太さは先端の値で、的までの距離に合わせる
-	_launch(s); _say(s, [[.5, "laser", from, .42], [.8, "burst", Vector3.ZERO, .8], [1.15, "crumble", dir * far * .9 + from, .6]])
-	var b := Fx.beam(s, AZURE)
-	for n in b: n.visible = false; Fx.put(n, "solid", 1.0)
-	var hits: Array = range(int(maxf(near * .4, 4)), int(far), 6).map(func(d): return from + dir * d)   # 光条が地面に近いところだけ壊す。足もとは壊さない
-	var burn := func(pts: Array) -> void:
-		for at in pts: _smite(s, Vector3(at.x, 0, at.z), 2.4 * k, false)
-	Fx.script(s, [[.5, func():
-			for n in b: n.visible = true
-			Fx.light(s, from, AZURE, 40, 5, 1.4); _shake(1.2)
-			Fx.flow(s, func(q): Fx.span(b, from, from + dir * far * maxf(q, .02), r), .3)],   # 手前から奥へ伸びる
-		[.3, func():
-			_smite(s, Vector3.ZERO, 3.2 * k, false); burn.call(hits.filter(func(at): return at.distance_to(from) <= near))
-			if s.p: m._dust(s.p, s.position, Color(.3, .3, .34), 60, 8 * BIG, 1.6)],
-		[.35, func():
-			burn.call(hits.filter(func(at): return at.distance_to(from) > near)); _shake(1.0)
-			if not hits.is_empty(): _rend(s, Vector3(hits[0].x, 0, hits[0].z), Vector3(hits[-1].x, 0, hits[-1].z), 1.8 * k, 1.1 * k, true)],
-		[.7, func():   # 細って消える
-			g.progress.save_soon()
-			Fx.flow(s, func(q): Fx.span(b, from, from + dir * far, r * (1 - q)), .3).tween_callback(func():
-				for n in b: n.queue_free())]])
 
 # 万剣降臨: 身の丈をはるかに超える鋼の剣が次々に降って突き立つ。土も石も舞わず、細い刺し跡だけを残して、剣は地に沈んで消える
 func blades() -> void:
