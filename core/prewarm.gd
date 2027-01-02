@@ -95,6 +95,7 @@ static func _put(to: Node3D, make: Callable, on: Array, how: String) -> void:
 			if m is CPUParticles3D: m.hide()
 			else: m.set("multimesh" if m is MultiMeshInstance3D else "mesh", null)
 			continue
+		m.custom_aabb = AABB(-Vector3.ONE * 100, Vector3.ONE * 200)   # 置き場所を入れていない束は、大きさ 0 と見なされて一度も描かれず、名前だけが済む
 		if how == " 影": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		if how == " 色": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = _copy(_skin(m), "render_mode depth_test_disabled;")
 	to.add_child(top)
