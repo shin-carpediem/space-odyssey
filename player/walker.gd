@@ -121,12 +121,12 @@ static func _indoors(at: Vector3, move: Vector3, ground: Callable, stood: bool, 
 		var got := Footing.stride(at, to, ground, stood, leap, hold if step else Vector3.ZERO); var on: float = (got[0] - at).dot(side)   # step: 段に手をかけて、上がる途中
 		if on > 1e-3 or on > -.03 and got[0].length() > at.length() + 1e-3: return got if step or got[1] and _ledge(at, side, top, ground) else [got[0], Vector3.ZERO]   # 頭がつかえて戻される向きは、やめる
 	return [at, Vector3.ZERO]
-# side のすぐ先に、高さ top (星の中心から) までで、50cm の奥行きの足場か、越えられる出っぱりがあるか。壁のこぶは、足場に数えない
+# side のすぐ先に、高さ top (星の中心から) までで、50cm の奥行きの足場か、越えられる出っぱりがあるか。壁のこぶと、足より下の床は、足場に数えない (塔の角に手をかけたまま、先の床を段と間違えて、どこまでも登った)
 static func _ledge(at: Vector3, side: Vector3, top: float, ground: Callable) -> bool:
 	var was := -INF; var flat := 0
 	for k in 7:
 		var h: float = ground.call((at + side * .25 * (k + 1)).normalized(), maxf(top - Footing.LIP, at.length())); if h > top: return false
-		flat = flat + 1 if h - was < STEEP else 0; was = h; if flat == 2: return true
+		flat = flat + 1 if h - was < STEEP else 0; was = h; if flat == 2: return at.length() <= top and h > at.length() - Footing.LIP
 	return false
 # 立っていられない急な面なら、滑り落ちる向き。くぼみの底と、段の角では ZERO
 static func _slope(at: Vector3, ground: Callable) -> Vector3:
