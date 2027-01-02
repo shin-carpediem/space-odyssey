@@ -63,7 +63,7 @@ func lag(s: float) -> float: return (minf(low / .75, 1) * 1.5 - (s + 200) / 400)
 func sag(s: float) -> float: return smoothstep(0, 1, lag(s)) if huge else 0.0
 func calm() -> float: return smoothstep(.7, 1, low) if huge else low
 func roll(s: float) -> float: return sin(s * .026 - tm * .8) * (1 - sag(s))
-func rad(s: float) -> float: return maxf(.5 * size.z * size.z, size.y * pow(maxf(0, 1 - pow(absf(s) / (size.x * 1.035), 2.4)), .6) * (1 + .11 * _ripple(s / size.z) + size.w * roll(s)))
+func rad(s: float) -> float: return maxf(.5 * size.z * size.z, size.y * pow(maxf(0, 1 - pow(absf(s) / size.x, 2.4)), .6) * (1 + .11 * _ripple(s / size.z) + size.w * roll(s)))
 func lead(s: float) -> float: return run - bow.x * s * s / size.x / size.x + bow.y * _ripple(s / size.z * .7 + 300)
 func _ripple(x: float) -> float: return .6 * sin(x * .047 + 1.3) + .4 * sin(x * .021 + 4)
 func foot(s: float) -> float: return lead(s) + rad(s)   # 面が地面から立ち上がる所
