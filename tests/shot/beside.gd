@@ -10,10 +10,7 @@ func run(stage: ShotStage) -> void:
 	await t.secs(3); g.magic._break(p, p.things_near(base, 260).filter(func(q): return q.kind != Fragile.BUILDING), false); await t.secs(3)   # 木で隠れないように
 	for k in t.arg("KINDS", "懸層岩,巨神,石番兵").split(","):
 		g.monsters.clear(); var f: Monsters.Foe
-		if k in Monsters.WARDS:
-			var n := p.ruins[0]; g.monsters._back.clear(); await t.stand(n.position + n.basis.z * 21); sun(); await t.look(n.position + n.basis.y * 7); await t.secs(1)
-			for q in g.monsters.list: q.free()
-			g.monsters.list.clear(); f = Ward.new(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); p.add_child(f); g.monsters.list.append(f)
+		if k in Monsters.WARDS: f = await ward(k, 21, 7)
 		else:
 			await t.stand(base); g.walker.facing = face; sun(); await t.frames(2)
 			var d: Vector3 = (base + face * FAR.get(k, 75.0)).normalized(); f = g.monsters.spawn(p, k, d * (p.R + p.ground(d)), -face); await t.secs(1.5)
@@ -22,6 +19,11 @@ func run(stage: ShotStage) -> void:
 		for i in 6:
 			while g.clock - from < i * 4: await aim(f, .1)
 			await t.frames(2); await aim(f, 1); await t.shot("%s_%02d" % [k, i * 4])
+
+func ward(k: String, off: float, high: float) -> Monsters.Foe:   # 遺構から off m 離れて立ち、高さ high m を見て、番人を出す
+	var n := p.ruins[0]; g.monsters._back.clear(); await t.stand(n.position + n.basis.z * off); sun(); await t.look(n.position + n.basis.y * high); await t.secs(1)
+	for q in g.monsters.list: q.free()
+	g.monsters.list.clear(); var f := Ward.new(g, p, n, k, "%d:%d:0" % [p.sys_id, p.body.index]); p.add_child(f); g.monsters.list.append(f); return f
 
 func aim(f: Monsters.Foe, k: float) -> void:   # 目は、ゆっくり追う
 	var was: Vector3 = g.walker.facing; var pit: float = g.walker.pitch; await t.look(f.position + f.position.normalized() * f.big() * f.tall * .5)
