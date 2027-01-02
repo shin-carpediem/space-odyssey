@@ -5,6 +5,7 @@ var g: Game
 # aboard: 東京のすぐ外から始まるので、鳥に乗って、高い空へ上がったところまで進めておく
 func boot(saving := false, aboard := true) -> void:
 	if g: g.free()
+	Intro.shows = false   # 登場の場面は、intro.gd だけで試す
 	Heavens.weather = false   # 天気は時刻で変わるので、テストでは晴れに固定
 	g = load("res://main.tscn").instantiate()
 	g.progress.save_enabled = saving
