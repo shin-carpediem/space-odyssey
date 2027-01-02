@@ -83,7 +83,7 @@ static func fire(a: Arcana) -> void:
 	for i in MANY: var q: Array = rows[i]; arrows.multimesh.set_instance_transform(i, Transform3D(Basis(q[3] - q[2], Vector3.UP * (.12 if i < MANY - LAST else .3) / Arcana.BIG, q[4] * q[5]), q[2])); arrows.multimesh.set_instance_custom_data(i, Color(q[0], q[1], q[6], 0.0 if not q[7] else SCAR if i < MANY - LAST and not shut else -1.0))
 	var gush := []; var tip: Array = rows[-1]; var out: Vector3 = tip[4]; var side := out.cross(Vector3.RIGHT if absf(out.x) < .8 else Vector3.UP).normalized()
 	for i in GUSH: gush.append([burst + randf() * .12, 0.0, Vector3.ZERO, tip[3] + side.rotated(out, randf() * TAU) * span * .8 * sqrt(randf()) + out * span * .04, out, span * randf_range(.2, .42), 0.0, false])
-	var bits := _bits(s, rows, .32 * haze) + _bits(s, gush, .62 * haze); var rifts := _fracture(s, foe, Transform3D(Basis(side, out.cross(side), out) * span, tip[3]), Vector3(close - GAP * (LAST - 1), close, burst), arrows) if foe and not foe is Denizen else []
+	var bits := _bits(s, rows, .44 * haze) + _bits(s, gush, .62 * haze); var rifts := _fracture(s, foe, Transform3D(Basis(side, out.cross(side), out) * span, tip[3]), Vector3(close - GAP * (LAST - 1), close, burst), arrows) if foe and not foe is Denizen else []
 	var was := s.to_local(g.cam.global_position); var mark: WeakRef = weakref(foe) if foe else null; var home := (s.global_transform.affine_inverse() * foe.global_transform).affine_inverse() if foe else Transform3D()
 	Fx.flow(s, func(q: float):
 		var age := q * long; var on := smoothstep(0, .15, age) * smoothstep(burst + .5, burst + .1, age); dusk.visible = on > 0; Fx.put(dusk, "dark", on * sink); g.heavens.shade(1 - on); if low: _sweep(g.cam.global_position, smoothstep(0, .15, age) * smoothstep(SPAN + TAIL + .5, SPAN + TAIL + .3, age))   # 矢が通り過ぎたら、すぐ元の色に
@@ -137,13 +137,12 @@ static func _peck(a: Arcana, s: Arcana.Stage, r: float) -> void:
 	a._mark(s, r / Arcana.BIG / Arcana.AREA, Scars.Mark.PECKS + 16 * int(fposmod(atan2(way.dot(at.cross(x)), way.dot(x)), TAU) / TAU * 255))
 
 # 当たった所ごとにはじける、岩のかけら (shard.gdshader) と、薄く広がる土ぼこり (crash.gdshader を薄く)
-const SHARDS := 2
 static func _bits(s: Arcana.Stage, rows: Array, thin: float) -> Array:
 	if not s.p: return []
-	var few := range(0, rows.size(), 2).map(func(i): return rows[i])   # 土ぼこりは、二本に一つ。薄く重なるので見分けがつかず、塗る広さが半分で済む
-	var soil: Color = s.p.body.cols[0].lerp(Color(.26, .22, .18), .75); var rock := _many(Fx._keep("shard", shard), Shape.shader("shard", {"col": Fx.tone(soil.darkened(.35))}), rows.size() * SHARDS); var dust := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": Fx.tone(soil.lightened(.25)), "thin": thin, "haste": 2.0}), few.size()); dust.material_override.render_priority = 3
+	var last := rows.size() <= GUSH; var each := 2 if last else 1; var few := range(0, rows.size(), 2 if last else 4).map(func(i): return rows[i])   # 大群の土ぼこりは、四本に一つ。薄く重なるので見分けがつかず、塗る広さが減る
+	var soil: Color = s.p.body.cols[0].lerp(Color(.26, .22, .18), .75); var rock := _many(Fx._keep("shard", shard), Shape.shader("shard", {"col": Fx.tone(soil.darkened(.35))}), rows.size() * each); var dust := _many(Fx._keep("quad", func(): return QuadMesh.new()), Shape.shader("crash", {"col": Fx.tone(soil.lightened(.25)), "thin": thin, "haste": 2.0}), few.size()); dust.material_override.render_priority = 3
 	for i in rock.multimesh.instance_count:
-		var q: Array = rows[i / SHARDS]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.045, .12) * (.5 if i / SHARDS >= MANY - LAST or rows.size() <= GUSH else 1.0); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		var q: Array = rows[i / each]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.045, .12) * (.5 if last or i >= MANY - LAST else 1.0); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
 		rock.multimesh.set_instance_transform(i, Transform3D(Basis((side * randf_range(.3, 1) + q[4]) * wide * randf_range(.8, 1.8), (Vector3.UP * .6 + q[4] * .4) * wide * randf_range(.4, 1.1), Vector3.BACK * size), q[3])); rock.multimesh.set_instance_custom_data(i, Color(q[0] + q[1], randf(), randf_range(.7, 1.3), 0))
 	for i in few.size():
 		var q: Array = few[i]; var wide: float = q[5] * 1.4; var size := wide * randf_range(.5, 1.2); var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)

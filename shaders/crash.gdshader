@@ -32,6 +32,7 @@ void fragment(){
 		n=vnoise(vec3(w*2.2+seed,age*0.4))*0.6+vnoise(vec3(w2*5.1-seed,age*0.7))*0.4; f=vnoise(vec3(w*21.0-seed,age*1.3))*0.5+vnoise(vec3(w2*34.0+seed,age*1.7))*0.5; k=n*0.6+f*0.4;
 		a=smoothstep(1.0,0.1,r+(1.0-n)*0.7)*((low?0.75:0.25)*smoothstep(0.3,0.75,n)+(low?0.25:0.95)*smoothstep(0.58+0.1*torn,0.8,f));
 	} else { n=vnoise(vec3(u*1.9+seed,seed+age*0.25)); f=vnoise(vec3(u*4.7-seed,age*0.45)); k=n*0.62+f*0.38; a=smoothstep(0.05,0.42,1.0-r-(1.0-k)*0.75+0.12); }
+	if(a<=0.0) discard; // 何も塗らない所は、日の当たりを計算しない
 	float z=texture(depth_tex,SCREEN_UV).r, ndc=z;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ndc=z*2.0-1.0;
