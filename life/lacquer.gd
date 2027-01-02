@@ -93,6 +93,11 @@ func reach(me: Vector3) -> Vector3:
 	var l := into * me; if not _struck(l): return Vector3.ZERO
 	var v := (_side() * _way2 - Vector3(l.x, 0, l.z).normalized() * .6).normalized() if move == "sweep" else Vector3(l.z, 0, -l.x).normalized(); return back.basis * v * PUSH   # 帯は進む側へ、足場の内寄りに払う。回る板は回る向きへ払う
 
+# いまの姿を、描き方へ渡す
+func _lay() -> void:
+	var a := aim + _spun + _flip; var f := Vector3(sin(a), 0, cos(a)); var side := Vector3.UP.cross(f); var rise := Vector3.UP * cos(tilt) + f * sin(tilt); var deep := 3.2 * sin(fold) * sin(tilt)   # 伏せた時、山折りの深さの分だけ浮く
+	for q: Array in [["base", Vector3.UP * (_high + deep)], ["side", side], ["rise", rise], ["face", f * cos(tilt) - Vector3.UP * sin(tilt)], ["fold", fold], ["creases", creases], ["warn", heat], ["flash", flash]]: _m.set_shader_parameter(q[0], q[1])
+
 func pose(me: Vector3, dt: float) -> void:
 	_me = into * me; var l := _me; var dead := dying >= 0; var ease_ := func(from: float, to: float, sec: float) -> float: return lerpf(from, to, 1 - exp(-dt / sec))
 	body.visible = cave.into(me) >= 0; if not body.visible: return
@@ -121,7 +126,6 @@ func pose(me: Vector3, dt: float) -> void:
 	_light.visible = lit > 0; if lit > 0: for q: Array in [["foot", _side() * _way2 * _beam()], ["way", _way()], ["beam", Vector4(INNER, LONG, _high + 3, lit)]]: (_light.material_override as ShaderMaterial).set_shader_parameter(q[0], q[1])
 	if not dead: _melt = ease_.call(_melt, thin, .15); _m.set_shader_parameter("melt", _melt)
 	creases = creases.lerp(Vector3.ZERO if dead else DEEP[mini(stage, 3)] * (1.0 + .12 * sin(born * 1.3)), 1 - exp(-dt / (1.4 if dead else .25)))
-	var a := aim + _spun + _flip; var f := Vector3(sin(a), 0, cos(a)); var side := Vector3.UP.cross(f); var rise := Vector3.UP * cos(tilt) + f * sin(tilt); var deep := 3.2 * sin(fold) * sin(tilt)   # 伏せた時、山折りの深さの分だけ浮く
-	for q: Array in [["base", Vector3.UP * (_high + deep)], ["side", side], ["rise", rise], ["face", f * cos(tilt) - Vector3.UP * sin(tilt)], ["fold", fold], ["creases", creases], ["warn", heat], ["flash", flash]]: _m.set_shader_parameter(q[0], q[1])
+	_lay()
 	if g.on_foot() and not dead and act != "strike" and tilt < .4 and eye < 2.6 and l.y < 6: drift(back.basis * Vector3(l.x, 0, l.z).normalized() * 4, dt)   # 体の芯には入らせない
 func _exit_tree() -> void: floor_.set_shader_parameter("ring", Vector4.ZERO)
