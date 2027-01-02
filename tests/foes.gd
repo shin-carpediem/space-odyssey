@@ -104,8 +104,9 @@ func foes() -> void:
 		mo.clear(); for n in earth.get_children(): if n is MeshInstance3D and n.material_override and n.material_override.shader.resource_path.ends_with("still.gdshader"): n.free()
 		var out := g.monsters.spawn(earth, k, (here() + g.walker.facing * 130).normalized() * earth.R, -g.walker.facing)
 		var gate := earth.get_children().filter(func(n): return n is MeshInstance3D and n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("still.gdshader"))
-		var body: MeshInstance3D = out.find_children("*", "MeshInstance3D", true, false)[0]
-		check(gate.size() == 1 and range(body.mesh.get_surface_count()).all(func(i): return body.get_surface_override_material(i).render_priority > gate[0].material_override.render_priority), "%sの体は、裂け目より後に描かれて隠れない" % k)
+		var skins: Array = out._skins if out is Cairn else []
+		if not out is Cairn: var body: MeshInstance3D = out.find_children("*", "MeshInstance3D", true, false)[0]; skins = range(body.mesh.get_surface_count()).map(body.get_surface_override_material)
+		check(gate.size() == 1 and skins.all(func(s): return s.render_priority > gate[0].material_override.render_priority), "%sの体は、裂け目より後に描かれて隠れない" % k)
 	mo.clear(); await secs(2.2)
 	wolf = await foe("石番兵", 12)
 	wolf.hp = 1

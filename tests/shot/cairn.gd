@@ -20,7 +20,7 @@ func eye(turn: float, high := 1.7, near := 1.0) -> void:   # 目だけを、巨�
 func snap(n: String, turn: float, high := 1.7, near := 1.0) -> void: await eye(turn, high, near); await t.shot(n); t.paused = false
 func still() -> void: await t.until(func(): return f._calm > .99, 20)
 func front() -> void: await rise(true); await still(); await snap("正面", 0)
-func side() -> void: await rise(true); await still(); await snap("向き30", 30, 9); await snap("向き90", 90, 9)
+func side() -> void: await rise(true); await still(); await snap("向き30", 30, 24); await snap("向き90", 90, 24)
 func turn() -> void:
 	await rise(false); f.pause = true
 	for i in 6: await snap("気づく%d" % (i + 1), 0); await t.secs(1.1)
@@ -29,9 +29,9 @@ func fall() -> void:
 	for i in 6: var at: float = [.2, 1.7, 2.6, 3.4, 4.4, 7.5][i]; await t.until(func(): return f.dying > at, 20); await snap("倒れる%d" % (i + 1), 0, 9)
 func walk() -> void:
 	await rise(false); f.held = 0; f.way = face.cross(f.pos.normalized()); await t.secs(5)
-	for i in 4: await snap("歩く%d" % (i + 1), 0); await t.secs(.8)
-func moss() -> void: await rise(true, "苔巨神"); await still(); await snap("苔_正面", 0, 1.7, .6); await snap("苔_よそ", 50, 9, .5)
+	for i in 4: await snap("歩く%d" % (i + 1), 0); await t.secs(1.3)
+func moss() -> void: await rise(true, "苔巨神"); await still(); await snap("苔_正面", 0, 1.7, .6); await snap("苔_よそ", 50, 24, .5)
 func weak() -> void:
 	await rise(true)
-	for q: float in [.5, .1]: f.hp = f.row[5] * q + 1; f.poise = -1e9; t.g.monsters._hit(f, 1); await t.secs(1.2); if q < .2: await t.secs(5); await still()
+	f.hp = f.row[5] * .42 + 1; f.poise = -1e9; t.g.monsters._hit(f, 1); await t.secs(3); await still()   # これより弱ると、背を向けて離れていく
 	await snap("弱った", 0)
