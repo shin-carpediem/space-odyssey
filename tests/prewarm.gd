@@ -63,11 +63,21 @@ func run() -> void:
 	for k: String in Monsters.roaming() + [Monsters.VAST] + Haunts.FORMS.keys(): check((Monsters.steps(k).size() + 2) * Prewarm.EACH < Monsters.AHEAD, k + " の支度は、出る前に終わる")
 	g.set_process(true); await land(planet("地球"), meadow(planet("地球"), Whorl.field(0))); var foot := (g.walker.pos - planet("地球").position).normalized(); var last := [""]
 	check(await until(func(): var l := Monsters._loose(planet("地球"), foot); var same: bool = not l.is_empty() and l[0][0].count(" ") >= 2 and planet("地球").pending.is_empty() and planet("地球").done.is_empty() and planet("地球").stumps._wanted.is_empty() and planet("地球").stumps._making == null; last[0] = l[0][0] if same else ""; return same, 30), "近くに木と岩が並ぶ")
-	mo.wait = Monsters.AHEAD - 1; await until(func(): return mo.ripe != "", 30); var k := mo.ripe   # 規格外の巨体なら、居場所を探す間、何コマか空のまま
-	check(k != "", "少し前に選んでおく"); eq(mo._need.slice(-2).map(func(q): return q[0]), [last[0], last[0] + " 折れた形"], "倒される木と岩も、丸ごとと折れた形を支度する"); var cut := Node3D.new(); mo._need.back()[1].call(cut); check(cut.get_child_count() > 0, "折れた形ができている"); cut.free()
+	# 抽選の三通りを、どれも必ず通す。[特別に大きいものを試す割合, そのうち捲土を試す割合]
+	var rare := mo.rare; var turf := mo.turf
+	for q: Array in [["ふつう", 0.0, 0.0], ["山の巨体", 1.0, 0.0], ["捲土", 1.0, 1.0]]: await chosen(mo, q, last[0])
+	mo.rare = rare; mo.turf = turf; mo.clear(); mo.ripe = ""; mo._plan = null; mo.late = null
+	await moved(mo)
+
+# 選ぶのは、1 コマに少しずつ。大きいものは居場所も探すので、何コマかかるかは抽選で変わる。秒では区切らず、探し終えるまで待つ
+func chosen(mo: Monsters, way: Array, wood: String) -> void:
+	title = "次に出る種類 " + way[0]; mo.clear(); mo.ripe = ""; mo._plan = null; mo.late = null; mo.rare = way[1]; mo.turf = way[2]; mo.wait = Monsters.AHEAD - 1; var n := 0
+	while mo.ripe == "" and (n < 2 or mo._look > 0 or mo._plan): await process_frame; n += 1
+	var k := mo.ripe; print("%s: %s を %d コマで選んだ" % [title, k, n]); check(k != "", "少し前に選んでおく"); if k == "": return
+	check((k in Monsters.GREAT) == (way[1] == 1.0 and mo._site != Vector3.ZERO), "抽選どおりのもの (%s)。大きいものは、居場所があった時だけ" % k)
+	var cut := mo._need.filter(func(s: Array) -> bool: return s[0] == wood + " 折れた形"); check(cut.size() == 1 and mo._need.any(func(s: Array) -> bool: return s[0] == wood), "倒される木と岩も、丸ごとと折れた形を支度する"); if cut: var to := Node3D.new(); cut[0][1].call(to); check(to.get_child_count() > 0, "折れた形ができている"); to.free()
 	mo.wait = 0; await until(func(): return not mo.list.is_empty() or mo.ripe != k, 3)
 	check(mo.list.is_empty() or (mo.list[0].form if mo.list[0].form != "" else mo.list[0].kind) == k, "選んだものが出る")
-	await moved(mo)
 
 # 支度の間に別の土地へ移ったら、選び直した物の支度が済むまで、1回だけ出番を延ばす
 func moved(mo: Monsters) -> void:
