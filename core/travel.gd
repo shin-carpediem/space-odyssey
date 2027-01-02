@@ -45,10 +45,10 @@ func _aside(p: Planet) -> void:
 		var q := (me + side.rotated(d, i * 2.4) * sqrt(i) * 1.5).normalized(); if not _firm(p, q): continue
 		var at := _on(p, q); if absf(at.length() - me.length()) < 3 and not hid(p, at, _look) and _free(p, at, _look) > free - 3: _stand(p, [at, (_look - at).slide(q).normalized()]); return
 static func _free(p: Planet, at: Vector3, look: Vector3) -> float: var eye := at + at.normalized() * Walker.EYE; return p.crags(at, 80).reach(eye, (look - eye).normalized(), minf(eye.distance_to(look), 80))
-# at に立って look を見る時、26 m までの木が、まん中をふさぐか
+# at に立って look を見る時、26 m までの木が、枝葉でまん中をふさぐか
 static func hid(p: Planet, at: Vector3, look: Vector3) -> bool:
 	var d := at.normalized(); var way := (look - at).slide(d); var far := minf(way.length() - 3, 26); way = way.normalized()
-	return p.things_near(at + way * 13, 16).any(func(f: Fragile) -> bool: var v := (f.pos() - at).slide(d); var on := v.dot(way); return f.shown and f.kind == Fragile.TREE and f.top > 3 and on > 0 and on < far and v.distance_to(way * on) < 1 + on * .08)
+	return p.things_near(at + way * 13, 16).any(func(f: Fragile) -> bool: var v := (f.pos() - at).slide(d); var on := v.dot(way); return f.shown and f.kind == Fragile.TREE and f.top > 3 and on > 0 and on < far and v.distance_to(way * on) < 3.5)   # 枝葉の広がり
 
 # --- 立つ所 ---
 static func _on(p: Planet, d: Vector3) -> Vector3: return d * (p.R + p.ground(d))
