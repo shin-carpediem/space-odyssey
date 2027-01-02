@@ -22,6 +22,7 @@ func play(t: float, dt: float) -> Array:
 	if t > BLOW: b._full = lerpf(2.1, -.3, smoothstep(0, .8, t - BLOW))
 	b._crest = lerpf(-26.0, Breather.MID.x, smoothstep(STOP, PULL + .3, t)); b._gape = minf(beat * 1.1, .4) + .05 * burst + .6 * (1 - _hit(t - TEAR, 10)) * float(t > TEAR); b._heat = .12 + .13 * smoothstep(SWELL, TEAR + .2, t); b.rake = smoothstep(STOP, PULL + .4, t) * (1 - smoothstep(BLOW, 6.4, t))
 	b._tide = move_toward(b._tide, 3.5 * smoothstep(PULL, SWELL, t) if t < BLOW else -4.5, dt * 12); b._lay()
+	# _heat は .25 まで。それより上は、戦いの間のだいだいになる (breath.gdshader)
 	# 砂: 打つたびに落ち、宙で止まり、壁へ吸われる
 	_dust.speed_scale = (.35 + 1.6 * BEAT.reduce(func(a: float, h: float) -> float: return maxf(a, _hit(t - h, 5)), 0.0)) * smoothstep(STOP, STOP - .12, t) if t < PULL else smoothstep(PULL, PULL + .5, t) * 1.6
 	_puff.emitting = t < STOP; _puff.speed_scale = _dust.speed_scale
