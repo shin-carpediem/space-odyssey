@@ -67,14 +67,14 @@ def hump(n, rise):
     return np.sin(np.pi / 2 * np.minimum(k / rise, 1)) ** 2 * np.cos(np.pi / 2 * np.clip((k - rise) / (1 - rise), 0, 1)) ** 2
 
 
-def grains(sec, rate, lo, hi, size, power=None, spread=.9):
-    """細かい粒の集まり。power は粒の濃さの移り変わり"""
+def grains(sec, rate, lo, hi, size, power=None, spread=.9, rise=.15):
+    """細かい粒の集まり。power は粒の濃さの移り変わり。rise が小さいほど、粒の頭が鋭くザラつく"""
     n = int(sec * SR); out = np.zeros((n, 2)); src = noise(n, band(lo, hi))
     for _ in range(int(sec * rate)):
         at = rng.integers(n)
         if power is not None and rng.random() > power[at]: continue
         m = int(rng.uniform(*size) * SR); j = rng.integers(n - m)
-        put(out, at, src[j:j + m] * hump(m, .15) * rng.lognormal(-.5, .6), rng.uniform(-spread, spread))
+        put(out, at, src[j:j + m] * hump(m, rise) * rng.lognormal(-.5, .6), rng.uniform(-spread, spread))
     return out
 
 
@@ -89,9 +89,28 @@ def wind_high():   # 高い所や嵐の風。鳴る高さの違う帯が、入�
     return sum(wide(n, band(c * .8, c * 1.25)) * (sway(n, .5) ** 2)[:, None] * a for c, a in [(420, 1), (760, .7), (1300, .45), (2300, .25)])
 
 
+def swish(sec, rate, lo, hi, blade):
+    """草むらのひとなで。細い葉が一枚ずつ、高さを変えながら柔らかくすれていく。立ち上がりの鋭い粒や、どの高さも一度に鳴る雑音は、ザラザラに聞こえるので使わない"""
+    n = int(sec * SR); pad = int(blade[1] * SR); out = np.zeros(n + pad)
+    for _ in range(int(sec * rate)):
+        m = int(rng.uniform(*blade) * SR); c = np.exp(rng.uniform(np.log(lo), np.log(hi)))
+        at = int(np.clip(rng.normal(.42, .2), 0, 1) * n)
+        out[at:at + m] += noise(m, band(c * .85, c * 1.18)) * hump(m, .45) * rng.lognormal(-.5, .5) * (lo / c) ** .5
+    return out
+
+
+def grass():   # 草むらがすれるサラサラ。大小のひとなでが重なっては途切れ、左右へ渡っていく。風の強弱は sound.gd が、草の揺れに合わせて付ける
+    n = 19 * SR; out = np.zeros((n, 2)); at = 0.0
+    while at < 19:
+        sec = rng.uniform(.35, 1.1); x = swish(sec, rng.uniform(70, 150), 2400, 8200, (.05, .17)); k = np.linspace(0, 1, len(x)); a = rng.uniform(-.9, .9); b = np.clip(a + rng.uniform(-.7, .7), -.9, .9)
+        p = (a + (b - a) * k + 1) * np.pi / 4; np.add.at(out, (int(at * SR) + np.arange(len(x))) % n, (x * rng.lognormal(-.2, .35))[:, None] * np.stack([np.cos(p), np.sin(p)], 1))
+        at += rng.uniform(.07, .24)
+    return out
+
+
 def leaves():
     n = 14 * SR; p = sway(n, .5, .1) ** 1.5
-    return grains(14, 1500, 1800, 6500, (.006, .035), p) + wide(n, band(1500, 5000, -3), .9) * (p * .25)[:, None]
+    return grains(14, 420, 1800, 6500, (.04, .13), p, rise=.45) + wide(n, band(1500, 5000, -3), .9) * (p * .25)[:, None]
 
 
 def waves():   # 寄せて、砕けて、引く。間も高さも違う四つ
@@ -206,16 +225,16 @@ def thud(f, decay, a):
     return a * np.sin(TAU * f * t * (1 - .8 * t)) * np.exp(-t * decay) * np.minimum(t / .004, 1)
 
 
-def bits(count, lo, hi, size, start, spread, a):
+def bits(count, lo, hi, size, start, spread, a, rise=.2):
     """砂粒や草の、細かく擦れる音"""
     n = int(SLOT * SR); out = np.zeros(n); src = noise(n, band(lo, hi))
     for _ in range(count):
         m = int(rng.uniform(*size) * SR); at = int(np.clip(start + abs(rng.normal(0, spread)), 0, SLOT - .06) * SR); j = rng.integers(n - m)
-        out[at:at + m] += src[j:j + m] * hump(m, .2) * rng.lognormal(-.4, .5) * a
+        out[at:at + m] += src[j:j + m] * hump(m, rise) * rng.lognormal(-.4, .5) * a
     return out
 
 
-def step_grass(): return thud(95, 45, .5) + bits(26, 1300, 5000, (.012, .04), .004, .06, .16) + bits(10, 1500, 5500, (.01, .03), .1, .04, .1)
+def step_grass(): return thud(95, 45, .5) + bits(16, 1600, 6000, (.03, .06), .004, .06, .16, .45) + bits(7, 1900, 6500, (.03, .06), .1, .04, .1, .45)   # 葉は柔らかく擦れる。粒の頭を鋭くしない
 def step_soil(): return thud(105, 38, .9) + bits(18, 300, 1500, (.01, .035), .002, .035, .2) + bits(8, 1200, 3800, (.004, .012), .05, .05, .09)
 
 
@@ -426,7 +445,7 @@ def soften(x, up):
 
 # --- 書き出し ---
 # None は、なくした音の番。詰めると、後ろの音の乱数が変わる
-LOOPS = [wind_low, wind_high, leaves, waves, rain, None, fall_low, fall_high,
+LOOPS = [wind_low, wind_high, leaves, waves, rain, grass, fall_low, fall_high,
     None, None, None, steam, None,   # None: 使わなくなった番。詰めると、後ろの音の乱数が変わる。future、cyber、ancient、colony は式だけ残してあり、番に戻せば作り直せる
     machine, crystal, None, None,
     None, lava, None, None]

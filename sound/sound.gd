@@ -27,7 +27,8 @@ class Voice:
 		elif player.playing: player.stop()
 
 const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "lava"]
-const CALM := {"wind_low": .024, "wind_high": .037, "leaves": .04}   # 凪の底の大きさ。wind_high は、低い音の出ないスマホのスピーカーのため。風の時より 20 dB 以上小さく、静かだが外にいると分かるくらい
+const CALM := {"wind_low": .024, "wind_high": .037, "leaves": .04, "grass": .04}   # 凪の底の大きさ。wind_high は、低い音の出ないスマホのスピーカーのため。風の時より 20 dB 以上小さく、静かだが外にいると分かるくらい
+const LAWN := [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.WETLAND]   # 草むらの土地
 const FALLS := ["fall_low", "fall_high"]   # 滝の轟きと、足もとで砕ける水
 const FIELD := 24            # まわりの土地を見る点の数。一度に二点ずつ見る
 const STEP_BUS := &"Step"
@@ -39,7 +40,7 @@ var steps := {}              # 地面 → AudioStreamPlayer
 var gain := 0.0              # 全体の大きさ
 var _t := _breeze()        # 風の波の時計。音が通るまでは進まない
 var _heard := false          # 音が一度でも通ったか
-var _field := []             # 点ごとの [水か, 森の濃さ]
+var _field := []             # 点ごとの [水か, 森の濃さ, 草むらか]
 var _at := 0
 var _was := Vector3.INF      # ひとコマ前の足の位置 (星の座標)
 var _beat := 0               # 頭の揺れの、いくつめの底と頂か。偶数が底
@@ -62,12 +63,12 @@ static func loop(n: String) -> AudioStream:
 func _init(game: Game) -> void:
 	g = game; process_mode = PROCESS_MODE_ALWAYS   # 一時停止中も、音量を耳で確かめられるように
 	for n in SHARED: _voice(n, &"Out").tune(n)
-	for n in FALLS: _voice(n, &"Out", true).tune(n)
+	for n in FALLS + ["grass"]: _voice(n, &"Out", true).tune(n)
 	for s in ["grass", "soil", "stone", "snow", "water"]:
 		var p := AudioStreamPlayer.new(); p.stream = cut(load("res://sound/step_%s.wav" % s)); p.bus = STEP_BUS; p.max_polyphony = 4
 		add_child(p); steps[s] = p
 	spells = SpellSound.new(g); add_child(spells); music = Music.new(g); add_child(music)
-	for i in FIELD: _field.append([0.0, 0.0])
+	for i in FIELD: _field.append([0.0, 0.0, 0.0])
 	AudioServer.set_bus_volume_linear(0, 0)
 
 func _ready() -> void:
@@ -130,18 +131,35 @@ func _listen() -> void:
 	var high := smoothstep(25, 260, tall if foot else tall * .7)
 	var rush := 0.0 if foot else smoothstep(20, 420, g.bird.speed)   # 飛ぶ速さで切る風
 	var blow := clampf(.1 + .5 * high + .7 * storm + .8 * rush, 0, 1)   # 風の強さ
-	var sea := 0.0; var wood := 0.0
-	for f in _field: sea += f[0] / FIELD; wood += f[1] / FIELD
+	var sea := 0.0; var wood := 0.0; var lawn := 0.0
+	for f in _field: sea += f[0] / FIELD; wood += f[1] / FIELD; lawn += f[2] / FIELD
 	var low := smoothstep(90, 10, me.length() - p.R - (p.ground(up) if p.landable else 0.0))   # 地面の近さ
 	var rain := smoothstep(.05, .8, g.heavens.rain)
-	_aim("wind_low", out * maxf(lerpf(.4, 1, blow) * smoothstep(.15 - blow * .4, .9, gust) * .75, CALM.wind_low * _breath(_t)))
-	_aim("wind_high", out * maxf(smoothstep(.3, 1, blow) * lerpf(lerpf(.35, 1, gust), 1, rush) * (.65 + .5 * rush), CALM.wind_high * _breath(_t) * (1 - maxf(wood, sea))))   # 森と岸には、葉と波の高い音がある
+	var turf := low * lawn; var breeze := maxf(smoothstep(.1, .9, gust), storm); p.sway(breeze)   # 草の揺れと葉のすれる音は、同じ風で強まる
+	_aim("wind_low", out * maxf(lerpf(.4, 1, blow) * smoothstep(.15 - blow * .4, .9, gust) * .75 * lerpf(1, .6, turf * (1 - blow)), CALM.wind_low * _breath(_t)))
+	_aim("wind_high", out * maxf(smoothstep(.3, 1, blow) * lerpf(lerpf(.35, 1, gust), 1, rush) * (.65 + .5 * rush), CALM.wind_high * _breath(_t) * (1 - maxf(maxf(wood, sea), turf))))   # 森と岸と草むらには、葉と波の高い音がある
 	_aim("leaves", out * low * wood * maxf(lerpf(smoothstep(.25, 1, gust), 1, storm) * lerpf(.55, .8, blow), CALM.leaves * _breath(_t + 40)))
+	_rustle(up, out * turf, breeze)
 	_aim("waves", out * low * smoothstep(0, .35, sea) * lerpf(1, .35, smoothstep(.7, 1, sea)) * .5)
 	_aim("rain", out * rain * .55)
 	var fire := 0.0; for n in p.wonders: if n.has_meta("lava"): fire = maxf(fire, smoothstep(230, 60, me.distance_to(n.position + n.basis.y * clampf((me - n.position).dot(n.basis.y), 0, 150))))   # 火山の軸からの近さ
 	_aim("lava", out * fire * .5)
 	_cascade(p, me, out)
+
+# 草むらの音。風の波 (leaf.gdshader の gust) が通って、草が大きく傾いた時に鳴る。左右の耳の側を別々に見るので、波と一緒に草むらを渡っていく
+func _rustle(up: Vector3, amount: float, breeze: float) -> void:
+	var eye := g.cam.position; var right := g.cam.basis.x; var l := lean(eye - right * 15, g.clock); var r := lean(eye + right * 15, g.clock)
+	_aim("grass", amount * maxf(minf(breeze * (l + r) * .4, .5), CALM.grass * _breath(_t + 80)))
+	voices.grass.player.position = eye + (right.cross(up) + right * clampf((r - l) / (l + r) * 2, -.8, .8)) * 200
+# その所の草が、風の波でどれだけ強くすれるか。.08〜1。波は leaf.gdshader の gust と同じ式で、見えている草が傾くほど大きい
+static func lean(at: Vector3, clock: float) -> float:
+	var t := fmod(clock, 3600) * .25; return pow(.6 + .8 * _vnoise(Vector3(at.x * .02 + t, at.z * .02 + t, at.y * .02)), 3) / 2.744
+static func _vnoise(p: Vector3) -> float:   # noise.gdshaderinc と同じ
+	var i := p.floor(); var f := p - i; f = f * f * (Vector3.ONE * 3 - 2 * f); var out := 0.0
+	for k in 8:
+		var c := Vector3(k & 1, k >> 1 & 1, k >> 2); var w := (Vector3.ONE - c) + (2 * c - Vector3.ONE) * f
+		var h := (i + c) * .1031; h -= h.floor(); h += Vector3.ONE * h.dot(Vector3(h.z, h.y, h.x) + Vector3.ONE * 31.32); out += fposmod((h.x + h.y) * h.z, 1) * w.x * w.y * w.z
+	return out
 
 # 滝の音。霧の立つ所 (cascade.gd の veil) から聞こえる。低い轟きは遠くまで届き、砕ける高い音は足もとだけ。崖が欠けても、水と霧の立つ所は動かない
 func _cascade(p: Planet, me: Vector3, out: float) -> void:
@@ -189,12 +207,15 @@ func _muffle(airless: bool) -> void:   # 空気のない星では、足音の高
 # まわりの土地: 12・35・80m の輪に並ぶ 24 点を、一度に二点ずつ見る
 func _probe(p: Planet, up: Vector3) -> void:
 	_at = (_at + 1) % FIELD
-	if not p.landable: _field[_at] = [0.0, 0.0]; return
+	if not p.landable: _field[_at] = [0.0, 0.0, 0.0]; return
 	var side := up.cross(Vector3(.3, .8, .5)).normalized().rotated(up, _at * TAU / 8 + _at / 8 * .26)
-	var d: Vector3 = (up + side * float([12, 35, 80][_at / 8]) / p.R).normalized(); var h := p.height(d); var trees := 0.0
-	if p.body.gem: _field[_at] = [0.0, 0.0]; return   # 波も葉もない
-	if p.body.tree >= 0 and not p.built(d) and not p.razed(d): trees = {Planet.Eco.FOREST: 1.0, Planet.Eco.EDGE: .5, Planet.Eco.WETLAND: .2}.get(p.ecotope(d), 0.0)
-	_field[_at] = [float(p.body.has_sea() and h < p.sea and Falls.pool_at(p, d).is_empty()), trees]   # 滝つぼの底は海より低いことがあるが、波は寄せない
+	var d: Vector3 = (up + side * float([12, 35, 80][_at / 8]) / p.R).normalized(); var h := p.height(d); var trees := 0.0; var turf := 0.0
+	if p.body.gem: _field[_at] = [0.0, 0.0, 0.0]; return   # 波も葉もない
+	if not p.built(d) and not p.razed(d):
+		var eco := p.ecotope(d)
+		if p.body.tree >= 0: trees = {Planet.Eco.FOREST: 1.0, Planet.Eco.EDGE: .5, Planet.Eco.WETLAND: .2}.get(eco, 0.0)
+		turf = float(_grassy(p, eco))
+	_field[_at] = [float(p.body.has_sea() and h < p.sea and Falls.pool_at(p, d).is_empty()), trees, turf]   # 滝つぼの底は海より低いことがあるが、波は寄せない
 
 # --- 足音 ---
 func _walk(dt: float) -> void:
@@ -232,4 +253,5 @@ static func surface(p: Planet, at: Vector3) -> String:
 	var top: Color = p.body.cols[2]
 	if eco == Planet.Eco.SNOW and minf(top.r, minf(top.g, top.b)) > .8: return "snow"
 	if eco in [Planet.Eco.SNOW, Planet.Eco.ALPINE] or p.normal_at(up).dot(up) < .82: return "stone"
-	return "grass" if p.body.type in ["terra", "exotic"] and eco in [Planet.Eco.GRASS, Planet.Eco.EDGE, Planet.Eco.WETLAND] else "soil"
+	return "grass" if _grassy(p, eco) else "soil"
+static func _grassy(p: Planet, eco: int) -> bool: return p.body.type in ["terra", "exotic"] and eco in LAWN

@@ -957,6 +957,10 @@ func adopt(mesh: Mesh) -> void:
 		if m == null or m in plants: continue
 		plants.append(m); m.set_shader_parameter("dent_R", R); m.set_shader_parameter("dent_sea", Body.NO_SEA if body.gem else sea); m.set_shader_parameter("dent_at", _told); _tell_dents([m], _close); _mess = [null]
 
+# 草の揺れる大きさ。k: 風の強さ 0〜1 (sound/sound.gd の風の波)。凪の間も、少しは揺れる
+func sway(k: float) -> void:
+	if grass_mesh and not body.gem: (grass_mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("wind", lerpf(.35, 1.1, k))
+
 # 壊した跡を残す。同じ所なら広げるだけ
 func wreck(pos: Vector3, r: float, kept: Array[City] = [], mark: int = Scars.Mark.NONE) -> void:
 	var a: Array = scars.wrecks.get_or_add(_crater_key(), []); var d := pos.normalized()
