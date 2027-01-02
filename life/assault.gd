@@ -221,23 +221,23 @@ static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
 	if out.length() * p.R < .5: out = d.cross(line[1] - line[0])
 	toss(g, out.normalized() + (line[1] - line[0]).slide(d).normalized() * .4, 1.0)
 
-# 人を to の向きへ吹き飛ばす。k は強さで、山の巨体の一撃が 1。倒れはしない。すぐそばに野の岩があれば、よける向きへ少し曲げる
+# 人を to の向きへ吹き飛ばす。k は強さで、山の巨体の一撃が 1。倒れはしない。すぐそばの野の岩や急な上り坂は、よける向きへ曲げる
 static func toss(g: Game, to: Vector3, k: float) -> void:
 	var w := g.walker; to = _past_rocks(g.near, w.pos - g.near.position, to, k)
 	w.vel = to.normalized() * 60 * k; w.rise = 24 * k; w.grounded = false; w.soft = true; g.shake = maxf(g.shake, 7.0 * k); g.hud.flash = maxf(g.hud.flash, .8 * k * lerpf(.3, 1, Settings.flash))
 
-# 飛んですぐ野の岩に触れると、そこに着いたとみなされ、2〜4 m で止まってしまう。触れない向きを、元の向きに近い順に探す。なければ元のまま
+# 飛んですぐ野の岩や上り坂に触れると、そこに着いたとみなされ、2〜4 m で止まってしまう。触れない向きを、元の向きに近い順に探す。なければ元のまま
 static func _past_rocks(p: Planet, at: Vector3, to: Vector3, k: float) -> Vector3:
 	var up := at.normalized(); to = to.slide(up).normalized(); var crags := p.crags(at, 24)
-	if crags.field.is_empty() or _flies(crags, at, to, k): return to
+	if _flies(p, crags, at, to, k): return to
 	for a: float in [.3, -.3, .6, -.6, .9, -.9, 1.2, -1.2, 1.5, -1.5]:
-		var way := to.rotated(up, a); if _flies(crags, at, way, k) and safe_way(p, at, way): return way
+		var way := to.rotated(up, a); if _flies(p, crags, at, way, k) and safe_way(p, at, way): return way
 	return to
-# 人の弧 (walker.gd の落ち方と、宙での弱まり) の、はじめの 10 m が、岩に触れないか
-static func _flies(crags: Footing, at: Vector3, to: Vector3, k: float) -> bool:
+# 人の弧 (walker.gd の落ち方と、宙での弱まり) の、はじめの 10 m が、岩にも地面にも触れないか
+static func _flies(p: Planet, crags: Footing, at: Vector3, to: Vector3, k: float) -> bool:
 	for i in range(1, 30):
 		var x := i * .35; var t := -log(1 - x * 2.5 / (60 * k)) / 2.5; var foot := at.length() + 24 * k * t - 5.5 * t * t
-		if crags.under((at + to * x).normalized(), foot) > foot - .15: return false
+		var d := (at + to * x).normalized(); if crags.under(d, foot) > foot - .15 or i % 5 == 3 and p.R + p.height(d) > foot: return false   # 地面は岩よりなだらかなので、飛び飛びに見る
 	return true
 # 飛ばしてよい向きか。水の中、深い穴、自然遺産の中、急な崖へは飛ばさない
 static func safe_way(p: Planet, at: Vector3, to: Vector3) -> bool:

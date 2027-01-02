@@ -143,7 +143,7 @@ func vanishing() -> void:
 
 # 人を飛ばす攻めは、みな Assault.toss を通る。すぐそばの野の岩へ飛ばされても、触れて 2〜4 m で止まらず、よけて飛ぶ
 func rocky() -> void:
-	title = "岩のそば"; g.monsters.clear(); await stand(base); await settled(earth); var rocks := earth.things_near(base, 260).filter(func(q): return q.kind == Fragile.ROCK and q.shown).slice(0, 14)
+	title = "岩のそば"; g.monsters.clear(); await stand(base); await settled(earth); var rocks := earth.things_near(base, 260).filter(func(q): return q.kind == Fragile.ROCK and q.shown).slice(0, 24)   # 急な上り坂のそばの岩も混じる
 	for k: float in [1.0, Lode.FORCE, Loam.FORCE, Peel.PUSH]:
 		var flown := 0; var bent := 0; var short := []
 		for t: Fragile in rocks:
@@ -151,4 +151,4 @@ func rocky() -> void:
 			var way := (t.pos() - from).slide(up).normalized(); Assault.toss(g, way, k); var got := g.walker.vel.normalized(); bent += int(got.dot(way) < .99); flown += 1
 			check(absf(g.walker.vel.length() - 60 * k) < .1 and got.dot(way) > 0, "速さは同じで、後ろへは飛ばさない"); await frames(45)
 			if here().distance_to(from) < 7: short.append("%.1f m" % here().distance_to(from))
-		check(flown > 7 and bent > 0 and bent < flown and short.is_empty(), "強さ %.2f: よけて飛ぶ (%d 回、よけた %d、途中で止まった %s)" % [k, flown, bent, short])
+		check(flown > 12 and bent > 0 and bent < flown and short.is_empty(), "強さ %.2f: よけて飛ぶ (%d 回、よけた %d、途中で止まった %s)" % [k, flown, bent, short])
