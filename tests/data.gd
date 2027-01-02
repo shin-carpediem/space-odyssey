@@ -10,7 +10,7 @@ func run() -> void:
 	eq(solar.filter(func(b): return b.landable()).map(func(b): return b.name), ["金星", "地球", "火星", "エウロパ", "トリトン"], "文明のある星は五つ"); check(solar.all(func(b): return b.landable() and b.theme != ""), "どの星にも降りられ、文明がある")
 	eq(Galaxy.earth().name, "地球")
 	eq(solar.map(func(b): return [b.name, b.index]), [["金星", 1], ["地球", 2], ["火星", 4], ["エウロパ", 6], ["トリトン", 12]], "残る星の番号は、ほかの星をなくす前と同じ")
-	eq(str(solar.map(func(b): return [b.seed, "%.0v" % b.pos, roundi(b.R), "%.3v" % b.ruin_dir, b.cols])).md5_text(), "4ff9d3d7a08db1bb19bbd98e6fb59fa0", "残る星の姿も、ほかの星をなくす前と同じ")
+	eq(str(solar.map(func(b): return [b.seed, "%.0v" % b.pos, roundi(b.R), "%.3v" % b.ruin_dir, b.cols])).md5_text(), "d9e1eb3a034507da5d7c4c4a6b96f20e", "残る星の姿も、ほかの星をなくす前と同じ。地球の半径だけは、渦巻きの大陸 (Whorl.R) に合わせた値")
 	title = "住人と敵"
 	for k in ["earth"] + Themes.TOWNS.keys(): check(Species.of(k).any(func(s): return s.move in ["walk", "hop"]), "街を歩ける住人がいない: " + k)
 	for k in Monsters.KINDS:

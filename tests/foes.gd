@@ -51,7 +51,8 @@ func foes() -> void:
 		return mo._site != Vector3.ZERO
 	var inland := range(40).map(func(i): return meadow(earth, Whorl.at(2.0 - i * .04))).filter(broad); check(not inland.is_empty(), "渦の腕の上に、巨体の裾まで収まる広い陸がある")   # 渦の中心のくぼ地には出ないので、腕を外からたどって探す
 	if inland.is_empty(): return
-	await stand(inland[0] * earth.R); mo.wait = 0; seek.call(); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
+	var lone := func(d: Vector3) -> float: return (earth.cities.map(func(c): return c.center) + earth.ruins.map(func(n): return n.position.normalized())).map(func(q): return q.distance_to(d)).min()   # 街と遺構のそばにも立ち上がらないので、いちばん離れた所で
+	await stand(inland.reduce(func(a, b): return a if lone.call(a) > lone.call(b) else b) * earth.R); mo.wait = 0; seek.call(); eq(mo.ripe, Monsters.VAST, "広い陸では、まれに、規格外の巨体を選ぶ")
 	for i in 100: mo.clear(); mo.ripe = Monsters.VAST; mo.wait = -1; mo.tick(earth, here(), 0.0); if not mo.list.is_empty(): break
 	var vast: Monsters.Foe = mo.list[0] if not mo.list.is_empty() else null
 	check(vast and vast.kind == Monsters.VAST and vast.big() * vast.tall > 300 and vast.pos.distance_to(here()) > 500 and said("大地が山のように"), "規格外の巨体は、大地を盛り上げて遠くに立ち上がる")
@@ -61,10 +62,10 @@ func foes() -> void:
 		var rim := func(r: float, n := 8) -> bool: return range(n).all(func(i): return earth.height((vast.pos + vast.fwd.rotated(vast.pos.normalized(), i * TAU / n) * r).normalized()) > earth.sea)
 		var float_ := func() -> float: return range(16).map(func(i): var at := vast.transform * Vector3(sin(i * TAU / 16) * 3.6, -.1, cos(i * TAU / 16) * 3.6); return at.length() - earth.R - earth.height(at.normalized())).max()   # 裾の先の芯が、いちばん高く浮いている所
 		vast.tick(earth, here(), Monsters.RISE); check(float_.call() < 0, "裾は、低い側でも地面に埋まる (%.0f m。沈めた深さ %.0f m)" % [float_.call(), vast._deep])
-		check([1.0, .7, .4].all(func(k): return rim.call(Monsters.SKIRT * k * .99, 24)), "立ち上がる所は、裾まで陸。細い入り江もない"); vast.held = 0; vast.born = 99; var from := vast.pos; var wet := [0, 0]
-		for i in 4000: vast.tick(earth, back * -1, .5); for j in 2: if not rim.call([150.0, 400.0][j]): wet[j] += 1   # 海の向こうの人へ向かって歩き続ける
+		check([1.0, .7, .4].all(func(k): return rim.call(Monsters.SKIRT * k * .99, 24)), "立ち上がる所は、裾まで陸。細い入り江もない"); vast.held = 0; vast.born = 99; var from := vast.pos; var wet := [0, 0]; var far_ := 0.0
+		for i in 4000: vast.tick(earth, back * -1, .5); far_ = maxf(far_, vast.pos.distance_to(from)); for j in 2: if not rim.call([150.0, 400.0][j]): wet[j] += 1   # 海の向こうの人へ向かって歩き続ける。腕の幅から裾を引くと、歩ける幅は広くない
 		check(float_.call() < 40, "歩いた先でも、裾は浮かない (%.0f m。沈めた深さ %.0f m)" % [float_.call(), vast._deep])
-		check(wet[0] == 0 and wet[1] < 40 and vast.pos.distance_to(from) > 200, "海へは入らない (%.0f m 歩き、4000 回のうち、150 m 先が海だったのは %d 回、裾に近い 400 m 先は %d 回)" % [vast.pos.distance_to(from), wet[0], wet[1]])
+		check(wet[0] == 0 and wet[1] < 40 and far_ > 100, "海へは入らない (%.0f m 離れ、4000 回のうち、150 m 先が海だったのは %d 回、裾に近い 400 m 先は %d 回)" % [far_, wet[0], wet[1]])
 	mo.clear(); mo.late = null; var close := []; var came := 0; var heart := Whorl.heart()   # 渦の中心のくぼ地。縁のすぐ内と外、まんなかに立つ人へ、どの敵も出してみる
 	for r: float in [0.0, 600.0, Monsters.BASIN - 100, Monsters.BASIN + 100, Monsters.BASIN + 900]: for a in 12:
 		var up := (heart + heart.cross(Vector3.UP).normalized().rotated(heart, a * TAU / 12) * tan(r / earth.R)).normalized()

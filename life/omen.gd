@@ -1,12 +1,12 @@
 class_name Omen
 # 攻めの前ぶれ。攻めの届く所の地面に沿って、ひびから光がにじむ (shaders/omen.gdshader)。見せるだけで、何にも触れない
 
-# どちらも、to の子として出す。at を中心に r まで。sec 秒かけて強まり、消える
+# どちらも、to の子として出す。at を中心に r まで。高い土地でも当たる広さ (Assault._near) と同じになるよう、海面の高さで測る。sec 秒かけて強まり、消える
 static func disc(to: Node3D, p: Planet, at: Vector3, r: float, col: Color, sec: float) -> void:
 	const N := 28; const RINGS := 5
 	var up := at.normalized(); var side := up.cross(Vector3(.3, .8, .52)).normalized(); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in RINGS + 1: for i in N + 1:
-		var k := float(j) / RINGS; _dot(st, p, (at + side.rotated(up, i * TAU / N) * r * k).normalized(), Vector2(0, k))
+		var k := float(j) / RINGS; _dot(st, p, (up * p.R + side.rotated(up, i * TAU / N) * r * k).normalized(), Vector2(0, k))
 	_weave(st, N, RINGS); var n := _show(to, st, col)
 	Fx.flow(n, func(q): Fx.put(n, "heat", q), sec).tween_callback(n.queue_free)
 
