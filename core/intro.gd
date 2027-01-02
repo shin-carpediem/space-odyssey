@@ -11,6 +11,8 @@ class_name Intro
 # カメラは、閉じた場所の中に置く。技の音は鳴らさない (曲が下がる)
 const SCENES := {
 	"ice": preload("res://life/intro_ice.gd"),
+	"void": preload("res://life/intro_void.gd"),
+	"sky": preload("res://life/intro_sky.gd"),
 }
 const LEN := 6.0              # 開始用の曲がない時の、場面の長さ (秒)
 const TAIL := .1              # 曲の終わりのこれだけ前に、元の視点へ戻りはじめる。続けて打つ音までは、相手を映しておく
