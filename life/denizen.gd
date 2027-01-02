@@ -87,7 +87,7 @@ func tick(_p: Planet, me: Vector3, dt: float) -> void:
 		"strike": if t > strike_sec: _do("open")
 		"open": if t > open_sec: _do("")
 		"": if t > rest_sec and inside: _do("warn")
-	if act == "warn" and quiet < 1 and _warned < warn_sec + 1: _warned += dt; g.sound.music.hush(.2, quiet, .2)   # 前ぶれの間は、曲が引く。やり直しが続いても、引いたままにはしない
+	if act == "warn" and quiet < 1 and _warned < warn_sec + 1: _warned += dt; g.sound.music.warn(quiet)   # 前ぶれの間は、曲が引く。やり直しが続いても、引いたままにはしない
 	if act == "strike" and not _done: _push(reach(me))
 	pose(me, dt)
 
