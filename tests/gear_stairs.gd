@@ -19,6 +19,20 @@ func run() -> void:
 			for f in 150: w.step(p, Vector2.ZERO, Vector2(0, 1), i % 2 == 0, DT)
 			var at := inv * w.pos; if at.y > b[0] + Walker.STEP + .2 and at.distance_to(l0) < 6: high.append(at.snappedf(.1))
 	check(tried > 50 and high.is_empty(), "すそから登れない (%d か所) %s" % [tried, high])
+	title = "大歯車の下"; var k := p.works; var turn := func(w: Walker, to: Vector3, fast: bool) -> float:   # 歯車を回しながら一歩。残りの隔たりを返す
+		k.t += DT; k._pose(); p.rocks.turned(n); var d := to - inv * w.pos; d.y = 0; w.facing = (n.basis * d).slide(w.pos.normalized()).normalized(); w.step(p, Vector2.ZERO, Vector2(0, 1), fast, DT); return d.length()
+	for z: float in [.5, 29.0, 32.0]: for fast: bool in [false, true]: for way: float in [1.0, -1.0]:
+		var w := put(Vector3(14 - 5 * way, -20, z)); var f := 0; var top := -99.0
+		while f < 300 and turn.call(w, Vector3(14 + 5 * way, -20, z), fast) > .5: f += 1; top = maxf(top, (inv * w.pos).y)
+		check(f < 180 and top < -19, "東西へ通れる z %.1f %s (%d コマ、高さ %.1f)" % [z, "走り" if fast else "歩き", f, top])
+	var held := []; var rose := -99.0
+	for z: float in [1.0, 2.5, 4.0, 24.0, 25.5, 27.0, 30.0]: for x: float in [12.0, 14.0, 16.0]:   # 歯に触れる所まで歯車へ歩きつづけてから、外へ出る
+		var w := put(Vector3(x, -20, 31.0 if z > 14 else .5)); for f in 240: turn.call(w, Vector3(x, -22, z), f % 2 == 0); rose = maxf(rose, (inv * w.pos).y)
+		var near := inv * w.pos; for f in 120: k.t += DT; k._pose(); p.rocks.turned(n); w.step(p, Vector2.ZERO, Vector2.ZERO, false, DT); rose = maxf(rose, (inv * w.pos).y)   # そこに立っている間に、歯が二枚ほど通る
+		var f := 0; for out: Vector3 in [Vector3(x, -20, 31.0 if z > 14 else .5), Vector3(19, -20, 31.0 if z > 14 else .5)]:
+			while f < 400 and turn.call(w, out, false) > .6: f += 1
+		if f >= 400 or (inv * w.pos).y > -18.5 or near.y > -18.5: held.append([x, z, near.snappedf(.1), (inv * w.pos).snappedf(.1)])
+	check(held.is_empty() and rose < -18.5, "歯に挟まれず、閉じ込められない (%.1f) %s" % [rose, held])
 	p.rocks.drop(); p.free()
 
 func put(l: Vector3) -> Walker:

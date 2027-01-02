@@ -88,6 +88,13 @@ static func brass() -> ShaderMaterial:
 	if _brass == null: _brass = Shape.shader("works_brass")
 	return _brass
 
+# 歯車の当たり: 歯先までの、なめらかな輪と、軸。歯と腕をそのまま当てると、下に立つ人や、輪の内へ落ちた人を、回ってきた歯や腕が巻き込む
+static func _tread(m: ArrayMesh, teeth: int, w: float) -> ArrayMesh:
+	var r := teeth / 2.0; var hole := maxf(r - 1.2 - maxf(1.5, r * .13), r * .3); var v := PackedVector3Array()
+	for band: Vector2 in [Vector2(hole, r + .95), Vector2(0, r * .17)]: for i in 64:
+		var a := Vector3(cos(i * TAU / 64), 0, sin(i * TAU / 64)); var b := Vector3(cos((i + 1) * TAU / 64), 0, sin((i + 1) * TAU / 64)); var y := Vector3.UP * w / 2
+		for q: Array in [[b * band.y + y, a * band.y + y, a * band.y - y, b * band.y - y], [a * band.y + y, b * band.y + y, b * band.x + y, a * band.x + y], [b * band.y - y, a * band.y - y, a * band.x - y, b * band.x - y], [a * band.x + y, b * band.x + y, b * band.x - y, a * band.x - y]]: v.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
+	var o := []; o.resize(Mesh.ARRAY_MAX); o[Mesh.ARRAY_VERTEX] = v; o[Mesh.ARRAY_INDEX] = PackedInt32Array(range(v.size())); m.set_meta("parts", [[o, brass()]]); return m
 # 噛み合う歯車。Y 軸まわりで、歯の中心の一つが +X を向く。m は歯一枚あたりの太さで、同じ m どうしが噛み合う。噛み合う円の半径は teeth * m / 2。faces は作る側 (壁に埋もれた物は、表だけ)
 static func cog(teeth: int, m: float, w: float, spokes: int, kind := 0.0, faces := [1.0, -1.0]) -> ArrayMesh:
 	var k := Kit.new(); var r := teeth * m / 2; var root := r - 1.2 * m; var tip := r + .95 * m; var hole := maxf(root - maxf(1.5 * m, r * .13), r * .3); var pitch := TAU / teeth; var h := w / 2; var b := minf(.12 * m, w * .1)
@@ -97,12 +104,12 @@ static func cog(teeth: int, m: float, w: float, spokes: int, kind := 0.0, faces 
 	var at := func(q: Array, y: float, inset: float) -> Vector3: return Vector3(cos(q[0]), 0, sin(q[0])) * (q[1] - inset) + Vector3.UP * y
 	for i in out.size():
 		var p: Array = out[i]; var q: Array = out[(i + 1) % out.size()]
-		k.quad(at.call(p, h - b, 0), at.call(q, h - b, 0), at.call(q, b - h, 0), at.call(p, b - h, 0), p[2], q[2], q[2], p[2])
+		k.quad(at.call(q, h - b, 0), at.call(p, h - b, 0), at.call(p, b - h, 0), at.call(q, b - h, 0), q[2], p[2], p[2], q[2])
 		for s: float in faces:
 			var e := [at.call(p, h * s, b), at.call(q, h * s, b), at.call(q, (h - b) * s, 0), at.call(p, (h - b) * s, 0)]; var f := [Vector3(cos(p[0]), 0, sin(p[0])) * hole + Vector3.UP * h * s, Vector3(cos(q[0]), 0, sin(q[0])) * hole + Vector3.UP * h * s, e[1], e[0]]
-			if s < 0: e.reverse(); f.reverse()
+			if s > 0: e.reverse(); f.reverse()
 			k.quad(e[0], e[1], e[2], e[3], edge); k.quad(f[0], f[1], f[2], f[3], dull)
-		var c := Vector3(cos(p[0]), 0, sin(p[0])) * hole; var d := Vector3(cos(q[0]), 0, sin(q[0])) * hole; k.quad(d + Vector3.UP * h, c + Vector3.UP * h, c - Vector3.UP * h, d - Vector3.UP * h, foul)   # 輪の内側
+		var c := Vector3(cos(p[0]), 0, sin(p[0])) * hole; var d := Vector3(cos(q[0]), 0, sin(q[0])) * hole; k.quad(c + Vector3.UP * h, d + Vector3.UP * h, d - Vector3.UP * h, c - Vector3.UP * h, foul)   # 輪の内側
 	var hub := maxf(r * .17, m * .9)
 	for s: float in faces:   # 輪の上の、一段高い帯と、鋲
 		var wide := root - hole; var band := TorusMesh.new(); band.inner_radius = hole + wide * .18; band.outer_radius = hole + wide * .40; band.rings = mini(teeth * 2, 64); band.ring_segments = 6; k.add(band, Transform3D(Basis.from_scale(Vector3(1, .9, 1)), Vector3.UP * s * h), Color(.7, .3, kind))
@@ -146,7 +153,7 @@ func _seat() -> void:
 	for i in SEATS: _seats.append(_put(m, Transform3D.IDENTITY, true)); _seats[i].set_meta("roam", true)
 # [中心, 歯の数, 一回りの秒, 角] の歯車を置く
 func _wheel(q: Array, w: float, spokes: int, kind: float, solid := false) -> void:
-	var n := _put(cog(q[1], 1.0, w, spokes, kind), Transform3D(AXLE, q[0]), solid); _spin.append([n, Transform3D(AXLE, q[0]), q[2], q[3]])
+	var m := cog(q[1], 1.0, w, spokes, kind); var n := _put(_tread(m, q[1], w) if solid else m, Transform3D(AXLE, q[0]), solid); _spin.append([n, Transform3D(AXLE, q[0]), q[2], q[3]])
 # a の歯車の、角 way の側に噛み合う、歯が teeth 枚の歯車。歯と谷がちょうど向き合う角で置く
 static func _mesh(a: Array, way: float, teeth: int) -> Array:
 	var far: float = (a[1] + teeth) / 2.0; var k: float = float(a[1]) / teeth; return [a[0] + Vector3(0, -cos(way), sin(way)) * far, teeth, -a[2] / k, -(way + PI + PI / teeth) - (a[3] + way) * k]
