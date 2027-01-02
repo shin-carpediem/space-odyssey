@@ -36,7 +36,7 @@ func run() -> void:
 		h.stage = q[1]; var still := 0; var dodged := 0; var tries := 12
 		for k in tries: still += int(_round(q, at.call(sin(k * 2.4) * 11, cos(k * 2.4) * 11), false)); dodged += int(not _round(q, at.call(sin(k * 2.4) * 11, cos(k * 2.4) * 11), true))
 		eq(h.move, q[0], "攻めの順"); check(still == tries and dodged == tries, "%s: 立ち止まると %d 回当たり、走れば %d 回よけられる (%d 回ずつ)" % [q[0], still, dodged, tries])
-	h.stage = 0; g.walker.vel = Vector3.ZERO; g.walker.dodging = 0; h.turn = 1; h._do("warn"); go.call(me, h.warn_sec + 1.6); check(g.walker.vel != Vector3.ZERO and h.act == "strike" and not h._bolts[0].visible, "人に当たっても、輪は宙に残らない")
+	h.stage = 0; g.walker.vel = Vector3.ZERO; h.turn = 1; h._do("warn"); go.call(me, h.warn_sec + 1.6); check(g.walker.vel != Vector3.ZERO and h.act == "strike" and not h._bolts[0].visible, "人に当たっても、輪は宙に残らない")
 	title = "傷"; var floor_ := h.room_.floor_; h._do(""); h.stage = 0; h.hp = h.row[5]; g.walker.vel = Vector3.ZERO; var was := h.bodies().size(); eq(was, Hoops.MANY); var left := [was]
 	for k in 3: mo.hit_near(h.heart(), 40, 1e6, 50 + k); go.call(me, .5); left.append(h.bodies().size())
 	check(left[1] < left[0] - 30 and left[2] < left[1] - 30 and left[3] <= left[2], "傷むほど、輪が減る %s" % [left]); eq(h.stage, 3); check(h.dying >= 0 and h._bolts.all(func(b): return not b.visible) and int(floor_.get_shader_parameter("marked")) == 0, "三段で終わり、攻めの印も消える"); check(song._hush[0] > h.gone * .38 + 1 and song._stirred(p, me) == 0, "最期は曲が引いて、大空洞の響きを聞かせる")
@@ -51,7 +51,7 @@ func _open() -> bool: var tri: TriangleMesh = c.node.mesh.generate_triangle_mesh
 # 予兆から攻めの終わりまで。run なら、印を見て、いちばん近い安全な所へ走る (人の走る速さ)。押されたら真
 func _round(q: Array, me: Vector3, run: bool) -> bool:
 	h._do(""); h.asleep = false; h.turn = int(q[2]) - 1 if q[0] != "barrel" else 1; h._me = h.into * me; h._do("warn"); if h.move != q[0]: h.move = q[0]
-	g.walker.vel = Vector3.ZERO; g.walker.dodging = 0; var l := h.into * me; var home := h.heart_; var hit := false
+	g.walker.vel = Vector3.ZERO; var l := h.into * me; var home := h.heart_; var hit := false
 	for i in int((h.warn_sec + h.strike_sec) / STEP):
 		if run:
 			var away := Vector3.ZERO; for m in _circles(): var o := (l - Vector3(m.x, l.y, m.y)); if o.length() < m.z + 1.2: away += (o + Vector3(.05, 0, .02)).normalized()

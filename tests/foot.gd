@@ -83,12 +83,7 @@ func walking() -> void:
 	g.shift_origin(Vector3(900, 40, -7))
 	check((g.walker.pos - g.bird.position).distance_to(gap) < .01, "原点をずらしても鳥との位置関係は同じ")
 	await frames(2)
-	await tap(KEY_SPACE)
-	check(not g.walker.grounded, "跳ぶ")
-	check(await until(func(): return g.walker.grounded, 3), "着地する")
-	await tap(KEY_SPACE); await hold([KEY_SPACE], 1.5)
-	check(height_error() < 4, "押し続けても飛ばない。跳んで落ちるだけ %s" % height_error())
-	await until(func(): return g.walker.grounded, 5)
+	var stood := here_(); for k: Key in [KEY_SPACE, KEY_E]: await tap(k); await hold([k], .5); check(g.walker.grounded and here_().distance_to(stood) < .1, "Space と E では、何も起きない")
 	g.walker.rise = -60.0; g.walker.grounded = false
 	g.walker.pos += g.walker.pos.direction_to(earth.position) * -2
 	await secs(.5)
@@ -120,11 +115,9 @@ func creatures() -> void:
 	eq(g.prompt(), "", "動物のそばで、案内は出ない"); var heard: int = g.hud.msgs.size(); await tap(KEY_F); eq(g.mode, g.Mode.WALK, "Fで何も起きない"); eq(g.hud.msgs.size(), heard, "文も出ない")
 	var bird = await creature("bird", 30, "earth", "カモメ"); bird.pos += bird.pos.normalized() * 12; await look(bird.pos)
 	eq(g.prompt(), "", "遠くの鳥を見つめても、呼ぶ案内は出ない")
-	title = "回避"
+	title = "矢印キー"
 	var was: Vector3 = g.walker.pos
 	await hold([KEY_UP], 1); check(g.walker.pos.distance_to(was) > 1, "矢印キーでも歩ける")
-	was = g.walker.pos; await tap(KEY_E); check(g.cam.fov > 76, "回避の勢いで視界が広がる %s" % g.cam.fov); g.struck(); check(said("見切り"), "ぎりぎりでかわすと見切り")
-	await secs(1.0); check(g.walker.pos.distance_to(was) > 8, "回避で一気に駆け抜ける %s" % g.walker.pos.distance_to(was))
 	await stand(spot * earth.R + spot.cross(Vector3.UP).normalized() * 60)   # 逃げ道が水辺でふさがれない、開けた草原で
 	var deer = await creature("deer", 20)
 	await until(func(): return false, 1)

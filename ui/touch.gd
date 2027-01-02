@@ -5,9 +5,7 @@ class_name Touch extends Control
 const STICK := 95.0          # スティックを倒しきる距離
 # [動作, ラベル, 右下からの位置, 半径, 押している間ずっと効くか]。上段は右上からの位置
 const PADS := [
-	["jump", "跳", Vector2(-330, -105), 60.0], ["cast", "技", Vector2(-150, -150), 82.0],
-	["dodge", "避", Vector2(-300, -265), 50.0], ["interact", "", Vector2(-275, -410), 48.0], ["boost", "走", Vector2(-490, -85), 44.0]]
-const LOW := Vector2(-420, -230)   # 縦が短い時の interact の場所。「避」の左
+	["cast", "技", Vector2(-150, -150), 82.0], ["boost", "走", Vector2(-330, -105), 58.0], ["interact", "", Vector2(-300, -268), 52.0]]   # 右の親指が、付け根を動かさずに届く弧の上。文字を大きくして画面の縦が短くなっても、上段に重ならない
 const SETTLE := .35          # interact の文字が変わってから、押せるまで (秒)。変わる瞬間の指で、違うことをさせない
 const TOP := [["pause", "≡", Vector2(-60, 60)], ["view", "鳥", Vector2(-155, 60)], ["help", "説", Vector2(-250, 60)], ["map", "", Vector2(-345, 60)]]
 var g: Game
@@ -26,9 +24,7 @@ func _ready() -> void:
 func _buttons() -> Array:    # [動作, ラベル, 中心, 半径]
 	var o := []
 	var fly: bool = g.mode == Game.Mode.FLY
-	for b in PADS:   # 飛んでいる間は使わないものを出さない
-		var act: bool = b[0] == "interact"; if act and _word == "": continue
-		if not (fly and b[0] in ["jump", "dodge"]): o.append([b[0], _word if act else b[1], size + (LOW if act and size.y < 570 else b[2]), b[3]])   # 文字を大きくすると画面の縦が短くなり、上段の「鳥」に重なる
+	for b in PADS: if b[0] != "interact" or _word: o.append([b[0], b[1] if b[1] else _word, size + b[2], b[3]])
 	for b in TOP: if not (fly and b[0] == "view"): o.append([b[0], b[1], Vector2(size.x + b[2].x, b[2].y), 42.0])
 	return o
 

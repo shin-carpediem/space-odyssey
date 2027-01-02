@@ -214,7 +214,7 @@ func _walk(dt: float) -> void:
 	if not w.grounded: _air += dt; return
 	if _air > .2: _air = 0; _step(at, 1.4); return   # 着地
 	_air = 0
-	if lands and pace > 1 and w.dodging <= 0 and _since > .1: _step(at, lerpf(.75, 1.15, clampf((pace - 4) / 11, 0, 1)))
+	if lands and pace > 1 and _since > .1: _step(at, lerpf(.75, 1.15, clampf((pace - 4) / 11, 0, 1)))
 
 func _step(at: Vector3, force: float) -> void:
 	_since = 0

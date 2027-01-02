@@ -1,6 +1,6 @@
 class_name Assault
 # 巨体の攻め。攻めるのは、ここに名のある種類だけで、ほかはだれも襲わない。攻めのありなしは、ここだけで決める
-# 当たっても倒れない。外へ押されるだけで、回避でぎりぎりかわせば「見切り」になる (Game.struck)
+# 当たっても倒れない。外へ押されるだけ
 # 次に攻めるまでの秒 (短い, 長い)、届く距離、怒ったときに間が縮む割合
 const FIERCE := {"懸層岩": [15.0, 24.0, 420.0, .45],
 	"山嶽": [45.0, 70.0, 1400.0, .8],   # 地形が変わるので、間は長い
@@ -34,7 +34,6 @@ static func _near(g: Game, p: Planet, at: Vector3, r: float) -> bool:   # 坂で
 # 岩の層の攻めに当たった。倒れはしないが、from から外へ軽く押される。水、街、穴、崖、岩へ向くなら、脇へそらす。どこも塞がっていれば、揺れるだけ
 static func _nudge(g: Game, p: Planet, from: Vector3) -> void:
 	var w := g.walker
-	if w.dodging > 0: g.struck(); return
 	if not w.grounded or w.grip: return
 	var at := w.pos - p.position; var up := at.normalized(); var out := (at - from).slide(up); out = out.normalized() if out.length() > .5 else w.facing
 	for a: float in [0, .7, -.7, 1.5, -1.5]:
@@ -211,7 +210,7 @@ static func _loose(p: Planet, line: Array[Vector3]) -> Array:
 
 static func _along(line: Array[Vector3], d: Vector3) -> float: var ab := line[1] - line[0]; return clampf((d - line[0]).dot(ab) / ab.length_squared(), 0, 1)
 static func _aside(p: Planet, line: Array[Vector3], d: Vector3) -> float: return d.distance_to(line[0].slerp(line[1], _along(line, d))) * p.R   # 線の芯からの隔たり
-# at の人が、放たれた線の中にいるか。高く跳んでいれば届かない
+# at の人が、放たれた線の中にいるか。高い宙にいれば届かない
 static func _over(p: Planet, line: Array[Vector3], at: Vector3) -> bool:
 	var d := at.normalized(); return _aside(p, line, d) < HIT and at.length() - p.R - p.ground(d) < 40
 
@@ -222,10 +221,9 @@ static func _hurl(g: Game, p: Planet, line: Array[Vector3]) -> void:
 	if out.length() * p.R < .5: out = d.cross(line[1] - line[0])
 	toss(g, out.normalized() + (line[1] - line[0]).slide(d).normalized() * .4, 1.0)
 
-# 人を to の向きへ吹き飛ばす。k は強さで、山の巨体の一撃が 1。倒れはしない。回避でかわせば見切り
+# 人を to の向きへ吹き飛ばす。k は強さで、山の巨体の一撃が 1。倒れはしない
 static func toss(g: Game, to: Vector3, k: float) -> void:
 	var w := g.walker
-	if w.dodging > 0: g.struck(); return
 	w.vel = to.normalized() * 60 * k; w.rise = 24 * k; w.grounded = false; w.soft = true; g.shake = maxf(g.shake, 7.0 * k); g.hud.flash = maxf(g.hud.flash, .8 * k * lerpf(.3, 1, Settings.flash))
 
 # 土煙の材質。一つを使い回す。放つたびに作ると、消えるたびに描き方の支度がやり直しになり、画面が止まる

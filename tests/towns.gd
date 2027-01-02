@@ -154,7 +154,7 @@ func crystal(b: Body) -> void:
 	var off := 0; var walker := Walker.new()
 	for x in held:   # 上から降りれば棚の上に立ち、足もとは地面より高い
 		var d: Vector3 = (x.foot + x.up * x.h).normalized(); walker.place(p.position + d * (p.R + p.height(d) + x.h * 2 + 4), Vector3.FORWARD.slide(d).normalized())
-		for i in 240: walker.step(p, Vector2.ZERO, Vector2.ZERO, false, false, 1 / 60.0)
+		for i in 240: walker.step(p, Vector2.ZERO, Vector2.ZERO, false, 1 / 60.0)
 		var l: Vector3 = walker.pos - p.position - x.foot; off += int(l.dot(x.up) < x.h - .3)
 	check(off == 0, "棚の上に立てる (落ちる %d)" % off)
 	chipped(p, key, held[0], hold)

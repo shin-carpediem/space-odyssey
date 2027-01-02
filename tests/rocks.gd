@@ -38,7 +38,7 @@ func walk(at: Vector3, to: Vector3, sec: float, run := false) -> Array:
 	var w := Walker.new(); w.place(p.position + at, (to - at).slide(at.normalized()).normalized()); var bad := 0; var high := 0.0
 	for i in int(sec * 60):
 		var me := w.pos - p.position; w.facing = (to - me).slide(me.normalized()).normalized() if (to - me).slide(me.normalized()).length() > .3 else w.facing
-		w.step(p, Vector2.ZERO, Vector2(0, 1) if (to - me).slide(me.normalized()).length() > .3 else Vector2.ZERO, run, false, DT); me = w.pos - p.position
+		w.step(p, Vector2.ZERO, Vector2(0, 1) if (to - me).slide(me.normalized()).length() > .3 else Vector2.ZERO, run, DT); me = w.pos - p.position
 		if i % 5 == 1 and buried(me): bad += 1   # 置いた所が隣の岩の中なら、はじめの一コマで外へ出る
 		high = maxf(high, me.length())
 		if (to - me).slide(me.normalized()).length() < .3 and w.vel.length() < .1: break
