@@ -94,12 +94,12 @@ class Rock:
 				break   # 野の岩には、底の開いた形がある (水晶の星)。入ったまま出なければ、下まで詰まっている
 			r = (at * (hit.position as Vector3)).length(); var f: int = hit.face_index * 3; var enter := (_faces[f + 2] - _faces[f]).cross(_faces[f + 1] - _faces[f]).dot(inv.basis * dir) > 0   # 表は時計回り
 			if sheet and was >= 0 and enter == went and _meets(was, f): was = f; r -= .002; continue   # 垂直に近い面では、2mm 下ろしても、位置の丸めで、同じ三角形か、そのとなりに当たる。二度入ったと数えない
-			was = f; went = enter
+			var twice := was >= 0 and enter == went and _meets(was, f); was = f; went = enter
 			if _own and not enter and deep == 0 and again < 3: return _off(dir, r, foot, again)   # 入らずに出た。玉の極では三角形がつぶれていて、入る面が数えられない
 			if enter and deep == 0:
 				best = [r, hit]
 				if r <= foot + LIP: break
-			var lost := kind == "" and not enter and deep == 0   # 入らずに出た。欠けた異物では、重なった部品の切り口がぴったり重なり、二枚を一枚と数える。ここまで、まだ塊の中
+			var lost := not enter and deep == 0 and (kind == "" or not twice)   # 入らずに出た。欠けた異物では、重なった部品の切り口がぴったり重なり、二枚を一枚と数える。自然遺産では、天井のくぼみの先で、出た面の 2mm 以内にある入る面を飛び越す (同じ面に二度当たったのは、数えない)。ここまで、まだ塊の中
 			deep = maxi(0, deep + (1 if enter else -1))
 			if deep == 0:
 				if r < foot + HEAD: return last if lost and best.is_empty() else best   # 体のある所まで詰まっている

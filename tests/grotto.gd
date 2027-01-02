@@ -62,6 +62,7 @@ func _walls() -> void:
 			var l := n.transform.affine_inverse() * w.pos; if c.into(w.pos + w.pos.normalized()) < 0 and c.out.dot(w.pos - c.mouth) < 0 and not p.sealed(w.pos): lost += 1; print("外へ: ", l, " 道 ", s, " 向き ", k)
 			if l.y < -17.6: sunk += 1
 	check(lost == 0 and sunk == 0, "%d 通りぶつかっても、外へ抜けない (外 %d、下 %d)" % [tries, lost, sunk])
+	_notch()
 	title = "技"; var before := n.mesh; var high := func(at: Vector3) -> float: return _under(at).y
 	var spots := []; for q: float in [40.0, 160.0, long - 30]: spots.append(way.sample_baked(q))
 	var was := spots.map(high); for at: Vector3 in spots: for k in 4: p.grand.strike(_at(at), 30)
@@ -69,6 +70,13 @@ func _walls() -> void:
 	check(n.mesh != before, "中の技で、壁に浅い跡が残る"); tri = n.mesh.generate_triangle_mesh(); var low := range(3).map(func(i): return was[i] - high.call(spots[i])).max() as float; check(low < 1.0, "床は抜けない (%.2f m 掘れた)" % low)
 	var gone := 0; for at: Vector3 in spots: for k in 200: var d := Vector3(sin(k * 2.4), cos(k * 1.7), cos(k * 2.4)).normalized(); var h := tri.intersect_ray(at, d); if h.is_empty() or (h.normal as Vector3).dot(d) > 0: gone += 1
 	check(gone == 0, "壁は抜けない (%d)" % gone); var w := _stand(long); check(_follow(w, long, 1)[0], "技のあとも、入口まで帰れる")
+
+# 天井のくぼみの先では、岩から出る面と入る面が、ほとんど重なる。その真下の岩を、床のない空と間違えない
+func _notch() -> void:
+	title = "くぼみの先"; var holes := 0; var seen := 0; var spots: Array[Vector3] = [Vector3(26.01, -.982, .468)]; var rng := RandomNumberGenerator.new(); rng.seed = 5
+	for i in 6000: spots.append(way.sample_baked(rng.randf_range(16, way.get_baked_length())) + Vector3(rng.randf_range(-7, 7), rng.randf_range(-2, 2), rng.randf_range(-7, 7)))
+	for l in spots: var at := _at(l); seen += 1; holes += int(p.crags(at).under(at.normalized(), at.length()) < 0)
+	check(holes == 0, "%d か所の真下に、必ず岩がある (ない所 %d)" % [seen, holes])
 
 # 外の地面は、氷に隠れる所しか掘っていない
 func _still() -> void:
