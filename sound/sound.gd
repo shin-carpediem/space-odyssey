@@ -1,6 +1,6 @@
 class_name Sound extends Node
 # 音。まわりの様子を毎コマ読んで、それぞれの音の大きさをゆっくり動かす。音の素は sound/make.py が作る。
-# どの音も 0 から満ち、0 へ引いてから止まる。風は鳴りっぱなしにはせず、凪を挟む。
+# どの音も 0 から満ち、0 へ引いてから止まる。風は強まっては凪ぐ。凪の間も、風と葉ずれをごく小さく残す (CALM)。
 # 出口 (default_bus_layout.tres): Out = 外の音、Step = 足音 (石室では響く)、Spell = 技と、水晶のように場所が鳴らす音 (重なっても、ここで山を抑える)、Cast = そのうち技だけ、Music = 閉じた場所の曲 (Cast が鳴る間は下がる)、Master = 全体。山は抑える
 
 # 全体の大きさ (dB)。環境音と足音の釣り合いは、この二つだけで決める (技は spells.gd の LEVEL)。上げ下げするときは、山の抑え (default_bus_layout.tres の二つの ceiling_db) も同じだけ動かす
@@ -27,6 +27,7 @@ class Voice:
 		elif player.playing: player.stop()
 
 const SHARED := ["wind_low", "wind_high", "leaves", "waves", "rain", "lava"]
+const CALM := {"wind_low": .03, "leaves": .04}   # 凪の底の大きさ。風の時より 20 dB 以上小さく、静かだが外にいると分かるくらい
 const FALLS := ["fall_low", "fall_high"]   # 滝の轟きと、足もとで砕ける水
 const FIELD := 24            # まわりの土地を見る点の数。一度に二点ずつ見る
 const STEP_BUS := &"Step"
@@ -133,9 +134,9 @@ func _listen() -> void:
 	for f in _field: sea += f[0] / FIELD; wood += f[1] / FIELD
 	var low := smoothstep(90, 10, me.length() - p.R - (p.ground(up) if p.landable else 0.0))   # 地面の近さ
 	var rain := smoothstep(.05, .8, g.heavens.rain)
-	_aim("wind_low", out * lerpf(.4, 1, blow) * smoothstep(.15 - blow * .4, .9, gust) * .75)
+	_aim("wind_low", out * maxf(lerpf(.4, 1, blow) * smoothstep(.15 - blow * .4, .9, gust) * .75, CALM.wind_low * _breath(_t)))
 	_aim("wind_high", out * smoothstep(.3, 1, blow) * lerpf(lerpf(.35, 1, gust), 1, rush) * (.65 + .5 * rush))
-	_aim("leaves", out * low * wood * lerpf(smoothstep(.25, 1, gust), 1, storm) * lerpf(.55, .8, blow))
+	_aim("leaves", out * low * wood * maxf(lerpf(smoothstep(.25, 1, gust), 1, storm) * lerpf(.55, .8, blow), CALM.leaves * _breath(_t + 40)))
 	_aim("waves", out * low * smoothstep(0, .35, sea) * lerpf(1, .35, smoothstep(.7, 1, sea)) * .5)
 	_aim("rain", out * rain * .55)
 	var fire := 0.0; for n in p.wonders: if n.has_meta("lava"): fire = maxf(fire, smoothstep(230, 60, me.distance_to(n.position + n.basis.y * clampf((me - n.position).dot(n.basis.y), 0, 150))))   # 火山の軸からの近さ
@@ -170,6 +171,8 @@ func _hears(p: Planet, me: Vector3, at: Vector3) -> bool:
 
 # 風の強まりと凪の波。0〜1
 static func _gust(t: float) -> float: return .5 + .5 * sin(t * .23 + 2 * sin(t * .071))
+# 凪の底の、ゆっくりした揺れ。.55〜1。一定の雑音に聞こえないように
+static func _breath(t: float) -> float: return .775 + .225 * sin(t * .8 + 2 * sin(t * .19))
 # 旅は風の吹いている時に始まる: これから 20 秒は凪にならない時を、波の中から選ぶ。そのあとは、いつもの波のまま凪も来る
 static func _breeze() -> float:
 	var t := randf() * 2000

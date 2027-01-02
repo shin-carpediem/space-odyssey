@@ -68,7 +68,7 @@ func outside() -> void:
 	for i in 60: g.sound._t = i * 7.3; await frames(5); low += want("wind_low"); calm = minf(calm, want("wind_low"))
 	g.walker.pos += (g.walker.pos - earth.position).normalized() * 250; g.walker.grounded = false
 	for i in 60: g.sound._t = i * 7.3; g.walker.rise = 0; await frames(5); high += want("wind_low")
-	check(high > low * 1.5, "高い所ほど風が強い %.2f %.2f" % [low, high]); check(calm < .01, "風の止む間がある %.3f" % calm)
+	check(high > low * 1.5, "高い所ほど風が強い %.2f %.2f" % [low, high]); check(calm > Sound.CALM.wind_low * .5 and calm < low / 60 * .2, "風の止む間も、ごく小さく残る %.3f、ふだん %.3f" % [calm, low / 60])
 	var wood := Vector3.ZERO; var shore := Vector3.ZERO; var grass := Vector3.ZERO
 	for i in 40000:
 		var y := 1 - (i + .5) / 20000.0; var d := Vector3(cos(i * 2.39996) * sqrt(1 - y * y), y, sin(i * 2.39996) * sqrt(1 - y * y))
@@ -79,12 +79,12 @@ func outside() -> void:
 		if shore == Vector3.ZERO and h < earth.sea + 1.2: shore = d
 		if grass == Vector3.ZERO and eco == Planet.Eco.GRASS: grass = d
 	await stand(wood * earth.R); await frames(60); g.sound._t = 0
-	var leaf := 0.0
-	for i in 60: g.sound._t = i * 7.3; await frames(5); leaf = maxf(leaf, want("leaves"))
+	var leaf := 0.0; var lull := 1.0
+	for i in 60: g.sound._t = i * 7.3; await frames(5); leaf = maxf(leaf, want("leaves")); lull = minf(lull, want("leaves"))
 	earth.wreck(wood * earth.R, 60); await frames(60); var bare := 0.0
 	for i in 60: g.sound._t = i * 7.3; await frames(5); bare = maxf(bare, want("leaves"))
 	check(bare < leaf * .55, "木をなぎ倒した跡では、葉ずれが減る %.3f → %.3f" % [leaf, bare]); earth.mend(wood * earth.R, 60)
-	check(leaf > .05, "森で葉が鳴る %.3f" % leaf)
+	check(leaf > .05, "森で葉が鳴る %.3f" % leaf); check(lull > .003 and lull < leaf * .2, "風の止む間も、葉ずれがごく小さく残る %.3f" % lull)
 	jump = 0.0
 	await stand(shore * earth.R); jump = await settle(3)
 	check(want("waves") > .03, "岸で波が寄せる %.3f" % want("waves")); check(jump < .03, "遠くへ移っても急に変わらない %.3f" % jump)
