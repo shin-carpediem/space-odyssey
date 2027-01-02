@@ -2,12 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-path="res://.godot/imported/song_canyon_open.ogg-e1e793b23eac83e950e77fe0427cb3d3.oggvorbisstr"
+uid="uid://dx1rgk7j8fyom"
+path="res://.godot/imported/song_canyon_open.ogg-90731cb36d11177e944807cc418da37b.oggvorbisstr"
 
 [deps]
 
 source_file="res://sound/song_canyon_open.ogg"
-dest_files=["res://.godot/imported/song_canyon_open.ogg-e1e793b23eac83e950e77fe0427cb3d3.oggvorbisstr"]
+dest_files=["res://.godot/imported/song_canyon_open.ogg-90731cb36d11177e944807cc418da37b.oggvorbisstr"]
 
 [params]
 
