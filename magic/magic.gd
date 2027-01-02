@@ -5,12 +5,13 @@ const POWER := 5.0           # 技の倍率。範囲も見た目もこの倍
 
 class Spell:
 	var school: int
-	var name: String         # 技を替えた時だけ、画面に短く出る
+	var name: String         # 内部の呼び名。途中の控えにも、この名で残す
+	var title: String        # 画面に出す名。技を替えた時だけ、短く出る
 	var big: float           # 規模と威力の比。大技ほど大きい
 	var run: Callable        # 失敗したら理由を返す。成功なら ""。攻撃の魔法は、狙いが定まったら放つ関数を返す
 	var reach: Callable      # いま放てば力が届く所: [道すじの始まり, 終わり, そこからの隔たり] (星の座標)。大地に届かなければ []
 	var col: Color           # 技の力の色
-	func _init(s: int, n: String, size: float, f: Callable, far := Callable(), tint := Color.WHITE) -> void: school = s; name = n; big = size; run = f; reach = far; col = tint
+	func _init(s: int, n: String, shown: String, size: float, f: Callable, far := Callable(), tint := Color.WHITE) -> void: school = s; name = n; title = shown; big = size; run = f; reach = far; col = tint
 
 var g: Game
 var spells: Array[Spell]
@@ -32,20 +33,20 @@ func _init(game: Game) -> void:
 	g = game; arcana = Arcana.new(g, self)
 	var a := func(f: Callable) -> Callable: return func(): return f
 	spells = [
-		Spell.new(0, "巨星隕墜", 1, _meteor, _meteor_reach, Arcana.FIRE),
-		Spell.new(0, "暗黒太陽崩壊", 1.5, a.call(arcana.black_sun), arcana.reach, Arcana.DUSK),
-		Spell.new(0, "岩塊崩落", 1.5, a.call(arcana.boulder), arcana.reach, Arcana.DUSK),
-		Spell.new(1, "万象再生", 1, _regrow),
-		Spell.new(1, "千樹縛鎖", 1, a.call(arcana.roots), arcana.reach, Arcana.JADE),
-		Spell.new(1, "次元断裂", 1.125, a.call(arcana.sever), arcana.reach, Arcana.VOID),
-		Spell.new(2, "天断大刃", 1, a.call(arcana.sweep), arcana.reach, Arcana.MOON),
-		Spell.new(2, "蒼穹貫光", 1.125, a.call(arcana.lance), arcana.reach, Arcana.AZURE),
-		Spell.new(2, "万剣降臨", 1.125, a.call(arcana.blades), arcana.reach, Arcana.THUNDER)]
+		Spell.new(0, "巨星隕墜", "Estrella Caída", 1, _meteor, _meteor_reach, Arcana.FIRE),
+		Spell.new(0, "暗黒太陽崩壊", "Sol Negro", 1.5, a.call(arcana.black_sun), arcana.reach, Arcana.DUSK),
+		Spell.new(0, "岩塊崩落", "Derrumbe", 1.5, a.call(arcana.boulder), arcana.reach, Arcana.DUSK),
+		Spell.new(1, "万象再生", "Renacer", 1, _regrow),
+		Spell.new(1, "千樹縛鎖", "Mil Raíces", 1, a.call(arcana.roots), arcana.reach, Arcana.JADE),
+		Spell.new(1, "次元断裂", "Grieta", 1.125, a.call(arcana.sever), arcana.reach, Arcana.VOID),
+		Spell.new(2, "天断大刃", "Filo del Cielo", 1, a.call(arcana.sweep), arcana.reach, Arcana.MOON),
+		Spell.new(2, "蒼穹貫光", "Torrente de Luz", 1.125, a.call(arcana.lance), arcana.reach, Arcana.AZURE),
+		Spell.new(2, "万剣降臨", "Mil Espadas", 1.125, a.call(arcana.blades), arcana.reach, Arcana.THUNDER)]
 	current = spells[0]; outer = current; close = Close.new(g, self)
 	inner = [
-		Spell.new(0, "こだま", 1, close.echo, Callable(), Arcana.FIRE),
-		Spell.new(1, "水の糸", 1, close.thread, Callable(), Arcana.JADE),
-		Spell.new(2, "かけらの刃", 1, close.flakes, Callable(), Arcana.THUNDER)]
+		Spell.new(0, "こだま", "Eco", 1, close.echo, Callable(), Arcana.FIRE),
+		Spell.new(1, "水の糸", "Hilo de Agua", 1, close.thread, Callable(), Arcana.JADE),
+		Spell.new(2, "かけらの刃", "Esquirlas", 1, close.flakes, Callable(), Arcana.THUNDER)]
 
 # いま選べる技。閉じた場所の中では、外の技は元に戻す技も含めてしまわれ、三つの技に替わる
 func shelf() -> Array[Spell]: return spells if nook == null else inner

@@ -252,7 +252,7 @@ func _fold(ls: Array, room: float) -> Array:
 
 # 技を替えた時だけ、その名を、絵の段の右に短く出す。説明とぶつかるなら、絵の下に
 func _draw_name(help_at: Rect2) -> void:
-	var m := g.magic; var t := m.current.name; var i := m.current.school; var n := m.shelf().filter(func(s: Magic.Spell) -> bool: return s.school == i).size()
+	var m := g.magic; var t := m.current.title; var i := m.current.school; var n := m.shelf().filter(func(s: Magic.Spell) -> bool: return s.school == i).size()
 	var last := spell_rect(i, n - 1); var at := Vector2(last.end.x + 14, last.get_center().y + 6); var box := Rect2(at - Vector2(4, 19), Vector2(width(t, 18) + 8, 26))
 	if box.intersects(help_at): at = Vector2(spell_rect(0, 0).position.x, spell_rect(Magic.SCHOOLS - 1, 0).end.y + 28); box.position = at - Vector2(4, 19)
 	taken.append(box); text(c, at, t, 18, Color(1, 1, 1, minf(name_t / .5, 1) * (1 - .65 * m.hush)))
