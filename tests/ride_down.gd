@@ -10,10 +10,10 @@ func sunk_() -> Array:
 	var sec := n / 60.0; check(await until(func(): return g.mode == g.Mode.WALK, 3), "人を立たせる"); return [sec, pace * 60, low]
 
 func down() -> void:
-	for q in [[10.0, 1.2, 3.0], [30.0, 2.8, 3.7], [75.0, 3.2, 5.0], [300.0, 4.5, 6.0], [1050.0, 7.0, 9.5]]:
+	for q in [[10.0, 1.2, 4.2], [30.0, 2.8, 4.4], [75.0, 3.2, 5.0], [300.0, 4.5, 6.0], [1050.0, 7.0, 9.5]]:
 		title = "%.0f m から降りる" % q[0]; if g.mode == g.Mode.WALK: await boarded()
 		await fly_at(earth, spot, q[0]); g.bird.speed = 60; await hold([KEY_W], .5); var o := await sunk_(); print("%s: %.1f 秒、着く速さ %.1f m/秒、低さ %.2f m" % [title, o[0], o[1], o[2]])
-		check(o[0] > q[1] and o[0] < q[2], "ゆっくりで、待たせすぎない %.1f 秒" % o[0]); check(o[1] < 2.5, "そっと着く %.1f m/秒" % o[1]); check(o[2] > Bird.TALL - .5, "地面に沈まない %.2f m" % o[2])
+		check(o[0] > q[1] and o[0] < q[2], "ゆっくりで、待たせすぎない %.1f 秒" % o[0]); check(o[1] < 2.5, "そっと着く %.1f m/秒" % o[1]); check(o[2] > Bird.TALL - .5, "地面に沈まない %.2f m" % o[2])   # 木の多い所では、低い所からでも、25 m ほど脇の空いた所へ寄る分だけ長くかかる
 		check(absf(here_().length() - earth.R - earth.ground(here_().normalized())) < .2, "人は地面に立つ"); eq(g.bird.way, Bird.Way.LEAVE, "降ろすと、飛び去る")
 
 func resumed() -> void:
