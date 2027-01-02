@@ -16,7 +16,7 @@ func run(t: ShotStage) -> void:
 	for i in line.size() - 1:
 		var d := at(p, line[i]); var b := at(p, line[mini(i + 2, line.size() - 1)]); var to := Node3D.new(); to.position = b * (p.R + maxf(p.height(b), 0)); await afar.gaze(p, d, "道_%02d" % i, to); to.free()
 	for q in t.arg("EYE", "").uri_decode().split(";", false):   # 出発,行く先,道のり: 尾根の上のような、見せ場の一点から行く先を見る
-		var v := q.split(","); var a := at(p, v[0]); var b := at(p, v[1]); var to := Node3D.new(); to.position = b * (p.R + maxf(p.height(b), 0)); await afar.gaze(p, a.slerp(b, float(v[2]) / (a.angle_to(b) * p.R)), "見せ場_%s-%s_%sm" % [v[0].replace("/", "_"), v[1], v[2]], to); to.free()
+		var v := q.split(","); var a := at(p, v[0]); var b := at(p, v[1]); var to := Node3D.new(); to.position = b * (p.R + maxf(p.height(b), 0)); await afar.gaze(p, a.slerp(b, float(v[2]) / (a.angle_to(b) * p.R)), "見せ場_%s-%s_%sm" % [v[0].replace("/", "_"), v[1].replace("/", "_"), v[2]], to); to.free()
 	for q in t.arg("UP", "").split(";", false):
 		var v := q.split_floats(","); var d := Planet.latlon(v[0], v[1]); if g.mode == g.Mode.WALK: await t.boarded()
 		g.star.position = p.position + (d * .62 + d.cross(Vector3.UP).normalized() * .78) * g.star.position.distance_to(p.position); await t.fly_at(p, d, minf(v[2], 900)); await t.secs(4); await t.until(func(): return p.pending.is_empty() and p.done.is_empty(), 20)

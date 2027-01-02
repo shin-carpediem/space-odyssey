@@ -49,6 +49,7 @@ var tree_far: Mesh           # 遠くの木(板の少ない版)
 var flower_mesh: Mesh
 var flower_mesh2: Mesh       # 色違いの花。半分ずつ咲く
 static var earth_mask := PackedByteArray()   # 地球の気候: 寒さと、湿り気の足し引き (world/whorl.py が作る)
+static var earth_trod := PackedByteArray(); static var earth_way := PackedByteArray()   # trodden と lane の表
 static var earth_high := PackedFloat32Array()   # 地球の地面の高さ (同じく)
 static var ridge_at := PackedInt32Array()   # 地球の山を水が削った深さ (world/ridges.py が作る): 札の表と、札ごとの深さ
 static var ridge := PackedFloat32Array()
@@ -121,7 +122,7 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 		img.generate_mipmaps()
 		detail_tex = ImageTexture.create_from_image(img); detail_img = img
 	if body.map and earth_mask.is_empty():
-		earth_mask = FileAccess.get_file_as_bytes("res://world/earth.bin"); earth_high = _floats(earth_mask.slice(129600).decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE), HIGH_W); earth_mask.resize(129600)
+		earth_mask = FileAccess.get_file_as_bytes("res://world/earth.bin"); var all := earth_mask.slice(194400).decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE); var many := HIGH_W * HIGH_W / 2; earth_high = _floats(all.slice(0, many * 2), HIGH_W); earth_trod = all.slice(many * 2, many * 3); earth_way = all.slice(many * 3); earth_mask.resize(194400)
 		var raw := FileAccess.get_file_as_bytes("res://world/ridges.bin")
 		if not raw.is_empty():
 			raw = raw.decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE); ridge_at = raw.slice(0, 51200).to_int32_array(); raw = raw.slice(51200)
@@ -130,7 +131,9 @@ func setup(b: Body, sys: int, wounds := Scars.new()) -> void:
 	for c in craters: c.depth = c.goal; c.t = 1.0
 	mat = Shape.shader("terrain", {"c_low": Shape.v3(body.cols[0]), "c_mid": Shape.v3(body.cols[1]), "c_high": Shape.v3(body.cols[2]), "c_rock": Shape.v3(body.cols[3]),
 		"R": R, "dent_R": R, "dent_sea": Body.NO_SEA if body.gem else sea, "amp": amp, "sea": sea, "dunes": 1.0 if body.type == "desert" else 0.0, "tex": detail_tex, "ground": load("res://world/ground.png")})
-	if body.map: mat.set_shader_parameter("chill", ImageTexture.create_from_image(Image.create_from_data(360, 180, false, Image.FORMAT_L8, earth_mask.slice(0, 64800))))
+	if body.map:
+		var two := PackedByteArray(); two.resize(129600); for i in 64800: two[i * 2] = earth_mask[i]; two[i * 2 + 1] = earth_mask[129600 + i]
+		mat.set_shader_parameter("chill", ImageTexture.create_from_image(Image.create_from_data(360, 180, false, Image.FORMAT_RG8, two))); mat.set_shader_parameter("trod", ImageTexture.create_from_image(Image.create_from_data(HIGH_W, HIGH_W / 2, false, Image.FORMAT_R8, earth_trod))); var h := Whorl.heart(); mat.set_shader_parameter("heart", Vector4(h.x, h.y, h.z, Whorl.RIM[0]))
 	if Themes.LOOK.has(body.theme): mat.shader = Shape.variant("terrain", "ELSE"); mat.set_shader_parameter("style", Themes.LOOK[body.theme])
 	if body.gem: Gem.dye(mat)
 	if not cities.is_empty():
@@ -311,6 +314,12 @@ static func _high(dir: Vector3) -> float:
 	return out
 func chill(dir: Vector3) -> float: return _chart(dir, 0) if body.map else 0.0   # 地球の寒さ。.8 から雪が残り、1 で雪原。気候は緯度ではなく、渦に沿った表 (Whorl.CLIMATE) で決まる
 func damp(dir: Vector3) -> float: return _chart(dir, 64800) * 2.008 - 1.008 if body.map else 0.0   # 行く先に向けて、足もとの草木と土を変える湿り気の足し引き
+func lie(dir: Vector3) -> float: return _chart(dir, 129600) * 2.008 - 1.008 if body.map else 0.0   # まわりより高い尾根で正、谷で負。くぼ地の縁では 1 で、草木のない岩
+static func trodden(dir: Vector3) -> float: return _spread(earth_trod, dir) / 255.0   # 巨体に踏み固められた黒い地面。くぼ地と足跡の中で 1
+static func lane(dir: Vector3) -> float: return _spread(earth_way, dir) / 6.0   # 道筋までの隔たり (m、40 まで)。尾根の頂の、先を見せる所では 0
+static func _spread(img: PackedByteArray, dir: Vector3) -> float:
+	var u := (atan2(-dir.z, dir.x) / TAU + .5) * HIGH_W - .5; var v := clampf((.5 - asin(clampf(dir.y, -1, 1)) / PI) * HIGH_W / 2 - .5, 0, HIGH_W / 2 - 2); var x := floori(u); var y := int(v); var a := posmod(x, HIGH_W); var b := posmod(x + 1, HIGH_W); var o := y * HIGH_W
+	return lerpf(lerpf(img[o + a], img[o + b], u - x), lerpf(img[o + HIGH_W + a], img[o + HIGH_W + b], u - x), v - y)
 func _chart(dir: Vector3, from: int) -> float:
 	var u := fposmod(rad_to_deg(atan2(-dir.z, dir.x)) + 179.5, 360.0)
 	var v := clampf(89.5 - rad_to_deg(asin(clampf(dir.y, -1, 1))), 0, 179)
@@ -324,18 +333,18 @@ func _chart(dir: Vector3, from: int) -> float:
 enum Eco {WATER, SHORE, WETLAND, GRASS, EDGE, FOREST, DRY, ALPINE, SNOW}
 # 区分ごとの草木の規則: [木の残る割合, 木の背丈, 草, 花, 岩]
 const ECO_FLORA := {Eco.WATER: [0, 1, 0, 0, .3], Eco.SHORE: [0, 1, .3, 0, .7], Eco.WETLAND: [.25, .6, 1, 1, .2], Eco.GRASS: [.04, 1.1, 1, .7, .4], Eco.EDGE: [.45, .5, 1, 1, .4],
-	Eco.FOREST: [1, 1, .6, .25, .5], Eco.DRY: [.03, .7, .25, 0, 1], Eco.ALPINE: [.08, .4, .35, .2, 1], Eco.SNOW: [0, 1, 0, 0, .6]}
+	Eco.FOREST: [1, 1, .6, .25, .5], Eco.DRY: [.03, .7, .25, 0, 1], Eco.ALPINE: [.06, .45, .7, .2, 1], Eco.SNOW: [0, 1, 0, 0, .6]}
 const ECO_COL := {"tree": 0, "grass": 2, "flower": 3, "rock": 4}
 func lowness(h: float) -> float: return 1 - (h - sea) / maxf(amp * .55 - sea, 1)   # 海辺で1、森林限界で0。低い土地ほど水が集まって湿る
-func moisture(dir: Vector3, low: float) -> float: return n_det.get_noise_3dv(dir * R * .25) + .25 * low - .12 + damp(dir) - (.35 if body.type in ["desert", "barren"] else 0.0)
+func moisture(dir: Vector3, low: float) -> float: return n_det.get_noise_3dv(dir * R * .25) + .25 * low - .12 + damp(dir) - .22 * lie(dir) - (.35 if body.type in ["desert", "barren"] else 0.0)
 func ecotope(dir: Vector3, h := NAN) -> Eco:
 	if is_nan(h): h = natural_height(dir) - Falls.raised(self, dir)
 	if h < sea: return Eco.WATER
-	if h < sea + 6: return Eco.SHORE
+	if h < sea + (9 if body.map else 6): return Eco.SHORE
 	var top := amp * .55   # 森林限界
 	var cold := chill(dir) + .04 * n_det.get_noise_3dv(dir * R * .1) if body.map else h / top * .66   # 地球では、土地の高さではなく、その場所の寒さで決まる
 	if cold > (.8 if body.map else .858): return Eco.SNOW
-	if cold > .66: return Eco.ALPINE
+	if cold > .66 or body.map and lie(dir) > .42: return Eco.ALPINE   # 尾根は、岩が出て木のまばらな、低い草の地
 	var low := lowness(h); var wet := moisture(dir, low)
 	if wet > .28 and low > .8: return Eco.WETLAND
 	if wet > 0: return Eco.FOREST
@@ -608,6 +617,11 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 			var nor := normal_at(dir, fixed)
 			if nor.dot(dir) < .86:
 				continue
+			if body.map:
+				var ridge := lie(dir)
+				if not fixed: if trodden(dir) > .3 or rng.randf() < (ridge - .75) * 4: continue
+				if kind == "grass": s *= 1 - .35 * ridge   # 谷の草は深く、尾根の草は低い
+				if fixed: gone = gone or trodden(dir) > .1 or lane(dir) < (5 + 1.5 * s if kind == "tree" else 3 + ROCK_WIDE * s) or kind == "tree" and ridge > .85
 			if not fixed and h < water(dir) + .15: continue   # 滝つぼの中から草を生やさない
 			var sink := .15
 			if fixed and cut(dir) != 0:   # 刻まれた地面に据え直す。切り立った所の木は小さく、斜面の低い側が浮かない深さまで埋める
@@ -617,6 +631,7 @@ func _scatter(k: Vector4i, a0: float, b0: float, step: float, out: Dictionary) -
 				var fit := ridge_width(dir, h) / (2 * ROCK_WIDE)
 				if fit < s: s = fit; sink += .3 * s
 			var up := nor if kind != "tree" else dir
+			if kind == "rock" and body.map: var push := dir - Whorl.heart(); up = (up + push.slide(dir).normalized() * .8 * smoothstep(1350, 1050, push.length() * R)).normalized()   # くぼ地の縁の岩は、中から押しのけられて外へ傾く
 			var x := up.cross(Vector3(.31, .8, .52)).normalized()
 			var b := Basis(x, up, x.cross(up)) * Basis(Vector3.UP, yaw)
 			var form := Vector3.ONE if kind != "tree" else Vector3(1 + .28 * sin(s * 91.7), 1 + .3 * sin(s * 57.3), 1 + .28 * sin(s * 91.7))   # 木は一本ずつ、背丈と枝張りが違う

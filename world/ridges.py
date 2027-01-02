@@ -112,7 +112,7 @@ _steep = None
 def worth(p):
     global _steep
     if _steep is None:
-        g = grid(whorl.W, whorl.H); h = np.frombuffer(zlib.decompress((ROOT / "world/earth.bin").read_bytes()[129600:]), "<f2").reshape(whorl.H, whorl.W).astype(float); x = np.gradient(h, axis=1) / (2 * np.pi * R / 1280 * np.maximum(np.hypot(g[..., 0], g[..., 2]), .02)); y = np.gradient(h, axis=0) / (np.pi * R / 640); _steep = cKDTree(g[(np.hypot(x, y) > .3) & (h > FOOT)] * R)
+        g = grid(whorl.W, whorl.H); h = np.frombuffer(zlib.decompress((ROOT / "world/earth.bin").read_bytes()[194400:])[:whorl.W * whorl.H * 2], "<f2").reshape(whorl.H, whorl.W).astype(float); x = np.gradient(h, axis=1) / (2 * np.pi * R / 1280 * np.maximum(np.hypot(g[..., 0], g[..., 2]), .02)); y = np.gradient(h, axis=0) / (np.pi * R / 640); _steep = cKDTree(g[(np.hypot(x, y) > .3) & (h > FOOT)] * R)
     return np.minimum((NEAR - _steep.query(p * R, workers=-1)[0]) / FADE, (cKDTree(whorl.ROAD * R).query(p * R, workers=-1)[0] - ROAD) / 40)
 
 def at(img, d): return map_coordinates(img, [(90 - np.degrees(np.arcsin(d[:, 1]))) / 180 * img.shape[0] - .5, (np.degrees(np.arctan2(-d[:, 2], d[:, 0])) + 180) / 360 * img.shape[1] - .5], order=1, mode="grid-wrap")

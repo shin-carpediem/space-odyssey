@@ -298,7 +298,7 @@ static func wild(p: Planet, k: Vector4i, a0: float, b0: float, step: float, tree
 			var d := Planet.face_dir(k.x, a0 + r.randf() * step, b0 + r.randf() * step); var yaw := r.randf() * TAU; var s := r.randf(); var luck := r.randf()
 			var h := p.natural_height(d); var e := p.ecotope(d, h - Falls.raised(p, d)); var shade := p.n_det.get_noise_3dv(d * p.R * 4.1 + Vector3.ONE * 9)   # 下草は、所々に寄り集まる
 			var keep := (1.0 if e == Planet.Eco.FOREST else .55 if e == Planet.Eco.EDGE else 0.0) * (clampf(.45 + shade * 2.6, .05, 1) if kind in ["fern", "shrub"] else .8)
-			if luck > keep or h < p.sea + 3 or p.built(d): continue
+			if luck > keep or h < p.sea + 3 or p.built(d) or Planet.trodden(d) > .1 or kind in ["log", "snag"] and Planet.lane(d) < 8: continue
 			var nor := p.normal_at(d)
 			if nor.dot(d) < .88: continue
 			var up := d if kind in ["sprout", "snag"] else nor; var x := up.cross(Vector3(.31, .8, .52)).normalized()
