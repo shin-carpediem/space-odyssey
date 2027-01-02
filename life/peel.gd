@@ -10,6 +10,7 @@ const NEAR := 100.0                             # 人がこれより近ければ
 const WARN := 8.5; const HALF := 21.0; const REACH := 330.0; const PACE := 24.0   # 前ぶれの長さ。人との隔たりによらない / 波の半幅 / 届く隔たり / 波の速さ
 const PAST := 110.0; const GAP: Array[float] = [26.0, 40.0]   # 波が人の先まで進む長さ / 次の波まで
 const PUSH := .45                               # 波に当たった人を流す強さ (Assault.toss)
+const LATE := 90.0                              # 描き方の支度が済まなくても、出番からこの秒を過ぎたら現れる
 const LOST := 6.0                               # 人が前からいなくなって、場所を変えるまでの秒
 
 var sheet: PeelSheet; var surge: PeelSheet; var land: PeelSheet.Land
