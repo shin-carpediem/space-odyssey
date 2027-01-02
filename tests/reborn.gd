@@ -71,7 +71,7 @@ func chipped() -> void:
 	check(await chip.call(), "戻ったあとも、また欠ける"); await cast("万象再生"); await wait(6); b.hit(face.call(side.rotated(up, .4)), 40); check(await until(func(): return b.log.has(h.id) and h.task < 0, 20), "戻る途中でも、また欠ける")
 	await until(func(): return earth.reborn == null, 20); check(n.mesh != whole and b.log.has(h.id), "途中で欠けた分は、欠けたまま")
 	await cast("万象再生"); await wait(6); var home := here().normalized(); await stand((home + home.cross(Vector3.UP).normalized() * 5000 / earth.R).normalized() * earth.R)
-	check(await until(func(): return earth.reborn == null, 3) and n.mesh == whole and not b.log.has(h.id), "遠くへ離れれば、すぐ戻り終わる")
+	check(await until(func(): return earth.reborn == null, 3) and n.mesh == whole and not b.log.has(h.id), "遠くへ離れれば、すぐ戻り終わる %s" % [[earth.reborn, n.mesh == whole, b.log.has(h.id), h.task, h.bites.size(), h.level]])
 
 func again() -> void:
 	title = "途中でもう一度"
