@@ -5,7 +5,7 @@ uniform sampler2D land: filter_nearest,repeat_disable; uniform mat3 frame; // �
 uniform vec4 lay; // 絵の左手前の s と z / 升の幅 / 星の中心から原点まで
 uniform vec4 size=vec4(200.0,34.0,1.0,0.17); // 横の半幅 / 縁の半径 / 大きさ k (波は小さい) / うねりの強さ
 uniform vec4 bow=vec4(70.0,9.0,60.0,4.6); // 両端の遅れ / 縁の出入り / 背中の長さ (もとの分、半径に掛ける分)
-uniform float run=0.0; uniform float tm=0.0; uniform float low=0.0; uniform vec3 me=vec3(0.0); // 進んだ道のり / うねりの時計 / 0 立っている 〜 1 草原 / 人の s と z、そばの地面に立っていれば z=1
+uniform float run=0.0; uniform float tm=0.0; uniform float low=0.0; uniform vec3 me=vec3(0.0); // 進んだ道のり / うねりの時計 / 0 立っている 〜 1 草原 / 人の s と z、面より低い所にいれば z=1
 uniform vec4 tears[20]; uniform vec4 twigs[20]; // 裂け目 [s, 始まる角, 半幅, 種] と、その枝 [角, 長さ, 太さ, 種]。巨体では 0 番が、まんなかの大きな裂け目
 const float HALF_PI=1.5707963;
 float nz(vec2 p){ p*=0.02; return (vnoise(vec3(p,3.3))*0.65+vnoise(vec3(p*2.1,9.1))*0.35)*2.0-1.0; }
@@ -39,7 +39,7 @@ float ground_at(vec2 q){ return soil_at(q).r; }
 vec4 native(float s,float z){ vec2 g=soil_at(vec2(s,z)); return vec4(frame*(normalize(vec3(s,lay.w,z))*(lay.w+g.r)),g.g); } // めくられる前に、この芝があった所 [星の座標、湿り気]
 // 横 s、前 z、地面からの高さ y を、節の座標へ。人のまわりでは、めくれた所も地面に戻り、人が中へ入ることはない
 vec3 put(float s,vec2 q){
-	float y=q.y; if(me.z>0.5) y=mix(-1.5,y,smoothstep(16.0,60.0,distance(vec2(s,q.x),me.xy)));
+	float y=q.y; if(me.z>0.0) y=mix(y,-1.5,me.z*smoothstep(60.0,16.0,distance(vec2(s,q.x),me.xy)));
 	vec3 d=normalize(vec3(s,lay.w,q.x)); return d*(lay.w+ground_at(vec2(s,q.x))+y)-vec3(0.0,lay.w,0.0);
 }
 ivec3 near_tears(float s){ // 近い三本の番号
