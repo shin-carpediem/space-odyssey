@@ -36,8 +36,9 @@ func choosing() -> void:
 	await tap(KEY_2); await tap(KEY_2); await tap(KEY_2); eq(m.current.name, "次元断裂", "生命と時空は一つの段に並ぶ")
 	await tap(KEY_1); await tap(KEY_1); eq(m.current.name, "暗黒太陽崩壊", "同じ系統で次の呪文")
 	await tap(KEY_1); await tap(KEY_1); eq(m.current.name, "巨星隕墜", "一周する")
-	for i in Magic.SCHOOLS.size(): check(m.spells.any(func(s): return s.school == i), "空の系統がない")
+	for i in Magic.SCHOOLS: check(m.spells.any(func(s): return s.school == i), "空の系統がない")
 	check(g.hud.spell_at(g.hud.spell_rect(1, 2).get_center()).name == "次元断裂" and g.hud.spell_at(g.hud.spell_rect(1, 3).get_center()) == null, "一覧の絵の位置から技が分かる (触る操作で、絵をじかに選ぶ)")
+	eq(g.hud.spell_at(g.hud.spell_rect(1, 2).get_center() + Vector2(21.9, 0)), m.spells[5], "絵の枠の少し外でも選べる")
 	var n0 := m.casts; var home := planet("地球"); var n := home.ruins[0]; await fly_at(home, n.position.normalized(), 200); g.bird.basis = Basis.looking_at(-n.basis.y, n.basis.z); await cast("巨星隕墜"); eq(m.casts, n0, "失敗は唱えた数に入らない")
 	check(said("遺構"), "失敗の理由が出る")
 
