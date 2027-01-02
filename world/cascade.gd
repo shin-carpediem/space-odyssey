@@ -157,7 +157,7 @@ func cliff() -> ArrayMesh:
 		var q: Vector2 = heart + _to(a) * (face(a, y) - (minf(CAP, face(a, y) - 10) * (1 - pow(float(i) / RINGS, .7)) if i <= RINGS else 0.0))
 		var v := Vector3(q.x, summit(q) - (4 * smoothstep(wide - .14, wide - .02, absf(a)) + ([5.0, 1.6][i] + 2 * _noise(Vector3(q.x * .05, 6, q.y * .05)) if i < 2 else 0.0)) if i <= RINGS else y, q.y)   # 奥と両端の縁は、地面へもぐらせる。遠くの粗い地面からも浮かないよう深めに
 		return [v, _damp(v), Vector2.ZERO, Vector2.ZERO]
-	var parts := [[grid(cols, RINGS + down[0].size() - 1, at, false), Transform3D(), Falls.skin("cliff", {"heart": heart, "span": span})]]
+	var parts := [[grid(cols, RINGS + down[0].size() - 1, at, false), Transform3D(), Falls.skin("cliff", {"heart": heart, "span": span, "R": Galaxy.EARTH_R})]]
 	for k in rocks.size(): var q: Vector3 = rocks[k]; parts.append([_boulder(k, _damp(Vector3(q.x, 0, q.z))), Transform3D(Basis.from_scale(Vector3(1.08, .85, 1) * q.y), Vector3(q.x, -.35, q.z)), parts[0][2]])   # 崖から落ちて、滝つぼに転がる大岩
 	for i in clampi(int(river.y / 4), 2, 14):   # 上の川の所々に顔を出す岩
 		var z := lerpf(front() - 48, front() - 7, fposmod(i * .618 + .2, 1)); var r := _river(z); var q := Vector2(r.x + r.y * .8 * sin(i * 2.4), z); var big := 1.1 + 1.2 * fposmod(i * .37, 1)
