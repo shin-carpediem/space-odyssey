@@ -15,7 +15,7 @@ func early() -> void:
 func here_() -> Vector3: return g.walker.pos - earth.position
 func bird_() -> Vector3: return g.bird.position - earth.position
 func off() -> void: g.bird._go(Bird.Way.AWAY); g.mode = g.Mode.WALK
-func quiet(at: Vector3) -> void: off(); await stand(at * earth.R); await until(func(): return earth.pending.is_empty() and earth.done.is_empty(), 20); await frames(3)
+func quiet(at: Vector3) -> void: off(); await stand(at * earth.R); await built(func(): return earth.pending.is_empty() and earth.done.is_empty()); await frames(3)
 
 # 鳥の体と翼、乗った人の目が、地面、岩、家、木からどれだけ離れているか (m)。負なら、中
 func room_() -> float:

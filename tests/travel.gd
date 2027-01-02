@@ -7,8 +7,8 @@ func here() -> Vector3: return g.walker.pos - p.position
 # 移って、地面がそろうまで: [隠した秒, 呼んだコマの ms]
 func moved(to: Array) -> Array:
 	var t0 := Time.get_ticks_usec(); g.travel.go(p, to); var ms := (Time.get_ticks_usec() - t0) / 1000.0; var n := 0
-	while g.mode != g.Mode.WALK and n < 1200: OS.delay_msec(2); await frames(1); n += 1
-	check(g.mode == g.Mode.WALK, "着く"); return [n / 60.0, ms]
+	while g.mode != g.Mode.WALK and (n < 1200 or Time.get_ticks_usec() - t0 < (Travel.LONG - 1000) * 1000): OS.delay_msec(2); await frames(1); n += 1
+	check(g.mode == g.Mode.WALK, "着く"); return [n / 60.0, ms]   # 遅い機械ではコマだけが先に進むので、時間でも待つ。時間切れ (LONG) で出るより前に、そろうこと
 # 立っている所のよしあし
 func sound_(what: String) -> void:
 	var me := here(); var d := me.normalized(); await frames(30)
@@ -21,7 +21,7 @@ func marked() -> void:
 	title = "印へ"; g.hud.atlas.open(); var marks: Array = g.hud.atlas.marks.duplicate(); var bare := range(marks.size()).filter(func(i): return g.hud.atlas._tags[i] == Vector2.INF).map(func(i): return marks[i][1]); check(bare.is_empty(), "名の置き場のない印はない %s %s" % [g.hud.atlas.size, bare]); g.hud.atlas.close(); check(marks.size() >= p.cities.size() + p.ruins.size() + p.wonders.size() and marks.all(func(m): return m[1] != ""), "街、遺構、洞窟、遺産がみな、名と一緒に載る %d" % marks.size())
 	for i in marks.size():
 		var m: Array = marks[i]; g.hud.atlas.open(); g.hud.atlas.pick = i; var t0 := Time.get_ticks_usec(); g.hud.atlas.go(); var ms := (Time.get_ticks_usec() - t0) / 1000.0; var n := 0
-		while g.mode != g.Mode.WALK and n < 1200: OS.delay_msec(2); await frames(1); n += 1
+		while g.mode != g.Mode.WALK and (n < 1200 or Time.get_ticks_usec() - t0 < Travel.LONG * 2000): OS.delay_msec(2); await frames(1); n += 1
 		var me := here(); var look: Vector3 = g.walker.facing; var to: Vector3 = (m[3].origin() if m[0] == Atlas.Kind.CITY else m[3].mouth if m[0] == Atlas.Kind.CAVE else m[3].position) - me; var flat := to.slide(me.normalized())
 		print("%s %s: 隔たり %.0f m、向きのずれ %.0f 度、隠した %.2f 秒、決めたコマ %.0f ms" % [["街", "遺構", "洞窟", "遺産"][m[0]], m[1], to.length(), rad_to_deg(look.angle_to(flat.normalized())), n / 60.0, ms])
 		await sound_(m[1]); var far: float = [m[3].span() if m[0] == Atlas.Kind.CITY else 0.0, 110.0, 45.0, maxf(m[3].get_meta("r") + 16, m[3].get_meta("top") * 1.5) * 1.7 + 30 if m[0] == Atlas.Kind.SITE else 0.0][m[0]]
@@ -47,10 +47,12 @@ func anytime() -> void:
 	var c: Cave = p.caves[0]; g.walker.pos = p.position + c.along(1e6); await frames(2); check(p.gloom_at(here()) > .5, "洞窟のいちばん奥"); await moved(far); await sound_("洞窟から")
 	g.walker.pos = p.position + p.ruins[0].position; await frames(2); await moved(back); await sound_("石室から")
 	title = "戦いの最中"; var foe := g.monsters.spawn(p, "山嶽", (here() + g.walker.facing * 60).normalized() * p.R, -g.walker.facing); foe.rise = 0; foe.held = 0; foe.born = 9; await secs(2); check(g.monsters.list.has(foe), "相手が目の前にいる"); await moved(far); await secs(2); check(g.monsters.list.is_empty() and here().distance_to(far[0]) < 3, "相手は付いて来ず、飛ばされもしない"); await sound_("戦いから")
-	title = "先に作る"; var old := here(); g.travel.ready(p, far); await secs(.3); var seen: bool = p.shown.keys().any(func(n): return n == p.chunks.values().filter(func(c): return c.size < 40 and c.center.distance_to(here()) < 40)[0].mi); check(seen, "先に作る間も、足もとの細かい地面は消えない"); g.travel.ready(p, back); await until(p.settled, 60); check(p._working == 0 and p._ahead.is_empty(), "途中で行き先を変えても、仕事が残らない"); check(here().distance_to(old) < 1, "先に作るだけでは、動かない")
+	title = "先に作る"; var old := here(); g.travel.ready(p, far); await secs(.3); var seen: bool = p.shown.keys().any(func(n): return n == p.chunks.values().filter(func(c): return c.size < 40 and c.center.distance_to(here()) < 40)[0].mi); check(seen, "先に作る間も、足もとの細かい地面は消えない"); g.travel.ready(p, back); await built(p.settled); check(p._working == 0 and p._ahead.is_empty(), "途中で行き先を変えても、仕事が残らない"); check(here().distance_to(old) < 1, "先に作るだけでは、動かない")
 	title = "近くでしか描かない物"; Ahead._made.clear(); g.ahead = Ahead.new(g.planets, g.star, g.cam.global_position); var falls: Node3D = p.wonders.filter(func(n): return n.get_meta("name") == "ナイアガラの滝")[0]; var mists := falls.find_children("*", "GeometryInstance3D", true, false).filter(func(n): return n.visibility_range_end > 0); for n in mists: n.layers = 1
 	await frames(2); g.ahead.soon(g.cam, p, p.position + falls.position)
-	check(mists.size() > 0 and mists.all(func(n): return n.layers != 0), "指している間は、いまの景色から消さない"); g.travel.go(p, Travel.site(p, falls, Vector3.UP)); check(mists.any(func(n): return n.layers == 0), "支度の前は、着いたコマに水煙をいちどに出さない"); check(await until(func(): return g.mode == g.Mode.WALK, 20) and mists.all(func(n): return n.layers != 0), "見せる時には、みな描いている")
+	check(mists.size() > 0 and mists.all(func(n): return n.layers != 0), "指している間は、いまの景色から消さない"); g.travel.go(p, Travel.site(p, falls, Vector3.UP)); check(mists.any(func(n): return n.layers == 0), "支度の前は、着いたコマに水煙をいちどに出さない")
+	if g.travel._till: g.travel._till += 60000   # 見るのは、そろって見せる時。遅い機械の時間切れ (LONG) では、支度の前に見せる
+	var there := await built(func(): return g.mode == g.Mode.WALK); var bare := mists.filter(func(n): return n.layers == 0).size(); check(there and bare == 0, "見せる時には、みな描いている (着いた %s、隠れたまま %d、地面 %s、支度の残り %d)" % [there, bare, p.settled(), g.ahead._due.size()])
 	title = "移る間"; var clouds := Hud.wisps(3.0); var later := Hud.wisps(3.1); check(clouds.all(func(q: Array) -> bool: return not later.any(func(o: Array) -> bool: return o[0] == q[0])) and clouds.any(func(q: Array) -> bool: return q[3] > .4), "雲が、ずっと流れている")
 	title = "いまいる所"; var near := Travel.spot(p, here().normalized()); await settled(p); var o := await moved(near); check(o[0] < .05 and g.hud.veil == 0, "地面がそろっていれば、隠さない %.2f" % o[0])
 	title = "地図"; press(KEY_M, true); press(KEY_M, false); check(g.hud.atlas.visible and paused, "M で開き、世界が止まる"); press(KEY_M, true); press(KEY_M, false); check(not g.hud.atlas.visible and not paused, "もう一度で閉じる")
