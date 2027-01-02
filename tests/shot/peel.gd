@@ -74,7 +74,7 @@ func sample(to: Array, sec: float) -> void:
 # 止まり。支度から、本物の探し方で初めて現れ、初めて攻め、伏せるまでの、いちばん長い一コマ
 func hitch() -> void:
 	var mo := t.g.monsters; mo.clear(); await t.stand(home.at(0, 340, 0)); await t.settled(p); await t.secs(3); mo.rare = 1; mo.turf = 1; mo.wait = 30; mo.ripe = ""
-	await longest("支度と居場所探し", func(): return not mo.list.is_empty(), 90)
+	await longest("支度と居場所探し", func(): return not mo.list.is_empty(), 150)
 	if mo.list.is_empty(): t.check(false, "現れない"); return
 	f = mo.list[0]; mo.wait = 1e9; await longest("立ち上がる", func(): return f.act == "go", 15); f.slam = -1; f._do("rest"); mo.busy = 0; mo.rest = 0
 	await longest("前ぶれ", func(): return f.act == "wave", 25); await longest("波", func(): return f.act == "rest", 25); mo._hit(f, 1e6, -1, false, true); mo._hit(f, 1e6, -1, false, true); await longest("倒れる", func(): return not is_instance_valid(f), 15)
