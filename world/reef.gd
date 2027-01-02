@@ -36,14 +36,14 @@ static func _rim(a: float) -> float: return 1 + .16 * _noise.get_noise_2d(cos(a)
 static func level(q: Vector2) -> float:
 	var a := q.angle(); var u := q.length() / _rim(a); var n := _noise.get_noise_2d(q.x * 1.6, q.y * 1.6); var fine := _noise.get_noise_2d(q.x * 7, q.y * 7)
 	var gap := smoothstep(.22, .42, _noise.get_noise_2d(cos(a) * 34 + 200, sin(a) * 34))   # 礁の切れ目。潮の通り道
-	var flat := lerpf(-1.45 + n * .5, -3.2, gap) + .8 * smoothstep(54, 60, u) * (1 - gap); var y := lerpf(-2.7 + n * .6, flat, smoothstep(36, 46, u + n * 5))
-	y = lerpf(y, -11.0, pow(smoothstep(60, 86, u + 1.1 * sin(a * 41 + n * 4) * smoothstep(60, 66, u)), .8))   # 外の斜面。波が彫った溝が並ぶ
+	var flat := lerpf(-1.45 + n * .5, -3.2, gap) + (1.35 + n * .9) * smoothstep(50, 57, u) * (1 - gap); var y := lerpf(-2.7 + n * .6, flat, smoothstep(36, 46, u + n * 5))
+	y = lerpf(y, -11.0 + 6 * n, pow(smoothstep(60, 86, u + 1.1 * sin(a * 41 + n * 4) * smoothstep(60, 66, u)), .8))   # 外の斜面。波が彫った溝が並ぶ
 	return maxf(y + fine * .28, .75 - pow(q.distance_to(CAY) / 15.0 * (1 + n * .5), 2) * 2.2 + n * .2)
 
 static func _floor() -> ArrayMesh:   # 下まで閉じた一つの塊
 	var st := _begin(); var tint := func(q: Vector2, y: float) -> Color:
 		var u := q.length() / _rim(q.angle()); var n := _noise.get_noise_2d(q.x * 3 + 70, q.y * 3); var hard := clampf(smoothstep(39, 46, u + n * 9) + smoothstep(.25, .5, n) * .7, 0, 1) * smoothstep(8, 17, q.distance_to(CAY))
-		var c := Color(.84, .79, .66).lerp(Color(.47, .42, .30), hard * .85).lerp(Color(.70, .66, .54), smoothstep(-2.5, -5, y) * smoothstep(58, 64, u)); c.a = hard / 3; return c
+		var c := Color(.84, .79, .66).lerp(Color(.47, .42, .30), hard * .85).lerp(Color(.52, .48, .38), smoothstep(-2, -4, y) * smoothstep(58, 64, u)); c.a = hard / 3; return c
 	for i in RINGS.size(): for j in SPOKES:
 		var q := Vector2.RIGHT.rotated(j * TAU / SPOKES) * RINGS[i]; var y := level(q); st.set_color(tint.call(q, y)); st.add_vertex(Vector3(q.x, y - _dip(q.length()), q.y))
 	for j in SPOKES: var q := Vector2.RIGHT.rotated(j * TAU / SPOKES) * (WIDE + 2); st.set_color(Color(.2, .2, .17, .33)); st.add_vertex(Vector3(q.x, -24, q.y))
@@ -72,7 +72,7 @@ static func _table(r: RandomNumberGenerator, c: Color) -> ArrayMesh:
 
 # 枝珊瑚の茂み。根もとから外へ反りながら枝分かれし、先だけが明るい。高さはおよそ 1。数が多いので、枝は三角の筒
 static func _horn(r: RandomNumberGenerator, c: Color, tip: Color) -> ArrayMesh:
-	var st := _begin(); var n := [0]; c.a = 1; tip.a = 1
+	var st := _begin(); var n := [0]; tip = tip.lerp(c, .35); c.a = 1; tip.a = 1
 	var limb := func(at: Array, w: float, cols: Array) -> void:   # 先の細い枝。at は節の場所
 		var way: Vector3 = (at[-1] - at[0]).normalized(); var x := way.cross(Vector3(.3, .2, .9)).normalized(); var z := way.cross(x)
 		for i in at.size(): st.set_color(cols[i]); for j in 3: st.add_vertex(at[i] + (x * cos(j * TAU / 3) + z * sin(j * TAU / 3)) * w * lerpf(1, .35, float(i) / (at.size() - 1)))
