@@ -58,8 +58,11 @@ func one(place_: String) -> void:
 	await sweep_()
 	spot = g.walker.pos - p.position; print("立つ所 狙える %s 隔たり %.1f m" % [ok, eye().distance_to(f.heart())]); check(ok, "狙える")
 	var back_ := func() -> void: g.walker.pos = p.position + spot; g.walker.vel = Vector3.ZERO; g.walker.rise = 0; g.walker.grounded = true; await frames(1)
-	var bitten := func() -> int: return p.grand.hosts.values().filter(func(h): return c and h.mesh == c.node.get("mesh")).reduce(func(n: int, h) -> int: return n + h.bites.filter(func(b): return not p.caves.any(func(q): return q.into(b[0]) >= 0)).size(), 0)
-	var bites: int = bitten.call(); var marks := [p.craters.size(), p.scars.trenches.duplicate(true), p.scars.wrecks.duplicate(true), p.scars.broken.size()]
+	var hosts := func() -> Array: return p.grand.hosts.values().filter(func(h): return c and h.at.origin.distance_to(c.node.position) < 1)   # この洞窟のある物。前の場所の外から放った技の欠けは、あとから付くことがある
+	var bitten := func() -> Array:   # 洞窟の外に付いた欠けの、物と場所
+		var got := []; for h in hosts.call(): for b: Array in h.bites: if not p.caves.any(inner.bind(b)): got.append("%s %s 半径 %.2f" % [h.id, h.at.affine_inverse() * (b[0] as Vector3), b[1]])
+		return got
+	var bites: Array = bitten.call(); var marks := [p.craters.size(), p.scars.trenches.duplicate(true), p.scars.wrecks.duplicate(true), p.scars.broken.size()]
 	for hold: String in (["閉", "開"] if f is Umbra else [""]):
 		for way_: String in ["正面", "見上げ", "足もと"] if full else ["正面"]:
 			var line := []
@@ -76,9 +79,9 @@ func one(place_: String) -> void:
 			for b in range(2, int(total), 2):
 				if hid == Vector3.INF: await put(c.along(total - b) + c.node.basis.x * side); if g.magic.nook and f._clear(eye(), c.along(total - b) + eye().normalized() * 1.7, 0) and not f.open_to(eye()): hid = g.walker.pos - p.position
 		print("壁の向こう %s 奥から %.0f m の道" % [hid != Vector3.INF, total]); check(hid != Vector3.INF, "壁の向こうに立てる"); for n: String in ORDER if hid != Vector3.INF else []: await put(hid); await look(f.heart()); var hit := await lands(n, 6.0, "開"); check(not hit, "壁ごしには届かない " + n)
-	await secs(1); var outside: int = bitten.call() - bites
-	var same: bool = marks[1] == p.scars.trenches and marks[2] == p.scars.wrecks; print("跡 穴 %d→%d 溝と汚れが同じ %s 壊れた物 %d→%d 洞窟の外の欠け %d" % [marks[0], p.craters.size(), same, marks[3], p.scars.broken.size(), outside])
-	if c: check(same and p.craters.size() == marks[0] and outside == 0, "外の山には、穴も跡も欠けも残らない")
+	await secs(1); var all: Array = hosts.call().map(func(h): return h.bites.size()); var outside: Array = bitten.call().filter(func(q): return not q in bites)
+	var same: bool = marks[1] == p.scars.trenches and marks[2] == p.scars.wrecks; print("跡 穴 %d→%d 溝と汚れが同じ %s 壊れた物 %d→%d 欠け %d 洞窟の外 %s" % [marks[0], p.craters.size(), same, marks[3], p.scars.broken.size(), all.reduce(func(n: int, q: int) -> int: return n + q, 0), outside])
+	if c: check(same and p.craters.size() == marks[0] and outside.is_empty(), "外の山には、穴も跡も欠けも残らない")
 	if f is Umbra or f is Breather: await kill()
 	g.monsters.clear()
 	if p.lumen.inside(): p.lumen.show_(g, false)
@@ -101,6 +104,16 @@ func outer(at: Vector3, place_: String) -> void:
 			g.magic.settle(); g.magic.current = s; g.magic._chain_t = 0; g.magic.cast(); for k in 60: open_(true); await process_frame
 		for k in 420: open_(true); await process_frame
 		check((f.hp < f.LIFE or f.dying >= 0) == see, "外から %d: %s" % [i, "届く" if see else "壁ごしには届かない (%.0f)" % f.hp]); await sweep_()
+# 欠け b は、洞窟 q の内側の面に付いたか。into は道に沿った太さのおおよそなので、くぼんだ壁や天井は、その外へ出る。入口より奥で、中の道から見えれば内側
+func inner(q: Cave, b: Array) -> bool:
+	var at: Vector3 = b[0]; if q.into(at) >= 0: return true
+	if (at - q.mouth).dot(q.out) >= 0: return false
+	at += (b[3] as Vector3).normalized() * .25; var s := 0.0; var from := q.along(0)
+	while s < 400:
+		if from.distance_to(at) < 30 and p.rocks.sight(from, at, 0).distance_to(at) < .05: return true
+		s += 2; var next := q.along(s); if next == from: break
+		from = next
+	return false
 func kill() -> void:
 	f.hp = f.LIFE; f.stage = 0; f.dying = -1; var t := 0; var casts := 0; var i := 0; var at := []
 	while f.dying < 0 and t < 60 * 180:
