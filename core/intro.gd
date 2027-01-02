@@ -13,6 +13,8 @@ const SCENES := {
 	"ice": preload("res://life/intro_ice.gd"),
 	"void": preload("res://life/intro_void.gd"),
 	"sky": preload("res://life/intro_sky.gd"),
+	"crystal_hall": preload("res://life/intro_crystal_hall.gd"),
+	"lumen": preload("res://life/intro_lumen.gd"),
 }
 const LEN := 6.0              # 開始用の曲がない時の、場面の長さ (秒)
 const TAIL := .1              # 曲の終わりのこれだけ前に、元の視点へ戻りはじめる。続けて打つ音までは、相手を映しておく
